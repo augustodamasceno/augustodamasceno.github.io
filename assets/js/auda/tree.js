@@ -14,6 +14,7 @@ export const createTree = (root, s) => {
   const view = root.querySelector('.ast__view');
   const empty = root.querySelector('.ast__empty');
   const name = root.querySelector('.ast__name');
+  const save = root.querySelector('.ast__save');
   let drawn;                   // undefined until the first picture
   let groups = new Map();      // node -> group of the picture
 
@@ -99,6 +100,7 @@ export const createTree = (root, s) => {
     const tooBig = Boolean(code) && count(code.tree, NODE_LIMIT) > NODE_LIMIT;
     empty.hidden = Boolean(code) && !tooBig;
     empty.textContent = tooBig ? s.too_big : s.empty;
+    save.hidden = !code || tooBig;
     if (!code || tooBig) return;
     // One statement alone does not need the program above it.
     const top = measure(code.tree.kind === 'program' && code.tree.body.length === 1 ? code.tree.body[0] : code.tree);
@@ -135,5 +137,5 @@ export const createTree = (root, s) => {
       }
     }
   };
-  return { draw };
+  return { draw, get svg() { return view.firstElementChild; }, get name() { return name.textContent; } };
 };

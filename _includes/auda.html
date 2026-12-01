@@ -125,6 +125,10 @@ SPDX-License-Identifier: BSD-2-Clause
     <details class="ast" open>
       <summary><h3>{{ u.ast.title }}</h3> <span class="ast__name"></span></summary>
       <p class="ast__empty"></p>
+      <div class="ast__save" hidden>
+        <button class="auda__tool" type="button" data-auda="picture" aria-haspopup="menu" aria-expanded="false" aria-controls="auda-picture">{{ u.ast.save }} <span aria-hidden="true">▾</span></button>
+        <div class="menu menu--up" id="auda-picture" role="menu" aria-label="{{ u.ast.save }}" hidden></div>
+      </div>
       <div class="ast__view" tabindex="0" role="group" aria-label="{{ u.ast.title }}"></div>
     </details>
     </div>

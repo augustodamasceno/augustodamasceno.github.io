@@ -17,6 +17,7 @@ import { areaOf, Fn, hex, LAYOUT, Machine, Meta, Ref } from './machine.js';
 import { createMenu } from './menu.js';
 import { Mmu } from './mmu.js';
 import { createPages } from './pages.js';
+import { formats, pictureOf } from './picture.js';
 import { Predictor } from './predictor.js';
 import { createSource } from './source.js';
 import { load, save, SIZE_LIMIT } from './state.js';
@@ -771,7 +772,28 @@ speedBox.addEventListener('change', () => {
   play();
 });
 
-// ----- state -----
+// ----- files -----
+const download = (blob, name) => {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  dialog.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+};
+// The tree on the screen as an image.
+const savePicture = async (format) => {
+  const file = `auda-ast-${tree.name}.${format}`;
+  try {
+    download(await pictureOf(tree.svg, format), file);
+    print(fill(s.ast.saved, { file }), 'auda__note');
+  } catch (e) {
+    print(s.ast.failed, 'terminal__error');
+  }
+  atEnd();
+};
 const saveState = () => {
   if (world.cpu2 && isRunning()) {
     print(s.cores.no_save, 'terminal__error');
@@ -780,14 +802,7 @@ const saveState = () => {
   }
   // An instruction in the middle ends first: the state is always between two instructions.
   settle();
-  const url = URL.createObjectURL(new Blob([save(world.machine)], { type: 'application/json' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = 'auda-state.json';
-  dialog.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  download(new Blob([save(world.machine)], { type: 'application/json' }), 'auda-state.json');
   print(s.saved, 'auda__note');
   atEnd();
 };
@@ -823,7 +838,8 @@ const pickState = () => {
 };
 $('[data-auda="save"]').addEventListener('click', saveState);
 $('[data-auda="load"]').addEventListener('click', pickState);
-const menu = createMenu($('[data-auda="apps"]'), $('.menu'), APPS.map(({ name }) => ({ name, text: s.apps.list[name] })), (name) => loadApp(name));
+const menu = createMenu($('[data-auda="apps"]'), $('#auda-apps'), APPS.map(({ name }) => ({ name, text: s.apps.list[name] })), (name) => loadApp(name));
+const pictureMenu = createMenu($('[data-auda="picture"]'), $('#auda-picture'), formats().map((name) => ({ name, text: s.ast.formats[name] })), savePicture);
 fileInput.addEventListener('change', async () => {
   const [file] = fileInput.files;
   if (file) await loadState(file);
@@ -989,7 +1005,7 @@ $('.auda__console').addEventListener('click', (e) => {
 $('.auda__close').addEventListener('click', () => dialog.close());
 // Escape closes the menu or gives up the block first.
 dialog.addEventListener('cancel', (e) => {
-  if (menu.close()) {
+  if (menu.close() || pictureMenu.close()) {
     e.preventDefault();
     return;
   }
@@ -999,6 +1015,7 @@ dialog.addEventListener('cancel', (e) => {
 });
 dialog.addEventListener('close', () => {
   menu.close(false);
+  pictureMenu.close(false);
   if (isRunning()) stop();
   document.documentElement.classList.remove('auda-open');
   onClose();

@@ -260,7 +260,7 @@ Take `x = 2 * (3 + 4)`.
    6  END
    ```
 
-The **Code** tab shows the tokens and the instructions. The tree is below it, and the node of the current instruction is marked.
+The **Code** tab shows the tokens and the instructions. The tree is below it, and the node of the current instruction is marked. **Save image** saves the tree in SVG, PNG, JPG, WebP or PDF.
 
 ### A stack machine
 
@@ -642,6 +642,7 @@ Plain JavaScript modules, with no libraries and no build.
 | [apps.js](apps.js) | Programs of `load apps` |
 | [tabs.js](tabs.js), [menu.js](menu.js), [dom.js](dom.js) | Tabs, the menu of apps, and helpers to make elements |
 | [hardware.js](hardware.js), [chart.js](chart.js), [source.js](source.js), [tree.js](tree.js) | Hardware, Pipeline and Code tabs, and the tree |
+| [picture.js](picture.js) | Image of the tree in each format |
 | [bits.js](bits.js), [adder.js](adder.js), [caches.js](caches.js) | Bits, ALU and Cache tabs |
 | [pages.js](pages.js), [devices.js](devices.js), [cores.js](cores.js) | Pages, Screen and Cores tabs |
 

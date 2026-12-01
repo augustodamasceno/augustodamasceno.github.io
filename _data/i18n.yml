@@ -29,7 +29,7 @@ en:
     cta_projects: See projects
     cta_contact: Get in touch
     about_p1: "This site is where I keep my notes, my open source code and small tools anyone can use in the browser."
-    about_auda: "Try [Auda](#auda) to see how a computer works. You can also type `auda` in the [terminal](#terminal)."
+    about_auda: "Try [Auda](#auda) to see how a computer works."
     about_p2: "These are my areas of work."
     areas: [Computer Engineer, Applied Auditable AI, Agentic AI, Low-Latency Architecture, Machine Learning, Safety-Critical & Embedded Systems]
     projects_lead: "Code, notes and tools I publish."
@@ -375,6 +375,15 @@ en:
       title: "Abstract syntax tree"
       empty: "Run a line to see its tree."
       too_big: "This tree is too big to show."
+      save: "Save image"
+      saved: "Image saved in {file}."
+      failed: "The image could not be made."
+      formats:
+        svg: "Vector, sharp at any size"
+        png: "Image with no loss"
+        jpg: "Image every program opens"
+        webp: "Small image for web pages"
+        pdf: "One page, to print"
       program: "program"
       show: "show"
       call: "call"
@@ -849,7 +858,7 @@ pt:
     cta_projects: Ver projetos
     cta_contact: Fale comigo
     about_p1: "Aqui guardo minhas notas, meu código open source e pequenas ferramentas que qualquer pessoa pode usar no navegador."
-    about_auda: "Experimente o [Auda](#auda) para ver como um computador funciona. Você também pode digitar `auda` no [terminal](#terminal)."
+    about_auda: "Experimente o [Auda](#auda) para ver como um computador funciona."
     about_p2: "Estas são minhas áreas de trabalho."
     areas: [Engenheiro de Computação, IA Auditável Aplicada, IA Agêntica, Arquitetura de Baixa Latência, Aprendizado de Máquina, Sistemas Críticos e Embarcados]
     projects_lead: "Código, notas e ferramentas que publico."
@@ -1195,6 +1204,15 @@ pt:
       title: "Árvore sintática abstrata"
       empty: "Rode uma linha para ver a árvore dela."
       too_big: "Esta árvore é grande demais para mostrar."
+      save: "Salvar imagem"
+      saved: "Imagem salva em {file}."
+      failed: "Não foi possível criar a imagem."
+      formats:
+        svg: "Vetor, nítido em qualquer tamanho"
+        png: "Imagem sem perda"
+        jpg: "Imagem que todo programa abre"
+        webp: "Imagem pequena para páginas web"
+        pdf: "Uma página, para imprimir"
       program: "programa"
       show: "mostra"
       call: "chama"

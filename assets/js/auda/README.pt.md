@@ -260,7 +260,7 @@ Veja `x = 2 * (3 + 4)`.
    6  END
    ```
 
-A aba **Código** mostra os tokens e as instruções. A árvore fica abaixo dela, com o nó da instrução atual marcado.
+A aba **Código** mostra os tokens e as instruções. A árvore fica abaixo dela, com o nó da instrução atual marcado. **Salvar imagem** salva a árvore em SVG, PNG, JPG, WebP ou PDF.
 
 ### Uma máquina de pilha
 
@@ -642,6 +642,7 @@ Módulos de JavaScript puro, sem bibliotecas e sem etapa de build.
 | [apps.js](apps.js) | Programas do `load apps` |
 | [tabs.js](tabs.js), [menu.js](menu.js), [dom.js](dom.js) | Abas, o menu de apps e funções para criar elementos |
 | [hardware.js](hardware.js), [chart.js](chart.js), [source.js](source.js), [tree.js](tree.js) | Abas Hardware, Pipeline e Código, e a árvore |
+| [picture.js](picture.js) | Imagem da árvore em cada formato |
 | [bits.js](bits.js), [adder.js](adder.js), [caches.js](caches.js) | Abas Bits, ULA e Cache |
 | [pages.js](pages.js), [devices.js](devices.js), [cores.js](cores.js) | Abas Páginas, Tela e Núcleos |
 
