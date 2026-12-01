@@ -4,13 +4,11 @@
    The file has the source of the code, not its instructions: loading compiles it again.
    Everything is checked, so a file changed by hand cannot leave the machine in an impossible state. */
 import { compile } from './compiler.js';
-import { Fn, LAYOUT, Machine, Meta, PROGRAM_START, Ref } from './machine.js';
+import { Fn, hex, IO, LAYOUT, Machine, Meta, PROGRAM_START, Ref } from './machine.js';
 
 const FORMAT = 'auda-state';
-const VERSION = 1;
+const VERSION = 2;            // version 1 had no devices and no interrupts
 export const SIZE_LIMIT = 2000000;
-
-const hex = (n) => '0x' + n.toString(16).toUpperCase().padStart(4, '0');
 
 export const save = (m) => {
   const units = [];
@@ -21,7 +19,7 @@ export const save = (m) => {
   const value = (v) => {
     if (v instanceof Ref) return { ref: hex(v.addr) };
     if (v instanceof Fn) return { function: hex(v.addr) };
-    if (v instanceof Meta) return v.kind === 'return' ? { return: { ...codeId(v.data.code), ip: v.data.ip } } : { frame: v.data.fp };
+    if (v instanceof Meta) return v.kind === 'return' ? { return: { ...codeId(v.data.code), ip: v.data.ip, ...(v.data.interrupt ? { interrupt: true } : {}) } } : { frame: v.data.fp };
     return Object.is(v, -0) ? { number: '-0' } : v;
   };
   // A pointer memset left where the collector does not look may have lost its block.
@@ -52,13 +50,13 @@ export const save = (m) => {
     const cells = m.heap.slice(b.index, b.index + b.cells);
     if (b.kind === 'list') {
       const head = original(addr, cells[0]).data;
-      return { ...block, length: head.length, room: head.room, data: m.poked.has(addr + 8) ? null : hex(cells[1].addr) };
+      return { ...block, length: head.length, room: head.room, data: m.poked.has(addr + 8) || !(cells[1] instanceof Ref) ? null : hex(cells[1].addr) };
     }
     const used = cells.findLastIndex((c) => c !== undefined) + 1;
     return { ...block, room: b.cells, cells: cells.slice(0, used).map((c) => (c === undefined ? { free: true } : value(c))) };
   });
-  const run = m.running ? { ...codeId(m.code), ip: m.ip, fp: m.fp, steps: m.steps, peak: m.peak, stack: m.stack.map((v, i) => value(original(m.stackAddr(i), v))) } : null;
-  return JSON.stringify({ format: FORMAT, version: VERSION, programs: units.map((u) => u[0].src), static: statics, heap, run, patches }, null, 2);
+  const run = m.running ? { ...codeId(m.code), ip: m.ip, fp: m.fp, steps: m.steps, peak: m.peak, ticks: m.ticks, stack: m.stack.map((v, i) => value(original(m.stackAddr(i), v))) } : null;
+  return JSON.stringify({ format: FORMAT, version: VERSION, programs: units.map((u) => u[0].src), static: statics, heap, io: m.io.flatMap((v, i) => (v === 0 && !Object.is(v, -0) ? [] : [[i, value(v)]])), run, patches }, null, 2);
 };
 
 // How many operands are on the stack before each instruction. Undefined where it never gets.
@@ -71,7 +69,8 @@ const depths = (code) => {
     out[ip] = depth;
     const { op, arg, n } = code.ins[ip];
     let change = -1; // operations with two operands, STORE, SHOW, INDEX
-    if (['PUSH', 'TEXT', 'LOCAL', 'LOAD'].includes(op)) change = 1;
+    if (['PUSH', 'TEXT', 'LOCAL', 'LOAD', 'DUP'].includes(op)) change = 1;
+    else if (op === 'ENTER') change = arg;
     else if (['DEF', 'JUMP', 'BOOL', 'NEG', 'NOT'].includes(op)) change = 0;
     else if (op === 'LIST') change = 1 - arg;
     else if (op === 'SETIDX') change = -3;
@@ -93,7 +92,7 @@ const isCount = (n, max) => Number.isInteger(n) && n >= 0 && n <= max;
 export const load = (text) => {
   check(text.length <= SIZE_LIMIT);
   const data = JSON.parse(text);
-  check(data && data.format === FORMAT && data.version === VERSION);
+  check(data && data.format === FORMAT && (data.version === VERSION || data.version === 1));
   check(Array.isArray(data.programs) && Array.isArray(data.static) && Array.isArray(data.heap) && Array.isArray(data.patches));
   const m = new Machine();
   const units = data.programs.map((src) => {
@@ -189,6 +188,17 @@ export const load = (text) => {
   }
   for (const v of variables) m.static[m.globals.get(v.name)] = value(v.value);
 
+  // Devices: numbers, and functions without arguments in the interrupt cells.
+  if (data.version === 1) check(data.io === undefined);
+  else check(Array.isArray(data.io));
+  for (const entry of data.io ?? []) {
+    check(Array.isArray(entry) && entry.length === 2 && isCount(entry[0], LAYOUT.io.cells - 1));
+    const v = value(entry[1]);
+    if (v instanceof Fn) check((entry[0] === IO.timer || entry[0] === IO.onkey) && m.codes.get(v.addr).params.length === 0);
+    else check(typeof v === 'number');
+    m.io[entry[0]] = v;
+  }
+
   // A line that was running: every frame must have what its code expects.
   if (data.run !== null) {
     const { run } = data;
@@ -198,7 +208,8 @@ export const load = (text) => {
     let at = entry;            // frames are read from the top to the bottom
     let code = codeOf(run);
     let { ip, fp } = run;
-    let suspended = false;
+    let suspended = null;      // why the code below is waiting: 'call', 'interrupt' or null for the one on top
+    let interrupts = 0;
     const cache = new Map();
     for (;;) {
       if (!cache.has(code)) cache.set(code, depths(code));
@@ -206,14 +217,15 @@ export const load = (text) => {
       check(isCount(ip, code.ins.length - 1) && depth !== undefined);
       const isMain = code === code.unit[0];
       // A suspended caller lost the function and the arguments, which belong to the frame above.
-      const operands = suspended ? depth - 1 : depth;
-      if (suspended) check(ip > 0 && code.ins[ip - 1].op === 'CALL');
+      const operands = suspended === 'call' ? depth - 1 : depth;
+      if (suspended === 'call') check(ip > 0 && code.ins[ip - 1].op === 'CALL');
       for (let i = 0; i < operands; i++) {
         at--;
         check(at >= 0);
         m.stack[at] = value(run.stack[at]);
         m.labels[at] = 'temp';
       }
+      code.locals.forEach((name, i) => { if (i < operands) m.labels[at + i] = { local: name }; });
       if (isMain) {
         check(at === 0 && fp === 0);
         break;
@@ -233,16 +245,20 @@ export const load = (text) => {
       m.stack[base - 1] = callee;
       m.labels[base - 1] = { frame: code.name };
       const caller = codeOf(back);
-      m.stack[at - 2] = new Meta('return', { code: caller, ip: back.ip });
+      m.stack[at - 2] = new Meta('return', { code: caller, ip: back.ip, ...(back.interrupt === true ? { interrupt: true } : {}) });
       m.labels[at - 2] = 'return';
       m.stack[at - 1] = new Meta('frame', { fp: frame });
       m.labels[at - 1] = 'frame';
-      check(caller.ins[back.ip - 1]?.op === 'CALL' && caller.ins[back.ip - 1].arg === n);
+      if (back.interrupt === true) {
+        interrupts++;
+        m.handler = callee.addr;
+        check(n === 0);
+      } else check(back.interrupt === undefined && caller.ins[back.ip - 1]?.op === 'CALL' && caller.ins[back.ip - 1].arg === n);
       at = base - 1;
       code = caller;
       ip = back.ip;
       fp = frame;
-      suspended = true;
+      suspended = back.interrupt === true ? 'interrupt' : 'call';
     }
     m.code = codeOf(run);
     m.main = code;
@@ -250,6 +266,9 @@ export const load = (text) => {
     m.fp = run.fp;
     m.steps = run.steps;
     m.peak = run.peak;
+    check(interrupts <= 1 && (run.ticks === undefined || isCount(run.ticks, 1e6)));
+    m.ticks = run.ticks ?? 0;
+    m.inInterrupt = interrupts === 1;
   }
   // What memset changed, over the sound state.
   const operandsOf = (p) => [address(p?.address), value(p.value)];

@@ -135,6 +135,7 @@ en:
     load: "Load"
     saved: "State saved in auda-state.json."
     loaded: "State loaded."
+    interrupt_off: "{name} did not finish, so its interrupt is off now."
     bad_state: "This file is not a valid Auda state. Nothing changed."
     hardware_on: "Hardware simulation is on. Each line runs one cycle at a time."
     hardware_off: "Hardware simulation is off."
@@ -165,7 +166,7 @@ en:
     usage: "{used} of {total} bytes"
     peak: "peak {n} bytes"
     empty: "Empty"
-    more: "{n} more cells"
+    more: "{n} more {n|cell|cells}"
     address: "Address"
     what: "What"
     value: "Value"
@@ -188,7 +189,152 @@ en:
     broken: "broken"
     poked: "changed by memset"
     changed: "changed"
-    code: "Code"
+    lab: "Views of the machine"
+    back_cycle: "Back one cycle"
+    more_input: "Close the block, or leave empty to cancel"
+    more_items: " and {n} more"
+    block_canceled: "Block canceled."
+    local: "local {name}"
+    io: "Devices"
+    types: { number: "a number", text: "a text", bool: "true or false", nil: "nil", list: "a list", function: "a function" }
+    tabs:
+      - { id: hardware, name: "Hardware" }
+      - { id: pipeline, name: "Pipeline" }
+      - { id: code, name: "Code" }
+      - { id: bits, name: "Bits" }
+      - { id: alu, name: "ALU" }
+      - { id: cache, name: "Cache" }
+      - { id: pages, name: "Pages" }
+      - { id: screen, name: "Screen" }
+      - { id: cores, name: "Cores" }
+    chart:
+      title: "Pipeline, cycle by cycle"
+      text: "Each row is an instruction and each column is a cycle. F is fetch, D is decode and E is execute. A small letter waits. × is discarded."
+      predictor: "Branch prediction"
+      predictor_text: "The processor bets on the path of each if and loop before it knows the answer. A wrong bet discards what it fetched."
+      mode: "Predictor"
+      bits: "2-bit counter"
+      none: "None, always the next instruction"
+      score: "{right} of {total} {total|bet|bets} right."
+      no_branches: "No branch has run yet."
+      branch: "Branch"
+      bet: "Counter"
+      right: "Right"
+      wrong: "Wrong"
+      jumps: "jumps"
+      stays: "goes on"
+    source:
+      title: "From text to instructions"
+      text_note: "The text becomes tokens, the tokens become a tree and the tree becomes instructions. The tree is below."
+      text: "Text"
+      tokens: "Tokens"
+      instructions: "Instructions"
+      kinds: { num: "number", id: "name", key: "word of the language", str: "text", op: "symbol" }
+    bits:
+      title: "Bits of a cell"
+      text: "Each cell has 64 bits. Press an address in the memory to see its bits. In a number, press a bit to change it."
+      address: "Address"
+      show: "Show"
+      sign: "Sign"
+      exponent: "Exponent"
+      fraction: "Fraction"
+      value: "Value"
+      bit: "Bit {n}, {part}, {value}"
+      plain_bit: "Bit {n}, {value}"
+      number: "number"
+      bool: "true or false"
+      pointer: "pointer"
+      bytes: "bytes of a text"
+      machine: "machine data"
+      not_finite: "This bit would make infinity or an invalid number. Auda has neither, so nothing changed."
+    adder:
+      title: "Addition with logic gates"
+      text: "Each bit needs 5 gates. The carry goes from right to left. The ALU of the simulation adds 64-bit numbers. Here there are 8 bits."
+      op: "Operation"
+      next: "Next bit"
+      all: "All bits"
+      again: "Start again"
+      use_alu: "Use the last sum of the ALU"
+      bit: "Bit"
+      carry_in: "Carry"
+      not_b: "B inverted"
+      sum: "Sum"
+      progress: "{n} of 8 bits added."
+      result: "Result {value}."
+      overflow: "The result does not fit in 8 bits. What is left is {value}."
+      circuit: "Circuit of the current bit"
+      circuit_text: "Bit {n}. A is {a}, B is {b} and the carry is {carry}. The sum is {sum} and the next carry is {out}."
+      carry_out: "next carry"
+    caches:
+      title: "Shape of the cache"
+      text: "Change the cache and run the line again. With more than 1 way, a line may stay in more than one place."
+      lines: "Lines"
+      cells: "Cells per line"
+      ways: "Ways"
+      compare: "Same line, other caches"
+      compare_text: "The memory accesses of the last line, repeated in an empty cache of each shape."
+      accesses: "{n} {n|access|accesses}."
+      empty: "Run a line with the hardware simulation to compare."
+      wait: "The comparison appears when the line ends."
+      shape: "Cache"
+      shape_text: "{lines} lines × {cells} cells, ways {ways}"
+      cycles: "Cycles"
+      mine: "current"
+      best: "fewest"
+    pages:
+      title: "Virtual memory"
+      text: "The program uses pages of {page} bytes. The RAM has room for {frames} at a time. The TLB keeps the last {tlb} translations. A page out of the RAM is a page fault and costs more cycles."
+      use: "Use virtual memory in the simulation"
+      page: "page {n}"
+      offset: "offset {n}"
+      frame: "frame {n}"
+      frame_head: "Frame"
+      holds: "Page in it"
+      tlb: "TLB"
+      frames: "Frames"
+      empty: "No address translated yet."
+      score: "TLB has {hits} {hits|hit|hits} and {misses} {misses|miss|misses}. {faults} page {faults|fault|faults}."
+    screen:
+      title: "Screen and keyboard"
+      text: "The screen is memory. Each of the 16 × 16 pixels is a cell from 0x3000 on, with a color from 0 to 7. Try pixel(8, 8, 2) or memset(0x3000, 4)."
+      keys: "Select the screen and press a key, or use the buttons. key() reads it. onkey(f) and every(n, f) call f in an interrupt."
+      label: "Screen of 16 by 16 pixels. Select it to send keys to the program."
+      left: "Left key"
+      right: "Right key"
+      up: "Up key"
+      down: "Down key"
+      space: "Space key"
+      key: "key"
+      period: "clock"
+      timer: "clock interrupt"
+      onkey: "key interrupt"
+      nobody: "none"
+      stopped: "off"
+      count: "{n} of {total} instructions"
+      now: "Processor"
+      inside: "in an interrupt"
+      outside: "in the program"
+    cores:
+      title: "Two cores"
+      text: "Two programs run at the same time on the same memory. Each core has its own cache. When one writes, the other loses its copy."
+      example: "Example"
+      race: "Race condition"
+      lock: "With a lock"
+      sharing: "False sharing"
+      race_text: "Each core adds 1 ten times. The total should be 20. It is less, because both read n before either writes it."
+      lock_text: "swap writes a value and returns the old one, with no one in the middle. Only who gets 0 goes in. The total is 20."
+      sharing_text: "Each core uses its own item. Both items are in the same cache line, so the line goes back and forth."
+      setup: "First"
+      core: "Core {n}"
+      run: "Run both"
+      idle: "Stopped"
+      done: "Finished"
+      stalled: "Waits for the other core"
+      modified: "changed here"
+      shared: "in both"
+      alone: "only here"
+      failed: "Core {n} stopped with an error."
+      no_save: "Finish or stop the two cores first."
     ast:
       title: "Abstract syntax tree"
       empty: "Run a line to see its tree."
@@ -198,8 +344,8 @@ en:
       call: "call"
     hw:
       title: "Hardware"
-      text: "Simplified model. Each cache access and each ALU operation takes 1 cycle. Each RAM line takes 4."
-      count: "{n} cycles, {m} instructions"
+      text: "Simplified model. Each cache access and each ALU operation takes 1 cycle. Each RAM line of 8 cells takes 4."
+      count: "{n} {n|cycle|cycles}, {m} {m|instruction|instructions}"
       speed: "Speed"
       per_second: "per second"
       one_every: "1 every"
@@ -225,15 +371,27 @@ en:
       write: "Writes {value} to {addr}."
       fill: "Brings line {addr} from the RAM to the cache, cycle {n} of {total}."
       back: "Saves changed line {addr} to the RAM, cycle {n} of {total}."
-      rate: "{hits} hits, {misses} misses"
+      rate: "{hits} {hits|hit|hits}, {misses} {misses|miss|misses}"
       dirty: "changed"
       alu_does: "The ALU computes {text}."
+      test: "The ALU tests a value. It is {value}."
       jump: "Jumps to {addr}. What was fetched after it is discarded."
       out: "Sends {text} to the screen."
-      more: "{n} more cycles of memory access."
+      more: "{n} more {n|cycle|cycles} of memory access."
       gc: "The garbage collector runs."
       end: "End of the program."
       control: "Runs {op} without using memory."
+      instruction: "Instruction"
+      snoop: "The other core changed line {addr}. It goes to the RAM first, cycle {n} of {total}."
+      invalidate: "The other core loses its copy of line {addr}."
+      walk: "Page {page} is not in the TLB. Looks in the page table, cycle {n} of {total}."
+      fault: "Page fault. Page {page} goes to frame {frame}, cycle {n} of {total}."
+      fault_old: "Page fault. Page {page} takes the place of page {old} in frame {frame}, cycle {n} of {total}."
+      timer: "Clock interrupt. Saves where the program is and goes to the function."
+      onkey: "Key interrupt. Saves where the program is and goes to the function."
+      predicted: "Goes to {addr}, as the predictor expected. Nothing is discarded."
+      missed: "The predictor was wrong. Goes to {addr} and discards what was fetched."
+      stalled: "Waits for the other core to finish its memory access."
       regs:
         - { name: PC, text: "Program counter, the next instruction to fetch" }
         - { name: IR, text: "Instruction register, the instruction in decode" }
@@ -251,9 +409,21 @@ en:
       - { name: "t = \"au\" + \"da\"", text: "Text" }
       - { name: "f(x) = x ^ 2 + 1", text: "Function" }
       - { name: "fat(n) = if n < 2 then 1 else n * fat(n - 1)", text: "Condition and recursion" }
+      - { name: "for i = 1 to 10 { print(i) }", text: "Loop that counts" }
+      - { name: "while x > 1 { x = x / 2 }", text: "Loop with a condition. break leaves, continue skips" }
+      - { name: "if x < 1 { print(0) } else { print(1) }", text: "Condition with blocks" }
+      - { name: "g(n) = { s = 0; for i = 1 to n { s = s + i }; return s }", text: "Function with a block. Its variables are local" }
+      - { name: "c = [0]; h() = { c[0] = c[0] + 1 }", text: "To change something outside, a function uses a list" }
       - { name: "print sqrt abs floor round ln exp sin cos min max str type pi", text: "Ready-made functions and pi" }
       - { name: "ieee754(0.1, 32)", text: "Text with the IEEE 754 bits of a number, in 32 or 64 bits" }
       - { name: "memset(0x1000, 5)", text: "Writes a value in any memory address" }
+      - { name: "memget(0x1000)", text: "Reads a memory address" }
+      - { name: "swap(0x3F00, 1)", text: "Writes a value and returns the old one" }
+      - { name: "pixel(8, 8, 2)", text: "Paints a pixel of the screen, with a color from 0 to 7" }
+      - { name: "key()", text: "Code of the key that is down, or 0" }
+      - { name: "wait(100)", text: "Waits 100 milliseconds" }
+      - { name: "every(100, f)", text: "Calls f every 100 instructions. every(0, nil) stops" }
+      - { name: "onkey(f)", text: "Calls f when a key is pressed. onkey(nil) stops" }
       - { name: "gc()", text: "Frees what is not in use in the heap" }
       - { name: "step", text: "Turns step by step on and off" }
       - { name: "hardware", text: "Turns the hardware simulation on and off" }
@@ -271,11 +441,12 @@ en:
       unexpected: "Unexpected: {token}"
       unexpectedEnd: "The line ended too soon."
       tooNested: "Too many nested parts."
+      tooLong: "This program is too long."
       reserved: "{name} is a reserved name."
       repeatedParam: "Repeated parameter: {name}"
       badTarget: "Only a name or a list item can receive a value."
       needsCall: "{name} is a function. Call it with parentheses."
-      argCount: "{name} takes {need} arguments and got {got}."
+      argCount: "{name} takes {need} {need|argument|arguments} and got {got}."
       unknownName: "Unknown name: {name}"
       wantNumber: "Expected a number and got {got}."
       wantBool: "Expected true or false and got {got}."
@@ -288,13 +459,22 @@ en:
       badInstruction: "The instruction at {addr} was overwritten by memset."
       corrupted: "The memory at {addr} is corrupted."
       badBits: "The size must be 32 or 64 and got {got}."
+      noFit: "{got} does not fit in 32 bits."
       notNumber: "The result is not a real number."
       stackOverflow: "The stack is full."
       heapFull: "The heap is full."
+      heapSplit: "The heap has {free} free bytes, but not {need} in a row."
       staticFull: "The static memory is full. Type reset to clear it."
       stepLimit: "Stopped after {n} instructions."
       timeLimit: "Stopped after {n} seconds."
       outputLimit: "Stopped after {n} lines of output."
+      notInLoop: "{word} only works inside a loop."
+      notInFunction: "return only works inside a function."
+      defInBlock: "A function cannot be made inside a block."
+      notValue: "The cell at {addr} has machine data."
+      badPixel: "pixel takes x and y from 0 to 15 and a color from 0 to 7."
+      badWait: "wait takes from 0 to 10000 milliseconds."
+      badPeriod: "every takes a whole number of instructions, 0 or more."
   not_found:
     title: "Page not found"
     text: "This page does not exist."
@@ -737,6 +917,7 @@ pt:
     load: "Carregar"
     saved: "Estado salvo em auda-state.json."
     loaded: "Estado carregado."
+    interrupt_off: "{name} não terminou, então a interrupção dela foi desligada."
     bad_state: "Este arquivo não é um estado válido do Auda. Nada mudou."
     hardware_on: "Simulação de hardware ligada. Cada linha roda um ciclo por vez."
     hardware_off: "Simulação de hardware desligada."
@@ -767,7 +948,7 @@ pt:
     usage: "{used} de {total} bytes"
     peak: "pico de {n} bytes"
     empty: "Vazia"
-    more: "mais {n} células"
+    more: "mais {n} {n|célula|células}"
     address: "Endereço"
     what: "O que é"
     value: "Valor"
@@ -790,7 +971,152 @@ pt:
     broken: "quebrado"
     poked: "mudado pelo memset"
     changed: "mudou"
-    code: "Código"
+    lab: "Visões da máquina"
+    back_cycle: "Voltar um ciclo"
+    more_input: "Feche o bloco ou deixe vazio para cancelar"
+    more_items: " e mais {n}"
+    block_canceled: "Bloco cancelado."
+    local: "local {name}"
+    io: "Dispositivos"
+    types: { number: "um número", text: "um texto", bool: "true ou false", nil: "nil", list: "uma lista", function: "uma função" }
+    tabs:
+      - { id: hardware, name: "Hardware" }
+      - { id: pipeline, name: "Pipeline" }
+      - { id: code, name: "Código" }
+      - { id: bits, name: "Bits" }
+      - { id: alu, name: "ULA" }
+      - { id: cache, name: "Cache" }
+      - { id: pages, name: "Páginas" }
+      - { id: screen, name: "Tela" }
+      - { id: cores, name: "Núcleos" }
+    chart:
+      title: "Pipeline, ciclo a ciclo"
+      text: "Cada linha é uma instrução e cada coluna é um ciclo. F é busca, D é decodificação e E é execução. Letra minúscula espera. × foi descartada."
+      predictor: "Previsão de desvio"
+      predictor_text: "O processador aposta no caminho de cada if e de cada laço antes de saber a resposta. Se errar, descarta o que buscou."
+      mode: "Previsor"
+      bits: "Contador de 2 bits"
+      none: "Nenhum, sempre a próxima instrução"
+      score: "Acertou {right} de {total} {total|aposta|apostas}."
+      no_branches: "Nenhum desvio rodou ainda."
+      branch: "Desvio"
+      bet: "Contador"
+      right: "Acertos"
+      wrong: "Erros"
+      jumps: "desvia"
+      stays: "segue"
+    source:
+      title: "Do texto às instruções"
+      text_note: "O texto vira tokens, os tokens viram uma árvore e a árvore vira instruções. A árvore está abaixo."
+      text: "Texto"
+      tokens: "Tokens"
+      instructions: "Instruções"
+      kinds: { num: "número", id: "nome", key: "palavra da linguagem", str: "texto", op: "símbolo" }
+    bits:
+      title: "Bits de uma célula"
+      text: "Cada célula tem 64 bits. Clique em um endereço da memória para ver os bits dele. Em um número, clique em um bit para trocar."
+      address: "Endereço"
+      show: "Mostrar"
+      sign: "Sinal"
+      exponent: "Expoente"
+      fraction: "Fração"
+      value: "Valor"
+      bit: "Bit {n}, {part}, {value}"
+      plain_bit: "Bit {n}, {value}"
+      number: "número"
+      bool: "verdadeiro ou falso"
+      pointer: "ponteiro"
+      bytes: "bytes de um texto"
+      machine: "dado da máquina"
+      not_finite: "Este bit daria infinito ou um número inválido. O Auda não tem nenhum dos dois, então nada mudou."
+    adder:
+      title: "Soma com portas lógicas"
+      text: "Cada bit usa 5 portas. O vai um passa da direita para a esquerda. A ULA da simulação soma números de 64 bits. Aqui são 8 bits."
+      op: "Operação"
+      next: "Próximo bit"
+      all: "Todos os bits"
+      again: "Recomeçar"
+      use_alu: "Usar a última soma da ULA"
+      bit: "Bit"
+      carry_in: "Vai um"
+      not_b: "B invertido"
+      sum: "Soma"
+      progress: "{n} de 8 bits {n|somado|somados}."
+      result: "Resultado {value}."
+      overflow: "O resultado não cabe em 8 bits. Sobra {value}."
+      circuit: "Circuito do bit atual"
+      circuit_text: "Bit {n}. A é {a}, B é {b} e o vai um é {carry}. A soma é {sum} e o próximo vai um é {out}."
+      carry_out: "próximo vai um"
+    caches:
+      title: "Formato da cache"
+      text: "Mude a cache e rode a linha de novo. Com mais de 1 via, uma linha pode ficar em mais de um lugar."
+      lines: "Linhas"
+      cells: "Células por linha"
+      ways: "Vias"
+      compare: "A mesma linha em outras caches"
+      compare_text: "Os acessos à memória da última linha, repetidos em uma cache vazia de cada formato."
+      accesses: "{n} {n|acesso|acessos}."
+      empty: "Rode uma linha com a simulação de hardware para comparar."
+      wait: "A comparação aparece quando a linha terminar."
+      shape: "Cache"
+      shape_text: "{lines} linhas × {cells} células, vias {ways}"
+      cycles: "Ciclos"
+      mine: "atual"
+      best: "menos"
+    pages:
+      title: "Memória virtual"
+      text: "O programa usa páginas de {page} bytes. Cabem {frames} por vez na RAM. A TLB guarda as {tlb} últimas traduções. Uma página fora da RAM é uma falta de página e custa mais ciclos."
+      use: "Usar memória virtual na simulação"
+      page: "página {n}"
+      offset: "deslocamento {n}"
+      frame: "quadro {n}"
+      frame_head: "Quadro"
+      holds: "Página nele"
+      tlb: "TLB"
+      frames: "Quadros"
+      empty: "Nenhum endereço traduzido ainda."
+      score: "A TLB tem {hits} {hits|hit|hits} e {misses} {misses|miss|misses}. {faults} {faults|falta|faltas} de página."
+    screen:
+      title: "Tela e teclado"
+      text: "A tela é memória. Cada um dos 16 × 16 pixels é uma célula a partir de 0x3000, com uma cor de 0 a 7. Teste pixel(8, 8, 2) ou memset(0x3000, 4)."
+      keys: "Selecione a tela e aperte uma tecla ou use os botões. key() lê a tecla. onkey(f) e every(n, f) chamam f em uma interrupção."
+      label: "Tela de 16 por 16 pixels. Selecione para enviar teclas ao programa."
+      left: "Tecla esquerda"
+      right: "Tecla direita"
+      up: "Tecla para cima"
+      down: "Tecla para baixo"
+      space: "Tecla espaço"
+      key: "tecla"
+      period: "relógio"
+      timer: "interrupção do relógio"
+      onkey: "interrupção da tecla"
+      nobody: "nenhuma"
+      stopped: "desligado"
+      count: "{n} de {total} instruções"
+      now: "Processador"
+      inside: "em uma interrupção"
+      outside: "no programa"
+    cores:
+      title: "Dois núcleos"
+      text: "Dois programas rodam ao mesmo tempo na mesma memória. Cada núcleo tem sua cache. Quando um grava, o outro perde a cópia."
+      example: "Exemplo"
+      race: "Condição de corrida"
+      lock: "Com trava"
+      sharing: "Falso compartilhamento"
+      race_text: "Cada núcleo soma 1 dez vezes. O total devia ser 20. Dá menos, porque os dois leem n antes de um deles gravar."
+      lock_text: "swap grava um valor e devolve o antigo, sem ninguém no meio. Só entra quem recebe 0. O total é 20."
+      sharing_text: "Cada núcleo usa seu item. Os dois itens ficam na mesma linha da cache, então a linha vai e volta."
+      setup: "Antes"
+      core: "Núcleo {n}"
+      run: "Rodar os dois"
+      idle: "Parado"
+      done: "Terminou"
+      stalled: "Espera o outro núcleo"
+      modified: "alterada aqui"
+      shared: "nos dois"
+      alone: "só aqui"
+      failed: "O núcleo {n} parou com um erro."
+      no_save: "Termine ou pare os dois núcleos primeiro."
     ast:
       title: "Árvore sintática abstrata"
       empty: "Rode uma linha para ver a árvore dela."
@@ -800,8 +1126,8 @@ pt:
       call: "chama"
     hw:
       title: "Hardware"
-      text: "Modelo simplificado. Cada acesso à cache e cada conta da ULA levam 1 ciclo. Cada linha da RAM leva 4."
-      count: "{n} ciclos, {m} instruções"
+      text: "Modelo simplificado. Cada acesso à cache e cada conta da ULA levam 1 ciclo. Cada linha de 8 células da RAM leva 4."
+      count: "{n} {n|ciclo|ciclos}, {m} {m|instrução|instruções}"
       speed: "Velocidade"
       per_second: "por segundo"
       one_every: "1 a cada"
@@ -827,15 +1153,27 @@ pt:
       write: "Grava {value} em {addr}."
       fill: "Traz a linha {addr} da RAM para a cache, ciclo {n} de {total}."
       back: "Guarda na RAM a linha {addr}, que foi alterada, ciclo {n} de {total}."
-      rate: "{hits} hits, {misses} misses"
+      rate: "{hits} {hits|hit|hits}, {misses} {misses|miss|misses}"
       dirty: "alterada"
       alu_does: "A ULA calcula {text}."
+      test: "A ULA testa um valor. É {value}."
       jump: "Desvia para {addr}. O que foi buscado depois é descartado."
       out: "Envia {text} para a tela."
-      more: "Mais {n} ciclos de acesso à memória."
+      more: "Mais {n} {n|ciclo|ciclos} de acesso à memória."
       gc: "O coletor de lixo roda."
       end: "Fim do programa."
       control: "Roda {op} sem usar a memória."
+      instruction: "Instrução"
+      snoop: "O outro núcleo alterou a linha {addr}. Ela vai para a RAM antes, ciclo {n} de {total}."
+      invalidate: "O outro núcleo perde a cópia da linha {addr}."
+      walk: "A página {page} não está na TLB. Procura na tabela de páginas, ciclo {n} de {total}."
+      fault: "Falta de página. A página {page} vai para o quadro {frame}, ciclo {n} de {total}."
+      fault_old: "Falta de página. A página {page} toma o lugar da página {old} no quadro {frame}, ciclo {n} de {total}."
+      timer: "Interrupção do relógio. Guarda onde o programa está e vai para a função."
+      onkey: "Interrupção da tecla. Guarda onde o programa está e vai para a função."
+      predicted: "Vai para {addr}, como o previsor esperava. Nada é descartado."
+      missed: "O previsor errou. Vai para {addr} e descarta o que buscou."
+      stalled: "Espera o outro núcleo terminar o acesso à memória."
       regs:
         - { name: PC, text: "Contador de programa, a próxima instrução a buscar" }
         - { name: IR, text: "Registrador de instrução, a que está em decodificação" }
@@ -853,9 +1191,21 @@ pt:
       - { name: "t = \"au\" + \"da\"", text: "Texto" }
       - { name: "f(x) = x ^ 2 + 1", text: "Função" }
       - { name: "fat(n) = if n < 2 then 1 else n * fat(n - 1)", text: "Condição e recursão" }
+      - { name: "for i = 1 to 10 { print(i) }", text: "Laço que conta" }
+      - { name: "while x > 1 { x = x / 2 }", text: "Laço com condição. break sai e continue pula" }
+      - { name: "if x < 1 { print(0) } else { print(1) }", text: "Condição com blocos" }
+      - { name: "g(n) = { s = 0; for i = 1 to n { s = s + i }; return s }", text: "Função com bloco. As variáveis dela são locais" }
+      - { name: "c = [0]; h() = { c[0] = c[0] + 1 }", text: "Para mudar algo de fora, a função usa uma lista" }
       - { name: "print sqrt abs floor round ln exp sin cos min max str type pi", text: "Funções prontas e pi" }
       - { name: "ieee754(0.1, 32)", text: "Texto com os bits IEEE 754 de um número, em 32 ou 64 bits" }
       - { name: "memset(0x1000, 5)", text: "Grava um valor em qualquer endereço da memória" }
+      - { name: "memget(0x1000)", text: "Lê um endereço da memória" }
+      - { name: "swap(0x3F00, 1)", text: "Grava um valor e devolve o antigo" }
+      - { name: "pixel(8, 8, 2)", text: "Pinta um pixel da tela, com uma cor de 0 a 7" }
+      - { name: "key()", text: "Código da tecla apertada, ou 0" }
+      - { name: "wait(100)", text: "Espera 100 milissegundos" }
+      - { name: "every(100, f)", text: "Chama f a cada 100 instruções. every(0, nil) para" }
+      - { name: "onkey(f)", text: "Chama f quando uma tecla é apertada. onkey(nil) para" }
       - { name: "gc()", text: "Libera o que está sem uso na heap" }
       - { name: "step", text: "Liga e desliga o passo a passo" }
       - { name: "hardware", text: "Liga e desliga a simulação de hardware" }
@@ -873,11 +1223,12 @@ pt:
       unexpected: "Inesperado: {token}"
       unexpectedEnd: "A linha terminou cedo demais."
       tooNested: "Há partes demais uma dentro da outra."
+      tooLong: "Este programa é longo demais."
       reserved: "{name} é um nome reservado."
       repeatedParam: "Parâmetro repetido: {name}"
       badTarget: "Só um nome ou um item de lista pode receber um valor."
       needsCall: "{name} é uma função. Chame com parênteses."
-      argCount: "{name} recebe {need} argumentos e recebeu {got}."
+      argCount: "{name} recebe {need} {need|argumento|argumentos} e recebeu {got}."
       unknownName: "Nome desconhecido: {name}"
       wantNumber: "Esperava um número e recebeu {got}."
       wantBool: "Esperava true ou false e recebeu {got}."
@@ -890,13 +1241,22 @@ pt:
       badInstruction: "A instrução em {addr} foi sobrescrita pelo memset."
       corrupted: "A memória em {addr} está corrompida."
       badBits: "O tamanho deve ser 32 ou 64 e recebeu {got}."
+      noFit: "{got} não cabe em 32 bits."
       notNumber: "O resultado não é um número real."
       stackOverflow: "A stack está cheia."
       heapFull: "A heap está cheia."
+      heapSplit: "A heap tem {free} bytes livres, mas não {need} seguidos."
       staticFull: "A memória estática está cheia. Digite reset para limpar."
       stepLimit: "Parou depois de {n} instruções."
       timeLimit: "Parou depois de {n} segundos."
       outputLimit: "Parou depois de {n} linhas de saída."
+      notInLoop: "{word} só funciona dentro de um laço."
+      notInFunction: "return só funciona dentro de uma função."
+      defInBlock: "Uma função não pode ser criada dentro de um bloco."
+      notValue: "A célula em {addr} tem dados da máquina."
+      badPixel: "pixel recebe x e y de 0 a 15 e uma cor de 0 a 7."
+      badWait: "wait recebe de 0 a 10000 milissegundos."
+      badPeriod: "every recebe um número inteiro de instruções, 0 ou mais."
   not_found:
     title: "Página não encontrada"
     text: "Esta página não existe."

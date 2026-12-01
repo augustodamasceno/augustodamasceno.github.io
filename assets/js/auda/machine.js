@@ -8,21 +8,32 @@ import { AudaError, compile } from './compiler.js';
 
 export const LAYOUT = {
   static: { start: 0x1000, cells: 1024 },
+  io: { start: 0x3000, cells: 512 },
   heap: { start: 0x4000, cells: 2048 },
   stack: { start: 0x8000, cells: 4096 },
 };
 export const PROGRAM_START = 0x10000; // the line being run; functions are in the static memory
 const STACK_TOP = LAYOUT.stack.start + LAYOUT.stack.cells * 8;
+// The io area is memory that talks to the outside: one cell for each pixel, then the devices.
+export const SCREEN = { width: 16, height: 16, colors: 8 };
+const PIXELS = SCREEN.width * SCREEN.height;
+export const IO = { key: PIXELS, period: PIXELS + 1, timer: PIXELS + 2, onkey: PIXELS + 3 };
+export const ioAddr = (i) => LAYOUT.io.start + 8 * i;
 const STEP_LIMIT = 1000000;
 const TIME_LIMIT = 3000;
 const OUTPUT_LIMIT = 500;
+// Reasons to stop that may come in the middle of a good interrupt function, and the instructions that show a bad one.
+const LIMITS = new Set(['stop', 'stepLimit', 'timeLimit', 'outputLimit']);
+const STUCK = 10000;
 
 export class Ref { constructor(addr) { this.addr = addr; } }
 export class Fn { constructor(addr) { this.addr = addr; } }
 // A cell that holds machine data instead of a value: kind 'return', 'frame', 'header' or 'code'.
 export class Meta { constructor(kind, data) { this.kind = kind; this.data = data; } }
 
-const address = (n) => '0x' + n.toString(16).toUpperCase().padStart(4, '0');
+export const hex = (n) => '0x' + n.toString(16).toUpperCase().padStart(4, '0');
+// The memory area of an address: static, io, stack or heap.
+export const areaOf = (addr) => Object.keys(LAYOUT).find((k) => addr >= LAYOUT[k].start && addr < LAYOUT[k].start + LAYOUT[k].cells * 8);
 const numberBytes = (number, size) => {
   const view = new DataView(new ArrayBuffer(8));
   if (size === 32) view.setFloat32(0, number); else view.setFloat64(0, number);
@@ -44,6 +55,16 @@ export class Machine {
 
   reset() {
     this.static = [];            // cells
+    this.io = new Array(LAYOUT.io.cells).fill(0);
+    this.ticks = 0;              // instructions since the last interrupt of the timer
+    this.keyPending = false;
+    this.inInterrupt = false;
+    this.handler = 0;            // address of the function the interrupt called
+    this.inside = 0;             // instructions that function has run
+    this.pause = 0;              // milliseconds the program asked to wait
+    this.stackTop = STACK_TOP;
+    this.stackCells = LAYOUT.stack.cells;
+    this.others = [];            // cores that share this memory
     this.heap = new Array(LAYOUT.heap.cells).fill(undefined);
     this.stack = [];             // cells, the last one is the top
     this.labels = [];            // what each stack cell is, for the screen
@@ -79,7 +100,7 @@ export class Machine {
   }
 
   // ----- addresses -----
-  stackAddr(i) { return STACK_TOP - 8 * (i + 1); }
+  stackAddr(i) { return this.stackTop - 8 * (i + 1); }
   staticAddr(i) { return LAYOUT.static.start + 8 * i; }
   heapAddr(i) { return LAYOUT.heap.start + 8 * i; }
   heapIndex(addr) { return (addr - LAYOUT.heap.start) / 8; }
@@ -149,7 +170,7 @@ export class Machine {
   }
   header(ref) {
     const cell = this.cellAt(ref.addr);
-    if (!(cell instanceof Meta) || cell.kind !== 'header') this.fail('corrupted', { addr: address(ref.addr) });
+    if (!(cell instanceof Meta) || cell.kind !== 'header') this.fail('corrupted', { addr: hex(ref.addr) });
     return cell.data;
   }
   readText(ref) {
@@ -159,7 +180,7 @@ export class Machine {
       let cell = this.cellAt(ref.addr + 8 + i);
       // A number put here by memset is read as its eight bytes.
       if (typeof cell === 'number') cell = new Uint8Array(numberBytes(cell, 64).buffer);
-      if (!(cell instanceof Uint8Array)) this.fail('corrupted', { addr: address(ref.addr + 8 + i) });
+      if (!(cell instanceof Uint8Array)) this.fail('corrupted', { addr: hex(ref.addr + 8 + i) });
       bytes.set(cell.subarray(0, length - i), i);
     }
     return decoder.decode(bytes);
@@ -168,7 +189,7 @@ export class Machine {
   readList(ref) {
     const data = this.cellAt(ref.addr + 8, 'A');
     const from = data instanceof Ref && this.inHeap(data.addr) ? this.heapIndex(data.addr) : -1;
-    if (this.blocks.get(from)?.kind !== 'data') this.fail('corrupted', { addr: address(ref.addr + 8) });
+    if (this.blocks.get(from)?.kind !== 'data') this.fail('corrupted', { addr: hex(ref.addr + 8) });
     return { length: this.header(ref).length, from };
   }
   kindOf(v) {
@@ -195,7 +216,11 @@ export class Machine {
     if (index < 0) {
       this.collect();
       index = this.findRoom(content.length);
-      if (index < 0) this.fail('heapFull');
+      if (index < 0) {
+        const free = this.gaps.reduce((n, g) => n + g.cells, 0);
+        if (free < content.length) this.fail('heapFull');
+        this.fail('heapSplit', { free: free * 8, need: content.length * 8 });
+      }
     }
     this.blocks.set(index, { index, cells: content.length, kind });
     content.forEach((c, i) => {
@@ -236,6 +261,19 @@ export class Machine {
     if (this.trace) this.note('write', { addr: list.addr, value: this.heap[this.heapIndex(list.addr)] });
   }
 
+  noCell(addr) { this.fail('badAddress', { addr: Number.isInteger(addr) && addr >= 0 ? hex(addr) : String(addr) }); }
+  // The core that has the address in its stack.
+  coreAt(addr) { return [this, ...this.others].find((m) => addr < m.stackTop && addr >= m.stackTop - 8 * m.stackCells); }
+  // The cell at an address, without the program knowing. A free cell is undefined.
+  peek(addr) {
+    const area = areaOf(addr);
+    let cell;
+    if (area === 'stack') {
+      const core = this.coreAt(addr);
+      cell = core.stack[(core.stackTop - addr) / 8 - 1];
+    } else cell = this[area][(addr - LAYOUT[area].start) / 8];
+    return cell === undefined ? this.loose.get(addr) : cell;
+  }
   // A normal write covers what memset left in the cell.
   forget(addr) {
     if (this.poked.size) this.poked.delete(addr);
@@ -243,11 +281,14 @@ export class Machine {
   }
   // Writes any value in any cell. Cells the machine depends on keep a copy of what they had, for the saved state.
   memset(addr, value) {
-    this.number(addr);
-    const area = Object.keys(LAYOUT).find((k) => addr >= LAYOUT[k].start && addr < LAYOUT[k].start + LAYOUT[k].cells * 8);
+    const area = areaOf(this.number(addr));
     const line = (addr - PROGRAM_START) / 8;
     const inLine = this.main !== null && line >= 0 && line < this.main.ins.length;
-    if (addr % 8 !== 0 || (!area && !inLine)) this.fail('badAddress', { addr: Number.isInteger(addr) && addr >= 0 ? address(addr) : String(addr) });
+    if (addr % 8 !== 0 || (!area && !inLine)) this.noCell(addr);
+    if (area === 'io') {
+      this.writeIo((addr - LAYOUT.io.start) / 8, value);
+      return;
+    }
     const keep = (old) => { if (!this.poked.has(addr)) this.poked.set(addr, old); };
     const patch = (code, ip) => { code.ins[ip] = { op: 'BAD', pos: code.ins[ip].pos, node: code.ins[ip].node, arg: value, addr }; };
     if (inLine) {
@@ -271,16 +312,98 @@ export class Machine {
         this.heap[i] = value;
       }
     } else {
-      const i = (STACK_TOP - addr) / 8 - 1;
-      if (i >= this.stack.length) this.loose.set(addr, value);
+      const core = this.coreAt(addr);
+      const i = (core.stackTop - addr) / 8 - 1;
+      if (i >= core.stack.length) this.loose.set(addr, value);
       else {
-        if (this.stack[i] instanceof Meta) keep(this.stack[i]);
-        this.stack[i] = value;
+        if (core.stack[i] instanceof Meta) keep(core.stack[i]);
+        core.stack[i] = value;
       }
     }
     this.changed.add(addr);
     if (this.trace) this.note('write', { addr, value });
   }
+  // The devices hold numbers, and the two interrupt cells hold a function.
+  writeIo(i, value) {
+    const vector = i === IO.timer || i === IO.onkey;
+    if (vector && value instanceof Fn) {
+      const code = this.codes.get(value.addr);
+      if (code.params.length) this.fail('argCount', { name: code.name, need: code.params.length, got: 0 });
+    } else this.number(value);
+    this.io[i] = value;
+    // A key that waits for a function that is gone does not wait for the next one.
+    if (i === IO.onkey && !(value instanceof Fn)) this.keyPending = false;
+    this.changed.add(ioAddr(i));
+    if (this.trace) this.note('write', { addr: ioAddr(i), value });
+  }
+  readIo(i) {
+    if (this.trace) this.note('read', { addr: ioAddr(i), value: this.io[i], reg: 'R' });
+    return this.io[i];
+  }
+  // Reads the value of a cell. Cells with machine data are not values.
+  memget(addr) {
+    const area = areaOf(this.number(addr));
+    if (addr % 8 !== 0 || !area) this.noCell(addr);
+    if (area === 'io') return this.readIo((addr - LAYOUT.io.start) / 8);
+    const cell = this.peek(addr) ?? null;
+    if (this.trace) this.note('read', { addr, value: cell, reg: 'R' });
+    // A pointer left by memset may have lost its block, and the elements of a list are not a value.
+    const lost = cell instanceof Ref && this.inHeap(cell.addr) && !['text', 'list'].includes(this.blocks.get(this.heapIndex(cell.addr))?.kind);
+    if (cell instanceof Meta || cell instanceof Uint8Array || lost) this.fail('notValue', { addr: hex(addr) });
+    return cell;
+  }
+
+  // ----- interrupts -----
+  // Which one is waiting: 'timer', 'onkey' or null. One does not stop another.
+  get due() {
+    if (this.inInterrupt) return null;
+    if (this.keyPending && this.io[IO.onkey] instanceof Fn) return 'onkey';
+    if (this.io[IO.timer] instanceof Fn && this.io[IO.period] >= 1 && this.ticks >= this.io[IO.period]) return 'timer';
+    return null;
+  }
+  // Saves where the program is and goes to the function. It is a call the program did not make.
+  interrupt(kind) {
+    const fn = this.io[IO[kind]];
+    if (kind === 'onkey') this.keyPending = false;
+    const code = this.codes.get(fn.addr);
+    this.handler = fn.addr;
+    this.inside = 0;
+    if (this.poked.has(fn.addr)) {
+      this.inInterrupt = true;
+      this.fail('corrupted', { addr: hex(fn.addr) });
+    }
+    this.push(fn, { frame: code.name });
+    const base = this.stack.length;
+    this.push(new Meta('return', { code: this.code, ip: this.ip, interrupt: true }), 'return');
+    this.push(new Meta('frame', { fp: this.fp }), 'frame');
+    this.fp = base;
+    this.code = code;
+    this.ip = 0;
+    this.inInterrupt = true;
+  }
+  pressKey(code) {
+    this.io[IO.key] = code;
+    if (code && this.io[IO.onkey] instanceof Fn) this.keyPending = true;
+  }
+
+  // ----- cores -----
+  // Another core on the same memory. Each one has half of the stack area.
+  fork() {
+    const core = new Core();
+    core.host = this;
+    this.stackCells = LAYOUT.stack.cells / 2;
+    core.stackCells = this.stackCells;
+    core.stackTop = STACK_TOP - this.stackCells * 8;
+    core.others = [this];
+    this.others = [core];
+    return core;
+  }
+  // The other core goes away and the stack is whole again.
+  join() {
+    this.others = [];
+    this.stackCells = LAYOUT.stack.cells;
+  }
+
   blockAt(i) {
     for (const b of this.blocks.values()) if (i >= b.index && i < b.index + b.cells) return b;
     return null;
@@ -289,7 +412,7 @@ export class Machine {
   // Heap blocks that can be reached from the globals and from the stack.
   reachable() {
     const seen = new Set();
-    const todo = [...this.globals.values()].map((i) => this.static[i]).concat(this.stack);
+    const todo = [...this.globals.values()].map((i) => this.static[i]).concat(this.stack, ...this.others.map((m) => m.stack));
     while (todo.length) {
       const v = todo.pop();
       if (!(v instanceof Ref) || !this.inHeap(v.addr)) continue;
@@ -328,7 +451,7 @@ export class Machine {
 
   // ----- stack -----
   push(value, label) {
-    if (this.stack.length >= LAYOUT.stack.cells) this.fail('stackOverflow');
+    if (this.stack.length >= this.stackCells) this.fail('stackOverflow');
     this.stack.push(value);
     this.labels.push(label);
     if (this.poked.size || this.loose.size) this.forget(this.stackAddr(this.stack.length - 1));
@@ -410,13 +533,26 @@ export class Machine {
     this.fp = 0;
     this.steps = 0;
     this.peak = 0;
+    this.ticks = 0;
+    this.keyPending = false;
+    this.inInterrupt = false;
+    this.pause = 0;
   }
   // Empties the stack after an error or a stop. Globals and heap stay as they are.
-  halt() {
+  // An interrupt function that fails would stop the next lines too, so its interrupt is turned off. Returns its name then.
+  halt(reason = 'stop') {
+    const failed = this.inInterrupt && (!LIMITS.has(reason) || this.inside > STUCK);
+    const off = failed ? ['timer', 'onkey'].filter((k) => this.io[IO[k]] instanceof Fn && this.io[IO[k]].addr === this.handler) : [];
+    for (const k of off) this.io[IO[k]] = 0;
+    if (off.includes('timer')) this.io[IO.period] = 0;
     this.stack.length = 0;
     this.labels.length = 0;
     this.code = null;
     this.main = null;
+    this.inInterrupt = false;
+    this.keyPending = false;
+    this.pause = 0;
+    return off.length ? this.codes.get(this.handler).name : null;
   }
   get running() { return this.code !== null; }
   get next() { return this.code && this.code.ins[this.ip]; }
@@ -428,6 +564,14 @@ export class Machine {
       if (i % 2048 === 0 && performance.now() > end) this.fail('timeLimit', { n: TIME_LIMIT / 1000 });
     }
   }
+  // Runs for some milliseconds, or until the program asks to wait.
+  runFor(ms) {
+    const end = performance.now() + ms;
+    for (let i = 1; this.running && !this.pause; i++) {
+      this.step();
+      if (i % 512 === 0 && performance.now() > end) return;
+    }
+  }
   show(text) {
     if (this.output.length >= OUTPUT_LIMIT) this.fail('outputLimit', { n: OUTPUT_LIMIT });
     this.output.push(text);
@@ -435,9 +579,15 @@ export class Machine {
   }
 
   step() {
+    if (++this.steps > STEP_LIMIT) this.fail('stepLimit', { n: STEP_LIMIT });
+    const { due } = this;
+    if (due) {
+      this.interrupt(due);
+      return;
+    }
     const ins = this.code.ins[this.ip++];
     this.ins = ins;
-    if (++this.steps > STEP_LIMIT) this.fail('stepLimit', { n: STEP_LIMIT });
+    if (this.inInterrupt) this.inside++; else this.ticks++;
     const binary = (fn) => {
       const b = this.number(this.top());
       const a = this.number(this.top(1));
@@ -453,6 +603,15 @@ export class Machine {
         if (!this.globals.has(ins.arg)) this.fail('unknownName', { name: ins.arg });
         this.push(this.cellAt(this.staticAddr(this.globals.get(ins.arg))), 'temp');
         break;
+      case 'SETLOCAL':
+        this.stack[this.fp + ins.n] = this.top();
+        this.changed.add(this.stackAddr(this.fp + ins.n));
+        if (this.trace) this.note('write', { addr: this.stackAddr(this.fp + ins.n), value: this.top() });
+        this.pop();
+        break;
+      case 'ENTER': this.code.locals.forEach((n) => this.push(null, { local: n })); break;
+      case 'DUP': this.push(this.readStack(this.stack.length - 1, 'R'), 'temp'); break;
+      case 'POP': this.pop(); break;
       case 'STORE':
         this.store(ins.arg, this.top());
         this.pop();
@@ -522,7 +681,7 @@ export class Machine {
         const callee = this.top(ins.arg);
         if (!(callee instanceof Fn)) this.fail('wantFunction', { got: this.kindOf(callee) });
         const code = this.codes.get(callee.addr);
-        if (this.poked.has(callee.addr)) this.fail('corrupted', { addr: address(callee.addr) });
+        if (this.poked.has(callee.addr)) this.fail('corrupted', { addr: hex(callee.addr) });
         if (code.params.length !== ins.arg) this.fail('argCount', { name: code.name, need: code.params.length, got: ins.arg });
         // Frame, from bottom to top: function, arguments, return point, previous frame.
         const base = this.stack.length - ins.arg;
@@ -541,12 +700,16 @@ export class Machine {
         const n = this.code.params.length;
         const ret = this.readStack(base + n, 'PC');
         const frame = this.readStack(base + n + 1, 'FP');
-        if (!(ret instanceof Meta)) this.fail('corrupted', { addr: address(this.stackAddr(base + n)) });
-        if (!(frame instanceof Meta)) this.fail('corrupted', { addr: address(this.stackAddr(base + n + 1)) });
+        if (!(ret instanceof Meta)) this.fail('corrupted', { addr: hex(this.stackAddr(base + n)) });
+        if (!(frame instanceof Meta)) this.fail('corrupted', { addr: hex(this.stackAddr(base + n + 1)) });
         const back = ret.data;
         this.fp = frame.data.fp;
         this.drop(this.stack.length - base + 1);
-        this.push(value, 'temp');
+        // An interrupt gives nothing back: the program goes on as if nothing happened.
+        if (back.interrupt) {
+          this.inInterrupt = false;
+          this.ticks = 0;
+        } else this.push(value, 'temp');
         this.code = back.code;
         this.ip = back.ip;
         break;
@@ -561,7 +724,7 @@ export class Machine {
         if (this.top() !== null) this.show(this.format(this.top()));
         this.pop();
         break;
-      case 'BAD': this.fail('badInstruction', { addr: address(ins.addr) }); break;
+      case 'BAD': this.fail('badInstruction', { addr: hex(ins.addr) }); break;
       case 'END': this.code = null; this.main = null; break;
     }
   }
@@ -585,15 +748,58 @@ export class Machine {
       case 'ieee754': {
         const number = this.number(this.top(1));
         if (this.number(a) !== 32 && a !== 64) this.fail('badBits', { got: String(a) });
+        if (a === 32 && !Number.isFinite(Math.fround(number))) this.fail('noFit', { got: String(number) });
         return this.makeText(this.alu(name, number, a, ieee754(number, a)));
       }
+      case 'memget': return this.memget(a);
+      case 'swap': {
+        // Reads and writes in one instruction, so another core cannot come in between.
+        const old = this.memget(this.top(1));
+        this.memset(this.top(1), a);
+        return old;
+      }
+      case 'pixel': {
+        const [x, y, color] = [this.number(this.top(2)), this.number(this.top(1)), this.number(a)];
+        const inside = (n, size) => Number.isInteger(n) && n >= 0 && n < size;
+        if (!inside(x, SCREEN.width) || !inside(y, SCREEN.height) || !inside(color, SCREEN.colors)) this.fail('badPixel');
+        this.writeIo(y * SCREEN.width + x, color);
+        return null;
+      }
+      case 'key': return this.readIo(IO.key);
+      case 'wait':
+        if (this.number(a) < 0 || a > 10000) this.fail('badWait');
+        this.pause = a;
+        return null;
+      case 'every':
+        if (!Number.isInteger(this.number(this.top(1))) || this.top(1) < 0) this.fail('badPeriod');
+        if (this.top(1) > 0 && !(a instanceof Fn)) this.fail('wantFunction', { got: this.kindOf(a) });
+        this.writeIo(IO.timer, this.top(1) > 0 ? a : 0);
+        this.writeIo(IO.period, this.top(1));
+        this.ticks = 0;
+        return null;
+      case 'onkey':
+        if (a !== null && !(a instanceof Fn)) this.fail('wantFunction', { got: this.kindOf(a) });
+        this.writeIo(IO.onkey, a === null ? 0 : a);
+        return null;
       case 'memset': this.memset(this.top(1), a); return null;
       case 'gc': return this.collect();
       case 'min': return this.alu(name, this.top(1), a, Math.min(this.number(this.top(1)), this.number(a)));
       case 'max': return this.alu(name, this.top(1), a, Math.max(this.number(this.top(1)), this.number(a)));
-      case 'round': return this.alu(name, a, undefined, Math.sign(this.number(a)) * Math.floor(Math.abs(a) + 0.5));
+      case 'round': return this.alu(name, a, undefined, Math.sign(this.number(a)) * Math.round(Math.abs(a)));
       case 'ln': return this.alu(name, a, undefined, this.finite(Math.log(this.number(a))));
       default: return this.alu(name, a, undefined, this.finite(Math[name](this.number(a))));
     }
   }
+}
+
+// The second core: its own stack and position, and the memory of the first. Interrupts go to the first.
+const SHARED = ['static', 'io', 'heap', 'globals', 'items', 'literals', 'codes', 'blocks', 'gaps', 'poked', 'loose', 'output', 'changed', 'collected'];
+class Core extends Machine {
+  get due() { return null; }
+}
+for (const k of SHARED) {
+  Object.defineProperty(Core.prototype, k, {
+    get() { return this.host?.[k]; },
+    set(v) { if (this.host) this.host[k] = v; },
+  });
 }

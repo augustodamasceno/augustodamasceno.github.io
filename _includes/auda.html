@@ -15,6 +15,18 @@ SPDX-License-Identifier: BSD-2-Clause
         <div class="auda__tools">
           <label class="check"><input type="checkbox" id="auda-step"> {{ u.step }}</label>
           <label class="check"><input type="checkbox" id="auda-hardware"> {{ u.hardware }}</label>
+          <label class="hw__speed">{{ u.hw.speed }}
+            <select id="auda-speed">
+              {%- assign pauses = "10,5,2" | split: "," -%}
+              {%- for n in pauses %}
+              <option value="{{ 1.0 | divided_by: n }}">{{ u.hw.one_every }} {{ n }} s</option>
+              {%- endfor %}
+              {%- assign speeds = "1,2,5,20" | split: "," -%}
+              {%- for n in speeds %}
+              <option value="{{ n }}"{% if n == "2" %} selected{% endif %}>{{ n }} {{ u.hw.per_second }}</option>
+              {%- endfor %}
+            </select>
+          </label>
         </div>
       </header>
       <div class="terminal__log auda__log" role="log" tabindex="0" aria-label="{{ u.output }}"></div>
@@ -50,22 +62,18 @@ SPDX-License-Identifier: BSD-2-Clause
     </section>
     {%- assign w = u.hw %}
     <div class="auda__lab">
-    <section class="hw" tabindex="0" aria-labelledby="hw-title">
+    <div class="lab__head">
+    <div class="lab__tabs" role="tablist" aria-label="{{ u.lab }}">
+      {%- for tab in u.tabs %}
+      <button class="lab__tab" type="button" role="tab" id="auda-tab-{{ tab.id }}" data-tab="{{ tab.id }}" aria-controls="auda-panel-{{ tab.id }}" aria-selected="{% if forloop.first %}true{% else %}false{% endif %}"{% unless forloop.first %} tabindex="-1"{% endunless %}>{{ tab.name }}</button>
+      {%- endfor %}
+    </div>
+    <button class="auda__tool lab__back" type="button" data-auda="back" disabled>{{ u.back_cycle }}</button>
+    </div>
+    <section class="hw" id="auda-panel-hardware" role="tabpanel" tabindex="0" aria-labelledby="auda-tab-hardware">
       <header class="hw__head">
         <h3 id="hw-title">{{ w.title }}</h3>
         <span class="hw__count"></span>
-        <label class="hw__speed">{{ w.speed }}
-          <select id="auda-speed">
-            {%- assign pauses = "10,5,2" | split: "," -%}
-            {%- for n in pauses %}
-            <option value="{{ 1.0 | divided_by: n }}">{{ w.one_every }} {{ n }} s</option>
-            {%- endfor %}
-            {%- assign speeds = "1,2,5,20" | split: "," -%}
-            {%- for n in speeds %}
-            <option value="{{ n }}"{% if n == "2" %} selected{% endif %}>{{ n }} {{ w.per_second }}</option>
-            {%- endfor %}
-          </select>
-        </label>
       </header>
       <div class="hw__board">
         <p class="hw__now"></p>
@@ -109,6 +117,9 @@ SPDX-License-Identifier: BSD-2-Clause
       </div>
       <p class="hw__text">{{ w.text }}</p>
     </section>
+    {%- for tab in u.tabs offset: 1 %}
+    <section class="lab" id="auda-panel-{{ tab.id }}" role="tabpanel" tabindex="0" aria-labelledby="auda-tab-{{ tab.id }}" hidden></section>
+    {%- endfor %}
     <details class="ast" open>
       <summary><h3>{{ u.ast.title }}</h3> <span class="ast__name"></span></summary>
       <p class="ast__empty"></p>

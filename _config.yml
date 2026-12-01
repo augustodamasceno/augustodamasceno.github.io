@@ -20,6 +20,8 @@ markdown: kramdown
 exclude:
   - archive
   - README.md
+  - assets/js/auda/README.md
+  - assets/js/auda/README.pt.md
   - AGENTS.md
   - CLAUDE.md
   - Gemfile

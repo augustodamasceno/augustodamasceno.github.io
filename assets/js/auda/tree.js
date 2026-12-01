@@ -19,9 +19,12 @@ export const createTree = (root, s) => {
 
   const children = (e) => {
     switch (e.kind) {
-      case 'program': return e.body;
+      case 'program': case 'block': return e.body;
       case 'def': return [e.body];
-      case 'assign': case 'show': case 'unary': return [e.value];
+      case 'while': return [e.test, e.body];
+      case 'for': return [e.from, e.to, e.body];
+      case 'ifs': return e.no ? [e.test, e.yes, e.no] : [e.test, e.yes];
+      case 'return': case 'assign': case 'show': case 'unary': return [e.value];
       case 'setIndex': return [e.list, e.index, e.value];
       case 'list': return e.items;
       case 'index': return [e.list, e.index];
@@ -45,6 +48,10 @@ export const createTree = (root, s) => {
       case 'list': text = '[ ]'; break;
       case 'index': text = '[i]'; break;
       case 'if': text = 'if then else'; break;
+      case 'ifs': text = e.no ? 'if else' : 'if'; break;
+      case 'for': text = `for ${e.name} =`; break;
+      case 'block': text = '{ }'; break;
+      case 'while': case 'return': case 'break': case 'continue': text = e.kind; break;
       case 'call': text = s.call; break;
       default: text = SYMBOLS[e.op];
     }

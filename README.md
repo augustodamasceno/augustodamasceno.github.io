@@ -11,6 +11,12 @@ jekyll serve --livereload
 # http://127.0.0.1:4000/
 ```
 
+## Auda
+
+Auda is the language of the site, with a simulated computer to see how each line runs. The
+[documentation](assets/js/auda/README.md) explains the language, the machine and the code, with exercises.
+It is also in [Portuguese](assets/js/auda/README.pt.md).
+
 ## Licenses
 
 - CSS and JS files in `assets/` are under the [BSD-2-Clause](assets/LICENSE).

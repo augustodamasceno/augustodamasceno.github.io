@@ -163,7 +163,18 @@ html:not(.js) .terminal, html:not(.js) .about__auda { display: none; }
   font-size: .9rem;
   line-height: 1.6;
 }
-.auda__screen { display: grid; grid-template: minmax(0, 1fr) minmax(0, 1fr) / minmax(0, 1fr); height: 100%; }
+/* The log keeps some lines while the buttons of step by step take their place. On a very short screen the whole page scrolls. */
+.auda__screen { display: grid; grid-template: minmax(min-content, 1fr) minmax(25dvh, 1fr) / minmax(0, 1fr); height: 100%; }
+.auda__log { flex-basis: 0px; min-height: min(7rem, 22dvh); }
+@media (max-width: 899.98px) {
+  .auda { overflow: clip auto; }
+  /* A phone on its side: the buttons and the instruction share one line. */
+  @media (max-height: 480px) {
+    .auda .auda__stepper:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); padding-block: var(--space-1); }
+    .auda .auda__source { display: none; }
+    .auda .auda__stepper p { margin: 0; }
+  }
+}
 .auda__console { display: flex; flex-direction: column; min-width: 0; min-height: 0; cursor: text; }
 .auda__bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); padding: var(--space-2) var(--space-5); border-bottom: 1px solid var(--color-border); cursor: default; }
 .auda__title { margin: 0 auto 0 0; color: var(--color-purple); font: 600 1rem var(--font-mono); }
@@ -171,14 +182,16 @@ html:not(.js) .terminal, html:not(.js) .about__auda { display: none; }
 .auda__tool { min-height: 28px; padding: 0 var(--space-2); border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: none; color: var(--color-pink); font: inherit; font-size: .8rem; cursor: pointer; }
 .auda__tool:hover { background: var(--color-surface-2); }
 .auda__side, .mem, .hw, .auda__console { position: relative; }
+.auda [hidden] { display: none; }
 .auda__side { min-width: 0; min-height: 0; overflow: auto; border-top: 1px solid var(--color-border-strong); background: var(--color-surface); scrollbar-width: thin; scrollbar-color: var(--color-border-strong) transparent; }
 .auda .auda__close { position: static; display: grid; flex: none; }
 .auda__log pre, .auda__source { margin: 0 0 var(--space-1); padding: 0; border: 0; background: none; font: inherit; overflow-x: auto; }
 .auda__log p { white-space: pre-wrap; }
-.auda__mark { color: var(--color-text-muted); }
+.auda__mark, .auda__note { color: var(--color-text-muted); }
 .auda .auda__help > div { grid-template-columns: 1fr; gap: 0; margin-bottom: var(--space-2); }
 .auda__stepper { padding: var(--space-3) var(--space-5); border-top: 1px solid var(--color-border); background: var(--color-surface); }
 .auda__stepper p { margin: 0 0 var(--space-3); }
+.auda__form:focus-within { border-color: var(--color-purple); box-shadow: inset 0 1px 0 var(--color-purple); }
 .auda__memory { min-width: 0; padding: var(--space-4) var(--space-5); }
 .mem + .mem { margin-top: var(--space-5); }
 .mem__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 var(--space-3); }
@@ -193,6 +206,7 @@ html:not(.js) .terminal, html:not(.js) .about__auda { display: none; }
 .mem__table td:first-child { width: 6rem; color: var(--color-text-muted); white-space: nowrap; }
 .mem__table td:nth-child(2) { width: 36%; color: var(--color-text-muted); }
 .mem__table .mem__inner td:nth-child(2) { padding-left: var(--space-5); }
+.mem__table .mem__core td { color: var(--color-pink); }
 .mem__table .mem__frame td { border-bottom: 2px solid var(--color-purple); }
 .mem__table .mem__lost td { color: var(--color-text-muted); text-decoration: line-through; }
 .mem__table .mem__changed td { background: rgb(176 105 255 / .14); }
@@ -203,7 +217,7 @@ html:not(.js) .terminal, html:not(.js) .about__auda { display: none; }
 .auda--hardware .mem__legend { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); }
 .mem__toggle { min-height: 24px; padding: 0; border: 0; background: none; color: var(--color-pink); font: inherit; text-align: left; text-decoration: underline; cursor: pointer; }
 .hw { container-type: inline-size; min-width: 0; padding: var(--space-4) var(--space-5); border-top: 1px solid var(--color-border-strong); }
-.hw:focus-visible, .mem:focus-visible { outline-offset: -3px; }
+.hw:focus-visible, .mem:focus-visible, .lab:focus-visible { outline-offset: -3px; }
 .hw__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-4); }
 .hw__head h3 { margin: 0; font: 600 1rem var(--font-mono); color: var(--color-pink); }
 .hw__count, .hw__text, .hw__speed { color: var(--color-text-muted); font-size: .8rem; }
@@ -255,7 +269,7 @@ html:not(.js) .terminal, html:not(.js) .about__auda { display: none; }
 .hw__alu { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--space-2); padding: var(--space-2) 12% var(--space-1); clip-path: polygon(0 0, 42% 0, 50% 14%, 58% 0, 100% 0, 88% 100%, 12% 100%); background: var(--color-surface-2); text-align: center; }
 .hw__alu > * { overflow: hidden; min-height: 1.5em; text-overflow: ellipsis; white-space: nowrap; }
 .hw__alu strong, .hw__alu [data-alu="r"] { grid-column: 1 / -1; }
-.hw__block--on .hw__alu { background: #3b2563; }
+.hw__block--on .hw__alu { background: color-mix(in srgb, var(--color-purple) 30%, var(--color-bg)); }
 .hw__block--on [data-alu="r"] { color: var(--color-green); }
 .hw__bus { position: relative; overflow: hidden; }
 .hw__bus::before { content: ""; position: absolute; background: var(--color-border-strong); }
@@ -305,6 +319,99 @@ html:not(.js) .terminal, html:not(.js) .about__auda { display: none; }
 .ast__node--decode { --stage: var(--color-warning); }
 .ast__node--execute { --stage: var(--color-purple); }
 .ast__node--on rect { fill: color-mix(in srgb, var(--stage) 30%, var(--color-bg)); stroke: var(--stage); stroke-width: 2; }
+/* ----- tabs and panels of the right column ----- */
+.lab__head { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-1) var(--space-3); padding: var(--space-2) var(--space-5) 0; border-block: 1px solid var(--color-border-strong); border-top: 0; background: var(--color-surface); }
+.lab__tabs { display: flex; flex: 1; flex-wrap: wrap; gap: 0 2px; min-width: 0; }
+.lab__tab { min-height: 32px; padding: 0 var(--space-2); border: 0; border-bottom: 2px solid transparent; background: none; color: var(--color-text-muted); font: inherit; font-size: .8rem; cursor: pointer; }
+.lab__tab:hover { color: var(--color-text); }
+.lab__tab[aria-selected="true"] { border-bottom-color: var(--color-purple); color: var(--color-text); }
+.lab__back { margin-bottom: 4px; }
+.auda__tool:disabled { border-color: var(--color-border); color: var(--color-text-muted); cursor: not-allowed; }
+.lab { container: lab / inline-size; position: relative; min-width: 0; padding: var(--space-4) var(--space-5); }
+.lab h3 { margin: 0 0 var(--space-1); font: 600 1rem var(--font-mono); color: var(--color-pink); }
+.lab * + h3 { margin-top: var(--space-5); }
+.lab h4 { margin: var(--space-4) 0 var(--space-1); font: 600 .85rem var(--font-mono); letter-spacing: 0; text-transform: none; }
+.lab__note { margin: 0 0 var(--space-3); color: var(--color-text-muted); font-size: .8rem; }
+.lab__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin: 0 0 var(--space-3); }
+.lab__field { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: .8rem; }
+.lab__input, .lab select { min-height: 28px; padding: 0 var(--space-2); border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: var(--color-bg); color: var(--color-text); font: inherit; font-size: .85rem; }
+.lab textarea.lab__input { display: block; width: 100%; padding: var(--space-1) var(--space-2); resize: vertical; }
+.lab__field:has(textarea) { display: block; }
+.lab select:disabled { color: var(--color-text-muted); }
+.lab__scroll { overflow-x: auto; margin-bottom: var(--space-3); scrollbar-width: thin; scrollbar-color: var(--color-border-strong) transparent; }
+.lab__table { width: 100%; border-collapse: collapse; font-size: .8rem; }
+.lab__table th, .lab__table td { padding: 2px var(--space-2); border-bottom: 1px solid var(--color-border); text-align: left; overflow-wrap: anywhere; }
+.lab__table th { color: var(--color-text-muted); font-weight: 400; }
+.lab__mine td { background: rgb(176 105 255 / .14); }
+.lab__best { color: var(--color-green); font-weight: 400; }
+.mem__table td:first-child { padding-block: 0; }
+.mem__addr { min-height: 24px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.mem__addr:hover { color: var(--color-pink); text-decoration: underline; }
+.lab th { font-family: var(--font-mono); letter-spacing: 0; text-transform: none; }
+.chart { border-collapse: separate; border-spacing: 1px; font-size: .75rem; }
+.chart th { padding: 0 4px; color: var(--color-text-muted); font-weight: 400; text-align: center; }
+.chart tbody th { position: sticky; left: 0; max-width: 148px; overflow: hidden; background: var(--color-surface); color: var(--color-text); text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.chart td { min-width: 24px; height: 20px; padding: 0; text-align: center; }
+.chart thead .chart__now { color: var(--color-pink); }
+.chart__fetch { --stage: var(--color-pink); }
+.chart__decode { --stage: var(--color-warning); }
+.chart__execute { --stage: var(--color-purple); }
+.chart__fetch, .chart__decode, .chart__execute { background: color-mix(in srgb, var(--stage) 38%, transparent); }
+.chart__wait { background: color-mix(in srgb, var(--stage) 12%, transparent); color: var(--color-text-muted); }
+.chart__flushed { color: var(--color-warning); }
+.code__text { margin: 0; padding: var(--space-2); overflow-x: auto; font-size: .85rem; }
+.code__tokens { display: flex; flex-wrap: wrap; gap: 4px; }
+.token { padding: 0 6px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); font-size: .8rem; overflow-wrap: anywhere; }
+.token--num { color: var(--color-green); }
+.token--str { color: var(--color-warning); }
+.token--key { color: var(--color-purple); }
+.token--id { color: var(--color-pink); }
+.token--on { border-color: var(--color-purple); background: rgb(176 105 255 / .3); }
+.code__list { position: relative; max-height: 16em; margin: 0; padding: 0; overflow-y: auto; list-style: none; font-size: .8rem; }
+.code__list li { padding: 0 var(--space-2); border-left: 2px solid transparent; }
+.bits { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 2px; max-width: 34rem; margin: var(--space-2) 0; }
+@container lab (max-width: 420px) { .bits { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+.bit { min-height: 28px; padding: 0; border: 1px solid var(--color-border-strong); border-bottom: 3px solid var(--part); border-radius: 3px; background: var(--color-bg); color: var(--color-text); font: inherit; font-size: .85rem; cursor: pointer; }
+.bit[aria-pressed="true"] { background: color-mix(in srgb, var(--part) 35%, var(--color-bg)); }
+.bit:disabled { cursor: default; }
+.bit--sign, .bits__sign { --part: var(--color-warning); }
+.bit--exponent, .bits__exponent { --part: var(--color-pink); }
+.bit--fraction, .bits__fraction { --part: var(--color-purple); }
+.bits--plain .bit { --part: var(--color-border-strong); }
+.bits__what { margin: 0 0 var(--space-2); overflow-wrap: anywhere; }
+.bits__parts, .screen__devices { margin: var(--space-3) 0 0; font-size: .85rem; }
+.bits__parts > div, .screen__devices > div { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); padding: 2px 0 2px var(--space-2); border-left: 3px solid var(--part, var(--color-border-strong)); }
+.bits__parts dt, .screen__devices dt { min-width: 7em; color: var(--color-text-muted); font-weight: 400; }
+.bits__parts dd, .screen__devices dd { margin: 0; overflow-wrap: anywhere; }
+.adder { border-collapse: collapse; }
+.adder th, .adder td { padding: 2px 10px; border: 1px solid var(--color-border); text-align: center; }
+.adder th { color: var(--color-text-muted); font-weight: 400; }
+.adder__now { background: rgb(176 105 255 / .25); }
+.adder__carry td { color: var(--color-warning); }
+.adder__sum td { color: var(--color-green); }
+.gates svg { display: block; width: 100%; max-width: 30rem; }
+.wire { fill: none; stroke: var(--color-border-strong); stroke-width: 2; }
+.wire--on { stroke: var(--color-green); }
+.gate rect { fill: var(--color-bg); stroke: var(--color-border-strong); }
+.gate--on rect { fill: color-mix(in srgb, var(--color-purple) 30%, var(--color-bg)); stroke: var(--color-purple); }
+.gate text, .gates__label { fill: var(--color-text); font: 12px var(--font-mono); }
+.gates__label--on { fill: var(--color-green); }
+.pages { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: var(--space-4); align-items: start; }
+.pages__split { margin: var(--space-3) 0; font-size: .85rem; }
+.pages__page { color: var(--color-pink); }
+.pages__frame { color: var(--color-green); }
+.screen { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-4); margin-bottom: var(--space-3); }
+.screen__pixels { width: 16rem; max-width: 100%; height: auto; aspect-ratio: 1; border: 2px solid var(--color-border-strong); image-rendering: pixelated; }
+.screen__pad { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.screen__pad .auda__tool { min-width: 44px; min-height: 44px; touch-action: manipulation; }
+.cores { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--space-4); margin-top: var(--space-3); }
+.cores__core { min-width: 0; padding: var(--space-2) var(--space-3) var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: var(--color-bg); }
+.cores__core h4 { margin-top: 0; }
+.cores__now { margin: var(--space-2) 0 0; overflow-wrap: anywhere; }
+.cores__lines { min-height: 8em; margin: 0; padding: 0; list-style: none; font-size: .78rem; }
+.cores__lines li { padding-left: var(--space-2); border-left: 3px solid var(--color-border-strong); }
+.cores__lines .cores__modified { border-left-color: var(--color-warning); }
+.cores__lines .cores__shared { border-left-color: var(--color-green); }
 @media (min-width: 900px) {
   .auda__screen { grid-template: minmax(0, 1fr) / minmax(0, 1.1fr) minmax(0, 1fr); }
   .auda__side { border-top: 0; border-left: 1px solid var(--color-border-strong); }
@@ -322,6 +429,8 @@ html:not(.js) .terminal, html:not(.js) .about__auda { display: none; }
   .ast__view { max-height: 30vh; }
   @media (max-height: 850px) { .ast__view { max-height: 23vh; } }
   .mem__legend { padding: var(--space-2) var(--space-5); margin: 0; border-bottom: 1px solid var(--color-border-strong); }
+  .lab { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--color-border-strong) transparent; }
+  .lab__head { flex: none; }
   .hw { flex: 1; min-height: 0; overflow-y: auto; border-top: 0; background: var(--color-surface); scrollbar-width: thin; scrollbar-color: var(--color-border-strong) transparent; }
 }
 
