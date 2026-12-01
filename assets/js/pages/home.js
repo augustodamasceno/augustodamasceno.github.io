@@ -102,6 +102,15 @@
         line.className = 'terminal__error';
       }
     },
+    // Auda is a separate full screen application, loaded on first use.
+    auda: async () => {
+      try {
+        const auda = await import(data.audaUrl);
+        auda.open(() => input.focus({ preventScroll: true }));
+      } catch (e) {
+        print(data.audaError, 'terminal__error');
+      }
+    },
     lang: () => {
       const link = document.querySelector('.lang-switch');
       if (link) location.assign(link.href);
@@ -148,7 +157,9 @@
   });
 
   // Ctrl+K (or Cmd+K) moves the cursor to the terminal.
+  const inDialog = () => document.querySelector('dialog[open]') !== null;
   document.addEventListener('keydown', (e) => {
+    if (inDialog()) return;
     if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'k') return;
     e.preventDefault();
     term.scrollIntoView({ block: 'center' });
@@ -157,6 +168,7 @@
 
   // Ctrl+Enter (or Cmd+Enter) toggles full size, Esc leaves it.
   document.addEventListener('keydown', (e) => {
+    if (inDialog()) return;
     if (e.key === 'Escape' && full) {
       e.preventDefault();
       setFull(false);

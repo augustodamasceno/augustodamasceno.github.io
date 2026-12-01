@@ -35,5 +35,4 @@ in the same commit, and mention it in the commit message.
    TZ=America/Sao_Paulo git commit -S -m "Short summary" -m "Details" -m "Co-Authored-By: ..."
    ```
    Commits use Brasília time (-0300). Verify with `git log --show-signature -1`. If signing fails, stop and tell the owner. Never commit unsigned.
-6. Push the current branch (`git push`). While the new site is being built, work happens on `new-site`;
-   never push to `main` without the owner's explicit approval.
+6. Push (`git push`). A push to `main` publishes the site at once, so it needs the owner's explicit approval.

@@ -20,8 +20,9 @@
     <section class="terminal" id="terminal" aria-label="{{ m.title }}">
       <button class="terminal__close" type="button" aria-label="{{ m.close }}" hidden>{% include icon.html name="close" px=20 %}</button>
       <div class="terminal__log" role="log" tabindex="0" aria-label="{{ m.output }}">
-        <p>{{ m.note_before }} <code>extras</code> {{ m.note_after }} <code>help</code> {{ m.note_help }}</p>
-        <p class="terminal__hint"><kbd>Ctrl</kbd> + <kbd>K</kbd> {{ m.shortcut }}<br><kbd>Ctrl</kbd> + <kbd>Enter</kbd> {{ m.shortcut_full }} <kbd>Esc</kbd> {{ m.shortcut_exit }}</p>
+        <p><code>help</code> {{ m.note_help }}</p>
+        <p>{{ m.note_auda }} <code>auda</code></p>
+        <p class="terminal__hint"><kbd>Ctrl</kbd> + <kbd>K</kbd> {{ m.shortcut }}<br><kbd>Ctrl</kbd> + <kbd>Enter</kbd> {{ m.shortcut_full }}<br><kbd>Esc</kbd> {{ m.shortcut_exit }}</p>
       </div>
       <form class="terminal__form" autocomplete="off">
         <label class="terminal__prompt" for="terminal-input"><span aria-hidden="true">$</span><span class="visually-hidden">{{ m.input }}</span></label>
@@ -38,6 +39,7 @@
       <span class="eyebrow">{{ t.nav.about | downcase }}</span>
       <h2 id="about-title">{{ t.nav.about }}</h2>
       <p class="lead">{{ h.about_p1 }}</p>
+      <div class="lead about__auda">{{ h.about_auda | markdownify }}</div>
       <p class="lead">{{ h.about_p2 }}</p>
     </header>
     <ul class="tag-list">
@@ -153,6 +155,10 @@
   "openUsage": {{ m.open_usage | jsonify }},
   "openMissing": {{ m.open_missing | jsonify }},
   "opening": {{ m.opening | jsonify }},
+  "audaUrl": {{ "/assets/js/auda/ui.js" | relative_url | jsonify }},
+  "audaError": {{ t.auda.load_error | jsonify }},
   "ipError": {{ t.app.ip.js.error | jsonify }}
 }
 </script>
+
+{% include auda.html %}

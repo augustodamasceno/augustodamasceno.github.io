@@ -28,6 +28,7 @@ en:
     cta_projects: See projects
     cta_contact: Get in touch
     about_p1: "This site is where I keep my notes, my open source code and small tools anyone can use in the browser."
+    about_auda: "Try Auda in the [terminal](#terminal). Type `auda` to see how a computer works."
     about_p2: "These are my areas of work."
     areas: [Computer Engineer, Applied Auditable AI, Agentic AI, Low-Latency Architecture, Machine Learning, Safety-Critical & Embedded Systems]
     projects_lead: "Code, notes and tools I publish."
@@ -90,9 +91,8 @@ en:
     title: Terminal
     output: Terminal output
     input: Type a command
-    note_before: "This site has extra parts. To see them, run"
-    note_after: "in this terminal."
     note_help: "lists all the commands."
+    note_auda: "Try Auda language with"
     shortcut: "moves the cursor here."
     shortcut_full: "fills the whole site."
     shortcut_exit: "closes it."
@@ -108,6 +108,7 @@ en:
       ls: Lists the main pages
       "ls -R": Lists the main pages and their subpages
       open: "Opens a page by name. Example: open apps"
+      auda: "Opens Auda, the language of this site"
       ip: Shows your public IP, using httpbin.org
       lang: Switches to Portuguese
       clear: Clears the screen
@@ -120,6 +121,163 @@ en:
       apps: Apps
       contact: Contact
       recipes: Recipes
+  auda:
+    title: "Auda"
+    output: "Auda output"
+    input: "Type code"
+    close: "Close Auda"
+    intro: "Auda is the language of this site. Type help for examples or exit to leave."
+    memory: "Memory"
+    step: "Step by step"
+    hardware: "Hardware simulation"
+    save: "Save"
+    load: "Load"
+    saved: "State saved in auda-state.json."
+    loaded: "State loaded."
+    bad_state: "This file is not a valid Auda state. Nothing changed."
+    hardware_on: "Hardware simulation is on. Each line runs one cycle at a time."
+    hardware_off: "Hardware simulation is off."
+    next_cycle: "Next cycle"
+    pause: "Pause"
+    play: "Play"
+    now_label: "Current instruction"
+    next: "Next"
+    finish: "Run to the end"
+    stop: "Stop"
+    next_label: "Next instruction"
+    step_on: "Step by step is on. Press Enter to run each instruction."
+    step_off: "Step by step is off."
+    stopped: "Stopped."
+    reset_done: "Memory cleared."
+    busy: "Finish or stop the current line first."
+    collected: "The garbage collector freed {n} bytes."
+    load_error: "Could not load Auda. Try again."
+    static: "Static"
+    static_text: "Variables, texts in the code and functions. It only grows."
+    stack: "Stack"
+    stack_text: "Values in use and function calls. It grows down."
+    heap: "Heap"
+    heap_text: "Lists and texts made while running."
+    usage: "{used} of {total} bytes"
+    peak: "peak {n} bytes"
+    empty: "Empty"
+    more: "{n} more cells"
+    address: "Address"
+    what: "What"
+    value: "Value"
+    variable: "variable"
+    constant: "text"
+    function: "function"
+    operand: "operand"
+    param: "argument {name}"
+    frame: "call {name}"
+    return_to: "return point"
+    previous: "previous frame"
+    back: "{name}, instruction {n}"
+    list: "list"
+    data: "elements"
+    list_size: "{n} used, room for {room}"
+    text_size: "{n} bytes"
+    instructions: "{n} instructions"
+    unreachable: "not in use"
+    free: "free"
+    broken: "broken"
+    poked: "changed by memset"
+    changed: "changed"
+    code: "Code"
+    hw:
+      title: "Hardware"
+      text: "Simplified model. Each RAM access and each ALU operation takes one cycle."
+      count: "{n} cycles, {m} instructions"
+      speed: "Speed"
+      per_second: "per second"
+      one_every: "1 every"
+      program: "Program memory"
+      pipeline: "Pipeline"
+      fetch: "Fetch"
+      decode: "Decode"
+      execute: "Execute"
+      bubble: "empty"
+      waiting: "waits"
+      flushed: "discarded"
+      ram: "RAM"
+      registers: "Registers"
+      alu: "ALU"
+      alu_name: "Arithmetic logic unit"
+      header: "size {n}"
+      idle: "Check Hardware simulation and run a line to see each cycle."
+      ready: "Ready for the first cycle."
+      filling: "The pipeline is filling."
+      read: "Reads {value} from {addr} into {reg}."
+      write: "Writes {value} to {addr}."
+      alu_does: "The ALU computes {text}."
+      jump: "Jumps to {addr}. What was fetched after it is discarded."
+      out: "Sends {text} to the screen."
+      more: "{n} more cycles of memory access."
+      gc: "The garbage collector runs."
+      end: "End of the program."
+      control: "Runs {op} without using memory."
+      regs:
+        - { name: PC, text: "Program counter, the next instruction to fetch" }
+        - { name: IR, text: "Instruction register, the instruction in decode" }
+        - { name: SP, text: "Stack pointer, the top of the stack" }
+        - { name: FP, text: "Frame pointer, the arguments of the current function" }
+        - { name: AR, text: "Address register, the last RAM address" }
+        - { name: A, text: "First ALU input" }
+        - { name: B, text: "Second ALU input" }
+        - { name: R, text: "Result of the ALU or value from RAM" }
+    help:
+      - { name: "x = 2 * (3 + 4)", text: "Saves a value" }
+      - { name: "0xFF + 0b1010", text: "Hexadecimal and binary" }
+      - { name: "l = [1, 2, 3]; l[0] = 9", text: "List, counting from 0" }
+      - { name: "push(l, 4); len(l)", text: "Adds to the list and shows the size" }
+      - { name: "t = \"au\" + \"da\"", text: "Text" }
+      - { name: "f(x) = x ^ 2 + 1", text: "Function" }
+      - { name: "fat(n) = if n < 2 then 1 else n * fat(n - 1)", text: "Condition and recursion" }
+      - { name: "print sqrt abs floor round ln exp sin cos min max str type pi", text: "Ready-made functions and pi" }
+      - { name: "ieee754(0.1, 32)", text: "Text with the IEEE 754 bits of a number, in 32 or 64 bits" }
+      - { name: "memset(0x1000, 5)", text: "Writes a value in any memory address" }
+      - { name: "gc()", text: "Frees what is not in use in the heap" }
+      - { name: "step", text: "Turns step by step on and off" }
+      - { name: "hardware", text: "Turns the hardware simulation on and off" }
+      - { name: "save", text: "Saves the state of the machine in a JSON file" }
+      - { name: "load", text: "Loads a state from a JSON file" }
+      - { name: "reset", text: "Clears the memory" }
+      - { name: "clear", text: "Clears the screen" }
+      - { name: "exit", text: "Closes Auda" }
+    errors:
+      badNumber: "Invalid number."
+      tooBig: "The result is too large."
+      openString: "This text has no closing quote."
+      badEscape: "Unknown escape. Use \\n, \\t, \\\" or \\\\."
+      badChar: "Unknown character: {char}"
+      unexpected: "Unexpected: {token}"
+      unexpectedEnd: "The line ended too soon."
+      tooNested: "Too many nested parts."
+      reserved: "{name} is a reserved name."
+      repeatedParam: "Repeated parameter: {name}"
+      badTarget: "Only a name or a list item can receive a value."
+      needsCall: "{name} is a function. Call it with parentheses."
+      argCount: "{name} takes {need} arguments and got {got}."
+      unknownName: "Unknown name: {name}"
+      wantNumber: "Expected a number and got {got}."
+      wantBool: "Expected true or false and got {got}."
+      wantList: "Expected a list or a text and got {got}."
+      wantOnlyList: "Expected a list and got {got}."
+      wantFunction: "Expected a function and got {got}."
+      badIndex: "Position {index} does not exist. The size is {length} and counting starts at 0."
+      divZero: "Division by zero."
+      badAddress: "There is no memory cell at {addr}. Addresses are multiples of 8."
+      badInstruction: "The instruction at {addr} was overwritten by memset."
+      corrupted: "The memory at {addr} is corrupted."
+      badBits: "The size must be 32 or 64 and got {got}."
+      notNumber: "The result is not a real number."
+      stackOverflow: "The stack is full."
+      heapFull: "The heap is full."
+      staticFull: "The static memory is full. Type reset to clear it."
+      stepLimit: "Stopped after {n} instructions."
+      timeLimit: "Stopped after {n} seconds."
+      outputLimit: "Stopped after {n} lines of output."
   not_found:
     title: "Page not found"
     text: "This page does not exist."
@@ -455,6 +613,7 @@ pt:
     cta_projects: Ver projetos
     cta_contact: Fale comigo
     about_p1: "Aqui guardo minhas notas, meu código open source e pequenas ferramentas que qualquer pessoa pode usar no navegador."
+    about_auda: "Experimente o Auda no [terminal](#terminal). Digite `auda` para ver como um computador funciona."
     about_p2: "Estas são minhas áreas de trabalho."
     areas: [Engenheiro de Computação, IA Auditável Aplicada, IA Agêntica, Arquitetura de Baixa Latência, Aprendizado de Máquina, Sistemas Críticos e Embarcados]
     projects_lead: "Código, notas e ferramentas que publico."
@@ -517,9 +676,8 @@ pt:
     title: Terminal
     output: Saída do terminal
     input: Digite um comando
-    note_before: "Este site tem partes extras. Para acessar, execute"
-    note_after: "neste terminal."
     note_help: "mostra todos os comandos."
+    note_auda: "Experimente a linguagem Auda com"
     shortcut: "traz o cursor para cá."
     shortcut_full: "ocupa o site inteiro."
     shortcut_exit: "volta ao normal."
@@ -535,6 +693,7 @@ pt:
       ls: Lista as páginas principais
       "ls -R": Lista as páginas principais e suas subpáginas
       open: "Abre uma página pelo nome. Exemplo: open apps"
+      auda: "Abre o Auda, a linguagem deste site"
       ip: Mostra seu IP público, usando o httpbin.org
       lang: Muda para o inglês
       clear: Limpa a tela
@@ -547,6 +706,163 @@ pt:
       apps: Apps
       contact: Contato
       recipes: Receitas
+  auda:
+    title: "Auda"
+    output: "Saída do Auda"
+    input: "Digite código"
+    close: "Fechar o Auda"
+    intro: "Auda é a linguagem deste site. Digite help para ver exemplos ou exit para sair."
+    memory: "Memória"
+    step: "Passo a passo"
+    hardware: "Simulação de hardware"
+    save: "Salvar"
+    load: "Carregar"
+    saved: "Estado salvo em auda-state.json."
+    loaded: "Estado carregado."
+    bad_state: "Este arquivo não é um estado válido do Auda. Nada mudou."
+    hardware_on: "Simulação de hardware ligada. Cada linha roda um ciclo por vez."
+    hardware_off: "Simulação de hardware desligada."
+    next_cycle: "Próximo ciclo"
+    pause: "Pausar"
+    play: "Continuar"
+    now_label: "Instrução atual"
+    next: "Próximo"
+    finish: "Ir até o fim"
+    stop: "Parar"
+    next_label: "Próxima instrução"
+    step_on: "Passo a passo ligado. Aperte Enter para rodar cada instrução."
+    step_off: "Passo a passo desligado."
+    stopped: "Parado."
+    reset_done: "Memória limpa."
+    busy: "Termine ou pare a linha atual primeiro."
+    collected: "O coletor de lixo liberou {n} bytes."
+    load_error: "Não foi possível carregar o Auda. Tente de novo."
+    static: "Estática"
+    static_text: "Variáveis, textos do código e funções. Só cresce."
+    stack: "Stack"
+    stack_text: "Valores em uso e chamadas de função. Cresce para baixo."
+    heap: "Heap"
+    heap_text: "Listas e textos criados durante a execução."
+    usage: "{used} de {total} bytes"
+    peak: "pico de {n} bytes"
+    empty: "Vazia"
+    more: "mais {n} células"
+    address: "Endereço"
+    what: "O que é"
+    value: "Valor"
+    variable: "variável"
+    constant: "texto"
+    function: "função"
+    operand: "operando"
+    param: "argumento {name}"
+    frame: "chamada {name}"
+    return_to: "ponto de retorno"
+    previous: "quadro anterior"
+    back: "{name}, instrução {n}"
+    list: "lista"
+    data: "elementos"
+    list_size: "{n} em uso, espaço para {room}"
+    text_size: "{n} bytes"
+    instructions: "{n} instruções"
+    unreachable: "sem uso"
+    free: "livre"
+    broken: "quebrado"
+    poked: "mudado pelo memset"
+    changed: "mudou"
+    code: "Código"
+    hw:
+      title: "Hardware"
+      text: "Modelo simplificado. Cada acesso à RAM e cada conta da ULA levam um ciclo."
+      count: "{n} ciclos, {m} instruções"
+      speed: "Velocidade"
+      per_second: "por segundo"
+      one_every: "1 a cada"
+      program: "Memória de programa"
+      pipeline: "Pipeline"
+      fetch: "Busca"
+      decode: "Decodifica"
+      execute: "Executa"
+      bubble: "vazio"
+      waiting: "espera"
+      flushed: "descartada"
+      ram: "RAM"
+      registers: "Registradores"
+      alu: "ULA"
+      alu_name: "Unidade lógica e aritmética"
+      header: "tamanho {n}"
+      idle: "Marque Simulação de hardware e rode uma linha para ver cada ciclo."
+      ready: "Pronto para o primeiro ciclo."
+      filling: "O pipeline está enchendo."
+      read: "Lê {value} de {addr} para {reg}."
+      write: "Grava {value} em {addr}."
+      alu_does: "A ULA calcula {text}."
+      jump: "Desvia para {addr}. O que foi buscado depois é descartado."
+      out: "Envia {text} para a tela."
+      more: "Mais {n} ciclos de acesso à memória."
+      gc: "O coletor de lixo roda."
+      end: "Fim do programa."
+      control: "Roda {op} sem usar a memória."
+      regs:
+        - { name: PC, text: "Contador de programa, a próxima instrução a buscar" }
+        - { name: IR, text: "Registrador de instrução, a que está em decodificação" }
+        - { name: SP, text: "Ponteiro da stack, o topo dela" }
+        - { name: FP, text: "Ponteiro do quadro, os argumentos da função atual" }
+        - { name: AR, text: "Registrador de endereço, o último usado na RAM" }
+        - { name: A, text: "Primeira entrada da ULA" }
+        - { name: B, text: "Segunda entrada da ULA" }
+        - { name: R, text: "Resultado da ULA ou valor lido da RAM" }
+    help:
+      - { name: "x = 2 * (3 + 4)", text: "Guarda um valor" }
+      - { name: "0xFF + 0b1010", text: "Hexadecimal e binário" }
+      - { name: "l = [1, 2, 3]; l[0] = 9", text: "Lista, contando de 0" }
+      - { name: "push(l, 4); len(l)", text: "Adiciona na lista e mostra o tamanho" }
+      - { name: "t = \"au\" + \"da\"", text: "Texto" }
+      - { name: "f(x) = x ^ 2 + 1", text: "Função" }
+      - { name: "fat(n) = if n < 2 then 1 else n * fat(n - 1)", text: "Condição e recursão" }
+      - { name: "print sqrt abs floor round ln exp sin cos min max str type pi", text: "Funções prontas e pi" }
+      - { name: "ieee754(0.1, 32)", text: "Texto com os bits IEEE 754 de um número, em 32 ou 64 bits" }
+      - { name: "memset(0x1000, 5)", text: "Grava um valor em qualquer endereço da memória" }
+      - { name: "gc()", text: "Libera o que está sem uso na heap" }
+      - { name: "step", text: "Liga e desliga o passo a passo" }
+      - { name: "hardware", text: "Liga e desliga a simulação de hardware" }
+      - { name: "save", text: "Salva o estado da máquina em um arquivo JSON" }
+      - { name: "load", text: "Carrega um estado de um arquivo JSON" }
+      - { name: "reset", text: "Limpa a memória" }
+      - { name: "clear", text: "Limpa a tela" }
+      - { name: "exit", text: "Fecha o Auda" }
+    errors:
+      badNumber: "Número inválido."
+      tooBig: "O resultado é grande demais."
+      openString: "Este texto não tem aspas de fechamento."
+      badEscape: "Escape desconhecido. Use \\n, \\t, \\\" ou \\\\."
+      badChar: "Caractere desconhecido: {char}"
+      unexpected: "Inesperado: {token}"
+      unexpectedEnd: "A linha terminou cedo demais."
+      tooNested: "Há partes demais uma dentro da outra."
+      reserved: "{name} é um nome reservado."
+      repeatedParam: "Parâmetro repetido: {name}"
+      badTarget: "Só um nome ou um item de lista pode receber um valor."
+      needsCall: "{name} é uma função. Chame com parênteses."
+      argCount: "{name} recebe {need} argumentos e recebeu {got}."
+      unknownName: "Nome desconhecido: {name}"
+      wantNumber: "Esperava um número e recebeu {got}."
+      wantBool: "Esperava true ou false e recebeu {got}."
+      wantList: "Esperava uma lista ou um texto e recebeu {got}."
+      wantOnlyList: "Esperava uma lista e recebeu {got}."
+      wantFunction: "Esperava uma função e recebeu {got}."
+      badIndex: "A posição {index} não existe. O tamanho é {length} e a contagem começa em 0."
+      divZero: "Divisão por zero."
+      badAddress: "Não há célula de memória em {addr}. Os endereços são múltiplos de 8."
+      badInstruction: "A instrução em {addr} foi sobrescrita pelo memset."
+      corrupted: "A memória em {addr} está corrompida."
+      badBits: "O tamanho deve ser 32 ou 64 e recebeu {got}."
+      notNumber: "O resultado não é um número real."
+      stackOverflow: "A stack está cheia."
+      heapFull: "A heap está cheia."
+      staticFull: "A memória estática está cheia. Digite reset para limpar."
+      stepLimit: "Parou depois de {n} instruções."
+      timeLimit: "Parou depois de {n} segundos."
+      outputLimit: "Parou depois de {n} linhas de saída."
   not_found:
     title: "Página não encontrada"
     text: "Esta página não existe."
