@@ -229,12 +229,61 @@ en:
       jumps: "jumps"
       stays: "goes on"
     source:
-      title: "From text to instructions"
-      text_note: "The text becomes tokens, the tokens become a tree and the tree becomes instructions. The tree is below."
-      text: "Text"
-      tokens: "Tokens"
-      instructions: "Instructions"
+      title: "From text to the processor"
+      stages: { text: "Text", tokens: "Tokens", tree: "Tree", names: "Names", optimizer: "Optimizer", instructions: "Instructions", bytes: "Bytes", memory: "Loading", cpu: "CPU" }
+      notes:
+        text: "This is what you typed. The line that runs now is marked."
+        tokens: "The text is cut into words, numbers and symbols. Spaces and comments go away."
+        tree: "The parser joins the tokens in a tree, by the rules of the language. The tree is below."
+        names: "Each name is a global, an argument, a local or a part of Auda. The tree below shows this and the types known so far. Auda checks types only when it runs."
+        optimizer: "The optimizer works on the tree. It calculates what has only constants, picks the branch that never changes and removes what never runs."
+        instructions: "The generator walks the tree from the leaves up. The operands come before the operation."
+        bytes: "The assembler turns each instruction into 8 bytes. First it finds the address of each label. Then it fills in the jumps, as a distance from the start of the code. The machine runs the same instructions without reading these bytes."
+        memory: "The line goes to the program memory. Functions, texts and variables go to the static memory when their instruction runs. There is only one file, so Auda has no linker."
+        cpu: "The processor starts at the entry point and goes on until END. Check Hardware simulation to see each cycle."
       kinds: { num: "number", id: "name", key: "word of the language", str: "text", op: "symbol" }
+      name: "Name"
+      kind: "What it is"
+      place: "Where"
+      lines: "Lines"
+      where: { global: "static memory, by name", function: "static memory, by name", constant: "value in the code", native: "part of the machine" }
+      no_names: "No names here."
+      no_warnings: "No type error in sight."
+      warning: "Line {line} needs {need} and has {got}. It stops with an error if it runs."
+      use_optimizer: "Optimize the next lines"
+      optimizer_on: "The optimizer is on from the next line."
+      optimizer_off: "The optimizer is off from the next line."
+      ran_with: "This line went through the optimizer."
+      ran_without: "This line did not go through the optimizer. Below is what it would change."
+      no_changes: "There is nothing to optimize in this line."
+      shorter: "{name}, from {before} to {after} instructions"
+      before: "Before"
+      after: "After"
+      changes:
+        fold: "Line {line}. {before} becomes {after}."
+        branch: "Line {line}. The condition {before} is always {after}."
+        dead: "Line {line}. What comes after {before} never runs."
+      size: "{n} bytes"
+      parts:
+        op: { bytes: "0", text: "operation" }
+        small: { bytes: "1", text: "type or number of arguments" }
+        spare: { bytes: "2 3", text: "not used" }
+        operand: { bytes: "4 to 7", text: "operand" }
+      tables: { numbers: "Table of numbers", texts: "Table of texts", names: "Table of names" }
+      pieces: "Parts of this line"
+      piece: "Part"
+      entry: "main, the entry point"
+      waits: "waits for {op}"
+      map: "Memory map"
+      area: "Area"
+      from: "From"
+      to: "To"
+      used: "Bytes in use"
+      program: "Program"
+      cpu: { entry: "Entry point", state: "State", pc: "PC", ins: "Instruction", steps: "Instructions run" }
+      running: "running"
+      ended: "ended"
+      open_hardware: "Open Hardware"
     bits:
       title: "Bits of a cell"
       text: "Each cell has 64 bits. Press an address in the memory to see its bits. In a number, press a bit to change it."
@@ -251,6 +300,7 @@ en:
       pointer: "pointer"
       bytes: "bytes of a text"
       machine: "machine data"
+      instruction: "instruction"
       not_finite: "This bit would make infinity or an invalid number. Auda has neither, so nothing changed."
     adder:
       title: "Addition with logic gates"
@@ -387,6 +437,7 @@ en:
       program: "program"
       show: "show"
       call: "call"
+      notes: { number: "number", text: "text", bool: "true or false", nil: "nil", list: "list", function: "function", global: "global", local: "local", param: "argument", constant: "constant", native: "ready-made" }
     hw:
       title: "Hardware"
       text: "Simplified model. Each cache access and each ALU operation takes 1 cycle. Each RAM line of 8 cells takes 4."
@@ -1058,12 +1109,61 @@ pt:
       jumps: "desvia"
       stays: "segue"
     source:
-      title: "Do texto às instruções"
-      text_note: "O texto vira tokens, os tokens viram uma árvore e a árvore vira instruções. A árvore está abaixo."
-      text: "Texto"
-      tokens: "Tokens"
-      instructions: "Instruções"
+      title: "Do texto ao processador"
+      stages: { text: "Texto", tokens: "Tokens", tree: "Árvore", names: "Nomes", optimizer: "Otimizador", instructions: "Instruções", bytes: "Bytes", memory: "Carga", cpu: "CPU" }
+      notes:
+        text: "Isto é o que você digitou. A linha que está rodando fica marcada."
+        tokens: "O texto é cortado em palavras, números e símbolos. Espaços e comentários somem."
+        tree: "O parser junta os tokens em uma árvore, pelas regras da linguagem. A árvore está abaixo."
+        names: "Cada nome é global, argumento, local ou parte do Auda. A árvore abaixo mostra isso e os tipos que já se conhecem. O Auda só confere os tipos quando roda."
+        optimizer: "O otimizador trabalha na árvore. Ele calcula o que só tem constantes, escolhe o lado da condição que nunca muda e tira o que nunca roda."
+        instructions: "O gerador percorre a árvore das folhas para cima. Os operandos vêm antes da operação."
+        bytes: "O montador troca cada instrução por 8 bytes. Primeiro ele acha o endereço de cada rótulo. Depois preenche os saltos, com a distância até o começo do código. A máquina roda as mesmas instruções sem ler estes bytes."
+        memory: "A linha vai para a memória de programa. Funções, textos e variáveis vão para a memória estática quando a instrução de cada um roda. Só existe um arquivo, então o Auda não tem linker."
+        cpu: "O processador começa no ponto de entrada e segue até o END. Marque Simulação de hardware para ver cada ciclo."
       kinds: { num: "número", id: "nome", key: "palavra da linguagem", str: "texto", op: "símbolo" }
+      name: "Nome"
+      kind: "O que é"
+      place: "Onde"
+      lines: "Linhas"
+      where: { global: "memória estática, pelo nome", function: "memória estática, pelo nome", constant: "valor no código", native: "parte da máquina" }
+      no_names: "Não há nomes aqui."
+      no_warnings: "Nenhum erro de tipo à vista."
+      warning: "A linha {line} precisa de {need} e tem {got}. Ela para com erro se rodar."
+      use_optimizer: "Otimizar as próximas linhas"
+      optimizer_on: "O otimizador está ligado a partir da próxima linha."
+      optimizer_off: "O otimizador está desligado a partir da próxima linha."
+      ran_with: "Esta linha passou pelo otimizador."
+      ran_without: "Esta linha não passou pelo otimizador. Abaixo está o que ele mudaria."
+      no_changes: "Não há o que otimizar nesta linha."
+      shorter: "{name}, de {before} para {after} instruções"
+      before: "Antes"
+      after: "Depois"
+      changes:
+        fold: "Linha {line}. {before} vira {after}."
+        branch: "Linha {line}. A condição {before} é sempre {after}."
+        dead: "Linha {line}. O que vem depois de {before} nunca roda."
+      size: "{n} bytes"
+      parts:
+        op: { bytes: "0", text: "operação" }
+        small: { bytes: "1", text: "tipo ou número de argumentos" }
+        spare: { bytes: "2 3", text: "sem uso" }
+        operand: { bytes: "4 a 7", text: "operando" }
+      tables: { numbers: "Tabela de números", texts: "Tabela de textos", names: "Tabela de nomes" }
+      pieces: "Partes desta linha"
+      piece: "Parte"
+      entry: "main, o ponto de entrada"
+      waits: "espera o {op}"
+      map: "Mapa da memória"
+      area: "Área"
+      from: "De"
+      to: "Até"
+      used: "Bytes em uso"
+      program: "Programa"
+      cpu: { entry: "Ponto de entrada", state: "Estado", pc: "PC", ins: "Instrução", steps: "Instruções executadas" }
+      running: "rodando"
+      ended: "terminou"
+      open_hardware: "Abrir Hardware"
     bits:
       title: "Bits de uma célula"
       text: "Cada célula tem 64 bits. Clique em um endereço da memória para ver os bits dele. Em um número, clique em um bit para trocar."
@@ -1080,6 +1180,7 @@ pt:
       pointer: "ponteiro"
       bytes: "bytes de um texto"
       machine: "dado da máquina"
+      instruction: "instrução"
       not_finite: "Este bit daria infinito ou um número inválido. O Auda não tem nenhum dos dois, então nada mudou."
     adder:
       title: "Soma com portas lógicas"
@@ -1216,6 +1317,7 @@ pt:
       program: "programa"
       show: "mostra"
       call: "chama"
+      notes: { number: "número", text: "texto", bool: "true ou false", nil: "nil", list: "lista", function: "função", global: "global", local: "local", param: "argumento", constant: "constante", native: "pronta" }
     hw:
       title: "Hardware"
       text: "Modelo simplificado. Cada acesso à cache e cada conta da ULA levam 1 ciclo. Cada linha de 8 células da RAM leva 4."

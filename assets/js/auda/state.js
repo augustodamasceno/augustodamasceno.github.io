@@ -56,7 +56,7 @@ export const save = (m) => {
     return { ...block, room: b.cells, cells: cells.slice(0, used).map((c) => (c === undefined ? { free: true } : value(c))) };
   });
   const run = m.running ? { ...codeId(m.code), ip: m.ip, fp: m.fp, steps: m.steps, peak: m.peak, ticks: m.ticks, stack: m.stack.map((v, i) => value(original(m.stackAddr(i), v))) } : null;
-  return JSON.stringify({ format: FORMAT, version: VERSION, programs: units.map((u) => u[0].src), static: statics, heap, io: m.io.flatMap((v, i) => (v === 0 && !Object.is(v, -0) ? [] : [[i, value(v)]])), run, patches }, null, 2);
+  return JSON.stringify({ format: FORMAT, version: VERSION, programs: units.map((u) => u[0].src), optimized: units.flatMap((u, i) => (u[0].optimized ? [i] : [])), static: statics, heap, io: m.io.flatMap((v, i) => (v === 0 && !Object.is(v, -0) ? [] : [[i, value(v)]])), run, patches }, null, 2);
 };
 
 // How many operands are on the stack before each instruction. Undefined where it never gets.
@@ -95,9 +95,12 @@ export const load = (text) => {
   check(data && data.format === FORMAT && (data.version === VERSION || data.version === 1));
   check(Array.isArray(data.programs) && Array.isArray(data.static) && Array.isArray(data.heap) && Array.isArray(data.patches));
   const m = new Machine();
-  const units = data.programs.map((src) => {
+  // Older files do not have the list of the optimized ones.
+  const optimized = data.optimized ?? [];
+  check(Array.isArray(optimized) && optimized.every((i) => isCount(i, data.programs.length - 1)));
+  const units = data.programs.map((src, i) => {
     check(typeof src === 'string');
-    return compile(src).unit;
+    return compile(src, optimized.includes(i)).unit;
   });
   const codeOf = (o) => {
     const code = units[o.program]?.[o.code];

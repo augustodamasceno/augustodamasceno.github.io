@@ -228,10 +228,10 @@ Uma linha para depois de 1.000.000 de instruções ou de 500 linhas de saída. S
 
 ## 3. Do texto às instruções
 
-Um computador não executa texto. O Auda transforma o texto três vezes.
+Um computador não executa texto. O Auda transforma o texto em etapas.
 
 ```text
-texto  →  tokens  →  árvore  →  instruções  →  máquina
+texto → tokens → árvore → nomes → otimizador → instruções → bytes → carga → CPU
 ```
 
 Veja `x = 2 * (3 + 4)`.
@@ -260,7 +260,51 @@ Veja `x = 2 * (3 + 4)`.
    6  END
    ```
 
-A aba **Código** mostra os tokens e as instruções. A árvore fica abaixo dela, com o nó da instrução atual marcado. **Salvar imagem** salva a árvore em SVG, PNG, JPG, WebP ou PDF.
+A aba **Código** tem um botão para cada etapa, do texto até a CPU. O número no botão diz o tamanho do que a etapa fez. A árvore fica abaixo, com o nó da instrução atual marcado. **Salvar imagem** salva a árvore em SVG, PNG, JPG, WebP ou PDF.
+
+### Nomes e tipos
+
+Antes de gerar as instruções, o Auda decide o que é cada nome. A etapa **Nomes** mostra uma tabela para `main` e uma para cada função.
+
+| O que é | Onde fica |
+|---|---|
+| global, função | Memória estática, achada pelo nome quando a linha roda |
+| argumento, local | Frame da chamada, a uma distância fixa do FP |
+| constante | Dentro do código, como `pi` |
+| pronta | Parte da máquina, como `print` |
+
+Os tipos são conferidos só quando a linha roda. Nessa etapa a árvore mostra os tipos que já se conhecem. Em `1 + true` o Auda avisa que a linha vai parar com erro se rodar.
+
+### Otimizador
+
+O otimizador trabalha na árvore. Ele começa desligado. Marque **Otimizar as próximas linhas** na etapa **Otimizador** para usar. Ele faz três coisas.
+
+- Calcula o que só tem constantes. `2 * (3 + 4)` vira `14`.
+- Escolhe o lado de uma condição que nunca muda, como `1 < 2`.
+- Tira o que nunca roda, como o que vem depois de um `return`.
+
+O resultado do programa é o mesmo. O que daria erro continua como está, para o erro ser igual. `1 / 0` não é calculado antes.
+
+### Bytes
+
+O montador troca cada instrução por 8 bytes.
+
+| Bytes | O que têm |
+|---|---|
+| 0 | Operação |
+| 1 | Tipo do valor, ou número de argumentos |
+| 2 e 3 | Sem uso |
+| 4 a 7 | Operando, com o byte mais importante primeiro |
+
+Um número com casas decimais não cabe no operando. Ele vai para uma tabela, e o operando diz a posição. Textos e nomes também ficam em tabelas.
+
+O montador passa duas vezes pelo código. Na primeira acha o endereço de cada rótulo. Na segunda preenche os saltos. Um salto guarda a distância até o começo do código, então o código funciona em qualquer endereço.
+
+A máquina guarda as instruções já decodificadas e não lê estes bytes. Eles mostram como a linha ficaria na memória.
+
+### Carga
+
+A linha vai para a memória de programa, em `0x10000`. Este é o ponto de entrada. Funções, textos e variáveis vão para a memória estática quando a instrução de cada um roda. A etapa **Carga** mostra o endereço de cada parte. Só existe um arquivo, então não há linker.
 
 ### Uma máquina de pilha
 
@@ -642,6 +686,10 @@ Módulos de JavaScript puro, sem bibliotecas e sem etapa de build.
 | [apps.js](apps.js) | Programas do `load apps` |
 | [tabs.js](tabs.js), [menu.js](menu.js), [dom.js](dom.js) | Abas, o menu de apps e funções para criar elementos |
 | [hardware.js](hardware.js), [chart.js](chart.js), [source.js](source.js), [tree.js](tree.js) | Abas Hardware, Pipeline e Código, e a árvore |
+| [nodes.js](nodes.js) | Funções comuns para andar pela árvore |
+| [names.js](names.js) | Nomes, escopos e tipos conhecidos |
+| [optimizer.js](optimizer.js) | Otimizador da árvore |
+| [assembler.js](assembler.js) | Instruções para bytes |
 | [picture.js](picture.js) | Imagem da árvore em cada formato |
 | [bits.js](bits.js), [adder.js](adder.js), [caches.js](caches.js) | Abas Bits, ULA e Cache |
 | [pages.js](pages.js), [devices.js](devices.js), [cores.js](cores.js) | Abas Páginas, Tela e Núcleos |

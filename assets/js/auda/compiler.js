@@ -1,6 +1,8 @@
 /* Copyright (c) 2026 Augusto Damasceno
    SPDX-License-Identifier: BSD-2-Clause */
 /* Auda language: source text -> tokens -> tree -> instructions for the stack machine. */
+import { optimize } from './optimizer.js';
+
 export class AudaError extends Error {
   constructor(code, pos, values = {}) {
     super(code);
@@ -16,7 +18,7 @@ export const BUILTINS = new Map(Object.entries({
   print: 1, len: 1, push: 2, str: 1, type: 1, sqrt: 1, abs: 1, floor: 1, round: 1, ln: 1, exp: 1, sin: 1, cos: 1, min: 2, max: 2, ieee754: 2, memset: 2, memget: 1, swap: 2,
   pixel: 3, key: 0, wait: 1, every: 2, onkey: 1, gc: 0,
 }));
-const CONSTANTS = new Map([['pi', Math.PI]]);
+export const CONSTANTS = new Map([['pi', Math.PI]]);
 // Words the Auda screen uses as commands.
 export const COMMANDS = ['help', 'step', 'hardware', 'save', 'load', 'reset', 'clear', 'exit'];
 const reserved = (name) => BUILTINS.has(name) || CONSTANTS.has(name) || COMMANDS.includes(name);
@@ -295,7 +297,7 @@ export const parse = (src) => {
 };
 
 // The names a block gives a value to. In a function they are its local variables.
-const assigned = (st, out = []) => {
+export const assigned = (st, out = []) => {
   if (st === null) return out;
   if ((st.kind === 'assign' || st.kind === 'for') && !out.includes(st.name)) out.push(st.name);
   if (st.kind === 'block') st.body.forEach((x) => assigned(x, out));
@@ -317,18 +319,32 @@ export const isOpen = (src) => {
 // A code object also has the names of its local variables.
 // Instructions: { op, arg, n, pos, node }, where node is the part of the tree it came from. A code object has a name,
 // its parameters, its tree, its instructions and the list of codes of its line, with the main one first.
-export const compile = (src) => {
+export const compile = (src, optimized = false) => {
   try {
-    return generate(src);
+    // The whole program is checked, even the parts that are removed later.
+    const code = generate(src, { kind: 'program', body: parse(src), pos: src.length }, false);
+    if (!optimized) return code;
+    try {
+      return generate(src, optimize(code.tree, CONSTANTS).tree, true);
+    } catch (e) {
+      // Too deep for the optimizer, so it stays as it is.
+      if (e instanceof RangeError) return code;
+      throw e;
+    }
   } catch (e) {
     // The stack of the browser has a limit, and very long expressions pass it.
     throw e instanceof RangeError ? new AudaError('tooLong', 0) : e;
   }
 };
-const generate = (src) => {
+// The code of a line as it is, the one after the optimizer, and what changed between them.
+export const compare = (src) => {
+  const before = compile(src);
+  return { before, after: compile(src, true), changes: optimize(before.tree, CONSTANTS).changes };
+};
+const generate = (src, program, optimized) => {
   const unit = [];
   const build = (name, params, locals, tree, emitBody) => {
-    const code = { name, params, locals, src, unit, tree, ins: [] };
+    const code = { name, params, locals, src, unit, tree, optimized, ins: [] };
     unit.push(code);
     const emit = (op, node, arg, n, pos = node.pos) => code.ins.push({ op, pos, arg, n, node }) - 1;
     // Where a name is in the frame: the arguments, then two cells of the call, then the local variables.
@@ -391,7 +407,9 @@ const generate = (src) => {
       switch (st.kind) {
         case 'block': st.body.forEach(statement); break;
         case 'def': {
-          const own = st.body.kind === 'block' ? assigned(st.body).filter((n) => !st.params.includes(n)) : [];
+          // A name is local even when the optimizer removed what gives it a value.
+          const whole = (st.old ?? st).body;
+          const own = whole.kind === 'block' ? assigned(whole).filter((n) => !st.params.includes(n)) : [];
           emit('DEF', st, build(st.name, st.params, own, st, (g, em, body) => {
             if (own.length) em('ENTER', st, own.length);
             if (st.body.kind === 'block') {
@@ -424,13 +442,16 @@ const generate = (src) => {
         case 'while': {
           const top = code.ins.length;
           loops.push({ break: [], continue: [] });
-          gen(st.test);
-          const out = emit('JUMPF', st, undefined, undefined, st.test.pos);
+          const outs = [];
+          if (!st.forever) {
+            gen(st.test);
+            outs.push(emit('JUMPF', st, undefined, undefined, st.test.pos));
+          }
           statement(st.body);
           const { break: breaks, continue: continues } = loops.pop();
           continues.forEach((i) => { code.ins[i].arg = top; });
           emit('JUMP', st, top);
-          [out, ...breaks].forEach(patch);
+          [...outs, ...breaks].forEach(patch);
           break;
         }
         case 'for': {
@@ -465,7 +486,6 @@ const generate = (src) => {
     return code;
   };
 
-  const program = { kind: 'program', body: parse(src), pos: src.length };
   return build('main', [], [], program, (gen, emit, statement) => {
     program.body.forEach(statement);
     emit('END', program);

@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 Augusto Damasceno
    SPDX-License-Identifier: BSD-2-Clause */
 /* Auda bits panel: the 64 bits of one memory cell. In a number, each bit can be changed. */
+import { assemble } from './assembler.js';
 import { button, el, field } from './dom.js';
 import { Fn, Meta, Ref } from './machine.js';
 
@@ -21,7 +22,7 @@ const numberOf = (bits) => {
 };
 
 // `cellAt` reads a cell, `change` writes a number in it.
-export const createBits = (root, { s, fill, hex, cellText, cellAt, change }) => {
+export const createBits = (root, { s, fill, hex, cellText, cellAt, change, codes }) => {
   const t = s.bits;
   let addr = 0x1000;
   const input = el('input', { type: 'text', class: 'lab__input', value: hex(addr), spellcheck: 'false', autocomplete: 'off', size: 8 });
@@ -55,14 +56,21 @@ export const createBits = (root, { s, fill, hex, cellText, cellAt, change }) => 
     message.textContent = Number.isFinite(value) ? '' : t.not_finite;
     draw();
   }
+  // The bytes of an instruction in the memory, as the assembler makes them.
+  const codeBytes = (cell) => {
+    if (!(cell instanceof Meta) || cell.kind !== 'code') return null;
+    const code = [...codes().values()].find((c) => c.ins.includes(cell.data));
+    return code ? assemble(code.unit).codes[code.unit.indexOf(code)].rows[code.ins.indexOf(cell.data)].bytes : null;
+  };
   function draw() {
     const found = cellAt(addr);
     const cell = found?.cell;
-    const bits = bitsOf(cell);
+    const bytes = codeBytes(cell);
+    const bits = bitsOf(bytes ?? cell);
     const isNumber = typeof cell === 'number';
-    const kind = cell === undefined ? s.free : isNumber ? t.number : cell === null ? 'nil' : typeof cell === 'boolean' ? t.bool : cell instanceof Ref || cell instanceof Fn ? t.pointer : cell instanceof Uint8Array ? t.bytes : t.machine;
+    const kind = cell === undefined ? s.free : isNumber ? t.number : cell === null ? 'nil' : typeof cell === 'boolean' ? t.bool : cell instanceof Ref || cell instanceof Fn ? t.pointer : cell instanceof Uint8Array ? t.bytes : bytes ? t.instruction : t.machine;
     what.textContent = `${hex(addr)} ${kind}${cell === undefined || cell === null ? '' : `, ${cellText(cell) || cell.kind || ''}`}`;
-    grid.hidden = cell instanceof Meta || cell === undefined || cell === null;
+    grid.hidden = (cell instanceof Meta && !bytes) || cell === undefined || cell === null;
     grid.classList.toggle('bits--plain', !isNumber);
     squares.forEach((b, i) => {
       b.textContent = bits[i];

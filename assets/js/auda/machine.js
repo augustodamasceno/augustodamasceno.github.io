@@ -85,6 +85,7 @@ export class Machine {
     this.ip = 0;
     this.fp = 0;
     this.steps = 0;
+    this.ran = 0;                // like steps, and a wait does not set it back to 0
     this.peak = 0;
     this.collected = null;
   }
@@ -530,8 +531,8 @@ export class Machine {
   }
 
   // ----- running -----
-  load(src) {
-    const code = compile(src);
+  load(src, optimized = false) {
+    const code = compile(src, optimized);
     this.ins = null;
     this.stack.length = 0;
     this.labels.length = 0;
@@ -544,6 +545,7 @@ export class Machine {
     this.ip = 0;
     this.fp = 0;
     this.steps = 0;
+    this.ran = 0;
     this.peak = 0;
     this.ticks = 0;
     this.keyPending = false;
@@ -593,6 +595,7 @@ export class Machine {
   }
 
   step() {
+    this.ran++;
     if (++this.steps > STEP_LIMIT) this.fail('stepLimit', { n: STEP_LIMIT });
     const { due } = this;
     if (due) {

@@ -228,10 +228,10 @@ A line stops after 1,000,000 instructions or 500 lines of output. Without the ha
 
 ## 3. From text to instructions
 
-A computer does not run text. Auda changes it three times.
+A computer does not run text. Auda changes it in stages.
 
 ```text
-text  →  tokens  →  tree  →  instructions  →  machine
+text → tokens → tree → names → optimizer → instructions → bytes → loading → CPU
 ```
 
 Take `x = 2 * (3 + 4)`.
@@ -260,7 +260,51 @@ Take `x = 2 * (3 + 4)`.
    6  END
    ```
 
-The **Code** tab shows the tokens and the instructions. The tree is below it, and the node of the current instruction is marked. **Save image** saves the tree in SVG, PNG, JPG, WebP or PDF.
+The **Code** tab has a button for each stage, from the text to the CPU. The number in the button is the size of what the stage made. The tree is below, and the node of the current instruction is marked. **Save image** saves the tree in SVG, PNG, JPG, WebP or PDF.
+
+### Names and types
+
+Before it makes the instructions, Auda decides what each name is. The **Names** stage shows a table for `main` and one for each function.
+
+| What it is | Where it stays |
+|---|---|
+| global, function | Static memory, found by name when the line runs |
+| argument, local | Frame of the call, at a fixed distance from FP |
+| constant | Inside the code, like `pi` |
+| ready-made | Part of the machine, like `print` |
+
+Types are checked only when the line runs. In this stage the tree shows the types that are already known. In `1 + true` Auda tells that the line stops with an error if it runs.
+
+### Optimizer
+
+The optimizer works on the tree. It starts off. Check **Optimize the next lines** in the **Optimizer** stage to use it. It does three things.
+
+- It calculates what has only constants. `2 * (3 + 4)` becomes `14`.
+- It picks the side of a condition that never changes, like `1 < 2`.
+- It removes what never runs, like what comes after a `return`.
+
+The result of the program is the same. What would be an error stays as it is, so the error is the same. `1 / 0` is not calculated before.
+
+### Bytes
+
+The assembler turns each instruction into 8 bytes.
+
+| Bytes | What they have |
+|---|---|
+| 0 | Operation |
+| 1 | Type of the value, or number of arguments |
+| 2 and 3 | Not used |
+| 4 to 7 | Operand, with the most significant byte first |
+
+A number with a fraction does not fit in the operand. It goes to a table, and the operand says its place. Texts and names are in tables too.
+
+The assembler goes over the code twice. First it finds the address of each label. Then it fills in the jumps. A jump has the distance from the start of the code, so the code works at any address.
+
+The machine keeps the instructions already decoded and does not read these bytes. They show how the line would be in memory.
+
+### Loading
+
+The line goes to the program memory, at `0x10000`. This is the entry point. Functions, texts and variables go to the static memory when their instruction runs. The **Loading** stage shows the address of each part. There is only one file, so there is no linker.
 
 ### A stack machine
 
@@ -642,6 +686,10 @@ Plain JavaScript modules, with no libraries and no build.
 | [apps.js](apps.js) | Programs of `load apps` |
 | [tabs.js](tabs.js), [menu.js](menu.js), [dom.js](dom.js) | Tabs, the menu of apps, and helpers to make elements |
 | [hardware.js](hardware.js), [chart.js](chart.js), [source.js](source.js), [tree.js](tree.js) | Hardware, Pipeline and Code tabs, and the tree |
+| [nodes.js](nodes.js) | Common functions to walk the tree |
+| [names.js](names.js) | Names, scopes and known types |
+| [optimizer.js](optimizer.js) | Optimizer of the tree |
+| [assembler.js](assembler.js) | Instructions to bytes |
 | [picture.js](picture.js) | Image of the tree in each format |
 | [bits.js](bits.js), [adder.js](adder.js), [caches.js](caches.js) | Bits, ALU and Cache tabs |
 | [pages.js](pages.js), [devices.js](devices.js), [cores.js](cores.js) | Pages, Screen and Cores tabs |

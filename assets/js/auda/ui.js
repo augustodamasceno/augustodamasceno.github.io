@@ -370,10 +370,27 @@ const press = (code) => {
   world.machine.pressKey(code);
   if (tabs.active === 'screen') panels.screen.draw(world);
 };
-const tools = { s, fill, hex, cellText, instruction, cellAt, change: changeCell, settings, press, start: (...programs) => startCores(...programs) };
+let optimized = false;       // the next lines go through the optimizer
+const setOptimized = (on) => {
+  optimized = on;
+  print(on ? s.source.optimizer_on : s.source.optimizer_off, 'auda__note');
+  atEnd();
+  source.refresh();
+};
+const showBits = (addr) => {
+  tabs.select('bits');
+  panels.bits.show(addr);
+  $('#auda-tab-bits').focus();
+  $('#auda-tab-bits').scrollIntoView({ block: 'nearest' });
+};
+const openHardware = () => {
+  tabs.select('hardware');
+  $('#auda-tab-hardware').focus();
+};
+const tools = { s, fill, hex, cellText, instruction, cellAt, codes: () => world.machine.codes, change: changeCell, settings, press, start: (...programs) => startCores(...programs) };
 const hardware = createHardware($('.hw'), tools);
 const tree = createTree($('.ast'), s.ast);
-const source = createSource($('#auda-panel-code'), tools);
+const source = createSource($('#auda-panel-code'), { ...tools, getWorld: () => world, optimized: () => optimized, setOptimized, showBits, openHardware, changed: () => drawLab() });
 const panels = {
   hardware,
   pipeline: createChart($('#auda-panel-pipeline'), tools),
@@ -389,7 +406,7 @@ const panels = {
 const drawLab = () => {
   panels[tabs.active].draw(world, isRunning());
   const { code, ...stages } = stagesOf();
-  if (!$('.ast').hidden) tree.draw(code, stages);
+  if (!$('.ast').hidden) tree.draw(code, stages, tabs.active === 'code' ? source.treeView : {});
   backButton.disabled = !timeline.canGoBack || isPlaying() || Boolean(free);
 };
 const tabs = createTabs($('.lab__tabs'), (name) => {
@@ -400,11 +417,7 @@ const tabs = createTabs($('.lab__tabs'), (name) => {
 $('.auda__memory').addEventListener('click', (e) => {
   const target = e.target.closest('[data-bits]');
   if (!target) return;
-  const addr = Number(target.dataset.bits);
-  tabs.select('bits');
-  panels.bits.show(addr);
-  $('#auda-tab-bits').focus();
-  $('#auda-tab-bits').scrollIntoView({ block: 'nearest' });
+  showBits(Number(target.dataset.bits));
 });
 
 // ----- running -----
@@ -652,7 +665,7 @@ const start = (src) => {
   waiting = stepBox.checked;
   const { machine } = world;
   try {
-    machine.load(src);
+    machine.load(src, optimized);
   } catch (e) {
     printError(e, src);
     refresh();
@@ -677,13 +690,13 @@ const startCores = (setup, one, two) => {
   let src = setup;
   let core = null;
   try {
-    machine.load(setup);
+    machine.load(setup, optimized);
     machine.run();
     src = one;
-    machine.load(one);
+    machine.load(one, optimized);
     src = two;
     core = machine.fork();
-    core.load(two);
+    core.load(two, optimized);
   } catch (e) {
     printError(e, src);
     halt(machine, e.code);
