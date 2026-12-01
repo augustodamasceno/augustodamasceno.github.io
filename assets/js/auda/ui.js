@@ -1,4 +1,6 @@
-/* Auda screen: interpreter, memory and hardware. BSD-2-Clause. */
+/* Copyright (c) 2026 Augusto Damasceno
+   SPDX-License-Identifier: BSD-2-Clause */
+/* Auda screen: interpreter, memory and hardware. */
 import { AudaError } from './compiler.js';
 import { Cache } from './cache.js';
 import { Cpu } from './cpu.js';

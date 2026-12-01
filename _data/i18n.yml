@@ -121,6 +121,7 @@ en:
       apps: Apps
       contact: Contact
       recipes: Recipes
+  # The texts in auda are BSD-2-Clause, Copyright (c) 2026 Augusto Damasceno.
   auda:
     title: "Auda"
     output: "Auda output"
@@ -722,6 +723,7 @@ pt:
       apps: Apps
       contact: Contato
       recipes: Receitas
+  # The texts in auda are BSD-2-Clause, Copyright (c) 2026 Augusto Damasceno.
   auda:
     title: "Auda"
     output: "Saída do Auda"

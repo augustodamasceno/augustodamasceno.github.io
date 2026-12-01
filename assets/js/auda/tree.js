@@ -1,4 +1,6 @@
-/* Auda tree: draws the abstract syntax tree of the code that is running. BSD-2-Clause. */
+/* Copyright (c) 2026 Augusto Damasceno
+   SPDX-License-Identifier: BSD-2-Clause */
+/* Auda tree: draws the abstract syntax tree of the code that is running. */
 const NS = 'http://www.w3.org/2000/svg';
 const NODE_LIMIT = 250;
 const CHAR = 7.3;

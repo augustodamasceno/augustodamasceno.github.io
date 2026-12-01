@@ -1,4 +1,6 @@
-/* Auda processor: a pipeline of three stages (fetch, decode, execute) in front of the machine. BSD-2-Clause.
+/* Copyright (c) 2026 Augusto Damasceno
+   SPDX-License-Identifier: BSD-2-Clause */
+/* Auda processor: a pipeline of three stages (fetch, decode, execute) in front of the machine.
    Every cache access and every ALU operation takes one cycle of the execute stage, and a line that comes from
    the RAM or goes back to it takes more. While an instruction uses the execute stage, the others wait. A jump throws away what was fetched after it.
    Simplified on purpose: every operation takes one cycle, and the work of the garbage collector counts as one. */

@@ -1,4 +1,6 @@
-/* Auda language: source text -> tokens -> tree -> instructions for the stack machine. BSD-2-Clause. */
+/* Copyright (c) 2026 Augusto Damasceno
+   SPDX-License-Identifier: BSD-2-Clause */
+/* Auda language: source text -> tokens -> tree -> instructions for the stack machine. */
 export class AudaError extends Error {
   constructor(code, pos, values = {}) {
     super(code);

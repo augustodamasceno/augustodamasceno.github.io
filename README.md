@@ -13,7 +13,9 @@ jekyll serve --livereload
 
 ## Licenses
 
-- CSS and JS files in `assets/` are licensed under the [BSD-2-Clause](https://spdx.org/licenses/BSD-2-Clause.html).
+- CSS and JS files in `assets/` are under the [BSD-2-Clause](assets/LICENSE).
+- Auda, the language of the site, is all under the [BSD-2-Clause](assets/LICENSE): `assets/js/auda/`, `_includes/auda.html`
+  and the `auda` texts in `_data/i18n.yml`.
 - Fonts in `assets/fonts/` are under the SIL Open Font License (texts in the same folder).
 - Icons from [Lucide](https://lucide.dev) (ISC).
 - All other files: Copyright © 2020-2026 Augusto Damasceno. All Rights Reserved.

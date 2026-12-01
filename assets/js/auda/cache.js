@@ -1,4 +1,6 @@
-/* Auda cache: 8 lines of 8 cells (64 bytes) between the processor and the RAM. BSD-2-Clause.
+/* Copyright (c) 2026 Augusto Damasceno
+   SPDX-License-Identifier: BSD-2-Clause */
+/* Auda cache: 8 lines of 8 cells (64 bytes) between the processor and the RAM.
    Each line of the RAM has only one place in the cache. A changed line goes back to the RAM when it leaves. */
 import { LAYOUT, PROGRAM_START } from './machine.js';
 

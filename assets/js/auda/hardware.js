@@ -1,4 +1,6 @@
-/* Auda hardware panel: draws the processor of cpu.js after each cycle. BSD-2-Clause. */
+/* Copyright (c) 2026 Augusto Damasceno
+   SPDX-License-Identifier: BSD-2-Clause */
+/* Auda hardware panel: draws the processor of cpu.js after each cycle. */
 import { areaOf, CELLS, LINES, RAM_CYCLES } from './cache.js';
 import { codeAddr } from './cpu.js';
 
