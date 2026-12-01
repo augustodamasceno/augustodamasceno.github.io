@@ -1,0 +1,40 @@
+{%- assign t = site.data.i18n[page.lang] -%}{%- assign key = page.ref | replace: "-", "_" -%}{%- assign a = t.app[key] -%}{%- assign c = t.app.common -%}
+<form class="panel app-form" id="form" novalidate>
+  <div class="form-grid">
+    {% include app/field.html id="S" label=a.stock value="100" min="0.0001" %}
+    {% include app/field.html id="K" label=a.strike value="100" min="0.0001" %}
+    {% include app/field.html id="T" label=a.time value="1" min="0.0001" %}
+    {% include app/select.html id="unit" label=a.unit options=a.unit_options value="years" %}
+    {% include app/field.html id="r" label=a.rate value="5" %}
+    {% include app/field.html id="vol" label=a.volatility value="20" min="0.01" %}
+    {% include app/select.html id="type" label=a.type options=a.type_options value="call" %}
+  </div>
+  <p class="app-error" role="status"></p>
+</form>
+<div class="app-results">
+  <div class="outputs">
+    {% include app/out.html id="price" label=a.price %}
+    {% include app/out.html id="intrinsic" label=a.intrinsic small=true %}
+    {% include app/out.html id="timeValue" label=a.time_value small=true %}
+  </div>
+  <div>
+    <h2>{{ a.greeks }}</h2>
+    <div class="outputs">
+      {% include app/out.html id="delta" label="Delta (Δ)" small=true %}
+      {% include app/out.html id="gamma" label="Gamma (Γ)" small=true %}
+      {% include app/out.html id="theta" label="Theta (Θ)" help=a.theta_help small=true %}
+      {% include app/out.html id="vega" label="Vega (ν)" help=a.vega_help small=true %}
+      {% include app/out.html id="rho" label="Rho (ρ)" help=a.rho_help small=true %}
+      {% include app/out.html id="d1" label="d₁" small=true %}
+      {% include app/out.html id="d2" label="d₂" small=true %}
+    </div>
+  </div>
+  <div class="panel">
+    <h2>{{ a.chart }}</h2>
+    <fieldset id="axis"><legend class="visually-hidden">{{ a.axis }}</legend><div class="choices">
+      {% for o in a.axis_options %}<label class="choice"><input type="radio" name="axis" value="{{ o.v }}"{% if forloop.first %} checked{% endif %}><span>{{ o.l }}</span></label>{% endfor %}
+    </div></fieldset>
+    <div class="chart" id="chart"></div>
+    <details><summary>{{ c.chart_table }}</summary><div class="table-wrap table-wrap--tall" tabindex="0" role="region" aria-label="{{ c.chart_table }}"><table><thead><tr><th class="num" scope="col" id="axis-head"></th><th class="num" scope="col">Call</th><th class="num" scope="col">Put</th></tr></thead><tbody></tbody></table></div></details>
+  </div>
+</div>

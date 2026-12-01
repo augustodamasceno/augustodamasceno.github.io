@@ -1,0 +1,47 @@
+{%- assign t = site.data.i18n[page.lang] -%}
+{%- assign a = t.apps -%}
+<div class="container">
+  <section class="section" aria-labelledby="apps-title">
+    <header class="section__header">
+      <span class="eyebrow">{{ t.nav.apps | downcase }}</span>
+      <h1 id="apps-title">{{ a.title }}</h1>
+      <p class="lead">{{ a.lead }}</p>
+    </header>
+    {%- for group in site.data.apps %}
+    <section class="app-group" aria-labelledby="apps-{{ group.key }}">
+      <h2 id="apps-{{ group.key }}">{{ a.groups[group.key] }}</h2>
+      <div class="grid grid--3">
+        {%- for app in group.items %}
+        {%- assign key = app.slug | replace: "-", "_" %}
+        {%- assign text = a.items[key] %}
+        {%- assign new_page = site.pages | where: "ref", app.slug | where: "lang", page.lang | first %}
+        <article class="card card--link">
+          <span class="card__icon" style="--accent: {{ app.color }}">{% include icon.html name=app.icon px=24 %}</span>
+          <h3><a class="card__link" href="{{ new_page.url | relative_url }}">{{ text.title }}</a></h3>
+          <p>{{ text.text }}</p>
+          <div class="card__footer"><span class="card__cta">{{ a.open }} {% include icon.html name="arrow-right" px=16 %}</span></div>
+        </article>
+        {%- endfor %}
+      </div>
+    </section>
+    {%- endfor %}
+  </section>
+</div>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "ItemList",
+  "name": {{ a.title | jsonify }},
+  "itemListElement": [
+    {%- assign position = 0 %}
+    {%- for group in site.data.apps %}{% assign last_group = forloop.last %}
+    {%- for app in group.items %}
+    {%- assign position = position | plus: 1 %}
+    {%- assign app_page = site.pages | where: "ref", app.slug | where: "lang", page.lang | first %}
+    { "@type": "ListItem", "position": {{ position }}, "name": {{ app_page.title | jsonify }}, "url": {{ app_page.url | absolute_url | jsonify }} }{% unless forloop.last and last_group %},{% endunless %}
+    {%- endfor %}
+    {%- endfor %}
+  ]
+}
+</script>

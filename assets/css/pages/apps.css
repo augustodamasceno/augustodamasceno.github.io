@@ -1,0 +1,3 @@
+/* Apps page. BSD-2-Clause. */
+.app-group + .app-group { margin-top: var(--space-7); }
+.app-group h2 { margin: 0 0 var(--space-4); font-size: 1.4rem; }

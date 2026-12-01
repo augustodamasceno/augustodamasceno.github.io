@@ -1,0 +1,14 @@
+{%- assign t = site.data.i18n[page.lang] -%}{%- assign key = page.ref | replace: "-", "_" -%}{%- assign a = t.app[key] -%}{%- assign c = t.app.common -%}
+<form class="panel app-form" id="form" novalidate>
+  <div class="form-grid">
+    {% include app/field.html id="pxW" label=a.px_width value="6000" min="1" step="1" %}
+    {% include app/field.html id="pxH" label=a.px_height value="4000" min="1" step="1" %}
+    {% include app/field.html id="cmW" label=a.cm_width value="30" min="0.1" %}
+    {% include app/field.html id="cmH" label=a.cm_height value="20" min="0.1" %}
+  </div>
+  <p class="app-error" role="status"></p>
+</form>
+<div class="app-results">
+  <div class="outputs">{% include app/out.html id="ppi" label="PPI" %}{% include app/out.html id="quality" label=a.quality small=true %}</div>
+  <div class="table-wrap"><table><caption>{{ a.guide }}</caption><thead><tr><th scope="col">PPI</th><th scope="col">{{ a.quality }}</th></tr></thead><tbody>{% for g in a.guide_rows %}<tr><td class="mono" style="white-space: nowrap">{{ g.v }}</td><td>{{ g.l }}</td></tr>{% endfor %}</tbody></table></div>
+</div>

@@ -1,0 +1,8 @@
+{%- assign t = site.data.i18n[page.lang] -%}{%- assign key = page.ref | replace: "-", "_" -%}{%- assign a = t.app[key] -%}{%- assign c = t.app.common -%}
+<div class="app-results">
+  {% include app/out.html id="ip" label=a.label %}
+  <p class="app-error" id="ip-error" role="status"></p>
+  <button class="btn btn--secondary" type="button" id="again">{{ a.again }}</button>
+  <p class="note">{{ a.note }} <a href="https://httpbin.org" rel="noopener">httpbin.org</a></p>
+</div>
+<script src="{{ '/assets/js/public-ip.js' | relative_url }}" defer></script>

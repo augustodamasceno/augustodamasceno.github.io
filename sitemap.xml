@@ -1,0 +1,22 @@
+---
+layout: null
+permalink: /sitemap.xml
+---
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+{%- assign listed = site.pages | where_exp: "p", "p.ref" | sort: "url" %}
+{%- for p in listed %}
+{%- unless p.robots contains "noindex" %}
+  <url>
+    <loc>{{ p.url | absolute_url }}</loc>
+    {%- assign translations = site.pages | where: "ref", p.ref | sort: "lang" %}
+    {%- for tr in translations %}
+    <xhtml:link rel="alternate" hreflang="{{ site.data.i18n[tr.lang].html_lang }}" href="{{ tr.url | absolute_url }}"/>
+    {%- if tr.lang == site.default_lang %}
+    <xhtml:link rel="alternate" hreflang="x-default" href="{{ tr.url | absolute_url }}"/>
+    {%- endif %}
+    {%- endfor %}
+  </url>
+{%- endunless %}
+{%- endfor %}
+</urlset>

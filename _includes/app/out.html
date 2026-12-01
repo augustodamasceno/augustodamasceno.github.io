@@ -1,0 +1,7 @@
+<div class="output{% if include.small %} output--small{% endif %}"{% if include.wrap %} id="{{ include.wrap }}"{% endif %}>
+  <span class="output__label"{% if include.label_id %} id="{{ include.label_id }}"{% endif %}>{{ include.label }}</span>
+  <output class="output__value" id="{{ include.id }}">—</output>
+  {%- if include.help %}
+  <span class="field__help">{{ include.help }}</span>
+  {%- endif %}
+</div>

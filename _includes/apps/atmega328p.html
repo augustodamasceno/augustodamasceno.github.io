@@ -1,0 +1,30 @@
+{%- assign t = site.data.i18n[page.lang] -%}{%- assign key = page.ref | replace: "-", "_" -%}{%- assign a = t.app[key] -%}{%- assign c = t.app.common -%}
+<div class="panel">
+  <div class="field"><label class="field__label" for="filter">{{ a.filter }}</label><input class="input input--mono" id="filter" type="search" autocomplete="off" spellcheck="false" placeholder="TCCR0A, WGM01, 0x44"></div>
+  <p class="note" id="count" role="status"></p>
+</div>
+<div class="app-results">
+  <p class="note">{{ a.caption }}</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="{{ a.table }}">
+    <table class="regs">
+      <thead><tr><th scope="col">{{ a.register }}</th><th scope="col">{{ a.io }}</th><th scope="col">{{ a.memory }}</th>{% for b in (0..7) reversed %}<th scope="col">Bit {{ b }}</th>{% endfor %}</tr></thead>
+      <tbody id="regs">
+        {%- for r in site.data.atmega328p %}
+        <tr><th scope="row">{{ r.name }}</th><td>{{ r.io | default: "—" }}</td><td>{{ r.mem }}</td>{% for b in r.bits %}<td>{% if b == "-" %}—{% else %}{{ b }}{% endif %}</td>{% endfor %}</tr>
+        {%- endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div>
+    <h2>{{ a.ops_title }}</h2>
+    <div class="grid grid--2">
+      {%- for o in a.ops %}
+      <article class="card"><h3>{{ o.name }}</h3><pre><code>{{ o.code | escape }}</code></pre><p>{{ o.example_label }} <code>{{ o.example | escape }}</code></p><p>{{ o.text }}</p></article>
+      {%- endfor %}
+    </div>
+  </div>
+  <div>
+    <h2>{{ a.tips_title }}</h2>
+    <ul>{% for tip in a.tips %}<li>{{ tip | escape }}</li>{% endfor %}</ul>
+  </div>
+</div>

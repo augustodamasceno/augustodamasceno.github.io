@@ -1,0 +1,93 @@
+<!doctype html>
+{%- assign t = site.data.i18n[page.lang] -%}
+{%- if page.title -%}
+  {%- assign full_title = page.title | append: " | " | append: site.title -%}
+{%- else -%}
+  {%- assign full_title = site.title | append: " | " | append: t.home_title -%}
+{%- endif -%}
+{%- assign description = page.description | default: t.site_description -%}
+{%- assign noindex = false -%}
+{%- if page.robots contains "noindex" -%}{%- assign noindex = true -%}{%- endif -%}
+{%- if page.image -%}
+  {%- assign image = page.image -%}
+{%- else -%}
+  {%- assign image = "/assets/img/og-" | append: page.lang | append: ".png" -%}
+{%- endif -%}
+<html lang="{{ t.html_lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script>document.documentElement.classList.add('js')</script>
+
+  <!-- Primary meta (Google) -->
+  <title>{{ full_title | escape }}</title>
+  <meta name="description" content="{{ description | escape }}">
+  {%- if page.keywords %}
+  <meta name="keywords" content="{{ page.keywords | join: ', ' | escape }}">
+  {%- endif %}
+  <meta name="author" content="{{ site.author }}">
+  <meta name="robots" content="{{ page.robots | default: 'index, follow' }}">
+  {%- unless noindex %}
+  <link rel="canonical" href="{{ page.url | absolute_url }}">
+  {%- endunless %}
+  {%- if page.ref and noindex == false %}
+  {%- assign translations = site.pages | where: "ref", page.ref | sort: "lang" %}
+  {%- for p in translations %}
+  <link rel="alternate" hreflang="{{ site.data.i18n[p.lang].html_lang }}" href="{{ p.url | absolute_url }}">
+  {%- if p.lang == site.default_lang %}
+  <link rel="alternate" hreflang="x-default" href="{{ p.url | absolute_url }}">
+  {%- endif %}
+  {%- endfor %}
+  {%- endif %}
+
+  <!-- Open Graph (Meta / Facebook / LinkedIn) -->
+  <meta property="og:type" content="{{ page.og_type | default: 'website' }}">
+  <meta property="og:url" content="{{ page.url | absolute_url }}">
+  <meta property="og:title" content="{{ full_title | escape }}">
+  <meta property="og:description" content="{{ description | escape }}">
+  <meta property="og:site_name" content="{{ site.title }}">
+  <meta property="og:locale" content="{{ t.locale }}">
+  {%- for l in site.languages %}{% if l != page.lang %}
+  <meta property="og:locale:alternate" content="{{ site.data.i18n[l].locale }}">
+  {%- endif %}{% endfor %}
+  <meta property="og:image" content="{{ image | absolute_url }}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="{{ t.og_image_alt | escape }}">
+
+  <!-- X / Twitter -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{{ full_title | escape }}">
+  <meta name="twitter:description" content="{{ description | escape }}">
+  <meta name="twitter:image" content="{{ image | absolute_url }}">
+  <meta name="twitter:image:alt" content="{{ t.og_image_alt | escape }}">
+
+  <meta name="theme-color" content="#0e0b16">
+  <link rel="icon" href="{{ '/favicon.svg' | relative_url }}" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="{{ '/assets/img/apple-touch-icon.png' | relative_url }}">
+
+  <!-- Fonts -->
+  <link rel="preload" href="{{ '/assets/fonts/inter-latin.woff2' | relative_url }}" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="{{ '/assets/fonts/orbitron-latin.woff2' | relative_url }}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{ '/assets/css/fonts.css' | relative_url }}">
+
+  <link rel="stylesheet" href="{{ '/assets/css/site.css' | relative_url }}">
+  {%- if page.css %}
+  <link rel="stylesheet" href="{{ page.css | relative_url }}">
+  {%- endif %}
+
+  {% include analytics.html %}
+</head>
+<body>
+  <a class="skip-link" href="#main">{{ t.skip }}</a>
+  {% include header.html %}
+  <main id="main">
+    {{ content }}
+  </main>
+  {% include footer.html %}
+  <script src="{{ '/assets/js/site.js' | relative_url }}" defer></script>
+  {%- if page.js %}
+  <script src="{{ page.js | relative_url }}" defer></script>
+  {%- endif %}
+</body>
+</html>

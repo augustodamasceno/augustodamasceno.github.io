@@ -1,0 +1,24 @@
+{%- assign t = site.data.i18n[page.lang] -%}{%- assign key = page.ref | replace: "-", "_" -%}{%- assign a = t.app[key] -%}{%- assign c = t.app.common -%}
+<form class="panel app-form" id="form" novalidate>
+  <fieldset><legend>{{ a.period }}</legend><div class="form-grid">
+    {% for f in a.units %}{% assign v = "0" %}{% if f.v == "weeks" %}{% assign v = "1" %}{% endif %}{% include app/field.html id=f.v label=f.l value=v min="0" %}{% endfor %}
+  </div></fieldset>
+  <fieldset><legend>{{ a.data }}</legend><div class="form-grid">
+    {% include app/select.html id="granularity" label=a.granularity %}
+  </div></fieldset>
+  <fieldset><legend>{{ a.speed }}</legend><div class="form-grid">
+    {% include app/field.html id="execTime" label=a.takes value="1" min="0.000001" %}
+    {% include app/select.html id="execUnit" label=a.time_unit %}
+    {% include app/select.html id="dataDuration" label=a.to_process %}
+    {% include app/select.html id="reference" label=a.at_granularity %}
+  </div></fieldset>
+  <p class="app-error" role="status"></p>
+</form>
+<div class="app-results">
+  <div class="outputs">
+    {% include app/out.html id="time" label=a.result %}
+    {% include app/out.html id="total" label=a.total small=true %}
+    {% include app/out.html id="points" label=a.points small=true %}
+  </div>
+  <p class="note">{{ a.note }}</p>
+</div>

@@ -1,0 +1,158 @@
+{%- assign t = site.data.i18n[page.lang] -%}
+{%- assign h = t.home -%}
+{%- assign m = t.terminal -%}
+{%- if page.lang == site.default_lang -%}{%- assign home = "/" -%}{%- else -%}{%- assign home = "/" | append: page.lang | append: "/" -%}{%- endif -%}
+{%- capture github_url %}https://github.com/{{ site.github_user }}{% endcapture -%}
+
+<section class="hero" aria-labelledby="hero-title">
+  <div class="container hero__inner">
+    <div class="hero__text">
+      <span class="eyebrow">{{ h.hero_eyebrow }}</span>
+      <h1 class="hero__title" id="hero-title">{% include wordmark.html %}</h1>
+      <p class="hero__motto"><span class="text-gradient">{{ h.hero_motto }}</span></p>
+      <p class="lead">{{ h.hero_lead }}</p>
+      <div class="cluster">
+        <a class="btn btn--primary" href="#projects">{{ h.cta_projects }} {% include icon.html name="arrow-right" px=18 %}</a>
+        <a class="btn btn--secondary" href="#contact">{% include icon.html name="mail" px=18 %} {{ h.cta_contact }}</a>
+      </div>
+    </div>
+
+    <section class="terminal" id="terminal" aria-label="{{ m.title }}">
+      <button class="terminal__close" type="button" aria-label="{{ m.close }}" hidden>{% include icon.html name="close" px=20 %}</button>
+      <div class="terminal__log" role="log" tabindex="0" aria-label="{{ m.output }}">
+        <p>{{ m.note_before }} <code>extras</code> {{ m.note_after }} <code>help</code> {{ m.note_help }}</p>
+        <p class="terminal__hint"><kbd>Ctrl</kbd> + <kbd>K</kbd> {{ m.shortcut }}<br><kbd>Ctrl</kbd> + <kbd>Enter</kbd> {{ m.shortcut_full }} <kbd>Esc</kbd> {{ m.shortcut_exit }}</p>
+      </div>
+      <form class="terminal__form" autocomplete="off">
+        <label class="terminal__prompt" for="terminal-input"><span aria-hidden="true">$</span><span class="visually-hidden">{{ m.input }}</span></label>
+        <input class="terminal__input" id="terminal-input" type="text" placeholder="{{ m.input }}" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="go">
+      </form>
+    </section>
+  </div>
+  <div class="hero__grid" aria-hidden="true"></div>
+</section>
+
+<section class="section" id="about" aria-labelledby="about-title">
+  <div class="container">
+    <header class="section__header">
+      <span class="eyebrow">{{ t.nav.about | downcase }}</span>
+      <h2 id="about-title">{{ t.nav.about }}</h2>
+      <p class="lead">{{ h.about_p1 }}</p>
+      <p class="lead">{{ h.about_p2 }}</p>
+    </header>
+    <ul class="tag-list">
+      {%- for area in h.areas %}
+      <li class="tag tag--purple">{{ area | escape }}</li>
+      {%- endfor %}
+    </ul>
+  </div>
+</section>
+
+<section class="section section--band" id="projects" aria-labelledby="projects-title">
+  <div class="container">
+    <header class="section__header">
+      <span class="eyebrow">{{ t.nav.projects | downcase }}</span>
+      <h2 id="projects-title">{{ t.nav.projects }}</h2>
+      <p class="lead">{{ h.projects_lead }}</p>
+    </header>
+    <div class="grid grid--3">
+      <article class="card card--link">
+        <span class="card__icon" style="--accent: var(--color-purple)">{% include icon.html name="book" px=24 %}</span>
+        <h3><a class="card__link" href="{{ github_url }}/knowledge-journal" rel="noopener">Knowledge Journal</a></h3>
+        <p>{{ h.kj_text }}</p>
+        <ul class="tag-list"><li class="tag tag--purple">Math</li><li class="tag tag--pink">AI</li><li class="tag">Engineering</li></ul>
+        <div class="card__footer"><span class="card__cta">{{ h.view_github }} {% include icon.html name="external" px=16 %}</span></div>
+      </article>
+      <article class="card card--link">
+        <span class="card__icon" style="--accent: var(--color-pink)">{% include icon.html name="calculator" px=24 %}</span>
+        <h3><a class="card__link" href="{{ home | append: 'apps/' | relative_url }}">{{ h.apps_title }}</a></h3>
+        <p>{{ h.apps_text }}</p>
+        <ul class="tag-list"><li class="tag tag--green">Quant</li><li class="tag tag--pink">Embedded</li><li class="tag">JavaScript</li></ul>
+        <div class="card__footer"><span class="card__cta">{{ h.open_apps }} {% include icon.html name="arrow-right" px=16 %}</span></div>
+      </article>
+      <article class="card card--link">
+        <span class="card__icon" style="--accent: var(--color-green)">{% include icon.html name="github" px=24 %}</span>
+        <h3><a class="card__link" href="{{ github_url }}?tab=repositories&amp;type=source" rel="noopener">{{ h.oss_title }}</a></h3>
+        <p>{{ h.oss_text }}</p>
+        <div class="card__footer"><span class="card__cta">{{ h.view_github }} {% include icon.html name="external" px=16 %}</span></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="contact" aria-labelledby="contact-title">
+  <div class="container">
+    <div class="contact-panel">
+      <span class="eyebrow">{{ t.nav.contact | downcase }}</span>
+      <h2 id="contact-title">{{ t.nav.contact }}</h2>
+      <p class="lead">{{ h.contact_text }}</p>
+      <div class="cluster">
+        <a class="btn btn--primary email-link" data-user="{{ site.email_user }}" data-domain="{{ site.email_domain }}" hidden>{% include icon.html name="mail" px=18 %} {{ h.contact_email }}</a>
+        <a class="btn btn--secondary" href="{{ site.company_url }}" rel="noopener">{{ site.company_url | remove: "https://" }} {% include icon.html name="external" px=18 %}</a>
+        <a class="btn btn--ghost" href="{{ github_url }}" rel="me noopener">{% include icon.html name="github" px=18 %} GitHub</a>
+      </div>
+      <p class="contact-panel__email mono">{% include email-text.html %}</p>
+    </div>
+  </div>
+</section>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Person",
+  "name": {{ site.author | jsonify }},
+  "url": {{ site.url | append: "/" | jsonify }},
+  "jobTitle": {{ h.hero_eyebrow | jsonify }},
+  "knowsAbout": {{ h.areas | slice: 1, 10 | jsonify }},
+  "sameAs": [{{ github_url | jsonify }}]
+}
+</script>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "name": {{ site.title | jsonify }},
+  "url": {{ home | absolute_url | jsonify }},
+  "description": {{ t.site_description | jsonify }},
+  "inLanguage": {{ t.html_lang | jsonify }},
+  "author": { "@type": "Person", "name": {{ site.author | jsonify }}, "url": {{ site.url | append: "/" | jsonify }} }
+}
+</script>
+
+<script src="{{ '/assets/js/public-ip.js' | relative_url }}" defer></script>
+
+<script type="application/json" id="terminal-data">
+{
+  "pages": [
+    {%- for p in site.data.terminal.pages %}
+    {%- assign url = home | append: p.path | relative_url %}
+    { "name": {{ p.key | jsonify }}, "url": {{ url | jsonify }}, "text": {{ m.pages[p.key] | jsonify }} }{% unless forloop.last %},{% endunless %}
+    {%- endfor %}
+  ],
+  "subpages": {
+    "apps": [
+      {%- for group in site.data.apps %}{% assign last_group = forloop.last %}
+      {%- for app in group.items %}
+      {%- assign app_page = site.pages | where: "ref", app.slug | where: "lang", page.lang | first %}
+      {%- assign app_key = app.slug | replace: "-", "_" %}
+      { "name": {{ app.slug | jsonify }}, "url": {{ app_page.url | relative_url | jsonify }}, "text": {{ t.apps.items[app_key].title | jsonify }} }{% unless forloop.last and last_group %},{% endunless %}
+      {%- endfor %}
+      {%- endfor %}
+    ]
+  },
+  "extras": [
+    {%- for p in site.data.terminal.extras %}
+    {%- assign url = home | append: p.path | relative_url %}
+    { "name": {{ p.key | jsonify }}, "url": {{ url | jsonify }}, "text": {{ m.pages[p.key] | jsonify }} }{% unless forloop.last %},{% endunless %}
+    {%- endfor %}
+  ],
+  "commands": {{ m.commands | jsonify }},
+  "notFound": {{ m.not_found | jsonify }},
+  "lsUsage": {{ m.ls_usage | jsonify }},
+  "openUsage": {{ m.open_usage | jsonify }},
+  "openMissing": {{ m.open_missing | jsonify }},
+  "opening": {{ m.opening | jsonify }},
+  "ipError": {{ t.app.ip.js.error | jsonify }}
+}
+</script>

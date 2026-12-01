@@ -1,0 +1,9 @@
+{%- assign t = site.data.i18n[page.lang] -%}{%- assign key = page.ref | replace: "-", "_" -%}{%- assign a = t.app[key] -%}{%- assign c = t.app.common -%}
+<form class="panel app-form" id="form" novalidate>
+  <div class="field"><label class="field__label" for="source">{{ a.input }}</label><textarea class="input input--mono" id="source" name="source" spellcheck="false" autocapitalize="off">{"key": "value", "number": 123, "array": [1, 2, 3]}</textarea></div>
+  <p class="app-error" role="status"></p>
+</form>
+<div class="app-results">
+  <div class="callout callout--success">{% include icon.html name="check" px=20 %}<p>{{ a.valid }}</p></div>
+  <div><h2>{{ a.output }}</h2><pre class="table-wrap--tall" tabindex="0" aria-label="{{ a.output }}"><code id="pretty"></code></pre></div>
+</div>

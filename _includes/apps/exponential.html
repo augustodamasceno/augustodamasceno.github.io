@@ -1,0 +1,30 @@
+{%- assign t = site.data.i18n[page.lang] -%}{%- assign key = page.ref | replace: "-", "_" -%}{%- assign a = t.app[key] -%}{%- assign c = t.app.common -%}
+<form class="panel app-form" id="form" novalidate>
+  <p class="mono mono-block" id="formula"></p>
+  <div class="form-grid">
+    {% include app/field.html id="base" label=a.base value="2.718281828459045" min="0.0001" %}
+    {% include app/field.html id="amplitude" label=a.amplitude value="1" %}
+    {% include app/field.html id="tau1" label="τ₁" value="1" %}
+    {% include app/field.html id="k1" label=a.k1 value="1" %}
+    {% include app/field.html id="tau2" label="τ₂" value="43.4294" %}
+    {% include app/field.html id="k2" label=a.k2 value="1" %}
+    {% include app/field.html id="target" label=a.target value="0.1" %}
+    {% include app/field.html id="xmin" label=a.xmin value="0" %}
+    {% include app/field.html id="xmax" label=a.xmax value="100" %}
+  </div>
+  <label class="check"><input type="checkbox" id="negative" name="negative" checked> {{ a.negative }}</label>
+  <div class="choices"><button class="btn btn--secondary btn--sm" type="button" data-base="e">{{ a.base }} e</button><button class="btn btn--secondary btn--sm" type="button" data-base="2">{{ a.base }} 2</button><button class="btn btn--secondary btn--sm" type="button" data-base="10">{{ a.base }} 10</button></div>
+  <p class="app-error" role="status"></p>
+</form>
+<div class="app-results">
+  <div class="outputs">
+    {% include app/out.html id="helper" label=a.helper help=a.helper_help small=true %}
+    {% include app/out.html id="cross" label=a.cross small=true %}
+  </div>
+  <div class="panel">
+    <h2>{{ a.chart }}</h2>
+    <div class="chart" id="chart"></div>
+    <div class="cluster" style="margin-top: var(--space-4)">{% assign formats = "png,jpeg,svg" | split: "," %}{% for f in formats %}<button class="btn btn--secondary btn--sm" type="button" data-save="{{ f }}">{{ a.save }} {{ f | upcase }}</button>{% endfor %}</div>
+    <details><summary>{{ c.chart_table }}</summary><div class="table-wrap table-wrap--tall" tabindex="0" role="region" aria-label="{{ c.chart_table }}"><table><thead><tr><th class="num" scope="col">x</th><th class="num" scope="col">f(x)</th><th class="num" scope="col">{{ a.target }}</th></tr></thead><tbody></tbody></table></div></details>
+  </div>
+</div>

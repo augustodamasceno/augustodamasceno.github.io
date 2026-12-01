@@ -1,0 +1,7 @@
+<div class="field"{% if include.wrap %} id="{{ include.wrap }}"{% endif %}>
+  <label class="field__label" for="{{ include.id }}">{{ include.label }}</label>
+  <input class="input" type="number" id="{{ include.id }}" name="{{ include.id }}" value="{{ include.value }}"{% if include.min %} min="{{ include.min }}"{% endif %}{% if include.max %} max="{{ include.max }}"{% endif %} step="{{ include.step | default: 'any' }}" required{% if include.help %} aria-describedby="{{ include.id }}-help"{% endif %}>
+  {%- if include.help %}
+  <span class="field__help" id="{{ include.id }}-help">{{ include.help }}</span>
+  {%- endif %}
+</div>

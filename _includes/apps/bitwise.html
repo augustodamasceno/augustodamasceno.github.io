@@ -1,0 +1,19 @@
+{%- assign t = site.data.i18n[page.lang] -%}{%- assign key = page.ref | replace: "-", "_" -%}{%- assign a = t.app[key] -%}{%- assign c = t.app.common -%}
+<form class="panel app-form" id="form" novalidate>
+  <fieldset><legend>{{ a.size }}</legend><div class="choices">
+    {% for n in (1..4) %}{% assign bits = "8,16,32,64" | split: "," %}{% assign i = n | minus: 1 %}<label class="choice"><input type="radio" name="size" value="{{ bits[i] }}"{% if n == 2 %} checked{% endif %}><span>{{ bits[i] }} bits</span></label>{% endfor %}
+  </div></fieldset>
+  <fieldset><legend>{{ a.operation }}</legend><div class="choices">
+    {% assign ops = "AND:A AND B,OR:A OR B,XOR:A XOR B,NOT_A:NOT A,NOT_B:NOT B,NAND:A NAND B,NOR:A NOR B,XNOR:A XNOR B,SHL:A << 1,SHR:A >> 1,ROL:A ROL 1,ROR:A ROR 1" | split: "," %}{% for op in ops %}{% assign p = op | split: ":" %}<label class="choice"><input type="radio" name="op" value="{{ p[0] }}"{% if forloop.first %} checked{% endif %}><span>{{ p[1] | escape }}</span></label>{% endfor %}
+  </div></fieldset>
+  <p class="app-error" role="status" hidden></p>
+</form>
+<div class="app-results">
+  {% assign names = "A,B,R" | split: "," %}{% for n in names %}
+  <section class="panel" aria-labelledby="title-{{ n }}">
+    <div class="bit-head"><h2 id="title-{{ n }}">{% if n == "R" %}{{ a.result }}{% else %}{{ n }}{% endif %}</h2>{% unless n == "R" %}<button class="btn btn--secondary btn--sm" type="button" data-random="{{ n }}">{{ a.random }} {{ n }}</button>{% endunless %}</div>
+    <div class="bits" id="bits-{{ n }}"></div>
+    <dl class="bit-values"><dt>HEX</dt><dd id="hex-{{ n }}"></dd><dt>DEC</dt><dd id="dec-{{ n }}"></dd><dt>BIN</dt><dd id="bin-{{ n }}"></dd></dl>
+  </section>
+  {% endfor %}
+</div>

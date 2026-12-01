@@ -1,0 +1,7 @@
+{%- assign t = site.data.i18n[page.lang] -%}{%- assign key = page.ref | replace: "-", "_" -%}{%- assign a = t.app[key] -%}{%- assign c = t.app.common -%}
+{%- for g in a.groups %}
+<section class="app-results" aria-labelledby="g{{ forloop.index }}"><h2 id="g{{ forloop.index }}">{{ g.name }}</h2>
+  <div class="grid grid--3">{% for city in g.cities %}<article class="card" data-zone="{{ city.v }}"><h3>{{ city.l }}</h3><p class="clock__time">—</p><p class="clock__date"></p></article>{% endfor %}</div>
+</section>
+{%- endfor %}
+<p class="note" style="margin-top: var(--space-5)">{{ a.note }}</p>

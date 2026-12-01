@@ -1,0 +1,30 @@
+{%- assign t = site.data.i18n[page.lang] -%}{%- assign key = page.ref | replace: "-", "_" -%}{%- assign a = t.app[key] -%}{%- assign c = t.app.common -%}
+<form class="panel app-form" id="form" novalidate>
+  <div class="form-grid">
+    {% include app/field.html id="initial" label=a.initial value="0" min="0" %}
+    {% include app/field.html id="rate" label=a.rate value="0.8" min="0" %}
+    {% include app/field.html id="periods" label=a.periods value="48" min="1" max="1200" step="1" %}
+    {% include app/field.html id="deposit" label=a.deposit value="500" min="0" %}
+    {% include app/select.html id="growth" label=a.growth options=a.growth_options value="linear" %}
+    {% include app/field.html id="growthRate" wrap="growth-rate" label=a.growth_rate value="2" min="-100" %}
+    {% include app/select.html id="solve" label=a.solve options=a.solve_options value="none" %}
+    {% include app/field.html id="target" wrap="target-wrap" label=a.target value="50000" min="0" %}
+  </div>
+  <p class="app-error" role="status"></p>
+</form>
+<div class="app-results">
+  <div class="outputs">
+    {% include app/out.html id="final" label=a.final %}
+    {% include app/out.html id="interest" label=a.interest small=true %}
+    {% include app/out.html id="deposits" label=a.deposits small=true %}
+    {% include app/out.html id="solved" wrap="solved-wrap" label_id="solved-label" label="" small=true %}
+  </div>
+  <div class="panel"><h2>{{ a.chart }}</h2><div class="chart" id="chart"></div></div>
+  <div class="panel" id="deposit-panel"><h2>{{ a.deposit_chart }}</h2><div class="chart" id="deposit-chart"></div></div>
+  <div>
+    <h2>{{ a.table }}</h2>
+    <div class="table-wrap table-wrap--tall" tabindex="0" role="region" aria-label="{{ a.table }}">
+      <table><thead><tr>{% for h in a.columns %}<th class="num" scope="col">{{ h }}</th>{% endfor %}</tr></thead><tbody id="rows"></tbody></table>
+    </div>
+  </div>
+</div>

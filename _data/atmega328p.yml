@@ -1,0 +1,39 @@
+# ATmega328P registers. `io` is the I/O address (in/out, sbi/cbi), `mem` the data memory address (lds/sts).
+- { name: SREG, io: "0x3F", mem: "0x5F", bits: ["I", "T", "H", "S", "V", "N", "Z", "C"] }
+- { name: MCUCR, io: "0x35", mem: "0x55", bits: ["-", "BODS", "BODSE", "PUD", "-", "-", "IVSEL", "IVCE"] }
+- { name: MCUSR, io: "0x34", mem: "0x54", bits: ["-", "-", "-", "-", "WDRF", "BORF", "EXTRF", "PORF"] }
+- { name: WDTCSR, mem: "0x60", bits: ["WDIF", "WDIE", "WDP3", "WDCE", "WDE", "WDP2", "WDP1", "WDP0"] }
+- { name: PRR, mem: "0x64", bits: ["PRTWI", "PRTIM2", "PRTIM0", "-", "PRTIM1", "PRSPI", "PRUSART0", "PRADC"] }
+- { name: CLKPR, mem: "0x61", bits: ["CLKPCE", "-", "-", "-", "CLKPS3", "CLKPS2", "CLKPS1", "CLKPS0"] }
+- { name: OSCCAL, mem: "0x66", bits: ["CAL7", "CAL6", "CAL5", "CAL4", "CAL3", "CAL2", "CAL1", "CAL0"] }
+- { name: EICRA, mem: "0x69", bits: ["-", "-", "-", "-", "ISC11", "ISC10", "ISC01", "ISC00"] }
+- { name: EIMSK, io: "0x1D", mem: "0x3D", bits: ["-", "-", "-", "-", "-", "-", "INT1", "INT0"] }
+- { name: EIFR, io: "0x1C", mem: "0x3C", bits: ["-", "-", "-", "-", "-", "-", "INTF1", "INTF0"] }
+- { name: PCICR, mem: "0x68", bits: ["-", "-", "-", "-", "-", "PCIE2", "PCIE1", "PCIE0"] }
+- { name: PCIFR, io: "0x1B", mem: "0x3B", bits: ["-", "-", "-", "-", "-", "PCIF2", "PCIF1", "PCIF0"] }
+- { name: TCCR0A, io: "0x24", mem: "0x44", bits: ["COM0A1", "COM0A0", "COM0B1", "COM0B0", "-", "-", "WGM01", "WGM00"] }
+- { name: TCCR0B, io: "0x25", mem: "0x45", bits: ["FOC0A", "FOC0B", "-", "-", "WGM02", "CS02", "CS01", "CS00"] }
+- { name: TIMSK0, mem: "0x6E", bits: ["-", "-", "-", "-", "-", "OCIE0B", "OCIE0A", "TOIE0"] }
+- { name: TCCR1A, mem: "0x80", bits: ["COM1A1", "COM1A0", "COM1B1", "COM1B0", "-", "-", "WGM11", "WGM10"] }
+- { name: TCCR1B, mem: "0x81", bits: ["ICNC1", "ICES1", "-", "WGM13", "WGM12", "CS12", "CS11", "CS10"] }
+- { name: TCCR1C, mem: "0x82", bits: ["FOC1A", "FOC1B", "-", "-", "-", "-", "-", "-"] }
+- { name: TIMSK1, mem: "0x6F", bits: ["-", "-", "ICIE1", "-", "-", "OCIE1B", "OCIE1A", "TOIE1"] }
+- { name: TCCR2A, mem: "0xB0", bits: ["COM2A1", "COM2A0", "COM2B1", "COM2B0", "-", "-", "WGM21", "WGM20"] }
+- { name: TCCR2B, mem: "0xB1", bits: ["FOC2A", "FOC2B", "-", "-", "WGM22", "CS22", "CS21", "CS20"] }
+- { name: TIMSK2, mem: "0x70", bits: ["-", "-", "-", "-", "-", "OCIE2B", "OCIE2A", "TOIE2"] }
+- { name: ASSR, mem: "0xB6", bits: ["-", "EXCLK", "AS2", "TCN2UB", "OCR2AUB", "OCR2BUB", "TCR2AUB", "TCR2BUB"] }
+- { name: SPCR, io: "0x2C", mem: "0x4C", bits: ["SPIE", "SPE", "DORD", "MSTR", "CPOL", "CPHA", "SPR1", "SPR0"] }
+- { name: SPSR, io: "0x2D", mem: "0x4D", bits: ["SPIF", "WCOL", "-", "-", "-", "-", "-", "SPI2X"] }
+- { name: UCSR0A, mem: "0xC0", bits: ["RXC0", "TXC0", "UDRE0", "FE0", "DOR0", "UPE0", "U2X0", "MPCM0"] }
+- { name: UCSR0B, mem: "0xC1", bits: ["RXCIE0", "TXCIE0", "UDRIE0", "RXEN0", "TXEN0", "UCSZ02", "RXB80", "TXB80"] }
+- { name: UCSR0C, mem: "0xC2", bits: ["UMSEL01", "UMSEL00", "UPM01", "UPM00", "USBS0", "UCSZ01", "UCSZ00", "UCPOL0"] }
+- { name: TWCR, mem: "0xBC", bits: ["TWINT", "TWEA", "TWSTA", "TWSTO", "TWWC", "TWEN", "-", "TWIE"] }
+- { name: TWSR, mem: "0xB9", bits: ["TWS7", "TWS6", "TWS5", "TWS4", "TWS3", "-", "TWPS1", "TWPS0"] }
+- { name: ADCSRA, mem: "0x7A", bits: ["ADEN", "ADSC", "ADATE", "ADIF", "ADIE", "ADPS2", "ADPS1", "ADPS0"] }
+- { name: ADCSRB, mem: "0x7B", bits: ["-", "ACME", "-", "-", "-", "ADTS2", "ADTS1", "ADTS0"] }
+- { name: ADMUX, mem: "0x7C", bits: ["REFS1", "REFS0", "ADLAR", "-", "MUX3", "MUX2", "MUX1", "MUX0"] }
+- { name: DIDR0, mem: "0x7E", bits: ["-", "-", "ADC5D", "ADC4D", "ADC3D", "ADC2D", "ADC1D", "ADC0D"] }
+- { name: DIDR1, mem: "0x7F", bits: ["-", "-", "-", "-", "-", "-", "AIN1D", "AIN0D"] }
+- { name: ACSR, io: "0x30", mem: "0x50", bits: ["ACD", "ACBG", "ACO", "ACI", "ACIE", "ACIC", "ACIS1", "ACIS0"] }
+- { name: EECR, io: "0x1F", mem: "0x3F", bits: ["-", "-", "EEPM1", "EEPM0", "EERIE", "EEMPE", "EEPE", "EERE"] }
+- { name: SPMCSR, io: "0x37", mem: "0x57", bits: ["SPMIE", "RWWSB", "-", "RWWSRE", "BLBSET", "PGWRT", "PGERS", "SELFPRGEN"] }

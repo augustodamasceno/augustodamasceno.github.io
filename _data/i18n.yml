@@ -1,0 +1,856 @@
+# UI strings. Keep `en` and `pt` keys in sync.
+en:
+  html_lang: en
+  locale: en_US
+  lang_name: English
+  lang_short: EN
+  switch_to: Read in English
+  home_title: Computer Engineer
+  og_image_alt: Augusto Damasceno, Computer Engineer
+  site_description: "Personal site of Augusto Damasceno, Computer Engineer. Notes, open source code and browser tools."
+  skip: Skip to content
+  menu: Menu
+  nav_label: Main navigation
+  nav:
+    home: Home
+    about: About
+    projects: Projects
+    apps: Apps
+    contact: Contact
+  footer:
+    tagline: "Computer Engineer · Applied Auditable AI · Agentic AI · Low-Latency Architecture · Machine Learning · Safety-Critical & Embedded Systems"
+    rights: All rights reserved.
+  home:
+    # Personal site: work is only cited as areas. Owner to review.
+    hero_eyebrow: Computer Engineer
+    hero_motto: The Art of Intelligence.
+    hero_lead: "Notes, open source code and tools that run in the browser."
+    cta_projects: See projects
+    cta_contact: Get in touch
+    about_p1: "This site is where I keep my notes, my open source code and small tools anyone can use in the browser."
+    about_p2: "These are my areas of work."
+    areas: [Computer Engineer, Applied Auditable AI, Agentic AI, Low-Latency Architecture, Machine Learning, Safety-Critical & Embedded Systems]
+    projects_lead: "Code, notes and tools I publish."
+    kj_text: "Structured collection of notes on mathematics, engineering, artificial intelligence, programming, economics and other related fields."
+    apps_title: Web Apps
+    apps_text: "12 apps that open in the browser. Options, interest, backtesting, IEEE 754 and more."
+    oss_title: Open Source
+    oss_text: "All my open source software on GitHub."
+    view_github: View on GitHub
+    open_apps: Open apps
+    contact_text: "Email is the best way to reach me. For professional contact, use my company's website."
+    contact_email: Send an email
+  apps:
+    title: Apps
+    lead: "12 free apps that open in the browser."
+    open: Open app
+    groups:
+      finance: Finance and trading
+      embedded: Embedded systems
+      numbers: Numbers and data
+      everyday: Everyday
+    items:
+      interest_calculator:
+        title: "Interest Calculator"
+        text: "Interest with periodic deposits that can stay fixed or grow."
+      black_scholes:
+        title: "Black-Scholes"
+        text: "Option prices and Greeks, with charts."
+      backtesting:
+        title: "Backtesting"
+        text: "Estimates how long a backtest takes to run."
+      atmega328p:
+        title: "ATmega328P"
+        text: "Register map with addresses and bits."
+      bitwise:
+        title: "Bitwise"
+        text: "Bit operations on 8 to 64-bit values."
+      realtime:
+        title: "Real-Time"
+        text: "Timing for USART, PWM, ADC and I2C."
+      ieee754:
+        title: "IEEE 754"
+        text: "Converts decimal numbers to 32 or 64-bit floating point."
+      exponential:
+        title: "Exponential"
+        text: "Plots exponential functions with adjustable amplitude and tau."
+      json:
+        title: "JSON"
+        text: "Validates and formats JSON."
+      print:
+        title: "Print"
+        text: "Calculates the PPI of a photo print."
+      time:
+        title: "Time"
+        text: "Clocks for Brazil, UTC and other cities."
+      ip:
+        title: "IP"
+        text: "Shows your public IP, using httpbin.org."
+  terminal:
+    title: Terminal
+    output: Terminal output
+    input: Type a command
+    note_before: "This site has extra parts. To see them, run"
+    note_after: "in this terminal."
+    note_help: "lists all the commands."
+    shortcut: "moves the cursor here."
+    shortcut_full: "fills the whole site."
+    shortcut_exit: "closes it."
+    close: Close full screen
+    not_found: "Command not found: %s. Type help."
+    ls_usage: "Type ls or ls -R."
+    open_usage: "Type open and a page name. Example: open apps"
+    open_missing: "Page not found: %s. Type ls or extras."
+    opening: "Opening %s"
+    commands:
+      help: Shows this list
+      extras: Lists the extra parts of the site
+      ls: Lists the main pages
+      "ls -R": Lists the main pages and their subpages
+      open: "Opens a page by name. Example: open apps"
+      ip: Shows your public IP, using httpbin.org
+      lang: Switches to Portuguese
+      clear: Clears the screen
+      full: Fills the whole site with the terminal
+      exit: Goes back to the normal size
+    pages:
+      home: Home page
+      about: About me
+      projects: Projects
+      apps: Apps
+      contact: Contact
+      recipes: Recipes
+  not_found:
+    title: "Page not found"
+    text: "This page does not exist."
+    home: "Go to the home page"
+    apps: "See the apps"
+  app:
+    common:
+      back: "← All apps"
+      noscript: "This app needs JavaScript."
+      invalid: "Check the highlighted fields."
+      chart_table: "Chart data"
+    interest_calculator:
+      initial: "Initial amount"
+      rate: "Interest rate per period (%)"
+      periods: "Number of periods"
+      deposit: "Deposit per period"
+      growth: "Deposit growth"
+      growth_rate: "Growth per period (%)"
+      solve: "Find the value needed"
+      target: "Target final amount"
+      growth_options:
+        - { v: "none", l: "None" }
+        - { v: "linear", l: "Linear" }
+        - { v: "exponential", l: "Exponential" }
+      solve_options:
+        - { v: "none", l: "No" }
+        - { v: "initial", l: "Initial amount" }
+        - { v: "rate", l: "Interest rate" }
+        - { v: "periods", l: "Number of periods" }
+        - { v: "deposit", l: "Deposit per period" }
+      final: "Final amount"
+      interest: "Interest earned"
+      deposits: "Total deposits"
+      chart: "Balance by period"
+      deposit_chart: "Deposit by period"
+      table: "Period by period"
+      columns:
+        - "Period"
+        - "Deposit"
+        - "Initial balance"
+        - "Interest"
+        - "Final balance"
+      js:
+        period: "Period"
+        balance: "Balance"
+        deposit: "Deposit"
+        chart: "Balance by period"
+        deposit_chart: "Deposit by period"
+        unreachable: "Not possible with these values"
+        too_big: "The result is too large."
+        solved:
+          initial: "Initial amount needed"
+          rate: "Interest rate needed"
+          periods: "Periods needed"
+          deposit: "Deposit needed"
+    black_scholes:
+      stock: "Stock price (S)"
+      strike: "Strike price (K)"
+      time: "Time to expiration (T)"
+      unit: "Time unit"
+      unit_options:
+        - { v: "years", l: "Years" }
+        - { v: "days", l: "Days" }
+      rate: "Risk-free rate (%)"
+      volatility: "Volatility (%)"
+      type: "Option type"
+      type_options:
+        - { v: "call", l: "Call" }
+        - { v: "put", l: "Put" }
+      price: "Option price"
+      intrinsic: "Intrinsic value"
+      time_value: "Time value"
+      greeks: "Greeks"
+      theta_help: "Per day"
+      vega_help: "Per 1 point of volatility"
+      rho_help: "Per 1 point of interest"
+      chart: "Price chart"
+      axis: "Horizontal axis"
+      axis_options:
+        - { v: "stock", l: "Stock price" }
+        - { v: "time", l: "Time" }
+        - { v: "volatility", l: "Volatility" }
+      js:
+        chart: "Call and put prices"
+        axis:
+          stock: "Stock price"
+          time: "Days to expiration"
+          volatility: "Volatility (%)"
+    backtesting:
+      period: "Period to test"
+      units:
+        - { v: "years", l: "Years" }
+        - { v: "months", l: "Months" }
+        - { v: "weeks", l: "Weeks" }
+        - { v: "days", l: "Days" }
+        - { v: "hours", l: "Hours" }
+        - { v: "minutes", l: "Minutes" }
+        - { v: "seconds", l: "Seconds" }
+      data: "Data"
+      granularity: "Granularity"
+      speed: "Measured speed"
+      takes: "It takes"
+      time_unit: "Time unit"
+      to_process: "To process this much data"
+      at_granularity: "At this granularity"
+      result: "Backtest time"
+      total: "Period tested"
+      points: "Data points"
+      note: "A year has 365.25 days and a month has 30.44 days. The market is treated as always open."
+      js:
+        no_period: "Enter a period greater than zero."
+        exec_units:
+          - { v: "0.000001", l: "Microseconds" }
+          - { v: "0.001", l: "Milliseconds" }
+          - { v: "1", l: "Seconds" }
+          - { v: "60", l: "Minutes" }
+          - { v: "3600", l: "Hours" }
+    atmega328p:
+      filter: "Find a register, bit or address"
+      table: "Registers"
+      caption: "I/O addresses work with in and out. Up to 0x1F they also work with sbi and cbi. Memory addresses work with lds and sts."
+      register: "Register"
+      io: "I/O"
+      memory: "Memory"
+      ops_title: "Bit operations in C"
+      ops:
+        - { name: "Set a bit", code: "REGISTER |= (1 << BIT);", example: "PORTB |= (1 << PB5);", example_label: "Example:", text: "Sets bit 5 of PORTB to 1." }
+        - { name: "Clear a bit", code: "REGISTER &= ~(1 << BIT);", example: "PORTB &= ~(1 << PB5);", example_label: "Example:", text: "Sets bit 5 of PORTB to 0." }
+        - { name: "Toggle a bit", code: "REGISTER ^= (1 << BIT);", example: "PORTB ^= (1 << PB5);", example_label: "Example:", text: "Flips bit 5 of PORTB." }
+        - { name: "Test a bit", code: "if (REGISTER & (1 << BIT))", example: "if (PINB & (1 << PB5))", example_label: "Example:", text: "True when bit 5 of PINB is 1." }
+        - { name: "Set several bits", code: "REGISTER |= (1 << BIT1) | (1 << BIT2);", example: "DDRB |= (1 << PB4) | (1 << PB5);", example_label: "Example:", text: "Makes pins 4 and 5 of port B outputs." }
+        - { name: "Clear several bits", code: "REGISTER &= ~((1 << BIT1) | (1 << BIT2));", example: "PORTB &= ~((1 << PB4) | (1 << PB5));", example_label: "Example:", text: "Sets bits 4 and 5 of PORTB to 0." }
+      tips_title: "Tips"
+      tips:
+        - "Use (1 << BIT) instead of a fixed number. It is easier to read."
+        - "Most of these operations read, change and write the register. Disable interrupts around them when an interrupt uses the same register."
+        - "Use volatile for variables shared between interrupts and the main code."
+        - "Check the datasheet for the rules of each bit."
+      js:
+        count: "{n} of {total} registers"
+    bitwise:
+      size: "Size"
+      operation: "Operation"
+      result: "Result"
+      random: "Random"
+      js:
+        bit: "Bit {bit} of {name}"
+    realtime:
+      baud: "Baud rate"
+      bytes: "Number of bytes"
+      data_bits: "Data bits"
+      stop_bits: "Stop bits"
+      baud_options:
+        - { v: "9600", l: "9600" }
+        - { v: "19200", l: "19200" }
+        - { v: "38400", l: "38400" }
+        - { v: "57600", l: "57600" }
+        - { v: "115200", l: "115200" }
+        - { v: "230400", l: "230400" }
+      data_bits_options:
+        - { v: "5", l: "5" }
+        - { v: "6", l: "6" }
+        - { v: "7", l: "7" }
+        - { v: "8", l: "8" }
+        - { v: "9", l: "9" }
+      stop_bits_options:
+        - { v: "1", l: "1" }
+        - { v: "2", l: "2" }
+      usart_note: "One start bit and no parity."
+      bit_time: "Bit"
+      frame_time: "Byte (frame)"
+      byte_time: "Byte with ACK"
+      total_time: "Total"
+      clock: "Clock (Hz)"
+      prescaler: "Prescaler"
+      pwm_prescalers:
+        - { v: "1", l: "1" }
+        - { v: "8", l: "8" }
+        - { v: "64", l: "64" }
+        - { v: "256", l: "256" }
+        - { v: "1024", l: "1024" }
+      timer_bits: "Timer size"
+      timer_options:
+        - { v: "8", l: "8 bits" }
+        - { v: "16", l: "16 bits" }
+      top: "TOP value"
+      pwm_note: "Fast PWM. The counter goes from 0 to TOP."
+      frequency: "Frequency"
+      pwm_period: "Period"
+      tick: "Timer tick"
+      adc_prescalers:
+        - { v: "2", l: "2" }
+        - { v: "4", l: "4" }
+        - { v: "8", l: "8" }
+        - { v: "16", l: "16" }
+        - { v: "32", l: "32" }
+        - { v: "64", l: "64" }
+        - { v: "128", l: "128" }
+      samples: "Number of samples"
+      adc_note: "13 ADC clock cycles per conversion, as on AVR."
+      adc_clock: "ADC clock"
+      conversion: "One conversion"
+      scl: "SCL frequency"
+      scl_options:
+        - { v: "100000", l: "100 kHz" }
+        - { v: "400000", l: "400 kHz" }
+        - { v: "1000000", l: "1 MHz" }
+        - { v: "3400000", l: "3.4 MHz" }
+      i2c_note: "Counts START, the address byte, the data bytes and STOP."
+      js:
+        app: "realtime"
+    ieee754:
+      number: "Decimal number"
+      number_help: "Also accepts 1e-40, inf and nan."
+      precision: "Precision"
+      precision_options:
+        - { v: "32", l: "Single (32 bits)" }
+        - { v: "64", l: "Double (64 bits)" }
+      binary: "Binary"
+      sign: "Sign"
+      exponent: "Exponent"
+      fraction: "Fraction"
+      hex: "Hexadecimal"
+      stored: "Value stored"
+      steps_title: "How to read it"
+      about_title: "The format"
+      about:
+        - "Single precision has 1 sign bit, 8 exponent bits and 23 fraction bits. The bias is 127. It keeps about 7 decimal digits."
+        - "Double precision has 1 sign bit, 11 exponent bits and 52 fraction bits. The bias is 1023. It keeps 15 to 16 decimal digits."
+        - "Zero has all exponent and fraction bits at 0."
+        - "Infinity has all exponent bits at 1 and all fraction bits at 0."
+        - "NaN has all exponent bits at 1 and a non-zero fraction."
+      js:
+        invalid: "Enter a decimal number."
+        positive: "positive"
+        negative: "negative"
+        step_sign: "Sign bit {sign} means {meaning}."
+        step_exp: "Exponent {exp} is {e}. Minus the bias: {e} − {bias} = {real}."
+        step_frac: "Fraction ({n} bits): {frac}"
+        step_value: "Value = (−1)^{sign} × 2^{e} × (1 + fraction) = {value}"
+        step_ones: "Exponent {exp} has only ones, so this is a special value."
+        step_nan: "The fraction is not zero, so it is NaN."
+        step_inf: "The fraction is zero, so it is infinity."
+        step_zeros: "Exponent {exp} has only zeros."
+        step_zero: "The fraction is also zero, so the number is zero."
+        step_sub: "The fraction is not zero, so it is a subnormal number."
+        step_sub_value: "Value = (−1)^{sign} × 2^{e} × fraction = {value}"
+    exponential:
+      base: "Base"
+      amplitude: "Amplitude (A)"
+      k1: "Constant 1"
+      k2: "Constant 2"
+      target: "Target value"
+      xmin: "Smallest x"
+      xmax: "Largest x"
+      negative: "Negative x (decay)"
+      helper: "Suggested τ"
+      helper_help: "Base e: (largest x − smallest x) / ln(A / target)"
+      cross: "Reaches the target at"
+      chart: "Chart"
+      save: "Download"
+      js:
+        chart: "Exponential function and target value"
+        target: "Target"
+        no_cross: "Outside the chart"
+        bad_range: "The smallest x must be less than the largest x."
+        bad_divisor: "τ₂ and constant 2 cannot be zero."
+        too_big: "The result is too large."
+    json:
+      input: "JSON"
+      valid: "Valid JSON."
+      output: "Formatted"
+      js:
+        empty: "Paste some JSON."
+        invalid: "Invalid JSON. {message}"
+    print:
+      px_width: "File width (pixels)"
+      px_height: "File height (pixels)"
+      cm_width: "Print width (cm)"
+      cm_height: "Print height (cm)"
+      quality: "Quality"
+      guide: "The result uses the side with fewer pixels per inch."
+      guide_rows:
+        - { v: "300 +", l: "Professional" }
+        - { v: "200 – 300", l: "Good" }
+        - { v: "150 – 200", l: "Acceptable, pixels may show up close" }
+        - { v: "< 150", l: "Poor" }
+      js:
+        quality:
+          - "Professional"
+          - "Good"
+          - "Acceptable"
+          - "Poor"
+    time:
+      groups:
+        - { name: "Brazil and UTC", cities: [{ v: "America/Sao_Paulo", l: "Brasília" }, { v: "UTC", l: "UTC" }] }
+        - { name: "Ahead of Brazil", cities: [{ v: "Europe/London", l: "London" }, { v: "Europe/Lisbon", l: "Lisbon" }, { v: "Europe/Paris", l: "Paris" }, { v: "Europe/Moscow", l: "Moscow" }, { v: "Australia/Sydney", l: "Canberra" }] }
+        - { name: "Behind Brazil", cities: [{ v: "America/New_York", l: "New York" }, { v: "America/Chicago", l: "Chicago" }, { v: "America/Phoenix", l: "Phoenix" }, { v: "America/Los_Angeles", l: "Los Angeles" }, { v: "America/Anchorage", l: "Anchorage" }] }
+      note: "The time comes from your device clock."
+      js:
+        app: "time"
+    ip:
+      label: "Your public IP"
+      again: "Check again"
+      note: "The address comes from"
+      js:
+        error: "Could not get the address. Try again."
+pt:
+  html_lang: pt-BR
+  locale: pt_BR
+  lang_name: Português
+  lang_short: PT
+  switch_to: Ler em português
+  home_title: Engenheiro de Computação
+  og_image_alt: Augusto Damasceno, Engenheiro de Computação
+  site_description: "Site pessoal de Augusto Damasceno, Engenheiro de Computação. Notas, código open source e ferramentas no navegador."
+  skip: Pular para o conteúdo
+  menu: Menu
+  nav_label: Navegação principal
+  nav:
+    home: Início
+    about: Sobre
+    projects: Projetos
+    apps: Apps
+    contact: Contato
+  footer:
+    tagline: "Engenheiro de Computação · IA Auditável Aplicada · IA Agêntica · Arquitetura de Baixa Latência · Aprendizado de Máquina · Sistemas Críticos e Embarcados"
+    rights: Todos os direitos reservados.
+  home:
+    hero_eyebrow: Engenheiro de Computação
+    hero_motto: A Arte da Inteligência.
+    hero_lead: "Notas, código open source e ferramentas que rodam no navegador."
+    cta_projects: Ver projetos
+    cta_contact: Fale comigo
+    about_p1: "Aqui guardo minhas notas, meu código open source e pequenas ferramentas que qualquer pessoa pode usar no navegador."
+    about_p2: "Estas são minhas áreas de trabalho."
+    areas: [Engenheiro de Computação, IA Auditável Aplicada, IA Agêntica, Arquitetura de Baixa Latência, Aprendizado de Máquina, Sistemas Críticos e Embarcados]
+    projects_lead: "Código, notas e ferramentas que publico."
+    kj_text: "Coleção estruturada de notas sobre matemática, engenharia, inteligência artificial, programação, economia e áreas relacionadas."
+    apps_title: Web Apps
+    apps_text: "12 apps que abrem no navegador. Opções, juros, backtesting, IEEE 754 e mais."
+    oss_title: Open Source
+    oss_text: "Todos os meus softwares open source no GitHub."
+    view_github: Ver no GitHub
+    open_apps: Abrir apps
+    contact_text: "O melhor jeito de falar comigo é por email. Para contatos profissionais, use o site da minha empresa."
+    contact_email: Enviar email
+  apps:
+    title: Apps
+    lead: "12 apps gratuitos que abrem no navegador."
+    open: Abrir app
+    groups:
+      finance: Finanças e trading
+      embedded: Sistemas embarcados
+      numbers: Números e dados
+      everyday: Dia a dia
+    items:
+      interest_calculator:
+        title: "Calculadora de Juros"
+        text: "Juros com aportes periódicos, fixos ou crescentes."
+      black_scholes:
+        title: "Black-Scholes"
+        text: "Preço de opções e gregas, com gráficos."
+      backtesting:
+        title: "Backtesting"
+        text: "Estima quanto tempo um backtest leva para rodar."
+      atmega328p:
+        title: "ATmega328P"
+        text: "Mapa de registradores com endereços e bits."
+      bitwise:
+        title: "Bitwise"
+        text: "Operações de bits em valores de 8 a 64 bits."
+      realtime:
+        title: "Tempo Real"
+        text: "Tempos de USART, PWM, ADC e I2C."
+      ieee754:
+        title: "IEEE 754"
+        text: "Converte números decimais para ponto flutuante de 32 ou 64 bits."
+      exponential:
+        title: "Exponencial"
+        text: "Gráfico de funções exponenciais com amplitude e tau ajustáveis."
+      json:
+        title: "JSON"
+        text: "Valida e formata JSON."
+      print:
+        title: "Impressão"
+        text: "Calcula o PPI de uma foto impressa."
+      time:
+        title: "Hora"
+        text: "Relógios do Brasil, UTC e outras cidades."
+      ip:
+        title: "IP"
+        text: "Mostra seu IP público, usando o httpbin.org."
+  terminal:
+    title: Terminal
+    output: Saída do terminal
+    input: Digite um comando
+    note_before: "Este site tem partes extras. Para acessar, execute"
+    note_after: "neste terminal."
+    note_help: "mostra todos os comandos."
+    shortcut: "traz o cursor para cá."
+    shortcut_full: "ocupa o site inteiro."
+    shortcut_exit: "volta ao normal."
+    close: Sair da tela cheia
+    not_found: "Comando não encontrado: %s. Digite help."
+    ls_usage: "Digite ls ou ls -R."
+    open_usage: "Digite open e o nome da página. Exemplo: open apps"
+    open_missing: "Página não encontrada: %s. Digite ls ou extras."
+    opening: "Abrindo %s"
+    commands:
+      help: Mostra esta lista
+      extras: Lista as partes extras do site
+      ls: Lista as páginas principais
+      "ls -R": Lista as páginas principais e suas subpáginas
+      open: "Abre uma página pelo nome. Exemplo: open apps"
+      ip: Mostra seu IP público, usando o httpbin.org
+      lang: Muda para o inglês
+      clear: Limpa a tela
+      full: Abre o terminal no site inteiro
+      exit: Volta ao tamanho normal
+    pages:
+      home: Página inicial
+      about: Sobre mim
+      projects: Projetos
+      apps: Apps
+      contact: Contato
+      recipes: Receitas
+  not_found:
+    title: "Página não encontrada"
+    text: "Esta página não existe."
+    home: "Ir para o início"
+    apps: "Ver os apps"
+  app:
+    common:
+      back: "← Todos os apps"
+      noscript: "Este app precisa de JavaScript."
+      invalid: "Confira os campos destacados."
+      chart_table: "Dados do gráfico"
+    interest_calculator:
+      initial: "Valor inicial"
+      rate: "Juros por período (%)"
+      periods: "Número de períodos"
+      deposit: "Aporte por período"
+      growth: "Crescimento do aporte"
+      growth_rate: "Crescimento por período (%)"
+      solve: "Descobrir o valor necessário"
+      target: "Valor final desejado"
+      growth_options:
+        - { v: "none", l: "Nenhum" }
+        - { v: "linear", l: "Linear" }
+        - { v: "exponential", l: "Exponencial" }
+      solve_options:
+        - { v: "none", l: "Não" }
+        - { v: "initial", l: "Valor inicial" }
+        - { v: "rate", l: "Juros" }
+        - { v: "periods", l: "Número de períodos" }
+        - { v: "deposit", l: "Aporte por período" }
+      final: "Valor final"
+      interest: "Juros recebidos"
+      deposits: "Total de aportes"
+      chart: "Saldo por período"
+      deposit_chart: "Aporte por período"
+      table: "Período a período"
+      columns:
+        - "Período"
+        - "Aporte"
+        - "Saldo inicial"
+        - "Juros"
+        - "Saldo final"
+      js:
+        period: "Período"
+        balance: "Saldo"
+        deposit: "Aporte"
+        chart: "Saldo por período"
+        deposit_chart: "Aporte por período"
+        unreachable: "Não é possível com estes valores"
+        too_big: "O resultado é grande demais."
+        solved:
+          initial: "Valor inicial necessário"
+          rate: "Juros necessários"
+          periods: "Períodos necessários"
+          deposit: "Aporte necessário"
+    black_scholes:
+      stock: "Preço da ação (S)"
+      strike: "Preço de exercício (K)"
+      time: "Tempo até o vencimento (T)"
+      unit: "Unidade de tempo"
+      unit_options:
+        - { v: "years", l: "Anos" }
+        - { v: "days", l: "Dias" }
+      rate: "Taxa livre de risco (%)"
+      volatility: "Volatilidade (%)"
+      type: "Tipo de opção"
+      type_options:
+        - { v: "call", l: "Call (compra)" }
+        - { v: "put", l: "Put (venda)" }
+      price: "Preço da opção"
+      intrinsic: "Valor intrínseco"
+      time_value: "Valor do tempo"
+      greeks: "Gregas"
+      theta_help: "Por dia"
+      vega_help: "Por 1 ponto de volatilidade"
+      rho_help: "Por 1 ponto de juros"
+      chart: "Gráfico de preço"
+      axis: "Eixo horizontal"
+      axis_options:
+        - { v: "stock", l: "Preço da ação" }
+        - { v: "time", l: "Tempo" }
+        - { v: "volatility", l: "Volatilidade" }
+      js:
+        chart: "Preços de call e put"
+        axis:
+          stock: "Preço da ação"
+          time: "Dias até o vencimento"
+          volatility: "Volatilidade (%)"
+    backtesting:
+      period: "Período a testar"
+      units:
+        - { v: "years", l: "Anos" }
+        - { v: "months", l: "Meses" }
+        - { v: "weeks", l: "Semanas" }
+        - { v: "days", l: "Dias" }
+        - { v: "hours", l: "Horas" }
+        - { v: "minutes", l: "Minutos" }
+        - { v: "seconds", l: "Segundos" }
+      data: "Dados"
+      granularity: "Granularidade"
+      speed: "Velocidade medida"
+      takes: "Leva"
+      time_unit: "Unidade de tempo"
+      to_process: "Para processar este tanto de dados"
+      at_granularity: "Nesta granularidade"
+      result: "Tempo do backtest"
+      total: "Período testado"
+      points: "Pontos de dados"
+      note: "Um ano tem 365,25 dias e um mês tem 30,44 dias. O mercado é tratado como sempre aberto."
+      js:
+        no_period: "Informe um período maior que zero."
+        exec_units:
+          - { v: "0.000001", l: "Microssegundos" }
+          - { v: "0.001", l: "Milissegundos" }
+          - { v: "1", l: "Segundos" }
+          - { v: "60", l: "Minutos" }
+          - { v: "3600", l: "Horas" }
+    atmega328p:
+      filter: "Buscar registrador, bit ou endereço"
+      table: "Registradores"
+      caption: "Endereços de E/S funcionam com in e out. Até 0x1F também funcionam com sbi e cbi. Endereços de memória funcionam com lds e sts."
+      register: "Registrador"
+      io: "E/S"
+      memory: "Memória"
+      ops_title: "Operações de bits em C"
+      ops:
+        - { name: "Ligar um bit", code: "REGISTER |= (1 << BIT);", example: "PORTB |= (1 << PB5);", example_label: "Exemplo:", text: "Coloca o bit 5 de PORTB em 1." }
+        - { name: "Desligar um bit", code: "REGISTER &= ~(1 << BIT);", example: "PORTB &= ~(1 << PB5);", example_label: "Exemplo:", text: "Coloca o bit 5 de PORTB em 0." }
+        - { name: "Inverter um bit", code: "REGISTER ^= (1 << BIT);", example: "PORTB ^= (1 << PB5);", example_label: "Exemplo:", text: "Inverte o bit 5 de PORTB." }
+        - { name: "Testar um bit", code: "if (REGISTER & (1 << BIT))", example: "if (PINB & (1 << PB5))", example_label: "Exemplo:", text: "Verdadeiro quando o bit 5 de PINB é 1." }
+        - { name: "Ligar vários bits", code: "REGISTER |= (1 << BIT1) | (1 << BIT2);", example: "DDRB |= (1 << PB4) | (1 << PB5);", example_label: "Exemplo:", text: "Configura os pinos 4 e 5 da porta B como saída." }
+        - { name: "Desligar vários bits", code: "REGISTER &= ~((1 << BIT1) | (1 << BIT2));", example: "PORTB &= ~((1 << PB4) | (1 << PB5));", example_label: "Exemplo:", text: "Coloca os bits 4 e 5 de PORTB em 0." }
+      tips_title: "Dicas"
+      tips:
+        - "Use (1 << BIT) em vez de um número fixo. Fica mais fácil de ler."
+        - "A maioria dessas operações lê, altera e grava o registrador. Desligue as interrupções em volta delas quando uma interrupção usa o mesmo registrador."
+        - "Use volatile em variáveis compartilhadas entre interrupções e o código principal."
+        - "Consulte o datasheet para as regras de cada bit."
+      js:
+        count: "{n} de {total} registradores"
+    bitwise:
+      size: "Tamanho"
+      operation: "Operação"
+      result: "Resultado"
+      random: "Aleatório"
+      js:
+        bit: "Bit {bit} de {name}"
+    realtime:
+      baud: "Baud rate"
+      bytes: "Número de bytes"
+      data_bits: "Bits de dados"
+      stop_bits: "Bits de parada"
+      baud_options:
+        - { v: "9600", l: "9600" }
+        - { v: "19200", l: "19200" }
+        - { v: "38400", l: "38400" }
+        - { v: "57600", l: "57600" }
+        - { v: "115200", l: "115200" }
+        - { v: "230400", l: "230400" }
+      data_bits_options:
+        - { v: "5", l: "5" }
+        - { v: "6", l: "6" }
+        - { v: "7", l: "7" }
+        - { v: "8", l: "8" }
+        - { v: "9", l: "9" }
+      stop_bits_options:
+        - { v: "1", l: "1" }
+        - { v: "2", l: "2" }
+      usart_note: "Um bit de início e sem paridade."
+      bit_time: "Bit"
+      frame_time: "Byte (quadro)"
+      byte_time: "Byte com ACK"
+      total_time: "Total"
+      clock: "Clock (Hz)"
+      prescaler: "Prescaler"
+      pwm_prescalers:
+        - { v: "1", l: "1" }
+        - { v: "8", l: "8" }
+        - { v: "64", l: "64" }
+        - { v: "256", l: "256" }
+        - { v: "1024", l: "1024" }
+      timer_bits: "Tamanho do timer"
+      timer_options:
+        - { v: "8", l: "8 bits" }
+        - { v: "16", l: "16 bits" }
+      top: "Valor de TOP"
+      pwm_note: "Fast PWM. O contador vai de 0 a TOP."
+      frequency: "Frequência"
+      pwm_period: "Período"
+      tick: "Tick do timer"
+      adc_prescalers:
+        - { v: "2", l: "2" }
+        - { v: "4", l: "4" }
+        - { v: "8", l: "8" }
+        - { v: "16", l: "16" }
+        - { v: "32", l: "32" }
+        - { v: "64", l: "64" }
+        - { v: "128", l: "128" }
+      samples: "Número de amostras"
+      adc_note: "13 ciclos do clock do ADC por conversão, como no AVR."
+      adc_clock: "Clock do ADC"
+      conversion: "Uma conversão"
+      scl: "Frequência do SCL"
+      scl_options:
+        - { v: "100000", l: "100 kHz" }
+        - { v: "400000", l: "400 kHz" }
+        - { v: "1000000", l: "1 MHz" }
+        - { v: "3400000", l: "3,4 MHz" }
+      i2c_note: "Conta START, o byte de endereço, os bytes de dados e STOP."
+      js:
+        app: "realtime"
+    ieee754:
+      number: "Número decimal"
+      number_help: "Também aceita 1e-40, inf e nan."
+      precision: "Precisão"
+      precision_options:
+        - { v: "32", l: "Simples (32 bits)" }
+        - { v: "64", l: "Dupla (64 bits)" }
+      binary: "Binário"
+      sign: "Sinal"
+      exponent: "Expoente"
+      fraction: "Fração"
+      hex: "Hexadecimal"
+      stored: "Valor guardado"
+      steps_title: "Como ler"
+      about_title: "O formato"
+      about:
+        - "A precisão simples tem 1 bit de sinal, 8 de expoente e 23 de fração. O viés é 127. Ela guarda cerca de 7 dígitos decimais."
+        - "A precisão dupla tem 1 bit de sinal, 11 de expoente e 52 de fração. O viés é 1023. Ela guarda de 15 a 16 dígitos decimais."
+        - "Zero tem todos os bits de expoente e fração em 0."
+        - "Infinito tem todos os bits de expoente em 1 e todos os de fração em 0."
+        - "NaN tem todos os bits de expoente em 1 e a fração diferente de zero."
+      js:
+        invalid: "Digite um número decimal."
+        positive: "positivo"
+        negative: "negativo"
+        step_sign: "O bit de sinal {sign} significa {meaning}."
+        step_exp: "O expoente {exp} vale {e}. Menos o viés: {e} − {bias} = {real}."
+        step_frac: "Fração ({n} bits): {frac}"
+        step_value: "Valor = (−1)^{sign} × 2^{e} × (1 + fração) = {value}"
+        step_ones: "O expoente {exp} só tem uns, então é um valor especial."
+        step_nan: "A fração não é zero, então é NaN."
+        step_inf: "A fração é zero, então é infinito."
+        step_zeros: "O expoente {exp} só tem zeros."
+        step_zero: "A fração também é zero, então o número é zero."
+        step_sub: "A fração não é zero, então é um número subnormal."
+        step_sub_value: "Valor = (−1)^{sign} × 2^{e} × fração = {value}"
+    exponential:
+      base: "Base"
+      amplitude: "Amplitude (A)"
+      k1: "Constante 1"
+      k2: "Constante 2"
+      target: "Valor alvo"
+      xmin: "Menor x"
+      xmax: "Maior x"
+      negative: "x negativo (decaimento)"
+      helper: "τ sugerido"
+      helper_help: "Base e: (maior x − menor x) / ln(A / alvo)"
+      cross: "Chega ao alvo em"
+      chart: "Gráfico"
+      save: "Baixar"
+      js:
+        chart: "Função exponencial e valor alvo"
+        target: "Alvo"
+        no_cross: "Fora do gráfico"
+        bad_range: "O menor x precisa ser menor que o maior x."
+        bad_divisor: "τ₂ e a constante 2 não podem ser zero."
+        too_big: "O resultado é grande demais."
+    json:
+      input: "JSON"
+      valid: "JSON válido."
+      output: "Formatado"
+      js:
+        empty: "Cole um JSON."
+        invalid: "JSON inválido. {message}"
+    print:
+      px_width: "Largura do arquivo (pixels)"
+      px_height: "Altura do arquivo (pixels)"
+      cm_width: "Largura da impressão (cm)"
+      cm_height: "Altura da impressão (cm)"
+      quality: "Qualidade"
+      guide: "O resultado usa o lado com menos pixels por polegada."
+      guide_rows:
+        - { v: "300 +", l: "Profissional" }
+        - { v: "200 – 300", l: "Boa" }
+        - { v: "150 – 200", l: "Aceitável, pixels podem aparecer de perto" }
+        - { v: "< 150", l: "Ruim" }
+      js:
+        quality:
+          - "Profissional"
+          - "Boa"
+          - "Aceitável"
+          - "Ruim"
+    time:
+      groups:
+        - { name: "Brasil e UTC", cities: [{ v: "America/Sao_Paulo", l: "Brasília" }, { v: "UTC", l: "UTC" }] }
+        - { name: "À frente do Brasil", cities: [{ v: "Europe/London", l: "Londres" }, { v: "Europe/Lisbon", l: "Lisboa" }, { v: "Europe/Paris", l: "Paris" }, { v: "Europe/Moscow", l: "Moscou" }, { v: "Australia/Sydney", l: "Camberra" }] }
+        - { name: "Atrás do Brasil", cities: [{ v: "America/New_York", l: "Nova York" }, { v: "America/Chicago", l: "Chicago" }, { v: "America/Phoenix", l: "Phoenix" }, { v: "America/Los_Angeles", l: "Los Angeles" }, { v: "America/Anchorage", l: "Anchorage" }] }
+      note: "A hora vem do relógio do seu aparelho."
+      js:
+        app: "time"
+    ip:
+      label: "Seu IP público"
+      again: "Consultar de novo"
+      note: "O endereço vem de"
+      js:
+        error: "Não foi possível consultar o endereço. Tente de novo."

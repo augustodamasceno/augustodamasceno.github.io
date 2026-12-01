@@ -1,0 +1,18 @@
+{%- assign t = site.data.i18n[page.lang] -%}{%- assign key = page.ref | replace: "-", "_" -%}{%- assign a = t.app[key] -%}{%- assign c = t.app.common -%}
+<form class="panel app-form" id="form" novalidate>
+  <div class="form-grid">
+    <div class="field"><label class="field__label" for="value">{{ a.number }}</label><input class="input input--mono" id="value" name="value" type="text" inputmode="decimal" value="3.14159" autocomplete="off" spellcheck="false" aria-describedby="value-help"><span class="field__help" id="value-help">{{ a.number_help }}</span></div>
+    {% include app/select.html id="precision" label=a.precision options=a.precision_options value="32" %}
+  </div>
+  <p class="app-error" role="status"></p>
+</form>
+<div class="app-results">
+  <div class="panel">
+    <h2>{{ a.binary }}</h2>
+    <p class="mono mono-block" id="binary"><span class="ieee-sign" id="b-sign"></span> <span class="ieee-exp" id="b-exp"></span> <span class="ieee-frac" id="b-frac"></span></p>
+    <p class="note"><span class="ieee-sign">{{ a.sign }}</span> · <span class="ieee-exp">{{ a.exponent }}</span> · <span class="ieee-frac">{{ a.fraction }}</span></p>
+    <div class="outputs">{% include app/out.html id="hex" label=a.hex small=true %}{% include app/out.html id="stored" label=a.stored small=true %}</div>
+  </div>
+  <div class="panel"><h2>{{ a.steps_title }}</h2><ol class="steps" id="steps"></ol></div>
+  <div class="panel"><h2>{{ a.about_title }}</h2><ul>{% for x in a.about %}<li>{{ x }}</li>{% endfor %}</ul></div>
+</div>

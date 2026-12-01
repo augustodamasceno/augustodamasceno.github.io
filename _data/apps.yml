@@ -1,0 +1,26 @@
+# Apps listed on /apps/, by group. Titles and texts are in i18n.yml (apps.items.<slug>, with "-" as "_").
+# `color` must be unique. The page of each app has `ref: <slug>`. `category` is the schema.org applicationCategory.
+- key: finance
+  category: FinanceApplication
+  items:
+    - { slug: interest-calculator, icon: percent, color: "#10b981" }
+    - { slug: black-scholes, icon: trending-up, color: "#b069ff" }
+    - { slug: backtesting, icon: hourglass, color: "#f59e0b" }
+- key: embedded
+  category: DeveloperApplication
+  items:
+    - { slug: atmega328p, icon: cpu, color: "#00a8e8" }
+    - { slug: bitwise, icon: toggle, color: "#667eea" }
+    - { slug: realtime, icon: activity, color: "#ff6b6b" }
+- key: numbers
+  category: DeveloperApplication
+  items:
+    - { slug: ieee754, icon: binary, color: "#fd94ee" }
+    - { slug: exponential, icon: sigma, color: "#a3e635" }
+    - { slug: json, icon: braces, color: "#f5e663" }
+- key: everyday
+  category: UtilitiesApplication
+  items:
+    - { slug: print, icon: image, color: "#d19a66" }
+    - { slug: time, icon: clock, color: "#38e0d0" }
+    - { slug: ip, icon: globe, color: "#94a3b8" }

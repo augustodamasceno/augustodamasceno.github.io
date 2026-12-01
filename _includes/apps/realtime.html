@@ -1,0 +1,41 @@
+{%- assign t = site.data.i18n[page.lang] -%}{%- assign key = page.ref | replace: "-", "_" -%}{%- assign a = t.app[key] -%}{%- assign c = t.app.common -%}
+<form class="app-form" id="form" novalidate>
+  <section class="panel" aria-labelledby="usart"><h2 id="usart">USART</h2>
+    <div class="form-grid">
+      {% include app/select.html id="baud" label=a.baud options=a.baud_options value="9600" %}
+      {% include app/field.html id="usartBytes" label=a.bytes value="1" min="1" step="1" %}
+      {% include app/select.html id="dataBits" label=a.data_bits options=a.data_bits_options value="8" %}
+      {% include app/select.html id="stopBits" label=a.stop_bits options=a.stop_bits_options value="1" %}
+    </div>
+    <p class="note">{{ a.usart_note }}</p>
+    <div class="outputs">{% include app/out.html id="usartBit" label=a.bit_time small=true %}{% include app/out.html id="usartByte" label=a.frame_time small=true %}{% include app/out.html id="usartTotal" label=a.total_time small=true %}</div>
+  </section>
+  <section class="panel" aria-labelledby="pwm"><h2 id="pwm">PWM</h2>
+    <div class="form-grid">
+      {% include app/field.html id="pwmClock" label=a.clock value="16000000" min="1" %}
+      {% include app/select.html id="pwmPrescaler" label=a.prescaler options=a.pwm_prescalers value="1" %}
+      {% include app/select.html id="pwmBits" label=a.timer_bits options=a.timer_options value="8" %}
+      {% include app/field.html id="pwmTop" label=a.top value="255" min="1" max="255" step="1" %}
+    </div>
+    <p class="note">{{ a.pwm_note }}</p>
+    <div class="outputs">{% include app/out.html id="pwmFreq" label=a.frequency small=true %}{% include app/out.html id="pwmPeriod" label=a.pwm_period small=true %}{% include app/out.html id="pwmTick" label=a.tick small=true %}</div>
+  </section>
+  <section class="panel" aria-labelledby="adc"><h2 id="adc">ADC</h2>
+    <div class="form-grid">
+      {% include app/field.html id="adcClock" label=a.clock value="16000000" min="1" %}
+      {% include app/select.html id="adcPrescaler" label=a.prescaler options=a.adc_prescalers value="128" %}
+      {% include app/field.html id="adcSamples" label=a.samples value="1" min="1" step="1" %}
+    </div>
+    <p class="note">{{ a.adc_note }}</p>
+    <div class="outputs">{% include app/out.html id="adcFreq" label=a.adc_clock small=true %}{% include app/out.html id="adcOne" label=a.conversion small=true %}{% include app/out.html id="adcTotal" label=a.total_time small=true %}</div>
+  </section>
+  <section class="panel" aria-labelledby="i2c"><h2 id="i2c">I2C</h2>
+    <div class="form-grid">
+      {% include app/select.html id="scl" label=a.scl options=a.scl_options value="100000" %}
+      {% include app/field.html id="i2cBytes" label=a.bytes value="1" min="1" step="1" %}
+    </div>
+    <p class="note">{{ a.i2c_note }}</p>
+    <div class="outputs">{% include app/out.html id="i2cBit" label=a.bit_time small=true %}{% include app/out.html id="i2cByte" label=a.byte_time small=true %}{% include app/out.html id="i2cTotal" label=a.total_time small=true %}</div>
+  </section>
+  <p class="app-error" role="status"></p>
+</form>

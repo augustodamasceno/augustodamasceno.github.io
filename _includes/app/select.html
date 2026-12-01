@@ -1,0 +1,9 @@
+{%- comment -%} options: list of { v, l }. Without options, the page script fills the select. {%- endcomment -%}
+<div class="field"{% if include.wrap %} id="{{ include.wrap }}"{% endif %}>
+  <label class="field__label" for="{{ include.id }}">{{ include.label }}</label>
+  <select class="select" id="{{ include.id }}" name="{{ include.id }}">
+    {%- for o in include.options %}
+    <option value="{{ o.v }}"{% if include.value == o.v %} selected{% endif %}>{{ o.l }}</option>
+    {%- endfor %}
+  </select>
+</div>

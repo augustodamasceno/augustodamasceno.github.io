@@ -1,0 +1,11 @@
+# Pages the home page terminal can open. Texts are in i18n.yml (terminal.pages.<key>).
+# `path` is appended to the language home.
+pages:
+  - { key: home, path: "" }
+  - { key: about, path: "#about" }
+  - { key: projects, path: "#projects" }
+  - { key: apps, path: "apps/" }
+  - { key: contact, path: "#contact" }
+# Pages outside the menu, listed by the `extras` command.
+extras:
+  - { key: recipes, path: "recipes/" }

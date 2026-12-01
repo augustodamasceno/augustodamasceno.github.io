@@ -1,0 +1,13 @@
+{%- assign t = site.data.i18n[page.lang] -%}
+{%- if page.lang == site.default_lang -%}{%- assign home = "/" -%}{%- else -%}{%- assign home = "/" | append: page.lang | append: "/" -%}{%- endif -%}
+<div class="container">
+  <section class="section" aria-labelledby="nf-title">
+    <span class="eyebrow">404</span>
+    <h1 id="nf-title">{{ t.not_found.title }}</h1>
+    <p class="lead">{{ t.not_found.text }}</p>
+    <div class="cluster">
+      <a class="btn btn--primary" href="{{ home | relative_url }}">{{ t.not_found.home }}</a>
+      <a class="btn btn--secondary" href="{{ home | append: 'apps/' | relative_url }}">{{ t.not_found.apps }}</a>
+    </div>
+  </section>
+</div>
