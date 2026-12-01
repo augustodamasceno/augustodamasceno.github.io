@@ -29,7 +29,7 @@ en:
     cta_projects: See projects
     cta_contact: Get in touch
     about_p1: "This site is where I keep my notes, my open source code and small tools anyone can use in the browser."
-    about_auda: "Try Auda in the [terminal](#terminal). Type `auda` to see how a computer works."
+    about_auda: "Try [Auda](#auda) to see how a computer works. You can also type `auda` in the [terminal](#terminal)."
     about_p2: "These are my areas of work."
     areas: [Computer Engineer, Applied Auditable AI, Agentic AI, Low-Latency Architecture, Machine Learning, Safety-Critical & Embedded Systems]
     projects_lead: "Code, notes and tools I publish."
@@ -40,8 +40,8 @@ en:
     oss_text: "All my open source software on GitHub."
     view_github: View on GitHub
     open_apps: Open apps
-    auda_text: "Small language with its own simulated computer. Each line shows the memory, the cache and the processor at work."
-    auda_tags: [Language, Hardware]
+    auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
+    auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
     contact_text: "Email is the best way to reach me. For professional contact, use my company's website."
     contact_email: Send an email
@@ -849,7 +849,7 @@ pt:
     cta_projects: Ver projetos
     cta_contact: Fale comigo
     about_p1: "Aqui guardo minhas notas, meu código open source e pequenas ferramentas que qualquer pessoa pode usar no navegador."
-    about_auda: "Experimente o Auda no [terminal](#terminal). Digite `auda` para ver como um computador funciona."
+    about_auda: "Experimente o [Auda](#auda) para ver como um computador funciona. Você também pode digitar `auda` no [terminal](#terminal)."
     about_p2: "Estas são minhas áreas de trabalho."
     areas: [Engenheiro de Computação, IA Auditável Aplicada, IA Agêntica, Arquitetura de Baixa Latência, Aprendizado de Máquina, Sistemas Críticos e Embarcados]
     projects_lead: "Código, notas e ferramentas que publico."
@@ -860,8 +860,8 @@ pt:
     oss_text: "Todos os meus softwares open source no GitHub."
     view_github: Ver no GitHub
     open_apps: Abrir apps
-    auda_text: "Linguagem pequena com um computador simulado. Cada linha mostra a memória, a cache e o processador trabalhando."
-    auda_tags: [Linguagem, Hardware]
+    auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
+    auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
     contact_text: "O melhor jeito de falar comigo é por email. Para contatos profissionais, use o site da minha empresa."
     contact_email: Enviar email

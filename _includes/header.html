@@ -25,7 +25,7 @@
       <ul class="site-nav__list">
         {%- for item in site.data.navigation %}
         {%- assign href = home | append: item.path %}
-        <li><a class="site-nav__link{% if item.style %} site-nav__link--{{ item.style }}{% endif %}" href="{{ href | relative_url }}"{% if page.url == href %} aria-current="page"{% endif %}>{{ t.nav[item.key] }}</a></li>
+        <li><a class="site-nav__link" href="{{ href | relative_url }}"{% if page.url == href %} aria-current="page"{% endif %}>{{ t.nav[item.key] }}</a></li>
         {%- endfor %}
       </ul>
       <a class="lang-switch" href="{{ other_url | relative_url }}" hreflang="{{ ot.html_lang }}" lang="{{ ot.html_lang }}" title="{{ ot.switch_to }}" aria-label="{{ ot.switch_to }}">
