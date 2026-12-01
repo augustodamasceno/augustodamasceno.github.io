@@ -247,7 +247,7 @@ export class Machine {
     const inLine = this.main !== null && line >= 0 && line < this.main.ins.length;
     if (addr % 8 !== 0 || (!area && !inLine)) this.fail('badAddress', { addr: Number.isInteger(addr) && addr >= 0 ? address(addr) : String(addr) });
     const keep = (old) => { if (!this.poked.has(addr)) this.poked.set(addr, old); };
-    const patch = (code, ip) => { code.ins[ip] = { op: 'BAD', pos: code.ins[ip].pos, arg: value, addr }; };
+    const patch = (code, ip) => { code.ins[ip] = { op: 'BAD', pos: code.ins[ip].pos, node: code.ins[ip].node, arg: value, addr }; };
     if (inLine) {
       keep(new Meta('code', this.main.ins[line]));
       patch(this.main, line);

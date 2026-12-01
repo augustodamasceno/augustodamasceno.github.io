@@ -31,6 +31,7 @@
     </section>
     <div class="auda__side">
     <section class="auda__memory" aria-label="{{ u.memory }}">
+      <p class="mem__legend"><span><span class="mem__mark mem__mark--on" aria-hidden="true"></span> {{ u.in_cache }}</span> <span><span class="mem__mark mem__mark--on mem__mark--dirty" aria-hidden="true"></span> {{ u.in_cache_changed }}</span></p>
       {%- assign areas = "static,stack,heap" | split: "," -%}
       {%- for area in areas %}
       {%- assign text_key = area | append: "_text" %}
@@ -44,6 +45,7 @@
       {%- endfor %}
     </section>
     {%- assign w = u.hw %}
+    <div class="auda__lab">
     <section class="hw" tabindex="0" aria-labelledby="hw-title">
       <header class="hw__head">
         <h3 id="hw-title">{{ w.title }}</h3>
@@ -61,9 +63,8 @@
           </select>
         </label>
       </header>
-      <p class="hw__text">{{ w.text }}</p>
-      <p class="hw__now"></p>
       <div class="hw__board">
+        <p class="hw__now"></p>
         <section class="hw__block hw__block--program" data-hw="program" aria-label="{{ w.program }}">
           <h4>{{ w.program }} <span class="hw__sub"></span></h4>
           <div class="hw__rows"></div>
@@ -79,11 +80,11 @@
           </ol>
         </section>
         <div class="hw__bus hw__bus--y" data-bus="control" data-axis="y" aria-hidden="true"></div>
-        <section class="hw__block hw__block--ram" data-hw="ram" aria-label="{{ w.ram }}">
-          <h4>{{ w.ram }} <span class="hw__sub"></span></h4>
+        <section class="hw__block hw__block--cache" data-hw="cache" aria-label="{{ u.cache }}">
+          <h4>{{ u.cache }} <span class="hw__badge"></span></h4>
           <div class="hw__rows"></div>
         </section>
-        <div class="hw__bus hw__bus--x" data-bus="ram" data-axis="x" aria-hidden="true"></div>
+        <div class="hw__bus hw__bus--x" data-bus="cache" data-axis="x" aria-hidden="true"></div>
         <section class="hw__block hw__block--regs" data-hw="regs" aria-label="{{ w.registers }}">
           <h4>{{ w.registers }}</h4>
           <dl class="hw__rows">
@@ -92,13 +93,32 @@
             {%- endfor %}
           </dl>
         </section>
+        <div class="hw__bus hw__bus--y" data-bus="ram" data-axis="y" aria-hidden="true"></div>
+        <section class="hw__block hw__block--ram" data-hw="ram" aria-label="{{ w.ram }}">
+          <h4>{{ w.ram }} <span class="hw__sub"></span><span class="hw__badge"></span></h4>
+          <div class="hw__rows"></div>
+        </section>
         <div class="hw__bus hw__bus--y" data-bus="alu" data-axis="y" aria-hidden="true"></div>
         <section class="hw__block hw__block--alu" data-hw="alu" aria-label="{{ w.alu_name }}">
           <div class="hw__alu"><span data-alu="a"></span><span data-alu="b"></span><strong data-alu="op"></strong><span data-alu="r"></span></div>
         </section>
       </div>
+      <p class="hw__text">{{ w.text }}</p>
     </section>
+    <details class="ast" open>
+      <summary><h3>{{ u.ast.title }}</h3> <span class="ast__name"></span></summary>
+      <p class="ast__empty"></p>
+      <div class="ast__view" tabindex="0" role="group" aria-label="{{ u.ast.title }}"></div>
+    </details>
+    </div>
     </div>
   </div>
 </dialog>
+{%- comment -%} Each module gets the version of the build, so the browser never mixes old and new files. {%- endcomment -%}
+{%- assign modules = site.static_files | where_exp: "f", "f.path contains '/assets/js/auda/'" %}
+<script type="importmap">
+{"imports": { {%- for f in modules %}
+  {{ f.path | relative_url | jsonify }}: {% capture versioned %}{% include asset.html path=f.path %}{% endcapture %}{{ versioned | jsonify }}{% unless forloop.last %},{% endunless %}{% endfor %}
+}}
+</script>
 <script type="application/json" id="auda-data">{{ u | jsonify }}</script>

@@ -199,45 +199,45 @@ export const parse = (src) => {
   return program;
 };
 
-// Instructions: { op, arg, n, pos }. A code object has a name, its parameters, its instructions
-// and the list of codes of its line, with the main one first.
+// Instructions: { op, arg, n, pos, node }, where node is the part of the tree it came from. A code object has a name,
+// its parameters, its tree, its instructions and the list of codes of its line, with the main one first.
 export const compile = (src) => {
   const unit = [];
-  const build = (name, params, emitBody) => {
-    const code = { name, params, src, unit, ins: [] };
+  const build = (name, params, tree, emitBody) => {
+    const code = { name, params, src, unit, tree, ins: [] };
     unit.push(code);
-    const emit = (op, pos, arg, n) => code.ins.push({ op, pos, arg, n }) - 1;
+    const emit = (op, node, arg, n, pos = node.pos) => code.ins.push({ op, pos, arg, n, node }) - 1;
     const patch = (i) => { code.ins[i].arg = code.ins.length; };
     const gen = (e) => {
       switch (e.kind) {
-        case 'num': case 'value': emit('PUSH', e.pos, e.value); break;
-        case 'str': emit('TEXT', e.pos, e.value); break;
+        case 'num': case 'value': emit('PUSH', e, e.value); break;
+        case 'str': emit('TEXT', e, e.value); break;
         case 'name':
-          if (params.includes(e.name)) emit('LOCAL', e.pos, e.name, params.indexOf(e.name));
-          else if (CONSTANTS.has(e.name)) emit('PUSH', e.pos, CONSTANTS.get(e.name));
+          if (params.includes(e.name)) emit('LOCAL', e, e.name, params.indexOf(e.name));
+          else if (CONSTANTS.has(e.name)) emit('PUSH', e, CONSTANTS.get(e.name));
           else if (BUILTINS.has(e.name)) throw new AudaError('needsCall', e.pos, { name: e.name });
-          else emit('LOAD', e.pos, e.name);
+          else emit('LOAD', e, e.name);
           break;
-        case 'list': e.items.forEach(gen); emit('LIST', e.pos, e.items.length); break;
-        case 'unary': gen(e.value); emit(e.op, e.pos); break;
-        case 'index': gen(e.list); gen(e.index); emit('INDEX', e.pos); break;
+        case 'list': e.items.forEach(gen); emit('LIST', e, e.items.length); break;
+        case 'unary': gen(e.value); emit(e.op, e); break;
+        case 'index': gen(e.list); gen(e.index); emit('INDEX', e); break;
         case 'binary':
           gen(e.left);
           if (e.op === 'AND' || e.op === 'OR') {
-            const jump = emit(e.op, e.pos);
+            const jump = emit(e.op, e);
             gen(e.right);
-            emit('BOOL', e.pos);
+            emit('BOOL', e);
             patch(jump);
           } else {
             gen(e.right);
-            emit(e.op, e.pos);
+            emit(e.op, e);
           }
           break;
         case 'if': {
           gen(e.test);
-          const no = emit('JUMPF', e.test.pos);
+          const no = emit('JUMPF', e, undefined, undefined, e.test.pos);
           gen(e.yes);
-          const end = emit('JUMP', e.pos);
+          const end = emit('JUMP', e);
           patch(no);
           gen(e.no);
           patch(end);
@@ -248,11 +248,11 @@ export const compile = (src) => {
             const need = BUILTINS.get(e.callee.name);
             if (need !== e.args.length) throw new AudaError('argCount', e.pos, { name: e.callee.name, need, got: e.args.length });
             e.args.forEach(gen);
-            emit('NATIVE', e.pos, e.callee.name, need);
+            emit('NATIVE', e, e.callee.name, need);
           } else {
             gen(e.callee);
             e.args.forEach(gen);
-            emit('CALL', e.pos, e.args.length);
+            emit('CALL', e, e.args.length);
           }
           break;
       }
@@ -261,23 +261,24 @@ export const compile = (src) => {
     return code;
   };
 
-  return build('main', [], (gen, emit) => {
-    for (const s of parse(src)) {
+  const program = { kind: 'program', body: parse(src), pos: src.length };
+  return build('main', [], program, (gen, emit) => {
+    for (const s of program.body) {
       if (s.kind === 'def') {
-        emit('DEF', s.pos, build(s.name, s.params, (g, em) => { g(s.body); em('RET', s.body.pos); }));
+        emit('DEF', s, build(s.name, s.params, s, (g, em) => { g(s.body); em('RET', s, undefined, undefined, s.body.pos); }));
       } else if (s.kind === 'assign') {
         gen(s.value);
-        emit('STORE', s.pos, s.name);
+        emit('STORE', s, s.name);
       } else if (s.kind === 'setIndex') {
         gen(s.list);
         gen(s.index);
         gen(s.value);
-        emit('SETIDX', s.pos);
+        emit('SETIDX', s);
       } else {
         gen(s.value);
-        emit('SHOW', s.pos);
+        emit('SHOW', s);
       }
     }
-    emit('END', src.length);
+    emit('END', program);
   });
 };

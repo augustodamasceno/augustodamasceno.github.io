@@ -1,9 +1,10 @@
 /* Auda processor: a pipeline of three stages (fetch, decode, execute) in front of the machine. BSD-2-Clause.
-   Every RAM access and every ALU operation takes one cycle of the execute stage. While an instruction uses
-   the execute stage for more cycles, the others wait. A jump throws away what was fetched after it.
+   Every cache access and every ALU operation takes one cycle of the execute stage, and a line that comes from
+   the RAM or goes back to it takes more. While an instruction uses the execute stage, the others wait. A jump throws away what was fetched after it.
    Simplified on purpose: every operation takes one cycle, and the work of the garbage collector counts as one. */
 import { AudaError } from './compiler.js';
-import { LAYOUT, PROGRAM_START } from './machine.js';
+import { Cache } from './cache.js';
+import { PROGRAM_START } from './machine.js';
 
 const EVENT_LIMIT = 40;
 const TWO = [[0, 'B'], [1, 'A']];
@@ -27,8 +28,10 @@ const operands = (ins) => {
 export const codeAddr = (code, ip) => (code.addr ?? PROGRAM_START) + 8 * ip;
 
 export class Cpu {
-  constructor(machine) {
+  constructor(machine, cache = new Cache()) {
     this.machine = machine;
+    this.cache = cache;
+    cache.seed(machine);
     this.pc = { code: machine.code, ip: machine.ip };
     this.fetch = null;       // stages: { code, ip, ins }
     this.decode = null;
@@ -42,14 +45,9 @@ export class Cpu {
     this.event = null;       // what execute does in this cycle
     this.alu = null;         // last ALU operation
     this.touched = new Set();
-    this.line = machine.stackAddr(0);
+    this.line = cache.base(machine.stackAddr(0));  // the last line of the RAM that moved
     this.regs = { PC: codeAddr(machine.code, machine.ip), IR: undefined, SP: 0, FP: 0, A: undefined, B: undefined, R: undefined, AR: undefined };
     this.pointers(machine.stack.length, machine.fp);
-    this.ram = new Map();
-    machine.static.forEach((cell, i) => this.ram.set(machine.staticAddr(i), cell));
-    machine.heap.forEach((cell, i) => { if (cell !== undefined) this.ram.set(machine.heapAddr(i), cell); });
-    machine.stack.forEach((cell, i) => this.ram.set(machine.stackAddr(i), cell));
-    machine.loose.forEach((cell, addr) => this.ram.set(addr, cell));
   }
 
   set(reg, value) {
@@ -101,6 +99,12 @@ export class Cpu {
     const slot = this.execute;
     if (!slot) return;
     if (!slot.events) this.begin(slot);
+    const next = slot.events[slot.at];
+    if ((next.kind === 'read' || next.kind === 'write') && next.hit === undefined) {
+      const work = this.cache.access(next.addr);
+      next.hit = work.length === 0 && next.addr < PROGRAM_START;
+      slot.events.splice(slot.at, 0, ...work);
+    }
     this.apply(slot.events[slot.at++]);
     if (slot.at < slot.events.length) return;
     this.retiring = true;
@@ -156,15 +160,22 @@ export class Cpu {
     switch (ev.kind) {
       case 'read':
         this.set('AR', ev.addr);
-        this.line = ev.addr;
-        this.ram.set(ev.addr, ev.value);
         // PC and FP change when the instruction ends.
         if (ev.reg in this.regs && ev.reg !== 'PC' && ev.reg !== 'FP') this.set(ev.reg, ev.value);
         break;
       case 'write':
         this.set('AR', ev.addr);
+        this.cache.write(ev.addr, ev.value);
+        break;
+      case 'miss':
+        this.set('AR', ev.addr);
+        break;
+      case 'fill': case 'back':
         this.line = ev.addr;
-        this.ram.set(ev.addr, ev.value);
+        this.cache.move(ev);
+        break;
+      case 'gc':
+        this.cache.sweep(this.machine);
         break;
       case 'alu':
         this.alu = ev;
@@ -178,17 +189,14 @@ export class Cpu {
         break;
       case 'more':
         this.cycles += ev.n - 1;
-        for (const e of ev.events) this.apply(e);
+        for (const e of ev.events) {
+          const work = e.kind === 'read' || e.kind === 'write' ? this.cache.access(e.addr) : [];
+          this.cycles += work.length;
+          for (const w of work) this.apply(w);
+          this.apply(e);
+        }
         this.event = ev;
         break;
     }
-  }
-
-  // The cells around the last RAM access: { name, cells: [{ addr, value }] }, from the highest address.
-  ramLine(size = 8) {
-    const name = Object.keys(LAYOUT).find((k) => this.line >= LAYOUT[k].start && this.line < LAYOUT[k].start + LAYOUT[k].cells * 8);
-    const from = this.line - (this.line % (size * 8));
-    const cells = Array.from({ length: size }, (_, i) => ({ addr: from + 8 * i, value: this.ram.get(from + 8 * i) }));
-    return { name, cells };
   }
 }

@@ -1,9 +1,11 @@
 /* Auda screen: interpreter, memory and hardware. BSD-2-Clause. */
 import { AudaError } from './compiler.js';
+import { Cache } from './cache.js';
 import { Cpu } from './cpu.js';
 import { createHardware } from './hardware.js';
 import { Fn, LAYOUT, Machine, Meta, Ref } from './machine.js';
 import { load, save, SIZE_LIMIT } from './state.js';
+import { createTree } from './tree.js';
 
 const s = JSON.parse(document.getElementById('auda-data').textContent);
 const dialog = document.getElementById('auda');
@@ -21,6 +23,7 @@ const fileInput = $('#auda-file');
 let machine = new Machine();
 let cpu = null;              // the processor, while the hardware simulation runs the line
 let timer = 0;
+const cache = new Cache();   // goes on from line to line, until a line runs without the hardware
 const fill = (text, values) => text.replace(/\{(\w+)\}/g, (all, k) => (k in values ? String(values[k]) : all));
 const hex = (n) => '0x' + n.toString(16).toUpperCase().padStart(4, '0');
 const history = [];
@@ -94,7 +97,16 @@ const render = (area, cells, rows, note = '') => {
     const addr = document.createElement('td');
     const what = document.createElement('td');
     const value = document.createElement('td');
-    addr.textContent = r.addr === undefined ? '' : hex(r.addr);
+    if (r.addr !== undefined) {
+      const sign = document.createElement('span');
+      const said = document.createElement('span');
+      said.className = 'visually-hidden';
+      sign.append(said);
+      addr.append(hex(r.addr), sign);
+      sign.className = 'mem__mark';
+      tr.dataset.addr = r.addr;
+      tr.dataset.cells = r.cells || 1;
+    }
     what.textContent = r.what || '';
     if (r.toggle) {
       const button = document.createElement('button');
@@ -133,8 +145,8 @@ const textAt = (addr) => {
 const staticRows = () => machine.items.flatMap((item) => {
   const addr = machine.staticAddr(item.index);
   if (item.kind === 'global') return [{ addr, what: `${s.variable} ${item.name}`, value: cellText(machine.static[item.index]) }];
-  if (item.kind === 'text') return [{ addr, what: s.constant, value: textAt(addr) }, ...pokedRows(addr, item.cells)];
-  const head = { addr, what: `${s.function} ${item.name}(${item.code.params.join(', ')})`, value: fill(s.instructions, { n: item.code.ins.length }), toggle: true };
+  if (item.kind === 'text') return [{ addr, what: s.constant, value: textAt(addr), cells: item.cells }, ...pokedRows(addr, item.cells)];
+  const head = { addr, what: `${s.function} ${item.name}(${item.code.params.join(', ')})`, value: fill(s.instructions, { n: item.code.ins.length }), toggle: true, cells: openFunctions.has(addr) ? 1 : item.cells };
   if (machine.poked.has(addr)) head.what += ` (${s.broken})`;
   if (!openFunctions.has(addr)) return [head, ...pokedRows(addr, item.cells)];
   return [head, ...pokedRows(addr, 1), ...item.code.ins.map((ins, i) => ({ addr: addr + 8 * (i + 1), what: String(i), value: instruction(ins), className: 'mem__inner' }))];
@@ -171,7 +183,7 @@ const heapRows = () => {
     if (b.kind === 'text') {
       const head = machine.heap[b.index];
       const size = head instanceof Meta ? ` ${fill(s.text_size, { n: head.data.length })}` : '';
-      rows.push({ addr, what: s.constant + lost, value: textAt(addr) + size, className }, ...pokedRows(addr, b.cells));
+      rows.push({ addr, what: s.constant + lost, value: textAt(addr) + size, className, cells: b.cells }, ...pokedRows(addr, b.cells));
     } else if (b.kind === 'list') {
       const head = machine.heap[b.index];
       rows.push({ addr, what: s.list + lost, value: head instanceof Meta ? fill(s.list_size, { n: head.data.length, room: head.data.room }) : `${s.broken} ${cellText(head)}`, className });
@@ -186,14 +198,36 @@ const heapRows = () => {
   return rows.concat(looseRows('heap'));
 };
 
+// A mark on the cells that have a copy in the cache. One row may show many cells.
+const markCache = () => {
+  for (const tr of dialog.querySelectorAll('.mem__table tr[data-addr]')) {
+    let line = null;
+    for (let n = 0; n < Number(tr.dataset.cells) && !line?.dirty; n++) line = cache.find(Number(tr.dataset.addr) + 8 * n) || line;
+    const mark = tr.querySelector('.mem__mark');
+    mark.className = `mem__mark${line ? ' mem__mark--on' : ''}${line?.dirty ? ' mem__mark--dirty' : ''}`;
+    mark.querySelector('.visually-hidden').textContent = line ? ` ${line.dirty ? s.in_cache_changed : s.in_cache}` : '';
+  }
+};
+
 function draw() {
   render('static', machine.static.length, staticRows());
   render('stack', machine.stack.length, stackRows(), machine.peak ? ` · ${fill(s.peak, { n: machine.peak * 8 })}` : '');
   render('heap', [...machine.blocks.values()].reduce((n, b) => n + b.cells, 0), heapRows());
+  markCache();
 }
 
 // ----- running -----
 const hardware = createHardware($('.hw'), { s, fill, hex, cellText, instruction });
+const tree = createTree($('.ast'), s.ast);
+let lastCode = null;         // the code in the tree while nothing runs
+const drawTree = () => {
+  if (cpu && !cpu.done) {
+    const { fetch, decode, execute } = cpu;
+    const of = (slot) => slot?.ins;
+    tree.draw((execute || decode || fetch)?.code ?? machine.main, { fetch: of(fetch), decode: of(decode), execute: of(execute) });
+  } else if (machine.running) tree.draw(machine.code, { execute: machine.next });
+  else tree.draw(lastCode);
+};
 let shown = 0;
 const isRunning = () => (cpu ? !cpu.done : machine.running);
 const isPlaying = () => Boolean(cpu) && !cpu.done && !stepBox.checked;
@@ -224,6 +258,7 @@ const refresh = () => {
   showStepper();
   draw();
   hardware.draw(cpu);
+  drawTree();
   atEnd();
 };
 const advance = (all) => {
@@ -256,6 +291,8 @@ const advanceCpu = (more) => {
     if (ended) printOutput();
   } catch (e) {
     ended = true;
+    // Stopped in the middle of an instruction, the cache may not have all it wrote.
+    if (!cpu.retiring) cache.clear();
     cpu.done = true;
     printOutput();
     machine.halt();
@@ -263,8 +300,9 @@ const advanceCpu = (more) => {
   }
   if (cpu.done) clearTimeout(timer);
   showStepper();
-  if (ended) draw();
+  if (ended) draw(); else markCache();
   hardware.draw(cpu);
+  drawTree();
   if (ended) atEnd();
 };
 const play = () => {
@@ -277,7 +315,7 @@ const play = () => {
   }, period());
 };
 const plugCpu = () => {
-  cpu = new Cpu(machine);
+  cpu = new Cpu(machine, cache);
   cpu.src = machine.code.src;
 };
 // Takes the processor away between two instructions. The machine goes on from there.
@@ -286,6 +324,7 @@ const unplugCpu = () => {
   if (!cpu) return;
   if (cpu.execute && !cpu.retiring) advanceCpu(() => !cpu.retiring);
   cpu = null;
+  cache.clear();
 };
 
 const start = (src) => {
@@ -297,7 +336,8 @@ const start = (src) => {
     return;
   }
   shown = 0;
-  if (hardwareBox.checked) plugCpu();
+  lastCode = machine.code;
+  if (hardwareBox.checked) plugCpu(); else cache.clear();
   if (!cpu && !stepBox.checked) {
     advance(true);
     return;
@@ -308,6 +348,7 @@ const start = (src) => {
 const stop = () => {
   clearTimeout(timer);
   if (cpu) cpu.done = true;
+  cache.clear();
   machine.halt();
   machine.changed.clear();
   print(s.stopped, 'terminal__hint');
@@ -320,7 +361,7 @@ stepBox.addEventListener('change', () => {
   play();
 });
 const toggleHardware = () => {
-  $('.hw').classList.toggle('hw--on', hardwareBox.checked);
+  dialog.classList.toggle('auda--hardware', hardwareBox.checked);
   const running = isRunning();
   if (hardwareBox.checked) {
     if (running) plugCpu();
@@ -369,7 +410,9 @@ const loadState = async (file) => {
   }
   clearTimeout(timer);
   cpu = null;
+  cache.clear();
   machine = next;
+  lastCode = machine.main;
   shown = 0;
   openFunctions.clear();
   if (machine.running) {
@@ -412,7 +455,9 @@ const commands = {
   load: pickState,
   reset: () => {
     cpu = null;
+    cache.clear();
     machine.reset();
+    lastCode = null;
     openFunctions.clear();
     print(s.reset_done, 'terminal__hint');
     refresh();

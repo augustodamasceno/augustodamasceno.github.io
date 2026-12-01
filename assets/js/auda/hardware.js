@@ -1,4 +1,5 @@
 /* Auda hardware panel: draws the processor of cpu.js after each cycle. BSD-2-Clause. */
+import { areaOf, CELLS, LINES, RAM_CYCLES } from './cache.js';
 import { codeAddr } from './cpu.js';
 
 const PROGRAM_ROWS = 7;
@@ -28,7 +29,8 @@ export const createHardware = (root, tools) => {
     texts.forEach((t, i) => { cells[i].textContent = t; cells[i].title = t; });
   };
   const program = rows($('[data-hw="program"] .hw__rows'), PROGRAM_ROWS);
-  const ram = rows($('[data-hw="ram"] .hw__rows'), 8);
+  const ram = rows($('[data-hw="ram"] .hw__rows'), CELLS);
+  const cache = rows($('[data-hw="cache"] .hw__rows'), LINES);
   const regs = new Map([...root.querySelectorAll('[data-reg]')].map((el) => [el.dataset.reg, el]));
 
   const show = (v) => {
@@ -59,8 +61,11 @@ export const createHardware = (root, tools) => {
     const ev = cpu.event;
     if (!ev) return h.filling;
     switch (ev.kind) {
-      case 'read': return fill(h.read, { value: show(ev.value), addr: hex(ev.addr), reg: ev.reg });
-      case 'write': return fill(h.write, { value: show(ev.value), addr: hex(ev.addr) });
+      case 'read': return (ev.hit ? fill(h.hit, { addr: hex(ev.addr) }) : '') + fill(h.read, { value: show(ev.value), addr: hex(ev.addr), reg: ev.reg });
+      case 'write': return (ev.hit ? fill(h.hit, { addr: hex(ev.addr) }) : '') + fill(h.write, { value: show(ev.value), addr: hex(ev.addr) });
+      case 'miss': return fill(h.miss, { addr: hex(ev.addr), n: cpu.cache.index(ev.addr) });
+      case 'fill': return fill(h.fill, { addr: hex(ev.addr), n: ev.n, total: RAM_CYCLES });
+      case 'back': return fill(h.back, { addr: hex(ev.addr), n: ev.n, total: RAM_CYCLES });
       case 'alu': return fill(h.alu_does, { text: aluText(ev) });
       case 'jump': return fill(h.jump, { addr: hex(ev.addr) });
       case 'out': return fill(h.out, { text: ev.text });
@@ -93,7 +98,7 @@ export const createHardware = (root, tools) => {
 
   const draw = (cpu) => {
     const kind = cpu?.event?.kind;
-    $('.hw__count').textContent = fill(h.count, { n: cpu ? cpu.cycles : 0, m: cpu ? cpu.retired : 0 });
+    $('.hw__count').textContent = fill(h.count, { n: cpu ? cpu.cycles : 0, m: cpu ? cpu.retired : 0 }) + (cpu ? `, ${fill(h.rate, { hits: cpu.cache.hits, misses: cpu.cache.misses })}` : '');
     $('.hw__now').textContent = cpu ? (cpu.cycles ? describe(cpu) : h.ready) : h.idle;
 
     const flushed = Boolean(cpu?.flushed);
@@ -124,14 +129,34 @@ export const createHardware = (root, tools) => {
       el.parentElement.classList.toggle('hw__row--changed', Boolean(cpu?.touched.has(name)));
     }
 
-    const line = cpu?.ramLine();
-    $('[data-hw="ram"] .hw__sub').textContent = line?.name ? s[line.name] : '';
+    const access = kind === 'read' || kind === 'write';
+    const moving = kind === 'fill' || kind === 'back';
+    const store = cpu?.cache;
+    cache.forEach((row, i) => {
+      const line = store?.lines[i];
+      const active = (access || moving || kind === 'miss') && store.index(cpu.event.addr) === i;
+      let className = '';
+      if (active) className = moving || kind === 'miss' ? 'hw__row--miss' : cpu.event.hit ? 'hw__row--hit' : `hw__row--${kind}`;
+      fillRow(row, [String(i), line ? `${hex(line.base)} ${s[areaOf(line.base)]}` : '·', line?.dirty ? '●' : ''], `${line?.dirty ? 'hw__row--dirty ' : ''}${className}`);
+      if (line?.dirty) row.cells[2].title = h.dirty;
+    });
+    const badge = (name, text, className = '') => {
+      const el = $(`[data-hw="${name}"] .hw__badge`);
+      el.textContent = text;
+      el.className = `hw__badge ${className}`;
+    };
+    if (kind === 'miss') badge('cache', 'MISS', 'hw__badge--miss');
+    else badge('cache', cpu?.event?.hit ? 'HIT' : '', 'hw__badge--hit');
+    badge('ram', moving ? `${cpu.event.n}/${RAM_CYCLES}` : '', 'hw__badge--miss');
+    $('[data-hw="ram"] .hw__sub').textContent = cpu ? s[areaOf(cpu.line)] : '';
+    const ramCells = store ? store.ramLine(cpu.line) : [];
     ram.forEach((row, i) => {
-      const cell = line?.cells[7 - i];
-      if (!cell) { fillRow(row, ['', '', '']); return; }
-      const active = (kind === 'read' || kind === 'write') && cpu.event.addr === cell.addr;
-      const tag = cell.addr === cpu.regs.SP ? 'SP' : cell.addr === cpu.regs.FP ? 'FP' : '';
-      fillRow(row, [hex(cell.addr), show(cell.value), tag], active ? `hw__row--${kind}` : '');
+      // The highest address comes first, as in the stack.
+      const at = CELLS - 1 - i;
+      if (!cpu) { fillRow(row, ['', '', '']); return; }
+      const addr = cpu.line + 8 * at;
+      const tag = addr === cpu.regs.SP ? 'SP' : addr === cpu.regs.FP ? 'FP' : '';
+      fillRow(row, [hex(addr), show(ramCells[at]), tag], moving ? `hw__row--${kind === 'fill' ? 'read' : 'write'}` : '');
     });
 
     const alu = cpu?.alu;
@@ -140,14 +165,20 @@ export const createHardware = (root, tools) => {
     $('[data-alu="op"]').textContent = alu ? (alu.op === 'ADDR' ? '+ 8 ×' : SYMBOLS[alu.op] ?? alu.op) : h.alu;
     $('[data-alu="r"]').textContent = alu ? (alu.op === 'ADDR' ? hex(alu.value) : show(alu.value)) : 'R';
 
-    const memory = kind === 'read' || kind === 'write' || kind === 'more';
     on('program', Boolean(cpu?.fetching));
-    on('ram', memory);
-    on('regs', memory || kind === 'alu');
+    const bulk = kind === 'more';
+    const looking = kind === 'miss';
+    on('cache', access || moving || bulk || looking);
+    on('ram', moving || bulk);
+    on('regs', access || bulk || looking || kind === 'alu');
     on('alu', kind === 'alu');
     bus('program', cpu?.fetching ? 'forward' : '');
     bus('control', cpu?.execute ? 'forward' : '');
-    bus('ram', kind === 'read' || kind === 'more' ? 'forward' : kind === 'write' ? 'back' : '');
+    // The address goes to the cache. On a hit the value comes back in the same cycle.
+    let cacheDir = kind === 'write' || looking ? 'back' : '';
+    if (kind === 'read' || bulk) cacheDir = cpu.event.hit ? 'round' : 'forward';
+    bus('cache', cacheDir);
+    bus('ram', kind === 'back' ? 'forward' : kind === 'fill' || bulk ? 'back' : '');
     bus('alu', kind === 'alu' ? 'forward' : '');
   };
   const drawn = { decode: null };

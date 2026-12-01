@@ -158,6 +158,9 @@ en:
     stack_text: "Values in use and function calls. It grows down."
     heap: "Heap"
     heap_text: "Lists and texts made while running."
+    cache: "Cache"
+    in_cache: "in the cache"
+    in_cache_changed: "in the cache, changed"
     usage: "{used} of {total} bytes"
     peak: "peak {n} bytes"
     empty: "Empty"
@@ -185,9 +188,16 @@ en:
     poked: "changed by memset"
     changed: "changed"
     code: "Code"
+    ast:
+      title: "Abstract syntax tree"
+      empty: "Run a line to see its tree."
+      too_big: "This tree is too big to show."
+      program: "program"
+      show: "show"
+      call: "call"
     hw:
       title: "Hardware"
-      text: "Simplified model. Each RAM access and each ALU operation takes one cycle."
+      text: "Simplified model. Each cache access and each ALU operation takes 1 cycle. Each RAM line takes 4."
       count: "{n} cycles, {m} instructions"
       speed: "Speed"
       per_second: "per second"
@@ -208,8 +218,14 @@ en:
       idle: "Check Hardware simulation and run a line to see each cycle."
       ready: "Ready for the first cycle."
       filling: "The pipeline is filling."
+      hit: "{addr} is in the cache (hit). "
+      miss: "Looks for {addr} in line {n} of the cache. It is not there (miss)."
       read: "Reads {value} from {addr} into {reg}."
       write: "Writes {value} to {addr}."
+      fill: "Brings line {addr} from the RAM to the cache, cycle {n} of {total}."
+      back: "Saves changed line {addr} to the RAM, cycle {n} of {total}."
+      rate: "{hits} hits, {misses} misses"
+      dirty: "changed"
       alu_does: "The ALU computes {text}."
       jump: "Jumps to {addr}. What was fetched after it is discarded."
       out: "Sends {text} to the screen."
@@ -222,10 +238,10 @@ en:
         - { name: IR, text: "Instruction register, the instruction in decode" }
         - { name: SP, text: "Stack pointer, the top of the stack" }
         - { name: FP, text: "Frame pointer, the arguments of the current function" }
-        - { name: AR, text: "Address register, the last RAM address" }
+        - { name: AR, text: "Address register, the last memory address" }
         - { name: A, text: "First ALU input" }
         - { name: B, text: "Second ALU input" }
-        - { name: R, text: "Result of the ALU or value from RAM" }
+        - { name: R, text: "Result of the ALU or value from memory" }
     help:
       - { name: "x = 2 * (3 + 4)", text: "Saves a value" }
       - { name: "0xFF + 0b1010", text: "Hexadecimal and binary" }
@@ -743,6 +759,9 @@ pt:
     stack_text: "Valores em uso e chamadas de função. Cresce para baixo."
     heap: "Heap"
     heap_text: "Listas e textos criados durante a execução."
+    cache: "Cache"
+    in_cache: "na cache"
+    in_cache_changed: "na cache, alterada"
     usage: "{used} de {total} bytes"
     peak: "pico de {n} bytes"
     empty: "Vazia"
@@ -770,9 +789,16 @@ pt:
     poked: "mudado pelo memset"
     changed: "mudou"
     code: "Código"
+    ast:
+      title: "Árvore sintática abstrata"
+      empty: "Rode uma linha para ver a árvore dela."
+      too_big: "Esta árvore é grande demais para mostrar."
+      program: "programa"
+      show: "mostra"
+      call: "chama"
     hw:
       title: "Hardware"
-      text: "Modelo simplificado. Cada acesso à RAM e cada conta da ULA levam um ciclo."
+      text: "Modelo simplificado. Cada acesso à cache e cada conta da ULA levam 1 ciclo. Cada linha da RAM leva 4."
       count: "{n} ciclos, {m} instruções"
       speed: "Velocidade"
       per_second: "por segundo"
@@ -793,8 +819,14 @@ pt:
       idle: "Marque Simulação de hardware e rode uma linha para ver cada ciclo."
       ready: "Pronto para o primeiro ciclo."
       filling: "O pipeline está enchendo."
+      hit: "{addr} está na cache (hit). "
+      miss: "Procura {addr} na linha {n} da cache. Não está lá (miss)."
       read: "Lê {value} de {addr} para {reg}."
       write: "Grava {value} em {addr}."
+      fill: "Traz a linha {addr} da RAM para a cache, ciclo {n} de {total}."
+      back: "Guarda na RAM a linha {addr}, que foi alterada, ciclo {n} de {total}."
+      rate: "{hits} hits, {misses} misses"
+      dirty: "alterada"
       alu_does: "A ULA calcula {text}."
       jump: "Desvia para {addr}. O que foi buscado depois é descartado."
       out: "Envia {text} para a tela."
@@ -807,10 +839,10 @@ pt:
         - { name: IR, text: "Registrador de instrução, a que está em decodificação" }
         - { name: SP, text: "Ponteiro da stack, o topo dela" }
         - { name: FP, text: "Ponteiro do quadro, os argumentos da função atual" }
-        - { name: AR, text: "Registrador de endereço, o último usado na RAM" }
+        - { name: AR, text: "Registrador de endereço, o último usado na memória" }
         - { name: A, text: "Primeira entrada da ULA" }
         - { name: B, text: "Segunda entrada da ULA" }
-        - { name: R, text: "Resultado da ULA ou valor lido da RAM" }
+        - { name: R, text: "Resultado da ULA ou valor lido da memória" }
     help:
       - { name: "x = 2 * (3 + 4)", text: "Guarda um valor" }
       - { name: "0xFF + 0b1010", text: "Hexadecimal e binário" }

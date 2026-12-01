@@ -5,4 +5,4 @@
   <button class="btn btn--secondary" type="button" id="again">{{ a.again }}</button>
   <p class="note">{{ a.note }} <a href="https://httpbin.org" rel="noopener">httpbin.org</a></p>
 </div>
-<script src="{{ '/assets/js/public-ip.js' | relative_url }}" defer></script>
+<script src="{% include asset.html path='/assets/js/public-ip.js' %}" defer></script>
