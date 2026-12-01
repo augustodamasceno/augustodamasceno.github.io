@@ -2,6 +2,7 @@
    SPDX-License-Identifier: BSD-2-Clause */
 /* Auda screen: interpreter, memory and hardware. */
 import { createAdder } from './adder.js';
+import { APPS } from './apps.js';
 import { createBits } from './bits.js';
 import { Cache } from './cache.js';
 import { createCaches } from './caches.js';
@@ -10,8 +11,10 @@ import { AudaError, isOpen } from './compiler.js';
 import { createCores } from './cores.js';
 import { Cpu } from './cpu.js';
 import { createDevices } from './devices.js';
+import { button } from './dom.js';
 import { createHardware } from './hardware.js';
 import { areaOf, Fn, hex, LAYOUT, Machine, Meta, Ref } from './machine.js';
+import { createMenu } from './menu.js';
 import { Mmu } from './mmu.js';
 import { createPages } from './pages.js';
 import { Predictor } from './predictor.js';
@@ -85,6 +88,24 @@ const printHelp = () => {
     list.append(row);
   }
   log.append(list);
+};
+// The programs to load, from the simplest to the most complex.
+const printApps = () => {
+  const list = document.createElement('dl');
+  list.className = 'auda__help auda__apps';
+  for (const { name } of APPS) {
+    const row = document.createElement('div');
+    const dt = document.createElement('dt');
+    const dd = document.createElement('dd');
+    dt.append(button(name, () => loadApp(name)));
+    dd.textContent = s.apps.list[name];
+    row.append(dt, dd);
+    list.append(row);
+  }
+  print(s.apps.intro, 'auda__note');
+  const top = log.lastElementChild;
+  log.append(list);
+  log.scrollTop = top.offsetTop - log.offsetTop;
 };
 const atEnd = () => { log.scrollTop = log.scrollHeight; };
 // The line of `src` that has the position, with a mark under it. Of a very long line, only the part around it.
@@ -802,11 +823,49 @@ const pickState = () => {
 };
 $('[data-auda="save"]').addEventListener('click', saveState);
 $('[data-auda="load"]').addEventListener('click', pickState);
+const menu = createMenu($('[data-auda="apps"]'), $('.menu'), APPS.map(({ name }) => ({ name, text: s.apps.list[name] })), (name) => loadApp(name));
 fileInput.addEventListener('change', async () => {
   const [file] = fileInput.files;
   if (file) await loadState(file);
   fileInput.value = '';
 });
+
+const resetMachine = () => {
+  unplug();
+  world.cache.peer = null;
+  world.cache.clear();
+  world.predictor.clear();
+  world.mmu.clear();
+  world.machine.reset();
+  lastCode = null;
+  openFunctions.clear();
+};
+// Loads a program of the list in an empty memory and runs it.
+function loadApp(name) {
+  const app = APPS.find((a) => a.name === name);
+  if (!app) {
+    print(fill(s.apps.missing, { name }), 'terminal__error');
+    return;
+  }
+  if (isRunning()) stop();
+  pending = '';
+  prompting();
+  resetMachine();
+  if (app.screen) {
+    // Cycle by cycle, what moves on the screen would be too slow.
+    stepBox.checked = false;
+    if (hardwareBox.checked) commands.hardware();
+    tabs.select('screen');
+  }
+  const src = app.code({ ...s.apps.list, ...s.apps.texts });
+  print(src, 'terminal__echo');
+  print(fill(s.apps.loaded, { name }), 'auda__note');
+  start(src);
+  atEnd();
+  if (app.screen) panels.screen.reveal();
+  // The keys go to the program.
+  if (app.keys) panels.screen.focus();
+}
 
 const commands = {
   help: printHelp,
@@ -822,14 +881,7 @@ const commands = {
   save: saveState,
   load: pickState,
   reset: () => {
-    unplug();
-    world.cache.peer = null;
-    world.cache.clear();
-    world.predictor.clear();
-    world.mmu.clear();
-    world.machine.reset();
-    lastCode = null;
-    openFunctions.clear();
+    resetMachine();
     print(s.reset_done, 'auda__note');
     refresh();
   },
@@ -856,7 +908,13 @@ const enter = (text) => {
   historyPos = history.length;
   print((pending ? '… ' : '> ') + line, 'terminal__echo');
   const all = pending ? `${pending}\n${line}` : line;
+  const app = /^load\s+([\p{L}\p{N}_]+)$/u.exec(line);
   if (!pending && Object.hasOwn(commands, line)) commands[line]();
+  else if (!pending && app?.[1] === 'apps') {
+    // The list is seen from its start.
+    printApps();
+    return;
+  } else if (!pending && app) loadApp(app[1]);
   else if (isOpen(all)) pending = all;
   else {
     pending = '';
@@ -929,13 +987,18 @@ $('.auda__console').addEventListener('click', (e) => {
   if (!e.target.closest('button, label, input') && String(getSelection()) === '') input.focus({ preventScroll: true });
 });
 $('.auda__close').addEventListener('click', () => dialog.close());
-// Escape gives up the block first.
+// Escape closes the menu or gives up the block first.
 dialog.addEventListener('cancel', (e) => {
+  if (menu.close()) {
+    e.preventDefault();
+    return;
+  }
   if (!pending) return;
   e.preventDefault();
   cancelBlock();
 });
 dialog.addEventListener('close', () => {
+  menu.close(false);
   if (isRunning()) stop();
   document.documentElement.classList.remove('auda-open');
   onClose();

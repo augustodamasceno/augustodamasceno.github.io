@@ -20,6 +20,8 @@ export const createDevices = (root, { s, fill, hex, cellText, press }) => {
     const b = button(text, null);
     b.setAttribute('aria-label', name);
     b.addEventListener('pointerdown', () => press(keyCode(key)));
+    // The screen keeps the focus, so the keyboard goes on working.
+    b.addEventListener('mousedown', (e) => e.preventDefault());
     for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => press(0));
     // Keyboard and screen readers send only a click.
     b.addEventListener('click', (e) => {
@@ -57,5 +59,7 @@ export const createDevices = (root, { s, fill, hex, cellText, press }) => {
       row(IO.onkey, t.onkey, vector(machine.io[IO.onkey])),
       el('div', {}, el('dt', { text: t.now }), el('dd', { class: machine.inInterrupt ? 'lab__best' : '', text: machine.inInterrupt ? t.inside : t.outside })));
   };
-  return { draw };
+  const reveal = () => canvas.parentElement.scrollIntoView({ block: 'nearest' });
+  const focus = () => canvas.focus({ preventScroll: true });
+  return { draw, reveal, focus };
 };

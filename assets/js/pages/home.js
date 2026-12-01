@@ -45,6 +45,7 @@
   };
 
   // Full size: the terminal covers the site, and everything behind it is inert until it closes.
+  // A dialog is not behind it: closed it is out of the page, and open it is on top.
   let full = false;
   let scrollBefore = 0;
   let madeInert = [];
@@ -55,7 +56,7 @@
       scrollBefore = window.scrollY;
       for (let node = term; node !== document.body; node = node.parentElement) {
         for (const other of node.parentElement.children) {
-          if (other !== node && !other.inert) {
+          if (other !== node && !other.inert && other.localName !== 'dialog') {
             other.inert = true;
             madeInert.push(other);
           }

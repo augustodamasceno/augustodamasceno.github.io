@@ -40,6 +40,8 @@ Estas palavras são comandos quando estão sozinhas na linha.
 | `hardware` | Liga e desliga a simulação de hardware                         |
 | `save`     | Salva o estado da máquina em um arquivo JSON                   |
 | `load`     | Carrega um estado de um arquivo JSON                           |
+| `load apps` | Lista programas para carregar, do simples ao complexo         |
+| `load snake` | Carrega um programa da lista pelo nome                       |
 | `reset`    | Limpa a memória                                                |
 | `clear`    | Limpa a tela                                                   |
 | `exit`     | Fecha o Auda                                                   |
@@ -59,6 +61,30 @@ O lado direito da tela tem nove abas.
 | Núcleos  | Dois programas ao mesmo tempo na mesma memória                        |
 
 **Voltar um ciclo** desfaz o último ciclo da simulação de hardware. Funciona várias vezes seguidas.
+
+### Apps
+
+`load apps`, ou o menu **Apps** ao lado de **Carregar**, lista programas prontos. Eles vão do simples ao complexo. Carregar um limpa a memória, mostra o código dele e roda.
+
+| App         | O que ensina                                             |
+|-------------|----------------------------------------------------------|
+| `hello`     | Texto e variáveis                                        |
+| `table`     | Laço                                                     |
+| `fizzbuzz`  | Condições                                                |
+| `fibonacci` | Lista                                                    |
+| `factorial` | Recursão e a stack                                       |
+| `primes`    | Lista de bools e laços um dentro do outro                |
+| `sort`      | Função que muda uma lista                                |
+| `hanoi`     | Recursão dupla                                           |
+| `colors`    | Pixels                                                   |
+| `timer`     | Interrupção do relógio                                   |
+| `ball`      | Movimento com `wait`                                     |
+| `life`      | Duas listas que trocam de lugar                          |
+| `snake`     | Um jogo com a interrupção da tecla, um anel e a tela como memória |
+
+Para jogar `snake`, carregue e aperte espaço. As setas viram a cobra, e há botões abaixo da tela. **Parar** termina o jogo.
+
+Os programas que usam a tela abrem a aba **Tela** e desligam o passo a passo e a simulação de hardware. Você pode ligar de novo no meio do programa.
 
 ## 2. A linguagem
 
@@ -481,7 +507,7 @@ O pixel `(x, y)` fica em `0x3000 + 8 * (16 * y + x)`.
 
 ### Interrupções
 
-`key()` pergunta se há uma tecla. Isso é polling. Uma **interrupção** é o contrário. O dispositivo chama o programa. O processador guarda onde está, roda a função e volta.
+`key()` pergunta se há uma tecla. Isso é polling. Uma **interrupção** é o contrário. O dispositivo chama o programa. O processador guarda onde está, roda a função e volta. Um toque rápido espera a função dele, então `key()` ainda tem o código da tecla lá.
 
 ```auda
 > c = [0]
@@ -585,6 +611,8 @@ while key() != 32 { wait(20) }
 
 Mude `anda` para as setas escolherem a direção. Os códigos são 37 para a esquerda e 39 para a direita.
 
+**14. A cobrinha.** Rode `load snake` e leia o código. Ache onde o jogo olha os pixels para saber no que a cobra bateu. Depois faça a cobra atravessar as paredes em vez de morrer. Só precisa mudar `ahead`. Cole a nova depois de **Parar**, rode `play()` e selecione a tela.
+
 ## 7. Diferenças para um computador real
 
 - Uma célula guarda o tipo do valor. Uma memória real só tem bits, e o programa decide o que eles significam.
@@ -611,7 +639,8 @@ Módulos de JavaScript puro, sem bibliotecas e sem etapa de build.
 | [timeline.js](timeline.js) | Voltar um ciclo |
 | [state.js](state.js) | Salva e carrega a máquina como JSON |
 | [ui.js](ui.js) | Console, tabelas da memória e botões |
-| [tabs.js](tabs.js), [dom.js](dom.js) | Abas e funções para criar elementos |
+| [apps.js](apps.js) | Programas do `load apps` |
+| [tabs.js](tabs.js), [menu.js](menu.js), [dom.js](dom.js) | Abas, o menu de apps e funções para criar elementos |
 | [hardware.js](hardware.js), [chart.js](chart.js), [source.js](source.js), [tree.js](tree.js) | Abas Hardware, Pipeline e Código, e a árvore |
 | [bits.js](bits.js), [adder.js](adder.js), [caches.js](caches.js) | Abas Bits, ULA e Cache |
 | [pages.js](pages.js), [devices.js](devices.js), [cores.js](cores.js) | Abas Páginas, Tela e Núcleos |

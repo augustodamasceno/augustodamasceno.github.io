@@ -40,6 +40,8 @@ These words are commands when they are alone in a line.
 | `hardware` | Turns the hardware simulation on and off                 |
 | `save`     | Saves the state of the machine in a JSON file            |
 | `load`     | Loads a state from a JSON file                           |
+| `load apps` | Lists programs to load, from simple to complex          |
+| `load snake` | Loads a program of the list by name                    |
 | `reset`    | Clears the memory                                        |
 | `clear`    | Clears the screen                                        |
 | `exit`     | Closes Auda                                              |
@@ -59,6 +61,30 @@ The right side of the screen has nine tabs.
 | Cores    | Two programs at the same time on the same memory                  |
 
 **Back one cycle** undoes the last cycle of the hardware simulation. It works many times in a row.
+
+### Apps
+
+`load apps`, or the **Apps** menu next to **Load**, lists programs ready to run. They go from simple to complex. Loading one clears the memory, shows its code and runs it.
+
+| App         | What it teaches                                          |
+|-------------|----------------------------------------------------------|
+| `hello`     | Text and variables                                       |
+| `table`     | Loop                                                     |
+| `fizzbuzz`  | Conditions                                               |
+| `fibonacci` | List                                                     |
+| `factorial` | Recursion and the stack                                  |
+| `primes`    | List of bools and nested loops                           |
+| `sort`      | Function that changes a list                             |
+| `hanoi`     | Double recursion                                         |
+| `colors`    | Pixels                                                   |
+| `timer`     | Clock interrupt                                          |
+| `ball`      | Movement with `wait`                                     |
+| `life`      | Two lists that change places                             |
+| `snake`     | A game with the key interrupt, a ring and the screen as memory |
+
+To play `snake`, load it and press Space. The arrows turn the snake, and there are buttons below the screen. **Stop** ends the game.
+
+The programs that use the screen open the **Screen** tab and turn off step by step and the hardware simulation. You can turn them on again in the middle of the program.
 
 ## 2. The language
 
@@ -481,7 +507,7 @@ Pixel `(x, y)` is at `0x3000 + 8 * (16 * y + x)`.
 
 ### Interrupts
 
-`key()` asks if there is a key. That is polling. An **interrupt** is the other way around. The device calls the program. The processor saves where it is, runs the function and comes back.
+`key()` asks if there is a key. That is polling. An **interrupt** is the other way around. The device calls the program. The processor saves where it is, runs the function and comes back. A quick tap waits for its function, so `key()` still has the code of the key there.
 
 ```auda
 > c = [0]
@@ -585,6 +611,8 @@ while key() != 32 { wait(20) }
 
 Change `move` so that the arrows choose the direction. The codes are 37 for left and 39 for right.
 
+**14. The snake.** Run `load snake` and read its code. Find where the game looks at the pixels to know what the snake hit. Then make the snake go through the walls instead of dying. You only need to change `ahead`. Paste the new one after **Stop**, run `play()` and select the screen.
+
 ## 7. Where it differs from a real computer
 
 - A cell keeps the type of its value. A real memory has only bits, and the program decides what they mean.
@@ -611,7 +639,8 @@ Plain JavaScript modules, with no libraries and no build.
 | [timeline.js](timeline.js) | Back one cycle |
 | [state.js](state.js) | Saves and loads the machine as JSON |
 | [ui.js](ui.js) | Console, memory tables and buttons |
-| [tabs.js](tabs.js), [dom.js](dom.js) | Tabs, and helpers to make elements |
+| [apps.js](apps.js) | Programs of `load apps` |
+| [tabs.js](tabs.js), [menu.js](menu.js), [dom.js](dom.js) | Tabs, the menu of apps, and helpers to make elements |
 | [hardware.js](hardware.js), [chart.js](chart.js), [source.js](source.js), [tree.js](tree.js) | Hardware, Pipeline and Code tabs, and the tree |
 | [bits.js](bits.js), [adder.js](adder.js), [caches.js](caches.js) | Bits, ALU and Cache tabs |
 | [pages.js](pages.js), [devices.js](devices.js), [cores.js](cores.js) | Pages, Screen and Cores tabs |

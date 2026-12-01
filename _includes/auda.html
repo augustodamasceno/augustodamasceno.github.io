@@ -10,6 +10,8 @@ SPDX-License-Identifier: BSD-2-Clause
         <h2 class="auda__title">auda</h2>
         <button class="auda__tool" type="button" data-auda="save">{{ u.save }}</button>
         <button class="auda__tool" type="button" data-auda="load">{{ u.load }}</button>
+        <button class="auda__tool" type="button" data-auda="apps" aria-label="{{ u.load_apps }}" aria-haspopup="menu" aria-expanded="false" aria-controls="auda-apps">Apps <span aria-hidden="true">▾</span></button>
+        <div class="menu" id="auda-apps" role="menu" aria-label="{{ u.load_apps }}" hidden></div>
         <input type="file" id="auda-file" accept=".json,application/json" aria-label="{{ u.load }}" hidden>
         <button class="terminal__close auda__close" type="button" aria-label="{{ u.close }}">{% include icon.html name="close" px=20 %}</button>
         <div class="auda__tools">

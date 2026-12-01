@@ -133,6 +133,7 @@ en:
     hardware: "Hardware simulation"
     save: "Save"
     load: "Load"
+    load_apps: "Load apps"
     saved: "State saved in auda-state.json."
     loaded: "State loaded."
     interrupt_off: "{name} did not finish, so its interrupt is off now."
@@ -335,6 +336,37 @@ en:
       alone: "only here"
       failed: "Core {n} stopped with an error."
       no_save: "Finish or stop the two cores first."
+    apps:
+      intro: "Apps, from simple to complex. Press one or type load and its name. Loading clears the memory first."
+      loaded: "{name} loaded."
+      missing: "There is no app called {name}. Type load apps."
+      list:
+        hello: "Shows a text and multiplies two variables."
+        table: "Multiplication table of 7, with a loop."
+        fizzbuzz: "Multiples of 3 and 5, with conditions."
+        fibonacci: "Fibonacci numbers in a list."
+        factorial: "Factorial with recursion. Watch the stack."
+        primes: "Prime numbers up to 100, with the sieve of Eratosthenes."
+        sort: "Bubble sort of a list. Watch the heap."
+        hanoi: "Tower of Hanoi with 4 disks, with double recursion."
+        colors: "The 8 colors on the screen."
+        timer: "A clock interrupt paints pixels while the program counts."
+        ball: "A ball that bounces on the screen."
+        life: "Life, where cells are born and die by their neighbors."
+        snake: "Snake game. The arrows turn and Space starts."
+      texts:
+        hi: "Hello from Auda"
+        disk: "disk"
+        life_start: "Five cells that grow for a long time."
+        snake_body: "where the snake is, a ring of 256 places"
+        snake_way: "the direction now and the one asked for"
+        snake_dice: "A formula that mixes numbers. The time you take to start makes each game different."
+        snake_turn: "The key interrupt calls this function. The snake cannot turn back on itself."
+        snake_ahead: "The next place, or -1 at a wall."
+        snake_over: "The end. The snake changes color."
+        snake_begin: "Press Space to start. The arrows turn the snake. Stop ends the game."
+        snake_points: "Points:"
+        snake_again: "Space plays again."
     ast:
       title: "Abstract syntax tree"
       empty: "Run a line to see its tree."
@@ -429,6 +461,8 @@ en:
       - { name: "hardware", text: "Turns the hardware simulation on and off" }
       - { name: "save", text: "Saves the state of the machine in a JSON file" }
       - { name: "load", text: "Loads a state from a JSON file" }
+      - { name: "load apps", text: "Lists programs to load, from simple to complex" }
+      - { name: "load snake", text: "Loads a program of the list by name" }
       - { name: "reset", text: "Clears the memory" }
       - { name: "clear", text: "Clears the screen" }
       - { name: "exit", text: "Closes Auda" }
@@ -915,6 +949,7 @@ pt:
     hardware: "Simulação de hardware"
     save: "Salvar"
     load: "Carregar"
+    load_apps: "Carregar apps"
     saved: "Estado salvo em auda-state.json."
     loaded: "Estado carregado."
     interrupt_off: "{name} não terminou, então a interrupção dela foi desligada."
@@ -1117,6 +1152,37 @@ pt:
       alone: "só aqui"
       failed: "O núcleo {n} parou com um erro."
       no_save: "Termine ou pare os dois núcleos primeiro."
+    apps:
+      intro: "Apps, do simples ao complexo. Clique em um ou digite load e o nome. Carregar limpa a memória antes."
+      loaded: "{name} carregado."
+      missing: "Não existe um app chamado {name}. Digite load apps."
+      list:
+        hello: "Mostra um texto e multiplica duas variáveis."
+        table: "Tabuada do 7, com um laço."
+        fizzbuzz: "Múltiplos de 3 e de 5, com condições."
+        fibonacci: "Números de Fibonacci em uma lista."
+        factorial: "Fatorial com recursão. Veja a stack."
+        primes: "Números primos até 100, com o crivo de Eratóstenes."
+        sort: "Ordena uma lista pelo método da bolha. Veja a heap."
+        hanoi: "Torre de Hanói com 4 discos, com recursão dupla."
+        colors: "As 8 cores na tela."
+        timer: "Uma interrupção do relógio pinta pixels enquanto o programa conta."
+        ball: "Uma bola que quica na tela."
+        life: "Jogo da vida, em que células nascem e morrem conforme as vizinhas."
+        snake: "Jogo da cobrinha. As setas viram e espaço começa."
+      texts:
+        hi: "Olá do Auda"
+        disk: "disco"
+        life_start: "Cinco células que crescem por muito tempo."
+        snake_body: "onde a cobra está, um anel de 256 lugares"
+        snake_way: "a direção de agora e a pedida"
+        snake_dice: "Uma fórmula que embaralha números. O tempo até você começar deixa cada partida diferente."
+        snake_turn: "A interrupção da tecla chama esta função. A cobra não vira para trás."
+        snake_ahead: "O próximo lugar, ou -1 na parede."
+        snake_over: "O fim. A cobra muda de cor."
+        snake_begin: "Aperte espaço para começar. As setas viram a cobra. Parar termina o jogo."
+        snake_points: "Pontos:"
+        snake_again: "Espaço joga de novo."
     ast:
       title: "Árvore sintática abstrata"
       empty: "Rode uma linha para ver a árvore dela."
@@ -1211,6 +1277,8 @@ pt:
       - { name: "hardware", text: "Liga e desliga a simulação de hardware" }
       - { name: "save", text: "Salva o estado da máquina em um arquivo JSON" }
       - { name: "load", text: "Carrega um estado de um arquivo JSON" }
+      - { name: "load apps", text: "Lista programas para carregar, do simples ao complexo" }
+      - { name: "load snake", text: "Carrega um programa da lista pelo nome" }
       - { name: "reset", text: "Limpa a memória" }
       - { name: "clear", text: "Limpa a tela" }
       - { name: "exit", text: "Fecha o Auda" }

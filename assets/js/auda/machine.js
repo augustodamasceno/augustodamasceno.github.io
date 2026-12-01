@@ -58,6 +58,7 @@ export class Machine {
     this.io = new Array(LAYOUT.io.cells).fill(0);
     this.ticks = 0;              // instructions since the last interrupt of the timer
     this.keyPending = false;
+    this.released = false;       // the key went up before its interrupt
     this.inInterrupt = false;
     this.handler = 0;            // address of the function the interrupt called
     this.inside = 0;             // instructions that function has run
@@ -332,7 +333,10 @@ export class Machine {
     } else this.number(value);
     this.io[i] = value;
     // A key that waits for a function that is gone does not wait for the next one.
-    if (i === IO.onkey && !(value instanceof Fn)) this.keyPending = false;
+    if (i === IO.onkey && !(value instanceof Fn)) {
+      this.keyPending = false;
+      this.releaseKey();
+    }
     this.changed.add(ioAddr(i));
     if (this.trace) this.note('write', { addr: ioAddr(i), value });
   }
@@ -382,8 +386,16 @@ export class Machine {
     this.inInterrupt = true;
   }
   pressKey(code) {
+    // A quick tap waits for its interrupt, so the function still sees which key it was.
+    this.released = code === 0 && this.keyPending;
+    if (this.released) return;
     this.io[IO.key] = code;
     if (code && this.io[IO.onkey] instanceof Fn) this.keyPending = true;
+  }
+  // The key that had gone up leaves the device.
+  releaseKey() {
+    if (this.released) this.io[IO.key] = 0;
+    this.released = false;
   }
 
   // ----- cores -----
@@ -535,6 +547,7 @@ export class Machine {
     this.peak = 0;
     this.ticks = 0;
     this.keyPending = false;
+    this.releaseKey();
     this.inInterrupt = false;
     this.pause = 0;
   }
@@ -551,6 +564,7 @@ export class Machine {
     this.main = null;
     this.inInterrupt = false;
     this.keyPending = false;
+    this.releaseKey();
     this.pause = 0;
     return off.length ? this.codes.get(this.handler).name : null;
   }
@@ -709,6 +723,7 @@ export class Machine {
         if (back.interrupt) {
           this.inInterrupt = false;
           this.ticks = 0;
+          if (!this.keyPending) this.releaseKey();
         } else this.push(value, 'temp');
         this.code = back.code;
         this.ip = back.ip;
