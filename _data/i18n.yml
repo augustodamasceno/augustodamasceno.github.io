@@ -16,6 +16,7 @@ en:
     about: About
     projects: Projects
     apps: Apps
+    auda: Auda
     contact: Contact
   footer:
     tagline: "Computer Engineer · Applied Auditable AI · Agentic AI · Low-Latency Architecture · Machine Learning · Safety-Critical & Embedded Systems"
@@ -39,6 +40,9 @@ en:
     oss_text: "All my open source software on GitHub."
     view_github: View on GitHub
     open_apps: Open apps
+    auda_text: "Small language with its own simulated computer. Each line shows the memory, the cache and the processor at work."
+    auda_tags: [Language, Hardware]
+    open_auda: Open Auda
     contact_text: "Email is the best way to reach me. For professional contact, use my company's website."
     contact_email: Send an email
   apps:
@@ -833,6 +837,7 @@ pt:
     about: Sobre
     projects: Projetos
     apps: Apps
+    auda: Auda
     contact: Contato
   footer:
     tagline: "Engenheiro de Computação · IA Auditável Aplicada · IA Agêntica · Arquitetura de Baixa Latência · Aprendizado de Máquina · Sistemas Críticos e Embarcados"
@@ -855,6 +860,9 @@ pt:
     oss_text: "Todos os meus softwares open source no GitHub."
     view_github: Ver no GitHub
     open_apps: Abrir apps
+    auda_text: "Linguagem pequena com um computador simulado. Cada linha mostra a memória, a cache e o processador trabalhando."
+    auda_tags: [Linguagem, Hardware]
+    open_auda: Abrir o Auda
     contact_text: "O melhor jeito de falar comigo é por email. Para contatos profissionais, use o site da minha empresa."
     contact_email: Enviar email
   apps:

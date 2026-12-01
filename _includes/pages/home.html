@@ -57,7 +57,14 @@
       <h2 id="projects-title">{{ t.nav.projects }}</h2>
       <p class="lead">{{ h.projects_lead }}</p>
     </header>
-    <div class="grid grid--3">
+    <div class="grid projects__grid">
+      <article class="card card--link project--auda">
+        <span class="card__icon" style="--accent: var(--color-warning)">{% include icon.html name="cpu" px=24 %}</span>
+        <h3><a class="card__link" href="#auda" aria-haspopup="dialog">{{ t.auda.title }}</a></h3>
+        <p>{{ h.auda_text }}</p>
+        <ul class="tag-list"><li class="tag tag--purple">{{ h.auda_tags[0] }}</li><li class="tag tag--pink">{{ h.auda_tags[1] }}</li><li class="tag">JavaScript</li></ul>
+        <div class="card__footer"><span class="card__cta">{{ h.open_auda }} {% include icon.html name="arrow-right" px=16 %}</span></div>
+      </article>
       <article class="card card--link">
         <span class="card__icon" style="--accent: var(--color-purple)">{% include icon.html name="book" px=24 %}</span>
         <h3><a class="card__link" href="{{ github_url }}/knowledge-journal" rel="noopener">Knowledge Journal</a></h3>

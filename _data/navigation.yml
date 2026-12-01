@@ -1,9 +1,12 @@
-# Main navigation. `path` is appended to the language home ("/" or "/pt/").
+# Main navigation. `path` is appended to the language home ("/" or "/pt/"). `style` adds a class to the link.
 - key: about
   path: "#about"
 - key: projects
   path: "#projects"
 - key: apps
   path: "apps/"
+- key: auda
+  path: "#auda"
+  style: button
 - key: contact
   path: "#contact"

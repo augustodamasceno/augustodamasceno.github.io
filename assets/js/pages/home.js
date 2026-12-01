@@ -75,6 +75,18 @@
   const subpagesOf = (name) => (data.subpages[name] || []).map((p) => ({ ...p, path: `${name}/${p.name}`, sub: true }));
   const places = [...data.pages, ...data.pages.flatMap((p) => subpagesOf(p.name)), ...data.extras];
 
+  // Auda is a separate full screen application, loaded on first use.
+  const inDialog = () => document.querySelector('dialog[open]') !== null;
+  const openAuda = async (whenClosed) => {
+    try {
+      const auda = await import(data.audaUrl);
+      if (!inDialog()) auda.open(whenClosed);
+    } catch (e) {
+      print(data.audaError, 'terminal__error');
+      term.scrollIntoView({ block: 'center' });
+    }
+  };
+
   const commands = {
     help: () => printList(Object.entries(data.commands).map(([name, text]) => ({ name, text }))),
     extras: () => printList(data.extras),
@@ -103,15 +115,7 @@
         line.className = 'terminal__error';
       }
     },
-    // Auda is a separate full screen application, loaded on first use.
-    auda: async () => {
-      try {
-        const auda = await import(data.audaUrl);
-        auda.open(() => input.focus({ preventScroll: true }));
-      } catch (e) {
-        print(data.audaError, 'terminal__error');
-      }
-    },
+    auda: () => openAuda(() => input.focus({ preventScroll: true })),
     lang: () => {
       const link = document.querySelector('.lang-switch');
       if (link) location.assign(link.href);
@@ -158,7 +162,6 @@
   });
 
   // Ctrl+K (or Cmd+K) moves the cursor to the terminal.
-  const inDialog = () => document.querySelector('dialog[open]') !== null;
   document.addEventListener('keydown', (e) => {
     if (inDialog()) return;
     if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'k') return;
@@ -179,4 +182,21 @@
     }
   });
   closeButton.addEventListener('click', () => setFull(false));
+
+  // Links to #auda open Auda, in this page or coming from another one.
+  const audaHash = '#auda';
+  const fromHash = () => {
+    if (location.hash !== audaHash) return;
+    openAuda(() => window.history.replaceState(null, '', location.pathname + location.search));
+  };
+  document.addEventListener('click', (e) => {
+    const link = e.target.closest('a');
+    if (!link || link.hash !== audaHash || link.pathname !== location.pathname || link.origin !== location.origin) return;
+    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    // In the menu of small screens the link is hidden by now, so the focus goes back to the button of the menu.
+    openAuda(() => (link.getClientRects().length ? link : document.querySelector('.nav-toggle')).focus({ preventScroll: true }));
+  });
+  window.addEventListener('hashchange', fromHash);
+  fromHash();
 })();
