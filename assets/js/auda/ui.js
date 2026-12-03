@@ -1057,6 +1057,8 @@ dialog.addEventListener('close', () => {
 });
 
 print(s.intro);
+// A phone: a touch screen too narrow for the panels beside the code.
+if (touch.matches && matchMedia('(max-width: 899.98px)').matches) print(s.phone, 'auda__note');
 hardware.speed(period());
 refresh();
 
