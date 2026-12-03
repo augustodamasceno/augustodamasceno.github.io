@@ -65,6 +65,12 @@ const fill = (text, values) => text.replace(/\{(\w+)(?:\|([^|}]*)\|([^}]*))?\}/g
 });
 const history = [];
 let historyPos = 0;
+// On a touch screen the focus in the input opens the keyboard, which covers half the screen.
+// There the cursor never goes to the input by itself. The person taps the input to type.
+const touch = matchMedia('(pointer: coarse)');
+const toInput = () => {
+  if (!touch.matches) input.focus({ preventScroll: true });
+};
 let onClose = () => {};
 const openFunctions = new Set();
 
@@ -377,15 +383,23 @@ const setOptimized = (on) => {
   atEnd();
   source.refresh();
 };
+// Where the memory and the panels share one scroll, as on a phone, the panel chosen comes into view from its start, under the tabs.
+const showPanel = () => {
+  const side = $('.auda__side');
+  if (getComputedStyle(side).display === 'contents') return;
+  const panel = tabs.panel(tabs.active);
+  side.scrollTop += panel.getBoundingClientRect().top - side.getBoundingClientRect().top - $('.lab__head').offsetHeight;
+};
 const showBits = (addr) => {
   tabs.select('bits');
   panels.bits.show(addr);
-  $('#auda-tab-bits').focus();
-  $('#auda-tab-bits').scrollIntoView({ block: 'nearest' });
+  $('#auda-tab-bits').focus({ preventScroll: true });
+  showPanel();
 };
 const openHardware = () => {
   tabs.select('hardware');
-  $('#auda-tab-hardware').focus();
+  $('#auda-tab-hardware').focus({ preventScroll: true });
+  showPanel();
 };
 const tools = { s, fill, hex, cellText, instruction, cellAt, codes: () => world.machine.codes, change: changeCell, settings, press, start: (...programs) => startCores(...programs) };
 const hardware = createHardware($('.hw'), tools);
@@ -413,6 +427,9 @@ const tabs = createTabs($('.lab__tabs'), (name) => {
   // The tree shares the space with the hardware and the code.
   $('.ast').hidden = name !== 'hardware' && name !== 'code';
   drawLab();
+});
+$('.lab__tabs').addEventListener('click', (e) => {
+  if (e.target.closest('[role="tab"]')) showPanel();
 });
 $('.auda__memory').addEventListener('click', (e) => {
   const target = e.target.closest('[data-bits]');
@@ -476,7 +493,7 @@ const advance = () => {
 // At the end of a line the cursor is in the input, unless the person is using something else.
 const backToInput = () => {
   const at = document.activeElement;
-  if (!isRunning() && (!dialog.contains(at) || stepper.contains(at))) input.focus({ preventScroll: true });
+  if (!isRunning() && (!dialog.contains(at) || stepper.contains(at))) toInput();
 };
 // Without steps, the line runs in slices, so the screen, the keys and Stop work in the middle.
 const SLICE = 50;
@@ -578,7 +595,7 @@ const play = () => {
   if (!isPlaying()) return;
   timer = setTimeout(() => {
     advanceCpu(() => false);
-    if (!isRunning() && !$('.auda__side').contains(document.activeElement)) input.focus({ preventScroll: true });
+    if (!isRunning() && !$('.auda__side').contains(document.activeElement)) toInput();
     play();
   }, period());
 };
@@ -766,8 +783,8 @@ const toggleHardware = () => {
     clearTimeout(free);
     free = 0;
     if (running) plugCpu();
-    // Where the panels share one scroll, the hardware comes into view.
-    $('.lab__head').scrollIntoView({ block: 'start' });
+    // Where the panels share one scroll, the panel comes into view.
+    showPanel();
   } else {
     unplugCpu();
     if (running && world.machine.running && !waiting) {
@@ -891,7 +908,10 @@ function loadApp(name) {
   print(fill(s.apps.loaded, { name }), 'auda__note');
   start(src);
   atEnd();
-  if (app.screen) panels.screen.reveal();
+  if (app.screen) {
+    showPanel();
+    panels.screen.reveal();
+  }
   // The keys go to the program.
   if (app.keys) panels.screen.focus();
 }
@@ -929,7 +949,9 @@ const cancelBlock = () => {
   atEnd();
 };
 // One line of input. A block that is not closed waits for the next lines.
-const enter = (text) => {
+const enter = (typed) => {
+  // The keyboards of phones write curly quotes.
+  const text = typed.replace(/[“”„‟]/g, '"');
   const line = pending ? text.trimEnd() : text.trim();
   if (!line) return;
   history.push(line);
@@ -1009,11 +1031,11 @@ stepper.addEventListener('click', (e) => {
     runFree();
   } else advance();
   // The buttons hide, so the cursor goes to one that stays, or to the input at the end.
-  if (!isRunning()) input.focus({ preventScroll: true });
+  if (!isRunning()) toInput();
   else if (action === 'finish') $('[data-auda="stop"]').focus({ preventScroll: true });
 });
 $('.auda__console').addEventListener('click', (e) => {
-  if (!e.target.closest('button, label, input') && String(getSelection()) === '') input.focus({ preventScroll: true });
+  if (!touch.matches && !e.target.closest('button, label, input') && String(getSelection()) === '') input.focus({ preventScroll: true });
 });
 $('.auda__close').addEventListener('click', () => dialog.close());
 // Escape closes the menu or gives up the block first.
@@ -1042,5 +1064,6 @@ export const open = (whenClosed) => {
   onClose = whenClosed;
   document.documentElement.classList.add('auda-open');
   dialog.showModal();
-  input.focus({ preventScroll: true });
+  // On a touch screen the dialog itself has the focus, with no button marked.
+  if (touch.matches) dialog.focus(); else toInput();
 };

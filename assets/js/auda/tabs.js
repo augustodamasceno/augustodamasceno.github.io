@@ -12,6 +12,12 @@ export const createTabs = (root, onChange) => {
       t.setAttribute('aria-selected', String(on));
       t.tabIndex = on ? 0 : -1;
       if (on && focus) t.focus();
+      // Where the tabs scroll sideways, the one chosen comes into view.
+      if (on && root.scrollWidth > root.clientWidth) {
+        const box = root.getBoundingClientRect();
+        const tab = t.getBoundingClientRect();
+        root.scrollLeft += tab.left - box.left - (box.width - tab.width) / 2;
+      }
       panels.get(t.dataset.tab).hidden = !on;
     }
     onChange(name);

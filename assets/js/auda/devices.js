@@ -16,7 +16,7 @@ export const createDevices = (root, { s, fill, hex, cellText, press }) => {
   const style = getComputedStyle(document.documentElement);
   const colors = COLORS.map((name) => style.getPropertyValue(`--color-${name}`).trim());
   const pad = el('div', { class: 'screen__pad' });
-  for (const [key, text, name] of [['ArrowLeft', '←', t.left], ['ArrowUp', '↑', t.up], ['ArrowDown', '↓', t.down], ['ArrowRight', '→', t.right], [' ', '␣', t.space]]) {
+  for (const [key, text, name] of [['ArrowUp', '↑', t.up], ['ArrowDown', '↓', t.down], ['ArrowLeft', '←', t.left], ['ArrowRight', '→', t.right], [' ', '␣', t.space]]) {
     const b = button(text, null);
     b.setAttribute('aria-label', name);
     b.addEventListener('pointerdown', () => press(keyCode(key)));

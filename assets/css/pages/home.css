@@ -152,7 +152,8 @@ html:not(.js) .terminal, html:not(.js) .about__auda, html:not(.js) .project--aud
 .terminal__input::placeholder { color: var(--color-text-muted); opacity: 1; }
 
 /* ===== Auda: full screen interpreter, memory and hardware ===== */
-.auda-open { overflow: hidden; }
+/* A drag at the top of a panel does not pull the page down to reload it. */
+.auda-open { overflow: hidden; overscroll-behavior: none; }
 .auda {
   width: 100%; max-width: none;
   height: 100dvh; max-height: none;
@@ -190,9 +191,10 @@ html:not(.js) .terminal, html:not(.js) .about__auda, html:not(.js) .project--aud
 .menu__item:hover, .menu__item:focus-visible { background: color-mix(in srgb, var(--color-purple) 30%, var(--color-bg)); }
 .menu__item:focus-visible { outline-offset: -2px; }
 .menu__name { color: var(--color-pink); }
-.auda__tool:hover { background: var(--color-surface-2); }
+@media (hover: hover) { .auda__tool:hover { background: var(--color-surface-2); } }
 .auda__side, .mem, .hw, .auda__console { position: relative; }
 .auda [hidden] { display: none; }
+.auda:focus { outline: none; }
 .auda__side { min-width: 0; min-height: 0; overflow: auto; border-top: 1px solid var(--color-border-strong); background: var(--color-surface); scrollbar-width: thin; scrollbar-color: var(--color-border-strong) transparent; }
 .auda .auda__close { position: static; display: grid; flex: none; margin-left: auto; }
 .auda__log pre, .auda__source { margin: 0 0 var(--space-1); padding: 0; border: 0; background: none; font: inherit; overflow-x: auto; }
@@ -316,7 +318,7 @@ html:not(.js) .terminal, html:not(.js) .about__auda, html:not(.js) .project--aud
   .hw__row { gap: var(--space-1); padding: 0 2px; }
 }
 .ast { position: relative; min-width: 0; padding: var(--space-3) var(--space-5); border-top: 1px solid var(--color-border-strong); background: var(--color-surface); }
-.ast summary { cursor: pointer; }
+.ast summary { padding-block: 4px; cursor: pointer; }
 .ast h3 { display: inline; margin: 0; font: 600 1rem var(--font-mono); color: var(--color-pink); }
 .ast__name, .ast__empty { color: var(--color-text-muted); font-size: .8rem; }
 .ast__empty { margin: var(--space-2) 0 0; }
@@ -340,6 +342,20 @@ html:not(.js) .terminal, html:not(.js) .about__auda, html:not(.js) .project--aud
 .lab__tab:hover { color: var(--color-text); }
 .lab__tab[aria-selected="true"] { border-bottom-color: var(--color-purple); color: var(--color-text); }
 .lab__back { margin-bottom: 4px; }
+/* On a narrow screen the tabs are one line that scrolls sideways, and they stay at the top while the panel scrolls. */
+@media (max-width: 899.98px) {
+  /* The buttons of the top bar fit in one line on a 360px phone, also in Portuguese. */
+  .auda__bar { column-gap: 6px; }
+  .auda .auda__close { width: 36px; height: 36px; }
+  .lab__head { position: sticky; top: 0; z-index: 3; }
+  .lab__tabs { flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .lab__tab { flex: none; }
+  .lab__back { margin-left: auto; }
+  /* The keys are a column next to the screen, so the whole game fits in view, and not under the tabs. */
+  .auda .screen { flex-wrap: nowrap; align-items: start; scroll-margin-top: 6rem; }
+  .auda .screen__pixels { width: min(16rem, calc(100% - 44px - var(--space-4)), 70dvh); }
+  .auda .screen__pad { flex: none; flex-direction: column; }
+}
 .auda__tool:disabled { border-color: var(--color-border); color: var(--color-text-muted); cursor: not-allowed; }
 .lab { container: lab / inline-size; position: relative; min-width: 0; padding: var(--space-4) var(--space-5); }
 .lab h3 { margin: 0 0 var(--space-1); font: 600 1rem var(--font-mono); color: var(--color-pink); }
@@ -347,7 +363,8 @@ html:not(.js) .terminal, html:not(.js) .about__auda, html:not(.js) .project--aud
 .lab h4 { margin: var(--space-4) 0 var(--space-1); font: 600 .85rem var(--font-mono); letter-spacing: 0; text-transform: none; }
 .lab__note { margin: 0 0 var(--space-3); color: var(--color-text-muted); font-size: .8rem; }
 .lab__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin: 0 0 var(--space-3); }
-.lab__field { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); font-size: .8rem; }
+.lab__field { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); max-width: 100%; font-size: .8rem; }
+.lab__field select, .hw__speed select { max-width: 100%; }
 .lab__input, .lab select { min-height: 28px; padding: 0 var(--space-2); border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: var(--color-bg); color: var(--color-text); font: inherit; font-size: .85rem; }
 .lab textarea.lab__input { display: block; width: 100%; padding: var(--space-1) var(--space-2); resize: vertical; }
 .lab__field:has(textarea) { display: block; }
@@ -452,7 +469,9 @@ html:not(.js) .terminal, html:not(.js) .about__auda, html:not(.js) .project--aud
 .screen { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-4); margin-bottom: var(--space-3); }
 .screen__pixels { width: min(16rem, 100%, 70dvh); height: auto; aspect-ratio: 1; border: 2px solid var(--color-border-strong); image-rendering: pixelated; }
 .screen__pad { display: flex; flex-wrap: wrap; gap: var(--space-1); }
-.screen__pad .auda__tool { min-width: 44px; min-height: 44px; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+/* A finger that moves a little still holds the key. */
+.screen__pad .auda__tool { min-width: 44px; min-height: 44px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.screen__pad .auda__tool:active { background: var(--color-surface-2); }
 .cores { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--space-4); margin-top: var(--space-3); }
 .cores__core { min-width: 0; padding: var(--space-2) var(--space-3) var(--space-3); border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: var(--color-bg); }
 .cores__core h4 { margin-top: 0; }
@@ -461,6 +480,8 @@ html:not(.js) .terminal, html:not(.js) .about__auda, html:not(.js) .project--aud
 .cores__lines li { padding-left: var(--space-2); border-left: 3px solid var(--color-border-strong); }
 .cores__lines .cores__modified { border-left-color: var(--color-warning); }
 .cores__lines .cores__shared { border-left-color: var(--color-green); }
+/* On a phone the text in a field is 16px or more, or iOS zooms in when the field gets the focus. */
+@media (pointer: coarse) { .auda input:not([type="checkbox"]), .auda select, .auda textarea { font-size: max(16px, 1em); } }
 @media (min-width: 900px) {
   .auda__screen { grid-template: minmax(0, 1fr) / minmax(0, 1.1fr) minmax(0, 1fr); }
   .auda__side { border-top: 0; border-left: 1px solid var(--color-border-strong); }
