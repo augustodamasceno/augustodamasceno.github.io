@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Makes the share images (1200x630, one per language) and the Apple touch icon with headless Chromium.
+"""Makes the share images (1200x630, one per language), the favicon and the Apple touch icon with headless Chromium.
+The icons are scaled down from assets/img/icon.png (512x512).
 
 Usage: python3 tools/make-images.py
 Run it again when the name, the areas or the palette change.
@@ -28,7 +29,7 @@ p{{max-width:1000px;font-size:28px;line-height:1.5;color:#b9b0c9}}
 .grid{{position:absolute;left:-50%;right:-50%;bottom:0;height:60%;opacity:.45;background-image:linear-gradient(rgb(176 105 255/.55) 1px,transparent 1px),linear-gradient(90deg,rgb(253 148 238/.4) 1px,transparent 1px);background-size:64px 64px;background-position:center bottom;transform:perspective(600px) rotateX(58deg);transform-origin:center bottom;-webkit-mask-image:linear-gradient(transparent 20%,#000 90%);mask-image:linear-gradient(transparent 20%,#000 90%)}}
 </style></head><body><div class="grid"></div><main><div class="eyebrow">{eyebrow}</div><h1><span>Augusto</span><span>Damasceno</span></h1><p>{areas}</p></main><div class="url">augustodamasceno.org</div></body></html>"""
 
-ICON = """<!doctype html><style>*{{margin:0}}body{{width:180px;height:180px;overflow:hidden;background:#0e0b16}}svg{{display:block;width:180px;height:180px}}</style>{svg}"""
+ICON = """<!doctype html><style>*{{margin:0}}body{{width:{px}px;height:{px}px;overflow:hidden;background:#0e0b16 url({src}) 0 0/100% 100%}}</style>"""
 
 
 def shot(page, out, width, height):
@@ -49,8 +50,9 @@ def main():
         areas = " · ".join(html.escape(a).replace(" ", "&nbsp;") for a in t["home"]["areas"][1:])
         shot(CARD.format(lang=lang, fonts=html.escape(FONTS), eyebrow=html.escape(t["home_title"]), areas=areas),
              OUT / f"og-{lang}.png", 1200, 630)
-    svg = (ROOT / "favicon.svg").read_text(encoding="utf-8").replace(' rx="7"', "")
-    shot(ICON.format(svg=svg), OUT / "apple-touch-icon.png", 180, 180)
+    src = html.escape((OUT / "icon.png").as_uri())
+    shot(ICON.format(px=48, src=src), ROOT / "favicon.png", 48, 48)
+    shot(ICON.format(px=180, src=src), OUT / "apple-touch-icon.png", 180, 180)
 
 
 if __name__ == "__main__":
