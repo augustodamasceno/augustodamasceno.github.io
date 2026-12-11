@@ -22,6 +22,8 @@ exclude:
   - README.md
   - assets/js/auda/README.md
   - assets/js/auda/README.pt.md
+  - alisti/tests
+  - alisti/README.md
   - AGENTS.md
   - CLAUDE.md
   - Gemfile

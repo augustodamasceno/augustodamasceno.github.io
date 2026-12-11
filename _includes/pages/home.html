@@ -40,6 +40,7 @@
       <h2 id="about-title">{{ t.nav.about }}</h2>
       <p class="lead">{{ h.about_p1 }}</p>
       <div class="lead about__auda">{{ h.about_auda | markdownify }}</div>
+      <div class="lead about__alisti">{{ h.about_alisti | markdownify }}</div>
       <p class="lead">{{ h.about_p2 }}</p>
     </header>
     <ul class="tag-list">
@@ -64,6 +65,13 @@
         <p>{{ h.auda_text }}</p>
         <ul class="tag-list"><li class="tag tag--purple">{{ h.auda_tags[0] }}</li><li class="tag tag--pink">{{ h.auda_tags[1] }}</li><li class="tag tag--green">{{ h.auda_tags[2] }}</li><li class="tag">JavaScript</li></ul>
         <div class="card__footer"><span class="card__cta">{{ h.open_auda }} {% include icon.html name="arrow-right" px=16 %}</span></div>
+      </article>
+      <article class="card card--link">
+        <span class="card__icon" style="--accent: #60a5fa">{% include icon.html name="flask" px=24 %}</span>
+        <h3><a class="card__link" href="{{ home | append: 'alisti/' | relative_url }}">Alisti</a></h3>
+        <p>{{ h.alisti_text }}</p>
+        <ul class="tag-list"><li class="tag tag--purple">{{ h.alisti_tags[0] }}</li><li class="tag tag--pink">{{ h.alisti_tags[1] }}</li><li class="tag tag--green">NumPy</li><li class="tag">JavaScript</li></ul>
+        <div class="card__footer"><span class="card__cta">{{ h.open_alisti }} {% include icon.html name="arrow-right" px=16 %}</span></div>
       </article>
       <article class="card card--link">
         <span class="card__icon" style="--accent: var(--color-purple)">{% include icon.html name="book" px=24 %}</span>

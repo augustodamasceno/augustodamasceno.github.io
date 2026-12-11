@@ -1,0 +1,55 @@
+/* Helpers for the test batteries. BSD-2-Clause.
+ * run_js.py loads alisti/src/*.js, this file and one *.test.js in headless Chromium, then writes cases to <name>.json.
+ * Numbers go out as the shortest decimal text, so Python reads back the same double. NaN and infinity: nan, inf, -inf. */
+const cases = [];
+const enc = (x) => (Number.isNaN(x) ? 'nan' : x === Infinity ? 'inf' : x === -Infinity ? '-inf' : Object.is(x, -0) ? '-0' : String(x));
+const record = (fn, input, output) => { cases.push({ fn, in: input, out: output }); };
+// Runs f. An AlistiError becomes { error, pos, text }; any other error stops the battery.
+const attempt = (f) => {
+  try { return f(); } catch (e) {
+    if (e instanceof Alisti.AlistiError) return { error: e.code, pos: e.pos, text: e.text };
+    throw e;
+  }
+};
+
+// Seeded generator (mulberry32): every run writes the same cases.
+let seed = 20261211;
+const random = () => {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+const int = (lo, hi) => lo + Math.floor(random() * (hi - lo + 1));
+const pick = (list) => list[int(0, list.length - 1)];
+const digits = (n, first = '123456789') => pick(first.split('')) + Array.from({ length: n - 1 }, () => int(0, 9)).join('');
+
+// A number written in decimal: 7, 0.25, 3.14159, .5, 6., 1e300, 2.5E-12, 123456789012345678901234567890.
+const decimal = () => {
+  switch (int(0, 6)) {
+    case 0: return String(int(0, 1000));
+    case 1: return `${int(0, 99)}.${digits(int(1, 6), '0123456789')}`;
+    case 2: return `${digits(int(1, 3))}.${digits(int(1, 17), '0123456789')}e${pick(['', '+', '-'])}${int(0, 330)}`;
+    case 3: return `.${digits(int(1, 8), '0123456789')}`;
+    case 4: return `${digits(int(1, 4))}.`;
+    case 5: return `${digits(int(1, 2))}${pick(['e', 'E'])}${pick(['', '-'])}${int(0, 30)}`;
+    default: return digits(int(15, 40));
+  }
+};
+
+// Any double from 64 random bits: every exponent, subnormals, NaN and infinity.
+const view = new DataView(new ArrayBuffer(8));
+const anyDouble = () => {
+  view.setUint32(0, Math.floor(random() * 2 ** 32));
+  view.setUint32(4, Math.floor(random() * 2 ** 32));
+  return view.getFloat64(0);
+};
+// The 64 bits of a double, as 0x and 16 hex digits.
+const bits = (x) => {
+  view.setFloat64(0, x);
+  return `0x${view.getUint32(0).toString(16).padStart(8, '0')}${view.getUint32(4).toString(16).padStart(8, '0')}`;
+};
+
+// Values where floating point goes wrong most often.
+const SPECIAL = [0, -0, 1, -1, 0.5, 2, -3, 0.1, 1 / 3, 10, 2 ** 53, 1e300, 1e-300, 5e-324, -5e-324,
+  2.2250738585072014e-308, Number.MAX_VALUE, -Number.MAX_VALUE, Infinity, -Infinity, NaN];

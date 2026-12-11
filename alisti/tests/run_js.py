@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""Runs each battery (*.test.js) in headless Chromium and writes its cases to <name>.json.
+
+    python3 alisti/tests/run_js.py            # every battery
+    python3 alisti/tests/run_js.py engine     # one battery
+
+Each page has the files of alisti/src/ (in the order of SOURCES), harness.js and one battery.
+Then test_<name>.py checks every case of <name>.json against NumPy.
+Needs chromium. BSD-2-Clause.
+"""
+import html
+import json
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+TESTS = Path(__file__).resolve().parent
+SRC = TESTS.parent / "src"
+# Load order: each file may use the ones before it.
+SOURCES = ["literal.js", "arithmetic.js", "syntax.js", "engine.js"]
+
+PAGE = """<!doctype html><meta charset="utf-8"><pre id="out"></pre>
+{scripts}
+<script>
+document.getElementById('out').textContent = JSON.stringify(window.__crash ? {{ crash: window.__crash }} : {{ cases }});
+</script>
+"""
+
+
+def script(path):
+    code = path.read_text(encoding="utf-8")
+    if "</script" in code.lower():
+        sys.exit(f"{path} has </script, which would end the page early.")
+    return f"<script>\n{code}\n</script>"
+
+
+def run(name):
+    battery = TESTS / f"{name}.test.js"
+    files = [SRC / s for s in SOURCES] + [TESTS / "harness.js"]
+    # The battery runs inside try, so an error in it is written out instead of a short list of cases.
+    body = script(battery).replace("<script>\n", "<script>\ntry {\n", 1)
+    body = body.replace("\n</script>", "\n} catch (e) { window.__crash = String((e && e.stack) || e); }\n</script>")
+    page = PAGE.format(scripts="\n".join(script(f) for f in files) + "\n" + body)
+    with tempfile.TemporaryDirectory() as tmp:
+        file = Path(tmp) / "battery.html"
+        file.write_text(page, encoding="utf-8")
+        r = subprocess.run(["timeout", "120", "chromium", "--headless=new", "--no-sandbox", "--disable-gpu",
+                            "--dump-dom", file.as_uri()], capture_output=True, text=True)
+    m = re.search(r'<pre id="out">(.*?)</pre>', r.stdout, re.S)
+    if not m or not m.group(1):
+        sys.exit(f"{name}: Chromium wrote nothing.\n{r.stderr[-2000:]}")
+    data = json.loads(html.unescape(m.group(1)))
+    if "crash" in data:
+        sys.exit(f"{name}: the battery stopped.\n{data['crash']}")
+    cases = data["cases"]
+    out = TESTS / f"{name}.json"
+    lines = ",\n".join("    " + json.dumps(c, ensure_ascii=False) for c in cases)
+    out.write_text(
+        "{\n"
+        f'  "source": "alisti/src/{name}.js",\n'
+        f'  "battery": "alisti/tests/{name}.test.js",\n'
+        '  "made_by": "python3 alisti/tests/run_js.py",\n'
+        f'  "count": {len(cases)},\n'
+        '  "cases": [\n' + lines + "\n  ]\n}\n",
+        encoding="utf-8",
+    )
+    print(f"{out.relative_to(TESTS.parent.parent)}: {len(cases)} cases")
+
+
+def main():
+    names = sys.argv[1:] or sorted(p.name[: -len(".test.js")] for p in TESTS.glob("*.test.js"))
+    for name in names:
+        run(name)
+
+
+if __name__ == "__main__":
+    main()

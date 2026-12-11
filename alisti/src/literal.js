@@ -1,0 +1,27 @@
+/* Alisti, numbers as text. Reads and writes IEEE 754 doubles, as NumPy float64. BSD-2-Clause.
+ * Tests: alisti/tests/literal.test.js and test_literal.py. */
+(function (A) {
+  'use strict';
+  const NUMBER = /(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/y;
+
+  // The number written at text[i], as text, or null. Example: match('2*1.5e3', 2) is '1.5e3'.
+  const match = (text, i = 0) => {
+    NUMBER.lastIndex = i;
+    const m = NUMBER.exec(text);
+    return m ? m[0] : null;
+  };
+
+  // The double nearest to a number written in decimal. Example: read('0.1') is 0.1.
+  const read = (text) => Number(text);
+
+  // The shortest text that reads back as the same double. NaN and infinity use the names of NumPy.
+  const format = (x) => {
+    if (Number.isNaN(x)) return 'nan';
+    if (x === Infinity) return 'inf';
+    if (x === -Infinity) return '-inf';
+    if (Object.is(x, -0)) return '-0';
+    return String(x);
+  };
+
+  A.literal = { match, read, format };
+})(globalThis.Alisti = globalThis.Alisti || {});

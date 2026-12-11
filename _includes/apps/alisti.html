@@ -1,0 +1,17 @@
+{%- assign t = site.data.i18n[page.lang] -%}{%- assign a = t.app.alisti -%}
+<section class="alisti" aria-label="Alisti">
+  <div class="alisti__log" id="alisti-log" role="log" tabindex="0" aria-label="{{ a.output }}">
+    <p class="alisti__note">{{ a.note_example }} <code>2 * (3 + 4)</code></p>
+    <p class="alisti__note"><code>help</code> {{ a.note_help }}</p>
+  </div>
+  <form class="alisti__form" id="alisti-form" autocomplete="off">
+    <label class="alisti__prompt" for="alisti-input"><span aria-hidden="true">›</span><span class="visually-hidden">{{ a.input }}</span></label>
+    <input class="alisti__input" id="alisti-input" type="text" placeholder="{{ a.input }}" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="go">
+  </form>
+</section>
+<p class="note alisti__tests">{{ a.note_tests }} <a href="https://github.com/{{ site.github_user }}/{{ site.github_user }}.github.io/tree/main/alisti" rel="noopener">{{ a.code }}</a></p>
+{%- assign files = "literal,arithmetic,syntax,engine" | split: "," %}
+{%- for f in files %}
+{%- capture path %}/alisti/src/{{ f }}.js{% endcapture %}
+<script src="{% include asset.html path=path %}" defer></script>
+{%- endfor %}

@@ -101,3 +101,51 @@ div.bit { display: grid; place-items: center; }
 .regs thead th { font-family: var(--font-heading); }
 .app .clock__time { color: var(--color-text); font: 600 1.6rem var(--font-mono); font-variant-numeric: tabular-nums; }
 .clock__date { color: var(--color-text-muted); font-size: .9rem; }
+
+/* Alisti: command line */
+.alisti {
+  display: flex;
+  flex-direction: column;
+  height: min(32rem, 70dvh);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  font-family: var(--font-mono);
+  cursor: text;
+}
+.alisti:focus-within { border-color: var(--color-purple); }
+.alisti__log {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-5) var(--space-5) var(--space-3);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-strong) transparent;
+}
+.alisti__log:focus-visible { outline-offset: -3px; border-radius: var(--radius-lg); }
+.alisti__log p { margin: 0 0 var(--space-3); }
+.alisti__log .alisti__echo { margin-bottom: var(--space-1); color: var(--color-purple); white-space: pre-wrap; }
+.alisti__result { color: var(--color-green); }
+.alisti__error { color: var(--color-warning); }
+.alisti__note { color: var(--color-text-muted); }
+.alisti__log dl { margin: 0 0 var(--space-3); }
+.alisti__log dl > div { display: grid; grid-template-columns: 7ch 1fr; gap: var(--space-3); }
+.alisti__log dt { color: var(--color-pink); }
+.alisti__log dd { margin: 0; color: var(--color-text-muted); }
+.alisti__form { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-5); border-top: 1px solid var(--color-border); }
+.alisti__prompt { color: var(--color-green); }
+.alisti__input {
+  flex: 1;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  caret-color: var(--color-green);
+  font: 1rem var(--font-mono);
+}
+.alisti__input:focus-visible { outline: none; }
+.alisti__input::placeholder { color: var(--color-text-muted); opacity: 1; }
+.app .alisti__tests { margin-top: var(--space-4); }

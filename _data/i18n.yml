@@ -30,12 +30,13 @@ en:
     cta_contact: Get in touch
     about_p1: "This site is where I keep my notes, my open source code and small tools anyone can use in the browser."
     about_auda: "Try [Auda](#auda) to see how a computer works."
+    about_alisti: "Use [Alisti](alisti/) to do math, science and engineering in the browser."
     about_p2: "These are my areas of work."
     areas: [Computer Engineer, Applied Auditable AI, Agentic AI, Low-Latency Architecture, Machine Learning, Safety-Critical & Embedded Systems]
     projects_lead: "Code, notes and tools I publish."
     kj_text: "Structured collection of notes on mathematics, engineering, artificial intelligence, programming, economics and other related fields."
     apps_title: Web Apps
-    apps_text: "12 apps that open in the browser. Options, interest, backtesting, IEEE 754 and more."
+    apps_text: "13 apps that open in the browser. Options, interest, backtesting, IEEE 754 and more."
     oss_title: Open Source
     oss_text: "All my open source software on GitHub."
     view_github: View on GitHub
@@ -43,17 +44,21 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
+    alisti_text: "Math, science and engineering lab that runs in the browser. You type a line in its command line and get the result. This first version does arithmetic with powers and parentheses. Every function is tested against NumPy, case by case."
+    alisti_tags: [Math, Engineering]
+    open_alisti: Open Alisti
     contact_text: "Email is the best way to reach me. For professional contact, use my company's website."
     contact_email: Send an email
   apps:
     title: Apps
-    lead: "12 free apps that open in the browser."
+    lead: "13 free apps that open in the browser."
     open: Open app
     groups:
       finance: Finance and trading
       embedded: Embedded systems
       numbers: Numbers and data
       everyday: Everyday
+      lab: Math, science and engineering
     items:
       interest_calculator:
         title: "Interest Calculator"
@@ -91,6 +96,9 @@ en:
       ip:
         title: "IP"
         text: "Shows your public IP, using httpbin.org."
+      alisti:
+        title: "Alisti"
+        text: "Lab for math, science and engineering, with a command line. It starts with arithmetic."
   terminal:
     title: Terminal
     output: Terminal output
@@ -881,6 +889,32 @@ en:
       note: "The address comes from"
       js:
         error: "Could not get the address. Try again."
+    alisti:
+      output: "Alisti output"
+      input: "Type an expression"
+      note_example: "Type an expression and press Enter. Example:"
+      note_help: "lists what Alisti does."
+      note_tests: "Every function is tested against NumPy, case by case."
+      code: "Code and tests"
+      js:
+        help:
+          - { name: "+ -", text: "Adds and subtracts" }
+          - { name: "* /", text: "Multiplies and divides. × and ÷ work too" }
+          - { name: "^ **", text: "Power. 2^3 is 8" }
+          - { name: "-2^2", text: "Is -4. The power comes first, as in Python" }
+          - { name: "( )", text: "Groups. (1 + 2) * 3 is 9" }
+          - { name: "1.5e3", text: "Scientific notation. 1.5e3 is 1500" }
+          - { name: "ans", text: "The last result" }
+          - { name: "clear", text: "Clears the screen" }
+          - { name: "help", text: "Shows this list" }
+        help_note: "Numbers are 64-bit floating point, the same as float64 in NumPy. Up and down arrows bring back earlier lines."
+        errors:
+          char: "Alisti does not know the character {text}, at column {col}."
+          unexpected: "{text} cannot go at column {col}."
+          end: "Something is missing at the end of the line."
+          paren: "The parenthesis at column {col} is not closed."
+          name: "{text} has no value. For now Alisti knows only ans."
+
 pt:
   html_lang: pt-BR
   locale: pt_BR
@@ -911,12 +945,13 @@ pt:
     cta_contact: Fale comigo
     about_p1: "Aqui guardo minhas notas, meu código open source e pequenas ferramentas que qualquer pessoa pode usar no navegador."
     about_auda: "Experimente o [Auda](#auda) para ver como um computador funciona."
+    about_alisti: "Use o [Alisti](alisti/) para fazer matemática, ciência e engenharia direto no navegador."
     about_p2: "Estas são minhas áreas de trabalho."
     areas: [Engenheiro de Computação, IA Auditável Aplicada, IA Agêntica, Arquitetura de Baixa Latência, Aprendizado de Máquina, Sistemas Críticos e Embarcados]
     projects_lead: "Código, notas e ferramentas que publico."
     kj_text: "Coleção estruturada de notas sobre matemática, engenharia, inteligência artificial, programação, economia e áreas relacionadas."
     apps_title: Web Apps
-    apps_text: "12 apps que abrem no navegador. Opções, juros, backtesting, IEEE 754 e mais."
+    apps_text: "13 apps que abrem no navegador. Opções, juros, backtesting, IEEE 754 e mais."
     oss_title: Open Source
     oss_text: "Todos os meus softwares open source no GitHub."
     view_github: Ver no GitHub
@@ -924,17 +959,21 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Você digita uma linha na linha de comando e recebe o resultado. Esta primeira versão faz aritmética com potências e parênteses. Cada função é testada contra o NumPy, caso a caso."
+    alisti_tags: [Matemática, Engenharia]
+    open_alisti: Abrir o Alisti
     contact_text: "O melhor jeito de falar comigo é por email. Para contatos profissionais, use o site da minha empresa."
     contact_email: Enviar email
   apps:
     title: Apps
-    lead: "12 apps gratuitos que abrem no navegador."
+    lead: "13 apps gratuitos que abrem no navegador."
     open: Abrir app
     groups:
       finance: Finanças e trading
       embedded: Sistemas embarcados
       numbers: Números e dados
       everyday: Dia a dia
+      lab: Matemática, ciência e engenharia
     items:
       interest_calculator:
         title: "Calculadora de Juros"
@@ -972,6 +1011,9 @@ pt:
       ip:
         title: "IP"
         text: "Mostra seu IP público, usando o httpbin.org."
+      alisti:
+        title: "Alisti"
+        text: "Laboratório de matemática, ciência e engenharia, com linha de comando. Começa pela aritmética."
   terminal:
     title: Terminal
     output: Saída do terminal
@@ -1762,3 +1804,28 @@ pt:
       note: "O endereço vem de"
       js:
         error: "Não foi possível consultar o endereço. Tente de novo."
+    alisti:
+      output: "Saída do Alisti"
+      input: "Digite uma expressão"
+      note_example: "Digite uma expressão e aperte Enter. Exemplo:"
+      note_help: "mostra o que o Alisti faz."
+      note_tests: "Cada função é testada contra o NumPy, caso a caso."
+      code: "Código e testes"
+      js:
+        help:
+          - { name: "+ -", text: "Soma e subtrai" }
+          - { name: "* /", text: "Multiplica e divide. × e ÷ também valem" }
+          - { name: "^ **", text: "Potência. 2^3 dá 8" }
+          - { name: "-2^2", text: "Dá -4. A potência vem antes, como no Python" }
+          - { name: "( )", text: "Agrupa. (1 + 2) * 3 dá 9" }
+          - { name: "1.5e3", text: "Notação científica. 1.5e3 dá 1500" }
+          - { name: "ans", text: "O último resultado" }
+          - { name: "clear", text: "Limpa a tela" }
+          - { name: "help", text: "Mostra esta lista" }
+        help_note: "Os números são de ponto flutuante de 64 bits, iguais ao float64 do NumPy. As setas para cima e para baixo trazem as linhas anteriores. Use ponto nos decimais."
+        errors:
+          char: "O Alisti não conhece o caractere {text}, na coluna {col}."
+          unexpected: "{text} não pode ficar na coluna {col}."
+          end: "Falta algo no fim da linha."
+          paren: "O parêntese da coluna {col} não foi fechado."
+          name: "{text} não tem valor. Por enquanto o Alisti só conhece ans."

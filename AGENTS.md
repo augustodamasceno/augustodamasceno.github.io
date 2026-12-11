@@ -43,6 +43,11 @@ blocks secrets, local machine details and image metadata, then makes the signed 
 
 The email never appears whole in the HTML. Use `_includes/email-text.html` and the `email-link` class; `site.js` joins it.
 
+## Alisti
+Math, science and engineering lab at `/alisti/`. Code in `alisti/src/`, one file per area. Every function needs cases
+in `alisti/tests/<name>.test.js`, whose output `<name>.json` is checked by `test_<name>.py` against NumPy. Results
+must match NumPy bit for bit. See `alisti/README.md`.
+
 ## Pages
 - Front matter: `title`, `description`, `ref`.
 - App pages: JSON-LD `WebApplication`, listed on the apps page with a unique icon color.

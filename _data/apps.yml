@@ -24,3 +24,7 @@
     - { slug: print, icon: image, color: "#d19a66" }
     - { slug: time, icon: clock, color: "#38e0d0" }
     - { slug: ip, icon: globe, color: "#94a3b8" }
+- key: lab
+  category: EducationalApplication
+  items:
+    - { slug: alisti, icon: flask, color: "#60a5fa" }

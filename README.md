@@ -17,9 +17,15 @@ Auda is the language of the site, with a simulated computer to see how each line
 [documentation](assets/js/auda/README.md) explains the language, the machine and the code, with exercises.
 It is also in [Portuguese](assets/js/auda/README.pt.md).
 
+## Alisti
+
+Alisti is a math, science and engineering lab that runs in the browser. Its code and tests are in
+[`alisti/`](alisti/README.md). Every function is tested against NumPy.
+
 ## Licenses
 
 - CSS and JS files in `assets/` are under the [BSD-2-Clause](assets/LICENSE).
+- Alisti is all under the [BSD-2-Clause](assets/LICENSE): `alisti/src/`, `alisti/tests/` and `_includes/apps/alisti.html`.
 - Auda, the language of the site, is all under the [BSD-2-Clause](assets/LICENSE): `assets/js/auda/`, `_includes/auda.html`
   and the `auda` texts in `_data/i18n.yml`.
 - Fonts in `assets/fonts/` are under the SIL Open Font License (texts in the same folder).

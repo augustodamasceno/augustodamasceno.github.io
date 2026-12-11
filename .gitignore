@@ -12,3 +12,6 @@ _site/
 
 # Preview board (screenshots)
 .preview/
+
+# Python
+__pycache__/
