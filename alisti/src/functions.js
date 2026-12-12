@@ -8,16 +8,18 @@
 */
 /* Math functions and constants, as NumPy float64.
  * Tests: alisti/tests/functions.test.js and test_functions.py.
- * Angles are in radians. Each function has the name used in C and JavaScript. Its NumPy name is in test_functions.py.
+ * Names and call forms are MATLAB's: round(x, n), nthroot(x, n), atan2(y, x), Inf and NaN. Results are NumPy's:
+ * round(2.5) is 2, as numpy.round, where MATLAB gives 3. Angles are in radians. NumPy names: test_functions.py.
  *
  * Why results can differ from NumPy in the last bit:
- * IEEE 754 fixes the result of + - * / and sqrt: the exact value, rounded once. It does not fix sin, log, tanh, cbrt
+ * IEEE 754 fixes the result of + - * / and sqrt: the exact value, rounded once. It does not fix sin, log, tanh
  * and the other transcendental functions. Each math library rounds them its own way, usually within 1 ULP.
  * - JavaScript: the spec lets each engine choose ("implementation-approximated", https://tc39.es/ecma262/#sec-math.sin).
  *   Chrome's V8 takes them from LLVM's libc (src/base/ieee754.cc, https://github.com/v8/v8/blob/main/src/base/ieee754.cc).
  * - NumPy on Linux x86-64: the C library (glibc), except where it has its own SIMD code, as for tanh.
- * Measured in test_functions.py: 23 of the 26 functions give the same double as NumPy in every case.
- * The three that differ are explained where they are defined: round, hypot (fixed here), tanh and cbrt (left as is). */
+ * Measured in test_functions.py: every function but tanh gives the same double as NumPy in every case.
+ * Where Alisti had to be written by hand (round, hypot, nthroot) and where it differs (tanh), the comment says why.
+ * alisti/AUDIT.md lists every case that differs from NumPy, against the exact value. */
 (function (A) {
   'use strict';
 
@@ -25,11 +27,129 @@
   // Math.round breaks ties toward +inf: Math.round(2.5) is 3 and Math.round(-2.5) is -2
   // (https://tc39.es/ecma262/#sec-math.round). numpy.round rounds "to the nearest even value"
   // (https://numpy.org/doc/stable/reference/generated/numpy.round.html). So it is written here.
-  const round = (x) => {
+  // MATLAB's round breaks ties away from zero (round(2.5) is 3). Alisti keeps NumPy's rule, which the tests can check.
+  const rint = (x) => {
     if (!Number.isFinite(x) || Math.abs(x) >= 2 ** 52) return x;
     let r = Math.round(x);
     if (r - x === 0.5 && r % 2 !== 0) r -= 1;
     return r === 0 && (x < 0 || Object.is(x, -0)) ? -0 : r;
+  };
+
+  // 10^n as NumPy builds it: a table up to 1e8, then 1e9 times 10, once per step. Inexact past 1e22, as there.
+  const powerOfTen = (n) => {
+    if (n < 9) return [1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8][n];
+    let r = 1e9;
+    for (let k = 9; k < n && r !== Infinity; k++) r *= 10;
+    return r;
+  };
+  // round(x, n): n digits after the point, or before it when n is negative. round(2.567, 2) is 2.57, round(1234, -2) is
+  // 1200. This is numpy.round(x, decimals): x * 10^n, rounded half to even, / 10^n (x / 10^-n and * 10^-n when n < 0).
+  // Source: PyArray_Round and power_of_ten in numpy/_core/src/multiarray/calculation.c
+  // (https://github.com/numpy/numpy/blob/v2.5.5/numpy/_core/src/multiarray/calculation.c). So round(2.675, 2) is 2.68,
+  // as in NumPy, because 2.675 * 100 is 267.5 in doubles. n must be a whole number that fits a C int, as in NumPy.
+  const round = (x, n = 0) => {
+    if (n === 0) return rint(x);
+    if (n > 0) { const f = powerOfTen(n); return rint(x * f) / f; }
+    const f = powerOfTen(-n);
+    return rint(x / f) * f;
+  };
+
+  // x = m * 2^e with 1 <= m < 2, for x > 0 finite, subnormals too. Exact.
+  const bitsView = new DataView(new ArrayBuffer(8));
+  const frexp = (x) => {
+    let shift = 0;
+    if (x < 2 ** -1022) { x *= 2 ** 64; shift = 64; }
+    bitsView.setFloat64(0, x);
+    const hi = bitsView.getUint32(0);
+    bitsView.setUint32(0, (hi & 0x800fffff) | (1023 << 20));
+    return [bitsView.getFloat64(0), ((hi >>> 20) & 0x7ff) - 1023 - shift];
+  };
+  // Double-double numbers [hi, lo] with an exponent: (hi + lo) * 2^e, 1 <= hi < 2.
+  const twoSum = (a, b) => {
+    const s = a + b;
+    const v = s - a;
+    return [s, (a - (s - v)) + (b - v)];
+  };
+  const ddMul = ([ah, al, ae], [bh, bl, be]) => {
+    const [p, pe] = twoProduct(ah, bh);
+    let [h, l] = twoSum(p, pe + (ah * bl + al * bh));
+    let e = ae + be;
+    if (h >= 2) { h /= 2; l /= 2; e += 1; }
+    return [h, l, e];
+  };
+  // b^k for a whole k >= 1, with about 100 bits, by squaring. b is [m, 0, e].
+  const ddPow = (b, k) => {
+    let r = [1, 0, 0];
+    for (; k > 0; k = Math.floor(k / 2)) {
+      if (k % 2) r = ddMul(r, b);
+      if (k > 1) b = ddMul(b, b);
+    }
+    return r;
+  };
+
+  // |x|^(s/k) for x finite and nonzero, k a whole number >= 2, s = 1 or -1. Rounded correctly but for values
+  // within about 2^-30 ULP of a tie: test_functions.py checks every case against the exact value.
+  //
+  // Start from y = |x|^(s/k) by Math.pow, a few ULP off. Then one Newton step on y^k = |x| (or y^k * |x| = 1),
+  // with y^k worked out in double-double (about 100 bits) and an exponent of its own, so it never overflows:
+  // with r = y^k / |x| - 1 (or y^k * |x| - 1), the exact root is y * (1 + r)^(-1/k), about y - y * r / k.
+  // The error left is about r^2 / k, below 2^-70 for k up to 2^30. MATLAB's nthroot takes the same step in plain
+  // doubles (nthroot.m), which leaves it up to 1 ULP off. Past k = 2^30, |x|^(1/k) = 1 + expm1(ln|x| / k) is as close.
+  const root = (x, k, s) => {
+    const a = Math.abs(x);
+    if (k > 2 ** 30) return 1 + Math.expm1(s * Math.log(a) / k);
+    const y = Math.pow(a, s / k);
+    const [m, e] = frexp(y);
+    const [ph, pl, pe] = ddPow([m, 0, e], k);
+    const [am, ae] = frexp(a);
+    let hi, lo, d;
+    if (s > 0) {
+      // (ph + pl) / am
+      hi = ph / am;
+      const [p, err] = twoProduct(hi, am);
+      lo = (((ph - p) - err) + pl) / am;
+      d = pe - ae;
+    } else {
+      const [p, err] = twoProduct(ph, am);
+      hi = p;
+      lo = err + pl * am;
+      d = pe + ae;
+    }
+    if (Math.abs(d) > 2) return y;
+    const scale = 2 ** d;
+    const r = (hi * scale - 1) + lo * scale;
+    return y - y * (r / k);
+  };
+
+  // nthroot(x, n): the real n-th root, as MATLAB's nthroot. nthroot(-27, 3) is -3, where (-27)^(1/3) is NaN.
+  // NumPy has no nthroot, so it is checked against the exact value: test_functions.py takes it from mpmath, with
+  // 400 bits. For a whole n it is rounded correctly. numpy.cbrt, its nearest match, is up to 2 ULP off.
+  // MATLAB gives an error for x < 0 when n is not an odd whole number. Alisti gives NaN, as NumPy's sqrt(-1).
+  // At 0 and inf the result is that of C pow(x, 1/n) (C11 F.10.4.4), and an odd n keeps the sign: nthroot(-0, 3) is -0.
+  //
+  // For n not whole, MATLAB takes x^(1/n) by pow, then a Newton step. That step divides the error of pow by n, so
+  // for |n| < 1 it grows: 5 ULP for nthroot(10, 0.1). Here 1/n is split in two doubles, q + lo, with lo found exactly
+  // (twoProduct), and x^(1/n) = x^q * x^lo = pow(x, q) * (1 + lo * ln x). What is left is the error of pow.
+  const nthroot = (x, n) => {
+    if (Number.isNaN(x) || Number.isNaN(n)) return NaN;
+    const whole = Number.isInteger(n);
+    const odd = whole && n % 2 !== 0;
+    if (x < 0 && !odd) return NaN;
+    if (n === 0 || !whole) {
+      const q = 1 / n;
+      const y = A.arithmetic.pow(x, q);
+      if (n === 0 || !Number.isFinite(n) || x === 1 || y === 0 || !Number.isFinite(y)) return y;
+      const [p, err] = twoProduct(q, n);
+      const lo = ((1 - p) - err) / n;
+      return y + y * (lo * Math.log(x));
+    }
+    const sign = odd && (x < 0 || Object.is(x, -0)) ? -1 : 1;
+    const k = Math.abs(n);
+    if (x === 0) return n > 0 ? sign * 0 : sign * Infinity;
+    if (!Number.isFinite(x)) return n > 0 ? sign * Infinity : sign * 0;
+    if (k === 1) return n > 0 ? x : 1 / x;
+    if (k === 2 && n > 0) return Math.sqrt(x);
+    return sign * root(x, k, Math.sign(n));
   };
 
   // Splits a double in two halves of 26 bits, so their products are exact (Dekker).
@@ -104,13 +224,7 @@
     log2: (x) => Math.log2(x),
     log1p: (x) => Math.log1p(x),
     sqrt: (x) => Math.sqrt(x),
-    // cbrt is up to 2 ULP from numpy.cbrt in 142 of 321 cases, and NumPy is the one that is off.
-    // numpy.cbrt calls the C cbrt ("#define npy_cbrt cbrt" in numpy/_core/include/numpy/npy_math.h). glibc 2.41 lists
-    // its maximum error as 4 ULP on x86-64 (sysdeps/x86_64/fpu/libm-test-ulps,
-    // https://github.com/bminor/glibc/blob/glibc-2.41/sysdeps/x86_64/fpu/libm-test-ulps).
-    // Example: cbrt(-421875000) is exactly -750. numpy.cbrt gives -750.0000000000002. Math.cbrt gives -750.
-    // Math.cbrt gave the exact value, rounded once, in all 321 cases. So Math.cbrt stays.
-    cbrt: (x) => Math.cbrt(x),
+    nthroot,
     abs: (x) => Math.abs(x),
     floor: (x) => Math.floor(x),
     ceil: (x) => Math.ceil(x),
@@ -119,10 +233,17 @@
     hypot,
   };
 
-  const constants = { pi: Math.PI, e: Math.E, inf: Infinity, nan: NaN };
+  // As in MATLAB: no e (it is exp(1)), and Inf and NaN in both spellings.
+  const constants = { pi: Math.PI, Inf: Infinity, inf: Infinity, NaN: NaN, nan: NaN };
 
-  // How many values a function takes: sin takes 1, atan2 takes 2.
-  const arity = (name) => functions[name].length;
+  // How many values a function takes, as [fewest, most]: sin takes [1, 1], round [1, 2], atan2 [2, 2].
+  const ARITY = { round: [1, 2], atan2: [2, 2], hypot: [2, 2], nthroot: [2, 2] };
+  const arity = (name) => ARITY[name] || [1, 1];
 
-  A.functions = { functions, constants, arity };
+  // Values that must be whole numbers: the n of round(x, n), a C int in NumPy. Returns the index of the first bad one, or -1.
+  const INT = { round: [1] };
+  const checkArgs = (name, args) => (INT[name] || []).find((i) => i < args.length
+    && !(Number.isInteger(args[i]) && Math.abs(args[i]) <= 2147483647)) ?? -1;
+
+  A.functions = { functions, constants, arity, checkArgs };
 })(globalThis.Alisti = globalThis.Alisti || {});

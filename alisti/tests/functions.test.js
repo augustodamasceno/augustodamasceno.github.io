@@ -7,7 +7,7 @@
   SPDX-License-Identifier: BSD-2-Clause
 */
 /* Battery for alisti/src/functions.js. Output: functions.json. Checked by test_functions.py. */
-const { functions: F, constants: C, arity } = Alisti.functions;
+const { functions: F, constants: C, arity, checkArgs } = Alisti.functions;
 
 for (const [name, value] of Object.entries(C)) record('constant', name, enc(value));
 for (const name of Object.keys(F)) record('arity', name, arity(name));
@@ -38,15 +38,16 @@ const DOMAIN = {
   log2: () => pick([uniform(0, 10), 10 ** uniform(-320, 308), 2 ** int(-1074, 1023)]),
   log1p: () => pick([uniform(-1, 1), 10 ** uniform(-300, 300), -(10 ** uniform(-300, 0))]),
   sqrt: () => pick([uniform(0, 100), 10 ** uniform(-320, 308), int(0, 10000) ** 2]),
-  cbrt: () => pick([uniform(-100, 100), wide(), int(-1000, 1000) ** 3]),
   abs: () => pick([wide(), anyDouble()]),
   floor: () => pick([halves(), uniform(-1e6, 1e6), wide(), anyDouble()]),
   ceil: () => pick([halves(), uniform(-1e6, 1e6), wide(), anyDouble()]),
   round: () => pick([halves(), uniform(-1e6, 1e6), wide(), anyDouble(), 2 ** 52 + pick([0.5, 1.5, -0.5]) ]),
 };
 
+// round(x, n) and nthroot(x, n) have batteries of their own, below.
 for (const [name, f] of Object.entries(F)) {
-  if (f.length === 1) {
+  if (name === 'nthroot') continue;
+  if (arity(name)[1] === 1 || name === 'round') {
     for (const x of SPECIAL) record(name, [enc(x)], enc(f(x)));
     for (let n = 0; n < 300; n++) { const x = DOMAIN[name](); record(name, [enc(x)], enc(f(x))); }
   } else {
@@ -57,4 +58,46 @@ for (const [name, f] of Object.entries(F)) {
       record(name, [enc(x), enc(y)], enc(f(x, y)));
     }
   }
+}
+
+// round(x, n), as numpy.round(x, n). Ties and digits that doubles cannot hold, both signs of n, and n past 10^308.
+const HAND_ROUND = [[2.5, 0], [2.675, 2], [0.125, 2], [0.375, 2], [-2.675, 2], [1234.5678, -2], [1250, -2], [1350, -2],
+  [-0.4, 0], [0.04, 1], [-0.04, 1], [1e300, 2], [1e300, -300], [1.5, 22], [1.5, 23], [1.5, 308], [1.5, 309],
+  [1e-300, 300], [123.456, -400], [0, -400], [Infinity, 2], [NaN, 2], [5e-324, 1000], [-5e-324, 1000]];
+for (const [x, n] of HAND_ROUND) record('round', [enc(x), enc(n)], enc(F.round(x, n)));
+for (let k = 0; k < 600; k++) {
+  const x = pick([halves() / pick([1, 10, 100, 1000]), uniform(-1e6, 1e6), wide(), anyDouble()]);
+  const n = pick([int(-3, 6), int(-20, 20), int(-330, 330)]);
+  record('round', [enc(x), enc(n)], enc(F.round(x, n)));
+}
+// Which value must be a whole number: the engine gives an error there. -1 when all are fine.
+for (const n of [2, -2, 0, -0, 2.5, NaN, Infinity, 2147483647, -2147483647, 2147483648, -2147483648, 1e300]) {
+  record('check', ['round', enc(1.5), enc(n)], checkArgs('round', [1.5, n]));
+}
+record('check', ['round', enc(1.5)], checkArgs('round', [1.5]));
+
+// nthroot(x, n). Perfect powers, where the root is a whole number, any double, and n from 2 to 2^53 and past it.
+const ROOT_N = () => pick([2, 3, 3, 4, 5, 7, int(-10, 10), int(-1000, 1000), int(2, 2 ** 30), 2 ** 30 + int(1, 9),
+  pick([2 ** 31 + 1, 1e15 + 1, 2 ** 53, 1e300, -1e300])]);
+const HAND_ROOT = [[-421875000, 3], [-27, 3], [64, 3], [2, 3], [1e300, 3], [81, 4], [-16, 4], [32, -5], [3 ** 20, 20],
+  [8, 1.5], [2, 0.1], [-8, 1 / 3]];
+for (const [x, n] of HAND_ROOT) record('nthroot', [enc(x), enc(n)], enc(F.nthroot(x, n)));
+for (const x of SPECIAL) for (const n of SPECIAL) record('nthroot', [enc(x), enc(n)], enc(F.nthroot(x, n)));
+for (let k = 0; k < 1500; k++) {
+  let x;
+  let n = ROOT_N();
+  switch (int(0, 4)) {
+    case 0: { const m = int(-60, 60); n = int(2, 25); x = m ** n; break; }
+    case 1: x = uniform(-100, 100); break;
+    case 2: x = wide(); break;
+    case 3: x = 2 ** int(-1074, 1023) * pick([1, -1]); break;
+    default: x = anyDouble();
+  }
+  record('nthroot', [enc(x), enc(n)], enc(F.nthroot(x, n)));
+}
+// n that is not a whole number, as MATLAB allows for x >= 0.
+for (let k = 0; k < 300; k++) {
+  const x = pick([uniform(0, 100), 10 ** uniform(-300, 300)]);
+  const n = pick([uniform(1, 10), uniform(-10, -1), int(1, 9) + 0.5, 1 / int(2, 9) * pick([1, -1])]);
+  record('nthroot', [enc(x), enc(n)], enc(F.nthroot(x, n)));
 }

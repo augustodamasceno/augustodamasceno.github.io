@@ -31,27 +31,38 @@ const HAND = [
   ['3*0.1', 0], ['0.1*3', 0], ['1e16 + 1 - 1e16', 0], ['1e16 - 1e16 + 1', 0], ['-(-(-(1)))', 0],
   // Functions and constants.
   ['sin(0)', 0], ['sin(pi)', 0], ['cos(pi)', 0], ['sin(pi/6)', 0], ['tan(pi/4)', 0], ['sqrt(2)', 0], ['sqrt(-1)', 0],
-  ['sqrt(-0)', 0], ['log(0)', 0], ['log(-1)', 0], ['log(e)', 0], ['exp(1)', 0], ['exp(1) - e', 0], ['log10(1000)', 0],
+  ['sqrt(-0)', 0], ['log(0)', 0], ['log(-1)', 0], ['log(exp(1))', 0], ['exp(1)', 0], ['e', 0], ['log10(1000)', 0],
   ['log2(1024)', 0], ['atan2(1, 1)', 0], ['atan2(-0, -1)', 0], ['hypot(3, 4)', 0], ['hypot(1e300, 1e300)', 0],
   ['round(2.5)', 0], ['round(-0.5)', 0], ['round(3.5)', 0], ['abs(-0)', 0], ['floor(-0.5)', 0], ['ceil(-0.5)', 0],
-  ['cbrt(-27)', 0], ['e^1', 0], ['2*pi', 0], ['nan', 0], ['inf - inf', 0], ['-inf', 0], ['sqrt(sqrt(16))', 0],
+  ['nthroot(-27, 3)', 0], ['nthroot(16, 4)', 0], ['nthroot(-16, 4)', 0], ['nthroot(8, -3)', 0], ['nthroot(2, 0.5)', 0],
+  ['round(2.567, 2)', 0], ['round(1234, -2)', 0], ['round(2.675, 2)', 0], ['round(-2.5)', 0], ['2*pi', 0], ['nan', 0],
+  ['NaN', 0], ['inf - inf', 0], ['Inf - inf', 0], ['-inf', 0], ['-Inf', 0], ['sqrt(sqrt(16))', 0],
   ['1 + sin(pi/2)', 0], ['sin(x)^2 + cos(x)^2', 0], ['asin(1)*2', 0], ['acosh(1)', 0], ['atanh(1)', 0],
   ['expm1(1e-10)', 0], ['log1p(1e-10)', 0], ['sinh(1)', 0], ['cosh(0)', 0], ['tanh(20)', 0], ['asinh(-0)', 0],
   // Errors of the engine.
   ['sin', 0], ['sin + 1', 0], ['sin()', 0], ['sin(1, 2)', 0], ['atan2(1)', 0], ['foo(1)', 0], ['ans(2)', 5],
-  ['pi = 3', 0], ['sin = 2', 0], ['e = 1', 0], ['inf = 1', 0], ['nan(1)', 0], ['a = b', 0], ['a = 2 +', 0],
+  ['pi = 3', 0], ['sin = 2', 0], ['e = 1', 0], ['inf = 1', 0], ['Inf = 1', 0], ['NaN = 0', 0], ['nan(1)', 0],
+  ['round(2.5, 0.5)', 0], ['round(1, 1/0)', 0], ['round(1, 2^31)', 0], ['round(1, 2, 3)', 0], ['round()', 0],
+  ['nthroot(8)', 0], ['cbrt(8)', 0], ['round(foo, 0.5)', 0], ['a = b', 0], ['a = 2 +', 0],
   ['a = 2', 0], ['ans = 7', 0], ['x1 = sqrt(2)', 0], ['sin(foo(1))', 0], ['sqrt(1) + x', 0],
 ];
 for (const [text, ans] of HAND) record('evaluate', [text, ans === null ? null : enc(ans)], value(text, ans));
 
-// Random lines. Only functions with one right answer (IEEE 754 or rounded correctly), so every value is bit for bit.
+// Random lines. Only functions with one right answer (IEEE 754, NumPy's round or rounded correctly), so every value
+// is bit for bit.
 const EXACT = ['sqrt', 'abs', 'floor', 'ceil', 'round'];
 const expr = (depth, names = ['ans']) => {
-  if (depth <= 0 || random() < 0.25) return random() < 0.15 ? pick([...names, 'pi', 'e']) : decimal();
+  if (depth <= 0 || random() < 0.25) return random() < 0.15 ? pick([...names, 'pi']) : decimal();
   switch (int(0, 4)) {
     case 0: return `-${expr(depth - 1, names)}`;
     case 1: return `(${expr(depth - 1, names)})`;
-    case 2: return random() < 0.8 ? `${pick(EXACT)}(${expr(depth - 1, names)})` : `hypot(${expr(depth - 1, names)}, ${expr(depth - 1, names)})`;
+    case 2: {
+      const r = random();
+      if (r < 0.6) return `${pick(EXACT)}(${expr(depth - 1, names)})`;
+      if (r < 0.75) return `hypot(${expr(depth - 1, names)}, ${expr(depth - 1, names)})`;
+      if (r < 0.9) return `nthroot(${expr(depth - 1, names)}, ${int(-6, 6)})`;
+      return `round(${expr(depth - 1, names)}, ${int(-3, 5)})`;
+    }
     default: return `${expr(depth - 1, names)} ${pick(['+', '-', '*', '/', '+', '-', '*', '/', '^'])} ${expr(depth - 1, names)}`;
   }
 };

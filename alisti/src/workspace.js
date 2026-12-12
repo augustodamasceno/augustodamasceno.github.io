@@ -15,11 +15,18 @@
   const BYTES = 8;
 
   const create = () => {
-    let buffer = new ArrayBuffer(8 * BYTES);
-    let view = new DataView(buffer);
+    let buffer, view, top; // top: first address never used
     const slots = new Map(); // name -> address
     const free = []; // addresses of deleted variables, lowest first
-    let top = 0; // first address never used
+    // Deletes every variable: memory goes back to 8 empty slots, as when it was made. MATLAB's clear.
+    const clear = () => {
+      buffer = new ArrayBuffer(8 * BYTES);
+      view = new DataView(buffer);
+      slots.clear();
+      free.length = 0;
+      top = 0;
+    };
+    clear();
 
     const grow = () => {
       const next = new ArrayBuffer(buffer.byteLength * 2);
@@ -65,7 +72,7 @@
     // Every byte from address 0 to the last one ever used.
     const dump = () => Array.from(new Uint8Array(buffer, 0, top));
 
-    return { has, get, set, remove, list, used, size, dump };
+    return { has, get, set, remove, clear, list, used, size, dump };
   };
 
   A.workspace = { create, BYTES };

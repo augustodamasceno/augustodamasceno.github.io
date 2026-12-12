@@ -23,6 +23,8 @@ import re
 
 import numpy as np
 
+import exact
+
 SPACE = re.compile(r"\s")
 # Numbers as Alisti writes them. Python also reads 1_000, 0x10 and 1j, which Alisti does not.
 NUMBER = re.compile(r"(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?", re.ASCII)
@@ -33,13 +35,19 @@ FUNCTIONS = {
     "sin": np.sin, "cos": np.cos, "tan": np.tan, "asin": np.arcsin, "acos": np.arccos, "atan": np.arctan,
     "sinh": np.sinh, "cosh": np.cosh, "tanh": np.tanh, "asinh": np.arcsinh, "acosh": np.arccosh, "atanh": np.arctanh,
     "exp": np.exp, "expm1": np.expm1, "log": np.log, "log10": np.log10, "log2": np.log2, "log1p": np.log1p,
-    "sqrt": np.sqrt, "cbrt": np.cbrt, "abs": np.abs, "floor": np.floor, "ceil": np.ceil, "round": np.round,
+    "sqrt": np.sqrt, "abs": np.abs, "floor": np.floor, "ceil": np.ceil,
+    "round": lambda x, n=0: np.round(x, int(n)),
     "atan2": np.arctan2, "hypot": np.hypot,
+    # NumPy has no nthroot: the reference is the exact value, rounded once.
+    "nthroot": exact.nthroot,
 }
-ARITY = {name: getattr(f, "nin", 1) for name, f in FUNCTIONS.items()}
-CONSTANTS = {"pi": np.float64(np.pi), "e": np.float64(np.e), "inf": np.float64(np.inf), "nan": np.float64(np.nan)}
-# Functions whose value has one right answer: IEEE 754, or rounded correctly in both Alisti and NumPy.
-EXACT = {"sqrt", "abs", "floor", "ceil", "round", "hypot"}
+# Values each function takes, as (fewest, most), as in MATLAB.
+ARITY = {name: (1, 1) for name in FUNCTIONS} | {"round": (1, 2), "atan2": (2, 2), "hypot": (2, 2), "nthroot": (2, 2)}
+INT_MAX = 2 ** 31 - 1
+NAN, INF = np.float64(np.nan), np.float64(np.inf)
+CONSTANTS = {"pi": np.float64(np.pi), "Inf": INF, "inf": INF, "NaN": NAN, "nan": NAN}
+# Functions whose value has one right answer: IEEE 754, NumPy's round, or rounded correctly in both Alisti and NumPy.
+EXACT = {"sqrt", "abs", "floor", "ceil", "round", "hypot", "nthroot"}
 
 
 def python_source(text):
@@ -118,7 +126,7 @@ def functions_in(node):
 
 
 class EngineError(Exception):
-    """Same codes as engine.js: name, fn, notfn, arity, readonly."""
+    """Same codes as engine.js: name, fn, notfn, arity, integer, readonly."""
 
     def __init__(self, code, name):
         super().__init__(f"{code}: {name}")
@@ -139,9 +147,16 @@ def evaluate(node, names):
     if kind == "call":
         if node[1] not in FUNCTIONS:
             raise EngineError("notfn", node[1])
-        if len(node) - 2 != ARITY[node[1]]:
+        fewest, most = ARITY[node[1]]
+        if not fewest <= len(node) - 2 <= most:
             raise EngineError("arity", node[1])
-        return np.float64(FUNCTIONS[node[1]](*(evaluate(a, names) for a in node[2:])))
+        args = [evaluate(a, names) for a in node[2:]]
+        # numpy.round takes decimals as a C int: TypeError for 2.5, OverflowError past INT_MAX.
+        if node[1] == "round" and len(args) == 2:
+            n = args[1]
+            if not (np.isfinite(n) and n == np.floor(n) and abs(n) <= INT_MAX):
+                raise EngineError("integer", node[1])
+        return np.float64(FUNCTIONS[node[1]](*args))
     if kind == "neg":
         return np.negative(evaluate(node[1], names))
     if kind == "pos":

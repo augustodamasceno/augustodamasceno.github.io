@@ -66,20 +66,29 @@
     size.textContent = fill(vars.length === 1 ? s.count_one : s.count_other, { n: vars.length, used: ws.used(), size: ws.size() });
   };
 
-  const remove = (text) => {
-    const name = text.trim().slice(3).trim();
-    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) { say(s.del_usage, 'alisti__error'); return; }
-    if (!ws.remove(name)) { say(fill(s.del_missing, { text: name }), 'alisti__error'); return; }
-    say(fill(s.del_done, { text: name }), 'alisti__note');
+  // MATLAB's clear: clear deletes every variable, clear a b deletes a and b.
+  const clear = (names) => {
+    if (!names.length) {
+      ws.clear();
+      say(s.clear_all, 'alisti__note');
+    } else {
+      const missing = names.filter((name) => !ws.remove(name));
+      const done = names.filter((name) => !missing.includes(name));
+      if (done.length) say(fill(s.clear_done, { text: done.join(', ') }), 'alisti__note');
+      if (missing.length) say(fill(s.clear_missing, { text: missing.join(', ') }), 'alisti__error');
+    }
     showMemory();
   };
 
+  // Commands have MATLAB's names: clc clears the screen, clear deletes variables, help lists what Alisti does.
+  const CLEAR = /^clear((?:\s+[A-Za-z_][A-Za-z0-9_]*)*)$/;
   const run = (text) => {
-    const command = text.trim().toLowerCase();
-    if (command === 'clear') { log.replaceChildren(); return; }
+    const command = text.trim();
+    if (command === 'clc') { log.replaceChildren(); return; }
     say(`› ${text}`, 'alisti__echo');
     if (command === 'help') { help(); return; }
-    if (command === 'del' || command.startsWith('del ')) { remove(text); return; }
+    const c = CLEAR.exec(command);
+    if (c) { clear(c[1].trim().split(/\s+/).filter(Boolean)); return; }
     try {
       const { name, value } = engine.evaluate(text, ws);
       const shown = literal.format(value);

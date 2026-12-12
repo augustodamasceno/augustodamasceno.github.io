@@ -54,8 +54,10 @@ def ulps(a, b):
     a, b = np.float64(a), np.float64(b)
     if np.isnan(a) or np.isnan(b):
         return 0 if np.isnan(a) and np.isnan(b) else float("inf")
-    if a == b and np.signbit(a) == np.signbit(b):
-        return 0
+    if a == b:
+        # -0 and +0 are equal under ==, but they are different doubles. A wrong sign is never a rounding error,
+        # so no ULP tolerance lets it through.
+        return 0 if np.signbit(a) == np.signbit(b) else float("inf")
     return abs(key(a) - key(b))
 
 

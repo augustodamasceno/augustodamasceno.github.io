@@ -23,9 +23,13 @@
         throw new A.AlistiError(own(F, node.name) ? 'fn' : 'name', node.pos, node.name);
       case 'call': {
         if (!own(F, node.name)) throw new A.AlistiError('notfn', node.pos, node.name);
-        const f = F[node.name];
-        if (node.args.length !== f.length) throw new A.AlistiError('arity', node.pos, node.name, f.length);
-        return f(...node.args.map((arg) => run(arg, ws)));
+        const [fewest, most] = A.functions.arity(node.name);
+        if (node.args.length < fewest || node.args.length > most) {
+          throw new A.AlistiError('arity', node.pos, node.name, fewest === most ? `${fewest}` : `${fewest}_${most}`);
+        }
+        const args = node.args.map((arg) => run(arg, ws));
+        if (A.functions.checkArgs(node.name, args) >= 0) throw new A.AlistiError('integer', node.pos, node.name);
+        return F[node.name](...args);
       }
       default: {
         const op = A.arithmetic[OPS[node.type]];

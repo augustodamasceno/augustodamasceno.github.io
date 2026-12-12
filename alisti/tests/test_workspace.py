@@ -54,6 +54,9 @@ class Model:
         del self.values[name]
         return True
 
+    def clear(self):
+        self.__init__()
+
 
 def le_bytes(x):
     return list(np.array([x], dtype="<f8").tobytes())
@@ -78,6 +81,9 @@ class Workspace(unittest.TestCase):
                     want = model.remove(name)
                 elif op == "has":
                     want = name in model.values
+                elif op == "clear":
+                    model.clear()
+                    want = None
                 else:
                     want = None
                     if ulps(dec(out["result"]), model.values[name]):

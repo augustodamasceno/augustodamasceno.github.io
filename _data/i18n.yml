@@ -44,7 +44,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. You type a line in its command line and get the result. It has arithmetic, 26 functions such as sin, log and sqrt, and variables. A tab beside it shows the workspace memory, byte by byte. Every function is tested against NumPy, case by case."
+    alisti_text: "Math, science and engineering lab that runs in the browser. You type a line in its command line and get the result. It has arithmetic, variables and 26 functions with MATLAB names, such as sin, log and nthroot. A tab beside it shows the workspace memory, byte by byte. Every function is tested case by case, against NumPy or the exact value."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     contact_text: "Email is the best way to reach me. For professional contact, use my company's website."
@@ -894,7 +894,7 @@ en:
       input: "Type an expression"
       note_example: "Type an expression and press Enter. Examples:"
       note_help: "lists what Alisti does."
-      note_tests: "Every function is tested against NumPy, case by case."
+      note_tests: "Every function is tested case by case, against NumPy or, where NumPy has none, the exact value."
       code: "Code and tests"
       tabs: "Workspace"
       memory: "Memory"
@@ -911,18 +911,18 @@ en:
           - { name: "sin cos tan", text: "Trigonometry, in radians. Also asin acos atan atan2(y, x)" }
           - { name: "sinh cosh tanh", text: "Hyperbolic functions. Also asinh acosh atanh" }
           - { name: "exp log", text: "e^x and the natural log. Also log10 log2 expm1 log1p" }
-          - { name: "sqrt cbrt", text: "Square and cube root. Also hypot(x, y)" }
-          - { name: "abs round", text: "Absolute value and rounding, half to even. Also floor ceil" }
-          - { name: "pi e", text: "Constants. Also inf nan" }
-          - { name: "del a", text: "Deletes the variable a" }
-          - { name: "clear", text: "Clears the screen" }
+          - { name: "sqrt nthroot", text: "Square root and real n-th root. nthroot(-27, 3) is -3. Also hypot(x, y)" }
+          - { name: "abs round", text: "Absolute value and rounding, half to even. round(x, 2) keeps 2 decimals. Also floor ceil" }
+          - { name: "pi Inf NaN", text: "Constants. inf and nan work too. For e, type exp(1)" }
+          - { name: "clear a", text: "Deletes the variable a. clear alone deletes all of them" }
+          - { name: "clc", text: "Clears the screen" }
           - { name: "help", text: "Shows this list" }
-        help_note: "Numbers are 64-bit floating point, the same as float64 in NumPy. Up and down arrows bring back earlier lines."
+        help_note: "Names are the same as in MATLAB. Results are the same as in NumPy: numbers are 64-bit floating point, as float64, and round(2.5) is 2. Up and down arrows bring back earlier lines."
         count_one: "1 variable, {used} of {size} bytes in use."
         count_other: "{n} variables, {used} of {size} bytes in use."
-        del_done: "Deleted {text}."
-        del_missing: "{text} is not in memory."
-        del_usage: "Type del and a name. Example: del a"
+        clear_done: "Deleted {text}."
+        clear_all: "Deleted every variable."
+        clear_missing: "Not in memory: {text}."
         errors:
           char: "Alisti does not know the character {text}, at column {col}."
           unexpected: "{text} cannot go at column {col}."
@@ -933,6 +933,8 @@ en:
           notfn: "{text} is not a function. Type help to see the functions."
           arity1: "{text} takes one value."
           arity2: "{text} takes two values, separated by a comma."
+          arity1_2: "{text} takes one or two values, separated by a comma."
+          integer: "The second value of {text} must be a whole number, such as {text}(x, 2)."
           readonly: "{text} is a function or a constant. Pick another name."
 
 pt:
@@ -979,7 +981,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Você digita uma linha na linha de comando e recebe o resultado. Tem aritmética, 26 funções como sin, log e sqrt, e variáveis. Uma aba ao lado mostra a memória do workspace, byte a byte. Cada função é testada contra o NumPy, caso a caso."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Você digita uma linha na linha de comando e recebe o resultado. Tem aritmética, variáveis e 26 funções com os nomes do MATLAB, como sin, log e nthroot. Uma aba ao lado mostra a memória do workspace, byte a byte. Cada função é testada caso a caso, contra o NumPy ou o valor exato."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     contact_text: "O melhor jeito de falar comigo é por email. Para contatos profissionais, use o site da minha empresa."
@@ -1829,7 +1831,7 @@ pt:
       input: "Digite uma expressão"
       note_example: "Digite uma expressão e aperte Enter. Exemplos:"
       note_help: "mostra o que o Alisti faz."
-      note_tests: "Cada função é testada contra o NumPy, caso a caso."
+      note_tests: "Cada função é testada caso a caso, contra o NumPy ou, quando o NumPy não tem a função, contra o valor exato."
       code: "Código e testes"
       tabs: "Workspace"
       memory: "Memória"
@@ -1846,18 +1848,18 @@ pt:
           - { name: "sin cos tan", text: "Trigonometria, em radianos. Também asin acos atan atan2(y, x)" }
           - { name: "sinh cosh tanh", text: "Funções hiperbólicas. Também asinh acosh atanh" }
           - { name: "exp log", text: "e^x e o logaritmo natural. Também log10 log2 expm1 log1p" }
-          - { name: "sqrt cbrt", text: "Raiz quadrada e cúbica. Também hypot(x, y)" }
-          - { name: "abs round", text: "Valor absoluto e arredondamento, metade para o par. Também floor ceil" }
-          - { name: "pi e", text: "Constantes. Também inf nan" }
-          - { name: "del a", text: "Apaga a variável a" }
-          - { name: "clear", text: "Limpa a tela" }
+          - { name: "sqrt nthroot", text: "Raiz quadrada e raiz n-ésima real. nthroot(-27, 3) dá -3. Também hypot(x, y)" }
+          - { name: "abs round", text: "Valor absoluto e arredondamento, metade para o par. round(x, 2) deixa 2 casas. Também floor ceil" }
+          - { name: "pi Inf NaN", text: "Constantes. inf e nan também valem. Para o e, digite exp(1)" }
+          - { name: "clear a", text: "Apaga a variável a. Só clear apaga todas" }
+          - { name: "clc", text: "Limpa a tela" }
           - { name: "help", text: "Mostra esta lista" }
-        help_note: "Os números são de ponto flutuante de 64 bits, iguais ao float64 do NumPy. As setas para cima e para baixo trazem as linhas anteriores. Use ponto nos decimais e vírgula entre os valores."
+        help_note: "Os nomes são os mesmos do MATLAB. Os resultados são os mesmos do NumPy: os números são de ponto flutuante de 64 bits, como o float64, e round(2.5) dá 2. As setas para cima e para baixo trazem as linhas anteriores. Use ponto nos decimais e vírgula entre os valores."
         count_one: "1 variável, {used} de {size} bytes em uso."
         count_other: "{n} variáveis, {used} de {size} bytes em uso."
-        del_done: "{text} apagada."
-        del_missing: "{text} não está na memória."
-        del_usage: "Digite del e um nome. Exemplo: del a"
+        clear_done: "Apagado: {text}."
+        clear_all: "Todas as variáveis foram apagadas."
+        clear_missing: "Não está na memória: {text}."
         errors:
           char: "O Alisti não conhece o caractere {text}, na coluna {col}."
           unexpected: "{text} não pode ficar na coluna {col}."
@@ -1868,4 +1870,6 @@ pt:
           notfn: "{text} não é uma função. Digite help para ver as funções."
           arity1: "{text} recebe um valor."
           arity2: "{text} recebe dois valores, separados por vírgula."
+          arity1_2: "{text} recebe um ou dois valores, separados por vírgula."
+          integer: "O segundo valor de {text} precisa ser um número inteiro, como em {text}(x, 2)."
           readonly: "{text} é uma função ou constante. Escolha outro nome."

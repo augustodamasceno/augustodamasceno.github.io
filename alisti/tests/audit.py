@@ -1,0 +1,386 @@
+#!/usr/bin/env python3
+"""
+  Alisti Audit
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+"""
+
+__author__ = "Augusto Damasceno"
+__version__ = "0.1"
+__copyright__ = "Copyright (c) 2026, Augusto Damasceno."
+__license__ = "BSD-2-Clause"
+
+# Writes alisti/AUDIT.md: every case of the batteries where Alisti and NumPy give different doubles, with the
+# exact value and which side is right.
+#
+# The exact value comes from exact.py: mpmath with 400 bits, rounded once to a double.
+# Needs numpy and mpmath. Run after run_js.py:  python3 alisti/tests/audit.py
+
+import sys
+
+import numpy as np
+
+import oracle
+from common import TESTS, dec, load, ulps
+from exact import correct, error_ulps, to_double, true_value
+
+OUT = TESTS.parent / "AUDIT.md"
+
+# Alisti name (MATLAB's) -> NumPy name. nthroot has no NumPy twin: it has a section of its own.
+NUMPY_NAME = {
+    "sin": "sin", "cos": "cos", "tan": "tan", "asin": "arcsin", "acos": "arccos", "atan": "arctan",
+    "sinh": "sinh", "cosh": "cosh", "tanh": "tanh", "asinh": "arcsinh", "acosh": "arccosh", "atanh": "arctanh",
+    "exp": "exp", "expm1": "expm1", "log": "log", "log10": "log10", "log2": "log2", "log1p": "log1p",
+    "sqrt": "sqrt", "abs": "abs", "floor": "floor", "ceil": "ceil", "round": "round",
+    "atan2": "arctan2", "hypot": "hypot",
+}
+
+
+def fmt(x):
+    """Shortest text that reads back as x, as Python and NumPy write it."""
+    x = float(x)
+    return repr(x) if np.isfinite(x) else ("nan" if np.isnan(x) else ("inf" if x > 0 else "-inf"))
+
+
+def err_text(e):
+    return "inf" if e == float("inf") else f"{e:.3f}"
+
+
+# Functions -------------------------------------------------------------------------------------------------------
+
+def audit_functions():
+    cases = [c for c in load("functions") if c["fn"] in NUMPY_NAME]
+    rows, totals = [], {}
+    with np.errstate(all="ignore"):
+        for c in cases:
+            name = c["fn"]
+            args = [dec(a) for a in c["in"]]
+            js = dec(c["out"])
+            npv = np.float64(oracle.FUNCTIONS[name](*args))
+            t = totals.setdefault(name, {"cases": 0, "differ": 0, "js_ok": 0, "np_ok": 0, "checked": 0})
+            t["cases"] += 1
+            v = true_value(name, args)
+            if v is not None:
+                t["checked"] += 1
+                t["js_ok"] += correct(js, v)
+                t["np_ok"] += correct(npv, v)
+            if ulps(js, npv) == 0:
+                continue
+            t["differ"] += 1
+            if v is None:
+                rows.append((name, args, js, npv, None, None, None, "special"))
+                continue
+            right = to_double(v)
+            ej, en = error_ulps(js, v), error_ulps(npv, v)
+            if correct(js, v):
+                verdict = "Alisti"
+            elif correct(npv, v):
+                verdict = "NumPy"
+            else:
+                verdict = "neither"
+            rows.append((name, args, js, npv, right, ej, en, verdict))
+    return rows, totals
+
+
+# numpy.power with one exponent -----------------------------------------------------------------------------------
+
+def audit_power():
+    """Cases of the pow battery where numpy.power(x, y) on two scalars differs from Alisti.
+
+    The batteries compare pow with x ** y on NumPy doubles, the C pow, and match it in every case. numpy.power with a
+    scalar exponent takes a shortcut for some exponents (see arithmetic.js), so it is checked here on its own.
+    """
+    rows = []
+    with np.errstate(all="ignore"):
+        for c in load("arithmetic"):
+            if c["fn"] != "pow":
+                continue
+            x, y = (dec(a) for a in c["in"])
+            js, npv, c_pow = dec(c["out"]), np.power(x, y), x ** y
+            if ulps(js, npv):
+                rows.append((x, y, js, npv, c_pow))
+    return rows
+
+
+# nthroot -----------------------------------------------------------------------------------------------------------
+
+def audit_nthroot():
+    """nthroot against the exact value, and nthroot(x, 3) against numpy.cbrt, NumPy's nearest function."""
+    stats = {"cases": 0, "whole": 0, "whole_ok": 0, "other": 0, "other_ok": 0, "worst": 0.0, "cube": 0}
+    rows = []
+    with np.errstate(all="ignore"):
+        for c in load("functions"):
+            if c["fn"] != "nthroot":
+                continue
+            x, n = (dec(a) for a in c["in"])
+            js = dec(c["out"])
+            stats["cases"] += 1
+            v = true_value("nthroot", [x, n])
+            if v is not None:
+                key = "whole" if n == np.floor(n) else "other"
+                stats[key] += 1
+                stats[key + "_ok"] += correct(js, v)
+                stats["worst"] = max(stats["worst"], error_ulps(js, v))
+            if n != 3:
+                continue
+            stats["cube"] += 1
+            npv = np.cbrt(x)
+            if ulps(js, npv) == 0:
+                continue
+            if v is None:
+                rows.append((x, js, npv, None, None, None, "special"))
+                continue
+            verdict = "Alisti" if correct(js, v) else "NumPy" if correct(npv, v) else "neither"
+            rows.append((x, js, npv, to_double(v), error_ulps(js, v), error_ulps(npv, v), verdict))
+    return rows, stats
+
+
+# Engine ----------------------------------------------------------------------------------------------------------
+
+def _exact_function(name, fallback):
+    """name rounded correctly. Inputs that are not finite, or results that are not real, go through NumPy."""
+    def run(*args):
+        args = [np.float64(a) for a in args]
+        v = true_value(name, args)
+        return fallback(*args) if v is None else to_double(v)
+    return run
+
+
+def audit_engine():
+    """Lines where engine.js and the NumPy oracle differ, and the same line with every function rounded correctly."""
+    numpy_functions = dict(oracle.FUNCTIONS)
+    exact_functions = {n: _exact_function(n, f) for n, f in numpy_functions.items()}
+
+    def value(node, names, functions):
+        oracle.FUNCTIONS.clear()
+        oracle.FUNCTIONS.update(functions)
+        try:
+            return oracle.run(node, dict(names))[1]
+        except oracle.EngineError:
+            return None
+
+    rows = []
+    try:
+        for c in load("engine"):
+            if c["fn"] == "evaluate":
+                (text, ans), js = c["in"], c["out"]
+                lines = [(text, js, {} if ans is None else {"ans": dec(ans)})]
+            elif c["fn"] == "session":
+                lines, names = [], {}
+                for text, js in zip(c["in"], c["out"]["outs"]):
+                    lines.append((text, js, dict(names)))
+                    node = oracle.tree(text)
+                    if node is not None:
+                        try:
+                            oracle.FUNCTIONS.clear()
+                            oracle.FUNCTIONS.update(numpy_functions)
+                            oracle.run(node, names)
+                        except oracle.EngineError:
+                            pass
+            else:
+                continue
+            for text, js, names in lines:
+                node = oracle.tree(text)
+                if node is None:
+                    continue
+                if isinstance(js, dict):
+                    if "value" not in js:
+                        continue
+                    js = js["value"]
+                npv = value(node, names, numpy_functions)
+                if npv is None or ulps(dec(js), npv) == 0:
+                    continue
+                exact = value(node, names, exact_functions)
+                rows.append((text, dec(js), npv, exact, sorted(oracle.functions_in(node))))
+    finally:
+        oracle.FUNCTIONS.clear()
+        oracle.FUNCTIONS.update(numpy_functions)
+    return rows
+
+
+# Report ----------------------------------------------------------------------------------------------------------
+
+WHY = {
+    "tanh": """\
+`tanh` in Alisti is `Math.tanh` from V8, which gave the same double as glibc's `tanh` in every case.
+NumPy 2.5.5 does not call glibc here. On x86-64 with AVX2 and FMA it runs its own SIMD `tanh`, converted from
+Intel's SVML (`simd_tanh_f64` in
+[`loops_hyperbolic.dispatch.cpp.src`](https://github.com/numpy/numpy/blob/v2.5.5/numpy/_core/src/umath/loops_hyperbolic.dispatch.cpp.src)).
+That code trades the last bit for speed.""",
+}
+CBRT = """\
+`numpy.cbrt` calls the C `cbrt` (`#define npy_cbrt cbrt` in `numpy/_core/include/numpy/npy_math.h`), which is
+glibc's. glibc 2.41 lists the maximum error of its `cbrt` as 4 ULP on x86-64
+([`sysdeps/x86_64/fpu/libm-test-ulps`](https://github.com/bminor/glibc/blob/glibc-2.41/sysdeps/x86_64/fpu/libm-test-ulps)).
+Alisti works out `nthroot` itself: `pow` for a first value, then one Newton step with the power in double-double
+(about 100 bits), so the result is the exact root rounded once. The comment on `nthroot` in `src/functions.js` has the
+details. The clearest case is a perfect cube: the cube root of `-421875000` is exactly `-750`. NumPy gives
+`-750.0000000000002`."""
+
+
+def write(func_rows, totals, power_rows, root_rows, root_stats, engine_rows):
+    out = []
+    w = out.append
+    w("# Alisti audit: where NumPy and Alisti differ")
+    w("")
+    w("Every case of the test batteries where Alisti and NumPy give a different double, with the exact value.")
+    w("Made by `alisti/tests/audit.py` from the `tests/*.json` files. Do not edit by hand.")
+    w("")
+    w("Alisti has MATLAB's names and call forms, and NumPy's results. So it is checked against NumPy, and this file")
+    w("lists where the two differ. One choice differs from MATLAB on purpose: `round` breaks ties to even, as")
+    w("`numpy.round` (`round(2.5)` is `2`), where MATLAB's `round` gives `3`.")
+    w("")
+    w("## How the exact value is found")
+    w("")
+    w("Each function is computed with [mpmath](https://mpmath.org/) at 400 bits, from the same input double.")
+    w("That value is rounded once to the nearest double, ties to even. This is the correctly rounded result")
+    w("that IEEE 754-2019 (section 9.2) recommends for these functions. The error of each side is")
+    w("`|result - exact| / ULP`. An error of 0.5 ULP or less means the result is the correctly rounded one.")
+    w("")
+    w("`+ - * /`, `sqrt`, `abs`, `floor`, `ceil` and `round` have one right answer under IEEE 754.")
+    w("`round(x, n)` follows `numpy.round(x, n)` step by step. Alisti gives the same double as NumPy for all of them,")
+    w("in every case.")
+    w("")
+
+    n_cases = sum(t["cases"] for t in totals.values())
+    n_diff = len(func_rows)
+    w("## Summary")
+    w("")
+    w(f"The function battery has {n_cases} cases over the {len(totals)} functions with a NumPy twin. "
+      f"Alisti and NumPy differ in {n_diff} of them.")
+    w("")
+    w("Correctly rounded counts only the cases with finite, nonzero inputs and a real result. For zero, inf and nan")
+    w("C11 Annex F fixes the result, and Alisti gives the same double as NumPy in all of them.")
+    w("")
+    w("| Function | Cases | Differ from NumPy | Alisti correctly rounded | NumPy correctly rounded |")
+    w("|----------|------:|------------------:|-------------------------:|------------------------:|")
+    for name in NUMPY_NAME:
+        t = totals[name]
+        w(f"| `{name}` | {t['cases']} | {t['differ']} | {t['js_ok']} of {t['checked']} | {t['np_ok']} of {t['checked']} |")
+    w("")
+
+    verdicts = {}
+    for r in func_rows:
+        verdicts.setdefault(r[0], {}).setdefault(r[7], 0)
+        verdicts[r[0]][r[7]] += 1
+    w("The next table counts, in the cases that differ, which side gives the correctly rounded value.")
+    w("")
+    w("| Function | Alisti | NumPy | Neither | Special inputs |")
+    w("|----------|-------:|------:|--------:|---------------:|")
+    for name, v in verdicts.items():
+        w(f"| `{name}` | {v.get('Alisti', 0)} | {v.get('NumPy', 0)} | {v.get('neither', 0)} | {v.get('special', 0)} |")
+    w("")
+    js_closer = sum(1 for r in func_rows if r[5] is not None and r[5] < r[6])
+    np_closer = sum(1 for r in func_rows if r[5] is not None and r[6] < r[5])
+    w(f"Closer to the exact value: Alisti in {js_closer} cases, NumPy in {np_closer}.")
+    w("")
+
+    for name in verdicts:
+        rows = [r for r in func_rows if r[0] == name]
+        w(f"## `{name}`")
+        w("")
+        if name in WHY:
+            w(WHY[name])
+            w("")
+        v = verdicts[name]
+        lost = v.get("NumPy", 0) + v.get("neither", 0)
+        if lost:
+            w(f"Alisti is not always the correct one. In {v.get('NumPy', 0)} cases NumPy gives the correctly rounded")
+            w(f"value and Alisti does not, and in {v.get('neither', 0)} neither does. Those rows are marked below.")
+            w(f"Alisti keeps `Math.{name}` because it is correctly rounded in more cases than NumPy and never more than")
+            w(f"{err_text(max(r[5] for r in rows if r[5] is not None))} ULP off in this battery.")
+        else:
+            w(f"In every one of these {len(rows)} cases, Alisti gives the correctly rounded value and NumPy does not.")
+        w("")
+        w(f"| Input | Alisti | NumPy (`numpy.{NUMPY_NAME[name]}`) | Exact, rounded | Alisti error (ULP) | NumPy error (ULP) | Correct |")
+        w("|-------|--------|-------|----------------|-------------------:|------------------:|---------|")
+        for _, args, js, npv, right, ej, en, verdict in rows:
+            inp = ", ".join(fmt(a) for a in args)
+            if verdict == "special":
+                w(f"| `{inp}` | `{fmt(js)}` | `{fmt(npv)}` | | | | special |")
+                continue
+            mark = verdict if verdict == "Alisti" else f"**{verdict}**"
+            w(f"| `{inp}` | `{fmt(js)}` | `{fmt(npv)}` | `{fmt(right)}` | {err_text(ej)} | {err_text(en)} | {mark} |")
+        w("")
+
+    st = root_stats
+    w("## `nthroot` and `numpy.cbrt`")
+    w("")
+    w("NumPy has no `nthroot`, so the battery checks it against the exact value. Of its "
+      f"{st['cases']} cases, {st['whole'] + st['other']} have finite, nonzero inputs and a real result.")
+    w(f"With a whole `n`, {st['whole_ok']} of {st['whole']} are correctly rounded. With other `n`, {st['other_ok']} "
+      f"of {st['other']} are, and the rest are within 1 ULP.")
+    w("")
+    w(f"Its nearest match in NumPy is `numpy.cbrt`. The two differ in {len(root_rows)} of the {st['cube']} cases with")
+    w("`n = 3`.")
+    w("")
+    w(CBRT)
+    w("")
+    w("| x | Alisti `nthroot(x, 3)` | `numpy.cbrt(x)` | Exact, rounded | Alisti error (ULP) | NumPy error (ULP) | Correct |")
+    w("|---|------------------------|-----------------|----------------|-------------------:|------------------:|---------|")
+    for x, js, npv, right, ej, en, verdict in root_rows:
+        if verdict == "special":
+            w(f"| `{fmt(x)}` | `{fmt(js)}` | `{fmt(npv)}` | | | | special |")
+            continue
+        mark = verdict if verdict == "Alisti" else f"**{verdict}**"
+        w(f"| `{fmt(x)}` | `{fmt(js)}` | `{fmt(npv)}` | `{fmt(right)}` | {err_text(ej)} | {err_text(en)} | {mark} |")
+    w("")
+
+    w("## `numpy.power` with one exponent")
+    w("")
+    w("Alisti's `^` is the C `pow` (C11 Annex F), which is also what `x ** y` gives on NumPy doubles. The battery")
+    w("matches `x ** y` in every case. `numpy.power(x, y)` with a single exponent takes `x ^ 0.5` as `sqrt(x)`")
+    w("(`DOUBLE_power`, stride-zero branch, in")
+    w("[`loops_umath_fp.dispatch.c.src`](https://github.com/numpy/numpy/blob/v2.5.5/numpy/_core/src/umath/loops_umath_fp.dispatch.c.src)).")
+    w("`sqrt` and `pow` disagree at two inputs. C11 F.10.4.4 says `pow(±0, y)` is `+0` and `pow(-inf, y)` is `+inf`")
+    w("for `y > 0` that is not an odd integer. NumPy's own `x ** y`, and `numpy.power` with an array of exponents,")
+    w("follow C. So Alisti follows C.")
+    w("")
+    w("| x ^ y | Alisti | `numpy.power(x, y)` | C `pow` (`x ** y`) |")
+    w("|-------|--------|---------------------|--------------------|")
+    for x, y, js, npv, c_pow in power_rows:
+        w(f"| `{fmt(x)} ^ {fmt(y)}` | `{fmt(js)}` | `{fmt(npv)}` | `{fmt(c_pow)}` |")
+    w("")
+    w("`-0.0` prints as `-0.0` and `0.0` as `0.0`: the sign of zero is the difference.")
+    w("")
+
+    w("## Command line (engine)")
+    w("")
+    w("Lines of the engine battery whose value differs from the same line computed with NumPy. Each one calls a")
+    w("function above. The last column computes the line again with every function correctly rounded and the")
+    w("arithmetic as IEEE 754, and says which side matches it.")
+    w("")
+    if not engine_rows:
+        w("None.")
+    else:
+        w("| Line | Alisti | NumPy | Correctly rounded functions | Matches |")
+        w("|------|--------|-------|-----------------------------|---------|")
+        for text, js, npv, exact, fns in engine_rows:
+            if exact is not None and ulps(js, exact) == 0:
+                who = "Alisti"
+            elif exact is not None and ulps(npv, exact) == 0:
+                who = "**NumPy**"
+            else:
+                who = "**neither**"
+            line = text.replace("|", "\\|")
+            w(f"| `{line}` | `{fmt(js)}` | `{fmt(npv)}` | `{fmt(exact) if exact is not None else ''}` | {who} |")
+    w("")
+    OUT.write_text("\n".join(out), encoding="utf-8")
+
+
+def main():
+    func_rows, totals = audit_functions()
+    power_rows = audit_power()
+    root_rows, root_stats = audit_nthroot()
+    engine_rows = audit_engine()
+    write(func_rows, totals, power_rows, root_rows, root_stats, engine_rows)
+    print(f"{OUT.relative_to(TESTS.parent.parent)}: {len(func_rows)} function cases, {len(root_rows)} nthroot/cbrt "
+          f"cases, {len(power_rows)} numpy.power cases, {len(engine_rows)} command lines")
+
+
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
+    main()

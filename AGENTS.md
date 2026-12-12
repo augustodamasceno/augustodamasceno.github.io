@@ -47,7 +47,10 @@ The email never appears whole in the HTML. Use `_includes/email-text.html` and t
 Math, science and engineering lab at `/alisti/`. Code in `alisti/src/`, one file per area. Every function needs cases
 in `alisti/tests/<name>.test.js`, whose output `<name>.json` is checked by `test_<name>.py` against NumPy. Results
 must match NumPy bit for bit. Only transcendental functions (sin, log...) may differ, by the ULPs set in
-`test_functions.py`. See `alisti/README.md`.
+`test_functions.py`. Names and call forms follow MATLAB (`nthroot`, `round(x, n)`, `Inf`, `clc`, `clear a`); results
+follow NumPy (`round(2.5)` is 2). A function NumPy lacks is checked against the exact value (`tests/exact.py`).
+`alisti/AUDIT.md`, written by `tests/audit.py`, lists every case where Alisti and NumPy differ. Alisti docs are
+English only. See `alisti/README.md`.
 
 ## Code headers
 Every code file the owner writes (JS, CSS, Python) starts with this header. The title is the project and the part,

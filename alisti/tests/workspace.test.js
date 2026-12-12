@@ -19,15 +19,18 @@ const state = (ws) => ({
 const steps = (list) => {
   const ws = create();
   const out = list.map(([op, name, x]) => {
-    const result = op === 'set' ? ws.set(name, x) : op === 'remove' ? ws.remove(name) : op === 'get' ? enc(ws.get(name)) : ws.has(name);
+    const result = op === 'set' ? ws.set(name, x) : op === 'remove' ? ws.remove(name) : op === 'get' ? enc(ws.get(name))
+      : op === 'clear' ? (ws.clear(), null) : ws.has(name);
     return { result: typeof result === 'number' && op !== 'set' ? enc(result) : result, state: state(ws) };
   });
-  record('steps', list.map(([op, name, x]) => (x === undefined ? [op, name] : [op, name, enc(x)])), { steps: out, dump: ws.dump() });
+  record('steps', list.map(([op, name, x]) => (x === undefined ? [op, name ?? null] : [op, name, enc(x)])), { steps: out, dump: ws.dump() });
 };
 
 steps([['set', 'a', 1], ['set', 'b', 2], ['get', 'a'], ['has', 'c'], ['remove', 'a'], ['remove', 'a'], ['set', 'c', 3], ['get', 'c']]);
 steps(SPECIAL.map((x, i) => ['set', `v${i}`, x]));
 steps([['set', 'a', -0], ['set', 'a', NaN], ['set', 'a', Infinity], ['get', 'a'], ['remove', 'a'], ['has', 'a']]);
+// clear deletes everything and starts again at address 0 with 64 bytes, after the buffer grew.
+steps([...'abcdefghij'.split('').map((v, i) => ['set', v, i]), ['remove', 'c'], ['clear'], ['has', 'a'], ['set', 'z', 7], ['get', 'z']]);
 
 const NAMES = ['a', 'b', 'c', 'x', 'y', 'z', 'ans', 'v1', 'v2', 'long_name_1'];
 for (let n = 0; n < 80; n++) {
@@ -35,6 +38,7 @@ for (let n = 0; n < 80; n++) {
     const r = random();
     if (r < 0.6) return ['set', pick(NAMES), pick([anyDouble(), Number(decimal()), pick(SPECIAL)])];
     if (r < 0.8) return ['remove', pick(NAMES)];
+    if (r < 0.83) return ['clear'];
     return ['has', pick(NAMES)];
   });
   steps(list);

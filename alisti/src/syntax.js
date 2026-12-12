@@ -21,8 +21,8 @@
   'use strict';
 
   class AlistiError extends Error {
-    // code: char, unexpected, end, paren (syntax), name, fn, notfn, arity, readonly (engine).
-    // pos: column, from 0. text: what was found. count: values a function takes, for arity.
+    // code: char, unexpected, end, paren (syntax), name, fn, notfn, arity, integer, readonly (engine).
+    // pos: column, from 0. text: what was found. count: values a function takes, for arity: '1', '2' or '1_2'.
     constructor(code, pos, text = '', count = 0) {
       super(`${code} at ${pos}${text ? `: ${text}` : ''}`);
       this.name = 'AlistiError';
