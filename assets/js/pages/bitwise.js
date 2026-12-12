@@ -1,4 +1,12 @@
-/* Bitwise calculator. BigInt, so 32 and 64 bits are exact. BSD-2-Clause. */
+/*
+  augustodamasceno.org Bitwise App
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
+/* Bitwise calculator. BigInt, so 32 and 64 bits are exact. */
 (() => {
   const { $, s, fill, live } = App;
   const state = { A: 0n, B: 0n, R: 0n };

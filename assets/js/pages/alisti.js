@@ -1,12 +1,20 @@
-/* Alisti command line. Each line goes to alisti/src/engine.js. BSD-2-Clause. */
+/*
+  Alisti Command Line
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
+/* Alisti command line and workspace memory. Each line goes to alisti/src/engine.js. */
 (() => {
   const { $, s, fill } = App;
-  const { engine, literal, AlistiError } = Alisti;
-  const box = document.querySelector('.alisti');
+  const { engine, literal, workspace, AlistiError } = Alisti;
+  const consoleBox = document.querySelector('.alisti__console');
   const log = $('alisti-log');
   const form = $('alisti-form');
   const input = $('alisti-input');
-  const names = { ans: 0 };
+  const ws = workspace.create();
   const history = [];
   let back = 0;
 
@@ -31,17 +39,56 @@
     say(s.help_note, 'alisti__note');
   };
 
+  // ----- memory tab -----
+  const hex = (n, width) => n.toString(16).padStart(width, '0');
+  const span = (className, text) => {
+    const el = document.createElement('span');
+    el.className = className;
+    el.textContent = text;
+    return el;
+  };
+  const showMemory = (changed) => {
+    const vars = ws.list();
+    $('alisti-vars').replaceChildren(...vars.map((v) => {
+      const li = document.createElement('li');
+      li.className = 'alisti__var' + (v.name === changed ? ' alisti__var--new' : '');
+      li.append(
+        span('alisti__name', v.name),
+        span('alisti__value', literal.format(v.value)),
+        span('alisti__addr', `0x${hex(v.address, 4)}`),
+        span('alisti__bytes', v.bytes.map((b) => hex(b, 2)).join(' ')),
+      );
+      return li;
+    }));
+    $('alisti-empty').hidden = vars.length > 0;
+    const size = $('alisti-size');
+    size.hidden = !vars.length;
+    size.textContent = fill(vars.length === 1 ? s.count_one : s.count_other, { n: vars.length, used: ws.used(), size: ws.size() });
+  };
+
+  const remove = (text) => {
+    const name = text.trim().slice(3).trim();
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) { say(s.del_usage, 'alisti__error'); return; }
+    if (!ws.remove(name)) { say(fill(s.del_missing, { text: name }), 'alisti__error'); return; }
+    say(fill(s.del_done, { text: name }), 'alisti__note');
+    showMemory();
+  };
+
   const run = (text) => {
     const command = text.trim().toLowerCase();
     if (command === 'clear') { log.replaceChildren(); return; }
     say(`› ${text}`, 'alisti__echo');
     if (command === 'help') { help(); return; }
+    if (command === 'del' || command.startsWith('del ')) { remove(text); return; }
     try {
-      names.ans = engine.evaluate(text, names);
-      say(`= ${literal.format(names.ans)}`, 'alisti__result');
+      const { name, value } = engine.evaluate(text, ws);
+      const shown = literal.format(value);
+      say(name === 'ans' && !/^\s*ans\s*=/.test(text) ? `= ${shown}` : `${name} = ${shown}`, 'alisti__result');
+      showMemory(name);
     } catch (e) {
       if (!(e instanceof AlistiError)) throw e;
-      say(fill(s.errors[e.code], { text: e.text, col: e.pos + 1 }), 'alisti__error');
+      const code = e.code === 'arity' ? `arity${e.count}` : e.code;
+      say(fill(s.errors[code], { text: e.text, col: e.pos + 1 }), 'alisti__error');
     }
   };
 
@@ -64,5 +111,6 @@
     input.setSelectionRange(input.value.length, input.value.length);
   });
   // A click on the console goes to the input, unless it selects text.
-  box.addEventListener('click', () => { if (!String(window.getSelection())) input.focus({ preventScroll: true }); });
+  consoleBox.addEventListener('click', () => { if (!String(window.getSelection())) input.focus({ preventScroll: true }); });
+  showMemory();
 })();

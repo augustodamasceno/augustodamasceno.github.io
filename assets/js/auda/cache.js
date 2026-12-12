@@ -1,5 +1,11 @@
-/* Copyright (c) 2026 Augusto Damasceno
-   SPDX-License-Identifier: BSD-2-Clause */
+/*
+  Auda Cache
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
 /* Auda cache, between the processor and the RAM. It starts with 8 lines of 8 cells (64 bytes), one place for each line.
    A changed line goes back to the RAM when it leaves. */
 import { areaOf, PROGRAM_START } from './machine.js';

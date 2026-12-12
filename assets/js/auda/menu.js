@@ -1,5 +1,11 @@
-/* Copyright (c) 2026 Augusto Damasceno
-   SPDX-License-Identifier: BSD-2-Clause */
+/*
+  Auda Menu
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
 /* A menu that opens under a button. Arrow keys move in it, and Escape closes it. */
 import { el } from './dom.js';
 

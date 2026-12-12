@@ -1,3 +1,11 @@
+/*
+  Alisti Literal Battery
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
 /* Battery for alisti/src/literal.js. Output: literal.json. Checked by test_literal.py. */
 const { match, read, format } = Alisti.literal;
 

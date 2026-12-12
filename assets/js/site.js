@@ -1,4 +1,12 @@
-/* augustodamasceno.org — shared UI behavior. BSD-2-Clause. */
+/*
+  augustodamasceno.org Site
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
+/* Shared UI behavior. */
 (() => {
   const root = document.documentElement;
 

@@ -1,4 +1,12 @@
-/* App pages. BSD-2-Clause. */
+/*
+  augustodamasceno.org App Pages
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
+/* App pages. */
 .app { --chart-1: #b069ff; --chart-2: #1fa64a; }
 .app__back { display: inline-block; margin-bottom: var(--space-3); padding-block: 4px; font: .85rem var(--font-mono); }
 .app h2 { margin-bottom: var(--space-4); font-size: 1.4rem; }
@@ -102,8 +110,10 @@ div.bit { display: grid; place-items: center; }
 .app .clock__time { color: var(--color-text); font: 600 1.6rem var(--font-mono); font-variant-numeric: tabular-nums; }
 .clock__date { color: var(--color-text-muted); font-size: .9rem; }
 
-/* Alisti: command line */
-.alisti {
+/* Alisti: command line and memory tab */
+.alisti { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .alisti { grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem); } }
+.alisti__console, .alisti__side {
   display: flex;
   flex-direction: column;
   height: min(32rem, 70dvh);
@@ -111,10 +121,12 @@ div.bit { display: grid; place-items: center; }
   border-radius: var(--radius-lg);
   background: var(--color-surface);
   font-family: var(--font-mono);
-  cursor: text;
 }
-.alisti:focus-within { border-color: var(--color-purple); }
-.alisti__log {
+.alisti__console { cursor: text; }
+.alisti__side { height: auto; max-height: 32rem; }
+@media (min-width: 900px) { .alisti__side { height: min(32rem, 70dvh); } }
+.alisti__console:focus-within { border-color: var(--color-purple); }
+.alisti__log, .alisti__panel {
   flex: 1;
   min-height: 0;
   padding: var(--space-5) var(--space-5) var(--space-3);
@@ -123,14 +135,15 @@ div.bit { display: grid; place-items: center; }
   scrollbar-width: thin;
   scrollbar-color: var(--color-border-strong) transparent;
 }
-.alisti__log:focus-visible { outline-offset: -3px; border-radius: var(--radius-lg); }
-.alisti__log p { margin: 0 0 var(--space-3); }
+.alisti__log:focus-visible, .alisti__panel:focus-visible { outline-offset: -3px; border-radius: var(--radius-lg); }
+.alisti__log p, .alisti__panel p { margin: 0 0 var(--space-3); }
 .alisti__log .alisti__echo { margin-bottom: var(--space-1); color: var(--color-purple); white-space: pre-wrap; }
 .alisti__result { color: var(--color-green); }
 .alisti__error { color: var(--color-warning); }
 .alisti__note { color: var(--color-text-muted); }
 .alisti__log dl { margin: 0 0 var(--space-3); }
-.alisti__log dl > div { display: grid; grid-template-columns: 7ch 1fr; gap: var(--space-3); }
+.alisti__log dl > div { display: grid; grid-template-columns: 15ch 1fr; gap: var(--space-3); }
+@media (max-width: 599.98px) { .alisti__log dl > div { grid-template-columns: 1fr; gap: 0; margin-bottom: var(--space-2); } }
 .alisti__log dt { color: var(--color-pink); }
 .alisti__log dd { margin: 0; color: var(--color-text-muted); }
 .alisti__form { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-5); border-top: 1px solid var(--color-border); }
@@ -148,4 +161,35 @@ div.bit { display: grid; place-items: center; }
 }
 .alisti__input:focus-visible { outline: none; }
 .alisti__input::placeholder { color: var(--color-text-muted); opacity: 1; }
+.alisti__tabs { display: flex; gap: var(--space-1); padding: 0 var(--space-3); border-bottom: 1px solid var(--color-border); }
+.alisti__tab {
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--color-text-muted);
+  font: 500 .9rem var(--font-heading);
+  cursor: pointer;
+}
+.alisti__tab[aria-selected="true"] { border-bottom-color: var(--color-purple); color: var(--color-text); }
+.alisti__panel { font-size: .85rem; }
+.alisti__vars { display: grid; gap: var(--space-2); margin: 0 0 var(--space-3); padding: 0; list-style: none; }
+.alisti__var {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+}
+.alisti__var--new { border-color: var(--color-purple); }
+@media (prefers-reduced-motion: no-preference) { .alisti__var--new { animation: alisti-new 1.2s ease-out; } }
+@keyframes alisti-new { from { background: rgb(176 105 255 / .25); } }
+.alisti__name { color: var(--color-pink); }
+.alisti__value { color: var(--color-text); text-align: right; }
+.alisti__addr, .alisti__bytes { color: var(--color-text-muted); font-size: .8rem; }
+.alisti__bytes { text-align: right; }
+.alisti__size { color: var(--color-text-muted); }
 .app .alisti__tests { margin-top: var(--space-4); }

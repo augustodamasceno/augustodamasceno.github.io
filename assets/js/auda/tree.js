@@ -1,5 +1,11 @@
-/* Copyright (c) 2026 Augusto Damasceno
-   SPDX-License-Identifier: BSD-2-Clause */
+/*
+  Auda Tree
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
 /* Auda tree: draws the abstract syntax tree of the code that is running. */
 import { children, SYMBOLS } from './nodes.js';
 

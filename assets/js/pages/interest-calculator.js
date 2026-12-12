@@ -1,4 +1,12 @@
-/* Interest calculator. BSD-2-Clause. */
+/*
+  augustodamasceno.org Interest Calculator App
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
+/* Interest calculator. */
 (() => {
   const { $, s, num, live, show, rows, chart, fill } = App;
   const depositAt = (v, n) => {

@@ -1,5 +1,11 @@
-/* Copyright (c) 2026 Augusto Damasceno
-   SPDX-License-Identifier: BSD-2-Clause */
+/*
+  Auda Tabs
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
 /* Tabs of the right column. Arrow keys move between them. */
 export const createTabs = (root, onChange) => {
   const tabs = [...root.querySelectorAll('[role="tab"]')];

@@ -1,4 +1,12 @@
-/* augustodamasceno.org — terminal on the home page. BSD-2-Clause. */
+/*
+  augustodamasceno.org Home Terminal
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
+/* Terminal on the home page. */
 (() => {
   const term = document.getElementById('terminal');
   const dataNode = document.getElementById('terminal-data');

@@ -1,5 +1,11 @@
-/* Copyright (c) 2026 Augusto Damasceno
-   SPDX-License-Identifier: BSD-2-Clause */
+/*
+  Auda Ui
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
 /* Auda screen: interpreter, memory and hardware. */
 import { createAdder } from './adder.js';
 import { APPS } from './apps.js';

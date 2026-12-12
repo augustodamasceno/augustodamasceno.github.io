@@ -1,16 +1,29 @@
 {%- assign t = site.data.i18n[page.lang] -%}{%- assign a = t.app.alisti -%}
-<section class="alisti" aria-label="Alisti">
-  <div class="alisti__log" id="alisti-log" role="log" tabindex="0" aria-label="{{ a.output }}">
-    <p class="alisti__note">{{ a.note_example }} <code>2 * (3 + 4)</code></p>
-    <p class="alisti__note"><code>help</code> {{ a.note_help }}</p>
-  </div>
-  <form class="alisti__form" id="alisti-form" autocomplete="off">
-    <label class="alisti__prompt" for="alisti-input"><span aria-hidden="true">›</span><span class="visually-hidden">{{ a.input }}</span></label>
-    <input class="alisti__input" id="alisti-input" type="text" placeholder="{{ a.input }}" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="go">
-  </form>
-</section>
+<div class="alisti">
+  <section class="alisti__console" aria-label="Alisti">
+    <div class="alisti__log" id="alisti-log" role="log" tabindex="0" aria-label="{{ a.output }}">
+      <p class="alisti__note">{{ a.note_example }} <code>2 * (3 + 4)</code> <code>a = sqrt(2)</code></p>
+      <p class="alisti__note"><code>help</code> {{ a.note_help }}</p>
+    </div>
+    <form class="alisti__form" id="alisti-form" autocomplete="off">
+      <label class="alisti__prompt" for="alisti-input"><span aria-hidden="true">›</span><span class="visually-hidden">{{ a.input }}</span></label>
+      <input class="alisti__input" id="alisti-input" type="text" placeholder="{{ a.input }}" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" enterkeyhint="go">
+    </form>
+  </section>
+  <section class="alisti__side" aria-label="{{ a.tabs }}">
+    <div class="alisti__tabs" role="tablist" aria-label="{{ a.tabs }}">
+      <button class="alisti__tab" type="button" role="tab" id="alisti-tab-memory" aria-selected="true" aria-controls="alisti-memory">{{ a.memory }}</button>
+    </div>
+    <div class="alisti__panel" id="alisti-memory" role="tabpanel" aria-labelledby="alisti-tab-memory" tabindex="0">
+      <p class="alisti__note">{{ a.memory_note }}</p>
+      <ul class="alisti__vars" id="alisti-vars"></ul>
+      <p class="alisti__note" id="alisti-empty">{{ a.memory_empty }}</p>
+      <p class="alisti__size" id="alisti-size" hidden></p>
+    </div>
+  </section>
+</div>
 <p class="note alisti__tests">{{ a.note_tests }} <a href="https://github.com/{{ site.github_user }}/{{ site.github_user }}.github.io/tree/main/alisti" rel="noopener">{{ a.code }}</a></p>
-{%- assign files = "literal,arithmetic,syntax,engine" | split: "," %}
+{%- assign files = "literal,arithmetic,functions,syntax,workspace,engine" | split: "," %}
 {%- for f in files %}
 {%- capture path %}/alisti/src/{{ f }}.js{% endcapture %}
 <script src="{% include asset.html path=path %}" defer></script>

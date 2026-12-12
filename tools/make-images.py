@@ -1,10 +1,24 @@
 #!/usr/bin/env python3
-"""Makes the share images (1200x630, one per language), the favicon and the Apple touch icon with headless Chromium.
-The icons are scaled down from assets/img/icon.png (512x512).
-
-Usage: python3 tools/make-images.py
-Run it again when the name, the areas or the palette change.
 """
+  augustodamasceno.org Share Images
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+"""
+
+__author__ = "Augusto Damasceno"
+__version__ = "0.1"
+__copyright__ = "Copyright (c) 2026, Augusto Damasceno."
+__license__ = "BSD-2-Clause"
+
+# Makes the share images (1200x630, one per language), the favicon and the Apple touch icon with headless Chromium.
+# The icons are scaled down from assets/img/icon.png (512x512).
+#
+# Usage: python3 tools/make-images.py
+# Run it again when the name, the areas or the palette change.
+
 import html
 import json
 import subprocess

@@ -1,4 +1,12 @@
-/* Exponential function study. BSD-2-Clause. */
+/*
+  augustodamasceno.org Exponential App
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
+/* Exponential function study. */
 (() => {
   const { $, s, num, live, chart, fill, lang } = App;
   const plain = (v) => new Intl.NumberFormat(lang, { maximumSignificantDigits: 6 }).format(v);

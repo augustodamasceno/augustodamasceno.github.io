@@ -1,5 +1,11 @@
-/* Copyright (c) 2026 Augusto Damasceno
-   SPDX-License-Identifier: BSD-2-Clause */
+/*
+  Auda Assembler
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
 /* Auda assembler: turns the instructions of a line into bytes. Each instruction has 8 bytes.
    Byte 0 is the operation and byte 1 is a small number, like how many arguments there are. Bytes 4 to 7 are the operand,
    with the most significant byte first. What does not fit stays in a table, and the operand is its place there.

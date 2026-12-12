@@ -1,3 +1,11 @@
-/* Apps page. BSD-2-Clause. */
+/*
+  augustodamasceno.org Apps Page
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
+/* Apps page. */
 .app-group + .app-group { margin-top: var(--space-7); }
 .app-group h2 { margin: 0 0 var(--space-4); font-size: 1.4rem; }

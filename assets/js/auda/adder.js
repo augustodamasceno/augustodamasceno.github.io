@@ -1,5 +1,11 @@
-/* Copyright (c) 2026 Augusto Damasceno
-   SPDX-License-Identifier: BSD-2-Clause */
+/*
+  Auda Adder
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
 /* Auda ALU panel: an adder of 8 bits made of logic gates. The carry goes from one bit to the next. */
 import { button, el, field, option, svg } from './dom.js';
 

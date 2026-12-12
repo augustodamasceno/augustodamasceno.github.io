@@ -44,7 +44,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. You type a line in its command line and get the result. This first version does arithmetic with powers and parentheses. Every function is tested against NumPy, case by case."
+    alisti_text: "Math, science and engineering lab that runs in the browser. You type a line in its command line and get the result. It has arithmetic, 26 functions such as sin, log and sqrt, and variables. A tab beside it shows the workspace memory, byte by byte. Every function is tested against NumPy, case by case."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     contact_text: "Email is the best way to reach me. For professional contact, use my company's website."
@@ -98,7 +98,7 @@ en:
         text: "Shows your public IP, using httpbin.org."
       alisti:
         title: "Alisti"
-        text: "Lab for math, science and engineering, with a command line. It starts with arithmetic."
+        text: "Lab for math, science and engineering, with a command line, functions and variables in memory."
   terminal:
     title: Terminal
     output: Terminal output
@@ -892,28 +892,48 @@ en:
     alisti:
       output: "Alisti output"
       input: "Type an expression"
-      note_example: "Type an expression and press Enter. Example:"
+      note_example: "Type an expression and press Enter. Examples:"
       note_help: "lists what Alisti does."
       note_tests: "Every function is tested against NumPy, case by case."
       code: "Code and tests"
+      tabs: "Workspace"
+      memory: "Memory"
+      memory_note: "Each variable is a float64 of 8 bytes, at its address. Bytes go in memory order, little-endian, as in NumPy."
+      memory_empty: "No variables yet. Type a = 2 to make one."
       js:
         help:
-          - { name: "+ -", text: "Adds and subtracts" }
-          - { name: "* /", text: "Multiplies and divides. × and ÷ work too" }
-          - { name: "^ **", text: "Power. 2^3 is 8" }
-          - { name: "-2^2", text: "Is -4. The power comes first, as in Python" }
+          - { name: "+ - * /", text: "Arithmetic. × and ÷ work too" }
+          - { name: "^ **", text: "Power. 2^3 is 8. -2^2 is -4, as in Python" }
           - { name: "( )", text: "Groups. (1 + 2) * 3 is 9" }
           - { name: "1.5e3", text: "Scientific notation. 1.5e3 is 1500" }
+          - { name: "a = 2", text: "Saves 2 in the variable a. It shows up in Memory" }
           - { name: "ans", text: "The last result" }
+          - { name: "sin cos tan", text: "Trigonometry, in radians. Also asin acos atan atan2(y, x)" }
+          - { name: "sinh cosh tanh", text: "Hyperbolic functions. Also asinh acosh atanh" }
+          - { name: "exp log", text: "e^x and the natural log. Also log10 log2 expm1 log1p" }
+          - { name: "sqrt cbrt", text: "Square and cube root. Also hypot(x, y)" }
+          - { name: "abs round", text: "Absolute value and rounding, half to even. Also floor ceil" }
+          - { name: "pi e", text: "Constants. Also inf nan" }
+          - { name: "del a", text: "Deletes the variable a" }
           - { name: "clear", text: "Clears the screen" }
           - { name: "help", text: "Shows this list" }
         help_note: "Numbers are 64-bit floating point, the same as float64 in NumPy. Up and down arrows bring back earlier lines."
+        count_one: "1 variable, {used} of {size} bytes in use."
+        count_other: "{n} variables, {used} of {size} bytes in use."
+        del_done: "Deleted {text}."
+        del_missing: "{text} is not in memory."
+        del_usage: "Type del and a name. Example: del a"
         errors:
           char: "Alisti does not know the character {text}, at column {col}."
           unexpected: "{text} cannot go at column {col}."
           end: "Something is missing at the end of the line."
           paren: "The parenthesis at column {col} is not closed."
-          name: "{text} has no value. For now Alisti knows only ans."
+          name: "{text} has no value yet. Type {text} = 2 to give it one."
+          fn: "{text} is a function. Write {text}(x)."
+          notfn: "{text} is not a function. Type help to see the functions."
+          arity1: "{text} takes one value."
+          arity2: "{text} takes two values, separated by a comma."
+          readonly: "{text} is a function or a constant. Pick another name."
 
 pt:
   html_lang: pt-BR
@@ -959,7 +979,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Você digita uma linha na linha de comando e recebe o resultado. Esta primeira versão faz aritmética com potências e parênteses. Cada função é testada contra o NumPy, caso a caso."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Você digita uma linha na linha de comando e recebe o resultado. Tem aritmética, 26 funções como sin, log e sqrt, e variáveis. Uma aba ao lado mostra a memória do workspace, byte a byte. Cada função é testada contra o NumPy, caso a caso."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     contact_text: "O melhor jeito de falar comigo é por email. Para contatos profissionais, use o site da minha empresa."
@@ -1013,7 +1033,7 @@ pt:
         text: "Mostra seu IP público, usando o httpbin.org."
       alisti:
         title: "Alisti"
-        text: "Laboratório de matemática, ciência e engenharia, com linha de comando. Começa pela aritmética."
+        text: "Laboratório de matemática, ciência e engenharia, com linha de comando, funções e variáveis na memória."
   terminal:
     title: Terminal
     output: Saída do terminal
@@ -1807,25 +1827,45 @@ pt:
     alisti:
       output: "Saída do Alisti"
       input: "Digite uma expressão"
-      note_example: "Digite uma expressão e aperte Enter. Exemplo:"
+      note_example: "Digite uma expressão e aperte Enter. Exemplos:"
       note_help: "mostra o que o Alisti faz."
       note_tests: "Cada função é testada contra o NumPy, caso a caso."
       code: "Código e testes"
+      tabs: "Workspace"
+      memory: "Memória"
+      memory_note: "Cada variável é um float64 de 8 bytes, no seu endereço. Os bytes estão na ordem da memória, little-endian, como no NumPy."
+      memory_empty: "Nenhuma variável ainda. Digite a = 2 para criar uma."
       js:
         help:
-          - { name: "+ -", text: "Soma e subtrai" }
-          - { name: "* /", text: "Multiplica e divide. × e ÷ também valem" }
-          - { name: "^ **", text: "Potência. 2^3 dá 8" }
-          - { name: "-2^2", text: "Dá -4. A potência vem antes, como no Python" }
+          - { name: "+ - * /", text: "Aritmética. × e ÷ também valem" }
+          - { name: "^ **", text: "Potência. 2^3 dá 8. -2^2 dá -4, como no Python" }
           - { name: "( )", text: "Agrupa. (1 + 2) * 3 dá 9" }
           - { name: "1.5e3", text: "Notação científica. 1.5e3 dá 1500" }
+          - { name: "a = 2", text: "Guarda 2 na variável a. Ela aparece em Memória" }
           - { name: "ans", text: "O último resultado" }
+          - { name: "sin cos tan", text: "Trigonometria, em radianos. Também asin acos atan atan2(y, x)" }
+          - { name: "sinh cosh tanh", text: "Funções hiperbólicas. Também asinh acosh atanh" }
+          - { name: "exp log", text: "e^x e o logaritmo natural. Também log10 log2 expm1 log1p" }
+          - { name: "sqrt cbrt", text: "Raiz quadrada e cúbica. Também hypot(x, y)" }
+          - { name: "abs round", text: "Valor absoluto e arredondamento, metade para o par. Também floor ceil" }
+          - { name: "pi e", text: "Constantes. Também inf nan" }
+          - { name: "del a", text: "Apaga a variável a" }
           - { name: "clear", text: "Limpa a tela" }
           - { name: "help", text: "Mostra esta lista" }
-        help_note: "Os números são de ponto flutuante de 64 bits, iguais ao float64 do NumPy. As setas para cima e para baixo trazem as linhas anteriores. Use ponto nos decimais."
+        help_note: "Os números são de ponto flutuante de 64 bits, iguais ao float64 do NumPy. As setas para cima e para baixo trazem as linhas anteriores. Use ponto nos decimais e vírgula entre os valores."
+        count_one: "1 variável, {used} de {size} bytes em uso."
+        count_other: "{n} variáveis, {used} de {size} bytes em uso."
+        del_done: "{text} apagada."
+        del_missing: "{text} não está na memória."
+        del_usage: "Digite del e um nome. Exemplo: del a"
         errors:
           char: "O Alisti não conhece o caractere {text}, na coluna {col}."
           unexpected: "{text} não pode ficar na coluna {col}."
           end: "Falta algo no fim da linha."
           paren: "O parêntese da coluna {col} não foi fechado."
-          name: "{text} não tem valor. Por enquanto o Alisti só conhece ans."
+          name: "{text} ainda não tem valor. Digite {text} = 2 para dar um."
+          fn: "{text} é uma função. Escreva {text}(x)."
+          notfn: "{text} não é uma função. Digite help para ver as funções."
+          arity1: "{text} recebe um valor."
+          arity2: "{text} recebe dois valores, separados por vírgula."
+          readonly: "{text} é uma função ou constante. Escolha outro nome."

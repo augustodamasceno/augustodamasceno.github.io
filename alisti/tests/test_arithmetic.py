@@ -1,9 +1,25 @@
-"""Checks alisti/src/arithmetic.js against NumPy, case by case, from arithmetic.json. BSD-2-Clause.
-
-Every operation must give the same double as NumPy, bit for bit.
-pow is checked against x ** y on NumPy doubles, which is C99 pow. numpy.power on arrays differs in one case:
-it takes x ^ 0.5 as sqrt(x), so (-inf) ^ 0.5 is nan there and inf in C99, in x ** y and in Alisti.
+#!/usr/bin/env python3
 """
+  Alisti Arithmetic Tests
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+"""
+
+__author__ = "Augusto Damasceno"
+__version__ = "0.1"
+__copyright__ = "Copyright (c) 2026, Augusto Damasceno."
+__license__ = "BSD-2-Clause"
+
+# Checks alisti/src/arithmetic.js against NumPy, case by case, from arithmetic.json.
+#
+# Every operation must give the same double as NumPy, bit for bit.
+# pow is checked against x ** y on NumPy doubles, which is the C pow. numpy.power differs when the exponent is one
+# number: it takes x ^ 0.5 as sqrt(x). So numpy.power(-inf, 0.5) is nan and numpy.power(-0.0, 0.5) is -0.0, where
+# C pow, x ** y and Alisti give +inf and +0. Source and the C rule: the comment on pow in alisti/src/arithmetic.js.
+
 import unittest
 
 import numpy as np
@@ -53,12 +69,16 @@ class Arithmetic(unittest.TestCase):
         self.check("pow")
 
     def test_numpy_power_sqrt(self):
-        """The one case where numpy.power and x ** y differ, as the docstring says."""
+        """The two cases where numpy.power and x ** y differ, as the comment at the top says."""
         with np.errstate(all="ignore"):
             self.assertTrue(np.isnan(np.power(np.float64("-inf"), 0.5)))
+            self.assertTrue(np.signbit(np.power(np.float64("-0.0"), 0.5)))
         self.assertEqual(np.float64("-inf") ** np.float64(0.5), np.inf)
-        js = [c["out"] for c in CASES if c["fn"] == "pow" and c["in"] == ["-inf", "0.5"]]
-        self.assertEqual(js, ["inf"])
+        self.assertFalse(np.signbit(np.float64("-0.0") ** np.float64(0.5)))
+        # With an array of exponents numpy.power takes the C pow too.
+        self.assertEqual(np.power(np.array([-np.inf]), np.array([0.5]))[0], np.inf)
+        js = {c["in"][0]: c["out"] for c in CASES if c["fn"] == "pow" and c["in"] in (["-inf", "0.5"], ["-0", "0.5"])}
+        self.assertEqual(js, {"-inf": "inf", "-0": "0"})
 
 
 if __name__ == "__main__":

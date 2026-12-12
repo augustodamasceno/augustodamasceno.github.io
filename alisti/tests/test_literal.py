@@ -1,4 +1,20 @@
-"""Checks alisti/src/literal.js against Python and NumPy, case by case, from literal.json. BSD-2-Clause."""
+#!/usr/bin/env python3
+"""
+  Alisti Literal Tests
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+"""
+
+__author__ = "Augusto Damasceno"
+__version__ = "0.1"
+__copyright__ = "Copyright (c) 2026, Augusto Damasceno."
+__license__ = "BSD-2-Clause"
+
+# Checks alisti/src/literal.js against Python and NumPy, case by case, from literal.json.
+
 import re
 import unittest
 

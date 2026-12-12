@@ -1,13 +1,27 @@
 #!/usr/bin/env python3
-"""Preview board: build the site, screenshot every page (EN/PT x desktop/mobile),
-run UX checks and compare against the last commit (HEAD).
-
-Usage:
-  python3 .claude/skills/preview/preview.py              # all pages
-  python3 .claude/skills/preview/preview.py --only /     # one page (EN path; PT counterpart included)
-Output: .preview/index.html  (git-ignored)
-Needs: jekyll, chromium, ruby (installed with jekyll).
 """
+  augustodamasceno.org Preview Board
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+"""
+
+__author__ = "Augusto Damasceno"
+__version__ = "0.1"
+__copyright__ = "Copyright (c) 2026, Augusto Damasceno."
+__license__ = "BSD-2-Clause"
+
+# Preview board: build the site, screenshot every page (EN/PT x desktop/mobile),
+# run UX checks and compare against the last commit (HEAD).
+#
+# Usage:
+#   python3 .claude/skills/preview/preview.py              # all pages
+#   python3 .claude/skills/preview/preview.py --only /     # one page (EN path; PT counterpart included)
+# Output: .preview/index.html  (git-ignored)
+# Needs: jekyll, chromium, ruby (installed with jekyll).
+
 import argparse, functools, hashlib, html, http.server, io, json, re, shutil, subprocess, sys, tarfile, threading, time
 from pathlib import Path
 from urllib.parse import quote

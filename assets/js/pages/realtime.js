@@ -1,4 +1,12 @@
-/* Peripheral timing. BSD-2-Clause. */
+/*
+  augustodamasceno.org Real-Time App
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
+/* Peripheral timing. */
 (() => {
   const { $, num, live } = App;
   const time = (sec) => {

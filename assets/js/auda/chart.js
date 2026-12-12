@@ -1,5 +1,11 @@
-/* Copyright (c) 2026 Augusto Damasceno
-   SPDX-License-Identifier: BSD-2-Clause */
+/*
+  Auda Chart
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
 /* Auda pipeline panel: one row for each instruction and one column for each cycle, and the branch predictor. */
 import { codeAddr } from './cpu.js';
 import { el, field, option, table } from './dom.js';

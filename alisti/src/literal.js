@@ -1,4 +1,12 @@
-/* Alisti, numbers as text. Reads and writes IEEE 754 doubles, as NumPy float64. BSD-2-Clause.
+/*
+  Alisti Literal
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
+/* Numbers as text. Reads and writes IEEE 754 doubles, as NumPy float64.
  * Tests: alisti/tests/literal.test.js and test_literal.py. */
 (function (A) {
   'use strict';

@@ -1,5 +1,11 @@
-/* Copyright (c) 2026 Augusto Damasceno
-   SPDX-License-Identifier: BSD-2-Clause */
+/*
+  Auda Predictor
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
 /* Auda branch predictor. Each branch has a counter from 0 to 3: 0 and 1 bet that it does not jump, 2 and 3 that it does.
    Each result moves the counter by one, so one surprise does not change a strong bet. */
 export const BRANCHES = new Set(['JUMPF', 'AND', 'OR']);

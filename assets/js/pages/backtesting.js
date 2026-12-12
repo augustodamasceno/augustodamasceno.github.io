@@ -1,4 +1,12 @@
-/* Backtesting time. BSD-2-Clause. */
+/*
+  augustodamasceno.org Backtesting App
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
+/* Backtesting time. */
 (() => {
   const { $, s, num, unit, live, options } = App;
   const SECONDS = { years: 365.25 * 86400, months: 30.44 * 86400, weeks: 604800, days: 86400, hours: 3600, minutes: 60, seconds: 1 };

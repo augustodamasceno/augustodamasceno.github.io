@@ -1,4 +1,12 @@
-/* Black-Scholes option pricing. BSD-2-Clause. */
+/*
+  augustodamasceno.org Black-Scholes App
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
+/* Black-Scholes option pricing. */
 (() => {
   const { $, s, num, live, chart } = App;
   const pdf = (x) => Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI);

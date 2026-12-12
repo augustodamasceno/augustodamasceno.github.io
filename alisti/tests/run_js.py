@@ -1,13 +1,27 @@
 #!/usr/bin/env python3
-"""Runs each battery (*.test.js) in headless Chromium and writes its cases to <name>.json.
-
-    python3 alisti/tests/run_js.py            # every battery
-    python3 alisti/tests/run_js.py engine     # one battery
-
-Each page has the files of alisti/src/ (in the order of SOURCES), harness.js and one battery.
-Then test_<name>.py checks every case of <name>.json against NumPy.
-Needs chromium. BSD-2-Clause.
 """
+  Alisti Battery Runner
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+"""
+
+__author__ = "Augusto Damasceno"
+__version__ = "0.1"
+__copyright__ = "Copyright (c) 2026, Augusto Damasceno."
+__license__ = "BSD-2-Clause"
+
+# Runs each battery (*.test.js) in headless Chromium and writes its cases to <name>.json.
+#
+#     python3 alisti/tests/run_js.py            # every battery
+#     python3 alisti/tests/run_js.py engine     # one battery
+#
+# Each page has the files of alisti/src/ (in the order of SOURCES), harness.js and one battery.
+# Then test_<name>.py checks every case of <name>.json against NumPy.
+# Needs chromium.
+
 import html
 import json
 import re
@@ -19,7 +33,7 @@ from pathlib import Path
 TESTS = Path(__file__).resolve().parent
 SRC = TESTS.parent / "src"
 # Load order: each file may use the ones before it.
-SOURCES = ["literal.js", "arithmetic.js", "syntax.js", "engine.js"]
+SOURCES = ["literal.js", "arithmetic.js", "functions.js", "syntax.js", "workspace.js", "engine.js"]
 
 PAGE = """<!doctype html><meta charset="utf-8"><pre id="out"></pre>
 {scripts}

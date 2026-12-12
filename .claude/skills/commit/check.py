@@ -1,11 +1,25 @@
 #!/usr/bin/env python3
-"""Commit approval check: scans the STAGED files for personal data, secrets,
-local machine details and image metadata. Exit 1 if anything blocks the commit.
-
-Usage:
-  python3 .claude/skills/commit/check.py           # check staged files
-  python3 .claude/skills/commit/check.py --strip   # also strip EXIF/XMP/text metadata from staged JPEG/PNG and re-stage
 """
+  augustodamasceno.org Commit Check
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+"""
+
+__author__ = "Augusto Damasceno"
+__version__ = "0.1"
+__copyright__ = "Copyright (c) 2026, Augusto Damasceno."
+__license__ = "BSD-2-Clause"
+
+# Commit approval check: scans the STAGED files for personal data, secrets,
+# local machine details and image metadata. Exit 1 if anything blocks the commit.
+#
+# Usage:
+#   python3 .claude/skills/commit/check.py           # check staged files
+#   python3 .claude/skills/commit/check.py --strip   # also strip EXIF/XMP/text metadata from staged JPEG/PNG and re-stage
+
 import re, subprocess, sys
 from pathlib import Path
 

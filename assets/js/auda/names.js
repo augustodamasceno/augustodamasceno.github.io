@@ -1,5 +1,11 @@
-/* Copyright (c) 2026 Augusto Damasceno
-   SPDX-License-Identifier: BSD-2-Clause */
+/*
+  Auda Names
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
 /* Auda names: what each name of a line is and where its value stays, and the types that are known before the line runs.
    Auda checks types only when it runs, so here they are only shown. */
 import { assigned, BUILTINS, CONSTANTS } from './compiler.js';

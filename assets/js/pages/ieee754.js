@@ -1,4 +1,12 @@
-/* IEEE 754 converter. BSD-2-Clause. */
+/*
+  augustodamasceno.org IEEE 754 App
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
+/* IEEE 754 converter. */
 (() => {
   const { $, s, fill, live } = App;
   const parse = (text) => {

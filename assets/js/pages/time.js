@@ -1,4 +1,12 @@
-/* World clock, from the device clock and the browser time zones. BSD-2-Clause. */
+/*
+  augustodamasceno.org Time App
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
+/* World clock, from the device clock and the browser time zones. */
 (() => {
   const { lang } = App;
   const clocks = [...document.querySelectorAll('[data-zone]')].map((card) => ({

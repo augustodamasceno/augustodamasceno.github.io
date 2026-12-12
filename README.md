@@ -24,7 +24,7 @@ Alisti is a math, science and engineering lab that runs in the browser. Its code
 
 ## Licenses
 
-- CSS and JS files in `assets/` are under the [BSD-2-Clause](assets/LICENSE).
+- Code files (JS, CSS and Python) are under the [BSD-2-Clause](assets/LICENSE). Each one starts with its SPDX header.
 - Alisti is all under the [BSD-2-Clause](assets/LICENSE): `alisti/src/`, `alisti/tests/` and `_includes/apps/alisti.html`.
 - Auda, the language of the site, is all under the [BSD-2-Clause](assets/LICENSE): `assets/js/auda/`, `_includes/auda.html`
   and the `auda` texts in `_data/i18n.yml`.

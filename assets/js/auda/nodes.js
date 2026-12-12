@@ -1,5 +1,11 @@
-/* Copyright (c) 2026 Augusto Damasceno
-   SPDX-License-Identifier: BSD-2-Clause */
+/*
+  Auda Nodes
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
 /* Auda nodes: what every part that walks the syntax tree needs. */
 export const SYMBOLS = { ADD: '+', SUB: '-', MUL: '*', DIV: '/', MOD: '%', POW: '^', LT: '<', LE: '<=', GT: '>', GE: '>=', EQ: '==', NE: '!=', AND: 'and', OR: 'or', NEG: '-', NOT: 'not' };
 

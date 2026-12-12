@@ -1,5 +1,11 @@
-/* Copyright (c) 2026 Augusto Damasceno
-   SPDX-License-Identifier: BSD-2-Clause */
+/*
+  Auda Cpu
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
 /* Auda processor: a pipeline of three stages (fetch, decode, execute) in front of the machine.
    Every cache access and every ALU operation takes one cycle of the execute stage, and a line that comes from
    the RAM or goes back to it takes more. While an instruction uses the execute stage, the others wait.

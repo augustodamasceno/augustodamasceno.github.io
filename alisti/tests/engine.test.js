@@ -1,29 +1,77 @@
+/*
+  Alisti Engine Battery
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
 /* Battery for alisti/src/engine.js. Output: engine.json. Checked by test_engine.py. */
 const { evaluate } = Alisti.engine;
-const value = (text, ans) => attempt(() => enc(evaluate(text, { ans })));
+const { create } = Alisti.workspace;
+// One line, with ans already set (or not, when ans is null). An expression gives its value; name = expr gives { set, value }.
+const line = (ws, text) => attempt(() => {
+  const r = evaluate(text, ws);
+  return r.name === 'ans' && !/^\s*ans\s*=/.test(text) ? enc(r.value) : { set: r.name, value: enc(r.value) };
+});
+const value = (text, ans) => {
+  const ws = create();
+  if (ans !== null) ws.set('ans', ans);
+  return line(ws, text);
+};
 
 const HAND = [
   ['1+2', 0], ['0.1+0.2', 0], ['1 + 2 * 3', 0], ['(1 + 2) * 3', 0], ['2^3^2', 0], ['-2^2', 0], ['2^-1', 0],
   ['2^0.5', 0], ['10/3', 0], ['1/0', 0], ['-1/0', 0], ['0/0', 0], ['1/-0', 0], ['-0', 0], ['0*-1', 0],
   ['1e308*10', 0], ['5e-324/2', 0], ['(-8)^(1/3)', 0], ['1^(0/0)', 0], ['(0/0)^0', 0], ['(-1)^(1/0)', 0],
   ['0^-1', 0], ['(-0)^-1', 0], ['(-0)^-2', 0], ['2^1024', 0], ['2^-1075', 0], ['ans', 42], ['ans*2', 21],
-  ['ans^ans', 3], ['-ans', -0], ['x', 0], ['1+y', 0], ['', 0], ['1+', 0], ['(1', 0], ['2 $ 3', 0],
+  ['ans^ans', 3], ['-ans', -0], ['ans', null], ['x', 0], ['1+y', 0], ['', 0], ['1+', 0], ['(1', 0], ['2 $ 3', 0],
   ['−3 × 4 ÷ 2', 0], ['9007199254740992 + 1', 0], ['9007199254740992 + 2', 0], ['1 - 0.9', 0],
   ['6.02214076e23 * 1.380649e-23', 0], ['299792458^2 * 1.66053906660e-27', 0], ['(1 + 1e-15)^1e15', 0],
   ['3*0.1', 0], ['0.1*3', 0], ['1e16 + 1 - 1e16', 0], ['1e16 - 1e16 + 1', 0], ['-(-(-(1)))', 0],
+  // Functions and constants.
+  ['sin(0)', 0], ['sin(pi)', 0], ['cos(pi)', 0], ['sin(pi/6)', 0], ['tan(pi/4)', 0], ['sqrt(2)', 0], ['sqrt(-1)', 0],
+  ['sqrt(-0)', 0], ['log(0)', 0], ['log(-1)', 0], ['log(e)', 0], ['exp(1)', 0], ['exp(1) - e', 0], ['log10(1000)', 0],
+  ['log2(1024)', 0], ['atan2(1, 1)', 0], ['atan2(-0, -1)', 0], ['hypot(3, 4)', 0], ['hypot(1e300, 1e300)', 0],
+  ['round(2.5)', 0], ['round(-0.5)', 0], ['round(3.5)', 0], ['abs(-0)', 0], ['floor(-0.5)', 0], ['ceil(-0.5)', 0],
+  ['cbrt(-27)', 0], ['e^1', 0], ['2*pi', 0], ['nan', 0], ['inf - inf', 0], ['-inf', 0], ['sqrt(sqrt(16))', 0],
+  ['1 + sin(pi/2)', 0], ['sin(x)^2 + cos(x)^2', 0], ['asin(1)*2', 0], ['acosh(1)', 0], ['atanh(1)', 0],
+  ['expm1(1e-10)', 0], ['log1p(1e-10)', 0], ['sinh(1)', 0], ['cosh(0)', 0], ['tanh(20)', 0], ['asinh(-0)', 0],
+  // Errors of the engine.
+  ['sin', 0], ['sin + 1', 0], ['sin()', 0], ['sin(1, 2)', 0], ['atan2(1)', 0], ['foo(1)', 0], ['ans(2)', 5],
+  ['pi = 3', 0], ['sin = 2', 0], ['e = 1', 0], ['inf = 1', 0], ['nan(1)', 0], ['a = b', 0], ['a = 2 +', 0],
+  ['a = 2', 0], ['ans = 7', 0], ['x1 = sqrt(2)', 0], ['sin(foo(1))', 0], ['sqrt(1) + x', 0],
 ];
-for (const [text, ans] of HAND) record('evaluate', [text, enc(ans)], value(text, ans));
+for (const [text, ans] of HAND) record('evaluate', [text, ans === null ? null : enc(ans)], value(text, ans));
 
-const expr = (depth) => {
-  if (depth <= 0 || random() < 0.25) return random() < 0.1 ? 'ans' : decimal();
-  switch (int(0, 3)) {
-    case 0: return `-${expr(depth - 1)}`;
-    case 1: return `(${expr(depth - 1)})`;
-    default: return `${expr(depth - 1)} ${pick(['+', '-', '*', '/', '+', '-', '*', '/', '^'])} ${expr(depth - 1)}`;
+// Random lines. Only functions with one right answer (IEEE 754 or rounded correctly), so every value is bit for bit.
+const EXACT = ['sqrt', 'abs', 'floor', 'ceil', 'round'];
+const expr = (depth, names = ['ans']) => {
+  if (depth <= 0 || random() < 0.25) return random() < 0.15 ? pick([...names, 'pi', 'e']) : decimal();
+  switch (int(0, 4)) {
+    case 0: return `-${expr(depth - 1, names)}`;
+    case 1: return `(${expr(depth - 1, names)})`;
+    case 2: return random() < 0.8 ? `${pick(EXACT)}(${expr(depth - 1, names)})` : `hypot(${expr(depth - 1, names)}, ${expr(depth - 1, names)})`;
+    default: return `${expr(depth - 1, names)} ${pick(['+', '-', '*', '/', '+', '-', '*', '/', '^'])} ${expr(depth - 1, names)}`;
   }
 };
 for (let n = 0; n < 2000; n++) {
   const text = expr(int(1, 5));
   const ans = random() < 0.5 ? Number(decimal()) : anyDouble();
   record('evaluate', [text, enc(ans)], value(text, ans));
+}
+
+// Sessions: lines one after the other in one workspace. Then the variables it holds.
+const session = (lines) => {
+  const ws = create();
+  const outs = lines.map((text) => line(ws, text));
+  record('session', lines, { outs, vars: ws.list().map((v) => [v.name, enc(v.value), v.address]) });
+};
+session(['a = 2', 'b = 3', 'a * b', 'ans + 1', 'c = ans', 'a = a + 1', 'a']);
+session(['x = 1', 'x = x / 3', 'x * 3', 'y', 'y = x', 'pi = 3', 'pi']);
+session(['1 + 1', 'ans = ans * 10', 'ans', 'r = 5', 'area = pi * r^2', 'sqrt(area / pi)']);
+const NAMES = ['a', 'b', 'c', 'x', 'y', 'v1', 'ans'];
+for (let n = 0; n < 200; n++) {
+  const lines = Array.from({ length: int(1, 10) }, () => (random() < 0.5 ? `${pick(NAMES)} = ` : '') + expr(int(0, 3), NAMES));
+  session(lines);
 }

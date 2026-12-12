@@ -1,4 +1,12 @@
-/* IP app. BSD-2-Clause. */
+/*
+  augustodamasceno.org IP App
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
+/* IP app. */
 (() => {
   const { $, s } = App;
   const load = async () => {

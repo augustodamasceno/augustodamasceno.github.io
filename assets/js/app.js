@@ -1,4 +1,12 @@
-/* augustodamasceno.org — shared helpers for the app pages: forms, numbers and SVG charts. BSD-2-Clause. */
+/*
+  augustodamasceno.org App Helpers
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
+/* Shared helpers for the app pages: forms, numbers and SVG charts. */
 window.App = (() => {
   const lang = document.documentElement.lang || 'en';
   const { common, app } = JSON.parse(document.getElementById('app-strings').textContent);

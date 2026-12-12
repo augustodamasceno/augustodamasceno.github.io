@@ -1,5 +1,11 @@
-/* Copyright (c) 2026 Augusto Damasceno
-   SPDX-License-Identifier: BSD-2-Clause */
+/*
+  Auda Picture
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
 /* Auda picture: turns the tree on the screen into an image file. The colors are the ones on the screen. */
 const SCALE = 3;               // pixels of the image for each one of the screen
 const AREA = 16000000;         // pixels that every browser can draw

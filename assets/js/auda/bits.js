@@ -1,5 +1,11 @@
-/* Copyright (c) 2026 Augusto Damasceno
-   SPDX-License-Identifier: BSD-2-Clause */
+/*
+  Auda Bits
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
 /* Auda bits panel: the 64 bits of one memory cell. In a number, each bit can be changed. */
 import { assemble } from './assembler.js';
 import { button, el, field } from './dom.js';

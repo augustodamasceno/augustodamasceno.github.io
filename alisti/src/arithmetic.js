@@ -1,4 +1,12 @@
-/* Alisti, arithmetic on IEEE 754 doubles, as NumPy float64. BSD-2-Clause.
+/*
+  Alisti Arithmetic
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
+/* Arithmetic on IEEE 754 doubles, as NumPy float64.
  * Tests: alisti/tests/arithmetic.test.js and test_arithmetic.py. */
 (function (A) {
   'use strict';
@@ -9,7 +17,20 @@
   const neg = (x) => -x;
   const pos = (x) => x;
 
-  // C99 pow, as numpy.power. JavaScript gives NaN for 1^y with y NaN or infinite and for (-1)^±inf. C99 gives 1.
+  // pow as in C (C99/C11 Annex F, pow), which is what x ** y gives on NumPy doubles.
+  //
+  // Where JavaScript differs: ** gives NaN for 1^NaN, 1^±inf and (-1)^±inf. C and IEEE 754-2019 give 1.
+  // The ECMAScript spec keeps NaN on purpose, for compatibility with its first edition (see the NOTE in
+  // Number::exponentiate, https://tc39.es/ecma262/#sec-numeric-types-number-exponentiate). So those cases are fixed here.
+  //
+  // Where numpy.power differs from this, and from NumPy's own x ** y: when the exponent is one number (not an array),
+  // numpy.power takes x^0.5 as sqrt(x), x^2 as x*x, x^1 as x, x^0 as 1 and x^-1 as 1/x. For 0.5 the results change:
+  //   numpy.power(-inf, 0.5) is nan (sqrt(-inf)); C pow gives +inf. Alisti gives +inf.
+  //   numpy.power(-0.0, 0.5) is -0.0 (sqrt(-0)); C pow gives +0. Alisti gives +0.
+  // Source: NumPy 2.5.5, DOUBLE_power in numpy/_core/src/umath/loops_umath_fp.dispatch.c.src, the stride_zero branch
+  // (https://github.com/numpy/numpy/blob/v2.5.5/numpy/_core/src/umath/loops_umath_fp.dispatch.c.src).
+  // C: pow(±0, y) is +0 and pow(-inf, y) is +inf for y > 0 that is not an odd integer (C11 F.10.4.4).
+  // test_arithmetic.py checks both cases.
   const pow = (x, y) => {
     if (x === 1 || y === 0) return 1;
     if (x === -1 && (y === Infinity || y === -Infinity)) return 1;

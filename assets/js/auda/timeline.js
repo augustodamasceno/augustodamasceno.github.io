@@ -1,5 +1,11 @@
-/* Copyright (c) 2026 Augusto Damasceno
-   SPDX-License-Identifier: BSD-2-Clause */
+/*
+  Auda Timeline
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
 /* Auda timeline: goes back in the hardware simulation. It keeps copies of the world from time to time.
    To reach a cycle it starts from the copy before it and runs again, with the same keys. */
 const COPIES = 24;

@@ -1,8 +1,23 @@
-"""Reference for syntax and engine: the line read by Python's own parser and computed with NumPy. BSD-2-Clause.
-
-Alisti has the grammar of Python for + - * / ** and parentheses, with ^ as ** and − × ÷ as - * /.
-So ast.parse gives the reference tree, and NumPy computes it.
+#!/usr/bin/env python3
 """
+  Alisti Test Oracle
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+"""
+
+__author__ = "Augusto Damasceno"
+__version__ = "0.1"
+__copyright__ = "Copyright (c) 2026, Augusto Damasceno."
+__license__ = "BSD-2-Clause"
+
+# Reference for syntax and engine: the line read by Python's own parser and computed with NumPy.
+#
+# Alisti has the grammar of Python for + - * / **, parentheses, calls and name = value, with ^ as ** and
+# − × ÷ as - * /. So ast.parse gives the reference tree, and NumPy computes it.
+
 import ast
 import re
 
@@ -11,8 +26,20 @@ import numpy as np
 SPACE = re.compile(r"\s")
 # Numbers as Alisti writes them. Python also reads 1_000, 0x10 and 1j, which Alisti does not.
 NUMBER = re.compile(r"(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?", re.ASCII)
+ASSIGN = re.compile(r"([A-Za-z_][A-Za-z0-9_]*) ?=(?!=)", re.ASCII)
 OPS = {ast.Add: "+", ast.Sub: "-", ast.Mult: "*", ast.Div: "/", ast.Pow: "^"}
-NUMPY = {"+": np.add, "-": np.subtract, "*": np.multiply, "/": np.divide, "^": lambda x, y: x ** y}
+ARITHMETIC = {"+": np.add, "-": np.subtract, "*": np.multiply, "/": np.divide, "^": lambda x, y: x ** y}
+FUNCTIONS = {
+    "sin": np.sin, "cos": np.cos, "tan": np.tan, "asin": np.arcsin, "acos": np.arccos, "atan": np.arctan,
+    "sinh": np.sinh, "cosh": np.cosh, "tanh": np.tanh, "asinh": np.arcsinh, "acosh": np.arccosh, "atanh": np.arctanh,
+    "exp": np.exp, "expm1": np.expm1, "log": np.log, "log10": np.log10, "log2": np.log2, "log1p": np.log1p,
+    "sqrt": np.sqrt, "cbrt": np.cbrt, "abs": np.abs, "floor": np.floor, "ceil": np.ceil, "round": np.round,
+    "atan2": np.arctan2, "hypot": np.hypot,
+}
+ARITY = {name: getattr(f, "nin", 1) for name, f in FUNCTIONS.items()}
+CONSTANTS = {"pi": np.float64(np.pi), "e": np.float64(np.e), "inf": np.float64(np.inf), "nan": np.float64(np.nan)}
+# Functions whose value has one right answer: IEEE 754, or rounded correctly in both Alisti and NumPy.
+EXACT = {"sqrt", "abs", "floor", "ceil", "round", "hypot"}
 
 
 def python_source(text):
@@ -20,9 +47,7 @@ def python_source(text):
     return SPACE.sub(" ", text).replace("^", "**").replace("−", "-").replace("×", "*").replace("÷", "/").strip()
 
 
-def tree(text):
-    """The tree as ('num', text) | ('name', name) | ('neg' | 'pos', arg) | (op, left, right), or None if Alisti must reject it."""
-    src = python_source(text)
+def _expr(src):
     try:
         root = ast.parse(src, mode="eval").body
     except SyntaxError:
@@ -36,6 +61,10 @@ def tree(text):
             return ("num", text)
         if isinstance(node, ast.Name):
             return ("name", node.id)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and not node.keywords:
+            if any(isinstance(a, ast.Starred) for a in node.args):
+                raise ValueError("starred")
+            return ("call", node.func.id, *(walk(a) for a in node.args))
         if isinstance(node, ast.UnaryOp) and type(node.op) in (ast.USub, ast.UAdd):
             return ("neg" if isinstance(node.op, ast.USub) else "pos", walk(node.operand))
         if isinstance(node, ast.BinOp) and type(node.op) in OPS:
@@ -48,28 +77,87 @@ def tree(text):
         return None
 
 
+def tree(text):
+    """The tree as tuples, or None if Alisti must reject the line.
+
+    ('num', text) | ('name', name) | ('call', name, *args) | ('neg' | 'pos', arg) | (op, left, right),
+    and ('set', name, value) for name = value.
+    """
+    src = python_source(text)
+    # Python reads f(1,) as f(1). Alisti does not.
+    if re.search(r",\s*\)", src):
+        return None
+    m = ASSIGN.match(src)
+    if m:
+        value = _expr(src[m.end():].strip())
+        return None if value is None else ("set", m[1], value)
+    return _expr(src)
+
+
 def show(node):
     """Same text as show() in syntax.js."""
-    if node[0] in ("num", "name"):
+    kind = node[0]
+    if kind in ("num", "name"):
         return node[1]
-    return "(" + " ".join([node[0], *(show(n) for n in node[1:])]) + ")"
+    if kind == "call":
+        return "(" + " ".join([node[1], *(show(n) for n in node[2:])]) + ")"
+    if kind == "set":
+        return f"(= {node[1]} {show(node[2])})"
+    return "(" + " ".join([kind, *(show(n) for n in node[1:])]) + ")"
 
 
-class NameMissing(Exception):
-    pass
+def functions_in(node):
+    """Names of the functions a tree calls."""
+    if node[0] in ("num", "name"):
+        return set()
+    out = {node[1]} if node[0] == "call" else set()
+    for n in node[1:]:
+        if isinstance(n, tuple):
+            out |= functions_in(n)
+    return out
+
+
+class EngineError(Exception):
+    """Same codes as engine.js: name, fn, notfn, arity, readonly."""
+
+    def __init__(self, code, name):
+        super().__init__(f"{code}: {name}")
+        self.code = code
 
 
 def evaluate(node, names):
-    """The value of a tree, with NumPy doubles."""
+    """The value of a tree, with NumPy doubles. names: the workspace, as a dict."""
     kind = node[0]
     if kind == "num":
         return np.float64(float(node[1]))
     if kind == "name":
-        if node[1] not in names:
-            raise NameMissing(node[1])
-        return np.float64(names[node[1]])
+        if node[1] in names:
+            return np.float64(names[node[1]])
+        if node[1] in CONSTANTS:
+            return CONSTANTS[node[1]]
+        raise EngineError("fn" if node[1] in FUNCTIONS else "name", node[1])
+    if kind == "call":
+        if node[1] not in FUNCTIONS:
+            raise EngineError("notfn", node[1])
+        if len(node) - 2 != ARITY[node[1]]:
+            raise EngineError("arity", node[1])
+        return np.float64(FUNCTIONS[node[1]](*(evaluate(a, names) for a in node[2:])))
     if kind == "neg":
         return np.negative(evaluate(node[1], names))
     if kind == "pos":
         return np.positive(evaluate(node[1], names))
-    return np.float64(NUMPY[kind](evaluate(node[1], names), evaluate(node[2], names)))
+    return np.float64(ARITHMETIC[kind](evaluate(node[1], names), evaluate(node[2], names)))
+
+
+def run(node, names):
+    """Runs one line in a workspace, as engine.evaluate. Returns (name, value)."""
+    with np.errstate(all="ignore"):
+        if node[0] == "set":
+            if node[1] in FUNCTIONS or node[1] in CONSTANTS:
+                raise EngineError("readonly", node[1])
+            value = evaluate(node[2], names)
+            names[node[1]] = value
+            return node[1], value
+        value = evaluate(node, names)
+        names["ans"] = value
+        return "ans", value

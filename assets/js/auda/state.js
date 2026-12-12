@@ -1,5 +1,11 @@
-/* Copyright (c) 2026 Augusto Damasceno
-   SPDX-License-Identifier: BSD-2-Clause */
+/*
+  Auda State
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
 /* Auda state: saves the machine as JSON and loads it back.
    The file has the source of the code, not its instructions: loading compiles it again.
    Everything is checked, so a file changed by hand cannot leave the machine in an impossible state. */

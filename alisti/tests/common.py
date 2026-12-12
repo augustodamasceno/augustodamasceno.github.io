@@ -1,4 +1,20 @@
-"""Shared by the test_*.py files: reads the output of the JavaScript batteries and compares doubles. BSD-2-Clause."""
+#!/usr/bin/env python3
+"""
+  Alisti Test Common
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+"""
+
+__author__ = "Augusto Damasceno"
+__version__ = "0.1"
+__copyright__ = "Copyright (c) 2026, Augusto Damasceno."
+__license__ = "BSD-2-Clause"
+
+# Shared by the test_*.py files: reads the output of the JavaScript batteries and compares doubles.
+
 import json
 import struct
 import sys

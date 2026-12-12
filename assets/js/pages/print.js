@@ -1,4 +1,12 @@
-/* Photo print PPI. BSD-2-Clause. */
+/*
+  augustodamasceno.org Print App
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
+/* Photo print PPI. */
 (() => {
   const { $, s, num, live } = App;
   live($('form'), (v) => {

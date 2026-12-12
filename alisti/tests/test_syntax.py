@@ -1,9 +1,24 @@
-"""Checks alisti/src/syntax.js, case by case, from syntax.json. BSD-2-Clause.
-
-parse: every tree must be the tree of Python's own parser (oracle.py), and every line Python rejects
-must be an error. Errors must point to the right place.
-tokenize: tokens must cover the line in order, with the longest number or name at each place.
+#!/usr/bin/env python3
 """
+  Alisti Syntax Tests
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+"""
+
+__author__ = "Augusto Damasceno"
+__version__ = "0.1"
+__copyright__ = "Copyright (c) 2026, Augusto Damasceno."
+__license__ = "BSD-2-Clause"
+
+# Checks alisti/src/syntax.js, case by case, from syntax.json.
+#
+# parse: every tree must be the tree of Python's own parser (oracle.py), and every line Python rejects
+# must be an error. Errors must point to the right place.
+# tokenize: tokens must cover the line in order, with the longest number or name at each place.
+
 import re
 import unittest
 
@@ -13,7 +28,7 @@ from common import load, report
 CASES = load("syntax")
 NUMBER = re.compile(r"(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?", re.ASCII)
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*", re.ASCII)
-SYMBOLS = {"+": "+", "-": "-", "−": "-", "*": "*", "×": "*", "/": "/", "÷": "/", "^": "^", "(": "(", ")": ")"}
+SYMBOLS = {"+": "+", "-": "-", "−": "-", "*": "*", "×": "*", "/": "/", "÷": "/", "^": "^", "(": "(", ")": ")", ",": ",", "=": "="}
 
 # Hand cases: the error and its column.
 ERRORS = {
@@ -22,8 +37,11 @@ ERRORS = {
     "*2": ("unexpected", 0), "^2": ("unexpected", 0), "2^^3": ("unexpected", 2), "2***3": ("unexpected", 3), "2* *3": ("unexpected", 3),
     "2**": ("end", 3), "1 2": ("unexpected", 2), "x y": ("unexpected", 2), "2x": ("unexpected", 1), "2(3)": ("unexpected", 1),
     "(1)(2)": ("unexpected", 3), "()": ("unexpected", 1), "1..2": ("unexpected", 2), "1.2.3": ("unexpected", 3), "2 3 +": ("unexpected", 2),
-    "1e": ("unexpected", 1), "$": ("char", 0), "2 $ 3": ("char", 2), "2 € 3": ("char", 2), "2 😀 3": ("char", 2),
-    "sin(0)": ("unexpected", 3), "2,5": ("char", 1), "1_000": ("unexpected", 1), "0x10": ("unexpected", 1),
+    "1e": ("unexpected", 1), "sin(1": ("paren", 3), "sin(": ("end", 4), "sin)": ("unexpected", 3), "f(,)": ("unexpected", 2),
+    "f(1,)": ("unexpected", 4), "sin x": ("unexpected", 4), "a = ": ("end", 4), "= 2": ("unexpected", 0),
+    "a = b = 3": ("unexpected", 6), "a == 2": ("unexpected", 3), "2 = a": ("unexpected", 2), "(a) = 2": ("unexpected", 4),
+    "a b = 2": ("unexpected", 2), "1, 2": ("unexpected", 1), "f(a = 1)": ("unexpected", 4), "$": ("char", 0), "2 $ 3": ("char", 2), "2 € 3": ("char", 2), "2 😀 3": ("char", 2),
+    "2,5": ("unexpected", 1), "1_000": ("unexpected", 1), "0x10": ("unexpected", 1),
 }
 
 

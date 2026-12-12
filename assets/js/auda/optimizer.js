@@ -1,5 +1,11 @@
-/* Copyright (c) 2026 Augusto Damasceno
-   SPDX-License-Identifier: BSD-2-Clause */
+/*
+  Auda Optimizer
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
 /* Auda optimizer: makes the tree smaller without changing what the program does.
    It does the sums between constants, picks the branch of a condition that never changes and
    removes what never runs. What would fail when it runs is left as it is, so the error is the same.

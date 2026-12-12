@@ -1,4 +1,12 @@
-/* Helpers for the test batteries. BSD-2-Clause.
+/*
+  Alisti Test Harness
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
+/* Helpers for the test batteries.
  * run_js.py loads alisti/src/*.js, this file and one *.test.js in headless Chromium, then writes cases to <name>.json.
  * Numbers go out as the shortest decimal text, so Python reads back the same double. NaN and infinity: nan, inf, -inf. */
 const cases = [];

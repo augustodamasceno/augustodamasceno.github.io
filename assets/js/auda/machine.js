@@ -1,5 +1,11 @@
-/* Copyright (c) 2026 Augusto Damasceno
-   SPDX-License-Identifier: BSD-2-Clause */
+/*
+  Auda Machine
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
 /* Auda machine: runs the instructions one by one on a simulated memory of 8-byte cells.
    static: globals, text literals and function code. It only grows, until reset.
    heap:   lists and texts made while running. Reused by the garbage collector.

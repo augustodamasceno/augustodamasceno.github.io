@@ -1,4 +1,12 @@
-/* ATmega328P register filter. BSD-2-Clause. */
+/*
+  augustodamasceno.org ATmega328P App
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
+/* ATmega328P register filter. */
 (() => {
   const { $, s, fill } = App;
   const list = [...$('regs').rows].map((row) => ({ row, text: row.textContent.toUpperCase(), cells: [...row.cells].map((c) => c.textContent.toUpperCase()) }));

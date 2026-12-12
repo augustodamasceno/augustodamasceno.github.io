@@ -1,5 +1,11 @@
-/* Copyright (c) 2026 Augusto Damasceno
-   SPDX-License-Identifier: BSD-2-Clause */
+/*
+  Auda Apps
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
 /* Auda apps: programs ready to load, from the simplest to the most complex.
    `t` has the texts of the language of the page. `screen` is true when the program draws on the screen, and `keys` when it reads the keyboard. */
 export const APPS = [

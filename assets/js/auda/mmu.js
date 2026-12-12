@@ -1,5 +1,11 @@
-/* Copyright (c) 2026 Augusto Damasceno
-   SPDX-License-Identifier: BSD-2-Clause */
+/*
+  Auda Mmu
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
 /* Auda virtual memory: pages of 1024 bytes, few frames of RAM and a table with the last translations (TLB).
    It counts the time and shows the path. The values stay where they are. */
 import { PROGRAM_START } from './machine.js';

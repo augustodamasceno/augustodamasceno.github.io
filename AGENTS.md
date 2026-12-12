@@ -46,7 +46,43 @@ The email never appears whole in the HTML. Use `_includes/email-text.html` and t
 ## Alisti
 Math, science and engineering lab at `/alisti/`. Code in `alisti/src/`, one file per area. Every function needs cases
 in `alisti/tests/<name>.test.js`, whose output `<name>.json` is checked by `test_<name>.py` against NumPy. Results
-must match NumPy bit for bit. See `alisti/README.md`.
+must match NumPy bit for bit. Only transcendental functions (sin, log...) may differ, by the ULPs set in
+`test_functions.py`. See `alisti/README.md`.
+
+## Code headers
+Every code file the owner writes (JS, CSS, Python) starts with this header. The title is the project and the part,
+such as `Alisti Engine` or `augustodamasceno.org Site`. The year is when the file was made. A comment that says what
+the file does comes right after the header.
+
+Python:
+```python
+#!/usr/bin/env python3
+"""
+  Alisti Engine
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+"""
+
+__author__ = "Augusto Damasceno"
+__version__ = "0.1"
+__copyright__ = "Copyright (c) 2026, Augusto Damasceno."
+__license__ = "BSD-2-Clause"
+```
+
+JS and CSS:
+```js
+/*
+  Alisti Engine
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
+```
 
 ## Pages
 - Front matter: `title`, `description`, `ref`.

@@ -1,5 +1,11 @@
-/* Copyright (c) 2026 Augusto Damasceno
-   SPDX-License-Identifier: BSD-2-Clause */
+/*
+  Auda Devices
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
 /* Auda screen panel: pixels and keyboard in memory, and the interrupts. */
 import { button, el } from './dom.js';
 import { Fn, IO, ioAddr, SCREEN } from './machine.js';

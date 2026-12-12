@@ -1,5 +1,11 @@
-/* Copyright (c) 2026 Augusto Damasceno
-   SPDX-License-Identifier: BSD-2-Clause */
+/*
+  Auda Caches
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
 /* Auda cache panel: the shape of the cache, and what the same accesses would cost in others. */
 import { DEFAULT, simulate } from './cache.js';
 import { el, field, option, table } from './dom.js';

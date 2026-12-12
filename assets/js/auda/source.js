@@ -1,5 +1,11 @@
-/* Copyright (c) 2026 Augusto Damasceno
-   SPDX-License-Identifier: BSD-2-Clause */
+/*
+  Auda Source
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
 /* Auda code panel: the way of a line from text to the processor, one stage at a time. The tree is below. */
 import { assemble, JUMPS } from './assembler.js';
 import { AudaError, compare, tokenize } from './compiler.js';

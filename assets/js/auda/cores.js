@@ -1,5 +1,11 @@
-/* Copyright (c) 2026 Augusto Damasceno
-   SPDX-License-Identifier: BSD-2-Clause */
+/*
+  Auda Cores
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
 /* Auda cores panel: two programs at the same time, each one with its processor and its cache, on the same memory. */
 import { button, el, field, option } from './dom.js';
 import { areaOf } from './machine.js';

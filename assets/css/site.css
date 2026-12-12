@@ -1,8 +1,12 @@
 /*
- * augustodamasceno.org — design system
- * Copyright (c) 2020-2026 Augusto Damasceno. BSD-2-Clause.
- * Palette and usage rules: see AGENTS.md.
- */
+  augustodamasceno.org Design System
+
+  Copyright (c) 2020-2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
+/* Palette and usage rules: see AGENTS.md. */
 
 /* ===== Tokens ===== */
 :root {

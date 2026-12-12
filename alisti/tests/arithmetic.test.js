@@ -1,3 +1,11 @@
+/*
+  Alisti Arithmetic Battery
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
 /* Battery for alisti/src/arithmetic.js. Output: arithmetic.json. Checked by test_arithmetic.py. */
 const A = Alisti.arithmetic;
 const BINARY = ['add', 'sub', 'mul', 'div', 'pow'];

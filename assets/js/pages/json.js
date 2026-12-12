@@ -1,4 +1,12 @@
-/* JSON check and format. BSD-2-Clause. */
+/*
+  augustodamasceno.org JSON App
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
+/* JSON check and format. */
 (() => {
   const { $, s, fill, live } = App;
   // Reformats valid JSON from its own tokens, so long numbers and repeated keys stay as typed.

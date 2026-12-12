@@ -1,5 +1,11 @@
-/* Copyright (c) 2026 Augusto Damasceno
-   SPDX-License-Identifier: BSD-2-Clause */
+/*
+  Auda Pages
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
 /* Auda virtual memory panel: pages, frames and the table of the last translations. */
 import { el, field, table } from './dom.js';
 import { FRAMES, PAGE, TLB } from './mmu.js';
