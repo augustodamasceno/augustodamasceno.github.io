@@ -35,7 +35,7 @@ TESTS = Path(__file__).resolve().parent
 SRC = TESTS.parent / "src"
 # Load order: each file may use the ones before it.
 EXAMPLES = TESTS.parent / "examples"
-SOURCES = ["literal.js", "arithmetic.js", "functions.js", "vectors.js", "syntax.js", "workspace.js", "engine.js", "figure.js"]
+SOURCES = ["literal.js", "arithmetic.js", "functions.js", "matrix.js", "random.js", "syntax.js", "workspace.js", "engine.js", "figure.js"]
 
 PAGE = """<!doctype html><meta charset="utf-8"><pre id="out"></pre>
 {scripts}

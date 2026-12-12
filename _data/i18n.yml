@@ -44,7 +44,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. You type a line in its command line and get the result. It has arithmetic, vectors, plots, variables and 28 functions with MATLAB names, such as sin, linspace and plot. A tab beside it shows the workspace memory, byte by byte. Every function is tested case by case, against NumPy or the exact value."
+    alisti_text: "Math, science and engineering lab that runs in the browser. You type a line in its command line and get the result. It has arithmetic, matrices, plots, variables and 39 functions with MATLAB names, such as sin, zeros and plot. A tab beside it shows the workspace memory, byte by byte. Every function is tested case by case, against NumPy or the exact value."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     contact_text: "Email is the best way to reach me. For professional contact, use my company's website."
@@ -98,7 +98,7 @@ en:
         text: "Shows your public IP, using httpbin.org."
       alisti:
         title: "Alisti"
-        text: "Lab for math, science and engineering, with a command line, vectors, plots and variables in memory."
+        text: "Lab for math, science and engineering, with a command line, matrices, plots and variables in memory."
   terminal:
     title: Terminal
     output: Terminal output
@@ -911,19 +911,28 @@ en:
       code_placeholder: "% One command per line"
       editor_note: "Run, or Ctrl+Enter, runs every line in order and stops at the first error. % starts a comment. Open and Save use .alt files, which are plain text."
       resize: "Resize the panels"
-      memory_note: "Each number is a float64 of 8 bytes. A vector of n values takes 8n bytes in a row. Bytes go in memory order, little-endian, as in NumPy."
+      memory_note: "Each number is a float64 of 8 bytes. A matrix of n values takes 8n bytes in a row, row by row, as NumPy keeps it. Bytes go in memory order, little-endian."
       memory_empty: "No variables yet. Type a = 2 to make one."
       js:
         help:
           - { name: "+ - * /", text: "Arithmetic. × and ÷ work too" }
-          - { name: "^ **", text: "Power. 2^3 is 8. -2^2 is -4, as in Python" }
+          - { name: "^ **", text: "Power. 2^3 is 8. -2^2 is -4. 2^3^2 is 64, left to right as in MATLAB" }
           - { name: "( )", text: "Groups. (1 + 2) * 3 is 9" }
           - { name: "1.5e3", text: "Scientific notation. 1.5e3 is 1500" }
           - { name: "a = 2", text: "Saves 2 in the variable a. It shows up in Memory" }
           - { name: "a = 2;", text: "A ; at the end hides the result" }
           - { name: "ans", text: "The last result" }
-          - { name: "[1 2 3]", text: "A vector. Commas work too. x(2) is the second value of x" }
-          - { name: ".* ./ .^", text: "Value by value. * and / need a number on one side, ^ on both" }
+          - { name: "[1 2; 3 4]", text: "A matrix. ; starts a new row. [1 2 3] is a row and [1; 2; 3] a column. Commas work too" }
+          - { name: "1:5", text: "The row [1 2 3 4 5]. 0:0.1:1 goes in steps of 0.1" }
+          - { name: "A(2, 3)", text: "Row 2, column 3 of A. A(2, :) is row 2, A(:, 1) column 1, A(end) the last value, A(:) every value in a column" }
+          - { name: "A(2, 3) = 5", text: "Changes values of A, and grows it if needed. A(2, :) = [] deletes row 2" }
+          - { name: "A'", text: "Transpose. Rows become columns" }
+          - { name: "*", text: "Matrix product. A * B needs as many columns in A as rows in B" }
+          - { name: ".* ./ .^", text: "Value by value. A number, a row or a column on one side spreads over the other side" }
+          - { name: "size numel", text: "size(A) gives rows and columns. numel(A) the count of values. Also length" }
+          - { name: "zeros ones eye", text: "zeros(2, 3) is a 2×3 matrix of zeros. ones fills with 1. eye(3) is the 3×3 identity" }
+          - { name: "rand randn rng", text: "Random numbers, uniform from 0 to 1 or normal. rng(1) sets the seed, as numpy.random.seed" }
+          - { name: "reshape repmat", text: "reshape(A, m, n) puts the values of A in m rows and n columns. repmat(A, m, n) repeats A" }
           - { name: "linspace", text: "linspace(a, b, n) makes n values from a to b. n is 100 if left out" }
           - { name: "plot", text: "plot(x, y) draws y against x in a new tab. Also plot(y), and up to 3 pairs of x and y" }
           - { name: "close", text: "Closes the last plot. close all closes every plot" }
@@ -942,6 +951,8 @@ en:
         count_one: "1 variable, {used} of {size} bytes in use."
         count_other: "{n} variables, {used} of {size} bytes in use."
         values: "{n} values"
+        dims: "{rows}×{cols} matrix"
+        values_dims: "{rows}×{cols}, {n} values"
         empty: "empty"
         plot: "Plot {n}"
         plot_done: "Plot {n} is in its own tab."
@@ -975,17 +986,31 @@ en:
           arity2: "{text} takes two values, separated by a comma."
           arity1_2: "{text} takes one or two values, separated by a comma."
           arity2_3: "{text} takes two or three values, separated by commas."
+          arity0_2: "{text} takes up to two values, such as {text}(2, 3)."
           arityplot: "plot takes y, or pairs of x and y such as plot(x, y), up to 3 pairs."
           bracket: "The bracket at column {col} is not closed."
           count: "The number of values in {text} must be a whole number from 0 to {count}."
-          big: "A vector holds at most {count} values."
-          size: "The vectors have different lengths: {text} and {count}."
-          matrix: "This {text} is a matrix operation on vectors, which Alisti does not have yet. Use .{text} to go value by value."
+          big: "A matrix holds at most {count} values."
+          size: "The sizes do not fit: {text} and {count}. Each side must match, or be 1."
+          matrix: "Alisti has no {text} on matrices yet. Use .{text} to go value by value."
           index: "{text} has {count} values. Use a whole number from 1 to {count}, such as {text}(1)."
-          scalar: "The first two values of {text} must be single numbers."
-          noval: "plot draws a figure and gives no value. Write it alone on the line."
-          integer: "The second value of {text} must be a whole number, such as {text}(x, 2)."
+          index2: "{text} is {count}. Use whole numbers from 1 up to each size, such as {text}(1, 1)."
+          scalar: "{text} takes single numbers here, not vectors or matrices."
+          noval: "{text} gives no value. Write it alone on the line."
+          integer: "{text} needs a whole number here, such as 2."
           readonly: "{text} is a function or a constant. Pick another name."
+          concat: "The pieces do not fit. Side by side they need the same number of rows, one under the other the same number of columns."
+          inner: "A * B needs as many columns in A as rows in B. Here A is {text} and B is {count}. Use .* to go value by value."
+          range: "The start, step and end of : must be finite numbers."
+          colon: "A lone : works only inside an index, such as x(:)."
+          endidx: "end works only inside an index, such as x(end)."
+          dims: "{text} takes one or two indexes, such as {text}(2) or {text}(1, 2)."
+          sizes: "Give the size to {text} as two numbers, such as {text}(2, 3) or {text}([2 3])."
+          assign: "The left side has {text} places and the right side {count} values. They must match, or the right side must be one number."
+          grow: "{text} is a matrix. To grow it, use two indexes, such as {text}(3, 1) = 5."
+          delete: "To delete from {text}, take whole rows or whole columns, such as {text}(2, :) = []."
+          reshape: "reshape cannot turn {text} into {count}. Both need the same number of values."
+          plotvec: "plot takes vectors. Use A(:, 1) to take a column of a matrix."
 
 pt:
   html_lang: pt-BR
@@ -1031,7 +1056,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Você digita uma linha na linha de comando e recebe o resultado. Tem aritmética, vetores, gráficos, variáveis e 28 funções com os nomes do MATLAB, como sin, linspace e plot. Uma aba ao lado mostra a memória do workspace, byte a byte. Cada função é testada caso a caso, contra o NumPy ou o valor exato."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Você digita uma linha na linha de comando e recebe o resultado. Tem aritmética, matrizes, gráficos, variáveis e 39 funções com os nomes do MATLAB, como sin, zeros e plot. Uma aba ao lado mostra a memória do workspace, byte a byte. Cada função é testada caso a caso, contra o NumPy ou o valor exato."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     contact_text: "O melhor jeito de falar comigo é por email. Para contatos profissionais, use o site da minha empresa."
@@ -1085,7 +1110,7 @@ pt:
         text: "Mostra seu IP público, usando o httpbin.org."
       alisti:
         title: "Alisti"
-        text: "Laboratório de matemática, ciência e engenharia, com linha de comando, vetores, gráficos e variáveis na memória."
+        text: "Laboratório de matemática, ciência e engenharia, com linha de comando, matrizes, gráficos e variáveis na memória."
   terminal:
     title: Terminal
     output: Saída do terminal
@@ -1898,19 +1923,28 @@ pt:
       code_placeholder: "% Um comando por linha"
       editor_note: "Rodar, ou Ctrl+Enter, roda cada linha em ordem e para no primeiro erro. % começa um comentário. Abrir e Salvar usam arquivos .alt, que são texto simples."
       resize: "Mudar o tamanho dos painéis"
-      memory_note: "Cada número é um float64 de 8 bytes. Um vetor de n valores ocupa 8n bytes seguidos. Os bytes estão na ordem da memória, little-endian, como no NumPy."
+      memory_note: "Cada número é um float64 de 8 bytes. Uma matriz de n valores ocupa 8n bytes seguidos, linha por linha, como no NumPy. Os bytes estão na ordem da memória, little-endian."
       memory_empty: "Nenhuma variável ainda. Digite a = 2 para criar uma."
       js:
         help:
           - { name: "+ - * /", text: "Aritmética. × e ÷ também valem" }
-          - { name: "^ **", text: "Potência. 2^3 dá 8. -2^2 dá -4, como no Python" }
+          - { name: "^ **", text: "Potência. 2^3 dá 8. -2^2 dá -4. 2^3^2 dá 64, da esquerda para a direita como no MATLAB" }
           - { name: "( )", text: "Agrupa. (1 + 2) * 3 dá 9" }
           - { name: "1.5e3", text: "Notação científica. 1.5e3 dá 1500" }
           - { name: "a = 2", text: "Guarda 2 na variável a. Ela aparece em Memória" }
           - { name: "a = 2;", text: "Um ; no fim esconde o resultado" }
           - { name: "ans", text: "O último resultado" }
-          - { name: "[1 2 3]", text: "Um vetor. Vírgulas também valem. x(2) é o segundo valor de x" }
-          - { name: ".* ./ .^", text: "Valor a valor. * e / precisam de um número de um lado, ^ dos dois" }
+          - { name: "[1 2; 3 4]", text: "Uma matriz. O ; começa uma linha nova. [1 2 3] é uma linha e [1; 2; 3] uma coluna. Vírgulas também valem" }
+          - { name: "1:5", text: "A linha [1 2 3 4 5]. 0:0.1:1 anda de 0.1 em 0.1" }
+          - { name: "A(2, 3)", text: "Linha 2, coluna 3 de A. A(2, :) é a linha 2, A(:, 1) a coluna 1, A(end) o último valor, A(:) todos os valores numa coluna" }
+          - { name: "A(2, 3) = 5", text: "Muda valores de A e aumenta A se precisar. A(2, :) = [] apaga a linha 2" }
+          - { name: "A'", text: "Transposta. As linhas viram colunas" }
+          - { name: "*", text: "Produto de matrizes. A * B pede que A tenha tantas colunas quanto B tem linhas" }
+          - { name: ".* ./ .^", text: "Valor a valor. Um número, uma linha ou uma coluna de um lado se repete sobre o outro lado" }
+          - { name: "size numel", text: "size(A) dá as linhas e as colunas. numel(A) dá quantos valores A tem. Também length" }
+          - { name: "zeros ones eye", text: "zeros(2, 3) é uma matriz 2×3 de zeros. ones preenche com 1. eye(3) é a identidade 3×3" }
+          - { name: "rand randn rng", text: "Números aleatórios, uniformes de 0 a 1 ou normais. rng(1) fixa a semente, como numpy.random.seed" }
+          - { name: "reshape repmat", text: "reshape(A, m, n) põe os valores de A em m linhas e n colunas. repmat(A, m, n) repete A" }
           - { name: "linspace", text: "linspace(a, b, n) cria n valores de a até b. Sem o n, são 100" }
           - { name: "plot", text: "plot(x, y) desenha y em função de x numa aba nova. Também plot(y), e até 3 pares de x e y" }
           - { name: "close", text: "Fecha o último plot. close all fecha todos" }
@@ -1929,6 +1963,8 @@ pt:
         count_one: "1 variável, {used} de {size} bytes em uso."
         count_other: "{n} variáveis, {used} de {size} bytes em uso."
         values: "{n} valores"
+        dims: "matriz {rows}×{cols}"
+        values_dims: "{rows}×{cols}, {n} valores"
         empty: "vazio"
         plot: "Plot {n}"
         plot_done: "O Plot {n} está na sua aba."
@@ -1962,14 +1998,28 @@ pt:
           arity2: "{text} recebe dois valores, separados por vírgula."
           arity1_2: "{text} recebe um ou dois valores, separados por vírgula."
           arity2_3: "{text} recebe dois ou três valores, separados por vírgulas."
+          arity0_2: "{text} recebe até dois valores, como em {text}(2, 3)."
           arityplot: "plot recebe y, ou pares de x e y como plot(x, y), até 3 pares."
           bracket: "O colchete da coluna {col} não foi fechado."
           count: "O número de valores do {text} precisa ser um inteiro de 0 a {count}."
-          big: "Um vetor guarda no máximo {count} valores."
-          size: "Os vetores têm tamanhos diferentes: {text} e {count}."
-          matrix: "Este {text} é uma operação de matriz com vetores, que o Alisti ainda não tem. Use .{text} para fazer valor a valor."
+          big: "Uma matriz guarda no máximo {count} valores."
+          size: "Os tamanhos não combinam: {text} e {count}. Cada lado precisa ser igual, ou 1."
+          matrix: "O Alisti ainda não tem {text} com matrizes. Use .{text} para fazer valor a valor."
           index: "{text} tem {count} valores. Use um inteiro de 1 a {count}, como {text}(1)."
-          scalar: "Os dois primeiros valores de {text} precisam ser números simples."
-          noval: "plot desenha uma figura e não dá valor. Escreva o plot sozinho na linha."
-          integer: "O segundo valor de {text} precisa ser um número inteiro, como em {text}(x, 2)."
+          index2: "{text} é {count}. Use inteiros de 1 até cada tamanho, como {text}(1, 1)."
+          scalar: "{text} recebe números simples aqui, não vetores nem matrizes."
+          noval: "{text} não dá valor. Escreva sozinho na linha."
+          integer: "{text} precisa de um número inteiro aqui, como 2."
           readonly: "{text} é uma função ou constante. Escolha outro nome."
+          concat: "As partes não se encaixam. Lado a lado, precisam do mesmo número de linhas. Uma embaixo da outra, do mesmo número de colunas."
+          inner: "A * B pede que A tenha tantas colunas quanto B tem linhas. Aqui A é {text} e B é {count}. Use .* para fazer valor a valor."
+          range: "O início, o passo e o fim do : precisam ser números finitos."
+          colon: "Um : sozinho só vale dentro de um índice, como em x(:)."
+          endidx: "end só vale dentro de um índice, como em x(end)."
+          dims: "{text} recebe um ou dois índices, como em {text}(2) ou {text}(1, 2)."
+          sizes: "Dê o tamanho a {text} com dois números, como em {text}(2, 3) ou {text}([2 3])."
+          assign: "O lado esquerdo tem {text} lugares e o direito {count} valores. Os dois precisam bater, ou o direito precisa ser um número só."
+          grow: "{text} é uma matriz. Para aumentar, use dois índices, como em {text}(3, 1) = 5."
+          delete: "Para apagar de {text}, pegue linhas ou colunas inteiras, como em {text}(2, :) = []."
+          reshape: "O reshape não transforma {text} em {count}. Os dois precisam do mesmo número de valores."
+          plotvec: "O plot recebe vetores. Use A(:, 1) para pegar uma coluna de uma matriz."

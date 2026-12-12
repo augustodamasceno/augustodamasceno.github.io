@@ -19,6 +19,7 @@ __license__ = "BSD-2-Clause"
 # The exact value comes from exact.py: mpmath with 400 bits, rounded once to a double.
 # Needs numpy and mpmath. Run after run_js.py:  python3 alisti/tests/audit.py
 
+import copy
 import sys
 
 import numpy as np
@@ -40,7 +41,10 @@ NUMPY_NAME = {
 
 
 def fmt(x):
-    """Shortest text that reads back as x, as Python and NumPy write it. A vector as [a b c]."""
+    """Shortest text that reads back as x, as Python and NumPy write it. A vector as [a b c], a matrix as
+    [a b; c d]."""
+    if isinstance(x, np.ndarray) and x.ndim == 2:
+        return "[" + "; ".join(" ".join(fmt(v) for v in row) for row in x) + "]"
     if isinstance(x, np.ndarray):
         return "[" + " ".join(fmt(v) for v in x) + "]"
     x = float(x)
@@ -160,7 +164,8 @@ def audit_engine():
         oracle.FUNCTIONS.clear()
         oracle.FUNCTIONS.update(functions)
         try:
-            return oracle.run(node, dict(names))[1]
+            # A deep copy: the random generator in names must give the same draws to each run.
+            return oracle.run(node, copy.deepcopy(names))[1]
         except oracle.EngineError:
             return None
 
@@ -173,7 +178,7 @@ def audit_engine():
             elif c["fn"] == "session":
                 lines, names = [], {}
                 for text, js in zip(c["in"], c["out"]["outs"]):
-                    lines.append((text, js, dict(names)))
+                    lines.append((text, js, copy.deepcopy(names)))
                     node = oracle.tree(text)
                     if node is not None:
                         try:
@@ -207,6 +212,42 @@ def audit_engine():
     return rows
 
 
+# Matrix product --------------------------------------------------------------------------------------------------
+
+def audit_matmul():
+    """Values of A * B in the matrix battery where Alisti (Dot2) and numpy.matmul (BLAS) differ, with the exact dot
+    product rounded once. Returns the rows and counts."""
+    rows, stats = [], {"values": 0, "differ": 0, "js_ok": 0, "np_ok": 0, "checked": 0}
+    for c in load("matrix"):
+        if c["fn"] != "matmul" or (isinstance(c["out"], dict) and "error" in c["out"]):
+            continue
+        a, b = (np.atleast_2d(decode(v)) for v in c["in"][1:])
+        js = np.atleast_2d(decode(c["out"]))
+        with np.errstate(all="ignore"):
+            npv = np.atleast_2d(np.matmul(a, b))
+        for i in range(js.shape[0]):
+            for j in range(js.shape[1]):
+                stats["values"] += 1
+                right = oracle.dot_exact(a[i, :], b[:, j])
+                if right is not None:
+                    stats["checked"] += 1
+                    stats["js_ok"] += ulps(js[i, j], right) == 0
+                    stats["np_ok"] += ulps(npv[i, j], right) == 0
+                if ulps(js[i, j], npv[i, j]) == 0:
+                    continue
+                stats["differ"] += 1
+                if right is None:
+                    verdict = "special"
+                elif ulps(js[i, j], right) == 0:
+                    verdict = "Alisti"
+                elif ulps(npv[i, j], right) == 0:
+                    verdict = "NumPy"
+                else:
+                    verdict = "neither"
+                rows.append((a[i, :], b[:, j], js[i, j], npv[i, j], right, verdict))
+    return rows, stats
+
+
 # Report ----------------------------------------------------------------------------------------------------------
 
 WHY = {
@@ -227,7 +268,23 @@ details. The clearest case is a perfect cube: the cube root of `-421875000` is e
 `-750.0000000000002`."""
 
 
-def write(func_rows, totals, power_rows, root_rows, root_stats, engine_rows):
+MATMUL = """\
+`numpy.matmul` hands the product to BLAS (OpenBLAS in the NumPy wheels). BLAS picks the order of the sums, the
+block sizes and the use of FMA for the machine it runs on, so its last bit changes from one CPU to another and is
+not a reference anyone can repeat. Alisti uses Dot2 (Ogita, Rump and Oishi, "Accurate sum and dot product",
+SIAM J. Sci. Comput. 26(6), 2005): every product and every sum keeps its rounding error, and the errors are added
+at the end. That is as accurate as working in twice the precision and rounding once. `test_matrix.py` checks Dot2
+step by step and against the exact dot product (fractions), and it is within 1 ULP of it wherever the sum does not
+cancel almost completely. The table below lists every value where NumPy, on the machine that made this file, gives
+another double, and the exact value rounded once.
+
+Rows marked special have a product past the largest double, or an infinity or NaN in A or B. There is no exact
+value. Alisti adds the rounded products in order, as a plain C loop does, so `inf + -inf` gives `nan`. BLAS with
+FMA computes `x * y + s` with a single rounding, so a product that overflows on its own can still give `-inf`
+there. Neither answer is more right than the other."""
+
+
+def write(func_rows, totals, power_rows, root_rows, root_stats, engine_rows, mm_rows, mm_stats):
     out = []
     w = out.append
     w("# Alisti audit: where NumPy and Alisti differ")
@@ -353,6 +410,23 @@ def write(func_rows, totals, power_rows, root_rows, root_stats, engine_rows):
     w("`-0.0` prints as `-0.0` and `0.0` as `0.0`: the sign of zero is the difference.")
     w("")
 
+    st = mm_stats
+    w("## Matrix product `A * B` and `numpy.matmul`")
+    w("")
+    w(MATMUL)
+    w("")
+    w(f"The matrix battery has {st['values']} values of `A * B`. Alisti and `numpy.matmul` differ in {st['differ']}.")
+    w(f"Of the {st['checked']} with finite products, Alisti gives the exact value rounded once in {st['js_ok']} and")
+    w(f"NumPy in {st['np_ok']}.")
+    w("")
+    if mm_rows:
+        w("| Row of A | Column of B | Alisti | `numpy.matmul` | Exact, rounded | Correct |")
+        w("|----------|-------------|--------|----------------|----------------|---------|")
+        for x, y, js, npv, right, verdict in mm_rows:
+            mark = verdict if verdict in ("Alisti", "special") else f"**{verdict}**"
+            w(f"| `{fmt(x)}` | `{fmt(y)}` | `{fmt(js)}` | `{fmt(npv)}` | `{fmt(right) if right is not None else ''}` | {mark} |")
+        w("")
+
     w("## Command line (engine)")
     w("")
     w("Lines of the engine battery whose value differs from the same line computed with NumPy. Each one calls a")
@@ -382,9 +456,10 @@ def main():
     power_rows = audit_power()
     root_rows, root_stats = audit_nthroot()
     engine_rows = audit_engine()
-    write(func_rows, totals, power_rows, root_rows, root_stats, engine_rows)
+    mm_rows, mm_stats = audit_matmul()
+    write(func_rows, totals, power_rows, root_rows, root_stats, engine_rows, mm_rows, mm_stats)
     print(f"{OUT.relative_to(TESTS.parent.parent)}: {len(func_rows)} function cases, {len(root_rows)} nthroot/cbrt "
-          f"cases, {len(power_rows)} numpy.power cases, {len(engine_rows)} command lines")
+          f"cases, {len(power_rows)} numpy.power cases, {len(mm_rows)} matrix product values, {len(engine_rows)} command lines")
 
 
 if __name__ == "__main__":

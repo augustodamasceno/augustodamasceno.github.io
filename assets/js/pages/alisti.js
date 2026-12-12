@@ -10,7 +10,7 @@
    the editor and each plot are tabs on the side panel. The side panel can move to the other side and the split between them can move. */
 (() => {
   const { $, s, fill } = App;
-  const { engine, literal, workspace, figure, syntax, AlistiError } = Alisti;
+  const { engine, literal, workspace, figure, syntax, matrix, AlistiError } = Alisti;
   const root = $('alisti');
   const consoleBox = document.querySelector('.alisti__console');
   const log = $('alisti-log');
@@ -40,16 +40,44 @@
     say(s.help_note, 'alisti__note');
   };
 
-  // A number as literal.format writes it. A vector: up to 10 values in full, or the first 4, then … and the last 2,
-  // with the count. In the Memory tab, which shows the count on its own line: up to 4 values, or the first 2 and
-  // the last one.
+  // A value as one line of text, or null for a matrix that needs a grid. A number as literal.format writes it. A
+  // row: up to 10 values in full, or the first 4, then … and the last 2, with the count. In the Memory tab, which
+  // shows the size on its own line: up to 4 values, or the first 2 and the last one. There a matrix with up to 4
+  // values is [a b; c d], and a larger one is its size.
   const show = (x, small = false) => {
     if (typeof x === 'number') return literal.format(x);
-    if (!x.length) return '[]';
-    const all = Array.from(x, literal.format);
+    if (!x.data.length) return x.rows || x.cols ? `[] (${x.rows}×${x.cols})` : '[]';
+    if (x.rows > 1) {
+      if (!small) return null;
+      if (x.data.length > 4) return fill(s.dims, { rows: x.rows, cols: x.cols });
+      const rows = Array.from({ length: x.rows }, (_, i) => Array.from(x.data.subarray(i * x.cols, (i + 1) * x.cols), literal.format).join(' '));
+      return `[${rows.join('; ')}]`;
+    }
+    const all = Array.from(x.data, literal.format);
     if (all.length <= (small ? 4 : 10)) return `[${all.join(' ')}]`;
     if (small) return `[${all.slice(0, 2).join(' ')} … ${all[all.length - 1]}]`;
     return `[${all.slice(0, 4).join(' ')} … ${all.slice(-2).join(' ')}] (${fill(s.values, { n: all.length })})`;
+  };
+  // A matrix as a grid, up to 12 rows and 8 columns. A larger one shows its first rows and columns, then ⋮ and …,
+  // then the last row and column.
+  const GRID_ROWS = 12;
+  const GRID_COLS = 8;
+  const picks = (n, most) => (n <= most ? [...Array(n).keys()] : [...Array(most - 2).keys(), -1, n - 1]);
+  const grid = (label, x) => {
+    const box = el('div', 'alisti__result alisti__matrix');
+    const table = el('table', 'alisti__grid');
+    table.setAttribute('aria-label', fill(s.dims, { rows: x.rows, cols: x.cols }));
+    for (const i of picks(x.rows, GRID_ROWS)) {
+      const tr = el('tr');
+      for (const j of picks(x.cols, GRID_COLS)) {
+        const text = i < 0 ? (j < 0 ? '⋱' : '⋮') : j < 0 ? '…' : literal.format(matrix.get(x, i, j));
+        tr.append(el('td', '', text));
+      }
+      table.append(tr);
+    }
+    box.append(el('p', '', label), table);
+    log.append(box);
+    if (x.rows > GRID_ROWS || x.cols > GRID_COLS) say(fill(s.values_dims, { rows: x.rows, cols: x.cols, n: x.data.length }), 'alisti__note');
   };
 
   // ----- tabs: Memory, then Plot 1, Plot 2... -----
@@ -94,7 +122,7 @@
         el('span', 'alisti__name', v.name),
         el('span', 'alisti__value', show(v.value, true)),
         el('span', 'alisti__addr', v.address === null ? s.empty
-          : v.vector ? `0x${hex(v.address, 4)} · ${fill(s.values, { n: v.length })}` : `0x${hex(v.address, 4)}`),
+          : v.matrix ? `0x${hex(v.address, 4)} · ${v.rows}×${v.cols}` : `0x${hex(v.address, 4)}`),
         el('span', 'alisti__bytes', v.bytes.map((b) => hex(b, 2)).join(' ')),
       );
       return li;
@@ -403,9 +431,14 @@
         if (!r.quiet) say(fill(s.plot_done, { n }), 'alisti__note');
         return true;
       }
+      // rng(s) gives no value, as in MATLAB.
+      if (r.none) return true;
       if (!r.quiet) {
+        // ans = ... and ans(k) = ... set ans by name; any other line gives ans as its result.
+        const label = r.name === 'ans' && !/^\s*ans\s*(\([^=]*\))?\s*=/.test(text) ? '=' : `${r.name} =`;
         const shown = show(r.value);
-        say(r.name === 'ans' && !/^\s*ans\s*=/.test(text) ? `= ${shown}` : `${r.name} = ${shown}`, 'alisti__result');
+        if (shown === null) grid(label, r.value);
+        else say(`${label} ${shown}`, 'alisti__result');
       }
       showMemory(r.name);
       return true;

@@ -2,7 +2,7 @@
 <div class="alisti" id="alisti">
   <section class="alisti__console" aria-label="Alisti">
     <div class="alisti__log" id="alisti-log" role="log" tabindex="0" aria-label="{{ a.output }}">
-      <p class="alisti__note">{{ a.note_example }} <code>2 * (3 + 4)</code> <code>x = linspace(0, 2*pi);</code> <code>plot(x, sin(x))</code></p>
+      <p class="alisti__note">{{ a.note_example }} <code>2 * (3 + 4)</code> <code>A = [1 2; 3 4]</code> <code>x = linspace(0, 2*pi);</code> <code>plot(x, sin(x))</code></p>
       <p class="alisti__note"><code>help</code> {{ a.note_help }}</p>
     </div>
     <form class="alisti__form" id="alisti-form" autocomplete="off">
@@ -52,7 +52,7 @@
   </section>
 </div>
 <p class="note alisti__tests">{{ a.note_tests }} <a href="https://github.com/{{ site.github_user }}/{{ site.github_user }}.github.io/tree/main/alisti" rel="noopener">{{ a.code }}</a></p>
-{%- assign files = "literal,arithmetic,functions,vectors,syntax,workspace,engine,figure" | split: "," %}
+{%- assign files = "literal,arithmetic,functions,matrix,random,syntax,workspace,engine,figure" | split: "," %}
 {%- for f in files %}
 {%- capture path %}/alisti/src/{{ f }}.js{% endcapture %}
 <script src="{% include asset.html path=path %}" defer></script>

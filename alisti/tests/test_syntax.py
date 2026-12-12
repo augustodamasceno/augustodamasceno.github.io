@@ -15,8 +15,9 @@ __license__ = "BSD-2-Clause"
 
 # Checks alisti/src/syntax.js, case by case, from syntax.json.
 #
-# parse: every tree must be the tree of Python's own parser (oracle.py), and every line Python rejects
-# must be an error. Errors must point to the right place.
+# parse: every tree must be the tree of the reference parser (oracle.py), and every line it rejects must be an error.
+# Where Python's own parser can read the line too, the reference must agree with it. Errors must point to the
+# right place.
 # tokenize: tokens must cover the line in order, with the longest number or name at each place, and a comma
 # for each space that separates values inside [ ].
 
@@ -39,10 +40,13 @@ ERRORS = {
     "a = b = 3": ("unexpected", 6), "a == 2": ("unexpected", 3), "2 = a": ("unexpected", 2), "(a) = 2": ("unexpected", 4),
     "a b = 2": ("unexpected", 2), "1, 2": ("unexpected", 1), "f(a = 1)": ("unexpected", 4), "$": ("char", 0), "2 $ 3": ("char", 2), "2 € 3": ("char", 2), "2 😀 3": ("char", 2),
     "2,5": ("unexpected", 1), "1_000": ("unexpected", 1), "0x10": ("unexpected", 1),
-    "[1 2": ("bracket", 0), "[": ("end", 1), "]": ("unexpected", 0), "[1,]": ("unexpected", 3), "[1;2]": ("unexpected", 2),
+    "[1 2": ("bracket", 0), "[": ("bracket", 0), "]": ("unexpected", 0), "[1,]": ("unexpected", 3), "[1;,2]": ("unexpected", 3),
     "1;;": ("unexpected", 2), ";": ("unexpected", 0), "1; 2": ("unexpected", 3), "[1 2]]": ("unexpected", 5),
     "2 .* ": ("end", 5), "% only a comment": ("end", 0), "1 + % comment": ("end", 4), "": ("end", 0),
     "[1 % 2]": ("bracket", 0), "sin(1 %)": ("paren", 3), "x[1]": ("unexpected", 1), "[(1 2)]": ("unexpected", 4), "a = ;": ("unexpected", 4),
+    "x '": ("char", 2), "'a'": ("char", 0), "1:": ("end", 2), ":": ("unexpected", 0), "1:2:3:4": ("unexpected", 5),
+    "x(1) = ": ("end", 7), "x(:) = :": ("unexpected", 7), "2(1) = 3": ("unexpected", 1), "(x)(1) = 2": ("unexpected", 3),
+    "x.'.": ("char", 3), "[1 2; 3": ("bracket", 0), "f(:": ("unexpected", 2), "x(1)(2)": ("unexpected", 4),
 }
 
 
@@ -70,7 +74,26 @@ class Syntax(unittest.TestCase):
                 bad.append(f"parse({text!r}): js {js!r}, python {oracle.show(want)!r}")
             else:
                 valid += 1
-        report(self, "parse", bad, len(rows), f", {valid} trees same as Python's parser, the rest rejected by both")
+        report(self, "parse", bad, len(rows), f", {valid} trees same as the reference parser, the rest rejected by both")
+
+    def test_reference_is_python(self):
+        """Where Python's own parser can read a line, the reference parser gives the same tree, except that ^ goes
+        left to right in MATLAB (2^3^2 is 64) and right to left in Python."""
+        def chained(text):
+            return sum(t[0] in ("^", ".^") for t in oracle.tokens(text)[:-1]) > 1
+        rows = [c for c in CASES if c["fn"] == "parse"]
+        bad, same = [], 0
+        for c in rows:
+            py = oracle.python_tree(c["in"])
+            if py is None or chained(c["in"]):
+                continue
+            ours = oracle.tree(c["in"])
+            ours = ours[1] if ours and ours[0] == "quiet" else ours
+            if ours != py:
+                bad.append(f"{c['in']!r}: reference {ours and oracle.show(ours)}, python {oracle.show(py)}")
+            else:
+                same += 1
+        report(self, "reference vs Python", bad, same)
 
     def test_comments(self):
         """A % starts a comment up to the end of the line, as in MATLAB. A line of spaces or a comment is blank."""

@@ -14,8 +14,9 @@ const { create } = Alisti.workspace;
 const line = (ws, text) => attempt(() => {
   const r = evaluate(text, ws);
   let out;
-  if (r.plot) out = { plot: r.plot.map(({ x, y }) => ({ x: enc(x), y: enc(y) })) };
-  else out = r.name === 'ans' && !/^\s*ans\s*=/.test(text) ? enc(r.value) : { set: r.name, value: enc(r.value) };
+  if (r.none) out = { none: true };
+  else if (r.plot) out = { plot: r.plot.map(({ x, y }) => ({ x: enc(x), y: enc(y) })) };
+  else out = r.name === 'ans' && !/^\s*ans\s*(\([^=]*\))?\s*=/.test(text) ? enc(r.value) : { set: r.name, value: enc(r.value) };
   return r.quiet ? { quiet: true, out } : out;
 });
 const value = (text, ans) => {
@@ -58,6 +59,29 @@ const HAND = [
   ['nthroot([8 -27 16], 3)', 0], ['atan2([1 -1], [-1 -1])', 0], ['-[1 2]', 0], ['+[1 -0]', 0], ['abs([-1 -0])', 0],
   ['linspace(0, 1, 5)', 0], ['linspace(0, 1)', 0], ['linspace(0, 1, 1)', 0], ['linspace(0, 1, 0)', 0],
   ['linspace(1, 0, 4)', 0], ['linspace(0, 1, 2.5)', 0], ['linspace(0, 1, -1)', 0], ['linspace([0 1], 1)', 0],
+  // Matrices, as in MATLAB, computed as 2-D NumPy arrays.
+  ['[1 2; 3 4]', 0], ['[1 2; 3]', 0], ['[1; 2; 3]', 0], ['[[1 2]; [3 4]]', 0], ['[[1; 2] [3; 4]]', 0], ['[1 2; []]', 0],
+  ['[[] []; 5]', 0], ['[1 2]\'', 0], ['[1 2; 3 4]\'', 0], ["[1 2].'", 0], ["5'", 0], ["[]'", 0],
+  ['[1 2; 3 4] * [5; 6]', 0], ['[1 2; 3 4] * [5 6]', 0], ['[1 2] * [3; 4]', 0], ['[1; 2] * [3 4]', 0],
+  ['[1 2; 3 4] * [1 0; 0 1]', 0], ['zeros(2, 0) * zeros(0, 3)', 0], ['[0.1 0.2 0.3] * [3; 2; 1]', 0],
+  ['[1e308 1e308] * [10; -10]', 0], ['[inf 1] * [1; -inf]', 0], ['[nan 1] * [0; 1]', 0], ['[1 2; 3 4] / [1 2; 3 4]', 0],
+  ['[1 2; 3 4] ^ 2', 0], ['[1 2; 3 4] .^ 2', 0], ['[1 2; 3 4] + [10 20]', 0], ['[1 2; 3 4] + [10; 20]', 0],
+  ['[1 2 3] + [10; 20]', 0], ['[1 2; 3 4] + [1 2 3]', 0], ['sin([0 1; 2 3])', 0], ['hypot([3; 5], [4 12])', 0],
+  ['1:5', 0], ['5:-1:1', 0], ['0:0.1:0.3', 0], ['0:0.1:1', 0], ['1:0', 0], ['1:0:5', 0], ['1:inf', 0], ['1:nan', 0],
+  ['0:1e-300:1', 0], ['[1:3; 4:6]', 0], ['(1:3)\'', 0], ['-1:1', 0], ['1:3 + 1', 0], ['[1 2]:3', 0], ['0.5:2.5', 0],
+  ['-5:2.5:5', 0], ['1e15:1e15+3', 0], ['10:-3:-10', 0],
+  ['size([1 2; 3 4; 5 6])', 0], ['size([])', 0], ['size(5)', 0], ['size([1 2 3], 2)', 0], ['size([1 2 3], 3)', 0],
+  ['size([1 2], 0)', 0], ['numel([1 2; 3 4])', 0], ['length([1 2; 3 4; 5 6])', 0], ['length([])', 0], ['numel([])', 0],
+  ['zeros(2)', 0], ['zeros(2, 3)', 0], ['zeros([2 3])', 0], ['zeros', 0], ['zeros(0)', 0], ['zeros(-1)', 0],
+  ['zeros(1.5)', 0], ['zeros(1, 2, 3)', 0], ['zeros([1 2 3])', 0], ['zeros(1e7)', 0], ['ones(2, 1)', 0], ['ones(1)', 0],
+  ['eye(3)', 0], ['eye(2, 3)', 0], ['eye', 0], ['rand', 0], ['rand(2)', 0], ['rand(1, 3)', 0], ['randn(2, 2)', 0],
+  ['reshape(1:6, 2, 3)', 0], ['reshape(1:6, [3 2])', 0], ['reshape([1 2; 3 4], 1, 4)', 0], ['reshape(1:6, 4, 2)', 0],
+  ['reshape(1:6, 6)', 0], ['repmat([1 2], 2, 3)', 0], ['repmat([1; 2], 2)', 0], ['repmat(7, [1 3])', 0], ['repmat(1, -1)', 0],
+  ['end', 0], ['end + 1', 0], ['ans(end)', 7], ['ans(:)', 7], ['plot([1 2; 3 4])', 0], ['plot([1 2]\', [3 4])', 0],
+  ['rng(1)', 0], ['rng(-1)', 0], ['rng(1.5)', 0], ['rng(2^32)', 0], ['rng()', 0], ['1 + rng(1)', 0], ['rng = 3', 0],
+  ['zeros = 1', 0], ['end = 1', 0], ['size = 2', 0], ['x(1) = 5', 0], ['x(3) = 5', 0], ['x(2, 3) = 1', 0],
+  ['x(:) = 1', 0], ['x(0) = 1', 0], ['x(1.5) = 1', 0], ['x() = 1', 0], ['x(1, 2, 3) = 1', 0], ['x(2) = []', 0],
+  ['ans(2) = 9', 4], ['ans(1:3) = [7 8 9]', 4], ['ans(1:3) = [7 8]', 4], ['pi(1) = 3', 0], ['sin(1) = 2', 0],
   ['linspace(0, 1, 1e7)', 0], ['linspace(0)', 0], ['linspace(0, 5e-324, 3)', 0], ['linspace(-1e308, 1e308, 5)', 0],
   ['2.*3', 0], ['2./4', 0], ['2.^3', 0], ['2. * 3', 0], ['1 + 2;', 0], ['[1 2];', 0], ['ans(1)', 4],
   ['ans(2)', 4], ['ans(0)', 4], ['ans(1.5)', 4], ['ans([1 1])', 4], ['ans(1, 1)', 4],
@@ -73,11 +97,17 @@ for (const [text, ans] of HAND) record('evaluate', [text, ans === null ? null : 
 // Random lines. Only functions with one right answer (IEEE 754, NumPy's round or rounded correctly), so every value
 // is bit for bit.
 const EXACT = ['sqrt', 'abs', 'floor', 'ceil', 'round'];
-// A vector: [a b c], with spaces or commas, or linspace.
+// A vector or a matrix: [a b; c d], with spaces or commas, linspace, a:b, zeros, eye or a transpose.
 const vector = (depth, names) => {
-  if (random() < 0.3) return `linspace(${expr(depth - 1, names)}, ${expr(depth - 1, names)}, ${int(0, 6)})`;
-  const items = Array.from({ length: int(0, 5) }, () => expr(depth - 1, names));
-  return `[${items.join(pick([' ', ', ', ',']))}]`;
+  const r = random();
+  if (r < 0.15) return `linspace(${expr(depth - 1, names)}, ${expr(depth - 1, names)}, ${int(0, 6)})`;
+  if (r < 0.3) return `${int(-5, 5)}:${random() < 0.5 ? `${pick(['0.5', '-1', '2', '0.1', '3'])}:` : ''}${int(-5, 5)}`;
+  if (r < 0.38) return `${pick(['zeros', 'ones', 'eye'])}(${int(0, 3)}, ${int(0, 3)})`;
+  if (r < 0.45) return `${vector(depth - 1, names)}'`;
+  const rows = int(1, 3);
+  const cols = int(0, 3);
+  const row = () => Array.from({ length: cols }, () => expr(depth - 1, names)).join(pick([' ', ', ', ',']));
+  return `[${Array.from({ length: rows }, row).join('; ')}]`;
 };
 const expr = (depth, names = ['ans']) => {
   if (depth <= 0 || random() < 0.25) return random() < 0.15 ? pick([...names, 'pi']) : decimal();
@@ -114,11 +144,23 @@ session(['x = linspace(0, 2*pi);', 'y = sin(x);', 'plot(x, y)', 'y(1)', 'x(100)'
 // The example scripts of alisti/examples/, line by line, as the Editor tab runs them.
 for (const text of Object.values(EXAMPLES)) session(text.split(/\r?\n/).filter((l) => !Alisti.syntax.blank(l)));
 session(['v = [1 2 3]', 'v = [v 4]', 'w = v .^ 2', 'v(4)', 'v = []', 'v', 'plot(w)', 'plot(v)', 'v = 5']);
+session(['A = [1 2 3; 4 5 6]', 'A(2, 3)', 'A(5)', 'A(end)', 'A(end, 1)', 'A(:, 2)', 'A(2, :)', 'A(:)', 'A(:, end)',
+  'A(1, [1 3])', 'A([1 2], [3 1])', 'A([1 2; 3 4])', 'A(7)', 'A(3, 1)', 'A(0, 1)', 'A(1, 2, 3)', 'A(1:end-1)',
+  'A(2, 4) = 9', 'A(5) = -1', 'A(:, 1) = []', 'A(1, :) = []', 'A(1, 1) = []', 'A(10) = 3', 'size(A)', 'A * A\'',
+  'B = A\' * A', 'B(end, end) = 0', 'B([1 3], :) = [7 7 7 7; 8 8 8 8]', 'B(:, :) = 1', 'numel(B)']);
+session(['v = 1:5', 'v(end + 1) = 6', 'v(10) = 10', 'v([1 2]) = []', 'v(:) = 0', 'v(end) = []', 'w = []',
+  'w(3) = 1', 'c = zeros(3, 1)', 'c(5) = 2', 'c(2) = []', 'c(:)\'', 'd = []', 'd(:, 1) = [1; 2; 3]', 'e = []',
+  'e(2, :) = [4 5]', 'f = 5', 'f(2) = 6', 'g = 7', 'g(:) = []', 'h = 1:3', 'h(1, 2, 3) = 1', 'h([]) = []', 'h']);
+session(['rng(1)', 'rand', 'rand(1, 3)', 'r = randn(2, 3);', 'rng(1)', 'rand', 'rng(42)', 'x = rand(3);', 'x(2, 2)',
+  'rng(0)', 'randn', 'randn', 'rand(2, 0)', 'rand(-1)']);
+session(['A = eye(3)', 'B = reshape(1:9, 3, 3)', 'A * B', 'B * B', 'B\' * B', '(B * B)(1)', 'C = B * [1; 1; 1]',
+  'C\' * C', 'D = repmat(C, 1, 2)', 'D * D\'']);
 const NAMES = ['a', 'b', 'c', 'x', 'y', 'v1', 'ans'];
 for (let n = 0; n < 200; n++) {
   const lines = Array.from({ length: int(1, 10) }, () => {
     if (random() < 0.08) return `plot(${pick(NAMES)})`;
-    if (random() < 0.08) return `${pick(NAMES)}(${int(0, 4)})`;
+    if (random() < 0.08) return `${pick(NAMES)}(${pick([int(0, 4), 'end', ':', `${int(1, 3)}, ${pick([int(1, 3), ':', 'end'])}`])})`;
+    if (random() < 0.08) return `${pick(NAMES)}(${pick([int(1, 5), 'end+1', ':', `${int(1, 3)}, ${int(1, 3)}`])}) = ${pick([expr(int(0, 2), NAMES), '[]'])}`;
     return (random() < 0.5 ? `${pick(NAMES)} = ` : '') + expr(int(0, 3), NAMES) + (random() < 0.15 ? ';' : '');
   });
   session(lines);

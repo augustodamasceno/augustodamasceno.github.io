@@ -9,10 +9,11 @@
 /* Helpers for the test batteries.
  * run_js.py loads alisti/src/*.js, this file and one *.test.js in headless Chromium, then writes cases to <name>.json.
  * Numbers go out as the shortest decimal text, so Python reads back the same double. NaN and infinity: nan, inf, -inf.
- * A vector (Float64Array) goes out as a list of those texts. */
+ * A Float64Array goes out as a list of those texts, a matrix as { rows, cols, data } with the values row by row. */
 const cases = [];
 const enc = (x) => {
   if (x instanceof Float64Array) return Array.from(x, enc);
+  if (Alisti.matrix && x instanceof Alisti.matrix.Mat) return { rows: x.rows, cols: x.cols, data: Array.from(x.data, enc) };
   return Number.isNaN(x) ? 'nan' : x === Infinity ? 'inf' : x === -Infinity ? '-inf' : Object.is(x, -0) ? '-0' : String(x);
 };
 const record = (fn, input, output) => { cases.push({ fn, in: input, out: output }); };

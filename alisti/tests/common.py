@@ -40,18 +40,26 @@ def dec(text):
 
 
 def value(out):
-    """A value written by harness.js: a number, or a vector as a list of numbers (a 1-D float64 array)."""
+    """A value written by harness.js: a number; a list of numbers (a 1-D float64 array); or a matrix as
+    {rows, cols, data}, a 2-D float64 array."""
+    if isinstance(out, dict) and "data" in out:
+        return np.array([float(t) for t in out["data"]], dtype=np.float64).reshape(out["rows"], out["cols"])
     if isinstance(out, list):
         return np.array([float(t) for t in out], dtype=np.float64)
     return dec(out)
 
 
 def tidy(x):
-    """A NumPy result as Alisti keeps it: an array of one value is that number, as in MATLAB."""
+    """A NumPy result as Alisti keeps it, as in MATLAB: every array has two dimensions (a 1-D array is a row), and a
+    1×1 array is its number."""
     x = np.asarray(x, dtype=np.float64)
-    if x.ndim == 0 or x.size == 1:
-        return np.float64(x.reshape(-1)[0])
-    return x.reshape(-1)
+    if x.ndim == 0:
+        return np.float64(x)
+    if x.ndim == 1:
+        x = x.reshape(1, -1)
+    if x.shape == (1, 1):
+        return np.float64(x[0, 0])
+    return x
 
 
 def from_bits(text):
@@ -86,7 +94,7 @@ def vulps(a, b):
         return ulps(a, b)
     if a.shape != b.shape:
         return float("inf")
-    return max((ulps(x, y) for x, y in zip(a, b)), default=0)
+    return max((ulps(x, y) for x, y in zip(a.reshape(-1), b.reshape(-1))), default=0)
 
 
 def report(test, name, failures, total, extra=""):

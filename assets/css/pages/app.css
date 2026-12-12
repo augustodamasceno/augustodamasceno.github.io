@@ -193,6 +193,12 @@ div.bit { display: grid; place-items: center; }
 .alisti__log p, .alisti__panel p { margin: 0 0 var(--space-3); }
 .alisti__log .alisti__echo { margin-bottom: var(--space-1); color: var(--color-purple); white-space: pre-wrap; }
 .alisti__result { color: var(--color-green); }
+/* A matrix: a grid of right-aligned numbers, as MATLAB prints it. Wide ones scroll on their own. */
+.alisti__matrix { margin: 0 0 var(--space-3); overflow-x: auto; }
+.alisti__matrix p { margin: 0 0 var(--space-1); }
+.alisti__grid { width: auto; margin: 0; border: 0; border-collapse: collapse; font-size: inherit; font-variant-numeric: tabular-nums; }
+.alisti__grid td { padding: 0 0 0 3ch; border: 0; text-align: right; white-space: nowrap; }
+.alisti__grid td:first-child { padding-left: 1ch; }
 .alisti__error { color: var(--color-warning); }
 .alisti__note { color: var(--color-text-muted); }
 .alisti__log dl { margin: 0 0 var(--space-3); }
@@ -363,6 +369,9 @@ div.bit { display: grid; place-items: center; }
 .alisti__name { color: var(--color-pink); }
 .alisti__value { color: var(--color-text); text-align: right; }
 .alisti__addr, .alisti__bytes { color: var(--color-text-muted); font-size: .8rem; }
-.alisti__bytes { text-align: right; }
+.alisti__bytes { text-align: right; white-space: nowrap; }
+/* A narrow list puts the 8 bytes on a line of their own, so they never break apart. */
+.alisti__vars { container-type: inline-size; }
+@container (max-width: 22rem) { .alisti__bytes { grid-column: 1 / -1; text-align: left; } }
 .alisti__size { color: var(--color-text-muted); }
 .app .alisti__tests { margin-top: var(--space-4); }

@@ -16,7 +16,7 @@ __license__ = "BSD-2-Clause"
 # Checks alisti/src/workspace.js, case by case, from workspace.json.
 #
 # Every value must sit in memory as the bytes of numpy.array(value, dtype='<f8').tobytes(): 8 bytes for a number,
-# 8n bytes in a row for a vector of n values. The memory dump, read by NumPy as '<f8', must give every value at its
+# 8n bytes in a row for a matrix of n values, row by row (C order, as NumPy keeps a 2-D array). The memory dump, read by NumPy as '<f8', must give every value at its
 # address. A small Python model of the workspace replays each step: same names, values, addresses, sizes, results.
 
 import unittest
@@ -31,7 +31,7 @@ BYTES = 8
 
 class Model:
     """The workspace in Python: first fit in the free blocks, joined with free neighbors, then after the last address
-    ever used, with a buffer that doubles until the value fits. The empty vector has no address (None)."""
+    ever used, with a buffer that doubles until the value fits. An empty matrix has no address (None)."""
 
     def __init__(self):
         self.values, self.address, self.free, self.top, self.size = {}, {}, [], 0, 8 * BYTES
@@ -129,12 +129,14 @@ class Workspace(unittest.TestCase):
                     break
                 for v in st["list"]:
                     x = model.values[v["name"]]
+                    if [v["rows"], v["cols"]] != list(np.shape(np.atleast_2d(x))):
+                        bad.append(f"{where}: {v['name']} is {v['rows']}x{v['cols']}, model {np.shape(x)}")
                     if v["address"] != model.address[v["name"]] or v["length"] != model.length(v["name"]):
                         bad.append(f"{where}: {v['name']} at {v['address']} ({v['length']}), model at "
                                    f"{model.address[v['name']]} ({model.length(v['name'])})")
                     if vulps(value(v["value"]), x):
                         bad.append(f"{where}: {v['name']} = {v['value']}, model {x!r}")
-                    first = np.atleast_1d(x)[:1]
+                    first = np.atleast_1d(x).reshape(-1)[:1]
                     # NaN may have other bits; any NaN is fine.
                     if first.size and np.isnan(first[0]):
                         if not np.isnan(np.frombuffer(bytes(v["bytes"]), "<f8")[0]):
@@ -155,13 +157,13 @@ class Workspace(unittest.TestCase):
                     continue
                 k = model.length(name)
                 got = memory[at // BYTES: at // BYTES + k]
-                want = np.atleast_1d(model.values[name])
+                want = np.atleast_1d(model.values[name]).reshape(-1)
                 if vulps(got, want):
                     bad.append(f"case {n}: memory at {at} is {got!r}, {name} is {want!r}")
             for at, size in model.free:
                 if dump[at:at + size] != [0] * size:
                     bad.append(f"case {n}: freed block at {at} is not zero")
-        report(self, "workspace", bad, steps, f" in {len(rows)} cases, {vectors} vectors, every byte as NumPy float64")
+        report(self, "workspace", bad, steps, f" in {len(rows)} cases, {vectors} matrices, every byte as NumPy float64")
 
 
 if __name__ == "__main__":
