@@ -39,6 +39,21 @@ def dec(text):
     return np.float64(float(text))
 
 
+def value(out):
+    """A value written by harness.js: a number, or a vector as a list of numbers (a 1-D float64 array)."""
+    if isinstance(out, list):
+        return np.array([float(t) for t in out], dtype=np.float64)
+    return dec(out)
+
+
+def tidy(x):
+    """A NumPy result as Alisti keeps it: an array of one value is that number, as in MATLAB."""
+    x = np.asarray(x, dtype=np.float64)
+    if x.ndim == 0 or x.size == 1:
+        return np.float64(x.reshape(-1)[0])
+    return x.reshape(-1)
+
+
 def from_bits(text):
     return np.float64(struct.unpack(">d", int(text, 16).to_bytes(8, "big"))[0])
 
@@ -59,6 +74,19 @@ def ulps(a, b):
         # so no ULP tolerance lets it through.
         return 0 if np.signbit(a) == np.signbit(b) else float("inf")
     return abs(key(a) - key(b))
+
+
+def vulps(a, b):
+    """ulps for numbers or vectors: the largest over the values. Infinity when one is a vector and the other is not,
+    or the lengths differ."""
+    av, bv = isinstance(a, np.ndarray), isinstance(b, np.ndarray)
+    if av != bv:
+        return float("inf")
+    if not av:
+        return ulps(a, b)
+    if a.shape != b.shape:
+        return float("inf")
+    return max((ulps(x, y) for x, y in zip(a, b)), default=0)
 
 
 def report(test, name, failures, total, extra=""):

@@ -15,51 +15,82 @@ __license__ = "BSD-2-Clause"
 
 # Checks alisti/src/workspace.js, case by case, from workspace.json.
 #
-# Every variable must sit in memory as the 8 bytes of numpy.float64(value).tobytes() in little-endian order,
-# read back as the same double. The memory dump, read by NumPy as '<f8', must give every value at its address.
-# A small Python model of the workspace replays each step: same names, values, addresses, sizes and results.
+# Every value must sit in memory as the bytes of numpy.array(value, dtype='<f8').tobytes(): 8 bytes for a number,
+# 8n bytes in a row for a vector of n values. The memory dump, read by NumPy as '<f8', must give every value at its
+# address. A small Python model of the workspace replays each step: same names, values, addresses, sizes, results.
 
 import unittest
 
 import numpy as np
 
-from common import dec, load, report, ulps
+from common import load, report, value, vulps
 
 CASES = load("workspace")
 BYTES = 8
 
 
 class Model:
-    """The workspace in Python: a dict of values, the lowest free address first, a buffer that doubles."""
+    """The workspace in Python: first fit in the free blocks, joined with free neighbors, then after the last address
+    ever used, with a buffer that doubles until the value fits. The empty vector has no address (None)."""
 
     def __init__(self):
         self.values, self.address, self.free, self.top, self.size = {}, {}, [], 0, 8 * BYTES
 
-    def set(self, name, x):
-        if name not in self.address:
-            if self.free:
-                self.address[name] = self.free.pop(0)
+    def length(self, name):
+        x = self.values[name]
+        return x.size if isinstance(x, np.ndarray) else 1
+
+    def alloc(self, n):
+        for i, (at, size) in enumerate(self.free):
+            if size >= n:
+                if size == n:
+                    self.free.pop(i)
+                else:
+                    self.free[i] = (at + n, size - n)
+                return at
+        while self.top + n > self.size:
+            self.size *= 2
+        at, self.top = self.top, self.top + n
+        return at
+
+    def release(self, name):
+        at, n = self.address.pop(name), self.length(name) * BYTES
+        del self.values[name]
+        if at is None:
+            return
+        joined = []
+        for block in sorted(self.free + [(at, n)]):
+            if joined and joined[-1][0] + joined[-1][1] == block[0]:
+                joined[-1] = (joined[-1][0], joined[-1][1] + block[1])
             else:
-                if self.top + BYTES > self.size:
-                    self.size *= 2
-                self.address[name] = self.top
-                self.top += BYTES
+                joined.append(block)
+        self.free = joined
+
+    def set(self, name, x):
+        n = x.size if isinstance(x, np.ndarray) else 1
+        if name in self.values and self.length(name) != n:
+            self.release(name)
+        if name not in self.address:
+            self.address[name] = self.alloc(n * BYTES) if n else None
         self.values[name] = x
         return self.address[name]
 
     def remove(self, name):
         if name not in self.address:
             return False
-        self.free = sorted(self.free + [self.address.pop(name)])
-        del self.values[name]
+        self.release(name)
         return True
 
     def clear(self):
         self.__init__()
 
+    def order(self):
+        """Names by address, empty vectors last, by name."""
+        return sorted(self.address, key=lambda n: (self.address[n] is None, self.address[n] or 0, n))
+
 
 def le_bytes(x):
-    return list(np.array([x], dtype="<f8").tobytes())
+    return list(np.atleast_1d(np.asarray(x, dtype="<f8")).tobytes())
 
 
 class Workspace(unittest.TestCase):
@@ -69,14 +100,16 @@ class Workspace(unittest.TestCase):
 
     def test_steps(self):
         rows = [c for c in CASES if c["fn"] == "steps"]
-        bad, steps = [], 0
+        bad, steps, vectors = [], 0, 0
         for n, c in enumerate(rows):
             model = Model()
             for (op, name, *x), out in zip(c["in"], c["out"]["steps"]):
                 steps += 1
                 where = f"case {n}, {op} {name}"
                 if op == "set":
-                    want = model.set(name, dec(x[0]))
+                    v = value(x[0])
+                    vectors += isinstance(v, np.ndarray)
+                    want = model.set(name, v)
                 elif op == "remove":
                     want = model.remove(name)
                 elif op == "has":
@@ -86,28 +119,31 @@ class Workspace(unittest.TestCase):
                     want = None
                 else:
                     want = None
-                    if ulps(dec(out["result"]), model.values[name]):
+                    if vulps(value(out["result"]), model.values[name]):
                         bad.append(f"{where}: get gave {out['result']}, model has {model.values[name]!r}")
                 if want is not None and out["result"] != want:
                     bad.append(f"{where}: result {out['result']!r}, model {want!r}")
                 st = out["state"]
-                if [v["name"] for v in st["list"]] != sorted(model.address, key=model.address.get):
-                    bad.append(f"{where}: names {[v['name'] for v in st['list']]}, model {sorted(model.address, key=model.address.get)}")
+                if [v["name"] for v in st["list"]] != model.order():
+                    bad.append(f"{where}: names {[v['name'] for v in st['list']]}, model {model.order()}")
                     break
                 for v in st["list"]:
                     x = model.values[v["name"]]
-                    if v["address"] != model.address[v["name"]]:
-                        bad.append(f"{where}: {v['name']} at {v['address']}, model at {model.address[v['name']]}")
-                    if ulps(dec(v["value"]), x):
+                    if v["address"] != model.address[v["name"]] or v["length"] != model.length(v["name"]):
+                        bad.append(f"{where}: {v['name']} at {v['address']} ({v['length']}), model at "
+                                   f"{model.address[v['name']]} ({model.length(v['name'])})")
+                    if vulps(value(v["value"]), x):
                         bad.append(f"{where}: {v['name']} = {v['value']}, model {x!r}")
+                    first = np.atleast_1d(x)[:1]
                     # NaN may have other bits; any NaN is fine.
-                    if np.isnan(x):
+                    if first.size and np.isnan(first[0]):
                         if not np.isnan(np.frombuffer(bytes(v["bytes"]), "<f8")[0]):
                             bad.append(f"{where}: {v['name']} bytes {v['bytes']} are not NaN")
-                    elif v["bytes"] != le_bytes(x):
-                        bad.append(f"{where}: {v['name']} bytes {v['bytes']}, numpy {le_bytes(x)}")
-                if st["used"] != BYTES * len(model.values) or st["size"] != model.size:
-                    bad.append(f"{where}: used {st['used']} size {st['size']}, model {BYTES * len(model.values)} {model.size}")
+                    elif v["bytes"] != le_bytes(first):
+                        bad.append(f"{where}: {v['name']} bytes {v['bytes']}, numpy {le_bytes(first)}")
+                used = BYTES * sum(model.length(k) for k in model.values)
+                if st["used"] != used or st["size"] != model.size:
+                    bad.append(f"{where}: used {st['used']} size {st['size']}, model {used} {model.size}")
             # The whole memory, read by NumPy.
             dump = c["out"]["dump"]
             if len(dump) != model.top:
@@ -115,12 +151,17 @@ class Workspace(unittest.TestCase):
                 continue
             memory = np.frombuffer(bytes(dump), dtype="<f8")
             for name, at in model.address.items():
-                if ulps(memory[at // BYTES], model.values[name]):
-                    bad.append(f"case {n}: memory at {at} is {memory[at // BYTES]!r}, {name} is {model.values[name]!r}")
-            for at in model.free:
-                if dump[at:at + BYTES] != [0] * BYTES:
-                    bad.append(f"case {n}: freed address {at} is not zero")
-        report(self, "workspace", bad, steps, f" in {len(rows)} cases, every byte as NumPy float64")
+                if at is None:
+                    continue
+                k = model.length(name)
+                got = memory[at // BYTES: at // BYTES + k]
+                want = np.atleast_1d(model.values[name])
+                if vulps(got, want):
+                    bad.append(f"case {n}: memory at {at} is {got!r}, {name} is {want!r}")
+            for at, size in model.free:
+                if dump[at:at + size] != [0] * size:
+                    bad.append(f"case {n}: freed block at {at} is not zero")
+        report(self, "workspace", bad, steps, f" in {len(rows)} cases, {vectors} vectors, every byte as NumPy float64")
 
 
 if __name__ == "__main__":

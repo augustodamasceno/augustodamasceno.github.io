@@ -78,7 +78,7 @@
 
   {% include analytics.html %}
 </head>
-<body>
+<body{% if page.wide %} class="page--wide"{% endif %}>
   <a class="skip-link" href="#main">{{ t.skip }}</a>
   {% include header.html %}
   <main id="main">

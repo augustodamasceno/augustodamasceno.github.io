@@ -18,7 +18,8 @@ __license__ = "BSD-2-Clause"
 #     python3 alisti/tests/run_js.py            # every battery
 #     python3 alisti/tests/run_js.py engine     # one battery
 #
-# Each page has the files of alisti/src/ (in the order of SOURCES), harness.js and one battery.
+# Each page has the files of alisti/src/ (in the order of SOURCES), the example scripts of alisti/examples/ as
+# EXAMPLES (name to text), harness.js and one battery.
 # Then test_<name>.py checks every case of <name>.json against NumPy.
 # Needs chromium.
 
@@ -33,7 +34,8 @@ from pathlib import Path
 TESTS = Path(__file__).resolve().parent
 SRC = TESTS.parent / "src"
 # Load order: each file may use the ones before it.
-SOURCES = ["literal.js", "arithmetic.js", "functions.js", "syntax.js", "workspace.js", "engine.js"]
+EXAMPLES = TESTS.parent / "examples"
+SOURCES = ["literal.js", "arithmetic.js", "functions.js", "vectors.js", "syntax.js", "workspace.js", "engine.js", "figure.js"]
 
 PAGE = """<!doctype html><meta charset="utf-8"><pre id="out"></pre>
 {scripts}
@@ -53,10 +55,13 @@ def script(path):
 def run(name):
     battery = TESTS / f"{name}.test.js"
     files = [SRC / s for s in SOURCES] + [TESTS / "harness.js"]
+    examples = {p.stem: p.read_text(encoding="utf-8") for p in sorted(EXAMPLES.glob("*.alt"))}
+    # As JSON inside a script: < is written as \u003c, so no text in a script can end the tag.
+    examples = "<script>\nconst EXAMPLES = " + json.dumps(examples).replace("<", "\\u003c") + ";\n</script>"
     # The battery runs inside try, so an error in it is written out instead of a short list of cases.
     body = script(battery).replace("<script>\n", "<script>\ntry {\n", 1)
     body = body.replace("\n</script>", "\n} catch (e) { window.__crash = String((e && e.stack) || e); }\n</script>")
-    page = PAGE.format(scripts="\n".join(script(f) for f in files) + "\n" + body)
+    page = PAGE.format(scripts="\n".join(script(f) for f in files) + "\n" + examples + "\n" + body)
     with tempfile.TemporaryDirectory() as tmp:
         file = Path(tmp) / "battery.html"
         file.write_text(page, encoding="utf-8")

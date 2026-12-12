@@ -21,11 +21,30 @@ const HAND = [
   'sin(x)', 'sin (x)', 'sin(x)^2', '-sin(x)', 'atan2(1, 2)', 'atan2(1,2,3)', 'f()', 'f(,)', 'f(1,)', 'f(,1)', 'sin(1',
   'sin(1,', 'sin(', 'sin)', 'sqrt(sqrt(2))', 'hypot(3, 4) / 5', '2(3)', 'sin x', 'a = 2', 'a=2', 'a = ', '= 2',
   'a = b = 3', 'a == 2', '2 = a', '(a) = 2', 'a = sin(pi/2)', 'ans = ans + 1', 'a b = 2', 'a = 2,', '1, 2', 'f(a = 1)',
+  // Vectors, element-wise operators and ; as in MATLAB.
+  '[1 2 3]', '[1,2,3]', '[1, 2, 3]', '[1 -2]', '[1 - 2]', '[1 -2 + 3]', '[1 +2]', '[1 + 2]', '[a -b]', '[a - b]', '[]',
+  '[ ]', '[1]', '[[1 2] 3]', '[1 (2)]', '[x (1)]', '[sin(1) 2]', '[sin (1) 2]', '[(1 -2)]', '[1 .5]', '[1 .*2]',
+  '[1 2]+[3 4]', '[1\t2]', '[1,  2]', '[1 , 2]', '[ 1 2 ]', '[1 2', '[', ']', '[1,]', '[,1]', '[1,,2]', '[1;2]',
+  '[1 2]]', 'x[1]', '[1][2]', '[(1 2)]', '[-1 -2]', '[1 2]*3', 'x .* y', 'x ./ y', 'x .^ 2', '2.*3', '2./3', '2.^3',
+  // % starts a comment, as in MATLAB.
+  '1 + 2 % three', 'a = 2; % two', '% only a comment', '1 + % comment', '[1 % 2]', 'sin(1 %)', 'x%y', '%', '', ' % a % b',
+  '2. * 3', '1.5.*2', '-x.^2', 'x.^-1', 'x .^ y ^ 2', 'a .* b * c ./ d', '1 + 2;', 'a = 2;', '1;;', ';', '1; 2',
+  'a = ;', '2 .* ', '.5.*.5', 'plot(x, y)', 'plot(x, sin(x));', 'linspace(0, 1, 5)', 'x(2)', '[x(1) x(2)]',
 ];
 for (const text of HAND) { record('tokenize', text, tokens(text)); record('parse', text, tree(text)); }
+// The line without its comment, and whether anything is left to run.
+for (const text of [...HAND, 'a % b % c', '%%', '   ', '\t% x', 'x = 1 %']) {
+  record('uncomment', text, Alisti.syntax.uncomment(text));
+  record('blank', text, Alisti.syntax.blank(text));
+}
+// Statements: split by ; or , outside ( ) and [ ].
+const STATEMENTS = ['a = 1; b = 2', 'clear; close all', 'a = 1, b = 2', 'plot(x, y); z = [1, 2; 3]', '1;;2', ';', ',,',
+  'f(a, (b, c)), d', '[1, 2], 3;', 'x = 1;  % a; b', ' ; a ; ', '((1, 2', '1))), 2', 'a = 1;', '', 'a, b; c, d;'];
+for (const text of [...STATEMENTS, ...HAND]) record('statements', text, Alisti.syntax.statements(text));
 
 // Random token soup: mostly wrong lines, to check every error.
-const SOUP = ['1', '25', '0.5', '.5', '3.', '1e3', '2E-2', 'ans', 'x', 'sin', 'atan2', '+', '-', '*', '/', '^', '**', '(', ')', ',', '=', ' '];
+const SOUP = ['1', '25', '0.5', '.5', '3.', '1e3', '2E-2', 'ans', 'x', 'sin', 'atan2', '+', '-', '*', '/', '^', '**', '(', ')', ',', '=', ' ',
+  '[', ']', ';', '.*', './', '.^', ' ', '[', ']', '%'];
 for (let n = 0; n < 1500; n++) {
   const text = Array.from({ length: int(1, 12) }, () => pick(SOUP)).join(pick(['', '', ' ']));
   record('tokenize', text, tokens(text));
@@ -35,19 +54,20 @@ for (let n = 0; n < 1500; n++) {
 // Random valid lines, with deep trees.
 const expr = (depth) => {
   if (depth <= 0 || random() < 0.25) return pick([decimal(), decimal(), 'ans', 'x']);
-  switch (int(0, 4)) {
+  switch (int(0, 5)) {
     case 4: return random() < 0.7 ? `${pick(['sin', 'sqrt', 'log'])}(${expr(depth - 1)})` : `atan2(${expr(depth - 1)},${pick([' ', ''])}${expr(depth - 1)})`;
+    case 5: return `[${Array.from({ length: int(0, 4) }, () => expr(depth - 1)).join(pick([' ', ',', ', ', '  ']))}]`;
     case 0: return `${pick(['-', '+ '])}${expr(depth - 1)}`;
     case 1: return `(${expr(depth - 1)})`;
     default: {
       // '+' always has a space after it: '+' and many digits look like a phone number to the commit check.
-      const op = pick(['+', '-', '*', '/', '^', '**']);
+      const op = pick(['+', '-', '*', '/', '^', '**', '.*', './', '.^']);
       return `${expr(depth - 1)}${pick([' ', ''])}${op}${op === '+' ? ' ' : pick([' ', ''])}${expr(depth - 1)}`;
     }
   }
 };
 for (let n = 0; n < 1500; n++) {
-  const text = (random() < 0.2 ? `${pick(['a', 'b', 'x1', 'ans'])}${pick([' = ', '='])}` : '') + expr(int(1, 6));
+  const text = (random() < 0.2 ? `${pick(['a', 'b', 'x1', 'ans'])}${pick([' = ', '='])}` : '') + expr(int(1, 6)) + (random() < 0.1 ? ';' : '');
   record('tokenize', text, tokens(text));
   record('parse', text, tree(text));
 }

@@ -44,7 +44,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. You type a line in its command line and get the result. It has arithmetic, variables and 26 functions with MATLAB names, such as sin, log and nthroot. A tab beside it shows the workspace memory, byte by byte. Every function is tested case by case, against NumPy or the exact value."
+    alisti_text: "Math, science and engineering lab that runs in the browser. You type a line in its command line and get the result. It has arithmetic, vectors, plots, variables and 28 functions with MATLAB names, such as sin, linspace and plot. A tab beside it shows the workspace memory, byte by byte. Every function is tested case by case, against NumPy or the exact value."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     contact_text: "Email is the best way to reach me. For professional contact, use my company's website."
@@ -98,7 +98,7 @@ en:
         text: "Shows your public IP, using httpbin.org."
       alisti:
         title: "Alisti"
-        text: "Lab for math, science and engineering, with a command line, functions and variables in memory."
+        text: "Lab for math, science and engineering, with a command line, vectors, plots and variables in memory."
   terminal:
     title: Terminal
     output: Terminal output
@@ -898,7 +898,20 @@ en:
       code: "Code and tests"
       tabs: "Workspace"
       memory: "Memory"
-      memory_note: "Each variable is a float64 of 8 bytes, at its address. Bytes go in memory order, little-endian, as in NumPy."
+      swap: "Swap sides"
+      editor: "Editor"
+      run: "Run"
+      open: "Open"
+      save: "Save"
+      examples_label: "Examples"
+      examples_pick: "Load an example"
+      examples:
+        - { file: "sine", name: "Sine wave with amplitude and phase" }
+      code_label: "Script, one command per line"
+      code_placeholder: "% One command per line"
+      editor_note: "Run, or Ctrl+Enter, runs every line in order and stops at the first error. % starts a comment. Open and Save use .alt files, which are plain text."
+      resize: "Resize the panels"
+      memory_note: "Each number is a float64 of 8 bytes. A vector of n values takes 8n bytes in a row. Bytes go in memory order, little-endian, as in NumPy."
       memory_empty: "No variables yet. Type a = 2 to make one."
       js:
         help:
@@ -907,7 +920,15 @@ en:
           - { name: "( )", text: "Groups. (1 + 2) * 3 is 9" }
           - { name: "1.5e3", text: "Scientific notation. 1.5e3 is 1500" }
           - { name: "a = 2", text: "Saves 2 in the variable a. It shows up in Memory" }
+          - { name: "a = 2;", text: "A ; at the end hides the result" }
           - { name: "ans", text: "The last result" }
+          - { name: "[1 2 3]", text: "A vector. Commas work too. x(2) is the second value of x" }
+          - { name: ".* ./ .^", text: "Value by value. * and / need a number on one side, ^ on both" }
+          - { name: "linspace", text: "linspace(a, b, n) makes n values from a to b. n is 100 if left out" }
+          - { name: "plot", text: "plot(x, y) draws y against x in a new tab. Also plot(y), and up to 3 pairs of x and y" }
+          - { name: "close", text: "Closes the last plot. close all closes every plot" }
+          - { name: "%", text: "Starts a comment, up to the end of the line" }
+          - { name: "Editor", text: "Tab to write a script and run every line at once. It opens and saves .alt files" }
           - { name: "sin cos tan", text: "Trigonometry, in radians. Also asin acos atan atan2(y, x)" }
           - { name: "sinh cosh tanh", text: "Hyperbolic functions. Also asinh acosh atanh" }
           - { name: "exp log", text: "e^x and the natural log. Also log10 log2 expm1 log1p" }
@@ -920,6 +941,25 @@ en:
         help_note: "Names are the same as in MATLAB. Results are the same as in NumPy: numbers are 64-bit floating point, as float64, and round(2.5) is 2. Up and down arrows bring back earlier lines."
         count_one: "1 variable, {used} of {size} bytes in use."
         count_other: "{n} variables, {used} of {size} bytes in use."
+        values: "{n} values"
+        empty: "empty"
+        plot: "Plot {n}"
+        plot_done: "Plot {n} is in its own tab."
+        run_line: "run {name}"
+        run_done: "Ran {n} lines of {name}."
+        run_error: "Line {n}: {text}"
+        run_empty: "The editor is empty."
+        replace: "Replace the script in the editor?"
+        open_error: "Could not read {name}. Alisti opens .alt text files up to 1 MB."
+        example_error: "Could not load the example. Check the connection and try again."
+        close: "Close {name}"
+        close_done: "Closed {text}."
+        close_none: "There is no plot to close."
+        line: "Line {n}"
+        data: "Data"
+        no_points: "No finite point to draw."
+        table_more: "First {shown} of {n} points."
+        chart: "{name}. x from {x0} to {x1}, y from {y0} to {y1}. Arrow keys move along the first line."
         clear_done: "Deleted {text}."
         clear_all: "Deleted every variable."
         clear_missing: "Not in memory: {text}."
@@ -934,6 +974,16 @@ en:
           arity1: "{text} takes one value."
           arity2: "{text} takes two values, separated by a comma."
           arity1_2: "{text} takes one or two values, separated by a comma."
+          arity2_3: "{text} takes two or three values, separated by commas."
+          arityplot: "plot takes y, or pairs of x and y such as plot(x, y), up to 3 pairs."
+          bracket: "The bracket at column {col} is not closed."
+          count: "The number of values in {text} must be a whole number from 0 to {count}."
+          big: "A vector holds at most {count} values."
+          size: "The vectors have different lengths: {text} and {count}."
+          matrix: "This {text} is a matrix operation on vectors, which Alisti does not have yet. Use .{text} to go value by value."
+          index: "{text} has {count} values. Use a whole number from 1 to {count}, such as {text}(1)."
+          scalar: "The first two values of {text} must be single numbers."
+          noval: "plot draws a figure and gives no value. Write it alone on the line."
           integer: "The second value of {text} must be a whole number, such as {text}(x, 2)."
           readonly: "{text} is a function or a constant. Pick another name."
 
@@ -981,7 +1031,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Você digita uma linha na linha de comando e recebe o resultado. Tem aritmética, variáveis e 26 funções com os nomes do MATLAB, como sin, log e nthroot. Uma aba ao lado mostra a memória do workspace, byte a byte. Cada função é testada caso a caso, contra o NumPy ou o valor exato."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Você digita uma linha na linha de comando e recebe o resultado. Tem aritmética, vetores, gráficos, variáveis e 28 funções com os nomes do MATLAB, como sin, linspace e plot. Uma aba ao lado mostra a memória do workspace, byte a byte. Cada função é testada caso a caso, contra o NumPy ou o valor exato."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     contact_text: "O melhor jeito de falar comigo é por email. Para contatos profissionais, use o site da minha empresa."
@@ -1035,7 +1085,7 @@ pt:
         text: "Mostra seu IP público, usando o httpbin.org."
       alisti:
         title: "Alisti"
-        text: "Laboratório de matemática, ciência e engenharia, com linha de comando, funções e variáveis na memória."
+        text: "Laboratório de matemática, ciência e engenharia, com linha de comando, vetores, gráficos e variáveis na memória."
   terminal:
     title: Terminal
     output: Saída do terminal
@@ -1835,7 +1885,20 @@ pt:
       code: "Código e testes"
       tabs: "Workspace"
       memory: "Memória"
-      memory_note: "Cada variável é um float64 de 8 bytes, no seu endereço. Os bytes estão na ordem da memória, little-endian, como no NumPy."
+      swap: "Trocar os lados"
+      editor: "Editor"
+      run: "Rodar"
+      open: "Abrir"
+      save: "Salvar"
+      examples_label: "Exemplos"
+      examples_pick: "Carregar um exemplo"
+      examples:
+        - { file: "sine", name: "Seno com amplitude e fase" }
+      code_label: "Script, um comando por linha"
+      code_placeholder: "% Um comando por linha"
+      editor_note: "Rodar, ou Ctrl+Enter, roda cada linha em ordem e para no primeiro erro. % começa um comentário. Abrir e Salvar usam arquivos .alt, que são texto simples."
+      resize: "Mudar o tamanho dos painéis"
+      memory_note: "Cada número é um float64 de 8 bytes. Um vetor de n valores ocupa 8n bytes seguidos. Os bytes estão na ordem da memória, little-endian, como no NumPy."
       memory_empty: "Nenhuma variável ainda. Digite a = 2 para criar uma."
       js:
         help:
@@ -1844,7 +1907,15 @@ pt:
           - { name: "( )", text: "Agrupa. (1 + 2) * 3 dá 9" }
           - { name: "1.5e3", text: "Notação científica. 1.5e3 dá 1500" }
           - { name: "a = 2", text: "Guarda 2 na variável a. Ela aparece em Memória" }
+          - { name: "a = 2;", text: "Um ; no fim esconde o resultado" }
           - { name: "ans", text: "O último resultado" }
+          - { name: "[1 2 3]", text: "Um vetor. Vírgulas também valem. x(2) é o segundo valor de x" }
+          - { name: ".* ./ .^", text: "Valor a valor. * e / precisam de um número de um lado, ^ dos dois" }
+          - { name: "linspace", text: "linspace(a, b, n) cria n valores de a até b. Sem o n, são 100" }
+          - { name: "plot", text: "plot(x, y) desenha y em função de x numa aba nova. Também plot(y), e até 3 pares de x e y" }
+          - { name: "close", text: "Fecha o último plot. close all fecha todos" }
+          - { name: "%", text: "Começa um comentário, até o fim da linha" }
+          - { name: "Editor", text: "Aba para escrever um script e rodar todas as linhas de uma vez. Abre e salva arquivos .alt" }
           - { name: "sin cos tan", text: "Trigonometria, em radianos. Também asin acos atan atan2(y, x)" }
           - { name: "sinh cosh tanh", text: "Funções hiperbólicas. Também asinh acosh atanh" }
           - { name: "exp log", text: "e^x e o logaritmo natural. Também log10 log2 expm1 log1p" }
@@ -1857,6 +1928,25 @@ pt:
         help_note: "Os nomes são os mesmos do MATLAB. Os resultados são os mesmos do NumPy: os números são de ponto flutuante de 64 bits, como o float64, e round(2.5) dá 2. As setas para cima e para baixo trazem as linhas anteriores. Use ponto nos decimais e vírgula entre os valores."
         count_one: "1 variável, {used} de {size} bytes em uso."
         count_other: "{n} variáveis, {used} de {size} bytes em uso."
+        values: "{n} valores"
+        empty: "vazio"
+        plot: "Plot {n}"
+        plot_done: "O Plot {n} está na sua aba."
+        run_line: "run {name}"
+        run_done: "{name}: {n} linhas rodadas."
+        run_error: "Linha {n}: {text}"
+        run_empty: "O editor está vazio."
+        replace: "Substituir o script que está no editor?"
+        open_error: "Não deu para ler {name}. O Alisti abre arquivos .alt de texto com até 1 MB."
+        example_error: "Não deu para carregar o exemplo. Confira a conexão e tente de novo."
+        close: "Fechar {name}"
+        close_done: "Fechado: {text}."
+        close_none: "Não há plot para fechar."
+        line: "Linha {n}"
+        data: "Dados"
+        no_points: "Nenhum ponto finito para desenhar."
+        table_more: "Primeiros {shown} de {n} pontos."
+        chart: "{name}. x de {x0} a {x1}, y de {y0} a {y1}. As setas andam pela primeira linha."
         clear_done: "Apagado: {text}."
         clear_all: "Todas as variáveis foram apagadas."
         clear_missing: "Não está na memória: {text}."
@@ -1871,5 +1961,15 @@ pt:
           arity1: "{text} recebe um valor."
           arity2: "{text} recebe dois valores, separados por vírgula."
           arity1_2: "{text} recebe um ou dois valores, separados por vírgula."
+          arity2_3: "{text} recebe dois ou três valores, separados por vírgulas."
+          arityplot: "plot recebe y, ou pares de x e y como plot(x, y), até 3 pares."
+          bracket: "O colchete da coluna {col} não foi fechado."
+          count: "O número de valores do {text} precisa ser um inteiro de 0 a {count}."
+          big: "Um vetor guarda no máximo {count} valores."
+          size: "Os vetores têm tamanhos diferentes: {text} e {count}."
+          matrix: "Este {text} é uma operação de matriz com vetores, que o Alisti ainda não tem. Use .{text} para fazer valor a valor."
+          index: "{text} tem {count} valores. Use um inteiro de 1 a {count}, como {text}(1)."
+          scalar: "Os dois primeiros valores de {text} precisam ser números simples."
+          noval: "plot desenha uma figura e não dá valor. Escreva o plot sozinho na linha."
           integer: "O segundo valor de {text} precisa ser um número inteiro, como em {text}(x, 2)."
           readonly: "{text} é uma função ou constante. Escolha outro nome."

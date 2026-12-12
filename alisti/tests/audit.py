@@ -24,7 +24,7 @@ import sys
 import numpy as np
 
 import oracle
-from common import TESTS, dec, load, ulps
+from common import TESTS, dec, load, ulps, value as decode, vulps
 from exact import correct, error_ulps, to_double, true_value
 
 OUT = TESTS.parent / "AUDIT.md"
@@ -40,7 +40,9 @@ NUMPY_NAME = {
 
 
 def fmt(x):
-    """Shortest text that reads back as x, as Python and NumPy write it."""
+    """Shortest text that reads back as x, as Python and NumPy write it. A vector as [a b c]."""
+    if isinstance(x, np.ndarray):
+        return "[" + " ".join(fmt(v) for v in x) + "]"
     x = float(x)
     return repr(x) if np.isfinite(x) else ("nan" if np.isnan(x) else ("inf" if x > 0 else "-inf"))
 
@@ -167,7 +169,7 @@ def audit_engine():
         for c in load("engine"):
             if c["fn"] == "evaluate":
                 (text, ans), js = c["in"], c["out"]
-                lines = [(text, js, {} if ans is None else {"ans": dec(ans)})]
+                lines = [(text, js, {} if ans is None else {"ans": decode(ans)})]
             elif c["fn"] == "session":
                 lines, names = [], {}
                 for text, js in zip(c["in"], c["out"]["outs"]):
@@ -186,15 +188,19 @@ def audit_engine():
                 node = oracle.tree(text)
                 if node is None:
                     continue
+                if node[0] == "quiet":
+                    node = node[1]
+                    js = js.get("out") if isinstance(js, dict) else js
                 if isinstance(js, dict):
                     if "value" not in js:
                         continue
                     js = js["value"]
                 npv = value(node, names, numpy_functions)
-                if npv is None or ulps(dec(js), npv) == 0:
+                # plot draws lines from values that other lines check; it has no value of its own.
+                if npv is None or isinstance(npv, list) or vulps(decode(js), npv) == 0:
                     continue
                 exact = value(node, names, exact_functions)
-                rows.append((text, dec(js), npv, exact, sorted(oracle.functions_in(node))))
+                rows.append((text, decode(js), npv, exact, sorted(oracle.functions_in(node))))
     finally:
         oracle.FUNCTIONS.clear()
         oracle.FUNCTIONS.update(numpy_functions)
@@ -359,9 +365,9 @@ def write(func_rows, totals, power_rows, root_rows, root_stats, engine_rows):
         w("| Line | Alisti | NumPy | Correctly rounded functions | Matches |")
         w("|------|--------|-------|-----------------------------|---------|")
         for text, js, npv, exact, fns in engine_rows:
-            if exact is not None and ulps(js, exact) == 0:
+            if exact is not None and vulps(js, exact) == 0:
                 who = "Alisti"
-            elif exact is not None and ulps(npv, exact) == 0:
+            elif exact is not None and vulps(npv, exact) == 0:
                 who = "**NumPy**"
             else:
                 who = "**neither**"

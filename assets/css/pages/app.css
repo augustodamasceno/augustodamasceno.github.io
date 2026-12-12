@@ -110,21 +110,75 @@ div.bit { display: grid; place-items: center; }
 .app .clock__time { color: var(--color-text); font: 600 1.6rem var(--font-mono); font-variant-numeric: tabular-nums; }
 .clock__date { color: var(--color-text-muted); font-size: .9rem; }
 
-/* Alisti: command line and memory tab */
-.alisti { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 900px) { .alisti { grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem); } }
+/* Wide app pages (front matter wide: true): a small header and title, and the app uses the whole window. */
+.page--wide { --header-h: 48px; }
+.page--wide .container { max-width: none; padding-inline: clamp(8px, 1.5vw, 24px); }
+.page--wide .site-header .wordmark { font-size: .95rem; }
+.page--wide .site-nav__link { padding: var(--space-1) var(--space-2); font-size: .85rem; }
+.page--wide .section.app { padding-block: var(--space-2) var(--space-4); }
+.page--wide .app .section__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-4);
+  max-width: none;
+  margin-bottom: var(--space-2);
+}
+.page--wide .app__back { margin: 0; }
+.page--wide .app h1 { margin: 0; font-size: 1.35rem; }
+.page--wide .app .lead { margin: 0; max-width: none; font-size: .85rem; }
+@media (max-width: 599.98px) { .page--wide .app .lead { display: none; } }
+
+/* Alisti: command line, then Memory and plot tabs on the side. The side can swap places; the split can move. */
+.alisti {
+  /* Line colors, checked for color vision deficiency on the dark surface, in this order. */
+  --chart-1: #b069ff;
+  --chart-2: #02b902;
+  --chart-3: #d26dc5;
+  --alisti-side: 45%;
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+}
+.alisti--swap .alisti__side { order: -1; }
+@media (min-width: 900px) {
+  .alisti { gap: 0; grid-template-columns: minmax(280px, 1fr) var(--space-4) minmax(280px, var(--alisti-side)); }
+  .alisti--swap { grid-template-columns: minmax(280px, var(--alisti-side)) var(--space-4) minmax(280px, 1fr); }
+  .alisti--swap .alisti__console { order: 3; }
+  .alisti--swap .alisti__split { order: 2; }
+}
+.alisti__split {
+  position: relative;
+  cursor: col-resize;
+  touch-action: none;
+}
+.alisti__split::after {
+  content: "";
+  position: absolute;
+  inset: 25% calc(50% - 2px);
+  border-radius: 2px;
+  background: var(--color-border-strong);
+}
+.alisti__split:hover::after, .alisti__split:focus-visible::after, .alisti--drag .alisti__split::after { background: var(--color-purple); }
+.alisti__split:focus-visible { outline: none; }
+.alisti--drag { cursor: col-resize; user-select: none; }
 .alisti__console, .alisti__side {
   display: flex;
   flex-direction: column;
-  height: min(32rem, 70dvh);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
   font-family: var(--font-mono);
 }
 .alisti__console { cursor: text; }
-.alisti__side { height: auto; max-height: 32rem; }
-@media (min-width: 900px) { .alisti__side { height: min(32rem, 70dvh); } }
+/* On a phone the two stack, each with most of the screen. From 900px they sit side by side and fill the window
+   below the header and the title. */
+.alisti__console { height: max(20rem, 60dvh); }
+.alisti__side { height: max(24rem, 85dvh); }
+@media (min-width: 900px) {
+  .alisti__console, .alisti__side { height: max(26rem, calc(100dvh - var(--header-h) - 5rem)); }
+}
+.alisti__panels { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .alisti__console:focus-within { border-color: var(--color-purple); }
 .alisti__log, .alisti__panel {
   flex: 1;
@@ -161,8 +215,36 @@ div.bit { display: grid; place-items: center; }
 }
 .alisti__input:focus-visible { outline: none; }
 .alisti__input::placeholder { color: var(--color-text-muted); opacity: 1; }
-.alisti__tabs { display: flex; gap: var(--space-1); padding: 0 var(--space-3); border-bottom: 1px solid var(--color-border); }
+.alisti__bar { display: flex; align-items: stretch; border-bottom: 1px solid var(--color-border); }
+.alisti__tabs {
+  display: flex;
+  flex: 1;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: 0 var(--space-3);
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-strong) transparent;
+}
+.alisti__swap {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  border: 0;
+  border-left: 1px solid var(--color-border);
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+.alisti__swap:hover, .alisti__swap:focus-visible { color: var(--color-text); }
+.alisti__swap:focus-visible { outline-offset: -3px; }
 .alisti__tab {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
   min-height: 44px;
   padding: 0 var(--space-3);
   border: 0;
@@ -173,6 +255,97 @@ div.bit { display: grid; place-items: center; }
   cursor: pointer;
 }
 .alisti__tab[aria-selected="true"] { border-bottom-color: var(--color-purple); color: var(--color-text); }
+.alisti__tab:focus-visible { outline-offset: -3px; }
+.alisti__close {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-right: calc(-1 * var(--space-2));
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font: 1rem/1 var(--font-body);
+}
+.alisti__close:hover { background: var(--color-surface-2); color: var(--color-text); }
+.alisti__panel--editor { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); }
+.alisti__panel--editor:not([hidden]) { display: flex; }
+.alisti__tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.alisti__examples { flex: 1 1 10rem; width: auto; min-width: 0; min-height: 36px; padding-block: 0; font-size: .85rem; }
+.alisti__file { margin: 0; color: var(--color-text-muted); font-size: .8rem; overflow-wrap: anywhere; }
+.alisti__code {
+  display: flex;
+  flex: 1;
+  min-height: 14rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  overflow: hidden;
+}
+.alisti__code:focus-within { border-color: var(--color-purple); }
+.alisti__gutter, .alisti__text { margin: 0; padding: var(--space-2); font: .85rem/1.6 var(--font-mono); }
+.alisti__gutter {
+  flex: none;
+  min-width: 3.5ch;
+  overflow: hidden;
+  border: 0;
+  border-right: 1px solid var(--color-border);
+  border-radius: 0;
+  background: none;
+  padding-bottom: 2rem; /* room for the scrollbar of the text, so the numbers can scroll as far */
+  color: var(--color-text-muted);
+  text-align: right;
+  user-select: none;
+}
+.alisti__text {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  caret-color: var(--color-green);
+  resize: none;
+  white-space: pre;
+  overflow: auto;
+  tab-size: 4;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-strong) transparent;
+}
+.alisti__text:focus-visible { outline: none; }
+.alisti__text::placeholder { color: var(--color-text-muted); opacity: 1; }
+.alisti__panel--editor .alisti__note { margin: 0; font-size: .8rem; }
+.alisti__panel--plot { padding: var(--space-4); }
+@media (max-width: 599.98px) { .alisti__panel--plot { padding: var(--space-3) var(--space-2); } }
+.alisti__stage { position: relative; }
+.alisti__svg { display: block; overflow: visible; touch-action: pan-y; }
+.alisti__svg:focus-visible { outline-offset: 2px; border-radius: var(--radius-sm); }
+.alisti__grid line { stroke: var(--color-border); stroke-width: 1; shape-rendering: crispEdges; }
+.alisti__grid text { fill: var(--color-text-muted); font: 12px var(--font-mono); }
+.alisti__line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.alisti__cross { stroke: var(--color-text-muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.alisti__dot { stroke: var(--color-surface); stroke-width: 2; }
+.alisti__tip {
+  position: absolute;
+  top: var(--space-2);
+  z-index: 1;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font-size: .8rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.alisti__tip-x { color: var(--color-text-muted); }
+.alisti__tip-row, .alisti__legend li { display: flex; align-items: center; gap: var(--space-2); }
+.alisti__key { flex: none; width: 12px; height: 3px; border-radius: 2px; }
+.alisti__legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: var(--space-3) 0 0; padding: 0; list-style: none; color: var(--color-text); }
+.alisti__data { margin-top: var(--space-3); }
+.alisti__data summary { min-height: 32px; color: var(--color-text-muted); font-family: var(--font-heading); cursor: pointer; }
+.alisti__table { max-height: 16rem; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--color-border-strong) transparent; }
+.alisti__table table { width: 100%; margin: 0; border: 0; border-collapse: collapse; font-size: .75rem; font-variant-numeric: tabular-nums; }
+.alisti__table th, .alisti__table td { padding: 2px 0 2px var(--space-3); border: 0; text-align: right; white-space: nowrap; }
+.alisti__table th { position: sticky; top: 0; background: var(--color-surface); color: var(--color-text-muted); font-weight: 500; }
 .alisti__panel { font-size: .85rem; }
 .alisti__vars { display: grid; gap: var(--space-2); margin: 0 0 var(--space-3); padding: 0; list-style: none; }
 .alisti__var {

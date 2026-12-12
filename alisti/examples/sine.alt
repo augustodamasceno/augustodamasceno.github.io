@@ -1,0 +1,12 @@
+% Sine wave with amplitude and phase.
+% Change A, f and phi, then press Run.
+
+A = 2;          % amplitude
+f = 1;          % frequency, in hertz
+phi = pi/4;     % phase, in radians
+
+t = linspace(0, 2, 200);     % 200 times from 0 to 2 seconds
+y = A * sin(2*pi*f*t + phi);
+y0 = A * sin(2*pi*f*t);      % the same wave with phase 0, to compare
+
+plot(t, y, t, y0)
