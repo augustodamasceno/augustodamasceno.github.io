@@ -114,10 +114,12 @@
 
   // ----- memory tab -----
   const hex = (n, width) => n.toString(16).padStart(width, '0');
+  // changed: the name, or the names, that the last line set.
   const showMemory = (changed) => {
     const vars = ws.list();
+    const isNew = (name) => (Array.isArray(changed) ? changed.includes(name) : name === changed);
     $('alisti-vars').replaceChildren(...vars.map((v) => {
-      const li = el('li', 'alisti__var' + (v.name === changed ? ' alisti__var--new' : ''));
+      const li = el('li', 'alisti__var' + (isNew(v.name) ? ' alisti__var--new' : ''));
       li.append(
         el('span', 'alisti__name', v.name),
         el('span', 'alisti__value', show(v.value, true)),
@@ -433,18 +435,24 @@
       }
       // rng(s) gives no value, as in MATLAB.
       if (r.none) return true;
-      if (!r.quiet) {
-        // ans = ... and ans(k) = ... set ans by name; any other line gives ans as its result.
-        const label = r.name === 'ans' && !/^\s*ans\s*(\([^=]*\))?\s*=/.test(text) ? '=' : `${r.name} =`;
-        const shown = show(r.value);
-        if (shown === null) grid(label, r.value);
+      const result = (label, value) => {
+        const shown = show(value);
+        if (shown === null) grid(label, value);
         else say(`${label} ${shown}`, 'alisti__result');
+      };
+      // [m, i] = max(x): each output, in order.
+      if (r.outputs) {
+        if (!r.quiet) for (const o of r.outputs) result(`${o.name} =`, o.value);
+        showMemory(r.outputs.map((o) => o.name));
+        return true;
       }
+      // ans = ... and ans(k) = ... set ans by name; any other line gives ans as its result.
+      if (!r.quiet) result(r.name === 'ans' && !/^\s*ans\s*(\([^=]*\))?\s*=/.test(text) ? '=' : `${r.name} =`, r.value);
       showMemory(r.name);
       return true;
     } catch (e) {
       if (!(e instanceof AlistiError)) throw e;
-      const code = e.code === 'arity' ? `arity${e.count}` : e.code;
+      const code = e.code === 'arity' || e.code === 'outputs' ? `${e.code}${e.count}` : e.code;
       const message = fill(s.errors[code], { text: e.text, col: at + e.pos + 1, count: e.count });
       say(line ? fill(s.run_error, { n: line, text: message }) : message, 'alisti__error');
       return false;

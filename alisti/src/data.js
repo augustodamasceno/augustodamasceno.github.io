@@ -1,0 +1,300 @@
+/*
+  Alisti Data
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
+/* Data analysis on matrices: sums, statistics, max and min, sort, find, any, all, diff and trapz. Needs matrix.js.
+ * Tests: alisti/tests/data.test.js and test_data.py.
+ *
+ * Each function works along one dimension, as in MATLAB: dim 1 goes down each column, dim 2 along each row. The
+ * values along it form a lane. firstDim gives MATLAB's default, the first size that is not 1.
+ * Results are NumPy's, bit for bit. The order of the sums is NumPy's own (see sums), because a sum in another order
+ * can give another double. */
+(function (A) {
+  'use strict';
+  const M = () => A.matrix;
+
+  // MATLAB's default dimension: the first whose size is not 1. A number goes along dim 1.
+  const firstDim = (v) => {
+    const [r, c] = M().shape(v);
+    return r !== 1 ? 1 : c !== 1 ? 2 : 1;
+  };
+
+  // The lanes of v along dim. count lanes of len values; at(l, k) is the place of value k of lane l in the data,
+  // which is kept row by row.
+  const lanes = (v, dim) => {
+    const [r, c] = M().shape(v);
+    return dim === 1
+      ? { count: c, len: r, at: (l, k) => k * c + l }
+      : { count: r, len: c, at: (l, k) => l * c + k };
+  };
+  // A matrix with lanes of n values along dim, from f(l, k).
+  const build = (v, dim, n, f) => {
+    const mm = M();
+    const [r, c] = mm.shape(v);
+    const out = dim === 1 ? new mm.Mat(n, c) : new mm.Mat(r, n);
+    const cols = out.cols;
+    const count = dim === 1 ? c : r;
+    for (let l = 0; l < count; l++) {
+      for (let k = 0; k < n; k++) out.data[dim === 1 ? k * cols + l : l * cols + k] = f(l, k);
+    }
+    return mm.tidy(out);
+  };
+  // One value per lane: 1×c along dim 1, r×1 along dim 2.
+  const reduce = (v, dim, f) => build(v, dim, 1, (l) => f(l));
+
+  // Pairwise summation, as NumPy's DOUBLE_pairwise_sum (numpy/_core/src/umath/loops_utils.h.src, v2.5.5): under 8
+  // values one by one; up to 128 values in 8 running sums, joined as ((r0 + r1) + (r2 + r3)) + ((r4 + r5) + (r6 + r7)),
+  // then the rest one by one; past 128 the two halves, cut at a multiple of 8, each summed the same way.
+  const pairwise = (d, s, n, step) => {
+    if (n < 8) {
+      let res = 0;
+      for (let i = 0; i < n; i++) res += d[s + i * step];
+      return res;
+    }
+    if (n <= 128) {
+      const r = [];
+      for (let j = 0; j < 8; j++) r[j] = d[s + j * step];
+      let i = 8;
+      for (; i < n - (n % 8); i += 8) for (let j = 0; j < 8; j++) r[j] += d[s + (i + j) * step];
+      let res = ((r[0] + r[1]) + (r[2] + r[3])) + ((r[4] + r[5]) + (r[6] + r[7]));
+      for (; i < n; i++) res += d[s + i * step];
+      return res;
+    }
+    let half = Math.floor(n / 2);
+    half -= half % 8;
+    return pairwise(d, s, half, step) + pairwise(d, s + half * step, n - half, step);
+  };
+  // The sum of each lane of an r×c matrix (data row by row), in the order numpy.sum(a, axis) adds them.
+  // NumPy starts every sum from +0. Along a row (axis 1), the values are next to each other in memory and NumPy
+  // sums them pairwise. Down the columns (axis 0), it adds one whole row at a time to the running sums, so each
+  // column is summed in order, except a single column, which is one run in memory and goes pairwise.
+  // Measured against NumPy 2.5.5 for every shape from 1×1 to 300×300 (test_data.py checks each case).
+  const sums = (data, r, c, dim) => {
+    if (dim === 2) return Float64Array.from({ length: r }, (_, i) => 0 + pairwise(data, i * c, c, 1));
+    if (c === 1) return Float64Array.of(0 + pairwise(data, 0, r, 1));
+    const out = new Float64Array(c);
+    for (let i = 0; i < r; i++) for (let j = 0; j < c; j++) out[j] += data[i * c + j];
+    return out;
+  };
+  const sumsOf = (v, dim) => {
+    const mm = M();
+    const [r, c] = mm.shape(v);
+    return sums(mm.values(v), r, c, dim);
+  };
+
+  // sum(A, dim), as numpy.sum(A, axis).
+  const sum = (v, dim) => {
+    const s = sumsOf(v, dim);
+    return reduce(v, dim, (l) => s[l]);
+  };
+  // prod(A, dim), as numpy.prod: each lane multiplied in order, from 1.
+  const prod = (v, dim) => {
+    const d = M().values(v);
+    const { len, at } = lanes(v, dim);
+    return reduce(v, dim, (l) => {
+      let p = 1;
+      for (let k = 0; k < len; k++) p *= d[at(l, k)];
+      return p;
+    });
+  };
+  // mean(A, dim), as numpy.mean: the sum divided by the count. An empty lane gives 0 / 0, NaN.
+  const mean = (v, dim) => {
+    const s = sumsOf(v, dim);
+    const { len } = lanes(v, dim);
+    return reduce(v, dim, (l) => s[l] / len);
+  };
+  // var(A, w, dim), as numpy.var(A, axis, ddof=1 - w): w = 0 divides by N - 1 (MATLAB's default), w = 1 by N.
+  // NumPy's steps (numpy/_core/_methods.py, _var): the mean of each lane, then d = x - mean and d * d in a new
+  // array of the same shape, then its sums in the same order as sum, divided by max(N - ddof, 0). One value with
+  // w = 0 is 0 / 0, NaN, as in NumPy. MATLAB gives 0 there.
+  const variance = (v, w, dim) => {
+    const mm = M();
+    const [r, c] = mm.shape(v);
+    const d = mm.values(v);
+    const { len, at, count } = lanes(v, dim);
+    const s = sums(d, r, c, dim);
+    const sq = new Float64Array(d.length);
+    for (let l = 0; l < count; l++) {
+      const m = s[l] / len;
+      for (let k = 0; k < len; k++) {
+        const x = d[at(l, k)] - m;
+        sq[at(l, k)] = x * x;
+      }
+    }
+    const t = sums(sq, r, c, dim);
+    const n = Math.max(len - (1 - w), 0);
+    return reduce(v, dim, (l) => t[l] / n);
+  };
+  const std = (v, w, dim) => M().map1(Math.sqrt, variance(v, w, dim));
+
+  // A lane in order: NaN last, and equal values (0 and -0 too) in the order they came, as
+  // numpy.sort(kind='stable') and MATLAB's sort. Returns the places in the lane, from 0.
+  const order = (d, len, at, l) => {
+    const idx = Array.from({ length: len }, (_, k) => k);
+    return idx.sort((i, j) => {
+      const x = d[at(l, i)];
+      const y = d[at(l, j)];
+      const nx = Number.isNaN(x);
+      const ny = Number.isNaN(y);
+      if (nx || ny) return nx - ny;
+      return x < y ? -1 : x > y ? 1 : 0;
+    });
+  };
+  // [B, I] = sort(A, dim): B in order, I the places they came from, from 1.
+  const sort = (v, dim) => {
+    const d = M().values(v);
+    const { len, at, count } = lanes(v, dim);
+    const orders = Array.from({ length: count }, (_, l) => order(d, len, at, l));
+    return [build(v, dim, len, (l, k) => d[at(l, orders[l][k])]), build(v, dim, len, (l, k) => orders[l][k] + 1)];
+  };
+
+  // median(A, dim), as numpy.median (numpy/lib/_function_base_impl.py, _median): the mean of the middle value of
+  // each lane in order, or of the two middle values. That mean is a sum from +0, so it is 0 + a, or (0 + a + b) / 2.
+  // A zero median is therefore always +0, whatever the signs of the middle values. Any NaN gives NaN. An empty lane
+  // gives NaN.
+  const median = (v, dim) => {
+    const d = M().values(v);
+    const { len, at } = lanes(v, dim);
+    return reduce(v, dim, (l) => {
+      if (len === 0) return NaN;
+      for (let k = 0; k < len; k++) if (Number.isNaN(d[at(l, k)])) return NaN;
+      const o = order(d, len, at, l);
+      const h = Math.floor(len / 2);
+      if (len % 2) return 0 + d[at(l, o[h])];
+      return (0 + d[at(l, o[h - 1])] + d[at(l, o[h])]) / 2;
+    });
+  };
+
+  // cumsum(A, dim) and cumprod(A, dim), as numpy.cumsum and numpy.cumprod: the first value as it is, then each next
+  // one added (or multiplied) in order.
+  const cumulative = (f) => (v, dim) => {
+    const d = M().values(v);
+    const { len, at, count } = lanes(v, dim);
+    const runs = Array.from({ length: count }, (_, l) => {
+      const out = new Float64Array(len);
+      for (let k = 0; k < len; k++) out[k] = k ? f(out[k - 1], d[at(l, k)]) : d[at(l, k)];
+      return out;
+    });
+    return build(v, dim, len, (l, k) => runs[l][k]);
+  };
+  const cumsum = cumulative((a, b) => a + b);
+  const cumprod = cumulative((a, b) => a * b);
+
+  // numpy.fmax and numpy.fmin (numpy/_core/src/umath/loops_minmax.dispatch.c.src, scalar_maxp/scalar_minp): a NaN
+  // gives way to a number, and on a tie the first value stays. MATLAB's max and min leave NaN out the same way.
+  const keepsMax = (a, b) => a >= b || Number.isNaN(b);
+  const keepsMin = (a, b) => a <= b || Number.isNaN(b);
+  const fmax = (a, b) => (keepsMax(a, b) ? a : b);
+  const fmin = (a, b) => (keepsMin(a, b) ? a : b);
+  // [M, I] = max(A, [], dim) and min: fmax (fmin) over each lane in order, so a tie keeps the first value, as
+  // MATLAB's index does. I is the place of M in the lane, from 1. A lane of NaN gives NaN, with I = 1, as MATLAB.
+  // numpy.nanmax gives the same values, but on a tie of 0 and -0 its SIMD code may keep either sign. numpy.nanargmax
+  // puts -Inf where NaN was, so in [NaN, -Inf] it gives the NaN's place. AUDIT.md lists both. An empty lane gives an empty result: A keeps its size, as MATLAB.
+  const extreme = (keeps) => (v, dim) => {
+    const mm = M();
+    const d = mm.values(v);
+    const { len, at, count } = lanes(v, dim);
+    if (len === 0) return [mm.tidy(new mm.Mat(...mm.shape(v))), mm.tidy(new mm.Mat(...mm.shape(v)))];
+    const best = new Float64Array(count);
+    const where = new Float64Array(count);
+    for (let l = 0; l < count; l++) {
+      let m = d[at(l, 0)];
+      let p = 0;
+      for (let k = 1; k < len; k++) {
+        const x = d[at(l, k)];
+        if (!keeps(m, x)) { m = x; p = k; }
+      }
+      best[l] = m;
+      where[l] = p + 1;
+    }
+    return [reduce(v, dim, (l) => best[l]), reduce(v, dim, (l) => where[l])];
+  };
+  const max = extreme(keepsMax);
+  const min = extreme(keepsMin);
+
+  // any(A, dim) and all(A, dim): 1 if any (every) value of the lane is not 0, else 0. NaN is not 0, as in NumPy.
+  // MATLAB's any leaves NaN out; Alisti follows numpy.any. An empty lane: any is 0, all is 1.
+  const any = (v, dim) => {
+    const d = M().values(v);
+    const { len, at } = lanes(v, dim);
+    return reduce(v, dim, (l) => {
+      for (let k = 0; k < len; k++) if (d[at(l, k)] !== 0) return 1;
+      return 0;
+    });
+  };
+  const all = (v, dim) => {
+    const d = M().values(v);
+    const { len, at } = lanes(v, dim);
+    return reduce(v, dim, (l) => {
+      for (let k = 0; k < len; k++) if (d[at(l, k)] === 0) return 0;
+      return 1;
+    });
+  };
+
+  // diff(A, n, dim): n times, each value minus the one before it, as numpy.diff(A, n, axis). Each pass makes the lanes
+  // one value shorter, down to none.
+  const diff = (v, n, dim) => {
+    let out = v;
+    for (let p = 0; p < n; p++) {
+      const d = M().values(out);
+      const { len, at } = lanes(out, dim);
+      if (len === 0) break;
+      out = build(out, dim, len - 1, (l, k) => d[at(l, k + 1)] - d[at(l, k)]);
+    }
+    return out;
+  };
+
+  // trapz(Y, dim), trapz(X, Y, dim): the trapezoid rule along each lane, as numpy.trapezoid(Y, x, axis)
+  // (numpy/lib/_function_base_impl.py): d * (y[k + 1] + y[k]) / 2.0 in a new array, then its sum along dim, in the
+  // order of sum. d is 1 (no X), the number X, or each step of X: a vector as long as the lanes, or a matrix of the
+  // size of Y, whose steps are taken along dim.
+  const trapz = (y, dim, x) => {
+    const mm = M();
+    const [r, c] = mm.shape(y);
+    const d = mm.values(y);
+    const { len, at, count } = lanes(y, dim);
+    const n = Math.max(len - 1, 0);
+    const step = (l, k) => {
+      if (x === undefined) return 1;
+      if (!mm.isMat(x)) return x;
+      if (mm.isVector(x)) return x.data[k + 1] - x.data[k];
+      return x.data[at(l, k + 1)] - x.data[at(l, k)];
+    };
+    const tr = dim === 1 ? n : r;
+    const tc = dim === 1 ? c : n;
+    const t = new Float64Array(tr * tc);
+    for (let l = 0; l < count; l++) {
+      for (let k = 0; k < n; k++) {
+        t[dim === 1 ? k * tc + l : l * tc + k] = (step(l, k) * (d[at(l, k + 1)] + d[at(l, k)])) / 2;
+      }
+    }
+    const s = sums(t, tr, tc, dim);
+    return reduce(y, dim, (l) => s[l]);
+  };
+
+  // find(X): the places of the values that are not 0, counting down the columns from 1, as MATLAB. NaN is not 0.
+  // A row gives a row; any other value a column. limit: at most that many, the first ones.
+  // Returns [k, rows, cols, values], each of the same shape.
+  const find = (v, limit = Infinity) => {
+    const mm = M();
+    const [r, c] = mm.shape(v);
+    const f = mm.valuesF(v);
+    const at = [];
+    for (let p = 0; p < f.length && at.length < limit; p++) if (f[p] !== 0) at.push(p);
+    const make = (g) => {
+      const data = Float64Array.from(at, g);
+      if (r === 0 && c === 0) return mm.empty();
+      return mm.tidy(r === 1 ? new mm.Mat(1, data.length, data) : new mm.Mat(data.length, 1, data));
+    };
+    return [make((p) => p + 1), make((p) => (p % r) + 1), make((p) => Math.floor(p / r) + 1), make((p) => f[p])];
+  };
+
+  A.data = {
+    firstDim, pairwise, sums, sum, prod, mean, variance, std, median, sort, cumsum, cumprod, fmax, fmin, max, min, any,
+    all, diff, trapz, find,
+  };
+})(globalThis.Alisti = globalThis.Alisti || {});

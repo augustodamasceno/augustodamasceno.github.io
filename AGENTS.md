@@ -44,11 +44,17 @@ blocks secrets, local machine details and image metadata, then makes the signed 
 The email never appears whole in the HTML. Use `_includes/email-text.html` and the `email-link` class; `site.js` joins it.
 
 ## Alisti
-Math, science and engineering lab at `/alisti/`. Code in `alisti/src/`, one file per area. Every function needs cases
+Math, science and engineering lab at `/alisti/`. Compatibility goes one way: code written in Alisti runs in MATLAB.
+Alisti always takes MATLAB's interface (names, call forms, arrays, syntax, defaults such as the dimension) and checks
+every result against NumPy. Where NumPy has nothing similar, the reference is built from NumPy code. The site says
+both where it presents Alisti (home page, apps page, Alisti page and its `description`). For copyright, it says only
+that the interface of functions and arrays is the same as MATLAB's, so Alisti code runs in MATLAB. Never say Alisti
+has part of MATLAB or copies it.
+Code in `alisti/src/`, one file per area. Every function needs cases
 in `alisti/tests/<name>.test.js`, whose output `<name>.json` is checked by `test_<name>.py` against NumPy. Results
 must match NumPy bit for bit. Only transcendental functions (sin, log...) may differ, by the ULPs set in
 `test_functions.py`. Names and call forms follow MATLAB (`nthroot`, `round(x, n)`, `Inf`, `clc`, `clear a`); results
-follow NumPy (`round(2.5)` is 2). A function NumPy lacks is checked against the exact value (`tests/exact.py`).
+follow NumPy (`round(2.5)` is 2). A function NumPy lacks is checked against the exact value (`tests/exact.py`): mpmath, checked by MPFR.
 `alisti/AUDIT.md`, written by `tests/audit.py`, lists every case where Alisti and NumPy differ. Alisti docs are
 English only. See `alisti/README.md`.
 

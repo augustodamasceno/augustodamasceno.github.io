@@ -16,6 +16,7 @@ en:
     about: About
     projects: Projects
     apps: Apps
+    alisti: Alisti
     auda: Auda
     contact: Contact
   footer:
@@ -44,7 +45,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. You type a line in its command line and get the result. It has arithmetic, matrices, plots, variables and 39 functions with MATLAB names, such as sin, zeros and plot. A tab beside it shows the workspace memory, byte by byte. Every function is tested case by case, against NumPy or the exact value."
+    alisti_text: "Math, science and engineering lab that runs in the browser. Its functions and arrays have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. You type a line in its command line and get the result. It has arithmetic, matrices, plots, variables and 55 functions, such as sin, sum, max and plot. A tab beside it shows the workspace memory, byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     contact_text: "Email is the best way to reach me. For professional contact, use my company's website."
@@ -98,7 +99,7 @@ en:
         text: "Shows your public IP, using httpbin.org."
       alisti:
         title: "Alisti"
-        text: "Lab for math, science and engineering, with a command line, matrices, plots and variables in memory."
+        text: "Lab for math, science and engineering. Its code runs in MATLAB too, and results are tested against NumPy."
   terminal:
     title: Terminal
     output: Terminal output
@@ -894,7 +895,7 @@ en:
       input: "Type an expression"
       note_example: "Type an expression and press Enter. Examples:"
       note_help: "lists what Alisti does."
-      note_tests: "Every function is tested case by case, against NumPy or, where NumPy has none, the exact value."
+      note_tests: "Functions and arrays have the same interface as MATLAB's, so code written here also runs in MATLAB. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
       code: "Code and tests"
       tabs: "Workspace"
       memory: "Memory"
@@ -934,6 +935,13 @@ en:
           - { name: "rand randn rng", text: "Random numbers, uniform from 0 to 1 or normal. rng(1) sets the seed, as numpy.random.seed" }
           - { name: "reshape repmat", text: "reshape(A, m, n) puts the values of A in m rows and n columns. repmat(A, m, n) repeats A" }
           - { name: "linspace", text: "linspace(a, b, n) makes n values from a to b. n is 100 if left out" }
+          - { name: "sum prod mean", text: "Sum, product and mean. On a matrix, of each column. sum(A, 2) goes along each row. Also cumsum and cumprod" }
+          - { name: "max min", text: "Largest and smallest value, leaving NaN out. [m, i] = max(x) also gives the place. max(A, [], 2) goes along each row" }
+          - { name: "median var std", text: "Median, variance and standard deviation. var(x, 1) divides by n instead of n - 1" }
+          - { name: "sort find", text: "sort(x) puts the values in order. [y, i] = sort(x) also gives the places. find(x) gives the places of the values that are not 0" }
+          - { name: "any all diff", text: "any(x) is 1 if some value is not 0. all(x) is 1 if no value is 0. diff(x) gives each value minus the one before" }
+          - { name: "trapz", text: "Area under y by the trapezoid rule. trapz(x, y) uses the points of x" }
+          - { name: "[a, b] = f(x)", text: "Saves each output of f. ~ skips one, as in [~, i] = max(x)" }
           - { name: "plot", text: "plot(x, y) draws y against x in a new tab. Also plot(y), and up to 3 pairs of x and y" }
           - { name: "close", text: "Closes the last plot. close all closes every plot" }
           - { name: "%", text: "Starts a comment, up to the end of the line" }
@@ -1011,6 +1019,15 @@ en:
           delete: "To delete from {text}, take whole rows or whole columns, such as {text}(2, :) = []."
           reshape: "reshape cannot turn {text} into {count}. Both need the same number of values."
           plotvec: "plot takes vectors. Use A(:, 1) to take a column of a matrix."
+          arity1_3: "{text} takes one to three values, separated by commas."
+          dim: "{text} works along dim 1, down the columns, or dim 2, along the rows."
+          weight: "{text} takes 0 or 1 as its second value. 0 divides by n - 1 and 1 by n."
+          empty2: "Write {text}(A, [], dim) to work along dim. {text}(A, B) compares A and B value by value."
+          outputs1: "{text} gives one value here."
+          outputs2: "{text} gives at most two values here, such as [a, b] = {text}(x)."
+          outputs3: "{text} gives at most three values, such as [a, b, c] = {text}(x)."
+          multi: "Only a function call fills several names, such as [m, i] = max(x)."
+          trapz: "trapz needs x as long as y along dim, or x the size of y. Here x is {text} and y is {count}."
 
 pt:
   html_lang: pt-BR
@@ -1029,6 +1046,7 @@ pt:
     about: Sobre
     projects: Projetos
     apps: Apps
+    alisti: Alisti
     auda: Auda
     contact: Contato
   footer:
@@ -1056,7 +1074,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Você digita uma linha na linha de comando e recebe o resultado. Tem aritmética, matrizes, gráficos, variáveis e 39 funções com os nomes do MATLAB, como sin, zeros e plot. Uma aba ao lado mostra a memória do workspace, byte a byte. Cada função é testada caso a caso, contra o NumPy ou o valor exato."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. As funções e os arrays têm a mesma interface do MATLAB, então o código escrito no Alisti também roda no MATLAB. Você digita uma linha na linha de comando e recebe o resultado. Tem aritmética, matrizes, gráficos, variáveis e 55 funções, como sin, sum, max e plot. Uma aba ao lado mostra a memória do workspace, byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     contact_text: "O melhor jeito de falar comigo é por email. Para contatos profissionais, use o site da minha empresa."
@@ -1110,7 +1128,7 @@ pt:
         text: "Mostra seu IP público, usando o httpbin.org."
       alisti:
         title: "Alisti"
-        text: "Laboratório de matemática, ciência e engenharia, com linha de comando, matrizes, gráficos e variáveis na memória."
+        text: "Laboratório de matemática, ciência e engenharia. O código roda também no MATLAB, e os resultados são testados contra o NumPy."
   terminal:
     title: Terminal
     output: Saída do terminal
@@ -1906,7 +1924,7 @@ pt:
       input: "Digite uma expressão"
       note_example: "Digite uma expressão e aperte Enter. Exemplos:"
       note_help: "mostra o que o Alisti faz."
-      note_tests: "Cada função é testada caso a caso, contra o NumPy ou, quando o NumPy não tem a função, contra o valor exato."
+      note_tests: "As funções e os arrays têm a mesma interface do MATLAB, então o código escrito aqui também roda no MATLAB. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
       code: "Código e testes"
       tabs: "Workspace"
       memory: "Memória"
@@ -1946,6 +1964,13 @@ pt:
           - { name: "rand randn rng", text: "Números aleatórios, uniformes de 0 a 1 ou normais. rng(1) fixa a semente, como numpy.random.seed" }
           - { name: "reshape repmat", text: "reshape(A, m, n) põe os valores de A em m linhas e n colunas. repmat(A, m, n) repete A" }
           - { name: "linspace", text: "linspace(a, b, n) cria n valores de a até b. Sem o n, são 100" }
+          - { name: "sum prod mean", text: "Soma, produto e média. Numa matriz, de cada coluna. sum(A, 2) vai ao longo de cada linha. Também cumsum e cumprod" }
+          - { name: "max min", text: "Maior e menor valor, sem contar NaN. [m, i] = max(x) também dá a posição. max(A, [], 2) vai ao longo de cada linha" }
+          - { name: "median var std", text: "Mediana, variância e desvio padrão. var(x, 1) divide por n em vez de n - 1" }
+          - { name: "sort find", text: "sort(x) põe os valores em ordem. [y, i] = sort(x) também dá as posições. find(x) dá as posições dos valores diferentes de 0" }
+          - { name: "any all diff", text: "any(x) dá 1 se algum valor não é 0. all(x) dá 1 se nenhum valor é 0. diff(x) dá cada valor menos o anterior" }
+          - { name: "trapz", text: "Área sob y pela regra do trapézio. trapz(x, y) usa os pontos de x" }
+          - { name: "[a, b] = f(x)", text: "Guarda cada saída de f. O ~ pula uma, como em [~, i] = max(x)" }
           - { name: "plot", text: "plot(x, y) desenha y em função de x numa aba nova. Também plot(y), e até 3 pares de x e y" }
           - { name: "close", text: "Fecha o último plot. close all fecha todos" }
           - { name: "%", text: "Começa um comentário, até o fim da linha" }
@@ -2023,3 +2048,12 @@ pt:
           delete: "Para apagar de {text}, pegue linhas ou colunas inteiras, como em {text}(2, :) = []."
           reshape: "O reshape não transforma {text} em {count}. Os dois precisam do mesmo número de valores."
           plotvec: "O plot recebe vetores. Use A(:, 1) para pegar uma coluna de uma matriz."
+          arity1_3: "{text} recebe de um a três valores, separados por vírgulas."
+          dim: "{text} trabalha na dimensão 1, descendo as colunas, ou na 2, ao longo das linhas."
+          weight: "{text} recebe 0 ou 1 como segundo valor. 0 divide por n - 1 e 1 divide por n."
+          empty2: "Escreva {text}(A, [], dim) para trabalhar na dimensão dim. {text}(A, B) compara A e B valor a valor."
+          outputs1: "{text} dá um valor só aqui."
+          outputs2: "{text} dá no máximo dois valores aqui, como em [a, b] = {text}(x)."
+          outputs3: "{text} dá no máximo três valores, como em [a, b, c] = {text}(x)."
+          multi: "Só uma chamada de função preenche vários nomes, como em [m, i] = max(x)."
+          trapz: "O trapz precisa de x com o tamanho de y na dimensão dim, ou de x do tamanho de y. Aqui x é {text} e y é {count}."

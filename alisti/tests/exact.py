@@ -16,7 +16,15 @@ __license__ = "BSD-2-Clause"
 # The exact value of each Alisti function, from mpmath with 400 bits, rounded once to a double (nearest, ties to
 # even). That is the correctly rounded result IEEE 754-2019 section 9.2 recommends. Used by test_functions.py,
 # oracle.py (nthroot, which NumPy does not have) and audit.py.
+#
+# Every exact value is checked by a second library, MPFR (through gmpy2), before it is used. MPFR computes each
+# function rounded correctly to the precision asked, and its authors prove it for every function
+# (https://www.mpfr.org/algorithms.pdf). In gmpy2's IEEE 754 double context (53 bits, subnormals, overflow to inf),
+# its result is the correctly rounded double. When mpmath and MPFR give another double, true_value stops the tests.
+# nthroot(x, n) with a whole n > 0 is MPFR's rootn, also proved. For any other n, 1/n has no exact double, so x^(1/n)
+# is computed in MPFR with 400 bits and then rounded to a double, as mpmath does.
 
+import gmpy2
 import mpmath as mp
 import numpy as np
 
@@ -40,6 +48,34 @@ def _nthroot(x, n):
             return None
         return -mp.power(-x, 1 / n)
     return mp.power(x, 1 / n)
+
+
+IEEE = gmpy2.ieee(64)
+WIDE = gmpy2.context(precision=400)
+
+MPFR = {
+    "sin": gmpy2.sin, "cos": gmpy2.cos, "tan": gmpy2.tan, "asin": gmpy2.asin, "acos": gmpy2.acos,
+    "atan": gmpy2.atan, "sinh": gmpy2.sinh, "cosh": gmpy2.cosh, "tanh": gmpy2.tanh, "asinh": gmpy2.asinh,
+    "acosh": gmpy2.acosh, "atanh": gmpy2.atanh, "exp": gmpy2.exp, "expm1": gmpy2.expm1, "log": gmpy2.log,
+    "log10": gmpy2.log10, "log2": gmpy2.log2, "log1p": gmpy2.log1p, "sqrt": gmpy2.sqrt, "abs": abs,
+    "floor": gmpy2.floor, "ceil": gmpy2.ceil, "round": gmpy2.rint, "atan2": gmpy2.atan2, "hypot": gmpy2.hypot,
+}
+
+
+def mpfr_double(name, args):
+    """The same function computed by MPFR, as a double. Only for the inputs true_value accepts."""
+    if name == "nthroot":
+        x, n = (float(a) for a in args)
+        if n == int(n) and 0 < n < 2**31:
+            with gmpy2.context(IEEE):
+                return np.float64(float(gmpy2.rootn(gmpy2.mpfr(x), int(n))))
+        with gmpy2.context(WIDE):
+            r = gmpy2.mpfr(abs(x)) ** (1 / gmpy2.mpfr(n))
+            r = -r if x < 0 else r
+        with gmpy2.context(IEEE):
+            return np.float64(float(gmpy2.mpfr(r)))
+    with gmpy2.context(IEEE):
+        return np.float64(float(MPFR[name](*(gmpy2.mpfr(float(a)) for a in args))))
 
 
 MP = {
@@ -69,7 +105,12 @@ def true_value(name, args):
     if v is None:
         return None
     if isinstance(v, mp.mpc):
-        return None if v.imag != 0 else v.real
+        if v.imag != 0:
+            return None
+        v = v.real
+    other = mpfr_double(name, args)
+    if not (correct(other, v) or (v == 0 and other == 0)):
+        raise AssertionError(f"{name}{tuple(float(a) for a in args)}: mpmath gives {to_double(v)!r}, MPFR {other!r}")
     return v
 
 

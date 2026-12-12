@@ -21,6 +21,7 @@ __license__ = "BSD-2-Clause"
 
 import ast
 import re
+import warnings
 from fractions import Fraction
 
 import numpy as np
@@ -32,8 +33,8 @@ from common import tidy
 NUMBER = re.compile(r"(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?", re.ASCII)
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*", re.ASCII)
 SYMBOLS = {"+": "+", "-": "-", "−": "-", "*": "*", "×": "*", "/": "/", "÷": "/", "^": "^", "(": "(", ")": ")",
-           ",": ",", "=": "=", "[": "[", "]": "]", ";": ";", ":": ":"}
-ENDS_VALUE = {"num", "name", ")", "]", "'"}
+           ",": ",", "=": "=", "[": "[", "]": "]", ";": ";", ":": ":", "~": "~"}
+ENDS_VALUE = {"num", "name", ")", "]", "'", "~"}
 OPS = {ast.Add: "+", ast.Sub: "-", ast.Mult: "*", ast.Div: "/", ast.MatMult: ".*", ast.FloorDiv: "./"}
 FUNCTIONS = {
     "sin": np.sin, "cos": np.cos, "tan": np.tan, "asin": np.arcsin, "acos": np.arccos, "atan": np.arctan,
@@ -47,6 +48,12 @@ FUNCTIONS = {
 }
 # Values each function takes, as (fewest, most), as in MATLAB.
 ARITY = {name: (1, 1) for name in FUNCTIONS} | {"round": (1, 2), "atan2": (2, 2), "hypot": (2, 2), "nthroot": (2, 2)}
+# Data functions (data.js), as (fewest, most) values.
+DATA = {"sum": (1, 2), "prod": (1, 2), "mean": (1, 2), "median": (1, 2), "cumsum": (1, 2), "cumprod": (1, 2),
+        "var": (1, 3), "std": (1, 3), "max": (1, 3), "min": (1, 3), "sort": (1, 2), "find": (1, 2), "any": (1, 2),
+        "all": (1, 2), "diff": (1, 3), "trapz": (1, 3)}
+# MATLAB takes these over all the values of [] when no dim is given: numpy with axis=None.
+REDUCE = {"sum", "prod", "mean", "median", "var", "std", "any", "all"}
 # Functions of the engine itself.
 SPECIAL = {"linspace": (2, 3), "plot": (1, 6), "size": (1, 2), "numel": (1, 1), "length": (1, 1), "zeros": (0, 2),
            "ones": (0, 2), "eye": (0, 2), "rand": (0, 2), "randn": (0, 2), "rng": (1, 1), "reshape": (2, 3),
@@ -60,7 +67,7 @@ WORK = 50000000  # most multiply-adds in one matrix product
 NAN, INF = np.float64(np.nan), np.float64(np.inf)
 CONSTANTS = {"pi": np.float64(np.pi), "Inf": INF, "inf": INF, "NaN": NAN, "nan": NAN}
 # Functions whose value has one right answer: IEEE 754, NumPy's round, or rounded correctly in both Alisti and NumPy.
-EXACT = {"sqrt", "abs", "floor", "ceil", "round", "hypot", "nthroot", "linspace"} | (set(SPECIAL) - {"randn"})
+EXACT = {"sqrt", "abs", "floor", "ceil", "round", "hypot", "nthroot", "linspace"} | (set(SPECIAL) - {"randn"}) | set(DATA)
 # Workspace keys that are not variables: the random generator.
 RNG = "#rng"
 
@@ -71,7 +78,7 @@ def utf16(text, i):
 
 def _starts_value(text, i):
     c = text[i]
-    if re.match(r"[0-9A-Za-z_(\[]", c):
+    if re.match(r"[0-9A-Za-z_(\[~]", c):
         return True
     if c == ".":
         return bool(re.match(r"[0-9]", text[i + 1:i + 2]))
@@ -261,6 +268,39 @@ def _unparen(node):
     return tuple(_unparen(n) for n in node)
 
 
+def _outputs(p, toks):
+    """('multi', names, value, paren) for [a, ~, b] = value, None (~) for a skipped output, paren True when value is in
+    ( ). None when the line does not start with a [ whose matching ] is followed by =."""
+    if toks[0][0] != "[":
+        return None
+    depth, close = 0, None
+    for j, (kind, _, _) in enumerate(toks):
+        if kind in ("[", "("):
+            depth += 1
+        elif kind in ("]", ")"):
+            depth -= 1
+            if depth == 0:
+                close = j
+                break
+    if close is None or toks[close + 1][0] != "=":
+        return None
+    p.take("[")
+    names = []
+    while True:
+        kind, text, _ = p.take()
+        if kind not in ("name", "~"):
+            raise _Fail()
+        names.append(text if kind == "name" else None)
+        kind = p.take()[0]
+        if kind == "]":
+            break
+        if kind != ",":
+            raise _Fail()
+    p.take("=")
+    value = p.range()
+    return ("multi", tuple(names), value, value[0] == "paren")
+
+
 def tree(text):
     """The tree as tuples, or None if Alisti must reject the line.
 
@@ -276,8 +316,8 @@ def tree(text):
     try:
         if p.peek() == "end":
             return None
-        node = p.range()
-        if p.peek() == "=":
+        node = _outputs(p, toks) or p.range()
+        if node[0] != "multi" and p.peek() == "=":
             p.take()
             if node[0] not in ("name", "call"):
                 return None
@@ -390,6 +430,8 @@ def show(node):
         return f"(= {node[1]} {show(node[2])})"
     if kind == "setindex":
         return f"(= {show(node[1])} {show(node[2])})"
+    if kind == "multi":
+        return "(= [" + " ".join(n or "~" for n in node[1]) + f"] {show(node[2])})"
     return "(" + " ".join([kind, *(show(n) for n in node[1:])]) + ")"
 
 
@@ -742,6 +784,163 @@ def special(name, values, names):
     return tidy(np.tile(A, (m, n)))
 
 
+def _dim(name, d):
+    if is_mat(d) or d not in (1, 2):
+        raise EngineError("dim", name)
+    return int(d)
+
+
+def _first_dim(a):
+    """MATLAB's default dim: the first size that is not 1."""
+    r, c = shape(a)
+    return 1 if r != 1 else 2 if c != 1 else 1
+
+
+def _extreme(a, axis, nanf):
+    """[M, I] = max(A, [], dim): numpy.nanmax along axis; I the first place that holds that value (numpy.nanargmax
+    points at the NaN in [NaN, -Inf]), 1 in an all-NaN lane, and M the value at I, the first of a tie of 0 and -0.
+    An empty lane gives A as it is, twice."""
+    if a.shape[axis] == 0:
+        return [tidy(a), tidy(a)]
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        m = nanf(a, axis=axis, keepdims=True)
+    i = np.argmax(a == m, axis=axis, keepdims=True)
+    v = np.where(np.isnan(m), m, np.take_along_axis(a, i, axis=axis))
+    return [tidy(v), tidy(i + 1.0)]
+
+
+def _find(a, limit):
+    """[k, rows, cols, values]: numpy.flatnonzero down the columns, from 1. A row gives rows, 0×0 gives 0×0, anything
+    else columns."""
+    r, c = a.shape
+    k = np.flatnonzero(a.ravel(order="F"))[:limit]
+    flat = a.ravel(order="F")
+    parts = [k + 1.0, k % r + 1.0, k // r + 1.0, flat[k]] if r else [k + 1.0] * 4
+
+    def form(v):
+        if r == 0 and c == 0:
+            return np.zeros((0, 0))
+        return tidy(np.asarray(v, dtype=np.float64).reshape((1, -1) if r == 1 else (-1, 1)))
+    return [form(v) for v in parts]
+
+
+def data(name, values):
+    """Every output of a data function, with NumPy, in the same order of checks as engine.js."""
+    a = values[0]
+    A = as2d(a)
+
+    def along(v, d):
+        """(array, axis) or (array, None) for numpy's axis=None, as MATLAB takes [] with no dim."""
+        if d is not None:
+            return as2d(v), _dim(name, d) - 1
+        if name in REDUCE and is_mat(v) and v.shape == (0, 0):
+            return as2d(v), None
+        return as2d(v), _first_dim(v) - 1
+
+    def keep(x, axis):
+        return tidy(np.reshape(x, (1, 1)) if axis is None else x)
+    arg = lambda i: values[i] if len(values) > i else None  # noqa: E731
+    empty = lambda v: is_mat(v) and v.shape == (0, 0)  # noqa: E731
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        if name in ("var", "std"):
+            w = arg(1)
+            w = 0 if w is None or empty(w) else w
+            if is_mat(w) or w not in (0, 1):
+                raise EngineError("weight", name)
+            v, axis = along(a, arg(2))
+            f = np.var if name == "var" else np.std
+            return [keep(f(v, axis=axis, ddof=1 - int(w), keepdims=axis is not None), axis)]
+        if name in ("max", "min"):
+            if len(values) == 2:
+                broadcast(a, values[1])
+                return [tidy((np.fmax if name == "max" else np.fmin)(a, values[1]))]
+            if len(values) == 3 and not empty(values[1]):
+                raise EngineError("empty2", name)
+            v, axis = along(a, arg(2))
+            return _extreme(v, axis, np.nanmax if name == "max" else np.nanmin)
+        if name == "find":
+            limit = arg(1)
+            if limit is not None and (is_mat(limit) or not whole(limit, 1, 2 ** 53)):
+                raise EngineError("integer", name)
+            return _find(A, None if limit is None else int(limit))
+        if name == "diff":
+            n = arg(1)
+            n = 1 if n is None or empty(n) else n
+            if is_mat(n) or not whole(n, 1, 2 ** 53):
+                raise EngineError("integer", name)
+            v, axis = along(a, arg(2))
+            return [tidy(np.diff(v, n=int(min(n, v.shape[axis] + 1)), axis=axis))]
+        if name == "trapz":
+            xy = len(values) == 3 or (len(values) == 2 and is_mat(values[1]))
+            x, y, d = (values + [None])[:3] if xy else (None, a, arg(1))
+            v, axis = along(y, d)
+            if is_mat(x):
+                fits = (is_vector(x) and x.size == v.shape[axis]) or x.shape == v.shape
+                if not fits:
+                    raise EngineError("trapz", name)
+                x = x.reshape(-1) if is_vector(x) else x
+            t = np.trapezoid(v, x=x if is_mat(x) else None, dx=1.0 if x is None or is_mat(x) else x, axis=axis)
+            return [tidy(np.expand_dims(t, axis))]
+        v, axis = along(a, arg(1))
+        if name == "sort":
+            return [tidy(np.sort(v, axis=axis, kind="stable")), tidy(np.argsort(v, axis=axis, kind="stable") + 1.0)]
+        if name in ("cumsum", "cumprod"):
+            return [tidy((np.cumsum if name == "cumsum" else np.cumprod)(v, axis=axis))]
+        f = {"sum": np.sum, "prod": np.prod, "mean": np.mean, "median": np.median, "any": np.any, "all": np.all}[name]
+        out = f(v, axis=axis, keepdims=axis is not None)
+        return [keep(np.asarray(out, dtype=np.float64), axis)]
+
+
+def outputs_of(name, count):
+    """How many outputs a call can give, as in MATLAB."""
+    if name in ("max", "min"):
+        return 1 if count == 2 else 2
+    if name == "size":
+        return 2 if count == 1 else 1
+    return {"sort": 2, "find": 3}.get(name, 1)
+
+
+def results(node, names, n):
+    """The first n outputs of a call node."""
+    name, args = node[1], node[2:]
+    if name in names:
+        if n > 1:
+            raise EngineError("outputs", name)
+        return [index(name, names[name], args, names)]
+    if name not in FUNCTIONS and name not in SPECIAL and name not in DATA:
+        raise EngineError("notfn", name)
+    if name in STATEMENTS:
+        raise EngineError("noval", name)
+    fewest, most = SPECIAL.get(name) or DATA.get(name) or ARITY[name]
+    if not fewest <= len(args) <= most:
+        raise EngineError("arity", name)
+    values = [evaluate(a, names) for a in args]
+    if n > outputs_of(name, len(values)):
+        raise EngineError("outputs", name)
+    if name in DATA:
+        out = data(name, values)
+        return out[1:1 + n] if name == "find" and n > 1 else out[:n]
+    if name == "size" and n > 1:
+        return [np.float64(s) for s in shape(values[0])][:n]
+    return [call(name, values, names)]
+
+
+def call(name, values, names):
+    """The value of a function of functions.js or of the engine, from its values."""
+    if name in SPECIAL:
+        return special(name, values, names)
+    # numpy.round takes decimals as a C int: TypeError for 2.5, OverflowError past INT_MAX.
+    if name == "round" and len(values) == 2:
+        if is_mat(values[1]) or not whole(values[1], -INT_MAX, INT_MAX):
+            raise EngineError("integer", name)
+        return tidy(FUNCTIONS[name](values[0], values[1]))
+    if len(values) == 2:
+        broadcast(values[0], values[1])
+    return tidy(FUNCTIONS[name](*values))
+
+
 def evaluate(node, names, end=None):
     """The value of a tree, with NumPy doubles and 2-D arrays. names: the workspace, as a dict. end: the value of end
     inside an index."""
@@ -760,7 +959,7 @@ def evaluate(node, names, end=None):
             return CONSTANTS[name]
         if name in BARE:
             return special(name, [], names)
-        raise EngineError("fn" if name in FUNCTIONS or name in SPECIAL else "name", name)
+        raise EngineError("fn" if name in FUNCTIONS or name in SPECIAL or name in DATA else "name", name)
     if kind == "all":
         raise EngineError("colon")
     if kind == "matrix":
@@ -786,27 +985,7 @@ def evaluate(node, names, end=None):
         a, s, b = parts if len(parts) == 3 else (parts[0], np.float64(1), parts[1])
         return colon(a, s, b)
     if kind == "call":
-        name, args = node[1], node[2:]
-        if name in names:
-            return index(name, names[name], args, names)
-        if name not in FUNCTIONS and name not in SPECIAL:
-            raise EngineError("notfn", name)
-        if name in STATEMENTS:
-            raise EngineError("noval", name)
-        fewest, most = SPECIAL.get(name) or ARITY[name]
-        if not fewest <= len(args) <= most:
-            raise EngineError("arity", name)
-        values = [evaluate(a, names) for a in args]
-        if name in SPECIAL:
-            return special(name, values, names)
-        # numpy.round takes decimals as a C int: TypeError for 2.5, OverflowError past INT_MAX.
-        if name == "round" and len(values) == 2:
-            if is_mat(values[1]) or not whole(values[1], -INT_MAX, INT_MAX):
-                raise EngineError("integer", name)
-            return tidy(FUNCTIONS[name](values[0], values[1]))
-        if len(values) == 2:
-            broadcast(values[0], values[1])
-        return tidy(FUNCTIONS[name](*values))
+        return results(node, names, 1)[0]
     if kind == "neg":
         return tidy(np.negative(evaluate(node[1], names, end)))
     if kind == "pos":
@@ -844,10 +1023,12 @@ def plot(node, names):
 
 
 def run(node, names):
-    """Runs one line in a workspace, as engine.evaluate. Returns (name, value), ('plot', lines) or ('rng', None)."""
+    """Runs one line in a workspace, as engine.evaluate. Returns (name, value), ('plot', lines), ('rng', None) or
+    ('multi', [(name, value)]) for [a, b] = f(x), without the outputs skipped with ~."""
     if node[0] == "quiet":
         node = node[1]
-    readonly = lambda name: name in FUNCTIONS or name in CONSTANTS or name in SPECIAL or name in KEYWORDS
+    readonly = lambda name: (name in FUNCTIONS or name in CONSTANTS or name in SPECIAL or name in DATA
+                             or name in KEYWORDS)
     with np.errstate(all="ignore"):
         if node[0] == "call" and node[1] == "plot":
             return "plot", plot(node, names)
@@ -859,6 +1040,20 @@ def run(node, names):
                 raise EngineError("integer", "rng")
             generator(names).seed(int(s))
             return "rng", None
+        if node[0] == "multi":
+            _, targets, value, paren = node
+            for name in targets:
+                if name is not None and readonly(name):
+                    raise EngineError("readonly", name)
+            if value[0] != "call" or paren:
+                raise EngineError("multi")
+            outs = results(value, names, len(targets))
+            done = []
+            for name, v in zip(targets, outs):
+                if name is not None:
+                    names[name] = v
+                    done.append((name, v))
+            return "multi", done
         if node[0] in ("set", "setindex"):
             name = node[1] if node[0] == "set" else node[1][1]
             if readonly(name):

@@ -5,6 +5,8 @@
   path: "#projects"
 - key: apps
   path: "apps/"
+- key: alisti
+  path: "alisti/"
 - key: auda
   path: "#auda"
 - key: contact

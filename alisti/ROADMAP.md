@@ -17,12 +17,15 @@ plot titles and legends. Code blocks come before loops.
 - Tests: `oracle.py` has a reference parser of its own (precedence climbing). It is checked against Python's own
   parser on the lines both can read. New batteries: `matrix` and `random`.
 
-## Phase 2: reductions and statistics
+## Phase 2: reductions and statistics (done)
 
 - Functions: `sum`, `prod`, `cumsum`, `cumprod`, `mean`, `median`, `std`, `var`, `min` and `max` (with the index),
   `sort`, `find`, `any`, `all`, `diff`, and `trapz` (`numpy.trapezoid`).
 - `numpy.sum` uses pairwise summation, in blocks of 128 with 8 accumulators. Alisti needs the same algorithm to
   match bit for bit. `mean` is that sum divided by n.
+- Syntax: `[m, i] = max(x)` fills several names, and `~` skips one, as MATLAB. `sort`, `size` and `find` use it too.
+- Tests: the `data` battery. Each input matrix is written once and named by id, to keep `data.json` small.
+  `exact.py` checks each exact value against MPFR.
 
 ## Phase 3: strings and text output
 
@@ -80,6 +83,9 @@ plot titles and legends. Code blocks come before loops.
 3. Memory keeps a matrix row by row, as NumPy (C order). That is the order the byte test compares. Indexes count
    down the columns, as MATLAB.
 4. `a:b` includes `b`, as MATLAB. The values are computed as `numpy.arange` computes them.
+5. `max` and `min` leave NaN out, as MATLAB, and are checked against `numpy.nanmax` and `numpy.nanmin`. The index is
+   the first place that holds the value, as MATLAB. `any(NaN)` is 1, as `numpy.any`.
+6. `var` and `std` of a single value give NaN, as `numpy.var(x, ddof=1)`.
 
 A later option for decision 1 is a correctly rounded dot product (Dot2, with an exact fallback when the result is
 too close to a rounding boundary). Then every value of `A * B` would be the exact value rounded once.

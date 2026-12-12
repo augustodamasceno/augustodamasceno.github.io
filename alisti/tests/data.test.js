@@ -1,0 +1,93 @@
+/*
+  Alisti Data Battery
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
+/* Battery for alisti/src/data.js. Output: data.json. Checked by test_data.py.
+ * Each matrix is written once, as an 'input' case: in is [id, kind], out the matrix. The other cases name it by id,
+ * so a big matrix does not repeat in every case. */
+const D = Alisti.data;
+const M = Alisti.matrix;
+const mat = (rows, cols, data) => new M.Mat(rows, cols, Float64Array.from(data));
+// Small shapes, and long rows and columns, where the order of a sum matters: blocks of 8, of 128, and halves.
+const SHAPES = [[0, 0], [1, 0], [0, 3], [3, 0], [1, 1], [1, 2], [2, 1], [1, 5], [5, 1], [2, 2], [2, 3], [3, 2], [4, 4],
+  [7, 3], [3, 9], [8, 8], [9, 2], [16, 3], [1, 17], [17, 1], [130, 2], [2, 130], [1, 129], [129, 1], [200, 3],
+  [3, 200], [1, 300], [300, 1], [40, 40]];
+const KINDS = {
+  any: () => pick([anyDouble(), Number(decimal()), pick(SPECIAL), int(-9, 9)]),
+  decimal: () => Number(decimal()) * pick([1, -1]),
+  // Values far apart in size, so any other order of the sums gives another double.
+  mixed: () => pick([1e16, -1e16, 1, -1, 0.1, 3.3e-5, 7e10, -2.5]) * (1 + random()),
+  small: () => int(-3, 3),
+  zeros: () => pick([0, -0, 0, -0, 1, -1, NaN]),
+  nan: () => pick([NaN, 1, -2, 0.5, Infinity, -Infinity, 0, -0]),
+};
+const randomMat = ([rows, cols], kind) => mat(rows, cols, Array.from({ length: rows * cols }, KINDS[kind]));
+const kinds = Object.keys(KINDS);
+
+for (let n = 0; n < 400; n++) {
+  const shape = pick(SHAPES);
+  const kind = pick(kinds);
+  const a = M.tidy(randomMat(shape, kind));
+  const A = n;
+  record('input', [A, kind], enc(a));
+  for (const dim of [1, 2]) {
+    record('sum', [kind, A, dim], enc(D.sum(a, dim)));
+    record('prod', [kind, A, dim], enc(D.prod(a, dim)));
+    record('mean', [kind, A, dim], enc(D.mean(a, dim)));
+    record('var', [kind, A, 0, dim], enc(D.variance(a, 0, dim)));
+    record('var', [kind, A, 1, dim], enc(D.variance(a, 1, dim)));
+    record('std', [kind, A, 0, dim], enc(D.std(a, 0, dim)));
+    record('median', [kind, A, dim], enc(D.median(a, dim)));
+    record('cumsum', [kind, A, dim], enc(D.cumsum(a, dim)));
+    record('cumprod', [kind, A, dim], enc(D.cumprod(a, dim)));
+    record('sort', [kind, A, dim], D.sort(a, dim).map(enc));
+    record('max', [kind, A, dim], D.max(a, dim).map(enc));
+    record('min', [kind, A, dim], D.min(a, dim).map(enc));
+    record('any', [kind, A, dim], enc(D.any(a, dim)));
+    record('all', [kind, A, dim], enc(D.all(a, dim)));
+    const k = int(0, 3);
+    record('diff', [kind, A, k, dim], enc(D.diff(a, k, dim)));
+    record('trapz', [kind, A, dim], enc(D.trapz(a, dim)));
+    const h = pick([0.5, 0.1, 2, -1, 1e-3]);
+    record('trapz_h', [kind, A, h, dim], enc(D.trapz(a, dim, h)));
+    const len = M.shape(a)[dim - 1];
+    const x = mat(1, len, Array.from({ length: len }, (_, i) => i * 0.1 + random()));
+    record('trapz_x', [kind, A, enc(x), dim], enc(D.trapz(a, dim, M.tidy(x))));
+    const X = randomMat(M.shape(a), 'decimal');
+    if (M.numel(a) > 1 && M.shape(a).every((s) => s > 1)) record('trapz_X', [kind, A, enc(X), dim], enc(D.trapz(a, dim, X)));
+  }
+  record('find', [kind, A], D.find(a).map(enc));
+  const limit = int(1, 5);
+  record('find_n', [kind, A, limit], D.find(a, limit).map(enc));
+  record('firstDim', A, D.firstDim(a));
+}
+// Hand cases: signed zeros, NaN and infinity.
+const HAND = [[1, 2, [-0, -0]], [1, 1, [-0]], [1, 3, [0, -0, 0]], [1, 2, [NaN, NaN]], [1, 3, [NaN, 1, NaN]],
+  [1, 2, [Infinity, -Infinity]], [1, 4, [1e308, 1e308, -1e308, 1]], [2, 2, [1, NaN, NaN, 2]], [1, 3, [-0, 0, -0]],
+  [3, 1, [5, 5, 5]], [1, 4, [2, 1, 2, 1]], [1, 2, [5e-324, 5e-324]]];
+for (const [i, [r, c, data]] of HAND.entries()) {
+  const a = M.tidy(mat(r, c, data));
+  const A = `h${i}`;
+  record('input', [A, 'hand'], enc(a));
+  for (const dim of [1, 2]) {
+    for (const fn of ['sum', 'prod', 'mean', 'median', 'cumsum', 'cumprod', 'any', 'all', 'trapz']) {
+      record(fn, ['hand', A, dim], enc(D[fn](a, dim)));
+    }
+    record('var', ['hand', A, 0, dim], enc(D.variance(a, 0, dim)));
+    record('sort', ['hand', A, dim], D.sort(a, dim).map(enc));
+    record('max', ['hand', A, dim], D.max(a, dim).map(enc));
+    record('min', ['hand', A, dim], D.min(a, dim).map(enc));
+    record('diff', ['hand', A, 1, dim], enc(D.diff(a, 1, dim)));
+  }
+}
+// pairwise alone, for every length up to 600: the blocks of 8 and the halves past 128.
+for (let n = 0; n <= 600; n++) {
+  const data = Float64Array.from({ length: n }, KINDS.mixed);
+  record('pairwise', enc(data), enc(0 + D.pairwise(data, 0, n, 1)));
+}
+// fmax and fmin value by value, with every special value.
+for (const a of SPECIAL) for (const b of SPECIAL) record('fmax', [enc(a), enc(b)], [enc(D.fmax(a, b)), enc(D.fmin(a, b))]);

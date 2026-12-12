@@ -3,7 +3,7 @@
 Every case of the test batteries where Alisti and NumPy give a different double, with the exact value.
 Made by `alisti/tests/audit.py` from the `tests/*.json` files. Do not edit by hand.
 
-Alisti has MATLAB's names and call forms, and NumPy's results. So it is checked against NumPy, and this file
+Alisti's functions and arrays have the same interface as MATLAB's, and NumPy's results. So it is checked against NumPy, and this file
 lists where the two differ. One choice differs from MATLAB on purpose: `round` breaks ties to even, as
 `numpy.round` (`round(2.5)` is `2`), where MATLAB's `round` gives `3`.
 
@@ -13,6 +13,11 @@ Each function is computed with [mpmath](https://mpmath.org/) at 400 bits, from t
 That value is rounded once to the nearest double, ties to even. This is the correctly rounded result
 that IEEE 754-2019 (section 9.2) recommends for these functions. The error of each side is
 `|result - exact| / ULP`. An error of 0.5 ULP or less means the result is the correctly rounded one.
+
+A second library checks every exact value: [MPFR](https://www.mpfr.org/), through gmpy2. MPFR rounds each
+function correctly to the precision asked, and its authors prove it for every function
+([algorithms](https://www.mpfr.org/algorithms.pdf)). Asked for a double, it gives the correctly rounded double.
+When mpmath and MPFR give another double, the tests stop.
 
 `+ - * /`, `sqrt`, `abs`, `floor`, `ceil` and `round` have one right answer under IEEE 754.
 `round(x, n)` follows `numpy.round(x, n)` step by step. Alisti gives the same double as NumPy for all of them,
@@ -603,6 +608,80 @@ NumPy in 1761.
 | `[1e-16 -1.0 3.0 -1e+16 1e-16 1e+16 1e-16 1.0 1.0 -1e+16 1e-16 1e-16 1e+16 1e-16 -1.0 -1.0 -1e+16 1e-16 -1.0 1.0 1.0 -1e+16 1e+16 -1e+16 -1.0 0.1 3.0 -1.0 0.1 1e+16 1e-16 1.0 1e-16 0.1 -1e+16 1e+16 -1.0 -1e+16 -1e+16 -1e+16 0.1 1e-16 3.0 1e+16 -1.0 3.0 -1.0 -1.0 3.0 1.0 0.1 -1.0 1e+16 -1.0 3.0 1.0 1e-16 1e+16 -1e+16 1e-16 0.1 3.0 1.0 -1.0 1e-16 -1.0 3.0 -1.0 -1.0 1e+16 1.0 0.1 1e-16 -1e+16 0.1 1.0 3.0 -1e+16 -1e+16 0.1 0.1 1.0 1e+16 1.0 1.0 0.1 -1.0 0.1 1e+16 3.0 1.0 1e+16 1e+16 3.0 -1e+16 1e+16 1e-16 0.1 0.1 1e+16]` | `[3.0 3.0 1.0 1.0 1e-16 1e+16 1e+16 1e+16 0.1 1.0 3.0 0.1 -1e+16 -1e+16 0.1 -1e+16 1.0 3.0 -1.0 -1.0 1e-16 -1.0 -1e+16 3.0 3.0 -1e+16 1.0 -1e+16 1.0 1e+16 3.0 -1.0 1e+16 0.1 -1e+16 0.1 1e-16 1e-16 -1.0 -1e+16 -1.0 1e-16 -1e+16 1.0 3.0 0.1 0.1 3.0 1e+16 -1e+16 3.0 3.0 -1e+16 3.0 -1.0 3.0 1e+16 3.0 0.1 -1e+16 0.1 3.0 3.0 1e-16 3.0 1e-16 -1.0 1e-16 -1.0 3.0 1e+16 -1e+16 1e+16 -1.0 -1.0 -1.0 0.1 0.1 3.0 1.0 3.0 1e+16 -1.0 1.0 0.1 1e+16 1e+16 -1.0 1e+16 0.1 -1e+16 -1.0 -1.0 1e-16 -1e+16 1.0 -1e+16 -1.0 -1.0 -1e+16]` | `2e+32` | `2.0000000000000005e+32` | `2e+32` | Alisti |
 | `[1e-16 1e+16 -1.0 1e+16 0.1 3.0 1e+16 0.1 1.0 -1e+16 -1e+16 1e-16 1e+16 1.0 -1.0 0.1]` | `[-1e+16 -1e+16 1e+16 -1e+16 -1e+16 1.0 1e-16 -1.0 3.0 -1e+16 1e-16 -1e+16 1e-16 1e+16 1e+16 -1e+16]` | `-1e+32` | `-1.0000000000000002e+32` | `-1e+32` | Alisti |
 | `[1e+16 1.0 -1e+16]` | `[1.0 1.0 1.0]` | `1.0` | `0.0` | `1.0` | Alisti |
+
+## `max` and `min`
+
+`max` and `min` leave NaN out, as MATLAB does, so their values are checked against `numpy.nanmax` and
+`numpy.nanmin`. The index follows MATLAB: the first place in the lane that holds the value. Two things differ.
+
+- A tie of `0` and `-0`. Alisti keeps the first one, as MATLAB. NumPy may keep either: its loops compare the
+  values in an order that depends on the length of the lane and on the layout in memory (SIMD).
+- A lane whose only number is `-Inf` (or `Inf` for `min`) next to NaN. `numpy.nanargmax` puts `-Inf` where
+  NaN was, so in `[NaN, -Inf]` it points at the NaN, index 1. MATLAB and Alisti give 2.
+
+Each lane is listed once. dim 1 runs down a column, dim 2 along a row.
+
+| Function | dim | Lane | Alisti value | Alisti index | NumPy value | NumPy index |
+|----------|----:|------|--------------|-------------:|-------------|------------:|
+| `max` | 1 | `[0.0, -0.0, -2.0]` | `0.0` | 1 | `-0.0` | 1 |
+| `max` | 1 | `[-0.0, 0.0, -2.0]` | `-0.0` | 1 | `0.0` | 1 |
+| `max` | 1 | `[nan, -inf, nan]` | `-inf` | 2 | `-inf` | 1 |
+| `max` | 1 | `[-0.0, 0.0, nan]` | `-0.0` | 1 | `0.0` | 1 |
+| `max` | 1 | `[-0.0, 0.0, 0.0]` | `-0.0` | 1 | `0.0` | 1 |
+| `max` | 1 | `[-0.0, -2.0, 0.0]` | `-0.0` | 1 | `0.0` | 1 |
+| `min` | 1 | `[0.0, -0.0, 1.0]` | `0.0` | 1 | `-0.0` | 1 |
+| `min` | 1 | `[inf, -0.0, 0.0]` | `-0.0` | 2 | `0.0` | 2 |
+| `min` | 1 | `[0.0, inf, -0.0]` | `0.0` | 1 | `-0.0` | 1 |
+| `min` | 1 | `[-0.0, 0.0, nan]` | `-0.0` | 1 | `0.0` | 1 |
+| `min` | 1 | `[0.5, -0.0, 0.0]` | `-0.0` | 2 | `0.0` | 2 |
+| `min` | 1 | `[-0.0, 0.0, 0.0]` | `-0.0` | 1 | `0.0` | 1 |
+| `min` | 1 | `[0.0, 1.0, -0.0]` | `0.0` | 1 | `-0.0` | 1 |
+| `min` | 1 | `[nan, inf, inf]` | `inf` | 2 | `inf` | 1 |
+| `max` | 1 | `[-0.0, 0.0]` | `-0.0` | 1 | `0.0` | 1 |
+| `max` | 1 | `[0.0, -0.0]` | `0.0` | 1 | `-0.0` | 1 |
+| `min` | 1 | `[-0.0, 0.0]` | `-0.0` | 1 | `0.0` | 1 |
+| `min` | 1 | `[nan, inf]` | `inf` | 2 | `inf` | 1 |
+| `min` | 1 | `[0.0, -0.0]` | `0.0` | 1 | `-0.0` | 1 |
+| `max` | 1 | `[0.0, 0.0, -1.0, nan, -0.0]` | `0.0` | 1 | `-0.0` | 1 |
+| `max` | 1 | `[-2.0, -0.0, nan, 0.0, -inf, -inf, 0.0, nan]` | `-0.0` | 2 | `0.0` | 2 |
+| `max` | 1 | `[-0.0, -1.0, 0.0, nan]` | `-0.0` | 1 | `0.0` | 1 |
+| `min` | 1 | `[-0.0, 1.0, 0.0, 0.0, nan, 1.0, 0.0]` | `-0.0` | 1 | `0.0` | 1 |
+| `min` | 1 | `[1.0, 0.0, 1.0, -0.0]` | `0.0` | 2 | `-0.0` | 2 |
+| `max` | 1 | `[-0.0, -0.0, 0.0]` | `-0.0` | 1 | `0.0` | 1 |
+| `max` | 1 | `[nan, 0.0, -0.0]` | `0.0` | 2 | `-0.0` | 2 |
+| `max` | 1 | `[-2.0, 0.0, -0.0]` | `0.0` | 2 | `-0.0` | 2 |
+| `max` | 1 | `[-0.0, -inf, 0.0]` | `-0.0` | 1 | `0.0` | 1 |
+| `max` | 1 | `[0.0, 0.0, -0.0]` | `0.0` | 1 | `-0.0` | 1 |
+| `min` | 1 | `[-0.0, 0.5, 0.0]` | `-0.0` | 1 | `0.0` | 1 |
+| `min` | 1 | `[-0.0, -0.0, 0.0]` | `-0.0` | 1 | `0.0` | 1 |
+| `min` | 1 | `[nan, 0.0, -0.0]` | `0.0` | 2 | `-0.0` | 2 |
+| `min` | 1 | `[inf, 0.0, -0.0]` | `0.0` | 2 | `-0.0` | 2 |
+| `min` | 1 | `[0.0, 0.0, -0.0]` | `0.0` | 1 | `-0.0` | 1 |
+| `min` | 1 | `[0.0, -0.0, inf]` | `0.0` | 1 | `-0.0` | 1 |
+| `min` | 1 | `[0.0, -0.0, 0.5]` | `0.0` | 1 | `-0.0` | 1 |
+| `max` | 2 | `[nan, -inf]` | `-inf` | 2 | `-inf` | 1 |
+| `max` | 1 | `[0.0, -inf, -inf, -2.0, -inf, 0.0, -0.0, -2.0]` | `0.0` | 1 | `-0.0` | 1 |
+| `max` | 1 | `[-0.0, 0.0, -1.0]` | `-0.0` | 1 | `0.0` | 1 |
+| `max` | 2 | `[0.0, nan, 0.0, 0.0, 0.0, -0.0, 0.0, 0.0, -0.0]` | `0.0` | 1 | `-0.0` | 1 |
+| `min` | 2 | `[0.0, nan, 0.0, 0.0, 0.0, -0.0, 0.0, 0.0, -0.0]` | `0.0` | 1 | `-0.0` | 1 |
+| `max` | 1 | `[0.0, -0.0, -1.0, -1.0, -0.0]` | `0.0` | 1 | `-0.0` | 1 |
+| `min` | 2 | `[nan, inf, inf]` | `inf` | 2 | `inf` | 1 |
+| `min` | 1 | `[-0.0, 1.0, 0.0]` | `-0.0` | 1 | `0.0` | 1 |
+| `max` | 2 | `[0.0, 0.0, 0.0, -0.0, -1.0, -1.0, 0.0, -0.0, -0.0]` | `0.0` | 1 | `-0.0` | 1 |
+| `max` | 1 | `[0.0, nan, -0.0, 0.0, 0.0, 0.0, -2.0, -0.0]` | `0.0` | 1 | `-0.0` | 1 |
+| `min` | 2 | `[nan, inf]` | `inf` | 2 | `inf` | 1 |
+| `max` | 1 | `[nan, -inf, -inf]` | `-inf` | 2 | `-inf` | 1 |
+| `max` | 1 | `[0.0, -inf, -0.0]` | `0.0` | 1 | `-0.0` | 1 |
+| `max` | 1 | `[0.0, -0.0, -inf]` | `0.0` | 1 | `-0.0` | 1 |
+| `max` | 1 | `[-2.0, -0.0, 0.0]` | `-0.0` | 2 | `0.0` | 2 |
+| `max` | 1 | `[-inf, 0.0, -0.0]` | `0.0` | 2 | `-0.0` | 2 |
+| `max` | 1 | `[0.0, -0.0, -0.0]` | `0.0` | 1 | `-0.0` | 1 |
+| `min` | 1 | `[-0.0, inf, 0.0]` | `-0.0` | 1 | `0.0` | 1 |
+| `min` | 1 | `[1.0, 0.0, -0.0]` | `0.0` | 2 | `-0.0` | 2 |
+| `min` | 1 | `[0.0, -0.0, -0.0]` | `0.0` | 1 | `-0.0` | 1 |
+| `max` | 1 | `[0.0, -inf, -inf, 0.0, -0.0]` | `0.0` | 1 | `-0.0` | 1 |
+| `max` | 2 | `[nan, -inf, nan]` | `-inf` | 2 | `-inf` | 1 |
+| `min` | 2 | `[nan, nan, inf]` | `inf` | 3 | `inf` | 1 |
 
 ## Command line (engine)
 

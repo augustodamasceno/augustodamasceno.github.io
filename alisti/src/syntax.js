@@ -10,7 +10,8 @@
  * Tests: alisti/tests/syntax.test.js and test_syntax.py.
  *
  * Grammar of MATLAB, from the lowest to the highest precedence:
- *   line    = (target "=" range | range) [";"]       target = name | name "(" args ")"
+ *   line    = (target "=" range | outputs "=" range | range) [";"]    target = name | name "(" args ")"
+ *   outputs = "[" (name | "~") ("," (name | "~"))* "]"                [m, i] = max(x); ~ skips an output
  *   range   = expr [":" expr [":" expr]]             a:b and a:step:b
  *   expr    = term (("+" | "-") term)*
  *   term    = unary (("*" | "/" | ".*" | "./") unary)*
@@ -29,6 +30,7 @@
  * A number does not take a "." that starts .* ./ .^ .': 2.*3 is 2 .* 3, as in MATLAB.
  * A % starts a comment, up to the end of the line, as in MATLAB. A line with only a comment or spaces is blank.
  * One line may hold several statements, split by ; or , outside ( ) and [ ], as in MATLAB: a = 1; b = 2, c = 3.
+ * A line that starts with [ and has = right after the matching ] gives several outputs: [m, i] = max(x), [r c] = size(A).
  */
 (function (A) {
   'use strict';
@@ -51,13 +53,14 @@
   const NAME = /[A-Za-z_][A-Za-z0-9_]*/y;
   const SYMBOLS = {
     '+': '+', '-': '-', '−': '-', '*': '*', '×': '*', '/': '/', '÷': '/', '^': '^', '(': '(', ')': ')', ',': ',', '=': '=',
-    '[': '[', ']': ']', ';': ';', ':': ':',
+    '[': '[', ']': ']', ';': ';', ':': ':', '~': '~',
   };
-  const ENDS_VALUE = new Set(['num', 'name', ')', ']', "'"]);
+  // ~ only skips an output, as in [~, i] = max(x), but it ends and starts a value for the space inside [ ].
+  const ENDS_VALUE = new Set(['num', 'name', ')', ']', "'", '~']);
   // Does a value start at text[i]? Used for the space inside [ ].
   const startsValue = (text, i) => {
     const c = text[i];
-    if (/[0-9A-Za-z_([]/.test(c)) return true;
+    if (/[0-9A-Za-z_([~]/.test(c)) return true;
     if (c === '.') return /[0-9]/.test(text[i + 1] || '');
     if (c === '+' || c === '-' || c === '−') return i + 1 < text.length && !/\s/.test(text[i + 1]);
     return false;
@@ -92,7 +95,7 @@
     return out;
   };
 
-  // Tokens: { type, text, pos }. type is num, name, end or the symbol: + - * / ^ .* ./ .^ ( ) [ ] , = ; : and '
+  // Tokens: { type, text, pos }. type is num, name, end or the symbol: + - * / ^ .* ./ .^ ( ) [ ] , = ; : ~ and '
   // for the transpose (text ' or .').
   const tokenize = (line) => {
     const text = uncomment(line);
@@ -141,7 +144,8 @@
   // { type: 'all' } (a lone : in an index) | { type: 'matrix', rows } (rows of nodes) | { type: 'range', start, step,
   // stop } (step may be absent) | { type: 'neg' | 'pos' | "'", arg } | { type: op, left, right }, op one of
   // + - * / ^ .* ./ .^. A line with = gives { type: 'set', name, value }, or { type: 'setindex', name, args, value }
-  // for x(i) = value. Every node has pos, its column. The root has quiet: true when the line ends with ;.
+  // for x(i) = value, or { type: 'multi', targets, value } for [a, ~] = value, each target { name, pos } or null for ~.
+  // Every node has pos, its column. The root has quiet: true when the line ends with ;.
   const parse = (text) => {
     const tokens = tokenize(text);
     let k = 0;
@@ -269,9 +273,35 @@
       return { type: 'range', start, step: second, stop: expr(), pos: t.pos };
     };
 
+    // [a, b] = value: the outputs, when = follows the ] that closes the first [. Each is a name, or ~ to skip it.
+    const outputs = () => {
+      if (tokens[0].type !== '[') return null;
+      let depth = 0;
+      let j = 0;
+      for (; j < tokens.length && tokens[j].type !== 'end'; j++) {
+        const type = tokens[j].type;
+        if (type === '[' || type === '(') depth++;
+        if ((type === ']' || type === ')') && --depth === 0) break;
+      }
+      if (depth !== 0 || tokens[j + 1].type !== '=') return null;
+      k = 1;
+      const targets = [];
+      for (;;) {
+        const t = tokens[k++];
+        if (t.type === 'name') targets.push({ name: t.text, pos: t.pos });
+        else if (t.type === '~') targets.push(null);
+        else fail(t);
+        const sep = tokens[k++];
+        if (sep.type === ']') break;
+        if (sep.type !== ',') fail(sep);
+      }
+      k++; // the =
+      return { type: 'multi', targets, value: range(), pos: tokens[0].pos };
+    };
+
     if (peek().type === 'end') throw new AlistiError('end', 0);
-    let tree = range();
-    if (peek().type === '=') {
+    let tree = outputs() || range();
+    if (tree.type !== 'multi' && peek().type === '=') {
       const eq = tokens[k++];
       if (tree.paren || (tree.type !== 'name' && tree.type !== 'call')) fail(eq);
       const value = range();
@@ -289,7 +319,7 @@
 
   // The tree in one line, with the numbers as written. Example: show(parse('a = 1+2*sin(x)')) is '(= a (+ 1 (* 2 (sin x))))'.
   // [1 2] is (vec 1 2), [1 2; 3 4] is (rows (vec 1 2) (vec 3 4)), a:b is (: a b), x' is (' x), a lone : is :.
-  // x(1) = 2 is (= (x 1) 2). A line that ends with ; is (; tree).
+  // x(1) = 2 is (= (x 1) 2). [m, ~] = max(x) is (= [m ~] (max x)). A line that ends with ; is (; tree).
   const show = (node, root = true) => {
     const sub = (n) => show(n, false);
     if (root && node.quiet) return `(; ${show(node, false)})`;
@@ -303,6 +333,7 @@
     if (node.type === 'call') return `(${[node.name, ...node.args.map(sub)].join(' ')})`;
     if (node.type === 'range') return `(: ${[node.start, node.step, node.stop].filter(Boolean).map(sub).join(' ')})`;
     if (node.type === 'set') return `(= ${node.name} ${sub(node.value)})`;
+    if (node.type === 'multi') return `(= [${node.targets.map((t) => (t ? t.name : '~')).join(' ')}] ${sub(node.value)})`;
     if (node.type === 'setindex') return `(= (${[node.name, ...node.args.map(sub)].join(' ')}) ${sub(node.value)})`;
     if (node.arg) return `(${node.type} ${sub(node.arg)})`;
     return `(${node.type} ${sub(node.left)} ${sub(node.right)})`;

@@ -16,11 +16,13 @@ __license__ = "BSD-2-Clause"
 # Writes alisti/AUDIT.md: every case of the batteries where Alisti and NumPy give different doubles, with the
 # exact value and which side is right.
 #
-# The exact value comes from exact.py: mpmath with 400 bits, rounded once to a double.
-# Needs numpy and mpmath. Run after run_js.py:  python3 alisti/tests/audit.py
+# The exact value comes from exact.py: mpmath with 400 bits, rounded once to a double, and the same double from MPFR.
+# Needs numpy, mpmath and gmpy2. Run after run_js.py:  python3 alisti/tests/audit.py
 
 import copy
 import sys
+
+import warnings
 
 import numpy as np
 
@@ -284,7 +286,49 @@ FMA computes `x * y + s` with a single rounding, so a product that overflows on 
 there. Neither answer is more right than the other."""
 
 
-def write(func_rows, totals, power_rows, root_rows, root_stats, engine_rows, mm_rows, mm_stats):
+def _lane_text(lane):
+    shown = ", ".join(fmt(x) for x in lane[:10])
+    return f"[{shown}]" if len(lane) <= 10 else f"[{shown}, ...] ({len(lane)} values)"
+
+
+def audit_data():
+    """max and min in the data battery: the lanes where Alisti's value has another sign of zero than numpy.nanmax
+    (nanmin), and the lanes where its index differs from numpy.nanargmax (nanargmin) + 1."""
+    cases = load("data")
+    inputs = {c["in"][0]: c["out"] for c in cases if c["fn"] == "input"}
+    rows = []
+    for c in cases:
+        if c["fn"] not in ("max", "min"):
+            continue
+        a = decode(inputs[c["in"][1]])
+        a = np.asarray(a, dtype=np.float64).reshape(1, 1) if np.ndim(a) == 0 else a
+        axis = c["in"][2] - 1
+        if a.shape[axis] == 0:
+            continue
+        vals, idx = (np.asarray(decode(v), dtype=np.float64).reshape(-1) for v in c["out"])
+        nanf, nanargf = (np.nanmax, np.nanargmax) if c["fn"] == "max" else (np.nanmin, np.nanargmin)
+        allnan = np.all(np.isnan(a), axis=axis)
+        with np.errstate(all="ignore"), warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            npv = nanf(a, axis=axis)  # as test_data.py: the whole matrix along axis
+        npi = nanargf(np.where(allnan[None, :] if axis == 0 else allnan[:, None], 0.0, a), axis=axis) + 1
+        lanes = a.T if axis == 0 else a
+        for k, lane in enumerate(lanes):
+            if allnan[k]:
+                continue
+            if ulps(vals[k], npv[k]) or idx[k] != npi[k]:
+                rows.append((c["fn"], c["in"][2], _lane_text(lane), vals[k], int(idx[k]), npv[k], int(npi[k])))
+    # The same lane often comes back in several cases: list it once.
+    seen, once = set(), []
+    for r in rows:
+        k = (r[0], r[1], r[2], fmt(r[3]), r[4], fmt(r[5]), r[6])
+        if k not in seen:
+            seen.add(k)
+            once.append(r)
+    return once
+
+
+def write(func_rows, totals, power_rows, root_rows, root_stats, engine_rows, mm_rows, mm_stats, data_rows):
     out = []
     w = out.append
     w("# Alisti audit: where NumPy and Alisti differ")
@@ -292,7 +336,7 @@ def write(func_rows, totals, power_rows, root_rows, root_stats, engine_rows, mm_
     w("Every case of the test batteries where Alisti and NumPy give a different double, with the exact value.")
     w("Made by `alisti/tests/audit.py` from the `tests/*.json` files. Do not edit by hand.")
     w("")
-    w("Alisti has MATLAB's names and call forms, and NumPy's results. So it is checked against NumPy, and this file")
+    w("Alisti's functions and arrays have the same interface as MATLAB's, and NumPy's results. So it is checked against NumPy, and this file")
     w("lists where the two differ. One choice differs from MATLAB on purpose: `round` breaks ties to even, as")
     w("`numpy.round` (`round(2.5)` is `2`), where MATLAB's `round` gives `3`.")
     w("")
@@ -302,6 +346,11 @@ def write(func_rows, totals, power_rows, root_rows, root_stats, engine_rows, mm_
     w("That value is rounded once to the nearest double, ties to even. This is the correctly rounded result")
     w("that IEEE 754-2019 (section 9.2) recommends for these functions. The error of each side is")
     w("`|result - exact| / ULP`. An error of 0.5 ULP or less means the result is the correctly rounded one.")
+    w("")
+    w("A second library checks every exact value: [MPFR](https://www.mpfr.org/), through gmpy2. MPFR rounds each")
+    w("function correctly to the precision asked, and its authors prove it for every function")
+    w("([algorithms](https://www.mpfr.org/algorithms.pdf)). Asked for a double, it gives the correctly rounded double.")
+    w("When mpmath and MPFR give another double, the tests stop.")
     w("")
     w("`+ - * /`, `sqrt`, `abs`, `floor`, `ceil` and `round` have one right answer under IEEE 754.")
     w("`round(x, n)` follows `numpy.round(x, n)` step by step. Alisti gives the same double as NumPy for all of them,")
@@ -427,6 +476,27 @@ def write(func_rows, totals, power_rows, root_rows, root_stats, engine_rows, mm_
             w(f"| `{fmt(x)}` | `{fmt(y)}` | `{fmt(js)}` | `{fmt(npv)}` | `{fmt(right) if right is not None else ''}` | {mark} |")
         w("")
 
+    w("## `max` and `min`")
+    w("")
+    w("`max` and `min` leave NaN out, as MATLAB does, so their values are checked against `numpy.nanmax` and")
+    w("`numpy.nanmin`. The index follows MATLAB: the first place in the lane that holds the value. Two things differ.")
+    w("")
+    w("- A tie of `0` and `-0`. Alisti keeps the first one, as MATLAB. NumPy may keep either: its loops compare the")
+    w("  values in an order that depends on the length of the lane and on the layout in memory (SIMD).")
+    w("- A lane whose only number is `-Inf` (or `Inf` for `min`) next to NaN. `numpy.nanargmax` puts `-Inf` where")
+    w("  NaN was, so in `[NaN, -Inf]` it points at the NaN, index 1. MATLAB and Alisti give 2.")
+    w("")
+    w("Each lane is listed once. dim 1 runs down a column, dim 2 along a row.")
+    w("")
+    if not data_rows:
+        w("None.")
+    else:
+        w("| Function | dim | Lane | Alisti value | Alisti index | NumPy value | NumPy index |")
+        w("|----------|----:|------|--------------|-------------:|-------------|------------:|")
+        for fn, dim, lane, js, ji, npv, npi in data_rows:
+            w(f"| `{fn}` | {dim} | `{lane}` | `{fmt(js)}` | {ji} | `{fmt(npv)}` | {npi} |")
+    w("")
+
     w("## Command line (engine)")
     w("")
     w("Lines of the engine battery whose value differs from the same line computed with NumPy. Each one calls a")
@@ -457,9 +527,11 @@ def main():
     root_rows, root_stats = audit_nthroot()
     engine_rows = audit_engine()
     mm_rows, mm_stats = audit_matmul()
-    write(func_rows, totals, power_rows, root_rows, root_stats, engine_rows, mm_rows, mm_stats)
+    data_rows = audit_data()
+    write(func_rows, totals, power_rows, root_rows, root_stats, engine_rows, mm_rows, mm_stats, data_rows)
     print(f"{OUT.relative_to(TESTS.parent.parent)}: {len(func_rows)} function cases, {len(root_rows)} nthroot/cbrt "
-          f"cases, {len(power_rows)} numpy.power cases, {len(mm_rows)} matrix product values, {len(engine_rows)} command lines")
+          f"cases, {len(power_rows)} numpy.power cases, {len(mm_rows)} matrix product values, {len(data_rows)} max/min "
+          f"lanes, {len(engine_rows)} command lines")
 
 
 if __name__ == "__main__":

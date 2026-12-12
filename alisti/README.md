@@ -1,19 +1,21 @@
 # Alisti
 
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
-`pt/alisti/index.html`). It has a command line with arithmetic, matrices, 39 functions and variables. The side
+`pt/alisti/index.html`). It has a command line with arithmetic, matrices, 55 functions and variables. The side
 panel has tabs. Memory shows each variable as bytes at its address. Each `plot` opens a new tab, Plot 1, Plot 2
 and so on. Editor holds a script: Run (or Ctrl+Enter) runs every line in order and stops at the first error. It
 opens and saves `.alt` files, which are plain text, and loads the example scripts in `examples/`. The side panel can
 swap sides with the command line, and the split between them can move. The page keeps that layout and the last
 script in the browser.
 
-Names and call forms are MATLAB's: `nthroot(x, n)`, `round(x, n)`, `atan2(y, x)`, `pi`, `Inf`, `NaN`, `clc`,
-`clear a`, `close all`, `[1 2; 3 4]`, `1:0.5:3`, `A(2, :)`, `A(end)`, `A(:)`, `A(2, 3) = 5`, `A(:, 1) = []`, `A'`,
-`A * B`, `.*`, `size`, `zeros(2, 3)`, `eye(3)`, `rand`, `rng(1)`, `reshape`, `repmat`, `linspace(a, b, n)`,
-`plot(x, y)`, `;` at the end of a statement, `%` for a comment, several statements on a line
-(`a = 1; b = 2, c = 3`). Results are NumPy's, because NumPy is easy to test and compare. Values are 2-D, as in
-MATLAB: a number is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
+Functions and arrays have the same interface as MATLAB's, so code written in Alisti runs in MATLAB. Names and call
+forms are MATLAB's: `nthroot(x, n)`, `round(x, n)`, `atan2(y, x)`, `pi`, `Inf`, `NaN`, `clc`, `clear a`, `close
+all`, `[1 2; 3 4]`, `1:0.5:3`, `A(2, :)`, `A(end)`, `A(:)`, `A(2, 3) = 5`, `A(:, 1) = []`, `A'`, `A * B`, `.*`,
+`size`, `zeros(2, 3)`, `eye(3)`, `rand`, `rng(1)`, `reshape`, `repmat`, `linspace(a, b, n)`, `sum(A)`, `sum(A, 2)`,
+`max(A, [], 2)`, `var(x, 1)`, `trapz(x, y)`, `find(X, n)`, `[m, i] = max(x)`, `[~, i] = sort(x)`, `[r, c] =
+size(A)`, `plot(x, y)`, `;` at the end of a statement, `%` for a comment, several statements on a line (`a = 1; b =
+2, c = 3`). Results are NumPy's, because NumPy is easy to test and compare. Values are 2-D, as in MATLAB: a number
+is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 
 ### Differences from MATLAB
 
@@ -30,6 +32,13 @@ MATLAB: a number is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - Memory keeps a matrix row by row, as NumPy (C order). Indexes count down the columns, as MATLAB: `A(2)` of
   `[1 2; 3 4]` is `3`, and `reshape` and `A(:)` follow the same order (`order='F'` in NumPy).
 - MATLAB has no `e`, so neither does Alisti: type `exp(1)`.
+- `var` and `std` of a single value give `NaN`, as `numpy.var(x, ddof=1)`. MATLAB gives `0`.
+- `any` takes `NaN` as not 0, as `numpy.any`: `any(NaN)` is `1`. MATLAB's `any` leaves `NaN` out. `max` and `min`
+  leave it out in both.
+- The data functions (`sum`, `max`, `sort`...) take dim 1 or 2, since every value is 2-D. `sort` has no `'descend'`
+  yet: it needs strings.
+- With no dim, a reduction of `[]` (0×0) goes over its 0 values, as MATLAB: `sum([])` is `0`, `prod([])` is `1`,
+  `mean([])` is `NaN`.
 
 A new function takes its MATLAB name and the result of its NumPy twin. When NumPy has no twin (`nthroot`), the test
 uses the exact value. [`ROADMAP.md`](ROADMAP.md) has the plan for what comes next.
@@ -42,6 +51,7 @@ uses the exact value. [`ROADMAP.md`](ROADMAP.md) has the plan for what comes nex
 | `src/arithmetic.js`           | `+ - * / ^`, as NumPy `float64`                                    |
 | `src/functions.js`            | `sin`, `log`, `nthroot` and the other functions, `pi Inf NaN`      |
 | `src/matrix.js`               | Matrices: joins, broadcasting, `'`, `*` (Dot2), `:`, `linspace`    |
+| `src/data.js`                 | `sum`, `mean`, `var`, `median`, `max`, `sort`, `find`, `diff`, `trapz` |
 | `src/random.js`               | Mersenne Twister, as `numpy.random.RandomState`                    |
 | `src/syntax.js`               | Text to tokens to tree, with `[ ; ]`, `:`, `'`, `end` and `x(i) =` |
 | `src/workspace.js`            | Variables in one `ArrayBuffer`: 8 bytes a number, 8n a matrix      |
@@ -51,7 +61,7 @@ uses the exact value. [`ROADMAP.md`](ROADMAP.md) has the plan for what comes nex
 | `tests/<name>.json`           | Output of the battery, made by `run_js.py`                         |
 | `tests/test_<name>.py`        | Computes each case of `<name>.json` with NumPy and compares        |
 | `tests/oracle.py`             | Reference parser and evaluator: each line computed with NumPy      |
-| `tests/exact.py`              | Exact value of each function, from mpmath with 400 bits            |
+| `tests/exact.py`              | Exact value of each function, from mpmath and checked by MPFR      |
 | `tests/audit.py`              | Writes `AUDIT.md`                                                  |
 | `AUDIT.md`                    | Every case where Alisti and NumPy differ, against the exact value  |
 | `examples/*.alt`              | Example scripts for the Editor tab                                 |
@@ -80,11 +90,18 @@ ticks cover the data and each label reads back as its tick.
 `nthroot` has no NumPy twin. `test_functions.py` checks it against the exact value (`exact.py`): for a whole `n` it
 must be that value rounded once, for other `n` within 1 ULP. `hypot` is checked against the exact value too.
 
+`src/data.js` (`sum`, `mean`, `var`, `max`, `sort`, `find`, `trapz`...) is checked by `test_data.py` against the
+NumPy function of the same job, bit for bit. Sums add in NumPy's own order (pairwise, in blocks of 8 and 128), because
+another order can give another double. Where MATLAB has a rule NumPy lacks, the reference is built from NumPy code:
+the index of `max` and `min`, the empty `max` of an empty lane, and `find`, which counts down the columns.
+
 Why each result differs from NumPy, with the source code and the standards behind it, is written as comments
 in `src/arithmetic.js` (`pow`) and `src/functions.js` (`round`, `hypot`, `tanh`, `nthroot`).
 
 [`AUDIT.md`](AUDIT.md) lists every case where Alisti and NumPy give different doubles. For each one it shows the
-exact value, from mpmath at 400 bits, and which side gives it correctly rounded.
+exact value, from mpmath at 400 bits, and which side gives it correctly rounded. Every exact value is checked by a
+second library, MPFR (through gmpy2), which proves that it rounds each function correctly. When the two give
+another double, the tests stop.
 
 ```sh
 python3 alisti/tests/run_js.py                  # runs the batteries in headless Chromium, writes tests/*.json
@@ -92,7 +109,7 @@ python3 -m unittest discover -s alisti/tests    # compares each case with NumPy
 python3 alisti/tests/audit.py                   # writes AUDIT.md
 ```
 
-Needs `chromium`, Python 3, NumPy and mpmath (`pip install numpy mpmath`). After any change in `src/` or in a
+Needs `chromium`, Python 3, NumPy, mpmath and gmpy2 (`pip install numpy mpmath gmpy2`). After any change in `src/` or in a
 battery, run all three and commit the new JSON files and `AUDIT.md`.
 
 A new example `examples/foo.alt` needs its name in `examples` in `_data/i18n.yml`, in English and Portuguese.

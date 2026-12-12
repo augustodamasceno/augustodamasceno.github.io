@@ -6,7 +6,7 @@
 
   SPDX-License-Identifier: BSD-2-Clause
 */
-/* Evaluates one line. Needs literal.js, arithmetic.js, functions.js, matrix.js, random.js and syntax.js.
+/* Evaluates one line. Needs literal.js, arithmetic.js, functions.js, matrix.js, data.js, random.js and syntax.js.
  * Tests: alisti/tests/engine.test.js and test_engine.py.
  *
  * A value is a number or a matrix (matrix.js). Math functions and + - .* ./ .^ work value by value, as NumPy ufuncs,
@@ -14,7 +14,9 @@
  * matrix operations Alisti does not have yet, so they give an error that points to ./ and .^.
  * x(k) and x(i, j) are counted from 1, as in MATLAB. One index counts down the columns. end inside an index is the
  * last place, : is every place. x(k) = v and x(i, j) = v change those places and grow x when needed, with zeros.
- * x(k) = [] deletes. */
+ * x(k) = [] deletes.
+ * The data functions of data.js take MATLAB's call forms: sum(A) works along the first size that is not 1, sum(A, dim)
+ * along dim. [m, i] = max(x) fills several names with the outputs of one call, as in MATLAB; ~ skips one. */
 (function (A) {
   'use strict';
   const ARITH = { '+': 'add', '-': 'sub', '*': 'mul', '/': 'div', '^': 'pow', '.*': 'mul', './': 'div', '.^': 'pow' };
@@ -22,6 +24,20 @@
   const SPECIAL = {
     linspace: [2, 3], plot: [1, 6], size: [1, 2], numel: [1, 1], length: [1, 1], zeros: [0, 2], ones: [0, 2],
     eye: [0, 2], rand: [0, 2], randn: [0, 2], rng: [1, 1], reshape: [2, 3], repmat: [2, 3],
+  };
+  // The data functions of data.js: [fewest, most] values.
+  const DATA = {
+    sum: [1, 2], prod: [1, 2], mean: [1, 2], median: [1, 2], cumsum: [1, 2], cumprod: [1, 2], var: [1, 3], std: [1, 3],
+    max: [1, 3], min: [1, 3], sort: [1, 2], find: [1, 2], any: [1, 2], all: [1, 2], diff: [1, 3], trapz: [1, 3],
+  };
+  // Reductions that MATLAB takes over all values of [] when no dim is given: sum([]) is 0, mean([]) is NaN.
+  const REDUCE = new Set(['sum', 'prod', 'mean', 'median', 'var', 'std', 'any', 'all']);
+  // How many outputs a call can give, as in MATLAB: [m, i] = max(x), [B, I] = sort(x), [r, c] = size(A),
+  // [r, c, v] = find(X). max(A, B) and size(A, dim) give one.
+  const outputsOf = (name, count) => {
+    if (name === 'max' || name === 'min') return count === 2 ? 1 : 2;
+    if (name === 'size') return count === 1 ? 2 : 1;
+    return { sort: 2, find: 3 }[name] || 1;
   };
   // Called with no parentheses as well, as in MATLAB: rand is rand().
   const BARE = new Set(['zeros', 'ones', 'eye', 'rand', 'randn']);
@@ -220,18 +236,105 @@
     return mm.repmat(args[0], m, n);
   };
 
-  const call = (node, ws) => {
+  const isEmpty = (v) => M().isMat(v) && v.rows === 0 && v.cols === 0;
+  // dim: 1 down the columns, 2 along the rows.
+  const dimOf = (node, d) => {
+    if (M().isMat(d) || (d !== 1 && d !== 2)) throw fail('dim', node, node.name);
+    return d;
+  };
+
+  // Every output of a data function, in MATLAB's call forms. Each check runs in this order in oracle.py too.
+  const data = (node, args) => {
+    const mm = M();
+    const D = A.data;
+    const name = node.name;
+    const a = args[0];
+    // The value and the dim to work along. With no dim, MATLAB's default; [] in a reduction is 0×1, so sum([]) is 0.
+    const along = (v, d) => {
+      if (d !== undefined) return [v, dimOf(node, d)];
+      if (REDUCE.has(name) && isEmpty(v)) return [new mm.Mat(0, 1), 1];
+      return [v, D.firstDim(v)];
+    };
+    if (name === 'var' || name === 'std') {
+      const w = args.length < 2 || isEmpty(args[1]) ? 0 : args[1];
+      if (w !== 0 && w !== 1) throw fail('weight', node, name);
+      const [v, dim] = along(a, args[2]);
+      return [name === 'var' ? D.variance(v, w, dim) : D.std(v, w, dim)];
+    }
+    if (name === 'max' || name === 'min') {
+      if (args.length === 2) {
+        const out = mm.map2(name === 'max' ? D.fmax : D.fmin, a, args[1]);
+        if (out === null) throw fail('size', node, dims(a), dims(args[1]));
+        if (out === 'big') throw fail('big', node, '', mm.MAX);
+        return [out];
+      }
+      if (args.length === 3 && !isEmpty(args[1])) throw fail('empty2', node, name);
+      return D[name](...along(a, args[2]));
+    }
+    if (name === 'find') {
+      const limit = args.length > 1 ? args[1] : Infinity;
+      if (args.length > 1 && (mm.isMat(limit) || !whole(limit, 1, 2 ** 53))) throw fail('integer', node, name);
+      const [k, r, c, v] = D.find(a, limit);
+      return [k, r, c, v];
+    }
+    if (name === 'diff') {
+      const n = args.length < 2 || isEmpty(args[1]) ? 1 : args[1];
+      if (mm.isMat(n) || !whole(n, 1, 2 ** 53)) throw fail('integer', node, name);
+      const [v, dim] = along(a, args[2]);
+      return [D.diff(v, n, dim)];
+    }
+    if (name === 'trapz') {
+      // trapz(Y), trapz(Y, dim) when the second value is a number, trapz(X, Y), trapz(X, Y, dim), as in MATLAB.
+      const xy = args.length === 3 || (args.length === 2 && mm.isMat(args[1]));
+      const [x, y, d] = xy ? args : [undefined, a, args[1]];
+      const [v, dim] = along(y, d);
+      if (mm.isMat(x)) {
+        const len = mm.shape(v)[dim - 1];
+        const fits = (mm.isVector(x) && mm.numel(x) === len) || mm.shape(x).join() === mm.shape(v).join();
+        if (!fits) throw fail('trapz', node, dims(x), dims(v));
+      }
+      return [D.trapz(v, dim, x)];
+    }
+    const [v, dim] = along(a, args[1]);
+    if (name === 'sort') return D.sort(v, dim);
+    return [D[name](v, dim)];
+  };
+
+  // The first n outputs of a call. A variable can be indexed, but gives one output.
+  const results = (node, ws, n) => {
     const mm = M();
     const { functions: F } = A.functions;
-    if (ws.has(node.name)) return index(node, ws);
-    const known = own(F, node.name) || own(SPECIAL, node.name);
-    if (!known) throw fail('notfn', node, node.name);
-    const [fewest, most] = own(SPECIAL, node.name) ? SPECIAL[node.name] : A.functions.arity(node.name);
-    if (STATEMENTS.has(node.name)) throw fail('noval', node, node.name);
+    const name = node.name;
+    if (ws.has(name)) {
+      if (n > 1) throw fail('outputs', node, name, 1);
+      return [index(node, ws)];
+    }
+    const known = own(F, name) || own(SPECIAL, name) || own(DATA, name);
+    if (!known) throw fail('notfn', node, name);
+    const [fewest, most] = own(SPECIAL, name) ? SPECIAL[name] : own(DATA, name) ? DATA[name] : A.functions.arity(name);
+    if (STATEMENTS.has(name)) throw fail('noval', node, name);
     if (node.args.length < fewest || node.args.length > most) {
-      throw fail('arity', node, node.name, fewest === most ? `${fewest}` : `${fewest}_${most}`);
+      throw fail('arity', node, name, fewest === most ? `${fewest}` : `${fewest}_${most}`);
     }
     const args = node.args.map((arg) => run(arg, ws));
+    const most2 = outputsOf(name, args.length);
+    if (n > most2) throw fail('outputs', node, name, most2);
+    if (own(DATA, name)) {
+      const out = data(node, args);
+      // find gives k alone, or rows, columns and values.
+      return name === 'find' && n > 1 ? out.slice(1, 1 + n) : out.slice(0, n);
+    }
+    if (name === 'size' && n > 1) return mm.shape(args[0]).slice(0, n);
+    return [apply(node, ws, args)];
+  };
+
+  // The value of a call: its first output.
+  const call = (node, ws) => results(node, ws, 1)[0];
+
+  // A function of functions.js or of the engine, on its values.
+  const apply = (node, ws, args) => {
+    const mm = M();
+    const { functions: F } = A.functions;
     if (own(SPECIAL, node.name)) return special(node, ws, args);
     const f = F[node.name];
     if (node.name === 'round' && args.length === 2) {
@@ -259,7 +362,7 @@
         if (ws.has(node.name)) return ws.get(node.name);
         if (own(C, node.name)) return C[node.name];
         if (BARE.has(node.name)) return special(node, ws, []);
-        throw fail(own(F, node.name) || own(SPECIAL, node.name) ? 'fn' : 'name', node, node.name);
+        throw fail(own(F, node.name) || own(SPECIAL, node.name) || own(DATA, node.name) ? 'fn' : 'name', node, node.name);
       case 'all': throw fail('colon', node, ':');
       case 'matrix': {
         const v = mm.concat(node.rows.map((items) => items.map((item) => run(item, ws, end))));
@@ -332,17 +435,30 @@
   };
 
   // Runs one line in a workspace (workspace.js). An expression goes to ans; name = expr goes to name.
-  // Returns { name, value, quiet }, { plot: lines, quiet } for plot(...), or { none: true, quiet } for rng(...).
+  // Returns { name, value, quiet }, { plot: lines, quiet } for plot(...), { none: true, quiet } for rng(...), or
+  // { outputs: [{ name, value }], quiet } for [a, b] = f(...), without the outputs skipped with ~.
   // quiet: the line ends with ;. Throws AlistiError, and then the workspace does not change.
   const evaluate = (text, ws) => {
     const tree = A.syntax.parse(text);
     const quiet = Boolean(tree.quiet);
     const { functions: F, constants: C } = A.functions;
-    const readonly = (name) => own(F, name) || own(C, name) || own(SPECIAL, name) || KEYWORDS.has(name);
+    const readonly = (name) => own(F, name) || own(C, name) || own(SPECIAL, name) || own(DATA, name) || KEYWORDS.has(name);
     if (tree.type === 'call' && tree.name === 'plot') return { plot: plot(tree, ws), quiet };
     if (tree.type === 'call' && tree.name === 'rng') {
       rng(tree, ws);
       return { none: true, quiet };
+    }
+    if (tree.type === 'multi') {
+      for (const t of tree.targets) if (t && readonly(t.name)) throw fail('readonly', t, t.name);
+      if (tree.value.type !== 'call' || tree.value.paren) throw fail('multi', tree.value);
+      const values = results(tree.value, ws, tree.targets.length);
+      const outputs = [];
+      tree.targets.forEach((t, i) => {
+        if (!t) return;
+        ws.set(t.name, values[i]);
+        outputs.push({ name: t.name, value: values[i] });
+      });
+      return { outputs, quiet };
     }
     if (tree.type === 'set' || tree.type === 'setindex') {
       if (readonly(tree.name)) throw fail('readonly', tree, tree.name);
@@ -356,5 +472,5 @@
     return { name: 'ans', value, quiet };
   };
 
-  A.engine = { evaluate, SPECIAL, BARE };
+  A.engine = { evaluate, SPECIAL, DATA, BARE };
 })(globalThis.Alisti = globalThis.Alisti || {});

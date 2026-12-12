@@ -20,7 +20,7 @@ __license__ = "BSD-2-Clause"
 # follows numpy.round step by step. The others (sin, log...) are transcendental: no standard fixes their last bit,
 # and the browser and NumPy use different libraries. They may differ by at most ULPS, the last bit of the double.
 #
-# nthroot has no NumPy twin. Its reference is the exact value from mpmath, rounded once (exact.py). For a whole n it
+# nthroot has no NumPy twin. Its reference is the exact value from mpmath, rounded once and checked by MPFR (exact.py). For a whole n it
 # must be that double. For other n it may be off by NTHROOT_ULPS (the error of pow, see functions.js). hypot must
 # also match the exact value. Why each function differs, with the sources: the comments in alisti/src/functions.js and AUDIT.md.
 

@@ -65,6 +65,14 @@ def check(text, js, want, node):
     limit = 0 if oracle.functions_in(node) <= oracle.EXACT else INEXACT_ULPS
     if name == "rng":
         return None if js == {"none": True} else f"js {js!r}, rng gives no value"
+    if name == "multi":
+        got = js.get("outputs") if isinstance(js, dict) else None
+        if got is None or [n for n, _ in got] != [n for n, _ in x]:
+            return f"js {js!r}, numpy {x!r}"
+        for (_, v), (_, want) in zip(got, x):
+            if vulps(value(v), want) > limit:
+                return f"js {js!r}, numpy {x!r}"
+        return None
     if name == "plot":
         lines = js.get("plot") if isinstance(js, dict) else None
         if lines is None or len(lines) != len(x):

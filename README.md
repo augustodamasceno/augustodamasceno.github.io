@@ -20,7 +20,8 @@ It is also in [Portuguese](assets/js/auda/README.pt.md).
 ## Alisti
 
 Alisti is a math, science and engineering lab that runs in the browser. Its code and tests are in
-[`alisti/`](alisti/README.md). Every function is tested against NumPy.
+[`alisti/`](alisti/README.md). Its functions and arrays have the same interface as MATLAB's, so code written in
+Alisti runs in MATLAB. Every function is tested against NumPy.
 
 ## Licenses
 

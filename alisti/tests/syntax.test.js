@@ -39,6 +39,12 @@ const HAND = [
   'x(:) = 0', 'x(2:end) = []', 'x(end+1) = 7;', 'x() = 1', 'x(1) = ', 'x(:) = :', '2(1) = 3', '(x)(1) = 2',
   'A = zeros(2, 3)', 'A(2, :) = [5 6 7]', 'rand', 'rng(1)', 'size(A, 1)', 'end', 'x(1:end/2)', '2^3^2', '2^-1^2',
   '-2^-2^2', 'a*b\'*c', 'x.^2.^3',
+  // Several outputs, as in MATLAB: [m, i] = max(x), and ~ to skip one.
+  '[m, i] = max(x)', '[m i] = max(x)', '[~, i] = max(x)', '[m, ~] = max(x);', '[~ ~] = f(x)', '[r,c]=size(A)',
+  '[a] = f(x)', '[] = f(x)', '[a, ] = f(x)', '[a,, b] = f(x)', '[1, b] = f(x)', '[a(1), b] = f(x)', '[a, b] = ',
+  '[a, b] = [1 2]', '[a, b]', '[a, b] == 1', '[a, b] + 1 = 2', '[a b', '~', 'x = ~1', '[1 ~2]', '[a, b] = c = 2',
+  '[a; b] = f(x)', '[[a] b] = f(x)', '~ = 2', '[a ~b] = f(x)', '[a ~ b] = f(x)', '[ a , b ] = f(x)', '[a, b] = 1:3',
+  '[a, b] = (f(x))', '[a, b]\' = f(x)', '[a, b](1) = 2', 'x([1 2]) = [3 4]', '[x(1) x(2)] = 5',
 ];
 for (const text of HAND) { record('tokenize', text, tokens(text)); record('parse', text, tree(text)); }
 // The line without its comment, and whether anything is left to run.
@@ -53,7 +59,8 @@ for (const text of [...STATEMENTS, ...HAND]) record('statements', text, Alisti.s
 
 // Random token soup: mostly wrong lines, to check every error.
 const SOUP = ['1', '25', '0.5', '.5', '3.', '1e3', '2E-2', 'ans', 'x', 'sin', 'atan2', '+', '-', '*', '/', '^', '**', '(', ')', ',', '=', ' ',
-  '[', ']', ';', '.*', './', '.^', ' ', '[', ']', '%', ':', "'", ".'", 'end', '(:)', '(1)', 'x(', '; '];
+  '[', ']', ';', '.*', './', '.^', ' ', '[', ']', '%', ':', "'", ".'", 'end', '(:)', '(1)', 'x(', '; ', '~', '[a, b] =',
+  '[~ x]='];
 for (let n = 0; n < 1500; n++) {
   const text = Array.from({ length: int(1, 12) }, () => pick(SOUP)).join(pick(['', '', ' ']));
   record('tokenize', text, tokens(text));
@@ -82,7 +89,7 @@ const expr = (depth) => {
   }
 };
 for (let n = 0; n < 1500; n++) {
-  const target = pick(['a', 'b', 'x1', 'ans', 'x(1)', 'x(:, 2)', 'x(end+1)']);
+  const target = pick(['a', 'b', 'x1', 'ans', 'x(1)', 'x(:, 2)', 'x(end+1)', '[a, b]', '[~ x1]', '[a,~,b]']);
   const text = (random() < 0.25 ? `${target}${pick([' = ', '='])}` : '') + expr(int(1, 6)) + (random() < 0.1 ? ';' : '');
   record('tokenize', text, tokens(text));
   record('parse', text, tree(text));
