@@ -148,6 +148,63 @@ for (let i = 0; i < 300; i++) {
   record('epsOf', enc(t), enc(N.epsOf(t)));
 }
 
+// Complex values in polyval, interp1, conv, filter, polyfit and norm. cvec: a row or column whose imaginary parts are
+// 0 a fifth of the time, so mixed cases come too.
+const cplxOf = (r, c, f) => Alisti.matrix.narrow(Alisti.matrix.cplx(r, c, Float64Array.from({ length: r * c }, f),
+  Float64Array.from({ length: r * c }, () => (random() < 0.2 ? pick([0, -0]) : f()))));
+const cvec = (n, f = num) => (random() < 0.5 ? cplxOf(1, n, f) : cplxOf(n, 1, f));
+const maybe = (cplx, real) => (random() < 0.6 ? cplx() : real());
+for (let i = 0; i < 400; i++) {
+  const n = int(1, 7);
+  const p = maybe(() => cvec(n, random() < 0.7 ? small : num), () => vec(n, small));
+  const x = random() < 0.4 ? maybe(() => cplxOf(1, 1, num), num) : maybe(() => cplxOf(int(1, 3), int(1, 4), num), () => mat(int(1, 3), int(1, 4), num));
+  run('polyval', [p, x], () => N.polyval(p, x, fail));
+}
+for (let i = 0; i < 300; i++) {
+  const n = int(2, 9);
+  const xs = Array.from({ length: n }, (_, k) => k + small() / 8);
+  if (random() < 0.3) xs.reverse();
+  const x = random() < 0.95 ? mat(1, n, (k) => xs[k]) : cplxOf(1, n, (k) => k);
+  const v = cvec(n, random() < 0.8 ? small : num);
+  const lo = Math.min(...xs);
+  const hi = Math.max(...xs);
+  const q = () => (random() < 0.2 ? pick(xs) : random() < 0.1 ? pick([NaN, Infinity, -Infinity, lo - 1, hi + 1]) : lo + (hi - lo) * random());
+  const xq = random() < 0.03 ? cplxOf(1, 2, q) : random() < 0.3 ? q() : mat(int(1, 3), int(1, 5), q);
+  run('interp1', [x, v, xq], () => N.interp1(x, v, xq, undefined, fail));
+}
+for (let i = 0; i < 400; i++) {
+  const u = random() < 0.03 ? mat(1, 0, num) : maybe(() => cvec(int(1, 12), random() < 0.8 ? small : num), () => vec(int(1, 12), small));
+  const v = cvec(int(1, 12), random() < 0.8 ? small : num);
+  const [a, b] = random() < 0.5 ? [u, v] : [v, u];
+  run('conv', [a, b], () => N.conv(a, b, fail));
+}
+for (let i = 0; i < 300; i++) {
+  const b = maybe(() => cvec(int(1, 4), small), () => vec(int(1, 4), small));
+  let a = maybe(() => cvec(int(1, 4), () => small() / 4), () => vec(int(1, 4), () => small() / 4));
+  if (random() < 0.4) a = Alisti.matrix.isMat(a) ? a : mat(1, 1, () => a);
+  if (Alisti.matrix.isMat(a) && random() < 0.6) { a.data[0] = pick([1, 1, 2, -0.5]); if (a.imag) a.imag[0] = pick([0, 0, 0.5]); }
+  if (random() < 0.03) a = cplxOf(1, 2, () => 0);
+  const x = random() < 0.25 ? cplxOf(int(2, 6), int(2, 3), small) : random() < 0.1 ? cplxOf(1, 1, small) : maybe(() => cvec(int(1, 20), small), () => vec(int(1, 20), small));
+  run('filter', [b, a, x], () => N.filter(b, a, x, fail));
+}
+for (let i = 0; i < 200; i++) {
+  const m = int(1, 9);
+  const deg = int(0, 3);
+  const xs = Array.from({ length: m }, (_, k) => k + small() / 8);
+  const x = random() < 0.5 ? mat(1, m, (k) => xs[k]) : cplxOf(1, m, (k) => xs[k] / 2);
+  const y = random() < 0.8 ? cvec(m, () => Number((random() * 4 - 2).toPrecision(6))) : vec(m, () => Number((random() * 4 - 2).toPrecision(6)));
+  run('polyfit', [x, y, deg], () => N.polyfit(x, y, deg, fail));
+}
+for (let i = 0; i < 400; i++) {
+  const scale = pick([1, 1, 1e-200, 1e200, 1e-310, 1e300]);
+  const v = random() < 0.7 ? cvec(int(1, 20), () => num() * scale) : cplxOf(int(2, 4), int(2, 4), num);
+  const p = pick([undefined, 1, 2, Infinity, -Infinity, 'fro', 'inf', 3, 0.5, 0, -1]);
+  const args = p === undefined ? [v] : [v, typeof p === 'string' ? Alisti.matrix.text(p) : p];
+  run('norm', args, () => N.norm(v, typeof p === 'string' ? Alisti.matrix.text(p) : p, fail));
+}
+const NZ = cplxOf(1, 2, small);
+run('norm', [NZ, NZ], () => N.norm(NZ, NZ, fail));
+
 // fzero and ode45 through the engine: [x, fx] = fzero(f, x0) and [t, y] = ode45(f, tspan, y0).
 const LINES = [
   '[x, fx] = fzero(@(x) x.^2 - 2, 1)', '[x, fx] = fzero(@(x) x.^2 - 2, [0 2])', '[x, fx] = fzero(@(x) x.^3 - x - 1, 1.5)',

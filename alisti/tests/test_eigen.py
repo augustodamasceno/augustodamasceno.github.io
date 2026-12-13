@@ -56,7 +56,18 @@ def tidy(x):
 
 
 def matrix(c):
-    return np.atleast_2d(np.asarray(value(c["in"]["args"][0]), dtype=np.float64))
+    v = value(c["in"]["args"][0])
+    return np.atleast_2d(np.asarray(v, dtype=np.complex128 if np.iscomplexobj(v) else np.float64))
+
+
+def mp(x):
+    """A NumPy matrix as an mpmath matrix, complex values kept."""
+    return mpmath.matrix([[mpmath.mpc(complex(z)) if np.iscomplexobj(x) else mpmath.mpf(float(z)) for z in r] for r in x])
+
+
+def adjoint(m):
+    """The conjugate transpose of an mpmath matrix."""
+    return m.transpose_conj()
 
 
 def outputs(c):
@@ -65,13 +76,18 @@ def outputs(c):
 
 def fro(a):
     """The Frobenius norm, without overflow."""
-    return math.hypot(*(float(x) for x in a.reshape(-1))) if a.size else 0.0
+    parts = [t for z in a.reshape(-1) for t in ((z.real, z.imag) if np.iscomplexobj(a) else (z,))]
+    return math.hypot(*(float(x) for x in parts)) if a.size else 0.0
+
+
+def hermitian(a):
+    return np.array_equal(a, a.conj().T)
 
 
 def backward(a, lam):
     """The smallest singular value of A - lambda I, by mpmath: how far A is from a matrix with lambda exact."""
     n = a.shape[0]
-    m = mpmath.matrix([[mpmath.mpc(a[i, j]) - (lam if i == j else 0) for j in range(n)] for i in range(n)])
+    m = mpmath.matrix([[mpmath.mpc(complex(a[i, j])) - (lam if i == j else 0) for j in range(n)] for i in range(n)])
     return float(min(mpmath.svd_c(m, compute_uv=False)))
 
 
@@ -121,17 +137,21 @@ class Eigen(unittest.TestCase):
         report(self, "bits", bad, len(CASES))
 
     def test_symmetric(self):
-        """eig of a symmetric A: within 4 n eps ||A||_F of the exact eigenvalues, in ascending order."""
+        """eig of a symmetric (or Hermitian) A: within 4 n eps ||A||_F of the exact eigenvalues, in ascending
+        order."""
         bad, count = [], 0
         for c in CASES:
             if c["fn"] != "eig" or c["in"]["n"] != 1 or not GOOD(c):
                 continue
             a = matrix(c)
-            if not a.size or not np.array_equal(a, a.T):
+            if not a.size or not hermitian(a):
                 continue
             count += 1
             got = outputs(c)[0].reshape(-1)
-            exact = sorted(float(x) for x in mpmath.eigsy(mpmath.matrix(a.tolist()), eigvals_only=True))
+            if np.iscomplexobj(a):
+                exact = sorted(float(mpmath.re(x)) for x in mpmath.eighe(mp(a), eigvals_only=True))
+            else:
+                exact = sorted(float(x) for x in mpmath.eigsy(mpmath.matrix(a.tolist()), eigvals_only=True))
             err = max(abs(g - e) for g, e in zip(got, exact))
             if err > 4 * a.shape[0] * EPS * fro(a) or list(got) != sorted(got):
                 bad.append(f"eig({a.tolist()}) = {got}, exact {exact}")
@@ -145,17 +165,18 @@ class Eigen(unittest.TestCase):
                 continue
             if c["fn"] == "eig":
                 a = matrix(c)
-                if not a.size or np.array_equal(a, a.T):
+                if not a.size or hermitian(a):
                     continue
             else:
-                p = [float(x) for x in np.asarray(value(c["in"]["args"][0])).reshape(-1)]
+                p = [complex(x) for x in np.asarray(value(c["in"]["args"][0])).reshape(-1)]
                 nz = [i for i, x in enumerate(p) if x != 0]
                 if len(nz) < 2 or nz[-1] - nz[0] < 2:
                     continue
                 p = p[nz[0]:nz[-1] + 1]
                 k = len(p) - 1
-                a = np.zeros((k, k))
-                a[0, :] = [-x / p[0] for x in p[1:]]
+                a = np.zeros((k, k), dtype=np.complex128)
+                with np.errstate(all="ignore"):
+                    a[0, :] = [-x / p[0] for x in p[1:]]
                 for i in range(1, k):
                     a[i, i - 1] = 1.0
                 if not np.all(np.isfinite(a)):
@@ -184,16 +205,21 @@ class Eigen(unittest.TestCase):
             count += 1
             v, d = outputs(c)
             n = a.shape[0]
-            mp = lambda x: mpmath.matrix(x.tolist())  # noqa: E731
-            if not np.array_equal(a, a.T):
+            if not hermitian(a):
                 # Any other A: each column a unit vector with its largest value real and positive. QR runs on the
                 # balanced B = D^-1 A D (D from balance, powers of 2), and is backward stable there: y = D^-1 v has
                 # |B y - lambda y| within 16 n eps ||B||_F |y|. When D spans many powers of 2, |A v - lambda v| can
                 # be far larger than eps ||A||, as with LAPACK's dgeev: self.plain counts the columns within it.
                 v, d = v.astype(np.complex128), d.astype(np.complex128)
-                h = [[float(x) for x in r] for r in a]
-                scale = ref.balance(h)
-                B = mp(np.array(h))
+                if np.iscomplexobj(a):
+                    hr, hi = [[float(z.real) for z in r] for r in a], [[float(z.imag) for z in r] for r in a]
+                    scale = ref.cbalance(hr, hi)
+                    h = np.array(hr) + 1j * np.array(hi)
+                else:
+                    hl = [[float(x) for x in r] for r in a]
+                    scale = ref.balance(hl)
+                    h = np.array(hl)
+                B = mp(h)
                 why = []
                 for j in range(n):
                     col = mpmath.matrix([mpmath.mpc(complex(z)) for z in v[:, j]])
@@ -204,7 +230,7 @@ class Eigen(unittest.TestCase):
                     big = int(np.argmax(np.abs(v[:, j])))
                     self.columns += 1
                     self.plain += int(mpmath.norm(mp(a) * col - lam * col) <= 16 * n * EPS * fro(a))
-                    if res > 16 * n * EPS * fro(np.array(h)) * mpmath.norm(y) or abs(size - 1) > 4 * n * EPS:
+                    if res > 16 * n * EPS * fro(h) * mpmath.norm(y) or abs(size - 1) > 4 * n * EPS:
                         why.append(f"column {j}: balanced residual {float(res):.3g}, norm {float(size)!r}")
                     if v[big, j].imag != 0 or v[big, j].real <= 0:
                         why.append(f"column {j}: largest value {v[big, j]}")
@@ -214,8 +240,8 @@ class Eigen(unittest.TestCase):
                     bad.append(f"[V, D] = eig({a.tolist()}): {'; '.join(why)}")
                 continue
             res = mpmath.mnorm(mp(a) * mp(v) - mp(v) * mp(d), "f")
-            orth = mpmath.mnorm(mp(v).T * mp(v) - mpmath.eye(n), "f")
-            if res > 4 * n * EPS * fro(a) or orth > 4 * n * EPS or list(np.diag(d)) != sorted(np.diag(d)):
+            orth = mpmath.mnorm(adjoint(mp(v)) * mp(v) - mpmath.eye(n), "f")
+            if res > 4 * n * EPS * fro(a) or orth > 4 * n * EPS or np.iscomplexobj(d) or list(np.diag(d)) != sorted(np.diag(d)):
                 bad.append(f"[V, D] = eig({a.tolist()}): residual {float(res):.3g}, orthogonality {float(orth):.3g}")
         report(self, "eig vectors", bad, count, f", {self.plain} of {self.columns} columns of a matrix that is not "
                "symmetric within 16 n eps ||A||_F without balancing")
@@ -230,7 +256,8 @@ class Eigen(unittest.TestCase):
             if not a.size or not np.all(np.isfinite(a)):
                 continue
             count += 1
-            exact = sorted((float(x) for x in mpmath.svd_r(mpmath.matrix(a.tolist()), compute_uv=False)), reverse=True)
+            f = mpmath.svd_c if np.iscomplexobj(a) else mpmath.svd_r
+            exact = sorted((float(mpmath.re(x)) for x in f(mp(a), compute_uv=False)), reverse=True)
             got = outputs(c)[0].reshape(-1)
             if c["fn"] == "norm":
                 exact = exact[:1]
@@ -240,14 +267,14 @@ class Eigen(unittest.TestCase):
         report(self, "svd and norm", bad, count)
 
     def test_svd_vectors(self):
-        """[U, S, V] = svd(A): U' U = I and V' V = I within 8 k eps, A = U S V' within 8 k eps ||A||_F (k the larger
-        size), S's diagonal the bits of svd(A), and MATLAB's shapes: m × m, m × n, n × n; with econ, k = min(m, n)
+        """[U, S, V] = svd(A): U' U = I and V' V = I within 8 k eps, A = U S V' within 8 k (eps ||A||_F + 2^-1074) (k the
+        larger size), S's diagonal the bits of svd(A), and MATLAB's shapes: m × m, m × n, n × n; with econ, k = min(m, n)
         columns. Each column of V (of U when A is wide) has its largest value positive."""
         bad, count = [], 0
         for c in CASES:
             if c["fn"] != "svd" or c["in"]["n"] != 3 or not GOOD(c):
                 continue
-            a = np.atleast_2d(np.asarray(value(c["in"]["args"][0]), dtype=np.float64))
+            a = matrix(c)
             if not np.size(value(c["in"]["args"][0])):
                 continue
             m, n = a.shape
@@ -260,14 +287,15 @@ class Eigen(unittest.TestCase):
             if (u.shape, s_.shape, v.shape) != shapes:
                 why.append(f"shapes {u.shape} {s_.shape} {v.shape}, MATLAB {shapes}")
             else:
-                mp = lambda x: mpmath.matrix(x.tolist())  # noqa: E731
                 big = max(m, n)
-                eu = mpmath.mnorm(mp(u).T * mp(u) - mpmath.eye(u.shape[1]), "f")
-                ev = mpmath.mnorm(mp(v).T * mp(v) - mpmath.eye(v.shape[1]), "f")
-                ea = mpmath.mnorm(mp(u) * mp(s_) * mp(v).T - mp(a), "f")
-                if eu > 8 * big * EPS or ev > 8 * big * EPS or ea > 8 * big * EPS * fro(a):
+                eu = mpmath.mnorm(adjoint(mp(u)) * mp(u) - mpmath.eye(u.shape[1]), "f")
+                ev = mpmath.mnorm(adjoint(mp(v)) * mp(v) - mpmath.eye(v.shape[1]), "f")
+                ea = mpmath.mnorm(mp(u) * mp(s_) * adjoint(mp(v)) - mp(a), "f")
+                # Subnormal values round to multiples of 2^-1074, whatever eps ||A|| is.
+                if eu > 8 * big * EPS or ev > 8 * big * EPS or ea > 8 * big * (EPS * fro(a) + 2.0 ** -1074):
                     why.append(f"U'U - I {float(eu):.3g}, V'V - I {float(ev):.3g}, A - USV' {float(ea):.3g}")
-                if list(np.diag(s_)) != ref.singular([[float(x) for x in r] for r in a]):
+                sv = ref.csingular(*ref.crows_of(a)) if np.iscomplexobj(a) else ref.singular([[float(x) for x in r] for r in a])
+                if list(np.diag(s_)) != sv:
                     why.append(f"diagonal {np.diag(s_)}")
                 off = s_.copy()
                 off[np.diag_indices(min(s_.shape))] = 0
@@ -276,7 +304,8 @@ class Eigen(unittest.TestCase):
                 signed = u if m < n else v
                 for j in range(signed.shape[1]):
                     col = signed[:, j]
-                    if col[int(np.argmax(np.abs(col)))] <= 0:
+                    top = col[int(np.argmax(np.abs(col)))]
+                    if np.imag(top) != 0 or np.real(top) <= 0:
                         why.append(f"column {j} of {'U' if m < n else 'V'}")
             count += 1
             if why:

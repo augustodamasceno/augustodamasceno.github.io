@@ -486,9 +486,100 @@
     return sign * t >= 0 ? [a, b] : [c, d];
   };
 
+  // var(Z, w, dim) of a complex Z, as numpy.var (_var): the complex mean of each lane (its sum over N + 0i), then
+  // d = z - mean, then re(d)² + im(d)², each square rounded and then added, as NumPy squares both parts in place and
+  // adds them. Those real values are summed in the order of sum and divided by max(N - (1 - w), 0). The result is real.
+  const cvariance = (v, w, dim) => {
+    const mm = M();
+    const [r, c] = mm.shape(v);
+    const re = mm.values(v);
+    const im = mm.imagOf(v);
+    const { len, at, count } = lanes(v, dim);
+    const [sr, si] = csums(re, im, r, c, dim);
+    const sq = new Float64Array(re.length);
+    for (let l = 0; l < count; l++) {
+      const [mr, mi] = A.complex.div(sr[l], si[l], len, 0);
+      for (let k = 0; k < len; k++) {
+        const p = at(l, k);
+        const x = re[p] - mr;
+        const y = im[p] - mi;
+        sq[p] = x * x + y * y;
+      }
+    }
+    const t = sums(sq, r, c, dim);
+    const n = Math.max(len - (1 - w), 0);
+    return reduce(v, dim, (l) => t[l] / n);
+  };
+  // median(Z, dim) of a complex Z, as MATLAB: the middle value in MATLAB's order (abs, then angle), or the mean of the
+  // two middle values. The mean is numpy.mean's: their sum, then a complex quotient by the count. A lane with NaN
+  // gives NaN + 0i, as numpy.median puts np.nan in a complex result.
+  const cmedian = (v, dim) => {
+    const { re, im, bad, cmp } = ckeys(v);
+    const { len, at } = lanes(v, dim);
+    return cbuild(v, dim, 1, (l) => {
+      if (len === 0) return [NaN, 0];
+      for (let k = 0; k < len; k++) if (bad[at(l, k)]) return [NaN, 0];
+      const o = Array.from({ length: len }, (_, k) => k).sort((i, j) => cmp(at(l, i), at(l, j)));
+      const h = Math.floor(len / 2);
+      const mid = len % 2 ? [o[h]] : [o[h - 1], o[h]];
+      const [sr, si] = cpairwise(Float64Array.from(mid, (k) => re[at(l, k)]), Float64Array.from(mid, (k) => im[at(l, k)]),
+        0, mid.length, 1);
+      return A.complex.div(0 + sr, 0 + si, mid.length, 0);
+    });
+  };
+  // 1 where a complex value is not 0 (either part; NaN is not 0), as numpy.nonzero on complex128.
+  const nonzero = (v) => {
+    const mm = M();
+    const [r, c] = mm.shape(v);
+    const im = mm.imagOf(v);
+    return new mm.Mat(r, c, Float64Array.from(mm.values(v), (x, q) => (x !== 0 || im[q] !== 0 ? 1 : 0)));
+  };
+  // [k, rows, cols, values] = find(Z) of a complex Z: the places of nonzero(Z), and the complex values there.
+  const cfind = (v, limit = Infinity) => {
+    const mm = M();
+    const [r, c] = mm.shape(v);
+    const re = mm.values(v);
+    const im = mm.imagOf(v);
+    const [k, rows, cols] = find(nonzero(v), limit);
+    const at = (p) => ((p - 1) % r) * c + Math.floor((p - 1) / r);
+    return [k, rows, cols, mm.cmap1((p) => [re[at(p)], im[at(p)]], k)];
+  };
+  // trapz of a complex Y, as numpy.trapezoid: d * (y[k + 1] + y[k]) / 2.0 with complex products and quotients (d and
+  // 2.0 become d + 0i and 2 + 0i, as NumPy casts them), then the complex sums along dim. X is real.
+  const ctrapz = (y, dim, x) => {
+    const mm = M();
+    const C = A.complex;
+    const [r, c] = mm.shape(y);
+    const re = mm.values(y);
+    const im = mm.imagOf(y);
+    const { len, at, count } = lanes(y, dim);
+    const n = Math.max(len - 1, 0);
+    const step = (l, k) => {
+      if (x === undefined) return 1;
+      if (!mm.isMat(x)) return x;
+      if (mm.isVector(x)) return x.data[k + 1] - x.data[k];
+      return x.data[at(l, k + 1)] - x.data[at(l, k)];
+    };
+    const tr = dim === 1 ? n : r;
+    const tc = dim === 1 ? c : n;
+    const tRe = new Float64Array(tr * tc);
+    const tIm = new Float64Array(tr * tc);
+    for (let l = 0; l < count; l++) {
+      for (let k = 0; k < n; k++) {
+        const p = at(l, k + 1);
+        const q = at(l, k);
+        const [pr, pi] = C.mul(step(l, k), 0, re[p] + re[q], im[p] + im[q]);
+        const t = dim === 1 ? k * tc + l : l * tc + k;
+        [tRe[t], tIm[t]] = C.div(pr, pi, 2, 0);
+      }
+    }
+    const [sr, si] = csums(tRe, tIm, tr, tc, dim);
+    return cbuild(y, dim, 1, (l) => [sr[l], si[l]]);
+  };
+
   A.data = {
     firstDim, pairwise, sums, sum, prod, mean, variance, std, median, sort, cumsum, cumprod, fmax, fmin, max, min, any,
     all, diff, trapz, find, cpairwise, complexOf, csort, cmax: cextreme(1), cmin: cextreme(-1), cfmax: cpick(1),
-    cfmin: cpick(-1),
+    cfmin: cpick(-1), cvariance, cmedian, nonzero, cfind, ctrapz,
   };
 })(globalThis.Alisti = globalThis.Alisti || {});

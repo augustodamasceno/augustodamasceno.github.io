@@ -301,6 +301,14 @@ const HAND = [
   ['sort([3 1i -2 1 -1])', 0], ['sort([1i; -1; 1; -1i])', 0], ['sort([2i nan 1 nan * 1i 0])', 0], ['sort([1 2i; 3i 1], 2)', 0],
   ['sort([1i 1], 1i)', 0], ['sort(complex([2 1], 0))', 0], ['sort([-0 + 0i, 0])', 0],
   ['det([1 1i; 2 3])', 0], ['det([1i 0; 0 1i])', 0], ['det(2i)', 0], ['det([1 2i; 3 4; 5 6])', 0], ['inv([1 1i; 0 2])', 0],
+  ['median([3 1i -2])', 0], ['median([3 1i -2 4])', 0], ['median([1 NaN*1i 2])', 0], ['median([1 2i; 3i 4], 2)', 0],
+  ['var([1 2i 3])', 0], ['var([1 2i 3], 1)', 0], ['std([1 + 1i, 2 - 1i])', 0], ['var([1 1i], 1i)', 0], ['var(5i)', 0],
+  ['std([1i; 2; 3i], 0, 1)', 0], ['any([0 1i])', 0], ['any([0 0*1i])', 0], ['all([1i 0])', 0], ['all([1i 2; 3 4i])', 0],
+  ['any(NaN*1i)', 0], ['find([0 1i 0 2])', 0], ['[r, c, v] = find([0 1i; 2 0])', 0], ['[r, c] = find([1i 0])', 0],
+  ['find([0 1i 2], 1)', 0], ['find(complex(0, 0))', 0], ['trapz([1 2i 3])', 0], ['trapz([0 1 3], [1 2i 3])', 0],
+  ['trapz([1 2i; 3 4], 2)', 0], ['trapz(0.5, [1i 2i])', 0], ['trapz([1 2], [1 2], 1i)', 0], ['trapz(1i, [1 2])', 0],
+  ['trapz([1 2i 3], [1 2])', 0], ['hypot(3i, 4)', 0], ['hypot(3 + 4i, [0 5])', 0], ['hypot(1i, 1i)', 0],
+  ['atan2(1i, 1)', 0], ['nthroot(1i, 3)', 0], ['hypot(Inf*1i, NaN)', 0],
   ['[V, D] = eig([1 2; 3 4])', 0], ['[V, D] = eig([0 1; -1 0])', 0], ['[V, D] = eig([1 1; 0 1])', 0],
   ['[V, D] = eig([2 0 0; 0 3 4; 0 -4 3])', 0], ['[V, ~] = eig([1 2; 3 4])', 0], ['[U, S, V] = svd([1 2; 3 4; 5 6])', 0],
   ["[U, S, V] = svd([1 2 3; 4 5 6], 'econ')", 0], ['[U, S, V] = svd([1 2; 3 4; 5 6], 0)', 0], ['[U, S] = svd([3 4])', 0],
@@ -340,6 +348,12 @@ const HAND = [
   ['roots([1; -2])', 0], ['svd([3 0; 0 4])', 0], ['svd([1 2; 3 4; 5 6])', 0], ['svd([1 2 3])', 0], ['svd([])', 0], ['svd(-2)', 0],
   ['svd([1 inf])', 0], ['norm([1 2; 3 4], 2)', 0], ['norm([3 0; 0 4])', 0], ['norm(zeros(2))', 0], ['norm([1 nan; 1 1])', 0],
   ['norm([1 inf; 1 1])', 0], ['norm(zeros(0, 3))', 0], ['[s, t] = svd(1)', 0], ['roots([2 -4])', 0], ['abs(roots([1 0 0 0 0 -1]))', 0],
+  ['eig([1 1i; -1i 1])', 0], ['eig([2 1i; 0 3])', 0], ['eig([1 2i; 3 4])', 0], ['eig([1i 0; 0 -1i])', 0], ['[V, D] = eig([1 1i; -1i 1])', 0],
+  ['[V, D] = eig([1 2i; 3 4])', 0], ['[V, D] = eig([0 1i; 1i 0])', 0], ['eig([1 nan*1i; 0 1])', 0], ['eig([1 1i 0])', 0],
+  ['roots([1 2i 1])', 0], ['roots([1i 0 1])', 0], ['roots([0 1i -1 0])', 0], ['roots([1 1i*inf])', 0], ['roots([1 1i; 2 3])', 0],
+  ['svd([1 1i; 2 3])', 0], ['svd([1i 2 3])', 0], ['svd([1+1i; 2])', 0], ['[U, S, V] = svd([1 1i; 2 3])', 0],
+  ["[U, S, V] = svd([1 1i; 2 3; 0 1], 'econ')", 0], ['[U, S, V] = svd([1i 2 3])', 0], ['[U, S, V] = svd([1i 1i; 1 1])', 0],
+  ['logical(1i)', 0], ['and(1i, 1)', 0], ['xor(1, [1 1i])', 0], ['not(2i)', 0], ['norm([1 1i; 2 3])', 0], ['norm([3i 0; 0 4])', 0], ['norm([1 1i; nan 1])', 0], ['norm([1i 2; 3 4], 2)', 0],
 ];
 for (const [text, ans] of HAND) record('evaluate', [text, ans === null ? null : enc(ans)], value(text, ans));
 
@@ -392,7 +406,7 @@ for (let n = 0; n < 2000; n++) {
 // Random complex lines: complex values through arithmetic, the functions that take them and the data functions.
 const CEXACT = ['abs', 'real', 'imag', 'conj', 'round', 'floor', 'ceil', 'sqrt', 'angle'];
 const CINVERSE = ['asin', 'acos', 'atan', 'asinh', 'acosh', 'atanh', 'expm1', 'log1p'];
-const CORDER = ['max', 'min', 'sort'];
+const CORDER = ['max', 'min', 'sort', 'median', 'var', 'std', 'any', 'all', 'trapz'];
 const cexpr = (depth) => {
   if (depth <= 0 || random() < 0.2) {
     const r = random();

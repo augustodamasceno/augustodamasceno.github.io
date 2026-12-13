@@ -936,7 +936,7 @@
      "forms": [
       "atan2(y, x)"
      ],
-     "text": "Angle of the point (x, y), from -pi to pi. y comes first, as in MATLAB and NumPy.",
+     "text": "Angle of the point (x, y), from -pi to pi. y comes first, as in MATLAB and NumPy. It takes real numbers only, as MATLAB.",
      "examples": [
       {
        "code": "atan2(1, -1)",
@@ -1224,7 +1224,7 @@
      "forms": [
       "nthroot(x, n)"
      ],
-     "text": "Real n-th root. A negative x works when n is odd.",
+     "text": "Real n-th root. A negative x works when n is odd. It takes real numbers only, as MATLAB.",
      "examples": [
       {
        "code": "nthroot(-27, 3)",
@@ -1324,7 +1324,7 @@
      "forms": [
       "hypot(x, y)"
      ],
-     "text": "sqrt(x^2 + y^2), without overflow for large values.",
+     "text": "sqrt(x^2 + y^2), without overflow for large values. For complex values it takes their abs, as MATLAB.",
      "examples": [
       {
        "code": "hypot(3, 4)",
@@ -1336,6 +1336,12 @@
        "code": "hypot(1e200, 1e200)",
        "out": [
         "ans = 1.414213562373095e+200"
+       ]
+      },
+      {
+       "code": "hypot(3i, 4)",
+       "out": [
+        "ans = 5"
        ]
       }
      ]
@@ -1959,7 +1965,7 @@
       "median(x)",
       "median(A, dim)"
      ],
-     "text": "The middle value. With an even count, the mean of the two middle ones.",
+     "text": "The middle value. With an even count, the mean of the two middle ones. Complex values go in order of abs, then angle, as MATLAB.",
      "examples": [
       {
        "code": "median([3 1 4 1 5])",
@@ -1971,6 +1977,12 @@
        "code": "median([3 1 4 1])",
        "out": [
         "ans = 2"
+       ]
+      },
+      {
+       "code": "median([3 1i -2 4])",
+       "out": [
+        "ans = 0.5"
        ]
       }
      ]
@@ -2020,7 +2032,7 @@
       "var(x, w)",
       "var(A, w, dim)"
      ],
-     "text": "Variance. It divides by n - 1, or by n when w is 1.",
+     "text": "Variance. It divides by n - 1, or by n when w is 1. For complex values it adds abs(x - mean).^2, so the result is real.",
      "examples": [
       {
        "code": "var([2 4 4 4 5 5 7 9])",
@@ -2038,6 +2050,12 @@
        "code": "var([1 2; 3 5], 0, 2)",
        "out": [
         "ans = [0.5; 2]"
+       ]
+      },
+      {
+       "code": "var([1 2i 3])",
+       "out": [
+        "ans = 3.666666666666667"
        ]
       }
      ]
@@ -2201,7 +2219,7 @@
       "[r, c] = find(X)",
       "[r, c, v] = find(X)"
      ],
-     "text": "Places of the values that are not 0, counted down each column. find(X, n) gives the first n. With two outputs it gives rows and columns.",
+     "text": "Places of the values that are not 0, counted down each column. find(X, n) gives the first n. With two outputs it gives rows and columns. A complex value is not 0 when either part is not 0.",
      "examples": [
       {
        "code": "find([0 3 0 5])",
@@ -2221,6 +2239,12 @@
         "r = [2; 1]",
         "c = [1; 2]"
        ]
+      },
+      {
+       "code": "find([0 1i 0 2])",
+       "out": [
+        "ans = [2 4]"
+       ]
       }
      ]
     },
@@ -2230,7 +2254,7 @@
       "any(x)",
       "any(A, dim)"
      ],
-     "text": "1 if some value is not 0, of each column by default.",
+     "text": "1 if some value is not 0, of each column by default. A complex value counts when either part is not 0.",
      "examples": [
       {
        "code": "any([0 0 1])",
@@ -2243,6 +2267,12 @@
        "out": [
         "ans = [0 1]"
        ]
+      },
+      {
+       "code": "any([0 1i])",
+       "out": [
+        "ans = 1"
+       ]
       }
      ]
     },
@@ -2252,7 +2282,7 @@
       "all(x)",
       "all(A, dim)"
      ],
-     "text": "1 if no value is 0, of each column by default.",
+     "text": "1 if no value is 0, of each column by default. A complex value counts when either part is not 0.",
      "examples": [
       {
        "code": "all([1 1 0])",
@@ -2304,7 +2334,7 @@
       "trapz(x, y)",
       "trapz(x, y, dim)"
      ],
-     "text": "Area under y by the trapezoid rule. trapz(y) takes a step of 1. trapz(x, y) uses the points of x.",
+     "text": "Area under y by the trapezoid rule. trapz(y) takes a step of 1. trapz(x, y) uses the points of x. y can be complex; x is real.",
      "examples": [
       {
        "code": "trapz([1 2 3])",
@@ -2316,6 +2346,12 @@
        "code": "x = linspace(0, pi, 100);\ntrapz(x, sin(x))",
        "out": [
         "ans = 1.9998321638939927"
+       ]
+      },
+      {
+       "code": "trapz([0 1 3], [1 2i 3])",
+       "out": [
+        "ans = 3.5 + 3i"
        ]
       }
      ]
@@ -2702,7 +2738,7 @@
      "forms": [
       "polyval(p, x)"
      ],
-     "text": "The polynomial with coefficients p, highest power first, at each x.",
+     "text": "The polynomial with coefficients p, highest power first, at each x. p and x can be complex.",
      "examples": [
       {
        "code": "polyval([1 0 -1], 3)",
@@ -2715,6 +2751,12 @@
        "out": [
         "ans = [1 3 5]"
        ]
+      },
+      {
+       "code": "polyval([1 0 1], 1i)",
+       "out": [
+        "ans = 0"
+       ]
       }
      ]
     },
@@ -2723,7 +2765,7 @@
      "forms": [
       "roots(p)"
      ],
-     "text": "Roots of the polynomial with coefficients p, highest power first, as a column. They are the eigenvalues of its companion matrix, as in MATLAB. Trailing zeros of p give roots at 0, which come first.",
+     "text": "Roots of the polynomial with coefficients p, highest power first, as a column. They are the eigenvalues of its companion matrix, as in MATLAB. Trailing zeros of p give roots at 0, which come first. p can be complex.",
      "examples": [
       {
        "code": "roots([1 -3 2])",
@@ -2742,6 +2784,12 @@
        "out": [
         "ans = [0; 1]"
        ]
+      },
+      {
+       "code": "roots([1 2i 1])",
+       "out": [
+        "ans = [0 - 2.414213562373095i; 0 + 0.414213562373095i]"
+       ]
       }
      ]
     },
@@ -2750,7 +2798,7 @@
      "forms": [
       "polyfit(x, y, n)"
      ],
-     "text": "Coefficients of the degree n polynomial closest to the points, by least squares. As in NumPy, the last digits carry rounding errors.",
+     "text": "Coefficients of the degree n polynomial closest to the points, by least squares. x and y can be complex. As in NumPy, the last digits carry rounding errors.",
      "examples": [
       {
        "code": "polyfit([1 2 3], [2 4 6], 1)",
@@ -2772,7 +2820,7 @@
       "interp1(x, v, xq)",
       "interp1(x, v, xq, 'linear')"
      ],
-     "text": "Reads v at xq along straight lines between the points. Outside x it gives NaN. The points of x are sorted first.",
+     "text": "Reads v at xq along straight lines between the points. Outside x it gives NaN. The points of x are sorted first. v can be complex; x and xq are real.",
      "examples": [
       {
        "code": "interp1([1 2 3], [10 20 30], 2.5)",
@@ -2785,6 +2833,12 @@
        "out": [
         "ans = [NaN 15]"
        ]
+      },
+      {
+       "code": "interp1([1 2], [1 1i], 1.5)",
+       "out": [
+        "ans = 0.5 + 0.5i"
+       ]
       }
      ]
     },
@@ -2793,7 +2847,7 @@
      "forms": [
       "conv(u, v)"
      ],
-     "text": "Convolution, which also multiplies polynomials. It gives a row unless both inputs are columns.",
+     "text": "Convolution, which also multiplies polynomials. It gives a row unless both inputs are columns. u and v can be complex.",
      "examples": [
       {
        "code": "conv([1 1], [1 -1])",
@@ -2806,6 +2860,12 @@
        "out": [
         "ans = [1 3 5 3]"
        ]
+      },
+      {
+       "code": "conv([1 1i], [1 -1i])",
+       "out": [
+        "ans = [1 0 1]"
+       ]
       }
      ]
     },
@@ -2814,7 +2874,7 @@
      "forms": [
       "filter(b, a, x)"
      ],
-     "text": "Runs x through the digital filter with numerator b and denominator a, as y(n) = b(1) x(n) + ... - a(2) y(n-1) - ....",
+     "text": "Runs x through the digital filter with numerator b and denominator a, as y(n) = b(1) x(n) + ... - a(2) y(n-1) - .... b, a and x can be complex.",
      "examples": [
       {
        "code": "filter([1 1 1]/3, 1, [3 6 9 12])",
@@ -2888,7 +2948,7 @@
       "norm(A, inf)",
       "norm(A, 'fro')"
      ],
-     "text": "Length of a vector, or the p-norm. For a matrix, norm(A) is the 2-norm, its largest singular value. The 1, inf and Frobenius norms work too.",
+     "text": "Length of a vector, or the p-norm. For a matrix, norm(A) is the 2-norm, its largest singular value. The 1, inf and Frobenius norms work too. x and A can be complex; p is real.",
      "examples": [
       {
        "code": "norm([3 4])",
@@ -2919,6 +2979,12 @@
        "out": [
         "ans = 5.477225575051661"
        ]
+      },
+      {
+       "code": "norm([3i 4])",
+       "out": [
+        "ans = 5"
+       ]
       }
      ]
     },
@@ -2928,7 +2994,7 @@
       "e = eig(A)",
       "[V, D] = eig(A)"
      ],
-     "text": "Eigenvalues of a square matrix, as a column. A symmetric A gives them real and in ascending order, by Jacobi rotations. Any other A goes through balancing, Hessenberg form and Francis QR, and a complex pair comes with the positive imaginary part first. [V, D] = eig(A) also gives the eigenvectors: A*V = V*D, each column of V with length 1. They are real and orthogonal for a symmetric A. For any other A each column has its largest value real and positive. MATLAB may give a column times -1 or another phase.",
+     "text": "Eigenvalues of a square matrix, as a column. A symmetric A gives them real and in ascending order, by Jacobi rotations. Any other A goes through balancing, Hessenberg form and Francis QR, and a complex pair comes with the positive imaginary part first. [V, D] = eig(A) also gives the eigenvectors: A*V = V*D, each column of V with length 1. They are real and orthogonal for a symmetric A. For any other A each column has its largest value real and positive. MATLAB may give a column times -1 or another phase. A complex A works too. A Hermitian one (A equal to A') gives real eigenvalues in ascending order, by complex Jacobi rotations. Any other goes through balancing, Hessenberg form and QR with one complex shift at a time.",
      "examples": [
       {
        "code": "eig([2 1; 1 2])",
@@ -2955,6 +3021,12 @@
         "V = [0.8245648401323938 0.41597355791928425; -0.5657674649689924 0.9093767091321241]",
         "D = [-0.3722813232690143 0; 0 5.372281323269014]"
        ]
+      },
+      {
+       "code": "eig([1 2i; 3 4])",
+       "out": [
+        "ans = [0.41937475635469745 - 1.4418742679214693i; 4.580625243645302 + 1.4418742679214693i]"
+       ]
       }
      ]
     },
@@ -2966,7 +3038,7 @@
       "[U, S, V] = svd(A, 'econ')",
       "[U, S, V] = svd(A, 0)"
      ],
-     "text": "Singular values of a matrix, largest first, as a column, by one-sided Jacobi rotations. [U, S, V] = svd(A) gives A = U*S*V', with U and V orthogonal and S diagonal. 'econ' keeps only min(m, n) columns of U and V; 0 does that only when A has more rows than columns, as MATLAB. Each column of V (of U when A is wide) has its largest value positive; MATLAB may give a pair of columns times -1.",
+     "text": "Singular values of a matrix, largest first, as a column, by one-sided Jacobi rotations. [U, S, V] = svd(A) gives A = U*S*V', with U and V orthogonal and S diagonal. A can be complex: then U and V are unitary, and S stays real. 'econ' keeps only min(m, n) columns of U and V; 0 does that only when A has more rows than columns, as MATLAB. Each column of V (of U when A is wide) has its largest value real and positive; MATLAB may give a pair of columns times -1.",
      "examples": [
       {
        "code": "svd([3 0; 0 4])",
@@ -2992,6 +3064,12 @@
        "code": "[U, S, V] = svd([1 2; 3 4; 5 6], 'econ');\nS",
        "out": [
         "S = [9.525518091565106 0; 0 0.5143005806586443]"
+       ]
+      },
+      {
+       "code": "svd([1 1i; 2 3])",
+       "out": [
+        "ans = [3.751862633277364; 0.9610030078085331]"
        ]
       }
      ]

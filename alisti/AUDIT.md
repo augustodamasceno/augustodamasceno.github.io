@@ -696,10 +696,11 @@ of `numeric.json` with a condition number up to 1e12 count. Complex matrices (sq
 | `det` and `numpy.linalg.det` | 82 | 72 | 62 | 10 | 4.3e-15 | 1.7e-14 |
 | `inv` and `numpy.linalg.inv` | 82 | 74 | 39 | 23 | 4.5e-15 | 4.7e-15 |
 | `A \ b` and `numpy.linalg.solve` | 105 | 80 | 39 | 28 | 4.6e-15 | 4.7e-15 |
-| `conv` and `numpy.convolve` | 274 | 161 | 85 | 0 | 1e-16 | 2.4e-16 |
+| `conv` and `numpy.convolve` | 279 | 161 | 85 | 0 | 1e-16 | 2.4e-16 |
 | `det`, complex | 185 | 164 | 127 | 37 | 3.1e-15 | 4.4e-15 |
 | `inv`, complex | 185 | 166 | 89 | 69 | 3e-15 | 4.4e-15 |
 | `A \ b`, complex | 185 | 166 | 80 | 82 | 2.6e-15 | 7.7e-15 |
+| `conv`, complex | 328 | 227 | 140 | 0 | 1e-16 | 2.5e-16 |
 
 ## Complex numbers (`complex.js`)
 
@@ -749,9 +750,10 @@ values. The error is the largest gap over the lane, in units of eps times the 2-
 
 ## `eig`, `roots`, `svd` and `norm` against LAPACK
 
-NumPy sends these to LAPACK. Alisti runs Jacobi rotations (symmetric `eig`, `svd`) and EISPACK's
-Hessenberg QR (other `eig`, `roots`). test_eigen.py checks every value against mpmath, and against
-NumPy's within 1e-9 of the scale where the eigenvalues are apart. The bits differ. A symmetric matrix is
+NumPy sends these to LAPACK. Alisti runs Jacobi rotations (symmetric and Hermitian `eig`, `svd`),
+EISPACK's Hessenberg QR (other real `eig`, `roots`) and single shift QR as `zlahqr` (other complex
+`eig`, `roots`). test_eigen.py checks every value against mpmath, and against NumPy's within 1e-9 of
+the scale where the eigenvalues are apart. The bits differ. A symmetric or Hermitian matrix is
 compared here with `numpy.linalg.eigvalsh`, in ascending order as MATLAB. For any other
 matrix the order of the eigenvalues is the order of the Schur form, which can differ from LAPACK's.
 `roots` puts the roots at 0 first, as MATLAB; NumPy puts them last (the table moves them first).
@@ -760,20 +762,26 @@ size 1.
 
 | Function | Cases | Bits differ | Same order as NumPy |
 |----------|------:|------------:|--------------------:|
-| `eig` | 262 | 199 | 176 |
-| `eig (symmetric)` | 148 | 91 | 148 |
-| `norm` | 561 | 394 | 561 |
-| `roots` | 277 | 240 | 216 |
-| `svd` | 675 | 572 | 675 |
+| `eig` | 263 | 199 | 177 |
+| `eig (Hermitian)` | 67 | 61 | 67 |
+| `eig (complex)` | 179 | 142 | 161 |
+| `eig (symmetric)` | 158 | 91 | 158 |
+| `norm` | 572 | 394 | 572 |
+| `norm (complex)` | 368 | 262 | 368 |
+| `roots` | 282 | 241 | 221 |
+| `roots (complex)` | 201 | 186 | 157 |
+| `svd` | 722 | 608 | 722 |
+| `svd (complex)` | 368 | 328 | 368 |
 
-`[V, D] = eig(A)` of a matrix that is not symmetric: both sides balance A first (EISPACK's balanc,
-LAPACK's dgebal) and are backward stable for the balanced matrix, which test_eigen.py checks. When the
-balancing scales span many powers of 2, |A v - lambda v| can be far larger than eps ||A|| on both sides.
-Columns within 16 n eps ||A||_F |v|, of 1496 in 262 matrices: Alisti 1468, NumPy 1478.
+`[V, D] = eig(A)` of a matrix that is not symmetric or Hermitian: both sides balance A first
+(EISPACK's balanc and cbal, LAPACK's dgebal and zgebal) and are backward stable for the balanced
+matrix, which test_eigen.py checks. When the balancing scales span many powers of 2, |A v - lambda v|
+can be far larger than eps ||A|| on both sides.
+Columns within 16 n eps ||A||_F |v|, of 2174 in 442 matrices: Alisti 2137, NumPy 2151.
 
 `[U, S, V] = svd(A)`: LAPACK's signs of the columns differ from machine to machine; Alisti makes the
-largest value of each column of V (of U when A is wide) positive. test_eigen.py checks U' U = I, V' V = I
-and A = U S V' within 8 max(m, n) eps.
+largest value of each column of V (of U when A is wide) real and positive. test_eigen.py checks
+U' U = I, V' V = I and A = U S V' within 8 max(m, n) eps, with ' the conjugate transpose.
 
 ## Command line (engine)
 

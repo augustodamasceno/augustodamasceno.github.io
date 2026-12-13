@@ -61,6 +61,7 @@
   // ----- polyval: numpy.polyval, y = y * x + p(k) from y = 0 -----
   const polyval = (p, x, fail) => {
     if (!isVec(p)) fail('vector', 'polyval');
+    if (M().isComplex(p) || M().isComplex(x)) return cpolyval(p, x);
     const ps = colValues(p);
     return each(x, (xv) => {
       let y = 0;
@@ -86,6 +87,7 @@
   };
   const interp1 = (x, v, xq, method, fail) => {
     if (method !== undefined && method !== 'linear') fail('method', method);
+    if (M().isComplex(x) || M().isComplex(xq)) fail('complex', 'interp1');
     if (!isVec(x) || !isVec(v)) fail('vector', 'interp1');
     const xs0 = colValues(x);
     const vs0 = colValues(v);
@@ -98,6 +100,7 @@
     const fs = order.map((i) => vs0[i]);
     for (let i = 1; i < xs.length; i++) if (!(xs[i] > xs[i - 1])) fail('interpx', 'interp1');
     const n = xs.length;
+    if (M().isComplex(v)) return cinterp(xs, order.map((i) => ccolValues(v)[i]), xq);
     const slope = (j) => (fs[j + 1] - fs[j]) / (xs[j + 1] - xs[j]);
     const at = (xv) => {
       if (Number.isNaN(xv)) return xv;
@@ -123,6 +126,7 @@
     const a = colValues(u);
     const b = colValues(v);
     if (!a.length || !b.length) return new mm.Mat(isCol(u) && isCol(v) ? 0 : 1, 0);
+    if (mm.isComplex(u) || mm.isComplex(v)) return cconv(ccolValues(u), ccolValues(v), isCol(u) && isCol(v));
     const out = [];
     for (let k = 0; k < a.length + b.length - 1; k++) {
       const xs = [];
@@ -138,6 +142,7 @@
   const filter = (b, a, x, fail) => {
     const mm = M();
     if (!isVec(b) || !isVec(a)) fail('vector', 'filter');
+    if (mm.isComplex(b) || mm.isComplex(a) || mm.isComplex(x)) return cfilter(b, a, x, fail);
     let bs = colValues(b);
     let as = colValues(a);
     if (!bs.length || !as.length) fail('filterab', 'filter');
@@ -412,6 +417,121 @@
     return t(mldivide(t(b), t(a), (code) => fail(code === 'solve' ? 'solve' : code, '/')));
   };
 
+  // ----- complex values in polyval, interp1, conv and filter -----
+  // The values of v down the columns, as pairs [re, im].
+  const ccolValues = (v) => {
+    const mm = M();
+    if (!mm.isMat(v)) return [[v, 0]];
+    const im = mm.imagOf(v);
+    const out = [];
+    for (let j = 0; j < v.cols; j++) for (let i = 0; i < v.rows; i++) out.push([v.data[i * v.cols + j], im[i * v.cols + j]]);
+    return out;
+  };
+  // numpy.polyval with complex values. y starts as zeros_like(x): real for a real x. A real y times x plus a complex
+  // p(k) is (y x + re p(k)) + (0 + im p(k)) i, as NumPy casts the real array. From then on each step is a complex
+  // product with x + 0i (complex.js mul, NumPy's loop) and a complex sum.
+  const cpolyval = (p, x) => {
+    const mm = M();
+    const ps = ccolValues(p);
+    const pc = mm.isComplex(p);
+    const xc = mm.isComplex(x);
+    return mm.cmap1((xr, xi) => {
+      let yr = 0;
+      let yi = 0;
+      let cy = xc;
+      for (const [pr, pi] of ps) {
+        if (cy) {
+          const [tr, ti] = C().mul(yr, yi, xr, xi);
+          yr = tr + pr;
+          yi = ti + pi;
+        } else if (pc) {
+          yr = yr * xr + pr;
+          yi = 0 + pi;
+          cy = true;
+        } else yr = yr * xr + pr;
+      }
+      return cy ? [yr, yi] : yr;
+    }, x);
+  };
+  // numpy.interp with complex values (compiled_base.c, arr_interp_complex): the slope of each part is its step times
+  // 1 / (x[j + 1] - x[j]), and each part goes as the real interp does. NaN outside, and at a NaN point, as NaN + 0i.
+  const cinterp = (xs, gs, xq) => {
+    const n = xs.length;
+    const part = (j, xv, q) => {
+      const inv = 1 / (xs[j + 1] - xs[j]);
+      const s = (gs[j + 1][q] - gs[j][q]) * inv;
+      let r = s * (xv - xs[j]) + gs[j][q];
+      if (Number.isNaN(r)) {
+        r = s * (xv - xs[j + 1]) + gs[j + 1][q];
+        if (Number.isNaN(r) && gs[j][q] === gs[j + 1][q]) r = gs[j][q];
+      }
+      return r;
+    };
+    return M().cmap1((xv) => {
+      if (Number.isNaN(xv)) return [xv, 0];
+      const j = search(xs, xv);
+      if (j === -1 || j === n) return [NaN, 0];
+      if (j === n - 1 || xs[j] === xv) return gs[j].slice();
+      return [part(j, xv, 0), part(j, xv, 1)];
+    }, xq);
+  };
+  // conv of complex vectors: each part of each value a Dot2 dot product of twice the length, re = sum(ar br - ai bi)
+  // and im = sum(ar bi + ai br), so each part is within 1 ULP of its exact value, as for real values.
+  const cconv = (a, b, both) => {
+    const mm = M();
+    const out = [];
+    for (let k = 0; k < a.length + b.length - 1; k++) {
+      const xs = [];
+      const yr = [];
+      const yi = [];
+      for (let i = Math.max(0, k - b.length + 1); i <= Math.min(k, a.length - 1); i++) {
+        const [br, bi] = b[k - i];
+        xs.push(a[i][0], a[i][1]);
+        yr.push(br, -bi);
+        yi.push(bi, br);
+      }
+      out.push([mm.dot2(xs, yr), mm.dot2(xs, yi)]);
+    }
+    return both ? fromCRows(out.map((t) => [t])) : fromCRows([out]);
+  };
+  // filter with complex values: the steps of the real filter on pairs, with plain products, Smith's quotients by a(1)
+  // when it is not 1, and complex sums.
+  const cadd = (x, y) => [x[0] + y[0], x[1] + y[1]];
+  const cfilter = (b, a, x, fail) => {
+    const mm = M();
+    let bs = ccolValues(b);
+    let as = ccolValues(a);
+    if (!bs.length || !as.length) fail('filterab', 'filter');
+    if (as[0][0] === 0 && as[0][1] === 0) fail('filtera0', 'filter');
+    const n = Math.max(bs.length, as.length);
+    while (bs.length < n) bs.push([0, 0]);
+    while (as.length < n) as.push([0, 0]);
+    if (!(as[0][0] === 1 && as[0][1] === 0)) {
+      const a0 = as[0];
+      bs = bs.map((t) => cdiv(t, a0));
+      as = as.map((t) => cdiv(t, a0));
+    }
+    const run = (xs) => {
+      const z = Array.from({ length: n }, () => [0, 0]);
+      return xs.map((xn) => {
+        if (n === 1) return cmul(xn, bs[0]);
+        const yn = cadd(z[0], cmul(bs[0], xn));
+        for (let k = 0; k < n - 2; k++) z[k] = csub(cadd(z[k + 1], cmul(xn, bs[k + 1])), cmul(yn, as[k + 1]));
+        z[n - 2] = csub(cmul(xn, bs[n - 1]), cmul(yn, as[n - 1]));
+        return yn;
+      });
+    };
+    const [r, c] = shapeOf(x);
+    const out = Array.from({ length: r }, () => new Array(c));
+    // A vector as it is; a matrix column by column, as MATLAB.
+    const cols = isVec(x) ? [ccolValues(x)] : Array.from({ length: c }, (_, j) => crowsOf(x).map((row) => row[j]));
+    cols.forEach((xs, j) => run(xs).forEach((y, k) => {
+      if (isVec(x)) out[r === 1 ? 0 : k][r === 1 ? k : 0] = y;
+      else out[k][j] = y;
+    }));
+    return r && c ? fromCRows(out, r, c) : new mm.Mat(r, c);
+  };
+
   // ----- polyfit: least squares on the Vandermonde matrix, coefficients from the highest power -----
   const polyfit = (x, y, n, fail) => {
     if (!isVec(x) || !isVec(y)) fail('vector', 'polyfit');
@@ -420,6 +540,15 @@
     if (xs.length !== ys.length) fail('interplen', 'polyfit');
     if (!Number.isInteger(n) || n < 0) fail('integer', 'polyfit');
     if (xs.length < n + 1) fail('polyfew', 'polyfit');
+    if (M().isComplex(x) || M().isComplex(y)) {
+      const crows = ccolValues(x).map((t) => {
+        const r = new Array(n + 1);
+        let p = [1, 0];
+        for (let k = n; k >= 0; k--) { r[k] = p; p = cmul(p, t); }
+        return r;
+      });
+      return fromCRows([clstsq(crows, ccolValues(y).map((t) => [t])).map((r) => r[0])]);
+    }
     const rows = xs.map((t) => {
       const r = new Array(n + 1);
       let p = 1;
@@ -447,21 +576,25 @@
   };
   const norm = (v, p, fail) => {
     const mm = M();
+    if (mm.isComplex(p)) fail('complex', 'norm');
     const kind = p === undefined ? 2 : mm.isChar(p) || mm.isStr(p) ? (mm.isStr(p) ? p.list[0] : mm.string(p)) : p;
+    // A complex value: the 2-norm and 'fro' square both parts; the others take abs(z), as numpy.linalg.norm.
+    const complex = mm.isComplex(v);
+    const parts = complex ? ccolValues(v).flat() : null;
     if (isVec(v)) {
-      const xs = colValues(v);
-      if (kind === 2) return norm2(xs);
-      if (kind === 'fro') return norm2(xs);
+      const xs = complex ? ccolValues(v).map(([q, r]) => C().abs(q, r)) : colValues(v);
+      if (kind === 2) return norm2(complex ? parts : xs);
+      if (kind === 'fro') return norm2(complex ? parts : xs);
       if (kind === Infinity || kind === 'inf' || kind === 'Inf') return xs.reduce((m, t) => (Number.isNaN(t) || Number.isNaN(m) ? NaN : Math.max(m, Math.abs(t))), 0);
       if (kind === -Infinity) return xs.reduce((m, t) => (Number.isNaN(t) || Number.isNaN(m) ? NaN : Math.min(m, Math.abs(t))), Infinity);
       if (kind === 1) return sumPairwise(xs.map(Math.abs));
       if (typeof kind === 'number' && kind > 0) return sumPairwise(xs.map((t) => Math.abs(t) ** kind)) ** (1 / kind);
       fail('normp', 'norm');
     }
-    const rows = rowsOf(v);
+    const rows = complex ? crowsOf(v).map((r) => r.map(([q, t]) => C().abs(q, t))) : rowsOf(v);
     if (kind === 1) return Math.max(...rows[0].map((_, j) => sumPairwise(rows.map((r) => Math.abs(r[j])))));
     if (kind === Infinity || kind === 'inf' || kind === 'Inf') return Math.max(...rows.map((r) => sumPairwise(r.map(Math.abs))));
-    if (kind === 'fro') return norm2(colValues(v));
+    if (kind === 'fro') return norm2(complex ? parts : colValues(v));
     // The 2-norm of a matrix: its largest singular value (eigen.js).
     if (kind === 2) return A.eigen.norm2(v);
     fail('normp', 'norm');

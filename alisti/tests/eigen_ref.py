@@ -577,6 +577,8 @@ def finite(rows):
 
 def eig(v, nout=1):
     """eig(A), or [V, D] = eig(A) for a symmetric A, as eigen.js."""
+    if np.iscomplexobj(v):
+        return ceig(v, nout)
     shape = np.atleast_2d(np.asarray(v)).shape
     if shape[0] != shape[1]:
         raise EigenError("square")
@@ -618,9 +620,11 @@ def eig(v, nout=1):
 
 def roots(v):
     """MATLAB's roots.m, as eigen.js roots."""
-    a = np.asarray(v, dtype=np.float64)
-    if a.ndim == 2 and a.shape[0] > 1 and a.shape[1] > 1:
+    if np.ndim(v) == 2 and np.shape(v)[0] > 1 and np.shape(v)[1] > 1:
         raise EigenError("vector")
+    if np.iscomplexobj(v):
+        return croots(v)
+    a = np.asarray(v, dtype=np.float64)
     c = [float(x) for x in a.reshape(-1)]
     if not all(math.isfinite(x) for x in c):
         raise EigenError("finite")
@@ -702,26 +706,27 @@ def singular(rows):
 
 
 def complete(basis, m, count):
-    """As eigen.js complete: Gram-Schmidt, twice, on e1, e2..."""
+    """As eigen.js complete: Gram-Schmidt, twice, on each of e1, e2...; the one with the most left joins."""
     out = [list(col) for col in basis]
-    for e in range(m):
-        if len(out) >= count:
-            break
-        w = [0.0] * m
-        w[e] = 1.0
-        for _ in range(2):
-            for q in out:
-                d = 0.0
-                for k in range(m):
-                    d += q[k] * w[k]
-                for k in range(m):
-                    w[k] -= d * q[k]
-        s = 0.0
-        for k in range(m):
-            s += w[k] * w[k]
-        size = math.sqrt(s)
-        if size > 0.5:
-            out.append([x / size for x in w])
+    while len(out) < count:
+        best, best_size = None, -1.0
+        for e in range(m):
+            w = [0.0] * m
+            w[e] = 1.0
+            for _ in range(2):
+                for q in out:
+                    d = 0.0
+                    for k in range(m):
+                        d += q[k] * w[k]
+                    for k in range(m):
+                        w[k] -= d * q[k]
+            s = 0.0
+            for k in range(m):
+                s += w[k] * w[k]
+            size = math.sqrt(s)
+            if size > best_size:
+                best, best_size = w, size
+        out.append([x / best_size for x in best])
     return out
 
 
@@ -755,8 +760,9 @@ def decompose(rows, econ):
 
 def svd(v, nout=1, option=None):
     shape = np.atleast_2d(np.asarray(v)).shape if np.size(v) else np.shape(v)
-    rows = rows_of(v) if np.size(v) else []
-    if not finite(rows):
+    cx = np.iscomplexobj(v)
+    rows, imag = crows_of(v) if cx else (rows_of(v) if np.size(v) else [], None)
+    if not finite(rows) or (cx and not finite(imag)):
         raise EigenError("finite")
     econ = False
     if option is not None:
@@ -765,20 +771,569 @@ def svd(v, nout=1, option=None):
         else:
             raise EigenError("svdopt")
     if nout < 2:
-        s = singular(rows)
+        s = csingular(rows, imag) if cx else singular(rows)
         return [np.array(s).reshape(-1, 1) if s else np.zeros((0, 1))]
     r, c = shape if len(shape) == 2 else (1, 1)
     if not r or not c:
         if econ:
             return [np.zeros((r, 0)), np.zeros((0, 0)), np.zeros((c, 0))]
         return [np.eye(r), np.zeros((r, c)), np.eye(c)]
+    if cx:
+        (Ur, Ui), S, (Vr, Vi) = cdecompose(rows, imag, econ)
+        return [from_crows(Ur, Ui, r, len(Ur[0])), np.array(S, dtype=np.float64), from_crows(Vr, Vi, c, len(Vr[0]))]
     U, S, V = decompose(rows, econ)
     return [np.array(U, dtype=np.float64), np.array(S, dtype=np.float64), np.array(V, dtype=np.float64)]
 
 
 def norm2(v):
-    rows = rows_of(v) if np.size(v) else []
-    if not finite(rows):
-        return math.nan if any(math.isnan(x) for r in rows for x in r) else math.inf
-    s = singular(rows)
+    cx = np.iscomplexobj(v)
+    rows, imag = crows_of(v) if cx else (rows_of(v) if np.size(v) else [], [])
+    every = rows + imag
+    if not finite(every):
+        return math.nan if any(math.isnan(x) for r in every for x in r) else math.inf
+    s = csingular(rows, imag) if cx else singular(rows)
     return s[0] if s else 0.0
+
+
+# ----- complex matrices, as eigen.js -----
+def cabs1(r, i):
+    return abs(r) + abs(i)
+
+
+def mulplain(a, b, c, d):
+    return a * c - b * d, a * d + b * c
+
+
+def smith(a, b, c, d):
+    """complex.js div: Smith's quotient (a + bi) / (c + di)."""
+    ac, ad = abs(c), abs(d)
+    if ac >= ad:
+        if ac == 0 and ad == 0:
+            return fdiv(a, ac), fdiv(b, ad)
+        rat = fdiv(d, c)
+        scl = fdiv(1.0, c + d * rat)
+        return (a + b * rat) * scl, (b - a * rat) * scl
+    rat = fdiv(c, d)
+    scl = fdiv(1.0, d + c * rat)
+    return (a * rat + b) * scl, (b * rat - a) * scl
+
+
+def csqrt(re, im):
+    """complex.js sqrt: glibc's csqrt, which numpy.sqrt calls."""
+    with np.errstate(all="ignore"):
+        z = np.sqrt(np.complex128(complex(re, im)))
+    return float(z.real), float(z.imag)
+
+
+def hyp(a, b):
+    """functions.js hypot: glibc's hypot, which numpy.hypot calls."""
+    return float(np.hypot(a, b))
+
+
+def zeros(n, m=None):
+    return [[0.0] * (n if m is None else m) for _ in range(n)]
+
+
+def identity(n):
+    return [[1.0 if i == j else 0.0 for j in range(n)] for i in range(n)]
+
+
+def crows_of(v):
+    a = np.atleast_2d(np.asarray(v, dtype=np.complex128))
+    return [[float(z.real) for z in r] for r in a], [[float(z.imag) for z in r] for r in a]
+
+
+def from_crows(re, im, r, c):
+    if not r or not c:
+        return np.zeros((r, c))
+    out = np.zeros((r, c), dtype=np.complex128)
+    out.real[:, :], out.imag[:, :] = np.array(re, dtype=np.float64).reshape(r, c), np.array(im, dtype=np.float64).reshape(r, c)
+    return np.ascontiguousarray(out.real) if not np.any(out.imag != 0) else out
+
+
+def hermitian(re, im):
+    n = len(re)
+    return all(re[i][j] == re[j][i] and im[i][j] == -im[j][i] for i in range(n) for j in range(n))
+
+
+def cjacobi_eig(re0, im0):
+    n = len(re0)
+    first, scale = scale_of(re0 + im0)
+    ar = [[x * first * scale for x in r] for r in re0]
+    ai = [[x * first * scale for x in r] for r in im0]
+    for i in range(n):
+        ai[i][i] = 0.0
+    vr, vi = identity(n), zeros(n)
+    for _ in range(MAX_SWEEPS):
+        rotated = False
+        for p in range(n - 1):
+            for q in range(p + 1, n):
+                size = cabs(ar[p][q], ai[p][q])
+                if size == 0 or size <= EPS * math.sqrt(abs(ar[p][p])) * math.sqrt(abs(ar[q][q])):
+                    continue
+                rotated = True
+                wr, wi = ar[p][q] / size, ai[p][q] / size
+                for k in range(n):
+                    if k != q:
+                        x, y = ar[k][q], ai[k][q]
+                        ar[k][q], ai[k][q] = x * wr + y * wi, y * wr - x * wi
+                        ar[q][k], ai[q][k] = ar[k][q], -ai[k][q]
+                    x, y = vr[k][q], vi[k][q]
+                    vr[k][q], vi[k][q] = x * wr + y * wi, y * wr - x * wi
+                t = tangent((ar[q][q] - ar[p][p]) / (2 * size))
+                c = 1 / math.sqrt(1 + t * t)
+                s = t * c
+                tau = s / (1 + c)
+                ar[p][p] -= t * size
+                ar[q][q] += t * size
+                ar[p][q] = ai[p][q] = ar[q][p] = ai[q][p] = 0.0
+
+                def turn(xr, xi, k, both):
+                    gr, gi, hr, hi = xr[k][p], xi[k][p], xr[k][q], xi[k][q]
+                    xr[k][p] = gr - s * (hr + gr * tau)
+                    xi[k][p] = gi - s * (hi + gi * tau)
+                    xr[k][q] = hr + s * (gr - hr * tau)
+                    xi[k][q] = hi + s * (gi - hi * tau)
+                    if both:
+                        xr[p][k], xi[p][k] = xr[k][p], -xi[k][p]
+                        xr[q][k], xi[q][k] = xr[k][q], -xi[k][q]
+                for k in range(n):
+                    if k != p and k != q:
+                        turn(ar, ai, k, True)
+                    turn(vr, vi, k, False)
+        if not rotated:
+            break
+    return [fdiv(fdiv(ar[i][i], scale), first) for i in range(n)], vr, vi
+
+
+def cbalance(hr, hi):
+    n = len(hr)
+    scale = [1.0] * n
+    noconv = True
+    while noconv:
+        noconv = False
+        for i in range(n):
+            c = r = 0.0
+            for j in range(n):
+                if j == i:
+                    continue
+                c += cabs1(hr[j][i], hi[j][i])
+                r += cabs1(hr[i][j], hi[i][j])
+            if c == 0 or r == 0:
+                continue
+            g = r / 2
+            f = 1.0
+            s = c + r
+            while c < g:
+                f *= 2
+                c *= 4
+            g = r * 2
+            while c >= g:
+                f /= 2
+                c /= 4
+            if (c + r) / f < 0.95 * s:
+                noconv = True
+                g = 1 / f
+                scale[i] *= f
+                for j in range(n):
+                    hr[i][j] *= g
+                    hi[i][j] *= g
+                for j in range(n):
+                    hr[j][i] *= f
+                    hi[j][i] *= f
+    return scale
+
+
+def chessenberg(hr, hi, Qr=None, Qi=None):
+    n = len(hr)
+    for k in range(n - 2):
+        scale = 0.0
+        for i in range(k + 1, n):
+            scale += cabs1(hr[i][k], hi[i][k])
+        if scale == 0:
+            continue
+        m = n - k - 1
+        vr, vi = [], []
+        ss = 0.0
+        for i in range(k + 1, n):
+            x, y = hr[i][k] / scale, hi[i][k] / scale
+            vr.append(x)
+            vi.append(y)
+            ss += x * x + y * y
+        norm = math.sqrt(ss)
+        size = cabs(vr[0], vi[0])
+        alr = norm if size == 0 else -(vr[0] / size) * norm
+        ali = 0.0 if size == 0 else -(vi[0] / size) * norm
+        vr[0] -= alr
+        vi[0] -= ali
+        vv = 0.0
+        for i in range(m):
+            vv += vr[i] * vr[i] + vi[i] * vi[i]
+        f = 2 / vv
+        for j in range(k, n):
+            sr = si = 0.0
+            for i in range(m):
+                sr += vr[i] * hr[k + 1 + i][j] + vi[i] * hi[k + 1 + i][j]
+                si += vr[i] * hi[k + 1 + i][j] - vi[i] * hr[k + 1 + i][j]
+            sr *= f
+            si *= f
+            for i in range(m):
+                hr[k + 1 + i][j] -= vr[i] * sr - vi[i] * si
+                hi[k + 1 + i][j] -= vr[i] * si + vi[i] * sr
+
+        def right(Mr, Mi):
+            for r in range(n):
+                sr = si = 0.0
+                for i in range(m):
+                    sr += Mr[r][k + 1 + i] * vr[i] - Mi[r][k + 1 + i] * vi[i]
+                    si += Mr[r][k + 1 + i] * vi[i] + Mi[r][k + 1 + i] * vr[i]
+                sr *= f
+                si *= f
+                for i in range(m):
+                    Mr[r][k + 1 + i] -= sr * vr[i] + si * vi[i]
+                    Mi[r][k + 1 + i] -= si * vr[i] - sr * vi[i]
+        right(hr, hi)
+        if Qr is not None:
+            right(Qr, Qi)
+        hr[k + 1][k], hi[k + 1][k] = alr * scale, ali * scale
+        for i in range(k + 2, n):
+            hr[i][k] = hi[i][k] = 0.0
+
+
+def cschur(hr, hi, Zr=None, Zi=None):
+    nn = len(hr)
+    small = SMALL * nn
+    norm = 0.0
+    for i in range(nn):
+        for j in range(max(i - 1, 0), nn):
+            norm += cabs1(hr[i][j], hi[i][j])
+    limit = 30 * max(10, nn)
+    top, its = nn - 1, 0
+    while top >= 0:
+        l = top
+        while l > 0:
+            sub = cabs1(hr[l][l - 1], hi[l][l - 1])
+            if sub <= small:
+                break
+            s = cabs1(hr[l - 1][l - 1], hi[l - 1][l - 1]) + cabs1(hr[l][l], hi[l][l])
+            if s == 0:
+                s = norm
+            if sub <= EPS * s:
+                up = cabs1(hr[l - 1][l], hi[l - 1][l])
+                ab, ba = max(sub, up), min(sub, up)
+                last = cabs1(hr[l][l], hi[l][l])
+                gap = cabs1(hr[l - 1][l - 1] - hr[l][l], hi[l - 1][l - 1] - hi[l][l])
+                aa, bb = max(last, gap), min(last, gap)
+                t = aa + ab
+                if ba * (ab / t) <= max(small, EPS * (bb * (aa / t))):
+                    break
+            l -= 1
+        if l > 0:
+            hr[l][l - 1] = hi[l][l - 1] = 0.0
+        if l == top:
+            top -= 1
+            its = 0
+            continue
+        its += 1
+        if its > limit:
+            return None
+        if its == 10:
+            mr, mi = 0.75 * cabs1(hr[l + 1][l], hi[l + 1][l]) + hr[l][l], hi[l][l]
+        elif its == 20:
+            mr, mi = 0.75 * cabs1(hr[top][top - 1], hi[top][top - 1]) + hr[top][top], hi[top][top]
+        else:
+            pr = (hr[top - 1][top - 1] - hr[top][top]) / 2
+            pi = (hi[top - 1][top - 1] - hi[top][top]) / 2
+            bcr, bci = mulplain(hr[top - 1][top], hi[top - 1][top], hr[top][top - 1], hi[top][top - 1])
+            p2r, p2i = mulplain(pr, pi, pr, pi)
+            dr, di = csqrt(p2r + bcr, p2i + bci)
+            plus = cabs1(pr + dr, pi + di) >= cabs1(pr - dr, pi - di)
+            qr, qi = (pr + dr, pi + di) if plus else (pr - dr, pi - di)
+            mr, mi = hr[top][top], hi[top][top]
+            if qr != 0 or qi != 0:
+                tr, ti = smith(bcr, bci, qr, qi)
+                mr -= tr
+                mi -= ti
+        for k in range(l, top):
+            if k == l:
+                xr, xi, yr, yi = hr[l][l] - mr, hi[l][l] - mi, hr[l + 1][l], hi[l + 1][l]
+            else:
+                xr, xi, yr, yi = hr[k][k - 1], hi[k][k - 1], hr[k + 1][k - 1], hi[k + 1][k - 1]
+            ay = cabs(yr, yi)
+            if ay == 0:
+                continue
+            ax = cabs(xr, xi)
+            if ax == 0:
+                c, sr, si = 0.0, yr / ay, -yi / ay
+            else:
+                nrm = hyp(ax, ay)
+                c = ax / nrm
+                ur, ui = xr / ax, xi / ax
+                sr, si = (ur * yr + ui * yi) / nrm, (ui * yr - ur * yi) / nrm
+            for j in range(max(l, k - 1), nn):
+                ar, ai, br, bi = hr[k][j], hi[k][j], hr[k + 1][j], hi[k + 1][j]
+                hr[k][j] = c * ar + (sr * br - si * bi)
+                hi[k][j] = c * ai + (sr * bi + si * br)
+                hr[k + 1][j] = c * br - (sr * ar + si * ai)
+                hi[k + 1][j] = c * bi - (sr * ai - si * ar)
+
+            def right(Mr, Mi, last):
+                for i in range(last + 1):
+                    ar, ai, br, bi = Mr[i][k], Mi[i][k], Mr[i][k + 1], Mi[i][k + 1]
+                    Mr[i][k] = c * ar + (br * sr + bi * si)
+                    Mi[i][k] = c * ai + (bi * sr - br * si)
+                    Mr[i][k + 1] = c * br - (ar * sr - ai * si)
+                    Mi[i][k + 1] = c * bi - (ar * si + ai * sr)
+            right(hr, hi, min(k + 2, top))
+            if Zr is not None:
+                right(Zr, Zi, nn - 1)
+            if k > l:
+                hr[k + 1][k - 1] = hi[k + 1][k - 1] = 0.0
+    return [hr[i][i] for i in range(nn)], [hi[i][i] for i in range(nn)]
+
+
+def cvectors(tr, ti, Zr, Zi):
+    n = len(tr)
+    out = []
+    for k in range(n):
+        smin = max(EPS * cabs1(tr[k][k], ti[k][k]), SMALL * n)
+        xr, xi = [0.0] * (k + 1), [0.0] * (k + 1)
+        xr[k] = 1.0
+        for i in range(k - 1, -1, -1):
+            sr = si = 0.0
+            for j in range(i + 1, k + 1):
+                sr += tr[i][j] * xr[j] - ti[i][j] * xi[j]
+                si += tr[i][j] * xi[j] + ti[i][j] * xr[j]
+            dr, di = tr[i][i] - tr[k][k], ti[i][i] - ti[k][k]
+            if cabs1(dr, di) < smin:
+                dr, di = smin, 0.0
+            xr[i], xi[i] = smith(-sr, -si, dr, di)
+            if cabs1(xr[i], xi[i]) > 2.0 ** 500:
+                for j in range(i, k + 1):
+                    xr[j] *= 2.0 ** -500
+                    xi[j] *= 2.0 ** -500
+        vr, vi = [], []
+        for r in range(n):
+            a = b = 0.0
+            for j in range(k + 1):
+                a += Zr[r][j] * xr[j] - Zi[r][j] * xi[j]
+                b += Zr[r][j] * xi[j] + Zi[r][j] * xr[j]
+            vr.append(a)
+            vi.append(b)
+        out.append((vr, vi))
+    return out
+
+
+def ceigenvalues(re, im):
+    if not re:
+        return [], []
+    if hermitian(re, im):
+        d, _, _ = cjacobi_eig(re, im)
+        order = ascending(d)
+        return [d[i] for i in order], [0.0 for _ in order]
+    hr, hi = [r[:] for r in re], [r[:] for r in im]
+    cbalance(hr, hi)
+    chessenberg(hr, hi)
+    return cschur(hr, hi)
+
+
+def ceigenvectors(re, im):
+    n = len(re)
+    if hermitian(re, im):
+        d, vr, vi = cjacobi_eig(re, im)
+        order = ascending(d)
+        cols = [unit_vector([r[j] for r in vr], [r[j] for r in vi]) for j in order]
+        return cols, [d[j] for j in order], [0.0 for _ in order]
+    hr, hi = [r[:] for r in re], [r[:] for r in im]
+    scale = cbalance(hr, hi)
+    Zr, Zi = identity(n), zeros(n)
+    chessenberg(hr, hi, Zr, Zi)
+    out = cschur(hr, hi, Zr, Zi)
+    if out is None:
+        return None
+    cols = [unit_vector([t * scale[i] for i, t in enumerate(vr)], [t * scale[i] for i, t in enumerate(vi)])
+            for vr, vi in cvectors(hr, hi, Zr, Zi)]
+    return cols, out[0], out[1]
+
+
+def cone_sided(cr, ci, m, n, vectors):
+    first, scale = scale_of(cr + ci)
+    ur = [[x * first * scale for x in col] for col in cr]
+    ui = [[x * first * scale for x in col] for col in ci]
+    Vr, Vi = (identity(n), zeros(n)) if vectors else (None, None)
+    for _ in range(MAX_SWEEPS):
+        rotated = False
+        for p in range(n - 1):
+            for q in range(p + 1, n):
+                alpha = beta = gr = gi = 0.0
+                for k in range(m):
+                    alpha += ur[p][k] * ur[p][k] + ui[p][k] * ui[p][k]
+                    beta += ur[q][k] * ur[q][k] + ui[q][k] * ui[q][k]
+                    gr += ur[p][k] * ur[q][k] + ui[p][k] * ui[q][k]
+                    gi += ur[p][k] * ui[q][k] - ui[p][k] * ur[q][k]
+                g = cabs(gr, gi)
+                if g == 0 or alpha < SMALL or beta < SMALL or g <= EPS * math.sqrt(alpha) * math.sqrt(beta):
+                    continue
+                rotated = True
+                wr, wi = gr / g, gi / g
+                t = tangent((beta - alpha) / (2 * g))
+                c = 1 / math.sqrt(1 + t * t)
+                s = t * c
+
+                def turn(get, put, length):
+                    for k in range(length):
+                        xr, xi = get(p, k)
+                        yr0, yi0 = get(q, k)
+                        yr, yi = yr0 * wr + yi0 * wi, yi0 * wr - yr0 * wi
+                        put(p, k, c * xr - s * yr, c * xi - s * yi)
+                        put(q, k, s * xr + c * yr, s * xi + c * yi)
+
+                def put_u(j, k, a, b):
+                    ur[j][k], ui[j][k] = a, b
+
+                def put_v(j, k, a, b):
+                    Vr[k][j], Vi[k][j] = a, b
+                turn(lambda j, k: (ur[j][k], ui[j][k]), put_u, m)
+                if Vr is not None:
+                    turn(lambda j, k: (Vr[k][j], Vi[k][j]), put_v, n)
+        if not rotated:
+            break
+    return ur, ui, Vr, Vi, first, scale
+
+
+def ctall(re, im):
+    m = len(re)
+    n = len(re[0]) if m else 0
+    if m >= n:
+        return [[r[j] for r in re] for j in range(n)], [[r[j] for r in im] for j in range(n)], m, n, False
+    return [list(r) for r in re], [[-x for x in r] for r in im], n, m, True
+
+
+def cnorms(ur, ui):
+    return [math.sqrt(dot2(col + ui[j], col + ui[j])) for j, col in enumerate(ur)]
+
+
+def csingular(re, im):
+    cr, ci, m, n, _ = ctall(re, im)
+    if not m or not n:
+        return []
+    if all(x == 0 and ci[j][k] == 0 for j, col in enumerate(cr) for k, x in enumerate(col)):
+        return [0.0] * n
+    ur, ui, _, _, first, scale = cone_sided(cr, ci, m, n, False)
+    return sorted((x / scale / first for x in cnorms(ur, ui)), reverse=True)
+
+
+def ccomplete(basis, m, count):
+    out = [(list(r), list(i)) for r, i in basis]
+    while len(out) < count:
+        best, best_size = None, -1.0
+        for e in range(m):
+            wr, wi = [0.0] * m, [0.0] * m
+            wr[e] = 1.0
+            for _ in range(2):
+                for qr, qi in out:
+                    dr = di = 0.0
+                    for k in range(m):
+                        dr += qr[k] * wr[k] + qi[k] * wi[k]
+                        di += qr[k] * wi[k] - qi[k] * wr[k]
+                    for k in range(m):
+                        wr[k] -= dr * qr[k] - di * qi[k]
+                        wi[k] -= dr * qi[k] + di * qr[k]
+            s = 0.0
+            for k in range(m):
+                s += wr[k] * wr[k] + wi[k] * wi[k]
+            size = math.sqrt(s)
+            if size > best_size:
+                best, best_size = (wr, wi), size
+        out.append(([x / best_size for x in best[0]], [x / best_size for x in best[1]]))
+    return out
+
+
+def cdecompose(re, im, econ):
+    cr, ci, m, n, wide = ctall(re, im)
+    k = min(m, n)
+    left, Rr, Ri, sv = [], identity(n), zeros(n), []
+    if k:
+        ur, ui, Vr, Vi, first, scale = cone_sided(cr, ci, m, n, True)
+        norms = cnorms(ur, ui)
+        order = sorted(range(n), key=lambda i: (-norms[i], i))
+        sv = [norms[j] / scale / first for j in order]
+        Rr = [[Vr[i][j] for j in order] for i in range(n)]
+        Ri = [[Vi[i][j] for j in order] for i in range(n)]
+        for c, j in enumerate(order):
+            big, at = 0.0, 0
+            for i in range(n):
+                a = cabs(Rr[i][c], Ri[i][c])
+                if a > big:
+                    big, at = a, i
+            pr, pi = Rr[at][c] / big, -Ri[at][c] / big
+            for i in range(n):
+                Rr[i][c], Ri[i][c] = mulplain(Rr[i][c], Ri[i][c], pr, pi)
+            Ri[at][c] = 0.0
+            if norms[j] * norms[j] >= SMALL:
+                turned = [mulplain(x, ui[j][t], pr, pi) for t, x in enumerate(ur[j])]
+                left.append(([z[0] / norms[j] for z in turned], [z[1] / norms[j] for z in turned]))
+    cols = ccomplete(left, m, n if econ else m)
+    Lr = [[col[0][i] for col in cols] for i in range(m)]
+    Li = [[col[1][i] for col in cols] for i in range(m)]
+    s_rows = n if econ else m
+    S = [[sv[i] if i == j and i < len(sv) else 0.0 for j in range(n)] for i in range(s_rows)]
+    if not wide:
+        return (Lr, Li), S, (Rr, Ri)
+    return (Rr, Ri), [list(r) for r in zip(*S)], (Lr, Li)
+
+
+def ceig(v, nout):
+    re, im = crows_of(v)
+    if len(re) != len(re[0]):
+        raise EigenError("square")
+    if not finite(re) or not finite(im):
+        raise EigenError("finite")
+    n = len(re)
+    if nout < 2:
+        out = ceigenvalues(re, im)
+        if out is None:
+            raise EigenError("converge")
+        return [column(*out)]
+    out = ceigenvectors(re, im)
+    if out is None:
+        raise EigenError("converge")
+    cols, dr, di = out
+    Vr, Vi, Dr, Di = zeros(n), zeros(n), zeros(n), zeros(n)
+    for j, (x, y) in enumerate(cols):
+        for i in range(n):
+            Vr[i][j], Vi[i][j] = x[i], y[i]
+        Dr[j][j], Di[j][j] = dr[j], di[j]
+    return [from_crows(Vr, Vi, n, n), from_crows(Dr, Di, n, n)]
+
+
+def croots(v):
+    a = np.asarray(v, dtype=np.complex128).reshape(-1)
+    cr, ci = [float(z.real) for z in a], [float(z.imag) for z in a]
+    if not all(math.isfinite(x) for x in cr + ci):
+        raise EigenError("finite")
+    nz = [i for i in range(len(cr)) if cr[i] != 0 or ci[i] != 0]
+    if not nz:
+        return np.zeros((0, 1))
+    zeros_at = len(cr) - 1 - nz[-1]
+    cr, ci = cr[nz[0]:nz[-1] + 1], ci[nz[0]:nz[-1] + 1]
+
+    def ratios():
+        return [smith(cr[i + 1], ci[i + 1], cr[0], ci[0]) for i in range(len(cr) - 1)]
+    d = ratios()
+    while any(not math.isfinite(x) or not math.isfinite(y) for x, y in d):
+        cr, ci = cr[1:], ci[1:]
+        d = ratios()
+    re, im = [0.0] * zeros_at, [0.0] * zeros_at
+    n = len(cr)
+    if n > 1:
+        ar = [[1.0 if i == j + 1 else 0.0 for j in range(n - 1)] for i in range(n - 1)]
+        ai = zeros(n - 1)
+        for j in range(n - 1):
+            ar[0][j], ai[0][j] = -d[j][0], -d[j][1]
+        out = ceigenvalues(ar, ai)
+        if out is None:
+            raise EigenError("converge")
+        re += out[0]
+        im += out[1]
+    return column(re, im) if re else np.zeros((0, 1))

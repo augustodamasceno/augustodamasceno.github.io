@@ -13,7 +13,7 @@ const E = Alisti.eigen;
 const { Mat } = Alisti.matrix;
 const fail = (code) => { throw new Alisti.AlistiError(code, 0, ''); };
 const uniform = (lo, hi) => lo + random() * (hi - lo);
-const mat = (r, c, f) => Alisti.matrix.tidy(new Mat(r, c, Float64Array.from({ length: r * c }, f)));
+const mat = (r, c, f) => Alisti.matrix.tidy(new Mat(r, c, Float64Array.from({ length: r * c }, (_, i) => f(i))));
 const sym = (n, f) => {
   const a = Array.from({ length: n }, () => new Array(n).fill(0));
   for (let i = 0; i < n; i++) for (let j = i; j < n; j++) { a[i][j] = f(); a[j][i] = a[i][j]; }
@@ -88,3 +88,73 @@ for (const a of [M(0, 3), M(3, 0), M(0, 0), M(2, 3, 0, 0, 0, 0, 0, 0), M(3, 2, 1
   }
 }
 run('svd', [M(2, 2, 1, 2, 3, 4), Alisti.matrix.text('full')], 3, () => E.svd(M(2, 2, 1, 2, 3, 4), 3, 'full', fail));
+// Complex matrices: Hermitian, general, triangular, scaled, with repeated values, sparse; tall and wide for svd.
+const cmat = (r, c, f, g) => Alisti.matrix.narrow(Alisti.matrix.cplx(r, c, Float64Array.from({ length: r * c }, (_, i) => f(i)),
+  Float64Array.from({ length: r * c }, (_, i) => g(i))));
+const herm = (n) => {
+  const re = Array.from({ length: n }, () => new Array(n).fill(0));
+  const im = Array.from({ length: n }, () => new Array(n).fill(0));
+  for (let i = 0; i < n; i++) {
+    for (let j = i; j < n; j++) {
+      re[i][j] = value();
+      re[j][i] = re[i][j];
+      if (j > i) { im[i][j] = value(); im[j][i] = -im[i][j]; }
+    }
+  }
+  return cmat(n, n, (k) => re[Math.floor(k / n)][k % n], (k) => im[Math.floor(k / n)][k % n]);
+};
+for (let k = 0; k < 250; k++) {
+  const n = pick([1, 2, 2, 3, 3, 4, 5, 6, 8]);
+  const r = random();
+  let a;
+  if (r < 0.3) a = herm(n);
+  else if (r < 0.65) a = cmat(n, n, value, value);
+  else if (r < 0.72) a = cmat(n, n, (i) => (i % n >= Math.floor(i / n) ? value() : 0), (i) => (i % n >= Math.floor(i / n) ? value() : 0));
+  else if (r < 0.8) { const s = Array.from({ length: n * n }, () => 2 ** int(-200, 200)); a = cmat(n, n, (i) => value() * s[i], (i) => value() * s[i]); }
+  else if (r < 0.9) a = cmat(n, n, () => pick([0, 1, -1, 2]), () => pick([0, 1, -1]));
+  else a = cmat(n, n, () => (random() < 0.7 ? 0 : value()), () => (random() < 0.7 ? 0 : value()));
+  run('eig', [a], 1, () => E.eig(a, 1, fail));
+  run('eig', [a], 2, () => E.eig(a, 2, fail));
+  run('svd', [a], 1, () => E.svd(a, 1, undefined, fail));
+  run('svd', [a], 3, () => E.svd(a, 3, undefined, fail));
+  run('norm', [a], 1, () => [E.norm2(a)]);
+}
+for (let k = 0; k < 120; k++) {
+  const [r, c] = [int(1, 8), int(1, 8)];
+  let a = cmat(r, c, value, value);
+  if (random() < 0.3 && r > 1 && c > 1) {
+    const x = Array.from({ length: r }, value);
+    const y = Array.from({ length: c }, value);
+    const z = Array.from({ length: c }, value);
+    a = cmat(r, c, (i) => x[Math.floor(i / c)] * y[i % c], (i) => x[Math.floor(i / c)] * z[i % c]);
+  }
+  const opt = pick([undefined, Alisti.matrix.text('econ'), 0]);
+  const word = opt === undefined ? undefined : Alisti.matrix.isMat(opt) ? 'econ' : 0;
+  const args = opt === undefined ? [a] : [a, opt];
+  run('svd', args, 1, () => E.svd(a, 1, word, fail));
+  run('svd', args, 3, () => E.svd(a, 3, word, fail));
+  run('norm', [a], 1, () => [E.norm2(a)]);
+}
+for (let k = 0; k < 200; k++) {
+  const n = int(2, 12);
+  const p = cmat(1, n, () => (random() < 0.15 ? 0 : value()), () => (random() < 0.3 ? 0 : value()));
+  run('roots', [p], 1, () => [E.roots(p, fail)]);
+}
+const CM = (r, c, re, im) => cmat(r, c, (i) => re[i], (i) => im[i]);
+for (const a of [CM(1, 1, [2], [3]), CM(2, 2, [0, 0, 0, 0], [1, 0, 0, 1]), CM(2, 2, [1, 0, 0, 1], [0, 1, -1, 0]),
+  CM(2, 2, [0, 1, 0, 0], [0, 0, 0, 0]).imag ? CM(2, 2, [0, 1, 0, 0], [0, 0, 1, 0]) : 0, CM(2, 3, [1, 2, 3, 4, 5, 6], [1, 0, 0, 0, 0, -1]),
+  CM(2, 2, [NaN, 1, 1, 1], [1, 0, 0, 0]), CM(2, 2, [1, 1, 1, 1], [Infinity, 0, 0, 0]),
+  CM(3, 3, [1, 1, 0, 0, 1, 1, 0, 0, 1], [1, 0, 0, 0, 1, 0, 0, 0, 1]), CM(2, 2, [1e300, 1e300, 1e300, -1e300], [1e300, 0, 0, 1e300]),
+  CM(2, 2, [5e-324, 0, 0, 5e-324], [5e-324, 0, 0, 0]), CM(3, 3, [0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 1, 0, 1, 0, 1, 0, 0])]) {
+  run('eig', [a], 1, () => E.eig(a, 1, fail));
+  run('eig', [a], 2, () => E.eig(a, 2, fail));
+  run('svd', [a], 1, () => E.svd(a, 1, undefined, fail));
+  run('svd', [a], 3, () => E.svd(a, 3, undefined, fail));
+  run('norm', [a], 1, () => [E.norm2(a)]);
+}
+for (const p of [CM(1, 3, [1, 0, 1], [0, 0, 0]).imag ? 0 : CM(1, 3, [1, 0, 1], [0, 2, 0]), CM(1, 3, [0, 1, 0], [1, 0, 1]),
+  CM(1, 4, [0, 0, 1, 0], [0, 0, 0, -1]), CM(1, 4, [0, 0, 0, 0], [1, 0, 0, 0]), CM(1, 2, [0, 3], [2, 0]),
+  CM(1, 3, [1, NaN, 1], [1, 0, 0]), CM(1, 3, [1e-310, 1, 1e300], [1e-310, 0, 0]), CM(1, 6, [0, 0, 0, 0, 0, -1], [1, 0, 0, 0, 0, 0]),
+  CM(2, 2, [1, 2, 3, 4], [1, 0, 0, 0])]) {
+  run('roots', [p], 1, () => [E.roots(p, fail)]);
+}

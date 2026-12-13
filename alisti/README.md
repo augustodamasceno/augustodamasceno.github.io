@@ -106,18 +106,22 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `max`, `min` and `sort` of complex values go by `abs`, then by `angle`, as MATLAB. NumPy orders them by the real
   part, then the imaginary part. Alisti's reference is built from NumPy code (`numpy.lexsort` on `numpy.abs` and
   `numpy.angle`).
-- `nthroot`, `atan2`, `hypot`, `median`, `var`, `std`, `find`, `any`, `all`, `trapz`, the text functions and the
-  numerical methods other than `fft`, `ifft`, `det`, `inv`, `A \ b` and `b / A` do not take complex numbers yet. They
-  give an error that says so. A complex number in `if`, `&` or `~` is an error, as MATLAB. `<`, `>`, `<=` and `>=`
-  compare the real parts, as MATLAB.
+- `median` of complex values sorts them by `abs`, then `angle`, as MATLAB, and takes the mean of the two middle
+  ones. `var` and `std` add `abs(x - mean).^2`, so they are real. `hypot` takes the `abs` of complex values, as
+  MATLAB. `find`, `any` and `all` count a complex value as not 0 when either part is not 0.
+- `nthroot` and `atan2` take real numbers only, as MATLAB. `logical`, `not`, `and`, `or` and `xor` of a complex
+  number are an error, as MATLAB, and so is a complex number in `if`, `&` or `~`. `linspace`, the text functions,
+  `fzero`, `ode45` and the plots do not take complex numbers yet; they give an error that says so. `<`, `>`, `<=`
+  and `>=` compare the real parts, as MATLAB.
 - `fft` and `ifft` add in another order than NumPy's pocketfft, so the last bits differ (see AUDIT). `ifft` divides
   each sum by n.
 - `eig` of a symmetric matrix gives the eigenvalues in ascending order, as MATLAB. For any other matrix the order
   can differ from MATLAB's and NumPy's (LAPACK). In `[V, D] = eig(A)` each column of `V` has length 1, as MATLAB. A
   column can differ from MATLAB's by a factor of -1, or of a complex number of size 1: Alisti makes the largest value
   of each column real and positive. In `[U, S, V] = svd(A)` the columns of `U` and `V` can differ from MATLAB's by -1
-  in pairs: Alisti makes the largest value of each column of `V` positive (of `U` when `A` has more columns than
-  rows). `eig`, `svd` and `roots` of a matrix with NaN or Inf are an error, as MATLAB.
+  in pairs, or by a complex number of size 1 when `A` is complex: Alisti makes the largest value of each column of
+  `V` real and positive (of `U` when `A` has more columns than rows). `eig` of a Hermitian matrix gives real
+  eigenvalues in ascending order, as MATLAB. `eig`, `svd` and `roots` of a matrix with NaN or Inf are an error, as MATLAB.
 - `save` writes a `.alt` script, not a `.mat` file, and `load` runs one. MATLAB's `load` reads `.mat` and text
   tables. A handle is saved as its text, without the values it kept. `load` works on the command line only, since
   it opens a file.
@@ -201,7 +205,15 @@ multiplies with FMA and where it does not. `max`, `min` and `sort` are checked a
 values with `numpy.lexsort`.
 
 `det`, `inv`, `A \ b` and `b / A` of complex matrices run LU and Householder QR on complex values, mirrored in
-`numeric_ref.py` bit for bit, and `test_numeric.py` checks them against the exact value in Gaussian rationals.
+`numeric_ref.py` bit for bit, and `test_numeric.py` checks them against the exact value in Gaussian rationals. So
+do `polyfit` (by the normal equations) and `conv` of complex values. `polyval`, `interp1` and `filter` of complex
+values follow NumPy's steps (`numpy.polyval`, `numpy.interp`), bit for bit.
+
+`eig`, `svd` and `roots` of complex matrices run their own algorithms, mirrored in `eigen_ref.py`. A Hermitian
+matrix goes through complex Jacobi rotations. Any other goes through balancing, Householder reduction to Hessenberg
+form and single shift QR, as LAPACK's `zlahqr`, with the eigenvectors from the triangular Schur form, as `ztrevc`.
+`svd` is one-sided Jacobi on complex columns. `test_eigen.py` checks them as the real ones, with mpmath's `eighe`
+and `svd_c` as the exact values and `U' U = I` taken as the conjugate transpose.
 
 `src/fourier.js` and `src/eigen.js` have no repeatable NumPy value (pocketfft and LAPACK). As with `numeric.js`,
 `fourier_ref.py` and `eigen_ref.py` run the same steps in Python, which must give the same bits. Then

@@ -107,8 +107,14 @@ steps in Python, and against the exact answer with a tolerance.
 - `[V, D] = eig(A)` for any square `A` (EISPACK's `hqr2`, as JAMA writes it, with LAPACK's deflation test), and
   `[U, S, V] = svd(A)`, `svd(A, 'econ')`, `svd(A, 0)`.
 
-Later: complex input for `median`, `var`, `std`, `nthroot`, `atan2`, `hypot` and the numerical methods (`polyval`,
-`conv`, `filter`, `roots` with complex coefficients, `eig` of a complex matrix); the order of LAPACK's eigenvalues.
+## Phase 10: complex numbers in data and numerical methods (done)
+
+- `median`, `var`, `std`, `find`, `any`, `all`, `trapz` and `hypot` with complex values, as MATLAB.
+- `polyval`, `polyfit`, `interp1`, `conv`, `filter` and `norm` with complex values.
+- `eig`, `[V, D] = eig(A)`, `roots`, `svd`, `[U, S, V] = svd(A)` and `norm(A)` of complex matrices.
+- `atan2` and `nthroot` take real numbers only, as MATLAB, with their own message. So do the logic functions.
+
+Later: complex input for `linspace`, the text functions, `ode45` and the plots; the order of LAPACK's eigenvalues.
 
 ## Decisions
 
@@ -166,6 +172,15 @@ Later: complex input for `median`, `var`, `std`, `nthroot`, `atan2`, `hypot` and
     part first. The reference is built from NumPy code (`numpy.lexsort`).
 25. `hqr` takes LAPACK's deflation test (`dlahqr`, Ahues and Tisseur) in place of EISPACK's, which dropped small
     eigenvalues of badly scaled matrices: they were right relative to the matrix, but not in their own digits.
+
+26. `median` of complex values sorts by `abs`, then `angle` (decision 24) and takes the mean of the two middle
+    values, as MATLAB. `hypot` of complex values takes their `abs`, as MATLAB. NumPy has no complex `median`, so
+    the reference is built from NumPy code (`numpy.lexsort` and `numpy.mean`).
+27. `eig` of a complex matrix runs complex Jacobi when the matrix is Hermitian (exactly `A == A'`) and single shift
+    QR (as LAPACK's `zlahqr`) otherwise. `svd` of a complex matrix is one-sided Jacobi: each rotation first turns the
+    product of the two columns real. A column whose squared norm falls below 2^-1022 / eps (after scaling) is left
+    alone, as in LAPACK's `zgesvj`: it is far below eps ||A||, and the phase of its product with another column has
+    no digits left.
 
 A later option for decision 1 is a correctly rounded dot product (Dot2, with an exact fallback when the result is
 too close to a rounding boundary). Then every value of `A * B` would be the exact value rounded once.

@@ -104,7 +104,8 @@ COMPLEX_OK = {"size", "numel", "length", "reshape", "repmat", "isempty", "islogi
               "double", "disp", "sum", "prod", "mean", "cumsum", "cumprod", "diff", "real", "imag", "conj", "angle",
               "isreal", "abs", "sqrt", "exp", "log", "log10", "log2", "sin", "cos", "tan", "sinh", "cosh", "tanh",
               "round", "floor", "ceil", "fft", "ifft", "asin", "acos", "atan", "asinh", "acosh", "atanh", "expm1",
-              "log1p", "max", "min", "sort", "det", "inv"}
+              "log1p", "max", "min", "sort", "det", "inv", "median", "var", "std", "find", "any", "all", "trapz",
+              "hypot", "polyval", "polyfit", "interp1", "conv", "filter", "norm", "eig", "roots", "svd"}
 # Complex versions: NumPy's ufuncs on complex128. numpy.emath gives a complex result for a negative real value.
 CFN = {"sqrt": np.sqrt, "exp": np.exp, "log": np.log, "log10": np.log10, "log2": np.log2, "sin": np.sin, "cos": np.cos,
        "tan": np.tan, "sinh": np.sinh, "cosh": np.cosh, "tanh": np.tanh, "asin": np.arcsin, "acos": np.arccos,
@@ -1281,6 +1282,23 @@ def _cpick(x, y, sign):
     return narrow(out)
 
 
+def _cmedian(a, axis):
+    """median(Z, dim) of a complex Z, as MATLAB: the middle value of each lane in MATLAB's order (numpy.lexsort on NaN,
+    abs and angle), or numpy.mean of the two middle values. A lane with NaN gives NaN + 0i, as numpy.median."""
+    m, back = _lanes(a, axis)
+    out = np.zeros((m.shape[0], 1), dtype=np.complex128)
+    for l in range(m.shape[0]):
+        bad, size, turn = _ckeys(m[l])
+        n = m.shape[1]
+        if n == 0 or bad.any():
+            out[l, 0] = np.nan
+            continue
+        order = np.lexsort((np.arange(n), turn, size, bad))
+        h = n // 2
+        out[l, 0] = np.mean(m[l, order[h:h + 1] if n % 2 else order[h - 1:h + 1]])
+    return narrow(back(out))
+
+
 def _find(a, limit):
     """[k, rows, cols, values]: numpy.flatnonzero down the columns, from 1. A row gives rows, 0×0 gives 0×0, anything
     else columns."""
@@ -1292,7 +1310,10 @@ def _find(a, limit):
     def form(v):
         if r == 0 and c == 0:
             return np.zeros((0, 0))
-        return tidy(np.asarray(v, dtype=np.float64).reshape((1, -1) if r == 1 else (-1, 1)))
+        shape = (1, -1) if r == 1 else (-1, 1)
+        if np.iscomplexobj(v):
+            return narrow(np.asarray(v, dtype=np.complex128).reshape(shape))
+        return tidy(np.asarray(v, dtype=np.float64).reshape(shape))
     return [form(v) for v in parts]
 
 
@@ -1316,6 +1337,8 @@ def data(name, values):
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         if name in ("var", "std"):
+            if any(is_complex(x) for x in values[1:]):
+                raise EngineError("complex", name)
             w = arg(1)
             w = 0 if w is None or empty(w) else w
             if is_mat(w) or w not in (0, 1):
@@ -1349,10 +1372,30 @@ def data(name, values):
                 raise EngineError("integer", name)
             v, axis = along(a, arg(2))
             return [narrow(np.diff(v, n=int(min(n, v.shape[axis] + 1)), axis=axis))]
+        if name == "trapz":
+            xy = len(values) == 3 or (len(values) == 2 and is_mat(values[1]))
+            x, y, d = (values + [None])[:3] if xy else (None, a, arg(1))
+            if (x is not None and is_complex(x)) or (d is not None and is_complex(d)):
+                raise EngineError("complex", name)
+            v, axis = along(y, d)
+            if is_mat(x):
+                fits = (is_vector(x) and x.size == v.shape[axis]) or x.shape == v.shape
+                if not fits:
+                    raise EngineError("trapz", name)
+                x = x.reshape(-1) if is_vector(x) else x
+            t = np.trapezoid(v, x=x if is_mat(x) else None, dx=1.0 if x is None or is_mat(x) else x, axis=axis)
+            t = np.expand_dims(t, axis)
+            return [narrow(t) if np.iscomplexobj(t) else tidy(t)]
         if any(is_complex(x) for x in values[1:]):
             raise EngineError("complex", name)
         if is_complex(a) and name == "sort":
             return _csort(*along(a, arg(1)))
+        if is_complex(a) and name == "median":
+            return [_cmedian(*along(a, arg(1)))]
+        if is_complex(a) and name in ("any", "all"):
+            v, axis = along(a, arg(1))
+            out = (np.any if name == "any" else np.all)(v, axis=axis, keepdims=axis is not None)
+            return [to_logical(keep(np.asarray(out, dtype=np.float64), axis))]
         if is_complex(a):
             # sum, prod, mean, cumsum and cumprod: NumPy on complex128.
             v, axis = along(a, arg(1))
@@ -1361,17 +1404,6 @@ def data(name, values):
             f = {"sum": np.sum, "prod": np.prod, "mean": np.mean}[name]
             out = np.asarray(f(v, axis=axis, keepdims=axis is not None), dtype=np.complex128)
             return [narrow(out.reshape(1, 1) if axis is None else out)]
-        if name == "trapz":
-            xy = len(values) == 3 or (len(values) == 2 and is_mat(values[1]))
-            x, y, d = (values + [None])[:3] if xy else (None, a, arg(1))
-            v, axis = along(y, d)
-            if is_mat(x):
-                fits = (is_vector(x) and x.size == v.shape[axis]) or x.shape == v.shape
-                if not fits:
-                    raise EngineError("trapz", name)
-                x = x.reshape(-1) if is_vector(x) else x
-            t = np.trapezoid(v, x=x if is_mat(x) else None, dx=1.0 if x is None or is_mat(x) else x, axis=axis)
-            return [tidy(np.expand_dims(t, axis))]
         v, axis = along(to_double(a), arg(1))
         if name == "sort":
             out = tidy(np.sort(v, axis=axis, kind="stable"))
@@ -1573,7 +1605,8 @@ def arguments(node, names):
     if any(is_fn(v) and not (i == 0 and name in FN_FIRST) for i, v in enumerate(values)):
         raise EngineError("fnop", name)
     if name not in COMPLEX_OK and any(is_complex(v) for v in values):
-        raise EngineError("complex", name)
+        raise EngineError("realonly" if name in ("atan2", "nthroot") else "complexlogic" if name in LOGIC_FNS else "complex",
+                          name)
     for i, v in enumerate(values):
         if is_str(v) and name not in TEXT_ANY and not (i == 0 and name in STR_FIRST) and WORD_AT.get(name) != i:
             raise EngineError("strop", name)
@@ -1695,6 +1728,9 @@ def call(name, values, names):
         return to_logical(special(name, [codes(values[0]), *values[1:]], names))
     if name in SPECIAL:
         return special(name, values, names)
+    # hypot of complex values is the hypot of their sizes, as MATLAB: numpy.hypot(numpy.abs(a), numpy.abs(b)).
+    if name == "hypot" and any(is_complex(v) for v in values):
+        return call(name, [tidy(np.abs(v)) if is_complex(v) else v for v in values], names)
     # Complex values, and a real value out of the domain of sqrt, log, asin...: NumPy on complex128, as numpy.emath.
     outside = (name in OUTSIDE and not is_complex(values[0])
                and any(OUTSIDE[name](float(x)) for x in as2d(values[0]).reshape(-1)))

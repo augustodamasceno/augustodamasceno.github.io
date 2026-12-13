@@ -529,15 +529,42 @@ def audit_lapack():
 
     import numeric_ref as ref
     from common import load, value
-    from test_numeric import arg, crel_error, exact_complex, exact_det, exact_solve, rel_error
+    from test_numeric import _cmul, arg, crel_error, exact_complex, exact_det, exact_pair, exact_solve, rel_error
     numpy_of = {"det": np.linalg.det, "inv": np.linalg.inv, "mldivide": lambda a, b: np.linalg.solve(a, b),
                 "conv": lambda u, v: np.convolve(ref.col_values(u), ref.col_values(v))}
-    stats = {k: [0, 0, 0, 0, 0.0, 0.0] for k in [*numpy_of, "det complex", "inv complex", "mldivide complex"]}
+    stats = {k: [0, 0, 0, 0, 0.0, 0.0] for k in [*numpy_of, "det complex", "inv complex", "mldivide complex",
+                                                  "conv complex"]}
     for c in load("numeric"):
         fn, js = c["fn"], c["out"]
         if fn not in numpy_of or (isinstance(js, dict) and "error" in js):
             continue
         args = [arg(x) for x in c["in"]["args"]]
+        if fn == "conv" and any(np.iscomplexobj(a) for a in args):
+            # Complex conv: Alisti against numpy.convolve on complex128, both against the exact Gaussian rationals.
+            u, v = (np.asarray(a, dtype=np.complex128).reshape(-1) for a in args)
+            if not u.size or not v.size or not np.all(np.isfinite(u)) or not np.all(np.isfinite(v)):
+                continue
+            got = np.asarray(value(js), dtype=np.complex128).reshape(-1)
+            eu, ev = [exact_pair(z) for z in u], [exact_pair(z) for z in v]
+            want = []
+            for k in range(len(u) + len(v) - 1):
+                re = im = Fraction(0)
+                for i in range(max(0, k - len(v) + 1), min(k, len(u) - 1) + 1):
+                    x = _cmul(eu[i], ev[k - i])
+                    re, im = re + x[0], im + x[1]
+                want.append((re, im))
+            if not any(w[0] or w[1] for w in want) or not np.all(np.isfinite(got)):
+                continue
+            with np.errstate(all="ignore"):
+                theirs = np.convolve(u, v)
+            e_js, e_np = crel_error(list(got), want), crel_error(list(theirs), want)
+            s = stats["conv complex"]
+            s[0] += 1
+            s[1] += int(not np.array_equal(got, theirs))
+            s[2] += int(e_js < e_np)
+            s[3] += int(e_np < e_js)
+            s[4], s[5] = max(s[4], e_js), max(s[5], e_np)
+            continue
         if any(np.iscomplexobj(a) for a in args):
             # Complex matrices: Alisti against numpy.linalg on complex128, both against the exact Gaussian rationals.
             A = np.asarray(args[0], dtype=np.complex128) if isinstance(args[0], np.ndarray) else None
@@ -601,7 +628,8 @@ def write_lapack(rows):
     """The section for numeric.js, placed before the command line section."""
     names = {"det": "`det` and `numpy.linalg.det`", "inv": "`inv` and `numpy.linalg.inv`",
              "mldivide": "`A \\ b` and `numpy.linalg.solve`", "conv": "`conv` and `numpy.convolve`",
-             "det complex": "`det`, complex", "inv complex": "`inv`, complex", "mldivide complex": "`A \\ b`, complex"}
+             "det complex": "`det`, complex", "inv complex": "`inv`, complex", "mldivide complex": "`A \\ b`, complex",
+             "conv complex": "`conv`, complex"}
     out = ["## Linear algebra and convolution (`numeric.js`)", "",
            "NumPy sends these to BLAS and LAPACK, whose last bits change from one machine to another. Alisti runs one",
            "fixed algorithm (LU with partial pivoting, Dot2 for `conv`). Both are measured here against the exact value",
@@ -625,7 +653,7 @@ def audit_complex():
     rows = {}
     with np.errstate(all="ignore"):
         for c in tc.CASES:
-            if c["fn"] in ("fma", "data", "order"):
+            if c["fn"] in ("fma", "data", "order", "stats"):
                 continue
             a = [dec(t) for t in c["in"]]
             x = tc._pack(a[0], a[1])
@@ -689,9 +717,12 @@ def audit_eigen():
         got = te.outputs(c)[0].reshape(-1)
         if len(got) != len(want) or not len(want) or not np.all(np.isfinite(want)):
             continue
-        name = c["fn"] + (" (symmetric)" if c["fn"] == "eig" and np.array_equal(a, a.T) else "")
-        if name == "eig (symmetric)":
+        cx = np.iscomplexobj(a)
+        if c["fn"] == "eig" and te.hermitian(a):
+            name = "eig (Hermitian)" if cx else "eig (symmetric)"
             want = np.linalg.eigvalsh(a)
+        else:
+            name = c["fn"] + (" (complex)" if cx else "")
         scale = te.fro(a) if c["fn"] != "roots" else max(1.0, float(np.max(np.abs(want))))
         r = rows.setdefault(name, [0, 0, 0])
         r[0] += 1
@@ -711,10 +742,10 @@ def audit_vectors():
             if c["fn"] != "eig" or c["in"]["n"] != 2 or not te.GOOD(c):
                 continue
             a = te.matrix(c)
-            if not a.size or np.array_equal(a, a.T):
+            if not a.size or te.hermitian(a):
                 continue
             n = a.shape[0]
-            A = mpmath.matrix(a.tolist())
+            A = te.mp(a)
             bound = 16 * n * 2.0 ** -52 * te.fro(a)
 
             def good(V, lam):
@@ -753,9 +784,10 @@ def write_spectral(complex_rows, fourier_stats, eigen_rows, vector_stats):
             "|------:|------------:|--------------:|-------------:|-------------------:|------------------:|",
             f"| {n} | {diff} | {js} | {npc} | {ejs:.2g} | {enp:.2g} |", "",
             "## `eig`, `roots`, `svd` and `norm` against LAPACK", "",
-            "NumPy sends these to LAPACK. Alisti runs Jacobi rotations (symmetric `eig`, `svd`) and EISPACK's",
-            "Hessenberg QR (other `eig`, `roots`). test_eigen.py checks every value against mpmath, and against",
-            "NumPy's within 1e-9 of the scale where the eigenvalues are apart. The bits differ. A symmetric matrix is",
+            "NumPy sends these to LAPACK. Alisti runs Jacobi rotations (symmetric and Hermitian `eig`, `svd`),",
+            "EISPACK's Hessenberg QR (other real `eig`, `roots`) and single shift QR as `zlahqr` (other complex",
+            "`eig`, `roots`). test_eigen.py checks every value against mpmath, and against NumPy's within 1e-9 of",
+            "the scale where the eigenvalues are apart. The bits differ. A symmetric or Hermitian matrix is",
             "compared here with `numpy.linalg.eigvalsh`, in ascending order as MATLAB. For any other",
             "matrix the order of the eigenvalues is the order of the Schur form, which can differ from LAPACK's.",
             "`roots` puts the roots at 0 first, as MATLAB; NumPy puts them last (the table moves them first).",
@@ -766,13 +798,14 @@ def write_spectral(complex_rows, fourier_stats, eigen_rows, vector_stats):
     for name, cases, diff, order in eigen_rows:
         out.append(f"| `{name}` | {cases} | {diff} | {order} |")
     mats, cols, ours, theirs = vector_stats
-    out += ["", "`[V, D] = eig(A)` of a matrix that is not symmetric: both sides balance A first (EISPACK's balanc,",
-            "LAPACK's dgebal) and are backward stable for the balanced matrix, which test_eigen.py checks. When the",
-            "balancing scales span many powers of 2, |A v - lambda v| can be far larger than eps ||A|| on both sides.",
+    out += ["", "`[V, D] = eig(A)` of a matrix that is not symmetric or Hermitian: both sides balance A first",
+            "(EISPACK's balanc and cbal, LAPACK's dgebal and zgebal) and are backward stable for the balanced",
+            "matrix, which test_eigen.py checks. When the balancing scales span many powers of 2, |A v - lambda v|",
+            "can be far larger than eps ||A|| on both sides.",
             f"Columns within 16 n eps ||A||_F |v|, of {cols} in {mats} matrices: Alisti {ours}, NumPy {theirs}.",
             "", "`[U, S, V] = svd(A)`: LAPACK's signs of the columns differ from machine to machine; Alisti makes the",
-            "largest value of each column of V (of U when A is wide) positive. test_eigen.py checks U' U = I, V' V = I",
-            "and A = U S V' within 8 max(m, n) eps."]
+            "largest value of each column of V (of U when A is wide) real and positive. test_eigen.py checks",
+            "U' U = I, V' V = I and A = U S V' within 8 max(m, n) eps, with ' the conjugate transpose."]
     out.append("")
     text = OUT.read_text(encoding="utf-8")
     at = text.index("## Command line (engine)")

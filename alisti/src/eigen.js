@@ -595,6 +595,7 @@
   // Each column of V has its largest value (the first of the largest) positive.
   const eig = (v, n, fail) => {
     const mm = M();
+    if (mm.isComplex(v)) return ceig(v, n, fail);
     const rows = square(v, 'eig', fail);
     const size = rows.length;
     if (n < 2) {
@@ -639,6 +640,7 @@
   const roots = (v, fail) => {
     const mm = M();
     if (mm.isMat(v) && v.rows > 1 && v.cols > 1) fail('vector', 'roots');
+    if (mm.isComplex(v)) return croots(v, fail);
     let c = Array.from(mm.values(v));
     if (!c.every(Number.isFinite)) fail('finite', 'roots');
     const nz = c.map((x, i) => (x !== 0 ? i : -1)).filter((i) => i >= 0);
@@ -726,24 +728,30 @@
     const sv = u.map((col) => Math.sqrt(M().dot2(col, col)) / scale / first);
     return sv.sort((a, b) => b - a);
   };
-  // Columns of length m that are orthonormal, from the k given ones (unit, orthogonal) up to count: Gram-Schmidt,
-  // twice, on e1, e2... in turn, each kept when at least half of it is left.
+  // Columns of length m that are orthonormal, from the k given ones (unit, orthogonal) up to count: each time,
+  // Gram-Schmidt, twice, on each of e1, e2... em, and the one with the most left (the first of the largest) joins.
+  // Its size is at least sqrt((m - k) / m), so the new column keeps its digits.
   const complete = (basis, m, count) => {
     const out = basis.map((col) => col.slice());
-    for (let e = 0; e < m && out.length < count; e++) {
-      const w = new Array(m).fill(0);
-      w[e] = 1;
-      for (let pass = 0; pass < 2; pass++) {
-        for (const q of out) {
-          let d = 0;
-          for (let k = 0; k < m; k++) d += q[k] * w[k];
-          for (let k = 0; k < m; k++) w[k] -= d * q[k];
+    while (out.length < count) {
+      let best = null;
+      let bestSize = -1;
+      for (let e = 0; e < m; e++) {
+        const w = new Array(m).fill(0);
+        w[e] = 1;
+        for (let pass = 0; pass < 2; pass++) {
+          for (const q of out) {
+            let d = 0;
+            for (let k = 0; k < m; k++) d += q[k] * w[k];
+            for (let k = 0; k < m; k++) w[k] -= d * q[k];
+          }
         }
+        let s = 0;
+        for (let k = 0; k < m; k++) s += w[k] * w[k];
+        const size = Math.sqrt(s);
+        if (size > bestSize) { best = w; bestSize = size; }
       }
-      let s = 0;
-      for (let k = 0; k < m; k++) s += w[k] * w[k];
-      const size = Math.sqrt(s);
-      if (size > 0.5) out.push(w.map((x) => x / size));
+      out.push(best.map((x) => x / bestSize));
     }
     return out;
   };
@@ -792,14 +800,16 @@
   const svd = (v, n, option, fail) => {
     const mm = M();
     const rows = rowsOf(v);
-    if (!finite(rows)) fail('finite', 'svd');
+    const complex = mm.isComplex(v);
+    const imag = complex ? crowsOf(v)[1] : null;
+    if (!finite(rows) || (complex && !finite(imag))) fail('finite', 'svd');
     let econ = false;
     if (option !== undefined) {
       if (option === 'econ' || option === 0) econ = option === 'econ' || mm.shape(v)[0] > mm.shape(v)[1];
       else fail('svdopt', 'svd');
     }
     if (n < 2) {
-      const s = singular(rows);
+      const s = complex ? csingular(rows, imag) : singular(rows);
       return [mm.tidy(new mm.Mat(s.length, 1, Float64Array.from(s)))];
     }
     const [r, c] = mm.shape(v);
@@ -809,6 +819,10 @@
       return econ ? [new mm.Mat(r, 0), new mm.Mat(0, 0), new mm.Mat(c, 0)]
         : [fromRows(eye(r), r, r), new mm.Mat(r, c), fromRows(eye(c), c, c)];
     }
+    if (complex) {
+      const [[Ur, Ui], S, [Vr, Vi]] = cdecompose(rows, imag, econ);
+      return [fromCRows(Ur, Ui, r, Ur[0].length), fromRows(S, S.length, S[0].length), fromCRows(Vr, Vi, c, Vr[0].length)];
+    }
     const [U, S, V] = decompose(rows, econ);
     return [fromRows(U, r, U[0].length), fromRows(S, S.length, S[0].length), fromRows(V, c, V[0].length)];
   };
@@ -816,10 +830,638 @@
   // one is infinite.
   const norm2 = (v) => {
     const rows = rowsOf(v);
-    if (!finite(rows)) return rows.some((r) => r.some(Number.isNaN)) ? NaN : Infinity;
-    const s = singular(rows);
+    const imag = M().isComplex(v) ? crowsOf(v)[1] : null;
+    const all = imag ? [...rows, ...imag] : rows;
+    if (!finite(all)) return all.some((r) => r.some(Number.isNaN)) ? NaN : Infinity;
+    const s = imag ? csingular(rows, imag) : singular(rows);
     return s.length ? s[0] : 0;
   };
 
-  A.eigen = { eig, roots, svd, norm2, eigenvalues, singular, jacobiEig, balance, orthes, hqr, decompose };
+  // ----- complex matrices -----
+  // A complex matrix is two arrays of rows, re and im. Products are plain (a c - b d, a d + b c), quotients Smith's
+  // (complex.js div), sizes complex.js abs (NumPy's), as in numeric.js.
+  const cabs1 = (r, i) => Math.abs(r) + Math.abs(i);
+  const zeros = (n, m = n) => Array.from({ length: n }, () => new Array(m).fill(0));
+  const identity = (n) => Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? 1 : 0)));
+  const crowsOf = (v) => {
+    const mm = M();
+    const [r, c] = mm.shape(v);
+    const im = mm.imagOf(v);
+    return [rowsOf(v), Array.from({ length: r }, (_, i) => Array.from(im.subarray(i * c, (i + 1) * c)))];
+  };
+  const fromCRows = (re, im, r, c) => {
+    const mm = M();
+    if (!r || !c) return new mm.Mat(r, c);
+    return mm.narrow(mm.cplx(r, c, Float64Array.from(re.flat()), Float64Array.from(im.flat())));
+  };
+  // A = A' (the conjugate transpose), as MATLAB's ishermitian: exact, so the diagonal is real.
+  const hermitian = (re, im) => re.every((r, i) => r.every((x, j) => x === re[j][i] && im[i][j] === -im[j][i]));
+
+  // A Hermitian A: cyclic Jacobi. Each rotation on (p, q) first turns a[p][q] real: column q times conj(w) and row q
+  // times w, with w = a[p][q] / |a[p][q]|. Then the rotation of the real symmetric case, on complex values. Gives
+  // [eigenvalues (real), V re, V im], before sorting.
+  const cjacobiEig = (re0, im0) => {
+    const C = A.complex;
+    const n = re0.length;
+    const [first, scale] = scaleOf([...re0, ...im0]);
+    const ar = re0.map((r) => r.map((x) => x * first * scale));
+    const ai = im0.map((r) => r.map((x) => x * first * scale));
+    for (let i = 0; i < n; i++) ai[i][i] = 0;
+    const vr = identity(n);
+    const vi = zeros(n);
+    for (let sweep = 0; sweep < MAX_SWEEPS; sweep++) {
+      let rotated = false;
+      for (let p = 0; p < n - 1; p++) {
+        for (let q = p + 1; q < n; q++) {
+          const size = C.abs(ar[p][q], ai[p][q]);
+          if (size === 0 || size <= EPS * Math.sqrt(Math.abs(ar[p][p])) * Math.sqrt(Math.abs(ar[q][q]))) continue;
+          rotated = true;
+          const wr = ar[p][q] / size;
+          const wi = ai[p][q] / size;
+          for (let k = 0; k < n; k++) {
+            if (k !== q) {
+              const x = ar[k][q];
+              const y = ai[k][q];
+              ar[k][q] = x * wr + y * wi;
+              ai[k][q] = y * wr - x * wi;
+              ar[q][k] = ar[k][q];
+              ai[q][k] = -ai[k][q];
+            }
+            const x = vr[k][q];
+            const y = vi[k][q];
+            vr[k][q] = x * wr + y * wi;
+            vi[k][q] = y * wr - x * wi;
+          }
+          const t = tangent((ar[q][q] - ar[p][p]) / (2 * size));
+          const c = 1 / Math.sqrt(1 + t * t);
+          const s = t * c;
+          const tau = s / (1 + c);
+          ar[p][p] -= t * size;
+          ar[q][q] += t * size;
+          ar[p][q] = 0;
+          ai[p][q] = 0;
+          ar[q][p] = 0;
+          ai[q][p] = 0;
+          const turn = (xr, xi, k, both) => {
+            const gr = xr[k][p];
+            const gi = xi[k][p];
+            const hr = xr[k][q];
+            const hi = xi[k][q];
+            xr[k][p] = gr - s * (hr + gr * tau);
+            xi[k][p] = gi - s * (hi + gi * tau);
+            xr[k][q] = hr + s * (gr - hr * tau);
+            xi[k][q] = hi + s * (gi - hi * tau);
+            if (both) {
+              xr[p][k] = xr[k][p];
+              xi[p][k] = -xi[k][p];
+              xr[q][k] = xr[k][q];
+              xi[q][k] = -xi[k][q];
+            }
+          };
+          for (let k = 0; k < n; k++) {
+            if (k !== p && k !== q) turn(ar, ai, k, true);
+            turn(vr, vi, k, false);
+          }
+        }
+      }
+      if (!rotated) break;
+    }
+    return [ar.map((r, i) => r[i] / scale / first), vr, vi];
+  };
+
+  // Any other complex A. EISPACK's cbalance: balance by powers of 2, with |re| + |im| as the size of a value.
+  const cbalance = (hr, hi) => {
+    const n = hr.length;
+    const scale = new Array(n).fill(1);
+    let noconv = true;
+    while (noconv) {
+      noconv = false;
+      for (let i = 0; i < n; i++) {
+        let c = 0;
+        let r = 0;
+        for (let j = 0; j < n; j++) {
+          if (j === i) continue;
+          c += cabs1(hr[j][i], hi[j][i]);
+          r += cabs1(hr[i][j], hi[i][j]);
+        }
+        if (c === 0 || r === 0) continue;
+        let g = r / 2;
+        let f = 1;
+        const s = c + r;
+        while (c < g) { f *= 2; c *= 4; }
+        g = r * 2;
+        while (c >= g) { f /= 2; c /= 4; }
+        if ((c + r) / f < 0.95 * s) {
+          noconv = true;
+          g = 1 / f;
+          scale[i] *= f;
+          for (let j = 0; j < n; j++) { hr[i][j] *= g; hi[i][j] *= g; }
+          for (let j = 0; j < n; j++) { hr[j][i] *= f; hi[j][i] *= f; }
+        }
+      }
+    }
+    return scale;
+  };
+  // Householder reduction to Hessenberg form, in place; the product of the reflections goes into Q (from I), when
+  // given. Reflector k sends x = h[k+1..][k] to alpha e1, alpha = -(x0 / |x0|) |x| (|x| when x0 is 0), as numeric.js
+  // clstsq; x is divided by the sum of |re| + |im| first, so no square overflows (the reflector does not change).
+  const chessenberg = (hr, hi, Qr = null, Qi = null) => {
+    const C = A.complex;
+    const n = hr.length;
+    for (let k = 0; k < n - 2; k++) {
+      let scale = 0;
+      for (let i = k + 1; i < n; i++) scale += cabs1(hr[i][k], hi[i][k]);
+      if (scale === 0) continue;
+      const m = n - k - 1;
+      const vr = [];
+      const vi = [];
+      let ss = 0;
+      for (let i = k + 1; i < n; i++) {
+        const x = hr[i][k] / scale;
+        const y = hi[i][k] / scale;
+        vr.push(x);
+        vi.push(y);
+        ss += x * x + y * y;
+      }
+      const norm = Math.sqrt(ss);
+      const size = C.abs(vr[0], vi[0]);
+      const alr = size === 0 ? norm : -(vr[0] / size) * norm;
+      const ali = size === 0 ? 0 : -(vi[0] / size) * norm;
+      vr[0] -= alr;
+      vi[0] -= ali;
+      let vv = 0;
+      for (let i = 0; i < m; i++) vv += vr[i] * vr[i] + vi[i] * vi[i];
+      const f = 2 / vv;
+      // From the left, rows k+1.., columns k..: h -= f v (v' h).
+      for (let j = k; j < n; j++) {
+        let sr = 0;
+        let si = 0;
+        for (let i = 0; i < m; i++) {
+          sr += vr[i] * hr[k + 1 + i][j] + vi[i] * hi[k + 1 + i][j];
+          si += vr[i] * hi[k + 1 + i][j] - vi[i] * hr[k + 1 + i][j];
+        }
+        sr *= f;
+        si *= f;
+        for (let i = 0; i < m; i++) {
+          hr[k + 1 + i][j] -= vr[i] * sr - vi[i] * si;
+          hi[k + 1 + i][j] -= vr[i] * si + vi[i] * sr;
+        }
+      }
+      // From the right, every row, columns k+1..: h -= f (h v) v'.
+      const right = (Mr, Mi) => {
+        for (let r = 0; r < n; r++) {
+          let sr = 0;
+          let si = 0;
+          for (let i = 0; i < m; i++) {
+            sr += Mr[r][k + 1 + i] * vr[i] - Mi[r][k + 1 + i] * vi[i];
+            si += Mr[r][k + 1 + i] * vi[i] + Mi[r][k + 1 + i] * vr[i];
+          }
+          sr *= f;
+          si *= f;
+          for (let i = 0; i < m; i++) {
+            Mr[r][k + 1 + i] -= sr * vr[i] + si * vi[i];
+            Mi[r][k + 1 + i] -= si * vr[i] - sr * vi[i];
+          }
+        }
+      };
+      right(hr, hi);
+      if (Qr) right(Qr, Qi);
+      hr[k + 1][k] = alr * scale;
+      hi[k + 1][k] = ali * scale;
+      for (let i = k + 2; i < n; i++) {
+        hr[i][k] = 0;
+        hi[i][k] = 0;
+      }
+    }
+  };
+  // The complex Schur form by single shift QR, as LAPACK's zlahqr, with a Givens rotation for each step of the chase:
+  // Wilkinson's shift (the eigenvalue of the last 2 × 2 nearer its last value), exceptional shifts at iterations 10
+  // and 20 of a block, and the test of hqr for a small subdiagonal value. h ends upper triangular; each rotation goes
+  // into Z too, when given. Gives [re, im] of the diagonal, or null after 30 max(10, n) iterations on one block.
+  const cschur = (hr, hi, Zr = null, Zi = null) => {
+    const C = A.complex;
+    const hyp = A.functions.functions.hypot;
+    const nn = hr.length;
+    const small = SMALL * nn;
+    let norm = 0;
+    for (let i = 0; i < nn; i++) for (let j = Math.max(i - 1, 0); j < nn; j++) norm += cabs1(hr[i][j], hi[i][j]);
+    const limit = 30 * Math.max(10, nn);
+    let top = nn - 1;
+    let its = 0;
+    while (top >= 0) {
+      let l = top;
+      while (l > 0) {
+        const sub = cabs1(hr[l][l - 1], hi[l][l - 1]);
+        if (sub <= small) break;
+        let s = cabs1(hr[l - 1][l - 1], hi[l - 1][l - 1]) + cabs1(hr[l][l], hi[l][l]);
+        if (s === 0) s = norm;
+        if (sub <= EPS * s) {
+          const up = cabs1(hr[l - 1][l], hi[l - 1][l]);
+          const ab = Math.max(sub, up);
+          const ba = Math.min(sub, up);
+          const last = cabs1(hr[l][l], hi[l][l]);
+          const gap = cabs1(hr[l - 1][l - 1] - hr[l][l], hi[l - 1][l - 1] - hi[l][l]);
+          const aa = Math.max(last, gap);
+          const bb = Math.min(last, gap);
+          const t = aa + ab;
+          if (ba * (ab / t) <= Math.max(small, EPS * (bb * (aa / t)))) break;
+        }
+        l--;
+      }
+      if (l > 0) {
+        hr[l][l - 1] = 0;
+        hi[l][l - 1] = 0;
+      }
+      if (l === top) {
+        top--;
+        its = 0;
+        continue;
+      }
+      its++;
+      if (its > limit) return null;
+      let mr;
+      let mi;
+      if (its === 10) {
+        mr = 0.75 * cabs1(hr[l + 1][l], hi[l + 1][l]) + hr[l][l];
+        mi = hi[l][l];
+      } else if (its === 20) {
+        mr = 0.75 * cabs1(hr[top][top - 1], hi[top][top - 1]) + hr[top][top];
+        mi = hi[top][top];
+      } else {
+        // The eigenvalue of [a b; c d] nearer d: d - b c / (p + disc), p = (a - d) / 2, disc = sqrt(p^2 + b c), with
+        // the sign of disc that makes the divisor larger.
+        const pr = (hr[top - 1][top - 1] - hr[top][top]) / 2;
+        const pi = (hi[top - 1][top - 1] - hi[top][top]) / 2;
+        const [bcr, bci] = C.mulPlain(hr[top - 1][top], hi[top - 1][top], hr[top][top - 1], hi[top][top - 1]);
+        const [p2r, p2i] = C.mulPlain(pr, pi, pr, pi);
+        const [dr, di] = C.sqrt(p2r + bcr, p2i + bci);
+        const plus = cabs1(pr + dr, pi + di) >= cabs1(pr - dr, pi - di);
+        const qr = plus ? pr + dr : pr - dr;
+        const qi = plus ? pi + di : pi - di;
+        mr = hr[top][top];
+        mi = hi[top][top];
+        if (qr !== 0 || qi !== 0) {
+          const [tr, ti] = C.div(bcr, bci, qr, qi);
+          mr -= tr;
+          mi -= ti;
+        }
+      }
+      for (let k = l; k < top; k++) {
+        const xr = k === l ? hr[l][l] - mr : hr[k][k - 1];
+        const xi = k === l ? hi[l][l] - mi : hi[k][k - 1];
+        const yr = k === l ? hr[l + 1][l] : hr[k + 1][k - 1];
+        const yi = k === l ? hi[l + 1][l] : hi[k + 1][k - 1];
+        const ay = C.abs(yr, yi);
+        if (ay === 0) continue;
+        // G = [c s; -conj(s) c], c real, with G [x; y] = [r; 0].
+        const ax = C.abs(xr, xi);
+        let c;
+        let sr;
+        let si;
+        if (ax === 0) {
+          c = 0;
+          sr = yr / ay;
+          si = -yi / ay;
+        } else {
+          const nrm = hyp(ax, ay);
+          c = ax / nrm;
+          const ur = xr / ax;
+          const ui = xi / ax;
+          sr = (ur * yr + ui * yi) / nrm;
+          si = (ui * yr - ur * yi) / nrm;
+        }
+        for (let j = Math.max(l, k - 1); j < nn; j++) {
+          const ar = hr[k][j];
+          const ai = hi[k][j];
+          const br = hr[k + 1][j];
+          const bi = hi[k + 1][j];
+          hr[k][j] = c * ar + (sr * br - si * bi);
+          hi[k][j] = c * ai + (sr * bi + si * br);
+          hr[k + 1][j] = c * br - (sr * ar + si * ai);
+          hi[k + 1][j] = c * bi - (sr * ai - si * ar);
+        }
+        const right = (Mr, Mi, last) => {
+          for (let i = 0; i <= last; i++) {
+            const ar = Mr[i][k];
+            const ai = Mi[i][k];
+            const br = Mr[i][k + 1];
+            const bi = Mi[i][k + 1];
+            Mr[i][k] = c * ar + (br * sr + bi * si);
+            Mi[i][k] = c * ai + (bi * sr - br * si);
+            Mr[i][k + 1] = c * br - (ar * sr - ai * si);
+            Mi[i][k + 1] = c * bi - (ar * si + ai * sr);
+          }
+        };
+        right(hr, hi, Math.min(k + 2, top));
+        if (Zr) right(Zr, Zi, nn - 1);
+        if (k > l) {
+          hr[k + 1][k - 1] = 0;
+          hi[k + 1][k - 1] = 0;
+        }
+      }
+    }
+    return [hr.map((r, i) => r[i]), hi.map((r, i) => r[i])];
+  };
+  // The eigenvectors of the upper triangular T, as LAPACK's ztrevc: for each k, x[k] = 1, then x[i] for i from k - 1
+  // down from (T[i][i] - T[k][k]) x[i] = -sum of T[i][j] x[j], j > i, with a difference below
+  // smin = max(eps |T[k][k]|, small) taken as smin. A value past 2^500 scales x[i..k] by 2^-500. Then Z x.
+  const cvectors = (tr, ti, Zr, Zi) => {
+    const C = A.complex;
+    const n = tr.length;
+    const out = [];
+    for (let k = 0; k < n; k++) {
+      const smin = Math.max(EPS * cabs1(tr[k][k], ti[k][k]), SMALL * n);
+      const xr = new Array(k + 1).fill(0);
+      const xi = new Array(k + 1).fill(0);
+      xr[k] = 1;
+      for (let i = k - 1; i >= 0; i--) {
+        let sr = 0;
+        let si = 0;
+        for (let j = i + 1; j <= k; j++) {
+          sr += tr[i][j] * xr[j] - ti[i][j] * xi[j];
+          si += tr[i][j] * xi[j] + ti[i][j] * xr[j];
+        }
+        let dr = tr[i][i] - tr[k][k];
+        let di = ti[i][i] - ti[k][k];
+        if (cabs1(dr, di) < smin) {
+          dr = smin;
+          di = 0;
+        }
+        [xr[i], xi[i]] = C.div(-sr, -si, dr, di);
+        if (cabs1(xr[i], xi[i]) > 2 ** 500) {
+          for (let j = i; j <= k; j++) {
+            xr[j] *= 2 ** -500;
+            xi[j] *= 2 ** -500;
+          }
+        }
+      }
+      const vr = [];
+      const vi = [];
+      for (let r = 0; r < n; r++) {
+        let a = 0;
+        let b = 0;
+        for (let j = 0; j <= k; j++) {
+          a += Zr[r][j] * xr[j] - Zi[r][j] * xi[j];
+          b += Zr[r][j] * xi[j] + Zi[r][j] * xr[j];
+        }
+        vr.push(a);
+        vi.push(b);
+      }
+      out.push([vr, vi]);
+    }
+    return out;
+  };
+  // Eigenvalues of a complex matrix as [re, im], or null: ascending and real for a Hermitian one.
+  const ceigenvalues = (re, im) => {
+    const n = re.length;
+    if (!n) return [[], []];
+    if (hermitian(re, im)) {
+      const [d] = cjacobiEig(re, im);
+      const order = ascending(d);
+      return [order.map((i) => d[i]), order.map(() => 0)];
+    }
+    const hr = re.map((r) => r.slice());
+    const hi = im.map((r) => r.slice());
+    cbalance(hr, hi);
+    chessenberg(hr, hi);
+    return cschur(hr, hi);
+  };
+  // [V, D] of a complex matrix: [columns as [re, im], d re, d im], or null.
+  const ceigenvectors = (re, im) => {
+    const n = re.length;
+    if (hermitian(re, im)) {
+      const [d, vr, vi] = cjacobiEig(re, im);
+      const order = ascending(d);
+      return [order.map((j) => unitVector(vr.map((r) => r[j]), vi.map((r) => r[j]))), order.map((j) => d[j]),
+        order.map(() => 0)];
+    }
+    const hr = re.map((r) => r.slice());
+    const hi = im.map((r) => r.slice());
+    const scale = cbalance(hr, hi);
+    const Zr = identity(n);
+    const Zi = zeros(n);
+    chessenberg(hr, hi, Zr, Zi);
+    const out = cschur(hr, hi, Zr, Zi);
+    if (!out) return null;
+    const cols = cvectors(hr, hi, Zr, Zi).map(([vr, vi]) => unitVector(vr.map((t, i) => t * scale[i]), vi.map((t, i) => t * scale[i])));
+    return [cols, out[0], out[1]];
+  };
+
+  // svd of a complex matrix: one-sided Jacobi on complex columns. Each rotation on (p, q) first turns
+  // gamma = u_p' u_q real (u_q times conj(w), w = gamma / |gamma|), then rotates as in the real case. V gets the same.
+  const coneSided = (cr, ci, m, n, vectors) => {
+    const C = A.complex;
+    const [first, scale] = scaleOf([...cr, ...ci]);
+    const ur = cr.map((col) => col.map((x) => x * first * scale));
+    const ui = ci.map((col) => col.map((x) => x * first * scale));
+    const Vr = vectors ? identity(n) : null;
+    const Vi = vectors ? zeros(n) : null;
+    for (let sweep = 0; sweep < MAX_SWEEPS; sweep++) {
+      let rotated = false;
+      for (let p = 0; p < n - 1; p++) {
+        for (let q = p + 1; q < n; q++) {
+          let alpha = 0;
+          let beta = 0;
+          let gr = 0;
+          let gi = 0;
+          for (let k = 0; k < m; k++) {
+            alpha += ur[p][k] * ur[p][k] + ui[p][k] * ui[p][k];
+            beta += ur[q][k] * ur[q][k] + ui[q][k] * ui[q][k];
+            gr += ur[p][k] * ur[q][k] + ui[p][k] * ui[q][k];
+            gi += ur[p][k] * ui[q][k] - ui[p][k] * ur[q][k];
+          }
+          const g = C.abs(gr, gi);
+          // As LAPACK's zgesvj, a column whose squared norm is below SMALL is left alone: it is far below
+          // eps ||A||, and its products with the other column underflow, which would leave w = gamma / |gamma| without
+          // its digits and turn the other column by a phase whose size is not 1.
+          if (g === 0 || alpha < SMALL || beta < SMALL || g <= EPS * Math.sqrt(alpha) * Math.sqrt(beta)) continue;
+          rotated = true;
+          const wr = gr / g;
+          const wi = gi / g;
+          const t = tangent((beta - alpha) / (2 * g));
+          const c = 1 / Math.sqrt(1 + t * t);
+          const s = t * c;
+          // Columns p and q of X (columns as arrays: X[p]) or of V (as rows: V[k][p]).
+          const turn = (get, set, len) => {
+            for (let k = 0; k < len; k++) {
+              const [xr, xi] = get(p, k);
+              const [yr0, yi0] = get(q, k);
+              const yr = yr0 * wr + yi0 * wi;
+              const yi = yi0 * wr - yr0 * wi;
+              set(p, k, c * xr - s * yr, c * xi - s * yi);
+              set(q, k, s * xr + c * yr, s * xi + c * yi);
+            }
+          };
+          turn((j, k) => [ur[j][k], ui[j][k]], (j, k, a, b) => { ur[j][k] = a; ui[j][k] = b; }, m);
+          if (Vr) turn((j, k) => [Vr[k][j], Vi[k][j]], (j, k, a, b) => { Vr[k][j] = a; Vi[k][j] = b; }, n);
+        }
+      }
+      if (!rotated) break;
+    }
+    return { ur, ui, Vr, Vi, first, scale };
+  };
+  // The columns of A, or of A' (conjugate transpose) when A is wide: [re, im, m, n, wide], m >= n.
+  const ctall = (re, im) => {
+    const m = re.length;
+    const n = m ? re[0].length : 0;
+    if (m >= n) return [Array.from({ length: n }, (_, j) => re.map((r) => r[j])), Array.from({ length: n }, (_, j) => im.map((r) => r[j])), m, n, false];
+    return [re.map((r) => r.slice()), im.map((r) => r.map((x) => -x)), n, m, true];
+  };
+  const cnorms = (ur, ui) => ur.map((col, j) => Math.sqrt(M().dot2([...col, ...ui[j]], [...col, ...ui[j]])));
+  const csingular = (re, im) => {
+    const [cr, ci, m, n] = ctall(re, im);
+    if (!m || !n) return [];
+    if (cr.every((col, j) => col.every((x, k) => x === 0 && ci[j][k] === 0))) return new Array(n).fill(0);
+    const { ur, ui, first, scale } = coneSided(cr, ci, m, n, false);
+    return cnorms(ur, ui).map((x) => x / scale / first).sort((a, b) => b - a);
+  };
+  // Columns of length m, orthonormal, from the given ones up to count, as complete, with d = q' w.
+  const ccomplete = (basis, m, count) => {
+    const out = basis.map(([r, i]) => [r.slice(), i.slice()]);
+    while (out.length < count) {
+      let best = null;
+      let bestSize = -1;
+      for (let e = 0; e < m; e++) {
+        const wr = new Array(m).fill(0);
+        const wi = new Array(m).fill(0);
+        wr[e] = 1;
+        for (let pass = 0; pass < 2; pass++) {
+          for (const [qr, qi] of out) {
+            let dr = 0;
+            let di = 0;
+            for (let k = 0; k < m; k++) {
+              dr += qr[k] * wr[k] + qi[k] * wi[k];
+              di += qr[k] * wi[k] - qi[k] * wr[k];
+            }
+            for (let k = 0; k < m; k++) {
+              wr[k] -= dr * qr[k] - di * qi[k];
+              wi[k] -= dr * qi[k] + di * qr[k];
+            }
+          }
+        }
+        let s = 0;
+        for (let k = 0; k < m; k++) s += wr[k] * wr[k] + wi[k] * wi[k];
+        const size = Math.sqrt(s);
+        if (size > bestSize) { best = [wr, wi]; bestSize = size; }
+      }
+      out.push([best[0].map((x) => x / bestSize), best[1].map((x) => x / bestSize)]);
+    }
+    return out;
+  };
+  // [U, S, V] of a complex matrix: as decompose, with the largest value (the first of the largest |value|) of each
+  // right vector of the tall form made real and positive, and its left vector turned by the same phase.
+  const cdecompose = (re, im, econ) => {
+    const C = A.complex;
+    const [cr, ci, m, n, wide] = ctall(re, im);
+    const k = Math.min(m, n);
+    let left = [];
+    let Rr = identity(n);
+    let Ri = zeros(n);
+    let sv = [];
+    if (k) {
+      const { ur, ui, Vr, Vi, first, scale } = coneSided(cr, ci, m, n, true);
+      const norms = cnorms(ur, ui);
+      const order = norms.map((x, i) => i).sort((i, j) => norms[j] - norms[i] || i - j);
+      sv = order.map((j) => norms[j] / scale / first);
+      Rr = Array.from({ length: n }, (_, i) => order.map((j) => Vr[i][j]));
+      Ri = Array.from({ length: n }, (_, i) => order.map((j) => Vi[i][j]));
+      const kept = [];
+      order.forEach((j, c) => {
+        let big = 0;
+        let at = 0;
+        for (let i = 0; i < n; i++) {
+          const a = C.abs(Rr[i][c], Ri[i][c]);
+          if (a > big) { big = a; at = i; }
+        }
+        const pr = Rr[at][c] / big;
+        const pi = -Ri[at][c] / big;
+        for (let i = 0; i < n; i++) [Rr[i][c], Ri[i][c]] = C.mulPlain(Rr[i][c], Ri[i][c], pr, pi);
+        Ri[at][c] = 0;
+        // A column left alone (squared norm below SMALL, see coneSided) is not orthogonal to the others: complete
+        // finds its left vector. These columns have the smallest norms, so they come last.
+        if (norms[j] * norms[j] >= SMALL) {
+          const turned = ur[j].map((x, t) => C.mulPlain(x, ui[j][t], pr, pi));
+          kept.push([turned.map((z) => z[0] / norms[j]), turned.map((z) => z[1] / norms[j])]);
+        }
+      });
+      left = kept;
+    }
+    const leftCols = ccomplete(left, m, econ ? n : m);
+    const Lr = Array.from({ length: m }, (_, i) => leftCols.map((col) => col[0][i]));
+    const Li = Array.from({ length: m }, (_, i) => leftCols.map((col) => col[1][i]));
+    const sRows = econ ? n : m;
+    const S = Array.from({ length: sRows }, (_, i) => Array.from({ length: n }, (_, j) => (i === j && i < sv.length ? sv[i] : 0)));
+    if (!wide) return [[Lr, Li], S, [Rr, Ri]];
+    // A' = L S R', so A = R S' L'.
+    return [[Rr, Ri], S[0].map((_, j) => S.map((r) => r[j])), [Lr, Li]];
+  };
+
+  // eig of a complex matrix: the same forms as eig.
+  const ceig = (v, n, fail) => {
+    const mm = M();
+    const [r, c] = mm.shape(v);
+    if (r !== c) fail('square', 'eig');
+    const [re, im] = crowsOf(v);
+    if (!finite(re) || !finite(im)) fail('finite', 'eig');
+    if (n < 2) {
+      const out = ceigenvalues(re, im);
+      if (!out) fail('converge', 'eig');
+      return [column(out[0], out[1])];
+    }
+    const out = ceigenvectors(re, im);
+    if (!out) fail('converge', 'eig');
+    const [cols, dr, di] = out;
+    const Vr = zeros(r);
+    const Vi = zeros(r);
+    const Dr = zeros(r);
+    const Di = zeros(r);
+    cols.forEach(([x, y], j) => {
+      for (let i = 0; i < r; i++) {
+        Vr[i][j] = x[i];
+        Vi[i][j] = y[i];
+      }
+      Dr[j][j] = dr[j];
+      Di[j][j] = di[j];
+    });
+    return [fromCRows(Vr, Vi, r, r), fromCRows(Dr, Di, r, r)];
+  };
+  // roots of complex coefficients: the steps of roots, with Smith's quotients, on the complex companion matrix.
+  const croots = (v, fail) => {
+    const mm = M();
+    const C = A.complex;
+    let cr = Array.from(mm.values(v));
+    let ci = Array.from(mm.imagOf(v));
+    if (!cr.every(Number.isFinite) || !ci.every(Number.isFinite)) fail('finite', 'roots');
+    const nz = cr.map((x, i) => (x !== 0 || ci[i] !== 0 ? i : -1)).filter((i) => i >= 0);
+    if (!nz.length) return new mm.Mat(0, 1);
+    const zerosAt = cr.length - 1 - nz[nz.length - 1];
+    cr = cr.slice(nz[0], nz[nz.length - 1] + 1);
+    ci = ci.slice(nz[0], nz[nz.length - 1] + 1);
+    const ratios = () => cr.slice(1).map((x, i) => C.div(x, ci[i + 1], cr[0], ci[0]));
+    let d = ratios();
+    while (d.some(([x, y]) => !Number.isFinite(x) || !Number.isFinite(y))) {
+      cr = cr.slice(1);
+      ci = ci.slice(1);
+      d = ratios();
+    }
+    const re = new Array(zerosAt).fill(0);
+    const im = new Array(zerosAt).fill(0);
+    const n = cr.length;
+    if (n > 1) {
+      const ar = Array.from({ length: n - 1 }, (_, i) => Array.from({ length: n - 1 }, (_, j) => (i === j + 1 ? 1 : 0)));
+      const ai = zeros(n - 1);
+      for (let j = 0; j < n - 1; j++) {
+        ar[0][j] = -d[j][0];
+        ai[0][j] = -d[j][1];
+      }
+      const out = ceigenvalues(ar, ai);
+      if (!out) fail('converge', 'roots');
+      re.push(...out[0]);
+      im.push(...out[1]);
+    }
+    return re.length ? column(re, im) : new mm.Mat(0, 1);
+  };
+
+  A.eigen = { eig, roots, svd, norm2, eigenvalues, singular, jacobiEig, balance, orthes, hqr, decompose, ceigenvalues,
+    ceigenvectors, csingular, cdecompose };
 })(globalThis.Alisti = globalThis.Alisti || {});

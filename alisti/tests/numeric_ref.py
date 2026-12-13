@@ -116,9 +116,22 @@ def pairwise(d):
     return pairwise(d[:half]) + pairwise(d[half:])
 
 
+def ccol_values(v):
+    """The values of v down the columns, as pairs (re, im)."""
+    if isinstance(v, np.ndarray):
+        return [(float(z.real), float(z.imag)) for z in np.asarray(v, dtype=np.complex128).flatten(order="F")]
+    z = complex(v)
+    return [(z.real, z.imag)]
+
+
 def polyval(p, x):
     if not is_vec(p):
         raise NumericError("vector")
+    if is_cx(p) or is_cx(x):
+        # NumPy itself: numpy.polyval on complex128, from zeros_like(x).
+        with np.errstate(all="ignore"):
+            pc = np.array([complex(*t) for t in ccol_values(p)]) if is_cx(p) else np.array(col_values(p))
+            return np.polyval(pc, np.asarray(x, dtype=np.complex128 if is_cx(x) else np.float64))
     with np.errstate(all="ignore"):
         out = np.polyval(np.array(col_values(p)), np.asarray(x, dtype=np.float64))
     return out
@@ -127,9 +140,11 @@ def polyval(p, x):
 def interp1(x, v, xq, method=None):
     if method is not None and method != "linear":
         raise NumericError("method")
+    if is_cx(x) or is_cx(xq):
+        raise NumericError("complex")
     if not is_vec(x) or not is_vec(v):
         raise NumericError("vector")
-    xs0, vs0 = col_values(x), col_values(v)
+    xs0, vs0 = col_values(x), [t[0] for t in ccol_values(v)]
     if len(xs0) != len(vs0):
         raise NumericError("interplen")
     if len(xs0) < 2:
@@ -140,6 +155,12 @@ def interp1(x, v, xq, method=None):
     xs, fs = [xs0[i] for i in order], [vs0[i] for i in order]
     if any(not xs[i] > xs[i - 1] for i in range(1, len(xs))):
         raise NumericError("interpx")
+    if is_cx(v):
+        # NumPy itself: numpy.interp with complex fp, NaN outside.
+        gs = [complex(*ccol_values(v)[i]) for i in order]
+        with np.errstate(all="ignore"):
+            return np.interp(np.asarray(xq, dtype=np.float64), np.array(xs), np.array(gs, dtype=np.complex128),
+                             left=np.nan, right=np.nan)
     with np.errstate(all="ignore"):
         return np.interp(np.asarray(xq, dtype=np.float64), np.array(xs), np.array(fs), left=np.nan, right=np.nan)
 
@@ -147,10 +168,22 @@ def interp1(x, v, xq, method=None):
 def conv(u, v):
     if not is_vec(u) or not is_vec(v):
         raise NumericError("vector")
-    a, b = col_values(u), col_values(v)
+    a, b = ccol_values(u), ccol_values(v)
     both = is_col(u) and is_col(v)
     if not a or not b:
         return np.zeros((0, 0) if both else (1, 0))
+    if is_cx(u) or is_cx(v):
+        out = []
+        for k in range(len(a) + len(b) - 1):
+            xs, yr, yi = [], [], []
+            for i in range(max(0, k - len(b) + 1), min(k, len(a) - 1) + 1):
+                br, bi = b[k - i]
+                xs += [a[i][0], a[i][1]]
+                yr += [br, -bi]
+                yi += [bi, br]
+            out.append((dot2(xs, yr), dot2(xs, yi)))
+        return cmat([[t] for t in out]) if both else cmat([out])
+    a, b = [t[0] for t in a], [t[0] for t in b]
     out = []
     for k in range(len(a) + len(b) - 1):
         idx = range(max(0, k - len(b) + 1), min(k, len(a) - 1) + 1)
@@ -158,9 +191,53 @@ def conv(u, v):
     return mat([[t] for t in out]) if both else mat([out])
 
 
+def cfilter(b, a, x):
+    bs, as_ = ccol_values(b), ccol_values(a)
+    if not bs or not as_:
+        raise NumericError("filterab")
+    if as_[0] == (0.0, 0.0):
+        raise NumericError("filtera0")
+    n = max(len(bs), len(as_))
+    bs += [(0.0, 0.0)] * (n - len(bs))
+    as_ += [(0.0, 0.0)] * (n - len(as_))
+    if as_[0] != (1.0, 0.0):
+        a0 = as_[0]
+        bs = [cdiv(t, a0) for t in bs]
+        as_ = [cdiv(t, a0) for t in as_]
+
+    def add(x, y):
+        return (x[0] + y[0], x[1] + y[1])
+
+    def run(xs):
+        z = [(0.0, 0.0)] * n
+        out = []
+        for xn in xs:
+            if n == 1:
+                out.append(cmul(xn, bs[0]))
+                continue
+            yn = add(z[0], cmul(bs[0], xn))
+            for k in range(n - 2):
+                z[k] = csub(add(z[k + 1], cmul(xn, bs[k + 1])), cmul(yn, as_[k + 1]))
+            z[n - 2] = csub(cmul(xn, bs[n - 1]), cmul(yn, as_[n - 1]))
+            out.append(yn)
+        return out
+    shape = np.shape(x) if isinstance(x, np.ndarray) else (1, 1)
+    out = np.zeros(shape, dtype=np.complex128)
+    if is_vec(x):
+        for k, y in enumerate(run(ccol_values(x))):
+            out.real.flat[k], out.imag.flat[k] = y
+        return out
+    for j in range(shape[1]):
+        for k, y in enumerate(run(ccol_values(x[:, j]))):
+            out.real[k, j], out.imag[k, j] = y
+    return out
+
+
 def filter_(b, a, x):
     if not is_vec(b) or not is_vec(a):
         raise NumericError("vector")
+    if is_cx(b) or is_cx(a) or is_cx(x):
+        return cfilter(b, a, x)
     bs, as_ = col_values(b), col_values(a)
     if not bs or not as_:
         raise NumericError("filterab")
@@ -514,7 +591,7 @@ def mrdivide(a, b):
 def polyfit(x, y, n):
     if not is_vec(x) or not is_vec(y):
         raise NumericError("vector")
-    xs, ys = col_values(x), col_values(y)
+    xs, ys = ([t[0] for t in ccol_values(w)] for w in (x, y))
     if len(xs) != len(ys):
         raise NumericError("interplen")
     if isinstance(n, np.ndarray) or not float(n).is_integer() or n < 0:
@@ -522,6 +599,16 @@ def polyfit(x, y, n):
     n = int(n)
     if len(xs) < n + 1:
         raise NumericError("polyfew")
+    if is_cx(x) or is_cx(y):
+        crows = []
+        for t in ccol_values(x):
+            r = [None] * (n + 1)
+            p = (1.0, 0.0)
+            for k in range(n, -1, -1):
+                r[k] = p
+                p = cmul(p, t)
+            crows.append(r)
+        return cmat([[r[0] for r in clstsq(crows, [[t] for t in ccol_values(y)])]])
     rows = []
     for t in xs:
         r = [0.0] * (n + 1)
@@ -553,12 +640,17 @@ def norm2(xs):
 
 
 def norm(v, p=None):
+    if is_cx(p):
+        raise NumericError("complex")
     kind = 2.0 if p is None else p
     infs = (math.inf, "inf", "Inf")
+    # A complex value: the 2-norm and 'fro' square both parts; the others take abs(z).
+    cx = is_cx(v)
+    parts = [t for z in ccol_values(v) for t in z] if cx else None
     if is_vec(v):
-        xs = col_values(v)
+        xs = [cabs(z) for z in ccol_values(v)] if cx else col_values(v)
         if kind == 2 or kind == "fro":
-            return norm2(xs)
+            return norm2(parts if cx else xs)
         if kind in infs:
             m = 0.0
             for t in xs:
@@ -575,13 +667,13 @@ def norm(v, p=None):
             with np.errstate(all="ignore"):
                 return float(np.float64(0.0 + pairwise([float(np.float64(abs(t)) ** kind) for t in xs])) ** (1 / kind))
         raise NumericError("normp")
-    rows = rows_of(v)
+    rows = [[cabs(z) for z in r] for r in crows_of(v)] if cx else rows_of(v)
     if kind == 1:
         return functools.reduce(jmax, [0.0 + pairwise([abs(r[j]) for r in rows]) for j in range(len(rows[0]))])
     if kind in infs:
         return functools.reduce(jmax, [0.0 + pairwise([abs(t) for t in r]) for r in rows])
     if kind == "fro":
-        return norm2(col_values(v))
+        return norm2(parts if cx else col_values(v))
     if kind == 2:
         # The 2-norm of a matrix: its largest singular value, as eigen.js.
         return eigen_ref.norm2(v)

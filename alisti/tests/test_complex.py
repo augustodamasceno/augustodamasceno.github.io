@@ -24,6 +24,7 @@ __license__ = "BSD-2-Clause"
 
 import math
 import unittest
+import warnings
 
 import numpy as np
 
@@ -57,7 +58,7 @@ def zero_sign_only(got, want):
 
 class Complex(unittest.TestCase):
     def test_every_function_has_cases(self):
-        self.assertEqual({c["fn"] for c in CASES}, set(UNARY) | set(BINARY) | {"fma", "data", "order"})
+        self.assertEqual({c["fn"] for c in CASES}, set(UNARY) | set(BINARY) | {"fma", "data", "order", "stats"})
 
     def test_data(self):
         """sum, prod, mean, cumsum, cumprod and diff of complex matrices, against NumPy on complex128, bit for bit. A
@@ -99,6 +100,38 @@ class Complex(unittest.TestCase):
                 bad.append(f"{name}({v['rows']}x{v['cols']}, {dim}): Alisti {c['out']}, reference {want!r}")
         report(self, "order", bad, len(rows))
 
+    def test_stats(self):
+        """var and trapz of complex matrices against numpy.var and numpy.trapezoid on complex128, median against
+        oracle.py's reference (MATLAB's order, numpy.mean of the middle values), find against numpy.flatnonzero. All
+        bit for bit."""
+        import oracle
+        rows = [c for c in CASES if c["fn"] == "stats"]
+        bad = []
+        for c in rows:
+            name, v, dim, extra = c["in"]
+            x = value(v).astype(np.complex128)
+            with np.errstate(all="ignore"), warnings.catch_warnings():
+                warnings.simplefilter("ignore", RuntimeWarning)
+                if name == "var":
+                    want = [oracle.tidy(np.var(x, axis=dim - 1, ddof=1 - extra, keepdims=True))]
+                elif name == "median":
+                    want = [oracle._cmedian(x, dim - 1)]
+                elif name == "trapz":
+                    if isinstance(extra, dict):
+                        xs = value(extra)
+                        xs = xs.reshape(-1) if 1 in xs.shape else xs
+                        t = np.trapezoid(x, x=xs, axis=dim - 1)
+                    else:
+                        t = np.trapezoid(x, dx=1.0 if extra is None else float(dec(extra)), axis=dim - 1)
+                    want = [oracle.narrow(np.expand_dims(t, dim - 1))]
+                else:
+                    want = oracle._find(x, None)
+            got = c["out"] if name == "find" else [c["out"]]
+            got = [oracle.tidy(value(o)) if isinstance(value(o), np.ndarray) else value(o) for o in got]
+            if len(got) != len(want) or any(vulps(g, w) for g, w in zip(got, want)):
+                bad.append(f"{name}({v['rows']}x{v['cols']}, {dim}, {extra}): Alisti {c['out']}, reference {want!r}")
+        report(self, "stats", bad, len(rows))
+
     def test_fma(self):
         rows = [c for c in CASES if c["fn"] == "fma"]
         bad = [f"fma{tuple(c['in'])}: Alisti {c['out']}, C {math.fma(*map(float, map(dec, c['in'])))!r}"
@@ -109,7 +142,7 @@ class Complex(unittest.TestCase):
         failures, nan_sign = [], 0
         with np.errstate(all="ignore"):
             for c in CASES:
-                if c["fn"] in ("fma", "data", "order"):
+                if c["fn"] in ("fma", "data", "order", "stats"):
                     continue
                 args = [dec(t) for t in c["in"]]
                 x = _pack(args[0], args[1])
@@ -127,7 +160,7 @@ class Complex(unittest.TestCase):
                     continue
                 if bad:
                     failures.append(f"{c['fn']}{tuple(c['in'])}: Alisti {got}, NumPy {want!r}")
-        report(self, "complex", failures, sum(c["fn"] not in ("fma", "data", "order") for c in CASES),
+        report(self, "complex", failures, sum(c["fn"] not in ("fma", "data", "order", "stats") for c in CASES),
                f", bit for bit but {nan_sign} zeros of x ^ y whose sign comes from a NaN (infinite or NaN input)")
 
 

@@ -23,6 +23,7 @@ __license__ = "BSD-2-Clause"
 #    the exact solution of the normal equations. The 2-norm and root5 within 1 ULP of mpmath at 100 digits. fzero
 #    within 4 eps of the true root. ode45 within 1% of the true solution, as its tolerances of 1e-3 and 1e-6 allow.
 
+import functools
 import math
 import unittest
 from fractions import Fraction
@@ -58,7 +59,7 @@ def expected(fn, args):
     """What numeric.js must give: ('value', x) or ('error', code)."""
     f = {"polyval": ref.polyval, "interp1": ref.interp1, "conv": ref.conv, "filter": ref.filter_, "det": ref.det,
          "inv": ref.inv, "mldivide": ref.mldivide, "mrdivide": ref.mrdivide, "polyfit": ref.polyfit, "norm": ref.norm}[fn]
-    if fn == "norm" and len(args) > 1 and not isinstance(args[1], str):
+    if fn == "norm" and len(args) > 1 and not isinstance(args[1], str) and not np.iscomplexobj(args[1]):
         args = [args[0], float(args[1])]
     try:
         with np.errstate(all="ignore"):
@@ -383,6 +384,89 @@ class Numeric(unittest.TestCase):
             if err > bound:
                 bad.append(f"{fn}{c['in']['args']}: error {err:.3g} > {bound:.3g}")
         report(self, "complex against the exact value", bad, checked)
+
+    def test_exact_methods(self):
+        """conv, polyfit and norm with complex values against the exact value: each part of conv within 1 ULP (where
+        the sum does not cancel past 2^50), polyfit by the normal equations in Gaussian rationals within
+        100 (n + 1) eps cond(V)², the 2-norm of a vector and 'fro' within 1 ULP of sqrt(sum |z|²), the 2-norm of a
+        matrix within 2 n eps of its largest singular value."""
+        bad, checked = [], 0
+        for c in CASES:
+            fn, js = c["fn"], c["out"]
+            if fn not in ("conv", "polyfit", "norm") or (isinstance(js, dict) and "error" in js):
+                continue
+            args = [arg(x) for x in c["in"]["args"]]
+            if not any(np.iscomplexobj(a) for a in args if not isinstance(a, str)):
+                continue
+            pairs = lambda v: ref.ccol_values(v)  # noqa: E731
+            if not all(math.isfinite(t) for a in args[:2] if not isinstance(a, str) for z in pairs(a) for t in z):
+                continue
+            got = value(js)
+            got_pairs = pairs(got)
+            if not all(math.isfinite(t) for z in got_pairs for t in z):
+                continue
+            why = None
+            if fn == "conv":
+                a, b = [[exact_pair(complex(*z)) for z in pairs(v)] for v in args[:2]]
+                for k, g in enumerate(got_pairs):
+                    idx = range(max(0, k - len(b) + 1), min(k, len(a) - 1) + 1)
+                    re = [a[i][0] * b[k - i][0] for i in idx] + [-(a[i][1] * b[k - i][1]) for i in idx]
+                    im = [a[i][0] * b[k - i][1] for i in idx] + [a[i][1] * b[k - i][0] for i in idx]
+                    for part, terms in ((0, re), (1, im)):
+                        e, size = sum(terms), sum(abs(t) for t in terms)
+                        if size <= 2 ** 50 * abs(e) and ulps(g[part], float(e)) > 1:
+                            why = f"value {k} part {part}: {g[part]}, exact {float(e)}"
+            elif fn == "polyfit":
+                xs, ys = pairs(args[0]), pairs(args[1])
+                deg = int(args[2])
+                V = np.array([[complex(*x) ** k for k in range(deg, -1, -1)] for x in xs])
+                cond = np.linalg.cond(V)
+                if not np.isfinite(cond) or cond > 1e6:
+                    continue
+                ex = [exact_pair(complex(*x)) for x in xs]
+
+                def power(z, k):
+                    out = (Fraction(1), Fraction(0))
+                    for _ in range(k):
+                        out = _cmul(out, z)
+                    return out
+                rows = [[[power(z, k) for k in range(deg, -1, -1)]] for z in ex]
+                rows = [r[0] for r in rows]
+                yb = [[exact_pair(complex(*y))] for y in ys]
+                # Normal equations: V^H V p = V^H y.
+                conj = lambda z: (z[0], -z[1])  # noqa: E731
+                add = lambda u, w: (u[0] + w[0], u[1] + w[1])  # noqa: E731
+                ata = [[functools.reduce(add, (_cmul(conj(r[i]), r[j]) for r in rows), (Fraction(0), Fraction(0)))
+                        for j in range(deg + 1)] for i in range(deg + 1)]
+                atb = [[functools.reduce(add, (_cmul(conj(r[i]), y[0]) for r, y in zip(rows, yb)), (Fraction(0), Fraction(0)))]
+                       for i in range(deg + 1)]
+                want = exact_csolve(ata, atb)
+                if want is None:
+                    continue
+                err = crel_error([complex(*z) for z in got_pairs], [w for r in want for w in r])
+                bound = 100 * (deg + 1) * EPS * cond * cond
+                if err > bound:
+                    why = f"error {err:.3g} > {bound:.3g}"
+            elif fn == "norm" and (len(args) == 1 or args[1] in (2.0, "fro")) and (
+                    min(np.shape(args[0]) or (1,)) == 1 or args[1:] == ["fro"]):
+                with mpmath.workdps(60):
+                    e = mpmath.sqrt(mpmath.fsum(mpmath.mpf(t) ** 2 for z in pairs(args[0]) for t in z))
+                if ulps(float(got), float(e)) > 1:
+                    why = f"{got}, exact {e}"
+            elif fn == "norm" and (len(args) == 1 or args[1] == 2.0) and np.all(np.isfinite(args[0])):
+                # A matrix: the largest singular value, within 2 n eps of it (mpmath at 40 digits).
+                a = np.atleast_2d(args[0])
+                with mpmath.workdps(40):
+                    e = max(mpmath.svd_c(mpmath.matrix([[mpmath.mpc(complex(z)) for z in r] for r in a]),
+                                         compute_uv=False))
+                    if abs(mpmath.mpf(float(got)) - e) > 2 * max(a.shape) * EPS * e:
+                        why = f"{got}, exact {e}"
+            else:
+                continue
+            checked += 1
+            if why is not None:
+                bad.append(f"{fn}{c['in']['args']}: {why}")
+        report(self, "complex methods against the exact value", bad, checked)
 
     def test_exact_lines(self):
         """fzero finds the true root within 4 eps; ode45 stays within 1% of the true solution."""

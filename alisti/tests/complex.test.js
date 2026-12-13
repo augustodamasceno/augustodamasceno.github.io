@@ -124,3 +124,25 @@ for (const [rows, cols] of SHAPES.slice(0, 60)) {
     }
   }
 }
+// var, std, median, trapz and find of complex matrices: var and trapz against numpy.var and numpy.trapezoid on
+// complex128, median against oracle.py's reference (MATLAB's order), find against numpy.flatnonzero. Values with ties
+// and zeros come from TIES half of the time.
+const steps = (n) => Float64Array.from({ length: n }, (_, k) => k + (random() < 0.5 ? random() : 0));
+for (const [rows, cols] of SHAPES) {
+  for (const dim of [1, 2]) {
+    const v = random() < 0.5 ? tmat(rows, cols) : cmat(rows, cols);
+    if (!Alisti.matrix.isComplex(v)) continue;
+    const len = dim === 1 ? rows : cols;
+    for (const w of [0, 1]) record('stats', ['var', enc(v), dim, w], enc(D.cvariance(v, w, dim)));
+    record('stats', ['median', enc(v), dim, 0], enc(D.cmedian(v, dim)));
+    record('stats', ['trapz', enc(v), dim, null], enc(D.ctrapz(v, dim)));
+    const h = pick([0.5, 2, 0.1, -1]);
+    record('stats', ['trapz', enc(v), dim, h], enc(D.ctrapz(v, dim, h)));
+    const xs = Alisti.matrix.tidy(new Alisti.matrix.Mat(1, len, steps(len)));
+    if (len > 1) record('stats', ['trapz', enc(v), dim, enc(xs)], enc(D.ctrapz(v, dim, xs)));
+    const xm = Alisti.matrix.tidy(new Alisti.matrix.Mat(rows, cols, Float64Array.from({ length: rows * cols }, () => uniform(-3, 3))));
+    if (len > 1 && rows > 1 && cols > 1) record('stats', ['trapz', enc(v), dim, enc(xm)], enc(D.ctrapz(v, dim, xm)));
+  }
+  const v = tmat(rows, cols);
+  if (Alisti.matrix.isComplex(v)) record('stats', ['find', enc(v), 0, null], D.cfind(v).map(enc));
+}

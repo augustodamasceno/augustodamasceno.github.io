@@ -99,7 +99,10 @@
     'isfinite', 'double', 'disp', 'sum', 'prod', 'mean', 'cumsum', 'cumprod', 'diff', 'real', 'imag', 'conj', 'angle',
     'isreal', 'abs', 'sqrt', 'exp', 'log', 'log10', 'log2', 'sin', 'cos', 'tan', 'sinh', 'cosh', 'tanh', 'round',
     'floor', 'ceil', 'fft', 'ifft', 'asin', 'acos', 'atan', 'asinh', 'acosh', 'atanh', 'expm1', 'log1p', 'max', 'min',
-    'sort', 'det', 'inv']);
+    'sort', 'det', 'inv', 'median', 'var', 'std', 'find', 'any', 'all', 'trapz', 'hypot', 'polyval', 'polyfit',
+    'interp1', 'conv', 'filter', 'norm', 'eig', 'roots', 'svd']);
+  // Functions that take real numbers only, in MATLAB too.
+  const REAL_ONLY = new Set(['atan2', 'nthroot']);
   // The math functions with a complex version, and those that MATLAB makes complex for a negative real value.
   const CFN = { sqrt: 'sqrt', exp: 'exp', log: 'log', log10: 'log10', log2: 'log2', sin: 'sin', cos: 'cos', tan: 'tan',
     sinh: 'sinh', cosh: 'cosh', tanh: 'tanh', asin: 'asin', acos: 'acos', atan: 'atan', asinh: 'asinh', acosh: 'acosh',
@@ -391,9 +394,14 @@
       return [v, D.firstDim(v)];
     };
     if (name === 'var' || name === 'std') {
+      if (args.slice(1).some(mm.isComplex)) throw fail('complex', node, name);
       const w = args.length < 2 || isEmpty(args[1]) ? 0 : args[1];
       if (w !== 0 && w !== 1) throw fail('weight', node, name);
       const [v, dim] = along(a, args[2]);
+      if (mm.isComplex(v)) {
+        const t = D.cvariance(v, w, dim);
+        return [name === 'var' ? t : mm.map1(Math.sqrt, t)];
+      }
       return [name === 'var' ? D.variance(v, w, dim) : D.std(v, w, dim)];
     }
     // Complex values go by abs, then angle, as MATLAB (data.js ckeys).
@@ -413,7 +421,7 @@
     if (name === 'find') {
       const limit = args.length > 1 ? args[1] : Infinity;
       if (args.length > 1 && (mm.isMat(limit) || !whole(limit, 1, 2 ** 53))) throw fail('integer', node, name);
-      const [k, r, c, v] = D.find(a, limit);
+      const [k, r, c, v] = mm.isComplex(a) ? D.cfind(a, limit) : D.find(a, limit);
       return [k, r, c, v];
     }
     if (name === 'diff') {
@@ -422,21 +430,28 @@
       const [v, dim] = along(a, args[2]);
       return [mm.isComplex(v) ? D.complexOf('diff', v, dim, n) : D.diff(v, n, dim)];
     }
-    if (args.slice(1).some(mm.isComplex)) throw fail('complex', node, name);
-    if (mm.isComplex(a) && name === 'sort') return D.csort(...along(a, args[1]));
-    if (mm.isComplex(a)) return [D.complexOf(name, ...along(a, args[1]))];
     if (name === 'trapz') {
       // trapz(Y), trapz(Y, dim) when the second value is a number, trapz(X, Y), trapz(X, Y, dim), as in MATLAB.
+      // Y can be complex; X and dim cannot.
       const xy = args.length === 3 || (args.length === 2 && mm.isMat(args[1]));
       const [x, y, d] = xy ? args : [undefined, a, args[1]];
+      if ((x !== undefined && mm.isComplex(x)) || (d !== undefined && mm.isComplex(d))) throw fail('complex', node, name);
       const [v, dim] = along(y, d);
       if (mm.isMat(x)) {
         const len = mm.shape(v)[dim - 1];
         const fits = (mm.isVector(x) && mm.numel(x) === len) || mm.shape(x).join() === mm.shape(v).join();
         if (!fits) throw fail('trapz', node, dims(x), dims(v));
       }
-      return [D.trapz(v, dim, x)];
+      return [mm.isComplex(v) ? D.ctrapz(v, dim, x) : D.trapz(v, dim, x)];
     }
+    if (args.slice(1).some(mm.isComplex)) throw fail('complex', node, name);
+    if (mm.isComplex(a) && name === 'sort') return D.csort(...along(a, args[1]));
+    if (mm.isComplex(a) && name === 'median') return [D.cmedian(...along(a, args[1]))];
+    if (mm.isComplex(a) && (name === 'any' || name === 'all')) {
+      const [v, dim] = along(D.nonzero(a), args[1]);
+      return [mm.toLogical(D[name](v, dim))];
+    }
+    if (mm.isComplex(a)) return [D.complexOf(name, ...along(a, args[1]))];
     const [v, dim] = along(mm.toDouble(a), args[1]);
     if (name === 'sort') {
       const [b, k] = D.sort(v, dim);
@@ -546,7 +561,9 @@
     }
     const args = node.args.map((arg) => run(arg, ws)).map((v) => (KEEP_LOGICAL.has(name) ? v : plain(v)));
     if (args.some((v, i) => M().isFn(v) && !(i === 0 && FN_FIRST.has(name)))) throw fail('fnop', node, name);
-    if (!COMPLEX_OK.has(name) && args.some(M().isComplex)) throw fail('complex', node, name);
+    if (!COMPLEX_OK.has(name) && args.some(M().isComplex)) {
+      throw fail(REAL_ONLY.has(name) ? 'realonly' : own(LOGIC, name) ? 'complexlogic' : 'complex', node, name);
+    }
     args.forEach((v, i) => {
       if (M().isStr(v) && !TEXT_ANY.has(name) && !(i === 0 && STR_FIRST.has(name)) && WORD_AT[name] !== i) throw fail('strop', node, name);
     });
@@ -822,6 +839,10 @@
     if (own(SPECIAL, node.name)) return special(node, ws, args);
     const f = F[node.name];
     const name = node.name;
+    // hypot of complex values is the hypot of their sizes, as MATLAB: sqrt(abs(a).^2 + abs(b).^2).
+    if (name === 'hypot' && args.some(mm.isComplex)) {
+      return apply(node, ws, args.map((v) => (mm.isComplex(v) ? mm.cmap1(A.complex.abs, v) : v)));
+    }
     // Complex values: the complex version, or each part on its own for round, floor and ceil, as numpy.round.
     // A real value out of the domain of sqrt, log, asin... makes them complex, as MATLAB and numpy.emath.
     const outside = own(OUTSIDE, name) && !mm.isComplex(args[0]) && Array.from(mm.values(args[0])).some(OUTSIDE[name]);
