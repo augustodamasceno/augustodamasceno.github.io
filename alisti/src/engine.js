@@ -62,16 +62,16 @@
   const outputsOf = (name, count) => {
     if (name === 'max' || name === 'min') return count === 2 ? 1 : 2;
     if (name === 'size') return count === 1 ? 2 : 1;
-    return { sort: 2, find: 3, fzero: 2, ode45: 2, eig: 2 }[name] || 1;
+    return { sort: 2, find: 3, fzero: 2, ode45: 2, eig: 2, svd: 3 }[name] || 1;
   };
   // Numerical methods of numeric.js: [fewest, most] values. fzero and ode45 take a function handle first; interp1
   // and norm take a word such as 'linear' or 'fro' at the place given here.
   const NUMERIC = {
     polyval: [2, 2], polyfit: [3, 3], interp1: [3, 4], conv: [2, 2], filter: [3, 3], det: [1, 1], inv: [1, 1],
-    norm: [1, 2], fzero: [2, 2], ode45: [3, 3], fft: [1, 3], ifft: [1, 3], eig: [1, 1], roots: [1, 1], svd: [1, 1],
+    norm: [1, 2], fzero: [2, 2], ode45: [3, 3], fft: [1, 3], ifft: [1, 3], eig: [1, 1], roots: [1, 1], svd: [1, 2],
   };
   const FN_FIRST = new Set(['fzero', 'ode45']);
-  const WORD_AT = { interp1: 3, norm: 1 };
+  const WORD_AT = { interp1: 3, norm: 1, svd: 1 };
   // Functions on text: [fewest, most] values. disp and fprintf write text and give no value.
   const TEXT = {
     double: [1, 1], char: [1, 1], num2str: [1, 2], sprintf: [1, Infinity], fprintf: [1, Infinity], disp: [1, 1],
@@ -98,11 +98,19 @@
   const COMPLEX_OK = new Set(['size', 'numel', 'length', 'reshape', 'repmat', 'isempty', 'islogical', 'isnan', 'isinf',
     'isfinite', 'double', 'disp', 'sum', 'prod', 'mean', 'cumsum', 'cumprod', 'diff', 'real', 'imag', 'conj', 'angle',
     'isreal', 'abs', 'sqrt', 'exp', 'log', 'log10', 'log2', 'sin', 'cos', 'tan', 'sinh', 'cosh', 'tanh', 'round',
-    'floor', 'ceil', 'fft', 'ifft']);
+    'floor', 'ceil', 'fft', 'ifft', 'asin', 'acos', 'atan', 'asinh', 'acosh', 'atanh', 'expm1', 'log1p', 'max', 'min',
+    'sort', 'det', 'inv']);
   // The math functions with a complex version, and those that MATLAB makes complex for a negative real value.
   const CFN = { sqrt: 'sqrt', exp: 'exp', log: 'log', log10: 'log10', log2: 'log2', sin: 'sin', cos: 'cos', tan: 'tan',
-    sinh: 'sinh', cosh: 'cosh', tanh: 'tanh' };
-  const NEGATIVE_COMPLEX = new Set(['sqrt', 'log', 'log10', 'log2']);
+    sinh: 'sinh', cosh: 'cosh', tanh: 'tanh', asin: 'asin', acos: 'acos', atan: 'atan', asinh: 'asinh', acosh: 'acosh',
+    atanh: 'atanh', expm1: 'expm1', log1p: 'log1p' };
+  // A real value out of these domains makes the result complex, as MATLAB: sqrt(-1), asin(2), acosh(0.5).
+  const OUTSIDE = { sqrt: (x) => x < 0, log: (x) => x < 0, log10: (x) => x < 0, log2: (x) => x < 0, log1p: (x) => x < -1,
+    asin: (x) => Math.abs(x) > 1, acos: (x) => Math.abs(x) > 1, atanh: (x) => Math.abs(x) > 1, acosh: (x) => x < 1 };
+  // The sign of the zero imaginary part each real value takes then. +0, as numpy.emath, puts a value on the upper side
+  // of a branch cut. MATLAB takes the lower side for asin and acos past 1, as -0 does: asin(2) is pi/2 - 1.317i. -0 also
+  // gives acos of a value in [-1, 1] the imaginary part +0.
+  const ZERO_SIDE = { asin: (x) => (x > 1 ? -0 : 0), acos: (x) => (x >= -1 ? -0 : 0) };
   const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
   const fail = (code, node, text = '', count = 0) => new A.AlistiError(code, node.pos || 0, text, count);
   const whole = (x, lo, hi) => Number.isInteger(x) && x >= lo && x <= hi;
@@ -388,14 +396,18 @@
       const [v, dim] = along(a, args[2]);
       return [name === 'var' ? D.variance(v, w, dim) : D.std(v, w, dim)];
     }
+    // Complex values go by abs, then angle, as MATLAB (data.js ckeys).
     if (name === 'max' || name === 'min') {
       if (args.length === 2) {
-        const out = mm.map2(name === 'max' ? D.fmax : D.fmin, a, args[1]);
+        const out = args.some(mm.isComplex) ? mm.cmap2(name === 'max' ? D.cfmax : D.cfmin, a, args[1])
+          : mm.map2(name === 'max' ? D.fmax : D.fmin, a, args[1]);
         if (out === null) throw fail('size', node, dims(a), dims(args[1]));
         if (out === 'big') throw fail('big', node, '', mm.MAX);
         return [out];
       }
       if (args.length === 3 && !isEmpty(args[1])) throw fail('empty2', node, name);
+      if (args.length === 3 && mm.isComplex(args[2])) throw fail('complex', node, name);
+      if (mm.isComplex(a)) return D[name === 'max' ? 'cmax' : 'cmin'](...along(a, args[2]));
       return D[name](...along(a, args[2]));
     }
     if (name === 'find') {
@@ -411,6 +423,7 @@
       return [mm.isComplex(v) ? D.complexOf('diff', v, dim, n) : D.diff(v, n, dim)];
     }
     if (args.slice(1).some(mm.isComplex)) throw fail('complex', node, name);
+    if (mm.isComplex(a) && name === 'sort') return D.csort(...along(a, args[1]));
     if (mm.isComplex(a)) return [D.complexOf(name, ...along(a, args[1]))];
     if (name === 'trapz') {
       // trapz(Y), trapz(Y, dim) when the second value is a number, trapz(X, Y), trapz(X, Y, dim), as in MATLAB.
@@ -784,7 +797,7 @@
       case 'fft': case 'ifft': return [A.fourier.fourier(node.name, args, bad)];
       case 'eig': return A.eigen.eig(a, n, bad);
       case 'roots': return [A.eigen.roots(a, bad)];
-      case 'svd': return [A.eigen.svd(a, bad)];
+      case 'svd': return A.eigen.svd(a, n, args.length > 1 ? word(b) : undefined, bad);
       case 'det': return [N.det(a, bad)];
       case 'inv': return [N.inv(a, bad)];
       case 'norm': return [N.norm(a, args.length > 1 ? word(b) : undefined, bad)];
@@ -810,10 +823,16 @@
     const f = F[node.name];
     const name = node.name;
     // Complex values: the complex version, or each part on its own for round, floor and ceil, as numpy.round.
-    // sqrt, log, log10 and log2 of a negative real number are complex, as MATLAB and numpy.emath.
-    const negative = NEGATIVE_COMPLEX.has(name) && !mm.isComplex(args[0]) && Array.from(mm.values(args[0])).some((x) => x < 0);
-    if (mm.isComplex(args[0]) || negative) {
+    // A real value out of the domain of sqrt, log, asin... makes them complex, as MATLAB and numpy.emath.
+    const outside = own(OUTSIDE, name) && !mm.isComplex(args[0]) && Array.from(mm.values(args[0])).some(OUTSIDE[name]);
+    if (mm.isComplex(args[0]) || outside) {
       if (name === 'abs') return mm.cmap1(A.complex.abs, args[0]);
+      if (outside) {
+        const [r, c] = mm.shape(args[0]);
+        const re = Float64Array.from(mm.values(args[0]));
+        const side = ZERO_SIDE[name] || (() => 0);
+        return mm.cmap1(A.complex[CFN[name]], mm.cplx(r, c, re, re.map(side)));
+      }
       if (own(CFN, name)) return mm.cmap1(A.complex[CFN[name]], args[0]);
       if (name === 'round' && args.length === 2 && (mm.isMat(args[1]) || A.functions.checkArgs('round', args) >= 0)) {
         throw fail('integer', node, name);
@@ -937,7 +956,6 @@
         const bad = (code, text = node.type, count = 0) => { throw fail(code, node, text, count); };
         const complex = mm.isComplex(a) || mm.isComplex(b);
         if (complex && node.type === '\\' && one(a)) return mm.cmap2(A.complex.div, b, a);
-        if (complex && ((node.type === '/' && !one(b)) || node.type === '\\')) throw fail('complex', node, node.type);
         if (node.type === '/' && mm.isMat(b) && !one(b)) return A.numeric.mrdivide(a, b, bad);
         if (node.type === '\\') return A.numeric.mldivide(a, b, bad);
         if (node.type === '^' && ((mm.isMat(a) && !(complex && mm.numel(a) === 1)) || (mm.isMat(b) && !(complex && mm.numel(b) === 1)))) {

@@ -420,8 +420,75 @@
     return mm.narrow(out);
   };
 
+  // Complex values in MATLAB's order: by abs, then by angle in (-pi, pi]. A value with NaN in either part is NaN, as
+  // isnan says: max and min leave it out, and sort puts it last. cmp gives -1, 0 or 1 for two places of v.
+  const ckeys = (v) => {
+    const mm = M();
+    const re = mm.values(v);
+    const im = mm.imagOf(v);
+    const n = re.length;
+    const size = new Float64Array(n);
+    const turn = new Float64Array(n);
+    const bad = new Uint8Array(n);
+    for (let k = 0; k < n; k++) {
+      bad[k] = Number.isNaN(re[k]) || Number.isNaN(im[k]) ? 1 : 0;
+      size[k] = A.complex.abs(re[k], im[k]);
+      turn[k] = A.complex.angle(re[k], im[k]);
+    }
+    const cmp = (p, q) => {
+      if (bad[p] || bad[q]) return bad[p] - bad[q];
+      if (size[p] !== size[q]) return size[p] < size[q] ? -1 : 1;
+      return turn[p] < turn[q] ? -1 : turn[p] > turn[q] ? 1 : 0;
+    };
+    return { re, im, bad, cmp };
+  };
+  // [B, I] = sort(Z, dim) of a complex Z: a stable sort in that order.
+  const csort = (v, dim) => {
+    const { re, im, cmp } = ckeys(v);
+    const { len, at, count } = lanes(v, dim);
+    const orders = Array.from({ length: count }, (_, l) => Array.from({ length: len }, (_, k) => k)
+      .sort((i, j) => cmp(at(l, i), at(l, j))));
+    return [cbuild(v, dim, len, (l, k) => [re[at(l, orders[l][k])], im[at(l, orders[l][k])]]),
+      build(v, dim, len, (l, k) => orders[l][k] + 1)];
+  };
+  // [M, I] = max(Z, [], dim) and min of a complex Z: the first place that holds the largest (smallest) value. A lane
+  // of NaN gives its first value, with I = 1.
+  const cextreme = (sign) => (v, dim) => {
+    const { re, im, bad, cmp } = ckeys(v);
+    const { len, at, count } = lanes(v, dim);
+    const best = new Float64Array(count);
+    const where = new Float64Array(count);
+    for (let l = 0; l < count; l++) {
+      let p = at(l, 0);
+      let place = 0;
+      for (let k = 1; k < len; k++) {
+        const q = at(l, k);
+        if (bad[p] ? !bad[q] : !bad[q] && sign * cmp(q, p) > 0) {
+          p = q;
+          place = k;
+        }
+      }
+      best[l] = p;
+      where[l] = place + 1;
+    }
+    return [cbuild(v, dim, 1, (l) => [re[best[l]], im[best[l]]]), reduce(v, dim, (l) => where[l])];
+  };
+  // max(X, Y) and min(X, Y) on a pair a + bi and c + di, in the same order: NaN gives way, a tie keeps X.
+  const cpick = (sign) => (a, b, c, d) => {
+    const badX = Number.isNaN(a) || Number.isNaN(b);
+    const badY = Number.isNaN(c) || Number.isNaN(d);
+    if (badX || badY) return badX && !badY ? [c, d] : [a, b];
+    const sx = A.complex.abs(a, b);
+    const sy = A.complex.abs(c, d);
+    const tx = A.complex.angle(a, b);
+    const ty = A.complex.angle(c, d);
+    const t = sx !== sy ? (sx < sy ? -1 : 1) : tx < ty ? -1 : tx > ty ? 1 : 0;
+    return sign * t >= 0 ? [a, b] : [c, d];
+  };
+
   A.data = {
     firstDim, pairwise, sums, sum, prod, mean, variance, std, median, sort, cumsum, cumprod, fmax, fmin, max, min, any,
-    all, diff, trapz, find, cpairwise, complexOf,
+    all, diff, trapz, find, cpairwise, complexOf, csort, cmax: cextreme(1), cmin: cextreme(-1), cfmax: cpick(1),
+    cfmin: cpick(-1),
   };
 })(globalThis.Alisti = globalThis.Alisti || {});

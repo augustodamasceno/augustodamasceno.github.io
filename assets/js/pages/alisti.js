@@ -1248,8 +1248,11 @@
     files[active].text = code.value;
     const blank = !files[active].text.trim() && files[active].clean === '';
     if (!blank && files.length >= FILES_MAX) { say(fill(s.files_max, { n: FILES_MAX }), 'alisti__error'); return false; }
-    if (blank) files[active] = { name: name === files[active].name ? name : freeName(name), text, clean: text, top: 0 };
-    else files.push({ name: freeName(name), text, clean: text, top: 0 });
+    if (blank) {
+      files[active] = { name: name === files[active].name ? name : freeName(name), text, clean: text, top: 0 };
+      // showFile keeps the text area in the current file first, so the text area must hold the new text.
+      code.value = text;
+    } else files.push({ name: freeName(name), text, clean: text, top: 0 });
     showFile(blank ? active : files.length - 1);
     return true;
   };

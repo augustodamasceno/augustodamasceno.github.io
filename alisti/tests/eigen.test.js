@@ -35,13 +35,15 @@ for (let k = 0; k < 400; k++) {
   else a = mat(n, n, () => (random() < 0.7 ? 0 : value()));
   run('eig', [a], 1, () => E.eig(a, 1, fail));
   if (Alisti.matrix.isMat(a) || typeof a === 'number') run('eig', [a], 2, () => E.eig(a, 2, fail));
-  run('svd', [a], 1, () => [E.svd(a, fail)]);
+  run('svd', [a], 1, () => E.svd(a, 1, undefined, fail));
+  run('svd', [a], 3, () => E.svd(a, 3, undefined, fail));
   run('norm', [a], 1, () => [E.norm2(a)]);
 }
 for (let k = 0; k < 150; k++) {
   const [r, c] = [int(1, 9), int(1, 9)];
   const a = mat(r, c, value);
-  run('svd', [a], 1, () => [E.svd(a, fail)]);
+  run('svd', [a], 1, () => E.svd(a, 1, undefined, fail));
+  run('svd', [a], 3, () => E.svd(a, 3, undefined, fail));
   run('norm', [a], 1, () => [E.norm2(a)]);
 }
 for (let k = 0; k < 300; k++) {
@@ -56,7 +58,8 @@ for (const a of [M(0, 0), 5, -0, M(2, 2, 2, 0, 0, 3), M(2, 2, 0, 1, -1, 0), M(2,
   M(2, 2, 5e-324, 0, 0, 5e-324), M(3, 3, 0, 0, 1, 0, 1, 0, 1, 0, 0), M(4, 4, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0)]) {
   run('eig', [a], 1, () => E.eig(a, 1, fail));
   run('eig', [a], 2, () => E.eig(a, 2, fail));
-  run('svd', [a], 1, () => [E.svd(a, fail)]);
+  run('svd', [a], 1, () => E.svd(a, 1, undefined, fail));
+  run('svd', [a], 3, () => E.svd(a, 3, undefined, fail));
   run('norm', [a], 1, () => [E.norm2(a)]);
 }
 for (const p of [M(1, 3, 1, -3, 2), M(1, 3, 1, 0, 1), M(1, 4, 0, 0, 1, -1), M(1, 4, 1, 0, 0, 0), M(1, 3, 0, 0, 0), M(0, 0), 7,
@@ -64,3 +67,24 @@ for (const p of [M(1, 3, 1, -3, 2), M(1, 3, 1, 0, 1), M(1, 4, 0, 0, 1, -1), M(1,
   M(1, 5, 1, -10, 35, -50, 24)]) {
   run('roots', [p], 1, () => [E.roots(p, fail)]);
 }
+// [U, S, V] = svd(A, 'econ') and svd(A, 0) on tall, wide and square matrices, with low rank too.
+for (let k = 0; k < 150; k++) {
+  const [r, c] = [int(1, 8), int(1, 8)];
+  let a = mat(r, c, value);
+  if (random() < 0.3 && r > 1 && c > 1) {
+    // Rank 1: an outer product.
+    const x = Array.from({ length: r }, value);
+    const y = Array.from({ length: c }, value);
+    a = mat(r, c, (i) => x[Math.floor(i / c)] * y[i % c]);
+  }
+  const opt = pick([Alisti.matrix.text('econ'), 0]);
+  run('svd', [a, opt], 3, () => E.svd(a, 3, Alisti.matrix.isMat(opt) ? 'econ' : 0, fail));
+  run('svd', [a, opt], 1, () => E.svd(a, 1, Alisti.matrix.isMat(opt) ? 'econ' : 0, fail));
+}
+for (const a of [M(0, 3), M(3, 0), M(0, 0), M(2, 3, 0, 0, 0, 0, 0, 0), M(3, 2, 1, 1, 1, 1, 1, 1), 5, -2, M(1, 4, 1, 2, 3, 4)]) {
+  for (const opt of [undefined, 'econ', 0]) {
+    const args = opt === undefined ? [a] : [a, opt === 'econ' ? Alisti.matrix.text('econ') : 0];
+    run('svd', args, 3, () => E.svd(a, 3, opt, fail));
+  }
+}
+run('svd', [M(2, 2, 1, 2, 3, 4), Alisti.matrix.text('full')], 3, () => E.svd(M(2, 2, 1, 2, 3, 4), 3, 'full', fail));

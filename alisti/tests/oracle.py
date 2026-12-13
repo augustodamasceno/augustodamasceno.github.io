@@ -103,11 +103,20 @@ COMPLEX_FNS = {"real": (1, 1), "imag": (1, 1), "conj": (1, 1), "angle": (1, 1), 
 COMPLEX_OK = {"size", "numel", "length", "reshape", "repmat", "isempty", "islogical", "isnan", "isinf", "isfinite",
               "double", "disp", "sum", "prod", "mean", "cumsum", "cumprod", "diff", "real", "imag", "conj", "angle",
               "isreal", "abs", "sqrt", "exp", "log", "log10", "log2", "sin", "cos", "tan", "sinh", "cosh", "tanh",
-              "round", "floor", "ceil", "fft", "ifft"}
+              "round", "floor", "ceil", "fft", "ifft", "asin", "acos", "atan", "asinh", "acosh", "atanh", "expm1",
+              "log1p", "max", "min", "sort", "det", "inv"}
 # Complex versions: NumPy's ufuncs on complex128. numpy.emath gives a complex result for a negative real value.
 CFN = {"sqrt": np.sqrt, "exp": np.exp, "log": np.log, "log10": np.log10, "log2": np.log2, "sin": np.sin, "cos": np.cos,
-       "tan": np.tan, "sinh": np.sinh, "cosh": np.cosh, "tanh": np.tanh}
-EMATH = {"sqrt": np.emath.sqrt, "log": np.emath.log, "log10": np.emath.log10, "log2": np.emath.log2}
+       "tan": np.tan, "sinh": np.sinh, "cosh": np.cosh, "tanh": np.tanh, "asin": np.arcsin, "acos": np.arccos,
+       "atan": np.arctan, "asinh": np.arcsinh, "acosh": np.arccosh, "atanh": np.arctanh, "expm1": np.expm1,
+       "log1p": np.log1p}
+# A real value out of these domains gives a complex result, as numpy.emath: the value + 0i, through the complex ufunc.
+OUTSIDE = {"sqrt": lambda x: x < 0, "log": lambda x: x < 0, "log10": lambda x: x < 0, "log2": lambda x: x < 0,
+           "log1p": lambda x: x < -1, "asin": lambda x: abs(x) > 1, "acos": lambda x: abs(x) > 1,
+           "atanh": lambda x: abs(x) > 1, "acosh": lambda x: x < 1}
+# MATLAB takes the lower side of the cut for asin and acos past 1: the value - 0i. acos takes -0i in [-1, 1] too, so
+# its imaginary part is +0.
+ZERO_SIDE = {"asin": lambda x: x > 1, "acos": lambda x: x >= -1}
 # Functions whose value has one right answer: IEEE 754, NumPy's round, or rounded correctly in both Alisti and NumPy.
 EXACT = ({"sqrt", "abs", "floor", "ceil", "round", "hypot", "nthroot", "linspace"} | (set(SPECIAL) - {"randn"}) | set(DATA)
          | set(TEXT_FNS))
@@ -1212,6 +1221,66 @@ def _extreme(a, axis, nanf):
     return [tidy(v), tidy(i + 1.0)]
 
 
+def _ckeys(z):
+    """MATLAB's order of complex values, from NumPy: numpy.isnan (NaN in either part) first, then numpy.abs, then
+    numpy.angle. NaN values all tie, so they keep their order."""
+    z = np.asarray(z, dtype=np.complex128)
+    bad = np.isnan(z)
+    return bad, np.where(bad, 0.0, np.abs(z)), np.where(bad, 0.0, np.angle(z))
+
+
+def _lanes(a, axis):
+    """The lanes of a 2-D array along axis, as rows, and a function that puts rows back."""
+    m = a if axis == 1 else a.T
+    return m, (lambda rows: rows if axis == 1 else rows.T)
+
+
+def _csort(a, axis):
+    """[B, I] = sort(Z, dim) of a complex Z: numpy.lexsort on (NaN, abs, angle, place), so ties keep their order."""
+    m, back = _lanes(a, axis)
+    order = np.zeros(m.shape, dtype=np.int64)
+    for l in range(m.shape[0]):
+        bad, size, turn = _ckeys(m[l])
+        order[l] = np.lexsort((np.arange(m.shape[1]), turn, size, bad))
+    return [narrow(back(np.take_along_axis(m, order, axis=1))), tidy(back(order + 1.0))]
+
+
+def _cextreme(a, axis, sign):
+    """[M, I] = max(Z, [], dim) (sign 1) or min (sign -1) of a complex Z: the first place with the largest (smallest)
+    (abs, angle) of the values that are not NaN; 1 in an all-NaN lane."""
+    m, back = _lanes(a, axis)
+    best = np.zeros((m.shape[0], 1), dtype=np.complex128)
+    where = np.zeros((m.shape[0], 1))
+    for l in range(m.shape[0]):
+        bad, size, turn = _ckeys(m[l])
+        good = [k for k in range(m.shape[1]) if not bad[k]]
+        if good:
+            keys = [(size[k], turn[k]) for k in good]
+            target = max(keys) if sign > 0 else min(keys)
+            k = good[keys.index(target)]
+        else:
+            k = 0
+        best[l, 0], where[l, 0] = m[l, k], k + 1
+    return [narrow(back(best)), tidy(back(where))]
+
+
+def _cpick(x, y, sign):
+    """max(X, Y) or min(X, Y) with a complex value: in the same order, value by value. NaN gives way, a tie keeps X."""
+    x, y = np.broadcast_arrays(as2d(x).astype(np.complex128), as2d(y).astype(np.complex128))
+    out = x.copy()
+    bx, sx, tx = _ckeys(x)
+    by, sy, ty = _ckeys(y)
+    for p in np.ndindex(x.shape):
+        if bx[p] or by[p]:
+            take_y = bx[p] and not by[p]
+        else:
+            kx, ky = (float(sx[p]), float(tx[p])), (float(sy[p]), float(ty[p]))
+            take_y = sign * (int(kx > ky) - int(kx < ky)) < 0
+        if take_y:
+            out[p] = y[p]
+    return narrow(out)
+
+
 def _find(a, limit):
     """[k, rows, cols, values]: numpy.flatnonzero down the columns, from 1. A row gives rows, 0×0 gives 0×0, anything
     else columns."""
@@ -1257,10 +1326,16 @@ def data(name, values):
         if name in ("max", "min"):
             if len(values) == 2:
                 broadcast(a, values[1])
+                if is_complex(a) or is_complex(values[1]):
+                    return [_cpick(a, values[1], 1 if name == "max" else -1)]
                 return [tidy((np.fmax if name == "max" else np.fmin)(a, values[1]))]
             if len(values) == 3 and not empty(values[1]):
                 raise EngineError("empty2", name)
+            if len(values) == 3 and is_complex(values[2]):
+                raise EngineError("complex", name)
             v, axis = along(a, arg(2))
+            if is_complex(a):
+                return _cextreme(v, axis, 1 if name == "max" else -1)
             return _extreme(v, axis, np.nanmax if name == "max" else np.nanmin)
         if name == "find":
             limit = arg(1)
@@ -1276,6 +1351,8 @@ def data(name, values):
             return [narrow(np.diff(v, n=int(min(n, v.shape[axis] + 1)), axis=axis))]
         if any(is_complex(x) for x in values[1:]):
             raise EngineError("complex", name)
+        if is_complex(a) and name == "sort":
+            return _csort(*along(a, arg(1)))
         if is_complex(a):
             # sum, prod, mean, cumsum and cumprod: NumPy on complex128.
             v, axis = along(a, arg(1))
@@ -1314,7 +1391,7 @@ def outputs_of(name, count):
         return 1 if count == 2 else 2
     if name == "size":
         return 2 if count == 1 else 1
-    return {"sort": 2, "find": 3, "fzero": 2, "ode45": 2, "eig": 2}.get(name, 1)
+    return {"sort": 2, "find": 3, "fzero": 2, "ode45": 2, "eig": 2, "svd": 3}.get(name, 1)
 
 
 def results(node, names, n):
@@ -1378,6 +1455,8 @@ def complex_call(name, values):
 
 
 def _numeric_out(out):
+    if np.iscomplexobj(out):
+        return narrow(as2d(out))
     return tidy(np.asarray(out, dtype=np.float64)) if isinstance(out, np.ndarray) else np.float64(out)
 
 
@@ -1390,9 +1469,9 @@ def known(name):
 # take a word at the place in WORD_AT.
 NUMERIC = {"polyval": (2, 2), "polyfit": (3, 3), "interp1": (3, 4), "conv": (2, 2), "filter": (3, 3), "det": (1, 1),
            "inv": (1, 1), "norm": (1, 2), "fzero": (2, 2), "ode45": (3, 3), "fft": (1, 3), "ifft": (1, 3),
-           "eig": (1, 1), "roots": (1, 1), "svd": (1, 1)}
+           "eig": (1, 1), "roots": (1, 1), "svd": (1, 2)}
 FN_FIRST = {"fzero", "ode45"}
-WORD_AT = {"interp1": 3, "norm": 1}
+WORD_AT = {"interp1": 3, "norm": 1, "svd": 1}
 
 
 def numeric_call(name, values, names, n):
@@ -1414,7 +1493,12 @@ def numeric_call(name, values, names, n):
     v = values + [None] * (4 - len(values))
     if name in ("eig", "roots", "svd"):
         try:
-            out = eigen_ref.eig(values[0], n) if name == "eig" else [getattr(eigen_ref, name)(values[0])]
+            if name == "eig":
+                out = eigen_ref.eig(values[0], n)
+            elif name == "svd":
+                out = eigen_ref.svd(values[0], n, word(values[1]) if len(values) > 1 else None)
+            else:
+                out = [eigen_ref.roots(values[0])]
         except eigen_ref.EigenError as e:
             raise EngineError(e.code, name) from None
         return [tidy(x) for x in out]
@@ -1473,7 +1557,7 @@ def numeric_call(name, values, names, n):
             out = numeric_ref.norm(v[0], float(p) if p is not None and not isinstance(p, str) else p)
     except numeric_ref.NumericError as e:
         raise EngineError(e.code, name) from None
-    return [tidy(np.asarray(out, dtype=np.float64)) if isinstance(out, np.ndarray) else np.float64(out)]
+    return [_numeric_out(out)]
 
 
 def arguments(node, names):
@@ -1611,9 +1695,16 @@ def call(name, values, names):
         return to_logical(special(name, [codes(values[0]), *values[1:]], names))
     if name in SPECIAL:
         return special(name, values, names)
-    # Complex values, and sqrt, log, log10 and log2 of a negative number: NumPy on complex128, as numpy.emath.
-    negative = name in EMATH and not is_complex(values[0]) and bool(np.any(as2d(values[0]) < 0))
-    if is_complex(values[0]) or negative:
+    # Complex values, and a real value out of the domain of sqrt, log, asin...: NumPy on complex128, as numpy.emath.
+    outside = (name in OUTSIDE and not is_complex(values[0])
+               and any(OUTSIDE[name](float(x)) for x in as2d(values[0]).reshape(-1)))
+    if outside:
+        re = as2d(values[0]).astype(np.float64)
+        lower = np.array([[ZERO_SIDE[name](float(x)) if name in ZERO_SIDE else False for x in row] for row in re],
+                         dtype=bool).reshape(re.shape)
+        with np.errstate(all="ignore"):
+            return narrow(CFN[name](pack_complex(re, np.where(lower, -0.0, 0.0))))
+    if is_complex(values[0]):
         if name == "round" and len(values) == 2 and (is_mat(values[1]) or not whole(values[1], -INT_MAX, INT_MAX)):
             raise EngineError("integer", name)
         with np.errstate(all="ignore"):
@@ -1795,8 +1886,6 @@ def evaluate(node, names, end=None):
         broadcast(a, b)
         with np.errstate(all="ignore"):
             return narrow(np.divide(as2d(b), as2d(a)))
-    if complex_ and ((kind == "/" and not one(b)) or kind == "\\"):
-        raise EngineError("complex", kind)
     try:
         if kind == "/" and is_mat(b) and not one(b):
             return _numeric_out(numeric_ref.mrdivide(a, b))

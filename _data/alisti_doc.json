@@ -430,7 +430,7 @@
       "A \\ b",
       "b / A"
      ],
-     "text": "A \\ b solves A x = b. A square A uses LU with partial pivoting. With more rows than columns it gives the least squares fit. b / A solves x A = b.",
+     "text": "A \\ b solves A x = b. A square A uses LU with partial pivoting. With more rows than columns it gives the least squares fit, by Householder QR. b / A solves x A = b. A and b can be complex.",
      "examples": [
       {
        "code": "[2 1; 1 3] \\ [3; 5]",
@@ -448,6 +448,12 @@
        "code": "[3 5] / [2 1; 1 3]",
        "out": [
         "ans = [0.8 1.4]"
+       ]
+      },
+      {
+       "code": "[1 1i; 2 3] \\ [1; 1i]",
+       "out": [
+        "ans = [0.9230769230769231 + 0.6153846153846154i; -0.6153846153846154 - 0.07692307692307691i]"
        ]
       }
      ]
@@ -849,7 +855,7 @@
      "forms": [
       "asin(x)"
      ],
-     "text": "Angle whose sine is x, from -pi/2 to pi/2. Outside -1 to 1 it gives NaN, as NumPy. MATLAB gives a complex number there.",
+     "text": "Angle whose sine is x, from -pi/2 to pi/2. Outside -1 to 1 it gives a complex number, as MATLAB: asin(2) is pi/2 - 1.317i.",
      "examples": [
       {
        "code": "asin(1)",
@@ -860,7 +866,13 @@
       {
        "code": "asin([0 0.5 2])",
        "out": [
-        "ans = [0 0.5235987755982989 NaN]"
+        "ans = [0 + 0i, 0.5235987755982989 + 0i, 1.5707963267948966 - 1.3169578969248166i]"
+       ]
+      },
+      {
+       "code": "asin(1 + 1i)",
+       "out": [
+        "ans = 0.6662394324925153 + 1.0612750619050357i"
        ]
       }
      ]
@@ -870,7 +882,7 @@
      "forms": [
       "acos(x)"
      ],
-     "text": "Angle whose cosine is x, from 0 to pi. Outside -1 to 1 it gives NaN.",
+     "text": "Angle whose cosine is x, from 0 to pi. Outside -1 to 1 it gives a complex number, as MATLAB.",
      "examples": [
       {
        "code": "acos(0)",
@@ -883,6 +895,12 @@
        "out": [
         "ans = 3.141592653589793"
        ]
+      },
+      {
+       "code": "acos(2)",
+       "out": [
+        "ans = 0 + 1.3169578969248166i"
+       ]
       }
      ]
     },
@@ -891,7 +909,7 @@
      "forms": [
       "atan(x)"
      ],
-     "text": "Angle whose tangent is x, from -pi/2 to pi/2.",
+     "text": "Angle whose tangent is x, from -pi/2 to pi/2. It takes complex values too.",
      "examples": [
       {
        "code": "atan(1)",
@@ -903,6 +921,12 @@
        "code": "atan(Inf)",
        "out": [
         "ans = 1.5707963267948966"
+       ]
+      },
+      {
+       "code": "atan(1 + 1i)",
+       "out": [
+        "ans = 1.0172219678978514 + 0.40235947810852507i"
        ]
       }
      ]
@@ -978,12 +1002,18 @@
      "forms": [
       "asinh(x)"
      ],
-     "text": "Inverse hyperbolic sine.",
+     "text": "Inverse hyperbolic sine. It takes complex values too.",
      "examples": [
       {
        "code": "asinh(1)",
        "out": [
         "ans = 0.881373587019543"
+       ]
+      },
+      {
+       "code": "asinh(1i)",
+       "out": [
+        "ans = 0 + 1.5707963267948966i"
        ]
       }
      ]
@@ -993,7 +1023,7 @@
      "forms": [
       "acosh(x)"
      ],
-     "text": "Inverse hyperbolic cosine. Below 1 it gives NaN.",
+     "text": "Inverse hyperbolic cosine. Below 1 it gives a complex number, as MATLAB.",
      "examples": [
       {
        "code": "acosh(2)",
@@ -1004,7 +1034,7 @@
       {
        "code": "acosh(0.5)",
        "out": [
-        "ans = NaN"
+        "ans = 0 + 1.0471975511965976i"
        ]
       }
      ]
@@ -1014,7 +1044,7 @@
      "forms": [
       "atanh(x)"
      ],
-     "text": "Inverse hyperbolic tangent. At 1 and -1 it gives Inf and -Inf.",
+     "text": "Inverse hyperbolic tangent. At 1 and -1 it gives Inf and -Inf. Outside -1 to 1 it gives a complex number, as MATLAB.",
      "examples": [
       {
        "code": "atanh(0.5)",
@@ -1026,6 +1056,12 @@
        "code": "atanh(1)",
        "out": [
         "ans = Inf"
+       ]
+      },
+      {
+       "code": "atanh(2)",
+       "out": [
+        "ans = 0.5493061443340549 + 1.5707963267948966i"
        ]
       }
      ]
@@ -1134,7 +1170,7 @@
      "forms": [
       "log1p(x)"
      ],
-     "text": "log(1 + x), exact for x near 0.",
+     "text": "log(1 + x), exact for x near 0. Below -1 it gives a complex number, as MATLAB.",
      "examples": [
       {
        "code": "log1p(1e-10)",
@@ -1146,6 +1182,12 @@
        "code": "log(1 + 1e-10)",
        "out": [
         "ans = 1.000000082690371e-10"
+       ]
+      },
+      {
+       "code": "log1p(-2)",
+       "out": [
+        "ans = 0 + 3.141592653589793i"
        ]
       }
      ]
@@ -1389,7 +1431,7 @@
   {
    "id": "complex",
    "title": "Complex numbers",
-   "text": "Parts of complex numbers. The Math functions sqrt, exp, log, log10, log2, sin, cos, tan, sinh, cosh, tanh, abs, round, floor and ceil take complex values too.",
+   "text": "Parts of complex numbers. The Math functions sqrt, exp, log, log10, log2, sin, cos, tan, sinh, cosh, tanh, asin, acos, atan, asinh, acosh, atanh, expm1, log1p, abs, round, floor and ceil take complex values too, and so do max, min, sort, det, inv, A \\ b and b / A.",
    "entries": [
     {
      "name": "real",
@@ -2031,7 +2073,7 @@
       "max(A, [], dim)",
       "max(A, B)"
      ],
-     "text": "Largest value, of each column by default. NaN is left out. [m, i] = max(x) also gives the place of the first largest. max(A, B) takes the larger of each pair.",
+     "text": "Largest value, of each column by default. NaN is left out. [m, i] = max(x) also gives the place of the first largest. max(A, B) takes the larger of each pair. Complex values go by abs, then by angle, as MATLAB.",
      "examples": [
       {
        "code": "max([3 7 2])",
@@ -2069,6 +2111,12 @@
        "out": [
         "ans = 3"
        ]
+      },
+      {
+       "code": "max([1 2i -3])",
+       "out": [
+        "ans = -3"
+       ]
       }
      ]
     },
@@ -2080,7 +2128,7 @@
       "min(A, [], dim)",
       "min(A, B)"
      ],
-     "text": "Smallest value, the same way as max.",
+     "text": "Smallest value, the same way as max. Complex values go by abs, then by angle.",
      "examples": [
       {
        "code": "min([3 7 2])",
@@ -2110,7 +2158,7 @@
       "sort(A, dim)",
       "[y, i] = sort(x)"
      ],
-     "text": "Values in increasing order, each column by default. [y, i] = sort(x) also gives where each one came from. NaN goes last.",
+     "text": "Values in increasing order, each column by default. [y, i] = sort(x) also gives where each one came from. NaN goes last. Complex values go by abs, then by angle, as MATLAB.",
      "examples": [
       {
        "code": "sort([3 1 2])",
@@ -2135,6 +2183,12 @@
        "code": "sort([2 NaN 1])",
        "out": [
         "ans = [1 2 NaN]"
+       ]
+      },
+      {
+       "code": "sort([3 1i -2])",
+       "out": [
+        "ans = [0 + 1i, -2 + 0i, 3 + 0i]"
        ]
       }
      ]
@@ -2781,7 +2835,7 @@
      "forms": [
       "det(A)"
      ],
-     "text": "Determinant of a square matrix, from its LU factors.",
+     "text": "Determinant of a square matrix, from its LU factors. A complex matrix works too.",
      "examples": [
       {
        "code": "det([1 2; 3 4])",
@@ -2794,6 +2848,12 @@
        "out": [
         "ans = 1"
        ]
+      },
+      {
+       "code": "det([1 1i; 2 3])",
+       "out": [
+        "ans = 3 - 2i"
+       ]
       }
      ]
     },
@@ -2802,7 +2862,7 @@
      "forms": [
       "inv(A)"
      ],
-     "text": "Inverse of a square matrix. A \\ b is better for solving A x = b.",
+     "text": "Inverse of a square matrix, real or complex. A \\ b is better for solving A x = b.",
      "examples": [
       {
        "code": "inv([2 0; 0 4])",
@@ -2868,7 +2928,7 @@
       "e = eig(A)",
       "[V, D] = eig(A)"
      ],
-     "text": "Eigenvalues of a square matrix, as a column. A symmetric A gives them real and in ascending order, by Jacobi rotations. Any other A goes through Hessenberg form and Francis QR, and a complex pair comes with the positive imaginary part first. [V, D] = eig(A) works for a symmetric A: A*V = V*D, with unit columns in V.",
+     "text": "Eigenvalues of a square matrix, as a column. A symmetric A gives them real and in ascending order, by Jacobi rotations. Any other A goes through balancing, Hessenberg form and Francis QR, and a complex pair comes with the positive imaginary part first. [V, D] = eig(A) also gives the eigenvectors: A*V = V*D, each column of V with length 1. They are real and orthogonal for a symmetric A. For any other A each column has its largest value real and positive. MATLAB may give a column times -1 or another phase.",
      "examples": [
       {
        "code": "eig([2 1; 1 2])",
@@ -2888,15 +2948,25 @@
         "V = [0.7071067811865476 0.7071067811865475; -0.7071067811865475 0.7071067811865476]",
         "D = [1 0; 0 3]"
        ]
+      },
+      {
+       "code": "[V, D] = eig([1 2; 3 4])",
+       "out": [
+        "V = [0.8245648401323938 0.41597355791928425; -0.5657674649689924 0.9093767091321241]",
+        "D = [-0.3722813232690143 0; 0 5.372281323269014]"
+       ]
       }
      ]
     },
     {
      "name": "svd",
      "forms": [
-      "s = svd(A)"
+      "s = svd(A)",
+      "[U, S, V] = svd(A)",
+      "[U, S, V] = svd(A, 'econ')",
+      "[U, S, V] = svd(A, 0)"
      ],
-     "text": "Singular values of a matrix, largest first, as a column. One-sided Jacobi rotations give them.",
+     "text": "Singular values of a matrix, largest first, as a column, by one-sided Jacobi rotations. [U, S, V] = svd(A) gives A = U*S*V', with U and V orthogonal and S diagonal. 'econ' keeps only min(m, n) columns of U and V; 0 does that only when A has more rows than columns, as MATLAB. Each column of V (of U when A is wide) has its largest value positive; MATLAB may give a pair of columns times -1.",
      "examples": [
       {
        "code": "svd([3 0; 0 4])",
@@ -2908,6 +2978,20 @@
        "code": "svd([1 2; 3 4; 5 6])",
        "out": [
         "ans = [9.525518091565106; 0.5143005806586443]"
+       ]
+      },
+      {
+       "code": "[U, S, V] = svd([3 0; 0 4])",
+       "out": [
+        "U = [0 1; 1 0]",
+        "S = [4 0; 0 3]",
+        "V = [0 1; 1 0]"
+       ]
+      },
+      {
+       "code": "[U, S, V] = svd([1 2; 3 4; 5 6], 'econ');\nS",
+       "out": [
+        "S = [9.525518091565106 0; 0 0.5143005806586443]"
        ]
       }
      ]

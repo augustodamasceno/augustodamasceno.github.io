@@ -977,7 +977,7 @@ en:
           - { name: "interp1", text: "interp1(x, v, xq) reads v at xq along straight lines. Outside x it gives NaN" }
           - { name: "conv filter", text: "conv(u, v) multiplies polynomials. filter(b, a, x) runs a digital filter" }
           - { name: "det inv norm", text: "Determinant, inverse and length of a vector. norm(A) is the 2-norm of a matrix. norm(x, 1), norm(x, inf) and norm(A, 'fro') also work" }
-          - { name: "eig svd roots", text: "Eigenvalues of a square matrix, singular values, and roots of a polynomial. [V, D] = eig(A) for a symmetric A" }
+          - { name: "eig svd roots", text: "Eigenvalues of a square matrix, singular values, and roots of a polynomial. [V, D] = eig(A) and [U, S, V] = svd(A) give the vectors too" }
           - { name: "fft ifft", text: "Discrete Fourier transform and its inverse. fft(x, n) pads with zeros or cuts to n values" }
           - { name: "fzero", text: "fzero(f, x0) finds where f is 0 near x0. [a b] in place of x0 gives a range" }
           - { name: "ode45", text: "[t, y] = ode45(f, [t0 t1], y0) solves y' = f(t, y)" }
@@ -1084,7 +1084,7 @@ en:
           normp: "norm takes 1, 2, inf, -inf, 'fro' or a p above 0 for a vector, and 1, 2, inf or 'fro' for a matrix."
           finite: "{text} needs finite values. Find NaN and Inf with isnan(x) and isinf(x)."
           converge: "{text} did not converge on this matrix. Try scaling it, or check it for very large and very small values."
-          eigvec: "[V, D] = eig(A) works for a symmetric A for now. eig(A) alone gives the eigenvalues of any square A."
+          svdopt: "svd takes 'econ' or 0 as its second value, for the economy size."
           fzeroval: "The function of fzero must give one number."
           fzerox: "fzero needs a finite start x0, or a range [a b], where the function gives a number."
           fzerosign: "The function must change sign between the two ends of the range."
@@ -2147,7 +2147,7 @@ pt:
           - { name: "interp1", text: "interp1(x, v, xq) lê v em xq ao longo de retas. Fora de x dá NaN" }
           - { name: "conv filter", text: "conv(u, v) multiplica polinômios. filter(b, a, x) aplica um filtro digital" }
           - { name: "det inv norm", text: "Determinante, inversa e comprimento de um vetor. norm(A) é a norma 2 de uma matriz. norm(x, 1), norm(x, inf) e norm(A, 'fro') também funcionam" }
-          - { name: "eig svd roots", text: "Autovalores de uma matriz quadrada, valores singulares e raízes de um polinômio. [V, D] = eig(A) para A simétrica" }
+          - { name: "eig svd roots", text: "Autovalores de uma matriz quadrada, valores singulares e raízes de um polinômio. [V, D] = eig(A) e [U, S, V] = svd(A) também dão os vetores" }
           - { name: "fft ifft", text: "Transformada discreta de Fourier e sua inversa. fft(x, n) completa com zeros ou corta em n valores" }
           - { name: "fzero", text: "fzero(f, x0) acha onde f vale 0 perto de x0. [a b] no lugar de x0 dá um intervalo" }
           - { name: "ode45", text: "[t, y] = ode45(f, [t0 t1], y0) resolve y' = f(t, y)" }
@@ -2254,7 +2254,7 @@ pt:
           normp: "O norm recebe 1, 2, inf, -inf, 'fro' ou um p acima de 0 para um vetor, e 1, 2, inf ou 'fro' para uma matriz."
           finite: "{text} precisa de valores finitos. Ache NaN e Inf com isnan(x) e isinf(x)."
           converge: "{text} não convergiu nesta matriz. Tente mudar a escala ou procure valores muito grandes e muito pequenos."
-          eigvec: "Por enquanto, [V, D] = eig(A) funciona para A simétrica. Só eig(A) dá os autovalores de qualquer A quadrada."
+          svdopt: "O svd recebe 'econ' ou 0 como segundo valor, para o tamanho econômico."
           fzeroval: "A função do fzero precisa dar um número só."
           fzerox: "O fzero precisa de um x0 finito, ou de um intervalo [a b], onde a função dê um número."
           fzerosign: "A função precisa mudar de sinal entre as duas pontas do intervalo."

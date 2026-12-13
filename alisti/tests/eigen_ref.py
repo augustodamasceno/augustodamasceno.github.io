@@ -23,6 +23,7 @@ import numpy as np
 
 EPS = 2.0 ** -52
 MAX_SWEEPS = 60
+SMALL = 2.0 ** -1022 / EPS
 
 
 class EigenError(Exception):
@@ -117,6 +118,7 @@ def ascending(d):
 
 def balance(h):
     n = len(h)
+    scale = [1.0] * n
     noconv = True
     while noconv:
         noconv = False
@@ -142,13 +144,15 @@ def balance(h):
             if (c + r) / f < 0.95 * s:
                 noconv = True
                 g = 1.0 / f
+                scale[i] *= f
                 for j in range(n):
                     h[i][j] *= g
                 for j in range(n):
                     h[j][i] *= f
+    return scale
 
 
-def orthes(h):
+def orthes(h, V=None):
     n = len(h)
     ort = [0.0] * n
     for m in range(1, n - 1):
@@ -182,9 +186,32 @@ def orthes(h):
                 h[i][j] -= f * ort[j]
         ort[m] *= scale
         h[m][m - 1] = scale * g
+    if V is None:
+        return
+    for i in range(n):
+        for j in range(n):
+            V[i][j] = 1.0 if i == j else 0.0
+    for m in range(n - 2, 0, -1):
+        if h[m][m - 1] == 0:
+            continue
+        for i in range(m + 1, n):
+            ort[i] = h[i][m - 1]
+        for j in range(m, n):
+            g = 0.0
+            for i in range(m, n):
+                g += ort[i] * V[i][j]
+            g = fdiv(fdiv(g, ort[m]), h[m][m - 1])
+            for i in range(m, n):
+                V[i][j] += g * ort[i]
 
 
-def hqr(h):
+def fdiv(a, b):
+    """a / b as JavaScript gives it: Inf or NaN for a zero b."""
+    with np.errstate(all="ignore"):
+        return float(np.float64(a) / np.float64(b))
+
+
+def hqr(h, V=None):
     nn = len(h)
     d, e = [0.0] * nn, [0.0] * nn
     n = nn - 1
@@ -198,11 +225,20 @@ def hqr(h):
     while n >= 0:
         l = n
         while l > 0:
+            sub = abs(h[l][l - 1])
+            if sub <= SMALL * nn:
+                break
             s = abs(h[l - 1][l - 1]) + abs(h[l][l])
             if s == 0:
                 s = norm
-            if abs(h[l][l - 1]) < EPS * s:
-                break
+            if sub <= EPS * s:
+                ab = max(sub, abs(h[l - 1][l]))
+                ba = min(sub, abs(h[l - 1][l]))
+                aa = max(abs(h[l][l]), abs(h[l - 1][l - 1] - h[l][l]))
+                bb = min(abs(h[l][l]), abs(h[l - 1][l - 1] - h[l][l]))
+                t = aa + ab
+                if ba * fdiv(ab, t) <= max(SMALL * nn, EPS * (bb * fdiv(aa, t))):
+                    break
             l -= 1
         if l == n:
             h[n][n] += exshift
@@ -239,6 +275,11 @@ def hqr(h):
                     z = h[i][n - 1]
                     h[i][n - 1] = q * z + p * h[i][n]
                     h[i][n] = q * h[i][n] - p * z
+                if V is not None:
+                    for i in range(nn):
+                        z = V[i][n - 1]
+                        V[i][n - 1] = q * z + p * V[i][n]
+                        V[i][n] = q * V[i][n] - p * z
             else:
                 d[n - 1] = d[n] = x + p
                 e[n - 1], e[n] = z, -z
@@ -335,7 +376,170 @@ def hqr(h):
                             h[i][k + 2] -= p * r
                         h[i][k] -= p
                         h[i][k + 1] -= p * q
-    return d, e
+                    if V is not None:
+                        for i in range(nn):
+                            p = x * V[i][k] + y * V[i][k + 1]
+                            if notlast:
+                                p += z * V[i][k + 2]
+                                V[i][k + 2] -= p * r
+                            V[i][k] -= p
+                            V[i][k + 1] -= p * q
+    return d, e, norm
+
+
+def cdiv(xr, xi, yr, yi):
+    """JAMA's complex division in hqr2."""
+    if abs(yr) > abs(yi):
+        r = fdiv(yi, yr)
+        d = yr + r * yi
+        return fdiv(xr + r * xi, d), fdiv(xi - r * xr, d)
+    r = fdiv(yr, yi)
+    d = yi + r * yr
+    return fdiv(r * xr + xi, d), fdiv(r * xi - xr, d)
+
+
+def schur_vectors(h, d, e, norm, V):
+    """The end of JAMA's hqr2, as eigen.js schurVectors."""
+    nn = len(h)
+    if norm == 0:
+        return
+    r = s = z = 0.0
+    for n in range(nn - 1, -1, -1):
+        p, q = d[n], e[n]
+        if q == 0:
+            l = n
+            h[n][n] = 1.0
+            for i in range(n - 1, -1, -1):
+                w = h[i][i] - p
+                r = 0.0
+                for j in range(l, n + 1):
+                    r += h[i][j] * h[j][n]
+                if e[i] < 0:
+                    z, s = w, r
+                else:
+                    l = i
+                    if e[i] == 0:
+                        h[i][n] = fdiv(-r, w) if w != 0 else fdiv(-r, EPS * norm)
+                    else:
+                        x = h[i][i + 1]
+                        y = h[i + 1][i]
+                        q = (d[i] - p) * (d[i] - p) + e[i] * e[i]
+                        t = fdiv(x * s - z * r, q)
+                        h[i][n] = t
+                        h[i + 1][n] = fdiv(-r - w * t, x) if abs(x) > abs(z) else fdiv(-s - y * t, z)
+                    t = abs(h[i][n])
+                    if (EPS * t) * t > 1:
+                        for j in range(i, n + 1):
+                            h[j][n] = fdiv(h[j][n], t)
+        elif q < 0:
+            l = n - 1
+            if abs(h[n][n - 1]) > abs(h[n - 1][n]):
+                h[n - 1][n - 1] = fdiv(q, h[n][n - 1])
+                h[n - 1][n] = fdiv(-(h[n][n] - p), h[n][n - 1])
+            else:
+                h[n - 1][n - 1], h[n - 1][n] = cdiv(0.0, -h[n - 1][n], h[n - 1][n - 1] - p, q)
+            h[n][n - 1] = 0.0
+            h[n][n] = 1.0
+            for i in range(n - 2, -1, -1):
+                ra = sa = 0.0
+                for j in range(l, n + 1):
+                    ra += h[i][j] * h[j][n - 1]
+                    sa += h[i][j] * h[j][n]
+                w = h[i][i] - p
+                if e[i] < 0:
+                    z, r, s = w, ra, sa
+                else:
+                    l = i
+                    if e[i] == 0:
+                        h[i][n - 1], h[i][n] = cdiv(-ra, -sa, w, q)
+                    else:
+                        x = h[i][i + 1]
+                        y = h[i + 1][i]
+                        vr = (d[i] - p) * (d[i] - p) + e[i] * e[i] - q * q
+                        vi = (d[i] - p) * 2 * q
+                        if vr == 0 and vi == 0:
+                            vr = EPS * norm * (abs(w) + abs(q) + abs(x) + abs(y) + abs(z))
+                        h[i][n - 1], h[i][n] = cdiv(x * r - z * ra + q * sa, x * s - z * sa - q * ra, vr, vi)
+                        if abs(x) > abs(z) + abs(q):
+                            h[i + 1][n - 1] = fdiv(-ra - w * h[i][n - 1] + q * h[i][n], x)
+                            h[i + 1][n] = fdiv(-sa - w * h[i][n] - q * h[i][n - 1], x)
+                        else:
+                            h[i + 1][n - 1], h[i + 1][n] = cdiv(-r - y * h[i][n - 1], -s - y * h[i][n], z, q)
+                    t = max(abs(h[i][n - 1]), abs(h[i][n]))
+                    if (EPS * t) * t > 1:
+                        for j in range(i, n + 1):
+                            h[j][n - 1] = fdiv(h[j][n - 1], t)
+                            h[j][n] = fdiv(h[j][n], t)
+    for j in range(nn - 1, -1, -1):
+        for i in range(nn):
+            z = 0.0
+            for k in range(j + 1):
+                z += V[i][k] * h[k][j]
+            V[i][j] = z
+
+
+def cabs(re, im):
+    """numpy.abs on complex128, as complex.js abs."""
+    p, q = abs(re), abs(im)
+    if math.isinf(p) or math.isinf(q):
+        return math.inf
+    if math.isnan(p) or math.isnan(q):
+        return math.nan
+    if p < q:
+        p, q = q, p
+    if p == 0:
+        return 0.0
+    t = q / p
+    return math.sqrt(math.fma(t, t, 1.0)) * p
+
+
+def unit_vector(re, im):
+    """As eigen.js unitVector: 2-norm 1, the largest value real and positive."""
+    big, at = 0.0, 0
+    for k in range(len(re)):
+        a = cabs(re[k], im[k])
+        if a > big:
+            big, at = a, k
+    if big == 0:
+        return re, im
+    xr = [fdiv(t, big) for t in re]
+    xi = [fdiv(t, big) for t in im]
+    s = 0.0
+    for k in range(len(xr)):
+        s += xr[k] * xr[k] + xi[k] * xi[k]
+    norm = math.sqrt(s)
+    size = cabs(xr[at], xi[at])
+    ur = fdiv(fdiv(xr[at], size), norm)
+    ui = fdiv(fdiv(-xi[at], size), norm)
+    out_re = [t * ur - u * ui for t, u in zip(xr, xi)]
+    out_im = [t * ui + u * ur for t, u in zip(xr, xi)]
+    out_im[at] = 0.0
+    return out_re, out_im
+
+
+def eigenvectors(rows):
+    """[V, D] = eig(A) for a square A that is not symmetric, as eigen.js eigenvectors."""
+    n = len(rows)
+    h = [[float(x) for x in r] for r in rows]
+    scale = balance(h)
+    V = [[0.0] * n for _ in range(n)]
+    orthes(h, V)
+    out = hqr(h, V)
+    if out is None:
+        return None
+    d, e, norm = out
+    schur_vectors(h, d, e, norm, V)
+    cols = []
+    for j in range(n):
+        col = lambda c: [V[i][c] * scale[i] for i in range(n)]  # noqa: E731
+        if e[j] == 0:
+            re, im = col(j), [0.0] * n
+        elif e[j] > 0:
+            re, im = col(j), col(j + 1)
+        else:
+            re, im = col(j - 1), [-t for t in col(j)]
+        cols.append(unit_vector(re, im))
+    return cols, d, e
 
 
 def eigenvalues(rows):
@@ -350,7 +554,8 @@ def eigenvalues(rows):
     h = [[float(x) for x in r] for r in rows]
     balance(h)
     orthes(h)
-    return hqr(h)
+    out = hqr(h)
+    return None if out is None else out[:2]
 
 
 def column(re, im):
@@ -385,7 +590,17 @@ def eig(v, nout=1):
             raise EigenError("converge")
         return [column(*out)]
     if not symmetric(rows):
-        raise EigenError("eigvec")
+        out = eigenvectors(rows)
+        if out is None:
+            raise EigenError("converge")
+        cols, d, e = out
+        V = np.zeros((n, n), dtype=np.complex128)
+        D = np.zeros((n, n), dtype=np.complex128)
+        for j, (re, im) in enumerate(cols):
+            V.real[:, j], V.imag[:, j] = re, im
+            D.real[j, j], D.imag[j, j] = d[j], e[j]
+        real = lambda M: np.ascontiguousarray(M.real) if not np.any(M.imag != 0) else M  # noqa: E731
+        return [real(V), real(D)]
     d, vec = jacobi_eig(rows)
     order = ascending(d)
     V, D = np.zeros((n, n)), np.zeros((n, n))
@@ -432,20 +647,11 @@ def roots(v):
     return column(re, im) if re else np.zeros((0, 1))
 
 
-def singular(rows):
-    """Singular values, largest first, as eigen.js singular."""
-    m = len(rows)
-    n = len(rows[0]) if m else 0
-    if not m or not n:
-        return []
-    cols = [[r[j] for r in rows] for j in range(n)]
-    if m < n:
-        cols = [list(r) for r in rows]
-        m, n = n, m
-    if all(x == 0 for col in cols for x in col):
-        return [0.0] * n
+def one_sided(cols, m, n, vectors):
+    """As eigen.js oneSided: (u, V, first, scale)."""
     first, scale = scale_of(cols)
     u = [[x * first * scale for x in col] for col in cols]
+    V = [[1.0 if i == j else 0.0 for j in range(n)] for i in range(n)] if vectors else None
 
     def dot(a, b):
         s = 0.0
@@ -466,18 +672,108 @@ def singular(rows):
                 for k in range(m):
                     x, y = u[p][k], u[q][k]
                     u[p][k], u[q][k] = c * x - s * y, s * x + c * y
+                if V is not None:
+                    for k in range(n):
+                        x, y = V[k][p], V[k][q]
+                        V[k][p], V[k][q] = c * x - s * y, s * x + c * y
         if not rotated:
             break
+    return u, V, first, scale
+
+
+def tall(rows):
+    m = len(rows)
+    n = len(rows[0]) if m else 0
+    if m >= n:
+        return [[r[j] for r in rows] for j in range(n)], m, n, False
+    return [list(r) for r in rows], n, m, True
+
+
+def singular(rows):
+    """Singular values, largest first, as eigen.js singular."""
+    cols, m, n, _ = tall(rows)
+    if not m or not n:
+        return []
+    if all(x == 0 for col in cols for x in col):
+        return [0.0] * n
+    u, _, first, scale = one_sided(cols, m, n, False)
     sv = [math.sqrt(dot2(col, col)) / scale / first for col in u]
     return sorted(sv, reverse=True)
 
 
-def svd(v):
+def complete(basis, m, count):
+    """As eigen.js complete: Gram-Schmidt, twice, on e1, e2..."""
+    out = [list(col) for col in basis]
+    for e in range(m):
+        if len(out) >= count:
+            break
+        w = [0.0] * m
+        w[e] = 1.0
+        for _ in range(2):
+            for q in out:
+                d = 0.0
+                for k in range(m):
+                    d += q[k] * w[k]
+                for k in range(m):
+                    w[k] -= d * q[k]
+        s = 0.0
+        for k in range(m):
+            s += w[k] * w[k]
+        size = math.sqrt(s)
+        if size > 0.5:
+            out.append([x / size for x in w])
+    return out
+
+
+def decompose(rows, econ):
+    """[U, S, V] as rows, as eigen.js decompose."""
+    cols, m, n, wide = tall(rows)
+    u, V, first, scale = one_sided(cols, m, n, True)
+    norms = [math.sqrt(dot2(col, col)) for col in u]
+    order = sorted(range(n), key=lambda i: (-norms[i], i))
+    sv = [norms[j] / scale / first for j in order]
+    right = [[V[i][j] for j in order] for i in range(n)]
+    kept = []
+    for c, j in enumerate(order):
+        big = 0
+        for i in range(n):
+            if abs(right[i][c]) > abs(right[big][c]):
+                big = i
+        sign = -1.0 if right[big][c] < 0 else 1.0
+        for i in range(n):
+            right[i][c] *= sign
+        if norms[j] > 0:
+            kept.append([fdiv(sign * x, norms[j]) for x in u[j]])
+    left_cols = complete(kept, m, n if econ else m)
+    L = [[col[i] for col in left_cols] for i in range(m)]
+    s_rows = n if econ else m
+    S = [[sv[i] if i == j and i < len(sv) else 0.0 for j in range(n)] for i in range(s_rows)]
+    if not wide:
+        return L, S, right
+    return right, [list(r) for r in zip(*S)], L
+
+
+def svd(v, nout=1, option=None):
+    shape = np.atleast_2d(np.asarray(v)).shape if np.size(v) else np.shape(v)
     rows = rows_of(v) if np.size(v) else []
     if not finite(rows):
         raise EigenError("finite")
-    s = singular(rows)
-    return np.array(s).reshape(-1, 1) if s else np.zeros((0, 1))
+    econ = False
+    if option is not None:
+        if isinstance(option, str) and option == "econ" or not isinstance(option, (str, np.ndarray)) and option == 0:
+            econ = option == "econ" or (shape[0] > shape[1] if len(shape) == 2 else False)
+        else:
+            raise EigenError("svdopt")
+    if nout < 2:
+        s = singular(rows)
+        return [np.array(s).reshape(-1, 1) if s else np.zeros((0, 1))]
+    r, c = shape if len(shape) == 2 else (1, 1)
+    if not r or not c:
+        if econ:
+            return [np.zeros((r, 0)), np.zeros((0, 0)), np.zeros((c, 0))]
+        return [np.eye(r), np.zeros((r, c)), np.eye(c)]
+    U, S, V = decompose(rows, econ)
+    return [np.array(U, dtype=np.float64), np.array(S, dtype=np.float64), np.array(V, dtype=np.float64)]
 
 
 def norm2(v):

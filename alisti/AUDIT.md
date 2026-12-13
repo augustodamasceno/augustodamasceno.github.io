@@ -688,7 +688,8 @@ Each lane is listed once. dim 1 runs down a column, dim 2 along a row.
 NumPy sends these to BLAS and LAPACK, whose last bits change from one machine to another. Alisti runs one
 fixed algorithm (LU with partial pivoting, Dot2 for `conv`). Both are measured here against the exact value
 in fractions: the error is the largest gap over the values, over the largest exact value. Only finite cases
-of `numeric.json` with a condition number up to 1e12 count.
+of `numeric.json` with a condition number up to 1e12 count. Complex matrices (square only, as
+`numpy.linalg.solve` takes them) go against the exact value in Gaussian rationals, with |z| as the size.
 
 | Function | Cases | Bits differ | Alisti closer | NumPy closer | Worst Alisti error | Worst NumPy error |
 |----------|-------|-------------|---------------|--------------|--------------------|-------------------|
@@ -696,6 +697,9 @@ of `numeric.json` with a condition number up to 1e12 count.
 | `inv` and `numpy.linalg.inv` | 82 | 74 | 39 | 23 | 4.5e-15 | 4.7e-15 |
 | `A \ b` and `numpy.linalg.solve` | 105 | 80 | 39 | 28 | 4.6e-15 | 4.7e-15 |
 | `conv` and `numpy.convolve` | 274 | 161 | 85 | 0 | 1e-16 | 2.4e-16 |
+| `det`, complex | 185 | 164 | 127 | 37 | 3.1e-15 | 4.4e-15 |
+| `inv`, complex | 185 | 166 | 89 | 69 | 3e-15 | 4.4e-15 |
+| `A \ b`, complex | 185 | 166 | 80 | 82 | 2.6e-15 | 7.7e-15 |
 
 ## Complex numbers (`complex.js`)
 
@@ -719,11 +723,19 @@ last column counts those zeros, where only the sign differs.
 | `tanh` | 1941 | 1941 | 0 |
 | `abs` | 1941 | 1941 | 0 |
 | `angle` | 1941 | 1941 | 0 |
+| `asin` | 4941 | 4941 | 0 |
+| `acos` | 4941 | 4941 | 0 |
+| `atan` | 4941 | 4941 | 0 |
+| `asinh` | 4941 | 4941 | 0 |
+| `acosh` | 4941 | 4941 | 0 |
+| `atanh` | 4941 | 4941 | 0 |
+| `expm1` | 4941 | 4941 | 0 |
+| `log1p` | 4941 | 4941 | 0 |
 | `add` | 13500 | 13500 | 0 |
 | `sub` | 13500 | 13500 | 0 |
 | `mul` | 13500 | 13500 | 0 |
 | `div` | 13500 | 13500 | 0 |
-| `pow` | 13500 | 12980 | 520 |
+| `pow` | 13500 | 12979 | 521 |
 
 ## `fft`, `ifft` and `numpy.fft`
 
@@ -743,15 +755,25 @@ NumPy's within 1e-9 of the scale where the eigenvalues are apart. The bits diffe
 compared here with `numpy.linalg.eigvalsh`, in ascending order as MATLAB. For any other
 matrix the order of the eigenvalues is the order of the Schur form, which can differ from LAPACK's.
 `roots` puts the roots at 0 first, as MATLAB; NumPy puts them last (the table moves them first).
-Eigenvectors of `[V, D] = eig(A)` can have the other sign than MATLAB's.
+A column of V in `[V, D] = eig(A)` can differ from MATLAB's by a factor of -1, or of a complex number of
+size 1.
 
 | Function | Cases | Bits differ | Same order as NumPy |
 |----------|------:|------------:|--------------------:|
-| `eig` | 262 | 200 | 176 |
+| `eig` | 262 | 199 | 176 |
 | `eig (symmetric)` | 148 | 91 | 148 |
 | `norm` | 561 | 394 | 561 |
-| `roots` | 277 | 240 | 215 |
-| `svd` | 561 | 480 | 561 |
+| `roots` | 277 | 240 | 216 |
+| `svd` | 675 | 572 | 675 |
+
+`[V, D] = eig(A)` of a matrix that is not symmetric: both sides balance A first (EISPACK's balanc,
+LAPACK's dgebal) and are backward stable for the balanced matrix, which test_eigen.py checks. When the
+balancing scales span many powers of 2, |A v - lambda v| can be far larger than eps ||A|| on both sides.
+Columns within 16 n eps ||A||_F |v|, of 1496 in 262 matrices: Alisti 1468, NumPy 1478.
+
+`[U, S, V] = svd(A)`: LAPACK's signs of the columns differ from machine to machine; Alisti makes the
+largest value of each column of V (of U when A is wide) positive. test_eigen.py checks U' U = I, V' V = I
+and A = U S V' within 8 max(m, n) eps.
 
 ## Command line (engine)
 

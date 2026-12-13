@@ -22,7 +22,10 @@
  *   them. JavaScript's Math.sin, Math.exp... gave the same doubles as glibc in test_functions.py.
  * - abs is NumPy's own: max * sqrt(1 + (min / max)²), with 1 + q² in one fused multiply-add, as its SIMD loop
  *   (numpy/_core/src/umath/loops_unary_complex.dispatch.c.src) runs on x86-64 with AVX2 and on ARM64. JavaScript has
- *   no fused multiply-add, so fma() below gives the same double in software. angle is atan2, as numpy.angle. */
+ *   no fused multiply-add, so fma() below gives the same double in software. angle is atan2, as numpy.angle.
+ * - asin, acos, atan, asinh, acosh and atanh are glibc's casin, cacos, catan, casinh, cacosh and catanh
+ *   (math/s_casinh_template.c, k_casinh_template.c and the others, glibc 2.41), which NumPy calls.
+ * - expm1 and log1p are NumPy's own (numpy/_core/src/umath/funcs.inc.src, nc_expm1 and nc_log1p). */
 (function (A) {
   'use strict';
   const MAX = Number.MAX_VALUE;
@@ -561,5 +564,193 @@
   };
   const angle = (re, im) => Math.atan2(im, re);
 
-  A.complex = { add, sub, mul, mulPlain, div, pow, sqrt, exp, log, log10, log2, sin, cos, tan, sinh, cosh, tanh, abs, angle, fma };
+  // glibc __kernel_casinh: asinh of a finite z that is not 0. With adj, the imaginary part is the one cacos and
+  // cacosh need, pi/2 less it. Each case keeps the digits that the direct formula log(z + sqrt(1 + z²)) loses.
+  const PI = Math.PI;
+  const kernelAsinh = (re, im, adj) => {
+    const rx = Math.abs(re);
+    const ix = Math.abs(im);
+    let r;
+    let i;
+    // atan2 of the imaginary part: (y, x) for asinh, (x, ±y) for the adj case.
+    const arg = (y, x) => (adj ? Math.atan2(x, copysign(y, im)) : Math.atan2(y, x));
+    if (rx >= 1 / EPS || ix >= 1 / EPS) {
+      // z + sqrt(1 + z²) is 2z to the last bit here.
+      let yr = rx;
+      let yi = ix;
+      if (adj) [yr, yi] = [copysign(yi, im), yr];
+      [r, i] = log(yr, yi);
+      r += LN2;
+    } else if (rx >= 0.5 && ix < EPS / 8) {
+      const s = hypot(1, rx);
+      r = Math.log(rx + s);
+      i = adj ? Math.atan2(s, im) : Math.atan2(ix, s);
+    } else if (rx < EPS / 8 && ix >= 1.5) {
+      const s = Math.sqrt((ix + 1) * (ix - 1));
+      r = Math.log(ix + s);
+      i = arg(s, rx);
+    } else if (ix > 1 && ix < 1.5 && rx < 0.5) {
+      const ix2m1 = (ix + 1) * (ix - 1);
+      if (rx < EPS * EPS) {
+        const s = Math.sqrt(ix2m1);
+        r = Math.log1p(2 * (ix2m1 + ix * s)) / 2;
+        i = arg(s, rx);
+      } else {
+        const rx2 = rx * rx;
+        const f = rx2 * (2 + rx2 + 2 * ix * ix);
+        const d = Math.sqrt(ix2m1 * ix2m1 + f);
+        const dp = d + ix2m1;
+        const dm = f / dp;
+        const r1 = Math.sqrt((dm + rx2) / 2);
+        const r2 = rx * ix / r1;
+        r = Math.log1p(rx2 + dp + 2 * (rx * r1 + ix * r2)) / 2;
+        i = arg(ix + r2, rx + r1);
+      }
+    } else if (ix === 1 && rx < 0.5) {
+      if (rx < EPS / 8) {
+        r = Math.log1p(2 * (rx + Math.sqrt(rx))) / 2;
+        i = arg(1, Math.sqrt(rx));
+      } else {
+        const d = rx * Math.sqrt(4 + rx * rx);
+        const s1 = Math.sqrt((d + rx * rx) / 2);
+        const s2 = Math.sqrt((d - rx * rx) / 2);
+        r = Math.log1p(rx * rx + d + 2 * (rx * s1 + s2)) / 2;
+        i = arg(1 + s2, rx + s1);
+      }
+    } else if (ix < 1 && rx < 0.5) {
+      if (ix >= EPS) {
+        const onemix2 = (1 + ix) * (1 - ix);
+        if (rx < EPS * EPS) {
+          const s = Math.sqrt(onemix2);
+          r = Math.log1p(2 * rx / s) / 2;
+          i = adj ? Math.atan2(s, im) : Math.atan2(ix, s);
+        } else {
+          const rx2 = rx * rx;
+          const f = rx2 * (2 + rx2 + 2 * ix * ix);
+          const d = Math.sqrt(onemix2 * onemix2 + f);
+          const dp = d + onemix2;
+          const dm = f / dp;
+          const r1 = Math.sqrt((dp + rx2) / 2);
+          const r2 = rx * ix / r1;
+          r = Math.log1p(rx2 + dm + 2 * (rx * r1 + ix * r2)) / 2;
+          i = arg(ix + r2, rx + r1);
+        }
+      } else {
+        const s = hypot(1, rx);
+        r = Math.log1p(2 * rx * (rx + s)) / 2;
+        i = adj ? Math.atan2(s, im) : Math.atan2(ix, s);
+      }
+    } else {
+      let [yr, yi] = sqrt((rx - ix) * (rx + ix) + 1, 2 * rx * ix);
+      yr += rx;
+      yi += ix;
+      if (adj) [yr, yi] = [copysign(yi, im), yr];
+      [r, i] = log(yr, yi);
+    }
+    return [copysign(r, re), copysign(i, adj ? 1 : im)];
+  };
+  // glibc casinh, casin, cacos and cacosh: the special values of C11 Annex G, then the kernel.
+  const asinh = (re, im) => {
+    if (!finite(re) || !finite(im)) {
+      if (isInf(im)) return [copysign(Infinity, re), nan(re) ? NaN : copysign(isInf(re) ? PI / 4 : PI / 2, im)];
+      if (!finite(re)) return [re, (isInf(re) && !nan(im)) || (nan(re) && im === 0) ? copysign(0, im) : NaN];
+      return [NaN, NaN];
+    }
+    if (re === 0 && im === 0) return [re, im];
+    return kernelAsinh(re, im, false);
+  };
+  const asin = (re, im) => {
+    if (nan(re) || nan(im)) {
+      if (re === 0) return [re, im];
+      if (isInf(re) || isInf(im)) return [NaN, copysign(Infinity, im)];
+      return [NaN, NaN];
+    }
+    const [a, b] = asinh(-im, re);
+    return [b, -a];
+  };
+  const acos = (re, im) => {
+    if (!finite(re) || !finite(im) || (re === 0 && im === 0)) {
+      const [a, b] = asin(re, im);
+      const r = PI / 2 - a;
+      return [r === 0 ? 0 : r, -b];
+    }
+    const [a, b] = kernelAsinh(-im, re, true);
+    return [b, a];
+  };
+  const acosh = (re, im) => {
+    if (!finite(re) || !finite(im)) {
+      if (isInf(im)) {
+        return [Infinity, nan(re) ? NaN : copysign(isInf(re) ? (re < 0 ? PI - PI / 4 : PI / 4) : PI / 2, im)];
+      }
+      if (isInf(re)) return [Infinity, nan(im) ? NaN : copysign(neg(re) ? PI : 0, im)];
+      return [NaN, re === 0 ? PI / 2 : NaN];
+    }
+    if (re === 0 && im === 0) return [0, copysign(PI / 2, im)];
+    const [a, b] = kernelAsinh(-im, re, true);
+    return neg(im) ? [a, -b] : [-a, b];
+  };
+  // 1 - x² - y², the denominator of catan and catanh, with x ≥ y. Near |z| = 1 it takes x2y2m1, which is exact.
+  const oneMinus = (x, y) => {
+    let ax = Math.abs(x);
+    let ay = Math.abs(y);
+    if (ax < ay) [ax, ay] = [ay, ax];
+    if (ay < EPS / 2) {
+      const d = (1 - ax) * (1 + ax);
+      return d === 0 ? 0 : d;
+    }
+    if (ax >= 1) return (1 - ax) * (1 + ax) - ay * ay;
+    if (ax >= 0.75 || ay >= 0.5) return -x2y2m1(ax, ay);
+    return (1 - ax) * (1 + ax) - ay * ay;
+  };
+  // The part of catanh that is log|(1 + x) / (1 - x)| / 4, with y the other part (catan swaps them).
+  const quarterLog = (x, y) => {
+    if (Math.abs(x) === 1 && Math.abs(y) < EPS * EPS) return copysign(0.5, x) * (LN2 - Math.log(Math.abs(y)));
+    const y2 = Math.abs(y) >= EPS * EPS ? y * y : 0;
+    let num = 1 + x;
+    num = y2 + num * num;
+    let den = 1 - x;
+    den = y2 + den * den;
+    const f = num / den;
+    return f < 0.5 ? 0.25 * Math.log(f) : 0.25 * Math.log1p(4 * x / den);
+  };
+  // Far from 0 (past 2^56), atanh(x + yi) is about 1 / z: its real part, with y the other part (catan swaps them).
+  const farPart = (x, y) => {
+    if (Math.abs(y) <= 1) return 1 / x;
+    if (Math.abs(x) <= 1) return x / y / y;
+    const h = hypot(x / 2, y / 2);
+    return x / h / h / 4;
+  };
+  const atanh = (re, im) => {
+    if (!finite(re) || !finite(im)) {
+      if (isInf(im)) return [copysign(0, re), copysign(PI / 2, im)];
+      if (isInf(re) || re === 0) return [copysign(0, re), nan(im) ? NaN : copysign(PI / 2, im)];
+      return [NaN, NaN];
+    }
+    if (re === 0 && im === 0) return [re, im];
+    if (Math.abs(re) >= 16 / EPS || Math.abs(im) >= 16 / EPS) return [farPart(re, im), copysign(PI / 2, im)];
+    return [quarterLog(re, im), 0.5 * Math.atan2(2 * im, oneMinus(re, im))];
+  };
+  const atan = (re, im) => {
+    if (!finite(re) || !finite(im)) {
+      if (isInf(re)) return [copysign(PI / 2, re), copysign(0, im)];
+      if (isInf(im)) return [nan(re) ? NaN : copysign(PI / 2, re), copysign(0, im)];
+      if (im === 0) return [NaN, copysign(0, im)];
+      return [NaN, NaN];
+    }
+    if (re === 0 && im === 0) return [re, im];
+    if (Math.abs(re) >= 16 / EPS || Math.abs(im) >= 16 / EPS) return [copysign(PI / 2, re), farPart(im, re)];
+    return [0.5 * Math.atan2(2 * re, oneMinus(re, im)), quarterLog(im, re)];
+  };
+  // NumPy's nc_expm1 and nc_log1p.
+  const expm1 = (re, im) => {
+    const a = Math.sin(im / 2);
+    return [Math.expm1(re) * Math.cos(im) - 2 * a * a, Math.exp(re) * Math.sin(im)];
+  };
+  const log1p = (re, im) => {
+    const l = hypot(re + 1, im);
+    return [Math.log(l), Math.atan2(im, re + 1)];
+  };
+
+  A.complex = { add, sub, mul, mulPlain, div, pow, sqrt, exp, log, log10, log2, sin, cos, tan, sinh, cosh, tanh, abs, angle,
+    asin, acos, atan, asinh, acosh, atanh, expm1, log1p, fma };
 })(globalThis.Alisti = globalThis.Alisti || {});

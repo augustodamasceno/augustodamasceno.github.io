@@ -241,7 +241,7 @@ def square(v):
     r, c = np.shape(v) if isinstance(v, np.ndarray) else (1, 1)
     if r != c:
         raise NumericError("square")
-    return rows_of(v)
+    return crows_of(v) if is_cx(v) else rows_of(v)
 
 
 def det(v):
@@ -250,6 +250,12 @@ def det(v):
         return float(v)
     if not rows:
         return 1.0
+    if is_cx(v):
+        a, _, sign = clu(crows_of(v))
+        d = (sign, 0.0)
+        for i in range(len(rows)):
+            d = cmul(d, a[i][i])
+        return complex(*d)
     a, _, sign = lu(rows)
     d = sign
     for i in range(len(rows)):
@@ -264,6 +270,9 @@ def inv(v):
     if not rows:
         return np.zeros((0, 0))
     n = len(rows)
+    if is_cx(v):
+        eye = [[(1.0 if i == j else 0.0, 0.0) for j in range(n)] for i in range(n)]
+        return cmat(clu_solve(clu(crows_of(v)), eye))
     return mat(lu_solve(lu(rows), [[1.0 if i == j else 0.0 for j in range(n)] for i in range(n)]))
 
 
@@ -311,13 +320,169 @@ def lstsq(rows, b):
 
 
 def each(v, f):
+    if is_cx(v):
+        out = np.asarray(v, dtype=np.complex128).copy()
+        for p in np.ndindex(out.shape):
+            out[p] = complex(*f((float(out[p].real), float(out[p].imag))))
+        return out
     if isinstance(v, np.ndarray):
         return np.array([f(float(t)) for t in v.flatten()]).reshape(v.shape)
     return f(float(v))
 
 
+# The same on complex matrices, each value a pair (re, im): plain products (complex.js mulPlain), Smith's quotients
+# (complex.js div), the pivot by |re| + |im|, and reflectors I - 2 v v' / (v' v).
+def csub(x, y):
+    return (x[0] - y[0], x[1] - y[1])
+
+
+def cmul(x, y):
+    return (x[0] * y[0] - x[1] * y[1], x[0] * y[1] + x[1] * y[0])
+
+
+def cdiv(x, y):
+    a, b = x
+    c, d = y
+    ac, ad = abs(c), abs(d)
+    if ac >= ad:
+        if ac == 0 and ad == 0:
+            return (div(a, ac), div(b, ad))
+        rat = div(d, c)
+        scl = div(1.0, c + d * rat)
+        return ((a + b * rat) * scl, (b - a * rat) * scl)
+    rat = div(c, d)
+    scl = div(1.0, d + c * rat)
+    return ((a * rat + b) * scl, (b * rat - a) * scl)
+
+
+def cabs(x):
+    """numpy.abs on complex128, as complex.js abs: max * sqrt(fma(q, q, 1))."""
+    p, q = abs(x[0]), abs(x[1])
+    if math.isinf(p) or math.isinf(q):
+        return math.inf
+    if math.isnan(p) or math.isnan(q):
+        return math.nan
+    if p < q:
+        p, q = q, p
+    if p == 0:
+        return 0.0
+    t = q / p
+    return math.sqrt(math.fma(t, t, 1.0)) * p
+
+
+def crows_of(v):
+    if isinstance(v, np.ndarray):
+        return [[(float(z.real), float(z.imag)) for z in r] for r in np.asarray(v, dtype=np.complex128)]
+    z = complex(v)
+    return [[(z.real, z.imag)]]
+
+
+def cmat(rows, r=None, c=None):
+    r = len(rows) if r is None else r
+    c = (len(rows[0]) if rows else 0) if c is None else c
+    out = np.zeros((r, c), dtype=np.complex128)
+    for i in range(r):
+        for j in range(c):
+            out.real[i, j], out.imag[i, j] = rows[i][j]
+    return out
+
+
+def clu(rows):
+    n = len(rows)
+    a = [r[:] for r in rows]
+    piv = list(range(n))
+    sign = 1.0
+    cabs1 = lambda x: abs(x[0]) + abs(x[1])  # noqa: E731
+    for k in range(n):
+        p = k
+        for i in range(k + 1, n):
+            if cabs1(a[i][k]) > cabs1(a[p][k]):
+                p = i
+        if p != k:
+            a[p], a[k] = a[k], a[p]
+            piv[p], piv[k] = piv[k], piv[p]
+            sign = -sign
+        d = a[k][k]
+        if d[0] == 0 and d[1] == 0:
+            continue
+        for i in range(k + 1, n):
+            l = cdiv(a[i][k], d)
+            a[i][k] = l
+            for j in range(k + 1, n):
+                a[i][j] = csub(a[i][j], cmul(l, a[k][j]))
+    return a, piv, sign
+
+
+def clu_solve(f, b):
+    a, piv, _ = f
+    n = len(a)
+    m = len(b[0]) if b else 0
+    x = [b[p][:] for p in piv]
+    for c in range(m):
+        for i in range(n):
+            for k in range(i):
+                x[i][c] = csub(x[i][c], cmul(a[i][k], x[k][c]))
+        for i in range(n - 1, -1, -1):
+            for k in range(i + 1, n):
+                x[i][c] = csub(x[i][c], cmul(a[i][k], x[k][c]))
+            x[i][c] = cdiv(x[i][c], a[i][i])
+    return x
+
+
+def clstsq(rows, b):
+    m, n = len(rows), len(rows[0])
+    a = [r[:] for r in rows]
+    y = [r[:] for r in b]
+    nb = len(y[0])
+    diag = []
+    for k in range(n):
+        s = 0.0
+        for i in range(k, m):
+            s += a[i][k][0] * a[i][k][0] + a[i][k][1] * a[i][k][1]
+        norm = math.sqrt(s)
+        if norm == 0:
+            diag.append((0.0, 0.0))
+            continue
+        top = a[k][k]
+        size = cabs(top)
+        alpha = (norm, 0.0) if size == 0 else (-(top[0] / size) * norm, -(top[1] / size) * norm)
+        v = [a[i][k] for i in range(k, m)]
+        v[0] = csub(v[0], alpha)
+        vv = 0.0
+        for t in v:
+            vv += t[0] * t[0] + t[1] * t[1]
+
+        def reflect(get, put):
+            d = (0.0, 0.0)
+            for i in range(k, m):
+                w = cmul((v[i - k][0], -v[i - k][1]), get(i))
+                d = (d[0] + w[0], d[1] + w[1])
+            f = (div(2 * d[0], vv), div(2 * d[1], vv))
+            for i in range(k, m):
+                put(i, csub(get(i), cmul(f, v[i - k])))
+        for j in range(k + 1, n):
+            reflect(lambda i: a[i][j], lambda i, t: a[i].__setitem__(j, t))
+        for c in range(nb):
+            reflect(lambda i: y[i][c], lambda i, t: y[i].__setitem__(c, t))
+        diag.append(alpha)
+    x = [[(0.0, 0.0)] * nb for _ in range(n)]
+    for c in range(nb):
+        for i in range(n - 1, -1, -1):
+            t = y[i][c]
+            for k in range(i + 1, n):
+                t = csub(t, cmul(a[i][k], x[k][c]))
+            x[i][c] = cdiv(t, diag[i])
+    return x
+
+
+def is_cx(v):
+    return np.iscomplexobj(v)
+
+
 def mldivide(a, b):
     if not isinstance(a, np.ndarray):
+        if is_cx(b):
+            return each(b, lambda t: cdiv(t, (float(a), 0.0)))
         return each(b, lambda t: div(t, a))
     ra, ca = a.shape
     rb, cb = b.shape if isinstance(b, np.ndarray) else (1, 1)
@@ -325,15 +490,22 @@ def mldivide(a, b):
         raise NumericError("solve")
     if not ra or not ca or not cb:
         return np.zeros((ca, cb))
+    complex_ = is_cx(a) or is_cx(b)
     if ra == ca:
+        if complex_:
+            return cmat(clu_solve(clu(crows_of(a)), crows_of(b)), ca, cb)
         return mat(lu_solve(lu(rows_of(a)), rows_of(b)), ca, cb)
     if ra < ca:
         raise NumericError("underdetermined")
+    if complex_:
+        return cmat(clstsq(crows_of(a), crows_of(b)), ca, cb)
     return mat(lstsq(rows_of(a), rows_of(b)), ca, cb)
 
 
 def mrdivide(a, b):
     if not isinstance(b, np.ndarray):
+        if is_cx(a):
+            return each(a, lambda t: cdiv(t, (float(b), 0.0)))
         return each(a, lambda t: div(t, b))
     t = lambda v: v.T.copy() if isinstance(v, np.ndarray) else v  # noqa: E731
     return t(mldivide(t(b), t(a)))

@@ -25,7 +25,7 @@ const encode = (text, r) => {
     const series = r.draw.series.map((s) => ({ x: enc(s.x), y: enc(s.y), spec: s.spec, ...(s.edges ? { edges: enc(s.edges) } : {}) }));
     out = { draw: { kind: r.draw.kind, series } };
   } else if (r.figure) out = { figure: r.figure };
-  else out = r.name === 'ans' && !/^\s*ans\s*(\([^=]*\))?\s*=/.test(text) ? enc(r.value) : { set: r.name, value: enc(r.value) };
+  else out = r.name === 'ans' && !/^\s*ans\s*(\([^=]*\))?\s*=(?!=)/.test(text) ? enc(r.value) : { set: r.name, value: enc(r.value) };
   return r.quiet ? { quiet: true, out } : out;
 };
 const value = (text, ans) => {
@@ -289,6 +289,25 @@ const HAND = [
   ['sqrt(-1)', 0], ['sqrt(-4)', 0], ['sqrt([4 -4])', 0], ['sqrt(1i)', 0], ['sqrt(-0)', 0], ['log(-1)', 0], ['log(-0)', 0],
   ['log([1 -1])', 0], ['log10(-100)', 0], ['log2(-8)', 0], ['log(1i)', 0], ['exp(1i * pi)', 0], ['exp(1 + 1i)', 0],
   ['sin(1i)', 0], ['cos(1 + 1i)', 0], ['tan(1i)', 0], ['sinh(1 + 2i)', 0], ['cosh(1i)', 0], ['tanh(1 + 1i)', 0],
+  ['asin(2)', 0], ['asin(-2)', 0], ['asin([0.5 2 -3])', 0], ['asin(1)', 0], ['asin(1 + 1i)', 0], ['asin(inf)', 0],
+  ['acos(2)', 0], ['acos(-2)', 0], ['acos([0.5 2 -1 1])', 0], ['acos(1i)', 0], ['acos(-1.5 - 2i)', 0],
+  ['atan(1i)', 0], ['atan(2 + 1i)', 0], ['atan(-1i)', 0], ['asinh(1i)', 0], ['asinh(2 - 3i)', 0], ['acosh(0.5)', 0],
+  ['acosh(-2)', 0], ['acosh([1 2 0])', 0], ['acosh(1 + 1i)', 0], ['atanh(2)', 0], ['atanh(-2)', 0], ['atanh([0.5 1 2])', 0],
+  ['atanh(1i)', 0], ['atanh(-1)', 0], ['expm1(1i)', 0], ['expm1(1e-10 + 1e-10i)', 0], ['log1p(-2)', 0], ['log1p(-1)', 0],
+  ['log1p([1 -3])', 0], ['log1p(1i)', 0], ['max([1 2i -3])', 0], ['min([1 2i -3])', 0], ['max([1i -1 1 -1i])', 0],
+  ['min([1i -1 1 -1i])', 0], ['max([1 nan + 1i 2i])', 0], ['max([nan * 1i, nan])', 0], ['max([1 1i; -2 2i])', 0],
+  ['max([1 1i; -2 2i], [], 2)', 0], ['min([3i 1; 2 -2i], [], 1)', 0], ['max(1i, 2)', 0], ['max([1i 3], 2)', 0],
+  ['min(1 + 1i, [1 -1 1i])', 0], ['max(nan, 1i)', 0], ['max(1i, [], 1i)', 0], ['max(1i, 1, 2)', 0],
+  ['sort([3 1i -2 1 -1])', 0], ['sort([1i; -1; 1; -1i])', 0], ['sort([2i nan 1 nan * 1i 0])', 0], ['sort([1 2i; 3i 1], 2)', 0],
+  ['sort([1i 1], 1i)', 0], ['sort(complex([2 1], 0))', 0], ['sort([-0 + 0i, 0])', 0],
+  ['det([1 1i; 2 3])', 0], ['det([1i 0; 0 1i])', 0], ['det(2i)', 0], ['det([1 2i; 3 4; 5 6])', 0], ['inv([1 1i; 0 2])', 0],
+  ['[V, D] = eig([1 2; 3 4])', 0], ['[V, D] = eig([0 1; -1 0])', 0], ['[V, D] = eig([1 1; 0 1])', 0],
+  ['[V, D] = eig([2 0 0; 0 3 4; 0 -4 3])', 0], ['[V, ~] = eig([1 2; 3 4])', 0], ['[U, S, V] = svd([1 2; 3 4; 5 6])', 0],
+  ["[U, S, V] = svd([1 2 3; 4 5 6], 'econ')", 0], ['[U, S, V] = svd([1 2; 3 4; 5 6], 0)', 0], ['[U, S] = svd([3 4])', 0],
+  ["svd([1 2; 3 4], 'econ')", 0], ['svd([1 2; 3 4], 1)', 0], ["svd([1 2; 3 4], 'full')", 0], ['[U, S, V] = svd(zeros(0, 2))', 0],
+  ['[U, S, V] = svd(2)', 0], ['[U, S, V, W] = svd(2)', 0], ['svd(1i)', 0], ['inv(1i)', 0], ['inv([1i 0; 0 0])', 0], ['[1 1i; 2 3] \\ [1; 1i]', 0], ['[2 1; 1i 3] \\ [1 0; 0 1]', 0],
+  ['[1 1i; 1 2; 1i 1] \\ [1; 2; 3]', 0], ['[1 2; 3 4; 5 6] \\ [1i; 2; 3]', 0], ['[1 1i] / [2 1; 1i 3]', 0],
+  ['[1 1i; 2 3] \\ [1 2 3]', 0], ['[1 1i 2] \\ 1', 0], ['[1i 2; 3 4] / [1 2; 3 4]', 0], ['inv([1 2; 2 4] * 1i)', 0], ['asin([nan 2])', 0], ['acos(zeros(0, 3) - 2)', 0], ['asin(2 * ones(2))', 0],
   ['(-8)^(1/3)', 0], ['(-8).^(1/3)', 0], ['[-1 4] .^ 0.5', 0], ['(-2) ^ 2', 0], ['(-2) ^ inf', 0], ['(-2) ^ nan', 0],
   ['round(1.5 + 2.5i)', 0], ['floor(-1.5 + 1.5i)', 0], ['ceil(1.2 - 1.2i)', 0], ['round(1.234 + 5.678i, 2)', 0],
   ['round(1i, 0.5)', 0], ['[1 2i]', 0], ['[1i; 2]', 0], ["[1i 'a']", 0], ['[1 + 1i, 2]\'', 0], ['[1 + 1i, 2].\'', 0],
@@ -372,6 +391,8 @@ for (let n = 0; n < 2000; n++) {
 
 // Random complex lines: complex values through arithmetic, the functions that take them and the data functions.
 const CEXACT = ['abs', 'real', 'imag', 'conj', 'round', 'floor', 'ceil', 'sqrt', 'angle'];
+const CINVERSE = ['asin', 'acos', 'atan', 'asinh', 'acosh', 'atanh', 'expm1', 'log1p'];
+const CORDER = ['max', 'min', 'sort'];
 const cexpr = (depth) => {
   if (depth <= 0 || random() < 0.2) {
     const r = random();
@@ -383,8 +404,8 @@ const cexpr = (depth) => {
   switch (int(0, 6)) {
     case 0: return `-${cexpr(depth - 1)}`;
     case 1: return `(${cexpr(depth - 1)})${pick(["'", ".'", ''])}`;
-    case 2: return `${pick(CEXACT)}(${cexpr(depth - 1)})`;
-    case 3: return `${pick(['sum', 'prod', 'mean', 'cumsum', 'cumprod', 'diff'])}([${cexpr(depth - 1)}, ${cexpr(depth - 1)}; ${cexpr(depth - 1)}, ${cexpr(depth - 1)}]${pick(['', ', 1', ', 2'])})`;
+    case 2: return `${pick(random() < 0.7 ? CEXACT : CINVERSE)}(${cexpr(depth - 1)})`;
+    case 3: return `${pick(['sum', 'prod', 'mean', 'cumsum', 'cumprod', 'diff', ...CORDER])}([${cexpr(depth - 1)}, ${cexpr(depth - 1)}; ${cexpr(depth - 1)}, ${cexpr(depth - 1)}]${pick(['', ', 1', ', 2'])})`;
     case 4: return `[${cexpr(depth - 1)} ${cexpr(depth - 1)}](${pick(['1', '2', 'end', ':'])})`;
     default: return `${cexpr(depth - 1)} ${pick(['+', '-', '*', '/', '.*', './', '^', '.^', '==', '<'])} ${cexpr(depth - 1)}`;
   }

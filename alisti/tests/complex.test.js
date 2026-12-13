@@ -9,7 +9,8 @@
 /* Battery for alisti/src/complex.js. Output: complex.json. Checked by test_complex.py.
  * Each case: { fn, in: [re, im] or [re, im, re2, im2], out: [re, im] or a number }. */
 const C = Alisti.complex;
-const UNARY = ['sqrt', 'exp', 'log', 'log10', 'log2', 'sin', 'cos', 'tan', 'sinh', 'cosh', 'tanh', 'abs', 'angle'];
+const UNARY = ['sqrt', 'exp', 'log', 'log10', 'log2', 'sin', 'cos', 'tan', 'sinh', 'cosh', 'tanh', 'abs', 'angle',
+  'asin', 'acos', 'atan', 'asinh', 'acosh', 'atanh', 'expm1', 'log1p'];
 const BINARY = ['add', 'sub', 'mul', 'div', 'pow'];
 const out = (z) => (typeof z === 'number' ? enc(z) : z.map(enc));
 
@@ -38,6 +39,24 @@ for (const fn of UNARY) {
   for (let k = 0; k < 1500; k++) {
     const a = part();
     const b = part();
+    record(fn, [enc(a), enc(b)], out(C[fn](a, b)));
+  }
+}
+// The inverse functions: each region of glibc's kernel. Near ±1 and ±i, |z| near 1, a tiny part beside one near 1,
+// and parts past 1 / eps and 16 / eps, where the kernel stops squaring.
+const near = () => pick([1, -1]) * pick([1 + uniform(-1, 1) * 2 ** -int(1, 60), 1, 0.5 + uniform(0, 1), 1 + uniform(0, 0.5),
+  uniform(0, 1.6)]);
+const tiny = () => pick([1, -1]) * pick([0, 2 ** -int(50, 1074), uniform(0, 2 ** -int(1, 30)), 2 ** -53 / 8 * uniform(0.5, 2)]);
+const huge = () => pick([1, -1]) * 2 ** uniform(51, 60);
+const circle = () => {
+  const t = uniform(-Math.PI, Math.PI);
+  const r = 1 + uniform(-1, 1) * 2 ** -int(1, 52);
+  return [r * Math.cos(t), r * Math.sin(t)];
+};
+for (const fn of ['asin', 'acos', 'atan', 'asinh', 'acosh', 'atanh', 'expm1', 'log1p']) {
+  for (let k = 0; k < 3000; k++) {
+    const [a, b] = pick([() => [near(), tiny()], () => [tiny(), near()], () => [near(), near()], circle,
+      () => [huge(), part()], () => [part(), huge()], () => [tiny(), tiny()]])();
     record(fn, [enc(a), enc(b)], out(C[fn](a, b)));
   }
 }
@@ -88,6 +107,20 @@ for (const [rows, cols] of SHAPES) {
     for (const dim of [1, 2]) {
       const v = cmat(rows, cols);
       record('data', [name, enc(v), dim], enc(D.complexOf(name, v, dim, 1)));
+    }
+  }
+}
+// sort, max and min of complex matrices: MATLAB's order, by abs, then angle. Parts from a small set, so that many
+// values tie in abs (3 + 4i, 5, -4 - 3i...) or in both, and NaN in either part.
+const TIES = [0, -0, 1, -1, 3, -3, 4, -4, 5, -5, 0.5, NaN];
+const tmat = (rows, cols) => Alisti.matrix.cplx(rows, cols, Float64Array.from({ length: rows * cols }, () => pick(TIES)),
+  Float64Array.from({ length: rows * cols }, () => (random() < 0.3 ? 0 : pick(TIES))));
+for (const [rows, cols] of SHAPES.slice(0, 60)) {
+  for (const name of ['csort', 'cmax', 'cmin']) {
+    for (const dim of [1, 2]) {
+      const v = random() < 0.7 ? tmat(rows, cols) : cmat(rows, cols);
+      if (!Alisti.matrix.isComplex(v)) continue;
+      record('order', [name, enc(v), dim], D[name](v, dim).map(enc));
     }
   }
 }

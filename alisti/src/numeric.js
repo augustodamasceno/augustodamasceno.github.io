@@ -7,7 +7,8 @@
   SPDX-License-Identifier: BSD-2-Clause
 */
 /* Numerical methods, with MATLAB's names and call forms: polyval, polyfit, interp1, conv, filter, det, inv, A\b,
- * A/B, norm, fzero and ode45. Needs matrix.js. Tests: alisti/tests/numeric.test.js and test_numeric.py.
+ * A/B, norm, fzero and ode45. Needs matrix.js and complex.js. Tests: alisti/tests/numeric.test.js and
+ * test_numeric.py.
  *
  * polyval and interp1 give numpy.polyval's and numpy.interp's doubles, bit for bit. NumPy sends the others to BLAS
  * or LAPACK, whose last bits change from one machine to another, or has none (filter, fzero, ode45). For those Alisti
@@ -15,7 +16,8 @@
  * - conv: each value is a Dot2 dot product (matrix.js), within 1 ULP of the exact value.
  * - filter: direct form II transposed, the order of operations of scipy.signal.lfilter.
  * - det, inv, A\b: LU with partial pivoting (LAPACK's dgetf2 without blocks). polyfit and A\b with more rows than
- *   columns: Householder QR, least squares.
+ *   columns: Householder QR, least squares. Complex matrices take the same steps on complex values, with plain
+ *   products and Smith's quotients (complex.js).
  * - fzero: MATLAB's fzero, a search for a sign change, then Brent's method.
  * - ode45: MATLAB's ode45, Dormand-Prince 5(4) with its step control and 4 output points a step.
  * test_numeric.py runs the same steps in Python with NumPy doubles and checks each result against the exact value. */
@@ -217,6 +219,12 @@
   const det = (v, fail) => {
     const rows = square(v, 'det', fail);
     if (!rows.length || !M().isMat(v)) return M().isMat(v) ? 1 : v;
+    if (M().isComplex(v)) {
+      const f = clu(crowsOf(v));
+      let d = [f.sign, 0];
+      for (let i = 0; i < rows.length; i++) d = cmul(d, f.lu[i][i]);
+      return fromCRows([[d]]);
+    }
     const f = lu(rows);
     let d = f.sign;
     for (let i = 0; i < rows.length; i++) d *= f.lu[i][i];
@@ -227,6 +235,10 @@
     const rows = square(v, 'inv', fail);
     if (!M().isMat(v)) return 1 / v;
     if (!rows.length) return new (M().Mat)(0, 0);
+    if (M().isComplex(v)) {
+      const eye = identity(rows.length).map((r) => r.map((t) => [t, 0]));
+      return fromCRows(cluSolve(clu(crowsOf(v)), eye));
+    }
     return fromRows(luSolve(lu(rows), identity(rows.length)));
   };
 
@@ -274,22 +286,128 @@
     return x;
   };
 
+  // ----- the same on complex matrices -----
+  // Each value a pair [re, im]. Products are plain (complex.js mulPlain), quotients Smith's (complex.js div). The
+  // pivot is the largest |re| + |im|, as LAPACK's izamax. A reflector is I - 2 v v' / (v' v), with v' the conjugate
+  // transpose, and sends a column to alpha e1 with alpha = -(a / |a|) |x|, so v' x is real.
+  const C = () => A.complex;
+  const csub = (x, y) => [x[0] - y[0], x[1] - y[1]];
+  const cmul = (x, y) => C().mulPlain(x[0], x[1], y[0], y[1]);
+  const cdiv = (x, y) => C().div(x[0], x[1], y[0], y[1]);
+  const cabs1 = (x) => Math.abs(x[0]) + Math.abs(x[1]);
+  const crowsOf = (v) => {
+    const mm = M();
+    if (!mm.isMat(v)) return [[[v, 0]]];
+    const im = mm.imagOf(v);
+    return Array.from({ length: v.rows }, (_, i) => Array.from({ length: v.cols }, (_, j) => [v.data[i * v.cols + j], im[i * v.cols + j]]));
+  };
+  const fromCRows = (rows, r = rows.length, c = r ? rows[0].length : 0) => {
+    const mm = M();
+    if (!r || !c) return new mm.Mat(r, c);
+    const re = new Float64Array(r * c);
+    const im = new Float64Array(r * c);
+    rows.forEach((x, i) => x.forEach(([p, q], j) => { re[i * c + j] = p; im[i * c + j] = q; }));
+    return mm.narrow(mm.cplx(r, c, re, im));
+  };
+  const clu = (rows) => {
+    const n = rows.length;
+    const a = rows.map((r) => r.slice());
+    const piv = [...Array(n).keys()];
+    let sign = 1;
+    for (let k = 0; k < n; k++) {
+      let p = k;
+      for (let i = k + 1; i < n; i++) if (cabs1(a[i][k]) > cabs1(a[p][k])) p = i;
+      if (p !== k) {
+        [a[p], a[k]] = [a[k], a[p]];
+        [piv[p], piv[k]] = [piv[k], piv[p]];
+        sign = -sign;
+      }
+      const d = a[k][k];
+      if (d[0] === 0 && d[1] === 0) continue;
+      for (let i = k + 1; i < n; i++) {
+        const l = cdiv(a[i][k], d);
+        a[i][k] = l;
+        for (let j = k + 1; j < n; j++) a[i][j] = csub(a[i][j], cmul(l, a[k][j]));
+      }
+    }
+    return { lu: a, piv, sign };
+  };
+  const cluSolve = ({ lu: a, piv }, b) => {
+    const n = a.length;
+    const m = b[0] ? b[0].length : 0;
+    const x = piv.map((p) => b[p].slice());
+    for (let c = 0; c < m; c++) {
+      for (let i = 0; i < n; i++) for (let k = 0; k < i; k++) x[i][c] = csub(x[i][c], cmul(a[i][k], x[k][c]));
+      for (let i = n - 1; i >= 0; i--) {
+        for (let k = i + 1; k < n; k++) x[i][c] = csub(x[i][c], cmul(a[i][k], x[k][c]));
+        x[i][c] = cdiv(x[i][c], a[i][i]);
+      }
+    }
+    return x;
+  };
+  const clstsq = (rows, b) => {
+    const m = rows.length;
+    const n = rows[0].length;
+    const a = rows.map((r) => r.slice());
+    const y = b.map((r) => r.slice());
+    const nb = y[0].length;
+    const diag = [];
+    for (let k = 0; k < n; k++) {
+      let s = 0;
+      for (let i = k; i < m; i++) s += a[i][k][0] * a[i][k][0] + a[i][k][1] * a[i][k][1];
+      const norm = Math.sqrt(s);
+      if (norm === 0) { diag.push([0, 0]); continue; }
+      const top = a[k][k];
+      const size = C().abs(top[0], top[1]);
+      const alpha = size === 0 ? [norm, 0] : [-(top[0] / size) * norm, -(top[1] / size) * norm];
+      const v = [];
+      for (let i = k; i < m; i++) v.push(a[i][k]);
+      v[0] = csub(v[0], alpha);
+      let vv = 0;
+      for (const t of v) vv += t[0] * t[0] + t[1] * t[1];
+      const reflect = (get, set) => {
+        let d = [0, 0];
+        for (let i = k; i < m; i++) {
+          const w = cmul([v[i - k][0], -v[i - k][1]], get(i));
+          d = [d[0] + w[0], d[1] + w[1]];
+        }
+        const f = [(2 * d[0]) / vv, (2 * d[1]) / vv];
+        for (let i = k; i < m; i++) set(i, csub(get(i), cmul(f, v[i - k])));
+      };
+      for (let j = k + 1; j < n; j++) reflect((i) => a[i][j], (i, t) => { a[i][j] = t; });
+      for (let c = 0; c < nb; c++) reflect((i) => y[i][c], (i, t) => { y[i][c] = t; });
+      diag.push(alpha);
+    }
+    const x = Array.from({ length: n }, () => Array.from({ length: nb }, () => [0, 0]));
+    for (let c = 0; c < nb; c++) {
+      for (let i = n - 1; i >= 0; i--) {
+        let t = y[i][c];
+        for (let k = i + 1; k < n; k++) t = csub(t, cmul(a[i][k], x[k][c]));
+        x[i][c] = cdiv(t, diag[i]);
+      }
+    }
+    return x;
+  };
+
   // A \ B: LU for a square A, least squares for more rows than columns, as MATLAB. A number on the left divides.
   const mldivide = (a, b, fail) => {
     const mm = M();
     const [ra, ca] = shapeOf(a);
     const [rb, cb] = shapeOf(b);
-    if (!mm.isMat(a)) return each(b, (t) => t / a);
+    if (!mm.isMat(a)) return mm.isComplex(b) ? mm.cmap2(C().div, b, a) : each(b, (t) => t / a);
     if (ra !== rb) fail('solve', '\\');
     if (!ra || !ca || !cb) return new mm.Mat(ca, cb);
-    if (ra === ca) return fromRows(luSolve(lu(rowsOf(a)), rowsOf(b)), ca, cb);
+    const complex = mm.isComplex(a) || mm.isComplex(b);
+    if (ra === ca) {
+      return complex ? fromCRows(cluSolve(clu(crowsOf(a)), crowsOf(b)), ca, cb) : fromRows(luSolve(lu(rowsOf(a)), rowsOf(b)), ca, cb);
+    }
     if (ra < ca) fail('underdetermined', '\\');
-    return fromRows(lstsq(rowsOf(a), rowsOf(b)), ca, cb);
+    return complex ? fromCRows(clstsq(crowsOf(a), crowsOf(b)), ca, cb) : fromRows(lstsq(rowsOf(a), rowsOf(b)), ca, cb);
   };
   // A / B = (B' \ A')', as MATLAB. A number below divides.
   const mrdivide = (a, b, fail) => {
     const mm = M();
-    if (!mm.isMat(b)) return each(a, (t) => t / b);
+    if (!mm.isMat(b)) return mm.isComplex(a) ? mm.cmap2(C().div, a, b) : each(a, (t) => t / b);
     const t = (v) => (mm.isMat(v) ? mm.transpose(v) : v);
     return t(mldivide(t(b), t(a), (code) => fail(code === 'solve' ? 'solve' : code, '/')));
   };

@@ -95,9 +95,20 @@ steps in Python, and against the exact answer with a tolerance.
 - `sqrt(-1)` and the other roots and logs of negative numbers are complex, as MATLAB (`numpy.emath`).
 - `fft`, `ifft` (against the exact DFT and pocketfft, listed in AUDIT), `roots`, `eig`, `svd` and `norm(A)`.
 
-Later: complex input for `asin`, `acos`, `atan`, their hyperbolic twins, `expm1`, `log1p`, `max`, `min`, `sort` and
-the numerical methods; complex results for `asin(2)` and the like; `A / B` and `A \ B` with complex matrices;
-`[V, D] = eig(A)` for any square `A`; `[U, S, V] = svd(A)`; the order of LAPACK's eigenvalues.
+## Phase 9: complex numbers everywhere (done)
+
+- `asin`, `acos`, `atan`, `asinh`, `acosh`, `atanh` (glibc's `casin`... as NumPy calls them), `expm1` and `log1p`
+  (NumPy's formulas) on complex values, bit for bit.
+- Complex results for real values out of the domain, as MATLAB: `asin(2)`, `acos(2)`, `acosh(0.5)`, `atanh(2)`,
+  `log1p(-2)`, on MATLAB's side of each cut.
+- `max`, `min` and `sort` of complex values, by `abs`, then `angle`, as MATLAB.
+- `det`, `inv`, `A \ b` and `b / A` with complex matrices: complex LU and Householder QR, checked against the exact
+  value in Gaussian rationals.
+- `[V, D] = eig(A)` for any square `A` (EISPACK's `hqr2`, as JAMA writes it, with LAPACK's deflation test), and
+  `[U, S, V] = svd(A)`, `svd(A, 'econ')`, `svd(A, 0)`.
+
+Later: complex input for `median`, `var`, `std`, `nthroot`, `atan2`, `hypot` and the numerical methods (`polyval`,
+`conv`, `filter`, `roots` with complex coefficients, `eig` of a complex matrix); the order of LAPACK's eigenvalues.
 
 ## Decisions
 
@@ -148,6 +159,13 @@ the numerical methods; complex results for `asin(2)` and the like; `A / B` and `
 22. `fft`, `ifft`, `eig`, `roots` and `svd` run fixed algorithms (mixed radix with Bluestein; Jacobi; balance,
     Hessenberg and Francis QR; one-sided Jacobi), mirrored in `tests/fourier_ref.py` and `tests/eigen_ref.py`.
     Their twiddle factors come from fdlibm's polynomials, so they do not depend on the browser's `Math.sin`.
+
+23. A complex number on a branch cut takes MATLAB's side. `numpy.emath.arcsin(2)` gives `pi/2 + 1.317i` and MATLAB
+    `pi/2 - 1.317i`; Alisti computes `numpy.arcsin(2 - 0i)`, which is MATLAB's value with NumPy's bits.
+24. `max`, `min` and `sort` order complex values by `abs`, then `angle`, as MATLAB. NumPy orders them by the real
+    part first. The reference is built from NumPy code (`numpy.lexsort`).
+25. `hqr` takes LAPACK's deflation test (`dlahqr`, Ahues and Tisseur) in place of EISPACK's, which dropped small
+    eigenvalues of badly scaled matrices: they were right relative to the matrix, but not in their own digits.
 
 A later option for decision 1 is a correctly rounded dot product (Dot2, with an exact fallback when the result is
 too close to a rounding boundary). Then every value of `A * B` would be the exact value rounded once.

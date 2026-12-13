@@ -33,6 +33,8 @@ CASES = load("complex")
 UNARY = {
     "sqrt": np.sqrt, "exp": np.exp, "log": np.log, "log10": np.log10, "log2": np.log2, "sin": np.sin, "cos": np.cos,
     "tan": np.tan, "sinh": np.sinh, "cosh": np.cosh, "tanh": np.tanh, "abs": np.abs, "angle": np.angle,
+    "asin": np.arcsin, "acos": np.arccos, "atan": np.arctan, "asinh": np.arcsinh, "acosh": np.arccosh,
+    "atanh": np.arctanh, "expm1": np.expm1, "log1p": np.log1p,
 }
 BINARY = {"add": np.add, "sub": np.subtract, "mul": np.multiply, "div": np.divide, "pow": np.power}
 
@@ -55,7 +57,7 @@ def zero_sign_only(got, want):
 
 class Complex(unittest.TestCase):
     def test_every_function_has_cases(self):
-        self.assertEqual({c["fn"] for c in CASES}, set(UNARY) | set(BINARY) | {"fma", "data"})
+        self.assertEqual({c["fn"] for c in CASES}, set(UNARY) | set(BINARY) | {"fma", "data", "order"})
 
     def test_data(self):
         """sum, prod, mean, cumsum, cumprod and diff of complex matrices, against NumPy on complex128, bit for bit. A
@@ -81,6 +83,22 @@ class Complex(unittest.TestCase):
                 bad.append(f"{name}({v['rows']}x{v['cols']}, {dim}): Alisti {c['out']}, NumPy {want!r}")
         report(self, "data", bad, len(rows))
 
+    def test_order(self):
+        """sort, max and min of complex matrices, against oracle.py's reference: numpy.lexsort on numpy.isnan,
+        numpy.abs and numpy.angle. Both outputs, bit for bit."""
+        import oracle
+        rows = [c for c in CASES if c["fn"] == "order"]
+        bad = []
+        for c in rows:
+            name, v, dim = c["in"]
+            x = value(v).astype(np.complex128)
+            with np.errstate(all="ignore"):
+                want = oracle._csort(x, dim - 1) if name == "csort" else oracle._cextreme(x, dim - 1, 1 if name == "cmax" else -1)
+            got = [oracle.tidy(value(o)) for o in c["out"]]
+            if any(vulps(g, w) for g, w in zip(got, want)):
+                bad.append(f"{name}({v['rows']}x{v['cols']}, {dim}): Alisti {c['out']}, reference {want!r}")
+        report(self, "order", bad, len(rows))
+
     def test_fma(self):
         rows = [c for c in CASES if c["fn"] == "fma"]
         bad = [f"fma{tuple(c['in'])}: Alisti {c['out']}, C {math.fma(*map(float, map(dec, c['in'])))!r}"
@@ -91,7 +109,7 @@ class Complex(unittest.TestCase):
         failures, nan_sign = [], 0
         with np.errstate(all="ignore"):
             for c in CASES:
-                if c["fn"] in ("fma", "data"):
+                if c["fn"] in ("fma", "data", "order"):
                     continue
                 args = [dec(t) for t in c["in"]]
                 x = _pack(args[0], args[1])
@@ -109,7 +127,7 @@ class Complex(unittest.TestCase):
                     continue
                 if bad:
                     failures.append(f"{c['fn']}{tuple(c['in'])}: Alisti {got}, NumPy {want!r}")
-        report(self, "complex", failures, sum(c["fn"] not in ("fma", "data") for c in CASES),
+        report(self, "complex", failures, sum(c["fn"] not in ("fma", "data", "order") for c in CASES),
                f", bit for bit but {nan_sign} zeros of x ^ y whose sign comes from a NaN (infinite or NaN input)")
 
 

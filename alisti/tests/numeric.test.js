@@ -94,6 +94,28 @@ for (let i = 0; i < 200; i++) {
   const b = mat(m, int(1, 2), () => Number((random() * 4 - 2).toPrecision(5)));
   run('mldivide', [A, b], () => N.mldivide(A, b, fail));
 }
+// Complex matrices: LU and least squares on complex values (numeric.js clu, clstsq).
+const part3 = () => (random() < 0.2 ? 0 : Number((random() * 10 - 5).toPrecision(3)));
+const cmat = (r, c, f = part3) => Alisti.matrix.narrow(Alisti.matrix.cplx(r, c, Float64Array.from({ length: r * c }, f),
+  Float64Array.from({ length: r * c }, f)));
+for (let i = 0; i < 200; i++) {
+  const n = int(1, 6);
+  const A = random() < 0.05 ? cmat(n, n, () => pick([NaN, Infinity, 0, 1, -2])) : cmat(n, n);
+  run('det', [A], () => N.det(A, fail));
+  run('inv', [A], () => N.inv(A, fail));
+  const b = random() < 0.5 ? cmat(n, int(1, 2)) : mat(n, int(1, 2), () => int(-9, 9));
+  run('mldivide', [A, b], () => N.mldivide(A, b, fail));
+  const bt = Alisti.matrix.isMat(b) ? Alisti.matrix.transpose(b) : b;
+  run('mrdivide', [bt, A], () => N.mrdivide(bt, A, fail));
+}
+for (let i = 0; i < 150; i++) {
+  const m = int(2, 8);
+  const n = int(1, Math.min(4, m - 1));
+  const A = random() < 0.8 ? cmat(m, n) : mat(m, n, () => int(-5, 5));
+  const b = random() < 0.8 ? cmat(m, int(1, 2)) : mat(m, 1, () => int(-5, 5));
+  if (!Alisti.matrix.isComplex(A) && !Alisti.matrix.isComplex(b)) continue;
+  run('mldivide', [A, b], () => N.mldivide(A, b, fail));
+}
 const D23 = mat(2, 3, num);
 run('det', [D23], () => N.det(D23, fail));
 const S22 = mat(2, 2, small);

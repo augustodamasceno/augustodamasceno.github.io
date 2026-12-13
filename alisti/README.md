@@ -30,7 +30,8 @@ size(A)`, `'it''s'`, `"say ""hi"""`, `['ab' 'cd']`, `"a" + 1`, `["a" "bc"]`, `sp
 at the end of a script, `A \ b`, `b / A`, `polyval(p, x)`, `polyfit(x, y, n)`, `interp1(x, v, xq)`, `conv`,
 `filter(b, a, x)`, `det`, `inv`, `norm(x, 1)`, `norm(A)`, `fzero(f, x0)`, `[t, y] = ode45(f, tspan, y0)`, `1 + 2i`, `i`,
 `abs(z)`, `angle`, `real`, `imag`, `conj`, `complex(a, b)`, `isreal`, `z'` (conjugate transpose), `z.'`, `fft(x, n)`,
-`ifft`, `roots(p)`, `eig(A)`, `[V, D] = eig(A)`, `svd(A)`, `;` at the end of a
+`ifft`, `roots(p)`, `eig(A)`, `[V, D] = eig(A)`, `svd(A)`, `[U, S, V] = svd(A, 'econ')`, `asin(2)`, `sort(z)`,
+`;` at the end of a
 statement, `%` for a comment, several statements on a line (`a = 1; b =
 2, c = 3`). Results are NumPy's, because NumPy is easy to test and compare. Values are 2-D, as in MATLAB: a number
 is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
@@ -99,19 +100,24 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   `fft([1 1])` real. `complex(a, b)` stays complex, as MATLAB. Indexes, joins and `reshape` keep a value complex.
 - A complex number shows as `1 + 2i`, with the shortest exact digits of each part. MATLAB shows `1.0000 + 2.0000i`.
 - `sqrt`, `log`, `log10` and `log2` of a negative number, and a negative number to a power that is not whole, are
-  complex, as MATLAB (`numpy.emath`). `asin(2)`, `acos(2)`, `acosh(0.5)` and `atanh(2)` stay `NaN`, as NumPy; MATLAB
-  gives complex numbers there.
-- `asin`, `acos`, `atan`, `asinh`, `acosh`, `atanh`, `expm1`, `log1p`, `nthroot`, `atan2`, `hypot`, `max`, `min`,
-  `sort`, `median`, `var`, `std`, `find`, `any`, `all`, `trapz`, the text functions and the numerical methods other
-  than `fft` and `ifft` do not take complex numbers yet. They give an error that says so. A complex number in `if`,
-  `&` or `~` is an error, as MATLAB. `<`, `>`, `<=` and `>=` compare the real parts, as MATLAB.
-- `A / B` and `A \ B` with a complex matrix wait for a later phase. A complex number times or over a matrix works.
+  complex, as MATLAB (`numpy.emath`). So are `asin`, `acos` and `atanh` outside -1 to 1, `acosh` below 1 and `log1p`
+  below -1. NumPy's `numpy.emath.arcsin(2)` is `pi/2 + 1.317i`; MATLAB's `asin(2)` is `pi/2 - 1.317i`, the other
+  side of the cut. Alisti gives MATLAB's: it computes `numpy.arcsin(2 - 0i)`, and `acos` the same way.
+- `max`, `min` and `sort` of complex values go by `abs`, then by `angle`, as MATLAB. NumPy orders them by the real
+  part, then the imaginary part. Alisti's reference is built from NumPy code (`numpy.lexsort` on `numpy.abs` and
+  `numpy.angle`).
+- `nthroot`, `atan2`, `hypot`, `median`, `var`, `std`, `find`, `any`, `all`, `trapz`, the text functions and the
+  numerical methods other than `fft`, `ifft`, `det`, `inv`, `A \ b` and `b / A` do not take complex numbers yet. They
+  give an error that says so. A complex number in `if`, `&` or `~` is an error, as MATLAB. `<`, `>`, `<=` and `>=`
+  compare the real parts, as MATLAB.
 - `fft` and `ifft` add in another order than NumPy's pocketfft, so the last bits differ (see AUDIT). `ifft` divides
   each sum by n.
 - `eig` of a symmetric matrix gives the eigenvalues in ascending order, as MATLAB. For any other matrix the order
-  can differ from MATLAB's and NumPy's (LAPACK). `[V, D] = eig(A)` works for a symmetric `A` only, and a column of
-  `V` can have the other sign than MATLAB's. `svd` gives the singular values only, not `[U, S, V]`. `eig`, `svd` and
-  `roots` of a matrix with NaN or Inf are an error, as MATLAB.
+  can differ from MATLAB's and NumPy's (LAPACK). In `[V, D] = eig(A)` each column of `V` has length 1, as MATLAB. A
+  column can differ from MATLAB's by a factor of -1, or of a complex number of size 1: Alisti makes the largest value
+  of each column real and positive. In `[U, S, V] = svd(A)` the columns of `U` and `V` can differ from MATLAB's by -1
+  in pairs: Alisti makes the largest value of each column of `V` positive (of `U` when `A` has more columns than
+  rows). `eig`, `svd` and `roots` of a matrix with NaN or Inf are an error, as MATLAB.
 - `save` writes a `.alt` script, not a `.mat` file, and `load` runs one. MATLAB's `load` reads `.mat` and text
   tables. A handle is saved as its text, without the values it kept. `load` works on the command line only, since
   it opens a file.
@@ -139,7 +145,7 @@ uses the exact value. [`ROADMAP.md`](ROADMAP.md) has the plan for what comes nex
 | `src/complex.js`              | Complex arithmetic and functions, as NumPy's `complex128`          |
 | `src/numeric.js`              | `polyfit`, `interp1`, `conv`, `filter`, LU, QR, `fzero`, `ode45`   |
 | `src/fourier.js`              | `fft` and `ifft`: mixed radix and Bluestein                        |
-| `src/eigen.js`                | `eig`, `roots`, `svd` and `norm(A)`: Jacobi and Francis QR         |
+| `src/eigen.js`                | `eig`, `roots`, `svd`, `norm(A)`: Jacobi, Francis QR, `hqr2`       |
 | `src/figure.js`               | Axis ticks and labels, log axes, line styles and histogram bins    |
 | `tests/<name>.test.js`        | Battery of cases for `src/<name>.js`                               |
 | `tests/<name>.json`           | Output of the battery, made by `run_js.py`                         |
@@ -189,15 +195,22 @@ bit for bit; in a few cases that is 1 ULP from the exact value (`AUDIT.md` count
 `exp`, `log`, `sin` and the others on every pair of special values (0, -0, Inf, NaN, huge, tiny) and at random.
 NumPy multiplies with a fused multiply-add (FMA) in its vector loops, so Alisti does too, with an FMA written in
 software and checked against C's `fma`. `abs` is NumPy's own formula, and the others are glibc's `csqrt`, `cexp`,
-`clog`, `ccosh`... step by step. `sum`, `prod`, `mean`, `cumsum`, `cumprod` and `diff` of complex matrices follow
-NumPy's order of operations, including where NumPy multiplies with FMA and where it does not.
+`clog`, `ccosh`, `casin`, `catanh`... step by step. `expm1` and `log1p` are NumPy's own formulas. `sum`, `prod`,
+`mean`, `cumsum`, `cumprod` and `diff` of complex matrices follow NumPy's order of operations, including where NumPy
+multiplies with FMA and where it does not. `max`, `min` and `sort` are checked against `oracle.py`, which orders the
+values with `numpy.lexsort`.
+
+`det`, `inv`, `A \ b` and `b / A` of complex matrices run LU and Householder QR on complex values, mirrored in
+`numeric_ref.py` bit for bit, and `test_numeric.py` checks them against the exact value in Gaussian rationals.
 
 `src/fourier.js` and `src/eigen.js` have no repeatable NumPy value (pocketfft and LAPACK). As with `numeric.js`,
 `fourier_ref.py` and `eigen_ref.py` run the same steps in Python, which must give the same bits. Then
 `test_fourier.py` checks each transform against the exact DFT (mpmath), within a few eps times the size of the input
 per level of the split. `test_eigen.py` checks the eigenvalues of symmetric matrices and the singular values against
 the exact ones, the eigenvalues of other matrices and `roots` by their backward error (each one exact for a matrix
-within a few eps of `A`), and `[V, D]` by `A V = V D` and `V' V = I`. Both also compare with NumPy.
+within a few eps of `A`), and `[V, D]` by `A V = V D` and `V' V = I` for a symmetric `A`. For any other `A` each
+column must be an eigenvector of the balanced matrix within a few eps, as LAPACK's are. `[U, S, V]` must give
+`U' U = I`, `V' V = I` and `U S V' = A`. Both also compare with NumPy.
 
 `src/data.js` (`sum`, `mean`, `var`, `max`, `sort`, `find`, `trapz`...) is checked by `test_data.py` against the
 NumPy function of the same job, bit for bit. Sums add in NumPy's own order (pairwise, in blocks of 8 and 128), because

@@ -28,6 +28,7 @@ import mpmath
 import numpy as np
 
 import eigen_ref as ref
+import oracle
 from common import load, report, value, vulps
 
 CASES = load("eigen")
@@ -42,7 +43,8 @@ def expected(c):
         if name == "roots":
             return [ref.roots(args[0])]
         if name == "svd":
-            return [ref.svd(args[0])]
+            word = lambda v: oracle.text_of(v) if oracle.is_char(v) else v  # noqa: E731
+            return ref.svd(args[0], n, *[word(a) for a in args[1:]])
         return [ref.norm2(args[0])]
     except ref.EigenError as e:
         return e.code
@@ -167,8 +169,11 @@ class Eigen(unittest.TestCase):
                 bad.append(f"{c['fn']}({a.tolist()}) = {got}: backward error {worst:.3g}, bound {bound:.3g}")
         report(self, "eig and roots, backward error", bad, count)
 
+    columns = plain = 0
+
     def test_vectors(self):
-        """[V, D] = eig(A): A V = V D and V' V = I within 4 n eps, D ascending."""
+        """[V, D] = eig(A) of a symmetric A: A V = V D and V' V = I within 4 n eps, D ascending. Of any other A: each
+        column of V an eigenvector of unit length."""
         bad, count = [], 0
         for c in CASES:
             if c["fn"] != "eig" or c["in"]["n"] != 2 or not GOOD(c):
@@ -180,17 +185,46 @@ class Eigen(unittest.TestCase):
             v, d = outputs(c)
             n = a.shape[0]
             mp = lambda x: mpmath.matrix(x.tolist())  # noqa: E731
+            if not np.array_equal(a, a.T):
+                # Any other A: each column a unit vector with its largest value real and positive. QR runs on the
+                # balanced B = D^-1 A D (D from balance, powers of 2), and is backward stable there: y = D^-1 v has
+                # |B y - lambda y| within 16 n eps ||B||_F |y|. When D spans many powers of 2, |A v - lambda v| can
+                # be far larger than eps ||A||, as with LAPACK's dgeev: self.plain counts the columns within it.
+                v, d = v.astype(np.complex128), d.astype(np.complex128)
+                h = [[float(x) for x in r] for r in a]
+                scale = ref.balance(h)
+                B = mp(np.array(h))
+                why = []
+                for j in range(n):
+                    col = mpmath.matrix([mpmath.mpc(complex(z)) for z in v[:, j]])
+                    y = mpmath.matrix([col[i] / scale[i] for i in range(n)])
+                    lam = mpmath.mpc(complex(d[j, j]))
+                    res = mpmath.norm(B * y - lam * y)
+                    size = mpmath.norm(col)
+                    big = int(np.argmax(np.abs(v[:, j])))
+                    self.columns += 1
+                    self.plain += int(mpmath.norm(mp(a) * col - lam * col) <= 16 * n * EPS * fro(a))
+                    if res > 16 * n * EPS * fro(np.array(h)) * mpmath.norm(y) or abs(size - 1) > 4 * n * EPS:
+                        why.append(f"column {j}: balanced residual {float(res):.3g}, norm {float(size)!r}")
+                    if v[big, j].imag != 0 or v[big, j].real <= 0:
+                        why.append(f"column {j}: largest value {v[big, j]}")
+                if np.any(d - np.diag(np.diag(d))):
+                    why.append("D is not diagonal")
+                if why:
+                    bad.append(f"[V, D] = eig({a.tolist()}): {'; '.join(why)}")
+                continue
             res = mpmath.mnorm(mp(a) * mp(v) - mp(v) * mp(d), "f")
             orth = mpmath.mnorm(mp(v).T * mp(v) - mpmath.eye(n), "f")
             if res > 4 * n * EPS * fro(a) or orth > 4 * n * EPS or list(np.diag(d)) != sorted(np.diag(d)):
                 bad.append(f"[V, D] = eig({a.tolist()}): residual {float(res):.3g}, orthogonality {float(orth):.3g}")
-        report(self, "eig vectors", bad, count)
+        report(self, "eig vectors", bad, count, f", {self.plain} of {self.columns} columns of a matrix that is not "
+               "symmetric within 16 n eps ||A||_F without balancing")
 
     def test_singular(self):
         """svd and norm: within 2 n eps ||A||_2 of the exact singular values, largest first."""
         bad, count = [], 0
         for c in CASES:
-            if c["fn"] not in ("svd", "norm") or not GOOD(c):
+            if c["fn"] not in ("svd", "norm") or c["in"]["n"] != 1 or not GOOD(c):
                 continue
             a = matrix(c)
             if not a.size or not np.all(np.isfinite(a)):
@@ -204,6 +238,50 @@ class Eigen(unittest.TestCase):
             if err > 2 * max(a.shape) * EPS * exact[0] or len(got) != len(exact):
                 bad.append(f"{c['fn']}({a.tolist()}) = {got}, exact {exact}")
         report(self, "svd and norm", bad, count)
+
+    def test_svd_vectors(self):
+        """[U, S, V] = svd(A): U' U = I and V' V = I within 8 k eps, A = U S V' within 8 k eps ||A||_F (k the larger
+        size), S's diagonal the bits of svd(A), and MATLAB's shapes: m × m, m × n, n × n; with econ, k = min(m, n)
+        columns. Each column of V (of U when A is wide) has its largest value positive."""
+        bad, count = [], 0
+        for c in CASES:
+            if c["fn"] != "svd" or c["in"]["n"] != 3 or not GOOD(c):
+                continue
+            a = np.atleast_2d(np.asarray(value(c["in"]["args"][0]), dtype=np.float64))
+            if not np.size(value(c["in"]["args"][0])):
+                continue
+            m, n = a.shape
+            opt = [oracle.text_of(x) if oracle.is_char(x) else x for x in map(value, c["in"]["args"][1:])]
+            econ = bool(opt) and (opt[0] == "econ" or m > n)
+            u, s_, v = outputs(c)
+            k = min(m, n)
+            shapes = ((m, k), (k, k), (n, k)) if econ else ((m, m), (m, n), (n, n))
+            why = []
+            if (u.shape, s_.shape, v.shape) != shapes:
+                why.append(f"shapes {u.shape} {s_.shape} {v.shape}, MATLAB {shapes}")
+            else:
+                mp = lambda x: mpmath.matrix(x.tolist())  # noqa: E731
+                big = max(m, n)
+                eu = mpmath.mnorm(mp(u).T * mp(u) - mpmath.eye(u.shape[1]), "f")
+                ev = mpmath.mnorm(mp(v).T * mp(v) - mpmath.eye(v.shape[1]), "f")
+                ea = mpmath.mnorm(mp(u) * mp(s_) * mp(v).T - mp(a), "f")
+                if eu > 8 * big * EPS or ev > 8 * big * EPS or ea > 8 * big * EPS * fro(a):
+                    why.append(f"U'U - I {float(eu):.3g}, V'V - I {float(ev):.3g}, A - USV' {float(ea):.3g}")
+                if list(np.diag(s_)) != ref.singular([[float(x) for x in r] for r in a]):
+                    why.append(f"diagonal {np.diag(s_)}")
+                off = s_.copy()
+                off[np.diag_indices(min(s_.shape))] = 0
+                if np.any(off):
+                    why.append("S is not diagonal")
+                signed = u if m < n else v
+                for j in range(signed.shape[1]):
+                    col = signed[:, j]
+                    if col[int(np.argmax(np.abs(col)))] <= 0:
+                        why.append(f"column {j} of {'U' if m < n else 'V'}")
+            count += 1
+            if why:
+                bad.append(f"svd({a.tolist()}, {opt}): {'; '.join(why)}")
+        report(self, "svd vectors", bad, count)
 
     def test_numpy(self):
         """The same values as NumPy (LAPACK) within the bounds above, in any order, for matrices whose eigenvalues are

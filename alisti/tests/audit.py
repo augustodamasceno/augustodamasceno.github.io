@@ -529,15 +529,37 @@ def audit_lapack():
 
     import numeric_ref as ref
     from common import load, value
-    from test_numeric import arg, exact_det, exact_solve, rel_error
+    from test_numeric import arg, crel_error, exact_complex, exact_det, exact_solve, rel_error
     numpy_of = {"det": np.linalg.det, "inv": np.linalg.inv, "mldivide": lambda a, b: np.linalg.solve(a, b),
                 "conv": lambda u, v: np.convolve(ref.col_values(u), ref.col_values(v))}
-    stats = {k: [0, 0, 0, 0, 0.0, 0.0] for k in numpy_of}
+    stats = {k: [0, 0, 0, 0, 0.0, 0.0] for k in [*numpy_of, "det complex", "inv complex", "mldivide complex"]}
     for c in load("numeric"):
         fn, js = c["fn"], c["out"]
         if fn not in numpy_of or (isinstance(js, dict) and "error" in js):
             continue
         args = [arg(x) for x in c["in"]["args"]]
+        if any(np.iscomplexobj(a) for a in args):
+            # Complex matrices: Alisti against numpy.linalg on complex128, both against the exact Gaussian rationals.
+            A = np.asarray(args[0], dtype=np.complex128) if isinstance(args[0], np.ndarray) else None
+            if A is None or not A.size or A.shape[0] != A.shape[1] or not np.all(np.isfinite(A)):
+                continue
+            if not np.isfinite(np.linalg.cond(A)) or np.linalg.cond(A) > 1e12:
+                continue
+            got = np.asarray(value(js), dtype=np.complex128).reshape(-1)
+            want = exact_complex(fn, args)
+            if want is None or not np.all(np.isfinite(got)):
+                continue
+            with np.errstate(all="ignore"):
+                b = np.asarray(args[1], dtype=np.complex128).reshape(A.shape[0], -1) if fn == "mldivide" else None
+                theirs = np.asarray(numpy_of[fn](A, b) if b is not None else numpy_of[fn](A), dtype=np.complex128).reshape(-1)
+            e_js, e_np = crel_error(list(got), want), crel_error(list(theirs), want)
+            s = stats[fn + " complex"]
+            s[0] += 1
+            s[1] += int(not np.array_equal(got, theirs))
+            s[2] += int(e_js < e_np)
+            s[3] += int(e_np < e_js)
+            s[4], s[5] = max(s[4], e_js), max(s[5], e_np)
+            continue
         flat = [x for a in args for x in np.asarray(a, dtype=np.float64).reshape(-1)]
         if not all(np.isfinite(flat)):
             continue
@@ -578,12 +600,14 @@ def audit_lapack():
 def write_lapack(rows):
     """The section for numeric.js, placed before the command line section."""
     names = {"det": "`det` and `numpy.linalg.det`", "inv": "`inv` and `numpy.linalg.inv`",
-             "mldivide": "`A \\ b` and `numpy.linalg.solve`", "conv": "`conv` and `numpy.convolve`"}
+             "mldivide": "`A \\ b` and `numpy.linalg.solve`", "conv": "`conv` and `numpy.convolve`",
+             "det complex": "`det`, complex", "inv complex": "`inv`, complex", "mldivide complex": "`A \\ b`, complex"}
     out = ["## Linear algebra and convolution (`numeric.js`)", "",
            "NumPy sends these to BLAS and LAPACK, whose last bits change from one machine to another. Alisti runs one",
            "fixed algorithm (LU with partial pivoting, Dot2 for `conv`). Both are measured here against the exact value",
            "in fractions: the error is the largest gap over the values, over the largest exact value. Only finite cases",
-           "of `numeric.json` with a condition number up to 1e12 count.", "",
+           "of `numeric.json` with a condition number up to 1e12 count. Complex matrices (square only, as",
+           "`numpy.linalg.solve` takes them) go against the exact value in Gaussian rationals, with |z| as the size.", "",
            "| Function | Cases | Bits differ | Alisti closer | NumPy closer | Worst Alisti error | Worst NumPy error |",
            "|----------|-------|-------------|---------------|--------------|--------------------|-------------------|"]
     for name, n, diff, js, npc, ejs, enp in rows:
@@ -601,7 +625,7 @@ def audit_complex():
     rows = {}
     with np.errstate(all="ignore"):
         for c in tc.CASES:
-            if c["fn"] in ("fma", "data"):
+            if c["fn"] in ("fma", "data", "order"):
                 continue
             a = [dec(t) for t in c["in"]]
             x = tc._pack(a[0], a[1])
@@ -676,7 +700,40 @@ def audit_eigen():
     return [(k, *v) for k, v in sorted(rows.items())]
 
 
-def write_spectral(complex_rows, fourier_stats, eigen_rows):
+def audit_vectors():
+    """[V, D] = eig(A) of the matrices of eigen.json that are not symmetric: (matrices, columns, Alisti's columns and
+    numpy.linalg.eig's columns with |A v - lambda v| within 16 n eps ||A||_F |v|)."""
+    import mpmath
+    import test_eigen as te
+    stats = [0, 0, 0, 0]
+    with mpmath.workdps(40):
+        for c in te.CASES:
+            if c["fn"] != "eig" or c["in"]["n"] != 2 or not te.GOOD(c):
+                continue
+            a = te.matrix(c)
+            if not a.size or np.array_equal(a, a.T):
+                continue
+            n = a.shape[0]
+            A = mpmath.matrix(a.tolist())
+            bound = 16 * n * 2.0 ** -52 * te.fro(a)
+
+            def good(V, lam):
+                count = 0
+                for j in range(n):
+                    col = mpmath.matrix([mpmath.mpc(complex(z)) for z in V[:, j]])
+                    res = mpmath.norm(A * col - mpmath.mpc(complex(lam[j])) * col)
+                    count += int(res <= bound * mpmath.norm(col))
+                return count
+            v, d = [x.astype(np.complex128) for x in te.outputs(c)]
+            w, V = np.linalg.eig(a)
+            stats[0] += 1
+            stats[1] += n
+            stats[2] += good(v, np.diag(d))
+            stats[3] += good(V.astype(np.complex128), w)
+    return stats
+
+
+def write_spectral(complex_rows, fourier_stats, eigen_rows, vector_stats):
     """The sections for complex.js, fourier.js and eigen.js, placed before the command line section."""
     out = ["## Complex numbers (`complex.js`)", "",
            "Every operation and function on complex numbers against NumPy's complex128 ufuncs, on the cases of",
@@ -702,11 +759,20 @@ def write_spectral(complex_rows, fourier_stats, eigen_rows):
             "compared here with `numpy.linalg.eigvalsh`, in ascending order as MATLAB. For any other",
             "matrix the order of the eigenvalues is the order of the Schur form, which can differ from LAPACK's.",
             "`roots` puts the roots at 0 first, as MATLAB; NumPy puts them last (the table moves them first).",
-            "Eigenvectors of `[V, D] = eig(A)` can have the other sign than MATLAB's.", "",
+            "A column of V in `[V, D] = eig(A)` can differ from MATLAB's by a factor of -1, or of a complex number of",
+            "size 1.", "",
             "| Function | Cases | Bits differ | Same order as NumPy |",
             "|----------|------:|------------:|--------------------:|"]
     for name, cases, diff, order in eigen_rows:
         out.append(f"| `{name}` | {cases} | {diff} | {order} |")
+    mats, cols, ours, theirs = vector_stats
+    out += ["", "`[V, D] = eig(A)` of a matrix that is not symmetric: both sides balance A first (EISPACK's balanc,",
+            "LAPACK's dgebal) and are backward stable for the balanced matrix, which test_eigen.py checks. When the",
+            "balancing scales span many powers of 2, |A v - lambda v| can be far larger than eps ||A|| on both sides.",
+            f"Columns within 16 n eps ||A||_F |v|, of {cols} in {mats} matrices: Alisti {ours}, NumPy {theirs}.",
+            "", "`[U, S, V] = svd(A)`: LAPACK's signs of the columns differ from machine to machine; Alisti makes the",
+            "largest value of each column of V (of U when A is wide) positive. test_eigen.py checks U' U = I, V' V = I",
+            "and A = U S V' within 8 max(m, n) eps."]
     out.append("")
     text = OUT.read_text(encoding="utf-8")
     at = text.index("## Command line (engine)")
@@ -723,7 +789,7 @@ def main():
     write(func_rows, totals, power_rows, root_rows, root_stats, engine_rows, mm_rows, mm_stats, data_rows)
     lapack_rows = audit_lapack()
     write_lapack(lapack_rows)
-    write_spectral(audit_complex(), audit_fourier(), audit_eigen())
+    write_spectral(audit_complex(), audit_fourier(), audit_eigen(), audit_vectors())
     print(f"{OUT.relative_to(TESTS.parent.parent)}: {len(func_rows)} function cases, {len(root_rows)} nthroot/cbrt "
           f"cases, {len(power_rows)} numpy.power cases, {len(mm_rows)} matrix product values, {len(data_rows)} max/min "
           f"lanes, {len(engine_rows)} command lines, {sum(r[1] for r in lapack_rows)} linear algebra cases")

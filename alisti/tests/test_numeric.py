@@ -47,6 +47,8 @@ def arg(x):
 
 
 def out_of(r):
+    if np.iscomplexobj(r):
+        return oracle.narrow(oracle.as2d(r))
     if isinstance(r, np.ndarray):
         return oracle.tidy(np.asarray(r, dtype=np.float64))
     return np.float64(r)
@@ -109,6 +111,95 @@ def exact_det(rows):
             f = a[i][k] / a[k][k]
             a[i] = [x - f * y for x, y in zip(a[i], a[k])]
     return d
+
+
+def _cdiv(x, y):
+    """x / y for exact complex values, as pairs of fractions."""
+    d = y[0] * y[0] + y[1] * y[1]
+    return ((x[0] * y[0] + x[1] * y[1]) / d, (x[1] * y[0] - x[0] * y[1]) / d)
+
+
+def _cmul(x, y):
+    return (x[0] * y[0] - x[1] * y[1], x[0] * y[1] + x[1] * y[0])
+
+
+def exact_pair(z):
+    return (Fraction(z.real), Fraction(z.imag))
+
+
+def exact_csolve(rows, b):
+    """x with A x = b, A and b as rows of exact pairs (re, im) of fractions; None if A is singular."""
+    n = len(rows)
+    a = [list(r) + list(rb) for r, rb in zip(rows, b)]
+    m = len(b[0])
+    zero = (Fraction(0), Fraction(0))
+    for k in range(n):
+        p = next((i for i in range(k, n) if a[i][k] != zero), None)
+        if p is None:
+            return None
+        a[k], a[p] = a[p], a[k]
+        for i in range(n):
+            if i != k and a[i][k] != zero:
+                f = _cdiv(a[i][k], a[k][k])
+                a[i] = [(x[0] - g[0], x[1] - g[1]) for x, g in zip(a[i], (_cmul(f, y) for y in a[k]))]
+    return [[_cdiv(a[i][n + c], a[i][i]) for c in range(m)] for i in range(n)]
+
+
+def exact_cdet(rows):
+    n = len(rows)
+    a = [list(r) for r in rows]
+    zero = (Fraction(0), Fraction(0))
+    d = (Fraction(1), Fraction(0))
+    for k in range(n):
+        p = next((i for i in range(k, n) if a[i][k] != zero), None)
+        if p is None:
+            return zero
+        if p != k:
+            a[k], a[p] = a[p], a[k]
+            d = (-d[0], -d[1])
+        d = _cmul(d, a[k][k])
+        for i in range(k + 1, n):
+            f = _cdiv(a[i][k], a[k][k])
+            a[i] = [(x[0] - g[0], x[1] - g[1]) for x, g in zip(a[i], (_cmul(f, y) for y in a[k]))]
+    return d
+
+
+def exact_complex(fn, args):
+    """The exact value of det, inv or A \\ b with complex values, as a flat list of exact pairs (re, im) of fractions,
+    row by row; least squares by the normal equations A' A x = A' b. None if A is singular."""
+    A = np.asarray(args[0], dtype=np.complex128)
+    n = A.shape[1]
+    rows = [[exact_pair(z) for z in r] for r in A]
+    if fn == "det":
+        return [exact_cdet(rows)]
+    b = np.eye(n, dtype=np.complex128) if fn == "inv" else np.asarray(args[1], dtype=np.complex128).reshape(A.shape[0], -1)
+    brows = [[exact_pair(z) for z in r] for r in b]
+    if A.shape[0] == A.shape[1]:
+        sol = exact_csolve(rows, brows)
+    else:
+        def prod(X, Y):
+            out = []
+            for i in range(len(X[0])):
+                line = []
+                for j in range(len(Y[0])):
+                    s = (Fraction(0), Fraction(0))
+                    for k in range(len(X)):
+                        t = _cmul((X[k][i][0], -X[k][i][1]), Y[k][j])
+                        s = (s[0] + t[0], s[1] + t[1])
+                    line.append(s)
+                out.append(line)
+            return out
+        sol = exact_csolve(prod(rows, rows), prod(rows, brows))
+    return None if sol is None else [w for r in sol for w in r]
+
+
+def crel_error(got, want):
+    """max |got - want| / max |want| over complex values, from exact squares."""
+    sq = lambda z: z[0] * z[0] + z[1] * z[1]  # noqa: E731
+    num = max((sq((Fraction(float(g.real)) - w[0], Fraction(float(g.imag)) - w[1])) for g, w in zip(got, want)),
+              default=Fraction(0))
+    den = max((sq(w) for w in want), default=Fraction(0))
+    return math.sqrt(float(num / den)) if den else math.sqrt(float(num))
 
 
 def rel_error(got, want):
@@ -186,6 +277,8 @@ class Numeric(unittest.TestCase):
                 continue
             args = [arg(x) for x in c["in"]["args"]]
             got = value(js)
+            if any(np.iscomplexobj(a) for a in args) or np.iscomplexobj(got):
+                continue  # test_exact_complex
             flat = lambda v: list(np.asarray(v, dtype=np.float64).reshape(-1)) if isinstance(v, np.ndarray) else [v]  # noqa: E731
             if not all(math.isfinite(x) for a in args if not isinstance(a, str) for x in flat(a)):
                 continue
@@ -261,6 +354,35 @@ class Numeric(unittest.TestCase):
             elif fn in ("conv", "det", "inv", "mldivide", "polyfit", "norm"):
                 checked += 1
         report(self, "against the exact value", bad, checked)
+
+    def test_exact_complex(self):
+        """det, inv and A \\ b of complex matrices against the exact value, with Gaussian rationals: within
+        100 n eps cond(A) for a square A, 100 n eps cond(A)² for least squares."""
+        bad, checked = [], 0
+        for c in CASES:
+            fn, js = c["fn"], c["out"]
+            if fn not in ("det", "inv", "mldivide") or (isinstance(js, dict) and "error" in js):
+                continue
+            args = [arg(x) for x in c["in"]["args"]]
+            if not any(np.iscomplexobj(a) for a in args) or not isinstance(args[0], np.ndarray) or not args[0].size:
+                continue
+            A = np.asarray(args[0], dtype=np.complex128)
+            got = np.asarray(value(js), dtype=np.complex128).reshape(-1)
+            if not np.all(np.isfinite(A)) or not np.all(np.isfinite(got)):
+                continue
+            cond = np.linalg.cond(A)
+            if not np.isfinite(cond) or cond > 1e12:
+                continue
+            n = A.shape[1]
+            bound = 100 * n * EPS * cond * (cond if A.shape[0] != A.shape[1] else 1)
+            want = exact_complex(fn, args)
+            if want is None:
+                continue
+            err = crel_error(list(got), want)
+            checked += 1
+            if err > bound:
+                bad.append(f"{fn}{c['in']['args']}: error {err:.3g} > {bound:.3g}")
+        report(self, "complex against the exact value", bad, checked)
 
     def test_exact_lines(self):
         """fzero finds the true root within 4 eps; ode45 stays within 1% of the true solution."""
