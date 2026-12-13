@@ -22,7 +22,7 @@ import unittest
 import numpy as np
 
 from common import dec, load, report
-from printf import FormatError, Missing, StrNum, num2str, short, sprintf
+from printf import FormatError, Missing, StrNum, cnum2str, num2str, short, sprintf
 
 CASES = load("text")
 
@@ -66,6 +66,9 @@ class Text(unittest.TestCase):
 
     def test_num2str(self):
         self.check("num2str", num2str)
+
+    def test_cnum2str(self):
+        self.check("cnum2str", lambda a: cnum2str(float(a[0]), float(a[1]), a[2]))
 
     def test_format_short(self):
         self.check("short", short)

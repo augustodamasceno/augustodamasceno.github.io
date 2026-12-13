@@ -826,8 +826,11 @@ def sign(x):
 
 
 def ode45(fun, tspan, y0, max_steps=100000):
-    """fun(t, y) gives the list of the derivatives. Returns (t list, y rows)."""
-    ts, y = col_values(tspan), col_values(y0)
+    """fun(t, yr, yi) gives the real and imaginary parts of the derivatives. Returns (t list, rows of (re, im)
+    lists). Each part goes through the real steps on its own; |y| and the error take NumPy's abs of the pair
+    (cabs), which is |re| when im is 0."""
+    ts, y = col_values(tspan), col_values(np.real(y0) if isinstance(y0, np.ndarray) else complex(y0).real)
+    yim = [z[1] for z in ccol_values(y0)]
     if len(ts) < 2 or not all(math.isfinite(t) for t in ts):
         raise NumericError("tspan")
     if not y:
@@ -845,15 +848,17 @@ def ode45(fun, tspan, y0, max_steps=100000):
     hmax = 0.1 * abs(tfinal - t0)
     htspan = abs(ts[1] - ts[0])
     refine = len(ts) == 2
-    t, yy = t0, y[:]
-    f = [[0.0] * neq for _ in range(7)]
-    f[0] = fun(t, yy)
-    tout, yout = [t], [yy[:]]
+    t, yr, yi = t0, y[:], yim[:]
+    fr = [[0.0] * neq for _ in range(7)]
+    fi = [[0.0] * neq for _ in range(7)]
+    fr[0], fi[0] = fun(t, yr, yi)
+    tout, yout = [t], [(yr[:], yi[:])]
     hmin = 16 * eps_of(t)
     absh = min(hmax, htspan)
     rh = 0.0
     for i in range(neq):
-        rh = jmax(rh, abs(div(f[0][i], jmax(abs(yy[i]), threshold))))
+        w = jmax(cabs((yr[i], yi[i])), threshold)
+        rh = jmax(rh, cabs((div(fr[0][i], w), div(fi[0][i], w))))
     rh = div(rh, 0.8 * pow5)
     if absh * rh > 1:
         absh = div(1, rh)
@@ -863,15 +868,22 @@ def ode45(fun, tspan, y0, max_steps=100000):
     def ntrp(tq, h):
         s = div(tq - t, h)
         hb = [[h * c for c in r] for r in DP_BI]
-        g = [combine(f, [r[k] for r in hb]) for k in range(4)]
         ss = [s, s * s, s * s * s, s * s * s * s]
-        out = []
-        for i, yi in enumerate(yy):
-            acc = 0.0
-            for k in range(4):
-                acc += g[k][i] * ss[k]
-            out.append(yi + acc)
-        return out
+
+        def part(f, yv):
+            g = [combine(f, [r[k] for r in hb]) for k in range(4)]
+            out = []
+            for i, v in enumerate(yv):
+                acc = 0.0
+                for k in range(4):
+                    acc += g[k][i] * ss[k]
+                out.append(v + acc)
+            return out
+        return (part(fr, yr), part(fi, yi))
+
+    def step(f, yv, w):
+        add = combine(f, w)
+        return [v + add[i] for i, v in enumerate(yv)]
     while not done:
         steps += 1
         if steps > max_steps:
@@ -888,19 +900,20 @@ def ode45(fun, tspan, y0, max_steps=100000):
             hA = [h * c for c in DP_A]
             hB = [[h * c for c in r] for r in DP_B]
             for k in range(5):
-                add = combine(f, [r[k] for r in hB])
-                f[k + 1] = fun(t + hA[k], [yi + add[i] for i, yi in enumerate(yy)])
+                w = [r[k] for r in hB]
+                fr[k + 1], fi[k + 1] = fun(t + hA[k], step(fr, yr, w), step(fi, yi, w))
             tnew = t + hA[5]
             if done:
                 tnew = tfinal
             h = tnew - t
-            add = combine(f, [r[5] for r in hB])
-            ynew = [yi + add[i] for i, yi in enumerate(yy)]
-            f[6] = fun(tnew, ynew)
-            fe = combine(f, DP_E)
+            w = [r[5] for r in hB]
+            nr, ni = step(fr, yr, w), step(fi, yi, w)
+            fr[6], fi[6] = fun(tnew, nr, ni)
+            er, ei = combine(fr, DP_E), combine(fi, DP_E)
             worst = 0.0
             for i in range(neq):
-                q = abs(div(fe[i], jmax(jmax(abs(yy[i]), abs(ynew[i])), threshold)))
+                den = jmax(jmax(cabs((yr[i], yi[i])), cabs((nr[i], ni[i]))), threshold)
+                q = cabs((div(er[i], den), div(ei[i], den)))
                 worst = jmax(worst, q)
             err = absh * worst
             if err > rtol:
@@ -923,11 +936,11 @@ def ode45(fun, tspan, y0, max_steps=100000):
                 tout.append(tq)
                 yout.append(ntrp(tq, h))
             tout.append(tnew)
-            yout.append(ynew)
+            yout.append((nr, ni))
         else:
             while nxt < len(ts) and tdir * (tnew - ts[nxt]) >= 0:
                 tout.append(ts[nxt])
-                yout.append(ynew if ts[nxt] == tnew else ntrp(ts[nxt], h))
+                yout.append((nr, ni) if ts[nxt] == tnew else ntrp(ts[nxt], h))
                 nxt += 1
         if done:
             break
@@ -937,6 +950,6 @@ def ode45(fun, tspan, y0, max_steps=100000):
                 absh = div(absh, temp)
             else:
                 absh *= 5.0
-        t, yy = tnew, ynew
-        f[0] = f[6]
+        t, yr, yi = tnew, nr, ni
+        fr[0], fi[0] = fr[6], fi[6]
     return tout, yout

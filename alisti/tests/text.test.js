@@ -61,6 +61,17 @@ for (const x of [...VALUES, 999.9999999999999, 1000, 0.00099999999999999, 9.9999
   record('num2str', enc(x), T.num2str(x));
 }
 
+// num2str of a complex number: a+bi, whole parts as %d, others with digits from |z|, or n digits.
+{
+  const PARTS = [...VALUES, 0.5, -2.5, 1e16, 99999.5, 9.99995, 1e-300, 1.5e300, Math.PI, -Math.E, 123.456];
+  for (let k = 0; k < 400; k++) {
+    const re = k < 40 ? pick([0, -0, 1, -3, 7, 1e15, NaN, Infinity, -Infinity]) : pick(PARTS);
+    const im = k < 40 ? pick([0, -0, 2, -4, NaN, Infinity, -Infinity, 0.25]) : pick(PARTS);
+    const n = k % 3 === 0 ? int(1, 20) : undefined;
+    record('cnum2str', [enc(re), enc(im), n === undefined ? null : n], T.cnum2str(re, im, n));
+  }
+}
+
 // format short: whole numbers as they are below 1e9, else 4 decimals from 0.001 to 1000 and an exponent outside.
 for (const x of [...VALUES, 999.99995, 999.99994999, 0.001, 0.00099999, 0.00099995, 1e9, 1e9 - 1, -1e9, 123456789.5,
   1000, 999.5, 0.5, -0.5, 1 / 3, -Math.PI, 0.00012345, 12345.678, 2.5e-5, 1.00005, 1.00015]) {

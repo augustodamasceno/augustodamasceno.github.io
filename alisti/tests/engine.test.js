@@ -354,8 +354,29 @@ const HAND = [
   ['svd([1 1i; 2 3])', 0], ['svd([1i 2 3])', 0], ['svd([1+1i; 2])', 0], ['[U, S, V] = svd([1 1i; 2 3])', 0],
   ["[U, S, V] = svd([1 1i; 2 3; 0 1], 'econ')", 0], ['[U, S, V] = svd([1i 2 3])', 0], ['[U, S, V] = svd([1i 1i; 1 1])', 0],
   ['logical(1i)', 0], ['and(1i, 1)', 0], ['xor(1, [1 1i])', 0], ['not(2i)', 0], ['norm([1 1i; 2 3])', 0], ['norm([3i 0; 0 4])', 0], ['norm([1 1i; nan 1])', 0], ['norm([1i 2; 3 4], 2)', 0],
+  // Phase 11: complex linspace, num2str, string and sprintf; real-only fzero and complex; plot(x, z).
+  ['linspace(0, 1i, 3)', 0], ['linspace(1 + 2i, 3 - 1i, 5)', 0], ['linspace(1i, 2, 1)', 0], ['linspace(1i, 2, 0)', 0],
+  ['linspace(1i, 2)', 0], ['linspace(0, 1i, 2.5)', 0], ['linspace(0, 1, 1i)', 0], ['linspace([1i 2], 3)', 0], ['linspace(1i, 1i, 4)', 0],
+  ['linspace(complex(1, 0), 2, 3)', 0], ['linspace(-0, -1i, 3)', 0], ['linspace(1e308i, -1e308i, 5)', 0], ['linspace(0, 5e-324i, 3)', 0],
+  ['linspace(inf*1i, 1, 3)', 0], ['linspace(nan, 1i, 3)', 0], ['linspace(0.1 + 0.7i, 0.3 - 0.2i, 7)', 0],
+  ['num2str(1 + 2i)', 0], ['num2str(3 - 4i)', 0], ['num2str(pi - 2.5i)', 0], ['num2str(1e10 + 0.5i)', 0], ['num2str(1i, 3)', 0],
+  ["num2str(1i, '%g')", 0], ['num2str([1i 2])', 0], ['num2str(complex(1, -0))', 0], ['num2str(complex(inf, nan))', 0],
+  ['num2str(1i, 1i)', 0], ['string(3 - 4i)', 0], ['string([1i 2])', 0], ['["a" 1i]', 0], ["sprintf('%g ', [1 + 2i 3])", 0],
+  ["sprintf('%d', 2.5i)", 0], ["fprintf('%g\\n', [1 2i])", 0], ["sprintf(1i)", 0], ['complex(1i, 2)', 0], ['complex(1, 2i)', 0],
+  ['complex(1i)', 0], ['fzero(@(x) x - 1i, 1)', 0], ['fzero(@(x) x, 1i)', 0], ['plot([1 2], [1i 2])', 0], ['semilogy([1i 2], [1 2])', 0],
+  ['loglog(1i)', 0], ['scatter([1 2], [1i 2])', 0], ['bar([1i 2])', 0], ['histogram([1i 2])', 0], ['zeros(1i)', 0], ['1i:3', 0],
 ];
 for (const [text, ans] of HAND) record('evaluate', [text, ans === null ? null : enc(ans)], value(text, ans));
+
+// Complex linspace against numpy.linspace: random ends with every kind of part, counts from 0 to 12.
+{
+  const part = () => pick([0, -0, 1, -1, 0.1, 0.7, -2.5, 1e-300, 5e-324, 1e300, 1e308, Math.PI, int(-50, 50), random() * 10 - 5]);
+  const z = () => (random() < 0.25 ? `${part()}` : `complex(${part()}, ${part()})`);
+  for (let k = 0; k < 300; k++) {
+    const text = `linspace(${z()}, complex(${part()}, ${part()}), ${int(0, 12)})`;
+    record('evaluate', [text, null], value(text, null));
+  }
+}
 
 // Random lines. Only functions with one right answer (IEEE 754, NumPy's round or rounded correctly), so every value
 // is bit for bit.

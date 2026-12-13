@@ -736,7 +736,13 @@
     return s;
   });
   const MAX_STEPS = 100000;
+  // y and f carry real and imaginary parts apart, so a complex y0 or a complex f works as in MATLAB. Each part goes
+  // through the real steps on its own; |y| and the error take NumPy's abs of the pair (complex.js abs), which is
+  // |re| when im is 0, so a real problem gives the same bits as before. y and t come out as columns, y narrowed to
+  // real when every imaginary part is 0.
   const ode45 = (call, tspan, y0, fail) => {
+    const mm = M();
+    const C = A.complex;
     const ts = colValues(tspan);
     const y = colValues(y0);
     if (ts.length < 2 || !ts.every(Number.isFinite)) fail('tspan', 'ode45');
@@ -747,14 +753,17 @@
     const tdir = Math.sign(tfinal - t0);
     for (let i = 1; i < ts.length; i++) if (tdir * (ts[i] - ts[i - 1]) <= 0) fail('tspan', 'ode45');
     const neq = y.length;
-    const F = (t, yv) => {
-      const mm = M();
-      const out = call(t, col(yv));
+    const yim = ccolValues(y0).map((z) => z[1]);
+    // The handle gets y as a column, complex while some imaginary part is not 0. It gives [re, im] of its values.
+    const F = (t, vr, vi) => {
+      const arg = vi.some((x) => x !== 0) ? mm.narrow(mm.cplx(neq, 1, Float64Array.from(vr), Float64Array.from(vi))) : col(vr);
+      const out = call(t, arg);
       if (typeof out !== 'number' && !mm.isMat(out)) fail('odeout', 'ode45');
-      const vals = colValues(out);
+      const vals = ccolValues(out);
       if (vals.length !== neq || (mm.isMat(out) && out.cols !== 1)) fail('odeout', 'ode45');
-      return vals;
+      return [vals.map((z) => z[0]), vals.map((z) => z[1])];
     };
+    const size = (re, im) => C.abs(re, im);
     const rtol = 1e-3;
     const atol = 1e-6;
     const threshold = atol / rtol;
@@ -763,15 +772,20 @@
     const htspan = Math.abs(ts[1] - ts[0]);
     const refine = ts.length === 2;
     let t = t0;
-    let yy = y.slice();
-    const f = Array.from({ length: 7 }, () => new Array(neq).fill(0));
-    f[0] = F(t, yy);
+    let yr = y.slice();
+    let yi = yim.slice();
+    const fr = Array.from({ length: 7 }, () => new Array(neq).fill(0));
+    const fi = Array.from({ length: 7 }, () => new Array(neq).fill(0));
+    [fr[0], fi[0]] = F(t, yr, yi);
     const tout = [t];
-    const yout = [yy.slice()];
+    const yout = [[yr.slice(), yi.slice()]];
     let hmin = 16 * epsOf(t);
     let absh = Math.min(hmax, htspan);
     let rh = 0;
-    for (let i = 0; i < neq; i++) rh = Math.max(rh, Math.abs(f[0][i] / Math.max(Math.abs(yy[i]), threshold)));
+    for (let i = 0; i < neq; i++) {
+      const w = Math.max(size(yr[i], yi[i]), threshold);
+      rh = Math.max(rh, size(fr[0][i] / w, fi[0][i] / w));
+    }
     rh /= 0.8 * pow5;
     if (absh * rh > 1) absh = 1 / rh;
     absh = Math.max(absh, hmin);
@@ -781,13 +795,20 @@
     const ntrp = (tq, h) => {
       const s = (tq - t) / h;
       const hb = DP_BI.map((r) => r.map((c) => h * c));
-      const g = [0, 1, 2, 3].map((k) => combine(f, hb.map((r) => r[k])));
       const ss = [s, s * s, s * s * s, s * s * s * s];
-      return yy.map((yi, i) => {
-        let acc = 0;
-        for (let k = 0; k < 4; k++) acc += g[k][i] * ss[k];
-        return yi + acc;
-      });
+      const part = (f, yv) => {
+        const g = [0, 1, 2, 3].map((k) => combine(f, hb.map((r) => r[k])));
+        return yv.map((v, i) => {
+          let acc = 0;
+          for (let k = 0; k < 4; k++) acc += g[k][i] * ss[k];
+          return v + acc;
+        });
+      };
+      return [part(fr, yr), part(fi, yi)];
+    };
+    const step = (f, yv, w) => {
+      const add = combine(f, w);
+      return yv.map((v, i) => v + add[i]);
     };
     while (!done) {
       if (++steps > MAX_STEPS) fail('odesteps', 'ode45');
@@ -801,26 +822,28 @@
       }
       let nofailed = true;
       let tnew;
-      let ynew;
+      let nr;
+      let ni;
       let err;
       for (;;) {
         const hA = DP_A.map((c) => h * c);
         const hB = DP_B.map((r) => r.map((c) => h * c));
         const col_ = (k) => hB.map((r) => r[k]);
         for (let k = 0; k < 5; k++) {
-          const add = combine(f, col_(k));
-          f[k + 1] = F(t + hA[k], yy.map((yi, i) => yi + add[i]));
+          [fr[k + 1], fi[k + 1]] = F(t + hA[k], step(fr, yr, col_(k)), step(fi, yi, col_(k)));
         }
         tnew = t + hA[5];
         if (done) tnew = tfinal;
         h = tnew - t;
-        const add = combine(f, col_(5));
-        ynew = yy.map((yi, i) => yi + add[i]);
-        f[6] = F(tnew, ynew);
-        const fe = combine(f, DP_E);
+        nr = step(fr, yr, col_(5));
+        ni = step(fi, yi, col_(5));
+        [fr[6], fi[6]] = F(tnew, nr, ni);
+        const er = combine(fr, DP_E);
+        const ei = combine(fi, DP_E);
         let worst = 0;
         for (let i = 0; i < neq; i++) {
-          const q = Math.abs(fe[i] / Math.max(Math.max(Math.abs(yy[i]), Math.abs(ynew[i])), threshold));
+          const w = Math.max(Math.max(size(yr[i], yi[i]), size(nr[i], ni[i])), threshold);
+          const q = size(er[i] / w, ei[i] / w);
           worst = Number.isNaN(q) || Number.isNaN(worst) ? NaN : Math.max(worst, q);
         }
         err = absh * worst;
@@ -846,11 +869,11 @@
           yout.push(ntrp(tq, h));
         }
         tout.push(tnew);
-        yout.push(ynew);
+        yout.push([nr, ni]);
       } else {
         while (next < ts.length && tdir * (tnew - ts[next]) >= 0) {
           tout.push(ts[next]);
-          yout.push(ts[next] === tnew ? ynew : ntrp(ts[next], h));
+          yout.push(ts[next] === tnew ? [nr, ni] : ntrp(ts[next], h));
           next += 1;
         }
       }
@@ -861,10 +884,17 @@
         else absh *= 5.0;
       }
       t = tnew;
-      yy = ynew;
-      f[0] = f[6];
+      yr = nr;
+      yi = ni;
+      fr[0] = fr[6];
+      fi[0] = fi[6];
     }
-    return [col(tout), fromRows(yout, yout.length, neq)];
+    const rows = yout.length;
+    const re = new Float64Array(rows * neq);
+    const im = new Float64Array(rows * neq);
+    yout.forEach(([r, i], k) => { re.set(r, k * neq); im.set(i, k * neq); });
+    const ys = im.some((x) => x !== 0) ? mm.narrow(mm.cplx(rows, neq, re, im)) : mm.tidy(new mm.Mat(rows, neq, re));
+    return [col(tout), ys];
   };
 
   A.numeric = {

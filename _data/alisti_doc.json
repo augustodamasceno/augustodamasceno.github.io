@@ -1707,7 +1707,7 @@
       "linspace(a, b)",
       "linspace(a, b, n)"
      ],
-     "text": "n values from a to b, evenly spaced. n is 100 when left out.",
+     "text": "n values from a to b, evenly spaced. n is 100 when left out. a and b can be complex, as numpy.linspace; n is real.",
      "examples": [
       {
        "code": "linspace(0, 1, 5)",
@@ -1719,6 +1719,12 @@
        "code": "numel(linspace(0, 1))",
        "out": [
         "ans = 100"
+       ]
+      },
+      {
+       "code": "linspace(0, 1i, 3)",
+       "out": [
+        "ans = [0 + 0i, 0 + 0.5i, 0 + 1i]"
        ]
       }
      ]
@@ -2412,7 +2418,7 @@
       "num2str(x)",
       "num2str(x, n)"
      ],
-     "text": "A number as text with 4 decimals at most, as MATLAB. num2str(x, n) keeps n significant digits. It takes one number at a time here.",
+     "text": "A number as text with 4 decimals at most, as MATLAB. num2str(x, n) keeps n significant digits. A complex number gives a+bi, each part written the same way. It takes one number at a time here.",
      "examples": [
       {
        "code": "num2str(pi)",
@@ -2431,6 +2437,12 @@
        "out": [
         "ans = '42'"
        ]
+      },
+      {
+       "code": "num2str(3 - 4i)",
+       "out": [
+        "ans = '3-4i'"
+       ]
       }
      ]
     },
@@ -2439,7 +2451,7 @@
      "forms": [
       "sprintf(format, a, ...)"
      ],
-     "text": "Text from a format, as C's printf. %d, %f, %e, %g and %s take values in order. \\n is a new line. When there are more values than fields, the format repeats.",
+     "text": "Text from a format, as C's printf. %d, %f, %e, %g and %s take values in order. \\n is a new line. When there are more values than fields, the format repeats. A complex value gives its real part, as MATLAB.",
      "examples": [
       {
        "code": "sprintf('%.2f', pi)",
@@ -2457,6 +2469,12 @@
        "code": "sprintf('%s = %g', 'x', 0.5)",
        "out": [
         "ans = 'x = 0.5'"
+       ]
+      },
+      {
+       "code": "sprintf('%g', 2 + 3i)",
+       "out": [
+        "ans = '2'"
        ]
       }
      ]
@@ -2508,7 +2526,7 @@
      "forms": [
       "string(x)"
      ],
-     "text": "A string from one number or from a char array. A number gets 5 significant digits at most, as MATLAB.",
+     "text": "A string from one number or from a char array. A number gets 5 significant digits at most, as MATLAB. A complex number gives a+bi, as num2str.",
      "examples": [
       {
        "code": "string(pi)",
@@ -2526,6 +2544,12 @@
        "code": "string(1/3)",
        "out": [
         "ans = \"0.33333\""
+       ]
+      },
+      {
+       "code": "string(1 + 2.5i)",
+       "out": [
+        "ans = \"1+2.5i\""
        ]
       }
      ]
@@ -3115,7 +3139,7 @@
       "fzero(f, [a b])",
       "[x, fx] = fzero(f, x0)"
      ],
-     "text": "A point near x0 where f is 0, with MATLAB's algorithm. With [a b], f must change sign between a and b. When no sign change is found it gives NaN.",
+     "text": "A point near x0 where f is 0, with MATLAB's algorithm. With [a b], f must change sign between a and b. When no sign change is found it gives NaN. x0 and the values of f must be real, as MATLAB.",
      "examples": [
       {
        "code": "fzero(@(x) cos(x) - x, 1)",
@@ -3138,7 +3162,7 @@
       "[t, y] = ode45(f, [t0 t1], y0)",
       "[t, y] = ode45(f, [t0 t1 ... tn], y0)"
      ],
-     "text": "Solves y' = f(t, y) from t0 with y(t0) = y0, with the Dormand-Prince method of MATLAB's ode45 and its default tolerances. Each row of y is the solution at the time in that row of t. A tspan with more than 2 values gives the solution at those times.",
+     "text": "Solves y' = f(t, y) from t0 with y(t0) = y0, with the Dormand-Prince method of MATLAB's ode45 and its default tolerances. Each row of y is the solution at the time in that row of t. A tspan with more than 2 values gives the solution at those times. y0 and f can be complex, as MATLAB; tspan is real.",
      "examples": [
       {
        "code": "[t, y] = ode45(@(t, y) -y, [0 1], 1);\ny(end)",
@@ -3150,6 +3174,12 @@
        "code": "[t, y] = ode45(@(t, y) [y(2); -y(1)], [0 pi], [0 1]);\ny(end, :)",
        "out": [
         "ans = [-0.000001262844855354217 -0.9999978553287546]"
+       ]
+      },
+      {
+       "code": "[t, y] = ode45(@(t, y) 1i*y, [0 pi], 1);\ny(end)",
+       "out": [
+        "ans = -0.9999978424379091 - 0.0000012678361080153966i"
        ]
       }
      ]
@@ -3169,7 +3199,7 @@
       "plot(x, y, spec)",
       "plot(x1, y1, x2, y2, ...)"
      ],
-     "text": "Draws y against x in a new Plot tab. spec sets the line and the marker, such as '--', ':', 'o', 's' or '-o'. A plot holds 3 lines at most.",
+     "text": "Draws y against x in a new Plot tab. spec sets the line and the marker, such as '--', ':', 'o', 's' or '-o'. A plot holds 3 lines at most. plot(z) of a complex z draws imag(z) against real(z), as MATLAB. In plot(x, y), x and y must be real.",
      "examples": [
       {
        "code": "x = linspace(0, 2*pi, 50);\nplot(x, sin(x))",
@@ -3179,6 +3209,12 @@
       },
       {
        "code": "x = 0:0.5:3;\nplot(x, x.^2, '--o')",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "plot(exp(1i*linspace(0, 2*pi, 50)))",
        "out": [
         "% draws a plot"
        ]

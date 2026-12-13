@@ -219,6 +219,15 @@ const LINES = [
   '[t, y] = ode45(@(t, y) -y, [0 0], 1)', '[t, y] = ode45(@(t, y) -y, [0 2 1], 1)', 'y = ode45(@(t, y) -y, [0 1], 1)',
   '[t, y] = ode45(@(t, y) [y; y], [0 1], 1)', '[t, y] = ode45(@(t, y) -50 * (y - t), [0 1], 0)',
   '[t, y] = ode45(@(t, y) [y(2), -y(1)], [0 1], [1 0])',
+  // Complex y0 and f, as MATLAB. tspan stays real; fzero takes real values only.
+  '[t, y] = ode45(@(t, y) 1i*y, [0 1], 1)', '[t, y] = ode45(@(t, y) (-1 + 2i)*y, [0 3], 1 + 1i)',
+  '[t, y] = ode45(@(t, y) [y(2); -y(1)], [0 6], [1i 0])', '[t, y] = ode45(@(t, y) 1i*t, [0 2], 0)',
+  '[t, y] = ode45(@(t, y) 1i*y, [0 0.5 1 2], 1)', '[t, y] = ode45(@(t, y) -1i*y, [2 0], 1i)',
+  '[t, y] = ode45(@(t, y) [1i*y(1); y(1) - y(2)], [0 2], [1; 0])', '[t, y] = ode45(@(t, y) y.^2, [0 0.5], 1i)',
+  '[t, y] = ode45(@(t, y) real(y), [0 1], 1 + 1i)', '[t, y] = ode45(@(t, y) 1i*y, [0 2*pi], complex(1, 0))',
+  '[t, y] = ode45(@(t, y) 1e3i*y, [0 0.01], 1)', '[t, y] = ode45(@(t, y) y, [0 1i], 1)', '[t, y] = ode45(@(t, y) 1i*y, [0 1], [1 2i 3])',
+  '[t, y] = ode45(@(t, y) [1i 2], [0 1], 1)', '[t, y] = ode45(@(t, y) nan*1i*y, [0 1], 1i)',
+  'x = fzero(@(x) x - 1i, 1)', 'x = fzero(@(x) x, 1i)', 'x = fzero(@(x) x, [0 1i])',
 ];
 for (const text of LINES) {
   const ws = Alisti.workspace.create();

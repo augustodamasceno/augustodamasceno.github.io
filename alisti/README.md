@@ -109,10 +109,17 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `median` of complex values sorts them by `abs`, then `angle`, as MATLAB, and takes the mean of the two middle
   ones. `var` and `std` add `abs(x - mean).^2`, so they are real. `hypot` takes the `abs` of complex values, as
   MATLAB. `find`, `any` and `all` count a complex value as not 0 when either part is not 0.
-- `nthroot` and `atan2` take real numbers only, as MATLAB. `logical`, `not`, `and`, `or` and `xor` of a complex
-  number are an error, as MATLAB, and so is a complex number in `if`, `&` or `~`. `linspace`, the text functions,
-  `fzero`, `ode45` and the plots do not take complex numbers yet; they give an error that says so. `<`, `>`, `<=`
-  and `>=` compare the real parts, as MATLAB.
+- `nthroot`, `atan2`, `fzero` and `complex(a, b)` take real numbers only, as MATLAB. `logical`, `not`, `and`, `or`
+  and `xor` of a complex number are an error, as MATLAB, and so is a complex number in `if`, `&` or `~`. `<`, `>`,
+  `<=` and `>=` compare the real parts, as MATLAB.
+- `linspace` takes complex ends, as `numpy.linspace`. `ode45` takes a complex `y0` and a complex `f`, as MATLAB;
+  `tspan` stays real. `plot(z)` draws `imag(z)` against `real(z)`, as MATLAB. `plot(x, y)` with a complex value is an
+  error: MATLAB drops the imaginary parts with a warning. `scatter`, `bar`, `histogram`, sizes, counts and `a:b`
+  need real values.
+- `num2str(z)` and `string(z)` write a complex number as `a+bi`, each part by `num2str`'s rule, with the digits from
+  `abs(z)`. This is not checked against MATLAB, which may space or round the parts in another way. `num2str(z, n)`
+  gives each part `n` digits; `num2str(z, format)` is an error. `sprintf` and `fprintf` take the real part of a
+  complex value, as MATLAB's documentation says.
 - `fft` and `ifft` add in another order than NumPy's pocketfft, so the last bits differ (see AUDIT). `ifft` divides
   each sum by n.
 - `eig` of a symmetric matrix gives the eigenvalues in ascending order, as MATLAB. For any other matrix the order
@@ -208,6 +215,11 @@ values with `numpy.lexsort`.
 `numeric_ref.py` bit for bit, and `test_numeric.py` checks them against the exact value in Gaussian rationals. So
 do `polyfit` (by the normal equations) and `conv` of complex values. `polyval`, `interp1` and `filter` of complex
 values follow NumPy's steps (`numpy.polyval`, `numpy.interp`), bit for bit.
+
+`linspace` of complex ends runs `numpy.linspace`'s steps on complex128 (Smith's division, NumPy's fused complex
+product), and `test_engine.py` checks it against `numpy.linspace` bit for bit. `ode45` with complex values carries
+the real and imaginary parts apart through the same steps, and takes NumPy's `abs` of each pair for the error, so a
+real problem keeps its bits. `numeric_ref.py` mirrors it, and `test_numeric.py` checks it against the true solution.
 
 `eig`, `svd` and `roots` of complex matrices run their own algorithms, mirrored in `eigen_ref.py`. A Hermitian
 matrix goes through complex Jacobi rotations. Any other goes through balancing, Householder reduction to Hessenberg

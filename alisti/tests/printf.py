@@ -20,8 +20,10 @@ __license__ = "BSD-2-Clause"
 # columns; the format again while values are left; a stop at the first conversion with no value; %e for a value that
 # does not fit its conversion (a fraction for %d, a negative for %x); Inf and NaN as words; %#o starts with 0, as C.
 # num2str is MATLAB's num2str.m for a number: %d for a whole one, else %.{n}g with n = floor(log10(|x|)) + 5, at
-# least 5, where floor(log10(|x|)) is exact (decimal.Decimal.adjusted).
+# least 5, where floor(log10(|x|)) is exact (decimal.Decimal.adjusted). A complex number is a+bi, each part written
+# that way with n from |z| (cnum2str).
 
+import math
 import re
 from decimal import Decimal
 
@@ -182,6 +184,35 @@ def num2str(x):
         return "%d" % int(x)
     n = max(Decimal(x).adjusted() + 5, 5)
     return "%.*g" % (n, x)
+
+
+def cnum2str(re, im, digits=None):
+    """num2str of a complex number, a+bi or a-bi. Whole parts as %d; else each part with %.{n}g, where n is
+    floor(log10(|z|)) + 5, at least 5, from NumPy's abs of z (the largest finite part when |z| is Inf), or the n
+    given. Inf and NaN as words. The sign of the imaginary part goes between, -0 as minus."""
+    re, im = float(re), float(im)
+
+    def whole(x):
+        return not math.isfinite(x) or x.is_integer()
+    if digits is None and whole(re) and whole(im):
+        def fmt(x):
+            return "%d" % int(x)
+    else:
+        n = digits
+        if n is None:
+            p, q = max(abs(re), abs(im)), min(abs(re), abs(im))
+            size = math.inf if math.isinf(re) or math.isinf(im) else math.nan if math.isnan(re) or math.isnan(im) \
+                else 0.0 if p == 0 else math.sqrt(math.fma(q / p, q / p, 1.0)) * p
+            big = size if math.isfinite(size) else max([abs(x) for x in (re, im) if math.isfinite(x)], default=0.0)
+            n = max(Decimal(big).adjusted() + 5, 5) if big else 5
+
+        def fmt(x):
+            return "%.*g" % (n, x)
+
+    def part(x):
+        return fmt(x) if math.isfinite(x) else "NaN" if math.isnan(x) else "Inf" if x > 0 else "-Inf"
+    neg = im < 0 or (im == 0 and math.copysign(1, im) < 0)
+    return f"{part(re)}{'-' if neg else '+'}{part(abs(im))}i"
 
 
 def short(x):

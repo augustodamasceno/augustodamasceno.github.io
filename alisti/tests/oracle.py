@@ -105,7 +105,8 @@ COMPLEX_OK = {"size", "numel", "length", "reshape", "repmat", "isempty", "islogi
               "isreal", "abs", "sqrt", "exp", "log", "log10", "log2", "sin", "cos", "tan", "sinh", "cosh", "tanh",
               "round", "floor", "ceil", "fft", "ifft", "asin", "acos", "atan", "asinh", "acosh", "atanh", "expm1",
               "log1p", "max", "min", "sort", "det", "inv", "median", "var", "std", "find", "any", "all", "trapz",
-              "hypot", "polyval", "polyfit", "interp1", "conv", "filter", "norm", "eig", "roots", "svd"}
+              "hypot", "polyval", "polyfit", "interp1", "conv", "filter", "norm", "eig", "roots", "svd", "linspace",
+              "ode45", "num2str", "string", "sprintf", "fprintf"}
 # Complex versions: NumPy's ufuncs on complex128. numpy.emath gives a complex result for a negative real value.
 CFN = {"sqrt": np.sqrt, "exp": np.exp, "log": np.log, "log10": np.log10, "log2": np.log2, "sin": np.sin, "cos": np.cos,
        "tan": np.tan, "sinh": np.sinh, "cosh": np.cosh, "tanh": np.tanh, "asin": np.arcsin, "acos": np.arccos,
@@ -724,8 +725,9 @@ def to_str(v):
     <missing>, [] a 0×0 string array. A matrix of numbers is the error scalar."""
     if is_str(v):
         return v
-    if is_complex(v):
-        raise EngineError("complex", "string")
+    if is_complex(v) and v.size == 1:
+        z = v.reshape(-1)[0]
+        return strings(1, 1, [printf.cnum2str(z.real, z.imag)])
     if is_logical(v):
         return strings(v.shape[0], v.shape[1], ["true" if x else "false" for x in v.reshape(-1)])
     if is_char(v):
@@ -1155,11 +1157,20 @@ def _place(target, rhs, names, old, dtype=np.float64):
 
 def special(name, values, names):
     if name == "linspace":
-        if is_mat(values[0]) or is_mat(values[1]):
+        # The ends can be complex, as MATLAB (numpy.linspace on complex128); the count cannot.
+        def one(v):
+            return not is_mat(v) or (is_complex(v) and v.size == 1)
+        if not one(values[0]) or not one(values[1]):
             raise EngineError("scalar", name)
         n = values[2] if len(values) > 2 else np.float64(100)
+        if is_complex(n):
+            raise EngineError("complex", name)
         if is_mat(n) or not whole(n, 0, MAX):
             raise EngineError("count", name)
+        if is_complex(values[0]) or is_complex(values[1]):
+            a, b = (v.reshape(-1)[0] if is_mat(v) else v for v in values[:2])
+            out = np.linspace(a, b, int(n)).reshape(1, -1)
+            return narrow(out) if out.size else np.zeros((1, 0))
         return tidy(np.linspace(values[0], values[1], int(n)))
     if name == "size":
         r, c = shape(values[0])
@@ -1513,13 +1524,14 @@ def numeric_call(name, values, names, n):
             return v.reshape(-1)[0]
         return text_of(v) if is_char(v) else v
 
-    def handle(fn):
+    # fzero takes real values only, as MATLAB; ode45 takes complex ones too.
+    def handle(fn, real=True):
         if not is_fn(fn):
             raise EngineError("fnarg", name)
         def run(*vals):
             out = call_fn(fn, list(vals), names, 1)[0]
-            if is_complex(out):
-                raise EngineError("complex", name)
+            if real and is_complex(out):
+                raise EngineError("realonly", name)
             return out
         return run
     v = values + [None] * (4 - len(values))
@@ -1556,20 +1568,35 @@ def numeric_call(name, values, names, n):
         if name == "ode45":
             if n < 2:
                 raise EngineError("ode45out", name)
-            f = handle(v[0])
-            neq = len(numeric_ref.col_values(v[2]))
+            if is_complex(v[1]):
+                raise EngineError("complex", name)
+            f = handle(v[0], False)
+            neq = len(numeric_ref.ccol_values(v[2]))
 
-            def fun(t, y):
-                col = tidy(np.array([[x] for x in y], dtype=np.float64))
+            def fun(t, yr, yi):
+                if any(x != 0 for x in yi):
+                    col = np.empty((neq, 1), dtype=np.complex128)
+                    col.real[:, 0], col.imag[:, 0] = yr, yi
+                    col = narrow(col)
+                else:
+                    col = tidy(np.array([[x] for x in yr], dtype=np.float64))
                 out = f(np.float64(t), col)
                 if is_str(out) or is_fn(out):
                     raise EngineError("odeout", name)
-                vals = numeric_ref.col_values(codes(out) if is_mat(out) else out)
+                vals = [(x, 0.0) for x in numeric_ref.col_values(codes(out))] if is_char(out) \
+                    else numeric_ref.ccol_values(out)
                 if len(vals) != neq or (is_mat(out) and out.shape[1] != 1):
                     raise EngineError("odeout", name)
-                return vals
+                return [z[0] for z in vals], [z[1] for z in vals]
             ts, ys = numeric_ref.ode45(fun, v[1], v[2])
-            return [tidy(np.array([[x] for x in ts])), tidy(np.array(ys).reshape(len(ys), neq))]
+            re = np.array([r for r, _ in ys]).reshape(len(ys), neq)
+            im = np.array([i for _, i in ys]).reshape(len(ys), neq)
+            if np.any(im != 0):
+                z = np.empty(re.shape, dtype=np.complex128)
+                z.real, z.imag = re, im
+                return [tidy(np.array([[x] for x in ts])), narrow(z)]
+            y = tidy(re)
+            return [tidy(np.array([[x] for x in ts])), y]
         if name == "polyval":
             out = numeric_ref.polyval(v[0], v[1])
         elif name == "polyfit":
@@ -1605,7 +1632,7 @@ def arguments(node, names):
     if any(is_fn(v) and not (i == 0 and name in FN_FIRST) for i, v in enumerate(values)):
         raise EngineError("fnop", name)
     if name not in COMPLEX_OK and any(is_complex(v) for v in values):
-        raise EngineError("realonly" if name in ("atan2", "nthroot") else "complexlogic" if name in LOGIC_FNS else "complex",
+        raise EngineError("realonly" if name in ("atan2", "nthroot", "fzero", "complex") else "complexlogic" if name in LOGIC_FNS else "complex",
                           name)
     for i, v in enumerate(values):
         if is_str(v) and name not in TEXT_ANY and not (i == 0 and name in STR_FIRST) and WORD_AT.get(name) != i:
@@ -1688,7 +1715,7 @@ def text(name, values):
         if not one and (not is_char(fmt) or (fmt.size and fmt.shape[0] != 1)):
             raise EngineError("fmtarg", name)
         items = [("strings", list(v.reshape(-1, order="F"))) if is_str(v) else ("text", text_of(v.T)) if is_char(v)
-                 else [float(x) for x in as2d(v).reshape(-1, order="F")] for v in rest]
+                 else [float(x) for x in np.real(as2d(v)).reshape(-1, order="F")] for v in rest]
         try:
             return printf.sprintf(fmt[0, 0] if one else text_of(fmt), items)
         except printf.FormatError:
@@ -1702,6 +1729,16 @@ def text(name, values):
         return strings(1, 1, [out]) if is_str(a) else row_text(out)
     if is_char(a):
         return a
+    if is_complex(a) and a.size == 1:
+        z = a.reshape(-1)[0]
+        if len(values) == 1:
+            return row_text(printf.cnum2str(z.real, z.imag))
+        n = values[1]
+        if is_char(n) or is_str(n):
+            raise EngineError("complex", name)
+        if is_mat(n) or not whole(n, 1, 100):
+            raise EngineError("integer", name)
+        return row_text(printf.cnum2str(z.real, z.imag, int(n)))
     if is_mat(a):
         raise EngineError("scalar", name)
     if len(values) == 1:
@@ -1994,7 +2031,7 @@ def vector(name, v):
     if is_char(v) or is_str(v):
         raise EngineError("text", name)
     if is_complex(v):
-        raise EngineError("complex", name)
+        raise EngineError("complexplot" if name in ("plot", "semilogy", "loglog") else "complex", name)
     if not is_vector(v):
         raise EngineError("plotvec", name)
     return as2d(v).reshape(-1).astype(np.float64)

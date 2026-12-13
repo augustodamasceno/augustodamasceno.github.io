@@ -114,7 +114,16 @@ steps in Python, and against the exact answer with a tolerance.
 - `eig`, `[V, D] = eig(A)`, `roots`, `svd`, `[U, S, V] = svd(A)` and `norm(A)` of complex matrices.
 - `atan2` and `nthroot` take real numbers only, as MATLAB, with their own message. So do the logic functions.
 
-Later: complex input for `linspace`, the text functions, `ode45` and the plots; the order of LAPACK's eigenvalues.
+## Phase 11: complex numbers in the last functions (done)
+
+- `linspace` with complex ends, bit for bit with `numpy.linspace`.
+- `num2str(z)`, `num2str(z, n)` and `string(z)` write `a+bi`. `sprintf` and `fprintf` take the real part, as MATLAB.
+- `ode45` with a complex `y0` or a complex `f`, as MATLAB.
+- `fzero` and `complex(a, b)` take real numbers only, as MATLAB. `plot(x, y)` with a complex value has its own
+  message, which points to `plot(z)`. The other errors no longer say "yet".
+
+Not planned: LAPACK's order of eigenvalues. It comes from its multishift QR with aggressive early deflation, whose
+steps depend on block sizes set for each machine, so Alisti keeps its own order (decision 22).
 
 ## Decisions
 
@@ -181,6 +190,11 @@ Later: complex input for `linspace`, the text functions, `ode45` and the plots; 
     product of the two columns real. A column whose squared norm falls below 2^-1022 / eps (after scaling) is left
     alone, as in LAPACK's `zgesvj`: it is far below eps ||A||, and the phase of its product with another column has
     no digits left.
+28. `num2str` of a complex number writes `a+bi`, each part with `num2str`'s digits taken from `abs(z)`, as a real
+    `num2str` takes them from `abs(x)`. MATLAB's own spacing and digits for complex values are not checked.
+    `sprintf` and `fprintf` print the real part of a complex value, as MATLAB's documentation says.
+29. `ode45` carries the real and imaginary parts of `y` apart and measures the error with NumPy's `abs` of each
+    pair, as MATLAB's `abs`. A real problem gives the same bits as before.
 
 A later option for decision 1 is a correctly rounded dot product (Dot2, with an exact fallback when the result is
 too close to a rounding boundary). Then every value of `A * B` would be the exact value rounded once.

@@ -465,6 +465,35 @@
     return row(y);
   };
 
+  // linspace with a complex end, as numpy.linspace on complex128: delta = b - a part by part, step = delta / (n - 1)
+  // by Smith's method, the value i is (i + 0i) * step with NumPy's fused complex product, plus a, and the last one is
+  // b. When step is 0, the value i is (i + 0i) / (n - 1) * delta. The result is narrowed to real when every
+  // imaginary part is 0, as any other result.
+  const clinspace = (a, b, n) => {
+    const C = A.complex;
+    const [ar, ai] = isComplex(a) ? [a.data[0], a.imag[0]] : [a, 0];
+    const [br, bi] = isComplex(b) ? [b.data[0], b.imag[0]] : [b, 0];
+    const re = new Float64Array(n);
+    const im = new Float64Array(n);
+    const div = n - 1;
+    const dr = br - ar;
+    const di = bi - ai;
+    const [sr, si] = div > 0 ? C.div(dr, di, div, 0) : [NaN, NaN];
+    for (let i = 0; i < n; i++) {
+      let z;
+      if (div <= 0) z = C.mul(i, 0, dr, di);
+      else if (sr === 0 && si === 0) z = C.mul(...C.div(i, 0, div, 0), dr, di);
+      else z = C.mul(i, 0, sr, si);
+      re[i] = z[0] + ar;
+      im[i] = z[1] + ai;
+    }
+    if (n > 1) {
+      re[n - 1] = br;
+      im[n - 1] = bi;
+    }
+    return n ? narrow(cplx(1, n, re, im)) : new Mat(1, 0);
+  };
+
   // zeros, ones and eye: rows×cols.
   const filled = (rows, cols, x) => tidy(new Mat(rows, cols, new Float64Array(rows * cols).fill(x)));
   const eye = (rows, cols) => {
@@ -485,7 +514,7 @@
 
   A.matrix = {
     MAX, WORK, Mat, Str, Fn, isFn, pack, unpack, dot2, steps, isMat, isStr, str, places, fromPlaces, isChar, toChar, toDouble, isLogical, toLogical, like, codes, text, string, shape, numel, isVector, values, tidy, row, empty, get, getF, valuesF, fromF,
-    hcat, vcat, concat, map1, map2, transpose, matmul, colon, linspace, filled, eye, reshape, repmat,
+    hcat, vcat, concat, map1, map2, transpose, matmul, colon, linspace, clinspace, filled, eye, reshape, repmat,
     isComplex, cplx, imagOf, realOf, toComplex, narrow, numbered, gather, viaPlaces, ctranspose, cmap1, cmap2,
   };
 })(globalThis.Alisti = globalThis.Alisti || {});

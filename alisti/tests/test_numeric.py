@@ -21,7 +21,8 @@ __license__ = "BSD-2-Clause"
 # 2. Against the exact value. conv within 1 ULP of the exact sum (unless it cancels almost completely). det, inv and
 #    A\b within a bound set by the condition number of A, against exact fractions. Least squares the same, against
 #    the exact solution of the normal equations. The 2-norm and root5 within 1 ULP of mpmath at 100 digits. fzero
-#    within 4 eps of the true root. ode45 within 1% of the true solution, as its tolerances of 1e-3 and 1e-6 allow.
+#    within 4 eps of the true root. ode45 within 1% of the true solution, as its tolerances of 1e-3 and 1e-6 allow,
+#    complex solutions included.
 
 import functools
 import math
@@ -484,6 +485,14 @@ class Numeric(unittest.TestCase):
             "-2 * t .* y, [0 2], 1": lambda t: [mpmath.exp(-t * t)], "-y, [0 0.5 1 2], 1": lambda t: [mpmath.exp(-t)],
             "-y, [1 0], 1": lambda t: [mpmath.exp(1 - t)], "1 ./ (1 + t.^2), [0 10], 0": lambda t: [mpmath.atan(t)],
             "-50 * (y - t), [0 1], 0": lambda t: [t - mpmath.mpf(1) / 50 + mpmath.exp(-50 * t) / 50],
+            "1i*y, [0 1], 1": lambda t: [mpmath.expj(t)],
+            "(-1 + 2i)*y, [0 3], 1 + 1i": lambda t: [mpmath.mpc(1, 1) * mpmath.exp(mpmath.mpc(-1, 2) * t)],
+            "[y(2); -y(1)], [0 6], [1i 0]": lambda t: [1j * mpmath.cos(t), -1j * mpmath.sin(t)],
+            "1i*t, [0 2], 0": lambda t: [1j * t * t / 2], "1i*y, [0 0.5 1 2], 1": lambda t: [mpmath.expj(t)],
+            "-1i*y, [2 0], 1i": lambda t: [1j * mpmath.expj(2 - t)],
+            "[1i*y(1); y(1) - y(2)], [0 2], [1; 0]": lambda t: [mpmath.expj(t), (mpmath.expj(t) - mpmath.exp(-t)) / mpmath.mpc(1, 1)],
+            "y.^2, [0 0.5], 1i": lambda t: [1 / (-1j - t)], "real(y), [0 1], 1 + 1i": lambda t: [mpmath.exp(t) + 1j],
+            "1i*y, [0 2*pi], complex(1, 0)": lambda t: [mpmath.expj(t)], "1e3i*y, [0 0.01], 1": lambda t: [mpmath.expj(1000 * t)],
         }
         bad, checked = [], 0
         for c in CASES:
@@ -509,7 +518,7 @@ class Numeric(unittest.TestCase):
                 ts, ys = np.asarray(value(outs["t"])).reshape(-1), np.asarray(value(outs["y"]))
                 ys = ys.reshape(len(ts), -1)
                 checked += 1
-                worst = max(float(abs(mpmath.mpf(float(y)) - e)) / max(1.0, float(abs(e)))
+                worst = max(float(abs(mpmath.mpmathify(complex(y)) - e)) / max(1.0, float(abs(e)))
                             for t, row in zip(ts, ys) for y, e in zip(row, f(mpmath.mpf(float(t)))))
                 if worst > 1e-2:
                     bad.append(f"{text}: error {worst:.3g}")

@@ -6,7 +6,7 @@
 
   SPDX-License-Identifier: BSD-2-Clause
 */
-/* Numbers as text: sprintf with MATLAB's rules and num2str. Needs matrix.js.
+/* Numbers as text: sprintf with MATLAB's rules and num2str. Needs matrix.js and complex.js.
  * Tests: alisti/tests/text.test.js and test_text.py.
  *
  * %d %i %u %f %e %E %g %G %x %X %o %c %s write each value as Python's % operator does, which follows C's printf:
@@ -274,6 +274,28 @@
     return number(x, { flags: '', width: null, precision: n, type: 'g' });
   };
 
+  // num2str of a complex number, a+bi or a-bi. Whole parts as %d; else each part with %.{n}g, where n is
+  // floor(log10(|z|)) + 5, at least 5, from NumPy's abs of z (the largest finite part when |z| is Inf), or the n
+  // given. Inf and NaN as words. The sign of the imaginary part goes between, -0 as minus.
+  const cnum2str = (re, im, digits) => {
+    const whole = (x) => !Number.isFinite(x) || Number.isInteger(x);
+    let fmt;
+    if (digits === undefined && whole(re) && whole(im)) {
+      fmt = (x) => number(x, { flags: '', width: null, precision: null, type: 'd' });
+    } else {
+      let n = digits;
+      if (n === undefined) {
+        const size = A.complex.abs(re, im);
+        const big = Number.isFinite(size) ? size : Math.max(0, ...[re, im].filter(Number.isFinite).map(Math.abs));
+        n = big ? Math.max(Math.floor(Math.log10(big)) + 5, 5) : 5;
+      }
+      fmt = (x) => number(x, { flags: '', width: null, precision: n, type: 'g' });
+    }
+    const part = (x) => (Number.isFinite(x) ? fmt(x) : Number.isNaN(x) ? 'NaN' : x > 0 ? 'Inf' : '-Inf');
+    const neg = im < 0 || Object.is(im, -0);
+    return `${part(re)}${neg ? '-' : '+'}${part(Math.abs(im))}i`;
+  };
+
   // MATLAB's format short, for one number.
   const short = (x) => {
     if (Number.isNaN(x)) return 'NaN';
@@ -330,5 +352,5 @@
     return grid(v.rows, v.cols, (i, j) => num(at(i, j)));
   };
 
-  A.text = { exact, round, fixed, expo, general, parseFormat, sprintf, num2str, number, short, source, complexText };
+  A.text = { exact, round, fixed, expo, general, parseFormat, sprintf, num2str, cnum2str, number, short, source, complexText };
 })(globalThis.Alisti = globalThis.Alisti || {});

@@ -1003,7 +1003,7 @@ en:
           - { name: "sqrt nthroot", text: "Square root and real n-th root. nthroot(-27, 3) is -3. Also hypot(x, y)" }
           - { name: "abs round", text: "Absolute value and rounding, half to even. round(x, 2) keeps 2 decimals. Also floor ceil" }
           - { name: "pi Inf NaN", text: "Constants. inf and nan work too. For e, type exp(1)" }
-          - { name: "1 + 2i", text: "Complex numbers. i and j are the imaginary unit, and sqrt(-1) is 0 + 1i. Also abs angle real imag conj, and z' is the conjugate transpose. eig, svd, roots, var and the other numerical functions take them too" }
+          - { name: "1 + 2i", text: "Complex numbers. i and j are the imaginary unit, and sqrt(-1) is 0 + 1i. Also abs angle real imag conj, and z' is the conjugate transpose. eig, svd, roots, ode45, linspace, num2str and most other functions take them too" }
           - { name: "clear a", text: "Deletes the variable a. clear alone deletes all of them" }
           - { name: "clc", text: "Clears the screen" }
           - { name: "help", text: "Shows this list" }
@@ -1121,7 +1121,8 @@ en:
           outputs_n: "{text} gives at most {count} values here."
           internal: "Something went wrong inside Alisti ({text}). Your variables are kept. Please report it on GitHub."
           nanlogic: "NaN is neither true nor false. Use isnan(x) to find it."
-          complex: "{text} does not take complex numbers yet. Use real(z), imag(z) or abs(z) first."
+          complex: "{text} needs real numbers here. Use real(z), imag(z) or abs(z) first."
+          complexplot: "{text}(x, y) needs real values. {text}(z) alone draws imag(z) against real(z)."
           realonly: "{text} takes real numbers only, as in MATLAB. Use real(z), imag(z) or abs(z) first."
           complexlogic: "A complex number is neither true nor false. Test real(z) or abs(z) instead."
           complexindex: "An index must be real. Use real(k) when its imaginary part is 0."
@@ -2174,7 +2175,7 @@ pt:
           - { name: "sqrt nthroot", text: "Raiz quadrada e raiz n-ésima real. nthroot(-27, 3) dá -3. Também hypot(x, y)" }
           - { name: "abs round", text: "Valor absoluto e arredondamento, metade para o par. round(x, 2) deixa 2 casas. Também floor ceil" }
           - { name: "pi Inf NaN", text: "Constantes. inf e nan também valem. Para o e, digite exp(1)" }
-          - { name: "1 + 2i", text: "Números complexos. i e j são a unidade imaginária, e sqrt(-1) dá 0 + 1i. Também abs angle real imag conj, e z' é a transposta conjugada. eig, svd, roots, var e as outras funções numéricas também aceitam complexos" }
+          - { name: "1 + 2i", text: "Números complexos. i e j são a unidade imaginária, e sqrt(-1) dá 0 + 1i. Também abs angle real imag conj, e z' é a transposta conjugada. eig, svd, roots, ode45, linspace, num2str e quase todas as outras funções também aceitam complexos" }
           - { name: "clear a", text: "Apaga a variável a. Só clear apaga todas" }
           - { name: "clc", text: "Limpa a tela" }
           - { name: "help", text: "Mostra esta lista" }
@@ -2292,7 +2293,8 @@ pt:
           outputs_n: "{text} dá no máximo {count} valores aqui."
           internal: "Algo deu errado dentro do Alisti ({text}). Suas variáveis foram mantidas. Por favor, avise no GitHub."
           nanlogic: "NaN não é verdadeiro nem falso. Use isnan(x) para achá-lo."
-          complex: "{text} ainda não recebe números complexos. Use real(z), imag(z) ou abs(z) antes."
+          complex: "{text} precisa de números reais aqui. Use real(z), imag(z) ou abs(z) antes."
+          complexplot: "{text}(x, y) precisa de valores reais. {text}(z) sozinho desenha imag(z) contra real(z)."
           realonly: "{text} só recebe números reais, como no MATLAB. Use real(z), imag(z) ou abs(z) antes."
           complexlogic: "Um número complexo não é verdadeiro nem falso. Teste real(z) ou abs(z)."
           complexindex: "Um índice precisa ser real. Use real(k) quando a parte imaginária for 0."

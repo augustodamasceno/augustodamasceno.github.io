@@ -28,7 +28,8 @@
  * NumPy's complex128 (complex.js). sqrt, log, log10 and log2 of a negative number, and a negative number to a power
  * that is not whole, give complex results, as MATLAB (NumPy's numpy.emath). A result whose imaginary parts are all 0
  * becomes real, as MATLAB; indexes, joins and shapes keep the value complex. < > <= >= compare the real parts, as
- * MATLAB; == and ~= compare both. Functions that do not take complex numbers yet give the error complex. */
+ * MATLAB; == and ~= compare both. A function that does not take a complex value there gives the error complex, or
+ * realonly where MATLAB takes real numbers only. */
 (function (A) {
   'use strict';
   const ARITH = { '+': 'add', '-': 'sub', '*': 'mul', '/': 'div', '^': 'pow', '.*': 'mul', './': 'div', '.^': 'pow' };
@@ -100,9 +101,10 @@
     'isreal', 'abs', 'sqrt', 'exp', 'log', 'log10', 'log2', 'sin', 'cos', 'tan', 'sinh', 'cosh', 'tanh', 'round',
     'floor', 'ceil', 'fft', 'ifft', 'asin', 'acos', 'atan', 'asinh', 'acosh', 'atanh', 'expm1', 'log1p', 'max', 'min',
     'sort', 'det', 'inv', 'median', 'var', 'std', 'find', 'any', 'all', 'trapz', 'hypot', 'polyval', 'polyfit',
-    'interp1', 'conv', 'filter', 'norm', 'eig', 'roots', 'svd']);
+    'interp1', 'conv', 'filter', 'norm', 'eig', 'roots', 'svd', 'linspace', 'ode45', 'num2str', 'string', 'sprintf',
+    'fprintf']);
   // Functions that take real numbers only, in MATLAB too.
-  const REAL_ONLY = new Set(['atan2', 'nthroot']);
+  const REAL_ONLY = new Set(['atan2', 'nthroot', 'fzero', 'complex']);
   // The math functions with a complex version, and those that MATLAB makes complex for a negative real value.
   const CFN = { sqrt: 'sqrt', exp: 'exp', log: 'log', log10: 'log10', log2: 'log2', sin: 'sin', cos: 'cos', tan: 'tan',
     sinh: 'sinh', cosh: 'cosh', tanh: 'tanh', asin: 'asin', acos: 'acos', atan: 'atan', asinh: 'asinh', acosh: 'acosh',
@@ -339,9 +341,13 @@
     const mm = M();
     const name = node.name;
     if (name === 'linspace') {
-      if (mm.isMat(args[0]) || mm.isMat(args[1])) throw fail('scalar', node, name);
+      // The ends can be complex, as MATLAB; the count cannot.
+      const one = (v) => !mm.isMat(v) || (mm.isComplex(v) && mm.numel(v) === 1);
+      if (!one(args[0]) || !one(args[1])) throw fail('scalar', node, name);
       const n = args.length > 2 ? args[2] : 100;
+      if (mm.isComplex(n)) throw fail('complex', node, name);
       if (mm.isMat(n) || !whole(n, 0, mm.MAX)) throw fail('count', node, name, mm.MAX);
+      if (mm.isComplex(args[0]) || mm.isComplex(args[1])) return mm.clinspace(args[0], args[1], n);
       return mm.linspace(args[0], args[1], n);
     }
     if (name === 'size') {
@@ -501,7 +507,8 @@
   const toStr = (v, node) => {
     const mm = M();
     if (mm.isStr(v)) return v;
-    if (mm.isComplex(v)) throw fail('complex', node, 'string');
+    // A complex number gives its num2str text, a+bi.
+    if (mm.isComplex(v) && mm.numel(v) === 1) return mm.str(A.text.cnum2str(v.data[0], v.imag[0]));
     // A logical array gives "true" and "false", as MATLAB.
     if (mm.isLogical(v)) return new mm.Str(v.rows, v.cols, Array.from(v.data, (x) => (x ? 'true' : 'false')));
     if (mm.isChar(v)) {
@@ -639,8 +646,16 @@
     };
     // A string format gives a string, as MATLAB.
     if (name === 'sprintf' || name === 'fprintf') return mm.isStr(a) ? mm.str(format(a, args.slice(1))) : row(format(a, args.slice(1)));
-    // num2str(x), num2str(x, n) with n digits, num2str(x, format).
+    // num2str(x), num2str(x, n) with n digits, num2str(x, format). A complex number gives a+bi; a format would need
+    // MATLAB's own rules for the two parts, so it is an error.
     if (mm.isChar(a)) return a;
+    if (mm.isComplex(a) && mm.numel(a) === 1) {
+      if (args.length === 1) return row(T.cnum2str(a.data[0], a.imag[0]));
+      const n = args[1];
+      if (mm.isChar(n) || mm.isStr(n)) throw fail('complex', node, name);
+      if (mm.isMat(n) || !whole(n, 1, 100)) throw fail('integer', node, name);
+      return row(T.cnum2str(a.data[0], a.imag[0], n));
+    }
     if (mm.isMat(a)) throw fail('scalar', node, name);
     if (args.length === 1) return row(T.num2str(a));
     const n = args[1];
@@ -796,11 +811,12 @@
     const N = A.numeric;
     const bad = (code, text = node.name, count = 0) => { throw fail(code, node, text, count); };
     const word = (v) => (mm.isStr(v) ? v.list[0] : mm.isChar(v) ? mm.string(v) : v);
-    const handle = (fn) => {
+    // fzero takes real values only, as MATLAB; ode45 takes complex ones too.
+    const handle = (fn, real = true) => {
       if (!mm.isFn(fn)) bad('fnarg');
       return (...vals) => {
         const out = callFn(fn, { name: node.name, pos: node.pos, args: vals.map((value) => ({ type: 'value', value, pos: node.pos })) }, ws, 1)[0];
-        if (mm.isComplex(out)) bad('complex');
+        if (real && mm.isComplex(out)) bad('realonly');
         return out;
       };
     };
@@ -822,7 +838,8 @@
       default:
         // [t, y] = ode45(f, tspan, y0). MATLAB gives a struct to one output; Alisti has no structs yet.
         if (n < 2) bad('ode45out');
-        return N.ode45(handle(a), b, c, bad);
+        if (mm.isComplex(b)) bad('complex');
+        return N.ode45(handle(a, false), b, c, bad);
     }
   };
 
@@ -1023,7 +1040,9 @@
   const vectorOf = (node, name, v) => {
     const mm = M();
     if (mm.isChar(v) || mm.isStr(v)) throw fail('text', node, name);
-    if (mm.isComplex(v)) throw fail('complex', node, name);
+    // plot(x, y) of complex values: MATLAB drops the imaginary parts with a warning. Alisti asks for real values,
+    // or plot(z) alone.
+    if (mm.isComplex(v)) throw fail(PLOTS.has(name) ? 'complexplot' : 'complex', node, name);
     if (!mm.isVector(v)) throw fail('plotvec', node, name);
     return mm.values(v).slice();
   };
