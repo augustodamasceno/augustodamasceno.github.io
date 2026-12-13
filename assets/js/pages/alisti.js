@@ -261,7 +261,8 @@
     return `M${f(x0)} ${f(base)}V${f(top + s * r)}Q${f(x0)} ${f(top)} ${f(x0 + r)} ${f(top)}H${f(x1 - r)}`
       + `Q${f(x1)} ${f(top)} ${f(x1)} ${f(top + s * r)}V${f(base)}Z`;
   };
-  // The extent of a series in x, with the room its bars take.
+  // The extent of a series in x, with the room its bars take. Bars of a group (bar of a matrix) share that room:
+  // bar k of n takes the k-th of n equal parts.
   const extent = (sr) => {
     if (sr.edges) return { x: [sr.edges[0], sr.edges[sr.edges.length - 1]] };
     if (sr.kind !== 'bar') return null;
@@ -269,6 +270,9 @@
     let gap = Infinity;
     for (let i = 1; i < xs.length; i++) gap = Math.min(gap, xs[i] - xs[i - 1]);
     sr.width = (Number.isFinite(gap) ? gap : 1) * 0.8;
+    const [k, n] = sr.group || [0, 1];
+    sr.from = -sr.width / 2 + (k * sr.width) / n;
+    sr.to = sr.from + sr.width / n;
     return { x: [xs[0] - sr.width / 2, xs[xs.length - 1] + sr.width / 2] };
   };
 
@@ -394,8 +398,8 @@
         // Bars with a 2 px gap between them.
         let d = '';
         for (let i = 0; i < x.length; i++) {
-          const x0 = sr.edges ? sr.edges[i] : x[i] - sr.width / 2;
-          const x1 = sr.edges ? sr.edges[i + 1] : x[i] + sr.width / 2;
+          const x0 = sr.edges ? sr.edges[i] : x[i] + sr.from;
+          const x1 = sr.edges ? sr.edges[i + 1] : x[i] + sr.to;
           if (!Number.isFinite(y[i]) || (a.logy && !(y[i] > 0))) continue;
           d += barPath(px(x0) + 1, px(x1) - 1, yBase, py(y[i]));
         }

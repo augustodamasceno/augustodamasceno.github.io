@@ -45,6 +45,7 @@ for (let n = 0; n < 400; n++) {
     record('cumsum', [kind, A, dim], enc(D.cumsum(a, dim)));
     record('cumprod', [kind, A, dim], enc(D.cumprod(a, dim)));
     record('sort', [kind, A, dim], D.sort(a, dim).map(enc));
+    record('sort_down', [kind, A, dim], D.sort(a, dim, true).map(enc));
     record('max', [kind, A, dim], D.max(a, dim).map(enc));
     record('min', [kind, A, dim], D.min(a, dim).map(enc));
     record('any', [kind, A, dim], enc(D.any(a, dim)));
@@ -79,9 +80,19 @@ for (const [i, [r, c, data]] of HAND.entries()) {
     }
     record('var', ['hand', A, 0, dim], enc(D.variance(a, 0, dim)));
     record('sort', ['hand', A, dim], D.sort(a, dim).map(enc));
+    record('sort_down', ['hand', A, dim], D.sort(a, dim, true).map(enc));
     record('max', ['hand', A, dim], D.max(a, dim).map(enc));
     record('min', ['hand', A, dim], D.min(a, dim).map(enc));
     record('diff', ['hand', A, 1, dim], enc(D.diff(a, 1, dim)));
+  }
+}
+// sort of string arrays: words from a few letters, so that many tie or start one another, and <missing>.
+{
+  const WORDS = ['', 'a', 'b', 'ab', 'abc', 'B', 'ba', 'aa', 'é', 'z', 'Z', '10', '9', ' a', 'a ', null];
+  for (let n = 0; n < 300; n++) {
+    const [rows, cols] = pick(SHAPES);
+    const v = new M.Str(rows, cols, Array.from({ length: rows * cols }, () => pick(WORDS)));
+    for (const dim of [1, 2]) for (const down of [false, true]) record('ssort', [enc(v), dim, down], D.ssort(v, dim, down).map(enc));
   }
 }
 // pairwise alone, for every length up to 600: the blocks of 8 and the halves past 128.

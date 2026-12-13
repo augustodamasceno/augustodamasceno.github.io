@@ -15,14 +15,16 @@ __license__ = "BSD-2-Clause"
 
 # Checks alisti/src/text.js, case by case, from text.json.
 #
-# The reference is printf.py: Python's % operator with MATLAB's rules on top, and num2str.m for a number.
+# The reference is printf.py: Python's % operator with MATLAB's rules on top, num2str.m and int2str.m for numbers and
+# matrices, and a regular expression with float() for str2double.
 
 import unittest
 
 import numpy as np
 
 from common import dec, load, report
-from printf import FormatError, Missing, StrNum, cnum2str, num2str, short, sprintf
+from printf import (FormatError, Missing, StrNum, cnum2str, num2str, num2str_format, num2str_rows, short, sprintf,
+                    str2double)
 
 CASES = load("text")
 
@@ -69,6 +71,30 @@ class Text(unittest.TestCase):
 
     def test_cnum2str(self):
         self.check("cnum2str", lambda a: cnum2str(float(a[0]), float(a[1]), a[2]))
+
+    def test_num2str_matrix(self):
+        def rows(a):
+            r, c, data, n = a
+            m = np.array([float(dec(x)) for x in data]).reshape(r, c)
+            return num2str_rows(m, n)
+        self.check("num2str_rows", rows)
+
+        def fmt(a):
+            r, c, data, f = a
+            return num2str_format(np.array([float(dec(x)) for x in data]).reshape(r, c), f)
+        self.check("num2str_format", fmt)
+
+    def test_str2double(self):
+        def same(js, want):
+            def one(j, w):
+                j, w = np.float64(dec(j)), np.float64(w)
+                return (np.isnan(j) and np.isnan(w)) or (j == w and np.signbit(j) == np.signbit(w))
+            return all(one(j, w) for j, w in zip(js, want))
+        rows = [c for c in CASES if c["fn"] == "str2double"]
+        self.assertTrue(rows)
+        bad = [f"str2double({c['in']!r}): js {c['out']!r}, python {str2double(c['in'])!r}" for c in rows
+               if not same(c["out"], str2double(c["in"]))]
+        report(self, "str2double", bad, len(rows))
 
     def test_format_short(self):
         self.check("short", short)

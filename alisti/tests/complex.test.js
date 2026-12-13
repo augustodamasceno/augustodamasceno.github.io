@@ -116,11 +116,12 @@ const TIES = [0, -0, 1, -1, 3, -3, 4, -4, 5, -5, 0.5, NaN];
 const tmat = (rows, cols) => Alisti.matrix.cplx(rows, cols, Float64Array.from({ length: rows * cols }, () => pick(TIES)),
   Float64Array.from({ length: rows * cols }, () => (random() < 0.3 ? 0 : pick(TIES))));
 for (const [rows, cols] of SHAPES.slice(0, 60)) {
-  for (const name of ['csort', 'cmax', 'cmin']) {
+  for (const name of ['csort', 'csort_down', 'cmax', 'cmin']) {
     for (const dim of [1, 2]) {
       const v = random() < 0.7 ? tmat(rows, cols) : cmat(rows, cols);
       if (!Alisti.matrix.isComplex(v)) continue;
-      record('order', [name, enc(v), dim], D[name](v, dim).map(enc));
+      const out = name === 'csort_down' ? D.csort(v, dim, true) : D[name](v, dim);
+      record('order', [name, enc(v), dim], out.map(enc));
     }
   }
 }

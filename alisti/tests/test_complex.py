@@ -85,8 +85,8 @@ class Complex(unittest.TestCase):
         report(self, "data", bad, len(rows))
 
     def test_order(self):
-        """sort, max and min of complex matrices, against oracle.py's reference: numpy.lexsort on numpy.isnan,
-        numpy.abs and numpy.angle. Both outputs, bit for bit."""
+        """sort, sort(..., 'descend'), max and min of complex matrices, against oracle.py's reference: numpy.lexsort
+        on numpy.isnan, numpy.abs and numpy.angle. Both outputs, bit for bit."""
         import oracle
         rows = [c for c in CASES if c["fn"] == "order"]
         bad = []
@@ -94,7 +94,8 @@ class Complex(unittest.TestCase):
             name, v, dim = c["in"]
             x = value(v).astype(np.complex128)
             with np.errstate(all="ignore"):
-                want = oracle._csort(x, dim - 1) if name == "csort" else oracle._cextreme(x, dim - 1, 1 if name == "cmax" else -1)
+                want = (oracle._csort(x, dim - 1, name == "csort_down") if name.startswith("csort")
+                        else oracle._cextreme(x, dim - 1, 1 if name == "cmax" else -1))
             got = [oracle.tidy(value(o)) for o in c["out"]]
             if any(vulps(g, w) for g, w in zip(got, want)):
                 bad.append(f"{name}({v['rows']}x{v['cols']}, {dim}): Alisti {c['out']}, reference {want!r}")

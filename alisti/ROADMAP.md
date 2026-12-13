@@ -36,7 +36,7 @@ plot titles and legends. Code blocks come before loops.
 - `format short` and `format long`. The default stays the exact shortest text.
 - Memory keeps text as NumPy does: 4 bytes a letter (`<U1`), and `<Uk` for a string array.
 - Tests: the `text` battery against Python's `%` operator (`printf.py`). Engine and workspace batteries cover text.
-- Not yet: `double("12")`, `num2str` and `string` of a matrix, `sort` of strings.
+- `double("12")`, `num2str` and `string` of a matrix and `sort` of strings came later, in Phase 12.
 
 ## Phase 4: full plots (done)
 
@@ -50,7 +50,7 @@ plot titles and legends. Code blocks come before loops.
 - Tests: `histogram` is checked against `numpy.histogram`, bit for bit, edges and counts. Log axes must put their
   ticks at powers of ten that cover the data. Line styles are checked against a second parser in `test_figure.py`.
   The engine battery covers every figure statement and its errors.
-- Not yet: `plot` of a matrix (one line per column), `bar` of a matrix, `text`, `colorbar`, 3-D plots.
+- `plot` and `bar` of a matrix came in Phase 12. Not yet: `text`, `colorbar`, 3-D plots.
 
 ## Phase 5: logic and control flow (done)
 
@@ -121,6 +121,16 @@ steps in Python, and against the exact answer with a tolerance.
 - `ode45` with a complex `y0` or a complex `f`, as MATLAB.
 - `fzero` and `complex(a, b)` take real numbers only, as MATLAB. `plot(x, y)` with a complex value has its own
   message, which points to `plot(z)`. The other errors no longer say "yet".
+
+## Phase 12: matrices in text, sort and plots (done)
+
+- `num2str(A)`, `num2str(A, n)` and `num2str(A, format)` of a matrix give a char matrix, as MATLAB's `num2str.m` and
+  `int2str.m`. `string(A)` gives a string for each value.
+- `str2double`, and `double` of a string array, read the number a text holds.
+- `sort(x, 'descend')` and `sort(A, dim, 'descend')`, for numbers, complex values, text and strings. `sort` of a
+  string array.
+- `plot(Y)` and `plot(x, Y)` draw a line for each column of a matrix. `bar(Y)` draws a group of bars for each row.
+- `num2str` of one number uses at most 16 digits, as `num2str.m`.
 
 Not planned: LAPACK's order of eigenvalues. It comes from its multishift QR with aggressive early deflation, whose
 steps depend on block sizes set for each machine, so Alisti keeps its own order (decision 22).
@@ -195,6 +205,15 @@ steps depend on block sizes set for each machine, so Alisti keeps its own order 
     `sprintf` and `fprintf` print the real part of a complex value, as MATLAB's documentation says.
 29. `ode45` carries the real and imaginary parts of `y` apart and measures the error with NumPy's `abs` of each
     pair, as MATLAB's `abs`. A real problem gives the same bits as before.
+30. `num2str` of a matrix lays out its text as MATLAB's `num2str` and `int2str`. The two matrix examples of MATLAB's
+    documentation come out the same, space for space. The rule for values that are not whole is not checked against
+    a recent MATLAB. Its count of digits,
+    `floor(log10(x))`, is exact here, where MATLAB takes `log10` in doubles: they differ only for numbers a hair below
+    a power of ten.
+31. `str2double` reads a number with a grammar written from MATLAB's documentation, checked against Python's
+    `float()` on the same text. `str2double` of a number is an error (MATLAB gives NaN).
+32. `sort(..., 'descend')` keeps equal values in their order and puts NaN and `<missing>` first, as MATLAB. Strings
+    go by their UTF-16 codes, as MATLAB's char codes.
 
 A later option for decision 1 is a correctly rounded dot product (Dot2, with an exact fallback when the result is
 too close to a rounding boundary). Then every value of `A * B` would be the exact value rounded once.

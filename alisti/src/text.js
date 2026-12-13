@@ -6,7 +6,8 @@
 
   SPDX-License-Identifier: BSD-2-Clause
 */
-/* Numbers as text: sprintf with MATLAB's rules and num2str. Needs matrix.js and complex.js.
+/* Numbers as text: sprintf with MATLAB's rules, num2str of a number or a matrix, and text as numbers (str2double).
+ * Needs matrix.js and complex.js.
  * Tests: alisti/tests/text.test.js and test_text.py.
  *
  * %d %i %u %f %e %E %g %G %x %X %o %c %s write each value as Python's % operator does, which follows C's printf:
@@ -265,18 +266,22 @@
   };
   const precisionCut = (s, p) => (p.type === 's' && p.precision !== null ? s.slice(0, p.precision) : s);
 
+  // floor(log10(x)) of a finite x > 0, counted exactly from its decimal digits.
+  const tens = (x) => exact(x).point - 1;
+  // num2str's significant digits for a value of size big, as MATLAB's num2str.m: floor(log10(big)) + 5, from 5 to 16.
+  const digitsFor = (big) => Math.min(Math.max(tens(big) + 5, 5), 16);
+
   // num2str(x) for a number, as MATLAB's num2str.m: a whole number as %d; any other with %.{n}g, where n is
-  // floor(log10(|x|)) + 5, at least 5. Inf, -Inf and NaN as such.
+  // digitsFor(|x|). Inf, -Inf and NaN as such.
   const num2str = (x) => {
     if (!Number.isFinite(x)) return Number.isNaN(x) ? 'NaN' : x > 0 ? 'Inf' : '-Inf';
     if (Number.isInteger(x)) return number(x, { flags: '', width: null, precision: null, type: 'd' });
-    const n = Math.max(Math.floor(Math.log10(Math.abs(x))) + 5, 5);
-    return number(x, { flags: '', width: null, precision: n, type: 'g' });
+    return number(x, { flags: '', width: null, precision: digitsFor(Math.abs(x)), type: 'g' });
   };
 
   // num2str of a complex number, a+bi or a-bi. Whole parts as %d; else each part with %.{n}g, where n is
-  // floor(log10(|z|)) + 5, at least 5, from NumPy's abs of z (the largest finite part when |z| is Inf), or the n
-  // given. Inf and NaN as words. The sign of the imaginary part goes between, -0 as minus.
+  // digitsFor(|z|), from NumPy's abs of z (the largest finite part when |z| is Inf), or the n given. Inf and NaN as
+  // words. The sign of the imaginary part goes between, -0 as minus.
   const cnum2str = (re, im, digits) => {
     const whole = (x) => !Number.isFinite(x) || Number.isInteger(x);
     let fmt;
@@ -287,13 +292,104 @@
       if (n === undefined) {
         const size = A.complex.abs(re, im);
         const big = Number.isFinite(size) ? size : Math.max(0, ...[re, im].filter(Number.isFinite).map(Math.abs));
-        n = big ? Math.max(Math.floor(Math.log10(big)) + 5, 5) : 5;
+        n = big ? digitsFor(big) : 5;
       }
       fmt = (x) => number(x, { flags: '', width: null, precision: n, type: 'g' });
     }
     const part = (x) => (Number.isFinite(x) ? fmt(x) : Number.isNaN(x) ? 'NaN' : x > 0 ? 'Inf' : '-Inf');
     const neg = im < 0 || Object.is(im, -0);
     return `${part(re)}${neg ? '-' : '+'}${part(Math.abs(im))}i`;
+  };
+
+  // MATLAB's strtrim of a char matrix: rows of one length lose the columns of white space (and NUL) at the start and
+  // at the end that every row shares.
+  const WHITE = /[ \t\n\v\f\r\0]/;
+  const strtrim = (rows) => {
+    if (!rows.length) return rows;
+    const len = rows[0].length;
+    const blank = (k) => rows.every((r) => WHITE.test(r[k]));
+    let a = 0;
+    let b = len;
+    while (a < b && blank(a)) a++;
+    while (b > a && blank(b - 1)) b--;
+    return rows.map((r) => r.slice(a, b));
+  };
+  // Rows padded with spaces to the longest, as MATLAB's strvcat; empty rows go, as strvcat drops them.
+  const strvcat = (rows) => {
+    const kept = rows.filter((r) => r.length);
+    const len = kept.reduce((most, r) => Math.max(most, r.length), 0);
+    return kept.map((r) => r.padEnd(len, ' '));
+  };
+
+  // num2str of a real matrix: its rows as text of one length, as MATLAB's num2str.m and int2str.m. rows × cols values,
+  // at(i, j) the value in row i, column j; digits is n of num2str(A, n), or undefined.
+  // - Whole values (Inf and NaN count as whole) and no n: int2str. Each value '%{w}.0f', where w is
+  //   floor(log10(m)) + 3 and m the largest |x|, with 314 for Inf and NaN (w is 3 when m is 0). -0 is written 0.
+  // - Else each value '%{d+7}.{d}g', where d is n, or digitsFor(m) with m the largest |x| leaving NaN out (16 when m
+  //   is Inf). In a row with a negative value, a minus right after a letter that is not white space, E or e gets a
+  //   column of spaces before it, in every row, so it does not touch the value before.
+  // Then the rows lose the blank columns they share at each end (strtrim).
+  const num2strRows = (rows, cols, at, digits) => {
+    const all = [];
+    for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) all.push(at(i, j));
+    const whole = (x) => !Number.isFinite(x) || Number.isInteger(x);
+    let lines;
+    if (digits === undefined && all.every(whole)) {
+      const m = Math.max(0, ...all.map((x) => (Number.isFinite(x) ? Math.abs(x) : 314)));
+      const width = m === 0 ? 3 : tens(m) + 3;
+      const spec = { flags: '', width, precision: 0, type: 'f' };
+      lines = Array.from({ length: rows }, (_, i) => Array.from({ length: cols }, (_, j) => number(0 + at(i, j), spec)).join(''));
+    } else {
+      let d = digits;
+      if (d === undefined) {
+        const m = Math.max(0, ...all.filter((x) => !Number.isNaN(x)).map(Math.abs));
+        d = m === Infinity ? 16 : m === 0 ? 1 : digitsFor(m);
+      }
+      const spec = { flags: '', width: d + 7, precision: d, type: 'g' };
+      lines = Array.from({ length: rows }, (_, i) => Array.from({ length: cols }, (_, j) => number(at(i, j), spec)).join(''));
+      const pads = new Set();
+      for (let i = 0; i < rows; i++) {
+        const row = Array.from({ length: cols }, (_, j) => at(i, j)).filter((x) => !Number.isNaN(x));
+        if (cols < 2 || !(row.length && Math.min(...row) < 0)) continue;
+        const s = lines[i];
+        for (let k = 1; k < s.length; k++) {
+          if (s[k] === '-' && !/[\sEe]/.test(s[k - 1])) {
+            pads.add(k);
+            k++;
+          }
+        }
+      }
+      lines = strvcat(lines);
+      for (const k of [...pads].sort((p, q) => q - p)) lines = lines.map((r) => `${r.slice(0, k)} ${r.slice(k)}`);
+    }
+    return strtrim(strvcat(lines));
+  };
+  // num2str(A, format) of a matrix: each row written by write (sprintf with the format), then strvcat and strtrim.
+  const num2strFormat = (rows, cols, at, write) => strtrim(strvcat(Array.from({ length: rows },
+    (_, i) => write(Array.from({ length: cols }, (_, j) => at(i, j))))));
+
+  // The number a text holds, as MATLAB's str2double: [re, im], or [NaN, 0] when the text is not one number. White
+  // space around it is left out. A number is digits with a point, an exponent after e, E, d or D, and commas between
+  // the digits before the point, which are left out; or Inf or NaN in any case. A sign may lead. The imaginary part
+  // ends with i or j, and its number may be left out (i is 1i): 2i, -i, 1 - 2.5j. The value of the digits is the
+  // nearest double, as JavaScript's Number reads them.
+  const NUM = '(?:(\\d[\\d,]*(?:\\.\\d*)?|\\.\\d+)(?:[eEdD]([+-]?\\d+))?|(inf|nan))';
+  const PARSE = new RegExp(`^([+-]?)(?:${NUM}(?:[ \\t\\n\\v\\f\\r]*([+-])[ \\t\\n\\v\\f\\r]*${NUM}?([ij]))?|${NUM}?([ij]))$`, 'i');
+  const str2double = (text) => {
+    const m = PARSE.exec(text.replace(/^[ \t\n\v\f\r]+|[ \t\n\v\f\r]+$/g, ''));
+    if (!m) return [NaN, 0];
+    const value = (mant, exp, word) => {
+      if (word !== undefined) return word.toLowerCase() === 'inf' ? Infinity : NaN;
+      if (mant === undefined) return 1;
+      return Number(`${mant.replace(/,/g, '')}e${exp === undefined ? '0' : exp}`);
+    };
+    const sign = (s, x) => (s === '-' ? -x : x);
+    // m: 1 sign; 2-4 the first number; 5 the sign of the imaginary part; 6-8 its number; 9 i or j;
+    // 10-12 a lone imaginary number; 13 its i or j.
+    if (m[13] !== undefined) return [0, sign(m[1], value(m[10], m[11], m[12]))];
+    const re = sign(m[1], value(m[2], m[3], m[4]));
+    if (m[5] === undefined) return [re, 0];
+    return [re, sign(m[5], value(m[6], m[7], m[8]))];
   };
 
   // MATLAB's format short, for one number.
@@ -352,5 +448,8 @@
     return grid(v.rows, v.cols, (i, j) => num(at(i, j)));
   };
 
-  A.text = { exact, round, fixed, expo, general, parseFormat, sprintf, num2str, cnum2str, number, short, source, complexText };
+  A.text = {
+    exact, round, fixed, expo, general, parseFormat, sprintf, num2str, cnum2str, num2strRows, num2strFormat, str2double,
+    number, short, source, complexText,
+  };
 })(globalThis.Alisti = globalThis.Alisti || {});

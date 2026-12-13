@@ -85,7 +85,7 @@ const encodeStatement = (text, r) => {
   else if (r.print !== undefined) out = { print: r.print };
   else if (r.outputs) out = { outputs: r.outputs.map((o) => [o.name, enc(o.value)]) };
   else if (r.draw) {
-    const series = r.draw.series.map((s) => ({ x: enc(s.x), y: enc(s.y), spec: s.spec, ...(s.edges ? { edges: enc(s.edges) } : {}) }));
+    const series = r.draw.series.map((s) => ({ x: enc(s.x), y: enc(s.y), spec: s.spec, ...(s.edges ? { edges: enc(s.edges) } : {}), ...(s.group ? { group: s.group } : {}) }));
     out = { draw: { kind: r.draw.kind, series } };
   } else if (r.figure) out = { figure: r.figure };
   else out = r.name === 'ans' && !/^\s*ans\s*(\([^=]*\))?\s*=(?!=)/.test(text) ? enc(r.value) : { set: r.name, value: enc(r.value) };

@@ -36,7 +36,7 @@ from common import load, report, tidy, value
 
 CASES = load("data")
 INPUTS = {c["in"][0]: c["out"] for c in CASES if c["fn"] == "input"}
-MULTI = {"sort", "max", "min", "find", "find_n", "fmax"}  # cases whose output is a list of values
+MULTI = {"sort", "sort_down", "max", "min", "find", "find_n", "fmax"}  # cases whose output is a list of values
 
 
 def rows(fn):
@@ -168,6 +168,41 @@ class Data(unittest.TestCase):
             a, axis = matrix(c["in"][1]), c["in"][2] - 1
             return [tidy(np.sort(a, axis=axis, kind="stable")), tidy(np.argsort(a, axis=axis, kind="stable") + 1.0)]
         self.check("sort", ref)
+
+    def test_sort_down(self):
+        """sort(A, dim, 'descend'): numpy.lexsort on (place, -x, not NaN), so NaN comes first, then the largest, and
+        equal values keep their order, as MATLAB."""
+        def ref(c):
+            a, axis = matrix(c["in"][1]), c["in"][2] - 1
+            m = a if axis == 1 else a.T
+            order = np.array([np.lexsort((np.arange(m.shape[1]), -np.where(np.isnan(r), 0.0, r), ~np.isnan(r)))
+                              for r in m], dtype=np.int64).reshape(m.shape)
+            b, i = np.take_along_axis(m, order, axis=1), order + 1.0
+            return [tidy(b if axis == 1 else b.T), tidy(i if axis == 1 else i.T)]
+        self.check("sort_down", ref)
+
+    def test_string_sort(self):
+        """sort of string arrays: Python's order of str, stable, <missing> last going up and first going down."""
+        cases, bad = rows("ssort"), []
+        self.assertTrue(cases)
+        for c in cases:
+            v, dim, down = value(c["in"][0]), c["in"][1], c["in"][2]
+            m = v if dim == 2 else v.T
+            out, idx = np.empty(m.shape, dtype=object), np.zeros(m.shape)
+            for l, lane in enumerate(m):
+                present = sorted((k for k in range(len(lane)) if lane[k] is not None), key=lambda k: lane[k],
+                                 reverse=down)
+                # sorted(reverse=True) keeps equal items in their order, as MATLAB does.
+                missing = [k for k in range(len(lane)) if lane[k] is None]
+                order = missing + present if down else present + missing
+                out[l] = [lane[k] for k in order]
+                idx[l] = np.array(order) + 1.0
+            want_s, want_i = (out, idx) if dim == 2 else (out.T, idx.T)
+            got_s, got_i = value(c["out"][0]), value(c["out"][1])
+            if got_s.shape != want_s.shape or list(got_s.reshape(-1)) != list(want_s.reshape(-1)) \
+                    or not np.array_equal(np.asarray(got_i, dtype=float).reshape(want_i.shape), want_i):
+                bad.append(f"ssort({c['in']}): js {c['out']}, python {want_s.tolist()} {want_i.tolist()}")
+        report(self, "ssort", bad, len(cases))
 
     def test_max_min(self):
         for fn, nanf in (("max", np.nanmax), ("min", np.nanmin)):

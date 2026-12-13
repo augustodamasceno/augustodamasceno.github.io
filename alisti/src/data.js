@@ -6,7 +6,8 @@
 
   SPDX-License-Identifier: BSD-2-Clause
 */
-/* Data analysis on matrices: sums, statistics, max and min, sort, find, any, all, diff and trapz. Needs matrix.js.
+/* Data analysis on matrices: sums, statistics, max and min, sort (of strings too), find, any, all, diff and trapz.
+ * Needs matrix.js.
  * Tests: alisti/tests/data.test.js and test_data.py.
  *
  * Each function works along one dimension, as in MATLAB: dim 1 goes down each column, dim 2 along each row. The
@@ -132,24 +133,43 @@
   const std = (v, w, dim) => M().map1(Math.sqrt, variance(v, w, dim));
 
   // A lane in order: NaN last, and equal values (0 and -0 too) in the order they came, as
-  // numpy.sort(kind='stable') and MATLAB's sort. Returns the places in the lane, from 0.
-  const order = (d, len, at, l) => {
+  // numpy.sort(kind='stable') and MATLAB's sort. With down, from the largest: NaN first, equal values still in the
+  // order they came, as MATLAB's sort(A, 'descend'). Returns the places in the lane, from 0.
+  const order = (d, len, at, l, down = false) => {
     const idx = Array.from({ length: len }, (_, k) => k);
+    const way = down ? -1 : 1;
     return idx.sort((i, j) => {
       const x = d[at(l, i)];
       const y = d[at(l, j)];
       const nx = Number.isNaN(x);
       const ny = Number.isNaN(y);
-      if (nx || ny) return nx - ny;
-      return x < y ? -1 : x > y ? 1 : 0;
+      if (nx || ny) return way * (nx - ny);
+      return way * (x < y ? -1 : x > y ? 1 : 0);
     });
   };
-  // [B, I] = sort(A, dim): B in order, I the places they came from, from 1.
-  const sort = (v, dim) => {
+  // [B, I] = sort(A, dim), or sort(A, dim, 'descend') with down: B in order, I the places they came from, from 1.
+  const sort = (v, dim, down = false) => {
     const d = M().values(v);
     const { len, at, count } = lanes(v, dim);
-    const orders = Array.from({ length: count }, (_, l) => order(d, len, at, l));
+    const orders = Array.from({ length: count }, (_, l) => order(d, len, at, l, down));
     return [build(v, dim, len, (l, k) => d[at(l, orders[l][k])]), build(v, dim, len, (l, k) => orders[l][k] + 1)];
+  };
+  // [B, I] = sort(S, dim) of a string array, by the UTF-16 codes of each string, as MATLAB (a string that starts
+  // another comes first). <missing> goes last, or first with down, as MATLAB's MissingPlacement 'auto'. Equal strings
+  // keep their order.
+  const ssort = (v, dim, down = false) => {
+    const mm = M();
+    const { len, at, count } = lanes(v, dim);
+    const way = down ? -1 : 1;
+    const cmp = (x, y) => {
+      if (x === null || y === null) return way * ((x === null) - (y === null));
+      return way * (x < y ? -1 : x > y ? 1 : 0);
+    };
+    const orders = Array.from({ length: count }, (_, l) => Array.from({ length: len }, (_, k) => k)
+      .sort((i, j) => cmp(v.list[at(l, i)], v.list[at(l, j)])));
+    const list = new Array(v.list.length);
+    for (let l = 0; l < count; l++) for (let k = 0; k < len; k++) list[at(l, k)] = v.list[at(l, orders[l][k])];
+    return [new mm.Str(v.rows, v.cols, list), build(new mm.Mat(v.rows, v.cols), dim, len, (l, k) => orders[l][k] + 1)];
   };
 
   // median(A, dim), as numpy.median (numpy/lib/_function_base_impl.py, _median): the mean of the middle value of
@@ -442,12 +462,14 @@
     };
     return { re, im, bad, cmp };
   };
-  // [B, I] = sort(Z, dim) of a complex Z: a stable sort in that order.
-  const csort = (v, dim) => {
+  // [B, I] = sort(Z, dim) of a complex Z: a stable sort in that order. With down, the order turned around: NaN
+  // first, then from the largest; equal values keep their order.
+  const csort = (v, dim, down = false) => {
     const { re, im, cmp } = ckeys(v);
     const { len, at, count } = lanes(v, dim);
+    const way = down ? -1 : 1;
     const orders = Array.from({ length: count }, (_, l) => Array.from({ length: len }, (_, k) => k)
-      .sort((i, j) => cmp(at(l, i), at(l, j))));
+      .sort((i, j) => way * cmp(at(l, i), at(l, j))));
     return [cbuild(v, dim, len, (l, k) => [re[at(l, orders[l][k])], im[at(l, orders[l][k])]]),
       build(v, dim, len, (l, k) => orders[l][k] + 1)];
   };
@@ -578,7 +600,7 @@
   };
 
   A.data = {
-    firstDim, pairwise, sums, sum, prod, mean, variance, std, median, sort, cumsum, cumprod, fmax, fmin, max, min, any,
+    firstDim, pairwise, sums, sum, prod, mean, variance, std, median, sort, ssort, cumsum, cumprod, fmax, fmin, max, min, any,
     all, diff, trapz, find, cpairwise, complexOf, csort, cmax: cextreme(1), cmin: cextreme(-1), cfmax: cpick(1),
     cfmin: cpick(-1), cvariance, cmedian, nonzero, cfind, ctrapz,
   };

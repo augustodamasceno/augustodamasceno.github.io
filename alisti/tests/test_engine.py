@@ -84,6 +84,8 @@ def check(text, js, want, node):
         for g, w in zip(got["series"], x["series"]):
             if g["spec"] != w["spec"] or vulps(value(g["x"]), w["x"]) or vulps(value(g["y"]), w["y"]) > limit:
                 return f"js {js!r}, numpy {x!r}"
+            if g.get("group") != w.get("group"):
+                return f"js {js!r}, numpy {x!r}"
             if ("edges" in g) != ("edges" in w) or ("edges" in w and vulps(value(g["edges"]), w["edges"])):
                 return f"js {js!r}, numpy {x!r}"
         return None

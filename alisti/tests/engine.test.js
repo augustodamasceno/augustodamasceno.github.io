@@ -22,7 +22,7 @@ const encode = (text, r) => {
   else if (r.print !== undefined) out = { print: r.print };
   else if (r.outputs) out = { outputs: r.outputs.map((o) => [o.name, enc(o.value)]) };
   else if (r.draw) {
-    const series = r.draw.series.map((s) => ({ x: enc(s.x), y: enc(s.y), spec: s.spec, ...(s.edges ? { edges: enc(s.edges) } : {}) }));
+    const series = r.draw.series.map((s) => ({ x: enc(s.x), y: enc(s.y), spec: s.spec, ...(s.edges ? { edges: enc(s.edges) } : {}), ...(s.group ? { group: s.group } : {}) }));
     out = { draw: { kind: r.draw.kind, series } };
   } else if (r.figure) out = { figure: r.figure };
   else out = r.name === 'ans' && !/^\s*ans\s*(\([^=]*\))?\s*=(?!=)/.test(text) ? enc(r.value) : { set: r.name, value: enc(r.value) };
@@ -365,6 +365,32 @@ const HAND = [
   ["sprintf('%d', 2.5i)", 0], ["fprintf('%g\\n', [1 2i])", 0], ["sprintf(1i)", 0], ['complex(1i, 2)', 0], ['complex(1, 2i)', 0],
   ['complex(1i)', 0], ['fzero(@(x) x - 1i, 1)', 0], ['fzero(@(x) x, 1i)', 0], ['plot([1 2], [1i 2])', 0], ['semilogy([1i 2], [1 2])', 0],
   ['loglog(1i)', 0], ['scatter([1 2], [1i 2])', 0], ['bar([1i 2])', 0], ['histogram([1i 2])', 0], ['zeros(1i)', 0], ['1i:3', 0],
+  // Phase 12: num2str and string of a matrix, double of strings and str2double, sort with 'descend' and of strings,
+  // plot and bar of a matrix.
+  ['num2str([1 2 3])', 0], ['num2str([5 10 20; 100 200 400])', 0], ['num2str([pi exp(1)])', 0], ['num2str([-1 2; 3 -4])', 0],
+  ['num2str([1.5 -2.25; NaN Inf])', 0], ['num2str([1 NaN -Inf])', 0], ['num2str([0 0])', 0], ['num2str([-0 1])', 0],
+  ['num2str([0.538 -2.26; 1.83 0.862], 3)', 0], ['num2str([1 2], 3)', 0], ["num2str([1 2; 3 4], '%d')", 0], ["num2str([1 2; 3 4], '%d ')", 0],
+  ["num2str([1.5 2], '%6.2f')", 0], ["num2str([1 2], ' ')", 0], ['num2str([])', 0], ['num2str(zeros(0, 3))', 0], ['num2str([1i 2])', 0],
+  ['num2str([1 2], 0)', 0], ['num2str([1 2], [1 2])', 0], ['num2str([-1.2345e-100 -1.5e-100; 1 2])', 0], ['num2str([1e15+0.5 1])', 0],
+  ['num2str(1234567890123.4567)', 0], ['num2str([1; 22; 333])', 0], ["num2str([65 66], '%c')", 0], ['num2str(true(2))', 0],
+  ['string([1 2.5 NaN])', 0], ['string([1 2; 3 4])', 0], ['string([1i 2; 3 -4i])', 0], ['string(zeros(0, 2))', 0], ['["a" [1 2]]', 0],
+  ['"x" + [1 2]', 0], ['string([true false])', 0],
+  ['double("12")', 0], ['double(["1.5" "abc"; "-Inf" "2i"])', 0], ['double(string(NaN))', 0], ['double("")', 0], ["double('12')", 0],
+  ["str2double('3.25')", 0], ["str2double('1,200')", 0], ["str2double('2 - 3i')", 0], ["str2double('ten')", 0], ["str2double('')", 0],
+  ['str2double("7")', 0], ['str2double(["1" "x"])', 0], ['str2double(5)', 0], ["str2double(['1'; '2'])", 0], ["str2double('1e400')", 0],
+  ["str2double('-0')", 0], ["str2double(' .5 ')", 0], ['str2double()', 0], ["str2double('1', '2')", 0], ["str2double('1+0i')", 0],
+  ["sort([3 1 2], 'descend')", 0], ["sort([3 1 2], 'ascend')", 0], ["sort([3 1; 2 4], 2, 'descend')", 0], ["sort([2 NaN 1 NaN], 'descend')", 0],
+  ["[y, i] = sort([1 3 3 2], 'descend')", 0], ["sort([3 1 2], 'down')", 0], ["sort([3 1 2], 'descend', 2)", 0], ['sort([3 1 2], "descend")', 0],
+  ["sort([1i -2 3], 'descend')", 0], ["sort('hello', 'descend')", 0], ["sort([0 -0 0], 'descend')", 0], ["[y, i] = sort([-0 0], 'descend')", 0],
+  ['sort(["pear" "apple" "fig"])', 0], ['sort(["b" "a"; "a" "c"], 2, "descend")', 0], ['[s, i] = sort(["b" "a" "b" "A"])', 0],
+  ['sort(["ab" "a" "" "abc"])', 0], ['sort(["x" string(NaN) "a"])', 0], ['sort(["x" string(NaN) "a"], "descend")', 0],
+  ['sort(["c"; "a"; "b"])', 0], ['sort(["c" "a"], 1)', 0], ['sort([3 1], 3)', 0], ["sort([3 1], [], 'descend')", 0], ['sort([3 1], 1i)', 0],
+  ['plot([1 2; 3 4])', 0], ['plot(1:3, [1 2; 3 4; 5 6])', 0], ['plot(1:2, [1 2 3; 4 5 6])', 0], ['plot([1 2; 3 4], [5 6; 7 8])', 0],
+  ['plot([1 2; 3 4], 1:2)', 0], ['plot(1:3, [1 2; 3 4])', 0], ['plot([1 2; 3 4], [1 2 3; 4 5 6])', 0], ['plot(ones(2, 4))', 0],
+  ["plot(1:2, [1 2; 3 4], '--o')", 0], ['plot(1:2, [1 2; 3 4], 1:2, [5 6])', 0], ['plot([1 1i; 2 2i])', 0], ['plot(zeros(0, 3))', 0],
+  ['plot(1:2, ones(2), 1:2, ones(2))', 0], ['semilogy([1 2; 3 4])', 0], ['loglog(1:2, [1 2; 3 4])', 0], ['plot([1 2; 3 4], [1 2; 3 4i])', 0],
+  ['bar([3 5; 2 4; 6 1])', 0], ['bar([2020 2021 2022], [3 5; 2 4; 6 1])', 0], ['bar([1 2], [3 5; 2 4; 6 1])', 0], ['bar(ones(2, 4))', 0],
+  ['bar([2 1], [3 5; 2 4])', 0], ['bar([1 2; 3 4i])', 0], ['bar(zeros(0, 2))', 0], ["bar(['ab'; 'cd'])", 0], ['bar(ones(3, 3))', 0],
 ];
 for (const [text, ans] of HAND) record('evaluate', [text, ans === null ? null : enc(ans)], value(text, ans));
 

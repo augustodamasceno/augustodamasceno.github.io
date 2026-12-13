@@ -92,3 +92,55 @@ for (const [fmt, args] of [['%s|', [S('ab', '', 'c')]], ['%5s|', [S('')]], ['%-4
   ['%.1s|', [S('abc', 'de')]], ['%x', [S('')]]]) {
   record('sprintf_str', [fmt, args.map((a) => (a instanceof M.Str ? { rows: a.rows, cols: a.cols, strings: a.list } : arg(a)))], strCase(fmt, args));
 }
+
+// num2str of a matrix: rows of one length, as MATLAB's num2str.m and int2str.m. Whole matrices (with Inf and NaN),
+// others with digits from the largest value, or n digits; negative values, and widths that make a minus touch the
+// value before it.
+{
+  const PARTS = [...VALUES.slice(0, 60), 0, -0, 1, -1, 7, -12, 400, NaN, Infinity, -Infinity, 0.5, -2.26, Math.PI,
+    -1.2345e-100, 1e-100, 123.456, 1e15 + 0.5, 1234567890123.4567, -999.5, 1e300, 2 ** 53];
+  const WHOLE = [0, -0, 1, -1, 5, 10, 20, 100, -200, 400, 99, 1000, -1e15, 2 ** 53, 1e20, NaN, Infinity, -Infinity];
+  for (let k = 0; k < 400; k++) {
+    const rows = int(1, 4);
+    const cols = int(1, 5);
+    const from = k % 3 === 0 ? WHOLE : PARTS;
+    const data = Array.from({ length: rows * cols }, () => pick(from));
+    const n = k % 4 === 1 ? int(1, 18) : undefined;
+    record('num2str_rows', [rows, cols, data.map(enc), n === undefined ? null : n],
+      T.num2strRows(rows, cols, (i, j) => data[i * cols + j], n));
+  }
+  // The examples of MATLAB's documentation.
+  const doc = [[2, 3, [5, 10, 20, 100, 200, 400], undefined], [2, 2, [0.538, -2.26, 1.83, 0.862], 3]];
+  for (const [rows, cols, data, n] of doc) {
+    record('num2str_rows', [rows, cols, data.map(enc), n === undefined ? null : n],
+      T.num2strRows(rows, cols, (i, j) => data[i * cols + j], n));
+  }
+  // num2str(A, format): each row through sprintf.
+  for (const fmt of ['%d', '%5.2f', '%g,', ' %x', '%s', '', '%d\\n', '  %e  ']) {
+    const rows = int(1, 3);
+    const cols = int(1, 4);
+    const data = Array.from({ length: rows * cols }, () => pick([1, -2, 65, 3.5, NaN, 0.125]));
+    record('num2str_format', [rows, cols, data.map(enc), fmt],
+      T.num2strFormat(rows, cols, (i, j) => data[i * cols + j], (vals) => T.sprintf(fmt, vals)));
+  }
+}
+
+// str2double: the number a text holds, or NaN. Texts built from pieces, so many are numbers and many are not.
+{
+  const HAND = ['12', ' -1,200.5 ', '1e3', '2d2', '2D-2', 'inf', '-Inf', 'NaN', 'nan', '1+2i', '1 - 2.5j', '-i', 'i',
+    '3i', 'abc', '1+', '.5', '5.', '1,2,3', '0x10', '1_0', '', ' ', '+.5e-3', '1e400', '-1e-400', '1.e5', 'e5', '.',
+    '1 2', '1e', '- 1', '+-1', '1i+2', '2+i', 'Inf-Infi', 'NaN+NaNi', '1,000,000', ',1', '1.5,0', '\t7\n',
+    '12345678901234567890', '0.1000000000000000055511151231257827', '4.9406564584124654e-324', '2.4703282292062327e-324',
+    '1.7976931348623157e308', '1.7976931348623158e308', 'INF', 'iNf', 'J', '-0', '-0i', '1-0i', '3.25', 'ten'];
+  for (const t of HAND) record('str2double', t, T.str2double(t).map(enc));
+  const BITS = ['', '-', '+', '1', '23', '0', '.', '5', 'e', 'E', 'd', '-', '7', ',', ' ', 'i', 'j', 'inf', 'nan', 'x'];
+  for (let k = 0; k < 1500; k++) {
+    const t = Array.from({ length: int(1, 8) }, () => pick(BITS)).join('');
+    record('str2double', t, T.str2double(t).map(enc));
+  }
+  for (let k = 0; k < 500; k++) {
+    const x = pick([anyDouble(), Number(decimal()), int(-1e6, 1e6), random()]);
+    const t = pick([String(x), x.toExponential(int(0, 20)), x.toFixed(int(0, 20)), x.toPrecision(int(1, 21))]);
+    record('str2double', t, T.str2double(t).map(enc));
+  }
+}

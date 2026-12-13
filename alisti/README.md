@@ -1,7 +1,7 @@
 # Alisti
 
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
-`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, logic, loops, numerical methods, 109 functions and variables. The side
+`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, logic, loops, numerical methods, 110 functions and variables. The side
 panel has tabs. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
 and so on, unless `hold on` or `subplot` puts it in the current one. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
 runs it and stops at the first error. Lines and scripts run in a Web Worker, so the page stays free. Stop (or Ctrl+C
@@ -20,10 +20,10 @@ Functions and arrays have the same interface as MATLAB's, so code written in Ali
 forms are MATLAB's: `nthroot(x, n)`, `round(x, n)`, `atan2(y, x)`, `pi`, `Inf`, `NaN`, `clc`, `clear a`, `close
 all`, `[1 2; 3 4]`, `1:0.5:3`, `A(2, :)`, `A(end)`, `A(:)`, `A(2, 3) = 5`, `A(:, 1) = []`, `A'`, `A * B`, `.*`,
 `size`, `zeros(2, 3)`, `eye(3)`, `rand`, `rng(1)`, `reshape`, `repmat`, `linspace(a, b, n)`, `sum(A)`, `sum(A, 2)`,
-`max(A, [], 2)`, `var(x, 1)`, `trapz(x, y)`, `find(X, n)`, `[m, i] = max(x)`, `[~, i] = sort(x)`, `[r, c] =
+`max(A, [], 2)`, `var(x, 1)`, `trapz(x, y)`, `find(X, n)`, `[m, i] = max(x)`, `[~, i] = sort(x)`, `sort(x, 'descend')`, `[r, c] =
 size(A)`, `'it''s'`, `"say ""hi"""`, `['ab' 'cd']`, `"a" + 1`, `["a" "bc"]`, `sprintf('%5.2f\n', x)`,
-`fprintf`, `disp`, `num2str(pi, 8)`, `double('Hi')`, `char(72)`, `string(pi)`, `strlength`, `format short`,
-`plot(x, y, '--o')`, `semilogy`, `loglog`, `scatter`, `bar`, `histogram(x, n)`, `title`, `xlabel`, `ylabel`,
+`fprintf`, `disp`, `num2str(pi, 8)`, `num2str(A)`, `double('Hi')`, `str2double('1.5')`, `char(72)`, `string(pi)`, `strlength`,
+`format short`, `plot(x, y, '--o')`, `plot(x, Y)` (a line for each column), `bar(Y)` (groups), `semilogy`, `loglog`, `scatter`, `bar`, `histogram(x, n)`, `title`, `xlabel`, `ylabel`,
 `legend('a', 'b')`, `hold on`, `grid on`, `axis([0 1 -1 1])`, `axis tight`, `subplot(2, 1, 1)`, `figure`, `==`,
 `~=`, `<=`, `&`, `|`, `~`, `&&`, `||`, `true`, `x(x > 0)`, `xor`, `isnan`, `if`/`elseif`/`else`/`end`,
 `for k = 1:10`, `while`, `break`, `continue`, `return`, `f = @(x) x.^2`, `@sin`, `function [s, p] = f(a, b) ... end`
@@ -54,8 +54,9 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `var` and `std` of a single value give `NaN`, as `numpy.var(x, ddof=1)`. MATLAB gives `0`.
 - `any` takes `NaN` as not 0, as `numpy.any`: `any(NaN)` is `1`. MATLAB's `any` leaves `NaN` out. `max` and `min`
   leave it out in both.
-- The data functions (`sum`, `max`, `sort`...) take dim 1 or 2, since every value is 2-D. `sort` has no `'descend'`
-  yet: it needs strings.
+- The data functions (`sum`, `max`, `sort`...) take dim 1 or 2, since every value is 2-D. `sort(x, 'descend')` puts
+  NaN first and keeps equal values in their order, as MATLAB. A string array goes by the UTF-16 codes of its
+  letters, with `<missing>` last (first with `'descend'`), as MATLAB.
 - With no dim, a reduction of `[]` (0×0) goes over its 0 values, as MATLAB: `sum([])` is `0`, `prod([])` is `1`,
   `mean([])` is `NaN`.
 - Text `'abc'` is a char array of UTF-16 codes, as MATLAB. Arithmetic takes the codes: `'a' + 1` is `98`. Functions
@@ -64,18 +65,28 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   MATLAB's rules sit on top: the format starts over while values are left, `%d` of `1.5` is `1.500000e+00`, Inf
   and NaN are words. Where C and Python differ, Python wins (`%+x` takes a sign, `%#x` of 0 is `0x0`), except `%#o`,
   which starts with 0 as in C.
-- `num2str(x)` takes one number (MATLAB also takes matrices). `string(x)` and joins such as `"a" + x` take one number
-  too: MATLAB writes the values of a matrix with digits that depend on the other values. `string(NaN)` is
-  `<missing>`, as MATLAB.
+- `num2str(A)` of a matrix lays out its text as MATLAB's `num2str` and `int2str` do, checked against the examples of
+  MATLAB's documentation. Whole values (Inf and NaN too) take `'%{w}.0f'` with
+  `w = floor(log10(m)) + 3`, `m` the largest `|x|` (Inf and NaN count as 314). Others take `'%{d+7}.{d}g'`, with `d`
+  from `m` as for one number. Each row is written whole, then the blank columns all rows share at each end go. The
+  rule for values that are not whole is not checked against a recent MATLAB, which may space them in another way. `num2str` of one number uses
+  at most 16 digits, as `num2str.m`. A complex matrix is an error.
+- `string(A)` writes each value of a matrix on its own, as `num2str` writes one number, as MATLAB's documentation
+  shows. Joins such as `["a" [1 2]]` and `"x" + [1 2]` do the same. `string(NaN)` is `<missing>`, as MATLAB.
+- `double` of a string array and `str2double` read the number each text holds, or NaN, as MATLAB's `str2double`:
+  digits with a point, an exponent after `e`, `E`, `d` or `D`, a sign, `Inf` and `NaN` in any case, commas between the
+  digits before the point, and `a + bi`. Its exact grammar is not checked against MATLAB. `str2double` of a number is
+  an error, where MATLAB gives NaN.
 - A string meets only `%s` and `%c` in `sprintf`. An assign that would change the kind of a variable is an error
-  (`v(2) = "x"` on numbers). `double("12")` is an error for now.
+  (`v(2) = "x"` on numbers).
 - `format short` writes each value on its own: 4 decimals from 0.001 up to 1000, an exponent outside, and whole
   numbers below 1e9 as they are. MATLAB puts one scale factor over a whole matrix. The default display is the exact
   shortest text, as `format long` (MATLAB's default is `short`).
 - A plot with `hold off` opens a new tab, unless the current axes is empty or part of a `subplot` grid. MATLAB draws
   over the current figure. An axes holds up to 3 lines, the colors checked for color vision deficiency. With
   `hold on`, a 4th line is left out with a note, and the script goes on. Color letters such as `'r'` pick from those
-  colors.
+  colors. `plot(x, Y)` of a matrix draws a line for each column, or for each row when only its rows match `x`, as
+  MATLAB. `bar(Y)` of a matrix draws a group of bars for each row. Both stop at 3 columns.
 - `histogram(x)` uses 10 bins of the same width, as `numpy.histogram`. MATLAB picks the bin count from the data.
 - `hold`, `grid`, `axis` and `legend` take MATLAB's command form (`hold on`) with one word. MATLAB takes more words.
 - Comparisons, `&`, `|`, `~`, `logical`, `reshape`, `repmat`, `'`, joins and indexes give logical values. Other
@@ -147,7 +158,7 @@ uses the exact value. [`ROADMAP.md`](ROADMAP.md) has the plan for what comes nex
 | `src/functions.js`            | `sin`, `log`, `nthroot` and the other functions, `pi Inf NaN`      |
 | `src/matrix.js`               | Matrices: joins, broadcasting, `'`, `*` (Dot2), `:`, `linspace`    |
 | `src/data.js`                 | `sum`, `mean`, `var`, `median`, `max`, `sort`, `find`, `diff`, `trapz` |
-| `src/text.js`                 | `sprintf` with MATLAB's rules, `num2str`, `format short`           |
+| `src/text.js`                 | `sprintf` with MATLAB's rules, `num2str`, `str2double`, `short`    |
 | `src/random.js`               | Mersenne Twister, as `numpy.random.RandomState`                    |
 | `src/syntax.js`               | Text to tokens to tree, with `[ ; ]`, `:`, `'`, `end` and `x(i) =` |
 | `src/workspace.js`            | Variables in one `ArrayBuffer`: 8 bytes a number, 4 a letter       |
@@ -242,7 +253,8 @@ another order can give another double. Where MATLAB has a rule NumPy lacks, the 
 the index of `max` and `min`, the empty `max` of an empty lane, and `find`, which counts down the columns.
 
 `src/text.js` is checked by `test_text.py` against `printf.py`: Python's `%` operator, with MATLAB's rules for
-`sprintf` written on top from its documentation. JavaScript's `toFixed` rounds ties up and stops at 1e21, so
+`sprintf` written on top from its documentation, the layout of `num2str` and `int2str` for a matrix, and a regular expression
+with `float()` for `str2double`. JavaScript's `toFixed` rounds ties up and stops at 1e21, so
 `text.js` takes the exact decimal value of each double from `BigInt` and rounds it once, ties to even, as C does.
 Text and strings sit in Memory as NumPy keeps them: a char array as `numpy.array(text, dtype='<U1')`, 4 bytes a
 letter, and a string array as `dtype='<Uk'`, k the longest string. A logical value takes 1 byte, as `numpy.bool_`.

@@ -54,7 +54,7 @@
   // The data functions of data.js: [fewest, most] values.
   const DATA = {
     sum: [1, 2], prod: [1, 2], mean: [1, 2], median: [1, 2], cumsum: [1, 2], cumprod: [1, 2], var: [1, 3], std: [1, 3],
-    max: [1, 3], min: [1, 3], sort: [1, 2], find: [1, 2], any: [1, 2], all: [1, 2], diff: [1, 3], trapz: [1, 3],
+    max: [1, 3], min: [1, 3], sort: [1, 3], find: [1, 2], any: [1, 2], all: [1, 2], diff: [1, 3], trapz: [1, 3],
   };
   // Reductions that MATLAB takes over all values of [] when no dim is given: sum([]) is 0, mean([]) is NaN.
   const REDUCE = new Set(['sum', 'prod', 'mean', 'median', 'var', 'std', 'any', 'all']);
@@ -76,14 +76,16 @@
   // Functions on text: [fewest, most] values. disp and fprintf write text and give no value.
   const TEXT = {
     double: [1, 1], char: [1, 1], num2str: [1, 2], sprintf: [1, Infinity], fprintf: [1, Infinity], disp: [1, 1],
-    string: [1, 1], strlength: [1, 1],
+    string: [1, 1], strlength: [1, 1], str2double: [1, 1],
   };
   // Functions whose first value may be text, and those where any value may be.
   const TEXT_FIRST = new Set(['size', 'numel', 'length', 'reshape', 'repmat', 'sum', 'sort', 'double', 'char', 'num2str', 'disp',
-    'string', 'strlength', 'isnan', 'isinf', 'isfinite', 'isempty', 'islogical']);
+    'string', 'strlength', 'str2double', 'isnan', 'isinf', 'isfinite', 'isempty', 'islogical']);
   // Functions whose first value may be a string array.
   const STR_FIRST = new Set(['size', 'numel', 'length', 'reshape', 'repmat', 'char', 'disp', 'string', 'strlength', 'isempty',
-    'islogical']);
+    'islogical', 'sort', 'double', 'str2double']);
+  // A word such as 'descend' may stand at this place of the call: WORD_AT, or after the first value of sort.
+  const wordAt = (name, i) => WORD_AT[name] === i || (name === 'sort' && i > 0);
   const TEXT_ANY = new Set(['sprintf', 'fprintf']);
   // Called with no parentheses as well, as in MATLAB: rand is rand().
   const BARE = new Set(['zeros', 'ones', 'eye', 'rand', 'randn', 'true', 'false']);
@@ -451,7 +453,24 @@
       return [mm.isComplex(v) ? D.ctrapz(v, dim, x) : D.trapz(v, dim, x)];
     }
     if (args.slice(1).some(mm.isComplex)) throw fail('complex', node, name);
-    if (mm.isComplex(a) && name === 'sort') return D.csort(...along(a, args[1]));
+    if (name === 'sort') {
+      // sort(A), sort(A, dim), sort(A, 'descend'), sort(A, dim, 'descend'), as MATLAB; 'ascend' is the default.
+      let rest = args.slice(1);
+      let down = false;
+      const last = rest[rest.length - 1];
+      if (rest.length && (mm.isChar(last) || mm.isStr(last))) {
+        const w = wordOf(node, name, last);
+        if (w !== 'ascend' && w !== 'descend') throw fail('sortdir', node, name);
+        down = w === 'descend';
+        rest = rest.slice(0, -1);
+      }
+      if (rest.length && (mm.isChar(rest[0]) || mm.isStr(rest[0]))) throw fail('dim', node, name);
+      if (mm.isStr(a)) return D.ssort(...along(a, rest[0]), down);
+      if (mm.isComplex(a)) return D.csort(...along(a, rest[0]), down);
+      const [v, dim] = along(mm.toDouble(a), rest[0]);
+      const [b, k] = D.sort(v, dim, down);
+      return [mm.isChar(a) ? mm.toChar(b) : b, k];
+    }
     if (mm.isComplex(a) && name === 'median') return [D.cmedian(...along(a, args[1]))];
     if (mm.isComplex(a) && (name === 'any' || name === 'all')) {
       const [v, dim] = along(D.nonzero(a), args[1]);
@@ -459,10 +478,6 @@
     }
     if (mm.isComplex(a)) return [D.complexOf(name, ...along(a, args[1]))];
     const [v, dim] = along(mm.toDouble(a), args[1]);
-    if (name === 'sort') {
-      const [b, k] = D.sort(v, dim);
-      return [mm.isChar(a) ? mm.toChar(b) : b, k];
-    }
     const out = D[name](v, dim);
     return [name === 'any' || name === 'all' ? mm.toLogical(out) : out];
   };
@@ -501,14 +516,12 @@
     return [apply(node, ws, args)];
   };
 
-  // v as a string array, as MATLAB's string(v): a char array gives one string a row ('' gives ""), a number its
-  // num2str text and NaN <missing>, [] a 0×0 string array. A matrix of numbers gives the error scalar: MATLAB writes its values with
-  // digits that depend on the others.
+  // v as a string array, as MATLAB's string(v): a char array gives one string a row ('' gives ""); each number of a
+  // matrix its own num2str text, NaN <missing>, a complex one a+bi; logical values "true" and "false".
   const toStr = (v, node) => {
     const mm = M();
     if (mm.isStr(v)) return v;
-    // A complex number gives its num2str text, a+bi.
-    if (mm.isComplex(v) && mm.numel(v) === 1) return mm.str(A.text.cnum2str(v.data[0], v.imag[0]));
+    if (mm.isComplex(v)) return new mm.Str(v.rows, v.cols, Array.from(v.data, (re, k) => A.text.cnum2str(re, v.imag[k])));
     // A logical array gives "true" and "false", as MATLAB.
     if (mm.isLogical(v)) return new mm.Str(v.rows, v.cols, Array.from(v.data, (x) => (x ? 'true' : 'false')));
     if (mm.isChar(v)) {
@@ -516,9 +529,9 @@
       const s = mm.string(v);
       return new mm.Str(v.rows, 1, Array.from({ length: v.rows }, (_, i) => s.slice(i * v.cols, (i + 1) * v.cols)));
     }
-    if (!mm.isMat(v)) return mm.str(Number.isNaN(v) ? null : A.text.num2str(v));
-    if (!v.rows && !v.cols) return new mm.Str(0, 0, []);
-    throw fail('scalar', node, 'string');
+    const one = (x) => (Number.isNaN(x) ? null : A.text.num2str(x));
+    if (!mm.isMat(v)) return mm.str(one(v));
+    return new mm.Str(v.rows, v.cols, Array.from(v.data, one));
   };
   // [a b; c d] with a string in it: every piece becomes strings, joined as numbers would be.
   const joinStr = (node, parts) => {
@@ -572,10 +585,10 @@
       throw fail(REAL_ONLY.has(name) ? 'realonly' : own(LOGIC, name) ? 'complexlogic' : 'complex', node, name);
     }
     args.forEach((v, i) => {
-      if (M().isStr(v) && !TEXT_ANY.has(name) && !(i === 0 && STR_FIRST.has(name)) && WORD_AT[name] !== i) throw fail('strop', node, name);
+      if (M().isStr(v) && !TEXT_ANY.has(name) && !(i === 0 && STR_FIRST.has(name)) && !wordAt(name, i)) throw fail('strop', node, name);
     });
     const ok = (v, i) => !M().isChar(v) || TEXT_ANY.has(name) || (i === 0 && TEXT_FIRST.has(name)) || (name === 'num2str' && i === 1)
-      || WORD_AT[name] === i;
+      || wordAt(name, i);
     if (!args.every(ok)) throw fail('text', node, name);
     return args;
   };
@@ -604,7 +617,7 @@
     }
   };
 
-  // double, char, num2str, sprintf and the text of fprintf. A format must be one row of text.
+  // double, str2double, char, num2str, sprintf and the text of fprintf. A format must be one row of text.
   const textCall = (node, args) => {
     const mm = M();
     const T = A.text;
@@ -612,7 +625,18 @@
     const [a] = args;
     // What a function writes is 1×n text, and 1×0 when empty, as MATLAB's sprintf('').
     const row = (s) => (s ? mm.text(s) : new mm.Mat(1, 0, undefined, true));
-    if (name === 'double') return mm.toDouble(a);
+    // double of a string array and str2double read the number each text holds, NaN when there is none, as MATLAB.
+    if (name === 'double' || name === 'str2double') {
+      const read = (texts) => {
+        const pairs = texts.map((t) => (t === null ? [NaN, 0] : T.str2double(t)));
+        return [Float64Array.from(pairs, (p) => p[0]), Float64Array.from(pairs, (p) => p[1])];
+      };
+      if (mm.isStr(a)) return mm.narrow(mm.cplx(a.rows, a.cols, ...read(a.list)));
+      if (name === 'double') return mm.toDouble(a);
+      if (!mm.isChar(a)) throw fail('needtext', node, name);
+      if (a.rows > 1) throw fail('textrow', node, name);
+      return mm.narrow(mm.cplx(1, 1, ...read([mm.string(a)])));
+    }
     if (name === 'string') return toStr(a, node);
     if (name === 'strlength') {
       if (mm.isStr(a)) return mm.tidy(new mm.Mat(a.rows, a.cols, Float64Array.from(a.list, (s) => (s === null ? NaN : s.length))));
@@ -656,7 +680,19 @@
       if (mm.isMat(n) || !whole(n, 1, 100)) throw fail('integer', node, name);
       return row(T.cnum2str(a.data[0], a.imag[0], n));
     }
-    if (mm.isMat(a)) throw fail('scalar', node, name);
+    // A matrix: rows of a char matrix, as MATLAB's num2str.m and int2str.m (text.js num2strRows).
+    if (mm.isComplex(a)) throw fail('scalar', node, name);
+    if (mm.isMat(a)) {
+      if (!mm.numel(a)) return new mm.Mat(0, 0, undefined, true);
+      const at = (i, j) => a.data[i * a.cols + j];
+      let lines;
+      if (args.length === 1) lines = T.num2strRows(a.rows, a.cols, at);
+      else if (mm.isChar(args[1])) lines = T.num2strFormat(a.rows, a.cols, at, (vals) => format(args[1], vals));
+      else if (mm.isMat(args[1]) || !whole(args[1], 1, 100)) throw fail('integer', node, name);
+      else lines = T.num2strRows(a.rows, a.cols, at, args[1]);
+      if (!lines.length || !lines[0].length) return new mm.Mat(0, 0, undefined, true);
+      return new mm.Mat(lines.length, lines[0].length, mm.codes(lines.join('')), true);
+    }
     if (args.length === 1) return row(T.num2str(a));
     const n = args[1];
     if (mm.isChar(n)) return row(format(n, [a]));
@@ -1046,31 +1082,69 @@
     if (!mm.isVector(v)) throw fail('plotvec', node, name);
     return mm.values(v).slice();
   };
-  // plot(y), plot(y, spec), plot(x, y), plot(x, y, spec), up to 3 pairs each with its own spec, as MATLAB.
+  // A real value to draw: text and complex values give an error, as in vectorOf.
+  const drawable = (node, name, v) => {
+    const mm = M();
+    if (mm.isChar(v) || mm.isStr(v)) throw fail('text', node, name);
+    if (mm.isComplex(v)) throw fail(PLOTS.has(name) ? 'complexplot' : 'complex', node, name);
+    if (mm.isMat(v) && !mm.numel(v) && !mm.isVector(v)) throw fail('plotvec', node, name);
+    return v;
+  };
+  const isVec = (v) => !M().isMat(v) || M().isVector(v);
+  // The columns and the rows of a matrix, each as its values.
+  const columns = (v) => Array.from({ length: v.cols }, (_, j) => Float64Array.from({ length: v.rows }, (_, i) => v.data[i * v.cols + j]));
+  const rowsOf = (v) => Array.from({ length: v.rows }, (_, i) => v.data.slice(i * v.cols, (i + 1) * v.cols));
+  // The lines of plot(x, y), as MATLAB: two vectors give one line; a vector and a matrix give a line for each column
+  // of the matrix when the vector's length is its number of rows, else for each row when it is its number of
+  // columns; two matrices of one size give a line for each pair of columns.
+  const pairsOf = (node, name, xv, yv) => {
+    const mm = M();
+    const fail2 = () => fail('size', node, dims(xv), dims(yv));
+    if (isVec(xv) && isVec(yv)) {
+      const x = mm.values(xv).slice();
+      const y = mm.values(yv).slice();
+      if (x.length !== y.length) throw fail('size', node, `${x.length}`, y.length);
+      return [[x, y]];
+    }
+    if (isVec(xv) || isVec(yv)) {
+      const [v, m] = isVec(xv) ? [xv, yv] : [yv, xv];
+      const n = mm.numel(v);
+      const lines = n === m.rows ? columns(m) : n === m.cols ? rowsOf(m) : null;
+      if (!lines) throw fail2();
+      const t = mm.values(v).slice();
+      return lines.map((w) => (isVec(xv) ? [t, w] : [w, t]));
+    }
+    if (xv.rows !== yv.rows || xv.cols !== yv.cols) throw fail2();
+    const xs = columns(xv);
+    return columns(yv).map((y, k) => [xs[k], y]);
+  };
+  // plot(y), plot(y, spec), plot(x, y), plot(x, y, spec), up to 3 pairs each with its own spec, as MATLAB. A matrix
+  // gives a line for each column (pairsOf). An axes holds 3 lines at most.
   const linesOf = (node, name, args) => {
     const mm = M();
     const isText = (v) => mm.isChar(v) || mm.isStr(v);
     const out = [];
     let i = 0;
     while (i < args.length) {
-      let x = null;
-      let y;
+      let lines;
       if (i + 1 < args.length && !isText(args[i + 1])) {
-        x = vectorOf(node, name, args[i]);
-        y = vectorOf(node, name, args[i + 1]);
+        lines = pairsOf(node, name, drawable(node, name, args[i]), drawable(node, name, args[i + 1]));
         i += 2;
       } else {
         if (i > 0) throw fail('arity', node, name, 'plot');
-        // plot(z) of complex z draws its imaginary parts against its real parts, as MATLAB.
-        if (mm.isComplex(args[i])) {
-          if (!mm.isVector(args[i])) throw fail('plotvec', node, name);
-          x = args[i].data.slice();
-          y = args[i].imag.slice();
-        } else y = vectorOf(node, name, args[i]);
+        const v = args[i];
+        const at = (n) => Float64Array.from({ length: n }, (_, k) => k + 1);
+        if (mm.isComplex(v)) {
+          // plot(z) of complex z draws its imaginary parts against its real parts, as MATLAB; a matrix, column by column.
+          const re = new mm.Mat(v.rows, v.cols, v.data);
+          const im = new mm.Mat(v.rows, v.cols, v.imag);
+          lines = mm.isVector(v) ? [[v.data.slice(), v.imag.slice()]] : columns(re).map((x, k) => [x, columns(im)[k]]);
+        } else {
+          drawable(node, name, v);
+          lines = isVec(v) ? [[at(mm.numel(v)), mm.values(v).slice()]] : columns(v).map((y) => [at(v.rows), y]);
+        }
         i += 1;
       }
-      if (x === null) x = Float64Array.from(y, (_, k) => k + 1);
-      if (x.length !== y.length) throw fail('size', node, `${x.length}`, y.length);
       let spec = A.figure.lineSpec('');
       if (i < args.length && isText(args[i])) {
         const text = wordOf(node, name, args[i]);
@@ -1078,9 +1152,9 @@
         if (!spec) throw fail('linespec', node, text);
         i += 1;
       }
-      out.push({ x, y, spec });
+      for (const [x, y] of lines) out.push({ x, y, spec });
     }
-    if (out.length > 3) throw fail('arity', node, name, 'plot');
+    if (out.length > 3) throw fail('lines3', node, name, out.length);
     return out;
   };
   const figureCall = (node, ws) => {
@@ -1095,6 +1169,16 @@
     const args = node.args.map((arg) => run(arg, ws));
     const isText = (v) => mm.isChar(v) || mm.isStr(v);
     if (PLOTS.has(name)) return { draw: { kind: name, series: linesOf(node, name, args) } };
+    // bar(Y) and bar(x, Y) of a matrix: a group of bars for each row, one bar for each column, as MATLAB.
+    if (name === 'bar' && !isVec(drawable(node, name, args[n - 1]))) {
+      const m = args[n - 1];
+      const x = n === 2 ? vectorOf(node, name, args[0]) : Float64Array.from({ length: m.rows }, (_, k) => k + 1);
+      if (x.length !== m.rows) throw fail('size', node, dims(args[0]), dims(m));
+      if (!x.every((v, k) => Number.isFinite(v) && (k === 0 || v > x[k - 1]))) throw fail('barx', node, name);
+      if (m.cols > 3) throw fail('lines3', node, name, m.cols);
+      const spec = { line: 'none', marker: 'none', color: null };
+      return { draw: { kind: name, series: columns(m).map((y, k) => ({ x, y, spec, group: [k, m.cols] })) } };
+    }
     if (name === 'scatter' || name === 'bar') {
       const y = vectorOf(node, name, args[n - 1]);
       const x = n === 2 ? vectorOf(node, name, args[0]) : Float64Array.from(y, (_, k) => k + 1);
