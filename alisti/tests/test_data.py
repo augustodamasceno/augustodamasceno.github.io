@@ -33,10 +33,11 @@ import warnings
 import numpy as np
 
 from common import load, report, tidy, value
+from oracle import corrcoef_ref, cov_ref, cumtrapz_ref, mode_ref, unique_ref
 
 CASES = load("data")
 INPUTS = {c["in"][0]: c["out"] for c in CASES if c["fn"] == "input"}
-MULTI = {"sort", "sort_down", "max", "min", "find", "find_n", "fmax"}  # cases whose output is a list of values
+MULTI = {"sort", "sort_down", "max", "min", "find", "find_n", "fmax", "mode", "unique"}  # outputs that are lists
 
 
 def rows(fn):
@@ -232,6 +233,44 @@ class Data(unittest.TestCase):
         self.check("trapz_x", lambda c: trapz(matrix(c["in"][1]), c["in"][3] - 1,
                                               x=np.ravel(as2d(value(c["in"][2])))))
         self.check("trapz_X", lambda c: trapz(matrix(c["in"][1]), c["in"][3] - 1, x=as2d(value(c["in"][2]))))
+
+    def test_cumtrapz(self):
+        """cumtrapz: the steps of SciPy's cumulative_trapezoid with initial=0, on NumPy (oracle.cumtrapz_ref)."""
+        ref = lambda c, **k: tidy(cumtrapz_ref(matrix(c["in"][1]), c["in"][-1] - 1, **k))  # noqa: E731
+        self.check("cumtrapz", ref)
+        self.check("cumtrapz_h", lambda c: ref(c, dx=np.float64(c["in"][2])))
+        self.check("cumtrapz_x", lambda c: ref(c, x=np.ravel(as2d(value(c["in"][2])))))
+        self.check("cumtrapz_X", lambda c: ref(c, x=as2d(value(c["in"][2]))))
+
+    def test_complex_cumtrapz(self):
+        """cumtrapz of complex matrices: both parts bit for bit, on complex128."""
+        for fn in ("ccumtrapz", "ccumtrapz_h"):
+            cases, bad = rows(fn), []
+            self.assertTrue(cases)
+            for c in cases:
+                z, dim = as2d(value(c["in"][0])), c["in"][-1]
+                dx = np.float64(c["in"][1]) if fn == "ccumtrapz_h" else 1.0
+                want = np.asarray(quiet(lambda: cumtrapz_ref(z, dim - 1, dx=dx)), dtype=np.complex128)
+                got = np.asarray(value(c["out"]), dtype=np.complex128).reshape(want.shape) \
+                    if np.size(value(c["out"])) == want.size else None
+                # A result with no imaginary part comes back real, as MATLAB: then want must have none.
+                real = not np.iscomplexobj(value(c["out"]))
+                if got is None or not (same(got.real, want.real) and same(got.imag, want.imag)) \
+                        or (real and np.any(want.imag != 0)):
+                    bad.append(f"{fn}({show(z)}, {dim}): js {show(value(c['out']))}, numpy {show(want)}")
+            report(self, fn, bad, len(cases))
+
+    def test_mode_unique(self):
+        """mode: numpy.unique with return_counts on each lane without NaN; unique: numpy.unique(A(:), return_index,
+        return_inverse, equal_nan=False), and in the order of ia with 'stable' (oracle.mode_ref, unique_ref)."""
+        self.check("mode", lambda c: mode_ref(matrix(c["in"][1]), c["in"][2] - 1))
+        self.check("unique", lambda c: unique_ref(matrix(c["in"][1]), c["in"][2]))
+
+    def test_cov_corrcoef(self):
+        """cov and corrcoef: the steps of numpy.cov and numpy.corrcoef with rowvar=False, each sum of products by
+        Dot2 instead of BLAS (oracle.cov_ref, corrcoef_ref). AUDIT.md lists where numpy.cov itself differs."""
+        self.check("cov", lambda c: cov_ref(matrix(c["in"][1]), c["in"][2]))
+        self.check("corrcoef", lambda c: corrcoef_ref(matrix(c["in"][1])))
 
     def test_find(self):
         self.check("find", lambda c: find(matrix(c["in"][1])))

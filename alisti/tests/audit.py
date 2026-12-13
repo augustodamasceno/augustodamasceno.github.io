@@ -23,6 +23,7 @@ import copy
 import sys
 
 import warnings
+from fractions import Fraction
 
 import numpy as np
 
@@ -812,6 +813,107 @@ def write_spectral(complex_rows, fourier_stats, eigen_rows, vector_stats):
     OUT.write_text(text[:at] + "\n".join(out) + "\n" + text[at:], encoding="utf-8")
 
 
+def audit_stats():
+    """cov, corrcoef and unique in the data battery against numpy.cov, numpy.corrcoef and numpy.unique as they are.
+    Alisti's own reference is the steps of numpy.cov with Dot2 for the sums of products (test_data.py); numpy.cov
+    sends them to BLAS. corrcoef also takes MATLAB's exact 1 on its diagonal. unique keeps each NaN, as MATLAB, where
+    numpy.unique merges them by default (equal_nan=True). Returns {name: (values, same, by ULPs, diagonal)}
+    for cov and corrcoef, and (cases, with NaN merged) for unique."""
+    cases = load("data")
+    inputs = {c["in"][0]: c["out"] for c in cases if c["fn"] == "input"}
+    out = {}
+    # For cov, which side is nearer the exact value: the exact sum of products of the centered columns (the same
+    # centered values both sides use), times 1 / fact, rounded once.
+    closer = {"alisti": 0, "numpy": 0, "tie": 0}
+    for fn in ("cov", "corrcoef"):
+        n = same = diag = 0
+        spread = {}
+        for c in cases:
+            if c["fn"] != fn:
+                continue
+            a = np.asarray(decode(inputs[c["in"][1]]), dtype=np.float64)
+            a = a.reshape(1, 1) if a.ndim == 0 else a
+            # numpy.cov takes a single row as one variable even with rowvar=False; the battery gives Alisti the
+            # columns. Those cases are left out, and so are matrices with no values.
+            if a.shape[0] < 2 or a.size == 0:
+                continue
+            with np.errstate(all="ignore"), warnings.catch_warnings():
+                warnings.simplefilter("ignore", RuntimeWarning)
+                want = np.cov(a, rowvar=False, ddof=1 - c["in"][2]) if fn == "cov" else np.corrcoef(a, rowvar=False)
+            js = np.asarray(decode(c["out"]), dtype=np.float64).reshape(-1)
+            want = np.asarray(want, dtype=np.float64).reshape(-1)
+            p = int(round(np.sqrt(js.size)))
+            if fn == "cov":
+                with np.errstate(all="ignore"), warnings.catch_warnings():
+                    warnings.simplefilter("ignore", RuntimeWarning)
+                    d = a - np.mean(a, axis=0)
+                fact = a.shape[0] - (1 - c["in"][2])
+                for k, (x, y) in enumerate(zip(js, want)):
+                    if ulps(x, y) == 0 or not (np.isfinite(x) and np.isfinite(y)):
+                        continue
+                    dot = sum((Fraction(float(u)) * Fraction(float(v)) for u, v in zip(d[:, k // p], d[:, k % p])),
+                              Fraction(0))
+                    exact = float(dot * Fraction(1.0 / fact)) if fact > 0 else None
+                    if exact is None:
+                        continue
+                    ex, ey = abs(Fraction(float(x)) - Fraction(exact)), abs(Fraction(float(y)) - Fraction(exact))
+                    closer["alisti" if ex < ey else "numpy" if ey < ex else "tie"] += 1
+            for k, (x, y) in enumerate(zip(js, want)):
+                n += 1
+                u = ulps(x, y)
+                if u == 0:
+                    same += 1
+                elif fn == "corrcoef" and k % (p + 1) == 0 and x == 1:
+                    diag += 1
+                else:
+                    key = int(min(u, 4)) if np.isfinite(u) else "other"
+                    spread[key] = spread.get(key, 0) + 1
+        out[fn] = (n, same, spread, diag)
+    merged = total = 0
+    for c in cases:
+        if c["fn"] != "unique":
+            continue
+        total += 1
+        a = np.asarray(decode(inputs[c["in"][1]]), dtype=np.float64).reshape(-1)
+        if np.isnan(a).sum() > 1:
+            merged += 1
+    out["unique"] = (total, merged)
+    out["closer"] = closer
+    return out
+
+
+def write_stats(stats):
+    """The section on cov, corrcoef and unique, before the command line."""
+    text = OUT.read_text(encoding="utf-8")
+    out = ["## `cov`, `corrcoef` and `unique` against NumPy's own", "",
+           "Alisti's `cov` takes the steps of `numpy.cov`, but each sum of products is Dot2, as `A * B` does",
+           "(decision 1). `numpy.cov` sends them to BLAS, whose last bit depends on the machine. `corrcoef` divides as",
+           "`numpy.corrcoef`, then puts an exact 1 on the diagonal, as MATLAB's `corrcoef` does, where NumPy can leave",
+           "`0.9999999999999998`. The cases are those of the data battery with two rows or more (`numpy.cov` takes a",
+           "single row as one variable).", "",
+           "| Function | Values | Same bits | 1 ULP | 2 ULPs | 3 ULPs | 4 or more | Other | Diagonal set to 1 |",
+           "|----------|-------:|----------:|------:|-------:|-------:|----------:|------:|------------------:|"]
+    for fn in ("cov", "corrcoef"):
+        n, same, spread, diag = stats[fn]
+        cells = [str(spread.get(k, 0)) for k in (1, 2, 3, 4, "other")]
+        out.append(f"| `{fn}` | {n} | {same} | " + " | ".join(cells) + f" | {diag} |")
+    total, merged = stats["unique"]
+    closer = stats["closer"]
+    out += ["", "\"Other\" counts values where one side is NaN or infinity and the other is not, or the sign of a zero",
+            "differs: the Dot2 sum and BLAS add in another order, which matters once a value overflows or cancels.",
+            "Many matrices of the battery mix values far apart in size (1e16 next to 1), where a sum cancels.", "",
+            f"Where `cov` differs and both values are finite, the exact value (the exact sum of products of the same",
+            f"centered columns, times `1 / fact`, rounded once) is nearer Alisti's in {closer['alisti']} values,",
+            f"nearer NumPy's in {closer['numpy']}, and as near both in {closer['tie']}.", "",
+            f"`unique` keeps each NaN apart, as MATLAB. `numpy.unique` merges them unless `equal_nan=False`, which is",
+            f"Alisti's reference. Of the {total} `unique` cases, {merged} hold more than one NaN, so `numpy.unique` with",
+            "its default gives fewer values there.", "",
+            "`mode` and `cumtrapz` have no NumPy function. Their references are `numpy.unique` with counts and SciPy's",
+            "`cumulative_trapezoid` steps on NumPy, which Alisti matches bit for bit.", "", ""]
+    at = text.index("## Command line (engine)")
+    OUT.write_text(text[:at] + "\n".join(out) + text[at:], encoding="utf-8")
+
+
 def main():
     func_rows, totals = audit_functions()
     power_rows = audit_power()
@@ -823,6 +925,7 @@ def main():
     lapack_rows = audit_lapack()
     write_lapack(lapack_rows)
     write_spectral(audit_complex(), audit_fourier(), audit_eigen(), audit_vectors())
+    write_stats(audit_stats())
     print(f"{OUT.relative_to(TESTS.parent.parent)}: {len(func_rows)} function cases, {len(root_rows)} nthroot/cbrt "
           f"cases, {len(power_rows)} numpy.power cases, {len(mm_rows)} matrix product values, {len(data_rows)} max/min "
           f"lanes, {len(engine_rows)} command lines, {sum(r[1] for r in lapack_rows)} linear algebra cases")

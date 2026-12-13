@@ -82,9 +82,10 @@ ARRAY = {"fliplr": (1, 1), "flipud": (1, 1), "circshift": (2, 3), "horzcat": (1,
 # Data functions (data.js), as (fewest, most) values.
 DATA = {"sum": (1, 2), "prod": (1, 2), "mean": (1, 2), "median": (1, 2), "cumsum": (1, 2), "cumprod": (1, 2),
         "var": (1, 3), "std": (1, 3), "max": (1, 3), "min": (1, 3), "sort": (1, 3), "find": (1, 2), "any": (1, 2),
-        "all": (1, 2), "diff": (1, 3), "trapz": (1, 3)}
+        "all": (1, 2), "diff": (1, 3), "trapz": (1, 3), "cumtrapz": (1, 3), "mode": (1, 2), "unique": (1, 2),
+        "cov": (1, 3), "corrcoef": (1, 2)}
 # MATLAB takes these over all the values of [] when no dim is given: numpy with axis=None.
-REDUCE = {"sum", "prod", "mean", "median", "var", "std", "any", "all"}
+REDUCE = {"sum", "prod", "mean", "median", "var", "std", "any", "all", "mode"}
 # Functions of the engine itself.
 SPECIAL = {"linspace": (2, 3), "size": (1, 2), "numel": (1, 1), "length": (1, 1), "zeros": (0, 2),
            "ones": (0, 2), "eye": (0, 2), "rand": (0, 2), "randn": (0, 2), "rng": (1, 1), "reshape": (2, 3),
@@ -94,7 +95,7 @@ TEXT_FNS = {"double": (1, 1), "char": (1, 1), "num2str": (1, 2), "sprintf": (1, 
             "disp": (1, 1), "string": (1, 1), "strlength": (1, 1), "str2double": (1, 1)}
 # Functions whose first value may be text, and those where any value may be. Others give the error text.
 TEXT_FIRST = {"isnan", "isinf", "isfinite", "isempty", "islogical", "size", "numel", "length", "reshape", "repmat", "sum", "sort", "double", "char", "num2str", "disp",
-              "string", "strlength", "str2double", "fliplr", "flipud", "circshift"}
+              "string", "strlength", "str2double", "fliplr", "flipud", "circshift", "unique"}
 # Functions whose first value may be a string array. Any other use of a string is the error strop.
 STR_FIRST = {"size", "numel", "length", "reshape", "repmat", "char", "disp", "string", "strlength", "isempty", "islogical",
              "sort", "double", "str2double", "fliplr", "flipud", "circshift"}
@@ -103,7 +104,7 @@ LOGIC_FNS = {"logical": (1, 1), "not": (1, 1), "and": (2, 2), "or": (2, 2), "xor
              "isfinite": (1, 1), "isempty": (1, 1), "islogical": (1, 1)}
 # Functions that take a logical array as it is; the rest take its 0 and 1 as float64.
 KEEP_LOGICAL = {"size", "numel", "length", "reshape", "repmat", "logical", "not", "and", "or", "xor", "isempty",
-                "islogical", "string", "any", "all", "fliplr", "flipud", "circshift", "horzcat", "vertcat"}
+                "islogical", "string", "any", "all", "fliplr", "flipud", "circshift", "horzcat", "vertcat", "unique"}
 COMPARE = {"==": np.equal, "~=": np.not_equal, "<": np.less, "<=": np.less_equal, ">": np.greater, ">=": np.greater_equal}
 TEXT_ANY = {"sprintf", "fprintf", "horzcat", "vertcat"}
 BARE = {"zeros", "ones", "eye", "rand", "randn", "true", "false"}
@@ -126,7 +127,7 @@ COMPLEX_OK = {"size", "numel", "length", "reshape", "repmat", "isempty", "islogi
               "log1p", "max", "min", "sort", "det", "inv", "median", "var", "std", "find", "any", "all", "trapz",
               "hypot", "polyval", "polyfit", "interp1", "conv", "filter", "norm", "eig", "roots", "svd", "linspace",
               "ode45", "num2str", "string", "sprintf", "fprintf", "sign", "fix", "fliplr", "flipud", "circshift", "horzcat",
-              "vertcat", "meshgrid", "dot", "cross", "kron", "trace"}
+              "vertcat", "meshgrid", "dot", "cross", "kron", "trace", "cumtrapz"}
 # Complex versions: NumPy's ufuncs on complex128. numpy.emath gives a complex result for a negative real value.
 CFN = {"sqrt": np.sqrt, "exp": np.exp, "log": np.log, "log10": np.log10, "log2": np.log2, "sin": np.sin, "cos": np.cos,
        "tan": np.tan, "sinh": np.sinh, "cosh": np.cosh, "tanh": np.tanh, "asin": np.arcsin, "acos": np.arccos,
@@ -1434,7 +1435,7 @@ def data(name, values):
                 raise EngineError("integer", name)
             v, axis = along(a, arg(2))
             return [narrow(np.diff(v, n=int(min(n, v.shape[axis] + 1)), axis=axis))]
-        if name == "trapz":
+        if name in ("trapz", "cumtrapz"):
             xy = len(values) == 3 or (len(values) == 2 and is_mat(values[1]))
             x, y, d = (values + [None])[:3] if xy else (None, a, arg(1))
             if (x is not None and is_complex(x)) or (d is not None and is_complex(d)):
@@ -1445,9 +1446,38 @@ def data(name, values):
                 if not fits:
                     raise EngineError("trapz", name)
                 x = x.reshape(-1) if is_vector(x) else x
+            if name == "cumtrapz":
+                t = cumtrapz_ref(v, axis, x=x if is_mat(x) else None, dx=1.0 if x is None or is_mat(x) else x)
+                return [narrow(t) if np.iscomplexobj(t) else tidy(t)]
             t = np.trapezoid(v, x=x if is_mat(x) else None, dx=1.0 if x is None or is_mat(x) else x, axis=axis)
             t = np.expand_dims(t, axis)
             return [narrow(t) if np.iscomplexobj(t) else tidy(t)]
+        if name in ("cov", "corrcoef"):
+            # A second value that is the single number 0 or 1 is w; a vector is one variable; [] is one variable with
+            # no values. As engine.js.
+            if any(is_complex(x) for x in values):
+                raise EngineError("complex", name)
+            lone = lambda v: not is_mat(v) and v in (0, 1)  # noqa: E731
+            two = (len(values) == 3 or (len(values) == 2 and not lone(values[1]))) if name == "cov" \
+                else len(values) == 2
+            w = values[-1] if name == "cov" and len(values) == (3 if two else 2) else 0
+            if is_mat(w) or w not in (0, 1):
+                raise EngineError("weight", name)
+            if two:
+                x, y = (to_double(v) for v in values[:2])
+                if numel(x) != numel(y):
+                    raise EngineError("samesize", name)
+                X = np.column_stack([as2d(x).ravel(order="F"), as2d(y).ravel(order="F")]).astype(np.float64)
+            else:
+                a0 = to_double(a)
+                X = as2d(a0).ravel(order="F").reshape(-1, 1) if is_vector(a0) or empty(a0) else as2d(a0)
+            return [cov_ref(X, int(w)) if name == "cov" else corrcoef_ref(X)]
+        if name == "unique":
+            how = word(name, values[1]) if len(values) > 1 else "sorted"
+            if how not in ("sorted", "stable"):
+                raise EngineError("uniqueopt", name)
+            c, ia, ic = unique_ref(to_double(a), how == "stable")
+            return [to_char(c) if is_char(a) else to_logical(c) if is_logical(a) else c, ia, ic]
         if any(is_complex(x) for x in values[1:]):
             raise EngineError("complex", name)
         if name == "sort":
@@ -1467,6 +1497,8 @@ def data(name, values):
             v, axis = along(to_double(a), d)
             out, idx = _sort(v, axis, down)
             return [to_char(out) if is_char(a) else out, idx]
+        if name == "mode":
+            return mode_ref(*along(to_double(a), arg(1)))
         if is_complex(a) and name == "median":
             return [_cmedian(*along(a, arg(1)))]
         if is_complex(a) and name in ("any", "all"):
@@ -1491,13 +1523,110 @@ def data(name, values):
         return [to_logical(out) if name in ("any", "all") else out]
 
 
+def cumtrapz_ref(y, axis, x=None, dx=1.0):
+    """cumtrapz along axis, as SciPy's cumulative_trapezoid(y, x, dx, axis, initial=0)
+    (scipy/integrate/_quadrature.py), on NumPy: the trapezoids d * (y[1:] + y[:-1]) / 2.0 of numpy.trapezoid,
+    numpy.cumsum along axis, and a 0 in front. A lane of no values stays empty."""
+    y = np.asarray(y)
+    if y.shape[axis] == 0:
+        return y.copy()
+    if x is None:
+        d = dx
+    elif np.ndim(x) == 1:
+        d = np.diff(x).reshape([-1, 1] if axis == 0 else [1, -1])
+    else:
+        d = np.diff(x, axis=axis)
+    s1, s2 = [slice(None)] * 2, [slice(None)] * 2
+    s1[axis], s2[axis] = slice(1, None), slice(None, -1)
+    res = np.cumsum(d * (y[tuple(s1)] + y[tuple(s2)]) / 2.0, axis=axis)
+    zero = list(y.shape)
+    zero[axis] = 1
+    return np.concatenate([np.zeros(zero, dtype=res.dtype), res], axis=axis)
+
+
+def mode_ref(a, axis):
+    """[M, F] = mode(A, dim): for each lane without its NaN, numpy.unique(lane, return_index=True, return_counts=True)
+    and numpy.argmax of the counts, the first, so the smallest value. return_index makes the sort stable, so of 0 and
+    -0 the first in the lane stays. No numbers: NaN, F = 0. axis None (mode of []) is one lane of no values."""
+    if axis is None:
+        return [NAN, np.float64(0)]
+    lanes = a.T if axis == 0 else a
+    vals, freq = [], []
+    for lane in lanes:
+        x = lane[~np.isnan(lane)]
+        if x.size == 0:
+            vals.append(NAN)
+            freq.append(0.0)
+            continue
+        u, _, counts = np.unique(x, return_index=True, return_counts=True)
+        k = int(np.argmax(counts))
+        vals.append(u[k])
+        freq.append(float(counts[k]))
+    shape = (1, -1) if axis == 0 else (-1, 1)
+    return [tidy(np.array(vals, dtype=np.float64).reshape(shape)), tidy(np.array(freq, dtype=np.float64).reshape(shape))]
+
+
+def unique_ref(a, stable=False):
+    """[C, ia, ic] = unique(A) or unique(A, 'stable'): numpy.unique(A(:), return_index=True, return_inverse=True,
+    equal_nan=False), so each NaN stays, as MATLAB. With stable, C in the order of ia. C is a row for a row, 0×0 for
+    0×0 and a column otherwise; ia and ic are columns."""
+    a = as2d(a)
+    f = a.ravel(order="F")
+    u, ia, ic = np.unique(f, return_index=True, return_inverse=True, equal_nan=False)
+    ic = np.ravel(ic)
+    if stable:
+        order = np.argsort(ia, kind="stable")
+        rank = np.empty_like(order)
+        rank[order] = np.arange(order.size)
+        u, ia, ic = u[order], ia[order], rank[ic]
+    if a.shape == (0, 0):
+        c = np.zeros((0, 0))
+    else:
+        c = u.reshape(1, -1) if a.shape[0] == 1 else u.reshape(-1, 1)
+    return [tidy(c.astype(np.float64)), tidy((ia + 1.0).reshape(-1, 1)), tidy((ic + 1.0).reshape(-1, 1))]
+
+
+def cov_ref(X, w):
+    """cov of an n×p array, one variable a column, with the steps of numpy.cov(X, rowvar=False, ddof=1 - w): the mean
+    of each column (numpy.mean along axis 0), X minus it, the sum of products of each pair of columns, then the
+    product by numpy.true_divide(1, fact), fact = n - 1 + w, or 0 when that is not above 0. numpy.cov sends the sums
+    of products to BLAS; here, as in Alisti, each one is Dot2 (dot2)."""
+    # numpy.mean adds in the order of memory, and Alisti keeps a matrix row by row: so a C-ordered array.
+    X = np.ascontiguousarray(X, dtype=np.float64)
+    n, p = X.shape
+    with warnings.catch_warnings(), np.errstate(all="ignore"):
+        warnings.simplefilter("ignore", RuntimeWarning)
+        d = X - np.mean(X, axis=0)
+        fact = n - (1 - w)
+        scale = np.true_divide(1, fact if fact > 0 else 0.0)
+        c = np.array([[dot2(d[:, i], d[:, j]) for j in range(p)] for i in range(p)], dtype=np.float64).reshape(p, p)
+        return tidy(c * scale)
+
+
+def corrcoef_ref(X):
+    """corrcoef with the steps of numpy.corrcoef(X, rowvar=False) after cov_ref: each value over the square root of
+    c(i, i), then of c(j, j), clipped to [-1, 1]. One variable gives c / c, as NumPy does for a single covariance.
+    Then numpy.sign of the diagonal, so it is exactly 1 (NaN stays NaN), as MATLAB's corrcoef sets it."""
+    c = cov_ref(X, 0)
+    with warnings.catch_warnings(), np.errstate(all="ignore"):
+        warnings.simplefilter("ignore", RuntimeWarning)
+        if not is_mat(c):
+            return np.float64(c / c)
+        sd = np.sqrt(np.diag(c))
+        c = c / sd[:, None]
+        c = np.clip(c / sd[None, :], -1, 1)
+        np.fill_diagonal(c, np.sign(np.diag(c)))
+        return tidy(c)
+
+
 def outputs_of(name, count):
     """How many outputs a call can give, as in MATLAB."""
     if name in ("max", "min"):
         return 1 if count == 2 else 2
     if name == "size":
         return 2 if count == 1 else 1
-    return {"sort": 2, "find": 3, "fzero": 2, "ode45": 2, "eig": 2, "svd": 3, "meshgrid": 2}.get(name, 1)
+    return {"sort": 2, "find": 3, "fzero": 2, "ode45": 2, "eig": 2, "svd": 3, "meshgrid": 2, "mode": 2,
+            "unique": 3}.get(name, 1)
 
 
 def results(node, names, n):
@@ -1694,7 +1823,7 @@ NUMERIC = {"polyval": (2, 2), "polyfit": (3, 3), "interp1": (3, 4), "conv": (2, 
            "inv": (1, 1), "norm": (1, 2), "fzero": (2, 2), "ode45": (3, 3), "fft": (1, 3), "ifft": (1, 3),
            "eig": (1, 1), "roots": (1, 1), "svd": (1, 2)}
 FN_FIRST = {"fzero", "ode45"}
-WORD_AT = {"interp1": 3, "norm": 1, "svd": 1}
+WORD_AT = {"interp1": 3, "norm": 1, "svd": 1, "unique": 1}
 
 
 def word_at(name, i):

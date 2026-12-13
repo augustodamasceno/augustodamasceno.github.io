@@ -2653,6 +2653,148 @@
        ]
       }
      ]
+    },
+    {
+     "name": "cumtrapz",
+     "forms": [
+      "cumtrapz(y)",
+      "cumtrapz(x, y)",
+      "cumtrapz(x, y, dim)"
+     ],
+     "text": "Running area under y by the trapezoid rule, the same size as y and starting at 0. Its last value is the area trapz gives, up to rounding. y can be complex; x is real.",
+     "examples": [
+      {
+       "code": "cumtrapz([1 2 3 4])",
+       "out": [
+        "ans = [0 1.5 4 7.5]"
+       ]
+      },
+      {
+       "code": "x = 0:0.5:2;\ncumtrapz(x, x.^2)",
+       "out": [
+        "ans = [0 0.0625 0.375 1.1875 2.75]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "mode",
+     "forms": [
+      "mode(x)",
+      "mode(A, dim)",
+      "[m, f] = mode(x)"
+     ],
+     "text": "The value that comes most often, each column by default. On a tie, the smallest one. [m, f] = mode(x) also gives how many times it comes. NaN is left out.",
+     "examples": [
+      {
+       "code": "mode([1 2 2 3 3])",
+       "out": [
+        "ans = 2"
+       ]
+      },
+      {
+       "code": "[m, f] = mode([4 1 4 NaN NaN NaN])",
+       "out": [
+        "m = 4",
+        "f = 2"
+       ]
+      },
+      {
+       "code": "mode([1 2; 1 3; 4 3])",
+       "out": [
+        "ans = [1 3]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "unique",
+     "forms": [
+      "unique(x)",
+      "unique(x, 'stable')",
+      "[c, ia, ic] = unique(x)"
+     ],
+     "text": "Each value once, in increasing order, or in the order they first come with 'stable'. [c, ia, ic] = unique(x) also gives where each value first is, so c = x(ia), and where each value of x went, so x(:) = c(ic). Each NaN stays, as in MATLAB. A row gives a row, anything else a column.",
+     "examples": [
+      {
+       "code": "unique([3 1 2 1 3])",
+       "out": [
+        "ans = [1 2 3]"
+       ]
+      },
+      {
+       "code": "unique([3 1 2 1 3], 'stable')",
+       "out": [
+        "ans = [3 1 2]"
+       ]
+      },
+      {
+       "code": "[c, ia, ic] = unique([10 20 10])",
+       "out": [
+        "c = [10 20]",
+        "ia = [1; 2]",
+        "ic = [1; 2; 1]"
+       ]
+      },
+      {
+       "code": "unique('hello')",
+       "out": [
+        "ans = 'ehlo'"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "cov",
+     "forms": [
+      "cov(x)",
+      "cov(A)",
+      "cov(x, y)",
+      "cov(A, 1)"
+     ],
+     "text": "Covariance. Each column of A is a variable and each row an observation, so cov(A) is a square matrix. cov(x) of a vector is its variance. cov(x, y) gives the 2×2 matrix of x and y. It divides by n - 1, or by n with w = 1.",
+     "examples": [
+      {
+       "code": "cov([1 2 3 4])",
+       "out": [
+        "ans = 1.6666666666666665"
+       ]
+      },
+      {
+       "code": "cov([1 2 3], [1 4 9])",
+       "out": [
+        "ans = [1 4; 4 16.333333333333332]"
+       ]
+      },
+      {
+       "code": "cov([1 2; 3 5; 4 4])",
+       "out": [
+        "ans = [2.3333333333333335 1.8333333333333333; 1.8333333333333333 2.3333333333333335]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "corrcoef",
+     "forms": [
+      "corrcoef(A)",
+      "corrcoef(x, y)"
+     ],
+     "text": "Correlation coefficients, from -1 to 1. Each column of A is a variable. corrcoef(x, y) gives the 2×2 matrix of x and y: the correlation off the diagonal and 1 on it.",
+     "examples": [
+      {
+       "code": "corrcoef([1 2 3], [3 2 1])",
+       "out": [
+        "ans = [1 -1; -1 1]"
+       ]
+      },
+      {
+       "code": "corrcoef([1 2 3 4], [1 3 2 4])",
+       "out": [
+        "ans = [1 0.7999999999999999; 0.7999999999999999 1]"
+       ]
+      }
+     ]
     }
    ]
   },

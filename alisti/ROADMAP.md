@@ -143,7 +143,56 @@ steps in Python, and against the exact answer with a tolerance.
 - Examples: 8 new scripts in the Editor (spectrum, moving average, RC filter, root locus, Newton's method, resistor
   network, pendulum, statistics) and 3 on control (PI, PD and PID, and anti-windup for PI and PID), 17 in all, one
   folder per area. `test_program.py` runs each one and checks it against NumPy.
-- Not yet: `unique`, `cumtrapz`, `mode`, `cov`, `corrcoef`, `rank`, `pinv`, `expm`, `text`, `colorbar`, 3-D plots.
+- Moved on: `unique`, `cumtrapz`, `mode`, `cov` and `corrcoef` to Phase 14; `rank`, `pinv` and `expm` to Phase 15;
+  `text`, `colorbar` and 3-D plots to Phase 16.
+
+## Phase 14: data functions (done)
+
+- `cumtrapz(x, y, dim)`, real and complex: the steps of SciPy's `cumulative_trapezoid` on NumPy, bit for bit.
+- `[m, f] = mode(A, dim)`: NaN left out, the smallest value on a tie, checked against `numpy.unique` with counts.
+- `[c, ia, ic] = unique(A)` and `unique(A, 'stable')`, for numbers, text and logical values, checked against
+  `numpy.unique(A(:), return_index=True, return_inverse=True, equal_nan=False)`.
+- `cov(A)`, `cov(x, y)`, `cov(..., w)`, `corrcoef(A)` and `corrcoef(x, y)`: the steps of `numpy.cov` and
+  `numpy.corrcoef`, each sum of products by Dot2. AUDIT.md compares them with NumPy's own.
+- Tests: the `data` battery (random matrices, ties, signed zeros, complex `cumtrapz`) and the `engine` battery, by
+  hand and in random lines.
+- Not yet: `unique` of complex values and strings, `'rows'` and `'last'`; the third output of `mode`; complex `cov`
+  and `corrcoef`; the options `'Rows'` of `corrcoef`.
+
+## Phase 15: linear algebra (planned)
+
+- `rank(A)` and `rank(A, tol)`: the count of singular values of `svd` above tol. MATLAB's default tol is
+  `max(size(A)) * eps(norm(A))`; `numpy.linalg.matrix_rank` takes `S.max() * max(M, N) * eps`. Pick one and write it
+  as a decision. Reference: `numpy.linalg.matrix_rank` with the same tol. Alisti's `svd` (one-sided Jacobi) and LAPACK
+  differ in the last bits, so a singular value right at tol can fall on either side: AUDIT.md lists those cases.
+- `pinv(A)` and `pinv(A, tol)`, real and complex: `V * diag(1 ./ s) * U'` from Alisti's `[U, S, V] = svd(A)`, the
+  values under tol left out. NumPy's `pinv` goes through LAPACK, so it cannot be bit for bit. Check the four
+  Moore-Penrose conditions within a few eps, as `svd` is checked, and compare with `numpy.linalg.pinv` in AUDIT.md.
+- `expm(A)`: scaling and squaring with Padé approximants (Al-Mohy and Higham, SIAM J. Matrix Anal. Appl. 31(3),
+  2009), the method of `scipy.linalg.expm` and of MATLAB's `expm`. NumPy has none. Reference: the exact value from
+  mpmath (`mpmath.expm` at high precision, rounded once), within a bound to choose and write down, since the result
+  cannot be bit for bit. Ask the owner about that bound before the tests are final.
+- Errors to add: square matrix for `expm`; tol must be a real number.
+- Files: `src/eigen.js` (it holds `svd`) or a new `src/linalg.js`, `tests/eigen_ref.py` or a new reference, the
+  `eigen` or a new battery, Doc entries, help lines, card count, README, REFERENCES (Al-Mohy and Higham), AUDIT.
+
+## Phase 16: plots (planned)
+
+- `text(x, y, 'label')`: text at a point of the axes, drawn in the SVG and in the PDF, PNG and JPG exports.
+- `imagesc(C)` and `colorbar`: a matrix as colored cells, with a color scale. A color map is needed first; build
+  it from the site palette (purple to pink to green) or a known one (viridis, with its license in REFERENCES).
+- 3-D: `plot3(x, y, z)`, `[X, Y] = meshgrid` with `surf(X, Y, Z)` and `mesh`, `view(az, el)`, `zlabel`. Project to
+  2-D in `src/figure.js` with MATLAB's default view (az -37.5, el 30) and draw back to front.
+- Maybe `contour(X, Y, Z)`: marching squares, checked against the levels NumPy gives.
+- Tests: the `figure` battery checks what each statement draws (points after the projection, colors of cells)
+  against the same math in NumPy. The page needs a live check of each plot and of each export.
+- Files: `src/figure.js`, `assets/js/pages/alisti.js` (drawing and export), engine STATEMENTS, i18n help and errors.
+
+## After Phase 16
+
+The "Not yet" lists above: `unique` of complex values and strings, `'rows'`, the third output of `mode` (cell
+arrays), complex `cov` and `corrcoef`, `sprintf` and `plot` details from Phases 3 and 4, and a recursion limit near
+MATLAB's 500.
 
 Not planned: LAPACK's order of eigenvalues. It comes from its multishift QR with aggressive early deflation, whose
 steps depend on block sizes set for each machine, so Alisti keeps its own order (decision 22).
@@ -236,3 +285,10 @@ steps depend on block sizes set for each machine, so Alisti keeps its own order 
 
 A later option for decision 1 is a correctly rounded dot product (Dot2, with an exact fallback when the result is
 too close to a rounding boundary). Then every value of `A * B` would be the exact value rounded once.
+36. `unique` keeps each NaN apart and `mode` leaves NaN out, as MATLAB. Of `0` and `-0`, both keep the one that comes
+    first. `unique` of `[]` is `[]` (0×0), a row stays a row, and anything else gives a column (unverified against
+    MATLAB for `[]`).
+37. `cov` of a single observation is NaN, as `numpy.cov` (decision 6 gives `var` the same). A second value that is
+    the single number 0 or 1 is `w`, so `cov(x, 1)` divides by n.
+38. `corrcoef` takes MATLAB's exact 1 on the diagonal on top of NumPy's steps, where NumPy can leave
+    `0.9999999999999998`. Off the diagonal it keeps NumPy's value, clipped to [-1, 1] as both do.

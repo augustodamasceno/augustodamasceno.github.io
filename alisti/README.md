@@ -1,7 +1,7 @@
 # Alisti
 
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
-`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, logic, loops, numerical methods, variables, 126 functions and 9 commands. The side
+`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, logic, loops, numerical methods, variables, 131 functions and 9 commands. The side
 panel has tabs. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
 and so on, unless `hold on` or `subplot` puts it in the current one. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
 runs it and stops at the first error. Lines and scripts run in a Web Worker, so the page stays free. Stop (or Ctrl+C
@@ -22,7 +22,8 @@ Functions and arrays have the same interface as MATLAB's, so code written in Ali
 forms are MATLAB's: `nthroot(x, n)`, `round(x, n)`, `atan2(y, x)`, `pi`, `Inf`, `NaN`, `clc`, `clear a`, `close
 all`, `[1 2; 3 4]`, `1:0.5:3`, `A(2, :)`, `A(end)`, `A(:)`, `A(2, 3) = 5`, `A(:, 1) = []`, `A'`, `A * B`, `.*`,
 `size`, `zeros(2, 3)`, `eye(3)`, `rand`, `rng(1)`, `reshape`, `repmat`, `linspace(a, b, n)`, `sum(A)`, `sum(A, 2)`,
-`max(A, [], 2)`, `var(x, 1)`, `trapz(x, y)`, `find(X, n)`, `[m, i] = max(x)`, `[~, i] = sort(x)`, `sort(x, 'descend')`, `[r, c] =
+`max(A, [], 2)`, `var(x, 1)`, `trapz(x, y)`, `cumtrapz(x, y)`, `[m, f] = mode(x)`,
+`[c, ia, ic] = unique(x, 'stable')`, `cov(x, y)`, `corrcoef(A)`, `find(X, n)`, `[m, i] = max(x)`, `[~, i] = sort(x)`, `sort(x, 'descend')`, `[r, c] =
 size(A)`, `'it''s'`, `"say ""hi"""`, `['ab' 'cd']`, `"a" + 1`, `["a" "bc"]`, `sprintf('%5.2f\n', x)`,
 `fprintf`, `disp`, `num2str(pi, 8)`, `num2str(A)`, `double('Hi')`, `str2double('1.5')`, `char(72)`, `string(pi)`, `strlength`,
 `format short`, `plot(x, y, '--o')`, `plot(x, Y)` (a line for each column), `bar(Y)` (groups), `semilogy`, `loglog`, `scatter`, `bar`, `histogram(x, n)`, `title`, `xlabel`, `ylabel`,
@@ -67,6 +68,13 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   `[1 2; 3 4]` is `3`, and `reshape` and `A(:)` follow the same order (`order='F'` in NumPy).
 - MATLAB has no `e`, so neither does Alisti: type `exp(1)`.
 - `var` and `std` of a single value give `NaN`, as `numpy.var(x, ddof=1)`. MATLAB gives `0`.
+- `cov` of a single observation gives `NaN` too, as `numpy.cov`, which multiplies by `1 / 0`. MATLAB gives `0`.
+  `cov` sums its products by Dot2, as `A * B`. `cov(A, B)` of two matrices takes them as `A(:)` and `B(:)`.
+- `corrcoef` puts an exact `1` on its diagonal, as MATLAB. `numpy.corrcoef` can leave `0.9999999999999998` there.
+- `unique` keeps each `NaN` apart, as MATLAB, and is checked against `numpy.unique(..., equal_nan=False)`. Of `0` and
+  `-0` it keeps the one that comes first, and so does `mode`. `mode` leaves `NaN` out and takes the smallest value on
+  a tie, as MATLAB. Not yet: `unique` of complex values and strings, the options `'rows'` and `'last'`, and the third
+  output of `mode`, which needs cell arrays.
 - `any` takes `NaN` as not 0, as `numpy.any`: `any(NaN)` is `1`. MATLAB's `any` leaves `NaN` out. `max` and `min`
   leave it out in both.
 - The data functions (`sum`, `max`, `sort`...) take dim 1 or 2, since every value is 2-D. `sort(x, 'descend')` puts
@@ -176,7 +184,7 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `src/arithmetic.js`           | `+ - * / ^`, as NumPy `float64`                                    |
 | `src/functions.js`            | `sin`, `log`, `nthroot`, `mod`, `gcd` and the others, `pi Inf NaN` |
 | `src/matrix.js`               | Matrices: joins, broadcasting, `'`, `*` (Dot2), `:`, `linspace`    |
-| `src/data.js`                 | `sum`, `mean`, `var`, `median`, `max`, `sort`, `find`, `diff`, `trapz` |
+| `src/data.js`                 | `sum`, `var`, `max`, `sort`, `trapz`, `mode`, `unique`, `cov`...       |
 | `src/text.js`                 | `sprintf` with MATLAB's rules, `num2str`, `str2double`, `short`    |
 | `src/random.js`               | Mersenne Twister, as `numpy.random.RandomState`                    |
 | `src/syntax.js`               | Text to tokens to tree, with `[ ; ]`, `:`, `'`, `end` and `x(i) =` |
@@ -276,6 +284,10 @@ column must be an eigenvector of the balanced matrix within a few eps, as LAPACK
 NumPy function of the same job, bit for bit. Sums add in NumPy's own order (pairwise, in blocks of 8 and 128), because
 another order can give another double. Where MATLAB has a rule NumPy lacks, the reference is built from NumPy code:
 the index of `max` and `min`, the empty `max` of an empty lane, and `find`, which counts down the columns.
+`cumtrapz` takes the steps of SciPy's `cumulative_trapezoid` on NumPy. `mode` is checked against `numpy.unique` with
+counts, and `unique` against `numpy.unique(A(:), return_index=True, return_inverse=True, equal_nan=False)`. `cov` and
+`corrcoef` take the steps of `numpy.cov` and `numpy.corrcoef`, with each sum of products by Dot2 in place of BLAS, as
+`A * B`. `AUDIT.md` compares them with `numpy.cov` and `numpy.corrcoef` themselves.
 
 `src/text.js` is checked by `test_text.py` against `printf.py`: Python's `%` operator, with MATLAB's rules for
 `sprintf` written on top from its documentation, the layout of `num2str` and `int2str` for a matrix, and a regular expression

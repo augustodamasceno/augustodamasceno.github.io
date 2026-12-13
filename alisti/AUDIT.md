@@ -775,10 +775,40 @@ Columns within 16 n eps ||A||_F |v|, of 2174 in 442 matrices: Alisti 2137, NumPy
 largest value of each column of V (of U when A is wide) real and positive. test_eigen.py checks
 U' U = I, V' V = I and A = U S V' within 8 max(m, n) eps, with ' the conjugate transpose.
 
+## `cov`, `corrcoef` and `unique` against NumPy's own
+
+Alisti's `cov` takes the steps of `numpy.cov`, but each sum of products is Dot2, as `A * B` does
+(decision 1). `numpy.cov` sends them to BLAS, whose last bit depends on the machine. `corrcoef` divides as
+`numpy.corrcoef`, then puts an exact 1 on the diagonal, as MATLAB's `corrcoef` does, where NumPy can leave
+`0.9999999999999998`. The cases are those of the data battery with two rows or more (`numpy.cov` takes a
+single row as one variable).
+
+| Function | Values | Same bits | 1 ULP | 2 ULPs | 3 ULPs | 4 or more | Other | Diagonal set to 1 |
+|----------|-------:|----------:|------:|-------:|-------:|----------:|------:|------------------:|
+| `cov` | 51407 | 34096 | 4644 | 3097 | 1813 | 3533 | 4224 | 0 |
+| `corrcoef` | 25706 | 18563 | 2167 | 1580 | 973 | 2255 | 0 | 168 |
+
+"Other" counts values where one side is NaN or infinity and the other is not, or the sign of a zero
+differs: the Dot2 sum and BLAS add in another order, which matters once a value overflows or cancels.
+Many matrices of the battery mix values far apart in size (1e16 next to 1), where a sum cancels.
+
+Where `cov` differs and both values are finite, the exact value (the exact sum of products of the same
+centered columns, times `1 / fact`, rounded once) is nearer Alisti's in 11899 values,
+nearer NumPy's in 507, and as near both in 681.
+
+`unique` keeps each NaN apart, as MATLAB. `numpy.unique` merges them unless `equal_nan=False`, which is
+Alisti's reference. Of the 958 `unique` cases, 230 hold more than one NaN, so `numpy.unique` with
+its default gives fewer values there.
+
+`mode` and `cumtrapz` have no NumPy function. Their references are `numpy.unique` with counts and SciPy's
+`cumulative_trapezoid` steps on NumPy, which Alisti matches bit for bit.
+
 ## Command line (engine)
 
 Lines of the engine battery whose value differs from the same line computed with NumPy. Each one calls a
 function above. The last column computes the line again with every function correctly rounded and the
 arithmetic as IEEE 754, and says which side matches it.
 
-None.
+| Line | Alisti | NumPy | Correctly rounded functions | Matches |
+|------|--------|-------|-----------------------------|---------|
+| `b = corrcoef([pi, 3.05595183002806696e108; 927, .077300]);` | `[0.9999999999999998 -0.9999999999999999; -0.9999999999999998 1.0]` | `[1.0 -0.9999999999999999; -0.9999999999999998 1.0]` | `[1.0 -0.9999999999999999; -0.9999999999999998 1.0]` | **NumPy** |

@@ -45,7 +45,7 @@
   };
   // Functions that take a logical array as it is. Every other one takes its 0 and 1 as numbers, as double(x).
   const KEEP_LOGICAL = new Set(['size', 'numel', 'length', 'reshape', 'repmat', 'logical', 'not', 'and', 'or', 'xor',
-    'isempty', 'islogical', 'string', 'any', 'all', 'fliplr', 'flipud', 'circshift', 'horzcat', 'vertcat']);
+    'isempty', 'islogical', 'string', 'any', 'all', 'fliplr', 'flipud', 'circshift', 'horzcat', 'vertcat', 'unique']);
   // Comparisons value by value, as NumPy's: NaN is not equal to anything, -0 equals 0.
   const COMPARE = {
     '==': (x, y) => (x === y ? 1 : 0), '~=': (x, y) => (x !== y ? 1 : 0), '<': (x, y) => (x < y ? 1 : 0),
@@ -55,15 +55,16 @@
   const DATA = {
     sum: [1, 2], prod: [1, 2], mean: [1, 2], median: [1, 2], cumsum: [1, 2], cumprod: [1, 2], var: [1, 3], std: [1, 3],
     max: [1, 3], min: [1, 3], sort: [1, 3], find: [1, 2], any: [1, 2], all: [1, 2], diff: [1, 3], trapz: [1, 3],
+    cumtrapz: [1, 3], mode: [1, 2], unique: [1, 2], cov: [1, 3], corrcoef: [1, 2],
   };
   // Reductions that MATLAB takes over all values of [] when no dim is given: sum([]) is 0, mean([]) is NaN.
-  const REDUCE = new Set(['sum', 'prod', 'mean', 'median', 'var', 'std', 'any', 'all']);
+  const REDUCE = new Set(['sum', 'prod', 'mean', 'median', 'var', 'std', 'any', 'all', 'mode']);
   // How many outputs a call can give, as in MATLAB: [m, i] = max(x), [B, I] = sort(x), [r, c] = size(A),
   // [r, c, v] = find(X). max(A, B) and size(A, dim) give one.
   const outputsOf = (name, count) => {
     if (name === 'max' || name === 'min') return count === 2 ? 1 : 2;
     if (name === 'size') return count === 1 ? 2 : 1;
-    return { sort: 2, find: 3, fzero: 2, ode45: 2, eig: 2, svd: 3, meshgrid: 2 }[name] || 1;
+    return { sort: 2, find: 3, fzero: 2, ode45: 2, eig: 2, svd: 3, meshgrid: 2, mode: 2, unique: 3 }[name] || 1;
   };
   // Numerical methods of numeric.js: [fewest, most] values. fzero and ode45 take a function handle first; interp1
   // and norm take a word such as 'linear' or 'fro' at the place given here.
@@ -75,7 +76,7 @@
   // Functions that build or move arrays, and the products of vectors and matrices: [fewest, most] values.
   const ARRAY = { fliplr: [1, 1], flipud: [1, 1], circshift: [2, 3], horzcat: [1, Infinity], vertcat: [1, Infinity],
     meshgrid: [1, 2], logspace: [2, 3], dot: [2, 3], cross: [2, 3], kron: [2, 2], trace: [1, 1] };
-  const WORD_AT = { interp1: 3, norm: 1, svd: 1 };
+  const WORD_AT = { interp1: 3, norm: 1, svd: 1, unique: 1 };
   // Functions on text: [fewest, most] values. disp and fprintf write text and give no value.
   const TEXT = {
     double: [1, 1], char: [1, 1], num2str: [1, 2], sprintf: [1, Infinity], fprintf: [1, Infinity], disp: [1, 1],
@@ -83,7 +84,8 @@
   };
   // Functions whose first value may be text, and those where any value may be.
   const TEXT_FIRST = new Set(['size', 'numel', 'length', 'reshape', 'repmat', 'sum', 'sort', 'double', 'char', 'num2str', 'disp',
-    'string', 'strlength', 'str2double', 'isnan', 'isinf', 'isfinite', 'isempty', 'islogical', 'fliplr', 'flipud', 'circshift']);
+    'string', 'strlength', 'str2double', 'isnan', 'isinf', 'isfinite', 'isempty', 'islogical', 'fliplr', 'flipud', 'circshift',
+    'unique']);
   // Functions whose first value may be a string array.
   const STR_FIRST = new Set(['size', 'numel', 'length', 'reshape', 'repmat', 'char', 'disp', 'string', 'strlength', 'isempty',
     'islogical', 'sort', 'double', 'str2double', 'fliplr', 'flipud', 'circshift']);
@@ -108,7 +110,7 @@
     'sort', 'det', 'inv', 'median', 'var', 'std', 'find', 'any', 'all', 'trapz', 'hypot', 'polyval', 'polyfit',
     'interp1', 'conv', 'filter', 'norm', 'eig', 'roots', 'svd', 'linspace', 'ode45', 'num2str', 'string', 'sprintf',
     'fprintf', 'sign', 'fix', 'fliplr', 'flipud', 'circshift', 'horzcat', 'vertcat', 'meshgrid', 'dot', 'cross', 'kron',
-    'trace']);
+    'trace', 'cumtrapz']);
   // Functions that take real numbers only, in MATLAB too.
   const REAL_ONLY = new Set(['atan2', 'nthroot', 'fzero', 'complex', 'mod', 'rem', 'gcd', 'lcm']);
   // The math functions with a complex version, and those that MATLAB makes complex for a negative real value.
@@ -442,9 +444,9 @@
       const [v, dim] = along(a, args[2]);
       return [mm.isComplex(v) ? D.complexOf('diff', v, dim, n) : D.diff(v, n, dim)];
     }
-    if (name === 'trapz') {
-      // trapz(Y), trapz(Y, dim) when the second value is a number, trapz(X, Y), trapz(X, Y, dim), as in MATLAB.
-      // Y can be complex; X and dim cannot.
+    if (name === 'trapz' || name === 'cumtrapz') {
+      // trapz(Y), trapz(Y, dim) when the second value is a number, trapz(X, Y), trapz(X, Y, dim), as in MATLAB, and
+      // cumtrapz the same way. Y can be complex; X and dim cannot.
       const xy = args.length === 3 || (args.length === 2 && mm.isMat(args[1]));
       const [x, y, d] = xy ? args : [undefined, a, args[1]];
       if ((x !== undefined && mm.isComplex(x)) || (d !== undefined && mm.isComplex(d))) throw fail('complex', node, name);
@@ -454,7 +456,38 @@
         const fits = (mm.isVector(x) && mm.numel(x) === len) || mm.shape(x).join() === mm.shape(v).join();
         if (!fits) throw fail('trapz', node, dims(x), dims(v));
       }
+      if (name === 'cumtrapz') return [mm.isComplex(v) ? D.ccumtrapz(v, dim, x) : D.cumtrapz(v, dim, x)];
       return [mm.isComplex(v) ? D.ctrapz(v, dim, x) : D.trapz(v, dim, x)];
+    }
+    if (name === 'cov' || name === 'corrcoef') {
+      // cov(A), cov(A, w), cov(x, y), cov(x, y, w); corrcoef(A), corrcoef(x, y). A second value that is the single
+      // number 0 or 1 is w. A vector is one variable; x and y are two, with as many values. [] is one variable with
+      // no values, so cov([]) is NaN, as MATLAB.
+      if (args.some(mm.isComplex)) throw fail('complex', node, name);
+      const lone = (v) => !mm.isMat(v) && (v === 0 || v === 1);
+      const two = name === 'cov' ? args.length === 3 || (args.length === 2 && !lone(args[1])) : args.length === 2;
+      const w = name === 'cov' && args.length === (two ? 3 : 2) ? args[args.length - 1] : 0;
+      if (mm.isMat(w) || (w !== 0 && w !== 1)) throw fail('weight', node, name);
+      const column = (v) => mm.fromF(mm.numel(v), 1, mm.valuesF(v));
+      let X;
+      if (two) {
+        const [x, y] = args.map(mm.toDouble);
+        if (mm.numel(x) !== mm.numel(y)) throw fail('samesize', node, name);
+        const fx = mm.valuesF(x);
+        const fy = mm.valuesF(y);
+        X = new mm.Mat(fx.length, 2, Float64Array.from({ length: 2 * fx.length }, (_, k) => (k % 2 ? fy : fx)[k >> 1]));
+      } else {
+        const a0 = mm.toDouble(a);
+        X = mm.isVector(a0) || !mm.isMat(a0) || isEmpty(a0) ? column(a0) : a0;
+      }
+      return [name === 'cov' ? D.cov(X, w) : D.corrcoef(X)];
+    }
+    if (name === 'unique') {
+      // unique(A), unique(A, 'sorted'), unique(A, 'stable'). Text stays text and logical values stay logical.
+      const how = args.length > 1 ? wordOf(node, name, args[1]) : 'sorted';
+      if (how !== 'sorted' && how !== 'stable') throw fail('uniqueopt', node, name);
+      const [c, ia, ic] = D.unique(mm.toDouble(a), how === 'stable');
+      return [mm.isChar(a) ? mm.toChar(c) : mm.isLogical(a) ? mm.toLogical(c) : c, ia, ic];
     }
     if (args.slice(1).some(mm.isComplex)) throw fail('complex', node, name);
     if (name === 'sort') {
@@ -475,6 +508,7 @@
       const [b, k] = D.sort(v, dim, down);
       return [mm.isChar(a) ? mm.toChar(b) : b, k];
     }
+    if (name === 'mode') return D.mode(...along(mm.toDouble(a), args[1]));
     if (mm.isComplex(a) && name === 'median') return [D.cmedian(...along(a, args[1]))];
     if (mm.isComplex(a) && (name === 'any' || name === 'all')) {
       const [v, dim] = along(D.nonzero(a), args[1]);

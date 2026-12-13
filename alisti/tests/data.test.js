@@ -60,6 +60,22 @@ for (let n = 0; n < 400; n++) {
     record('trapz_x', [kind, A, enc(x), dim], enc(D.trapz(a, dim, M.tidy(x))));
     const X = randomMat(M.shape(a), 'decimal');
     if (M.numel(a) > 1 && M.shape(a).every((s) => s > 1)) record('trapz_X', [kind, A, enc(X), dim], enc(D.trapz(a, dim, X)));
+    // cumtrapz gives as many values as it takes: a third of the matrices keep data.json small.
+    if (n % 3 === 0) {
+      record('cumtrapz', [kind, A, dim], enc(D.cumtrapz(a, dim)));
+      record('cumtrapz_h', [kind, A, h, dim], enc(D.cumtrapz(a, dim, h)));
+      record('cumtrapz_x', [kind, A, enc(x), dim], enc(D.cumtrapz(a, dim, M.tidy(x))));
+      if (M.numel(a) > 1 && M.shape(a).every((s) => s > 1)) record('cumtrapz_X', [kind, A, enc(X), dim], enc(D.cumtrapz(a, dim, X)));
+    }
+    record('mode', [kind, A, dim], D.mode(a, dim).map(enc));
+  }
+  record('unique', [kind, A, false], D.unique(a).map(enc));
+  if (n % 3 === 0) record('unique', [kind, A, true], D.unique(a, true).map(enc));
+  // cov and corrcoef take the columns as variables: a p×p result, so only up to 40 columns.
+  if (M.shape(a)[1] <= 40) {
+    record('cov', [kind, A, 0], enc(D.cov(a, 0)));
+    record('cov', [kind, A, 1], enc(D.cov(a, 1)));
+    record('corrcoef', [kind, A], enc(D.corrcoef(a)));
   }
   record('find', [kind, A], D.find(a).map(enc));
   const limit = int(1, 5);
@@ -75,7 +91,7 @@ for (const [i, [r, c, data]] of HAND.entries()) {
   const A = `h${i}`;
   record('input', [A, 'hand'], enc(a));
   for (const dim of [1, 2]) {
-    for (const fn of ['sum', 'prod', 'mean', 'median', 'cumsum', 'cumprod', 'any', 'all', 'trapz']) {
+    for (const fn of ['sum', 'prod', 'mean', 'median', 'cumsum', 'cumprod', 'any', 'all', 'trapz', 'cumtrapz']) {
       record(fn, ['hand', A, dim], enc(D[fn](a, dim)));
     }
     record('var', ['hand', A, 0, dim], enc(D.variance(a, 0, dim)));
@@ -84,7 +100,12 @@ for (const [i, [r, c, data]] of HAND.entries()) {
     record('max', ['hand', A, dim], D.max(a, dim).map(enc));
     record('min', ['hand', A, dim], D.min(a, dim).map(enc));
     record('diff', ['hand', A, 1, dim], enc(D.diff(a, 1, dim)));
+    record('mode', ['hand', A, dim], D.mode(a, dim).map(enc));
   }
+  record('unique', ['hand', A, false], D.unique(a).map(enc));
+  record('unique', ['hand', A, true], D.unique(a, true).map(enc));
+  record('cov', ['hand', A, 0], enc(D.cov(a, 0)));
+  record('corrcoef', ['hand', A], enc(D.corrcoef(a)));
 }
 // sort of string arrays: words from a few letters, so that many tie or start one another, and <missing>.
 {
@@ -94,6 +115,28 @@ for (const [i, [r, c, data]] of HAND.entries()) {
     const v = new M.Str(rows, cols, Array.from({ length: rows * cols }, () => pick(WORDS)));
     for (const dim of [1, 2]) for (const down of [false, true]) record('ssort', [enc(v), dim, down], D.ssort(v, dim, down).map(enc));
   }
+}
+// cumtrapz of complex matrices, with and without X: NaN, infinity and zeros of both signs in either part.
+for (let n = 0; n < 100; n++) {
+  const shape = pick(SHAPES.filter(([r, c]) => r * c <= 400));
+  const re = randomMat(shape, pick(kinds));
+  const im = randomMat(shape, pick(kinds));
+  const z = M.cplx(shape[0], shape[1], re.data, im.data);
+  for (const dim of [1, 2]) {
+    record('ccumtrapz', [enc(z), dim], enc(D.ccumtrapz(z, dim)));
+    const h = pick([0.5, -1, 2]);
+    record('ccumtrapz_h', [enc(z), h, dim], enc(D.ccumtrapz(z, dim, h)));
+  }
+}
+// mode and unique where ties and repeats are many: small whole numbers, zeros of both signs and NaN.
+for (let n = 0; n < 200; n++) {
+  const shape = pick(SHAPES);
+  const a = M.tidy(randomMat(shape, pick(['small', 'zeros'])));
+  const A = `t${n}`;
+  record('input', [A, 'ties'], enc(a));
+  for (const dim of [1, 2]) record('mode', ['ties', A, dim], D.mode(a, dim).map(enc));
+  record('unique', ['ties', A, false], D.unique(a).map(enc));
+  record('unique', ['ties', A, true], D.unique(a, true).map(enc));
 }
 // pairwise alone, for every length up to 600: the blocks of 8 and the halves past 128.
 for (let n = 0; n <= 600; n++) {

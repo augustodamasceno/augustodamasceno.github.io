@@ -23,6 +23,7 @@ edge = roots(den + [0 0 0 K_limit])   % two poles on the imaginary axis, at +-sq
 % NaN between the branches leaves a gap, so the three draw as one line.
 x = [real(P(1, :)) NaN real(P(2, :)) NaN real(P(3, :))];
 y = [imag(P(1, :)) NaN imag(P(2, :)) NaN imag(P(3, :))];
+subplot(2, 1, 1)
 plot(x, y)
 hold on
 plot(real(open_poles), imag(open_poles), 'x')
@@ -31,4 +32,14 @@ title('Root locus')
 xlabel('real')
 ylabel('imaginary')
 legend('closed-loop poles', 'open loop', 'K = 12')
+grid on
+
+% The largest real part of the three poles: the loop is stable while it is below 0.
+subplot(2, 1, 2)
+hold off
+plot(K, max(real(P)), [0 40], [0 0], '--')
+title('Stability margin')
+xlabel('gain K')
+ylabel('largest real part')
+legend('closed-loop poles', 'stability limit')
 grid on

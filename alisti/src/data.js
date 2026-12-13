@@ -6,7 +6,8 @@
 
   SPDX-License-Identifier: BSD-2-Clause
 */
-/* Data analysis on matrices: sums, statistics, max and min, sort (of strings too), find, any, all, diff and trapz.
+/* Data analysis on matrices: sums, statistics, max and min, sort (of strings too), find, any, all, diff, trapz,
+ * cumtrapz, mode, unique, cov and corrcoef.
  * Needs matrix.js.
  * Tests: alisti/tests/data.test.js and test_data.py.
  *
@@ -273,17 +274,27 @@
   // order of sum. d is 1 (no X), the number X, or each step of X: a vector as long as the lanes, or a matrix of the
   // size of Y, whose steps are taken along dim.
   const trapz = (y, dim, x) => {
+    const { t, tr, tc } = pieces(y, dim, x);
+    const s = sums(t, tr, tc, dim);
+    return reduce(y, dim, (l) => s[l]);
+  };
+  // The step of X between values k and k + 1 of lane l: 1 with no X, the number X, or a difference of X.
+  const stepOf = (x, at) => (l, k) => {
+    const mm = M();
+    if (x === undefined) return 1;
+    if (!mm.isMat(x)) return x;
+    if (mm.isVector(x)) return x.data[k + 1] - x.data[k];
+    return x.data[at(l, k + 1)] - x.data[at(l, k)];
+  };
+  // The trapezoids of each lane of a real Y, as numpy.trapezoid makes them: d * (y[k + 1] + y[k]) / 2.0, in a tr×tc
+  // array whose lanes along dim are one value shorter than Y's. trapz sums them, cumtrapz adds them up in order.
+  const pieces = (y, dim, x) => {
     const mm = M();
     const [r, c] = mm.shape(y);
     const d = mm.values(y);
     const { len, at, count } = lanes(y, dim);
     const n = Math.max(len - 1, 0);
-    const step = (l, k) => {
-      if (x === undefined) return 1;
-      if (!mm.isMat(x)) return x;
-      if (mm.isVector(x)) return x.data[k + 1] - x.data[k];
-      return x.data[at(l, k + 1)] - x.data[at(l, k)];
-    };
+    const step = stepOf(x, at);
     const tr = dim === 1 ? n : r;
     const tc = dim === 1 ? c : n;
     const t = new Float64Array(tr * tc);
@@ -292,8 +303,22 @@
         t[dim === 1 ? k * tc + l : l * tc + k] = (step(l, k) * (d[at(l, k + 1)] + d[at(l, k)])) / 2;
       }
     }
-    const s = sums(t, tr, tc, dim);
-    return reduce(y, dim, (l) => s[l]);
+    return { t, tr, tc };
+  };
+  // cumtrapz(Y, dim), cumtrapz(X, Y, dim): the running trapezoid rule, the same size as Y, from 0. These are the steps
+  // of SciPy's cumulative_trapezoid with initial=0 (scipy/integrate/_quadrature.py), on NumPy: the trapezoids of
+  // trapz, then numpy.cumsum along dim (each one added in order to the last), after a +0.
+  const cumtrapz = (y, dim, x) => {
+    const { t, tr, tc } = pieces(y, dim, x);
+    const { at } = lanes(new (M().Mat)(tr, tc), dim);
+    const { len } = lanes(y, dim);
+    // build goes through each lane in order, so run is the sum so far of the lane.
+    let run = 0;
+    return build(y, dim, len, (l, k) => {
+      if (k === 0) return 0;
+      run = k === 1 ? t[at(l, 0)] : run + t[at(l, k - 1)];
+      return run;
+    });
   };
 
   // find(X): the places of the values that are not 0, counting down the columns from 1, as MATLAB. NaN is not 0.
@@ -569,6 +594,12 @@
   // trapz of a complex Y, as numpy.trapezoid: d * (y[k + 1] + y[k]) / 2.0 with complex products and quotients (d and
   // 2.0 become d + 0i and 2 + 0i, as NumPy casts them), then the complex sums along dim. X is real.
   const ctrapz = (y, dim, x) => {
+    const { tRe, tIm, tr, tc } = cpieces(y, dim, x);
+    const [sr, si] = csums(tRe, tIm, tr, tc, dim);
+    return cbuild(y, dim, 1, (l) => [sr[l], si[l]]);
+  };
+  // The trapezoids of a complex Y, as pieces does for a real one.
+  const cpieces = (y, dim, x) => {
     const mm = M();
     const C = A.complex;
     const [r, c] = mm.shape(y);
@@ -576,12 +607,7 @@
     const im = mm.imagOf(y);
     const { len, at, count } = lanes(y, dim);
     const n = Math.max(len - 1, 0);
-    const step = (l, k) => {
-      if (x === undefined) return 1;
-      if (!mm.isMat(x)) return x;
-      if (mm.isVector(x)) return x.data[k + 1] - x.data[k];
-      return x.data[at(l, k + 1)] - x.data[at(l, k)];
-    };
+    const step = stepOf(x, at);
     const tr = dim === 1 ? n : r;
     const tc = dim === 1 ? c : n;
     const tRe = new Float64Array(tr * tc);
@@ -595,13 +621,129 @@
         [tRe[t], tIm[t]] = C.div(pr, pi, 2, 0);
       }
     }
-    const [sr, si] = csums(tRe, tIm, tr, tc, dim);
-    return cbuild(y, dim, 1, (l) => [sr[l], si[l]]);
+    return { tRe, tIm, tr, tc };
+  };
+  // cumtrapz of a complex Y: the trapezoids of ctrapz, then numpy.cumsum on complex128, which adds both parts in
+  // order. It starts from 0 + 0i.
+  const ccumtrapz = (y, dim, x) => {
+    const { tRe, tIm, tr, tc } = cpieces(y, dim, x);
+    const { at } = lanes(new (M().Mat)(tr, tc), dim);
+    const { len } = lanes(y, dim);
+    let run = [0, 0];
+    return cbuild(y, dim, len, (l, k) => {
+      if (k === 0) return [0, 0];
+      const p = at(l, k - 1);
+      run = k === 1 ? [tRe[p], tIm[p]] : [run[0] + tRe[p], run[1] + tIm[p]];
+      return run;
+    });
+  };
+
+  // ----- mode, unique, cov and corrcoef -----
+  // [M, F] = mode(A, dim): the value that comes most often in each lane, and how often. NaN is left out, as MATLAB.
+  // On a tie the smallest value wins. 0 and -0 are one value, and M is the first of them in the lane. A lane with no
+  // number gives NaN, with F = 0. NumPy has no mode: the reference is numpy.unique(lane, return_counts=True) with
+  // numpy.argmax of the counts, which takes the first, so the smallest.
+  const mode = (v, dim) => {
+    const d = M().values(v);
+    const { len, at, count } = lanes(v, dim);
+    const best = new Float64Array(count);
+    const freq = new Float64Array(count);
+    for (let l = 0; l < count; l++) {
+      const ks = [];
+      for (let k = 0; k < len; k++) if (!Number.isNaN(d[at(l, k)])) ks.push(k);
+      // Array.prototype.sort is stable, so equal values keep the order of the lane.
+      ks.sort((i, j) => {
+        const x = d[at(l, i)];
+        const y = d[at(l, j)];
+        return x < y ? -1 : x > y ? 1 : 0;
+      });
+      best[l] = NaN;
+      for (let i = 0; i < ks.length;) {
+        let j = i + 1;
+        while (j < ks.length && d[at(l, ks[j])] === d[at(l, ks[i])]) j++;
+        if (j - i > freq[l]) {
+          freq[l] = j - i;
+          best[l] = d[at(l, ks[i])];
+        }
+        i = j;
+      }
+    }
+    return [reduce(v, dim, (l) => best[l]), reduce(v, dim, (l) => freq[l])];
+  };
+
+  // [C, ia, ic] = unique(A) and unique(A, 'stable'): the values of A once each, so that C = A(ia) and A(:) = C(ic).
+  // C is in order, or with stable in the order they first come. NaN is never equal to NaN, so each NaN stays, last,
+  // as MATLAB. ia points at the first place of each value, so of 0 and -0 C keeps the one that comes first.
+  // C is a row when A is a row, 0×0 when A is 0×0, and a column otherwise; ia and ic are columns.
+  // The reference is numpy.unique(A(:), return_index=True, return_inverse=True, equal_nan=False), whose sort is
+  // stable when it gives return_index.
+  const unique = (v, stable = false) => {
+    const mm = M();
+    const [r, c] = mm.shape(v);
+    const f = mm.valuesF(v);
+    const n = f.length;
+    const nan = (k) => Number.isNaN(f[k]);
+    const idx = Array.from({ length: n }, (_, k) => k)
+      .sort((i, j) => (nan(i) || nan(j) ? nan(i) - nan(j) : f[i] < f[j] ? -1 : f[i] > f[j] ? 1 : 0));
+    const first = [];
+    const group = new Array(n);
+    idx.forEach((k, q) => {
+      if (q === 0 || nan(k) || f[k] !== f[idx[q - 1]]) first.push(k);
+      group[k] = first.length - 1;
+    });
+    let order = first.map((_, g) => g);
+    if (stable) order.sort((g, h) => first[g] - first[h]);
+    const rank = new Array(first.length);
+    order.forEach((g, q) => { rank[g] = q; });
+    const m = first.length;
+    const vals = Float64Array.from(order, (g) => f[first[g]]);
+    const C = r === 0 && c === 0 ? mm.empty() : r === 1 ? new mm.Mat(1, m, vals) : new mm.Mat(m, 1, vals);
+    const ia = new mm.Mat(m, 1, Float64Array.from(order, (g) => first[g] + 1));
+    const ic = new mm.Mat(n, 1, Float64Array.from(group, (g) => rank[g] + 1));
+    return [mm.tidy(C), mm.tidy(ia), mm.tidy(ic)];
+  };
+
+  // cov of an n×p matrix X, one variable a column, as numpy.cov(X, rowvar=False, ddof=1 - w)
+  // (numpy/lib/_function_base_impl.py, cov): the mean of each column, as numpy.mean along axis 0; X minus its means;
+  // each pair of columns multiplied and summed; then the product by 1 / (n - 1 + w), not a quotient, as NumPy does.
+  // With n - 1 + w <= 0 NumPy takes 1 / 0, so the result is NaN. NumPy sends the sums of products to BLAS, whose last
+  // bit depends on the machine; Alisti uses Dot2, as A * B does (decision 1). The result is p×p.
+  const cov = (X, w) => {
+    const mm = M();
+    const [n, p] = mm.shape(X);
+    const d = mm.values(X);
+    const s = sums(d, n, p, 1);
+    const cols = Array.from({ length: p }, (_, j) => Float64Array.from({ length: n }, (_, i) => d[i * p + j] - s[j] / n));
+    let fact = n - (1 - w);
+    if (fact <= 0) fact = 0;
+    const scale = 1 / fact;
+    const out = new mm.Mat(p, p);
+    for (let i = 0; i < p; i++) for (let j = 0; j < p; j++) out.data[i * p + j] = mm.dot2(cols[i], cols[j]) * scale;
+    return mm.tidy(out);
+  };
+  // corrcoef of an n×p matrix X, as numpy.corrcoef(X, rowvar=False): c = cov(X), then each value divided by the
+  // square root of c(i, i) and then of c(j, j), and kept in [-1, 1]. One variable gives c / c, as NumPy does when the
+  // covariance is a single number. Then the diagonal is exactly 1 (NaN stays NaN), as MATLAB's corrcoef sets it: NumPy
+  // can leave 0.9999999999999998 there, a rounding of c(i, i) / sqrt(c(i, i))^2.
+  const corrcoef = (X) => {
+    const mm = M();
+    const c = cov(X, 0);
+    if (!mm.isMat(c)) return c / c;
+    const p = c.rows;
+    const sd = Float64Array.from({ length: p }, (_, i) => Math.sqrt(c.data[i * p + i]));
+    const out = new mm.Mat(p, p);
+    for (let i = 0; i < p; i++) {
+      for (let j = 0; j < p; j++) out.data[i * p + j] = Math.min(Math.max(c.data[i * p + j] / sd[i] / sd[j], -1), 1);
+      // numpy.sign: 1, -1, 0 for either zero, or NaN.
+      const x = out.data[i * p + i];
+      out.data[i * p + i] = x > 0 ? 1 : x < 0 ? -1 : x === 0 ? 0 : x;
+    }
+    return mm.tidy(out);
   };
 
   A.data = {
     firstDim, pairwise, sums, sum, prod, mean, variance, std, median, sort, ssort, cumsum, cumprod, fmax, fmin, max, min, any,
     all, diff, trapz, find, cpairwise, complexOf, csort, cmax: cextreme(1), cmin: cextreme(-1), cfmax: cpick(1),
-    cfmin: cpick(-1), cvariance, cmedian, nonzero, cfind, ctrapz,
+    cfmin: cpick(-1), cvariance, cmedian, nonzero, cfind, ctrapz, cumtrapz, ccumtrapz, mode, unique, cov, corrcoef,
   };
 })(globalThis.Alisti = globalThis.Alisti || {});

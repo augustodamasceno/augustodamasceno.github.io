@@ -426,6 +426,29 @@ const HAND = [
   ['kron([], [1 2])', 0], ['kron(eye(2), [0.1 0.2])', 0], ['kron(ones(1000), ones(2))', 0], ["kron('a', 2)", 0], ['trace([1 2; 3 4])', 0],
   ['trace(5)', 0], ['trace([])', 0], ['trace([1 2 3])', 0], ['trace([1i 2; 3 4])', 0], ['trace(magic)', 0],
   ['trace([0.1 0 0; 0 0.2 0; 0 0 0.3])', 0], ['trace([1 2; 3 4i] * 2)', 0], ['trace(true)', 0],
+  ['cumtrapz([1 2 3 4])', 0], ['cumtrapz([1; 2; 3])', 0], ['cumtrapz([1 2; 3 4; 5 6])', 0], ['cumtrapz([1 2; 3 4; 5 6], 2)', 0], ['cumtrapz(0.5, [1 2 3])', 0],
+  ['cumtrapz([0 1 3], [1 2 3])', 0], ['cumtrapz([0 1 3], [1 2; 3 4; 5 6])', 0], ['cumtrapz([0 1; 2 4; 3 9], [1 2; 3 4; 5 6])', 0], ['cumtrapz([])', 0], ['cumtrapz(5)', 0],
+  ['cumtrapz(zeros(0, 3))', 0], ['cumtrapz(zeros(3, 0))', 0], ['cumtrapz([1 2], [1 2 3])', 0], ['cumtrapz([1i 2 3])', 0], ['cumtrapz([1 2 3], [1i 2 3])', 0],
+  ['cumtrapz([1 2 3], [1 1i 1])', 0], ['cumtrapz([-0 -0])', 0], ['cumtrapz([-0 -0 1])', 0], ['cumtrapz([1 Inf 2])', 0], ['cumtrapz([0.1 0.2 0.3])', 0],
+  ["cumtrapz('abc')", 0], ['cumtrapz([1 2 3], 3)', 0], ['cumtrapz(1i, [1 2])', 0], ['cumtrapz([1 2], 1i)', 0], ['cumtrapz([1e16 1 -1e16 1])', 0],
+  ['mode([1 2 2 3 3])', 0], ['mode([3 1 2])', 0], ['[m, f] = mode([1 2 2 NaN NaN NaN])', 0], ['[m, f] = mode([NaN NaN])', 0], ['[m, f] = mode([])', 0],
+  ['mode([1 2; 1 3; 4 3])', 0], ['mode([1 2; 1 3; 4 3], 2)', 0], ['mode([-0 0 1])', 0], ['mode([0 -0 1])', 0], ['[m, f] = mode(zeros(0, 3))', 0],
+  ['[m, f] = mode(zeros(3, 0))', 0], ['mode(5)', 0], ['mode([Inf Inf -Inf])', 0], ["mode('aab')", 0], ['mode([1i 1i])', 0],
+  ['mode([true true false])', 0], ['mode([1 2], 3)', 0], ['[m, f, c] = mode([1 2])', 0], ['mode([1 2], 1i)', 0], ['[m, f] = mode([], 2)', 0],
+  ['unique([3 1 2 1 3])', 0], ['[c, ia, ic] = unique([3 1 2 1 3])', 0], ['[c, ia, ic] = unique([3 1 2 1 3], "stable")', 0], ["unique([3 1 2 1 3], 'stable')", 0], ["unique([3 1 2 1 3], 'sorted')", 0],
+  ['unique([3; 1; 1])', 0], ['[c, ia, ic] = unique([1 2; 2 1])', 0], ['unique([NaN 1 NaN])', 0], ['[c, ia, ic] = unique([NaN 1 NaN])', 0], ["[c, ia, ic] = unique([NaN 2 NaN 1 2], 'stable')", 0],
+  ['unique([0 -0])', 0], ['unique([-0 0])', 0], ['unique([])', 0], ['unique(zeros(1, 0))', 0], ['unique(zeros(0, 1))', 0],
+  ['[c, ia, ic] = unique([])', 0], ["unique('hello')", 0], ["unique('hello', 'stable')", 0], ["unique(['ab'; 'ba'])", 0], ['unique([true false true])', 0],
+  ["unique([1 2], 'rows')", 0], ['unique([1 2], 2)', 0], ['unique(["a" "b"])', 0], ['unique([1i 1])', 0], ['unique(5)', 0],
+  ['[c, ia] = unique([2 2 2])', 0], ['[c, ia, ic, d] = unique([1 2])', 0], ['unique([Inf -Inf Inf])', 0], ["unique([1 2], ['st'; 'ab'])", 0], ['unique([1 2], "")', 0],
+  ['cov([1 2 3 4])', 0], ['cov([1 2 3 4], 1)', 0], ['cov([1 2; 3 5; 4 4])', 0], ['cov([1 2; 3 5; 4 4], 1)', 0], ['cov([1 2 3], [1 4 9])', 0],
+  ['cov([1 2 3], [1 4 9], 1)', 0], ['cov(5)', 0], ['cov(5, 1)', 0], ['cov([])', 0], ['cov(zeros(0, 3))', 0],
+  ['cov(zeros(3, 0))', 0], ['cov([1 2], [1 2 3])', 0], ['cov([1 2 3], 2)', 0], ['cov([1 2 3], [3 2 1], 0.5)', 0], ['cov([1 NaN 3])', 0],
+  ['cov([0.1 0.2 0.3; 0.4 0.5 0.7])', 0], ['cov([1 2; 3 4], [5 6; 7 8])', 0], ['cov([1i 2])', 0], ['cov([1e16 1 -1e16])', 0], ["cov('ab')", 0],
+  ['cov([1 2 3], [4; 5; 6])', 0], ['cov([1 Inf 3])', 0], ['cov(true)', 0], ['cov([1 2 3], [1 2 3], [0 1])', 0], ['cov(1, 2)', 0],
+  ['corrcoef([1 2 3], [1 4 9])', 0], ['corrcoef([1 2 3], [3 2 1])', 0], ['corrcoef([1 2; 3 5; 4 4])', 0], ['corrcoef([1 2 3])', 0], ['corrcoef(5)', 0],
+  ['corrcoef([1 1 1], [1 2 3])', 0], ['corrcoef([])', 0], ['corrcoef([1 2], [1 2 3])', 0], ['corrcoef([1 2 3], [1 2 3], 1)', 0], ['corrcoef([0.1 0.2 0.3 0.4], [0.3 0.1 0.4 0.15])', 0],
+  ['corrcoef(zeros(0, 2))', 0], ['corrcoef([1 2; 2 4; 3 6])', 0], ['corrcoef([1i 2], [1 2])', 0],
 ];
 for (const [text, ans] of HAND) record('evaluate', [text, ans === null ? null : enc(ans)], value(text, ans));
 
@@ -469,6 +492,17 @@ const arrayCall = (depth, names) => {
     default: return `${pick(['gcd', 'lcm'])}(${int(-30, 30)}, ${pick([String(int(-30, 30)), `[${int(0, 12)} ${int(1, 40)}]`, decimal()])})`;
   }
 };
+// mode, unique, cumtrapz, cov and corrcoef, each with the second values it takes.
+const statsCall = (depth, names) => {
+  const v = () => vector(depth - 1, names);
+  switch (int(0, 4)) {
+    case 0: return `mode(${v()}${random() < 0.3 ? `, ${pick(['1', '2'])}` : ''})`;
+    case 1: return `unique(${v()}${random() < 0.4 ? `, '${pick(['stable', 'sorted'])}'` : ''})`;
+    case 2: return `cumtrapz(${random() < 0.3 ? `${v()}, ` : ''}${v()}${random() < 0.3 ? `, ${pick(['1', '2'])}` : ''})`;
+    case 3: return `cov(${v()}${random() < 0.4 ? `, ${v()}` : ''}${random() < 0.3 ? `, ${pick(['0', '1'])}` : ''})`;
+    default: return `corrcoef(${v()}${random() < 0.5 ? `, ${v()}` : ''})`;
+  }
+};
 // A vector or a matrix: [a b; c d], with spaces or commas, linspace, a:b, zeros, eye or a transpose.
 const vector = (depth, names) => {
   const r = random();
@@ -484,7 +518,10 @@ const vector = (depth, names) => {
 const expr = (depth, names = ['ans']) => {
   if (depth <= 0 || random() < 0.25) return random() < 0.15 ? pick([...names, 'pi']) : decimal();
   switch (int(0, 6)) {
-    case 6: return random() < 0.7 ? dataCall(depth, names) : arrayCall(depth, names);
+    case 6: {
+      const r = random();
+      return r < 0.6 ? dataCall(depth, names) : r < 0.85 ? arrayCall(depth, names) : statsCall(depth, names);
+    }
     case 5: return vector(depth, names);
     case 0: return `-${expr(depth - 1, names)}`;
     case 1: return `(${expr(depth - 1, names)})`;
@@ -507,7 +544,7 @@ for (let n = 0; n < 2000; n++) {
 // Random complex lines: complex values through arithmetic, the functions that take them and the data functions.
 const CEXACT = ['abs', 'real', 'imag', 'conj', 'round', 'floor', 'ceil', 'sqrt', 'angle', 'sign', 'fix'];
 const CINVERSE = ['asin', 'acos', 'atan', 'asinh', 'acosh', 'atanh', 'expm1', 'log1p'];
-const CORDER = ['max', 'min', 'sort', 'median', 'var', 'std', 'any', 'all', 'trapz'];
+const CORDER = ['max', 'min', 'sort', 'median', 'var', 'std', 'any', 'all', 'trapz', 'cumtrapz'];
 const cexpr = (depth) => {
   if (depth <= 0 || random() < 0.2) {
     const r = random();
