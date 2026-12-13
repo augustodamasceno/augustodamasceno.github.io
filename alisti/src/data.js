@@ -293,8 +293,135 @@
     return [make((p) => p + 1), make((p) => (p % r) + 1), make((p) => Math.floor(p / r) + 1), make((p) => f[p])];
   };
 
+  // ----- complex values: sum, prod, mean, cumsum, cumprod and diff -----
+  // Complex pairwise summation, as NumPy's CDOUBLE_pairwise_sum (loops_utils.h.src): the same steps as pairwise, with
+  // the real and imaginary parts summed side by side. Counted in values: under 4 one by one; up to 64 in 4 running
+  // sums of each part, joined as (r0 + r1) + (r2 + r3); past 64 the two halves, the first a multiple of 4 values.
+  const cpairwise = (re, im, s, n, step) => {
+    if (n < 4) {
+      let rr = -0;
+      let ri = -0;
+      for (let k = 0; k < n; k++) {
+        rr += re[s + k * step];
+        ri += im[s + k * step];
+      }
+      return [rr, ri];
+    }
+    if (n <= 64) {
+      const r = [];
+      const q = [];
+      for (let j = 0; j < 4; j++) {
+        r[j] = re[s + j * step];
+        q[j] = im[s + j * step];
+      }
+      let k = 4;
+      for (; k < n - (n % 4); k += 4) {
+        for (let j = 0; j < 4; j++) {
+          r[j] += re[s + (k + j) * step];
+          q[j] += im[s + (k + j) * step];
+        }
+      }
+      let rr = (r[0] + r[1]) + (r[2] + r[3]);
+      let ri = (q[0] + q[1]) + (q[2] + q[3]);
+      for (; k < n; k++) {
+        rr += re[s + k * step];
+        ri += im[s + k * step];
+      }
+      return [rr, ri];
+    }
+    // NumPy halves the count of doubles, 2n, and cuts at a multiple of 8 doubles.
+    let half = n;
+    half -= half % 8;
+    half /= 2;
+    const [a, b] = cpairwise(re, im, s, half, step);
+    const [c, d] = cpairwise(re, im, s + half * step, n - half, step);
+    return [a + c, b + d];
+  };
+  // The sums of each lane of a complex r×c matrix, as numpy.sum(a, axis): the order of sums, as for real values.
+  const csums = (re, im, r, c, dim) => {
+    const outRe = new Float64Array(dim === 2 ? r : c);
+    const outIm = new Float64Array(dim === 2 ? r : c);
+    if (dim === 2 || c === 1) {
+      const lanesN = dim === 2 ? r : 1;
+      for (let i = 0; i < lanesN; i++) {
+        const [a, b] = cpairwise(re, im, dim === 2 ? i * c : 0, dim === 2 ? c : r, 1);
+        outRe[i] = 0 + a;
+        outIm[i] = 0 + b;
+      }
+      return [outRe, outIm];
+    }
+    for (let i = 0; i < r; i++) {
+      for (let j = 0; j < c; j++) {
+        outRe[j] += re[i * c + j];
+        outIm[j] += im[i * c + j];
+      }
+    }
+    return [outRe, outIm];
+  };
+  // A complex matrix with lanes of n values along dim, from f(l, k), which gives [re, im].
+  const cbuild = (v, dim, n, f) => {
+    const mm = M();
+    const [r, c] = mm.shape(v);
+    const rows = dim === 1 ? n : r;
+    const cols = dim === 1 ? c : n;
+    const out = mm.cplx(rows, cols, new Float64Array(rows * cols), new Float64Array(rows * cols));
+    const count = dim === 1 ? c : r;
+    for (let l = 0; l < count; l++) {
+      for (let k = 0; k < n; k++) {
+        const at = dim === 1 ? k * cols + l : l * cols + k;
+        [out.data[at], out.imag[at]] = f(l, k);
+      }
+    }
+    return mm.narrow(out);
+  };
+  // sum, prod, mean, cumsum, cumprod and diff of a complex value, as NumPy on complex128. prod starts from 1 + 0i and
+  // cumprod from the first value of each lane. They multiply as NumPy's loops do: with fma (complex.js mul) where NumPy's vector loop
+  // runs, which is prod down the columns of a matrix with more than one column, and cumprod of two values. Anywhere
+  // else NumPy's scalar loop runs, with plain products (mulPlain).
+  const complexOf = (name, v, dim, n = 1) => {
+    const mm = M();
+    const C = A.complex;
+    const [r, c] = mm.shape(v);
+    const re = mm.values(v);
+    const im = mm.imagOf(v);
+    const { len, at } = lanes(v, dim);
+    if (name === 'sum' || name === 'mean') {
+      const [sr, si] = csums(re, im, r, c, dim);
+      return cbuild(v, dim, 1, (l) => (name === 'sum' ? [sr[l], si[l]] : C.div(sr[l], si[l], len, 0)));
+    }
+    if (name === 'prod') {
+      return cbuild(v, dim, 1, (l) => {
+        // From 1 + 0i, as NumPy: so NaN in one part spreads to both, and -0 can become +0.
+        let p = [1, 0];
+        const mul = dim === 1 && c > 1 ? C.mul : C.mulPlain;
+        for (let k = 0; k < len; k++) p = mul(p[0], p[1], re[at(l, k)], im[at(l, k)]);
+        return p;
+      });
+    }
+    if (name === 'cumsum' || name === 'cumprod') {
+      const step = name === 'cumsum' ? C.add : len === 2 ? C.mul : C.mulPlain;
+      const runs = [];
+      return cbuild(v, dim, len, (l, k) => {
+        const x = [re[at(l, k)], im[at(l, k)]];
+        runs[l] = k === 0 ? x : step(runs[l][0], runs[l][1], x[0], x[1]);
+        return runs[l];
+      });
+    }
+    // diff, n times: each step subtracts both parts.
+    let out = mm.toComplex(v);
+    for (let p = 0; p < n; p++) {
+      const { len: m, at: pos } = lanes(out, dim);
+      if (m === 0) break;
+      const xr = out.data;
+      const xi = out.imag;
+      const next = cbuild(out, dim, m - 1, (l, k) => [xr[pos(l, k + 1)] - xr[pos(l, k)], xi[pos(l, k + 1)] - xi[pos(l, k)]]);
+      out = mm.toComplex(next);
+    }
+    return mm.narrow(out);
+  };
+
   A.data = {
     firstDim, pairwise, sums, sum, prod, mean, variance, std, median, sort, cumsum, cumprod, fmax, fmin, max, min, any,
-    all, diff, trapz, find,
+    all, diff, trapz, find, cpairwise, complexOf,
   };
 })(globalThis.Alisti = globalThis.Alisti || {});

@@ -12,6 +12,12 @@
 
 // A value as the Doc writes it: MATLAB code for it (text.js source), with a logical array written as its 0 and 1.
 const docValue = (v) => {
+  // A complex number as MATLAB shows it, 1 + 2i; a complex matrix as [a + bi, c + di; ...].
+  if (Alisti.matrix.isComplex(v)) {
+    const one = (k) => Alisti.text.complexText(v.data[k], v.imag[k]);
+    if (v.data.length === 1) return one(0);
+    return `[${Array.from({ length: v.rows }, (_, i) => Array.from({ length: v.cols }, (_, j) => one(i * v.cols + j)).join(', ')).join('; ')}]`;
+  }
   if (v && v.logical && !Alisti.matrix.isFn(v)) {
     const d = new Alisti.matrix.Mat(v.rows, v.cols, Float64Array.from(v.data));
     return Alisti.text.source(d);
@@ -51,7 +57,7 @@ for (const section of DOC.sections) {
 const E = Alisti.engine;
 const F = Alisti.functions;
 record('names', null, {
-  functions: [F.functions, F.constants, E.SPECIAL, E.DATA, E.TEXT, E.FIGURE, E.LOGIC, E.NUMERIC].flatMap(Object.keys),
+  functions: [...[F.functions, F.constants, E.SPECIAL, E.DATA, E.TEXT, E.FIGURE, E.LOGIC, E.NUMERIC, E.COMPLEX].flatMap(Object.keys), ...E.UNITS],
   keywords: [...E.KEYWORDS],
   commands: ['clc', 'clear', 'format', 'who', 'whos', 'save', 'load', 'figure', 'close', 'help'],
 });

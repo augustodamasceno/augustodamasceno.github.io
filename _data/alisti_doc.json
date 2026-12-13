@@ -37,6 +37,46 @@
      ]
     },
     {
+     "name": "Complex numbers",
+     "names": [
+      "i",
+      "j"
+     ],
+     "forms": [
+      "2i",
+      "3 + 4j",
+      "i",
+      "j"
+     ],
+     "text": "A number followed by i or j is imaginary, and i and j alone are the imaginary unit, as in MATLAB. A variable named i or j hides the unit; 1i always works. Arithmetic is NumPy's complex128. A result whose imaginary parts are all 0 becomes real, as MATLAB. A negative number to a power that is not whole is complex. < > <= >= compare the real parts, as MATLAB; == and ~= compare both.",
+     "examples": [
+      {
+       "code": "z = 3 + 4i; z * (1 - 2i)",
+       "out": [
+        "ans = 11 - 2i"
+       ]
+      },
+      {
+       "code": "i^2",
+       "out": [
+        "ans = -1"
+       ]
+      },
+      {
+       "code": "(-8)^(1/3)",
+       "out": [
+        "ans = 1 + 1.732050807568877i"
+       ]
+      },
+      {
+       "code": "[1 + 1i, 2] == 2",
+       "out": [
+        "ans = [0 1]"
+       ]
+      }
+     ]
+    },
+    {
      "name": "Arithmetic",
      "forms": [
       "a + b",
@@ -295,9 +335,10 @@
     {
      "name": "Transpose",
      "forms": [
-      "A'"
+      "A'",
+      "A.'"
      ],
-     "text": "Rows become columns. [1 2 3]' is a column.",
+     "text": "Rows become columns. [1 2 3]' is a column. On complex values ' also flips the sign of each imaginary part (the conjugate transpose); .' does not.",
      "examples": [
       {
        "code": "[1 2 3]'",
@@ -309,6 +350,18 @@
        "code": "[1 2; 3 4]'",
        "out": [
         "ans = [1 3; 2 4]"
+       ]
+      },
+      {
+       "code": "[1 + 2i, 3]'",
+       "out": [
+        "ans = [1 - 2i; 3 - 0i]"
+       ]
+      },
+      {
+       "code": "[1 + 2i, 3].'",
+       "out": [
+        "ans = [1 + 2i; 3 + 0i]"
        ]
       }
      ]
@@ -1024,7 +1077,7 @@
      "forms": [
       "log(x)"
      ],
-     "text": "Natural log. log(0) is -Inf. A negative x gives NaN, as NumPy. MATLAB gives a complex number there.",
+     "text": "Natural log. log(0) is -Inf. A negative x gives a complex number, as MATLAB and numpy.emath.log.",
      "examples": [
       {
        "code": "log(exp(2))",
@@ -1036,6 +1089,12 @@
        "code": "log([1 10 0])",
        "out": [
         "ans = [0 2.302585092994046 -Inf]"
+       ]
+      },
+      {
+       "code": "log(-1)",
+       "out": [
+        "ans = 0 + 3.141592653589793i"
        ]
       }
      ]
@@ -1096,7 +1155,7 @@
      "forms": [
       "sqrt(x)"
      ],
-     "text": "Square root. A negative x gives NaN, as NumPy. MATLAB gives a complex number there.",
+     "text": "Square root. A negative x gives a complex number, as MATLAB and numpy.emath.sqrt.",
      "examples": [
       {
        "code": "sqrt([4 2])",
@@ -1107,7 +1166,13 @@
       {
        "code": "sqrt(-1)",
        "out": [
-        "ans = NaN"
+        "ans = 0 + 1i"
+       ]
+      },
+      {
+       "code": "sqrt([4 -9])",
+       "out": [
+        "ans = [2 + 0i, 0 + 3i]"
        ]
       }
      ]
@@ -1138,12 +1203,18 @@
      "forms": [
       "abs(x)"
      ],
-     "text": "Absolute value.",
+     "text": "Absolute value. For a complex z it is the length |z|, as numpy.abs.",
      "examples": [
       {
        "code": "abs([-2 3 -0.5])",
        "out": [
         "ans = [2 3 0.5]"
+       ]
+      },
+      {
+       "code": "abs(3 + 4i)",
+       "out": [
+        "ans = 5"
        ]
       }
      ]
@@ -1311,6 +1382,152 @@
      "names": [
       "NaN",
       "nan"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "complex",
+   "title": "Complex numbers",
+   "text": "Parts of complex numbers. The Math functions sqrt, exp, log, log10, log2, sin, cos, tan, sinh, cosh, tanh, abs, round, floor and ceil take complex values too.",
+   "entries": [
+    {
+     "name": "real",
+     "forms": [
+      "real(z)"
+     ],
+     "text": "Real part of each value. Of a real x it gives x.",
+     "examples": [
+      {
+       "code": "real(3 + 4i)",
+       "out": [
+        "ans = 3"
+       ]
+      },
+      {
+       "code": "real([1i 2])",
+       "out": [
+        "ans = [0 2]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "imag",
+     "forms": [
+      "imag(z)"
+     ],
+     "text": "Imaginary part of each value, as a real number. Of a real x it gives zeros.",
+     "examples": [
+      {
+       "code": "imag(3 + 4i)",
+       "out": [
+        "ans = 4"
+       ]
+      },
+      {
+       "code": "imag(5)",
+       "out": [
+        "ans = 0"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "conj",
+     "forms": [
+      "conj(z)"
+     ],
+     "text": "Complex conjugate: the imaginary part changes sign.",
+     "examples": [
+      {
+       "code": "conj(3 + 4i)",
+       "out": [
+        "ans = 3 - 4i"
+       ]
+      },
+      {
+       "code": "z = 1 + 2i; z * conj(z)",
+       "out": [
+        "ans = 5"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "angle",
+     "forms": [
+      "angle(z)"
+     ],
+     "text": "Angle of each value in radians, from -pi to pi, as numpy.angle: atan2(imag(z), real(z)).",
+     "examples": [
+      {
+       "code": "angle(1i)",
+       "out": [
+        "ans = 1.5707963267948966"
+       ]
+      },
+      {
+       "code": "angle([1 -1 1 + 1i])",
+       "out": [
+        "ans = [0 3.141592653589793 0.7853981633974483]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "complex",
+     "forms": [
+      "complex(a, b)",
+      "complex(a)"
+     ],
+     "text": "The complex number a + bi. It stays complex even when b is 0, as MATLAB. a and b must be real.",
+     "examples": [
+      {
+       "code": "complex(1, 2)",
+       "out": [
+        "ans = 1 + 2i"
+       ]
+      },
+      {
+       "code": "complex(5, 0)",
+       "out": [
+        "ans = 5 + 0i"
+       ]
+      },
+      {
+       "code": "isreal(complex(5, 0))",
+       "out": [
+        "ans = 0"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "isreal",
+     "forms": [
+      "isreal(x)"
+     ],
+     "text": "True when x keeps no imaginary part. complex(5, 0) is not real, though its imaginary part is 0.",
+     "examples": [
+      {
+       "code": "isreal(5)",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "isreal(1 + 2i)",
+       "out": [
+        "ans = 0"
+       ]
+      },
+      {
+       "code": "isreal(1i * 1i)",
+       "out": [
+        "ans = 1"
+       ]
+      }
      ]
     }
    ]
@@ -2424,7 +2641,7 @@
   {
    "id": "numeric",
    "title": "Numerical methods",
-   "text": "Polynomials, interpolation, filters, linear algebra, roots and ODEs.",
+   "text": "Polynomials, interpolation, filters, Fourier transforms, linear algebra, eigenvalues, roots and ODEs.",
    "entries": [
     {
      "name": "polyval",
@@ -2443,6 +2660,33 @@
        "code": "polyval([2 1], [0 1 2])",
        "out": [
         "ans = [1 3 5]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "roots",
+     "forms": [
+      "roots(p)"
+     ],
+     "text": "Roots of the polynomial with coefficients p, highest power first, as a column. They are the eigenvalues of its companion matrix, as in MATLAB. Trailing zeros of p give roots at 0, which come first.",
+     "examples": [
+      {
+       "code": "roots([1 -3 2])",
+       "out": [
+        "ans = [2; 1]"
+       ]
+      },
+      {
+       "code": "roots([1 0 1])",
+       "out": [
+        "ans = [0 + 1i; 0 - 1i]"
+       ]
+      },
+      {
+       "code": "roots([1 -1 0])",
+       "out": [
+        "ans = [0; 1]"
        ]
       }
      ]
@@ -2579,11 +2823,12 @@
      "forms": [
       "norm(x)",
       "norm(x, p)",
+      "norm(A)",
       "norm(A, 1)",
       "norm(A, inf)",
       "norm(A, 'fro')"
      ],
-     "text": "Length of a vector, or the p-norm. For a matrix, the 1, inf and Frobenius norms work. The matrix 2-norm needs singular values, which Alisti does not have yet.",
+     "text": "Length of a vector, or the p-norm. For a matrix, norm(A) is the 2-norm, its largest singular value. The 1, inf and Frobenius norms work too.",
      "examples": [
       {
        "code": "norm([3 4])",
@@ -2604,9 +2849,99 @@
        ]
       },
       {
+       "code": "norm([1 2; 3 4])",
+       "out": [
+        "ans = 5.4649857042190435"
+       ]
+      },
+      {
        "code": "norm([1 2; 3 4], 'fro')",
        "out": [
         "ans = 5.477225575051661"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "eig",
+     "forms": [
+      "e = eig(A)",
+      "[V, D] = eig(A)"
+     ],
+     "text": "Eigenvalues of a square matrix, as a column. A symmetric A gives them real and in ascending order, by Jacobi rotations. Any other A goes through Hessenberg form and Francis QR, and a complex pair comes with the positive imaginary part first. [V, D] = eig(A) works for a symmetric A: A*V = V*D, with unit columns in V.",
+     "examples": [
+      {
+       "code": "eig([2 1; 1 2])",
+       "out": [
+        "ans = [1; 3]"
+       ]
+      },
+      {
+       "code": "eig([0 1; -1 0])",
+       "out": [
+        "ans = [0 + 1i; 0 - 1i]"
+       ]
+      },
+      {
+       "code": "[V, D] = eig([2 1; 1 2])",
+       "out": [
+        "V = [0.7071067811865476 0.7071067811865475; -0.7071067811865475 0.7071067811865476]",
+        "D = [1 0; 0 3]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "svd",
+     "forms": [
+      "s = svd(A)"
+     ],
+     "text": "Singular values of a matrix, largest first, as a column. One-sided Jacobi rotations give them.",
+     "examples": [
+      {
+       "code": "svd([3 0; 0 4])",
+       "out": [
+        "ans = [4; 3]"
+       ]
+      },
+      {
+       "code": "svd([1 2; 3 4; 5 6])",
+       "out": [
+        "ans = [9.525518091565106; 0.5143005806586443]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "fft",
+     "names": [
+      "fft",
+      "ifft"
+     ],
+     "forms": [
+      "fft(x)",
+      "fft(x, n)",
+      "fft(X, n, dim)",
+      "ifft(y)"
+     ],
+     "text": "Discrete Fourier transform, sum of x(j) exp(-2 pi i (j-1)(k-1) / n), along the first dimension longer than 1, as MATLAB. n pads with zeros or cuts. ifft is the inverse, divided by n. A result whose imaginary parts are all 0 is real.",
+     "examples": [
+      {
+       "code": "fft([1 2 3 4])",
+       "out": [
+        "ans = [10 + 0i, -2 + 2i, -2 + 0i, -2 - 2i]"
+       ]
+      },
+      {
+       "code": "ifft(fft([1 2 3]))",
+       "out": [
+        "ans = [1.0000000000000002 2 3]"
+       ]
+      },
+      {
+       "code": "abs(fft([0 1 0 -1]))",
+       "out": [
+        "ans = [0 2 0 2]"
        ]
       }
      ]

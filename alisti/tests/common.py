@@ -41,8 +41,9 @@ def dec(text):
 
 def value(out):
     """A value written by harness.js: a number; a list of numbers (a 1-D float64 array); a matrix as
-    {rows, cols, data}, a 2-D float64 array; text, a 2-D <U1 array with one letter in each place; a logical array, a
-    2-D bool array; or a string array, a 2-D object array of str, None for <missing>."""
+    {rows, cols, data}, a 2-D float64 array; a complex array, {rows, cols, data, imag}, a 2-D complex128 array;
+    text, a 2-D <U1 array with one letter in each place; a logical array, a 2-D bool array; or a string array, a 2-D
+    object array of str, None for <missing>."""
     if isinstance(out, dict) and "strings" in out:
         return np.array(out["strings"], dtype=object).reshape(out["rows"], out["cols"])
     if isinstance(out, dict) and out.get("char"):
@@ -50,6 +51,11 @@ def value(out):
         return np.array(letters, dtype="<U1").reshape(out["rows"], out["cols"])
     if isinstance(out, dict) and out.get("logical"):
         return np.array([float(t) for t in out["data"]], dtype=np.float64).astype(bool).reshape(out["rows"], out["cols"])
+    if isinstance(out, dict) and "imag" in out:
+        z = np.empty(len(out["data"]), dtype=np.complex128)
+        z.real = [float(t) for t in out["data"]]
+        z.imag = [float(t) for t in out["imag"]]
+        return z.reshape(out["rows"], out["cols"])
     if isinstance(out, dict) and "data" in out:
         return np.array([float(t) for t in out["data"]], dtype=np.float64).reshape(out["rows"], out["cols"])
     if isinstance(out, list):
@@ -109,6 +115,11 @@ def vulps(a, b):
         return 0 if a.dtype.kind == b.dtype.kind and a.shape == b.shape and np.array_equal(a, b) else float("inf")
     if av and "U" in (a.dtype.kind, b.dtype.kind):
         return 0 if a.dtype.kind == b.dtype.kind and a.shape == b.shape and np.array_equal(a, b) else float("inf")
+    if av and "c" in (a.dtype.kind, b.dtype.kind):
+        # Complex arrays: both complex, the same shape, and each part within the ULPs.
+        if a.dtype.kind != b.dtype.kind or a.shape != b.shape:
+            return float("inf")
+        return max((max(ulps(x.real, y.real), ulps(x.imag, y.imag)) for x, y in zip(a.reshape(-1), b.reshape(-1))), default=0)
     if not av:
         return ulps(a, b)
     if a.shape != b.shape:

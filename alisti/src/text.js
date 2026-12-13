@@ -286,10 +286,14 @@
     return sign + expo(a, 4);
   };
 
+  // A complex number as MATLAB shows it, a + bi or a - bi, each part written by f. -0 counts as negative.
+  const complexText = (re, im, f = source) => `${f(re)} ${im < 0 || Object.is(im, -0) ? '-' : '+'} ${f(Math.abs(im))}i`;
+
   // MATLAB code that gives v back, bit for bit: save writes the workspace with it. A number in its shortest exact
   // text, NaN, Inf and -0 as words and signs; text in quotes, or char([codes]) when it holds a line break or a code
-  // a file cannot keep; a string array with string(NaN) for <missing>; empty values by their size. A handle as it
-  // was written: the values it kept are not written.
+  // a file cannot keep; a string array with string(NaN) for <missing>; empty values by their size. A complex value as
+  // complex(re, im), which keeps it complex even where im is 0. A handle as it was written: the values it kept are not
+  // written.
   const source = (v) => {
     const mm = A.matrix;
     const num = (x) => (Number.isNaN(x) ? 'NaN' : x === Infinity ? 'Inf' : x === -Infinity ? '-Inf' : Object.is(x, -0) ? '-0' : String(x));
@@ -316,6 +320,7 @@
       return v.char ? (v.rows || v.cols ? `char(${zeros})` : "''") : v.logical ? `logical(${zeros})` : zeros;
     }
     const at = (i, j) => v.data[i * v.cols + j];
+    if (v.imag) return `complex(${grid(v.rows, v.cols, (i, j) => num(at(i, j)))}, ${grid(v.rows, v.cols, (i, j) => num(v.imag[i * v.cols + j]))})`;
     if (v.char) {
       if (!plain(Array.from(v.data))) return `char(${grid(v.rows, v.cols, (i, j) => num(at(i, j)))})`;
       const rows = Array.from({ length: v.rows }, (_, i) => `'${String.fromCharCode(...v.data.subarray(i * v.cols, (i + 1) * v.cols)).replace(/'/g, "''")}'`);
@@ -325,5 +330,5 @@
     return grid(v.rows, v.cols, (i, j) => num(at(i, j)));
   };
 
-  A.text = { exact, round, fixed, expo, general, parseFormat, sprintf, num2str, number, short, source };
+  A.text = { exact, round, fixed, expo, general, parseFormat, sprintf, num2str, number, short, source, complexText };
 })(globalThis.Alisti = globalThis.Alisti || {});

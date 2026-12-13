@@ -594,6 +594,125 @@ def write_lapack(rows):
     OUT.write_text(text[:at] + "\n".join(out) + "\n" + text[at:], encoding="utf-8")
 
 
+def audit_complex():
+    """complex.js against NumPy's complex128: (function, cases, bit for bit, zeros whose sign comes from a NaN)."""
+    import test_complex as tc
+    from common import dec
+    rows = {}
+    with np.errstate(all="ignore"):
+        for c in tc.CASES:
+            if c["fn"] in ("fma", "data"):
+                continue
+            a = [dec(t) for t in c["in"]]
+            x = tc._pack(a[0], a[1])
+            want = tc.UNARY[c["fn"]](x) if c["fn"] in tc.UNARY else tc.BINARY[c["fn"]](x, tc._pack(a[2], a[3]))
+            got = c["out"]
+            if isinstance(got, list):
+                same = all(tc.ulps(dec(g), w) == 0 for g, w in zip(got, (want.real, want.imag)))
+            else:
+                same = tc.ulps(dec(got), want) == 0
+            r = rows.setdefault(c["fn"], [0, 0, 0])
+            r[0] += 1
+            if same:
+                r[1] += 1
+            elif c["fn"] == "pow" and tc.zero_sign_only(got, want):
+                r[2] += 1
+    return [(k, *v) for k, v in rows.items()]
+
+
+def audit_fourier():
+    """fourier.js and numpy.fft against the exact DFT, lanes up to 257 values: (cases, bits differ, Alisti closer,
+    NumPy closer, worst Alisti, worst NumPy), errors in units of eps times the 2-norm of the input."""
+    import mpmath
+    import test_fourier as tf
+    from common import dec
+    stats = [0, 0, 0, 0, 0.0, 0.0]
+    with mpmath.workdps(60):
+        for c, re, im in tf.lanes():
+            n = len(re)
+            if n > 257 or not all(np.isfinite(re + im)):
+                continue
+            x = [mpmath.mpc(a, b) for a, b in zip(re, im)]
+            exact = [complex(mpmath.fsum(x[j] * mpmath.expjpi(-2 * mpmath.mpf(j * k % n) / n) for j in range(n)))
+                     for k in range(n)]
+            got_re, got_im = [[dec(t) for t in part] for part in c["out"]["fft"]]
+            theirs = np.fft.fft(np.array(re) + 1j * np.array(im))
+            e_js = tf.error_units(got_re, got_im, exact, re, im)
+            e_np = tf.error_units(list(theirs.real), list(theirs.imag), exact, re, im)
+            stats[0] += 1
+            stats[1] += int(not (np.array_equal(got_re, theirs.real) and np.array_equal(got_im, theirs.imag)))
+            stats[2] += int(e_js < e_np)
+            stats[3] += int(e_np < e_js)
+            stats[4], stats[5] = max(stats[4], e_js), max(stats[5], e_np)
+    return stats
+
+
+def audit_eigen():
+    """eigen.js against NumPy's LAPACK calls: (name, cases, bits differ, same order as NumPy)."""
+    import test_eigen as te
+    rows = {}
+    for c in te.CASES:
+        if not te.GOOD(c) or c["in"]["n"] != 1:
+            continue
+        a = te.matrix(c)
+        if not a.size or not np.all(np.isfinite(a)):
+            continue
+        try:
+            with np.errstate(all="ignore"):
+                want = te.numpy_values(c["fn"], a)
+        except np.linalg.LinAlgError:
+            continue
+        got = te.outputs(c)[0].reshape(-1)
+        if len(got) != len(want) or not len(want) or not np.all(np.isfinite(want)):
+            continue
+        name = c["fn"] + (" (symmetric)" if c["fn"] == "eig" and np.array_equal(a, a.T) else "")
+        if name == "eig (symmetric)":
+            want = np.linalg.eigvalsh(a)
+        scale = te.fro(a) if c["fn"] != "roots" else max(1.0, float(np.max(np.abs(want))))
+        r = rows.setdefault(name, [0, 0, 0])
+        r[0] += 1
+        r[1] += int(not np.array_equal(got, want))
+        r[2] += int(bool(np.max(np.abs(got - want)) <= 1e-9 * scale))
+    return [(k, *v) for k, v in sorted(rows.items())]
+
+
+def write_spectral(complex_rows, fourier_stats, eigen_rows):
+    """The sections for complex.js, fourier.js and eigen.js, placed before the command line section."""
+    out = ["## Complex numbers (`complex.js`)", "",
+           "Every operation and function on complex numbers against NumPy's complex128 ufuncs, on the cases of",
+           "`complex.json`. `x ^ y` with an infinite or NaN part can give a zero whose sign comes from a NaN inside",
+           "glibc's `cpow`; the sign of that NaN depends on the CPU (negative on x86-64, positive on ARM64), so the",
+           "last column counts those zeros, where only the sign differs.", "",
+           "| Function | Cases | Bit for bit | Sign of a zero from a NaN |",
+           "|----------|------:|------------:|--------------------------:|"]
+    for name, n, same, zeros in complex_rows:
+        out.append(f"| `{name}` | {n} | {same} | {zeros} |")
+    n, diff, js, npc, ejs, enp = fourier_stats
+    out += ["", "## `fft`, `ifft` and `numpy.fft`", "",
+            "NumPy runs pocketfft. Alisti runs its own mixed radix algorithm with Bluestein for large primes, so the",
+            "last bits differ. Both against the exact DFT (mpmath, 60 digits), lanes of `fourier.json` up to 257",
+            "values. The error is the largest gap over the lane, in units of eps times the 2-norm of the input.", "",
+            "| Cases | Bits differ | Alisti closer | NumPy closer | Worst Alisti error | Worst NumPy error |",
+            "|------:|------------:|--------------:|-------------:|-------------------:|------------------:|",
+            f"| {n} | {diff} | {js} | {npc} | {ejs:.2g} | {enp:.2g} |", "",
+            "## `eig`, `roots`, `svd` and `norm` against LAPACK", "",
+            "NumPy sends these to LAPACK. Alisti runs Jacobi rotations (symmetric `eig`, `svd`) and EISPACK's",
+            "Hessenberg QR (other `eig`, `roots`). test_eigen.py checks every value against mpmath, and against",
+            "NumPy's within 1e-9 of the scale where the eigenvalues are apart. The bits differ. A symmetric matrix is",
+            "compared here with `numpy.linalg.eigvalsh`, in ascending order as MATLAB. For any other",
+            "matrix the order of the eigenvalues is the order of the Schur form, which can differ from LAPACK's.",
+            "`roots` puts the roots at 0 first, as MATLAB; NumPy puts them last (the table moves them first).",
+            "Eigenvectors of `[V, D] = eig(A)` can have the other sign than MATLAB's.", "",
+            "| Function | Cases | Bits differ | Same order as NumPy |",
+            "|----------|------:|------------:|--------------------:|"]
+    for name, cases, diff, order in eigen_rows:
+        out.append(f"| `{name}` | {cases} | {diff} | {order} |")
+    out.append("")
+    text = OUT.read_text(encoding="utf-8")
+    at = text.index("## Command line (engine)")
+    OUT.write_text(text[:at] + "\n".join(out) + "\n" + text[at:], encoding="utf-8")
+
+
 def main():
     func_rows, totals = audit_functions()
     power_rows = audit_power()
@@ -604,6 +723,7 @@ def main():
     write(func_rows, totals, power_rows, root_rows, root_stats, engine_rows, mm_rows, mm_stats, data_rows)
     lapack_rows = audit_lapack()
     write_lapack(lapack_rows)
+    write_spectral(audit_complex(), audit_fourier(), audit_eigen())
     print(f"{OUT.relative_to(TESTS.parent.parent)}: {len(func_rows)} function cases, {len(root_rows)} nthroot/cbrt "
           f"cases, {len(power_rows)} numpy.power cases, {len(mm_rows)} matrix product values, {len(data_rows)} max/min "
           f"lanes, {len(engine_rows)} command lines, {sum(r[1] for r in lapack_rows)} linear algebra cases")

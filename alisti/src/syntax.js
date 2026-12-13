@@ -24,6 +24,7 @@
  *   power   = primary ("'" | ".'" | ("^" | "**" | ".^") operand)*    left to right: 2^3^2 = 8^2, a^b' = (a^b)'
  *   operand = ("+" | "-" | "~") operand | primary    2^-1 = 0.5; -2^2 = -4
  *   primary = number | text | name "(" [arg ("," arg)*] ")" | name | "(" logic ")" | "[" rows "]" | handle
+ *   number  = digits with a point and an exponent, as 2, .5, 1e-3; with i or j right after, imaginary: 2i, 1.5e3j
  *   handle  = "@" "(" [name ("," name)*] ")" logic | "@" name           f = @(x) x.^2 + 1; g = @sin
  *   arg     = ":" | logic                            x(:, 1); end inside an index is its last place
  *   rows    = row (";" row)*,  row = [logic ("," logic)*]           [1 2; 3 4]
@@ -33,7 +34,8 @@
  * follows starts one: a digit, a name, "(", "[", "." and a digit, "~" not followed by "=", or "+" or "-" with no
  * space after it. Inside ( )
  * within [ ], spaces are only spaces. The comma it makes has the text " ". Empty rows, as in [1; ; 2], are left out.
- * ' right after a value, with no space, is the transpose. .' is the same for real numbers.
+ * ' right after a value, with no space, is the transpose; on complex numbers it also negates the imaginary parts, as
+ * MATLAB's ctranspose. .' is the transpose alone.
  * A number does not take a "." that starts .* ./ .^ .': 2.*3 is 2 .* 3, as in MATLAB.
  * Text, as in MATLAB: 'it''s' is a char array and "say ""hi""" a string; two quotes in a row are one. A ' right after
  * a value with no space (a name, a number, ), ], a text or a transpose) is the transpose; any other ' starts a text.
@@ -160,6 +162,12 @@
       const after = last && ENDS_VALUE.has(last.type) && last.type !== '~' && last.pos + last.text.length === i;
       let n = A.literal.match(text, i);
       if (n && n.endsWith('.') && /[*/^']/.test(text[i + n.length] || '')) n = n.slice(0, -1) || null;
+      // 2i and 2j are imaginary, as in MATLAB, unless a name goes on: 2if is 2 then if.
+      if (n && /[ij]/.test(text[i + n.length] || '') && !/[A-Za-z0-9_]/.test(text[i + n.length + 1] || '')) {
+        tokens.push({ type: 'num', text: n + text[i + n.length], pos: i, imag: true });
+        i += n.length + 1;
+        continue;
+      }
       if (n) { tokens.push({ type: 'num', text: n, pos: i }); i += n.length; continue; }
       NAME.lastIndex = i;
       const w = NAME.exec(text);
@@ -200,9 +208,9 @@
     return tokens;
   };
 
-  // Tree nodes: { type: 'num', text, value } | { type: 'char' | 'string', text, value } | { type: 'name', name } | {
+  // Tree nodes: { type: 'num', text, value, imag } (imag: true for 2i) | { type: 'char' | 'string', text, value } | { type: 'name', name } | {
   // type: 'call', name, args } | { type: 'all' } (a lone : in an index) | { type: 'matrix', rows } (rows of nodes) |
-  // { type: 'range', start, step, stop } (step may be absent) | { type: 'neg' | 'pos' | 'not' | "'", arg } | {
+  // { type: 'range', start, step, stop } (step may be absent) | { type: 'neg' | 'pos' | 'not' | "'" | ".'", arg } | {
   // type: op, left, right }, op one of + - * / ^ .* ./ .^ == ~= < <= > >= & | && || | { type: 'lambda', params,
   // body, text } for @(x) body | { type: 'handle', name, text } for @name. A line with = gives { type: 'set', name,
   // value }, or { type: 'setindex', name, args, value } for x(i) = value, or { type: 'multi', targets, value } for
@@ -223,6 +231,7 @@
 
     const primary = () => {
       const t = tokens[k++];
+      if (t.type === 'num' && t.imag) return { type: 'num', text: t.text, value: A.literal.read(t.text.slice(0, -1)), imag: true, pos: t.pos };
       if (t.type === 'num') return { type: 'num', text: t.text, value: A.literal.read(t.text), pos: t.pos };
       if (t.type === 'str') return { type: t.quote === "'" ? 'char' : 'string', text: t.text, value: t.value, pos: t.pos };
       if (t.type === 'name' && peek().type === '(') return call(t);
@@ -319,7 +328,7 @@
         const t = peek();
         if (t.type === "'") {
           k++;
-          left = { type: "'", arg: left, pos: t.pos };
+          left = { type: t.text === ".'" ? ".'" : "'", arg: left, pos: t.pos };
         } else if (t.type === '^' || t.type === '.^') {
           k++;
           left = { type: t.type, left, right: operand(), pos: t.pos };
@@ -416,7 +425,7 @@
   };
 
   // The tree in one line, with the numbers as written. Example: show(parse('a = 1+2*sin(x)')) is '(= a (+ 1 (* 2 (sin x))))'.
-  // [1 2] is (vec 1 2), [1 2; 3 4] is (rows (vec 1 2) (vec 3 4)), a:b is (: a b), x' is (' x), a lone : is :.
+  // [1 2] is (vec 1 2), [1 2; 3 4] is (rows (vec 1 2) (vec 3 4)), a:b is (: a b), x' is (' x), x.' is (.' x), a lone : is :.
   // x(1) = 2 is (= (x 1) 2). [m, ~] = max(x) is (= [m ~] (max x)). A line that ends with ; is (; tree).
   const show = (node, root = true) => {
     const sub = (n) => show(n, false);

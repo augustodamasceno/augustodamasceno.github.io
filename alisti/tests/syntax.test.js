@@ -62,6 +62,9 @@ const HAND = [
   // A \\ b solves, at the level of * and /, left to right.
   'A \\ b', 'a \\ b \\ c', 'a * b \\ c', 'a \\ b * c', '-a \\ b', "A' \\ b'", '\\', 'a \\', '\\ a', 'x = A \\ [1; 2]', 'a \\ b ^ 2',
 ];
+// Imaginary numbers: a number followed by i or j, unless a name goes on.
+HAND.push('2i', '3j', '1.5i', '.5j', '1e3i', '2E-2j', '3.i', '2ix', '2i2', '2i_', '2jj', '2 i', '1 + 2i', '[1 2i]', '[1 -2i]',
+  '[1 - 2i]', "3i'", "2i.'", '2i^2', 'x(2i)', 'i', 'j', '1i*1i', '0xi', '2I', '4.5e-3j + 1');
 for (const text of HAND) { record('tokenize', text, tokens(text)); record('parse', text, tree(text)); }
 // The line without its comment, and whether anything is left to run.
 for (const text of [...HAND, 'a % b % c', '%%', '   ', '\t% x', 'x = 1 %']) {
@@ -75,7 +78,7 @@ const STATEMENTS = ['a = 1; b = 2', 'clear; close all', 'a = 1, b = 2', 'plot(x,
 for (const text of [...STATEMENTS, ...HAND]) record('statements', text, Alisti.syntax.statements(text));
 
 // Random token soup: mostly wrong lines, to check every error.
-const SOUP = ['1', '25', '0.5', '.5', '3.', '1e3', '2E-2', 'ans', 'x', 'sin', 'atan2', '+', '-', '*', '/', '^', '**', '(', ')', ',', '=', ' ',
+const SOUP = ['1', '25', '0.5', '.5', '3.', '1e3', '2E-2', '2i', '3j', '1e2i', 'i', 'ans', 'x', 'sin', 'atan2', '+', '-', '*', '/', '^', '**', '(', ')', ',', '=', ' ',
   '[', ']', ';', '.*', './', '.^', ' ', '[', ']', '%', ':', "'", ".'", 'end', '(:)', '(1)', 'x(', '; ', '~', '[a, b] =',
   '[~ x]=', "'a'", "'b c'", '"d"', "'%'", "''", '==', '~=', '<', '<=', '>', '>=', '&', '|', '&&', '||', '~', '@', '@(x)', '@('];
 for (let n = 0; n < 1500; n++) {

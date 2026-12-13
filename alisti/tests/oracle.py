@@ -27,6 +27,8 @@ from fractions import Fraction
 import numpy as np
 
 import exact
+import eigen_ref
+import fourier_ref
 import numeric_ref
 import printf
 from common import tidy as _tidy
@@ -94,6 +96,18 @@ MAX = 1000000  # most values in one matrix
 WORK = 50000000  # most multiply-adds in one matrix product
 NAN, INF = np.float64(np.nan), np.float64(np.inf)
 CONSTANTS = {"pi": np.float64(np.pi), "Inf": INF, "inf": INF, "NaN": NAN, "nan": NAN}
+# The imaginary unit, as MATLAB's i and j. A variable may take these names.
+UNITS = {"i", "j"}
+# Functions on complex numbers, as (fewest, most) values, and the functions that take complex values at all.
+COMPLEX_FNS = {"real": (1, 1), "imag": (1, 1), "conj": (1, 1), "angle": (1, 1), "complex": (1, 2), "isreal": (1, 1)}
+COMPLEX_OK = {"size", "numel", "length", "reshape", "repmat", "isempty", "islogical", "isnan", "isinf", "isfinite",
+              "double", "disp", "sum", "prod", "mean", "cumsum", "cumprod", "diff", "real", "imag", "conj", "angle",
+              "isreal", "abs", "sqrt", "exp", "log", "log10", "log2", "sin", "cos", "tan", "sinh", "cosh", "tanh",
+              "round", "floor", "ceil", "fft", "ifft"}
+# Complex versions: NumPy's ufuncs on complex128. numpy.emath gives a complex result for a negative real value.
+CFN = {"sqrt": np.sqrt, "exp": np.exp, "log": np.log, "log10": np.log10, "log2": np.log2, "sin": np.sin, "cos": np.cos,
+       "tan": np.tan, "sinh": np.sinh, "cosh": np.cosh, "tanh": np.tanh}
+EMATH = {"sqrt": np.emath.sqrt, "log": np.emath.log, "log10": np.emath.log10, "log2": np.emath.log2}
 # Functions whose value has one right answer: IEEE 754, NumPy's round, or rounded correctly in both Alisti and NumPy.
 EXACT = ({"sqrt", "abs", "floor", "ceil", "round", "hypot", "nthroot", "linspace"} | (set(SPECIAL) - {"randn"}) | set(DATA)
          | set(TEXT_FNS))
@@ -161,6 +175,9 @@ def tokens(text):
             n = m[0]
             if n.endswith(".") and text[i + len(n):i + len(n) + 1] in ("*", "/", "^", "'") and text[i + len(n):i + len(n) + 1]:
                 n = n[:-1]
+            # 2i and 2j are imaginary, unless a name goes on.
+            if text[i + len(n):i + len(n) + 1] in ("i", "j") and not re.match(r"[A-Za-z0-9_]", text[i + len(n) + 1:i + len(n) + 2]):
+                n += text[i + len(n)]
             out.append(["num", n, utf16(text, i)])
             i += len(n)
             last_end = i
@@ -266,8 +283,8 @@ class _Parser:
         while True:
             kind = self.peek()
             if kind == "'" and 40 >= least:
-                self.take()
-                left = ("'", left)
+                t = self.take()
+                left = (".'" if t[1] == ".'" else "'", left)
             elif kind in ("^", ".^") and 40 >= least:
                 self.take()
                 left = (kind, left, self.operand())
@@ -643,10 +660,36 @@ def to_logical(v):
     """numpy.array(v, dtype=bool) in two dimensions; NaN is the error nanlogic, as MATLAB."""
     if is_logical(v):
         return v
+    if is_complex(v):
+        raise EngineError("complexlogic")
     a = as2d(codes(v))
     if np.isnan(a).any():
         raise EngineError("nanlogic")
     return a != 0
+
+
+def is_complex(v):
+    return isinstance(v, np.ndarray) and v.dtype.kind == "c"
+
+
+def narrow(v):
+    """A complex array whose imaginary parts are all 0 becomes real, as MATLAB after arithmetic; an empty one too."""
+    v = np.asarray(v)
+    if v.ndim < 2:
+        v = v.reshape(1, -1) if v.ndim == 1 else v.reshape(1, 1)
+    if v.dtype.kind != "c":
+        return tidy(v.astype(np.float64))
+    if v.size == 0 or np.all(v.imag == 0):
+        return tidy(np.ascontiguousarray(v.real, dtype=np.float64))
+    return v
+
+
+def pack_complex(re, im):
+    """A complex128 array with these exact parts (NaN and -0 kept)."""
+    re, im = np.broadcast_arrays(np.asarray(re, dtype=np.float64), np.asarray(im, dtype=np.float64))
+    out = np.zeros(re.shape, dtype=np.complex128)
+    out.real, out.imag = re, im
+    return out
 
 
 def plain(v):
@@ -671,6 +714,8 @@ def to_str(v):
     <missing>, [] a 0×0 string array. A matrix of numbers is the error scalar."""
     if is_str(v):
         return v
+    if is_complex(v):
+        raise EngineError("complex", "string")
     if is_logical(v):
         return strings(v.shape[0], v.shape[1], ["true" if x else "false" for x in v.reshape(-1)])
     if is_char(v):
@@ -686,6 +731,9 @@ def to_str(v):
 
 def tidy(x):
     """common.tidy, but text and strings stay as they are."""
+    if is_complex(x):
+        # An empty complex value is real, as MATLAB's isreal([]).
+        return x if x.size else np.zeros(x.shape)
     return x if is_char(x) or is_str(x) or is_logical(x) else _tidy(x)
 
 
@@ -738,7 +786,9 @@ def literal(text):
 
 
 def as2d(v):
-    return v if is_mat(v) else np.array([[v]], dtype=np.float64)
+    if is_mat(v):
+        return v
+    return np.array([[v]], dtype=np.complex128 if isinstance(v, (complex, np.complexfloating)) else np.float64)
 
 
 def shape(v):
@@ -828,6 +878,18 @@ def matmul(a, b):
         raise EngineError("inner")
     if a.shape[0] * b.shape[1] > MAX or a.shape[0] * b.shape[1] * a.shape[1] > WORK:
         raise EngineError("big")
+    if is_complex(a) or is_complex(b):
+        # Each part is one dot2 over 2n products: re = sum(ar br - ai bi), im = sum(ar bi + ai br).
+        a, b = a.astype(np.complex128), b.astype(np.complex128)
+        out = np.zeros((a.shape[0], b.shape[1]), dtype=np.complex128)
+        for i in range(a.shape[0]):
+            x = np.ravel(np.column_stack([a[i, :].real, a[i, :].imag]))
+            for j in range(b.shape[1]):
+                br, bi = b[:, j].real, b[:, j].imag
+                re = dot2(x, np.ravel(np.column_stack([br, -bi])))
+                im = dot2(x, np.ravel(np.column_stack([bi, br])))
+                out[i, j] = pack_complex(re, im)
+        return narrow(out)
     out = np.zeros((a.shape[0], b.shape[1]))
     for i in range(a.shape[0]):
         for j in range(b.shape[1]):
@@ -898,6 +960,8 @@ def subscript(arg, names, end):
     k = evaluate(arg, names, end)
     if is_str(k):
         raise EngineError("strop", "()")
+    if is_complex(k):
+        raise EngineError("complexindex")
     # A logical index picks the places where it is true, as MATLAB's x(find(L)).
     if is_logical(k):
         return _find(k.astype(np.float64), None)[0]
@@ -928,6 +992,8 @@ def index(name, v, args, names):
     if is_str(v):
         return _strings_at(_pick(name, _numbered(v), args, names), list(v.reshape(-1)))
     out = _pick(name, codes(v), args, names)
+    if is_complex(v):
+        return out if out.size else np.zeros(out.shape)
     return to_char(out) if is_char(v) else to_logical(out) if is_logical(v) else out
 
 
@@ -946,7 +1012,7 @@ def _pick(name, v, args, names):
             return tidy(flat.reshape(n, 1))
         got = flat[picks(k, n, "index", name)]
         if not is_mat(k):
-            return np.float64(got[0])
+            return got[:1].reshape(1, 1) if is_complex(V) else np.float64(got[0])
         if is_mat(v) and (r == 1 or c == 1) and is_vector(k):
             return tidy(got.reshape(1, -1) if r == 1 else got.reshape(-1, 1))
         return tidy(got.reshape(k.shape))
@@ -972,6 +1038,15 @@ def assign(target, rhs, names):
         return _strings_at(out, list(base.reshape(-1)) + ([] if remove else list(s.reshape(-1))))
     if is_str(rhs):
         raise EngineError("strop", "()")
+    # Complex values: the result stays complex (real when it is empty).
+    if is_complex(rhs) or (old is not None and is_complex(old)):
+        if old is not None and (is_char(old) or is_logical(old)):
+            raise EngineError("complex", "char" if is_char(old) else "logical")
+        value = to_double(rhs)
+        if is_complex(value) and value.size == 1:
+            value = value[0, 0]
+        out = _place(target, value, names, np.zeros((0, 0)) if old is None else old, np.complex128)
+        return out if out.size else np.zeros(out.shape)
     char = is_char(rhs) if old is None else is_char(old)
     if char and not is_char(rhs) and not all(whole(x, 0, 65535) for x in as2d(rhs).reshape(-1)):
         raise EngineError("charcode", name)
@@ -980,7 +1055,7 @@ def assign(target, rhs, names):
     return to_char(out) if char else to_logical(out) if logical else out
 
 
-def _place(target, rhs, names, old):
+def _place(target, rhs, names, old, dtype=np.float64):
     name, args = target[1], target[2:]
     O = as2d(old)
     r, c = O.shape
@@ -1001,7 +1076,7 @@ def _place(target, rhs, names, old):
             gone = set(picks(k, n, "index", name).tolist())
             if not gone:
                 return old
-            kept = np.array([x for p, x in enumerate(flat) if p not in gone], dtype=np.float64)
+            kept = np.array([x for p, x in enumerate(flat) if p not in gone], dtype=dtype)
             return tidy(kept.reshape(-1, 1) if c == 1 and r > 1 else kept.reshape(1, -1))
         if k is None:
             where = np.arange(n)
@@ -1020,7 +1095,7 @@ def _place(target, rhs, names, old):
             size = (most, 1) if c == 1 and r > 1 else (1, most)
         if not scalar and R.size != where.size:
             raise EngineError("assign", name)
-        data = np.zeros(size[0] * size[1])
+        data = np.zeros(size[0] * size[1], dtype=dtype)
         data[:n] = flat
         src = R.flatten(order="F")
         for q, p in enumerate(where):
@@ -1059,7 +1134,7 @@ def _place(target, rhs, names, old):
         raise EngineError("big", name)
     if not scalar and R.size != rows.size * cols.size:
         raise EngineError("assign", name)
-    out = np.zeros((R2, C2))
+    out = np.zeros((R2, C2), dtype=dtype)
     out[:r, :c] = O
     if scalar:
         out[np.ix_(rows, cols)] = rhs
@@ -1198,7 +1273,17 @@ def data(name, values):
             if is_mat(n) or not whole(n, 1, 2 ** 53):
                 raise EngineError("integer", name)
             v, axis = along(a, arg(2))
-            return [tidy(np.diff(v, n=int(min(n, v.shape[axis] + 1)), axis=axis))]
+            return [narrow(np.diff(v, n=int(min(n, v.shape[axis] + 1)), axis=axis))]
+        if any(is_complex(x) for x in values[1:]):
+            raise EngineError("complex", name)
+        if is_complex(a):
+            # sum, prod, mean, cumsum and cumprod: NumPy on complex128.
+            v, axis = along(a, arg(1))
+            if name in ("cumsum", "cumprod"):
+                return [narrow((np.cumsum if name == "cumsum" else np.cumprod)(v, axis=axis))]
+            f = {"sum": np.sum, "prod": np.prod, "mean": np.mean}[name]
+            out = np.asarray(f(v, axis=axis, keepdims=axis is not None), dtype=np.complex128)
+            return [narrow(out.reshape(1, 1) if axis is None else out)]
         if name == "trapz":
             xy = len(values) == 3 or (len(values) == 2 and is_mat(values[1]))
             x, y, d = (values + [None])[:3] if xy else (None, a, arg(1))
@@ -1229,7 +1314,7 @@ def outputs_of(name, count):
         return 1 if count == 2 else 2
     if name == "size":
         return 2 if count == 1 else 1
-    return {"sort": 2, "find": 3, "fzero": 2, "ode45": 2}.get(name, 1)
+    return {"sort": 2, "find": 3, "fzero": 2, "ode45": 2, "eig": 2}.get(name, 1)
 
 
 def results(node, names, n):
@@ -1261,6 +1346,8 @@ def results(node, names, n):
         return [logic_call(name, values)]
     if name in NUMERIC:
         return numeric_call(name, values, names, n)
+    if name in COMPLEX_FNS:
+        return [complex_call(name, values)]
     if name in DATA:
         out = data(name, values)
         return out[1:1 + n] if name == "find" and n > 1 else out[:n]
@@ -1269,19 +1356,41 @@ def results(node, names, n):
     return [call(name, values, names)]
 
 
+def complex_call(name, values):
+    """real, imag, conj, angle, complex and isreal, with NumPy."""
+    a = values[0]
+    if name == "isreal":
+        return np.array([[not is_complex(a)]])
+    if name == "complex":
+        b = values[1] if len(values) > 1 else np.float64(0)
+        broadcast(a, b)
+        re, im = np.broadcast_arrays(as2d(a), as2d(b))
+        return tidy(pack_complex(re, im))
+    if name == "angle":
+        return tidy(np.angle(a))
+    if not is_complex(a):
+        return tidy(np.zeros(as2d(a).shape)) if name == "imag" else a
+    if name == "real":
+        return tidy(np.ascontiguousarray(a.real))
+    if name == "imag":
+        return tidy(np.ascontiguousarray(a.imag))
+    return np.conj(a)
+
+
 def _numeric_out(out):
     return tidy(np.asarray(out, dtype=np.float64)) if isinstance(out, np.ndarray) else np.float64(out)
 
 
 def known(name):
     return (name in FUNCTIONS or name in SPECIAL or name in DATA or name in TEXT_FNS or name in FIGURE or name in LOGIC_FNS
-            or name in NUMERIC)
+            or name in NUMERIC or name in COMPLEX_FNS)
 
 
 # Numerical methods (numeric_ref.py), as (fewest, most) values. fzero and ode45 take a handle first; interp1 and norm
 # take a word at the place in WORD_AT.
 NUMERIC = {"polyval": (2, 2), "polyfit": (3, 3), "interp1": (3, 4), "conv": (2, 2), "filter": (3, 3), "det": (1, 1),
-           "inv": (1, 1), "norm": (1, 2), "fzero": (2, 2), "ode45": (3, 3)}
+           "inv": (1, 1), "norm": (1, 2), "fzero": (2, 2), "ode45": (3, 3), "fft": (1, 3), "ifft": (1, 3),
+           "eig": (1, 1), "roots": (1, 1), "svd": (1, 1)}
 FN_FIRST = {"fzero", "ode45"}
 WORD_AT = {"interp1": 3, "norm": 1}
 
@@ -1296,8 +1405,25 @@ def numeric_call(name, values, names, n):
     def handle(fn):
         if not is_fn(fn):
             raise EngineError("fnarg", name)
-        return lambda *vals: call_fn(fn, list(vals), names, 1)[0]
+        def run(*vals):
+            out = call_fn(fn, list(vals), names, 1)[0]
+            if is_complex(out):
+                raise EngineError("complex", name)
+            return out
+        return run
     v = values + [None] * (4 - len(values))
+    if name in ("eig", "roots", "svd"):
+        try:
+            out = eigen_ref.eig(values[0], n) if name == "eig" else [getattr(eigen_ref, name)(values[0])]
+        except eigen_ref.EigenError as e:
+            raise EngineError(e.code, name) from None
+        return [tidy(x) for x in out]
+    if name in ("fft", "ifft"):
+        try:
+            out = fourier_ref.fourier(name, values)
+        except fourier_ref.FourierError as e:
+            raise EngineError(e.code, name) from None
+        return [tidy(out) if isinstance(out, np.ndarray) else np.float64(out)]
     try:
         if name == "fzero":
             f = handle(v[0])
@@ -1354,7 +1480,7 @@ def arguments(node, names):
     """The values of a call, after its count is checked. Text only goes where the function takes it."""
     name, args = node[1], node[2:]
     fewest, most = (SPECIAL.get(name) or DATA.get(name) or TEXT_FNS.get(name) or LOGIC_FNS.get(name) or NUMERIC.get(name)
-                    or ARITY[name])
+                    or COMPLEX_FNS.get(name) or ARITY[name])
     if not fewest <= len(args) <= most:
         raise EngineError("arity", name)
     values = [evaluate(a, names) for a in args]
@@ -1362,6 +1488,8 @@ def arguments(node, names):
         values = [plain(v) for v in values]
     if any(is_fn(v) and not (i == 0 and name in FN_FIRST) for i, v in enumerate(values)):
         raise EngineError("fnop", name)
+    if name not in COMPLEX_OK and any(is_complex(v) for v in values):
+        raise EngineError("complex", name)
     for i, v in enumerate(values):
         if is_str(v) and name not in TEXT_ANY and not (i == 0 and name in STR_FIRST) and WORD_AT.get(name) != i:
             raise EngineError("strop", name)
@@ -1483,6 +1611,19 @@ def call(name, values, names):
         return to_logical(special(name, [codes(values[0]), *values[1:]], names))
     if name in SPECIAL:
         return special(name, values, names)
+    # Complex values, and sqrt, log, log10 and log2 of a negative number: NumPy on complex128, as numpy.emath.
+    negative = name in EMATH and not is_complex(values[0]) and bool(np.any(as2d(values[0]) < 0))
+    if is_complex(values[0]) or negative:
+        if name == "round" and len(values) == 2 and (is_mat(values[1]) or not whole(values[1], -INT_MAX, INT_MAX)):
+            raise EngineError("integer", name)
+        with np.errstate(all="ignore"):
+            if name == "abs":
+                return tidy(np.abs(values[0]))
+            if name in CFN:
+                return narrow(CFN[name](as2d(values[0]).astype(np.complex128)))
+            z = values[0]
+            f = (lambda x: np.round(x, int(values[1]))) if name == "round" and len(values) == 2 else FUNCTIONS[name]
+            return narrow(pack_complex(f(z.real), f(z.imag)))
     # numpy.round takes decimals as a C int: TypeError for 2.5, OverflowError past INT_MAX.
     if name == "round" and len(values) == 2:
         if is_mat(values[1]) or not whole(values[1], -INT_MAX, INT_MAX):
@@ -1498,6 +1639,8 @@ def evaluate(node, names, end=None):
     inside an index."""
     kind = node[0]
     if kind == "num":
+        if node[1][-1] in "ij":
+            return pack_complex([[0.0]], [[float(node[1][:-1])]])
         return np.float64(float(node[1]))
     if kind == "char":
         return text_value(literal(node[1]))
@@ -1520,6 +1663,8 @@ def evaluate(node, names, end=None):
             return results(("call", name), names, 1)[0]
         if name in CONSTANTS:
             return CONSTANTS[name]
+        if name in UNITS:
+            return pack_complex([[0.0]], [[1.0]])
         if name in BARE:
             return special(name, [], names)
         if name in scope_of(names).get("missing", ()):
@@ -1538,6 +1683,8 @@ def evaluate(node, names, end=None):
         if string:
             values = [[to_str(v) for v in items] for items in values]
         char = not string and any(is_char(v) for items in values for v in items)
+        if char and any(is_complex(v) for items in values for v in items):
+            raise EngineError("complextext")
         if char and not all(is_char(v) or all(whole(x, 0, 65535) for x in as2d(v).reshape(-1))
                             for items in values for v in items):
             raise EngineError("charcode")
@@ -1549,6 +1696,7 @@ def evaluate(node, names, end=None):
             if parts and parts[0].shape[0] * sum(p.shape[1] for p in parts) > MAX:
                 raise EngineError("big")
             rows.append(np.hstack(parts) if parts else np.zeros((0, 0)))
+            rows[-1] = rows[-1] if rows[-1].dtype.kind in "cU" or string else rows[-1].astype(np.float64)
         rows = [x for x in rows if x.size]
         if rows and len({x.shape[1] for x in rows}) > 1:
             raise EngineError("concat")
@@ -1568,6 +1716,8 @@ def evaluate(node, names, end=None):
             raise EngineError("strop", ":")
         if any(is_char(p) for p in parts):
             raise EngineError("text", ":")
+        if any(is_complex(p) for p in parts):
+            raise EngineError("complex", ":")
         parts = [plain(p) for p in parts]
         if any(is_mat(p) for p in parts):
             raise EngineError("scalar", ":")
@@ -1582,10 +1732,13 @@ def evaluate(node, names, end=None):
         if is_str(v):
             raise EngineError("strop", "-" if kind == "neg" else "+")
         return tidy((np.negative if kind == "neg" else np.positive)(to_double(v)))
-    if kind == "'":
+    if kind in ("'", ".'"):
         v = evaluate(node[1], names, end)
         if is_fn(v):
             raise EngineError("fnop")
+        # ' also negates the imaginary parts, as MATLAB's ctranspose and numpy.conj.
+        if is_complex(v) and kind == "'":
+            return np.conj(v.T)
         return tidy(v.T) if is_mat(v) else v
     if kind == "not":
         v = evaluate(node[1], names, end)
@@ -1614,6 +1767,9 @@ def evaluate(node, names, end=None):
             return out if kind == "==" else ~out
         x, y = as2d(to_double(a)), as2d(to_double(b))
         broadcast(x, y)
+        # Complex values: == and ~= compare both parts, as numpy.equal; the order compares the real parts, as MATLAB.
+        if (is_complex(x) or is_complex(y)) and kind not in ("==", "~="):
+            return COMPARE[kind](x.real, y.real)
         return COMPARE[kind](x, y)
     if kind in ("&", "|"):
         if is_str(a) or is_str(b):
@@ -1631,18 +1787,36 @@ def evaluate(node, names, end=None):
         out = join(sa, sb)
         return out.reshape(np.broadcast_shapes(sa.shape, sb.shape)).astype(object)
     a, b = to_double(a), to_double(b)
-    if kind == "*" and is_mat(a) and is_mat(b):
+    one = lambda v: numel(v) == 1  # noqa: E731
+    if kind == "*" and is_mat(a) and is_mat(b) and not one(a) and not one(b):
         return matmul(a, b)
+    complex_ = is_complex(a) or is_complex(b)
+    if complex_ and kind == "\\" and one(a):
+        broadcast(a, b)
+        with np.errstate(all="ignore"):
+            return narrow(np.divide(as2d(b), as2d(a)))
+    if complex_ and ((kind == "/" and not one(b)) or kind == "\\"):
+        raise EngineError("complex", kind)
     try:
-        if kind == "/" and is_mat(b):
+        if kind == "/" and is_mat(b) and not one(b):
             return _numeric_out(numeric_ref.mrdivide(a, b))
         if kind == "\\":
             return _numeric_out(numeric_ref.mldivide(a, b))
     except numeric_ref.NumericError as e:
         raise EngineError(e.code, kind) from None
-    if kind == "^" and (is_mat(a) or is_mat(b)):
+    if kind == "^" and ((is_mat(a) and not (complex_ and one(a))) or (is_mat(b) and not (complex_ and one(b)))):
         raise EngineError("matrix", kind)
     broadcast(a, b)
+    # A negative number to a power that is not whole is complex, as MATLAB: then numpy.power on complex128.
+    if kind in ("^", ".^") and not complex_:
+        x, y = np.broadcast_arrays(as2d(a), as2d(b))
+        if np.any((x < 0) & np.isfinite(y) & (y != np.floor(np.where(np.isfinite(y), y, 0)))):
+            complex_ = True
+    if complex_:
+        f = {"+": np.add, "-": np.subtract, "*": np.multiply, ".*": np.multiply, "/": np.divide, "./": np.divide,
+             "^": np.power, ".^": np.power}[kind]
+        with np.errstate(all="ignore"):
+            return narrow(f(as2d(a).astype(np.complex128), as2d(b).astype(np.complex128)))
     return tidy(ARITHMETIC[kind](a, b))
 
 
@@ -1694,6 +1868,8 @@ def word(name, v):
 def vector(name, v):
     if is_char(v) or is_str(v):
         raise EngineError("text", name)
+    if is_complex(v):
+        raise EngineError("complex", name)
     if not is_vector(v):
         raise EngineError("plotvec", name)
     return as2d(v).reshape(-1).astype(np.float64)
@@ -1717,7 +1893,13 @@ def figure_call(node, names):
             else:
                 if i > 0:
                     raise EngineError("arity", name)
-                x, y = None, vector(name, values[i])
+                # plot(z) of complex z draws its imaginary parts against its real parts, as MATLAB.
+                if is_complex(values[i]):
+                    if not is_vector(values[i]):
+                        raise EngineError("plotvec", name)
+                    x, y = values[i].real.reshape(-1).copy(), values[i].imag.reshape(-1).copy()
+                else:
+                    x, y = None, vector(name, values[i])
                 i += 1
             x = np.arange(1, y.size + 1, dtype=np.float64) if x is None else x
             if x.size != y.size:
@@ -1744,6 +1926,8 @@ def figure_call(node, names):
     if name == "histogram":
         if text(values[0]):
             raise EngineError("text", name)
+        if is_complex(values[0]):
+            raise EngineError("complex", name)
         bins = values[1] if n > 1 else np.float64(10)
         if is_mat(bins) or not whole(bins, 1, 1000):
             raise EngineError("bins", name)
@@ -2021,6 +2205,8 @@ def condition(node, names):
     v = evaluate(node, names)
     if is_str(v) or is_fn(v):
         raise EngineError("condition")
+    if is_complex(v):
+        raise EngineError("complexlogic")
     d = as2d(codes(v)).astype(np.float64).reshape(-1)
     if np.isnan(d).any():
         raise EngineError("nanlogic")

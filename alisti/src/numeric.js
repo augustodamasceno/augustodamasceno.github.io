@@ -344,7 +344,8 @@
     if (kind === 1) return Math.max(...rows[0].map((_, j) => sumPairwise(rows.map((r) => Math.abs(r[j])))));
     if (kind === Infinity || kind === 'inf' || kind === 'Inf') return Math.max(...rows.map((r) => sumPairwise(r.map(Math.abs))));
     if (kind === 'fro') return norm2(colValues(v));
-    // The 2-norm of a matrix needs its singular values, which Alisti does not have yet.
+    // The 2-norm of a matrix: its largest singular value (eigen.js).
+    if (kind === 2) return A.eigen.norm2(v);
     fail('normp', 'norm');
     return 0;
   };

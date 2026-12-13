@@ -1,0 +1,66 @@
+/*
+  Alisti Eigen Battery
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
+/* Battery for alisti/src/eigen.js. Output: eigen.json. Checked by test_eigen.py.
+ * Each case is { name, args, n }: eig, roots, svd or norm, the values given and the outputs asked for; out is what
+ * came back or { error }. */
+const E = Alisti.eigen;
+const { Mat } = Alisti.matrix;
+const fail = (code) => { throw new Alisti.AlistiError(code, 0, ''); };
+const uniform = (lo, hi) => lo + random() * (hi - lo);
+const mat = (r, c, f) => Alisti.matrix.tidy(new Mat(r, c, Float64Array.from({ length: r * c }, f)));
+const sym = (n, f) => {
+  const a = Array.from({ length: n }, () => new Array(n).fill(0));
+  for (let i = 0; i < n; i++) for (let j = i; j < n; j++) { a[i][j] = f(); a[j][i] = a[i][j]; }
+  return Alisti.matrix.tidy(new Mat(n, n, Float64Array.from(a.flat())));
+};
+const value = () => pick([uniform(-10, 10), uniform(-1, 1), int(-5, 5), Number(uniform(-100, 100).toPrecision(3))]);
+const run = (name, args, n, f) => record(name, { args: args.map(enc), n }, attempt(() => f().map(enc)));
+
+for (let k = 0; k < 400; k++) {
+  const n = pick([1, 2, 2, 3, 3, 4, 5, 6, 8, 10, 12]);
+  const r = random();
+  // Symmetric, general, triangular, with a scale far from 1, with repeated values, and sparse.
+  let a;
+  if (r < 0.3) a = sym(n, value);
+  else if (r < 0.65) a = mat(n, n, value);
+  else if (r < 0.72) a = mat(n, n, () => 0), a = Alisti.matrix.tidy(new Mat(n, n, Float64Array.from({ length: n * n }, (_, i) => (i % n >= Math.floor(i / n) ? value() : 0))));
+  else if (r < 0.8) a = mat(n, n, () => value() * 2 ** int(-200, 200));
+  else if (r < 0.9) a = mat(n, n, () => pick([0, 1, -1, 2]));
+  else a = mat(n, n, () => (random() < 0.7 ? 0 : value()));
+  run('eig', [a], 1, () => E.eig(a, 1, fail));
+  if (Alisti.matrix.isMat(a) || typeof a === 'number') run('eig', [a], 2, () => E.eig(a, 2, fail));
+  run('svd', [a], 1, () => [E.svd(a, fail)]);
+  run('norm', [a], 1, () => [E.norm2(a)]);
+}
+for (let k = 0; k < 150; k++) {
+  const [r, c] = [int(1, 9), int(1, 9)];
+  const a = mat(r, c, value);
+  run('svd', [a], 1, () => [E.svd(a, fail)]);
+  run('norm', [a], 1, () => [E.norm2(a)]);
+}
+for (let k = 0; k < 300; k++) {
+  const n = int(1, 12);
+  const p = mat(1, n, () => (random() < 0.15 ? 0 : value()));
+  run('roots', [p], 1, () => [E.roots(p, fail)]);
+}
+// Known cases and errors.
+const M = (r, c, ...xs) => Alisti.matrix.tidy(new Mat(r, c, Float64Array.from(xs)));
+for (const a of [M(0, 0), 5, -0, M(2, 2, 2, 0, 0, 3), M(2, 2, 0, 1, -1, 0), M(2, 2, 1, 2, 3, 4), M(2, 3, 1, 2, 3, 4, 5, 6),
+  M(2, 2, NaN, 1, 1, 1), M(2, 2, Infinity, 1, 1, 1), M(3, 3, 1, 1, 0, 0, 1, 1, 0, 0, 1), M(2, 2, 1e300, 1e300, 1e300, -1e300),
+  M(2, 2, 5e-324, 0, 0, 5e-324), M(3, 3, 0, 0, 1, 0, 1, 0, 1, 0, 0), M(4, 4, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0)]) {
+  run('eig', [a], 1, () => E.eig(a, 1, fail));
+  run('eig', [a], 2, () => E.eig(a, 2, fail));
+  run('svd', [a], 1, () => [E.svd(a, fail)]);
+  run('norm', [a], 1, () => [E.norm2(a)]);
+}
+for (const p of [M(1, 3, 1, -3, 2), M(1, 3, 1, 0, 1), M(1, 4, 0, 0, 1, -1), M(1, 4, 1, 0, 0, 0), M(1, 3, 0, 0, 0), M(0, 0), 7,
+  M(3, 1, 1, 2, 1), M(2, 2, 1, 2, 3, 4), M(1, 3, 1, NaN, 1), M(1, 3, 1e-310, 1, 1e300), M(1, 6, 1, 0, 0, 0, 0, -1),
+  M(1, 5, 1, -10, 35, -50, 24)]) {
+  run('roots', [p], 1, () => [E.roots(p, fail)]);
+}

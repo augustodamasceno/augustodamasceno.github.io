@@ -123,7 +123,13 @@ def is_bool(x):
     return isinstance(x, np.ndarray) and x.dtype == bool
 
 
+def is_complex(x):
+    return isinstance(x, np.ndarray) and x.dtype.kind == "c"
+
+
 def itemsize(x):
+    if is_complex(x):
+        return np.dtype("<c16").itemsize
     if is_bool(x):
         return np.dtype(bool).itemsize
     if is_strings(x):
@@ -133,6 +139,8 @@ def itemsize(x):
 
 def le_bytes(x):
     """The bytes NumPy keeps for x: '<U1' for text, bool for logical, '<f8' for numbers, row by row."""
+    if is_complex(x):
+        return list(np.ascontiguousarray(x, dtype="<c16").tobytes())
     if is_bool(x):
         return list(np.ascontiguousarray(x, dtype=bool).tobytes())
     if is_strings(x):
@@ -153,14 +161,16 @@ class Workspace(unittest.TestCase):
         bad = []
         for c in rows:
             x = value(c["in"])
-            arr = as_numpy(x) if is_strings(x) else np.asarray(x, dtype=None if (is_text(x) or is_bool(x)) else "<f8")
+            keep = is_text(x) or is_bool(x) or is_complex(x)
+            arr = as_numpy(x) if is_strings(x) else np.asarray(x, dtype=None if keep else "<f8")
             arr = np.atleast_2d(arr) if arr.ndim < 2 else arr
             kind = "string" if is_strings(x) else "char" if is_text(x) else "logical" if is_bool(x) else "double"
-            want = {"name": "v", "size": f"{arr.shape[0]}x{arr.shape[1]}", "bytes": arr.nbytes, "kind": kind}
+            want = {"name": "v", "size": f"{arr.shape[0]}x{arr.shape[1]}", "bytes": arr.nbytes, "kind": kind,
+                    "attr": "complex" if is_complex(arr) else ""}
             if c["out"] != want:
                 bad.append(f"whos({c['in']}) = {c['out']}, NumPy {want}")
         (fn,) = [c for c in CASES if c["fn"] == "whos_fn"]
-        if fn["out"] != {"name": "f", "size": "1x1", "bytes": 0, "kind": "function_handle"}:
+        if fn["out"] != {"name": "f", "size": "1x1", "bytes": 0, "kind": "function_handle", "attr": ""}:
             bad.append(f"whos of a handle = {fn['out']}")
         report(self, "whos", bad, len(rows) + 1)
 
@@ -215,8 +225,11 @@ class Workspace(unittest.TestCase):
                         if x.size and v["bytes"] != le_bytes(x)[:1]:
                             bad.append(f"{where}: {v['name']} bytes {v['bytes']}, numpy {le_bytes(x)[:1]}")
                         continue
-                    # NaN may have other bits; any NaN is fine.
-                    if first.size and not is_text(x) and np.isnan(first[0]):
+                    # NaN may have other bits; any NaN is fine. A complex value has 16 bytes, each part on its own.
+                    if is_complex(x):
+                        if x.size and vulps(np.frombuffer(bytes(v["bytes"]), "<c16")[:1], first):
+                            bad.append(f"{where}: {v['name']} bytes {v['bytes']}, numpy {le_bytes(first)}")
+                    elif first.size and not is_text(x) and np.isnan(first[0]):
                         if not np.isnan(np.frombuffer(bytes(v["bytes"]), "<f8")[0]):
                             bad.append(f"{where}: {v['name']} bytes {v['bytes']} are not NaN")
                     elif v["bytes"] != le_bytes(first):
@@ -254,6 +267,12 @@ class Workspace(unittest.TestCase):
                     if vulps(got, x) or any(pad):
                         bad.append(f"case {n}: memory at {at} is {got!r} padded with {pad}, {name} is {x!r}")
                     continue
+                if is_complex(x):
+                    # complex128: each value is its real part then its imaginary part, row by row.
+                    got = np.frombuffer(bytes(dump), dtype="<c16", count=k, offset=at).reshape(x.shape)
+                    if vulps(got, x):
+                        bad.append(f"case {n}: memory at {at} is {got!r}, {name} is {x!r}")
+                    continue
                 got = memory[at // BYTES: at // BYTES + k]
                 want = np.atleast_1d(x).reshape(-1)
                 if vulps(got, want):
@@ -265,7 +284,7 @@ class Workspace(unittest.TestCase):
                                if op == "set" and isinstance(x[0], dict) and x[0].get(key) is not None)
         report(self, "workspace", bad, steps, f" in {len(rows)} cases, {vectors} matrices ({kind('char')} text, "
                                               f"{kind('strings')} strings, {kind('logical')} logical), every byte as "
-                                              "NumPy float64, bool, <U1 or <Uk")
+                                              "NumPy float64, complex128, bool, <U1 or <Uk")
 
 
 if __name__ == "__main__":

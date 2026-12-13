@@ -61,7 +61,7 @@ plot titles and legends. Code blocks come before loops.
 - Web Worker: scripts run in a worker, with a Stop button, so an endless `while` cannot freeze the tab. This part
   is required in this phase.
 
-## Phase 6: numerical methods (done, except what needs complex numbers)
+## Phase 6: numerical methods (done)
 
 | Group          | Functions                          | Reference                                           |
 |----------------|------------------------------------|-----------------------------------------------------|
@@ -76,8 +76,8 @@ plot titles and legends. Code blocks come before loops.
 `AUDIT.md` gets a section for BLAS and LAPACK, with the error of each side against the exact value.
 
 Done: `polyval`, `polyfit`, `interp1`, `conv`, `filter`, `det`, `inv`, `A\b`, `A/B`, vector and 1, inf and
-Frobenius norms, `fzero`, `ode45`. `fft`, `ifft`, `roots`, `eig` and the matrix 2-norm give complex values or need
-them on the way, so they move to Phase 8. `filter`, `fzero` and `ode45` are checked bit for bit against the same
+Frobenius norms, `fzero`, `ode45`. `fft`, `ifft`, `roots`, `eig` and the matrix 2-norm gave complex values or needed
+them on the way, so they moved to Phase 8. `filter`, `fzero` and `ode45` are checked bit for bit against the same
 steps in Python, and against the exact answer with a tolerance.
 
 ## Phase 7: environment (done)
@@ -88,11 +88,16 @@ steps in Python, and against the exact answer with a tolerance.
 - Variables: `save` and `load` to keep the workspace in a file.
 - Sharing: a link with the script in the address (`#code=`), with no server.
 
-## Phase 8: complex numbers
+## Phase 8: complex numbers (done)
 
-- Complex values: `1 + 2i`, `abs`, `angle`, `real`, `imag`, `conj`, `'` as the conjugate transpose, complex128 in
-  Memory (16 bytes).
-- `fft`, `ifft` (ULP tolerance against pocketfft, listed in AUDIT), `roots`, `eig`, `svd` and `norm(A)`.
+- Complex values: `1 + 2i`, `i`, `j`, `abs`, `angle`, `real`, `imag`, `conj`, `complex`, `isreal`, `'` as the
+  conjugate transpose and `.'`, complex128 in Memory (16 bytes), `whos` with the attribute `complex`.
+- `sqrt(-1)` and the other roots and logs of negative numbers are complex, as MATLAB (`numpy.emath`).
+- `fft`, `ifft` (against the exact DFT and pocketfft, listed in AUDIT), `roots`, `eig`, `svd` and `norm(A)`.
+
+Later: complex input for `asin`, `acos`, `atan`, their hyperbolic twins, `expm1`, `log1p`, `max`, `min`, `sort` and
+the numerical methods; complex results for `asin(2)` and the like; `A / B` and `A \ B` with complex matrices;
+`[V, D] = eig(A)` for any square `A`; `[U, S, V] = svd(A)`; the order of LAPACK's eigenvalues.
 
 ## Decisions
 
@@ -132,6 +137,17 @@ steps in Python, and against the exact answer with a tolerance.
     are tested against NumPy, and their results are written by the tests, never by hand.
 19. A plot saves as SVG, PDF, PNG and JPG. The PDF is drawn as vectors in the browser, with no library, and uses the
     standard PDF fonts instead of embedding the page's.
+
+20. Complex numbers are NumPy's complex128, bit for bit. NumPy's vector loops multiply with FMA, so Alisti does too,
+    with an FMA in software. `abs` is NumPy's own formula; `sqrt`, `exp`, `log`, `sin` and the others are glibc's,
+    step by step. `hypot` follows glibc's steps too, as `numpy.hypot`, though they miss the exact value by 1 ULP in
+    a few cases (it used to be correctly rounded).
+21. A complex result whose imaginary parts are all 0 becomes real, after arithmetic and after functions. Indexes,
+    joins, shapes and `complex(a, b)` keep a value complex. `i` and `j` are the imaginary unit, and a variable may
+    take those names. Text and complex numbers do not mix, and a complex number is neither true nor false.
+22. `fft`, `ifft`, `eig`, `roots` and `svd` run fixed algorithms (mixed radix with Bluestein; Jacobi; balance,
+    Hessenberg and Francis QR; one-sided Jacobi), mirrored in `tests/fourier_ref.py` and `tests/eigen_ref.py`.
+    Their twiddle factors come from fdlibm's polynomials, so they do not depend on the browser's `Math.sin`.
 
 A later option for decision 1 is a correctly rounded dot product (Dot2, with an exact fallback when the result is
 too close to a rounding boundary). Then every value of `A * B` would be the exact value rounded once.

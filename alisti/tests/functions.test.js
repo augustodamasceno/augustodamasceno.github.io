@@ -101,3 +101,11 @@ for (let k = 0; k < 300; k++) {
   const n = pick([uniform(1, 10), uniform(-10, -1), int(1, 9) + 0.5, 1 / int(2, 9) * pick([1, -1])]);
   record('nthroot', [enc(x), enc(n)], enc(F.nthroot(x, n)));
 }
+
+// hypot(x, y), as numpy.hypot: glibc's steps, which are not always the nearest double. Pairs of every scale, close
+// pairs, and the edges where glibc scales (2^511 and 2^-511) or stops (one value 2^54 times the other).
+for (let k = 0; k < 3000; k++) {
+  const x = pick([uniform(-10, 10), wide(), 2 ** uniform(500, 520), 2 ** uniform(-530, -500), anyDouble()]);
+  const y = pick([uniform(-10, 10), x * uniform(0.1, 3), x * 2 ** int(-60, -50), wide(), anyDouble()]);
+  record('hypot', [enc(x), enc(y)], enc(F.hypot(x, y)));
+}

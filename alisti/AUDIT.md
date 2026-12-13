@@ -25,7 +25,7 @@ in every case.
 
 ## Summary
 
-The function battery has 9489 cases over the 25 functions with a NumPy twin. Alisti and NumPy differ in 47 of them.
+The function battery has 12489 cases over the 25 functions with a NumPy twin. Alisti and NumPy differ in 47 of them.
 
 Correctly rounded counts only the cases with finite, nonzero inputs and a real result. For zero, inf and nan
 C11 Annex F fixes the result, and Alisti gives the same double as NumPy in all of them.
@@ -56,7 +56,7 @@ C11 Annex F fixes the result, and Alisti gives the same double as NumPy in all o
 | `ceil` | 321 | 0 | 316 of 316 | 316 of 316 |
 | `round` | 945 | 0 | 316 of 316 | 316 of 316 |
 | `atan2` | 741 | 0 | 556 of 556 | 556 of 556 |
-| `hypot` | 741 | 0 | 556 of 556 | 556 of 556 |
+| `hypot` | 3741 | 0 | 3548 of 3554 | 3548 of 3554 |
 
 The next table counts, in the cases that differ, which side gives the correctly rounded value.
 
@@ -696,6 +696,62 @@ of `numeric.json` with a condition number up to 1e12 count.
 | `inv` and `numpy.linalg.inv` | 82 | 74 | 39 | 23 | 4.5e-15 | 4.7e-15 |
 | `A \ b` and `numpy.linalg.solve` | 105 | 80 | 39 | 28 | 4.6e-15 | 4.7e-15 |
 | `conv` and `numpy.convolve` | 274 | 161 | 85 | 0 | 1e-16 | 2.4e-16 |
+
+## Complex numbers (`complex.js`)
+
+Every operation and function on complex numbers against NumPy's complex128 ufuncs, on the cases of
+`complex.json`. `x ^ y` with an infinite or NaN part can give a zero whose sign comes from a NaN inside
+glibc's `cpow`; the sign of that NaN depends on the CPU (negative on x86-64, positive on ARM64), so the
+last column counts those zeros, where only the sign differs.
+
+| Function | Cases | Bit for bit | Sign of a zero from a NaN |
+|----------|------:|------------:|--------------------------:|
+| `sqrt` | 1941 | 1941 | 0 |
+| `exp` | 1941 | 1941 | 0 |
+| `log` | 1941 | 1941 | 0 |
+| `log10` | 1941 | 1941 | 0 |
+| `log2` | 1941 | 1941 | 0 |
+| `sin` | 1941 | 1941 | 0 |
+| `cos` | 1941 | 1941 | 0 |
+| `tan` | 1941 | 1941 | 0 |
+| `sinh` | 1941 | 1941 | 0 |
+| `cosh` | 1941 | 1941 | 0 |
+| `tanh` | 1941 | 1941 | 0 |
+| `abs` | 1941 | 1941 | 0 |
+| `angle` | 1941 | 1941 | 0 |
+| `add` | 13500 | 13500 | 0 |
+| `sub` | 13500 | 13500 | 0 |
+| `mul` | 13500 | 13500 | 0 |
+| `div` | 13500 | 13500 | 0 |
+| `pow` | 13500 | 12980 | 520 |
+
+## `fft`, `ifft` and `numpy.fft`
+
+NumPy runs pocketfft. Alisti runs its own mixed radix algorithm with Bluestein for large primes, so the
+last bits differ. Both against the exact DFT (mpmath, 60 digits), lanes of `fourier.json` up to 257
+values. The error is the largest gap over the lane, in units of eps times the 2-norm of the input.
+
+| Cases | Bits differ | Alisti closer | NumPy closer | Worst Alisti error | Worst NumPy error |
+|------:|------------:|--------------:|-------------:|-------------------:|------------------:|
+| 160 | 154 | 56 | 91 | 4.1 | 5 |
+
+## `eig`, `roots`, `svd` and `norm` against LAPACK
+
+NumPy sends these to LAPACK. Alisti runs Jacobi rotations (symmetric `eig`, `svd`) and EISPACK's
+Hessenberg QR (other `eig`, `roots`). test_eigen.py checks every value against mpmath, and against
+NumPy's within 1e-9 of the scale where the eigenvalues are apart. The bits differ. A symmetric matrix is
+compared here with `numpy.linalg.eigvalsh`, in ascending order as MATLAB. For any other
+matrix the order of the eigenvalues is the order of the Schur form, which can differ from LAPACK's.
+`roots` puts the roots at 0 first, as MATLAB; NumPy puts them last (the table moves them first).
+Eigenvectors of `[V, D] = eig(A)` can have the other sign than MATLAB's.
+
+| Function | Cases | Bits differ | Same order as NumPy |
+|----------|------:|------------:|--------------------:|
+| `eig` | 262 | 200 | 176 |
+| `eig (symmetric)` | 148 | 91 | 148 |
+| `norm` | 561 | 394 | 561 |
+| `roots` | 277 | 240 | 215 |
+| `svd` | 561 | 480 | 561 |
 
 ## Command line (engine)
 

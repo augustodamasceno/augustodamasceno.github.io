@@ -21,8 +21,8 @@ __license__ = "BSD-2-Clause"
 # and the browser and NumPy use different libraries. They may differ by at most ULPS, the last bit of the double.
 #
 # nthroot has no NumPy twin. Its reference is the exact value from mpmath, rounded once and checked by MPFR (exact.py). For a whole n it
-# must be that double. For other n it may be off by NTHROOT_ULPS (the error of pow, see functions.js). hypot must
-# also match the exact value. Why each function differs, with the sources: the comments in alisti/src/functions.js and AUDIT.md.
+# must be that double. For other n it may be off by NTHROOT_ULPS (the error of pow, see functions.js). hypot takes
+# glibc's steps, so it is NumPy's double bit for bit, nearest to the exact value or not (AUDIT.md counts both). Why each function differs, with the sources: the comments in alisti/src/functions.js and AUDIT.md.
 
 import unittest
 
@@ -34,7 +34,7 @@ from common import dec, load, report, ulps
 CASES = load("functions")
 ULPS = 1
 NTHROOT_ULPS = 1
-EXACT = {"sqrt", "abs", "floor", "ceil", "round"}
+EXACT = {"sqrt", "abs", "floor", "ceil", "round", "hypot"}
 NUMPY = {
     "sin": np.sin, "cos": np.cos, "tan": np.tan, "asin": np.arcsin, "acos": np.arccos, "atan": np.arctan,
     "sinh": np.sinh, "cosh": np.cosh, "tanh": np.tanh, "asinh": np.arcsinh, "acosh": np.arccosh, "atanh": np.arctanh,
@@ -102,13 +102,7 @@ class Functions(unittest.TestCase):
                         same += d == 0
                         if d > limit:
                             bad.append(f"{name}{tuple(c['in'])}: js {c['out']}, numpy {want!r} ({d} ULP)")
-                        if name == "hypot":
-                            v = exact.true_value(name, args)
-                            if v is not None and not exact.correct(dec(c["out"]), v):
-                                bad.append(f"{name}{tuple(c['in'])}: js {c['out']}, exact {exact.to_double(v)!r}")
                 extra = ", all bit for bit" if same == len(rows) else f", {same} bit for bit, the rest within {limit} ULP"
-                if name == "hypot":
-                    extra += ", every value rounded correctly"
                 report(self, name, bad, len(rows), extra)
 
     def test_nthroot(self):

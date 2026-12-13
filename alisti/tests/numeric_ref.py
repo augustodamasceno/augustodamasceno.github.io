@@ -24,6 +24,8 @@ import math
 
 import numpy as np
 
+import eigen_ref
+
 EPS = 2.0 ** -52
 
 
@@ -408,6 +410,9 @@ def norm(v, p=None):
         return functools.reduce(jmax, [0.0 + pairwise([abs(t) for t in r]) for r in rows])
     if kind == "fro":
         return norm2(col_values(v))
+    if kind == 2:
+        # The 2-norm of a matrix: its largest singular value, as eigen.js.
+        return eigen_ref.norm2(v)
     raise NumericError("normp")
 
 

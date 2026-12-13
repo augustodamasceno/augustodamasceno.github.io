@@ -14,7 +14,8 @@
  * block rounded up to 8 bytes. A string array takes 4k bytes a string, k the longest one (at least 1), as
  * numpy.array(strings).tobytes() with dtype '<Uk': each string, then zeros up to k letters. The lengths stay with the
  * variable, so a string that ends in char(0) and <missing> (all zeros) come back as they were. A logical array takes
- * 1 byte a value, 0 or 1, as numpy.array(v, dtype=bool).tobytes(), in a block rounded up to 8 bytes.
+ * 1 byte a value, 0 or 1, as numpy.array(v, dtype=bool).tobytes(), in a block rounded up to 8 bytes. A complex value
+ * takes 16 bytes, the real part then the imaginary part, as numpy.array(v, dtype='<c16').tobytes().
  * A new variable takes the lowest free block that fits (first fit). Freed blocks are zeroed and joined with free
  * neighbors. When nothing fits, the variable goes after the last address ever used, and the buffer doubles until it
  * fits. An empty matrix, such as [], takes no bytes and has no address (null). A function handle has no bytes either:
@@ -26,6 +27,8 @@
   const CHAR = 4;
   // A value of a logical array: 1 byte, as NumPy's bool.
   const BOOL = 1;
+  // A complex value: two float64, as NumPy's complex128.
+  const CPLX = 16;
 
   const create = () => {
     let buffer, view, top; // top: first address never used
@@ -75,7 +78,7 @@
     };
 
     const has = (name) => slots.has(name);
-    const read = ({ address, rows, cols, matrix, char, logical, k, lengths, fn }) => {
+    const read = ({ address, rows, cols, matrix, char, logical, complex, k, lengths, fn }) => {
       if (fn) return fn;
       if (lengths) {
         return new A.matrix.Str(rows, cols, lengths.map((n, i) => {
@@ -86,6 +89,16 @@
         }));
       }
       if (!matrix) return view.getFloat64(address, true);
+      if (complex) {
+        const n = rows * cols;
+        const re = new Float64Array(n);
+        const im = new Float64Array(n);
+        for (let i = 0; i < n; i++) {
+          re[i] = view.getFloat64(address + i * CPLX, true);
+          im[i] = view.getFloat64(address + i * CPLX + BYTES, true);
+        }
+        return A.matrix.cplx(rows, cols, re, im);
+      }
       const out = new A.matrix.Mat(rows, cols, undefined, char, logical);
       for (let i = 0; i < out.data.length; i++) {
         if (logical) out.data[i] = view.getUint8(address + i * BOOL);
@@ -95,7 +108,7 @@
     };
     // The bytes of a block: its values, and for text the zeros up to a multiple of 8, so every number stays at an
     // address that is a multiple of 8, as NumPy aligns its arrays.
-    const item = (slot) => (slot.fn ? 0 : slot.lengths ? slot.k * CHAR : slot.char ? CHAR : slot.logical ? BOOL : BYTES);
+    const item = (slot) => (slot.fn ? 0 : slot.lengths ? slot.k * CHAR : slot.char ? CHAR : slot.logical ? BOOL : slot.complex ? CPLX : BYTES);
     const width = (slot) => Math.ceil((slot.rows * slot.cols * item(slot)) / BYTES) * BYTES;
     const get = (name) => read(slots.get(name));
     // Writes the value (a number, a matrix or a char array) and returns its address. Same number of bytes: in place.
@@ -109,11 +122,12 @@
       const matrix = A.matrix.isMat(value) || Boolean(strs);
       const char = A.matrix.isChar(value);
       const logical = A.matrix.isLogical(value);
+      const complex = A.matrix.isComplex(value);
       const [rows, cols] = A.matrix.shape(value);
       const length = rows * cols;
       const lengths = strs && strs.map((s) => (s === null ? null : s.length));
       const k = strs ? lengths.reduce((most, n) => Math.max(most, n ?? 0), 1) : 0;
-      const next = { rows, cols, matrix, char, logical, k, lengths, fn: null };
+      const next = { rows, cols, matrix, char, logical, complex, k, lengths, fn: null };
       let slot = slots.get(name);
       if (slot && width(slot) !== width(next)) {
         if (slot.address !== null) release(slot.address, width(slot));
@@ -134,7 +148,10 @@
         return slot.address;
       }
       for (let i = 0; i < length; i++) {
-        if (logical) view.setUint8(slot.address + i * BOOL, data[i]);
+        if (complex) {
+          view.setFloat64(slot.address + i * CPLX, data[i], true);
+          view.setFloat64(slot.address + i * CPLX + BYTES, value.imag[i], true);
+        } else if (logical) view.setUint8(slot.address + i * BOOL, data[i]);
         else if (char) view.setUint32(slot.address + i * CHAR, data[i], true);
         else view.setFloat64(slot.address + i * BYTES, data[i], true);
       }
@@ -150,15 +167,15 @@
     };
     const bytes = (at, n) => (at === null ? [] : Array.from(new Uint8Array(buffer, at, n)));
     // The variables by address, empty matrices last: [{ name, address, rows, cols, length, matrix, char, logical,
-    // string, value, bytes }]. bytes: the bytes of the first value, 8 for a number, 4 for a letter and for the first
-    // letter of a string, 1 for a logical value.
+    // complex, string, value, bytes }]. bytes: the bytes of the first value, 8 for a number, 4 for a letter and for the
+    // first letter of a string, 1 for a logical value, 16 for a complex one.
     const list = () => [...slots]
       .map(([name, s]) => {
         const length = s.rows * s.cols;
         const first = length ? (s.lengths ? CHAR : item(s)) : 0;
         return {
           name, address: s.address, rows: s.rows, cols: s.cols, length, matrix: s.matrix, char: s.char,
-          logical: Boolean(s.logical), string: Boolean(s.lengths), fn: Boolean(s.fn), value: read(s),
+          logical: Boolean(s.logical), complex: Boolean(s.complex), string: Boolean(s.lengths), fn: Boolean(s.fn), value: read(s),
           bytes: bytes(s.address, first),
         };
       })
@@ -174,14 +191,14 @@
 
   // A row of whos for a variable of list(): its size, MATLAB's class, and its bytes as NumPy counts them
   // (numpy.array(v).nbytes), with no rounding up: 8 a number, 4 a letter, 4k a string (k the longest one, at least 1),
-  // 1 a logical value, 0 for a handle.
+  // 1 a logical value, 16 a complex one, 0 for a handle. attr is MATLAB's Attributes column: complex, or empty.
   const whos = (v) => {
     const n = v.rows * v.cols;
     const k = v.string ? Math.max(1, ...v.value.list.map((s) => (s === null ? 0 : s.length))) : 1;
-    const bytes = v.fn ? 0 : v.string ? CHAR * k * n : v.char ? CHAR * n : v.logical ? BOOL * n : BYTES * n;
+    const bytes = v.fn ? 0 : v.string ? CHAR * k * n : v.char ? CHAR * n : v.logical ? BOOL * n : v.complex ? CPLX * n : BYTES * n;
     const kind = v.fn ? 'function_handle' : v.string ? 'string' : v.char ? 'char' : v.logical ? 'logical' : 'double';
-    return { name: v.name, size: `${v.rows}x${v.cols}`, bytes, kind };
+    return { name: v.name, size: `${v.rows}x${v.cols}`, bytes, kind, attr: v.complex ? 'complex' : '' };
   };
 
-  A.workspace = { create, whos, BYTES, CHAR, BOOL };
+  A.workspace = { create, whos, BYTES, CHAR, BOOL, CPLX };
 })(globalThis.Alisti = globalThis.Alisti || {});

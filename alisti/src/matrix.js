@@ -17,6 +17,11 @@
  * Text in double quotes is a string array, as in MATLAB: a Str of rows×cols whole strings, row by row. "abc" is 1×1.
  * A place with no string yet is null, MATLAB's <missing>. Str goes through the same index, join and shape code as
  * numbers: places() numbers its strings 1, 2, 3..., the numbers move, and fromPlaces() puts the strings back.
+ * A complex array, as MATLAB's and NumPy's complex128, is a Mat with imag set: the imaginary parts beside the real
+ * ones in data. It stays a Mat when it is 1×1, so 2i is not a number. Its values move through the same code as numbers:
+ * numbered() gives each place its number, the numbers move, and gather() takes the values back.
+ * As in MATLAB, a result whose imaginary parts are all 0 becomes real (narrow), but an index or a join keeps it
+ * complex. complex(a, b) makes a complex value even when b is 0.
  * Tests: alisti/tests/matrix.test.js and test_matrix.py. */
 (function (A) {
   'use strict';
@@ -26,12 +31,13 @@
   const WORK = 50000000;
 
   class Mat {
-    constructor(rows, cols, data = new Float64Array(rows * cols), char = false, logical = false) {
+    constructor(rows, cols, data = new Float64Array(rows * cols), char = false, logical = false, imag = null) {
       this.rows = rows;
       this.cols = cols;
       this.data = data;
       this.char = char;
       this.logical = logical;
+      this.imag = imag;
     }
   }
   class Str {
@@ -55,7 +61,7 @@
   // A value as plain data, to post to a Web Worker or back: classes do not cross, so unpack builds them again. A
   // number stays a number. The data of a matrix is copied as it is, every bit.
   const pack = (v) => {
-    if (v instanceof Mat) return { mat: [v.rows, v.cols, v.data, v.char, v.logical] };
+    if (v instanceof Mat) return { mat: [v.rows, v.cols, v.data, v.char, v.logical, v.imag] };
     if (v instanceof Str) return { str: [v.rows, v.cols, v.list] };
     if (v instanceof Fn) return { fn: { ...v, captured: [...v.captured].map(([k, x]) => [k, pack(x)]) } };
     return v;
@@ -67,6 +73,45 @@
     return new Fn({ ...o.fn, captured: new Map(o.fn.captured.map(([k, x]) => [k, unpack(x)])) });
   };
   const isMat = (v) => v instanceof Mat;
+  const isComplex = (v) => v instanceof Mat && v.imag !== null;
+  // A complex rows×cols value from its real and imaginary parts. An empty value is real, as MATLAB's isreal([]).
+  const cplx = (rows, cols, re, im) => (rows * cols ? new Mat(rows, cols, re, false, false, im) : new Mat(rows, cols));
+  // The imaginary parts of v: zeros for a real value.
+  const imagOf = (v) => (isComplex(v) ? v.imag : new Float64Array(numel(v)));
+  // The real parts as a real value of the same shape.
+  const realOf = (v) => (isComplex(v) ? tidy(new Mat(v.rows, v.cols, v.data)) : v);
+  // v as complex: a real value gets imaginary parts +0, as NumPy's astype(complex).
+  const toComplex = (v) => {
+    if (isComplex(v)) return v;
+    const [r, c] = shape(v);
+    return cplx(r, c, Float64Array.from(values(v)), new Float64Array(r * c));
+  };
+  // A complex value whose imaginary parts are all 0 (or -0) becomes real, as MATLAB does after arithmetic.
+  const narrow = (v) => (isComplex(v) && v.imag.every((x) => x === 0) ? tidy(new Mat(v.rows, v.cols, v.data)) : v);
+  // The numbers 1..n row by row, in the shape of v, for moving complex values through index and shape code.
+  const numbered = (v, first = 0) => {
+    const [r, c] = shape(v);
+    return tidy(new Mat(r, c, Float64Array.from({ length: r * c }, (_, i) => first + i + 1)));
+  };
+  // The values that numbered() places point to, from v (and from w for places past numel(v)); 0 is a place
+  // filled in by growing, 0 + 0i. The result stays complex, unless it is empty.
+  const gather = (p, v, w = null) => {
+    const [r, c] = shape(p);
+    if (!r || !c) return new Mat(r, c);
+    const n = numel(v);
+    const re = new Float64Array(r * c);
+    const im = new Float64Array(r * c);
+    const from = (k) => (k <= n ? [v, k - 1] : [w, k - 1 - n]);
+    values(p).forEach((k, i) => {
+      if (!k) return;
+      const [src, at] = from(k);
+      re[i] = values(src)[at];
+      im[i] = imagOf(src)[at];
+    });
+    return cplx(r, c, re, im);
+  };
+  // f on numbered places when v is complex, else on v: transpose, reshape and repmat keep both parts this way.
+  const viaPlaces = (v, f) => (isComplex(v) ? gather(f(numbered(v)), v) : f(v));
   const isStr = (v) => v instanceof Str;
   // "text" as a 1×1 string array.
   const str = (s) => new Str(1, 1, [s]);
@@ -112,7 +157,7 @@
   // The values row by row.
   const values = (v) => (isMat(v) ? v.data : Float64Array.of(v));
   // A 1×1 matrix becomes its number. A char or logical array stays as it is.
-  const tidy = (v) => (isMat(v) && !v.char && !v.logical && v.rows === 1 && v.cols === 1 ? v.data[0] : v);
+  const tidy = (v) => (isMat(v) && !v.char && !v.logical && v.imag === null && v.rows === 1 && v.cols === 1 ? v.data[0] : v);
   const row = (data) => tidy(new Mat(1, data.length, data));
   const empty = () => new Mat(0, 0);
   // The value at row i, column j, from 0.
@@ -170,8 +215,21 @@
   // [a b; c d]: each row side by side, then the rows one under the other, as numpy.block.
   // If any piece is text, so is the result, as in MATLAB: ['a' 66] is 'aB'. Then each number must be a whole code
   // from 0 to 65535, or the result is the error 'charcode'. A logical piece in text is its code, 0 or 1.
+  // With a complex piece the result is complex: the real parts and the imaginary parts are joined the same way.
+  // Text and complex numbers do not mix: 'complex'.
   const concat = (rows) => {
     const pieces = rows.flat();
+    if (pieces.some(isComplex)) {
+      if (pieces.some(isChar)) return 'complex';
+      const re = concat(rows.map((items) => items.map((v) => realOf(toDouble(v)))));
+      if (typeof re === 'string') return re;
+      const im = concat(rows.map((items) => items.map((v) => {
+        const [r, c] = shape(v);
+        return tidy(new Mat(r, c, Float64Array.from(imagOf(v))));
+      })));
+      const [r, c] = shape(re);
+      return cplx(r, c, Float64Array.from(values(re)), Float64Array.from(values(im)));
+    }
     if (pieces.some(isChar)) {
       const ok = (x) => Number.isInteger(x) && x >= 0 && x <= 65535;
       if (pieces.some((v) => !isChar(v) && !values(v).every(ok))) return 'charcode';
@@ -216,8 +274,57 @@
     return tidy(out);
   };
 
-  // A' : rows become columns.
+  // f(re, im) on each value of a complex (or real) v; f gives [re, im] or a real number. The result is complex when
+  // f gives pairs, real when it gives numbers, and is narrowed as MATLAB does.
+  const cmap1 = (f, v) => {
+    const [r, c] = shape(v);
+    const re = values(v);
+    const im = imagOf(v);
+    const outRe = new Float64Array(r * c);
+    let outIm = null;
+    for (let i = 0; i < r * c; i++) {
+      const z = f(re[i], im[i]);
+      if (typeof z === 'number') outRe[i] = z;
+      else {
+        if (!outIm) outIm = new Float64Array(r * c);
+        [outRe[i], outIm[i]] = z;
+      }
+    }
+    return outIm ? narrow(cplx(r, c, outRe, outIm)) : tidy(new Mat(r, c, outRe));
+  };
+  // f(a, b, c, d) on each pair of values a + bi and c + di, with broadcasting as map2. f gives [re, im] or a number.
+  // null if the sizes do not fit, 'big' past MAX.
+  const cmap2 = (f, a, b) => {
+    const pr = map2(() => 0, numbered(a), numbered(b));
+    if (pr === null || pr === 'big') return pr;
+    const [ar, ac] = shape(a);
+    const [br, bc] = shape(b);
+    const [r, c] = shape(pr);
+    const xr = values(a);
+    const xi = imagOf(a);
+    const yr = values(b);
+    const yi = imagOf(b);
+    const outRe = new Float64Array(r * c);
+    const outIm = new Float64Array(r * c);
+    let pairs = false;
+    for (let i = 0; i < r; i++) {
+      for (let j = 0; j < c; j++) {
+        const p = (ar === 1 ? 0 : i) * ac + (ac === 1 ? 0 : j);
+        const q = (br === 1 ? 0 : i) * bc + (bc === 1 ? 0 : j);
+        const z = f(xr[p], xi[p], yr[q], yi[q]);
+        if (typeof z === 'number') outRe[i * c + j] = z;
+        else {
+          pairs = true;
+          [outRe[i * c + j], outIm[i * c + j]] = z;
+        }
+      }
+    }
+    return pairs ? narrow(cplx(r, c, outRe, outIm)) : tidy(new Mat(r, c, outRe));
+  };
+
+  // A.' : rows become columns. A complex value keeps its parts.
   const transpose = (v) => {
+    if (isComplex(v)) return gather(transpose(numbered(v)), v);
     if (!isMat(v)) return v;
     const out = new Mat(v.cols, v.rows, undefined, v.char, v.logical);
     for (let i = 0; i < v.rows; i++) for (let j = 0; j < v.cols; j++) out.data[j * v.rows + i] = v.data[i * v.cols + j];
@@ -273,10 +380,44 @@
     }
     return Number.isFinite(s) ? s + c : s;
   };
+  // A' : the transpose with each imaginary part negated (the conjugate transpose), as MATLAB. Real values: A.'.
+  const ctranspose = (v) => {
+    const t = transpose(v);
+    return isComplex(t) ? cplx(t.rows, t.cols, t.data, t.imag.map((x) => -x)) : t;
+  };
+  // Each value of a complex product, by Dot2 too: the real part is the dot product of a_k and b_k with the terms
+  // ar*br and -ai*bi for each k in turn; the imaginary part, with ar*bi and ai*br.
+  const cmatmul = (a, b) => {
+    const n = a.cols;
+    const ar = values(a);
+    const ai = imagOf(a);
+    const br = values(b);
+    const bi = imagOf(b);
+    const out = cplx(a.rows, b.cols, new Float64Array(a.rows * b.cols), new Float64Array(a.rows * b.cols));
+    const x = new Float64Array(2 * n);
+    const yr = new Float64Array(2 * n);
+    const yi = new Float64Array(2 * n);
+    for (let i = 0; i < a.rows; i++) {
+      for (let j = 0; j < b.cols; j++) {
+        for (let k = 0; k < n; k++) {
+          x[2 * k] = ar[i * n + k];
+          x[2 * k + 1] = ai[i * n + k];
+          yr[2 * k] = br[k * b.cols + j];
+          yr[2 * k + 1] = -bi[k * b.cols + j];
+          yi[2 * k] = bi[k * b.cols + j];
+          yi[2 * k + 1] = br[k * b.cols + j];
+        }
+        out.data[i * b.cols + j] = dot2(x, yr);
+        out.imag[i * b.cols + j] = dot2(x, yi);
+      }
+    }
+    return narrow(out);
+  };
   // A * B for two matrices. null if A has not as many columns as B has rows, 'big' if too large.
   const matmul = (a, b) => {
     if (a.cols !== b.rows) return null;
     if (a.rows * b.cols > MAX || a.rows * b.cols * a.cols > WORK) return 'big';
+    if (isComplex(a) || isComplex(b)) return cmatmul(toComplex(a), toComplex(b));
     const out = new Mat(a.rows, b.cols);
     for (let i = 0; i < a.rows; i++) for (let j = 0; j < b.cols; j++) out.data[i * b.cols + j] = dot(a, b, i, j, a.cols);
     return tidy(out);
@@ -332,11 +473,10 @@
     return tidy(out);
   };
   // reshape(A, m, n): the values counting down the columns, as MATLAB and numpy.reshape(A, (m, n), order='F').
-  const reshape = (v, rows, cols) => {
-    return like(v, fromF(rows, cols, valuesF(v)));
-  };
+  const reshape = (v, rows, cols) => viaPlaces(v, (w) => like(w, fromF(rows, cols, valuesF(w))));
   // repmat(A, m, n): A m times down and n times across, as numpy.tile.
   const repmat = (v, m, n) => {
+    if (isComplex(v)) return gather(repmat(numbered(v), m, n), v);
     const [r, c] = shape(v);
     const out = new Mat(r * m, c * n, undefined, isChar(v), isLogical(v));
     for (let i = 0; i < r * m; i++) for (let j = 0; j < c * n; j++) out.data[i * c * n + j] = get(v, i % r, j % c);
@@ -346,5 +486,6 @@
   A.matrix = {
     MAX, WORK, Mat, Str, Fn, isFn, pack, unpack, dot2, steps, isMat, isStr, str, places, fromPlaces, isChar, toChar, toDouble, isLogical, toLogical, like, codes, text, string, shape, numel, isVector, values, tidy, row, empty, get, getF, valuesF, fromF,
     hcat, vcat, concat, map1, map2, transpose, matmul, colon, linspace, filled, eye, reshape, repmat,
+    isComplex, cplx, imagOf, realOf, toComplex, narrow, numbered, gather, viaPlaces, ctranspose, cmap1, cmap2,
   };
 })(globalThis.Alisti = globalThis.Alisti || {});

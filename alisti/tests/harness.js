@@ -11,7 +11,7 @@
  * Numbers go out as the shortest decimal text, so Python reads back the same double. NaN and infinity: nan, inf, -inf.
  * A Float64Array goes out as a list of those texts, a matrix as { rows, cols, data } with the values row by row, and
  * char: true when it is text (data then holds the codes of its letters), logical: true for a logical array (data
- * then holds 0 and 1). A string array goes out as
+ * then holds 0 and 1), imag: [...] for a complex array (the imaginary parts, row by row). A string array goes out as
  * { rows, cols, strings }, row by row, null for <missing>. A function handle goes out as { fn: its text }. */
 const cases = [];
 const enc = (x) => {
@@ -20,6 +20,7 @@ const enc = (x) => {
   if (Alisti.matrix && x instanceof Alisti.matrix.Fn) return { fn: x.text };
   if (Alisti.matrix && x instanceof Alisti.matrix.Mat) {
     const out = { rows: x.rows, cols: x.cols, data: Array.from(x.data, enc) };
+    if (x.imag) return { ...out, imag: Array.from(x.imag, enc) };
     return x.char ? { ...out, char: true } : x.logical ? { ...out, logical: true } : out;
   }
   return Number.isNaN(x) ? 'nan' : x === Infinity ? 'inf' : x === -Infinity ? '-inf' : Object.is(x, -0) ? '-0' : String(x);

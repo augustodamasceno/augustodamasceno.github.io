@@ -35,6 +35,7 @@ const value = (text, ans) => {
 };
 
 const R = (...v) => Alisti.matrix.row(Float64Array.from(v));
+const complexOf = (re, im) => Alisti.matrix.cplx(1, 1, Float64Array.of(re), Float64Array.of(im));
 const HAND = [
   ['1+2', 0], ['0.1+0.2', 0], ['1 + 2 * 3', 0], ['(1 + 2) * 3', 0], ['2^3^2', 0], ['-2^2', 0], ['2^-1', 0],
   ['2^0.5', 0], ['10/3', 0], ['1/0', 0], ['-1/0', 0], ['0/0', 0], ['1/-0', 0], ['-0', 0], ['0*-1', 0],
@@ -276,6 +277,50 @@ const HAND = [
   ['[t, y] = ode45(@(t, y) 1, [0 1], 0)', 0], ['[t, y] = ode45(@(t, y) "a", [0 1], 0)', 0], ['[t, y] = ode45(1, [0 1], 0)', 0],
   ['[t, y] = ode45(@(t, y) y, [0 1], [])', 0], ['[t, y] = ode45(@(t, y) y, [0 inf], 1)', 0], ['[t, y] = ode45(@(t, y) y, 1, 1)', 0],
   ['ode45(@(t, y) y, [0 1], 1)', 0], ['[t, y] = ode45(@(t) t, [0 1], 1)', 0], ['norm(@sin)', 0], ['det(@sin)', 0],
+  // Complex numbers, as MATLAB's, computed as NumPy's complex128.
+  ['2i', 0], ['2j', 0], ['1 + 2i', 0], ['3 - 4j', 0], ['i', 0], ['j', 0], ['-i', 0], ['1.5e3i', 0], ['0i', 0], ['i^2', 0],
+  ['(1 + 2i) * (3 - 1i)', 0], ['(1 + 2i) / (3 - 1i)', 0], ['(1 + 2i) \\ 2', 0], ['(1 + 2i) ^ 2', 0], ['(1 + 2i) ^ 0.5', 0],
+  ['(1 + 2i) ^ (1 + 1i)', 0], ['2 ^ 1i', 0], ['0 ^ 1i', 0], ['(1i) ^ -3', 0], ['(1 + 1i) - (1 + 1i)', 0], ['1i * 1i', 0],
+  ['1 / 0i', 0], ['(1 + 2i) / 0', 0], ['1e308 * (1 + 1i) * 10', 0], ['inf * 1i', 0], ['nan + 1i', 0], ['-0 * 1i', 0],
+  ['abs(3 + 4i)', 0], ['abs(-2)', 0], ['angle(1i)', 0], ['angle(-1)', 0], ['angle([1 -1 1i])', 0], ['real(3 + 4i)', 0],
+  ['imag(3 + 4i)', 0], ['imag(5)', 0], ['real([1 2])', 0], ['conj(3 + 4i)', 0], ['conj(5)', 0], ['complex(1, 0)', 0],
+  ['complex(1, 2)', 0], ['complex([1 2], 3)', 0], ['complex(1)', 0], ['complex(1i, 1)', 0], ['complex([1 2], [1 2 3])', 0],
+  ['isreal(1)', 0], ['isreal(1i)', 0], ['isreal(complex(1, 0))', 0], ['isreal([])', 0], ['real(1i) + 0', 0],
+  ['sqrt(-1)', 0], ['sqrt(-4)', 0], ['sqrt([4 -4])', 0], ['sqrt(1i)', 0], ['sqrt(-0)', 0], ['log(-1)', 0], ['log(-0)', 0],
+  ['log([1 -1])', 0], ['log10(-100)', 0], ['log2(-8)', 0], ['log(1i)', 0], ['exp(1i * pi)', 0], ['exp(1 + 1i)', 0],
+  ['sin(1i)', 0], ['cos(1 + 1i)', 0], ['tan(1i)', 0], ['sinh(1 + 2i)', 0], ['cosh(1i)', 0], ['tanh(1 + 1i)', 0],
+  ['(-8)^(1/3)', 0], ['(-8).^(1/3)', 0], ['[-1 4] .^ 0.5', 0], ['(-2) ^ 2', 0], ['(-2) ^ inf', 0], ['(-2) ^ nan', 0],
+  ['round(1.5 + 2.5i)', 0], ['floor(-1.5 + 1.5i)', 0], ['ceil(1.2 - 1.2i)', 0], ['round(1.234 + 5.678i, 2)', 0],
+  ['round(1i, 0.5)', 0], ['[1 2i]', 0], ['[1i; 2]', 0], ["[1i 'a']", 0], ['[1 + 1i, 2]\'', 0], ['[1 + 1i, 2].\'', 0],
+  ["(1 + 2i)'", 0], ['(1 + 2i).\'', 0], ['[1 2i] == [1 2]', 0], ['[1 2i] ~= [1 2i]', 0], ['1 + 1i < 2', 0],
+  ['2 + 5i > 2 - 5i', 0], ['1i == 1i', 0], ['1i <= 0', 0], ['isnan(nan + 1i)', 0], ['isinf(1 + inf * 1i)', 0],
+  ['isfinite([1i inf])', 0], ['isempty(1i)', 0], ['size([1 2i 3])', 0], ['numel([1i 2])', 0], ['length([1i; 2; 3])', 0],
+  ['reshape([1 2i 3 4i], 2, 2)', 0], ['repmat(1i, 2, 3)', 0], ['double(1i)', 0], ['[1 2] * 1i', 0], ['1i * [1 2; 3 4]', 0],
+  ['[1 2; 3 4] / 1i', 0], ['[1 1i] * [1; 1i]', 0], ['[1 1i; 2 3] * [1i 0; 1 1]', 0], ['[1 1i] * [1 2]', 0],
+  ['[1 1i] / [1 2]', 0], ['[1 2] \\ [1 1i]', 0], ['[1 1i] ^ 2', 0], ['1i ^ [1 2]', 0], ['[1 1i] .^ 2', 0], ['1i:3', 0],
+  ['1:1i', 0], ['sum([1 2i 3])', 0], ['sum([1i 2; 3 4i])', 0], ['sum([1i 2; 3 4i], 2)', 0], ['prod([1i 1i 1i])', 0],
+  ['prod([1 1i; 1i 1])', 0], ['mean([1 2i])', 0], ['mean([1 1i; 2 2i], 2)', 0], ['cumsum([1i 1 1i])', 0],
+  ['cumprod([1i 1i 1i 1i])', 0], ['diff([1 1i 3])', 0], ['diff([1 1i 1i], 2)', 0], ['sum(1i, 1i)', 0], ['max(1i)', 0],
+  ['sort([1i 2])', 0], ['asin(1i)', 0], ['atan2(1i, 1)', 0], ['hypot(1i, 1)', 0], ['nthroot(1i, 3)', 0], ['norm(1i)', 0],
+  ['if 1i, 1, end', 0], ['~1i', 0], ['1i & 1', 0], ['logical(1i)', 0], ['x = [1 2]; x(1i)', 0], ['num2str(1i)', 0],
+  ["sprintf('%d', 1i)", 0], ['string(1i)', 0], ['char(1i)', 0], ['i = 3', 0], ['plot([1 1i 2])', 0], ['plot([1i; 2])', 0],
+  ['plot([1 1i; 2 3])', 0], ['plot(1:2, [1i 2])', 0], ['bar([1i 2])', 0], ['histogram([1i 2])', 0], ['fzero(@(x) x + 1i, 1)', 0],
+  ['1i + "a"', 0], ['-(1 + 2i)', 0], ['+(1 + 2i)', 0], ['abs([3 + 4i, -5])', 0], ['ans * 2', complexOf(1, 2)],
+  ['ans(1)', complexOf(1, 2)], ['real(ans)', complexOf(1, 2)], ['2iabc', 0], ['2ix', 0], ['3i2', 0], ['1e2j', 0],
+  // fft and ifft, with MATLAB's call forms.
+  ['fft([1 2 3 4])', 0], ['fft([1; 2; 3])', 0], ['fft([1 1 1 1])', 0], ['ifft(fft([1 2 3]))', 0], ['fft([1 2; 3 4])', 0],
+  ['fft([1 2; 3 4], [], 2)', 0], ['fft([1 2 3], 5)', 0], ['fft([1 2 3], 2)', 0], ['fft(1i)', 0], ['fft([])', 0],
+  ['fft([], 3)', 0], ['fft(zeros(0, 3))', 0], ['fft(5)', 0], ['fft([1 2], 0)', 0], ['fft([1 2], 1.5)', 0], ['fft([1 2], 2, 3)', 0],
+  ['ifft([4 0 0 0])', 0], ['ifft([1 1i])', 0], ['abs(fft(sin(2*pi*(0:7)/8)))', 0], ['fft(1:37)', 0], ['fft("a")', 0],
+  ["fft('ab')", 0], ['fft(@sin)', 0], ['fft()', 0], ['fft(1, 2, 3, 4)', 0], ['[a, b] = fft(1)', 0], ['fft(1:4, 2, 1)', 0],
+  // eig, roots, svd and the 2-norm of a matrix.
+  ['eig([2 0; 0 3])', 0], ['eig([1 2; 2 1])', 0], ['eig([0 1; -1 0])', 0], ['eig([1 2; 3 4])', 0], ['eig(5)', 0], ['eig([])', 0],
+  ['eig([1 2 3])', 0], ['eig([1 nan; 0 1])', 0], ['eig([1 inf; 0 1])', 0], ['[V, D] = eig([2 1; 1 2])', 0], ['[V, D] = eig([1 2; 3 4])', 0],
+  ['[V, D, W] = eig(1)', 0], ['eig(1i)', 0], ["eig('a')", 0], ['eig(magic)', 0], ['roots([1 -3 2])', 0], ['roots([1 0 1])', 0],
+  ['roots([1 0 0])', 0], ['roots([0 0 1 -1])', 0], ['roots([])', 0], ['roots(0)', 0], ['roots([1 2; 3 4])', 0], ['roots([1 nan])', 0],
+  ['roots([1; -2])', 0], ['svd([3 0; 0 4])', 0], ['svd([1 2; 3 4; 5 6])', 0], ['svd([1 2 3])', 0], ['svd([])', 0], ['svd(-2)', 0],
+  ['svd([1 inf])', 0], ['norm([1 2; 3 4], 2)', 0], ['norm([3 0; 0 4])', 0], ['norm(zeros(2))', 0], ['norm([1 nan; 1 1])', 0],
+  ['norm([1 inf; 1 1])', 0], ['norm(zeros(0, 3))', 0], ['[s, t] = svd(1)', 0], ['roots([2 -4])', 0], ['abs(roots([1 0 0 0 0 -1]))', 0],
 ];
 for (const [text, ans] of HAND) record('evaluate', [text, ans === null ? null : enc(ans)], value(text, ans));
 
@@ -325,6 +370,31 @@ for (let n = 0; n < 2000; n++) {
   record('evaluate', [text, enc(ans)], value(text, ans));
 }
 
+// Random complex lines: complex values through arithmetic, the functions that take them and the data functions.
+const CEXACT = ['abs', 'real', 'imag', 'conj', 'round', 'floor', 'ceil', 'sqrt', 'angle'];
+const cexpr = (depth) => {
+  if (depth <= 0 || random() < 0.2) {
+    const r = random();
+    if (r < 0.4) return `${decimal()}${pick(['i', 'j'])}`;
+    if (r < 0.6) return `complex(${decimal()}, ${decimal()})`;
+    if (r < 0.7) return pick(['i', '-1i', 'ans']);
+    return decimal();
+  }
+  switch (int(0, 6)) {
+    case 0: return `-${cexpr(depth - 1)}`;
+    case 1: return `(${cexpr(depth - 1)})${pick(["'", ".'", ''])}`;
+    case 2: return `${pick(CEXACT)}(${cexpr(depth - 1)})`;
+    case 3: return `${pick(['sum', 'prod', 'mean', 'cumsum', 'cumprod', 'diff'])}([${cexpr(depth - 1)}, ${cexpr(depth - 1)}; ${cexpr(depth - 1)}, ${cexpr(depth - 1)}]${pick(['', ', 1', ', 2'])})`;
+    case 4: return `[${cexpr(depth - 1)} ${cexpr(depth - 1)}](${pick(['1', '2', 'end', ':'])})`;
+    default: return `${cexpr(depth - 1)} ${pick(['+', '-', '*', '/', '.*', './', '^', '.^', '==', '<'])} ${cexpr(depth - 1)}`;
+  }
+};
+for (let n = 0; n < 1500; n++) {
+  const text = cexpr(int(1, 4));
+  const ans = random() < 0.5 ? complexOf(Number(decimal()), Number(decimal())) : complexOf(anyDouble(), anyDouble());
+  record('evaluate', [text, enc(ans)], value(text, ans));
+}
+
 // Sessions: lines one after the other in one workspace. Then the variables it holds.
 const session = (lines) => {
   const ws = create();
@@ -368,6 +438,9 @@ session(['x = [3 -1 4 -1 5 -9]', 'x(x < 0) = 0', 'm = x > 2', 'x(m)', 'x(~m) = [
 session(['x = linspace(0, 1, 5);', 'subplot(2, 1, 1)', "plot(x, x.^2, '--o')", "title('Square')", 'hold on',
   "plot(x, x, 'r')", "legend('x^2', 'x')", 'hold off', 'subplot(2, 1, 2)', 'histogram(x, 2)', 'grid on',
   "xlabel('x')", 'axis([0 1 0 5])', 'semilogy(x + 1, exp(x))', 'bar(x)', 'scatter(x, -x)']);
+session(['z = 3 + 4i', 'w = z * 2', 'z(2) = 1', 'z(3) = 5i', 'z(1) = []', 'z', 'z(:)', 'z(2:3)', 'z(1)', 'z(:) = 7',
+  'y = [1 2 3]', 'y(2) = 1i', 'y([1 3])', 'y(2) = 2', 'i = 4', 'i + 1i', 'clear i', 'i', 'for k = [1i 2; 3 4i], k, end',
+  "s = 'ab'", 's(1) = 1i', 't = true(1, 2)', 't(1) = 1i', 'q = [1i 2]', 'q(1, 3) = 3', "q'", 'q(:, 1) = []', 'q(:, 1) = []']);
 session(['A = eye(3)', 'B = reshape(1:9, 3, 3)', 'A * B', 'B * B', 'B\' * B', '(B * B)(1)', 'C = B * [1; 1; 1]',
   'C\' * C', 'D = repmat(C, 1, 2)', 'D * D\'']);
 const NAMES = ['a', 'b', 'c', 'x', 'y', 'v1', 'ans'];
@@ -387,7 +460,7 @@ for (let n = 0; n < 200; n++) {
 
 // pack and unpack: a value sent to the worker and back is the same, bit for bit. A handle still runs, with the
 // variables it kept.
-const PACKS = ['3', '-0', 'nan', '-inf', '[]', 'zeros(0, 3)', '[1 2; 3 4] / 3', "'text'", "['ab'; 'cd']", '"s"', '["a" "bc"; string(nan) "d"]',
+const PACKS = ['3 + 4i', '[1 2i; -0i 3]', 'complex(1, -0)', '3', '-0', 'nan', '-inf', '[]', 'zeros(0, 3)', '[1 2; 3 4] / 3', "'text'", "['ab'; 'cd']", '"s"', '["a" "bc"; string(nan) "d"]',
   'string([])', 'true', '[1 0 2] > 0', 'logical([])', '1:7', "''", '@sin', '@(x) x.^2 + a', '@() 7', '@(x, y) [x, y, a]'];
 for (const text of PACKS) {
   const ws = create();
@@ -405,7 +478,7 @@ for (const text of PACKS) {
 }
 
 // text.js source: the code save writes gives each value back, bit for bit.
-const SOURCES = ['3', '-0', 'nan', '-inf', '1e300', '0.1 + 0.2', '[]', 'zeros(0, 3)', 'zeros(2, 0)', '[1 2; 3 4] / 3', 'pi * (1:7)',
+const SOURCES = ['3 + 4i', '[1 2i; nan + -0i 3]', 'complex(1, -0)', 'complex([1 2; 3 4], -[0 1e-320; inf 0])', '3', '-0', 'nan', '-inf', '1e300', '0.1 + 0.2', '[]', 'zeros(0, 3)', 'zeros(2, 0)', '[1 2; 3 4] / 3', 'pi * (1:7)',
   "'text'", "['ab'; 'cd']", "'it''s'", "''", "char(zeros(1, 0))", 'char([72 10 105])', 'char(55296)', '"s"', '"say ""hi"""',
   '["a" "bc"; string(nan) "d"]', 'string([])', '""', 'string(char([97 10]))', 'true', 'false', '[1 0 2] > 0', 'logical([])',
   'logical(zeros(0, 2))', '@(x) x.^2 + 1', '@sin', '-[0 1e-320 5e-324]', 'rand(3, 2)'];

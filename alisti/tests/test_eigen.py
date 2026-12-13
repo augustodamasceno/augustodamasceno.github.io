@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+"""
+  Alisti Eigen Tests
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+"""
+
+__author__ = "Augusto Damasceno"
+__version__ = "0.1"
+__copyright__ = "Copyright (c) 2026, Augusto Damasceno."
+__license__ = "BSD-2-Clause"
+
+# Checks eigen.json, from eigen.test.js. eigen.js gives the bits of eigen_ref.py, which runs the same steps. Then:
+# - eigenvalues of a symmetric matrix and singular values: within a few n eps ||A|| of the exact values (mpmath).
+# - eigenvalues of any other matrix and roots: each one is an exact eigenvalue of a matrix within a few n eps ||A||
+#   of A (the smallest singular value of A - lambda I, by mpmath). A value near a repeated eigenvalue can be far
+#   from it, as with LAPACK, but not this backward error.
+# - [V, D] = eig(A): A V = V D and V' V = I, within a few n eps.
+# - Against NumPy (LAPACK): the same values within the same bounds, in any order. AUDIT.md lists the order.
+
+import math
+import unittest
+
+import mpmath
+import numpy as np
+
+import eigen_ref as ref
+from common import load, report, value, vulps
+
+CASES = load("eigen")
+EPS = 2.0 ** -52
+
+
+def expected(c):
+    name, args, n = c["fn"], [value(a) for a in c["in"]["args"]], c["in"]["n"]
+    try:
+        if name == "eig":
+            return ref.eig(args[0], n)
+        if name == "roots":
+            return [ref.roots(args[0])]
+        if name == "svd":
+            return [ref.svd(args[0])]
+        return [ref.norm2(args[0])]
+    except ref.EigenError as e:
+        return e.code
+
+
+def tidy(x):
+    x = np.asarray(x)
+    return x.reshape(-1)[0] if x.size == 1 and x.dtype.kind != "c" else x
+
+
+def matrix(c):
+    return np.atleast_2d(np.asarray(value(c["in"]["args"][0]), dtype=np.float64))
+
+
+def outputs(c):
+    return [np.atleast_2d(np.asarray(value(o))) for o in c["out"]]
+
+
+def fro(a):
+    """The Frobenius norm, without overflow."""
+    return math.hypot(*(float(x) for x in a.reshape(-1))) if a.size else 0.0
+
+
+def backward(a, lam):
+    """The smallest singular value of A - lambda I, by mpmath: how far A is from a matrix with lambda exact."""
+    n = a.shape[0]
+    m = mpmath.matrix([[mpmath.mpc(a[i, j]) - (lam if i == j else 0) for j in range(n)] for i in range(n)])
+    return float(min(mpmath.svd_c(m, compute_uv=False)))
+
+
+GOOD = lambda c: not (isinstance(c["out"], dict) and "error" in c["out"])  # noqa: E731
+
+
+def numpy_values(name, a):
+    """What NumPy gives for eig, svd, norm or roots of a."""
+    if name == "eig":
+        return np.linalg.eigvals(a)
+    if name == "svd":
+        return np.linalg.svd(a, compute_uv=False)
+    if name == "norm":
+        return np.array([np.linalg.norm(a, 2)])
+    p = a.reshape(-1)
+    want = np.roots(p)
+    if not np.any(p):
+        return want
+    # NumPy puts the zero roots last; MATLAB and Alisti put them first.
+    zeros = len(p) - 1 - max((i for i, x in enumerate(p) if x != 0), default=-1)
+    zeros = max(zeros, 0)
+    return np.concatenate([np.zeros(zeros), want[:len(want) - zeros]])
+
+
+class Eigen(unittest.TestCase):
+    # Other tests set their own precision when they load; these run at 40 digits.
+    def setUp(self):
+        self.dps = mpmath.mp.dps
+        mpmath.mp.dps = 40
+
+    def tearDown(self):
+        mpmath.mp.dps = self.dps
+
+    def test_bits(self):
+        """Every case gives the bits of eigen_ref.py, or the same error."""
+        bad = []
+        for c in CASES:
+            want = expected(c)
+            got = c["out"]
+            if isinstance(want, str):
+                if not (isinstance(got, dict) and got.get("error") == want):
+                    bad.append(f"{c['fn']}{c['in']}: {got}, expected error {want}")
+                continue
+            if not isinstance(got, list) or len(got) != len(want) or any(
+                    vulps(value(g), tidy(w)) for g, w in zip(got, want)):
+                bad.append(f"{c['fn']}{c['in']}: {got}, eigen_ref {want!r}")
+        report(self, "bits", bad, len(CASES))
+
+    def test_symmetric(self):
+        """eig of a symmetric A: within 4 n eps ||A||_F of the exact eigenvalues, in ascending order."""
+        bad, count = [], 0
+        for c in CASES:
+            if c["fn"] != "eig" or c["in"]["n"] != 1 or not GOOD(c):
+                continue
+            a = matrix(c)
+            if not a.size or not np.array_equal(a, a.T):
+                continue
+            count += 1
+            got = outputs(c)[0].reshape(-1)
+            exact = sorted(float(x) for x in mpmath.eigsy(mpmath.matrix(a.tolist()), eigvals_only=True))
+            err = max(abs(g - e) for g, e in zip(got, exact))
+            if err > 4 * a.shape[0] * EPS * fro(a) or list(got) != sorted(got):
+                bad.append(f"eig({a.tolist()}) = {got}, exact {exact}")
+        report(self, "symmetric eig", bad, count)
+
+    def test_general(self):
+        """eig of any other A, and roots: each value is exact for a matrix within 8 n eps ||A||_F of A."""
+        bad, count = [], 0
+        for c in CASES:
+            if c["fn"] not in ("eig", "roots") or c["in"]["n"] != 1 or not GOOD(c):
+                continue
+            if c["fn"] == "eig":
+                a = matrix(c)
+                if not a.size or np.array_equal(a, a.T):
+                    continue
+            else:
+                p = [float(x) for x in np.asarray(value(c["in"]["args"][0])).reshape(-1)]
+                nz = [i for i, x in enumerate(p) if x != 0]
+                if len(nz) < 2 or nz[-1] - nz[0] < 2:
+                    continue
+                p = p[nz[0]:nz[-1] + 1]
+                k = len(p) - 1
+                a = np.zeros((k, k))
+                a[0, :] = [-x / p[0] for x in p[1:]]
+                for i in range(1, k):
+                    a[i, i - 1] = 1.0
+                if not np.all(np.isfinite(a)):
+                    continue
+            count += 1
+            got = outputs(c)[0].reshape(-1)
+            got = got[-a.shape[0]:] if c["fn"] == "roots" else got
+            bound = 8 * a.shape[0] * EPS * fro(a)
+            worst = max(backward(a, mpmath.mpc(complex(x))) for x in got)
+            if worst > bound or len(got) != a.shape[0]:
+                bad.append(f"{c['fn']}({a.tolist()}) = {got}: backward error {worst:.3g}, bound {bound:.3g}")
+        report(self, "eig and roots, backward error", bad, count)
+
+    def test_vectors(self):
+        """[V, D] = eig(A): A V = V D and V' V = I within 4 n eps, D ascending."""
+        bad, count = [], 0
+        for c in CASES:
+            if c["fn"] != "eig" or c["in"]["n"] != 2 or not GOOD(c):
+                continue
+            a = matrix(c)
+            if not a.size:
+                continue
+            count += 1
+            v, d = outputs(c)
+            n = a.shape[0]
+            mp = lambda x: mpmath.matrix(x.tolist())  # noqa: E731
+            res = mpmath.mnorm(mp(a) * mp(v) - mp(v) * mp(d), "f")
+            orth = mpmath.mnorm(mp(v).T * mp(v) - mpmath.eye(n), "f")
+            if res > 4 * n * EPS * fro(a) or orth > 4 * n * EPS or list(np.diag(d)) != sorted(np.diag(d)):
+                bad.append(f"[V, D] = eig({a.tolist()}): residual {float(res):.3g}, orthogonality {float(orth):.3g}")
+        report(self, "eig vectors", bad, count)
+
+    def test_singular(self):
+        """svd and norm: within 2 n eps ||A||_2 of the exact singular values, largest first."""
+        bad, count = [], 0
+        for c in CASES:
+            if c["fn"] not in ("svd", "norm") or not GOOD(c):
+                continue
+            a = matrix(c)
+            if not a.size or not np.all(np.isfinite(a)):
+                continue
+            count += 1
+            exact = sorted((float(x) for x in mpmath.svd_r(mpmath.matrix(a.tolist()), compute_uv=False)), reverse=True)
+            got = outputs(c)[0].reshape(-1)
+            if c["fn"] == "norm":
+                exact = exact[:1]
+            err = max(abs(g - e) for g, e in zip(got, exact))
+            if err > 2 * max(a.shape) * EPS * exact[0] or len(got) != len(exact):
+                bad.append(f"{c['fn']}({a.tolist()}) = {got}, exact {exact}")
+        report(self, "svd and norm", bad, count)
+
+    def test_numpy(self):
+        """The same values as NumPy (LAPACK) within the bounds above, in any order, for matrices whose eigenvalues are
+        apart (NumPy's own values move by more where they are not). Counts the cases in NumPy's order."""
+        bad, count, same_order = [], 0, 0
+        for c in CASES:
+            if not GOOD(c) or c["in"]["n"] != 1:
+                continue
+            a = matrix(c)
+            if not a.size or not np.all(np.isfinite(a)):
+                continue
+            got = outputs(c)[0].reshape(-1)
+            try:
+                with np.errstate(all="ignore"):
+                    want = numpy_values(c["fn"], a)
+            except np.linalg.LinAlgError:
+                # NumPy's companion matrix overflowed (a tiny leading coefficient); MATLAB's roots drops it.
+                continue
+            if not np.all(np.isfinite(want)):
+                continue
+            if len(got) != len(want):
+                bad.append(f"{c['fn']}({a.tolist()}): {len(got)} values, NumPy {len(want)}")
+                continue
+            if not len(want):
+                continue
+            gap = min((abs(x - y) for i, x in enumerate(want) for y in want[i + 1:]), default=math.inf)
+            scale = fro(a) if c["fn"] != "roots" else max(1.0, float(np.max(np.abs(want))))
+            if gap < 1e-6 * scale:
+                continue
+            count += 1
+            key = lambda z: (round(z.real, 6), round(z.imag, 6))  # noqa: E731
+            diff = max(abs(x - y) for x, y in zip(sorted(got.astype(complex), key=key), sorted(want.astype(complex), key=key)))
+            if diff > 1e-9 * scale:
+                bad.append(f"{c['fn']}({a.tolist()}) = {got}, NumPy {want}")
+            same_order += bool(np.max(np.abs(got - want)) <= 1e-9 * scale)
+        report(self, "against NumPy", bad, count, f", {same_order} in NumPy's order")
+
+
+if __name__ == "__main__":
+    unittest.main()

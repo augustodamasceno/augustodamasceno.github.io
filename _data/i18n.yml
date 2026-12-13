@@ -976,7 +976,9 @@ en:
           - { name: "polyval polyfit", text: "polyval(p, x) gives the polynomial p at x. polyfit(x, y, n) fits one of degree n" }
           - { name: "interp1", text: "interp1(x, v, xq) reads v at xq along straight lines. Outside x it gives NaN" }
           - { name: "conv filter", text: "conv(u, v) multiplies polynomials. filter(b, a, x) runs a digital filter" }
-          - { name: "det inv norm", text: "Determinant, inverse and length of a vector. norm(x, 1), norm(x, inf) and norm(A, 'fro') also work" }
+          - { name: "det inv norm", text: "Determinant, inverse and length of a vector. norm(A) is the 2-norm of a matrix. norm(x, 1), norm(x, inf) and norm(A, 'fro') also work" }
+          - { name: "eig svd roots", text: "Eigenvalues of a square matrix, singular values, and roots of a polynomial. [V, D] = eig(A) for a symmetric A" }
+          - { name: "fft ifft", text: "Discrete Fourier transform and its inverse. fft(x, n) pads with zeros or cuts to n values" }
           - { name: "fzero", text: "fzero(f, x0) finds where f is 0 near x0. [a b] in place of x0 gives a range" }
           - { name: "ode45", text: "[t, y] = ode45(f, [t0 t1], y0) solves y' = f(t, y)" }
           - { name: "who whos", text: "who lists the variables. whos adds their size, bytes and class" }
@@ -1001,6 +1003,7 @@ en:
           - { name: "sqrt nthroot", text: "Square root and real n-th root. nthroot(-27, 3) is -3. Also hypot(x, y)" }
           - { name: "abs round", text: "Absolute value and rounding, half to even. round(x, 2) keeps 2 decimals. Also floor ceil" }
           - { name: "pi Inf NaN", text: "Constants. inf and nan work too. For e, type exp(1)" }
+          - { name: "1 + 2i", text: "Complex numbers. i and j are the imaginary unit, and sqrt(-1) is 0 + 1i. Also abs angle real imag conj, and z' is the conjugate transpose" }
           - { name: "clear a", text: "Deletes the variable a. clear alone deletes all of them" }
           - { name: "clc", text: "Clears the screen" }
           - { name: "help", text: "Shows this list" }
@@ -1014,10 +1017,11 @@ en:
         char: "text"
         string: "string"
         logical: "logical"
+        complex: "complex"
         handle: "function handle"
         stopped: "Stopped. Variables keep the values they had a moment before."
         who: "Your variables are:"
-        whos: ["Name", "Size", "Bytes", "Class"]
+        whos: ["Name", "Size", "Bytes", "Class", "Attributes"]
         save_done: "Saved {n} variables in {name}. Run it, or type load, to get them back."
         load_line: "load opens a file, so it works on the command line only."
         share_done: "Link copied. It holds the script itself, so anyone with the link can read it."
@@ -1077,7 +1081,10 @@ en:
           solve: "A \\ b needs as many rows in A as in b. For b / A, as many columns."
           underdetermined: "A has fewer rows than columns, so A \\ b has many answers. Alisti does not pick one yet."
           polyfew: "polyfit of degree n needs at least n + 1 points."
-          normp: "norm takes 1, 2, inf, -inf, 'fro' or a p above 0 for a vector, and 1, inf or 'fro' for a matrix."
+          normp: "norm takes 1, 2, inf, -inf, 'fro' or a p above 0 for a vector, and 1, 2, inf or 'fro' for a matrix."
+          finite: "{text} needs finite values. Find NaN and Inf with isnan(x) and isinf(x)."
+          converge: "{text} did not converge on this matrix. Try scaling it, or check it for very large and very small values."
+          eigvec: "[V, D] = eig(A) works for a symmetric A for now. eig(A) alone gives the eigenvalues of any square A."
           fzeroval: "The function of fzero must give one number."
           fzerox: "fzero needs a finite start x0, or a range [a b], where the function gives a number."
           fzerosign: "The function must change sign between the two ends of the range."
@@ -1114,6 +1121,10 @@ en:
           outputs_n: "{text} gives at most {count} values here."
           internal: "Something went wrong inside Alisti ({text}). Your variables are kept. Please report it on GitHub."
           nanlogic: "NaN is neither true nor false. Use isnan(x) to find it."
+          complex: "{text} does not take complex numbers yet. Use real(z), imag(z) or abs(z) first."
+          complexlogic: "A complex number is neither true nor false. Test real(z) or abs(z) instead."
+          complexindex: "An index must be real. Use real(k) when its imaginary part is 0."
+          complextext: "Text and complex numbers cannot go in the same [ ]. Join num2str(real(z)) and num2str(imag(z)) instead."
           scalarlogic: "{text} takes one value on each side. Use any(x) or all(x) to turn a vector into one value."
           bracket: "The bracket at column {col} is not closed."
           count: "The number of values in {text} must be a whole number from 0 to {count}."
@@ -2135,7 +2146,9 @@ pt:
           - { name: "polyval polyfit", text: "polyval(p, x) dá o polinômio p em x. polyfit(x, y, n) ajusta um de grau n" }
           - { name: "interp1", text: "interp1(x, v, xq) lê v em xq ao longo de retas. Fora de x dá NaN" }
           - { name: "conv filter", text: "conv(u, v) multiplica polinômios. filter(b, a, x) aplica um filtro digital" }
-          - { name: "det inv norm", text: "Determinante, inversa e comprimento de um vetor. norm(x, 1), norm(x, inf) e norm(A, 'fro') também funcionam" }
+          - { name: "det inv norm", text: "Determinante, inversa e comprimento de um vetor. norm(A) é a norma 2 de uma matriz. norm(x, 1), norm(x, inf) e norm(A, 'fro') também funcionam" }
+          - { name: "eig svd roots", text: "Autovalores de uma matriz quadrada, valores singulares e raízes de um polinômio. [V, D] = eig(A) para A simétrica" }
+          - { name: "fft ifft", text: "Transformada discreta de Fourier e sua inversa. fft(x, n) completa com zeros ou corta em n valores" }
           - { name: "fzero", text: "fzero(f, x0) acha onde f vale 0 perto de x0. [a b] no lugar de x0 dá um intervalo" }
           - { name: "ode45", text: "[t, y] = ode45(f, [t0 t1], y0) resolve y' = f(t, y)" }
           - { name: "who whos", text: "who lista as variáveis. whos mostra também tamanho, bytes e classe" }
@@ -2160,6 +2173,7 @@ pt:
           - { name: "sqrt nthroot", text: "Raiz quadrada e raiz n-ésima real. nthroot(-27, 3) dá -3. Também hypot(x, y)" }
           - { name: "abs round", text: "Valor absoluto e arredondamento, metade para o par. round(x, 2) deixa 2 casas. Também floor ceil" }
           - { name: "pi Inf NaN", text: "Constantes. inf e nan também valem. Para o e, digite exp(1)" }
+          - { name: "1 + 2i", text: "Números complexos. i e j são a unidade imaginária, e sqrt(-1) dá 0 + 1i. Também abs angle real imag conj, e z' é a transposta conjugada" }
           - { name: "clear a", text: "Apaga a variável a. Só clear apaga todas" }
           - { name: "clc", text: "Limpa a tela" }
           - { name: "help", text: "Mostra esta lista" }
@@ -2173,10 +2187,11 @@ pt:
         char: "texto"
         string: "string"
         logical: "lógico"
+        complex: "complexo"
         handle: "handle de função"
         stopped: "Parado. As variáveis ficam com os valores de um instante antes."
         who: "Suas variáveis são:"
-        whos: ["Nome", "Tamanho", "Bytes", "Classe"]
+        whos: ["Nome", "Tamanho", "Bytes", "Classe", "Atributos"]
         save_done: "{n} variáveis salvas em {name}. Rode o arquivo, ou digite load, para trazê-las de volta."
         load_line: "O load abre um arquivo, então só funciona na linha de comando."
         share_done: "Link copiado. Ele leva o próprio script, então quem tiver o link consegue lê-lo."
@@ -2236,7 +2251,10 @@ pt:
           solve: "A \\ b pede que A e b tenham o mesmo número de linhas. Em b / A, o mesmo número de colunas."
           underdetermined: "A tem menos linhas que colunas, então A \\ b tem muitas respostas. O Alisti ainda não escolhe uma."
           polyfew: "O polyfit de grau n precisa de pelo menos n + 1 pontos."
-          normp: "O norm recebe 1, 2, inf, -inf, 'fro' ou um p acima de 0 para um vetor, e 1, inf ou 'fro' para uma matriz."
+          normp: "O norm recebe 1, 2, inf, -inf, 'fro' ou um p acima de 0 para um vetor, e 1, 2, inf ou 'fro' para uma matriz."
+          finite: "{text} precisa de valores finitos. Ache NaN e Inf com isnan(x) e isinf(x)."
+          converge: "{text} não convergiu nesta matriz. Tente mudar a escala ou procure valores muito grandes e muito pequenos."
+          eigvec: "Por enquanto, [V, D] = eig(A) funciona para A simétrica. Só eig(A) dá os autovalores de qualquer A quadrada."
           fzeroval: "A função do fzero precisa dar um número só."
           fzerox: "O fzero precisa de um x0 finito, ou de um intervalo [a b], onde a função dê um número."
           fzerosign: "A função precisa mudar de sinal entre as duas pontas do intervalo."
@@ -2273,6 +2291,10 @@ pt:
           outputs_n: "{text} dá no máximo {count} valores aqui."
           internal: "Algo deu errado dentro do Alisti ({text}). Suas variáveis foram mantidas. Por favor, avise no GitHub."
           nanlogic: "NaN não é verdadeiro nem falso. Use isnan(x) para achá-lo."
+          complex: "{text} ainda não recebe números complexos. Use real(z), imag(z) ou abs(z) antes."
+          complexlogic: "Um número complexo não é verdadeiro nem falso. Teste real(z) ou abs(z)."
+          complexindex: "Um índice precisa ser real. Use real(k) quando a parte imaginária for 0."
+          complextext: "Texto e números complexos não entram no mesmo [ ]. Junte num2str(real(z)) e num2str(imag(z))."
           scalarlogic: "{text} recebe um valor de cada lado. Use any(x) ou all(x) para reduzir um vetor a um valor."
           bracket: "O colchete da coluna {col} não foi fechado."
           count: "O número de valores do {text} precisa ser um inteiro de 0 a {count}."

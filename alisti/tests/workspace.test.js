@@ -75,6 +75,16 @@ const bools = (rows, cols, ...v) => new Alisti.matrix.Mat(rows, cols, Float64Arr
 steps([['set', 'b', bools(1, 1, 1)], ['set', 'x', 2], ['get', 'b'], ['set', 'b', bools(1, 3, 1, 0, 1)], ['get', 'b'],
   ['set', 'c', bools(3, 3, 1, 0, 0, 0, 1, 0, 0, 0, 1)], ['set', 'b', 7], ['get', 'c'], ['set', 'e', bools(0, 0)],
   ['set', 'd', bools(2, 5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0)], ['remove', 'c'], ['set', 'x', bools(1, 1, 0)], ['get', 'x']]);
+// Complex values: 16 bytes a value, the real part then the imaginary part, as NumPy's complex128.
+const cmat = (rows, cols, re, im) => Alisti.matrix.cplx(rows, cols, Float64Array.from(re), Float64Array.from(im));
+const randomComplex = () => {
+  const [rows, cols] = pick([[1, 1], [1, 2], [2, 1], [2, 2], [1, 5], [3, 3]]);
+  const part = () => Array.from({ length: rows * cols }, () => pick([anyDouble(), Number(decimal()), pick(SPECIAL)]));
+  return cmat(rows, cols, part(), part());
+};
+steps([['set', 'z', cmat(1, 1, [3], [4])], ['set', 'x', 1], ['get', 'z'], ['set', 'z', cmat(1, 2, [1, -0], [NaN, -0])],
+  ['get', 'z'], ['set', 'y', vec(1, 2)], ['set', 'z', 5], ['set', 'w', cmat(2, 2, [1, 2, 3, 4], [5, 6, 7, 8])], ['get', 'w'],
+  ['remove', 'x'], ['set', 'u', cmat(1, 1, [Infinity], [-Infinity])], ['get', 'u']]);
 const randomBools = () => {
   const [rows, cols] = pick([[0, 0], [1, 1], [1, 2], [2, 3], [1, 8], [3, 3], [1, 9], [4, 4]]);
   return bools(rows, cols, ...Array.from({ length: rows * cols }, () => int(0, 1)));
@@ -89,6 +99,7 @@ for (let n = 0; n < 80; n++) {
     if (r < 0.55) return ['set', pick(NAMES), randomText()];
     if (r < 0.6) return ['set', pick(NAMES), randomStrs()];
     if (r < 0.65) return ['set', pick(NAMES), randomBools()];
+    if (r < 0.7) return ['set', pick(NAMES), randomComplex()];
     if (r < 0.8) return ['remove', pick(NAMES)];
     if (r < 0.83) return ['clear'];
     return ['has', pick(NAMES)];
@@ -99,7 +110,8 @@ for (let n = 0; n < 80; n++) {
 // whos: size, class and bytes of each kind of value, as numpy.array(v).nbytes.
 for (let n = 0; n < 120; n++) {
   const r = random();
-  const x = r < 0.3 ? randomMat() : r < 0.45 ? randomText() : r < 0.65 ? randomStrs() : r < 0.8 ? randomBools() : r < 0.9 ? anyDouble() : mat(0, int(0, 3));
+  const x = r < 0.25 ? randomMat() : r < 0.4 ? randomText() : r < 0.55 ? randomStrs() : r < 0.7 ? randomBools() : r < 0.8 ? randomComplex()
+    : r < 0.9 ? anyDouble() : mat(0, int(0, 3));
   const ws = create();
   ws.set('v', x);
   record('whos', enc(x), Alisti.workspace.whos(ws.list()[0]));

@@ -23,7 +23,12 @@
  * "text" is a string array: + joins strings, and a number or a char array put with strings becomes a string, as
  * num2str writes it. Joins, indexes, transpose, reshape, repmat and size work on strings. Other uses give strop.
  * plot, semilogy, loglog, scatter, bar and histogram give what to draw; title, labels, legend, grid, hold, axis and
- * subplot change the figure. The page draws and keeps the figures. hold on is hold('on'), as MATLAB. */
+ * subplot change the figure. The page draws and keeps the figures. hold on is hold('on'), as MATLAB.
+ * Complex numbers, as MATLAB's: 2i and the constants i and j, which a variable may hide. Arithmetic on them is
+ * NumPy's complex128 (complex.js). sqrt, log, log10 and log2 of a negative number, and a negative number to a power
+ * that is not whole, give complex results, as MATLAB (NumPy's numpy.emath). A result whose imaginary parts are all 0
+ * becomes real, as MATLAB; indexes, joins and shapes keep the value complex. < > <= >= compare the real parts, as
+ * MATLAB; == and ~= compare both. Functions that do not take complex numbers yet give the error complex. */
 (function (A) {
   'use strict';
   const ARITH = { '+': 'add', '-': 'sub', '*': 'mul', '/': 'div', '^': 'pow', '.*': 'mul', './': 'div', '.^': 'pow' };
@@ -57,13 +62,13 @@
   const outputsOf = (name, count) => {
     if (name === 'max' || name === 'min') return count === 2 ? 1 : 2;
     if (name === 'size') return count === 1 ? 2 : 1;
-    return { sort: 2, find: 3, fzero: 2, ode45: 2 }[name] || 1;
+    return { sort: 2, find: 3, fzero: 2, ode45: 2, eig: 2 }[name] || 1;
   };
   // Numerical methods of numeric.js: [fewest, most] values. fzero and ode45 take a function handle first; interp1
   // and norm take a word such as 'linear' or 'fro' at the place given here.
   const NUMERIC = {
     polyval: [2, 2], polyfit: [3, 3], interp1: [3, 4], conv: [2, 2], filter: [3, 3], det: [1, 1], inv: [1, 1],
-    norm: [1, 2], fzero: [2, 2], ode45: [3, 3],
+    norm: [1, 2], fzero: [2, 2], ode45: [3, 3], fft: [1, 3], ifft: [1, 3], eig: [1, 1], roots: [1, 1], svd: [1, 1],
   };
   const FN_FIRST = new Set(['fzero', 'ode45']);
   const WORD_AT = { interp1: 3, norm: 1 };
@@ -85,6 +90,19 @@
   const STATEMENTS = new Set(['rng', 'disp', 'fprintf', 'plot', 'semilogy', 'loglog', 'scatter', 'bar', 'histogram',
     'title', 'xlabel', 'ylabel', 'legend', 'grid', 'hold', 'axis', 'subplot']);
   const KEYWORDS = new Set(['end']);
+  // i and j are the imaginary unit, as in MATLAB. Unlike pi, a variable may take their name: for i = 1:3 works.
+  const UNITS = new Set(['i', 'j']);
+  // Functions on complex numbers: [fewest, most] values.
+  const COMPLEX = { real: [1, 1], imag: [1, 1], conj: [1, 1], angle: [1, 1], complex: [1, 2], isreal: [1, 1] };
+  // Functions that take complex values. Any other gives the error complex.
+  const COMPLEX_OK = new Set(['size', 'numel', 'length', 'reshape', 'repmat', 'isempty', 'islogical', 'isnan', 'isinf',
+    'isfinite', 'double', 'disp', 'sum', 'prod', 'mean', 'cumsum', 'cumprod', 'diff', 'real', 'imag', 'conj', 'angle',
+    'isreal', 'abs', 'sqrt', 'exp', 'log', 'log10', 'log2', 'sin', 'cos', 'tan', 'sinh', 'cosh', 'tanh', 'round',
+    'floor', 'ceil', 'fft', 'ifft']);
+  // The math functions with a complex version, and those that MATLAB makes complex for a negative real value.
+  const CFN = { sqrt: 'sqrt', exp: 'exp', log: 'log', log10: 'log10', log2: 'log2', sin: 'sin', cos: 'cos', tan: 'tan',
+    sinh: 'sinh', cosh: 'cosh', tanh: 'tanh' };
+  const NEGATIVE_COMPLEX = new Set(['sqrt', 'log', 'log10', 'log2']);
   const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
   const fail = (code, node, text = '', count = 0) => new A.AlistiError(code, node.pos || 0, text, count);
   const whole = (x, lo, hi) => Number.isInteger(x) && x >= lo && x <= hi;
@@ -132,6 +150,7 @@
     if (arg.type === 'all') return null;
     const k = run(arg, ws, end);
     if (M().isStr(k)) throw fail('strop', arg, '()');
+    if (M().isComplex(k)) throw fail('complexindex', arg);
     // A logical index picks the places where it is 1, as MATLAB's x(find(L)).
     return M().isLogical(k) ? A.data.find(M().toDouble(k), Infinity)[0] : k;
   };
@@ -141,6 +160,7 @@
     const mm = M();
     const v = ws.get(node.name);
     if (mm.isStr(v)) return mm.fromPlaces(pick(node, ws, mm.places(v)), v.list);
+    if (mm.isComplex(v)) return mm.gather(pick(node, ws, mm.numbered(v)), v);
     return mm.like(v, pick(node, ws, v));
   };
   const pick = (node, ws, v) => {
@@ -184,6 +204,15 @@
       return mm.fromPlaces(out, remove ? base.list : [...base.list, ...s.list]);
     }
     if (mm.isStr(rhs)) throw fail('strop', node, '()');
+    // Complex values move as numbered places, as strings do; the result stays complex.
+    if (mm.isComplex(rhs) || (old !== null && mm.isComplex(old))) {
+      if (old !== null && (mm.isChar(old) || mm.isLogical(old))) throw fail('complex', node, mm.isChar(old) ? 'char' : 'logical');
+      const base = old === null ? mm.empty() : old;
+      const remove = mm.isMat(rhs) && !mm.isChar(rhs) && rhs.rows === 0 && rhs.cols === 0;
+      const n = mm.numel(base);
+      const out = place(node, ws, n ? mm.numbered(base) : mm.empty(), remove ? rhs : mm.numel(rhs) ? mm.numbered(rhs, n) : mm.empty());
+      return mm.gather(out, base, mm.toDouble(rhs));
+    }
     const char = old === null ? mm.isChar(rhs) : mm.isChar(old);
     if (char && !mm.isChar(rhs) && !Array.from(mm.values(rhs)).every((x) => whole(x, 0, 65535))) {
       throw fail('charcode', node);
@@ -379,8 +408,10 @@
       const n = args.length < 2 || isEmpty(args[1]) ? 1 : args[1];
       if (mm.isMat(n) || !whole(n, 1, 2 ** 53)) throw fail('integer', node, name);
       const [v, dim] = along(a, args[2]);
-      return [D.diff(v, n, dim)];
+      return [mm.isComplex(v) ? D.complexOf('diff', v, dim, n) : D.diff(v, n, dim)];
     }
+    if (args.slice(1).some(mm.isComplex)) throw fail('complex', node, name);
+    if (mm.isComplex(a)) return [D.complexOf(name, ...along(a, args[1]))];
     if (name === 'trapz') {
       // trapz(Y), trapz(Y, dim) when the second value is a number, trapz(X, Y), trapz(X, Y, dim), as in MATLAB.
       const xy = args.length === 3 || (args.length === 2 && mm.isMat(args[1]));
@@ -424,6 +455,7 @@
     const most2 = outputsOf(name, args.length);
     if (n > most2) throw fail('outputs', node, name, most2);
     if (own(TEXT, name)) return [textCall(node, args)];
+    if (own(COMPLEX, name)) return [complexCall(node, args)];
     if (own(LOGIC, name)) return [logicCall(node, args)];
     if (own(NUMERIC, name)) return numericCall(node, ws, args, n);
     if (own(DATA, name)) {
@@ -441,6 +473,7 @@
   const toStr = (v, node) => {
     const mm = M();
     if (mm.isStr(v)) return v;
+    if (mm.isComplex(v)) throw fail('complex', node, 'string');
     // A logical array gives "true" and "false", as MATLAB.
     if (mm.isLogical(v)) return new mm.Str(v.rows, v.cols, Array.from(v.data, (x) => (x ? 'true' : 'false')));
     if (mm.isChar(v)) {
@@ -488,18 +521,19 @@
   };
 
   const known = (name) => own(A.functions.functions, name) || own(SPECIAL, name) || own(DATA, name) || own(TEXT, name)
-    || own(FIGURE, name) || own(LOGIC, name) || own(NUMERIC, name);
+    || own(FIGURE, name) || own(LOGIC, name) || own(NUMERIC, name) || own(COMPLEX, name);
   // The values of a call, after its count is checked. Text only goes where the function takes it.
   const values = (node, ws) => {
     const name = node.name;
     const table = own(SPECIAL, name) ? SPECIAL : own(DATA, name) ? DATA : own(TEXT, name) ? TEXT : own(LOGIC, name) ? LOGIC
-      : own(NUMERIC, name) ? NUMERIC : null;
+      : own(NUMERIC, name) ? NUMERIC : own(COMPLEX, name) ? COMPLEX : null;
     const [fewest, most] = table ? table[name] : A.functions.arity(name);
     if (node.args.length < fewest || node.args.length > most) {
       throw fail('arity', node, name, most === Infinity ? `${fewest}+` : fewest === most ? `${fewest}` : `${fewest}_${most}`);
     }
     const args = node.args.map((arg) => run(arg, ws)).map((v) => (KEEP_LOGICAL.has(name) ? v : plain(v)));
     if (args.some((v, i) => M().isFn(v) && !(i === 0 && FN_FIRST.has(name)))) throw fail('fnop', node, name);
+    if (!COMPLEX_OK.has(name) && args.some(M().isComplex)) throw fail('complex', node, name);
     args.forEach((v, i) => {
       if (M().isStr(v) && !TEXT_ANY.has(name) && !(i === 0 && STR_FIRST.has(name)) && WORD_AT[name] !== i) throw fail('strop', node, name);
     });
@@ -507,6 +541,30 @@
       || WORD_AT[name] === i;
     if (!args.every(ok)) throw fail('text', node, name);
     return args;
+  };
+
+  // real, imag, conj, angle, complex and isreal. real(x) and conj(x) of a real x give x; imag(x) gives zeros; angle
+  // is numpy.angle, atan2(imag, real). complex(a, b) is a + bi with broadcasting, and stays complex even when b is 0,
+  // as MATLAB; a and b must be real.
+  const complexCall = (node, args) => {
+    const mm = M();
+    const C = A.complex;
+    const [a, b] = args;
+    switch (node.name) {
+      case 'real': return mm.realOf(a);
+      case 'imag': return mm.cmap1((re, im) => im, a);
+      case 'conj': return mm.isComplex(a) ? mm.cplx(a.rows, a.cols, a.data, a.imag.map((x) => -x)) : a;
+      case 'angle': return mm.cmap1(C.angle, a);
+      case 'isreal': return mm.toLogical(mm.isComplex(a) ? 0 : 1);
+      default: {
+        const im = args.length > 1 ? b : 0;
+        const re = mm.map2((x) => x, a, im);
+        if (re === null) throw fail('size', node, dims(a), dims(im));
+        if (re === 'big') throw fail('big', node, '', mm.MAX);
+        const [r, c] = mm.shape(re);
+        return mm.cplx(r, c, Float64Array.from(mm.values(re)), Float64Array.from(mm.values(mm.map2((x, y) => y, a, im))));
+      }
+    }
   };
 
   // double, char, num2str, sprintf and the text of fprintf. A format must be one row of text.
@@ -565,6 +623,7 @@
   const plain = (v) => (M().isLogical(v) ? M().toDouble(v) : v);
   // v as a logical array; NaN gives the error nanlogic, as MATLAB.
   const truth = (node, v) => {
+    if (M().isComplex(v)) throw fail('complexlogic', node);
     const L = M().toLogical(v);
     if (L === 'nan') throw fail('nanlogic', node);
     return L;
@@ -592,6 +651,12 @@
         return (node.type === '==') === eq ? 1 : 0;
       };
       out = mm.map2(same, sa.list.length ? mm.places(sa) : mm.empty(), sb.list.length ? mm.places(sb) : mm.empty());
+    } else if (mm.isComplex(a) || mm.isComplex(b)) {
+      // == and ~= compare both parts, as numpy.equal; the order compares the real parts, as MATLAB.
+      const f = COMPARE[node.type];
+      const both = node.type === '==' || node.type === '~=';
+      out = mm.cmap2((x, y, u, w) => (both ? (node.type === '==' ? (x === u && y === w ? 1 : 0) : (x !== u || y !== w ? 1 : 0)) : f(x, u)),
+        mm.toDouble(a), mm.toDouble(b));
     } else {
       out = mm.map2(COMPARE[node.type], mm.toDouble(a), mm.toDouble(b));
     }
@@ -614,13 +679,14 @@
     const mm = M();
     const name = node.name;
     const [a, b] = args;
-    const each = (f) => mm.toLogical(mm.map1((x) => (f(x) ? 1 : 0), mm.toDouble(a)));
+    // On a complex value, isnan and isinf look at both parts, and isfinite needs both finite, as NumPy.
+    const each = (f, any = true) => mm.toLogical(mm.cmap1((x, y) => ((any ? f(x) || f(y) : f(x) && f(y)) ? 1 : 0), mm.toDouble(a)));
     if (name === 'logical') return truth(node, mm.toDouble(a));
     if (name === 'not') return run({ type: 'not', arg: { type: 'value', value: a }, pos: node.pos });
     if (name === 'and' || name === 'or' || name === 'xor') return both(node, { and: '&', or: '|', xor: 'xor' }[name], a, b);
     if (name === 'isnan') return each(Number.isNaN);
     if (name === 'isinf') return each((x) => x === Infinity || x === -Infinity);
-    if (name === 'isfinite') return each(Number.isFinite);
+    if (name === 'isfinite') return each(Number.isFinite, false);
     if (name === 'isempty') return mm.toLogical(mm.numel(a) === 0 ? 1 : 0);
     return mm.toLogical(mm.isLogical(a) ? 1 : 0);
   };
@@ -663,6 +729,7 @@
     const mm = M();
     const v = run(tree, ws);
     if (mm.isStr(v) || mm.isFn(v)) throw fail('condition', tree);
+    if (mm.isComplex(v)) throw fail('complexlogic', tree);
     const d = mm.values(mm.toDouble(v));
     if (d.some(Number.isNaN)) throw fail('nanlogic', tree);
     return d.length > 0 && d.every((x) => x !== 0);
@@ -686,7 +753,9 @@
     if (!mm.isMat(v) && !mm.isStr(v)) return { n: 1, at: () => v };
     const take = (j) => {
       if (mm.isStr(v)) return mm.fromPlaces(pick({ args: [{ type: 'all' }, { type: 'value', value: j + 1 }], name: '' }, ws, mm.places(v)), v.list);
-      return mm.like(v, pick({ args: [{ type: 'all' }, { type: 'value', value: j + 1 }], name: '' }, ws, v));
+      const column = { args: [{ type: 'all' }, { type: 'value', value: j + 1 }], name: '' };
+      if (mm.isComplex(v)) return mm.gather(pick(column, ws, mm.numbered(v)), v);
+      return mm.like(v, pick(column, ws, v));
     };
     return { n: v.cols, at: take };
   };
@@ -699,7 +768,11 @@
     const word = (v) => (mm.isStr(v) ? v.list[0] : mm.isChar(v) ? mm.string(v) : v);
     const handle = (fn) => {
       if (!mm.isFn(fn)) bad('fnarg');
-      return (...vals) => callFn(fn, { name: node.name, pos: node.pos, args: vals.map((value) => ({ type: 'value', value, pos: node.pos })) }, ws, 1)[0];
+      return (...vals) => {
+        const out = callFn(fn, { name: node.name, pos: node.pos, args: vals.map((value) => ({ type: 'value', value, pos: node.pos })) }, ws, 1)[0];
+        if (mm.isComplex(out)) bad('complex');
+        return out;
+      };
     };
     const [a, b, c, d] = args;
     switch (node.name) {
@@ -708,6 +781,10 @@
       case 'interp1': return [N.interp1(a, b, c, args.length > 3 ? word(d) : undefined, bad)];
       case 'conv': return [N.conv(a, b, bad)];
       case 'filter': return [N.filter(a, b, c, bad)];
+      case 'fft': case 'ifft': return [A.fourier.fourier(node.name, args, bad)];
+      case 'eig': return A.eigen.eig(a, n, bad);
+      case 'roots': return [A.eigen.roots(a, bad)];
+      case 'svd': return [A.eigen.svd(a, bad)];
       case 'det': return [N.det(a, bad)];
       case 'inv': return [N.inv(a, bad)];
       case 'norm': return [N.norm(a, args.length > 1 ? word(b) : undefined, bad)];
@@ -731,6 +808,19 @@
     }
     if (own(SPECIAL, node.name)) return special(node, ws, args);
     const f = F[node.name];
+    const name = node.name;
+    // Complex values: the complex version, or each part on its own for round, floor and ceil, as numpy.round.
+    // sqrt, log, log10 and log2 of a negative real number are complex, as MATLAB and numpy.emath.
+    const negative = NEGATIVE_COMPLEX.has(name) && !mm.isComplex(args[0]) && Array.from(mm.values(args[0])).some((x) => x < 0);
+    if (mm.isComplex(args[0]) || negative) {
+      if (name === 'abs') return mm.cmap1(A.complex.abs, args[0]);
+      if (own(CFN, name)) return mm.cmap1(A.complex[CFN[name]], args[0]);
+      if (name === 'round' && args.length === 2 && (mm.isMat(args[1]) || A.functions.checkArgs('round', args) >= 0)) {
+        throw fail('integer', node, name);
+      }
+      const n = args.length === 2 ? args[1] : 0;
+      return mm.cmap1((x, y) => [f(x, n), f(y, n)], args[0]);
+    }
     if (node.name === 'round' && args.length === 2) {
       if (mm.isMat(args[1]) || A.functions.checkArgs('round', args) >= 0) throw fail('integer', node, node.name);
       return mm.map1((x) => f(x, args[1]), args[0]);
@@ -747,7 +837,8 @@
     const mm = M();
     const { functions: F, constants: C } = A.functions;
     switch (node.type) {
-      case 'num': case 'value': return node.value;
+      case 'num': return node.imag ? M().cplx(1, 1, Float64Array.of(0), Float64Array.of(node.value)) : node.value;
+      case 'value': return node.value;
       case 'handle': return new mm.Fn({ name: node.name, text: node.text });
       case 'lambda': {
         // The variables the body reads, as they are now, as MATLAB keeps them.
@@ -765,6 +856,7 @@
         if (ws.has(node.name)) return ws.get(node.name);
         if (userFn(ws, node.name)) return results({ ...node, type: 'call', args: [] }, ws, 1)[0];
         if (own(C, node.name)) return C[node.name];
+        if (UNITS.has(node.name)) return mm.cplx(1, 1, Float64Array.of(0), Float64Array.of(1));
         if (BARE.has(node.name)) return special(node, ws, []);
         if (missing(ws, node.name)) throw fail('fewargs', node, node.name);
         throw fail(known(node.name) ? 'fn' : 'name', node, node.name);
@@ -776,6 +868,7 @@
         const v = mm.concat(parts);
         if (v === 'concat') throw fail('concat', node);
         if (v === 'charcode') throw fail('charcode', node);
+        if (v === 'complex') throw fail('complextext', node);
         if (v === 'big') throw fail('big', node, '', mm.MAX);
         return v;
       }
@@ -784,6 +877,7 @@
         if (parts.some(mm.isFn)) throw fail('fnop', node, ':');
         if (parts.some(mm.isStr)) throw fail('strop', node, ':');
         if (parts.some(mm.isChar)) throw fail('text', node, ':');
+        if (parts.some(mm.isComplex)) throw fail('complex', node, ':');
         const nums = parts.map(plain);
         if (nums.some(mm.isMat)) throw fail('scalar', node, ':');
         const [a, s, b] = nums.length === 3 ? nums : [nums[0], 1, nums[1]];
@@ -797,6 +891,7 @@
         const v = run(node.arg, ws, end);
         if (mm.isFn(v)) throw fail('fnop', node, node.type === 'neg' ? '-' : '+');
         if (mm.isStr(v)) throw fail('strop', node, node.type === 'neg' ? '-' : '+');
+        if (mm.isComplex(v)) return node.type === 'neg' ? mm.cplx(v.rows, v.cols, v.data.map((x) => -x), v.imag.map((x) => -x)) : v;
         return mm.map1(A.arithmetic[node.type], mm.toDouble(v));
       }
       case 'not': {
@@ -812,10 +907,11 @@
         if (left === (node.type === '||')) return mm.toLogical(left ? 1 : 0);
         return mm.toLogical(scalarTruth(node, run(node.right, ws, end)) ? 1 : 0);
       }
-      case "'": {
+      case "'": case ".'": {
         const v = run(node.arg, ws, end);
-        if (mm.isFn(v)) throw fail('fnop', node, "'");
-        return mm.isStr(v) ? mm.fromPlaces(mm.transpose(mm.places(v)), v.list) : mm.transpose(v);
+        if (mm.isFn(v)) throw fail('fnop', node, node.type);
+        if (mm.isStr(v)) return mm.fromPlaces(mm.transpose(mm.places(v)), v.list);
+        return node.type === "'" ? mm.ctranspose(v) : mm.transpose(v);
       }
       default: {
         const left = run(node.left, ws, end);
@@ -829,7 +925,9 @@
         }
         const a = mm.toDouble(left);
         const b = mm.toDouble(right);
-        if (node.type === '*' && mm.isMat(a) && mm.isMat(b)) {
+        // A complex number is a 1×1 matrix: with it, * / and \\ go value by value, as with any single number.
+        const one = (v) => mm.numel(v) === 1;
+        if (node.type === '*' && mm.isMat(a) && mm.isMat(b) && !one(a) && !one(b)) {
           const out = mm.matmul(a, b);
           if (out === null) throw fail('inner', node, dims(a), dims(b));
           if (out === 'big') throw fail('big', node, '', mm.MAX);
@@ -837,9 +935,24 @@
         }
         // A / B and A \ B solve, as MATLAB: LU, or least squares when A has more rows (numeric.js).
         const bad = (code, text = node.type, count = 0) => { throw fail(code, node, text, count); };
-        if (node.type === '/' && mm.isMat(b)) return A.numeric.mrdivide(a, b, bad);
+        const complex = mm.isComplex(a) || mm.isComplex(b);
+        if (complex && node.type === '\\' && one(a)) return mm.cmap2(A.complex.div, b, a);
+        if (complex && ((node.type === '/' && !one(b)) || node.type === '\\')) throw fail('complex', node, node.type);
+        if (node.type === '/' && mm.isMat(b) && !one(b)) return A.numeric.mrdivide(a, b, bad);
         if (node.type === '\\') return A.numeric.mldivide(a, b, bad);
-        if (node.type === '^' && (mm.isMat(a) || mm.isMat(b))) throw fail('matrix', node, node.type);
+        if (node.type === '^' && ((mm.isMat(a) && !(complex && mm.numel(a) === 1)) || (mm.isMat(b) && !(complex && mm.numel(b) === 1)))) {
+          throw fail('matrix', node, node.type);
+        }
+        const op = ARITH[node.type];
+        // A negative number to a power that is not whole is complex, as MATLAB: then every value goes through the
+        // complex power, as numpy.power on complex128.
+        const rootOfNegative = op === 'pow' && !complex && mm.cmap2((x, y, u) => (x < 0 && Number.isFinite(u) && !Number.isInteger(u) ? 1 : 0), a, b);
+        if (complex || (rootOfNegative !== null && rootOfNegative !== 'big' && mm.values(rootOfNegative).some((x) => x))) {
+          const out = mm.cmap2(A.complex[op], a, b);
+          if (out === null) throw fail('size', node, dims(a), dims(b));
+          if (out === 'big') throw fail('big', node, '', mm.MAX);
+          return out;
+        }
         const out = mm.map2(A.arithmetic[ARITH[node.type]], a, b);
         if (out === null) throw fail('size', node, dims(a), dims(b));
         if (out === 'big') throw fail('big', node, '', mm.MAX);
@@ -871,6 +984,7 @@
   const vectorOf = (node, name, v) => {
     const mm = M();
     if (mm.isChar(v) || mm.isStr(v)) throw fail('text', node, name);
+    if (mm.isComplex(v)) throw fail('complex', node, name);
     if (!mm.isVector(v)) throw fail('plotvec', node, name);
     return mm.values(v).slice();
   };
@@ -889,7 +1003,12 @@
         i += 2;
       } else {
         if (i > 0) throw fail('arity', node, name, 'plot');
-        y = vectorOf(node, name, args[i]);
+        // plot(z) of complex z draws its imaginary parts against its real parts, as MATLAB.
+        if (mm.isComplex(args[i])) {
+          if (!mm.isVector(args[i])) throw fail('plotvec', node, name);
+          x = args[i].data.slice();
+          y = args[i].imag.slice();
+        } else y = vectorOf(node, name, args[i]);
         i += 1;
       }
       if (x === null) x = Float64Array.from(y, (_, k) => k + 1);
@@ -929,6 +1048,7 @@
     }
     if (name === 'histogram') {
       if (isText(args[0])) throw fail('text', node, name);
+      if (mm.isComplex(args[0])) throw fail('complex', node, name);
       const bins = n > 1 ? args[1] : 10;
       if (mm.isMat(bins) || !whole(bins, 1, 1000)) throw fail('bins', node, name);
       const h = A.figure.histogram(mm.values(args[0]), bins);
@@ -963,7 +1083,7 @@
         if (w !== 'tight' && w !== 'auto') throw fail('axis', node, name);
         return { figure: { axis: w } };
       }
-      const lim = mm.isMat(v) && mm.numel(v) === 4 ? Array.from(mm.values(v)) : null;
+      const lim = mm.isMat(v) && !mm.isComplex(v) && mm.numel(v) === 4 ? Array.from(mm.values(v)) : null;
       if (!lim || !lim.every(Number.isFinite) || !(lim[0] < lim[1] && lim[2] < lim[3])) throw fail('axis', node, name);
       return { figure: { axis: lim } };
     }
@@ -1046,6 +1166,6 @@
   A.engine = {
     evaluate, parseLine, execute, condition, loop, bind, child, value: (tree, ws) => run(tree, ws), SPECIAL, DATA, TEXT,
     readonly: (name) => known(name) || own(A.functions.constants, name) || KEYWORDS.has(name),
-    FIGURE, LOGIC, NUMERIC, BARE, leftOut, KEYWORDS: ['if', 'elseif', 'else', 'end', 'for', 'while', 'break', 'continue', 'function', 'return'],
+    FIGURE, LOGIC, NUMERIC, COMPLEX, UNITS: [...UNITS], BARE, leftOut, KEYWORDS: ['if', 'elseif', 'else', 'end', 'for', 'while', 'break', 'continue', 'function', 'return'],
   };
 })(globalThis.Alisti = globalThis.Alisti || {});
