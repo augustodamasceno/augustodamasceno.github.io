@@ -16,8 +16,12 @@ __license__ = "BSD-2-Clause"
 # Checks alisti/src/workspace.js, case by case, from workspace.json.
 #
 # Every value must sit in memory as the bytes of numpy.array(value, dtype='<f8').tobytes(): 8 bytes for a number,
-# 8n bytes in a row for a matrix of n values, row by row (C order, as NumPy keeps a 2-D array). The memory dump, read by NumPy as '<f8', must give every value at its
-# address. A small Python model of the workspace replays each step: same names, values, addresses, sizes, results.
+# 8n bytes in a row for a matrix of n values, row by row (C order, as NumPy keeps a 2-D array). Text sits as the bytes
+# of numpy.array(text, dtype='<U1').tobytes(): 4 bytes a letter, in a block rounded up to 8 bytes. A string array
+# sits as numpy.array(strings, dtype='<Uk').tobytes(), k the longest string (at least 1), <missing> as zeros, also
+# rounded up to 8 bytes. The memory dump,
+# read by NumPy, must give every value at its address. A small Python model of the workspace replays each step: same
+# names, values, addresses, sizes, results.
 
 import unittest
 
@@ -40,6 +44,10 @@ class Model:
         x = self.values[name]
         return x.size if isinstance(x, np.ndarray) else 1
 
+    def width(self, name):
+        """Bytes of the block: 8 a value, 4 a letter, rounded up to 8."""
+        return -(-self.length(name) * itemsize(self.values[name]) // BYTES) * BYTES
+
     def alloc(self, n):
         for i, (at, size) in enumerate(self.free):
             if size >= n:
@@ -54,7 +62,7 @@ class Model:
         return at
 
     def release(self, name):
-        at, n = self.address.pop(name), self.length(name) * BYTES
+        at, n = self.address.pop(name), self.width(name)
         del self.values[name]
         if at is None:
             return
@@ -68,10 +76,11 @@ class Model:
 
     def set(self, name, x):
         n = x.size if isinstance(x, np.ndarray) else 1
-        if name in self.values and self.length(name) != n:
+        width = -(-n * itemsize(x) // BYTES) * BYTES
+        if name in self.values and self.width(name) != width:
             self.release(name)
         if name not in self.address:
-            self.address[name] = self.alloc(n * BYTES) if n else None
+            self.address[name] = self.alloc(width) if n else None
         self.values[name] = x
         return self.address[name]
 
@@ -89,7 +98,47 @@ class Model:
         return sorted(self.address, key=lambda n: (self.address[n] is None, self.address[n] or 0, n))
 
 
+def is_strings(x):
+    return isinstance(x, np.ndarray) and x.dtype == object
+
+
+def longest(x):
+    """k of '<Uk': the longest string in UTF-16 units, at least 1."""
+    return max([1] + [len(s.encode("utf-16-le", "surrogatepass")) // 2 for s in x.reshape(-1) if s is not None])
+
+
+def as_numpy(x):
+    """A string array as NumPy keeps text: dtype '<Uk', one UTF-16 unit a letter, <missing> as ''."""
+    def units(s):
+        b = (s or "").encode("utf-16-le", "surrogatepass")
+        return "".join(chr(int.from_bytes(b[i:i + 2], "little")) for i in range(0, len(b), 2))
+    return np.array([units(s) for s in x.reshape(-1)], dtype=f"<U{longest(x)}").reshape(x.shape)
+
+
+def is_text(x):
+    return isinstance(x, np.ndarray) and x.dtype.kind == "U"
+
+
+def is_bool(x):
+    return isinstance(x, np.ndarray) and x.dtype == bool
+
+
+def itemsize(x):
+    if is_bool(x):
+        return np.dtype(bool).itemsize
+    if is_strings(x):
+        return np.dtype(f"<U{longest(x)}").itemsize
+    return np.dtype("<U1").itemsize if is_text(x) else BYTES
+
+
 def le_bytes(x):
+    """The bytes NumPy keeps for x: '<U1' for text, bool for logical, '<f8' for numbers, row by row."""
+    if is_bool(x):
+        return list(np.ascontiguousarray(x, dtype=bool).tobytes())
+    if is_strings(x):
+        return list(as_numpy(x).tobytes())
+    if is_text(x):
+        return list(np.ascontiguousarray(x, dtype="<U1").tobytes())
     return list(np.atleast_1d(np.asarray(x, dtype="<f8")).tobytes())
 
 
@@ -97,6 +146,23 @@ class Workspace(unittest.TestCase):
     def test_bytes_per_variable(self):
         (row,) = [c for c in CASES if c["fn"] == "BYTES"]
         self.assertEqual(row["out"], np.dtype("<f8").itemsize)
+
+    def test_whos(self):
+        """whos: the size, MATLAB's class, and the bytes NumPy keeps, numpy.array(v).nbytes."""
+        rows = [c for c in CASES if c["fn"] == "whos"]
+        bad = []
+        for c in rows:
+            x = value(c["in"])
+            arr = as_numpy(x) if is_strings(x) else np.asarray(x, dtype=None if (is_text(x) or is_bool(x)) else "<f8")
+            arr = np.atleast_2d(arr) if arr.ndim < 2 else arr
+            kind = "string" if is_strings(x) else "char" if is_text(x) else "logical" if is_bool(x) else "double"
+            want = {"name": "v", "size": f"{arr.shape[0]}x{arr.shape[1]}", "bytes": arr.nbytes, "kind": kind}
+            if c["out"] != want:
+                bad.append(f"whos({c['in']}) = {c['out']}, NumPy {want}")
+        (fn,) = [c for c in CASES if c["fn"] == "whos_fn"]
+        if fn["out"] != {"name": "f", "size": "1x1", "bytes": 0, "kind": "function_handle"}:
+            bad.append(f"whos of a handle = {fn['out']}")
+        report(self, "whos", bad, len(rows) + 1)
 
     def test_steps(self):
         rows = [c for c in CASES if c["fn"] == "steps"]
@@ -137,13 +203,25 @@ class Workspace(unittest.TestCase):
                     if vulps(value(v["value"]), x):
                         bad.append(f"{where}: {v['name']} = {v['value']}, model {x!r}")
                     first = np.atleast_1d(x).reshape(-1)[:1]
+                    if v["string"] != is_strings(x):
+                        bad.append(f"{where}: {v['name']} string is {v['string']}, model {x!r}")
+                    if is_strings(x):
+                        if x.size and v["bytes"] != le_bytes(x)[:4]:
+                            bad.append(f"{where}: {v['name']} bytes {v['bytes']}, numpy {le_bytes(x)[:4]}")
+                        continue
+                    if v["char"] != is_text(x) or v["logical"] != is_bool(x):
+                        bad.append(f"{where}: {v['name']} char {v['char']} logical {v['logical']}, model {x!r}")
+                    if is_bool(x):
+                        if x.size and v["bytes"] != le_bytes(x)[:1]:
+                            bad.append(f"{where}: {v['name']} bytes {v['bytes']}, numpy {le_bytes(x)[:1]}")
+                        continue
                     # NaN may have other bits; any NaN is fine.
-                    if first.size and np.isnan(first[0]):
+                    if first.size and not is_text(x) and np.isnan(first[0]):
                         if not np.isnan(np.frombuffer(bytes(v["bytes"]), "<f8")[0]):
                             bad.append(f"{where}: {v['name']} bytes {v['bytes']} are not NaN")
                     elif v["bytes"] != le_bytes(first):
                         bad.append(f"{where}: {v['name']} bytes {v['bytes']}, numpy {le_bytes(first)}")
-                used = BYTES * sum(model.length(k) for k in model.values)
+                used = sum(model.width(k) for k in model.values)
                 if st["used"] != used or st["size"] != model.size:
                     bad.append(f"{where}: used {st['used']} size {st['size']}, model {used} {model.size}")
             # The whole memory, read by NumPy.
@@ -156,14 +234,38 @@ class Workspace(unittest.TestCase):
                 if at is None:
                     continue
                 k = model.length(name)
+                x = model.values[name]
+                if is_strings(x):
+                    size = model.length(name) * itemsize(x)
+                    got = list(dump[at: at + size])
+                    pad = dump[at + size: at + model.width(name)]
+                    if got != le_bytes(x) or any(pad):
+                        bad.append(f"case {n}: memory at {at} is {got} padded with {pad}, {name} is {x!r}")
+                    continue
+                if is_bool(x):
+                    got = np.frombuffer(bytes(dump), dtype=bool, count=k, offset=at).reshape(x.shape)
+                    pad = dump[at + k: at + model.width(name)]
+                    if vulps(got, x) or any(pad):
+                        bad.append(f"case {n}: memory at {at} is {got!r} padded with {pad}, {name} is {x!r}")
+                    continue
+                if is_text(x):
+                    got = np.frombuffer(bytes(dump), dtype="<U1", count=k, offset=at).reshape(x.shape)
+                    pad = dump[at + 4 * k: at + model.width(name)]
+                    if vulps(got, x) or any(pad):
+                        bad.append(f"case {n}: memory at {at} is {got!r} padded with {pad}, {name} is {x!r}")
+                    continue
                 got = memory[at // BYTES: at // BYTES + k]
-                want = np.atleast_1d(model.values[name]).reshape(-1)
+                want = np.atleast_1d(x).reshape(-1)
                 if vulps(got, want):
                     bad.append(f"case {n}: memory at {at} is {got!r}, {name} is {want!r}")
             for at, size in model.free:
                 if dump[at:at + size] != [0] * size:
                     bad.append(f"case {n}: freed block at {at} is not zero")
-        report(self, "workspace", bad, steps, f" in {len(rows)} cases, {vectors} matrices, every byte as NumPy float64")
+        kind = lambda key: sum(1 for c in rows for op, _, *x in c["in"]  # noqa: E731
+                               if op == "set" and isinstance(x[0], dict) and x[0].get(key) is not None)
+        report(self, "workspace", bad, steps, f" in {len(rows)} cases, {vectors} matrices ({kind('char')} text, "
+                                              f"{kind('strings')} strings, {kind('logical')} logical), every byte as "
+                                              "NumPy float64, bool, <U1 or <Uk")
 
 
 if __name__ == "__main__":

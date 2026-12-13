@@ -12,7 +12,7 @@ record('BYTES', null, BYTES);
 
 // Each case: a list of steps, the state after each step, and every byte of memory at the end.
 const state = (ws) => ({
-  list: ws.list().map((v) => ({ name: v.name, address: v.address, rows: v.rows, cols: v.cols, length: v.length, value: enc(v.value), bytes: v.bytes })),
+  list: ws.list().map((v) => ({ name: v.name, address: v.address, rows: v.rows, cols: v.cols, length: v.length, char: v.char, logical: v.logical, string: v.string, value: enc(v.value), bytes: v.bytes })),
   used: ws.used(),
   size: ws.size(),
 });
@@ -46,16 +46,64 @@ steps([['set', 'e', vec()], ['get', 'e'], ['set', 'e', 5], ['set', 'e', vec(1, -
 steps([['set', 'A', mat(2, 3, 1, 2, 3, 4, 5, 6)], ['get', 'A'], ['set', 'A', mat(3, 2, 1, 2, 3, 4, 5, 6)], ['get', 'A'],
   ['set', 'B', mat(3, 1, 7, 8, 9)], ['set', 'A', mat(6, 1, 6, 5, 4, 3, 2, 1)], ['set', 'A', mat(2, 2, 0, 0, 0, 1)],
   ['set', 'C', mat(0, 3)], ['get', 'C'], ['set', 'D', mat(1, 2, -0, NaN)], ['remove', 'B'], ['get', 'A']]);
+// Text: 4 bytes a letter, as NumPy's '<U'. A block is rounded up to 8 bytes, so numbers stay 8-byte aligned.
+const txt = (s) => Alisti.matrix.text(s);
+const chars = (rows, cols, s) => new Alisti.matrix.Mat(rows, cols, Alisti.matrix.codes(s), true);
+steps([['set', 's', txt('abc')], ['set', 'x', 1], ['get', 's'], ['set', 's', txt('abcd')], ['set', 's', txt('a')],
+  ['get', 's'], ['set', 'y', 2], ['set', 'e', txt('')], ['get', 'e'], ['set', 'x', txt('hi')], ['get', 'x'],
+  ['set', 'M', chars(2, 3, 'abcdef')], ['get', 'M'], ['set', 'u', txt('ação €')], ['set', 'z', chars(1, 2, '\0A')],
+  ['remove', 's'], ['set', 'w', vec(1, 2)], ['set', 'x', 5], ['get', 'x'], ['set', 'n', txt('\uffff\ud800')]]);
+steps([['set', 'a', txt('x')], ['set', 'b', txt('yy')], ['set', 'c', txt('zzz')], ['set', 'd', 4], ['remove', 'b'],
+  ['set', 'e', 1], ['remove', 'a'], ['set', 'f', txt('abcdefghijklmnopq')], ['clear'], ['set', 'g', txt('g')]]);
+// Strings: 4k bytes each, k the longest, as NumPy's '<Uk'. <missing> is all zeros.
+const strs = (rows, cols, ...list) => new Alisti.matrix.Str(rows, cols, list);
+steps([['set', 's', strs(1, 1, 'hello')], ['set', 'x', 1], ['get', 's'], ['set', 's', strs(1, 2, 'a', 'bcd')],
+  ['set', 's', strs(1, 1, '')], ['get', 's'], ['set', 't', strs(2, 2, 'ab', null, 'c\0', '😀')], ['get', 't'],
+  ['set', 'u', strs(0, 0)], ['set', 'x', strs(1, 1, 'abcdefgh')], ['remove', 's'], ['set', 'y', strs(3, 1, 'p', 'qq', 'rrr')]]);
+const randomStrs = () => {
+  const [rows, cols] = pick([[0, 0], [1, 1], [1, 2], [2, 1], [2, 2], [1, 4]]);
+  return strs(rows, cols, ...Array.from({ length: rows * cols }, () => (random() < 0.1 ? null
+    : Array.from({ length: int(0, 6) }, () => String.fromCharCode(pick([int(32, 126), int(0, 65535), 0]))).join(''))));
+};
+const randomText = () => {
+  const [rows, cols] = pick([[0, 0], [1, 0], [1, 1], [1, 2], [1, 3], [2, 2], [3, 1], [1, 7], [2, 5]]);
+  return chars(rows, cols, Array.from({ length: rows * cols }, () => String.fromCharCode(pick([int(32, 126), int(0, 65535), 0]))).join(''));
+};
+
+// Logical arrays: 1 byte a value, as NumPy's bool, in a block rounded up to 8 bytes.
+const bools = (rows, cols, ...v) => new Alisti.matrix.Mat(rows, cols, Float64Array.from(v), false, true);
+steps([['set', 'b', bools(1, 1, 1)], ['set', 'x', 2], ['get', 'b'], ['set', 'b', bools(1, 3, 1, 0, 1)], ['get', 'b'],
+  ['set', 'c', bools(3, 3, 1, 0, 0, 0, 1, 0, 0, 0, 1)], ['set', 'b', 7], ['get', 'c'], ['set', 'e', bools(0, 0)],
+  ['set', 'd', bools(2, 5, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0)], ['remove', 'c'], ['set', 'x', bools(1, 1, 0)], ['get', 'x']]);
+const randomBools = () => {
+  const [rows, cols] = pick([[0, 0], [1, 1], [1, 2], [2, 3], [1, 8], [3, 3], [1, 9], [4, 4]]);
+  return bools(rows, cols, ...Array.from({ length: rows * cols }, () => int(0, 1)));
+};
 
 const NAMES = ['a', 'b', 'c', 'x', 'y', 'z', 'ans', 'v1', 'v2', 'long_name_1'];
 for (let n = 0; n < 80; n++) {
   const list = Array.from({ length: int(1, 20) }, () => {
     const r = random();
     if (r < 0.4) return ['set', pick(NAMES), pick([anyDouble(), Number(decimal()), pick(SPECIAL)])];
-    if (r < 0.6) return ['set', pick(NAMES), randomMat()];
+    if (r < 0.5) return ['set', pick(NAMES), randomMat()];
+    if (r < 0.55) return ['set', pick(NAMES), randomText()];
+    if (r < 0.6) return ['set', pick(NAMES), randomStrs()];
+    if (r < 0.65) return ['set', pick(NAMES), randomBools()];
     if (r < 0.8) return ['remove', pick(NAMES)];
     if (r < 0.83) return ['clear'];
     return ['has', pick(NAMES)];
   });
   steps(list);
 }
+
+// whos: size, class and bytes of each kind of value, as numpy.array(v).nbytes.
+for (let n = 0; n < 120; n++) {
+  const r = random();
+  const x = r < 0.3 ? randomMat() : r < 0.45 ? randomText() : r < 0.65 ? randomStrs() : r < 0.8 ? randomBools() : r < 0.9 ? anyDouble() : mat(0, int(0, 3));
+  const ws = create();
+  ws.set('v', x);
+  record('whos', enc(x), Alisti.workspace.whos(ws.list()[0]));
+}
+const ws1 = create();
+ws1.set('f', new Alisti.matrix.Fn(['x'], null, new Map(), '@(x) x', null));
+record('whos_fn', null, Alisti.workspace.whos(ws1.list()[0]));

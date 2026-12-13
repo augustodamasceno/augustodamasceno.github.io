@@ -1,0 +1,673 @@
+#!/usr/bin/env python3
+"""
+  Alisti Numeric Reference
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+"""
+
+__author__ = "Augusto Damasceno"
+__version__ = "0.1"
+__copyright__ = "Copyright (c) 2026, Augusto Damasceno."
+__license__ = "BSD-2-Clause"
+
+# The numerical methods of alisti/src/numeric.js, step by step with Python doubles, for oracle.py and
+# test_numeric.py. polyval and interp1 are numpy.polyval and numpy.interp themselves. The others repeat the steps of
+# numeric.js, in the same order: Python floats are IEEE 754 doubles with no FMA, as JavaScript numbers, so each
+# step rounds the same way. Python's / raises on 0 and its max treats NaN by place, so div, jmax and jmin follow
+# JavaScript instead. test_numeric.py checks these steps against the exact values.
+
+import functools
+import math
+
+import numpy as np
+
+EPS = 2.0 ** -52
+
+
+class NumericError(Exception):
+    def __init__(self, code):
+        super().__init__(code)
+        self.code = code
+
+
+def div(a, b):
+    with np.errstate(all="ignore"):
+        return float(np.float64(a) / np.float64(b))
+
+
+def jmax(a, b):
+    return math.nan if math.isnan(a) or math.isnan(b) else max(a, b)
+
+
+def jmin(a, b):
+    return math.nan if math.isnan(a) or math.isnan(b) else min(a, b)
+
+
+def col_values(v):
+    """The values of v down the columns, as MATLAB orders them."""
+    return [float(x) for x in np.asarray(v, dtype=np.float64).reshape(np.shape(v) or (1, 1)).flatten(order="F")] \
+        if isinstance(v, np.ndarray) else [float(v)]
+
+
+def is_vec(v):
+    return not isinstance(v, np.ndarray) or v.shape[0] == 1 or v.shape[1] == 1
+
+
+def is_col(v):
+    return isinstance(v, np.ndarray) and v.shape[1] == 1 and v.shape[0] > 1
+
+
+def rows_of(v):
+    return [[float(x) for x in r] for r in v] if isinstance(v, np.ndarray) else [[float(v)]]
+
+
+def mat(rows, r=None, c=None):
+    r = len(rows) if r is None else r
+    c = (len(rows[0]) if rows else 0) if c is None else c
+    return np.array(rows, dtype=np.float64).reshape(r, c)
+
+
+def dot2(xs, ys):
+    split = 134217729.0
+    s = c = 0.0
+    for x, y in zip(xs, ys):
+        p = x * y
+        t = s + p
+        z = t - s
+        ca = split * x
+        ah = ca - (ca - x)
+        al = x - ah
+        cb = split * y
+        bh = cb - (cb - y)
+        bl = y - bh
+        e = ((ah * bh - p) + ah * bl + al * bh) + al * bl
+        c += ((s - (t - z)) + (p - z)) + (e if math.isfinite(e) else 0.0)
+        s = t
+    return s + c if math.isfinite(s) else s
+
+
+def pairwise(d):
+    """NumPy's pairwise sum, as data.js pairwise."""
+    n = len(d)
+    if n < 8:
+        res = 0.0
+        for x in d:
+            res += x
+        return res
+    if n <= 128:
+        r = list(d[:8])
+        i = 8
+        while i < n - n % 8:
+            for j in range(8):
+                r[j] += d[i + j]
+            i += 8
+        res = ((r[0] + r[1]) + (r[2] + r[3])) + ((r[4] + r[5]) + (r[6] + r[7]))
+        while i < n:
+            res += d[i]
+            i += 1
+        return res
+    half = n // 2
+    half -= half % 8
+    return pairwise(d[:half]) + pairwise(d[half:])
+
+
+def polyval(p, x):
+    if not is_vec(p):
+        raise NumericError("vector")
+    with np.errstate(all="ignore"):
+        out = np.polyval(np.array(col_values(p)), np.asarray(x, dtype=np.float64))
+    return out
+
+
+def interp1(x, v, xq, method=None):
+    if method is not None and method != "linear":
+        raise NumericError("method")
+    if not is_vec(x) or not is_vec(v):
+        raise NumericError("vector")
+    xs0, vs0 = col_values(x), col_values(v)
+    if len(xs0) != len(vs0):
+        raise NumericError("interplen")
+    if len(xs0) < 2:
+        raise NumericError("interpfew")
+    if any(math.isnan(t) for t in xs0):
+        raise NumericError("interpx")
+    order = sorted(range(len(xs0)), key=lambda i: (xs0[i], i))
+    xs, fs = [xs0[i] for i in order], [vs0[i] for i in order]
+    if any(not xs[i] > xs[i - 1] for i in range(1, len(xs))):
+        raise NumericError("interpx")
+    with np.errstate(all="ignore"):
+        return np.interp(np.asarray(xq, dtype=np.float64), np.array(xs), np.array(fs), left=np.nan, right=np.nan)
+
+
+def conv(u, v):
+    if not is_vec(u) or not is_vec(v):
+        raise NumericError("vector")
+    a, b = col_values(u), col_values(v)
+    both = is_col(u) and is_col(v)
+    if not a or not b:
+        return np.zeros((0, 0) if both else (1, 0))
+    out = []
+    for k in range(len(a) + len(b) - 1):
+        idx = range(max(0, k - len(b) + 1), min(k, len(a) - 1) + 1)
+        out.append(dot2([a[i] for i in idx], [b[k - i] for i in idx]))
+    return mat([[t] for t in out]) if both else mat([out])
+
+
+def filter_(b, a, x):
+    if not is_vec(b) or not is_vec(a):
+        raise NumericError("vector")
+    bs, as_ = col_values(b), col_values(a)
+    if not bs or not as_:
+        raise NumericError("filterab")
+    if as_[0] == 0:
+        raise NumericError("filtera0")
+    n = max(len(bs), len(as_))
+    bs += [0.0] * (n - len(bs))
+    as_ += [0.0] * (n - len(as_))
+    if as_[0] != 1:
+        a0 = as_[0]
+        bs = [div(t, a0) for t in bs]
+        as_ = [div(t, a0) for t in as_]
+
+    def run(xs):
+        z = [0.0] * n
+        out = []
+        for xn in xs:
+            if n == 1:
+                out.append(xn * bs[0])
+                continue
+            yn = z[0] + bs[0] * xn
+            for k in range(n - 2):
+                z[k] = z[k + 1] + xn * bs[k + 1] - yn * as_[k + 1]
+            z[n - 2] = xn * bs[n - 1] - yn * as_[n - 1]
+            out.append(yn)
+        return out
+    if is_vec(x):
+        ys = run(col_values(x))
+        return np.array(ys).reshape(np.shape(x)) if isinstance(x, np.ndarray) else ys[0]
+    out = np.empty(x.shape)
+    for j in range(x.shape[1]):
+        out[:, j] = run([float(t) for t in x[:, j]])
+    return out
+
+
+def lu(rows):
+    n = len(rows)
+    a = [r[:] for r in rows]
+    piv = list(range(n))
+    sign = 1.0
+    for k in range(n):
+        p = k
+        for i in range(k + 1, n):
+            if abs(a[i][k]) > abs(a[p][k]):
+                p = i
+        if p != k:
+            a[p], a[k] = a[k], a[p]
+            piv[p], piv[k] = piv[k], piv[p]
+            sign = -sign
+        d = a[k][k]
+        if d == 0:
+            continue
+        for i in range(k + 1, n):
+            l = div(a[i][k], d)
+            a[i][k] = l
+            for j in range(k + 1, n):
+                a[i][j] -= l * a[k][j]
+    return a, piv, sign
+
+
+def lu_solve(f, b):
+    a, piv, _ = f
+    n = len(a)
+    m = len(b[0]) if b else 0
+    x = [b[p][:] for p in piv]
+    for c in range(m):
+        for i in range(n):
+            for k in range(i):
+                x[i][c] -= a[i][k] * x[k][c]
+        for i in range(n - 1, -1, -1):
+            for k in range(i + 1, n):
+                x[i][c] -= a[i][k] * x[k][c]
+            x[i][c] = div(x[i][c], a[i][i])
+    return x
+
+
+def square(v):
+    r, c = np.shape(v) if isinstance(v, np.ndarray) else (1, 1)
+    if r != c:
+        raise NumericError("square")
+    return rows_of(v)
+
+
+def det(v):
+    rows = square(v)
+    if not isinstance(v, np.ndarray):
+        return float(v)
+    if not rows:
+        return 1.0
+    a, _, sign = lu(rows)
+    d = sign
+    for i in range(len(rows)):
+        d *= a[i][i]
+    return d
+
+
+def inv(v):
+    rows = square(v)
+    if not isinstance(v, np.ndarray):
+        return div(1.0, v)
+    if not rows:
+        return np.zeros((0, 0))
+    n = len(rows)
+    return mat(lu_solve(lu(rows), [[1.0 if i == j else 0.0 for j in range(n)] for i in range(n)]))
+
+
+def lstsq(rows, b):
+    m, n = len(rows), len(rows[0])
+    a = [r[:] for r in rows]
+    y = [r[:] for r in b]
+    nb = len(y[0])
+    diag = []
+    for k in range(n):
+        s = 0.0
+        for i in range(k, m):
+            s += a[i][k] * a[i][k]
+        norm = math.sqrt(s)
+        alpha = -norm if a[k][k] > 0 else norm
+        if norm == 0:
+            diag.append(0.0)
+            continue
+        v = [a[i][k] for i in range(k, m)]
+        v[0] -= alpha
+        vv = 0.0
+        for t in v:
+            vv += t * t
+
+        def reflect(get, put):
+            d = 0.0
+            for i in range(k, m):
+                d += v[i - k] * get(i)
+            f = div(2 * d, vv)
+            for i in range(k, m):
+                put(i, get(i) - f * v[i - k])
+        for j in range(k + 1, n):
+            reflect(lambda i: a[i][j], lambda i, t: a[i].__setitem__(j, t))
+        for c in range(nb):
+            reflect(lambda i: y[i][c], lambda i, t: y[i].__setitem__(c, t))
+        diag.append(alpha)
+    x = [[0.0] * nb for _ in range(n)]
+    for c in range(nb):
+        for i in range(n - 1, -1, -1):
+            t = y[i][c]
+            for k in range(i + 1, n):
+                t -= a[i][k] * x[k][c]
+            x[i][c] = div(t, diag[i])
+    return x
+
+
+def each(v, f):
+    if isinstance(v, np.ndarray):
+        return np.array([f(float(t)) for t in v.flatten()]).reshape(v.shape)
+    return f(float(v))
+
+
+def mldivide(a, b):
+    if not isinstance(a, np.ndarray):
+        return each(b, lambda t: div(t, a))
+    ra, ca = a.shape
+    rb, cb = b.shape if isinstance(b, np.ndarray) else (1, 1)
+    if ra != rb:
+        raise NumericError("solve")
+    if not ra or not ca or not cb:
+        return np.zeros((ca, cb))
+    if ra == ca:
+        return mat(lu_solve(lu(rows_of(a)), rows_of(b)), ca, cb)
+    if ra < ca:
+        raise NumericError("underdetermined")
+    return mat(lstsq(rows_of(a), rows_of(b)), ca, cb)
+
+
+def mrdivide(a, b):
+    if not isinstance(b, np.ndarray):
+        return each(a, lambda t: div(t, b))
+    t = lambda v: v.T.copy() if isinstance(v, np.ndarray) else v  # noqa: E731
+    return t(mldivide(t(b), t(a)))
+
+
+def polyfit(x, y, n):
+    if not is_vec(x) or not is_vec(y):
+        raise NumericError("vector")
+    xs, ys = col_values(x), col_values(y)
+    if len(xs) != len(ys):
+        raise NumericError("interplen")
+    if isinstance(n, np.ndarray) or not float(n).is_integer() or n < 0:
+        raise NumericError("integer")
+    n = int(n)
+    if len(xs) < n + 1:
+        raise NumericError("polyfew")
+    rows = []
+    for t in xs:
+        r = [0.0] * (n + 1)
+        p = 1.0
+        for k in range(n, -1, -1):
+            r[k] = p
+            p *= t
+        rows.append(r)
+    return mat([[r[0] for r in lstsq(rows, [[t] for t in ys])]])
+
+
+def norm2(xs):
+    big = 0.0
+    for t in xs:
+        if math.isnan(t):
+            return math.nan
+        big = max(big, abs(t))
+    if big == math.inf:
+        return math.inf
+    if big == 0:
+        return 0.0
+    scale = 1.0
+    while big * scale > 2.0 ** 500:
+        scale /= 2.0 ** 500
+    while big * scale < 2.0 ** -500:
+        scale *= 2.0 ** 500
+    s = [t * scale for t in xs]
+    return div(math.sqrt(dot2(s, s)), scale)
+
+
+def norm(v, p=None):
+    kind = 2.0 if p is None else p
+    infs = (math.inf, "inf", "Inf")
+    if is_vec(v):
+        xs = col_values(v)
+        if kind == 2 or kind == "fro":
+            return norm2(xs)
+        if kind in infs:
+            m = 0.0
+            for t in xs:
+                m = jmax(m, abs(t))
+            return m
+        if kind == -math.inf:
+            m = math.inf
+            for t in xs:
+                m = jmin(m, abs(t))
+            return m
+        if kind == 1:
+            return 0.0 + pairwise([abs(t) for t in xs])
+        if isinstance(kind, float) and kind > 0:
+            with np.errstate(all="ignore"):
+                return float(np.float64(0.0 + pairwise([float(np.float64(abs(t)) ** kind) for t in xs])) ** (1 / kind))
+        raise NumericError("normp")
+    rows = rows_of(v)
+    if kind == 1:
+        return functools.reduce(jmax, [0.0 + pairwise([abs(r[j]) for r in rows]) for j in range(len(rows[0]))])
+    if kind in infs:
+        return functools.reduce(jmax, [0.0 + pairwise([abs(t) for t in r]) for r in rows])
+    if kind == "fro":
+        return norm2(col_values(v))
+    raise NumericError("normp")
+
+
+def fzero(f, x0):
+    x0s = col_values(x0)
+    if not x0s or len(x0s) > 2 or not all(math.isfinite(t) for t in x0s):
+        raise NumericError("fzerox")
+    if len(x0s) == 2:
+        a, b = x0s
+        fa, fb = f(a), f(b)
+        if fa == 0:
+            return a, fa
+        if fb == 0:
+            return b, fb
+        if (fa > 0) == (fb > 0):
+            raise NumericError("fzerosign")
+    else:
+        x = x0s[0]
+        fx = f(x)
+        if fx == 0:
+            return x, fx
+        if not math.isfinite(fx):
+            raise NumericError("fzerox")
+        dx = div(x, 50) if x != 0 else div(1, 50)
+        twosqrt = math.sqrt(2)
+        a, fa, b, fb = x, fx, x, fx
+        while (fa > 0) == (fb > 0):
+            dx *= twosqrt
+            a = x - dx
+            fa = f(a)
+            if not math.isfinite(fa) or not math.isfinite(a):
+                return math.nan, math.nan
+            if (fa > 0) != (fb > 0):
+                break
+            b = x + dx
+            fb = f(b)
+            if not math.isfinite(fb) or not math.isfinite(b):
+                return math.nan, math.nan
+    fc = fb
+    c = d = e = 0.0
+    while fb != 0 and a != b:
+        if (fb > 0) == (fc > 0):
+            c, fc = a, fa
+            d = b - a
+            e = d
+        if abs(fc) < abs(fb):
+            a, b, c = b, c, b
+            fa, fb, fc = fb, fc, fb
+        m = 0.5 * (c - b)
+        toler = 2.0 * EPS * max(abs(b), 1.0)
+        if abs(m) <= toler or fb == 0.0:
+            break
+        if abs(e) < toler or abs(fa) <= abs(fb):
+            d = e = m
+        else:
+            s = div(fb, fa)
+            if a == c:
+                p = 2.0 * m * s
+                q = 1.0 - s
+            else:
+                q = div(fa, fc)
+                r = div(fb, fc)
+                p = s * (2.0 * m * q * (q - r) - (b - a) * (r - 1.0))
+                q = (q - 1.0) * (r - 1.0) * (s - 1.0)
+            if p > 0:
+                q = -q
+            else:
+                p = -p
+            if 2.0 * p < 3.0 * m * q - abs(toler * q) and p < abs(0.5 * e * q):
+                e = d
+                d = div(p, q)
+            else:
+                d = e = m
+        a, fa = b, fb
+        if abs(d) > toler:
+            b += d
+        elif b > c:
+            b -= toler
+        else:
+            b += toler
+        fb = f(b)
+    return b, fb
+
+
+def root5(t):
+    if t == 0 or not math.isfinite(t):
+        return t
+    s, u = 1.0, t
+    while u >= 32:
+        u /= 32
+        s *= 2
+    while u < 1:
+        u *= 32
+        s /= 2
+    r = 1.5
+    for _ in range(8):
+        r -= (r - u / (r * r * r * r)) / 5
+    return r * s
+
+
+def eps_of(t):
+    x = abs(t)
+    if not math.isfinite(x):
+        return math.nan
+    if x < 2.0 ** -1022:
+        return 2.0 ** -1074
+    e, p = 0, 1.0
+    while p * 2 <= x:
+        p *= 2
+        e += 1
+    while p > x:
+        p /= 2
+        e -= 1
+    return 2.0 ** (e - 52)
+
+
+DP_A = [1 / 5, 3 / 10, 4 / 5, 8 / 9, 1, 1]
+DP_B = [[1 / 5, 3 / 40, 44 / 45, 19372 / 6561, 9017 / 3168, 35 / 384],
+        [0, 9 / 40, -56 / 15, -25360 / 2187, -355 / 33, 0],
+        [0, 0, 32 / 9, 64448 / 6561, 46732 / 5247, 500 / 1113],
+        [0, 0, 0, -212 / 729, 49 / 176, 125 / 192],
+        [0, 0, 0, 0, -5103 / 18656, -2187 / 6784],
+        [0, 0, 0, 0, 0, 11 / 84],
+        [0, 0, 0, 0, 0, 0]]
+DP_E = [71 / 57600, 0, -71 / 16695, 71 / 1920, -17253 / 339200, 22 / 525, -1 / 40]
+DP_BI = [[1, -183 / 64, 37 / 12, -145 / 128],
+         [0, 0, 0, 0],
+         [0, 1500 / 371, -1000 / 159, 1000 / 371],
+         [0, -125 / 32, 125 / 12, -375 / 64],
+         [0, 9477 / 3392, -729 / 106, 25515 / 6784],
+         [0, -11 / 7, 11 / 3, -55 / 28],
+         [0, 3 / 2, -4, 5 / 2]]
+
+
+def combine(f, w):
+    out = []
+    for i in range(len(f[0])):
+        s = 0.0
+        for j in range(7):
+            s += f[j][i] * w[j]
+        out.append(s)
+    return out
+
+
+def sign(x):
+    return 1.0 if x > 0 else -1.0 if x < 0 else x
+
+
+def ode45(fun, tspan, y0, max_steps=100000):
+    """fun(t, y) gives the list of the derivatives. Returns (t list, y rows)."""
+    ts, y = col_values(tspan), col_values(y0)
+    if len(ts) < 2 or not all(math.isfinite(t) for t in ts):
+        raise NumericError("tspan")
+    if not y:
+        raise NumericError("y0")
+    t0, tfinal = ts[0], ts[-1]
+    if t0 == tfinal:
+        raise NumericError("tspan")
+    tdir = sign(tfinal - t0)
+    if any(tdir * (ts[i] - ts[i - 1]) <= 0 for i in range(1, len(ts))):
+        raise NumericError("tspan")
+    neq = len(y)
+    rtol, atol = 1e-3, 1e-6
+    threshold = atol / rtol
+    pow5 = root5(rtol)
+    hmax = 0.1 * abs(tfinal - t0)
+    htspan = abs(ts[1] - ts[0])
+    refine = len(ts) == 2
+    t, yy = t0, y[:]
+    f = [[0.0] * neq for _ in range(7)]
+    f[0] = fun(t, yy)
+    tout, yout = [t], [yy[:]]
+    hmin = 16 * eps_of(t)
+    absh = min(hmax, htspan)
+    rh = 0.0
+    for i in range(neq):
+        rh = jmax(rh, abs(div(f[0][i], jmax(abs(yy[i]), threshold))))
+    rh = div(rh, 0.8 * pow5)
+    if absh * rh > 1:
+        absh = div(1, rh)
+    absh = jmax(absh, hmin)
+    nxt, done, steps = 1, False, 0
+
+    def ntrp(tq, h):
+        s = div(tq - t, h)
+        hb = [[h * c for c in r] for r in DP_BI]
+        g = [combine(f, [r[k] for r in hb]) for k in range(4)]
+        ss = [s, s * s, s * s * s, s * s * s * s]
+        out = []
+        for i, yi in enumerate(yy):
+            acc = 0.0
+            for k in range(4):
+                acc += g[k][i] * ss[k]
+            out.append(yi + acc)
+        return out
+    while not done:
+        steps += 1
+        if steps > max_steps:
+            raise NumericError("odesteps")
+        hmin = 16 * eps_of(t)
+        absh = jmin(hmax, jmax(hmin, absh))
+        h = tdir * absh
+        if 1.1 * absh >= abs(tfinal - t):
+            h = tfinal - t
+            absh = abs(h)
+            done = True
+        nofailed = True
+        while True:
+            hA = [h * c for c in DP_A]
+            hB = [[h * c for c in r] for r in DP_B]
+            for k in range(5):
+                add = combine(f, [r[k] for r in hB])
+                f[k + 1] = fun(t + hA[k], [yi + add[i] for i, yi in enumerate(yy)])
+            tnew = t + hA[5]
+            if done:
+                tnew = tfinal
+            h = tnew - t
+            add = combine(f, [r[5] for r in hB])
+            ynew = [yi + add[i] for i, yi in enumerate(yy)]
+            f[6] = fun(tnew, ynew)
+            fe = combine(f, DP_E)
+            worst = 0.0
+            for i in range(neq):
+                q = abs(div(fe[i], jmax(jmax(abs(yy[i]), abs(ynew[i])), threshold)))
+                worst = jmax(worst, q)
+            err = absh * worst
+            if err > rtol:
+                if absh <= hmin:
+                    raise NumericError("odetol")
+                if nofailed:
+                    nofailed = False
+                    absh = jmax(hmin, absh * jmax(0.1, 0.8 * root5(div(rtol, err))))
+                else:
+                    absh = jmax(hmin, 0.5 * absh)
+                h = tdir * absh
+                done = False
+            else:
+                if math.isnan(err):
+                    raise NumericError("odenan")
+                break
+        if refine:
+            for k in range(1, 4):
+                tq = t + (tnew - t) * (k / 4)
+                tout.append(tq)
+                yout.append(ntrp(tq, h))
+            tout.append(tnew)
+            yout.append(ynew)
+        else:
+            while nxt < len(ts) and tdir * (tnew - ts[nxt]) >= 0:
+                tout.append(ts[nxt])
+                yout.append(ynew if ts[nxt] == tnew else ntrp(ts[nxt], h))
+                nxt += 1
+        if done:
+            break
+        if nofailed:
+            temp = 1.25 * root5(div(err, rtol))
+            if temp > 0.2:
+                absh = div(absh, temp)
+            else:
+                absh *= 5.0
+        t, yy = tnew, ynew
+        f[0] = f[6]
+    return tout, yout

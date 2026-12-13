@@ -37,14 +37,15 @@ ERRORS = {
     "(1)(2)": ("unexpected", 3), "()": ("unexpected", 1), "1..2": ("unexpected", 2), "1.2.3": ("unexpected", 3), "2 3 +": ("unexpected", 2),
     "1e": ("unexpected", 1), "sin(1": ("paren", 3), "sin(": ("end", 4), "sin)": ("unexpected", 3), "f(,)": ("unexpected", 2),
     "f(1,)": ("unexpected", 4), "sin x": ("unexpected", 4), "a = ": ("end", 4), "= 2": ("unexpected", 0),
-    "a = b = 3": ("unexpected", 6), "a == 2": ("unexpected", 3), "2 = a": ("unexpected", 2), "(a) = 2": ("unexpected", 4),
+    "a = b = 3": ("unexpected", 6), "a === 2": ("unexpected", 4), "a =< b": ("unexpected", 3), "2 = a": ("unexpected", 2), "(a) = 2": ("unexpected", 4),
     "a b = 2": ("unexpected", 2), "1, 2": ("unexpected", 1), "f(a = 1)": ("unexpected", 4), "$": ("char", 0), "2 $ 3": ("char", 2), "2 € 3": ("char", 2), "2 😀 3": ("char", 2),
     "2,5": ("unexpected", 1), "1_000": ("unexpected", 1), "0x10": ("unexpected", 1),
     "[1 2": ("bracket", 0), "[": ("bracket", 0), "]": ("unexpected", 0), "[1,]": ("unexpected", 3), "[1;,2]": ("unexpected", 3),
     "1;;": ("unexpected", 2), ";": ("unexpected", 0), "1; 2": ("unexpected", 3), "[1 2]]": ("unexpected", 5),
     "2 .* ": ("end", 5), "% only a comment": ("end", 0), "1 + % comment": ("end", 4), "": ("end", 0),
     "[1 % 2]": ("bracket", 0), "sin(1 %)": ("paren", 3), "x[1]": ("unexpected", 1), "[(1 2)]": ("unexpected", 4), "a = ;": ("unexpected", 4),
-    "x '": ("char", 2), "'a'": ("char", 0), "1:": ("end", 2), ":": ("unexpected", 0), "1:2:3:4": ("unexpected", 5),
+    "x '": ("quote", 2), "'a": ("quote", 0), '"a': ("quote", 0), "'a''": ("quote", 0), "x = 'it": ("quote", 4),
+    "[a 'b]": ("quote", 3), "'a' 'b'": ("unexpected", 4), "'a'b": ("unexpected", 3), "1:": ("end", 2), ":": ("unexpected", 0), "1:2:3:4": ("unexpected", 5),
     "x(1) = ": ("end", 7), "x(:) = :": ("unexpected", 7), "2(1) = 3": ("unexpected", 1), "(x)(1) = 2": ("unexpected", 3),
     "x.'.": ("char", 3), "[1 2; 3": ("bracket", 0), "f(:": ("unexpected", 2), "x(1)(2)": ("unexpected", 4),
 }
@@ -100,22 +101,25 @@ class Syntax(unittest.TestCase):
         bad = []
         rows = [c for c in CASES if c["fn"] in ("uncomment", "blank")]
         for c in rows:
-            code = c["in"].split("%", 1)[0]
+            code = oracle.uncomment(c["in"])
             want = code if c["fn"] == "uncomment" else not code.strip()
             if c["out"] != want:
                 bad.append(f"{c['fn']}({c['in']!r}): js {c['out']!r}, expected {want!r}")
         report(self, "comments", bad, len(rows))
 
     def test_statements(self):
-        """A line splits at ; and , outside ( ) and [ ]. The ; stays with its statement, the , goes."""
+        """A line splits at ; and , outside ( ), [ ] and text. The ; stays with its statement, the , goes."""
         def split(line):
-            text, out, depth, start = line.split("%", 1)[0], [], 0, 0
+            text, out, depth, start = oracle.uncomment(line), [], 0, 0
+            inside = {k for a, b in oracle.texts(text) for k in range(a, b)}
             def cut(end, nxt):
                 piece = text[start:end]
                 if piece.removesuffix(";").strip():
                     out.append({"text": piece, "offset": start})
                 return nxt
             for i, c in enumerate(text):
+                if i in inside:
+                    continue
                 if c in "([":
                     depth += 1
                 elif c in ")]" and depth > 0:
@@ -138,8 +142,10 @@ class Syntax(unittest.TestCase):
             text, e = c["in"], c["out"]
             units = text.encode("utf-16-le")
             at = units[2 * e["pos"]:].decode("utf-16-le", errors="ignore")
+            code = oracle.uncomment(text).encode("utf-16-le")[2 * e["pos"]:].decode("utf-16-le", errors="ignore")
             fits = {
-                "end": not at.split("%", 1)[0].strip(),
+                "end": not code.strip(),
+                "quote": at.startswith(("'", '"')),
                 "paren": at.startswith("("),
                 "bracket": at.startswith("["),
                 "unexpected": bool(e["text"]) and at.startswith(e["text"]),
@@ -152,6 +158,12 @@ class Syntax(unittest.TestCase):
         missing = [t for t in ERRORS if not any(c["in"] == t for c in rows)]
         self.assertFalse(missing, f"hand cases with no error in syntax.json: {missing}")
         report(self, "parse errors", bad, len(rows))
+
+    def test_command(self):
+        rows = [c for c in CASES if c["fn"] == "command"]
+        bad = [f"command({c['in']!r}): js {c['out']!r}, python {oracle.command(c['in'])!r}"
+               for c in rows if c["out"] != oracle.command(c["in"])]
+        report(self, "command", bad, len(rows))
 
 
 if __name__ == "__main__":

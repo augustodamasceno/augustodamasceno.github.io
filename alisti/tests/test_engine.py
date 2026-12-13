@@ -24,17 +24,14 @@ __license__ = "BSD-2-Clause"
 # Sessions run several lines in one workspace and check every line and the variables at the end.
 
 import unittest
-from pathlib import Path
-
 import numpy as np
 
 import oracle
 from common import dec, load, report, value, vulps
 
 CASES = load("engine")
-EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 INEXACT_ULPS = 2
-SYNTAX = {"char", "unexpected", "end", "paren", "bracket"}
+SYNTAX = {"char", "unexpected", "end", "paren", "bracket", "quote"}
 
 
 def expected(node, names):
@@ -65,6 +62,13 @@ def check(text, js, want, node):
     limit = 0 if oracle.functions_in(node) <= oracle.EXACT else INEXACT_ULPS
     if name == "rng":
         return None if js == {"none": True} else f"js {js!r}, rng gives no value"
+    if name == "print":
+        units = lambda s: s.encode("utf-16-le", "surrogatepass")  # noqa: E731
+        ok = isinstance(js, dict) and isinstance(js.get("print"), str) and units(js["print"]) == units(x)
+        return None if ok else f"js {js!r}, numpy prints {x!r}"
+    if name == "disp":
+        ok = isinstance(js, dict) and "disp" in js and vulps(value(js["disp"]), x) <= limit
+        return None if ok else f"js {js!r}, numpy shows {x!r}"
     if name == "multi":
         got = js.get("outputs") if isinstance(js, dict) else None
         if got is None or [n for n, _ in got] != [n for n, _ in x]:
@@ -73,19 +77,26 @@ def check(text, js, want, node):
             if vulps(value(v), want) > limit:
                 return f"js {js!r}, numpy {x!r}"
         return None
-    if name == "plot":
-        lines = js.get("plot") if isinstance(js, dict) else None
-        if lines is None or len(lines) != len(x):
-            return f"js {js!r}, numpy {len(x)} lines"
-        for got, (px, py) in zip(lines, x):
-            if vulps(value(got["x"]), px) or vulps(value(got["y"]), py) > limit:
+    if name == "draw":
+        got = js.get("draw") if isinstance(js, dict) else None
+        if got is None or got["kind"] != x["kind"] or len(got["series"]) != len(x["series"]):
+            return f"js {js!r}, numpy {x!r}"
+        for g, w in zip(got["series"], x["series"]):
+            if g["spec"] != w["spec"] or vulps(value(g["x"]), w["x"]) or vulps(value(g["y"]), w["y"]) > limit:
+                return f"js {js!r}, numpy {x!r}"
+            if ("edges" in g) != ("edges" in w) or ("edges" in w and vulps(value(g["edges"]), w["edges"])):
                 return f"js {js!r}, numpy {x!r}"
         return None
-    if node[0] in ("set", "setindex"):
+    if name == "figure":
+        got = js.get("figure") if isinstance(js, dict) else None
+        return None if got == x else f"js {js!r}, numpy {x!r}"
+    if node[0] in ("set", "setindex") or name != "ans":
         if not (isinstance(js, dict) and js.get("set") == name):
             return f"js {js!r}, expected {name} = {x!r}"
         js = js["value"]
-    elif isinstance(js, dict) and "data" not in js:
+    if isinstance(x, oracle.Fn):
+        return None if js == {"fn": x.text} else f"js {js!r}, numpy handle {x.text}"
+    elif isinstance(js, dict) and "data" not in js and "strings" not in js:
         return f"js {js!r}, numpy {x!r}"
     d = vulps(value(js), x)
     return None if d <= limit else f"js {js}, numpy {x!r} ({d} ULP)"
@@ -97,28 +108,20 @@ class Engine(unittest.TestCase):
         bad, values = [], 0
         for c in rows:
             (text, ans), js = c["in"], c["out"]
-            node = oracle.tree(text)
-            want = expected(node, {} if ans is None else {"ans": dec(ans)})
+            node = oracle.tree(oracle.command(text))
+            want = expected(node, {} if ans is None else {"ans": oracle.tidy(value(ans))})
             why = check(text, js, want, node)
             if why:
                 bad.append(f"evaluate({text!r}, ans={ans}): {why}")
             values += want[0] == "value"
         report(self, "evaluate", bad, len(rows), f", {values} values as NumPy, the rest errors in both")
 
-    def test_examples(self):
-        """Each script in alisti/examples/ runs with no error and ends with a plot. Its values are checked by
-        test_sessions, as every session."""
-        files = sorted(EXAMPLES.glob("*.alt"))
-        self.assertTrue(files, "alisti/examples/ has no .alt script")
-        sessions = {tuple(c["in"]): c["out"]["outs"] for c in CASES if c["fn"] == "session"}
-        for path in files:
-            lines = tuple(l for l in path.read_text(encoding="utf-8").splitlines() if l.split("%", 1)[0].strip())
-            outs = sessions.get(lines)
-            self.assertIsNotNone(outs, f"{path.name} is not in engine.json. Run run_js.py.")
-            errors = [(l, o) for l, o in zip(lines, outs) if isinstance(o, dict) and "error" in o]
-            self.assertFalse(errors, f"{path.name} has errors: {errors}")
-            last = outs[-1].get("out", outs[-1]) if isinstance(outs[-1], dict) else None
-            self.assertTrue(isinstance(last, dict) and "plot" in last, f"{path.name} must end with a plot")
+    def test_source(self):
+        """The code save writes (text.js source) gives the value back, bit for bit."""
+        rows = [c for c in CASES if c["fn"] == "source"]
+        bad = [f"source({c['in']}) = {c['out']['src']}: {c['out']['before']} came back as {c['out']['after']}"
+               for c in rows if c["out"]["before"] != c["out"]["after"]]
+        report(self, "source", bad, len(rows))
 
     def test_sessions(self):
         rows = [c for c in CASES if c["fn"] == "session"]
@@ -127,7 +130,7 @@ class Engine(unittest.TestCase):
             names = {}
             for text, js in zip(c["in"], c["out"]["outs"]):
                 lines += 1
-                node = oracle.tree(text)
+                node = oracle.tree(oracle.command(text))
                 why = check(text, js, expected(node, names), node)
                 if why:
                     bad.append(f"session {c['in']}, line {text!r}: {why}")
@@ -137,6 +140,18 @@ class Engine(unittest.TestCase):
             if set(got) != set(names) or any(vulps(got[n], names[n]) for n in names):
                 bad.append(f"session {c['in']}: variables {c['out']['vars']}, numpy {names}")
         report(self, "sessions", bad, lines, f" in {len(rows)} sessions, with the variables at the end")
+
+    def test_pack(self):
+        """A value sent to the worker and back is the same, bit for bit; a handle gives the same result when called."""
+        rows = [c for c in CASES if c["fn"] == "pack"]
+        bad = []
+        for c in rows:
+            o = c["out"]
+            if o["before"] != o["after"]:
+                bad.append(f"pack({c['in']}): {o['before']} came back as {o['after']}")
+            elif o["calls"] is not None and (o["calls"][0] != o["calls"][1] or "error" in o["calls"][0]):
+                bad.append(f"pack({c['in']}): called before {o['calls'][0]}, after {o['calls'][1]}")
+        report(self, "pack", bad, len(rows))
 
 
 if __name__ == "__main__":

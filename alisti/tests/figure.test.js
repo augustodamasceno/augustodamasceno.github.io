@@ -39,3 +39,37 @@ for (const lines of LINES) {
   const b = bounds(lines);
   record('bounds', lines.map(({ x, y }) => [enc(x), enc(y)]), b && { x: b.x.map(enc), y: b.y.map(enc) });
 }
+
+// logAxis(lo, hi), lo and hi above 0: ticks at powers of ten that cover the data.
+const { logAxis, lineSpec, histogram } = Alisti.figure;
+const LOGS = [[1, 10], [1, 1], [0.5, 2], [3, 7], [1e-3, 1e3], [5e-324, 1.7976931348623157e308], [1e-300, 1e-299], [2, 2],
+  [0.1, 0.1], [1e-5, 1], [123, 4567], [1e100, 1e101], [9.99e-1, 1.001], [1e-323, 1e-322], [1e307, 1e308], [7, 7e15]];
+for (let k = 0; k < 300; k++) {
+  const a = Math.abs(pick([anyDouble(), Number(decimal()), random() * 1000]));
+  const b = Math.abs(pick([anyDouble(), Number(decimal()), a * (1 + random()), a]));
+  if (a > 0 && b > 0 && Number.isFinite(a) && Number.isFinite(b)) LOGS.push([Math.min(a, b), Math.max(a, b)]);
+}
+for (const [lo, hi] of LOGS) {
+  const a = logAxis(lo, hi);
+  record('logAxis', [enc(lo), enc(hi)], { lo: enc(a.lo), hi: enc(a.hi), ticks: a.ticks.map(enc), labels: a.labels });
+}
+
+// lineSpec: every short mix of parts, and wrong ones.
+const PARTS = ['-', '--', ':', '-.', 'o', '+', '*', '.', 'x', 's', 'd', '^', 'v', '>', '<', 'p', 'h', 'r', 'g', 'b', 'c', 'm', 'y', 'k', 'w', 'q', ' ', 'O', '1'];
+const SPECS = ['', '-', '--o', 'r:', 'ro', '-.*', 'o-', '--r', 'k.', '---', '--:', 'oo', 'rg', 'x-x', 'red', ' -', '- '];
+for (let k = 0; k < 400; k++) SPECS.push(Array.from({ length: int(1, 3) }, () => pick(PARTS)).join(''));
+for (const s of SPECS) record('lineSpec', s, lineSpec(s));
+
+// histogram(values, n): compared with numpy.histogram.
+const HISTS = [[[1, 2, 2, 3, 3, 3], 3], [[5], 10], [[], 4], [[0, 1], 1], [[0.1, 0.2, 0.3], 3], [[NaN, 1, Infinity, 2], 2],
+  [[-1e308, 1e308], 2], [[1, 1, 1], 5], [[0, 0.1, 0.2, 0.30000000000000004, 0.4], 4]];
+for (let k = 0; k < 300; k++) {
+  const n = int(1, 40);
+  const count = int(0, 60);
+  const scale = pick([1, 0.1, 1e-300, 1e300, 1000, 3]);
+  HISTS.push([Array.from({ length: count }, () => pick([random() * scale, int(-5, 5) * scale / 4, Number(decimal()), pick(SPECIAL)])), n]);
+}
+for (const [v, n] of HISTS) {
+  const h = histogram(Float64Array.from(v), n);
+  record('histogram', [v.map(enc), n], h && { edges: Array.from(h.edges, enc), counts: Array.from(h.counts, enc) });
+}

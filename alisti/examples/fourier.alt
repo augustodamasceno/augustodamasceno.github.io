@@ -1,0 +1,14 @@
+% Fourier series of a square wave. More terms give sharper corners.
+% Change n, then press Run.
+
+n = 9;                         % odd harmonics up to n
+t = linspace(0, 2, 500);       % two periods, in seconds
+y = zeros(size(t));
+for k = 1:2:n
+  y = y + 4/pi * sin(2*pi*k*t) / k;
+end
+wave = 2 * (sin(2*pi*t) >= 0) - 1;   % the square wave itself
+
+plot(t, y, t, wave, '--')
+title('Square wave and its Fourier series')
+legend('series', 'square wave')

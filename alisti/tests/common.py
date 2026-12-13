@@ -40,8 +40,16 @@ def dec(text):
 
 
 def value(out):
-    """A value written by harness.js: a number; a list of numbers (a 1-D float64 array); or a matrix as
-    {rows, cols, data}, a 2-D float64 array."""
+    """A value written by harness.js: a number; a list of numbers (a 1-D float64 array); a matrix as
+    {rows, cols, data}, a 2-D float64 array; text, a 2-D <U1 array with one letter in each place; a logical array, a
+    2-D bool array; or a string array, a 2-D object array of str, None for <missing>."""
+    if isinstance(out, dict) and "strings" in out:
+        return np.array(out["strings"], dtype=object).reshape(out["rows"], out["cols"])
+    if isinstance(out, dict) and out.get("char"):
+        letters = [chr(int(t)) for t in out["data"]]
+        return np.array(letters, dtype="<U1").reshape(out["rows"], out["cols"])
+    if isinstance(out, dict) and out.get("logical"):
+        return np.array([float(t) for t in out["data"]], dtype=np.float64).astype(bool).reshape(out["rows"], out["cols"])
     if isinstance(out, dict) and "data" in out:
         return np.array([float(t) for t in out["data"]], dtype=np.float64).reshape(out["rows"], out["cols"])
     if isinstance(out, list):
@@ -86,10 +94,21 @@ def ulps(a, b):
 
 def vulps(a, b):
     """ulps for numbers or vectors: the largest over the values. Infinity when one is a vector and the other is not,
-    or the lengths differ."""
+    or the lengths differ. Text must be the same letters, else infinity."""
     av, bv = isinstance(a, np.ndarray), isinstance(b, np.ndarray)
     if av != bv:
         return float("inf")
+    if av and "O" in (a.dtype.kind, b.dtype.kind):
+        # Strings as UTF-16, as JavaScript keeps them: a pair of surrogates is the same as its letter.
+        units = lambda s: s if s is None else s.encode("utf-16-le", "surrogatepass")  # noqa: E731
+        same = (a.dtype.kind == b.dtype.kind and a.shape == b.shape
+                and all(units(x) == units(y) for x, y in zip(a.flat, b.flat)))
+        return 0 if same else float("inf")
+    if av and "b" in (a.dtype.kind, b.dtype.kind):
+        # Logical arrays: the same shape and the same values, and both logical.
+        return 0 if a.dtype.kind == b.dtype.kind and a.shape == b.shape and np.array_equal(a, b) else float("inf")
+    if av and "U" in (a.dtype.kind, b.dtype.kind):
+        return 0 if a.dtype.kind == b.dtype.kind and a.shape == b.shape and np.array_equal(a, b) else float("inf")
     if not av:
         return ulps(a, b)
     if a.shape != b.shape:

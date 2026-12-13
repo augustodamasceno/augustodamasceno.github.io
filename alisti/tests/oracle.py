@@ -27,14 +27,25 @@ from fractions import Fraction
 import numpy as np
 
 import exact
-from common import tidy
+import numeric_ref
+import printf
+from common import tidy as _tidy
 
 # Numbers as Alisti writes them. Python also reads 1_000, 0x10 and 1j, which Alisti does not.
 NUMBER = re.compile(r"(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?", re.ASCII)
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*", re.ASCII)
-SYMBOLS = {"+": "+", "-": "-", "−": "-", "*": "*", "×": "*", "/": "/", "÷": "/", "^": "^", "(": "(", ")": ")",
-           ",": ",", "=": "=", "[": "[", "]": "]", ";": ";", ":": ":", "~": "~"}
-ENDS_VALUE = {"num", "name", ")", "]", "'", "~"}
+SYMBOLS = {"+": "+", "-": "-", "−": "-", "*": "*", "×": "*", "/": "/", "÷": "/", "\\": "\\", "^": "^", "(": "(", ")": ")",
+           ",": ",", "=": "=", "[": "[", "]": "]", ";": ";", ":": ":", "~": "~", "<": "<", ">": ">", "&": "&",
+           "|": "|", "@": "@"}
+TWO = ("==", "~=", "<=", ">=", "&&", "||")
+# Binding power of the logic operators, lowest first, as MATLAB: || && | & and the comparisons, all left to right.
+LOGIC = {"||": 1, "&&": 2, "|": 3, "&": 4, "==": 5, "~=": 5, "<": 5, "<=": 5, ">": 5, ">=": 5}
+ENDS_VALUE = {"num", "name", ")", "]", "'", "~", "str"}
+# A text in quotes: two quotes in a row are one quote inside it. *+ never gives back a pair of quotes, so 'a'' has no
+# closing quote, as MATLAB reads it (Python 3.11 or later).
+TEXT = {"'": re.compile(r"'(?:[^']|'')*+'"), '"': re.compile(r'"(?:[^"]|"")*+"')}
+# A ' right after one of these, with no space, is the transpose. Any other ' starts a text.
+ENDS_BEFORE_QUOTE = re.compile(r"[A-Za-z0-9_)\].'\"]")
 OPS = {ast.Add: "+", ast.Sub: "-", ast.Mult: "*", ast.Div: "/", ast.MatMult: ".*", ast.FloorDiv: "./"}
 FUNCTIONS = {
     "sin": np.sin, "cos": np.cos, "tan": np.tan, "asin": np.arcsin, "acos": np.arccos, "atan": np.arctan,
@@ -55,11 +66,28 @@ DATA = {"sum": (1, 2), "prod": (1, 2), "mean": (1, 2), "median": (1, 2), "cumsum
 # MATLAB takes these over all the values of [] when no dim is given: numpy with axis=None.
 REDUCE = {"sum", "prod", "mean", "median", "var", "std", "any", "all"}
 # Functions of the engine itself.
-SPECIAL = {"linspace": (2, 3), "plot": (1, 6), "size": (1, 2), "numel": (1, 1), "length": (1, 1), "zeros": (0, 2),
+SPECIAL = {"linspace": (2, 3), "size": (1, 2), "numel": (1, 1), "length": (1, 1), "zeros": (0, 2),
            "ones": (0, 2), "eye": (0, 2), "rand": (0, 2), "randn": (0, 2), "rng": (1, 1), "reshape": (2, 3),
-           "repmat": (2, 3)}
-BARE = {"zeros", "ones", "eye", "rand", "randn"}
-STATEMENTS = {"plot", "rng"}
+           "repmat": (2, 3), "true": (0, 2), "false": (0, 2)}
+# Functions on text (text.js and the engine), as (fewest, most) values.
+TEXT_FNS = {"double": (1, 1), "char": (1, 1), "num2str": (1, 2), "sprintf": (1, np.inf), "fprintf": (1, np.inf),
+            "disp": (1, 1), "string": (1, 1), "strlength": (1, 1)}
+# Functions whose first value may be text, and those where any value may be. Others give the error text.
+TEXT_FIRST = {"isnan", "isinf", "isfinite", "isempty", "islogical", "size", "numel", "length", "reshape", "repmat", "sum", "sort", "double", "char", "num2str", "disp",
+              "string", "strlength"}
+# Functions whose first value may be a string array. Any other use of a string is the error strop.
+STR_FIRST = {"size", "numel", "length", "reshape", "repmat", "char", "disp", "string", "strlength", "isempty", "islogical"}
+# Logic functions, as (fewest, most) values. They give logical arrays: NumPy bool.
+LOGIC_FNS = {"logical": (1, 1), "not": (1, 1), "and": (2, 2), "or": (2, 2), "xor": (2, 2), "isnan": (1, 1), "isinf": (1, 1),
+             "isfinite": (1, 1), "isempty": (1, 1), "islogical": (1, 1)}
+# Functions that take a logical array as it is; the rest take its 0 and 1 as float64.
+KEEP_LOGICAL = {"size", "numel", "length", "reshape", "repmat", "logical", "not", "and", "or", "xor", "isempty",
+                "islogical", "string", "any", "all"}
+COMPARE = {"==": np.equal, "~=": np.not_equal, "<": np.less, "<=": np.less_equal, ">": np.greater, ">=": np.greater_equal}
+TEXT_ANY = {"sprintf", "fprintf"}
+BARE = {"zeros", "ones", "eye", "rand", "randn", "true", "false"}
+STATEMENTS = {"rng", "disp", "fprintf", "plot", "semilogy", "loglog", "scatter", "bar", "histogram", "title",
+              "xlabel", "ylabel", "legend", "grid", "hold", "axis", "subplot"}
 KEYWORDS = {"end"}
 INT_MAX = 2 ** 31 - 1
 MAX = 1000000  # most values in one matrix
@@ -67,7 +95,8 @@ WORK = 50000000  # most multiply-adds in one matrix product
 NAN, INF = np.float64(np.nan), np.float64(np.inf)
 CONSTANTS = {"pi": np.float64(np.pi), "Inf": INF, "inf": INF, "NaN": NAN, "nan": NAN}
 # Functions whose value has one right answer: IEEE 754, NumPy's round, or rounded correctly in both Alisti and NumPy.
-EXACT = {"sqrt", "abs", "floor", "ceil", "round", "hypot", "nthroot", "linspace"} | (set(SPECIAL) - {"randn"}) | set(DATA)
+EXACT = ({"sqrt", "abs", "floor", "ceil", "round", "hypot", "nthroot", "linspace"} | (set(SPECIAL) - {"randn"}) | set(DATA)
+         | set(TEXT_FNS))
 # Workspace keys that are not variables: the random generator.
 RNG = "#rng"
 
@@ -78,7 +107,9 @@ def utf16(text, i):
 
 def _starts_value(text, i):
     c = text[i]
-    if re.match(r"[0-9A-Za-z_(\[~]", c):
+    if c == "~":
+        return text[i + 1:i + 2] != "="
+    if re.match(r"[0-9A-Za-z_(\['\"]", c):
         return True
     if c == ".":
         return bool(re.match(r"[0-9]", text[i + 1:i + 2]))
@@ -87,14 +118,37 @@ def _starts_value(text, i):
     return False
 
 
+def texts(text):
+    """The (start, end) of each text in quotes in a line, as MATLAB reads it. One with no closing quote runs to the
+    end of the line."""
+    spans, i, before = [], 0, ""
+    while i < len(text):
+        c = text[i]
+        if c == '"' or (c == "'" and not ENDS_BEFORE_QUOTE.fullmatch(before or " ")):
+            m = TEXT[c].match(text, i)
+            end = m.end() if m else len(text)
+            spans.append((i, end))
+            before, i = c, end
+            continue
+        before = "" if c.isspace() else c
+        i += 1
+    return spans
+
+
+def uncomment(text):
+    """The line up to its first % outside a text."""
+    inside = {k for a, b in texts(text) for k in range(a, b)}
+    return next((text[:k] for k, c in enumerate(text) if c == "%" and k not in inside), text)
+
+
 def tokens(text):
     """Reference tokenizer, written from the rules in syntax.js. [type, text, pos], pos in UTF-16 units as JavaScript,
-    or {'error': 'char', 'pos', 'text'}."""
-    text = text.split("%", 1)[0]  # a % starts a comment, up to the end of the line
+    or {'error': 'char' | 'quote', 'pos', 'text'}."""
+    text = uncomment(text)
     out, open_, i, last_end = [], [], 0, -1
     while i < len(text):
         # A transpose follows a value with no space between.
-        after = bool(out) and out[-1][0] in ENDS_VALUE and last_end == i
+        after = bool(out) and out[-1][0] in ENDS_VALUE and out[-1][0] != "~" and last_end == i
         if re.match(r"\s", text[i]):
             at = i
             while i < len(text) and re.match(r"\s", text[i]):
@@ -121,6 +175,10 @@ def tokens(text):
         if two == "**":
             out.append(["^", "**", utf16(text, i)])
             i += 2
+        elif two in TWO:
+            out.append([two, two, utf16(text, i)])
+            i += 2
+            last_end = i
         elif two in (".*", "./", ".^"):
             out.append([two, two, utf16(text, i)])
             i += 2
@@ -131,6 +189,13 @@ def tokens(text):
         elif after and text[i] == "'":
             out.append(["'", "'", utf16(text, i)])
             i += 1
+            last_end = i
+        elif text[i] in "'\"":
+            m = TEXT[text[i]].match(text, i)
+            if not m:
+                return {"error": "quote", "pos": utf16(text, i), "text": ""}
+            out.append(["str", m[0], utf16(text, i)])
+            i = m.end()
             last_end = i
         elif text[i] in SYMBOLS:
             c = text[i]
@@ -153,14 +218,15 @@ class _Fail(Exception):
 
 # Binding power of the binary operators: + - 10, * / .* ./ 20. Unary + - parse their operand at 30, above * and
 # below ^. ^ .^ and ' are 40, left to right. The right side of ^ is signs and one primary.
-BINARY = {"+": 10, "-": 10, "*": 20, "/": 20, ".*": 20, "./": 20}
+BINARY = {"+": 10, "-": 10, "*": 20, "/": 20, "\\": 20, ".*": 20, "./": 20}
+UNARY = {"-": "neg", "+": "pos", "~": "not"}
 
 
 class _Parser:
     """Precedence climbing over the tokens of one line. Raises _Fail on any error."""
 
     def __init__(self, toks):
-        self.toks, self.k = toks, 0
+        self.toks, self.k, self.source = toks, 0, ""
 
     def peek(self, ahead=0):
         return self.toks[min(self.k + ahead, len(self.toks) - 1)][0]
@@ -171,6 +237,13 @@ class _Parser:
             raise _Fail(t)
         self.k += 1
         return t
+
+    def logic(self, least=1):
+        left = self.range()
+        while self.peek() in LOGIC and LOGIC[self.peek()] >= least:
+            kind = self.take()[0]
+            left = (kind, left, self.logic(LOGIC[kind] + 1))
+        return left
 
     def range(self):
         start = self.climb(0)
@@ -185,9 +258,9 @@ class _Parser:
 
     def climb(self, least):
         kind = self.peek()
-        if kind in ("+", "-"):
+        if kind in UNARY:
             self.take()
-            left = ("neg" if kind == "-" else "pos", self.climb(30))
+            left = (UNARY[kind], self.climb(30))
         else:
             left = self.primary()
         while True:
@@ -206,15 +279,17 @@ class _Parser:
 
     def operand(self):
         kind = self.peek()
-        if kind in ("+", "-"):
+        if kind in UNARY:
             self.take()
-            return ("neg" if kind == "-" else "pos", self.operand())
+            return (UNARY[kind], self.operand())
         return self.primary()
 
     def primary(self):
         kind, text, _ = self.take()
         if kind == "num":
             return ("num", text)
+        if kind == "str":
+            return ("char" if text[0] == "'" else "string", text)
         if kind == "name" and self.peek() == "(":
             self.take()
             args = []
@@ -224,7 +299,7 @@ class _Parser:
                         self.take()
                         args.append(("all",))
                     else:
-                        args.append(self.range())
+                        args.append(self.logic())
                     if self.peek() != ",":
                         break
                     self.take()
@@ -233,9 +308,26 @@ class _Parser:
         if kind == "name":
             return ("name", text)
         if kind == "(":
-            inside = self.range()
+            inside = self.logic()
             self.take(")")
             return ("paren", inside)
+        if kind == "@":
+            at = self.toks[self.k - 1][2]
+            if self.peek() == "name":
+                return ("handle", self.take()[1])
+            self.take("(")
+            params = []
+            if self.peek() != ")":
+                while True:
+                    params.append(self.take("name")[1])
+                    if self.peek() != ",":
+                        break
+                    self.take()
+            self.take(")")
+            body = self.logic()
+            # The source of the handle, to show it as written: from @ to the end of the last token of the body.
+            last = self.toks[self.k - 1]
+            return ("lambda", tuple(params), body, self.source[at:last[2] + len(last[1])])
         if kind == "[":
             rows, items = [], []
             while self.peek() not in ("]", "end"):
@@ -245,7 +337,7 @@ class _Parser:
                         rows.append(tuple(items))
                     items = []
                     continue
-                items.append(self.range())
+                items.append(self.logic())
                 if self.peek() == ",":
                     self.take()
                     if self.peek() in (",", ";", "]", "end"):
@@ -261,7 +353,7 @@ class _Parser:
 
 def _unparen(node):
     """The tree without the marks of parentheses."""
-    if not isinstance(node, tuple):
+    if not isinstance(node, tuple) or not node:
         return node
     if node[0] == "paren":
         return _unparen(node[1])
@@ -297,7 +389,7 @@ def _outputs(p, toks):
         if kind != ",":
             raise _Fail()
     p.take("=")
-    value = p.range()
+    value = p.logic()
     return ("multi", tuple(names), value, value[0] == "paren")
 
 
@@ -313,15 +405,16 @@ def tree(text):
     if isinstance(toks, dict):
         return None
     p = _Parser(toks)
+    p.source = uncomment(text)
     try:
         if p.peek() == "end":
             return None
-        node = _outputs(p, toks) or p.range()
+        node = _outputs(p, toks) or p.logic()
         if node[0] != "multi" and p.peek() == "=":
             p.take()
             if node[0] not in ("name", "call"):
                 return None
-            value = p.range()
+            value = p.logic()
             node = ("set", node[1], value) if node[0] == "name" else ("setindex", node, value)
         quiet = p.peek() == ";"
         if quiet:
@@ -386,12 +479,12 @@ def _expr(toks):
 
 
 def python_tree(text):
-    """The tree from Python's own parser, for lines without : ' ; (inside [ ]) and =, or None."""
+    """The tree from Python's own parser, for lines without : ' ; (inside [ ]), = and text, or None."""
     toks = tokens(text)
     if isinstance(toks, dict):
         return None
     toks = toks[:-1]
-    if any(t[0] in (":", "'", ";", "=") for t in toks):
+    if any(t[0] in (":", "'", ";", "=", "str", "~", "@", "\\") or t[0] in LOGIC for t in toks):
         return None
     if any(a == "," and b in (")", "]") for a, b in zip([t[0] for t in toks], [t[0] for t in toks][1:])):
         return None
@@ -412,7 +505,7 @@ def _vec_to_matrix(node):
 def show(node):
     """Same text as show() in syntax.js."""
     kind = node[0]
-    if kind in ("num", "name"):
+    if kind in ("num", "name", "char", "string"):
         return node[1]
     if kind == "all":
         return ":"
@@ -432,12 +525,16 @@ def show(node):
         return f"(= {show(node[1])} {show(node[2])})"
     if kind == "multi":
         return "(= [" + " ".join(n or "~" for n in node[1]) + f"] {show(node[2])})"
+    if kind == "handle":
+        return "@" + node[1]
+    if kind == "lambda":
+        return "(@ (" + " ".join(node[1]) + f") {show(node[2])})"
     return "(" + " ".join([kind, *(show(n) for n in node[1:])]) + ")"
 
 
 def functions_in(node):
     """Names of the functions a tree calls, and '*' when it may multiply two matrices."""
-    if not isinstance(node, tuple) or node[0] in ("num", "name", "all"):
+    if not isinstance(node, tuple) or not node or node[0] in ("num", "name", "all", "char", "string", "handle"):
         return set()
     out = {node[1]} if node[0] == "call" else set()
     if node[0] == "*":
@@ -456,8 +553,188 @@ class EngineError(Exception):
         self.code = code
 
 
+class Fn:
+    """A function handle: @(params) body with the variables it read when it was made, or @name."""
+
+    def __init__(self, params=(), body=None, captured=None, text="", name=None):
+        self.params, self.body, self.captured, self.text, self.name = params, body, captured or {}, text, name
+
+
+def is_fn(v):
+    return isinstance(v, Fn)
+
+
+SCOPE = "#scope"  # the functions of the script, the call depth and the workspace of the command line
+
+
+def scope_of(names):
+    return names.get(SCOPE) or {"functions": {}, "depth": 0, "invoke": None}
+
+
+def child(names):
+    """A new workspace for a call, one level deeper, with the same random generator, as MATLAB has one."""
+    scope = scope_of(names)
+    if scope["depth"] >= 100:
+        raise EngineError("recursion")
+    return {RNG: generator(names), SCOPE: {**scope, "depth": scope["depth"] + 1, "missing": set()}}
+
+
+def user_fn(names, name):
+    return name in scope_of(names)["functions"]
+
+
+def names_in(node):
+    """The names a tree reads, for the variables a handle keeps."""
+    out = set()
+    if isinstance(node, tuple) and node:
+        # A node starts with its kind; a row of a matrix is a tuple of nodes.
+        if not isinstance(node[0], str):
+            for n in node:
+                out |= names_in(n)
+            return out
+        if node[0] in ("name", "call") and isinstance(node[1], str):
+            out.add(node[1])
+        for n in node[1:]:
+            if isinstance(n, tuple):
+                out |= names_in(n)
+    return out
+
+
+def call_fn(fn, args, names, n):
+    """f(args) for a handle: @name calls the function, @(a) body runs the body with the kept variables."""
+    w = child(names)
+    if fn.name is not None:
+        for i, v in enumerate(args):
+            w[f"#{i}"] = v
+        return results(("call", fn.name, *(("name", f"#{i}") for i in range(len(args)))), w, n)
+    if len(args) > len(fn.params):
+        raise EngineError("fnargs")
+    if n > 1:
+        raise EngineError("outputs")
+    w.update(fn.captured)
+    for name, v in zip(fn.params, args):
+        w[name] = v
+    w[SCOPE]["missing"] = set(fn.params[len(args):])
+    return [evaluate(fn.body, w)]
+
+
 def is_mat(v):
     return isinstance(v, np.ndarray)
+
+
+# Text is a char array, as in MATLAB: a 2-D NumPy array of dtype <U1, one UTF-16 code unit in each place, as JavaScript
+# keeps it. A char array stays an array even when it is 1×1.
+def is_char(v):
+    return isinstance(v, np.ndarray) and v.dtype.kind == "U"
+
+
+# A string array is a 2-D NumPy array of dtype object: each place a str of UTF-16 code units, one Python letter a
+# unit as JavaScript keeps it, or None for <missing>.
+def is_str(v):
+    return isinstance(v, np.ndarray) and v.dtype == object
+
+
+# A logical array is a 2-D NumPy array of dtype bool. It stays an array even when it is 1×1.
+def is_logical(v):
+    return isinstance(v, np.ndarray) and v.dtype == bool
+
+
+def to_logical(v):
+    """numpy.array(v, dtype=bool) in two dimensions; NaN is the error nanlogic, as MATLAB."""
+    if is_logical(v):
+        return v
+    a = as2d(codes(v))
+    if np.isnan(a).any():
+        raise EngineError("nanlogic")
+    return a != 0
+
+
+def plain(v):
+    """A logical array as float64 0 and 1; anything else as it is."""
+    return tidy(v.astype(np.float64)) if is_logical(v) else v
+
+
+def strings(rows, cols, items):
+    out = np.empty((rows, cols), dtype=object)
+    out.reshape(-1)[:] = list(items) if items is not None else []
+    return out
+
+
+def units(s):
+    """A Python str as its UTF-16 code units, one letter each, as JavaScript reads it."""
+    b = s.encode("utf-16-le", "surrogatepass")
+    return "".join(chr(int.from_bytes(b[i:i + 2], "little")) for i in range(0, len(b), 2))
+
+
+def to_str(v):
+    """MATLAB's string(v): a char array gives one string a row ('' gives ""), a number its num2str text and NaN
+    <missing>, [] a 0×0 string array. A matrix of numbers is the error scalar."""
+    if is_str(v):
+        return v
+    if is_logical(v):
+        return strings(v.shape[0], v.shape[1], ["true" if x else "false" for x in v.reshape(-1)])
+    if is_char(v):
+        if v.shape[0] == 0:
+            return strings(1, 1, [""])
+        return strings(v.shape[0], 1, ["".join(ch or "\0" for ch in row) for row in v])
+    if not is_mat(v):
+        return strings(1, 1, [None if np.isnan(v) else printf.num2str(v)])
+    if v.shape == (0, 0):
+        return strings(0, 0, [])
+    raise EngineError("scalar", "string")
+
+
+def tidy(x):
+    """common.tidy, but text and strings stay as they are."""
+    return x if is_char(x) or is_str(x) or is_logical(x) else _tidy(x)
+
+
+def codes(v):
+    """The codes of a char array, or the 0 and 1 of a logical one, as a 2-D float64 array, not tidied; other values as
+    they are."""
+    if is_logical(v):
+        return v.astype(np.float64)
+    if not is_char(v):
+        return v
+    # NumPy keeps the letter char(0) as '', as it drops trailing NULs.
+    return np.array([ord(ch) if ch else 0 for ch in v.reshape(-1)], dtype=np.float64).reshape(v.shape)
+
+
+def to_double(v):
+    """MATLAB's double: the codes of the letters, the 0 and 1 of a logical array."""
+    return tidy(codes(v)) if is_char(v) or is_logical(v) else v
+
+
+def to_char(v):
+    """Whole codes as a char array; a number becomes 1×1."""
+    if is_char(v):
+        return v
+    a = as2d(v)
+    return np.array([chr(int(x)) for x in a.reshape(-1)], dtype="<U1").reshape(a.shape)
+
+
+def text_rows(rows, cols):
+    """Rows of the same length (str of UTF-16 units) as a char array."""
+    if not rows:
+        return np.zeros((0, 0), dtype="<U1")
+    return np.array([list(r) for r in rows], dtype="<U1").reshape(len(rows), cols)
+
+
+def text_value(s):
+    """A Python str as a 1×n char array of its UTF-16 code units; '' is 0×0, as in matrix.js."""
+    units = s.encode("utf-16-le")
+    letters = [chr(int.from_bytes(units[i:i + 2], "little")) for i in range(0, len(units), 2)]
+    return np.array([letters], dtype="<U1") if letters else np.zeros((0, 0), dtype="<U1")
+
+
+def text_of(v):
+    """The letters of a char array, row by row, as str (lone surrogates kept)."""
+    return "".join(ch or "\0" for ch in v.reshape(-1))
+
+
+def literal(text):
+    """The value of a char literal from its source text: no outer quotes, '' as one quote."""
+    return text[1:-1].replace("''", "'")
 
 
 def as2d(v):
@@ -615,8 +892,27 @@ def size_args(name, values, square=True):
 
 
 def subscript(arg, names, end):
-    """None for a lone :, else the value of the subscript with end set."""
-    return None if arg[0] == "all" else evaluate(arg, names, end)
+    """None for a lone :, else the value of the subscript with end set. Text gives its codes."""
+    if arg[0] == "all":
+        return None
+    k = evaluate(arg, names, end)
+    if is_str(k):
+        raise EngineError("strop", "()")
+    # A logical index picks the places where it is true, as MATLAB's x(find(L)).
+    if is_logical(k):
+        return _find(k.astype(np.float64), None)[0]
+    return codes(k)
+
+
+def _numbered(v, first=0):
+    """The places of a string array as numbers first + 1, first + 2... row by row, in its shape; 1×1 is a number."""
+    return tidy(np.arange(first + 1, first + v.size + 1, dtype=np.float64).reshape(v.shape))
+
+
+def _strings_at(k, items):
+    """Numbers from _numbered back to strings of items; 0, a place made by growing, is <missing>."""
+    k = as2d(k)
+    return strings(k.shape[0], k.shape[1], [items[int(i) - 1] if i else None for i in k.reshape(-1)])
 
 
 def picks(k, most, code, name):
@@ -628,6 +924,14 @@ def picks(k, most, code, name):
 
 
 def index(name, v, args, names):
+    """x(k) and x(i, j). Text stays text; strings stay strings."""
+    if is_str(v):
+        return _strings_at(_pick(name, _numbered(v), args, names), list(v.reshape(-1)))
+    out = _pick(name, codes(v), args, names)
+    return to_char(out) if is_char(v) else to_logical(out) if is_logical(v) else out
+
+
+def _pick(name, v, args, names):
     V = as2d(v)
     r, c = V.shape
     if not args:
@@ -654,9 +958,30 @@ def index(name, v, args, names):
 
 
 def assign(target, rhs, names):
-    """x(k) = v and x(i, j) = v, as engine.js. Returns the new value of x."""
+    """x(k) = v and x(i, j) = v, as engine.js. Returns the new value of x. Text stays text; numbers put in it must be
+    whole codes from 0 to 65535. A new x takes the kind of v."""
+    name = target[1]
+    old = names.get(name)
+    if is_str(rhs) if old is None else is_str(old):
+        base = strings(0, 0, []) if old is None else old
+        remove = is_mat(rhs) and not is_char(rhs) and not is_str(rhs) and rhs.shape == (0, 0)
+        s = None if remove else to_str(rhs)
+        n = base.size
+        out = _place(target, rhs if remove else (_numbered(s, n) if s.size else np.zeros((0, 0))), names,
+                     _numbered(base) if n else np.zeros((0, 0)))
+        return _strings_at(out, list(base.reshape(-1)) + ([] if remove else list(s.reshape(-1))))
+    if is_str(rhs):
+        raise EngineError("strop", "()")
+    char = is_char(rhs) if old is None else is_char(old)
+    if char and not is_char(rhs) and not all(whole(x, 0, 65535) for x in as2d(rhs).reshape(-1)):
+        raise EngineError("charcode", name)
+    logical = not char and (is_logical(rhs) if old is None else is_logical(old))
+    out = _place(target, to_double(rhs), names, np.zeros((0, 0)) if old is None else to_double(old))
+    return to_char(out) if char else to_logical(out) if logical else out
+
+
+def _place(target, rhs, names, old):
     name, args = target[1], target[2:]
-    old = names.get(name, np.zeros((0, 0)))
     O = as2d(old)
     r, c = O.shape
     n = r * c
@@ -767,6 +1092,8 @@ def special(name, values, names):
         return tidy(np.full(size_args(name, values), 1.0 if name == "ones" else 0.0))
     if name == "eye":
         return tidy(np.eye(*size_args(name, values)))
+    if name in ("true", "false"):
+        return np.full(size_args(name, values), name == "true")
     if name in ("rand", "randn"):
         m, n = size_args(name, values)
         g = generator(names)
@@ -883,14 +1210,17 @@ def data(name, values):
                 x = x.reshape(-1) if is_vector(x) else x
             t = np.trapezoid(v, x=x if is_mat(x) else None, dx=1.0 if x is None or is_mat(x) else x, axis=axis)
             return [tidy(np.expand_dims(t, axis))]
-        v, axis = along(a, arg(1))
+        v, axis = along(to_double(a), arg(1))
         if name == "sort":
-            return [tidy(np.sort(v, axis=axis, kind="stable")), tidy(np.argsort(v, axis=axis, kind="stable") + 1.0)]
+            out = tidy(np.sort(v, axis=axis, kind="stable"))
+            return [to_char(out) if is_char(a) else out, tidy(np.argsort(v, axis=axis, kind="stable") + 1.0)]
         if name in ("cumsum", "cumprod"):
             return [tidy((np.cumsum if name == "cumsum" else np.cumprod)(v, axis=axis))]
         f = {"sum": np.sum, "prod": np.prod, "mean": np.mean, "median": np.median, "any": np.any, "all": np.all}[name]
         out = f(v, axis=axis, keepdims=axis is not None)
-        return [keep(np.asarray(out, dtype=np.float64), axis)]
+        out = keep(np.asarray(out, dtype=np.float64), axis)
+        # any and all give logical arrays, as MATLAB and numpy.any.
+        return [to_logical(out) if name in ("any", "all") else out]
 
 
 def outputs_of(name, count):
@@ -899,26 +1229,38 @@ def outputs_of(name, count):
         return 1 if count == 2 else 2
     if name == "size":
         return 2 if count == 1 else 1
-    return {"sort": 2, "find": 3}.get(name, 1)
+    return {"sort": 2, "find": 3, "fzero": 2, "ode45": 2}.get(name, 1)
 
 
 def results(node, names, n):
     """The first n outputs of a call node."""
     name, args = node[1], node[2:]
     if name in names:
+        if is_fn(names[name]):
+            return call_fn(names[name], [evaluate(a, names) for a in args], names, n)
         if n > 1:
             raise EngineError("outputs", name)
         return [index(name, names[name], args, names)]
-    if name not in FUNCTIONS and name not in SPECIAL and name not in DATA:
+    if user_fn(names, name):
+        outs = scope_of(names)["invoke"](name, [evaluate(a, names) for a in args], n, names)
+        if not outs:
+            raise EngineError("noval", name)
+        return outs
+    if name in scope_of(names).get("missing", ()):
+        raise EngineError("fewargs", name)
+    if not known(name):
         raise EngineError("notfn", name)
     if name in STATEMENTS:
         raise EngineError("noval", name)
-    fewest, most = SPECIAL.get(name) or DATA.get(name) or ARITY[name]
-    if not fewest <= len(args) <= most:
-        raise EngineError("arity", name)
-    values = [evaluate(a, names) for a in args]
+    values = arguments(node, names)
     if n > outputs_of(name, len(values)):
         raise EngineError("outputs", name)
+    if name in TEXT_FNS:
+        return [text(name, values)]
+    if name in LOGIC_FNS:
+        return [logic_call(name, values)]
+    if name in NUMERIC:
+        return numeric_call(name, values, names, n)
     if name in DATA:
         out = data(name, values)
         return out[1:1 + n] if name == "find" and n > 1 else out[:n]
@@ -927,8 +1269,218 @@ def results(node, names, n):
     return [call(name, values, names)]
 
 
+def _numeric_out(out):
+    return tidy(np.asarray(out, dtype=np.float64)) if isinstance(out, np.ndarray) else np.float64(out)
+
+
+def known(name):
+    return (name in FUNCTIONS or name in SPECIAL or name in DATA or name in TEXT_FNS or name in FIGURE or name in LOGIC_FNS
+            or name in NUMERIC)
+
+
+# Numerical methods (numeric_ref.py), as (fewest, most) values. fzero and ode45 take a handle first; interp1 and norm
+# take a word at the place in WORD_AT.
+NUMERIC = {"polyval": (2, 2), "polyfit": (3, 3), "interp1": (3, 4), "conv": (2, 2), "filter": (3, 3), "det": (1, 1),
+           "inv": (1, 1), "norm": (1, 2), "fzero": (2, 2), "ode45": (3, 3)}
+FN_FIRST = {"fzero", "ode45"}
+WORD_AT = {"interp1": 3, "norm": 1}
+
+
+def numeric_call(name, values, names, n):
+    """A call of numeric.js, through numeric_ref.py. Results are tidied, as matrix.js tidy does."""
+    def word(v):
+        if is_str(v):
+            return v.reshape(-1)[0]
+        return text_of(v) if is_char(v) else v
+
+    def handle(fn):
+        if not is_fn(fn):
+            raise EngineError("fnarg", name)
+        return lambda *vals: call_fn(fn, list(vals), names, 1)[0]
+    v = values + [None] * (4 - len(values))
+    try:
+        if name == "fzero":
+            f = handle(v[0])
+
+            def real(t):
+                out = f(np.float64(t))
+                if is_mat(out) and out.size == 1 and not is_str(out):
+                    return float(out.reshape(-1)[0])
+                if is_mat(out) or is_fn(out):
+                    raise EngineError("fzeroval", name)
+                return float(out)
+            x, fx = numeric_ref.fzero(real, v[1])
+            return [np.float64(x), np.float64(fx)][:max(n, 1)]
+        if name == "ode45":
+            if n < 2:
+                raise EngineError("ode45out", name)
+            f = handle(v[0])
+            neq = len(numeric_ref.col_values(v[2]))
+
+            def fun(t, y):
+                col = tidy(np.array([[x] for x in y], dtype=np.float64))
+                out = f(np.float64(t), col)
+                if is_str(out) or is_fn(out):
+                    raise EngineError("odeout", name)
+                vals = numeric_ref.col_values(codes(out) if is_mat(out) else out)
+                if len(vals) != neq or (is_mat(out) and out.shape[1] != 1):
+                    raise EngineError("odeout", name)
+                return vals
+            ts, ys = numeric_ref.ode45(fun, v[1], v[2])
+            return [tidy(np.array([[x] for x in ts])), tidy(np.array(ys).reshape(len(ys), neq))]
+        if name == "polyval":
+            out = numeric_ref.polyval(v[0], v[1])
+        elif name == "polyfit":
+            out = numeric_ref.polyfit(v[0], v[1], v[2])
+        elif name == "interp1":
+            out = numeric_ref.interp1(v[0], v[1], v[2], word(v[3]) if len(values) > 3 else None)
+        elif name == "conv":
+            out = numeric_ref.conv(v[0], v[1])
+        elif name == "filter":
+            out = numeric_ref.filter_(v[0], v[1], v[2])
+        elif name == "det":
+            out = numeric_ref.det(v[0])
+        elif name == "inv":
+            out = numeric_ref.inv(v[0])
+        else:
+            p = word(v[1]) if len(values) > 1 else None
+            out = numeric_ref.norm(v[0], float(p) if p is not None and not isinstance(p, str) else p)
+    except numeric_ref.NumericError as e:
+        raise EngineError(e.code, name) from None
+    return [tidy(np.asarray(out, dtype=np.float64)) if isinstance(out, np.ndarray) else np.float64(out)]
+
+
+def arguments(node, names):
+    """The values of a call, after its count is checked. Text only goes where the function takes it."""
+    name, args = node[1], node[2:]
+    fewest, most = (SPECIAL.get(name) or DATA.get(name) or TEXT_FNS.get(name) or LOGIC_FNS.get(name) or NUMERIC.get(name)
+                    or ARITY[name])
+    if not fewest <= len(args) <= most:
+        raise EngineError("arity", name)
+    values = [evaluate(a, names) for a in args]
+    if name not in KEEP_LOGICAL:
+        values = [plain(v) for v in values]
+    if any(is_fn(v) and not (i == 0 and name in FN_FIRST) for i, v in enumerate(values)):
+        raise EngineError("fnop", name)
+    for i, v in enumerate(values):
+        if is_str(v) and name not in TEXT_ANY and not (i == 0 and name in STR_FIRST) and WORD_AT.get(name) != i:
+            raise EngineError("strop", name)
+    ok = lambda v, i: (not is_char(v) or name in TEXT_ANY or (i == 0 and name in TEXT_FIRST)  # noqa: E731
+                       or (name == "num2str" and i == 1) or WORD_AT.get(name) == i)
+    if not all(ok(v, i) for i, v in enumerate(values)):
+        raise EngineError("text", name)
+    return values
+
+
+def scalar_truth(v, op):
+    """One value as True or False, for && || if and while: a single value, not NaN."""
+    if is_str(v):
+        raise EngineError("strop", op)
+    if is_fn(v):
+        raise EngineError("fnop", op)
+    if numel(v) != 1:
+        raise EngineError("scalarlogic", op)
+    return bool(to_logical(v)[0, 0])
+
+
+def logic_call(name, values):
+    """logical, not, and, or, xor, isnan, isinf, isfinite, isempty and islogical, with NumPy's bool."""
+    a = values[0]
+    if name == "logical":
+        return to_logical(a)
+    if name == "not":
+        return np.logical_not(to_logical(a))
+    if name in ("and", "or", "xor"):
+        b = values[1]
+        if is_str(a) or is_str(b):
+            raise EngineError("strop", name)
+        x, y = to_logical(a), to_logical(b)
+        broadcast(x, y)
+        return {"and": np.logical_and, "or": np.logical_or, "xor": np.logical_xor}[name](x, y)
+    if name in ("isnan", "isinf", "isfinite"):
+        return getattr(np, name)(as2d(codes(a)))
+    if name == "isempty":
+        return np.array([[numel(a) == 0]])
+    return np.array([[is_logical(a)]])
+
+
+def row_text(s):
+    """The text a function writes: 1×n, and 1×0 when empty, as MATLAB's sprintf."""
+    return text_value(s) if s else np.zeros((1, 0), dtype="<U1")
+
+
+def text(name, values):
+    """double, char, num2str, sprintf and the text of fprintf, with printf.py."""
+    a = values[0]
+    if name == "double":
+        return to_double(a)
+    if name == "string":
+        return to_str(a)
+    if name == "strlength":
+        if is_str(a):
+            return tidy(np.array([[np.nan if s is None else len(s) for s in row] for row in a], dtype=np.float64)
+                        .reshape(a.shape))
+        if not is_char(a):
+            raise EngineError("needtext", name)
+        if a.shape[0] > 1:
+            raise EngineError("textrow", name)
+        return np.float64(a.size)
+    if name == "char":
+        if is_char(a):
+            return a
+        if is_str(a):
+            items = list(a.reshape(-1, order="F"))
+            if None in items:
+                raise EngineError("missing", name)
+            cols = max((len(s) for s in items), default=0)
+            return text_rows([s.ljust(cols) for s in items], cols)
+        if not all(whole(x, 0, 65535) for x in as2d(a).reshape(-1)):
+            raise EngineError("charcode", name)
+        return to_char(a)
+
+    def form(fmt, rest):
+        one = is_str(fmt) and fmt.size == 1 and fmt[0, 0] is not None
+        if not one and (not is_char(fmt) or (fmt.size and fmt.shape[0] != 1)):
+            raise EngineError("fmtarg", name)
+        items = [("strings", list(v.reshape(-1, order="F"))) if is_str(v) else ("text", text_of(v.T)) if is_char(v)
+                 else [float(x) for x in as2d(v).reshape(-1, order="F")] for v in rest]
+        try:
+            return printf.sprintf(fmt[0, 0] if one else text_of(fmt), items)
+        except printf.FormatError:
+            raise EngineError("format", name) from None
+        except printf.StrNum:
+            raise EngineError("strnum", name) from None
+        except printf.Missing:
+            raise EngineError("missing", name) from None
+    if name in ("sprintf", "fprintf"):
+        out = form(a, values[1:])
+        return strings(1, 1, [out]) if is_str(a) else row_text(out)
+    if is_char(a):
+        return a
+    if is_mat(a):
+        raise EngineError("scalar", name)
+    if len(values) == 1:
+        return row_text(printf.num2str(a))
+    n = values[1]
+    if is_char(n):
+        return row_text(form(n, [a]))
+    if is_mat(n) or not whole(n, 1, 100):
+        raise EngineError("integer", name)
+    return row_text(printf.convert(a, "", None, str(int(n)), "g"))
+
+
 def call(name, values, names):
     """The value of a function of functions.js or of the engine, from its values."""
+    if name in ("reshape", "repmat") and is_str(values[0]):
+        v = values[0]
+        m, n = special(name, [np.zeros(v.shape), *values[1:]], names).shape if v.size else (0, 0)
+        if name == "reshape":
+            return np.reshape(v, (m, n), order="F")
+        return np.tile(v, (m // v.shape[0], n // v.shape[1])) if v.size else strings(m, n, [])
+    if name in ("reshape", "repmat") and is_char(values[0]):
+        return to_char(special(name, [codes(values[0]), *values[1:]], names))
+    if name in ("reshape", "repmat") and is_logical(values[0]):
+        return to_logical(special(name, [codes(values[0]), *values[1:]], names))
     if name in SPECIAL:
         return special(name, values, names)
     # numpy.round takes decimals as a C int: TypeError for 2.5, OverflowError past INT_MAX.
@@ -947,6 +1499,15 @@ def evaluate(node, names, end=None):
     kind = node[0]
     if kind == "num":
         return np.float64(float(node[1]))
+    if kind == "char":
+        return text_value(literal(node[1]))
+    if kind == "string":
+        return strings(1, 1, [units(node[1][1:-1].replace('""', '"'))])
+    if kind == "handle":
+        return Fn(name=node[1], text="@" + node[1])
+    if kind == "lambda":
+        kept = {k: names[k] for k in names_in(node[2]) if k not in node[1] and k in names and not k.startswith("#")}
+        return Fn(params=node[1], body=node[2], captured=kept, text=node[3])
     if kind == "name":
         name = node[1]
         if name in KEYWORDS:
@@ -955,17 +1516,33 @@ def evaluate(node, names, end=None):
             return end
         if name in names:
             return names[name]
+        if user_fn(names, name):
+            return results(("call", name), names, 1)[0]
         if name in CONSTANTS:
             return CONSTANTS[name]
         if name in BARE:
             return special(name, [], names)
-        raise EngineError("fn" if name in FUNCTIONS or name in SPECIAL or name in DATA else "name", name)
+        if name in scope_of(names).get("missing", ()):
+            raise EngineError("fewargs", name)
+        raise EngineError("fn" if known(name) else "name", name)
     if kind == "all":
         raise EngineError("colon")
     if kind == "matrix":
-        # Every value first, then the joins, as matrix.js.
+        # Every value first, then the joins, as matrix.js. With any text the result is text, and each number must be
+        # a whole code from 0 to 65535.
+        values = [[evaluate(a, names, end) for a in items] for items in node[1:]]
+        if any(is_fn(v) for items in values for v in items):
+            raise EngineError("fnop", "[]")
+        # With a string, every piece becomes strings first.
+        string = any(is_str(v) for items in values for v in items)
+        if string:
+            values = [[to_str(v) for v in items] for items in values]
+        char = not string and any(is_char(v) for items in values for v in items)
+        if char and not all(is_char(v) or all(whole(x, 0, 65535) for x in as2d(v).reshape(-1))
+                            for items in values for v in items):
+            raise EngineError("charcode")
         rows = []
-        for parts in [[as2d(evaluate(a, names, end)) for a in items] for items in node[1:]]:
+        for parts in [[v if string else as2d(codes(v)) for v in items] for items in values]:
             parts = [p for p in parts if p.size]
             if parts and len({p.shape[0] for p in parts}) > 1:
                 raise EngineError("concat")
@@ -977,61 +1554,274 @@ def evaluate(node, names, end=None):
             raise EngineError("concat")
         if rows and sum(x.shape[0] for x in rows) * rows[0].shape[1] > MAX:
             raise EngineError("big")
-        return tidy(np.vstack(rows)) if rows else np.zeros((0, 0))
+        out = tidy(np.vstack(rows)) if rows else strings(0, 0, []) if string else np.zeros((0, 0))
+        # Only logical pieces give a logical array; [] does not count.
+        full = [v for items in values for v in items if numel(v)]
+        if not string and not char and full and all(is_logical(v) for v in full):
+            return to_logical(out)
+        return to_char(out) if char else out
     if kind == "range":
         parts = [evaluate(n, names, end) for n in node[1:]]
+        if any(is_fn(p) for p in parts):
+            raise EngineError("fnop", ":")
+        if any(is_str(p) for p in parts):
+            raise EngineError("strop", ":")
+        if any(is_char(p) for p in parts):
+            raise EngineError("text", ":")
+        parts = [plain(p) for p in parts]
         if any(is_mat(p) for p in parts):
             raise EngineError("scalar", ":")
         a, s, b = parts if len(parts) == 3 else (parts[0], np.float64(1), parts[1])
         return colon(a, s, b)
     if kind == "call":
         return results(node, names, 1)[0]
-    if kind == "neg":
-        return tidy(np.negative(evaluate(node[1], names, end)))
-    if kind == "pos":
-        return tidy(np.positive(evaluate(node[1], names, end)))
+    if kind in ("neg", "pos"):
+        v = evaluate(node[1], names, end)
+        if is_fn(v):
+            raise EngineError("fnop")
+        if is_str(v):
+            raise EngineError("strop", "-" if kind == "neg" else "+")
+        return tidy((np.negative if kind == "neg" else np.positive)(to_double(v)))
     if kind == "'":
         v = evaluate(node[1], names, end)
+        if is_fn(v):
+            raise EngineError("fnop")
         return tidy(v.T) if is_mat(v) else v
+    if kind == "not":
+        v = evaluate(node[1], names, end)
+        if is_fn(v):
+            raise EngineError("fnop")
+        if is_str(v):
+            raise EngineError("strop", "~")
+        return np.logical_not(to_logical(v))
+    if kind in ("&&", "||"):
+        # The right side only when the left one does not decide.
+        left = scalar_truth(evaluate(node[1], names, end), kind)
+        if left == (kind == "||"):
+            return np.array([[left]])
+        return np.array([[scalar_truth(evaluate(node[2], names, end), kind)]])
     a, b = evaluate(node[1], names, end), evaluate(node[2], names, end)
+    if is_fn(a) or is_fn(b):
+        raise EngineError("fnop", kind)
+    if kind in COMPARE:
+        if is_str(a) or is_str(b):
+            if kind not in ("==", "~="):
+                raise EngineError("strop", kind)
+            sa, sb = to_str(a), to_str(b)
+            broadcast(sa, sb)
+            same = np.frompyfunc(lambda x, y: x is not None and y is not None and x == y, 2, 1)(sa, sb)
+            out = np.asarray(same, dtype=bool).reshape(np.broadcast_shapes(sa.shape, sb.shape))
+            return out if kind == "==" else ~out
+        x, y = as2d(to_double(a)), as2d(to_double(b))
+        broadcast(x, y)
+        return COMPARE[kind](x, y)
+    if kind in ("&", "|"):
+        if is_str(a) or is_str(b):
+            raise EngineError("strop", kind)
+        x, y = to_logical(a), to_logical(b)
+        broadcast(x, y)
+        return (np.logical_and if kind == "&" else np.logical_or)(x, y)
+    if is_str(a) or is_str(b):
+        # + joins strings, each pair with NumPy broadcasting; <missing> with anything is <missing>.
+        if kind != "+":
+            raise EngineError("strop", kind)
+        sa, sb = to_str(a), to_str(b)
+        broadcast(sa, sb)
+        join = np.frompyfunc(lambda x, y: None if x is None or y is None else x + y, 2, 1)
+        out = join(sa, sb)
+        return out.reshape(np.broadcast_shapes(sa.shape, sb.shape)).astype(object)
+    a, b = to_double(a), to_double(b)
     if kind == "*" and is_mat(a) and is_mat(b):
         return matmul(a, b)
-    if (kind == "/" and is_mat(b)) or (kind == "^" and (is_mat(a) or is_mat(b))):
+    try:
+        if kind == "/" and is_mat(b):
+            return _numeric_out(numeric_ref.mrdivide(a, b))
+        if kind == "\\":
+            return _numeric_out(numeric_ref.mldivide(a, b))
+    except numeric_ref.NumericError as e:
+        raise EngineError(e.code, kind) from None
+    if kind == "^" and (is_mat(a) or is_mat(b)):
         raise EngineError("matrix", kind)
     broadcast(a, b)
     return tidy(ARITHMETIC[kind](a, b))
 
 
-def plot(node, names):
-    """The lines of plot(...): [(x, y)], each a 1-D float64 array. plot(y) puts y against 1, 2, 3..."""
-    args = node[2:]
-    n = len(args)
-    if not (n == 1 or (n % 2 == 0 and 2 <= n <= 6)):
-        raise EngineError("arity", "plot")
+# Figure statements, as (fewest, most) values. They give no value: ('draw', what) or ('figure', change).
+FIGURE = {"plot": (1, 9), "semilogy": (1, 9), "loglog": (1, 9), "scatter": (2, 2), "bar": (1, 2), "histogram": (1, 2),
+          "title": (1, 1), "xlabel": (1, 1), "ylabel": (1, 1), "legend": (1, np.inf), "grid": (0, 1), "hold": (0, 1),
+          "axis": (1, 1), "subplot": (3, 3)}
+PLOTS = {"plot", "semilogy", "loglog"}
+EXACT |= set(FIGURE) | set(LOGIC_FNS) | (set(NUMERIC) - {"norm"})
+# A MATLAB line spec: a line, a marker and a color, each at most once, in any order.
+SPEC_PART = re.compile(r"(--|-\.|-|:)|([o+*.xsd^v<>ph])|([rgbcmykw])")
+COMMAND = re.compile(r"^(\s*)(hold|grid|axis|legend)(\s+)([A-Za-z]+)(\s*;?\s*(?:%.*)?)$")
+
+
+def command(text):
+    """MATLAB's command syntax for the figure words: hold on is hold('on')."""
+    m = COMMAND.match(text)
+    return f"{m[1]}{m[2]}('{m[4]}'){m[5]}" if m else text
+
+
+def line_spec(text):
+    spec, pos = {"line": None, "marker": None, "color": None}, 0
+    while pos < len(text):
+        m = SPEC_PART.match(text, pos)
+        key = m and ("line" if m[1] else "marker" if m[2] else "color")
+        if not m or spec[key] is not None:
+            return None
+        spec[key] = m[0]
+        pos = m.end()
+    return {"line": spec["line"] or ("none" if spec["marker"] else "-"), "marker": spec["marker"] or "none",
+            "color": spec["color"]}
+
+
+def word(name, v):
+    """One row of char or one string, as text."""
+    if is_str(v):
+        if v.size != 1:
+            raise EngineError("textrow", name)
+        if v[0, 0] is None:
+            raise EngineError("missing", name)
+        return v[0, 0]
+    if not is_char(v):
+        raise EngineError("needtext", name)
+    if v.shape[0] > 1:
+        raise EngineError("textrow", name)
+    return text_of(v)
+
+
+def vector(name, v):
+    if is_char(v) or is_str(v):
+        raise EngineError("text", name)
+    if not is_vector(v):
+        raise EngineError("plotvec", name)
+    return as2d(v).reshape(-1).astype(np.float64)
+
+
+def figure_call(node, names):
+    """What engine.js gives for a figure statement: ('draw', {kind, series}) or ('figure', {key: value})."""
+    name, args = node[1], node[2:]
+    fewest, most = FIGURE[name]
+    if not fewest <= len(args) <= most:
+        raise EngineError("arity", name)
     values = [evaluate(a, names) for a in args]
-    if not all(is_vector(v) for v in values):
-        raise EngineError("plotvec", "plot")
-    values = [as2d(v).reshape(-1) for v in values]
-    if n == 1:
-        return [(np.arange(1, values[0].size + 1, dtype=np.float64), values[0])]
-    lines = []
-    for x, y in zip(values[::2], values[1::2]):
+    n = len(values)
+    text = lambda v: is_char(v) or is_str(v)  # noqa: E731
+    if name in PLOTS:
+        series, i = [], 0
+        while i < n:
+            if i + 1 < n and not text(values[i + 1]):
+                x, y = vector(name, values[i]), vector(name, values[i + 1])
+                i += 2
+            else:
+                if i > 0:
+                    raise EngineError("arity", name)
+                x, y = None, vector(name, values[i])
+                i += 1
+            x = np.arange(1, y.size + 1, dtype=np.float64) if x is None else x
+            if x.size != y.size:
+                raise EngineError("size", name)
+            spec = line_spec("")
+            if i < n and text(values[i]):
+                spec = line_spec(word(name, values[i]))
+                if spec is None:
+                    raise EngineError("linespec", name)
+                i += 1
+            series.append({"x": x, "y": y, "spec": spec})
+        if len(series) > 3:
+            raise EngineError("arity", name)
+        return "draw", {"kind": name, "series": series}
+    if name in ("scatter", "bar"):
+        y = vector(name, values[-1])
+        x = vector(name, values[0]) if n == 2 else np.arange(1, y.size + 1, dtype=np.float64)
         if x.size != y.size:
-            raise EngineError("size", "plot")
-        lines.append((x, y))
-    return lines
+            raise EngineError("size", name)
+        if name == "bar" and not (np.all(np.isfinite(x)) and np.all(np.diff(x) > 0)):
+            raise EngineError("barx", name)
+        spec = {"line": "none", "marker": "o" if name == "scatter" else "none", "color": None}
+        return "draw", {"kind": name, "series": [{"x": x, "y": y, "spec": spec}]}
+    if name == "histogram":
+        if text(values[0]):
+            raise EngineError("text", name)
+        bins = values[1] if n > 1 else np.float64(10)
+        if is_mat(bins) or not whole(bins, 1, 1000):
+            raise EngineError("bins", name)
+        v = as2d(values[0]).reshape(-1)
+        v = v[np.isfinite(v)]
+        lo, hi = (v.min(), v.max()) if v.size else (0.0, 1.0)
+        if not np.isfinite(hi - lo):
+            raise EngineError("histrange", name)
+        try:
+            counts, edges = np.histogram(v, bins=int(bins))
+        except ValueError:  # Too many bins for data range
+            raise EngineError("histrange", name) from None
+        x = edges[:-1] / 2 + edges[1:] / 2
+        spec = {"line": "none", "marker": "none", "color": None}
+        return "draw", {"kind": name, "series": [{"x": x, "y": counts.astype(np.float64), "edges": edges, "spec": spec}]}
+    if name in ("title", "xlabel", "ylabel"):
+        return "figure", {name: word(name, values[0])}
+    if name == "legend":
+        if n == 1 and (is_char(values[0]) or (is_str(values[0]) and values[0].size == 1)) and word(name, values[0]) == "off":
+            return "figure", {"legend": None}
+        out = []
+        for v in values:
+            if is_str(v):
+                items = list(v.reshape(-1, order="F"))
+                if None in items:
+                    raise EngineError("missing", name)
+                out.extend(items)
+            else:
+                out.append(word(name, v))
+        return "figure", {"legend": out}
+    if name in ("grid", "hold"):
+        if not n:
+            return "figure", {name: "toggle"}
+        w = word(name, values[0])
+        if w not in ("on", "off"):
+            raise EngineError("onoff", name)
+        return "figure", {name: w == "on"}
+    if name == "axis":
+        v = values[0]
+        if text(v):
+            w = word(name, v)
+            if w not in ("tight", "auto"):
+                raise EngineError("axis", name)
+            return "figure", {"axis": w}
+        lim = as2d(v).reshape(-1) if is_mat(v) and v.size == 4 else None
+        if lim is None or not np.all(np.isfinite(lim)) or not (lim[0] < lim[1] and lim[2] < lim[3]):
+            raise EngineError("axis", name)
+        return "figure", {"axis": [float(x) for x in lim]}
+    m, k, place = values
+    if any(is_mat(v) for v in values) or not (whole(m, 1, 4) and whole(k, 1, 4) and whole(place, 1, m * k)):
+        raise EngineError("subplot", name)
+    return "figure", {"subplot": [float(m), float(k), float(place)]}
 
 
 def run(node, names):
-    """Runs one line in a workspace, as engine.evaluate. Returns (name, value), ('plot', lines), ('rng', None) or
-    ('multi', [(name, value)]) for [a, b] = f(x), without the outputs skipped with ~."""
+    """Runs one line in a workspace, as engine.evaluate. Returns (name, value), ('draw', what) for plot and the other
+    plots, ('figure', change) for title, hold and the other figure statements, ('rng', None),
+    ('multi', [(name, value)]) for [a, b] = f(x), without the outputs skipped with ~, ('disp', value) for disp(x) or
+    ('print', text) for fprintf(...)."""
     if node[0] == "quiet":
         node = node[1]
-    readonly = lambda name: (name in FUNCTIONS or name in CONSTANTS or name in SPECIAL or name in DATA
-                             or name in KEYWORDS)
+    readonly = lambda name: known(name) or name in CONSTANTS or name in KEYWORDS  # noqa: E731
     with np.errstate(all="ignore"):
-        if node[0] == "call" and node[1] == "plot":
-            return "plot", plot(node, names)
+        alone = node[0] == "name" and node[1] in ("hold", "grid")
+        if (node[0] == "call" or alone) and node[1] in FIGURE:
+            return figure_call(("call", node[1]) if alone else node, names)
+        if node[0] == "call" and node[1] in ("disp", "fprintf") and node[1] not in names:
+            values = arguments(node, names)
+            if node[1] == "disp":
+                return "disp", values[0]
+            out = text("fprintf", values)
+            return "print", out[0, 0] if is_str(out) else text_of(out)
+        if node[0] in ("call", "name") and user_fn(names, node[1]) and node[1] not in names:
+            outs = scope_of(names)["invoke"](node[1], [evaluate(a, names) for a in node[2:]], 0, names)
+            if not outs:
+                return "rng", None
+            names["ans"] = outs[0]
+            return "ans", outs[0]
         if node[0] == "call" and node[1] == "rng":
             if len(node) != 3:
                 raise EngineError("arity", "rng")
@@ -1062,6 +1852,301 @@ def run(node, names):
             value = rhs if node[0] == "set" else assign(node[1], rhs, names)
             names[name] = value
             return name, value
+        if node[0] == "name" and node[1] in names:
+            return node[1], names[node[1]]
         value = evaluate(node, names)
         names["ans"] = value
         return "ans", value
+
+
+# ---- Programs: if, for, while, break, continue, return and functions, as program.js.
+KEYWORD_LINE = re.compile(r"^(\s*)(if|elseif|else|end|for|while|break|continue|function|return)(?![A-Za-z0-9_])")
+HEADER = re.compile(r"^\s*(?:(?:\[([^\]]*)\]|([A-Za-z_][A-Za-z0-9_]*))\s*=\s*)?([A-Za-z_][A-Za-z0-9_]*)\s*"
+                    r"(?:\(([^)]*)\))?\s*;?\s*$")
+WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+
+
+class ProgramError(Exception):
+    """An error of a program: its code and the line of the statement where it happened."""
+
+    def __init__(self, code, line):
+        super().__init__(f"{code} at line {line}")
+        self.code, self.line = code, line
+
+
+def statements(line):
+    """The statements of a line, split at ; and , outside ( ), [ ] and text, as syntax.statements."""
+    text, out, depth, start = uncomment(line), [], 0, 0
+    inside = {k for a, b in texts(text) for k in range(a, b)}
+
+    def cut(end, nxt):
+        piece = text[start:end]
+        if piece.removesuffix(";").strip():
+            out.append(piece)
+        return nxt
+    for i, c in enumerate(text):
+        if i in inside:
+            continue
+        if c in "([":
+            depth += 1
+        elif c in ")]" and depth > 0:
+            depth -= 1
+        elif depth == 0 and c == ";":
+            start = cut(i + 1, i + 1)
+        elif depth == 0 and c == ",":
+            start = cut(i, i + 1)
+    cut(len(text), len(text))
+    return out
+
+
+def program(source):
+    """(body, functions) of a script. body: a list of ('stmt', tree, line) | ('if', [(cond, body, line)], otherwise)
+    | ('for', name, tree, body) | ('while', cond, body) | (word, line) for break, continue and return. Raises
+    ProgramError, with 'syntax' for a line Alisti must reject."""
+    root = {"kind": "root", "body": [], "line": 0}
+    stack, functions, ended = [root], {}, False
+
+    def expr(rest, line):
+        if not rest.removesuffix(";").strip() and not rest.rstrip().removesuffix(";").strip():
+            raise ProgramError("syntax", line)
+        node = tree(rest)
+        if node is None:
+            raise ProgramError("syntax", line)
+        node = node[1] if node[0] == "quiet" else node
+        if node[0] in ("set", "setindex", "multi"):
+            raise ProgramError("syntax", line)
+        return node
+
+    def in_loop():
+        for frame in reversed(stack[1:]):
+            if frame["kind"] in ("for", "while"):
+                return True
+            if frame["kind"] == "function":
+                return False
+        return False
+
+    def statement(text, line):
+        nonlocal ended
+        m = KEYWORD_LINE.match(text)
+        frame = stack[-1]
+        if not m:
+            if ended and len(stack) == 1:
+                raise ProgramError("fnend", line)
+            node = tree(command(text))
+            if node is None:
+                raise ProgramError("syntax", line)
+            frame["body"].append(("stmt", node, line, text))
+            return
+        word, rest = m[2], text[m.end():]
+        blank = not rest.strip().removesuffix(";").strip()
+        if ended and len(stack) == 1 and word != "function":
+            raise ProgramError("fnend", line)
+        if word in ("if", "while"):
+            cond = expr(rest, line)
+            if word == "if":
+                node = ["if", [(cond, [], line)], None]
+                frame["body"].append(node)
+                stack.append({"kind": "if", "node": node, "body": node[1][0][1], "line": line})
+            else:
+                node = ("while", cond, [], line)
+                frame["body"].append(node)
+                stack.append({"kind": "while", "node": node, "body": node[2], "line": line})
+        elif word in ("elseif", "else"):
+            if frame["kind"] != "if" or frame["node"][2] is not None:
+                raise ProgramError("block", line)
+            if word == "elseif":
+                clause = (expr(rest, line), [], line)
+                frame["node"][1].append(clause)
+                frame["body"] = clause[1]
+            else:
+                frame["node"][2] = []
+                frame["body"] = frame["node"][2]
+                if not blank:
+                    statement(rest, line)
+        elif word == "for":
+            node = tree(rest)
+            if node is None:
+                raise ProgramError("syntax", line)
+            node = node[1] if node[0] == "quiet" else node
+            if node[0] != "set":
+                raise ProgramError("forvar", line)
+            loop_node = ("for", node[1], node[2], [], line)
+            frame["body"].append(loop_node)
+            stack.append({"kind": "for", "node": loop_node, "body": loop_node[3], "line": line})
+        elif word == "end":
+            if not blank:
+                raise ProgramError("syntax", line)
+            if len(stack) == 1:
+                raise ProgramError("block", line)
+            stack.pop()
+        elif word == "function":
+            if len(stack) != 1:
+                raise ProgramError("fnnest", line)
+            h = HEADER.match(rest)
+            if not h:
+                raise ProgramError("header", line)
+            outs = [s for s in re.split(r"[\s,]+", h[1]) if s] if h[1] is not None else [h[2]] if h[2] else []
+            params = [s.strip() for s in h[4].split(",") if s.strip()] if h[4] is not None else []
+            if not all(WORD.fullmatch(s) for s in outs + params):
+                raise ProgramError("header", line)
+            if h[3] in functions:
+                raise ProgramError("fndup", line)
+            body = []
+            functions[h[3]] = (params, outs, body)
+            ended = True
+            stack.append({"kind": "function", "body": body, "line": line})
+        else:
+            if not blank:
+                raise ProgramError("syntax", line)
+            if word != "return" and not in_loop():
+                raise ProgramError("loop", line)
+            frame["body"].append((word, line))
+
+    for n, line in enumerate(source.split("\n"), 1):
+        for text in statements(line):
+            statement(text, n)
+    if len(stack) > 1:
+        raise ProgramError("noend", stack[-1]["line"])
+    return root["body"], functions
+
+
+class _Signal(Exception):
+    def __init__(self, kind):
+        super().__init__(kind)
+        self.kind = kind
+
+
+def condition(node, names):
+    """if and while: true when every value is not 0 and there is one at least. NaN gives nanlogic."""
+    v = evaluate(node, names)
+    if is_str(v) or is_fn(v):
+        raise EngineError("condition")
+    d = as2d(codes(v)).astype(np.float64).reshape(-1)
+    if np.isnan(d).any():
+        raise EngineError("nanlogic")
+    return d.size > 0 and bool(np.all(d != 0))
+
+
+def loop_values(node, names):
+    """The values of a for loop: one for each column, as MATLAB. a:s:b one at a time, as numpy.arange gives them."""
+    if node[0] == "range":
+        parts = [plain(evaluate(n, names)) for n in node[1:]]
+        if all(not is_mat(p) and not is_str(p) and not is_fn(p) for p in parts):
+            a, s, b = parts if len(parts) == 3 else (parts[0], np.float64(1), parts[1])
+            if not all(np.isfinite([a, s, b])):
+                raise EngineError("range")
+            with np.errstate(all="ignore"):
+                q = -np.inf if s == 0 else (b - a) / s
+            if q == np.inf:
+                raise EngineError("big")
+            count = 0 if q == -np.inf else max(0, int(np.floor(q * (1 + 2.0 ** -50))) + 1)
+            delta = (a + s) - a
+            return count, lambda i: a if i == 0 else a + s if i == 1 else a + i * delta
+    v = evaluate(node, names)
+    if is_fn(v):
+        raise EngineError("fnop")
+    if not is_mat(v):
+        return 1, lambda i: v
+    def column(j):
+        if is_str(v):
+            return v[:, j:j + 1].copy()
+        col = v[:, j:j + 1]
+        return col if is_char(v) or is_logical(v) else tidy(col)
+    return v.shape[1], column
+
+
+def run_program(source, max_steps=100000):
+    """Runs a script as program.js: (log, error, names). log: (statement text, tree, result of run) for each
+    statement that ran. error: None or (code, line)."""
+    log, names = [], {}
+    try:
+        body, functions = program(source)
+    except ProgramError as e:
+        return log, (e.code, e.line), names
+    steps = [0]
+
+    def exec_(block, w):
+        for node in block:
+            steps[0] += 1
+            if steps[0] > max_steps:
+                raise RuntimeError("steps")
+            line = node[-1] if node[0] in ("break", "continue", "return") else node[2] if node[0] == "stmt" else node[-1] if node[0] in ("while", "for") else None
+            try:
+                step(node, w)
+            except EngineError as e:
+                raise ProgramError(e.code, getattr(e, "line", None) or line) from None
+
+    def step(node, w):
+        kind = node[0]
+        with np.errstate(all="ignore"):
+            if kind == "stmt":
+                log.append((node[3], node[1], ("value", *run(node[1], w))))
+            elif kind == "if":
+                for cond, block, line in node[1]:
+                    try:
+                        yes = condition(cond, w)
+                    except EngineError as e:
+                        raise ProgramError(e.code, line) from None
+                    if yes:
+                        exec_(block, w)
+                        return
+                if node[2] is not None:
+                    exec_(node[2], w)
+            elif kind == "for":
+                _, name, value, block, line = node
+                if known(name) or name in CONSTANTS or name in KEYWORDS:
+                    raise EngineError("readonly", name)
+                count, at = loop_values(value, w)
+                if not count:
+                    w[name] = np.zeros((0, 0))
+                for i in range(count):
+                    w[name] = at(i)
+                    try:
+                        exec_(block, w)
+                    except _Signal as s:
+                        if s.kind == "break":
+                            break
+                        if s.kind != "continue":
+                            raise
+            elif kind == "while":
+                while condition(node[1], w):
+                    try:
+                        exec_(node[2], w)
+                    except _Signal as s:
+                        if s.kind == "break":
+                            break
+                        if s.kind != "continue":
+                            raise
+            else:
+                raise _Signal(kind)
+
+    def invoke(name, args, n, w):
+        params, outs, block = functions[name]
+        if len(args) > len(params):
+            raise EngineError("fnargs", name)
+        if n > max(1, len(outs)):
+            raise EngineError("outputs", name)
+        inner = child(w)
+        for p, v in zip(params, args):
+            inner[p] = v
+        inner[SCOPE]["missing"] = set(params[len(args):])
+        try:
+            exec_(block, inner)
+        except _Signal as s:
+            if s.kind != "return":
+                raise
+        if n == 0:
+            return [inner[outs[0]]] if outs and outs[0] in inner else []
+        missing = [o for o in outs[:n] if o not in inner]
+        if missing:
+            raise EngineError("unset", missing[0])
+        return [inner[o] for o in outs[:n]]
+
+    names[SCOPE] = {"functions": functions, "depth": 0, "invoke": invoke}
+    try:
+        exec_(body, names)
+    except _Signal:
+        pass
+    except ProgramError as e:
+        return log, (e.code, e.line), names
+    return log, None, names

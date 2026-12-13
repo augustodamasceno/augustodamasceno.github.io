@@ -27,23 +27,32 @@ plot titles and legends. Code blocks come before loops.
 - Tests: the `data` battery. Each input matrix is written once and named by id, to keep `data.json` small.
   `exact.py` checks each exact value against MPFR.
 
-## Phase 3: strings and text output
+## Phase 3: strings and text output (done)
 
-- Strings `'text'`. The tokenizer tells a transpose from the start of a string by the token before it, as MATLAB.
-- `disp`, `num2str`, `sprintf` and `fprintf` with `%d %f %g %e`.
-- `format long` and `format short`.
-- Python's `%g` and `%e` follow C, so the text can be tested exactly.
+- Char arrays `'text'` and string arrays `"text"`. The tokenizer tells a transpose from the start of a text by the
+  character before the quote, as MATLAB.
+- Functions: `disp`, `num2str`, `sprintf` and `fprintf` with every C conversion and MATLAB's rules, `double`,
+  `char`, `string`, `strlength`. `+` joins strings.
+- `format short` and `format long`. The default stays the exact shortest text.
+- Memory keeps text as NumPy does: 4 bytes a letter (`<U1`), and `<Uk` for a string array.
+- Tests: the `text` battery against Python's `%` operator (`printf.py`). Engine and workspace batteries cover text.
+- Not yet: `double("12")`, `num2str` and `string` of a matrix, `sort` of strings.
 
-## Phase 4: full plots (needs strings)
+## Phase 4: full plots (done)
 
-- Labels: `title`, `xlabel`, `ylabel`, `legend('a', 'b')`, `grid on`, `axis([x0 x1 y0 y1])`.
-- Drawing: `hold on` for several calls in one tab, line styles such as `plot(x, y, '--o')`, `subplot`.
-- More kinds: `scatter`, `bar`, `histogram`, `semilogy`, `loglog`. Each follows the same chart rules (checked
-  palette, tooltip, data table).
-- Export: save a plot as SVG or PNG.
-- Log axes use the same tick checks as `test_figure.py`.
+- Labels: `title`, `xlabel`, `ylabel`, `legend('a', 'b')` and `legend off`, `grid on/off`, `axis([x0 x1 y0 y1])`,
+  `axis tight` and `axis auto`. `hold on`, `grid on` and the others also work in MATLAB's command form.
+- Drawing: `hold on` adds to the current axes, up to 3 lines. Line styles such as `plot(x, y, '--o')`, with
+  MATLAB's line, marker and color letters. `subplot(m, n, p)` up to 4×4. `figure` opens an empty tab.
+- More kinds: `scatter`, `bar`, `histogram`, `semilogy`, `loglog`. They follow the same chart rules (checked
+  palette, tooltip, data table). Color letters pick from the 3 checked colors.
+- Export: each plot tab saves its axes as one SVG, or a PNG at twice the size.
+- Tests: `histogram` is checked against `numpy.histogram`, bit for bit, edges and counts. Log axes must put their
+  ticks at powers of ten that cover the data. Line styles are checked against a second parser in `test_figure.py`.
+  The engine battery covers every figure statement and its errors.
+- Not yet: `plot` of a matrix (one line per column), `bar` of a matrix, `text`, `colorbar`, 3-D plots.
 
-## Phase 5: logic and control flow
+## Phase 5: logic and control flow (done)
 
 - Logic: `== ~= < > <= >=`, `& | ~`, `true` and `false`, and logical indexes such as `x(x > 0)`.
 - Control: `if/elseif/else/end`, `for/end`, `while/end`, `break`, `continue`.
@@ -52,7 +61,7 @@ plot titles and legends. Code blocks come before loops.
 - Web Worker: scripts run in a worker, with a Stop button, so an endless `while` cannot freeze the tab. This part
   is required in this phase.
 
-## Phase 6: numerical methods
+## Phase 6: numerical methods (done, except what needs complex numbers)
 
 | Group          | Functions                          | Reference                                           |
 |----------------|------------------------------------|-----------------------------------------------------|
@@ -66,13 +75,24 @@ plot titles and legends. Code blocks come before loops.
 
 `AUDIT.md` gets a section for BLAS and LAPACK, with the error of each side against the exact value.
 
-## Phase 7: environment
+Done: `polyval`, `polyfit`, `interp1`, `conv`, `filter`, `det`, `inv`, `A\b`, `A/B`, vector and 1, inf and
+Frobenius norms, `fzero`, `ode45`. `fft`, `ifft`, `roots`, `eig` and the matrix 2-norm give complex values or need
+them on the way, so they move to Phase 8. `filter`, `fzero` and `ode45` are checked bit for bit against the same
+steps in Python, and against the exact answer with a tolerance.
+
+## Phase 7: environment (done)
 
 - Command line: history kept in the browser, Tab to complete names, `who` and `whos`.
 - Editor: syntax colors, several files in tabs, more examples (Fourier series, damped spring, curve fit,
   Monte Carlo).
 - Variables: `save` and `load` to keep the workspace in a file.
 - Sharing: a link with the script in the address (`#code=`), with no server.
+
+## Phase 8: complex numbers
+
+- Complex values: `1 + 2i`, `abs`, `angle`, `real`, `imag`, `conj`, `'` as the conjugate transpose, complex128 in
+  Memory (16 bytes).
+- `fft`, `ifft` (ULP tolerance against pocketfft, listed in AUDIT), `roots`, `eig`, `svd` and `norm(A)`.
 
 ## Decisions
 
@@ -86,6 +106,32 @@ plot titles and legends. Code blocks come before loops.
 5. `max` and `min` leave NaN out, as MATLAB, and are checked against `numpy.nanmax` and `numpy.nanmin`. The index is
    the first place that holds the value, as MATLAB. `any(NaN)` is 1, as `numpy.any`.
 6. `var` and `std` of a single value give NaN, as `numpy.var(x, ddof=1)`.
+7. Text is checked against Python's `%` operator, which follows C. MATLAB's own rules for `sprintf` (format again,
+   `%e` for a value that does not fit) are written on top from its documentation.
+8. A char array holds UTF-16 code units, as JavaScript and MATLAB. Memory stores each in 4 bytes, as NumPy's `<U`.
+9. An axes holds up to 3 series, the number of colors checked for color vision deficiency on the dark surface.
+   MATLAB's color letters pick from those colors. A plot with `hold off` opens a new tab, unless the current axes is
+   empty or part of a `subplot` grid. MATLAB draws over the current figure instead.
+10. `histogram(x)` uses 10 bins of the same width, as `numpy.histogram`. MATLAB picks the bin count from the data.
+    NaN and Inf are left out, as MATLAB.
+11. A logical value is NumPy's `bool`, 1 byte in Memory. NaN where a logical value is needed is an error, as MATLAB.
+12. A script is parsed whole before it runs, as MATLAB, and its functions go at its end. A function or a handle runs
+    in a workspace of its own. A handle keeps the variables its body uses, with the values they had when it was made.
+13. Lines and scripts run in a Web Worker. Stop ends the worker and starts a new one with the variables of its last
+    update. The page shows at most 2000 lines of output, so a loop that prints does not slow it down.
+14. Where NumPy has no repeatable result (BLAS, LAPACK) or no function, Alisti runs one fixed algorithm, mirrored
+    step by step in `tests/numeric_ref.py`, and checks it against the exact value. `A \ b` uses LU with partial
+    pivoting for a square `A` and Householder QR for more rows than columns, as MATLAB.
+15. `conv` gives a row unless both inputs are columns, as MATLAB since R2026a. `interp1` sorts its points and gives
+    NaN outside them, as MATLAB (numpy.interp with left and right set to NaN).
+16. `save` writes a script of assignments that gives each value back bit for bit (`text.js` `source`, tested in
+    `test_engine.py`), instead of MATLAB's binary `.mat`. The file runs in MATLAB as it is.
+17. The Editor keeps up to 12 files. A shared link holds the script itself in its address, and the page says so
+    when it copies one.
+18. The Doc tab is in English, as the rest of Alisti's docs, on the Portuguese page too, which says so. Its examples
+    are tested against NumPy, and their results are written by the tests, never by hand.
+19. A plot saves as SVG, PDF, PNG and JPG. The PDF is drawn as vectors in the browser, with no library, and uses the
+    standard PDF fonts instead of embedding the page's.
 
 A later option for decision 1 is a correctly rounded dot product (Dot2, with an exact fallback when the result is
 too close to a rounding boundary). Then every value of `A * B` would be the exact value rounded once.

@@ -1,0 +1,150 @@
+/*
+  Alisti Numeric Battery
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
+/* Battery for alisti/src/numeric.js. Output: numeric.json. Checked by test_numeric.py.
+ * Each case is { args, out }: the values given, and what came back or { error }. fzero and ode45 take a handle, so
+ * their cases are lines run by the engine. */
+const N = Alisti.numeric;
+const { Mat } = Alisti.matrix;
+const fail = (code) => { throw new Alisti.AlistiError(code, 0, ''); };
+const mat = (r, c, f) => Alisti.matrix.tidy(new Mat(r, c, Float64Array.from({ length: r * c }, f)));
+const small = () => pick([0, 1, -1, 2, 0.5, -0.25, 3, 10]) * (random() < 0.5 ? 1 : int(1, 9) / int(1, 9));
+const num = () => {
+  const r = random();
+  if (r < 0.6) return Number((random() * 20 - 10).toPrecision(int(1, 17)));
+  if (r < 0.85) return small();
+  if (r < 0.9) return Number(decimal()) * (random() < 0.5 ? -1 : 1);
+  return pick([NaN, Infinity, -Infinity, -0, 0, 1e300, -1e-300, 5e-324]);
+};
+const vec = (n, f = num) => (random() < 0.5 ? mat(1, n, f) : mat(n, 1, f));
+const run = (fn, args, f) => record(fn, { args: args.map(enc) }, attempt(() => enc(f())));
+
+for (let i = 0; i < 400; i++) {
+  const p = random() < 0.1 ? mat(int(0, 1), 0, num) : vec(int(1, 7), random() < 0.7 ? small : num);
+  const x = random() < 0.4 ? num() : mat(int(1, 3), int(1, 4), num);
+  run('polyval', [p, x], () => N.polyval(p, x, fail));
+}
+const P2 = mat(2, 2, small);
+run('polyval', [P2, 1], () => N.polyval(P2, 1, fail));
+
+for (let i = 0; i < 400; i++) {
+  const n = int(2, 9);
+  const xs = Array.from({ length: n }, () => small() + int(-5, 5));
+  if (random() < 0.7) for (let k = 1; k < n; k++) xs[k] = xs[k - 1] + Math.abs(small()) + 0.125;
+  if (random() < 0.3) xs.reverse();
+  if (random() < 0.05) xs[1] = NaN;
+  const x = random() < 0.5 ? mat(1, n, (k) => xs[k]) : mat(n, 1, (k) => xs[k]);
+  const v = vec(random() < 0.05 ? n + 1 : n, random() < 0.8 ? small : num);
+  const lo = Math.min(...xs);
+  const hi = Math.max(...xs);
+  const q = () => (random() < 0.2 ? pick(xs) : random() < 0.1 ? pick([NaN, Infinity, -Infinity, lo - 1, hi + 1]) : lo + (hi - lo) * random());
+  const xq = random() < 0.3 ? q() : mat(int(1, 3), int(1, 5), q);
+  const method = pick([undefined, undefined, undefined, 'linear', 'nearest']);
+  const args = method === undefined ? [x, v, xq] : [x, v, xq, Alisti.matrix.text(method)];
+  run('interp1', args, () => N.interp1(x, v, xq, method, fail));
+}
+run('interp1', [3, 4, 3], () => N.interp1(3, 4, 3, undefined, fail));
+
+for (let i = 0; i < 400; i++) {
+  const u = random() < 0.05 ? mat(1, 0, num) : vec(int(1, 12), random() < 0.8 ? small : num);
+  const v = random() < 0.05 ? mat(0, 1, num) : vec(int(1, 12), random() < 0.8 ? () => num() : num);
+  run('conv', [u, v], () => N.conv(u, v, fail));
+}
+const C2 = mat(2, 2, small);
+const C1 = mat(1, 2, small);
+run('conv', [C2, C1], () => N.conv(C2, C1, fail));
+
+for (let i = 0; i < 400; i++) {
+  const b = vec(int(1, 4), small);
+  const a = random() < 0.05 ? vec(int(1, 3), () => 0) : vec(int(1, 4), () => small() / 4);
+  if (Alisti.matrix.isMat(a)) a.data[0] = pick([1, 1, 1, 2, -0.5, 0.75]);
+  const x = random() < 0.3 ? mat(int(2, 6), int(2, 3), small) : random() < 0.1 ? num() : vec(int(1, 20), random() < 0.9 ? small : num);
+  run('filter', [b, a, x], () => N.filter(b, a, x, fail));
+}
+
+// Square matrices: random, whole numbers, nearly singular, singular, with Inf.
+const square = (n) => {
+  switch (int(0, 5)) {
+    case 0: return mat(n, n, () => int(-9, 9));
+    case 1: return mat(n, n, (k) => 1 / (Math.floor(k / n) + (k % n) + 1));
+    case 2: return mat(n, n, (k) => (k % (n + 1) === 0 ? 1 : 0) + (random() < 0.3 ? 1e-9 * small() : 0));
+    case 3: return n > 1 ? mat(n, n, (k) => (k % n) + 1) : 0;
+    case 4: return mat(n, n, () => (random() < 0.05 ? pick([NaN, Infinity]) : random() * 2 - 1));
+    default: return mat(n, n, () => Number((random() * 10 - 5).toPrecision(3)));
+  }
+};
+for (let i = 0; i < 300; i++) {
+  const n = int(0, 6);
+  const A = n ? square(n) : mat(0, 0, num);
+  run('det', [A], () => N.det(A, fail));
+  run('inv', [A], () => N.inv(A, fail));
+  const b = mat(n, int(1, 2), () => int(-9, 9));
+  run('mldivide', [A, b], () => N.mldivide(A, b, fail));
+  run('mrdivide', [Alisti.matrix.isMat(b) ? Alisti.matrix.transpose(b) : b, A], () => N.mrdivide(Alisti.matrix.isMat(b) ? Alisti.matrix.transpose(b) : b, A, fail));
+}
+for (let i = 0; i < 200; i++) {
+  const m = int(1, 8);
+  const n = int(1, 4);
+  const A = mat(m, n, () => (random() < 0.5 ? int(-5, 5) : Number((random() * 4 - 2).toPrecision(4))));
+  const b = mat(m, int(1, 2), () => Number((random() * 4 - 2).toPrecision(5)));
+  run('mldivide', [A, b], () => N.mldivide(A, b, fail));
+}
+const D23 = mat(2, 3, num);
+run('det', [D23], () => N.det(D23, fail));
+const S22 = mat(2, 2, small);
+run('mldivide', [2, S22], () => N.mldivide(2, S22, fail));
+
+for (let i = 0; i < 300; i++) {
+  const m = int(1, 10);
+  const deg = int(0, 4);
+  const xs = Array.from({ length: m }, (_, k) => k + small() / 8);
+  const x = random() < 0.5 ? mat(1, m, (k) => xs[k]) : mat(m, 1, (k) => xs[k]);
+  const y = vec(m, () => Number((random() * 4 - 2).toPrecision(6)));
+  const d = random() < 0.05 ? 1.5 : deg;
+  run('polyfit', [x, y, d], () => N.polyfit(x, y, d, fail));
+}
+
+const vectorNorm = () => {
+  const scale = pick([1, 1, 1e-200, 1e200, 1e-310, 1e300]);
+  return vec(int(1, 20), () => num() * scale);
+};
+for (let i = 0; i < 400; i++) {
+  const v = random() < 0.7 ? vectorNorm() : mat(int(2, 4), int(2, 4), num);
+  const p = pick([undefined, 1, 2, Infinity, -Infinity, 'fro', 'inf', 3, 0.5, 0, -1]);
+  const args = p === undefined ? [v] : [v, typeof p === 'string' ? Alisti.matrix.text(p) : p];
+  run('norm', args, () => N.norm(v, typeof p === 'string' ? Alisti.matrix.text(p) : p, fail));
+}
+
+for (let i = 0; i < 300; i++) {
+  const t = random() < 0.5 ? Math.abs(Number(decimal())) : Math.abs(anyDouble());
+  record('root5', enc(t), enc(N.root5(t)));
+  record('epsOf', enc(t), enc(N.epsOf(t)));
+}
+
+// fzero and ode45 through the engine: [x, fx] = fzero(f, x0) and [t, y] = ode45(f, tspan, y0).
+const LINES = [
+  '[x, fx] = fzero(@(x) x.^2 - 2, 1)', '[x, fx] = fzero(@(x) x.^2 - 2, [0 2])', '[x, fx] = fzero(@(x) x.^3 - x - 1, 1.5)',
+  '[x, fx] = fzero(@(x) 1 ./ x - 3, 1)', '[x, fx] = fzero(@(x) x - 1e-3, 0)', '[x, fx] = fzero(@(x) x.^2 - 2, -1)',
+  '[x, fx] = fzero(@(x) x.^2 + 1, 1)', '[x, fx] = fzero(@(x) x.^2 - 2, [2 3])', 'x = fzero(@(x) x, 0)',
+  '[x, fx] = fzero(@(x) (x - 7) .* (x + 2), 5)', '[x, fx] = fzero(@(x) x.^5 - 3*x + 1, [0 1])',
+  'x = fzero(@(x) [x x], 1)', 'x = fzero(@(x) x, [1 2 3])', 'x = fzero(@(x) x, nan)', 'x = fzero(5, 1)',
+  '[x, fx] = fzero(@(x) sqrt(x) - 1.5, 1)', '[x, fx] = fzero(@(x) x.^2 - 1e10, 1)', '[x, fx] = fzero(@(x) 4*x - 3, -100)',
+  '[t, y] = ode45(@(t, y) -y, [0 1], 1)', '[t, y] = ode45(@(t, y) t, [0 2], 0)', '[t, y] = ode45(@(t, y) [y(2); -y(1)], [0 6], [1 0])',
+  '[t, y] = ode45(@(t, y) y .* (1 - y), [0 5], 0.1)', '[t, y] = ode45(@(t, y) -2 * t .* y, [0 2], 1)',
+  '[t, y] = ode45(@(t, y) -y, [0 0.5 1 2], 1)', '[t, y] = ode45(@(t, y) -y, [1 0], 1)', '[t, y] = ode45(@(t, y) 1 ./ (1 + t.^2), [0 10], 0)',
+  '[t, y] = ode45(@(t, y) -y, [0 0], 1)', '[t, y] = ode45(@(t, y) -y, [0 2 1], 1)', 'y = ode45(@(t, y) -y, [0 1], 1)',
+  '[t, y] = ode45(@(t, y) [y; y], [0 1], 1)', '[t, y] = ode45(@(t, y) -50 * (y - t), [0 1], 0)',
+  '[t, y] = ode45(@(t, y) [y(2), -y(1)], [0 1], [1 0])',
+];
+for (const text of LINES) {
+  const ws = Alisti.workspace.create();
+  record('line', text, attempt(() => {
+    const r = Alisti.engine.evaluate(text, ws);
+    return r.outputs ? { outputs: r.outputs.map((o) => [o.name, enc(o.value)]) } : { set: r.name, value: enc(r.value) };
+  }));
+}

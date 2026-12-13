@@ -20,7 +20,7 @@ const HAND = [
   '1 + 2 )', '2 ^', '^2', '2 3 +', 'ans ^ ans ^ ans', '6.02214076e23 * 1.380649e-23',
   'sin(x)', 'sin (x)', 'sin(x)^2', '-sin(x)', 'atan2(1, 2)', 'atan2(1,2,3)', 'f()', 'f(,)', 'f(1,)', 'f(,1)', 'sin(1',
   'sin(1,', 'sin(', 'sin)', 'sqrt(sqrt(2))', 'hypot(3, 4) / 5', '2(3)', 'sin x', 'a = 2', 'a=2', 'a = ', '= 2',
-  'a = b = 3', 'a == 2', '2 = a', '(a) = 2', 'a = sin(pi/2)', 'ans = ans + 1', 'a b = 2', 'a = 2,', '1, 2', 'f(a = 1)',
+  'a = b = 3', 'a == 2', 'a === 2', 'a =< b', '2 = a', '(a) = 2', 'a = sin(pi/2)', 'ans = ans + 1', 'a b = 2', 'a = 2,', '1, 2', 'f(a = 1)',
   // Vectors, element-wise operators and ; as in MATLAB.
   '[1 2 3]', '[1,2,3]', '[1, 2, 3]', '[1 -2]', '[1 - 2]', '[1 -2 + 3]', '[1 +2]', '[1 + 2]', '[a -b]', '[a - b]', '[]',
   '[ ]', '[1]', '[[1 2] 3]', '[1 (2)]', '[x (1)]', '[sin(1) 2]', '[sin (1) 2]', '[(1 -2)]', '[1 .5]', '[1 .*2]',
@@ -45,6 +45,22 @@ const HAND = [
   '[a, b] = [1 2]', '[a, b]', '[a, b] == 1', '[a, b] + 1 = 2', '[a b', '~', 'x = ~1', '[1 ~2]', '[a, b] = c = 2',
   '[a; b] = f(x)', '[[a] b] = f(x)', '~ = 2', '[a ~b] = f(x)', '[a ~ b] = f(x)', '[ a , b ] = f(x)', '[a, b] = 1:3',
   '[a, b] = (f(x))', '[a, b]\' = f(x)', '[a, b](1) = 2', 'x([1 2]) = [3 4]', '[x(1) x(2)] = 5',
+  // Text: char arrays in ' and strings in ", quotes doubled inside, and % or ; inside a text.
+  "'abc'", "'it''s'", "''", "'a", "\"a", "'a''", "x = 'it", "[a 'b]", "'a' 'b'", "'a'b", "x = 'hi'", "[a 'b']", "[a' 'b']", "['a' 'b'; 'cd']", "['a', 66]", "'a'''", "'%d' % comment", "sprintf('%d; %d', 1, 2)", "\"abc\"", "\"say \"\"hi\"\"\"", "\"\"", "x = \"hi\" % c", "'a'.'", "'a''b'", "a = 'x';b='y'", "disp('hello, world')", "'é😀'", "'a' + 1", "s(1)'", "'tab\there'", "[x' y']", "[x 'y']", "f('a', \"b\")", "'%'", "\"'\"", "'\"'", "x = '';", "['ab';'cd']'", "s(end:-1:1)", "'a':'e'", "[\"a\" \"b\"]", "x '", "x.'.",
+  // Logic, as MATLAB: comparisons bind looser than : and +, then & | && ||; ~ is not.
+  'a == b', 'a ~= b', 'a < b', 'a <= b', 'a > b', 'a >= b', 'a & b', 'a | b', 'a && b', 'a || b', '~a', '~~a', '~a == b',
+  '1:3 == 1:3', 'a + 1 > b * 2', 'a < b < c', 'a == b == c', 'a & b | c', 'a | b & c', 'a || b && c', 'a && b || c',
+  'a & b && c | d', 'x(x > 0)', 'x(x > 0 & x < 5) = 0', '[a == b, c]', '[a ~= b]', '[a ~=b]', '[a ~b]', '[a ~ b]', '[1 <2]',
+  '-a < -b', 'a^~b', '2^~0', '~-1', '-~1', "x' == y'", 'a = b == c', 'a == (b = c)', 'a =< b', 'a => b', 'a = = b',
+  'a === b', 'a &&& b', 'a ||| b', 'a ~', 'a <', '&a', '|a', '== a', '~(a > b)', 'f(a > b, ~c)', '[~a, b] = f(x)', 'a<>b',
+  'x(end) > x(1)', 'any(x == 2) || all(y)', 'a<=b', 'a>=-1', 'a~=~b', '[a<b c>d]', '[a < b; c > d]',
+  // Handles: @name and @(params) body. The body takes the rest of the expression, as MATLAB.
+  '@sin', 'f = @sin', 'f = @(x) x.^2 + 1', 'f = @(x, y) x + y', 'f = @() 7', 'f = @(x)x', 'g = @(x) f(x) * 2',
+  'h = @(x) x > 0 & x < 1', 'f = @(x) [x, x]', '[@sin]', 'f(@(t) t + 1, 2)', 'f = @(x) @(y) x + y', '@(x) x;', '@',
+  '@(', '@()', '@(x', '@(x)', '@(1) x', '@(x,) x', '@(x y) x', '@ sin', '@(x) x = 1', 'f = @(x) (x)', '@sin(1)',
+  'a@b', '@@', '@(a, b, c) a * b - c', "f = @(s) [s 'x']",
+  // A \\ b solves, at the level of * and /, left to right.
+  'A \\ b', 'a \\ b \\ c', 'a * b \\ c', 'a \\ b * c', '-a \\ b', "A' \\ b'", '\\', 'a \\', '\\ a', 'x = A \\ [1; 2]', 'a \\ b ^ 2',
 ];
 for (const text of HAND) { record('tokenize', text, tokens(text)); record('parse', text, tree(text)); }
 // The line without its comment, and whether anything is left to run.
@@ -54,13 +70,14 @@ for (const text of [...HAND, 'a % b % c', '%%', '   ', '\t% x', 'x = 1 %']) {
 }
 // Statements: split by ; or , outside ( ) and [ ].
 const STATEMENTS = ['a = 1; b = 2', 'clear; close all', 'a = 1, b = 2', 'plot(x, y); z = [1, 2; 3]', '1;;2', ';', ',,',
-  'f(a, (b, c)), d', '[1, 2], 3;', 'x = 1;  % a; b', ' ; a ; ', '((1, 2', '1))), 2', 'a = 1;', '', 'a, b; c, d;'];
+  'f(a, (b, c)), d', '[1, 2], 3;', 'x = 1;  % a; b', ' ; a ; ', '((1, 2', '1))), 2', 'a = 1;', '', 'a, b; c, d;',
+  "a = 'x;y', b = 2", "disp('a, b'); c = 3", "s = \"%;\"; t = 1", "x = 'it''s; ok', y = 1", "f(')'), g", "'a"];
 for (const text of [...STATEMENTS, ...HAND]) record('statements', text, Alisti.syntax.statements(text));
 
 // Random token soup: mostly wrong lines, to check every error.
 const SOUP = ['1', '25', '0.5', '.5', '3.', '1e3', '2E-2', 'ans', 'x', 'sin', 'atan2', '+', '-', '*', '/', '^', '**', '(', ')', ',', '=', ' ',
   '[', ']', ';', '.*', './', '.^', ' ', '[', ']', '%', ':', "'", ".'", 'end', '(:)', '(1)', 'x(', '; ', '~', '[a, b] =',
-  '[~ x]='];
+  '[~ x]=', "'a'", "'b c'", '"d"', "'%'", "''", '==', '~=', '<', '<=', '>', '>=', '&', '|', '&&', '||', '~', '@', '@(x)', '@('];
 for (let n = 0; n < 1500; n++) {
   const text = Array.from({ length: int(1, 12) }, () => pick(SOUP)).join(pick(['', '', ' ']));
   record('tokenize', text, tokens(text));
@@ -79,11 +96,11 @@ const expr = (depth) => {
     case 6: return `${expr(depth - 1)}${pick(["'", ".'"])}`;
     case 7: return `${expr(depth - 1)}:${random() < 0.4 ? `${expr(depth - 1)}:` : ''}${expr(depth - 1)}`;
     case 8: return `x(${pick([':', 'end', expr(depth - 1), `${expr(depth - 1)}, ${pick([':', 'end'])}`])})`;
-    case 0: return `${pick(['-', '+ '])}${expr(depth - 1)}`;
+    case 0: return `${pick(['-', '+ ', '~'])}${expr(depth - 1)}`;
     case 1: return `(${expr(depth - 1)})`;
     default: {
       // '+' always has a space after it: '+' and many digits look like a phone number to the commit check.
-      const op = pick(['+', '-', '*', '/', '^', '**', '.*', './', '.^']);
+      const op = pick(['+', '-', '*', '/', '^', '**', '.*', './', '.^', '==', '~=', '<', '<=', '>', '>=', '&', '|', '&&', '||']);
       return `${expr(depth - 1)}${pick([' ', ''])}${op}${op === '+' ? ' ' : pick([' ', ''])}${expr(depth - 1)}`;
     }
   }
@@ -93,4 +110,10 @@ for (let n = 0; n < 1500; n++) {
   const text = (random() < 0.25 ? `${target}${pick([' = ', '='])}` : '') + expr(int(1, 6)) + (random() < 0.1 ? ';' : '');
   record('tokenize', text, tokens(text));
   record('parse', text, tree(text));
+}
+
+// command(text): MATLAB's command syntax for figure words, hold on is hold('on'). Other lines stay as they are.
+for (const text of ['hold on', 'hold off;', '  grid on % grid', 'axis tight', 'legend off', 'hold', 'hold on off', 'holdon',
+  'hold 1', 'hold on;;', 'x = hold on', 'grid  minor ;', 'plot on', 'hold(\'on\')', 'legend a b', 'axis equal % e', '']) {
+  record('command', text, Alisti.syntax.command(text));
 }

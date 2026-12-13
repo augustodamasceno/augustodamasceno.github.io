@@ -1,0 +1,21 @@
+% Taylor series of sin(x). Each term brings the curve closer.
+% Change the terms in the for line, then press Run.
+
+x = linspace(-pi, pi, 200);
+title('Taylor series of sin(x)')
+legend('1 term', '2 terms', '3 terms')
+hold on
+for n = 1:3
+  plot(x, taylor(x, n))
+end
+hold off
+err = max(abs(taylor(x, 3) - sin(x)))   % the largest gap with 3 terms
+
+% The first n terms of sin(x): x - x^3/3! + x^5/5! - ...
+function y = taylor(x, n)
+  y = zeros(size(x));
+  for k = 1:n
+    p = 2*k - 1;
+    y = y + (-1)^(k - 1) * x.^p / prod(1:p);
+  end
+end

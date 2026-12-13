@@ -1,0 +1,3022 @@
+{
+ "sections": [
+  {
+   "id": "syntax",
+   "title": "Syntax",
+   "text": "How to write values, operators, indexes and blocks.",
+   "entries": [
+    {
+     "name": "Numbers",
+     "forms": [
+      "3",
+      "-2.5",
+      "1.5e3",
+      "Inf",
+      "NaN"
+     ],
+     "text": "Every number is a double, as in MATLAB and NumPy's float64. 1.5e3 means 1.5 times 10 to the 3rd. Results show the shortest text that gives the same double back.",
+     "examples": [
+      {
+       "code": "1.5e3",
+       "out": [
+        "ans = 1500"
+       ]
+      },
+      {
+       "code": "0.1 + 0.2",
+       "out": [
+        "ans = 0.30000000000000004"
+       ]
+      },
+      {
+       "code": "1/0",
+       "out": [
+        "ans = Inf"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Arithmetic",
+     "forms": [
+      "a + b",
+      "a - b",
+      "a * b",
+      "a / b",
+      "a ^ b",
+      "-a"
+     ],
+     "text": "Add, subtract, multiply, divide and power. ^ goes before unary minus and runs left to right, as in MATLAB. × and ÷ work too, and ** is the same as ^.",
+     "examples": [
+      {
+       "code": "2 + 3 * 4",
+       "out": [
+        "ans = 14"
+       ]
+      },
+      {
+       "code": "-2^2",
+       "out": [
+        "ans = -4"
+       ]
+      },
+      {
+       "code": "2^3^2",
+       "out": [
+        "ans = 64"
+       ]
+      },
+      {
+       "code": "(1 + 2) * 3",
+       "out": [
+        "ans = 9"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Variables and ans",
+     "forms": [
+      "a = 2",
+      "a = 2;",
+      "ans"
+     ],
+     "text": "a = 2 keeps 2 in a, and Memory shows its bytes. A ; at the end hides the result. A line that is not an assignment saves its result in ans. A name has letters, digits and _, and starts with a letter.",
+     "examples": [
+      {
+       "code": "a = 2;\nb = a * 3",
+       "out": [
+        "b = 6"
+       ]
+      },
+      {
+       "code": "5 + 1;\nans * 2",
+       "out": [
+        "ans = 12"
+       ]
+      }
+     ],
+     "names": [
+      "ans"
+     ]
+    },
+    {
+     "name": "Comments",
+     "forms": [
+      "% text"
+     ],
+     "text": "% starts a comment, up to the end of the line. A % inside quotes is text.",
+     "examples": [
+      {
+       "code": "x = 1 % the first value",
+       "out": [
+        "x = 1"
+       ]
+      },
+      {
+       "code": "s = '100%'",
+       "out": [
+        "s = '100%'"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Several statements",
+     "forms": [
+      "a = 1; b = 2, c = 3"
+     ],
+     "text": "; and , split a line into statements. ; hides the result of the one before it, and , shows it.",
+     "examples": [
+      {
+       "code": "a = 1; b = 2, c = a + b",
+       "out": [
+        "b = 2",
+        "c = 3"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Matrices",
+     "forms": [
+      "[1 2 3]",
+      "[1; 2; 3]",
+      "[1 2; 3 4]",
+      "[]"
+     ],
+     "text": "Square brackets build a matrix. Spaces or commas split columns, and ; starts a new row. Every value is 2-D: a number is 1×1 and [] is 0×0. Matrices inside brackets join when their sizes fit.",
+     "examples": [
+      {
+       "code": "[1 2; 3 4]",
+       "out": [
+        "ans = [1 2; 3 4]"
+       ]
+      },
+      {
+       "code": "[1, 2, 3]",
+       "out": [
+        "ans = [1 2 3]"
+       ]
+      },
+      {
+       "code": "[1; 2; 3]",
+       "out": [
+        "ans = [1; 2; 3]"
+       ]
+      },
+      {
+       "code": "A = [1 2];\n[A; 3 4]",
+       "out": [
+        "ans = [1 2; 3 4]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Ranges",
+     "forms": [
+      "a:b",
+      "a:step:b"
+     ],
+     "text": "a:b is the row a, a+1, ... up to b. a:step:b goes in steps of step, which can be negative or a fraction.",
+     "examples": [
+      {
+       "code": "1:5",
+       "out": [
+        "ans = [1 2 3 4 5]"
+       ]
+      },
+      {
+       "code": "0:0.25:1",
+       "out": [
+        "ans = [0 0.25 0.5 0.75 1]"
+       ]
+      },
+      {
+       "code": "5:-2:1",
+       "out": [
+        "ans = [5 3 1]"
+       ]
+      },
+      {
+       "code": "3:1",
+       "out": [
+        "ans = zeros(1, 0)"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Indexing",
+     "forms": [
+      "A(i, j)",
+      "A(k)",
+      "A(i, :)",
+      "A(:, j)",
+      "A(end)",
+      "A(:)"
+     ],
+     "text": "Reads values of A. Indexes start at 1. : alone means every row or column, and end is the last place. A(k) with one index counts down each column, as MATLAB keeps matrices. A(:) gives every value as a column.",
+     "examples": [
+      {
+       "code": "A = [1 2 3; 4 5 6];\nA(2, 3)",
+       "out": [
+        "ans = 6"
+       ]
+      },
+      {
+       "code": "A = [1 2 3; 4 5 6];\nA(:, 2)",
+       "out": [
+        "ans = [2; 5]"
+       ]
+      },
+      {
+       "code": "A = [1 2 3; 4 5 6];\nA(2)",
+       "out": [
+        "ans = 4"
+       ]
+      },
+      {
+       "code": "x = 10:10:50;\nx(end)",
+       "out": [
+        "ans = 50"
+       ]
+      },
+      {
+       "code": "x = 10:10:50;\nx([1 3])",
+       "out": [
+        "ans = [10 30]"
+       ]
+      },
+      {
+       "code": "A = [1 2; 3 4];\nA(:)",
+       "out": [
+        "ans = [1; 3; 2; 4]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Changing values",
+     "forms": [
+      "A(i, j) = v",
+      "x(k) = v",
+      "A(i, :) = []"
+     ],
+     "text": "An index on the left changes those values. A place past the end grows the matrix and fills the gap with zeros. = [] deletes rows, columns or values.",
+     "examples": [
+      {
+       "code": "x = zeros(1, 3);\nx(2) = 7",
+       "out": [
+        "x = [0 7 0]"
+       ]
+      },
+      {
+       "code": "x = 1:3;\nx(5) = 9",
+       "out": [
+        "x = [1 2 3 0 9]"
+       ]
+      },
+      {
+       "code": "A = [1 2; 3 4; 5 6];\nA(2, :) = []",
+       "out": [
+        "A = [1 2; 5 6]"
+       ]
+      },
+      {
+       "code": "v = [];\nv(end+1) = 4;\nv(end+1) = 8",
+       "out": [
+        "v = [4 8]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Transpose",
+     "forms": [
+      "A'"
+     ],
+     "text": "Rows become columns. [1 2 3]' is a column.",
+     "examples": [
+      {
+       "code": "[1 2 3]'",
+       "out": [
+        "ans = [1; 2; 3]"
+       ]
+      },
+      {
+       "code": "[1 2; 3 4]'",
+       "out": [
+        "ans = [1 3; 2 4]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Matrix product",
+     "forms": [
+      "A * B"
+     ],
+     "text": "The matrix product. A needs as many columns as B has rows. Each value is a dot product, added with Dot2 so it is close to exact.",
+     "examples": [
+      {
+       "code": "[1 2; 3 4] * [5; 6]",
+       "out": [
+        "ans = [17; 39]"
+       ]
+      },
+      {
+       "code": "[1 2 3] * [1 2 3]'",
+       "out": [
+        "ans = 14"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Value by value",
+     "forms": [
+      "A .* B",
+      "A ./ B",
+      "A .^ B",
+      "A + B",
+      "A - B"
+     ],
+     "text": "Work on each pair of values. A number, a row or a column on one side spreads over the other side, as NumPy's broadcasting.",
+     "examples": [
+      {
+       "code": "[1 2 3] .* [4 5 6]",
+       "out": [
+        "ans = [4 10 18]"
+       ]
+      },
+      {
+       "code": "[1 2 3] .^ 2",
+       "out": [
+        "ans = [1 4 9]"
+       ]
+      },
+      {
+       "code": "[1; 2] + [10 20]",
+       "out": [
+        "ans = [11 21; 12 22]"
+       ]
+      },
+      {
+       "code": "[2 4 6] ./ 2",
+       "out": [
+        "ans = [1 2 3]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Solving",
+     "forms": [
+      "A \\ b",
+      "b / A"
+     ],
+     "text": "A \\ b solves A x = b. A square A uses LU with partial pivoting. With more rows than columns it gives the least squares fit. b / A solves x A = b.",
+     "examples": [
+      {
+       "code": "[2 1; 1 3] \\ [3; 5]",
+       "out": [
+        "ans = [0.8; 1.4]"
+       ]
+      },
+      {
+       "code": "[1 1; 1 2; 1 3] \\ [1; 2; 2]",
+       "out": [
+        "ans = [0.6666666666666667; 0.49999999999999994]"
+       ]
+      },
+      {
+       "code": "[3 5] / [2 1; 1 3]",
+       "out": [
+        "ans = [0.8 1.4]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Comparisons",
+     "forms": [
+      "a == b",
+      "a ~= b",
+      "a < b",
+      "a <= b",
+      "a > b",
+      "a >= b"
+     ],
+     "text": "Compare value by value and give a logical array of 1 and 0. ~= means not equal. NaN is not equal to anything, itself included.",
+     "examples": [
+      {
+       "code": "[1 2 3] > 2",
+       "out": [
+        "ans = [0 0 1]"
+       ]
+      },
+      {
+       "code": "[1 2 3] == [1 5 3]",
+       "out": [
+        "ans = [1 0 1]"
+       ]
+      },
+      {
+       "code": "NaN == NaN",
+       "out": [
+        "ans = 0"
+       ]
+      },
+      {
+       "code": "'abc' == 'abd'",
+       "out": [
+        "ans = [1 1 0]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Logic operators",
+     "forms": [
+      "a & b",
+      "a | b",
+      "~a",
+      "a && b",
+      "a || b"
+     ],
+     "text": "And, or and not, value by value. && and || take one value on each side and skip the right side when the left one decides.",
+     "examples": [
+      {
+       "code": "[1 0 1] & [1 1 0]",
+       "out": [
+        "ans = [1 0 0]"
+       ]
+      },
+      {
+       "code": "~[1 0 2]",
+       "out": [
+        "ans = [0 1 0]"
+       ]
+      },
+      {
+       "code": "x = 5;\nx > 0 && x < 10",
+       "out": [
+        "ans = 1"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Logical indexing",
+     "forms": [
+      "x(mask)",
+      "x(mask) = v"
+     ],
+     "text": "A logical index picks the places where it is 1. On the left, it changes only those values.",
+     "examples": [
+      {
+       "code": "x = [3 -1 4 -1 5];\nx(x > 0)",
+       "out": [
+        "ans = [3 4 5]"
+       ]
+      },
+      {
+       "code": "x = [3 -1 4 -1 5];\nx(x < 0) = 0",
+       "out": [
+        "x = [3 0 4 0 5]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Text",
+     "forms": [
+      "'text'",
+      "['ab' 'cd']",
+      "'it''s'"
+     ],
+     "text": "Single quotes make a char array, a row of letters. Two quotes inside mean one. Brackets join texts. In arithmetic each letter is its code.",
+     "examples": [
+      {
+       "code": "['ab' 'cd']",
+       "out": [
+        "ans = 'abcd'"
+       ]
+      },
+      {
+       "code": "'it''s'",
+       "out": [
+        "ans = 'it''s'"
+       ]
+      },
+      {
+       "code": "'a' + 1",
+       "out": [
+        "ans = 98"
+       ]
+      },
+      {
+       "code": "size('hello')",
+       "out": [
+        "ans = [1 5]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Strings",
+     "forms": [
+      "\"text\"",
+      "[\"a\" \"b\"]",
+      "s1 + s2"
+     ],
+     "text": "Double quotes make a string, one piece of text. + joins strings, and a number joins as its text. [\"a\" \"bc\"] is an array of 2 strings.",
+     "examples": [
+      {
+       "code": "\"a\" + \"b\"",
+       "out": [
+        "ans = \"ab\""
+       ]
+      },
+      {
+       "code": "\"x\" + 1",
+       "out": [
+        "ans = \"x1\""
+       ]
+      },
+      {
+       "code": "[\"a\" \"bc\"]",
+       "out": [
+        "ans = [\"a\" \"bc\"]"
+       ]
+      },
+      {
+       "code": "\"ab\" == \"ab\"",
+       "out": [
+        "ans = 1"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Several outputs",
+     "forms": [
+      "[a, b] = f(x)",
+      "[~, b] = f(x)"
+     ],
+     "text": "Keeps each output of a function that gives more than one. ~ skips an output.",
+     "examples": [
+      {
+       "code": "[m, i] = max([3 7 2])",
+       "out": [
+        "m = 7",
+        "i = 2"
+       ]
+      },
+      {
+       "code": "[~, i] = sort([30 10 20])",
+       "out": [
+        "i = [2 3 1]"
+       ]
+      },
+      {
+       "code": "[r, c] = size(ones(2, 5))",
+       "out": [
+        "r = 2",
+        "c = 5"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "if",
+     "forms": [
+      "if cond ... elseif cond ... else ... end"
+     ],
+     "text": "Runs lines when a value is true: not empty, and no 0 in it. elseif and else are optional. A short if fits on one line, with commas.",
+     "examples": [
+      {
+       "code": "x = -3;\nif x > 0\n  s = 1;\nelseif x < 0\n  s = -1;\nelse\n  s = 0;\nend\ns",
+       "out": [
+        "s = -1"
+       ]
+      },
+      {
+       "code": "x = 4; if x > 2, y = 1, end",
+       "out": [
+        "y = 1"
+       ]
+      }
+     ],
+     "names": [
+      "if",
+      "elseif",
+      "else",
+      "end"
+     ]
+    },
+    {
+     "name": "for",
+     "forms": [
+      "for k = values ... end"
+     ],
+     "text": "Repeats once for each column of values, with k set to that column. 1:n is the usual range.",
+     "examples": [
+      {
+       "code": "s = 0;\nfor k = 1:4\n  s = s + k;\nend\ns",
+       "out": [
+        "s = 10"
+       ]
+      },
+      {
+       "code": "for c = [1 2; 3 4], c, end",
+       "out": [
+        "c = [1; 3]",
+        "c = [2; 4]"
+       ]
+      }
+     ],
+     "names": [
+      "for"
+     ]
+    },
+    {
+     "name": "while",
+     "forms": [
+      "while cond ... end",
+      "break",
+      "continue"
+     ],
+     "text": "Repeats while a value is true. break leaves the loop. continue goes to its next turn.",
+     "examples": [
+      {
+       "code": "n = 1;\nwhile n < 100\n  n = n * 2;\nend\nn",
+       "out": [
+        "n = 128"
+       ]
+      },
+      {
+       "code": "s = 0;\nfor k = 1:10\n  if k == 3, continue, end\n  if k > 5, break, end\n  s = s + k;\nend\ns",
+       "out": [
+        "s = 12"
+       ]
+      }
+     ],
+     "names": [
+      "while",
+      "break",
+      "continue"
+     ]
+    },
+    {
+     "name": "Function handles",
+     "forms": [
+      "f = @(x) expr",
+      "f = @name",
+      "f(x)"
+     ],
+     "text": "@(x) makes a function from an expression. It keeps the variables it uses with the values they had when it was made. @sin names a function, to pass it to fzero or ode45.",
+     "examples": [
+      {
+       "code": "f = @(x) x.^2 + 1;\nf(3)",
+       "out": [
+        "ans = 10"
+       ]
+      },
+      {
+       "code": "a = 2;\ng = @(x) a * x;\na = 10;\ng(5)",
+       "out": [
+        "ans = 10"
+       ]
+      },
+      {
+       "code": "h = @sqrt;\nh(16)",
+       "out": [
+        "ans = 4"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Functions in scripts",
+     "forms": [
+      "function y = f(x) ... end",
+      "function [a, b] = f(x, y) ... end",
+      "return"
+     ],
+     "text": "A script can end with functions, each closed by end. A function sees only its inputs, and its variables are its own. return leaves it early.",
+     "examples": [
+      {
+       "code": "y = twice(4)\n\nfunction r = twice(x)\n  r = 2 * x;\nend",
+       "out": [
+        "y = 8"
+       ]
+      },
+      {
+       "code": "[s, p] = sp(3, 4)\n\nfunction [s, p] = sp(a, b)\n  s = a + b;\n  p = a * b;\nend",
+       "out": [
+        "s = 7",
+        "p = 12"
+       ]
+      }
+     ],
+     "names": [
+      "function",
+      "return"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "math",
+   "title": "Math functions",
+   "text": "Each one works value by value on a matrix.",
+   "entries": [
+    {
+     "name": "sin",
+     "forms": [
+      "sin(x)"
+     ],
+     "text": "Sine of each value, in radians.",
+     "examples": [
+      {
+       "code": "sin(pi/6)",
+       "out": [
+        "ans = 0.49999999999999994"
+       ]
+      },
+      {
+       "code": "sin([0 pi/2 pi])",
+       "out": [
+        "ans = [0 1 1.2246467991473532e-16]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "cos",
+     "forms": [
+      "cos(x)"
+     ],
+     "text": "Cosine of each value, in radians.",
+     "examples": [
+      {
+       "code": "cos(0)",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "cos([pi/3 pi])",
+       "out": [
+        "ans = [0.5000000000000001 -1]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "tan",
+     "forms": [
+      "tan(x)"
+     ],
+     "text": "Tangent of each value, in radians.",
+     "examples": [
+      {
+       "code": "tan(pi/4)",
+       "out": [
+        "ans = 0.9999999999999999"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "asin",
+     "forms": [
+      "asin(x)"
+     ],
+     "text": "Angle whose sine is x, from -pi/2 to pi/2. Outside -1 to 1 it gives NaN, as NumPy. MATLAB gives a complex number there.",
+     "examples": [
+      {
+       "code": "asin(1)",
+       "out": [
+        "ans = 1.5707963267948966"
+       ]
+      },
+      {
+       "code": "asin([0 0.5 2])",
+       "out": [
+        "ans = [0 0.5235987755982989 NaN]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "acos",
+     "forms": [
+      "acos(x)"
+     ],
+     "text": "Angle whose cosine is x, from 0 to pi. Outside -1 to 1 it gives NaN.",
+     "examples": [
+      {
+       "code": "acos(0)",
+       "out": [
+        "ans = 1.5707963267948966"
+       ]
+      },
+      {
+       "code": "acos(-1)",
+       "out": [
+        "ans = 3.141592653589793"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "atan",
+     "forms": [
+      "atan(x)"
+     ],
+     "text": "Angle whose tangent is x, from -pi/2 to pi/2.",
+     "examples": [
+      {
+       "code": "atan(1)",
+       "out": [
+        "ans = 0.7853981633974483"
+       ]
+      },
+      {
+       "code": "atan(Inf)",
+       "out": [
+        "ans = 1.5707963267948966"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "atan2",
+     "forms": [
+      "atan2(y, x)"
+     ],
+     "text": "Angle of the point (x, y), from -pi to pi. y comes first, as in MATLAB and NumPy.",
+     "examples": [
+      {
+       "code": "atan2(1, -1)",
+       "out": [
+        "ans = 2.356194490192345"
+       ]
+      },
+      {
+       "code": "atan2([1 -1], [0 0])",
+       "out": [
+        "ans = [1.5707963267948966 -1.5707963267948966]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "sinh",
+     "forms": [
+      "sinh(x)"
+     ],
+     "text": "Hyperbolic sine.",
+     "examples": [
+      {
+       "code": "sinh(1)",
+       "out": [
+        "ans = 1.1752011936438014"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "cosh",
+     "forms": [
+      "cosh(x)"
+     ],
+     "text": "Hyperbolic cosine.",
+     "examples": [
+      {
+       "code": "cosh([0 1])",
+       "out": [
+        "ans = [1 1.5430806348152437]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "tanh",
+     "forms": [
+      "tanh(x)"
+     ],
+     "text": "Hyperbolic tangent.",
+     "examples": [
+      {
+       "code": "tanh([-1 0 1])",
+       "out": [
+        "ans = [-0.7615941559557649 0 0.7615941559557649]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "asinh",
+     "forms": [
+      "asinh(x)"
+     ],
+     "text": "Inverse hyperbolic sine.",
+     "examples": [
+      {
+       "code": "asinh(1)",
+       "out": [
+        "ans = 0.881373587019543"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "acosh",
+     "forms": [
+      "acosh(x)"
+     ],
+     "text": "Inverse hyperbolic cosine. Below 1 it gives NaN.",
+     "examples": [
+      {
+       "code": "acosh(2)",
+       "out": [
+        "ans = 1.3169578969248166"
+       ]
+      },
+      {
+       "code": "acosh(0.5)",
+       "out": [
+        "ans = NaN"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "atanh",
+     "forms": [
+      "atanh(x)"
+     ],
+     "text": "Inverse hyperbolic tangent. At 1 and -1 it gives Inf and -Inf.",
+     "examples": [
+      {
+       "code": "atanh(0.5)",
+       "out": [
+        "ans = 0.5493061443340548"
+       ]
+      },
+      {
+       "code": "atanh(1)",
+       "out": [
+        "ans = Inf"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "exp",
+     "forms": [
+      "exp(x)"
+     ],
+     "text": "e to the power x. exp(1) is e, since Alisti has no e constant.",
+     "examples": [
+      {
+       "code": "exp(1)",
+       "out": [
+        "ans = 2.718281828459045"
+       ]
+      },
+      {
+       "code": "exp([0 1 2])",
+       "out": [
+        "ans = [1 2.718281828459045 7.38905609893065]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "expm1",
+     "forms": [
+      "expm1(x)"
+     ],
+     "text": "exp(x) - 1, without the loss of digits that exp(x) - 1 has for x near 0.",
+     "examples": [
+      {
+       "code": "expm1(1e-10)",
+       "out": [
+        "ans = 1.00000000005e-10"
+       ]
+      },
+      {
+       "code": "exp(1e-10) - 1",
+       "out": [
+        "ans = 1.000000082740371e-10"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "log",
+     "forms": [
+      "log(x)"
+     ],
+     "text": "Natural log. log(0) is -Inf. A negative x gives NaN, as NumPy. MATLAB gives a complex number there.",
+     "examples": [
+      {
+       "code": "log(exp(2))",
+       "out": [
+        "ans = 2"
+       ]
+      },
+      {
+       "code": "log([1 10 0])",
+       "out": [
+        "ans = [0 2.302585092994046 -Inf]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "log10",
+     "forms": [
+      "log10(x)"
+     ],
+     "text": "Log in base 10.",
+     "examples": [
+      {
+       "code": "log10([1 1000])",
+       "out": [
+        "ans = [0 3]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "log2",
+     "forms": [
+      "log2(x)"
+     ],
+     "text": "Log in base 2.",
+     "examples": [
+      {
+       "code": "log2([1 8 0.5])",
+       "out": [
+        "ans = [0 3 -1]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "log1p",
+     "forms": [
+      "log1p(x)"
+     ],
+     "text": "log(1 + x), exact for x near 0.",
+     "examples": [
+      {
+       "code": "log1p(1e-10)",
+       "out": [
+        "ans = 9.999999999500001e-11"
+       ]
+      },
+      {
+       "code": "log(1 + 1e-10)",
+       "out": [
+        "ans = 1.000000082690371e-10"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "sqrt",
+     "forms": [
+      "sqrt(x)"
+     ],
+     "text": "Square root. A negative x gives NaN, as NumPy. MATLAB gives a complex number there.",
+     "examples": [
+      {
+       "code": "sqrt([4 2])",
+       "out": [
+        "ans = [2 1.4142135623730951]"
+       ]
+      },
+      {
+       "code": "sqrt(-1)",
+       "out": [
+        "ans = NaN"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "nthroot",
+     "forms": [
+      "nthroot(x, n)"
+     ],
+     "text": "Real n-th root. A negative x works when n is odd.",
+     "examples": [
+      {
+       "code": "nthroot(-27, 3)",
+       "out": [
+        "ans = -3"
+       ]
+      },
+      {
+       "code": "nthroot(16, 4)",
+       "out": [
+        "ans = 2"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "abs",
+     "forms": [
+      "abs(x)"
+     ],
+     "text": "Absolute value.",
+     "examples": [
+      {
+       "code": "abs([-2 3 -0.5])",
+       "out": [
+        "ans = [2 3 0.5]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "floor",
+     "forms": [
+      "floor(x)"
+     ],
+     "text": "Rounds down, toward -Inf.",
+     "examples": [
+      {
+       "code": "floor([-2.5 2.5])",
+       "out": [
+        "ans = [-3 2]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "ceil",
+     "forms": [
+      "ceil(x)"
+     ],
+     "text": "Rounds up, toward Inf.",
+     "examples": [
+      {
+       "code": "ceil([-2.5 2.5])",
+       "out": [
+        "ans = [-2 3]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "round",
+     "forms": [
+      "round(x)",
+      "round(x, n)"
+     ],
+     "text": "Rounds to the nearest whole number, or to n decimals. A half goes to the even neighbor, as NumPy. MATLAB rounds a half away from zero, so round(2.5) is 3 there.",
+     "examples": [
+      {
+       "code": "round([0.5 1.5 2.5])",
+       "out": [
+        "ans = [0 2 2]"
+       ]
+      },
+      {
+       "code": "round(pi, 2)",
+       "out": [
+        "ans = 3.14"
+       ]
+      },
+      {
+       "code": "round(1234, -2)",
+       "out": [
+        "ans = 1200"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "hypot",
+     "forms": [
+      "hypot(x, y)"
+     ],
+     "text": "sqrt(x^2 + y^2), without overflow for large values.",
+     "examples": [
+      {
+       "code": "hypot(3, 4)",
+       "out": [
+        "ans = 5"
+       ]
+      },
+      {
+       "code": "hypot(1e200, 1e200)",
+       "out": [
+        "ans = 1.414213562373095e+200"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "pi",
+     "forms": [
+      "pi"
+     ],
+     "text": "The double closest to pi.",
+     "examples": [
+      {
+       "code": "pi",
+       "out": [
+        "ans = 3.141592653589793"
+       ]
+      },
+      {
+       "code": "2 * pi",
+       "out": [
+        "ans = 6.283185307179586"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Inf",
+     "forms": [
+      "Inf",
+      "inf",
+      "-Inf"
+     ],
+     "text": "Infinity. 1/0 gives it too.",
+     "examples": [
+      {
+       "code": "1/0",
+       "out": [
+        "ans = Inf"
+       ]
+      },
+      {
+       "code": "-Inf + 1",
+       "out": [
+        "ans = -Inf"
+       ]
+      },
+      {
+       "code": "Inf - Inf",
+       "out": [
+        "ans = NaN"
+       ]
+      }
+     ],
+     "names": [
+      "Inf",
+      "inf"
+     ]
+    },
+    {
+     "name": "NaN",
+     "forms": [
+      "NaN",
+      "nan"
+     ],
+     "text": "Not a number, the result of 0/0 or Inf - Inf. It is not equal to anything. isnan finds it.",
+     "examples": [
+      {
+       "code": "0/0",
+       "out": [
+        "ans = NaN"
+       ]
+      },
+      {
+       "code": "NaN == NaN",
+       "out": [
+        "ans = 0"
+       ]
+      },
+      {
+       "code": "isnan([1 NaN])",
+       "out": [
+        "ans = [0 1]"
+       ]
+      }
+     ],
+     "names": [
+      "NaN",
+      "nan"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "arrays",
+   "title": "Building arrays",
+   "text": "Functions that make matrices or read their size.",
+   "entries": [
+    {
+     "name": "zeros",
+     "forms": [
+      "zeros",
+      "zeros(n)",
+      "zeros(m, n)"
+     ],
+     "text": "A matrix of zeros. zeros(n) is n×n.",
+     "examples": [
+      {
+       "code": "zeros(2, 3)",
+       "out": [
+        "ans = [0 0 0; 0 0 0]"
+       ]
+      },
+      {
+       "code": "zeros(2)",
+       "out": [
+        "ans = [0 0; 0 0]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "ones",
+     "forms": [
+      "ones(n)",
+      "ones(m, n)"
+     ],
+     "text": "A matrix of ones.",
+     "examples": [
+      {
+       "code": "ones(1, 3)",
+       "out": [
+        "ans = [1 1 1]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "eye",
+     "forms": [
+      "eye(n)",
+      "eye(m, n)"
+     ],
+     "text": "The identity matrix, 1 on the diagonal.",
+     "examples": [
+      {
+       "code": "eye(3)",
+       "out": [
+        "ans = [1 0 0; 0 1 0; 0 0 1]"
+       ]
+      },
+      {
+       "code": "eye(2, 3)",
+       "out": [
+        "ans = [1 0 0; 0 1 0]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "rand",
+     "forms": [
+      "rand",
+      "rand(n)",
+      "rand(m, n)"
+     ],
+     "text": "Uniform random numbers from 0 to 1, the same as numpy.random.rand after the same seed. The page starts at seed 0.",
+     "examples": [
+      {
+       "code": "rng(0);\nrand(1, 3)",
+       "out": [
+        "ans = [0.5488135039273248 0.7151893663724195 0.6027633760716439]"
+       ]
+      },
+      {
+       "code": "rng(0);\nrand",
+       "out": [
+        "ans = 0.5488135039273248"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "randn",
+     "forms": [
+      "randn",
+      "randn(n)",
+      "randn(m, n)"
+     ],
+     "text": "Normal random numbers, mean 0 and standard deviation 1, as numpy.random.randn.",
+     "examples": [
+      {
+       "code": "rng(0);\nrandn(2, 2)",
+       "out": [
+        "ans = [1.764052345967664 0.4001572083672233; 0.9787379841057392 2.240893199201458]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "rng",
+     "forms": [
+      "rng(seed)"
+     ],
+     "text": "Sets the seed of rand and randn, as numpy.random.seed. The same seed gives the same numbers.",
+     "examples": [
+      {
+       "code": "rng(1);\na = rand;\nrng(1);\nb = rand;\na == b",
+       "out": [
+        "ans = 1"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "linspace",
+     "forms": [
+      "linspace(a, b)",
+      "linspace(a, b, n)"
+     ],
+     "text": "n values from a to b, evenly spaced. n is 100 when left out.",
+     "examples": [
+      {
+       "code": "linspace(0, 1, 5)",
+       "out": [
+        "ans = [0 0.25 0.5 0.75 1]"
+       ]
+      },
+      {
+       "code": "numel(linspace(0, 1))",
+       "out": [
+        "ans = 100"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "size",
+     "forms": [
+      "size(A)",
+      "size(A, dim)",
+      "[r, c] = size(A)"
+     ],
+     "text": "Rows and columns of A. size(A, 1) gives the rows and size(A, 2) the columns.",
+     "examples": [
+      {
+       "code": "size([1 2 3; 4 5 6])",
+       "out": [
+        "ans = [2 3]"
+       ]
+      },
+      {
+       "code": "size(ones(2, 5), 2)",
+       "out": [
+        "ans = 5"
+       ]
+      },
+      {
+       "code": "[r, c] = size('hello')",
+       "out": [
+        "r = 1",
+        "c = 5"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "numel",
+     "forms": [
+      "numel(A)"
+     ],
+     "text": "How many values A holds.",
+     "examples": [
+      {
+       "code": "numel(ones(3, 4))",
+       "out": [
+        "ans = 12"
+       ]
+      },
+      {
+       "code": "numel([])",
+       "out": [
+        "ans = 0"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "length",
+     "forms": [
+      "length(A)"
+     ],
+     "text": "The largest size of A, or 0 when A is empty.",
+     "examples": [
+      {
+       "code": "length(ones(3, 7))",
+       "out": [
+        "ans = 7"
+       ]
+      },
+      {
+       "code": "length(\"abc\")",
+       "out": [
+        "ans = 1"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "reshape",
+     "forms": [
+      "reshape(A, m, n)",
+      "reshape(A, [m n])"
+     ],
+     "text": "The values of A in m rows and n columns. They go column by column, as MATLAB keeps them.",
+     "examples": [
+      {
+       "code": "reshape(1:6, 2, 3)",
+       "out": [
+        "ans = [1 3 5; 2 4 6]"
+       ]
+      },
+      {
+       "code": "reshape([1 2; 3 4], 1, 4)",
+       "out": [
+        "ans = [1 3 2 4]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "repmat",
+     "forms": [
+      "repmat(A, n)",
+      "repmat(A, m, n)"
+     ],
+     "text": "Repeats A m times down and n times across.",
+     "examples": [
+      {
+       "code": "repmat([1 2], 2, 2)",
+       "out": [
+        "ans = [1 2 1 2; 1 2 1 2]"
+       ]
+      },
+      {
+       "code": "repmat(7, 1, 3)",
+       "out": [
+        "ans = [7 7 7]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "true",
+     "forms": [
+      "true",
+      "true(n)",
+      "true(m, n)"
+     ],
+     "text": "Logical 1, or a logical matrix of ones.",
+     "examples": [
+      {
+       "code": "true",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "true(1, 3)",
+       "out": [
+        "ans = [1 1 1]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "false",
+     "forms": [
+      "false",
+      "false(n)",
+      "false(m, n)"
+     ],
+     "text": "Logical 0, or a logical matrix of zeros.",
+     "examples": [
+      {
+       "code": "false(2)",
+       "out": [
+        "ans = [0 0; 0 0]"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "data",
+   "title": "Data and statistics",
+   "text": "On a matrix these work on each column, unless dim says otherwise.",
+   "entries": [
+    {
+     "name": "sum",
+     "forms": [
+      "sum(x)",
+      "sum(A)",
+      "sum(A, dim)"
+     ],
+     "text": "Sum of a vector, or of each column of a matrix. sum(A, 2) adds along each row. sum([]) is 0.",
+     "examples": [
+      {
+       "code": "sum([1 2 3])",
+       "out": [
+        "ans = 6"
+       ]
+      },
+      {
+       "code": "sum([1 2; 3 4])",
+       "out": [
+        "ans = [4 6]"
+       ]
+      },
+      {
+       "code": "sum([1 2; 3 4], 2)",
+       "out": [
+        "ans = [3; 7]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "prod",
+     "forms": [
+      "prod(x)",
+      "prod(A, dim)"
+     ],
+     "text": "Product of the values, of each column by default.",
+     "examples": [
+      {
+       "code": "prod([1 2 3 4])",
+       "out": [
+        "ans = 24"
+       ]
+      },
+      {
+       "code": "prod([1 2; 3 4], 2)",
+       "out": [
+        "ans = [2; 12]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "mean",
+     "forms": [
+      "mean(x)",
+      "mean(A, dim)"
+     ],
+     "text": "Mean of the values, of each column by default. mean([]) is NaN.",
+     "examples": [
+      {
+       "code": "mean([1 2 3 4])",
+       "out": [
+        "ans = 2.5"
+       ]
+      },
+      {
+       "code": "mean([1 2; 3 4])",
+       "out": [
+        "ans = [2 3]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "median",
+     "forms": [
+      "median(x)",
+      "median(A, dim)"
+     ],
+     "text": "The middle value. With an even count, the mean of the two middle ones.",
+     "examples": [
+      {
+       "code": "median([3 1 4 1 5])",
+       "out": [
+        "ans = 3"
+       ]
+      },
+      {
+       "code": "median([3 1 4 1])",
+       "out": [
+        "ans = 2"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "cumsum",
+     "forms": [
+      "cumsum(x)",
+      "cumsum(A, dim)"
+     ],
+     "text": "Running sum.",
+     "examples": [
+      {
+       "code": "cumsum(1:5)",
+       "out": [
+        "ans = [1 3 6 10 15]"
+       ]
+      },
+      {
+       "code": "cumsum([1 2; 3 4], 2)",
+       "out": [
+        "ans = [1 3; 3 7]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "cumprod",
+     "forms": [
+      "cumprod(x)",
+      "cumprod(A, dim)"
+     ],
+     "text": "Running product.",
+     "examples": [
+      {
+       "code": "cumprod(1:5)",
+       "out": [
+        "ans = [1 2 6 24 120]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "var",
+     "forms": [
+      "var(x)",
+      "var(x, w)",
+      "var(A, w, dim)"
+     ],
+     "text": "Variance. It divides by n - 1, or by n when w is 1.",
+     "examples": [
+      {
+       "code": "var([2 4 4 4 5 5 7 9])",
+       "out": [
+        "ans = 4.571428571428571"
+       ]
+      },
+      {
+       "code": "var([2 4 4 4 5 5 7 9], 1)",
+       "out": [
+        "ans = 4"
+       ]
+      },
+      {
+       "code": "var([1 2; 3 5], 0, 2)",
+       "out": [
+        "ans = [0.5; 2]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "std",
+     "forms": [
+      "std(x)",
+      "std(x, w)",
+      "std(A, w, dim)"
+     ],
+     "text": "Standard deviation, the square root of var.",
+     "examples": [
+      {
+       "code": "std([2 4 4 4 5 5 7 9])",
+       "out": [
+        "ans = 2.138089935299395"
+       ]
+      },
+      {
+       "code": "std([2 4 4 4 5 5 7 9], 1)",
+       "out": [
+        "ans = 2"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "max",
+     "forms": [
+      "max(x)",
+      "[m, i] = max(x)",
+      "max(A, [], dim)",
+      "max(A, B)"
+     ],
+     "text": "Largest value, of each column by default. NaN is left out. [m, i] = max(x) also gives the place of the first largest. max(A, B) takes the larger of each pair.",
+     "examples": [
+      {
+       "code": "max([3 7 2])",
+       "out": [
+        "ans = 7"
+       ]
+      },
+      {
+       "code": "[m, i] = max([3 7 2 7])",
+       "out": [
+        "m = 7",
+        "i = 2"
+       ]
+      },
+      {
+       "code": "max([1 5; 7 2])",
+       "out": [
+        "ans = [7 5]"
+       ]
+      },
+      {
+       "code": "max([1 5; 7 2], [], 2)",
+       "out": [
+        "ans = [5; 7]"
+       ]
+      },
+      {
+       "code": "max([1 5 3], 4)",
+       "out": [
+        "ans = [4 5 4]"
+       ]
+      },
+      {
+       "code": "max([1 NaN 3])",
+       "out": [
+        "ans = 3"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "min",
+     "forms": [
+      "min(x)",
+      "[m, i] = min(x)",
+      "min(A, [], dim)",
+      "min(A, B)"
+     ],
+     "text": "Smallest value, the same way as max.",
+     "examples": [
+      {
+       "code": "min([3 7 2])",
+       "out": [
+        "ans = 2"
+       ]
+      },
+      {
+       "code": "[m, i] = min([4 1 1])",
+       "out": [
+        "m = 1",
+        "i = 2"
+       ]
+      },
+      {
+       "code": "min([1 5 3], 2)",
+       "out": [
+        "ans = [1 2 2]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "sort",
+     "forms": [
+      "sort(x)",
+      "sort(A, dim)",
+      "[y, i] = sort(x)"
+     ],
+     "text": "Values in increasing order, each column by default. [y, i] = sort(x) also gives where each one came from. NaN goes last.",
+     "examples": [
+      {
+       "code": "sort([3 1 2])",
+       "out": [
+        "ans = [1 2 3]"
+       ]
+      },
+      {
+       "code": "[y, i] = sort([30 10 20])",
+       "out": [
+        "y = [10 20 30]",
+        "i = [2 3 1]"
+       ]
+      },
+      {
+       "code": "sort([3 1; 2 4], 2)",
+       "out": [
+        "ans = [1 3; 2 4]"
+       ]
+      },
+      {
+       "code": "sort([2 NaN 1])",
+       "out": [
+        "ans = [1 2 NaN]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "find",
+     "forms": [
+      "find(X)",
+      "find(X, n)",
+      "[r, c] = find(X)",
+      "[r, c, v] = find(X)"
+     ],
+     "text": "Places of the values that are not 0, counted down each column. find(X, n) gives the first n. With two outputs it gives rows and columns.",
+     "examples": [
+      {
+       "code": "find([0 3 0 5])",
+       "out": [
+        "ans = [2 4]"
+       ]
+      },
+      {
+       "code": "find([0 3 0 5], 1)",
+       "out": [
+        "ans = 2"
+       ]
+      },
+      {
+       "code": "[r, c] = find([0 1; 1 0])",
+       "out": [
+        "r = [2; 1]",
+        "c = [1; 2]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "any",
+     "forms": [
+      "any(x)",
+      "any(A, dim)"
+     ],
+     "text": "1 if some value is not 0, of each column by default.",
+     "examples": [
+      {
+       "code": "any([0 0 1])",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "any([0 1; 0 0])",
+       "out": [
+        "ans = [0 1]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "all",
+     "forms": [
+      "all(x)",
+      "all(A, dim)"
+     ],
+     "text": "1 if no value is 0, of each column by default.",
+     "examples": [
+      {
+       "code": "all([1 1 0])",
+       "out": [
+        "ans = 0"
+       ]
+      },
+      {
+       "code": "all([1 1; 1 0], 2)",
+       "out": [
+        "ans = [1; 0]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "diff",
+     "forms": [
+      "diff(x)",
+      "diff(x, k)",
+      "diff(A, k, dim)"
+     ],
+     "text": "Each value minus the one before. diff(x, k) does it k times.",
+     "examples": [
+      {
+       "code": "diff([1 4 9 16])",
+       "out": [
+        "ans = [3 5 7]"
+       ]
+      },
+      {
+       "code": "diff([1 4 9 16], 2)",
+       "out": [
+        "ans = [2 2]"
+       ]
+      },
+      {
+       "code": "diff([1 4; 9 16], 1, 2)",
+       "out": [
+        "ans = [3; 7]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "trapz",
+     "forms": [
+      "trapz(y)",
+      "trapz(x, y)",
+      "trapz(x, y, dim)"
+     ],
+     "text": "Area under y by the trapezoid rule. trapz(y) takes a step of 1. trapz(x, y) uses the points of x.",
+     "examples": [
+      {
+       "code": "trapz([1 2 3])",
+       "out": [
+        "ans = 4"
+       ]
+      },
+      {
+       "code": "x = linspace(0, pi, 100);\ntrapz(x, sin(x))",
+       "out": [
+        "ans = 1.9998321638939927"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "text",
+   "title": "Text",
+   "text": "Char arrays, strings and formatted output.",
+   "entries": [
+    {
+     "name": "double",
+     "forms": [
+      "double(t)"
+     ],
+     "text": "The code of each letter of a char array. A logical array becomes numbers.",
+     "examples": [
+      {
+       "code": "double('Hi')",
+       "out": [
+        "ans = [72 105]"
+       ]
+      },
+      {
+       "code": "double(true)",
+       "out": [
+        "ans = 1"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "char",
+     "forms": [
+      "char(codes)",
+      "char(s)"
+     ],
+     "text": "The letters of the codes, or the text of a string.",
+     "examples": [
+      {
+       "code": "char([72 105])",
+       "out": [
+        "ans = 'Hi'"
+       ]
+      },
+      {
+       "code": "char(\"abc\")",
+       "out": [
+        "ans = 'abc'"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "num2str",
+     "forms": [
+      "num2str(x)",
+      "num2str(x, n)"
+     ],
+     "text": "A number as text with 4 decimals at most, as MATLAB. num2str(x, n) keeps n significant digits. It takes one number at a time here.",
+     "examples": [
+      {
+       "code": "num2str(pi)",
+       "out": [
+        "ans = '3.1416'"
+       ]
+      },
+      {
+       "code": "num2str(pi, 8)",
+       "out": [
+        "ans = '3.1415927'"
+       ]
+      },
+      {
+       "code": "num2str(42)",
+       "out": [
+        "ans = '42'"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "sprintf",
+     "forms": [
+      "sprintf(format, a, ...)"
+     ],
+     "text": "Text from a format, as C's printf. %d, %f, %e, %g and %s take values in order. \\n is a new line. When there are more values than fields, the format repeats.",
+     "examples": [
+      {
+       "code": "sprintf('%.2f', pi)",
+       "out": [
+        "ans = '3.14'"
+       ]
+      },
+      {
+       "code": "sprintf('%d-', 1:3)",
+       "out": [
+        "ans = '1-2-3-'"
+       ]
+      },
+      {
+       "code": "sprintf('%s = %g', 'x', 0.5)",
+       "out": [
+        "ans = 'x = 0.5'"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "fprintf",
+     "forms": [
+      "fprintf(format, a, ...)"
+     ],
+     "text": "Writes the text sprintf would give.",
+     "examples": [
+      {
+       "code": "fprintf('x = %d\\n', 5)",
+       "out": [
+        "x = 5"
+       ]
+      },
+      {
+       "code": "fprintf('%d %d\\n', [1 2; 3 4])",
+       "out": [
+        "1 3\n2 4"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "disp",
+     "forms": [
+      "disp(x)"
+     ],
+     "text": "Shows x without its name. Text shows without quotes.",
+     "examples": [
+      {
+       "code": "disp([1 2 3])",
+       "out": [
+        "1  2  3"
+       ]
+      },
+      {
+       "code": "disp('hello')",
+       "out": [
+        "hello"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "string",
+     "forms": [
+      "string(x)"
+     ],
+     "text": "A string from one number or from a char array. A number gets 5 significant digits at most, as MATLAB.",
+     "examples": [
+      {
+       "code": "string(pi)",
+       "out": [
+        "ans = \"3.1416\""
+       ]
+      },
+      {
+       "code": "string('abc')",
+       "out": [
+        "ans = \"abc\""
+       ]
+      },
+      {
+       "code": "string(1/3)",
+       "out": [
+        "ans = \"0.33333\""
+       ]
+      }
+     ]
+    },
+    {
+     "name": "strlength",
+     "forms": [
+      "strlength(s)"
+     ],
+     "text": "Letters in each string, or in a char array.",
+     "examples": [
+      {
+       "code": "strlength(\"hello\")",
+       "out": [
+        "ans = 5"
+       ]
+      },
+      {
+       "code": "strlength([\"a\" \"abc\"])",
+       "out": [
+        "ans = [1 3]"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "logic",
+   "title": "Logic",
+   "text": "Functions that give or test logical arrays.",
+   "entries": [
+    {
+     "name": "logical",
+     "forms": [
+      "logical(x)"
+     ],
+     "text": "1 where x is not 0, as a logical array. NaN gives an error, as in MATLAB.",
+     "examples": [
+      {
+       "code": "logical([2 0 -1])",
+       "out": [
+        "ans = [1 0 1]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "not",
+     "forms": [
+      "not(x)"
+     ],
+     "text": "The same as ~x.",
+     "examples": [
+      {
+       "code": "not([1 0])",
+       "out": [
+        "ans = [0 1]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "and",
+     "forms": [
+      "and(a, b)"
+     ],
+     "text": "The same as a & b.",
+     "examples": [
+      {
+       "code": "and([1 1 0], [1 0 0])",
+       "out": [
+        "ans = [1 0 0]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "or",
+     "forms": [
+      "or(a, b)"
+     ],
+     "text": "The same as a | b.",
+     "examples": [
+      {
+       "code": "or([1 1 0], [1 0 0])",
+       "out": [
+        "ans = [1 1 0]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "xor",
+     "forms": [
+      "xor(a, b)"
+     ],
+     "text": "1 where one value is true and the other is not.",
+     "examples": [
+      {
+       "code": "xor([1 1 0], [1 0 0])",
+       "out": [
+        "ans = [0 1 0]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "isnan",
+     "forms": [
+      "isnan(x)"
+     ],
+     "text": "1 where x is NaN.",
+     "examples": [
+      {
+       "code": "isnan([1 NaN 3])",
+       "out": [
+        "ans = [0 1 0]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "isinf",
+     "forms": [
+      "isinf(x)"
+     ],
+     "text": "1 where x is Inf or -Inf.",
+     "examples": [
+      {
+       "code": "isinf([1 Inf -Inf])",
+       "out": [
+        "ans = [0 1 1]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "isfinite",
+     "forms": [
+      "isfinite(x)"
+     ],
+     "text": "1 where x is neither Inf nor NaN.",
+     "examples": [
+      {
+       "code": "isfinite([1 Inf NaN])",
+       "out": [
+        "ans = [1 0 0]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "isempty",
+     "forms": [
+      "isempty(x)"
+     ],
+     "text": "1 if x has no values.",
+     "examples": [
+      {
+       "code": "isempty([])",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "isempty(zeros(0, 3))",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "isempty(0)",
+       "out": [
+        "ans = 0"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "islogical",
+     "forms": [
+      "islogical(x)"
+     ],
+     "text": "1 if x is a logical array.",
+     "examples": [
+      {
+       "code": "islogical(true)",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "islogical(1)",
+       "out": [
+        "ans = 0"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "numeric",
+   "title": "Numerical methods",
+   "text": "Polynomials, interpolation, filters, linear algebra, roots and ODEs.",
+   "entries": [
+    {
+     "name": "polyval",
+     "forms": [
+      "polyval(p, x)"
+     ],
+     "text": "The polynomial with coefficients p, highest power first, at each x.",
+     "examples": [
+      {
+       "code": "polyval([1 0 -1], 3)",
+       "out": [
+        "ans = 8"
+       ]
+      },
+      {
+       "code": "polyval([2 1], [0 1 2])",
+       "out": [
+        "ans = [1 3 5]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "polyfit",
+     "forms": [
+      "polyfit(x, y, n)"
+     ],
+     "text": "Coefficients of the degree n polynomial closest to the points, by least squares. As in NumPy, the last digits carry rounding errors.",
+     "examples": [
+      {
+       "code": "polyfit([1 2 3], [2 4 6], 1)",
+       "out": [
+        "ans = [1.9999999999999991 2.8861935377670395e-15]"
+       ]
+      },
+      {
+       "code": "polyfit([0 1 2 3], [1 2 5 10], 2)",
+       "out": [
+        "ans = [0.9999999999999994 1.7649991769025075e-15 0.9999999999999991]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "interp1",
+     "forms": [
+      "interp1(x, v, xq)",
+      "interp1(x, v, xq, 'linear')"
+     ],
+     "text": "Reads v at xq along straight lines between the points. Outside x it gives NaN. The points of x are sorted first.",
+     "examples": [
+      {
+       "code": "interp1([1 2 3], [10 20 30], 2.5)",
+       "out": [
+        "ans = 25"
+       ]
+      },
+      {
+       "code": "interp1([1 2 3], [10 20 30], [0 1.5])",
+       "out": [
+        "ans = [NaN 15]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "conv",
+     "forms": [
+      "conv(u, v)"
+     ],
+     "text": "Convolution, which also multiplies polynomials. It gives a row unless both inputs are columns.",
+     "examples": [
+      {
+       "code": "conv([1 1], [1 -1])",
+       "out": [
+        "ans = [1 0 -1]"
+       ]
+      },
+      {
+       "code": "conv([1 2 3], [1 1])",
+       "out": [
+        "ans = [1 3 5 3]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "filter",
+     "forms": [
+      "filter(b, a, x)"
+     ],
+     "text": "Runs x through the digital filter with numerator b and denominator a, as y(n) = b(1) x(n) + ... - a(2) y(n-1) - ....",
+     "examples": [
+      {
+       "code": "filter([1 1 1]/3, 1, [3 6 9 12])",
+       "out": [
+        "ans = [1 3 6 9]"
+       ]
+      },
+      {
+       "code": "filter(1, [1 -0.5], [1 0 0 0])",
+       "out": [
+        "ans = [1 0.5 0.25 0.125]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "det",
+     "forms": [
+      "det(A)"
+     ],
+     "text": "Determinant of a square matrix, from its LU factors.",
+     "examples": [
+      {
+       "code": "det([1 2; 3 4])",
+       "out": [
+        "ans = -2"
+       ]
+      },
+      {
+       "code": "det(eye(3))",
+       "out": [
+        "ans = 1"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "inv",
+     "forms": [
+      "inv(A)"
+     ],
+     "text": "Inverse of a square matrix. A \\ b is better for solving A x = b.",
+     "examples": [
+      {
+       "code": "inv([2 0; 0 4])",
+       "out": [
+        "ans = [0.5 0; 0 0.25]"
+       ]
+      },
+      {
+       "code": "inv([1 2; 3 4])",
+       "out": [
+        "ans = [-1.9999999999999998 1; 1.4999999999999998 -0.49999999999999994]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "norm",
+     "forms": [
+      "norm(x)",
+      "norm(x, p)",
+      "norm(A, 1)",
+      "norm(A, inf)",
+      "norm(A, 'fro')"
+     ],
+     "text": "Length of a vector, or the p-norm. For a matrix, the 1, inf and Frobenius norms work. The matrix 2-norm needs singular values, which Alisti does not have yet.",
+     "examples": [
+      {
+       "code": "norm([3 4])",
+       "out": [
+        "ans = 5"
+       ]
+      },
+      {
+       "code": "norm([3 4], 1)",
+       "out": [
+        "ans = 7"
+       ]
+      },
+      {
+       "code": "norm([1 -5 2], inf)",
+       "out": [
+        "ans = 5"
+       ]
+      },
+      {
+       "code": "norm([1 2; 3 4], 'fro')",
+       "out": [
+        "ans = 5.477225575051661"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "fzero",
+     "forms": [
+      "fzero(f, x0)",
+      "fzero(f, [a b])",
+      "[x, fx] = fzero(f, x0)"
+     ],
+     "text": "A point near x0 where f is 0, with MATLAB's algorithm. With [a b], f must change sign between a and b. When no sign change is found it gives NaN.",
+     "examples": [
+      {
+       "code": "fzero(@(x) cos(x) - x, 1)",
+       "out": [
+        "ans = 0.7390851332151607"
+       ]
+      },
+      {
+       "code": "[x, fx] = fzero(@(x) x.^2 - 2, [0 2])",
+       "out": [
+        "x = 1.414213562373095",
+        "fx = -4.440892098500626e-16"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "ode45",
+     "forms": [
+      "[t, y] = ode45(f, [t0 t1], y0)",
+      "[t, y] = ode45(f, [t0 t1 ... tn], y0)"
+     ],
+     "text": "Solves y' = f(t, y) from t0 with y(t0) = y0, with the Dormand-Prince method of MATLAB's ode45 and its default tolerances. Each row of y is the solution at the time in that row of t. A tspan with more than 2 values gives the solution at those times.",
+     "examples": [
+      {
+       "code": "[t, y] = ode45(@(t, y) -y, [0 1], 1);\ny(end)",
+       "out": [
+        "ans = 0.36787944238047376"
+       ]
+      },
+      {
+       "code": "[t, y] = ode45(@(t, y) [y(2); -y(1)], [0 pi], [0 1]);\ny(end, :)",
+       "out": [
+        "ans = [-0.000001262844855354217 -0.9999978553287546]"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "plots",
+   "title": "Plots",
+   "text": "Each plot opens in a Plot tab, which saves it as SVG, PDF, PNG or JPG.",
+   "entries": [
+    {
+     "name": "plot",
+     "forms": [
+      "plot(y)",
+      "plot(x, y)",
+      "plot(x, y, spec)",
+      "plot(x1, y1, x2, y2, ...)"
+     ],
+     "text": "Draws y against x in a new Plot tab. spec sets the line and the marker, such as '--', ':', 'o', 's' or '-o'. A plot holds 3 lines at most.",
+     "examples": [
+      {
+       "code": "x = linspace(0, 2*pi, 50);\nplot(x, sin(x))",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "x = 0:0.5:3;\nplot(x, x.^2, '--o')",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "semilogy",
+     "forms": [
+      "semilogy(x, y)"
+     ],
+     "text": "Like plot, with y on a log scale.",
+     "examples": [
+      {
+       "code": "x = 1:5;\nsemilogy(x, 10.^x)",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "loglog",
+     "forms": [
+      "loglog(x, y)"
+     ],
+     "text": "Like plot, with both axes on a log scale.",
+     "examples": [
+      {
+       "code": "x = [1 10 100 1000];\nloglog(x, x.^2)",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "scatter",
+     "forms": [
+      "scatter(x, y)"
+     ],
+     "text": "Draws points with no line.",
+     "examples": [
+      {
+       "code": "rng(0);\nscatter(rand(1, 20), rand(1, 20))",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "bar",
+     "forms": [
+      "bar(y)",
+      "bar(x, y)"
+     ],
+     "text": "Draws bars.",
+     "examples": [
+      {
+       "code": "bar([3 5 2])",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "bar([2020 2021 2022], [7 9 4])",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "histogram",
+     "forms": [
+      "histogram(x)",
+      "histogram(x, n)"
+     ],
+     "text": "Counts the values of x in bins of the same width, 10 unless n is given.",
+     "examples": [
+      {
+       "code": "rng(0);\nhistogram(randn(1, 500))",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "histogram([1 2 2 3 3 3], 3)",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "title",
+     "forms": [
+      "title(text)"
+     ],
+     "text": "Names the current plot.",
+     "examples": [
+      {
+       "code": "plot([1 4 9])\ntitle('Squares')",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "xlabel",
+     "forms": [
+      "xlabel(text)"
+     ],
+     "text": "Names the x axis.",
+     "examples": [
+      {
+       "code": "plot([1 4 9])\nxlabel('n')",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "ylabel",
+     "forms": [
+      "ylabel(text)"
+     ],
+     "text": "Names the y axis.",
+     "examples": [
+      {
+       "code": "plot([1 4 9])\nylabel('n^2')",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "legend",
+     "forms": [
+      "legend(name1, name2, ...)",
+      "legend off"
+     ],
+     "text": "Names the lines of the current plot, in order. legend off hides the names.",
+     "examples": [
+      {
+       "code": "x = 1:3;\nplot(x, x.^2, x, 2*x)\nlegend('square', 'double')",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "grid",
+     "forms": [
+      "grid on",
+      "grid off",
+      "grid"
+     ],
+     "text": "Shows or hides grid lines. grid alone switches them.",
+     "examples": [
+      {
+       "code": "plot([1 4 9])\ngrid on",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "hold",
+     "forms": [
+      "hold on",
+      "hold off",
+      "hold"
+     ],
+     "text": "hold on draws the next plot over the current one, in the same tab. hold off goes back to a new tab for each plot.",
+     "examples": [
+      {
+       "code": "plot([1 2 3])\nhold on\nplot([3 2 1])\nhold off",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "axis",
+     "forms": [
+      "axis([xmin xmax ymin ymax])",
+      "axis tight"
+     ],
+     "text": "Sets the limits of the axes. axis tight fits them to the data.",
+     "examples": [
+      {
+       "code": "plot([1 4 9])\naxis([0 4 0 10])",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "subplot",
+     "forms": [
+      "subplot(m, n, p)"
+     ],
+     "text": "Splits the plot into m rows and n columns, and makes place p the current one. Places count across each row.",
+     "examples": [
+      {
+       "code": "subplot(2, 1, 1)\nplot([1 2 3])\nsubplot(2, 1, 2)\nplot([3 2 1])",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "commands",
+   "title": "Commands",
+   "text": "These run on the command line or in a script, and give no value.",
+   "entries": [
+    {
+     "name": "clc",
+     "forms": [
+      "clc"
+     ],
+     "text": "Clears the command line screen. Variables stay.",
+     "commands": [
+      "clc"
+     ]
+    },
+    {
+     "name": "clear",
+     "forms": [
+      "clear",
+      "clear a b"
+     ],
+     "text": "Deletes every variable, or the ones named.",
+     "commands": [
+      "clear",
+      "clear a b"
+     ]
+    },
+    {
+     "name": "format",
+     "forms": [
+      "format short",
+      "format long"
+     ],
+     "text": "format short shows numbers with 4 decimals, as MATLAB. format long goes back to the exact value.",
+     "commands": [
+      "format short",
+      "format long"
+     ]
+    },
+    {
+     "name": "who",
+     "forms": [
+      "who",
+      "whos"
+     ],
+     "text": "who lists the variables. whos adds their size, bytes and class.",
+     "commands": [
+      "who",
+      "whos"
+     ],
+     "names": [
+      "who",
+      "whos"
+     ]
+    },
+    {
+     "name": "save",
+     "forms": [
+      "save",
+      "save name",
+      "save name a b"
+     ],
+     "text": "Writes the variables to a .alt script that gives each value back, bit for bit. It runs in MATLAB too. With a name, the file is name.alt.",
+     "commands": [
+      "save",
+      "save name",
+      "save name a b"
+     ]
+    },
+    {
+     "name": "load",
+     "forms": [
+      "load"
+     ],
+     "text": "Opens a .alt file and runs it, which brings back the variables saved in it. It works on the command line.",
+     "commands": [
+      "load"
+     ]
+    },
+    {
+     "name": "figure",
+     "forms": [
+      "figure"
+     ],
+     "text": "Opens a new plot tab, which becomes the current one.",
+     "commands": [
+      "figure"
+     ]
+    },
+    {
+     "name": "close",
+     "forms": [
+      "close",
+      "close all"
+     ],
+     "text": "close closes the current plot. close all closes every plot.",
+     "commands": [
+      "close",
+      "close all"
+     ]
+    },
+    {
+     "name": "help",
+     "forms": [
+      "help"
+     ],
+     "text": "Lists what Alisti does, in short.",
+     "commands": [
+      "help"
+     ]
+    }
+   ]
+  }
+ ]
+}

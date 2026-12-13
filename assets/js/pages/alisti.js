@@ -6,11 +6,15 @@
 
   SPDX-License-Identifier: BSD-2-Clause
 */
-/* Alisti command line, workspace memory, plots and script editor. Each line goes to alisti/src/engine.js. Memory,
+/* Alisti command line, workspace memory, plots and script editor. Lines and scripts run in a Web Worker
+   (alisti-worker.js), with alisti/src/program.js and engine.js, so Stop can end a long loop. Memory,
    the editor and each plot are tabs on the side panel. The side panel can move to the other side and the split between them can move. */
 (() => {
   const { $, s, fill } = App;
-  const { engine, literal, workspace, figure, syntax, matrix, AlistiError } = Alisti;
+  const { literal, figure, syntax, matrix } = Alisti;
+  // format short: MATLAB's 4 decimals (text.js short). format long, and at the start: the exact shortest text.
+  let formatShort = false;
+  const num = (x) => (formatShort ? Alisti.text.short(x) : literal.format(x));
   const root = $('alisti');
   const consoleBox = document.querySelector('.alisti__console');
   const log = $('alisti-log');
@@ -18,9 +22,19 @@
   const input = $('alisti-input');
   const tablist = $('alisti-tabs');
   const panels = $('alisti-panels');
-  const ws = workspace.create();
-  const history = [];
-  let back = 0;
+  // The memory the worker sent last: the variables in address order, each value packed (to put it back after Stop)
+  // and unpacked (to show it).
+  let mem = { vars: [], used: 0, size: 0 };
+  // The lines typed, kept in this browser: the last 200 come back after a reload.
+  const HISTORY_KEY = 'alisti-history';
+  const history = (() => {
+    try {
+      const h = JSON.parse(localStorage.getItem(HISTORY_KEY));
+      return Array.isArray(h) ? h.filter((x) => typeof x === 'string').slice(-200) : [];
+    } catch { return []; }
+  })();
+  const keepHistory = () => { try { localStorage.setItem(HISTORY_KEY, JSON.stringify(history.slice(-200))); } catch { /* private mode */ } };
+  let back = history.length;
 
   const el = (tag, className, text) => {
     const node = document.createElement(tag);
@@ -28,7 +42,13 @@
     if (text !== undefined) node.textContent = text;
     return node;
   };
-  const say = (text, className) => log.append(el('p', className, text));
+  const say = (text, className) => {
+    const p = el('p', className, text);
+    log.append(p);
+    return p;
+  };
+  // The line that fprintf left open, with no line break at its end.
+  let open = null;
   const help = () => {
     const dl = el('dl');
     for (const item of s.help) {
@@ -45,15 +65,37 @@
   // shows the size on its own line: up to 4 values, or the first 2 and the last one. There a matrix with up to 4
   // values is [a b; c d], and a larger one is its size.
   const show = (x, small = false) => {
-    if (typeof x === 'number') return literal.format(x);
+    if (typeof x === 'number') return num(x);
+    // A function handle as it was written, as MATLAB shows it.
+    if (matrix.isFn(x)) return x.text;
+    // Strings in double quotes, as MATLAB shows them; <missing> as it is. Rows go each on its own line.
+    if (matrix.isStr(x)) {
+      const one = (t) => (t === null ? '<missing>' : `"${t}"`);
+      if (!x.list.length) return `"" (${x.rows}×${x.cols})`;
+      const rows = Array.from({ length: x.rows }, (_, i) => x.list.slice(i * x.cols, (i + 1) * x.cols).map(one).join('    '));
+      if (small) {
+        const all = rows.join('; ');
+        return all.length > 24 ? `${all.slice(0, 20)}…` : all;
+      }
+      return rows.length > 1 ? rows.map((row) => `\n  ${row}`).join('') : rows[0];
+    }
+    // Text in quotes, as MATLAB shows it. Rows of a char matrix go each on its own line, under the name.
+    if (x.char) {
+      const rows = Array.from({ length: x.rows }, (_, i) => `'${String.fromCharCode(...x.data.subarray(i * x.cols, (i + 1) * x.cols))}'`);
+      if (!x.rows) return "''";
+      if (small && rows.join('').length > 24) return `${rows[0].slice(0, 20)}…'`;
+      return small ? rows.join(' ') : rows.length > 1 ? rows.map((row) => `\n  ${row}`).join('') : rows[0];
+    }
     if (!x.data.length) return x.rows || x.cols ? `[] (${x.rows}×${x.cols})` : '[]';
+    // A single logical value shows as its 0 or 1, as a number does.
+    if (x.logical && x.data.length === 1) return num(x.data[0]);
     if (x.rows > 1) {
       if (!small) return null;
       if (x.data.length > 4) return fill(s.dims, { rows: x.rows, cols: x.cols });
-      const rows = Array.from({ length: x.rows }, (_, i) => Array.from(x.data.subarray(i * x.cols, (i + 1) * x.cols), literal.format).join(' '));
+      const rows = Array.from({ length: x.rows }, (_, i) => Array.from(x.data.subarray(i * x.cols, (i + 1) * x.cols), num).join(' '));
       return `[${rows.join('; ')}]`;
     }
-    const all = Array.from(x.data, literal.format);
+    const all = Array.from(x.data, num);
     if (all.length <= (small ? 4 : 10)) return `[${all.join(' ')}]`;
     if (small) return `[${all.slice(0, 2).join(' ')} … ${all[all.length - 1]}]`;
     return `[${all.slice(0, 4).join(' ')} … ${all.slice(-2).join(' ')}] (${fill(s.values, { n: all.length })})`;
@@ -70,7 +112,7 @@
     for (const i of picks(x.rows, GRID_ROWS)) {
       const tr = el('tr');
       for (const j of picks(x.cols, GRID_COLS)) {
-        const text = i < 0 ? (j < 0 ? '⋱' : '⋮') : j < 0 ? '…' : literal.format(matrix.get(x, i, j));
+        const text = i < 0 ? (j < 0 ? '⋱' : '⋮') : j < 0 ? '…' : num(matrix.get(x, i, j));
         tr.append(el('td', '', text));
       }
       table.append(tr);
@@ -81,6 +123,10 @@
   };
 
   // ----- tabs: Memory, then Plot 1, Plot 2... -----
+  // The open figures by number, the current one, and hold, as MATLAB's gcf and hold.
+  const figs = new Map();
+  let current = null;
+  let holdOn = false;
   const tabs = () => [...tablist.querySelectorAll('[role="tab"]')];
   const select = (tab, focus = false) => {
     for (const t of tabs()) {
@@ -89,6 +135,8 @@
       t.tabIndex = on ? 0 : -1;
       $(t.getAttribute('aria-controls')).hidden = !on;
     }
+    // A figure tab chosen by hand becomes the current figure, as in MATLAB.
+    if (tab.dataset.plot) current = Number(tab.dataset.plot);
     if (focus) tab.focus();
   };
   tablist.addEventListener('click', (e) => {
@@ -116,15 +164,15 @@
   const hex = (n, width) => n.toString(16).padStart(width, '0');
   // changed: the name, or the names, that the last line set.
   const showMemory = (changed) => {
-    const vars = ws.list();
+    const vars = mem.vars;
     const isNew = (name) => (Array.isArray(changed) ? changed.includes(name) : name === changed);
     $('alisti-vars').replaceChildren(...vars.map((v) => {
       const li = el('li', 'alisti__var' + (isNew(v.name) ? ' alisti__var--new' : ''));
       li.append(
         el('span', 'alisti__name', v.name),
-        el('span', 'alisti__value', show(v.value, true)),
-        el('span', 'alisti__addr', v.address === null ? s.empty
-          : v.matrix ? `0x${hex(v.address, 4)} · ${v.rows}×${v.cols}` : `0x${hex(v.address, 4)}`),
+        el('span', 'alisti__value', show(v.live, true)),
+        el('span', 'alisti__addr', v.fn ? s.handle : v.address === null ? s.empty
+          : v.matrix ? `0x${hex(v.address, 4)} · ${v.rows}×${v.cols}${v.char ? ` ${s.char}` : v.string ? ` ${s.string}` : v.logical ? ` ${s.logical}` : ''}` : `0x${hex(v.address, 4)}`),
         el('span', 'alisti__bytes', v.bytes.map((b) => hex(b, 2)).join(' ')),
       );
       return li;
@@ -132,148 +180,331 @@
     $('alisti-empty').hidden = vars.length > 0;
     const size = $('alisti-size');
     size.hidden = !vars.length;
-    size.textContent = fill(vars.length === 1 ? s.count_one : s.count_other, { n: vars.length, used: ws.used(), size: ws.size() });
+    size.textContent = fill(vars.length === 1 ? s.count_one : s.count_other, { n: vars.length, used: mem.used, size: mem.size });
   };
 
-  // ----- plot tabs -----
-  // Line colors were checked for color vision deficiency on the dark surface, in this order.
+  // ----- figures: one tab each -----
+  // A figure holds a grid of axes, 1×1 unless subplot made more. Each axes keeps its series, scales, title, labels,
+  // legend, grid and limits, and draws itself as SVG at the width of its cell, 1 SVG unit per pixel, so the text keeps
+  // its size. As MATLAB: plot with hold off starts the axes over, hold on adds to it. A plot outside a subplot grid
+  // opens a new tab, unless the current one is empty.
+  // Series colors were checked for color vision deficiency on the dark surface, in this order. That allows 3 series
+  // in an axes. MATLAB's color letters pick from them; k and w take the text colors.
   const COLORS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)'];
+  const LETTERS = {
+    b: COLORS[0], c: COLORS[0], g: COLORS[1], r: COLORS[2], m: COLORS[2], y: COLORS[2],
+    k: 'var(--color-text-muted)', w: 'var(--color-text)',
+  };
+  const DASH = { '-': null, '--': '8 5', ':': '2 4', '-.': '8 4 2 4', none: null };
+  const MAX_SERIES = 3;
   const SVG = 'http://www.w3.org/2000/svg';
   const svg = (tag, attrs = {}) => {
     const node = document.createElementNS(SVG, tag);
-    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    for (const [k, v] of Object.entries(attrs)) if (v !== null && v !== undefined) node.setAttribute(k, v);
     return node;
   };
-  // The chart is drawn at the width of its panel, 1 SVG unit per pixel, so the text keeps its size. It is drawn
-  // again when the panel changes width.
-  const PAD = { left: 64, right: 16, top: 12, bottom: 32 };
   const TABLE_MAX = 200;
-
-  // One path per line. NaN and inf leave a gap, as in MATLAB.
-  const path = (x, y, px, py) => {
-    let d = '';
-    let pen = false;
-    for (let i = 0; i < x.length; i++) {
-      if (!Number.isFinite(x[i]) || !Number.isFinite(y[i])) { pen = false; continue; }
-      d += `${pen ? 'L' : 'M'}${px(x[i]).toFixed(1)} ${py(y[i]).toFixed(1)}`;
-      pen = true;
-    }
-    return d;
-  };
-  const ok = (line, i) => Number.isFinite(line.x[i]) && Number.isFinite(line.y[i]);
-  // The point of a line nearest to x = v, or -1.
-  const nearest = (line, v) => {
+  const short = (v, digits) => literal.format(Number(v.toPrecision(digits)));
+  const ok = (sr, i) => Number.isFinite(sr.x[i]) && Number.isFinite(sr.y[i]);
+  // The point of a series nearest to x = v, or -1.
+  const nearest = (sr, v) => {
     let best = -1;
     let gap = Infinity;
-    for (let i = 0; i < line.x.length; i++) {
-      const d = Math.abs(line.x[i] - v);
-      if (ok(line, i) && d < gap) { gap = d; best = i; }
+    for (let i = 0; i < sr.x.length; i++) {
+      const d = Math.abs(sr.x[i] - v);
+      if (ok(sr, i) && d < gap) { gap = d; best = i; }
     }
     return best;
   };
-  const short = (v, digits) => literal.format(Number(v.toPrecision(digits)));
+  // Marker shapes as path data around (x, y): about 9 px across, as MATLAB's marker letters.
+  const star = (x, y, points, outer, inner) => {
+    let d = '';
+    for (let k = 0; k < points * 2; k++) {
+      const r = k % 2 ? inner : outer;
+      const t = (Math.PI * k) / points - Math.PI / 2;
+      d += `${k ? 'L' : 'M'}${(x + r * Math.cos(t)).toFixed(1)} ${(y + r * Math.sin(t)).toFixed(1)}`;
+    }
+    return `${d}Z`;
+  };
+  const MARKS = {
+    o: (x, y) => `M${x - 4.5} ${y}a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0 -9 0`,
+    '.': (x, y) => `M${x - 4} ${y}a4 4 0 1 0 8 0a4 4 0 1 0 -8 0`,
+    '+': (x, y) => `M${x - 5} ${y}H${x + 5}M${x} ${y - 5}V${y + 5}`,
+    x: (x, y) => `M${x - 4} ${y - 4}L${x + 4} ${y + 4}M${x - 4} ${y + 4}L${x + 4} ${y - 4}`,
+    '*': (x, y) => `${MARKS['+'](x, y)}${MARKS.x(x, y)}`,
+    s: (x, y) => `M${x - 4} ${y - 4}h8v8h-8Z`,
+    d: (x, y) => `M${x} ${y - 5.5}L${x + 5.5} ${y}L${x} ${y + 5.5}L${x - 5.5} ${y}Z`,
+    '^': (x, y) => `M${x} ${y - 5}L${x + 5} ${y + 4}L${x - 5} ${y + 4}Z`,
+    v: (x, y) => `M${x} ${y + 5}L${x + 5} ${y - 4}L${x - 5} ${y - 4}Z`,
+    '>': (x, y) => `M${x + 5} ${y}L${x - 4} ${y - 5}L${x - 4} ${y + 5}Z`,
+    '<': (x, y) => `M${x - 5} ${y}L${x + 4} ${y - 5}L${x + 4} ${y + 5}Z`,
+    p: (x, y) => star(x, y, 5, 6, 2.5),
+    h: (x, y) => star(x, y, 6, 6, 3),
+  };
+  const OPEN = new Set(['+', 'x', '*']);
+  // A bar from x0 to x1 and from the base to the top, with 4 px round corners at the top end only.
+  const barPath = (x0, x1, base, top) => {
+    const w = x1 - x0;
+    const h = Math.abs(top - base);
+    if (!(w > 0) || !(h > 0)) return '';
+    const r = Math.min(4, w / 2, h);
+    const s = top < base ? 1 : -1;
+    const f = (v) => v.toFixed(1);
+    return `M${f(x0)} ${f(base)}V${f(top + s * r)}Q${f(x0)} ${f(top)} ${f(x0 + r)} ${f(top)}H${f(x1 - r)}`
+      + `Q${f(x1)} ${f(top)} ${f(x1)} ${f(top + s * r)}V${f(base)}Z`;
+  };
+  // The extent of a series in x, with the room its bars take.
+  const extent = (sr) => {
+    if (sr.edges) return { x: [sr.edges[0], sr.edges[sr.edges.length - 1]] };
+    if (sr.kind !== 'bar') return null;
+    const xs = sr.x;
+    let gap = Infinity;
+    for (let i = 1; i < xs.length; i++) gap = Math.min(gap, xs[i] - xs[i - 1]);
+    sr.width = (Number.isFinite(gap) ? gap : 1) * 0.8;
+    return { x: [xs[0] - sr.width / 2, xs[xs.length - 1] + sr.width / 2] };
+  };
 
-  const chart = (lines, name) => {
-    const box = el('div', 'alisti__chart');
-    const b = figure.bounds(lines);
-    if (!b) { box.append(el('p', 'alisti__note', s.no_points)); return box; }
-    const plotSvg = svg('svg', { role: 'img', class: 'alisti__svg', tabindex: '0' });
-    plotSvg.setAttribute('aria-label', fill(s.chart, {
-      name, x0: short(b.x[0], 4), x1: short(b.x[1], 4), y0: short(b.y[0], 4), y1: short(b.y[1], 4),
-    }));
-    const tip = el('div', 'alisti__tip');
-    tip.hidden = true;
-    const stage = el('div', 'alisti__stage');
-    stage.append(plotSvg, tip);
-    box.append(stage);
-    const first = lines[0];
-    // Set by draw(): the size, the axes, and value to pixel in x and y. Spans are taken in halves so that -MAX to
-    // MAX does not overflow.
-    let W = 0;
-    let H = 0;
-    let ax;
-    let ay;
-    let xlo;
-    let xhi;
-    let cross;
-    let dots = [];
-    const px = (v) => PAD.left + ((v / 2 - xlo / 2) / (xhi / 2 - xlo / 2)) * (W - PAD.left - PAD.right);
-    const py = (v) => H - PAD.bottom - ((v / 2 - ay.lo / 2) / (ay.hi / 2 - ay.lo / 2)) * (H - PAD.top - PAD.bottom);
-    // The chart takes the width of the panel and the height left in it below the legend and the data, from 200 px
-    // up to 0.8 of the width.
-    const draw = (width, height) => {
-      W = Math.round(width);
-      H = Math.round(Math.max(200, Math.min(W * 0.8, height)));
-      ax = figure.axis(b.x[0], b.x[1], Math.max(3, Math.round((W - PAD.left) / 90)));
-      ay = figure.axis(b.y[0], b.y[1], Math.max(3, Math.round(H / 60)));
-      // x fits the data, y ends on ticks. One x value gets the room axis() gives it.
-      [xlo, xhi] = b.x[0] < b.x[1] ? b.x : [ax.lo, ax.hi];
-      plotSvg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-      plotSvg.setAttribute('width', W);
-      plotSvg.setAttribute('height', H);
-      const grid = svg('g', { class: 'alisti__grid', 'aria-hidden': 'true' });
-      for (const t of ax.ticks.filter((v) => v >= xlo && v <= xhi)) {
-        const x = px(t).toFixed(1);
-        grid.append(svg('line', { x1: x, x2: x, y1: PAD.top, y2: H - PAD.bottom }));
-        const text = svg('text', { x, y: H - PAD.bottom + 20, 'text-anchor': 'middle' });
-        text.textContent = figure.label(t, ax.step);
-        grid.append(text);
-      }
-      for (const t of ay.ticks) {
-        const y = py(t).toFixed(1);
-        grid.append(svg('line', { x1: PAD.left, x2: W - PAD.right, y1: y, y2: y }));
-        const text = svg('text', { x: PAD.left - 8, y, 'text-anchor': 'end', 'dominant-baseline': 'middle' });
-        text.textContent = figure.label(t, ay.step);
-        grid.append(text);
-      }
-      const paths = lines.map(({ x, y }, k) => svg('path', { d: path(x, y, px, py), class: 'alisti__line', stroke: COLORS[k], 'aria-hidden': 'true' }));
-      // Crosshair: the nearest point of the first line, with the value of every line at that place.
-      cross = svg('line', { class: 'alisti__cross', y1: PAD.top, y2: H - PAD.bottom, visibility: 'hidden' });
-      dots = lines.map((_, k) => svg('circle', { r: 4, class: 'alisti__dot', fill: COLORS[k], visibility: 'hidden' }));
-      plotSvg.replaceChildren(grid, ...paths, cross, ...dots);
-      tip.hidden = true;
+  const newAxes = () => ({
+    series: [], logx: false, logy: false, title: '', xlabel: '', ylabel: '', legend: undefined, grid: 'default', limits: 'auto',
+  });
+  const nameOf = (sr, k, a) => (Array.isArray(a.legend) && k < a.legend.length ? a.legend[k] : fill(s.line, { n: k + 1 }));
+
+  // Draws axes a in its cell, at width W and height H. Sets a.hit for the crosshair.
+  const drawAxes = (a, cell, W, H, figName) => {
+    const root = cell.svg;
+    root.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    root.setAttribute('width', W);
+    root.setAttribute('height', H);
+    root.replaceChildren();
+    cell.tip.hidden = true;
+    const shown = a.legend !== null && (Array.isArray(a.legend) || a.series.length > 1);
+    // Text is measured in the SVG itself, so the room for labels fits their width.
+    const measure = (text, cls) => {
+      const t = svg('text', { class: cls, x: 0, y: -100 });
+      t.textContent = text;
+      root.append(t);
+      const w = t.getComputedTextLength();
+      t.remove();
+      return w;
     };
+    // Legend entries go in rows over the plot: a key with the line and marker of the series, then its name.
+    // An explicit legend names as many lines as it has names, as MATLAB.
+    const named = Array.isArray(a.legend) ? a.series.slice(0, a.legend.length) : a.series;
+    const entries = shown ? named.map((sr, k) => ({ sr, name: nameOf(sr, k, a), w: 28 + measure(nameOf(sr, k, a), 'alisti__legend-text') })) : [];
+    const rows = [];
+    let used = Infinity;
+    for (const e of entries) {
+      if (used + e.w + 16 > W - 16) { rows.push([]); used = 0; }
+      rows[rows.length - 1].push(e);
+      used += e.w + 16;
+    }
+    const pad = { top: 12 + (a.title ? 26 : 0) + rows.length * 20, right: 16, bottom: 32 + (a.xlabel ? 22 : 0), left: 0 };
+
+    // Data range. Bars stand on 0 on a linear y axis; on a log axis they start at its low end.
+    const all = a.series.map((sr) => ({ sr, ext: extent(sr) }));
+    let b = figure.bounds(a.series, a.logx, a.logy);
+    for (const { sr, ext } of all) {
+      if (!ext || !b) continue;
+      b.x = [Math.min(b.x[0], ext.x[0]), Math.max(b.x[1], ext.x[1])];
+      if (!a.logy && (sr.kind === 'bar' || sr.kind === 'histogram')) b.y = [Math.min(b.y[0], 0), Math.max(b.y[1], 0)];
+    }
+    const empty = !a.series.length;
+    const none = !empty && !b;
+    if (!b) b = { x: a.logx ? [1, 10] : [0, 1], y: a.logy ? [1, 10] : [0, 1] };
+    const lim = Array.isArray(a.limits) ? a.limits : null;
+    const range = (lo, hi, log, fixed, ends, count) => {
+      if (fixed && !(log && fixed[0] <= 0)) return { lo: fixed[0], hi: fixed[1], ax: log ? figure.logAxis(fixed[0], fixed[1]) : figure.axis(fixed[0], fixed[1], count) };
+      const ax = log ? figure.logAxis(lo, hi) : figure.axis(lo, hi, count);
+      // Tight, or x of data with a span: the axis ends at the data. Otherwise it ends on ticks.
+      return (ends || a.limits === 'tight') && lo < hi ? { lo, hi, ax } : { lo: ax.lo, hi: ax.hi, ax };
+    };
+    const plotH = H - pad.top - pad.bottom;
+    const ry = range(b.y[0], b.y[1], a.logy, lim && lim.slice(2), false, Math.max(3, Math.round(plotH / 60)));
+    const yLabels = ry.ax.ticks.filter((t) => t >= ry.lo && t <= ry.hi).map((t, i) => ({ t, text: ry.ax.log ? ry.ax.labels[ry.ax.ticks.indexOf(t)] : figure.label(t, ry.ax.step), i }));
+    const wide = Math.max(0, ...yLabels.map((l) => measure(l.text, 'alisti__tick')));
+    pad.left = Math.ceil(wide) + 12 + (a.ylabel ? 22 : 0);
+    const plotW = W - pad.left - pad.right;
+    const rx = range(b.x[0], b.x[1], a.logx, lim && lim.slice(0, 2), true, Math.max(5, Math.round(plotW / 80)));
+    // Up to 20 bars get a tick each, as MATLAB.
+    const bars = a.series.length > 0 && a.series.every((sr) => sr.kind === 'bar') && a.series[0].x.length <= 20;
+    const xTicks = bars ? Array.from(a.series[0].x, (t) => ({ t, text: short(t, 6) }))
+      : rx.ax.ticks.map((t, i) => ({ t, text: rx.ax.log ? rx.ax.labels[i] : figure.label(t, rx.ax.step) }));
+    // Value to pixel. Spans are taken in halves so that -MAX to MAX does not overflow.
+    const scale = (lo, hi, log, from, size, flip) => {
+      const l0 = Math.log10(lo);
+      const l1 = Math.log10(hi);
+      const f = log ? (v) => (Math.log10(v) - l0) / (l1 - l0) : (v) => (v / 2 - lo / 2) / (hi / 2 - lo / 2);
+      const back = log ? (p) => 10 ** (l0 + p * (l1 - l0)) : (p) => lo + p * (hi / 2 - lo / 2) * 2;
+      return { to: flip ? (v) => from + size - f(v) * size : (v) => from + f(v) * size, back };
+    };
+    const sx = scale(rx.lo, rx.hi, a.logx, pad.left, plotW, false);
+    const sy = scale(ry.lo, ry.hi, a.logy, pad.top, plotH, true);
+    const px = sx.to;
+    const py = sy.to;
+
+    // Title, grid, ticks and labels, all in text colors.
+    const frame = svg('g', { class: 'alisti__grid', 'aria-hidden': 'true' });
+    const text = (value, attrs) => {
+      const t = svg('text', attrs);
+      t.textContent = value;
+      frame.append(t);
+      return t;
+    };
+    if (a.title) text(a.title, { class: 'alisti__title', x: pad.left + plotW / 2, y: 20, 'text-anchor': 'middle' });
+    const gx = a.grid === true;
+    const gy = a.grid !== false;
+    for (const { t, text: label } of xTicks.filter((v) => v.t >= rx.lo && v.t <= rx.hi)) {
+      const x = px(t).toFixed(1);
+      if (gx) frame.append(svg('line', { x1: x, x2: x, y1: pad.top, y2: H - pad.bottom }));
+      else frame.append(svg('line', { x1: x, x2: x, y1: H - pad.bottom, y2: H - pad.bottom + 4 }));
+      text(label, { class: 'alisti__tick', x, y: H - pad.bottom + 20, 'text-anchor': 'middle' });
+    }
+    for (const { t, text: label } of yLabels) {
+      const y = py(t).toFixed(1);
+      if (gy) frame.append(svg('line', { x1: pad.left, x2: W - pad.right, y1: y, y2: y }));
+      text(label, { class: 'alisti__tick', x: pad.left - 8, y, 'text-anchor': 'end', 'dominant-baseline': 'middle' });
+    }
+    frame.append(svg('line', { class: 'alisti__base', x1: pad.left, x2: W - pad.right, y1: H - pad.bottom, y2: H - pad.bottom }));
+    if (a.xlabel) text(a.xlabel, { class: 'alisti__label', x: pad.left + plotW / 2, y: H - 8, 'text-anchor': 'middle' });
+    if (a.ylabel) {
+      const y = pad.top + plotH / 2;
+      text(a.ylabel, { class: 'alisti__label', x: 14, y, 'text-anchor': 'middle', transform: `rotate(-90 14 ${y})` });
+    }
+    if (none) text(s.no_points, { class: 'alisti__label', x: pad.left + plotW / 2, y: pad.top + plotH / 2, 'text-anchor': 'middle' });
+
+    // The series, clipped to the plot area for axis limits.
+    cell.clip = cell.clip || `alisti-clip-${Math.random().toString(36).slice(2)}`;
+    const clip = svg('clipPath', { id: cell.clip });
+    clip.append(svg('rect', { x: pad.left - 6, y: pad.top - 6, width: plotW + 12, height: plotH + 12 }));
+    const marks = svg('g', { 'clip-path': `url(#${cell.clip})`, 'aria-hidden': 'true' });
+    const yBase = a.logy ? H - pad.bottom : Math.min(H - pad.bottom, Math.max(pad.top, py(0)));
+    // Bars first, so lines and markers stay on top.
+    const isBar = (sr) => sr.kind === 'bar' || sr.kind === 'histogram';
+    for (const sr of [...a.series.filter(isBar), ...a.series.filter((v) => !isBar(v))]) {
+      const { x, y } = sr;
+      if (sr.kind === 'bar' || sr.kind === 'histogram') {
+        // Bars with a 2 px gap between them.
+        let d = '';
+        for (let i = 0; i < x.length; i++) {
+          const x0 = sr.edges ? sr.edges[i] : x[i] - sr.width / 2;
+          const x1 = sr.edges ? sr.edges[i + 1] : x[i] + sr.width / 2;
+          if (!Number.isFinite(y[i]) || (a.logy && !(y[i] > 0))) continue;
+          d += barPath(px(x0) + 1, px(x1) - 1, yBase, py(y[i]));
+        }
+        marks.append(svg('path', { d, class: 'alisti__bar', fill: sr.color }));
+        continue;
+      }
+      if (sr.spec.line !== 'none') {
+        let d = '';
+        let pen = false;
+        for (let i = 0; i < x.length; i++) {
+          const X = px(x[i]);
+          const Y = py(y[i]);
+          // NaN, inf and values a log axis cannot show leave a gap, as in MATLAB.
+          if (!ok(sr, i) || !Number.isFinite(X) || !Number.isFinite(Y)) { pen = false; continue; }
+          d += `${pen ? 'L' : 'M'}${X.toFixed(1)} ${Y.toFixed(1)}`;
+          pen = true;
+        }
+        marks.append(svg('path', { d, class: 'alisti__line', stroke: sr.color, 'stroke-dasharray': DASH[sr.spec.line] }));
+      }
+      if (sr.spec.marker !== 'none') {
+        let d = '';
+        for (let i = 0; i < x.length; i++) {
+          const X = px(x[i]);
+          const Y = py(y[i]);
+          if (ok(sr, i) && Number.isFinite(X) && Number.isFinite(Y)) d += MARKS[sr.spec.marker](Math.round(X * 10) / 10, Math.round(Y * 10) / 10);
+        }
+        const filled = sr.spec.marker === '.';
+        marks.append(svg('path', {
+          d, class: filled ? 'alisti__mark alisti__mark--fill' : 'alisti__mark',
+          stroke: filled ? null : sr.color, fill: filled ? sr.color : OPEN.has(sr.spec.marker) ? 'none' : 'var(--color-surface)',
+        }));
+      }
+    }
+    // The legend: a key that repeats the line, the marker or the bar, then the name in the text color.
+    const legend = svg('g', { class: 'alisti__legend' });
+    rows.forEach((row, r) => {
+      let x = pad.left;
+      const y = (a.title ? 38 : 12) + r * 20 + 4;
+      for (const { sr, name, w } of row) {
+        if (sr.kind === 'bar' || sr.kind === 'histogram') legend.append(svg('path', { d: barPath(x + 4, x + 20, y + 5, y - 5), class: 'alisti__bar', fill: sr.color }));
+        else {
+          if (sr.spec.line !== 'none') legend.append(svg('line', { x1: x, x2: x + 24, y1: y, y2: y, class: 'alisti__line', stroke: sr.color, 'stroke-dasharray': DASH[sr.spec.line] }));
+          if (sr.spec.marker !== 'none') {
+            const filled = sr.spec.marker === '.';
+            legend.append(svg('path', { d: MARKS[sr.spec.marker](x + 12, y), class: filled ? 'alisti__mark alisti__mark--fill' : 'alisti__mark', stroke: filled ? null : sr.color, fill: filled ? sr.color : OPEN.has(sr.spec.marker) ? 'none' : 'var(--color-surface)' }));
+          }
+        }
+        const t = svg('text', { class: 'alisti__legend-text', x: x + 30, y, 'dominant-baseline': 'middle' });
+        t.textContent = name;
+        legend.append(t);
+        x += w + 16;
+      }
+    });
+    // Crosshair and a dot per series for the hover layer.
+    const cross = svg('line', { class: 'alisti__cross', y1: pad.top, y2: H - pad.bottom, visibility: 'hidden' });
+    const dots = a.series.map((sr) => svg('circle', { r: 4, class: 'alisti__dot', fill: sr.color, visibility: 'hidden' }));
+    root.append(svg('defs'), frame, marks, legend, cross, ...dots);
+    root.firstChild.append(clip);
+    const label = a.title || figName;
+    root.setAttribute('aria-label', empty ? label : fill(s.chart, { name: label, x0: short(rx.lo, 4), x1: short(rx.hi, 4), y0: short(ry.lo, 4), y1: short(ry.hi, 4) }));
+    cell.hit = { px, py, back: sx.back, pad, W, cross, dots };
+  };
+
+  // The hover layer of one axes: the point of the first series nearest the pointer, and every series' value there.
+  const hover = (a, cell) => {
     let at = -1;
     const hide = () => {
-      if (cross) cross.setAttribute('visibility', 'hidden');
-      for (const d of dots) d.setAttribute('visibility', 'hidden');
-      tip.hidden = true;
+      if (!cell.hit) return;
+      cell.hit.cross.setAttribute('visibility', 'hidden');
+      for (const d of cell.hit.dots) d.setAttribute('visibility', 'hidden');
+      cell.tip.hidden = true;
+      at = -1;
     };
     const point = (i) => {
+      const { px, py, cross, dots, W } = cell.hit;
+      const first = a.series[0];
       at = i;
-      if (i < 0) { hide(); return; }
+      if (i < 0 || !first) { hide(); return; }
       const xv = first.x[i];
       const x = px(xv);
+      if (!Number.isFinite(x)) { hide(); return; }
       cross.setAttribute('x1', x.toFixed(1));
       cross.setAttribute('x2', x.toFixed(1));
       cross.setAttribute('visibility', 'visible');
-      tip.replaceChildren(el('div', 'alisti__tip-x', `x = ${short(xv, 6)}`));
-      lines.forEach((line, k) => {
-        // Other lines show their own point nearest in x.
-        const j = k ? nearest(line, xv) : i;
-        const has = j >= 0;
+      const where = first.edges ? fill(s.bin, { a: short(first.edges[i], 6), b: short(first.edges[i + 1], 6) }) : `x = ${short(xv, 6)}`;
+      cell.tip.replaceChildren(el('div', 'alisti__tip-x', where));
+      a.series.forEach((sr, k) => {
+        const j = k ? nearest(sr, xv) : i;
+        const Y = j >= 0 ? py(sr.y[j]) : NaN;
+        const has = Number.isFinite(Y) && Number.isFinite(px(sr.x[j]));
         dots[k].setAttribute('visibility', has ? 'visible' : 'hidden');
-        if (has) { dots[k].setAttribute('cx', px(line.x[j]).toFixed(1)); dots[k].setAttribute('cy', py(line.y[j]).toFixed(1)); }
+        if (has) { dots[k].setAttribute('cx', px(sr.x[j]).toFixed(1)); dots[k].setAttribute('cy', Y.toFixed(1)); }
         const row = el('div', 'alisti__tip-row');
         const key = el('span', 'alisti__key');
-        key.style.background = COLORS[k];
-        row.append(key, el('span', '', `${lines.length > 1 ? `${fill(s.line, { n: k + 1 })}: ` : ''}y = ${has ? short(line.y[j], 6) : '-'}`));
-        tip.append(row);
+        key.style.background = sr.color;
+        // A series with no point at this x shows its nearest one, with its own x.
+        const own = j >= 0 && sr.x[j] !== xv && !first.edges ? ` (x = ${short(sr.x[j], 6)})` : '';
+        row.append(key, el('span', '', `${a.series.length > 1 ? `${nameOf(sr, k, a)}: ` : ''}y = ${j >= 0 ? short(sr.y[j], 6) : '-'}${own}`));
+        cell.tip.append(row);
       });
-      tip.hidden = false;
+      cell.tip.hidden = false;
       // Right of the crosshair, or left of it when there is no room.
-      const room = W - x - 12 >= tip.offsetWidth;
-      tip.style.left = `${Math.max(0, room ? x + 12 : x - 12 - tip.offsetWidth)}px`;
+      const room = W - x - 12 >= cell.tip.offsetWidth;
+      cell.tip.style.left = `${Math.max(0, room ? x + 12 : x - 12 - cell.tip.offsetWidth)}px`;
     };
-    plotSvg.addEventListener('pointermove', (e) => {
-      const r = plotSvg.getBoundingClientRect();
-      const f = (e.clientX - r.left - PAD.left) / (W - PAD.left - PAD.right);
-      point(nearest(first, xlo + f * (xhi / 2 - xlo / 2) * 2));
+    cell.svg.addEventListener('pointermove', (e) => {
+      if (!cell.hit || !a.series.length) return;
+      const r = cell.svg.getBoundingClientRect();
+      const { pad, W } = cell.hit;
+      point(nearest(a.series[0], cell.hit.back((e.clientX - r.left - pad.left) / (W - pad.left - pad.right))));
     });
-    plotSvg.addEventListener('pointerleave', hide);
-    plotSvg.addEventListener('blur', hide);
-    // Keyboard: arrows walk the points of the first line, Home and End go to the ends, Escape hides the values.
-    plotSvg.addEventListener('keydown', (e) => {
+    cell.svg.addEventListener('pointerleave', hide);
+    cell.svg.addEventListener('blur', hide);
+    // Keyboard: arrows walk the points of the first series, Home and End go to the ends, Escape hides the values.
+    cell.svg.addEventListener('keydown', (e) => {
+      const first = a.series[0];
+      if (!first || !cell.hit) return;
       const n = first.x.length;
       const step = { ArrowRight: 1, ArrowLeft: -1, ArrowUp: 1, ArrowDown: -1 }[e.key];
       let i;
@@ -284,68 +515,122 @@
       else return;
       e.preventDefault();
       i = Math.max(0, Math.min(n - 1, i));
-      // Skip gaps in the walking direction.
       const dir = step || (e.key === 'End' ? -1 : 1);
       while (i >= 0 && i < n && !ok(first, i)) i += dir;
       if (i >= 0 && i < n) point(i);
     });
-    // Draw when the panel is shown and each time its size changes.
-    let room = 0;
-    const fit = () => {
-      const panel = box.parentElement;
-      const width = stage.clientWidth;
-      if (!panel || !width) return;
-      const style = getComputedStyle(panel);
-      const height = panel.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
-        - (box.offsetHeight - stage.offsetHeight) + (details.open ? details.offsetHeight - details.firstChild.offsetHeight : 0) - 8;
-      if (Math.round(width) !== W || Math.round(height) !== room) { room = Math.round(height); draw(width, height); at = -1; }
-    };
-    const watch = new ResizeObserver(fit);
-    watch.observe(stage);
-    requestAnimationFrame(() => box.parentElement && watch.observe(box.parentElement));
-
-    // A legend only when there is more than one line. Text stays in the text color, the swatch carries the color.
-    if (lines.length > 1) {
-      const legend = el('ul', 'alisti__legend');
-      lines.forEach((_, k) => {
-        const li = el('li');
-        const key = el('span', 'alisti__key');
-        key.style.background = COLORS[k];
-        li.append(key, el('span', '', fill(s.line, { n: k + 1 })));
-        legend.append(li);
-      });
-      box.append(legend);
-    }
-
-    // The data as a table, for screen readers and for reading exact values.
-    const details = el('details', 'alisti__data');
-    details.append(el('summary', '', s.data));
-    const table = el('table');
-    const head = el('tr');
-    lines.forEach((_, k) => {
-      const tag = lines.length > 1 ? ` (${fill(s.line, { n: k + 1 })})` : '';
-      head.append(el('th', '', `x${tag}`), el('th', '', `y${tag}`));
-    });
-    table.append(el('thead'));
-    table.tHead.append(head);
-    const body = el('tbody');
-    const most = Math.max(...lines.map((l) => l.x.length));
-    for (let i = 0; i < Math.min(most, TABLE_MAX); i++) {
-      const row = el('tr');
-      for (const l of lines) row.append(el('td', '', i < l.x.length ? literal.format(l.x[i]) : ''), el('td', '', i < l.y.length ? literal.format(l.y[i]) : ''));
-      body.append(row);
-    }
-    table.append(body);
-    const wrap = el('div', 'alisti__table');
-    wrap.append(table);
-    details.append(wrap);
-    if (most > TABLE_MAX) details.append(el('p', 'alisti__note', fill(s.table_more, { shown: TABLE_MAX, n: most })));
-    box.append(details);
-    return box;
+    cell.hide = hide;
   };
 
-  // Each plot goes in a new tab, and that tab is selected. As in MATLAB, it takes the lowest number not in use.
-  const addPlot = (lines) => {
+  // The data as tables, one per axes, for screen readers and for reading exact values.
+  const dataTables = (f) => {
+    const wrap = f.tables;
+    wrap.replaceChildren();
+    for (const [place, a] of [...f.axes].sort((p, q) => p[0] - q[0])) {
+      if (!a.series.length) continue;
+      if (f.axes.size > 1) wrap.append(el('p', 'alisti__note', a.title || fill(s.axes, { n: place })));
+      const table = el('table');
+      const head = el('tr');
+      a.series.forEach((sr, k) => {
+        const tag = a.series.length > 1 ? ` (${nameOf(sr, k, a)})` : '';
+        head.append(el('th', '', `x${tag}`), el('th', '', `y${tag}`));
+      });
+      table.append(el('thead'));
+      table.tHead.append(head);
+      const body = el('tbody');
+      const most = Math.max(...a.series.map((sr) => sr.x.length));
+      for (let i = 0; i < Math.min(most, TABLE_MAX); i++) {
+        const row = el('tr');
+        for (const sr of a.series) row.append(el('td', '', i < sr.x.length ? literal.format(sr.x[i]) : ''), el('td', '', i < sr.y.length ? literal.format(sr.y[i]) : ''));
+        body.append(row);
+      }
+      table.append(body);
+      const box = el('div', 'alisti__table');
+      box.append(table);
+      wrap.append(box);
+      if (most > TABLE_MAX) wrap.append(el('p', 'alisti__note', fill(s.table_more, { shown: TABLE_MAX, n: most })));
+    }
+    f.details.hidden = !wrap.childElementCount;
+  };
+
+  // Export: the axes of a figure as one SVG, with the computed styles written into it, so it looks the same outside
+  // the page. PNG draws that SVG at twice the size.
+  const STYLES = ['fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'font-family',
+    'font-size', 'font-weight', 'dominant-baseline', 'text-anchor', 'shape-rendering'];
+  const exportSvg = (f) => {
+    const box = f.grid.getBoundingClientRect();
+    const out = svg('svg', { xmlns: SVG, width: Math.round(box.width), height: Math.round(box.height), viewBox: `0 0 ${Math.round(box.width)} ${Math.round(box.height)}` });
+    // The first color behind the figure that is not see-through.
+    let back = f.panel;
+    while (back && /^(transparent|rgba\(0, 0, 0, 0\))$/.test(getComputedStyle(back).backgroundColor)) back = back.parentElement;
+    out.append(svg('rect', { width: '100%', height: '100%', fill: back ? getComputedStyle(back).backgroundColor : '#0e0b16' }));
+    // These styles pass down in SVG, so each element gets only the ones that differ from its parent.
+    const copy = (from, to, top = false) => {
+      if (from.nodeType !== 1) return;
+      const cs = getComputedStyle(from);
+      const up = getComputedStyle(from.parentElement);
+      for (const p of STYLES) if (top || cs.getPropertyValue(p) !== up.getPropertyValue(p)) to.style.setProperty(p, cs.getPropertyValue(p));
+      for (let i = 0; i < from.childNodes.length; i++) copy(from.childNodes[i], to.childNodes[i]);
+    };
+    for (const cell of f.cells.values()) {
+      const r = cell.svg.getBoundingClientRect();
+      const c = cell.svg.cloneNode(true);
+      copy(cell.svg, c, true);
+      for (const n of c.querySelectorAll('.alisti__cross, .alisti__dot')) n.remove();
+      c.removeAttribute('class');
+      c.removeAttribute('tabindex');
+      c.setAttribute('x', Math.round(r.left - box.left));
+      c.setAttribute('y', Math.round(r.top - box.top));
+      out.append(c);
+    }
+    return { node: out, text: new XMLSerializer().serializeToString(out), width: box.width, height: box.height };
+  };
+  const download = (blob, name) => {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  // SVG and PDF keep the plot as lines and text, which scale with no loss. PNG and JPG are pictures at twice the size
+  // on screen.
+  const save = async (f, kind) => {
+    const { node, text, width, height } = exportSvg(f);
+    const file = `plot-${f.n}`;
+    if (kind === 'svg') { download(new Blob([text], { type: 'image/svg+xml' }), `${file}.svg`); return; }
+    if (kind === 'pdf') {
+      // The PDF writer reads computed styles and places, so the copy goes in the page, out of sight, for a moment.
+      const holder = el('div');
+      holder.style.cssText = 'position: fixed; left: -100000px; top: 0; pointer-events: none;';
+      holder.setAttribute('aria-hidden', 'true');
+      holder.append(node);
+      document.body.append(holder);
+      try {
+        download(await globalThis.AlistiPdf.fromSvg(node, width, height), `${file}.pdf`);
+      } finally {
+        holder.remove();
+      }
+      return;
+    }
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(width * 2);
+      canvas.height = Math.round(height * 2);
+      const ctx = canvas.getContext('2d');
+      ctx.scale(2, 2);
+      ctx.drawImage(img, 0, 0);
+      const jpg = kind === 'jpg';
+      canvas.toBlob((blob) => blob && download(blob, `${file}.${jpg ? 'jpg' : 'png'}`), jpg ? 'image/jpeg' : 'image/png', 0.92);
+    };
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`;
+  };
+
+  // A new figure tab with an m×n grid of axes. As in MATLAB, it takes the lowest number not in use.
+  const addFigure = (m = 1, k = 1) => {
     const used = new Set(tabs().map((t) => Number(t.dataset.plot)));
     let n = 1;
     while (used.has(n)) n += 1;
@@ -370,11 +655,133 @@
     panel.id = id;
     panel.setAttribute('role', 'tabpanel');
     panel.setAttribute('aria-labelledby', tab.id);
-    panel.append(chart(lines, name));
+    const box = el('div', 'alisti__chart');
+    const tools = el('div', 'alisti__plot-tools');
+    const grid = el('div', 'alisti__figure');
+    grid.style.gridTemplateColumns = `repeat(${k}, minmax(0, 1fr))`;
+    const details = el('details', 'alisti__data');
+    details.append(el('summary', '', s.data));
+    const tables = el('div');
+    details.append(tables);
+    box.append(tools, grid, details);
+    panel.append(box);
     panels.append(panel);
+    const f = { n, name, rows: m, cols: k, place: 1, axes: new Map(), cells: new Map(), panel, box, grid, details, tables, W: 0, room: 0 };
+    for (const kind of ['svg', 'pdf', 'png', 'jpg']) {
+      const b = el('button', 'btn btn--ghost btn--sm', kind.toUpperCase());
+      b.type = 'button';
+      b.setAttribute('aria-label', fill(s.save_plot, { name, kind: kind.toUpperCase() }));
+      b.addEventListener('click', () => save(f, kind));
+      tools.append(b);
+    }
+    // Drawn when the panel is shown and each time its size changes.
+    const watch = new ResizeObserver(() => fit(f));
+    watch.observe(grid);
+    watch.observe(panel);
+    details.addEventListener('toggle', () => fit(f));
+    figs.set(n, f);
+    current = n;
     select(tab);
     tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    return n;
+    return f;
+  };
+  // The cell of axes p, made on first use. Places count along the rows, as in MATLAB.
+  const cellOf = (f, p) => {
+    if (f.cells.has(p)) return f.cells.get(p);
+    const div = el('div', 'alisti__axes');
+    div.style.gridRow = String(Math.floor((p - 1) / f.cols) + 1);
+    div.style.gridColumn = String(((p - 1) % f.cols) + 1);
+    const root = svg('svg', { role: 'img', class: 'alisti__svg', tabindex: '0' });
+    const tip = el('div', 'alisti__tip');
+    tip.hidden = true;
+    div.append(root, tip);
+    f.grid.append(div);
+    const cell = { div, svg: root, tip };
+    f.cells.set(p, cell);
+    if (!f.axes.has(p)) f.axes.set(p, newAxes());
+    hover({ get series() { return f.axes.get(p).series; }, get legend() { return f.axes.get(p).legend; } }, cell);
+    return cell;
+  };
+  // The panel height left below the tools and the data, split among the rows: each axes 160 px or more, and at most
+  // 0.8 of its width.
+  const fit = (f, force = false) => {
+    const width = f.grid.clientWidth;
+    if (!width || f.panel.hidden) return;
+    const style = getComputedStyle(f.panel);
+    const room = f.panel.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
+      - (f.box.offsetHeight - f.grid.offsetHeight) + (f.details.open ? f.tables.offsetHeight : 0) - 8;
+    if (!force && Math.round(width) === f.W && Math.round(room) === f.room) return;
+    f.W = Math.round(width);
+    f.room = Math.round(room);
+    const gap = 16;
+    for (const [p, cell] of f.cells) {
+      const W = Math.round(cell.div.clientWidth);
+      const each = (room - gap * (f.rows - 1)) / f.rows;
+      const H = Math.round(Math.max(f.rows > 1 ? 160 : 200, Math.min(W * 0.8, each)));
+      if (cell.hide) cell.hide();
+      drawAxes(f.axes.get(p), cell, W, H, f.name);
+    }
+  };
+  const redraw = (f) => {
+    for (const p of f.axes.keys()) cellOf(f, p);
+    dataTables(f);
+    fit(f, true);
+  };
+  // The current axes, or a new figure with one when there is none.
+  const currentAxes = () => {
+    let f = figs.get(current);
+    if (!f) f = addFigure();
+    cellOf(f, f.place);
+    return { f, a: f.axes.get(f.place) };
+  };
+  // A plot, bar or histogram from the engine. Returns the figure, and whether it is new.
+  const draw = ({ kind, series: all }) => {
+    let series = all;
+    let f = figs.get(current);
+    let a = f && f.axes.get(f.place);
+    const fresh = !f || (!holdOn && f.rows * f.cols === 1 && a && a.series.length > 0);
+    if (fresh) { f = addFigure(); a = undefined; }
+    if (!a || !holdOn) {
+      a = newAxes();
+      a.logx = kind === 'loglog';
+      a.logy = kind === 'loglog' || kind === 'semilogy';
+      f.axes.set(f.place, a);
+    }
+    // Only 3 colors pass the color vision checks, so an axes takes 3 lines; the others are left out, with a note.
+    if (a.series.length + series.length > MAX_SERIES) {
+      say(fill(s.series_skip, { n: MAX_SERIES }), 'alisti__error');
+      series = series.slice(0, MAX_SERIES - a.series.length);
+    }
+    for (const sr of series) {
+      const k = a.series.length;
+      a.series.push({ ...sr, kind, color: sr.spec.color ? LETTERS[sr.spec.color] : COLORS[k] });
+    }
+    // A plot after title(...) on an empty axes, with hold off, starts it over, as in MATLAB.
+    select($(`alisti-plot-${f.n}-tab`));
+    redraw(f);
+    return { f, fresh };
+  };
+  // title, labels, legend, grid, hold, axis and subplot.
+  const change = (c) => {
+    if ('hold' in c) { holdOn = c.hold === 'toggle' ? !holdOn : c.hold; return null; }
+    if ('subplot' in c) {
+      const [m, k, p] = c.subplot;
+      let f = figs.get(current);
+      const fresh = !f || f.rows !== m || f.cols !== k;
+      if (fresh) f = addFigure(m, k);
+      f.place = p;
+      select($(`alisti-plot-${f.n}-tab`));
+      redraw(f);
+      return fresh ? f : null;
+    }
+    const fresh = !figs.get(current);
+    const { f, a } = currentAxes();
+    if ('grid' in c) a.grid = c.grid === 'toggle' ? a.grid !== true : c.grid;
+    else if ('axis' in c) a.limits = c.axis;
+    else Object.assign(a, c);
+    select($(`alisti-plot-${f.n}-tab`));
+    redraw(f);
+    return fresh ? f : null;
   };
   const closePlot = (n, focus = false) => {
     const tab = $(`alisti-plot-${n}-tab`);
@@ -385,6 +792,9 @@
     const wasOn = tab.getAttribute('aria-selected') === 'true';
     tab.remove();
     $(`alisti-plot-${n}`).remove();
+    figs.delete(Number(n));
+    // As in MATLAB, another open figure becomes the current one.
+    if (current === Number(n)) current = figs.size ? Math.max(...figs.keys()) : null;
     if (wasOn) select(list[i - 1], focus);
     return name;
   };
@@ -398,71 +808,192 @@
     say(fill(s.close_done, { text: names.join(', ') }), 'alisti__note');
   };
 
-  // MATLAB's clear: clear deletes every variable, clear a b deletes a and b.
-  const clear = (names) => {
-    if (!names.length) {
-      ws.clear();
-      say(s.clear_all, 'alisti__note');
-    } else {
-      const missing = names.filter((name) => !ws.remove(name));
-      const done = names.filter((name) => !missing.includes(name));
-      if (done.length) say(fill(s.clear_done, { text: done.join(', ') }), 'alisti__note');
-      if (missing.length) say(fill(s.clear_missing, { text: missing.join(', ') }), 'alisti__error');
-    }
-    showMemory();
+  // clear, done by the worker: clear deletes every variable, clear a b deletes a and b, as MATLAB.
+  const cleared = ({ names, missing, all }) => {
+    if (all) say(s.clear_all, 'alisti__note');
+    if (names.length) say(fill(s.clear_done, { text: names.join(', ') }), 'alisti__note');
+    if (missing.length) say(fill(s.clear_missing, { text: missing.join(', ') }), 'alisti__error');
   };
 
-  // Commands have MATLAB's names: clc clears the screen, clear deletes variables, close closes plots, help lists
-  // what Alisti does.
-  const CLEAR = /^clear((?:\s+[A-Za-z_][A-Za-z0-9_]*)*)$/;
+  // Commands of the page have MATLAB's names: clc clears the screen, figure opens a plot, close closes plots,
+  // format short and format long set how numbers show, help lists what Alisti does. The worker finds them, with
+  // clear, which it runs itself.
   const CLOSE = /^close(\s+all)?$/;
-  // One statement. at: where it starts in its line, for the column of an error. line: its line in a script, or 0.
-  // A command may end with ; and a % starts a comment. Returns false on an error.
-  const statement = (text, at, line) => {
-    const command = syntax.uncomment(text).trim().replace(/;$/, '').trim();
-    if (command === 'clc') { log.replaceChildren(); return true; }
-    if (command === 'help') { help(); return true; }
-    const c = CLEAR.exec(command);
-    if (c) { clear(c[1].trim().split(/\s+/).filter(Boolean)); return true; }
+  // figure opens a new, empty figure, as MATLAB. The next plot goes in it.
+  const FIGURE = /^figure$/;
+  // format short or format long, as MATLAB; format alone goes back to the start, the exact text.
+  const FORMAT = /^format(?:\s+(short|long))?$/;
+  const pageCommand = (command) => {
+    if (command === 'clc') { log.replaceChildren(); open = null; return; }
+    if (command === 'help') { help(); return; }
+    const f = FORMAT.exec(command);
+    if (f) {
+      formatShort = f[1] === 'short';
+      showMemory();
+      return;
+    }
+    if (FIGURE.test(command)) {
+      const fig = addFigure();
+      cellOf(fig, 1);
+      redraw(fig);
+      say(fill(s.plot_done, { n: fig.n }), 'alisti__note');
+      return;
+    }
     const k = CLOSE.exec(command);
-    if (k) { closeCommand(Boolean(k[1])); return true; }
-    try {
-      const r = engine.evaluate(text, ws);
-      if (r.plot) {
-        const n = addPlot(r.plot);
-        if (!r.quiet) say(fill(s.plot_done, { n }), 'alisti__note');
-        return true;
+    if (k) closeCommand(Boolean(k[1]));
+    // load opens a file, which needs a click or a key: it works from the command line only.
+    if (/^load\b/.test(command)) say(s.load_line, 'alisti__note');
+  };
+  // What one statement gave, from the worker. text: the statement, to tell ans = ... from a value.
+  const display = (r, text) => {
+    // Plots go to the current axes; title, hold and the others change it. A new tab says where it is.
+    if (r.draw || r.figure) {
+      const made = r.draw ? draw(r.draw) : { f: change(r.figure), fresh: true };
+      if (made.f && made.fresh && !r.quiet) say(fill(s.plot_done, { n: made.f.n }), 'alisti__note');
+      return;
+    }
+    // rng(s) gives no value, as in MATLAB, nor does a function with no outputs.
+    if (r.none) return;
+    // fprintf writes its text as it is. Text with no line break at the end goes on with the next fprintf.
+    if (r.print !== undefined) {
+      const lines = r.print.split('\n');
+      lines.forEach((line, i) => {
+        if (i === 0 && open && open === log.lastElementChild) open.textContent += line;
+        else if (line || i < lines.length - 1) open = say(line, 'alisti__print');
+        if (i < lines.length - 1) open = null;
+      });
+      return;
+    }
+    open = null;
+    // disp(x): the value without its name; text without quotes.
+    if (r.disp !== undefined) {
+      const v = matrix.unpack(r.disp);
+      if (matrix.isStr(v) && v.list.length === 1) say(v.list[0] ?? '<missing>', 'alisti__print');
+      else if (matrix.isStr(v)) say(show(v).replace(/^\n/, ''), 'alisti__result');
+      else if (v && v.char) for (let i = 0; i < v.rows; i++) say(String.fromCharCode(...v.data.subarray(i * v.cols, (i + 1) * v.cols)), 'alisti__print');
+      else if (show(v) === null) grid('', v);
+      else if (!(v && v.data && !v.data.length)) say(show(v), 'alisti__result');
+      return;
+    }
+    const result = (label, value) => {
+      const shown = show(value);
+      if (shown === null) grid(label, value);
+      else say(`${label} ${shown}`, 'alisti__result');
+    };
+    // [m, i] = max(x): each output, in order.
+    if (r.outputs) {
+      if (!r.quiet) for (const o of r.outputs) result(`${o.name} =`, matrix.unpack(o.value));
+      return;
+    }
+    // ans = ... and ans(k) = ... set ans by name; any other line gives ans as its result.
+    if (!r.quiet) result(r.name === 'ans' && !/^\s*ans\s*(\([^=]*\))?\s*=/.test(text) ? '=' : `${r.name} =`, matrix.unpack(r.value));
+  };
+  // whos: a table of the variables, with MATLAB's columns. Bytes are those NumPy keeps.
+  const whos = (vars) => {
+    if (!vars.length) return;
+    const rows = [s.whos, ...vars.map((v) => [v.name, v.size, String(v.bytes), v.kind])];
+    const width = rows[0].map((_, k) => Math.max(...rows.map((r) => r[k].length)));
+    say(rows.map((r) => r.map((cell, k) => (k === 2 ? cell.padStart(width[k]) : cell.padEnd(width[k]))).join('   ').trimEnd()).join('\n'), 'alisti__print');
+  };
+  // save: the file the worker wrote, as a download.
+  const savedFile = ({ file, n, missing, text }) => {
+    if (missing.length) say(fill(s.clear_missing, { text: missing.join(', ') }), 'alisti__error');
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = file;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    say(fill(s.save_done, { n, name: file }), 'alisti__note');
+  };
+  // An error, with its line in a script. The column counts from the start of the line.
+  const failed = (e, job) => {
+    let code = e.code === 'arity' || e.code === 'outputs' ? `${e.code}${e.count}` : e.code;
+    if (!s.errors[code]) code = e.code === 'outputs' ? 'outputs_n' : 'internal';
+    const message = fill(s.errors[code], { text: e.text, col: (e.at || 0) + (e.pos || 0) + 1, count: e.count });
+    say(job && job.script && e.line ? fill(s.run_error, { n: e.line, text: message }) : message, 'alisti__error');
+  };
+
+  // ----- the worker: lines and scripts run there, one at a time, in the order they came -----
+  // The addresses of alisti/src/, with the version of this build, for the worker to load.
+  const scripts = [...document.querySelectorAll('script[src]')].map((x) => x.src).filter((src) => /\/alisti\/src\/\w+\.js/.test(src));
+  const stopButton = $('alisti-stop');
+  const runButton = $('alisti-run');
+  let worker = null;
+  const queue = []; // jobs not sent yet: { echo, source, script, ran }
+  let job = null; // the job the worker runs
+  let shown = null; // the timer that shows Stop
+  const start = () => {
+    const w = new Worker(root.dataset.worker);
+    // Messages of a worker that Stop ended are dropped.
+    w.onmessage = ({ data }) => { if (w === worker) receive(data); };
+    w.postMessage({ type: 'init', scripts });
+    worker = w;
+  };
+  // Stop shows only when a run takes more than a moment, so a quick line does not make it blink.
+  const busy = (on) => {
+    clearTimeout(shown);
+    runButton.disabled = on;
+    if (on) shown = setTimeout(() => { stopButton.hidden = false; }, 300);
+    else stopButton.hidden = true;
+  };
+  const next = () => {
+    job = queue.shift() || null;
+    if (!job) { busy(false); return; }
+    busy(true);
+    if (job.echo) say(job.echo, 'alisti__echo');
+    worker.postMessage({ type: 'run', source: job.source });
+  };
+  const submit = (j) => {
+    queue.push(j);
+    if (!job) next();
+  };
+  const receive = (data) => {
+    if (data.type === 'events') {
+      for (const ev of data.events) {
+        if (ev.e === 'stmt') display(ev.r, ev.text);
+        else if (ev.e === 'cmd') pageCommand(ev.text);
+        else if (ev.e === 'clear') cleared(ev);
+        else if (ev.e === 'who') { if (ev.vars.length) say(`${s.who}\n${ev.vars.map((v) => v.name).join('  ')}`, 'alisti__print'); }
+        else if (ev.e === 'whos') whos(ev.vars);
+        else if (ev.e === 'save') savedFile(ev);
+        else if (ev.e === 'error') failed(ev, job);
       }
-      // rng(s) gives no value, as in MATLAB.
-      if (r.none) return true;
-      const result = (label, value) => {
-        const shown = show(value);
-        if (shown === null) grid(label, value);
-        else say(`${label} ${shown}`, 'alisti__result');
-      };
-      // [m, i] = max(x): each output, in order.
-      if (r.outputs) {
-        if (!r.quiet) for (const o of r.outputs) result(`${o.name} =`, o.value);
-        showMemory(r.outputs.map((o) => o.name));
-        return true;
+      if (data.memory) {
+        mem = { ...data.memory, vars: data.memory.vars.map((v) => ({ ...v, live: matrix.unpack(v.value) })) };
+        showMemory(data.changed);
       }
-      // ans = ... and ans(k) = ... set ans by name; any other line gives ans as its result.
-      if (!r.quiet) result(r.name === 'ans' && !/^\s*ans\s*(\([^=]*\))?\s*=/.test(text) ? '=' : `${r.name} =`, r.value);
-      showMemory(r.name);
-      return true;
-    } catch (e) {
-      if (!(e instanceof AlistiError)) throw e;
-      const code = e.code === 'arity' || e.code === 'outputs' ? `${e.code}${e.count}` : e.code;
-      const message = fill(s.errors[code], { text: e.text, col: at + e.pos + 1, count: e.count });
-      say(line ? fill(s.run_error, { n: line, text: message }) : message, 'alisti__error');
-      return false;
+      // The log keeps its last 2000 lines, so a long loop that prints does not slow the page.
+      while (log.childElementCount > 2000) log.firstElementChild.remove();
+      log.scrollTop = log.scrollHeight;
+    } else if (data.type === 'done') {
+      if (job && job.script && data.ok) say(fill(s.run_done, { n: job.ran, name: job.script }), 'alisti__note');
+      log.scrollTop = log.scrollHeight;
+      next();
     }
   };
-  // One line, from the command line (line 0, echoed) or from a script. Its statements, split by ; or , as in
-  // MATLAB, run in order up to the first error. Returns false on an error.
-  const run = (text, line = 0) => {
-    if (!line && syntax.uncomment(text).trim() !== 'clc') say(`› ${text}`, 'alisti__echo');
-    return syntax.statements(text).every((st) => statement(st.text, st.offset, line));
+  // Stop ends the worker and starts a new one with the variables it had at its last message, at most 100 ms old.
+  // Lines waiting to run are dropped.
+  const stop = () => {
+    if (!job) return;
+    worker.terminate();
+    queue.length = 0;
+    job = null;
+    busy(false);
+    open = null;
+    say(s.stopped, 'alisti__error');
+    start();
+    if (mem.vars.length) worker.postMessage({ type: 'restore', vars: mem.vars.map((v) => [v.name, v.value]) });
+    log.scrollTop = log.scrollHeight;
+    input.focus({ preventScroll: true });
+  };
+  stopButton.addEventListener('click', stop);
+  start();
+  // A line from the command line, echoed when it starts. clc is not echoed, since it clears the screen.
+  const run = (text) => {
+    submit({ echo: syntax.uncomment(text).trim().replace(/;$/, '') === 'clc' ? null : `› ${text}`, source: text, script: null });
   };
 
   form.addEventListener('submit', (e) => {
@@ -470,12 +1001,62 @@
     const text = input.value;
     if (!text.trim()) return;
     if (history[history.length - 1] !== text) history.push(text);
+    keepHistory();
     back = history.length;
     input.value = '';
+    // load opens a file now, while the key press allows it, then runs it as a script.
+    if (LOAD.test(text)) {
+      say(`› ${text}`, 'alisti__echo');
+      loadInput.click();
+      return;
+    }
     run(text);
-    log.scrollTop = log.scrollHeight;
   });
+  const LOAD = /^\s*load(\s+\S+)?\s*;?\s*$/;
+  const loadInput = Object.assign(document.createElement('input'), { type: 'file', accept: '.alt,text/plain', hidden: true });
+  document.body.append(loadInput);
+  loadInput.addEventListener('change', async () => {
+    const file = loadInput.files[0];
+    loadInput.value = '';
+    const text = file && file.size <= 8 * 1024 * 1024 ? await file.text().catch(() => null) : null;
+    if (!file) return;
+    if (text === null || text.includes('\0')) { say(fill(s.open_error, { name: file.name }), 'alisti__error'); return; }
+    const lines = text.split(/\r?\n/);
+    submit({ echo: null, source: text, script: file.name, ran: lines.filter((l) => !syntax.blank(l)).length });
+  });
+  // Tab completes a name: a variable, a function or a command. With several, it goes as far as they agree, then
+  // lists them. With nothing to complete, Tab moves on, as usual.
+  const COMMANDS = ['clc', 'clear', 'close', 'figure', 'format', 'help', 'load', 'save', 'who', 'whos'];
+  const allNames = () => {
+    const E = Alisti.engine;
+    const tables = [Alisti.functions.functions, Alisti.functions.constants, E.SPECIAL, E.DATA, E.TEXT, E.FIGURE, E.LOGIC, E.NUMERIC];
+    return [...new Set([...mem.vars.map((v) => v.name), ...tables.flatMap(Object.keys), ...E.KEYWORDS, ...COMMANDS])].sort();
+  };
+  const complete = (e) => {
+    const at = input.selectionStart;
+    if (at !== input.selectionEnd) return;
+    const m = /[A-Za-z_][A-Za-z0-9_]*$/.exec(input.value.slice(0, at));
+    if (!m) return;
+    const found = allNames().filter((n) => n.startsWith(m[0]));
+    if (!found.length) return;
+    e.preventDefault();
+    let common = found[0];
+    for (const n of found) while (!n.startsWith(common)) common = common.slice(0, -1);
+    if (common.length > m[0].length) {
+      input.setRangeText(common.slice(m[0].length), at, at, 'end');
+    } else if (found.length > 1) {
+      say(found.slice(0, 40).join('  ') + (found.length > 40 ? '  …' : ''), 'alisti__note');
+      log.scrollTop = log.scrollHeight;
+    }
+  };
   input.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) { complete(e); return; }
+    // Ctrl+C stops a run, as in MATLAB, when no text is selected to copy.
+    if (e.key === 'c' && e.ctrlKey && job && input.selectionStart === input.selectionEnd && !String(window.getSelection())) {
+      e.preventDefault();
+      stop();
+      return;
+    }
     const step = { ArrowUp: -1, ArrowDown: 1 }[e.key];
     if (!step || !history.length) return;
     e.preventDefault();
@@ -546,16 +1127,61 @@
   window.addEventListener('resize', apply);
   apply();
 
+  // ----- doc tab: the syntax and every function, each example with a Run button -----
+  const docSearch = $('alisti-doc-search');
+  const docPanel = $('alisti-doc');
+  const entries = [...docPanel.querySelectorAll('.alisti__doc-entry')];
+  // Every word typed must be somewhere in the entry: its name, call forms or text.
+  docSearch.addEventListener('input', () => {
+    const words = docSearch.value.toLowerCase().split(/\s+/).filter(Boolean);
+    let found = 0;
+    for (const e of entries) {
+      const on = words.every((w) => e.dataset.search.includes(w));
+      e.hidden = !on;
+      found += on;
+    }
+    for (const sec of docPanel.querySelectorAll('.alisti__doc-section')) sec.hidden = !sec.querySelector('.alisti__doc-entry:not([hidden])');
+    $('alisti-doc-none').hidden = found > 0;
+  });
+  // The section links scroll the panel, and leave the address alone: #code= links use it.
+  docPanel.querySelector('.alisti__doc-nav').addEventListener('click', (e) => {
+    const a = e.target.closest('a');
+    if (!a) return;
+    e.preventDefault();
+    const target = $(a.getAttribute('href').slice(1));
+    target.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    target.querySelector('h2').setAttribute('tabindex', '-1');
+    target.querySelector('h2').focus({ preventScroll: true });
+  });
+  // Run: a line goes through the command line, as if typed, so it joins the history. A block of lines runs as a
+  // script. On a phone the command line is above the tabs, so it comes into view.
+  docPanel.addEventListener('click', (e) => {
+    const button = e.target.closest('.alisti__doc-run');
+    if (!button) return;
+    const text = button.dataset.code;
+    if (!text.includes('\n')) {
+      input.value = text;
+      form.requestSubmit();
+    } else {
+      say(text.split('\n').map((l) => `› ${l}`).join('\n'), 'alisti__echo');
+      submit({ echo: null, source: text, script: null });
+    }
+    if (matchMedia('(max-width: 599.98px)').matches) form.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  });
+
   // ----- editor tab: a script runs line by line, as if typed in the command line -----
   const code = $('alisti-code');
   const gutter = $('alisti-gutter');
-  const fileLabel = $('alisti-file-name');
+  const fileTabs = $('alisti-files');
+  const codeLabel = code.getAttribute('aria-label');
   const examples = $('alisti-examples');
   const fileInput = $('alisti-file');
   const SCRIPT_KEY = 'alisti-script';
   const FILE_MAX = 1024 * 1024;
-  let fileName = 'script.alt';
-  let clean = ''; // the text as last opened, loaded or saved
+  // The open files: name, text, the text as last opened or saved, and where the view was scrolled.
+  const FILES_MAX = 12;
+  const files = [{ name: 'script.alt', text: '', clean: '', top: 0 }];
+  let active = 0;
   let rows = 0;
   const numbers = () => {
     const n = code.value.split('\n').length;
@@ -563,45 +1189,170 @@
     gutter.scrollTop = code.scrollTop;
   };
   const keepScript = () => {
-    try { localStorage.setItem(SCRIPT_KEY, JSON.stringify({ name: fileName, code: code.value })); } catch { /* private mode */ }
+    files[active].text = code.value;
+    const kept = { files: files.map((f) => ({ name: f.name, code: f.text, clean: f.text === f.clean })), active };
+    try { localStorage.setItem(SCRIPT_KEY, JSON.stringify(kept)); } catch { /* private mode, or full */ }
   };
-  const load = (name, text) => {
-    fileName = name;
-    fileLabel.textContent = name;
-    code.value = text;
-    clean = text;
-    code.scrollTop = 0;
+  const dirty = (f) => f.text !== f.clean && f.text.trim() !== '';
+  const drawFiles = () => {
+    fileTabs.replaceChildren(...files.map((f, i) => {
+      const tab = el('button', 'alisti__tab');
+      tab.type = 'button';
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('aria-selected', String(i === active));
+      tab.setAttribute('aria-controls', 'alisti-code');
+      tab.tabIndex = i === active ? 0 : -1;
+      tab.dataset.file = String(i);
+      tab.append(el('span', '', f.name));
+      if (dirty(f)) tab.append(el('span', 'alisti__dirty', '•'));
+      const close = el('span', 'alisti__close', '×');
+      close.setAttribute('aria-hidden', 'true');
+      close.title = fill(s.close, { name: f.name });
+      tab.append(close);
+      return tab;
+    }));
+    code.setAttribute('aria-label', `${codeLabel}: ${files[active].name}`);
+  };
+  const showFile = (i, focus = false) => {
+    files[active].text = code.value;
+    files[active].top = code.scrollTop;
+    active = i;
+    code.value = files[i].text;
     numbers();
+    highlight();
+    code.scrollTop = files[i].top;
+    drawFiles();
     keepScript();
+    if (focus) fileTabs.children[i].focus();
+    fileTabs.children[i].scrollIntoView({ block: 'nearest', inline: 'nearest' });
   };
-  // Changes not saved are lost when another script comes in, so ask first.
-  const mayReplace = () => code.value === clean || !code.value.trim() || window.confirm(s.replace);
+  // A new name in the list: script.alt, script2.alt...
+  const freeName = (name) => {
+    const [, stem, ext] = /^(.*?)(\.alt)?$/i.exec(name);
+    let out = name;
+    for (let k = 2; files.some((f) => f.name === out); k++) out = `${stem}${k}${ext || '.alt'}`;
+    return out;
+  };
+  // A file that comes in opens in its own tab, or in the current one when that is empty and untouched.
+  const load = (name, text) => {
+    const same = files.findIndex((f) => f.name === name && f.text === text);
+    if (same >= 0) { showFile(same); return true; }
+    files[active].text = code.value;
+    const blank = !files[active].text.trim() && files[active].clean === '';
+    if (!blank && files.length >= FILES_MAX) { say(fill(s.files_max, { n: FILES_MAX }), 'alisti__error'); return false; }
+    if (blank) files[active] = { name: name === files[active].name ? name : freeName(name), text, clean: text, top: 0 };
+    else files.push({ name: freeName(name), text, clean: text, top: 0 });
+    showFile(blank ? active : files.length - 1);
+    return true;
+  };
+  const closeFile = (i, focus = false) => {
+    files[active].text = code.value;
+    if (dirty(files[i]) && !window.confirm(fill(s.close_file, { name: files[i].name }))) return;
+    files.splice(i, 1);
+    if (!files.length) files.push({ name: 'script.alt', text: '', clean: '', top: 0 });
+    active = Math.min(i <= active && active > 0 ? active - 1 : active, files.length - 1);
+    code.value = files[active].text;
+    showFile(active, focus);
+  };
+  fileTabs.addEventListener('click', (e) => {
+    const tab = e.target.closest('[role="tab"]');
+    if (!tab) return;
+    const i = Number(tab.dataset.file);
+    if (e.target.closest('.alisti__close')) closeFile(i);
+    else if (i !== active) showFile(i);
+  });
+  // Arrow keys move between files, Home and End go to the ends, Delete closes one.
+  fileTabs.addEventListener('keydown', (e) => {
+    const n = files.length;
+    const to = { ArrowLeft: active - 1, ArrowRight: active + 1, Home: 0, End: n - 1 }[e.key];
+    if (to !== undefined) { e.preventDefault(); showFile((to + n) % n, true); }
+    else if (e.key === 'Delete') { e.preventDefault(); closeFile(active, true); }
+  });
+  $('alisti-new').addEventListener('click', () => {
+    if (files.length >= FILES_MAX) { say(fill(s.files_max, { n: FILES_MAX }), 'alisti__error'); return; }
+    files[active].text = code.value;
+    files.push({ name: freeName('script.alt'), text: '', clean: '', top: 0 });
+    showFile(files.length - 1);
+    code.focus();
+  });
 
+  // The whole script goes to the worker, which parses it before it runs, as MATLAB.
   const runScript = () => {
     const lines = code.value.split(/\r?\n/);
     if (lines.every(syntax.blank)) { say(s.run_empty, 'alisti__note'); return; }
-    say(`› ${fill(s.run_line, { name: fileName })}`, 'alisti__echo');
-    let ran = 0;
-    let ok = true;
-    for (let i = 0; i < lines.length && ok; i++) {
-      if (syntax.blank(lines[i])) continue;
-      ran += 1;
-      ok = run(lines[i], i + 1);
-    }
-    if (ok) say(fill(s.run_done, { n: ran, name: fileName }), 'alisti__note');
-    log.scrollTop = log.scrollHeight;
+    const fileName = files[active].name;
+    submit({ echo: `› ${fill(s.run_line, { name: fileName })}`, source: code.value, script: fileName, ran: lines.filter((l) => !syntax.blank(l)).length });
   };
   $('alisti-run').addEventListener('click', runScript);
   code.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runScript(); }
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (!job) runScript(); }
   });
-  code.addEventListener('input', () => { numbers(); keepScript(); });
-  code.addEventListener('scroll', () => { gutter.scrollTop = code.scrollTop; });
+  // Syntax colors: keywords, text in quotes and comments, on a copy of the text under the text area.
+  const hl = $('alisti-hl');
+  const KEYWORD = /\b(if|elseif|else|end|for|while|break|continue|function|return)\b/g;
+  const esc = (x) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const span = (kind, x) => `<span class="alisti__hl-${kind}">${esc(x)}</span>`;
+  const paint = (line) => {
+    const body = syntax.uncomment(line);
+    const inside = syntax.quoted(body);
+    let html = '';
+    let i = 0;
+    while (i < body.length) {
+      let j = i;
+      while (j < body.length && Boolean(inside[j]) === Boolean(inside[i])) j++;
+      const piece = body.slice(i, j);
+      html += inside[i] ? span('s', piece) : esc(piece).replace(KEYWORD, '<span class="alisti__hl-k">$1</span>');
+      i = j;
+    }
+    return html + (body.length < line.length ? span('c', line.slice(body.length)) : '');
+  };
+  const highlight = () => {
+    hl.innerHTML = `${code.value.split('\n').map(paint).join('\n')}\n`;
+    hl.scrollTop = code.scrollTop;
+    hl.scrollLeft = code.scrollLeft;
+  };
+  code.addEventListener('input', () => {
+    const was = dirty(files[active]);
+    numbers();
+    keepScript();
+    highlight();
+    if (dirty(files[active]) !== was) drawFiles();
+  });
+  code.addEventListener('scroll', () => {
+    gutter.scrollTop = code.scrollTop;
+    hl.scrollTop = code.scrollTop;
+    hl.scrollLeft = code.scrollLeft;
+  });
+
+  // Share: a link with the script in its address, after #code=, so no server keeps it. The page opens it in the
+  // Editor.
+  const b64 = (text) => {
+    const bytes = new TextEncoder().encode(text);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  };
+  const unb64 = (code64) => {
+    const bin = atob(code64.replace(/-/g, '+').replace(/_/g, '/'));
+    return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(bin, (ch) => ch.charCodeAt(0)));
+  };
+  $('alisti-share').addEventListener('click', async () => {
+    if (!code.value.trim()) { say(s.run_empty, 'alisti__note'); return; }
+    const url = `${location.origin}${location.pathname}#code=${b64(code.value)}`;
+    window.history.replaceState(null, '', url);
+    try {
+      await navigator.clipboard.writeText(url);
+      say(s.share_done, 'alisti__note');
+    } catch {
+      say(s.share_bar, 'alisti__note');
+    }
+    log.scrollTop = log.scrollHeight;
+  });
 
   examples.addEventListener('change', async () => {
     const file = examples.value;
     examples.value = '';
-    if (!file || !mayReplace()) return;
+    if (!file) return;
     try {
       const r = await fetch(`${examples.dataset.base}${file}.alt`);
       if (!r.ok) throw new Error(r.status);
@@ -610,7 +1361,7 @@
       say(s.example_error, 'alisti__error');
     }
   });
-  $('alisti-open').addEventListener('click', () => { if (mayReplace()) fileInput.click(); });
+  $('alisti-open').addEventListener('click', () => fileInput.click());
   fileInput.addEventListener('change', async () => {
     const file = fileInput.files[0];
     fileInput.value = '';
@@ -624,20 +1375,40 @@
     const url = URL.createObjectURL(new Blob([code.value], { type: 'text/plain;charset=utf-8' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = fileName;
+    a.download = files[active].name;
     document.body.append(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    clean = code.value;
+    files[active].clean = code.value;
+    drawFiles();
   });
   // The last script comes back after a reload. It stays in this browser only.
   try {
     const last = JSON.parse(localStorage.getItem(SCRIPT_KEY));
-    if (last && typeof last.code === 'string') { load(String(last.name || fileName), last.code); }
+    // Before the tabs, one script was kept as { name, code }.
+    const kept = last && Array.isArray(last.files) ? last.files : last && typeof last.code === 'string' ? [last] : [];
+    const good = kept.filter((f) => f && typeof f.code === 'string' && typeof f.name === 'string').slice(0, FILES_MAX);
+    if (good.length) {
+      files.splice(0, files.length, ...good.map((f) => ({ name: f.name, text: f.code, clean: f.clean === false ? '' : f.code, top: 0 })));
+      active = Math.min(Math.max(0, Number(last.active) || 0), files.length - 1);
+    }
   } catch { /* nothing kept */ }
+  code.value = files[active].text;
+  drawFiles();
+  // A shared link opens its script in a new file of the Editor.
+  let shared = false;
+  if (location.hash.startsWith('#code=')) {
+    let text = null;
+    try { text = unb64(location.hash.slice(6)); } catch { say(s.share_bad, 'alisti__error'); }
+    if (text !== null && load('shared.alt', text)) {
+      shared = true;
+      say(s.share_loaded, 'alisti__note');
+    }
+  }
   numbers();
+  highlight();
 
-  select(tabs()[0]);
+  select(shared ? $('alisti-tab-editor') : tabs()[0]);
   showMemory();
 })();

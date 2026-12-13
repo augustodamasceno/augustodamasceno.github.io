@@ -1,0 +1,240 @@
+/*
+  Alisti Program
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
+/* Runs a script or a line of the command line: statements, if/elseif/else/end, for/end, while/end, break, continue,
+ * return, and functions at the end of a script, as MATLAB. Needs syntax.js, matrix.js, workspace.js and engine.js.
+ * Tests: alisti/tests/engine.test.js (programs) and test_engine.py.
+ *
+ * The whole text is parsed before anything runs, as MATLAB does with a script: a syntax error on any line stops it
+ * all. Statements are split by line, ; and , as on the command line, so if x > 0, y = 1; end fits on one line.
+ * A for loop takes the columns of its value one at a time; a:b gives its values one at a time and need not fit in
+ * memory. if and while take a value as true when all of it is not 0 and it is not empty, as MATLAB.
+ * function y = f(x) ... end, function [a, b] = g(x, y) ... end and function h(x) ... end go after the other lines of a
+ * script, as MATLAB requires. Each call runs in a new workspace with its own variables. */
+(function (A) {
+  'use strict';
+  const KEYWORD = /^(\s*)(if|elseif|else|end|for|while|break|continue|function|return)(?![A-Za-z0-9_])/;
+  const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+  // function, function name(a, b), function y = name(...), function [a, b] = name(...).
+  const HEADER = /^\s*(?:(?:\[([^\]]*)\]|([A-Za-z_][A-Za-z0-9_]*))\s*=\s*)?([A-Za-z_][A-Za-z0-9_]*)\s*(?:\(([^)]*)\))?\s*;?\s*$/;
+  const fail = (code, pos, text = '', count = 0) => new A.AlistiError(code, pos, text, count);
+  // An error with the line and the column where its statement starts, set by the innermost statement.
+  const where = (e, line, at) => {
+    if (e instanceof A.AlistiError && e.line === undefined) {
+      e.line = line;
+      e.at = at;
+    }
+    return e;
+  };
+
+  // The program of a text: { body, functions }. isCommand(text) marks the commands of the page (clc, clear...), which
+  // run as they are. Throws AlistiError with line and at.
+  const parse = (source, isCommand = () => false) => {
+    const root = { kind: 'root', body: [], line: 0 };
+    const stack = [root];
+    const top = () => stack[stack.length - 1];
+    const functions = new Map();
+    let ended = false; // a function has started: only functions may follow
+    // The loop around a break or continue, inside the same function.
+    const inLoop = () => {
+      for (let i = stack.length - 1; i > 0; i--) {
+        if (stack[i].kind === 'for' || stack[i].kind === 'while') return true;
+        if (stack[i].kind === 'function') return false;
+      }
+      return false;
+    };
+    const lines = source.split(/\r\n|\n|\r/);
+    lines.forEach((line, i) => {
+      const n = i + 1;
+      for (const { text, offset } of A.syntax.statements(line)) {
+        try {
+          statement(text, n, offset);
+        } catch (e) {
+          throw where(e, n, offset);
+        }
+      }
+    });
+    function expression(text, start, what) {
+      // The keyword becomes spaces, so columns stay those of the statement.
+      const rest = ' '.repeat(start) + text.slice(start);
+      if (!rest.replace(/;\s*$/, '').trim()) throw fail('end', text.length);
+      const tree = A.syntax.parse(rest);
+      if (tree.type === 'set' || tree.type === 'setindex' || tree.type === 'multi') throw fail('unexpected', rest.indexOf('='), '=');
+      return tree;
+    }
+    function statement(text, line, offset) {
+      const m = KEYWORD.exec(text);
+      const frame = top();
+      if (!m) {
+        if (ended && stack.length === 1) throw fail('fnend', 0);
+        const node = isCommand(text) ? { type: 'command', text, line, offset }
+          : { type: 'stmt', tree: A.engine.parseLine(text), text, line, offset };
+        frame.body.push(node);
+        return;
+      }
+      const word = m[2];
+      const start = m[0].length;
+      const rest = text.slice(start);
+      const blank = !rest.replace(/;\s*$/, '').trim();
+      if (ended && stack.length === 1 && word !== 'function') throw fail('fnend', 0);
+      if (word === 'if' || word === 'while') {
+        const node = word === 'if'
+          ? { type: 'if', clauses: [{ cond: expression(text, start), body: [], line, offset }], otherwise: null, line, offset }
+          : { type: 'while', cond: expression(text, start), body: [], line, offset };
+        frame.body.push(node);
+        stack.push({ kind: word, node, body: word === 'if' ? node.clauses[0].body : node.body, line, offset });
+      } else if (word === 'elseif' || word === 'else') {
+        if (frame.kind !== 'if' || frame.node.otherwise) throw fail('block', m[1].length, word);
+        if (word === 'elseif') {
+          const clause = { cond: expression(text, start), body: [], line, offset };
+          frame.node.clauses.push(clause);
+          frame.body = clause.body;
+        } else {
+          frame.node.otherwise = [];
+          frame.body = frame.node.otherwise;
+          // else x = 1: the statement after else, on the same line.
+          if (!blank) statement(' '.repeat(start) + rest, line, offset);
+        }
+      } else if (word === 'for') {
+        const tree = A.syntax.parse(' '.repeat(start) + rest);
+        if (tree.type !== 'set') throw fail('forvar', start);
+        const node = { type: 'for', name: tree.name, value: tree.value, body: [], line, offset, pos: tree.pos };
+        frame.body.push(node);
+        stack.push({ kind: 'for', node, body: node.body, line, offset });
+      } else if (word === 'end') {
+        if (!blank) throw fail('unexpected', start + rest.search(/\S/), rest.trim()[0]);
+        if (stack.length === 1) throw fail('block', m[1].length, 'end');
+        stack.pop();
+      } else if (word === 'function') {
+        if (stack.length !== 1) throw fail('fnnest', m[1].length);
+        const h = HEADER.exec(rest);
+        if (!h) throw fail('header', start);
+        const outs = h[1] !== undefined ? h[1].split(/[\s,]+/).filter(Boolean) : h[2] ? [h[2]] : [];
+        const params = h[4] !== undefined ? h[4].split(',').map((s) => s.trim()).filter(Boolean) : [];
+        if (![...outs, ...params].every((s) => NAME.test(s))) throw fail('header', start);
+        if (functions.has(h[3])) throw fail('fndup', start, h[3]);
+        const def = { name: h[3], params, outs, body: [], line };
+        functions.set(def.name, def);
+        ended = true;
+        stack.push({ kind: 'function', node: def, body: def.body, line, offset });
+      } else {
+        // break, continue, return.
+        if (!blank) throw fail('unexpected', start + rest.search(/\S/), rest.trim()[0]);
+        if (word !== 'return' && !inLoop()) throw fail('loop', m[1].length, word);
+        frame.body.push({ type: word, line, offset });
+      }
+    }
+    if (stack.length > 1) {
+      const open = top();
+      throw where(fail('noend', 0, open.kind === 'function' ? 'function' : open.kind), open.line, open.offset);
+    }
+    return { body: root.body, functions };
+  };
+
+  // Signals for break, continue and return: they leave the blocks around them.
+  const BREAK = { signal: 'break' };
+  const CONTINUE = { signal: 'continue' };
+  const RETURN = { signal: 'return' };
+
+  // Runs a program in a workspace. hooks: statement(node, result, ws) after each statement, with what
+  // engine.execute gave; command(node, ws) for a command of the page; tick() before each statement, which may throw
+  // to stop. Throws AlistiError with line and at.
+  const run = (program, ws, hooks) => {
+    const E = A.engine;
+    const exec = (body, w) => {
+      for (const node of body) {
+        if (hooks.tick) hooks.tick();
+        try {
+          step(node, w);
+        } catch (e) {
+          throw where(e, node.line, node.offset);
+        }
+      }
+    };
+    const step = (node, w) => {
+      switch (node.type) {
+        case 'stmt': hooks.statement(node, E.execute(node.tree, w), w); return;
+        case 'command': hooks.command(node, w); return;
+        case 'if': {
+          for (const c of node.clauses) {
+            let yes;
+            try {
+              yes = E.condition(c.cond, w);
+            } catch (e) {
+              throw where(e, c.line, c.offset);
+            }
+            if (yes) { exec(c.body, w); return; }
+          }
+          if (node.otherwise) exec(node.otherwise, w);
+          return;
+        }
+        case 'for': {
+          if (E.readonly(node.name)) throw fail('readonly', node.pos, node.name);
+          const seq = E.loop(node.value, w);
+          // A loop that never runs leaves its variable empty, as MATLAB.
+          if (!seq.n) w.set(node.name, new A.matrix.Mat(0, 0));
+          for (let i = 0; i < seq.n; i++) {
+            w.set(node.name, seq.at(i));
+            try {
+              exec(node.body, w);
+            } catch (s) {
+              if (s === BREAK) break;
+              if (s !== CONTINUE) throw s;
+            }
+          }
+          return;
+        }
+        case 'while':
+          while (E.condition(node.cond, w)) {
+            try {
+              exec(node.body, w);
+            } catch (s) {
+              if (s === BREAK) break;
+              if (s !== CONTINUE) throw s;
+            }
+          }
+          return;
+        case 'break': throw BREAK;
+        case 'continue': throw CONTINUE;
+        default: throw RETURN;
+      }
+    };
+    // A function of the script, called from w: its own workspace, its values, and the outputs asked for. n = 0, a call
+    // alone on its line, gives the first output when the function sets it.
+    const invoke = (name, args, n, node, w) => {
+      const def = program.functions.get(name);
+      if (args.length > def.params.length) throw fail('fnargs', node.pos || 0, name, def.params.length);
+      if (n > Math.max(1, def.outs.length)) throw fail('outputs', node.pos || 0, name, def.outs.length);
+      const inner = E.child(w, node);
+      def.params.forEach((p, i) => { if (i < args.length) inner.set(p, args[i]); });
+      E.leftOut(inner, def.params, args.length);
+      try {
+        exec(def.body, inner);
+      } catch (s) {
+        if (s !== RETURN) throw s;
+      }
+      if (n === 0) return def.outs.length && inner.has(def.outs[0]) ? [inner.get(def.outs[0])] : [];
+      return def.outs.slice(0, n).map((o) => {
+        if (!inner.has(o)) throw fail('unset', node.pos || 0, o);
+        return inner.get(o);
+      });
+    };
+    E.bind(ws, { functions: program.functions, invoke });
+    try {
+      exec(program.body, ws);
+    } catch (s) {
+      // return ends a script, as MATLAB.
+      if (s !== RETURN) throw s;
+    } finally {
+      // The functions of a script are its own: the command line does not see them, as in MATLAB.
+      E.bind(ws, {});
+    }
+  };
+
+  A.program = { parse, run };
+})(globalThis.Alisti = globalThis.Alisti || {});

@@ -6,7 +6,8 @@
 
   SPDX-License-Identifier: BSD-2-Clause
 */
-/* Evaluates one line. Needs literal.js, arithmetic.js, functions.js, matrix.js, data.js, random.js and syntax.js.
+/* Evaluates one line. Needs literal.js, arithmetic.js, functions.js, matrix.js, data.js, text.js, random.js,
+ * syntax.js and figure.js.
  * Tests: alisti/tests/engine.test.js and test_engine.py.
  *
  * A value is a number or a matrix (matrix.js). Math functions and + - .* ./ .^ work value by value, as NumPy ufuncs,
@@ -16,14 +17,33 @@
  * last place, : is every place. x(k) = v and x(i, j) = v change those places and grow x when needed, with zeros.
  * x(k) = [] deletes.
  * The data functions of data.js take MATLAB's call forms: sum(A) works along the first size that is not 1, sum(A, dim)
- * along dim. [m, i] = max(x) fills several names with the outputs of one call, as in MATLAB; ~ skips one. */
+ * along dim. [m, i] = max(x) fills several names with the outputs of one call, as in MATLAB; ~ skips one.
+ * 'text' is a char array. Arithmetic takes its codes, as MATLAB: 'a' + 1 is 98. Joins, indexes, transpose, reshape,
+ * repmat, size and sort keep it text. A function that MATLAB may not take text in gives the error text instead.
+ * "text" is a string array: + joins strings, and a number or a char array put with strings becomes a string, as
+ * num2str writes it. Joins, indexes, transpose, reshape, repmat and size work on strings. Other uses give strop.
+ * plot, semilogy, loglog, scatter, bar and histogram give what to draw; title, labels, legend, grid, hold, axis and
+ * subplot change the figure. The page draws and keeps the figures. hold on is hold('on'), as MATLAB. */
 (function (A) {
   'use strict';
   const ARITH = { '+': 'add', '-': 'sub', '*': 'mul', '/': 'div', '^': 'pow', '.*': 'mul', './': 'div', '.^': 'pow' };
   // Functions of the engine itself, beside the math functions of functions.js: [fewest, most] values.
   const SPECIAL = {
-    linspace: [2, 3], plot: [1, 6], size: [1, 2], numel: [1, 1], length: [1, 1], zeros: [0, 2], ones: [0, 2],
-    eye: [0, 2], rand: [0, 2], randn: [0, 2], rng: [1, 1], reshape: [2, 3], repmat: [2, 3],
+    linspace: [2, 3], size: [1, 2], numel: [1, 1], length: [1, 1], zeros: [0, 2], ones: [0, 2],
+    eye: [0, 2], rand: [0, 2], randn: [0, 2], rng: [1, 1], reshape: [2, 3], repmat: [2, 3], true: [0, 2], false: [0, 2],
+  };
+  // Logic functions: [fewest, most] values. They give logical arrays, as MATLAB.
+  const LOGIC = {
+    logical: [1, 1], not: [1, 1], and: [2, 2], or: [2, 2], xor: [2, 2], isnan: [1, 1], isinf: [1, 1], isfinite: [1, 1],
+    isempty: [1, 1], islogical: [1, 1],
+  };
+  // Functions that take a logical array as it is. Every other one takes its 0 and 1 as numbers, as double(x).
+  const KEEP_LOGICAL = new Set(['size', 'numel', 'length', 'reshape', 'repmat', 'logical', 'not', 'and', 'or', 'xor',
+    'isempty', 'islogical', 'string', 'any', 'all']);
+  // Comparisons value by value, as NumPy's: NaN is not equal to anything, -0 equals 0.
+  const COMPARE = {
+    '==': (x, y) => (x === y ? 1 : 0), '~=': (x, y) => (x !== y ? 1 : 0), '<': (x, y) => (x < y ? 1 : 0),
+    '<=': (x, y) => (x <= y ? 1 : 0), '>': (x, y) => (x > y ? 1 : 0), '>=': (x, y) => (x >= y ? 1 : 0),
   };
   // The data functions of data.js: [fewest, most] values.
   const DATA = {
@@ -37,12 +57,33 @@
   const outputsOf = (name, count) => {
     if (name === 'max' || name === 'min') return count === 2 ? 1 : 2;
     if (name === 'size') return count === 1 ? 2 : 1;
-    return { sort: 2, find: 3 }[name] || 1;
+    return { sort: 2, find: 3, fzero: 2, ode45: 2 }[name] || 1;
   };
+  // Numerical methods of numeric.js: [fewest, most] values. fzero and ode45 take a function handle first; interp1
+  // and norm take a word such as 'linear' or 'fro' at the place given here.
+  const NUMERIC = {
+    polyval: [2, 2], polyfit: [3, 3], interp1: [3, 4], conv: [2, 2], filter: [3, 3], det: [1, 1], inv: [1, 1],
+    norm: [1, 2], fzero: [2, 2], ode45: [3, 3],
+  };
+  const FN_FIRST = new Set(['fzero', 'ode45']);
+  const WORD_AT = { interp1: 3, norm: 1 };
+  // Functions on text: [fewest, most] values. disp and fprintf write text and give no value.
+  const TEXT = {
+    double: [1, 1], char: [1, 1], num2str: [1, 2], sprintf: [1, Infinity], fprintf: [1, Infinity], disp: [1, 1],
+    string: [1, 1], strlength: [1, 1],
+  };
+  // Functions whose first value may be text, and those where any value may be.
+  const TEXT_FIRST = new Set(['size', 'numel', 'length', 'reshape', 'repmat', 'sum', 'sort', 'double', 'char', 'num2str', 'disp',
+    'string', 'strlength', 'isnan', 'isinf', 'isfinite', 'isempty', 'islogical']);
+  // Functions whose first value may be a string array.
+  const STR_FIRST = new Set(['size', 'numel', 'length', 'reshape', 'repmat', 'char', 'disp', 'string', 'strlength', 'isempty',
+    'islogical']);
+  const TEXT_ANY = new Set(['sprintf', 'fprintf']);
   // Called with no parentheses as well, as in MATLAB: rand is rand().
-  const BARE = new Set(['zeros', 'ones', 'eye', 'rand', 'randn']);
+  const BARE = new Set(['zeros', 'ones', 'eye', 'rand', 'randn', 'true', 'false']);
   // These give no value: they are written alone on a line.
-  const STATEMENTS = new Set(['plot', 'rng']);
+  const STATEMENTS = new Set(['rng', 'disp', 'fprintf', 'plot', 'semilogy', 'loglog', 'scatter', 'bar', 'histogram',
+    'title', 'xlabel', 'ylabel', 'legend', 'grid', 'hold', 'axis', 'subplot']);
   const KEYWORDS = new Set(['end']);
   const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
   const fail = (code, node, text = '', count = 0) => new A.AlistiError(code, node.pos || 0, text, count);
@@ -50,11 +91,33 @@
   const M = () => A.matrix;
   const dims = (v) => M().shape(v).join('×');
 
-  // Each workspace has its own random generator, made on first use with seed 0.
+  // The scope of a workspace: { root, functions, invoke, depth }. A function call or a handle runs in a new workspace
+  // that shares the scope of the one that called it. root: the workspace of the command line or script.
+  // functions: the functions of a script by name; invoke(name, args, n, node) runs one and gives its outputs.
+  const scopes = new WeakMap();
+  const scopeOf = (ws) => scopes.get(ws) || { root: ws, functions: new Map(), depth: 0 };
+  const bind = (ws, scope) => { scopes.set(ws, { root: ws, functions: new Map(), depth: 0, ...scope }); };
+  // A new workspace for a call, one level deeper. MATLAB stops at its recursion limit; Alisti at 100 levels.
+  const child = (ws, node) => {
+    const scope = scopeOf(ws);
+    if (scope.depth >= 100) throw fail('recursion', node, '', 100);
+    const w = A.workspace.create();
+    scopes.set(w, { ...scope, depth: scope.depth + 1, missing: null });
+    return w;
+  };
+  const userFn = (ws, name) => scopeOf(ws).functions.has(name);
+  // The inputs a call left out: using one gives fewargs, as MATLAB's "Not enough input arguments".
+  const leftOut = (ws, params, given) => {
+    const missing = new Set(params.slice(given));
+    if (missing.size) scopes.set(ws, { ...scopeOf(ws), missing });
+  };
+  const missing = (ws, name) => Boolean(scopeOf(ws).missing && scopeOf(ws).missing.has(name));
+  // One random generator for the command line and every call made from it, as MATLAB's, made on first use with seed 0.
   const generators = new WeakMap();
   const generator = (ws) => {
-    if (!generators.has(ws)) generators.set(ws, A.random.create(0));
-    return generators.get(ws);
+    const root = scopeOf(ws).root;
+    if (!generators.has(root)) generators.set(root, A.random.create(0));
+    return generators.get(root);
   };
 
   const all = (n) => Array.from({ length: n }, (_, i) => i);
@@ -65,12 +128,23 @@
     return i - 1;
   }));
   // A subscript: : (null) or a value, with end set to the size it counts.
-  const subscript = (arg, ws, end) => (arg.type === 'all' ? null : run(arg, ws, end));
+  const subscript = (arg, ws, end) => {
+    if (arg.type === 'all') return null;
+    const k = run(arg, ws, end);
+    if (M().isStr(k)) throw fail('strop', arg, '()');
+    // A logical index picks the places where it is 1, as MATLAB's x(find(L)).
+    return M().isLogical(k) ? A.data.find(M().toDouble(k), Infinity)[0] : k;
+  };
 
-  // x(k) or x(i, j), for a variable x.
+  // x(k) or x(i, j), for a variable x. Text stays text.
   const index = (node, ws) => {
     const mm = M();
     const v = ws.get(node.name);
+    if (mm.isStr(v)) return mm.fromPlaces(pick(node, ws, mm.places(v)), v.list);
+    return mm.like(v, pick(node, ws, v));
+  };
+  const pick = (node, ws, v) => {
+    const mm = M();
     const [r, c] = mm.shape(v);
     const n = r * c;
     if (!node.args.length) return v;
@@ -95,10 +169,33 @@
     return mm.tidy(out);
   };
 
-  // x(k) = v and x(i, j) = v. Returns the new value of x.
+  // x(k) = v and x(i, j) = v. Returns the new value of x. Text stays text, and numbers put in it must be codes, as
+  // MATLAB: s(1) = 66 makes the letter B. A new x takes the kind of v.
   const assign = (node, ws, rhs) => {
     const mm = M();
-    const old = ws.has(node.name) ? ws.get(node.name) : mm.empty();
+    const old = ws.has(node.name) ? ws.get(node.name) : null;
+    // Strings: x(k) = "b", 'b' or 5 puts one string; [] deletes. A new place left between is <missing>.
+    if (old === null ? mm.isStr(rhs) : mm.isStr(old)) {
+      const base = old === null ? new mm.Str(0, 0, []) : old;
+      const remove = mm.isMat(rhs) && !mm.isChar(rhs) && rhs.rows === 0 && rhs.cols === 0;
+      const s = remove ? null : toStr(rhs, node);
+      const n = base.list.length;
+      const out = place(node, ws, n ? mm.places(base) : mm.empty(), remove ? rhs : s.list.length ? mm.places(s, n) : mm.empty());
+      return mm.fromPlaces(out, remove ? base.list : [...base.list, ...s.list]);
+    }
+    if (mm.isStr(rhs)) throw fail('strop', node, '()');
+    const char = old === null ? mm.isChar(rhs) : mm.isChar(old);
+    if (char && !mm.isChar(rhs) && !Array.from(mm.values(rhs)).every((x) => whole(x, 0, 65535))) {
+      throw fail('charcode', node);
+    }
+    // A logical array takes values as logical, 1 where they are not 0, as MATLAB and NumPy's bool.
+    const logical = !char && (old === null ? mm.isLogical(rhs) : mm.isLogical(old));
+    const out = place(node, ws, old === null ? mm.empty() : mm.toDouble(old), mm.toDouble(rhs));
+    if (char) return mm.toChar(out);
+    return logical ? truth(node, out) : out;
+  };
+  const place = (node, ws, old, rhs) => {
+    const mm = M();
     const [r, c] = mm.shape(old);
     const n = r * c;
     if (!node.args.length) throw fail('assign', node, '0', mm.numel(rhs));
@@ -218,6 +315,7 @@
     if (name === 'length') return mm.numel(args[0]) ? Math.max(...mm.shape(args[0])) : 0;
     if (name === 'zeros' || name === 'ones') return mm.filled(...sizeArgs(node, args), name === 'ones' ? 1 : 0);
     if (name === 'eye') return mm.eye(...sizeArgs(node, args));
+    if (name === 'true' || name === 'false') return mm.toLogical(mm.filled(...sizeArgs(node, args), name === 'true' ? 1 : 0));
     if (name === 'rand' || name === 'randn') {
       const [m, n] = sizeArgs(node, args);
       const g = generator(ws);
@@ -295,9 +393,13 @@
       }
       return [D.trapz(v, dim, x)];
     }
-    const [v, dim] = along(a, args[1]);
-    if (name === 'sort') return D.sort(v, dim);
-    return [D[name](v, dim)];
+    const [v, dim] = along(mm.toDouble(a), args[1]);
+    if (name === 'sort') {
+      const [b, k] = D.sort(v, dim);
+      return [mm.isChar(a) ? mm.toChar(b) : b, k];
+    }
+    const out = D[name](v, dim);
+    return [name === 'any' || name === 'all' ? mm.toLogical(out) : out];
   };
 
   // The first n outputs of a call. A variable can be indexed, but gives one output.
@@ -306,19 +408,24 @@
     const { functions: F } = A.functions;
     const name = node.name;
     if (ws.has(name)) {
+      if (mm.isFn(ws.get(name))) return callFn(ws.get(name), node, ws, n);
       if (n > 1) throw fail('outputs', node, name, 1);
       return [index(node, ws)];
     }
-    const known = own(F, name) || own(SPECIAL, name) || own(DATA, name);
-    if (!known) throw fail('notfn', node, name);
-    const [fewest, most] = own(SPECIAL, name) ? SPECIAL[name] : own(DATA, name) ? DATA[name] : A.functions.arity(name);
-    if (STATEMENTS.has(name)) throw fail('noval', node, name);
-    if (node.args.length < fewest || node.args.length > most) {
-      throw fail('arity', node, name, fewest === most ? `${fewest}` : `${fewest}_${most}`);
+    if (userFn(ws, name)) {
+      const outs = scopeOf(ws).invoke(name, node.args.map((arg) => run(arg, ws)), n, node, ws);
+      if (!outs.length) throw fail('noval', node, name);
+      return outs;
     }
-    const args = node.args.map((arg) => run(arg, ws));
+    if (missing(ws, name)) throw fail('fewargs', node, name);
+    if (!known(name)) throw fail('notfn', node, name);
+    if (STATEMENTS.has(name)) throw fail('noval', node, name);
+    const args = values(node, ws);
     const most2 = outputsOf(name, args.length);
     if (n > most2) throw fail('outputs', node, name, most2);
+    if (own(TEXT, name)) return [textCall(node, args)];
+    if (own(LOGIC, name)) return [logicCall(node, args)];
+    if (own(NUMERIC, name)) return numericCall(node, ws, args, n);
     if (own(DATA, name)) {
       const out = data(node, args);
       // find gives k alone, or rows, columns and values.
@@ -328,6 +435,290 @@
     return [apply(node, ws, args)];
   };
 
+  // v as a string array, as MATLAB's string(v): a char array gives one string a row ('' gives ""), a number its
+  // num2str text and NaN <missing>, [] a 0×0 string array. A matrix of numbers gives the error scalar: MATLAB writes its values with
+  // digits that depend on the others.
+  const toStr = (v, node) => {
+    const mm = M();
+    if (mm.isStr(v)) return v;
+    // A logical array gives "true" and "false", as MATLAB.
+    if (mm.isLogical(v)) return new mm.Str(v.rows, v.cols, Array.from(v.data, (x) => (x ? 'true' : 'false')));
+    if (mm.isChar(v)) {
+      if (!v.rows) return mm.str('');
+      const s = mm.string(v);
+      return new mm.Str(v.rows, 1, Array.from({ length: v.rows }, (_, i) => s.slice(i * v.cols, (i + 1) * v.cols)));
+    }
+    if (!mm.isMat(v)) return mm.str(Number.isNaN(v) ? null : A.text.num2str(v));
+    if (!v.rows && !v.cols) return new mm.Str(0, 0, []);
+    throw fail('scalar', node, 'string');
+  };
+  // [a b; c d] with a string in it: every piece becomes strings, joined as numbers would be.
+  const joinStr = (node, parts) => {
+    const mm = M();
+    const list = [];
+    const where = parts.map((items) => items.map((v) => {
+      const s = toStr(v, node);
+      const at = s.list.length ? mm.places(s, list.length) : mm.empty();
+      list.push(...s.list);
+      return at;
+    }));
+    const v = mm.concat(where);
+    if (v === 'concat') throw fail('concat', node);
+    if (v === 'big') throw fail('big', node, '', mm.MAX);
+    return mm.fromPlaces(v, list);
+  };
+  // a + b with a string: each pair joined, with NumPy broadcasting. <missing> with anything is <missing>.
+  const plusStr = (node, a, b) => {
+    const mm = M();
+    const sa = toStr(a, node);
+    const sb = toStr(b, node);
+    const list = [];
+    const join = (i, j) => {
+      const x = sa.list[i - 1];
+      const y = sb.list[j - 1];
+      list.push(x === null || y === null ? null : x + y);
+      return list.length;
+    };
+    const pa = sa.list.length ? mm.places(sa) : mm.empty();
+    const pb = sb.list.length ? mm.places(sb) : mm.empty();
+    const out = mm.map2(join, pa, pb);
+    if (out === null) throw fail('size', node, dims(a), dims(b));
+    if (out === 'big') throw fail('big', node, '', mm.MAX);
+    return mm.fromPlaces(out, list);
+  };
+
+  const known = (name) => own(A.functions.functions, name) || own(SPECIAL, name) || own(DATA, name) || own(TEXT, name)
+    || own(FIGURE, name) || own(LOGIC, name) || own(NUMERIC, name);
+  // The values of a call, after its count is checked. Text only goes where the function takes it.
+  const values = (node, ws) => {
+    const name = node.name;
+    const table = own(SPECIAL, name) ? SPECIAL : own(DATA, name) ? DATA : own(TEXT, name) ? TEXT : own(LOGIC, name) ? LOGIC
+      : own(NUMERIC, name) ? NUMERIC : null;
+    const [fewest, most] = table ? table[name] : A.functions.arity(name);
+    if (node.args.length < fewest || node.args.length > most) {
+      throw fail('arity', node, name, most === Infinity ? `${fewest}+` : fewest === most ? `${fewest}` : `${fewest}_${most}`);
+    }
+    const args = node.args.map((arg) => run(arg, ws)).map((v) => (KEEP_LOGICAL.has(name) ? v : plain(v)));
+    if (args.some((v, i) => M().isFn(v) && !(i === 0 && FN_FIRST.has(name)))) throw fail('fnop', node, name);
+    args.forEach((v, i) => {
+      if (M().isStr(v) && !TEXT_ANY.has(name) && !(i === 0 && STR_FIRST.has(name)) && WORD_AT[name] !== i) throw fail('strop', node, name);
+    });
+    const ok = (v, i) => !M().isChar(v) || TEXT_ANY.has(name) || (i === 0 && TEXT_FIRST.has(name)) || (name === 'num2str' && i === 1)
+      || WORD_AT[name] === i;
+    if (!args.every(ok)) throw fail('text', node, name);
+    return args;
+  };
+
+  // double, char, num2str, sprintf and the text of fprintf. A format must be one row of text.
+  const textCall = (node, args) => {
+    const mm = M();
+    const T = A.text;
+    const name = node.name;
+    const [a] = args;
+    // What a function writes is 1×n text, and 1×0 when empty, as MATLAB's sprintf('').
+    const row = (s) => (s ? mm.text(s) : new mm.Mat(1, 0, undefined, true));
+    if (name === 'double') return mm.toDouble(a);
+    if (name === 'string') return toStr(a, node);
+    if (name === 'strlength') {
+      if (mm.isStr(a)) return mm.tidy(new mm.Mat(a.rows, a.cols, Float64Array.from(a.list, (s) => (s === null ? NaN : s.length))));
+      if (!mm.isChar(a)) throw fail('needtext', node, name);
+      if (a.rows > 1) throw fail('textrow', node, name);
+      return a.cols * a.rows;
+    }
+    if (name === 'char') {
+      if (mm.isChar(a)) return a;
+      // Each string a row, counting down the columns, with spaces after the short ones, as MATLAB.
+      if (mm.isStr(a)) {
+        const list = Array.from({ length: a.list.length }, (_, p) => a.list[(p % a.rows) * a.cols + Math.floor(p / a.rows)]);
+        if (list.includes(null)) throw fail('missing', node, name);
+        const cols = list.reduce((most, s) => Math.max(most, s.length), 0);
+        const flat = list.map((s) => s.padEnd(cols, ' ')).join('');
+        return new mm.Mat(list.length, cols, mm.codes(flat), true);
+      }
+      if (!Array.from(mm.values(a)).every((x) => whole(x, 0, 65535))) throw fail('charcode', node);
+      return mm.toChar(a);
+    }
+    const format = (fmt, list) => {
+      const one = mm.isStr(fmt) && fmt.list.length === 1 && fmt.list[0] !== null;
+      if (!one && (!mm.isChar(fmt) || (mm.numel(fmt) && fmt.rows !== 1))) throw fail('fmtarg', node, name);
+      try {
+        return T.sprintf(one ? fmt.list[0] : mm.string(fmt), list);
+      } catch (e) {
+        if (e.code === 'format' || e.code === 'strnum') throw fail(e.code, node, e.text);
+        if (e.code === 'missing') throw fail('missing', node, name);
+        throw e;
+      }
+    };
+    // A string format gives a string, as MATLAB.
+    if (name === 'sprintf' || name === 'fprintf') return mm.isStr(a) ? mm.str(format(a, args.slice(1))) : row(format(a, args.slice(1)));
+    // num2str(x), num2str(x, n) with n digits, num2str(x, format).
+    if (mm.isChar(a)) return a;
+    if (mm.isMat(a)) throw fail('scalar', node, name);
+    if (args.length === 1) return row(T.num2str(a));
+    const n = args[1];
+    if (mm.isChar(n)) return row(format(n, [a]));
+    if (mm.isMat(n) || !whole(n, 1, 100)) throw fail('integer', node, name);
+    return row(T.number(a, { flags: '', width: null, precision: n, type: 'g' }));
+  };
+
+  // A logical array has its 0 and 1 as numbers here. Other values stay as they are.
+  const plain = (v) => (M().isLogical(v) ? M().toDouble(v) : v);
+  // v as a logical array; NaN gives the error nanlogic, as MATLAB.
+  const truth = (node, v) => {
+    const L = M().toLogical(v);
+    if (L === 'nan') throw fail('nanlogic', node);
+    return L;
+  };
+  // One value as true or false, for && || if and while: it must be a single value, as MATLAB.
+  const scalarTruth = (node, v) => {
+    const mm = M();
+    if (mm.isStr(v)) throw fail('strop', node, node.type);
+    if (mm.isFn(v)) throw fail('fnop', node, node.type);
+    if (mm.numel(v) !== 1) throw fail('scalarlogic', node, node.type);
+    return truth(node, mm.toDouble(v)).data[0] === 1;
+  };
+  // a == b and the other comparisons. Strings take == and ~= only, string by string; <missing> equals nothing.
+  const compare = (node, a, b) => {
+    const mm = M();
+    let out;
+    if (mm.isStr(a) || mm.isStr(b)) {
+      if (node.type !== '==' && node.type !== '~=') throw fail('strop', node, node.type);
+      const sa = toStr(a, node);
+      const sb = toStr(b, node);
+      const same = (i, j) => {
+        const x = sa.list[i - 1];
+        const y = sb.list[j - 1];
+        const eq = x !== null && y !== null && x === y;
+        return (node.type === '==') === eq ? 1 : 0;
+      };
+      out = mm.map2(same, sa.list.length ? mm.places(sa) : mm.empty(), sb.list.length ? mm.places(sb) : mm.empty());
+    } else {
+      out = mm.map2(COMPARE[node.type], mm.toDouble(a), mm.toDouble(b));
+    }
+    if (out === null) throw fail('size', node, dims(a), dims(b));
+    if (out === 'big') throw fail('big', node, '', mm.MAX);
+    return mm.toLogical(out);
+  };
+  // a & b, a | b, and xor(a, b): value by value, with NumPy broadcasting. NaN gives nanlogic, as MATLAB.
+  const LOGIC_OP = { '&': (x, y) => (x && y ? 1 : 0), '|': (x, y) => (x || y ? 1 : 0), xor: (x, y) => (x !== y ? 1 : 0) };
+  const both = (node, op, a, b) => {
+    const mm = M();
+    if (mm.isStr(a) || mm.isStr(b)) throw fail('strop', node, op);
+    const out = mm.map2(LOGIC_OP[op], truth(node, mm.toDouble(a)), truth(node, mm.toDouble(b)));
+    if (out === null) throw fail('size', node, dims(a), dims(b));
+    if (out === 'big') throw fail('big', node, '', mm.MAX);
+    return mm.toLogical(out);
+  };
+  // logical, not, and, or, xor, isnan, isinf, isfinite, isempty and islogical.
+  const logicCall = (node, args) => {
+    const mm = M();
+    const name = node.name;
+    const [a, b] = args;
+    const each = (f) => mm.toLogical(mm.map1((x) => (f(x) ? 1 : 0), mm.toDouble(a)));
+    if (name === 'logical') return truth(node, mm.toDouble(a));
+    if (name === 'not') return run({ type: 'not', arg: { type: 'value', value: a }, pos: node.pos });
+    if (name === 'and' || name === 'or' || name === 'xor') return both(node, { and: '&', or: '|', xor: 'xor' }[name], a, b);
+    if (name === 'isnan') return each(Number.isNaN);
+    if (name === 'isinf') return each((x) => x === Infinity || x === -Infinity);
+    if (name === 'isfinite') return each(Number.isFinite);
+    if (name === 'isempty') return mm.toLogical(mm.numel(a) === 0 ? 1 : 0);
+    return mm.toLogical(mm.isLogical(a) ? 1 : 0);
+  };
+
+  // f(x) for a handle f. @name calls that function; @(a, b) body runs the body in a new workspace with the variables
+  // the handle kept and the values given, as MATLAB. A handle gives one output.
+  const callFn = (fn, node, ws, n) => {
+    const args = node.args.map((arg) => run(arg, ws));
+    const w = child(ws, node);
+    if (fn.name !== null) {
+      args.forEach((v, i) => w.set(`#${i}`, v));
+      const call = { type: 'call', name: fn.name, args: args.map((_, i) => ({ type: 'name', name: `#${i}`, pos: node.pos })), pos: node.pos };
+      return results(call, w, n);
+    }
+    if (args.length > fn.params.length) throw fail('fnargs', node, node.name, fn.params.length);
+    if (n > 1) throw fail('outputs', node, node.name, 1);
+    fn.captured.forEach((v, name) => w.set(name, v));
+    fn.params.forEach((name, i) => { if (i < args.length) w.set(name, args[i]); });
+    leftOut(w, fn.params, args.length);
+    try {
+      return [run(fn.body, w)];
+    } catch (e) {
+      // The body was written on another line: the column points to the call, f(x), in this one.
+      if (e instanceof A.AlistiError && e.line === undefined) e.pos = node.pos || 0;
+      throw e;
+    }
+  };
+  // The names a tree reads, for the variables a handle keeps.
+  const namesIn = (node, out = new Set()) => {
+    if (!node || typeof node !== 'object') return out;
+    if (node.type === 'name' || node.type === 'call' || node.type === 'setindex') out.add(node.name);
+    for (const v of Object.values(node)) {
+      if (Array.isArray(v)) v.forEach((x) => (Array.isArray(x) ? x.forEach((y) => namesIn(y, out)) : namesIn(x, out)));
+      else if (v && typeof v === 'object' && v.type) namesIn(v, out);
+    }
+    return out;
+  };
+  // if and while, as MATLAB: true when every value is not 0 and there is at least one. NaN gives nanlogic.
+  const condition = (tree, ws) => {
+    const mm = M();
+    const v = run(tree, ws);
+    if (mm.isStr(v) || mm.isFn(v)) throw fail('condition', tree);
+    const d = mm.values(mm.toDouble(v));
+    if (d.some(Number.isNaN)) throw fail('nanlogic', tree);
+    return d.length > 0 && d.every((x) => x !== 0);
+  };
+  // The values of a for loop: { n, at(i) }, one for each column, as MATLAB. a:s:b gives its values one at a time,
+  // so a long loop does not hold them all.
+  const loop = (tree, ws) => {
+    const mm = M();
+    if (tree.type === 'range' && !tree.paren) {
+      const parts = [tree.start, tree.step, tree.stop].filter(Boolean).map((n) => plain(run(n, ws)));
+      if (parts.every((v) => typeof v === 'number')) {
+        const [a, s, b] = parts.length === 3 ? parts : [parts[0], 1, parts[1]];
+        const seq = mm.steps(a, s, b);
+        if (seq === 'range') throw fail('range', tree, ':');
+        if (seq === 'big') throw fail('big', tree, '', mm.MAX);
+        return seq;
+      }
+    }
+    const v = run(tree, ws);
+    if (mm.isFn(v)) throw fail('fnop', tree, 'for');
+    if (!mm.isMat(v) && !mm.isStr(v)) return { n: 1, at: () => v };
+    const take = (j) => {
+      if (mm.isStr(v)) return mm.fromPlaces(pick({ args: [{ type: 'all' }, { type: 'value', value: j + 1 }], name: '' }, ws, mm.places(v)), v.list);
+      return mm.like(v, pick({ args: [{ type: 'all' }, { type: 'value', value: j + 1 }], name: '' }, ws, v));
+    };
+    return { n: v.cols, at: take };
+  };
+
+  // A call of numeric.js. Its errors point to the call. fzero and ode45 call the handle through callFn.
+  const numericCall = (node, ws, args, n) => {
+    const mm = M();
+    const N = A.numeric;
+    const bad = (code, text = node.name, count = 0) => { throw fail(code, node, text, count); };
+    const word = (v) => (mm.isStr(v) ? v.list[0] : mm.isChar(v) ? mm.string(v) : v);
+    const handle = (fn) => {
+      if (!mm.isFn(fn)) bad('fnarg');
+      return (...vals) => callFn(fn, { name: node.name, pos: node.pos, args: vals.map((value) => ({ type: 'value', value, pos: node.pos })) }, ws, 1)[0];
+    };
+    const [a, b, c, d] = args;
+    switch (node.name) {
+      case 'polyval': return [N.polyval(a, b, bad)];
+      case 'polyfit': return [N.polyfit(a, b, c, bad)];
+      case 'interp1': return [N.interp1(a, b, c, args.length > 3 ? word(d) : undefined, bad)];
+      case 'conv': return [N.conv(a, b, bad)];
+      case 'filter': return [N.filter(a, b, c, bad)];
+      case 'det': return [N.det(a, bad)];
+      case 'inv': return [N.inv(a, bad)];
+      case 'norm': return [N.norm(a, args.length > 1 ? word(b) : undefined, bad)];
+      case 'fzero': return N.fzero(handle(a), b, bad).slice(0, Math.max(n, 1));
+      default:
+        // [t, y] = ode45(f, tspan, y0). MATLAB gives a struct to one output; Alisti has no structs yet.
+        if (n < 2) bad('ode45out');
+        return N.ode45(handle(a), b, c, bad);
+    }
+  };
+
   // The value of a call: its first output.
   const call = (node, ws) => results(node, ws, 1)[0];
 
@@ -335,6 +726,9 @@
   const apply = (node, ws, args) => {
     const mm = M();
     const { functions: F } = A.functions;
+    if ((node.name === 'reshape' || node.name === 'repmat') && mm.isStr(args[0])) {
+      return mm.fromPlaces(special(node, ws, [mm.places(args[0]), ...args.slice(1)]), args[0].list);
+    }
     if (own(SPECIAL, node.name)) return special(node, ws, args);
     const f = F[node.name];
     if (node.name === 'round' && args.length === 2) {
@@ -353,48 +747,99 @@
     const mm = M();
     const { functions: F, constants: C } = A.functions;
     switch (node.type) {
-      case 'num': return node.value;
+      case 'num': case 'value': return node.value;
+      case 'handle': return new mm.Fn({ name: node.name, text: node.text });
+      case 'lambda': {
+        // The variables the body reads, as they are now, as MATLAB keeps them.
+        const captured = new Map();
+        for (const name of namesIn(node.body)) if (!node.params.includes(name) && ws.has(name)) captured.set(name, ws.get(name));
+        return new mm.Fn({ params: node.params, body: node.body, captured, text: node.text });
+      }
+      case 'char': return mm.text(node.value);
+      case 'string': return mm.str(node.value);
       case 'name':
         if (KEYWORDS.has(node.name)) {
           if (end === undefined) throw fail('endidx', node, node.name);
           return end;
         }
         if (ws.has(node.name)) return ws.get(node.name);
+        if (userFn(ws, node.name)) return results({ ...node, type: 'call', args: [] }, ws, 1)[0];
         if (own(C, node.name)) return C[node.name];
         if (BARE.has(node.name)) return special(node, ws, []);
-        throw fail(own(F, node.name) || own(SPECIAL, node.name) || own(DATA, node.name) ? 'fn' : 'name', node, node.name);
+        if (missing(ws, node.name)) throw fail('fewargs', node, node.name);
+        throw fail(known(node.name) ? 'fn' : 'name', node, node.name);
       case 'all': throw fail('colon', node, ':');
       case 'matrix': {
-        const v = mm.concat(node.rows.map((items) => items.map((item) => run(item, ws, end))));
+        const parts = node.rows.map((items) => items.map((item) => run(item, ws, end)));
+        if (parts.some((items) => items.some(mm.isFn))) throw fail('fnop', node, '[]');
+        if (parts.some((items) => items.some(mm.isStr))) return joinStr(node, parts);
+        const v = mm.concat(parts);
         if (v === 'concat') throw fail('concat', node);
+        if (v === 'charcode') throw fail('charcode', node);
         if (v === 'big') throw fail('big', node, '', mm.MAX);
         return v;
       }
       case 'range': {
         const parts = [node.start, node.step, node.stop].filter(Boolean).map((n) => run(n, ws, end));
-        if (parts.some(mm.isMat)) throw fail('scalar', node, ':');
-        const [a, s, b] = parts.length === 3 ? parts : [parts[0], 1, parts[1]];
+        if (parts.some(mm.isFn)) throw fail('fnop', node, ':');
+        if (parts.some(mm.isStr)) throw fail('strop', node, ':');
+        if (parts.some(mm.isChar)) throw fail('text', node, ':');
+        const nums = parts.map(plain);
+        if (nums.some(mm.isMat)) throw fail('scalar', node, ':');
+        const [a, s, b] = nums.length === 3 ? nums : [nums[0], 1, nums[1]];
         const v = mm.colon(a, s, b);
         if (v === 'range') throw fail('range', node, ':');
         if (v === 'big') throw fail('big', node, '', mm.MAX);
         return v;
       }
       case 'call': return call(node, ws);
-      case 'neg': return mm.map1(A.arithmetic.neg, run(node.arg, ws, end));
-      case 'pos': return mm.map1(A.arithmetic.pos, run(node.arg, ws, end));
-      case "'": return mm.transpose(run(node.arg, ws, end));
+      case 'neg': case 'pos': {
+        const v = run(node.arg, ws, end);
+        if (mm.isFn(v)) throw fail('fnop', node, node.type === 'neg' ? '-' : '+');
+        if (mm.isStr(v)) throw fail('strop', node, node.type === 'neg' ? '-' : '+');
+        return mm.map1(A.arithmetic[node.type], mm.toDouble(v));
+      }
+      case 'not': {
+        const v = run(node.arg, ws, end);
+        if (mm.isStr(v)) throw fail('strop', node, '~');
+        if (mm.isFn(v)) throw fail('fnop', node, '~');
+        const L = truth(node, mm.toDouble(v));
+        return new mm.Mat(L.rows, L.cols, L.data.map((x) => 1 - x), false, true);
+      }
+      // && and || look at the right side only when the left does not decide, as MATLAB.
+      case '&&': case '||': {
+        const left = scalarTruth(node, run(node.left, ws, end));
+        if (left === (node.type === '||')) return mm.toLogical(left ? 1 : 0);
+        return mm.toLogical(scalarTruth(node, run(node.right, ws, end)) ? 1 : 0);
+      }
+      case "'": {
+        const v = run(node.arg, ws, end);
+        if (mm.isFn(v)) throw fail('fnop', node, "'");
+        return mm.isStr(v) ? mm.fromPlaces(mm.transpose(mm.places(v)), v.list) : mm.transpose(v);
+      }
       default: {
-        const a = run(node.left, ws, end);
-        const b = run(node.right, ws, end);
+        const left = run(node.left, ws, end);
+        const right = run(node.right, ws, end);
+        if (mm.isFn(left) || mm.isFn(right)) throw fail('fnop', node, node.type);
+        if (own(COMPARE, node.type)) return compare(node, left, right);
+        if (node.type === '&' || node.type === '|') return both(node, node.type, left, right);
+        if (mm.isStr(left) || mm.isStr(right)) {
+          if (node.type !== '+') throw fail('strop', node, node.type);
+          return plusStr(node, left, right);
+        }
+        const a = mm.toDouble(left);
+        const b = mm.toDouble(right);
         if (node.type === '*' && mm.isMat(a) && mm.isMat(b)) {
           const out = mm.matmul(a, b);
           if (out === null) throw fail('inner', node, dims(a), dims(b));
           if (out === 'big') throw fail('big', node, '', mm.MAX);
           return out;
         }
-        if ((node.type === '/' && mm.isMat(b)) || (node.type === '^' && (mm.isMat(a) || mm.isMat(b)))) {
-          throw fail('matrix', node, node.type);
-        }
+        // A / B and A \ B solve, as MATLAB: LU, or least squares when A has more rows (numeric.js).
+        const bad = (code, text = node.type, count = 0) => { throw fail(code, node, text, count); };
+        if (node.type === '/' && mm.isMat(b)) return A.numeric.mrdivide(a, b, bad);
+        if (node.type === '\\') return A.numeric.mldivide(a, b, bad);
+        if (node.type === '^' && (mm.isMat(a) || mm.isMat(b))) throw fail('matrix', node, node.type);
         const out = mm.map2(A.arithmetic[ARITH[node.type]], a, b);
         if (out === null) throw fail('size', node, dims(a), dims(b));
         if (out === 'big') throw fail('big', node, '', mm.MAX);
@@ -403,27 +848,131 @@
     }
   };
 
-  // plot(y) or plot(x1, y1, x2, y2, ...), up to 3 lines, as in MATLAB. plot(y) puts y against 1, 2, 3...
-  // Each value is a vector (a row or a column) or a number. Returns the lines as [{ x, y }], two Float64Array.
-  const plot = (node, ws) => {
+  // Figure statements: [fewest, most] values. They give no value: { draw } adds lines or bars to a plot, { figure }
+  // changes the current one (title, labels, legend, grid, hold, axis, subplot). The page keeps the figures.
+  const FIGURE = {
+    plot: [1, 9], semilogy: [1, 9], loglog: [1, 9], scatter: [2, 2], bar: [1, 2], histogram: [1, 2], title: [1, 1],
+    xlabel: [1, 1], ylabel: [1, 1], legend: [1, Infinity], grid: [0, 1], hold: [0, 1], axis: [1, 1], subplot: [3, 3],
+  };
+  const PLOTS = new Set(['plot', 'semilogy', 'loglog']);
+  // The text of one row of char or one string, for titles, labels and specs.
+  const wordOf = (node, name, v) => {
     const mm = M();
-    const n = node.args.length;
-    if (n !== 1 && !(n % 2 === 0 && n >= 2 && n <= 6)) throw fail('arity', node, 'plot', 'plot');
-    const values = node.args.map((arg) => run(arg, ws));
-    if (values.some((v) => !mm.isVector(v))) throw fail('plotvec', node, 'plot');
-    const vec = (v) => mm.values(v).slice();
-    if (n === 1) {
-      const y = vec(values[0]);
-      return [{ x: y.map((_, i) => i + 1), y }];
+    if (mm.isStr(v)) {
+      if (v.list.length !== 1) throw fail('textrow', node, name);
+      if (v.list[0] === null) throw fail('missing', node, name);
+      return v.list[0];
     }
-    const lines = [];
-    for (let i = 0; i < n; i += 2) {
-      const x = vec(values[i]);
-      const y = vec(values[i + 1]);
+    if (!mm.isChar(v)) throw fail('needtext', node, name);
+    if (v.rows > 1) throw fail('textrow', node, name);
+    return mm.string(v);
+  };
+  // The values of a vector, for x and y.
+  const vectorOf = (node, name, v) => {
+    const mm = M();
+    if (mm.isChar(v) || mm.isStr(v)) throw fail('text', node, name);
+    if (!mm.isVector(v)) throw fail('plotvec', node, name);
+    return mm.values(v).slice();
+  };
+  // plot(y), plot(y, spec), plot(x, y), plot(x, y, spec), up to 3 pairs each with its own spec, as MATLAB.
+  const linesOf = (node, name, args) => {
+    const mm = M();
+    const isText = (v) => mm.isChar(v) || mm.isStr(v);
+    const out = [];
+    let i = 0;
+    while (i < args.length) {
+      let x = null;
+      let y;
+      if (i + 1 < args.length && !isText(args[i + 1])) {
+        x = vectorOf(node, name, args[i]);
+        y = vectorOf(node, name, args[i + 1]);
+        i += 2;
+      } else {
+        if (i > 0) throw fail('arity', node, name, 'plot');
+        y = vectorOf(node, name, args[i]);
+        i += 1;
+      }
+      if (x === null) x = Float64Array.from(y, (_, k) => k + 1);
       if (x.length !== y.length) throw fail('size', node, `${x.length}`, y.length);
-      lines.push({ x, y });
+      let spec = A.figure.lineSpec('');
+      if (i < args.length && isText(args[i])) {
+        const text = wordOf(node, name, args[i]);
+        spec = A.figure.lineSpec(text);
+        if (!spec) throw fail('linespec', node, text);
+        i += 1;
+      }
+      out.push({ x, y, spec });
     }
-    return lines;
+    if (out.length > 3) throw fail('arity', node, name, 'plot');
+    return out;
+  };
+  const figureCall = (node, ws) => {
+    const mm = M();
+    const name = node.name;
+    const [fewest, most] = FIGURE[name];
+    const n = node.args.length;
+    if (n < fewest || n > most) {
+      const count = PLOTS.has(name) ? 'plot' : most === Infinity ? `${fewest}+` : fewest === most ? `${fewest}` : `${fewest}_${most}`;
+      throw fail('arity', node, name, count);
+    }
+    const args = node.args.map((arg) => run(arg, ws));
+    const isText = (v) => mm.isChar(v) || mm.isStr(v);
+    if (PLOTS.has(name)) return { draw: { kind: name, series: linesOf(node, name, args) } };
+    if (name === 'scatter' || name === 'bar') {
+      const y = vectorOf(node, name, args[n - 1]);
+      const x = n === 2 ? vectorOf(node, name, args[0]) : Float64Array.from(y, (_, k) => k + 1);
+      if (x.length !== y.length) throw fail('size', node, `${x.length}`, y.length);
+      // Bars stand at finite x, each right of the one before.
+      if (name === 'bar' && !x.every((v, k) => Number.isFinite(v) && (k === 0 || v > x[k - 1]))) throw fail('barx', node, name);
+      const spec = { line: 'none', marker: name === 'scatter' ? 'o' : 'none', color: null };
+      return { draw: { kind: name, series: [{ x, y, spec }] } };
+    }
+    if (name === 'histogram') {
+      if (isText(args[0])) throw fail('text', node, name);
+      const bins = n > 1 ? args[1] : 10;
+      if (mm.isMat(bins) || !whole(bins, 1, 1000)) throw fail('bins', node, name);
+      const h = A.figure.histogram(mm.values(args[0]), bins);
+      if (!h) throw fail('histrange', node, name);
+      const x = Float64Array.from(h.counts, (_, k) => h.edges[k] / 2 + h.edges[k + 1] / 2);
+      const spec = { line: 'none', marker: 'none', color: null };
+      return { draw: { kind: name, series: [{ x, y: h.counts, edges: h.edges, spec }] } };
+    }
+    if (name === 'title' || name === 'xlabel' || name === 'ylabel') return { figure: { [name]: wordOf(node, name, args[0]) } };
+    if (name === 'legend') {
+      const one = isText(args[0]) && (!mm.isStr(args[0]) || args[0].list.length === 1);
+      if (n === 1 && one && wordOf(node, name, args[0]) === 'off') return { figure: { legend: null } };
+      const names = [];
+      for (const v of args) {
+        if (mm.isStr(v)) {
+          if (v.list.includes(null)) throw fail('missing', node, name);
+          for (let p = 0; p < v.list.length; p++) names.push(v.list[(p % v.rows) * v.cols + Math.floor(p / v.rows)]);
+        } else names.push(wordOf(node, name, v));
+      }
+      return { figure: { legend: names } };
+    }
+    if (name === 'grid' || name === 'hold') {
+      if (!n) return { figure: { [name]: 'toggle' } };
+      const w = wordOf(node, name, args[0]);
+      if (w !== 'on' && w !== 'off') throw fail('onoff', node, name);
+      return { figure: { [name]: w === 'on' } };
+    }
+    if (name === 'axis') {
+      const v = args[0];
+      if (isText(v)) {
+        const w = wordOf(node, name, v);
+        if (w !== 'tight' && w !== 'auto') throw fail('axis', node, name);
+        return { figure: { axis: w } };
+      }
+      const lim = mm.isMat(v) && mm.numel(v) === 4 ? Array.from(mm.values(v)) : null;
+      if (!lim || !lim.every(Number.isFinite) || !(lim[0] < lim[1] && lim[2] < lim[3])) throw fail('axis', node, name);
+      return { figure: { axis: lim } };
+    }
+    // subplot(m, n, p): an m×n grid, up to 4×4, and place p counting along the rows, as MATLAB.
+    const [m, k, place] = args;
+    if (args.some((v) => mm.isMat(v) || isText(v)) || !whole(m, 1, 4) || !whole(k, 1, 4) || !whole(place, 1, m * k)) {
+      throw fail('subplot', node, name);
+    }
+    return { figure: { subplot: [m, k, place] } };
   };
 
   // rng(s): the seed of the random numbers, a whole number from 0 to 2^32 - 1, as numpy.random.seed.
@@ -435,15 +984,35 @@
   };
 
   // Runs one line in a workspace (workspace.js). An expression goes to ans; name = expr goes to name.
-  // Returns { name, value, quiet }, { plot: lines, quiet } for plot(...), { none: true, quiet } for rng(...), or
+  // Returns { name, value, quiet }, { draw, quiet } for plot(...) and the other plots, { figure, quiet } for title,
+  // legend, hold and the other figure statements, { none: true, quiet } for rng(...),
+  // { disp: value, quiet } for disp(x), { print: text, quiet } for fprintf(...), or
   // { outputs: [{ name, value }], quiet } for [a, b] = f(...), without the outputs skipped with ~.
   // quiet: the line ends with ;. Throws AlistiError, and then the workspace does not change.
-  const evaluate = (text, ws) => {
-    const tree = A.syntax.parse(text);
+  const parseLine = (text) => A.syntax.parse(A.syntax.command(text));
+  const evaluate = (text, ws) => execute(parseLine(text), ws);
+  // Runs the tree of one statement, as evaluate does with its text.
+  const execute = (tree, ws) => {
     const quiet = Boolean(tree.quiet);
     const { functions: F, constants: C } = A.functions;
-    const readonly = (name) => own(F, name) || own(C, name) || own(SPECIAL, name) || own(DATA, name) || KEYWORDS.has(name);
-    if (tree.type === 'call' && tree.name === 'plot') return { plot: plot(tree, ws), quiet };
+    const readonly = (name) => known(name) || own(C, name) || KEYWORDS.has(name);
+    // hold and grid alone switch, as MATLAB.
+    const alone = tree.type === 'name' && (tree.name === 'hold' || tree.name === 'grid');
+    if ((tree.type === 'call' || alone) && own(FIGURE, tree.name)) return { ...figureCall(alone ? { ...tree, args: [] } : tree, ws), quiet };
+    // disp(x) shows x without its name; fprintf(fmt, ...) writes text. Neither gives a value.
+    if (tree.type === 'call' && (tree.name === 'disp' || tree.name === 'fprintf') && !ws.has(tree.name)) {
+      const args = values(tree, ws);
+      if (tree.name === 'disp') return { disp: args[0], quiet };
+      const out = textCall(tree, args);
+      return { print: M().isStr(out) ? out.list[0] : M().string(out), quiet };
+    }
+    // A function of the script, alone on its line: its first output goes to ans; with none, nothing is shown.
+    if ((tree.type === 'call' || tree.type === 'name') && userFn(ws, tree.name) && !ws.has(tree.name)) {
+      const outs = scopeOf(ws).invoke(tree.name, (tree.args || []).map((arg) => run(arg, ws)), 0, tree, ws);
+      if (!outs.length) return { none: true, quiet };
+      ws.set('ans', outs[0]);
+      return { name: 'ans', value: outs[0], quiet };
+    }
     if (tree.type === 'call' && tree.name === 'rng') {
       rng(tree, ws);
       return { none: true, quiet };
@@ -467,10 +1036,16 @@
       ws.set(tree.name, value);
       return { name: tree.name, value, quiet };
     }
+    // A variable alone shows with its name and leaves ans as it is, as in MATLAB.
+    if (tree.type === 'name' && ws.has(tree.name)) return { name: tree.name, value: ws.get(tree.name), quiet };
     const value = run(tree, ws);
     ws.set('ans', value);
     return { name: 'ans', value, quiet };
   };
 
-  A.engine = { evaluate, SPECIAL, DATA, BARE };
+  A.engine = {
+    evaluate, parseLine, execute, condition, loop, bind, child, value: (tree, ws) => run(tree, ws), SPECIAL, DATA, TEXT,
+    readonly: (name) => known(name) || own(A.functions.constants, name) || KEYWORDS.has(name),
+    FIGURE, LOGIC, NUMERIC, BARE, leftOut, KEYWORDS: ['if', 'elseif', 'else', 'end', 'for', 'while', 'break', 'continue', 'function', 'return'],
+  };
 })(globalThis.Alisti = globalThis.Alisti || {});

@@ -1,0 +1,15 @@
+% Damped spring: m x'' + c x' + k x = 0, solved with ode45.
+% Change the mass, damping or stiffness, then press Run.
+
+m = 1;      % mass, in kg
+c = 0.4;    % damping, in N s/m
+k = 4;      % stiffness, in N/m
+
+% y(1) is the position and y(2) the speed.
+f = @(t, y) [y(2); -(c*y(2) + k*y(1)) / m];
+[t, y] = ode45(f, [0 20], [1 0]);
+
+plot(t, y(:, 1))
+title('Damped spring')
+xlabel('time (s)')
+ylabel('position (m)')

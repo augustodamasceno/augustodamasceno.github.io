@@ -1,0 +1,116 @@
+/*
+  Alisti Command Line
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
+/* Runs Alisti in a Web Worker, so a long loop does not freeze the page and Stop can end it. The worker holds the
+   workspace; the page shows what happens.
+   The page posts { type: 'init', scripts } with the addresses of alisti/src/, { type: 'run', id, source } for a line
+   or a script, and { type: 'restore', vars } to put variables back after Stop.
+   The worker posts { type: 'events', events, memory, changed } at most every 100 ms and at the end of each run, then
+   { type: 'done', id, ok }. Events: { e: 'stmt', text, line, r } after a statement, { e: 'cmd', text, line } for a
+   command of the page, { e: 'clear', names, missing } and { e: 'error', code, pos, text, count, line, at }. */
+'use strict';
+let ws = null;
+// Commands of the page, as MATLAB's: they run as they are, not through the engine.
+const COMMAND = /^\s*(clc|help|clear(\s+[A-Za-z_][A-Za-z0-9_]*)*|format(\s+(short|long))?|figure|close(\s+all)?|who|whos|load(\s+\S+)?|save(\s+[\w.-]+(\s+[A-Za-z_][A-Za-z0-9_]*)*)?)\s*;?\s*(%.*)?$/;
+const isCommand = (text) => COMMAND.test(text);
+let events = [];
+let dirty = false;
+// The names set since the last message, for the page to mark them in Memory.
+let changed = new Set();
+let last = 0;
+const FLUSH_MS = 100;
+
+const pack = (v) => Alisti.matrix.pack(v);
+// What engine.execute gave, as plain data.
+const packResult = (r) => {
+  const out = { ...r };
+  if ('value' in r) out.value = pack(r.value);
+  if ('disp' in r) out.disp = pack(r.disp);
+  if (r.outputs) out.outputs = r.outputs.map((o) => ({ name: o.name, value: pack(o.value) }));
+  return out;
+};
+const memory = () => ({
+  vars: ws.list().map((v) => ({ ...v, value: pack(v.value) })),
+  used: ws.used(),
+  size: ws.size(),
+});
+const flush = () => {
+  self.postMessage({ type: 'events', events, memory: dirty ? memory() : null, changed: [...changed] });
+  events = [];
+  dirty = false;
+  changed = new Set();
+  last = performance.now();
+};
+const tick = () => { if (performance.now() - last > FLUSH_MS) flush(); };
+
+const hooks = {
+  // A quiet assignment shows nothing, so only its name goes, with the memory: a loop of a million steps stays light.
+  statement: (node, r) => {
+    if (r.outputs) r.outputs.forEach((o) => changed.add(o.name));
+    else if (r.name) changed.add(r.name);
+    dirty = true;
+    if (r.none || (r.quiet && ('value' in r || r.outputs))) return;
+    events.push({ e: 'stmt', text: node.text, line: node.line, r: packResult(r) });
+  },
+  // clear changes the workspace here. The other commands change only the page.
+  command: (node) => {
+    const words = Alisti.syntax.uncomment(node.text).trim().replace(/;$/, '').trim().split(/\s+/);
+    if (words[0] === 'clear') {
+      const names = words.slice(1);
+      if (!names.length) ws.clear();
+      const missing = names.filter((name) => !ws.remove(name));
+      events.push({ e: 'clear', names: names.filter((n) => !missing.includes(n)), missing, all: !names.length });
+      dirty = true;
+      return;
+    }
+    if (words[0] === 'who' || words[0] === 'whos') {
+      events.push({ e: words[0], vars: ws.list().map(Alisti.workspace.whos) });
+      return;
+    }
+    // save writes each variable as MATLAB code that gives it back: a script, which also runs in MATLAB.
+    if (words[0] === 'save') {
+      const file = words[1] ? (/\.alt$/i.test(words[1]) ? words[1] : `${words[1]}.alt`) : 'workspace.alt';
+      const asked = words.slice(2);
+      const vars = ws.list().filter((v) => !asked.length || asked.includes(v.name));
+      const missing = asked.filter((n) => !ws.has(n));
+      const lines = vars.map((v) => `${v.name} = ${Alisti.text.source(v.value)};`);
+      events.push({ e: 'save', file, n: vars.length, missing, text: `% Variables saved by Alisti. Run this script to get them back.\n${lines.join('\n')}\n` });
+      return;
+    }
+    events.push({ e: 'cmd', text: words.join(' '), line: node.line });
+  },
+  tick,
+};
+
+const run = ({ id, source }) => {
+  let ok = true;
+  last = performance.now();
+  try {
+    Alisti.program.run(Alisti.program.parse(source, isCommand), ws, hooks);
+  } catch (e) {
+    ok = false;
+    // A JavaScript error is a bug of Alisti: it is told as one, and the page goes on.
+    if (e instanceof Alisti.AlistiError) events.push({ e: 'error', code: e.code, pos: e.pos, text: e.text, count: e.count, line: e.line, at: e.at });
+    else events.push({ e: 'error', code: 'internal', pos: 0, text: String(e && e.message), count: 0, line: e && e.line, at: 0 });
+  }
+  flush();
+  self.postMessage({ type: 'done', id, ok });
+};
+
+self.onmessage = ({ data }) => {
+  if (data.type === 'init') {
+    importScripts(...data.scripts);
+    ws = Alisti.workspace.create();
+  } else if (data.type === 'restore') {
+    for (const [name, value] of data.vars) ws.set(name, Alisti.matrix.unpack(value));
+    dirty = true;
+    flush();
+  } else if (data.type === 'run') {
+    run(data);
+  }
+};

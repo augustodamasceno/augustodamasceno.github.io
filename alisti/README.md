@@ -1,19 +1,35 @@
 # Alisti
 
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
-`pt/alisti/index.html`). It has a command line with arithmetic, matrices, 55 functions and variables. The side
-panel has tabs. Memory shows each variable as bytes at its address. Each `plot` opens a new tab, Plot 1, Plot 2
-and so on. Editor holds a script: Run (or Ctrl+Enter) runs every line in order and stops at the first error. It
-opens and saves `.alt` files, which are plain text, and loads the example scripts in `examples/`. The side panel can
-swap sides with the command line, and the split between them can move. The page keeps that layout and the last
-script in the browser.
+`pt/alisti/index.html`). It has a command line with arithmetic, matrices, text, logic, loops, numerical methods, 98 functions and variables. The side
+panel has tabs. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
+and so on, unless `hold on` or `subplot` puts it in the current one. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
+runs it and stops at the first error. Lines and scripts run in a Web Worker, so the page stays free. Stop (or Ctrl+C
+in the command line) ends a run that takes too long, and the variables keep the values of the last update, at most
+100 ms old. The Editor
+opens and saves `.alt` files, which are plain text, and loads the example scripts in `examples/`. It holds up to 12
+files in tabs, colors keywords, text and comments, and marks a file with changes not saved. Share copies a link with
+the script in its address, after `#code=`, so no server keeps it; the link opens the script in a new tab. The
+command line keeps its last 200 lines in the browser (arrow up brings them back), and Tab completes the name of a
+variable, a function or a command. `who` and `whos` list the variables. `save` writes them to a `.alt` script that
+gives each value back, bit for bit, and runs in MATLAB too; `load` opens such a file and runs it. The side panel can
+swap sides with the command line, and the split between them can move. The page keeps that layout and the open
+files in the browser.
 
 Functions and arrays have the same interface as MATLAB's, so code written in Alisti runs in MATLAB. Names and call
 forms are MATLAB's: `nthroot(x, n)`, `round(x, n)`, `atan2(y, x)`, `pi`, `Inf`, `NaN`, `clc`, `clear a`, `close
 all`, `[1 2; 3 4]`, `1:0.5:3`, `A(2, :)`, `A(end)`, `A(:)`, `A(2, 3) = 5`, `A(:, 1) = []`, `A'`, `A * B`, `.*`,
 `size`, `zeros(2, 3)`, `eye(3)`, `rand`, `rng(1)`, `reshape`, `repmat`, `linspace(a, b, n)`, `sum(A)`, `sum(A, 2)`,
 `max(A, [], 2)`, `var(x, 1)`, `trapz(x, y)`, `find(X, n)`, `[m, i] = max(x)`, `[~, i] = sort(x)`, `[r, c] =
-size(A)`, `plot(x, y)`, `;` at the end of a statement, `%` for a comment, several statements on a line (`a = 1; b =
+size(A)`, `'it''s'`, `"say ""hi"""`, `['ab' 'cd']`, `"a" + 1`, `["a" "bc"]`, `sprintf('%5.2f\n', x)`,
+`fprintf`, `disp`, `num2str(pi, 8)`, `double('Hi')`, `char(72)`, `string(pi)`, `strlength`, `format short`,
+`plot(x, y, '--o')`, `semilogy`, `loglog`, `scatter`, `bar`, `histogram(x, n)`, `title`, `xlabel`, `ylabel`,
+`legend('a', 'b')`, `hold on`, `grid on`, `axis([0 1 -1 1])`, `axis tight`, `subplot(2, 1, 1)`, `figure`, `==`,
+`~=`, `<=`, `&`, `|`, `~`, `&&`, `||`, `true`, `x(x > 0)`, `xor`, `isnan`, `if`/`elseif`/`else`/`end`,
+`for k = 1:10`, `while`, `break`, `continue`, `return`, `f = @(x) x.^2`, `@sin`, `function [s, p] = f(a, b) ... end`
+at the end of a script, `A \ b`, `b / A`, `polyval(p, x)`, `polyfit(x, y, n)`, `interp1(x, v, xq)`, `conv`,
+`filter(b, a, x)`, `det`, `inv`, `norm(x, 1)`, `fzero(f, x0)`, `[t, y] = ode45(f, tspan, y0)`, `;` at the end of a
+statement, `%` for a comment, several statements on a line (`a = 1; b =
 2, c = 3`). Results are NumPy's, because NumPy is easy to test and compare. Values are 2-D, as in MATLAB: a number
 is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 
@@ -27,8 +43,8 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   `standard_normal`. For `s` from 1 up, MATLAB's `rand` gives the same values. MATLAB's `rng(0)` means seed 5489, and
   its `randn` uses another method. A new workspace starts at seed 0.
 - `A * B` is Dot2 (see Tests). MATLAB and NumPy hand it to BLAS, whose last bit changes from one machine to another.
-- `^` goes left to right, as in MATLAB: `2^3^2` is `64`. `^` and `/` on matrices (matrix power and solving) are not
-  there yet: they give an error that points to `.^` and `./`.
+- `^` goes left to right, as in MATLAB: `2^3^2` is `64`. `^` on matrices (matrix power) is not there yet: it gives
+  an error that points to `.^`.
 - Memory keeps a matrix row by row, as NumPy (C order). Indexes count down the columns, as MATLAB: `A(2)` of
   `[1 2; 3 4]` is `3`, and `reshape` and `A(:)` follow the same order (`order='F'` in NumPy).
 - MATLAB has no `e`, so neither does Alisti: type `exp(1)`.
@@ -39,6 +55,51 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   yet: it needs strings.
 - With no dim, a reduction of `[]` (0×0) goes over its 0 values, as MATLAB: `sum([])` is `0`, `prod([])` is `1`,
   `mean([])` is `NaN`.
+- Text `'abc'` is a char array of UTF-16 codes, as MATLAB. Arithmetic takes the codes: `'a' + 1` is `98`. Functions
+  that MATLAB allows on text but Alisti does not yet (`sin('a')`, `max('abc')`) give an error. `sum` and `sort` work.
+- `sprintf` writes each value as Python's `%` operator, which follows C's `printf` with correctly rounded digits.
+  MATLAB's rules sit on top: the format starts over while values are left, `%d` of `1.5` is `1.500000e+00`, Inf
+  and NaN are words. Where C and Python differ, Python wins (`%+x` takes a sign, `%#x` of 0 is `0x0`), except `%#o`,
+  which starts with 0 as in C.
+- `num2str(x)` takes one number (MATLAB also takes matrices). `string(x)` and joins such as `"a" + x` take one number
+  too: MATLAB writes the values of a matrix with digits that depend on the other values. `string(NaN)` is
+  `<missing>`, as MATLAB.
+- A string meets only `%s` and `%c` in `sprintf`. An assign that would change the kind of a variable is an error
+  (`v(2) = "x"` on numbers). `double("12")` is an error for now.
+- `format short` writes each value on its own: 4 decimals from 0.001 up to 1000, an exponent outside, and whole
+  numbers below 1e9 as they are. MATLAB puts one scale factor over a whole matrix. The default display is the exact
+  shortest text, as `format long` (MATLAB's default is `short`).
+- A plot with `hold off` opens a new tab, unless the current axes is empty or part of a `subplot` grid. MATLAB draws
+  over the current figure. An axes holds up to 3 lines, the colors checked for color vision deficiency. With
+  `hold on`, a 4th line is left out with a note, and the script goes on. Color letters such as `'r'` pick from those
+  colors.
+- `histogram(x)` uses 10 bins of the same width, as `numpy.histogram`. MATLAB picks the bin count from the data.
+- `hold`, `grid`, `axis` and `legend` take MATLAB's command form (`hold on`) with one word. MATLAB takes more words.
+- Comparisons, `&`, `|`, `~`, `logical`, `reshape`, `repmat`, `'`, joins and indexes give logical values. Other
+  functions give double, where MATLAB keeps logical in a few more, such as `sort`.
+- A function calls itself up to 100 levels deep. MATLAB's limit is 500.
+- The command line takes one line, so a block must fit on it: `for k = 1:3, disp(k), end`. Longer blocks go in the
+  Editor. MATLAB's command window waits for the `end`.
+- A handle shows as it was written, `f = @(x) x.^2`. MATLAB writes `f = function_handle with value:` and its own
+  spacing. `disp` and the other functions do not take a handle.
+- The functions of a script are gone when it ends, and so is a handle to one of them, such as `@sq`. In MATLAB that
+  handle still works.
+- Stop starts the random generator over at seed 0. MATLAB's Ctrl+C keeps its state.
+- `A \ b` with a singular `A` gives Inf or NaN, without MATLAB's warning. An `A` with fewer rows than columns is
+  an error. MATLAB gives one of the many answers.
+- `norm(A)` of a matrix needs singular values, which wait for a later phase. `norm(A, 1)`, `norm(A, inf)` and
+  `norm(A, 'fro')` work.
+- `interp1` takes only `'linear'`, and `v` must be a vector.
+- `fzero` and `ode45` take no options. When `fzero` finds no sign change it gives NaN, without MATLAB's message.
+  `ode45` uses MATLAB's default tolerances (RelTol 1e-3, AbsTol 1e-6) and needs two outputs, `[t, y]`. MATLAB
+  gives a struct to one output and plots with none. Its fifth roots come from Newton steps, so a step size can
+  differ from MATLAB's in the last bit.
+- `fft`, `ifft`, `roots` and `eig` need complex numbers, which come in a later phase.
+- `save` writes a `.alt` script, not a `.mat` file, and `load` runs one. MATLAB's `load` reads `.mat` and text
+  tables. A handle is saved as its text, without the values it kept. `load` works on the command line only, since
+  it opens a file.
+- `whos` shows the bytes NumPy keeps (4 a letter for text, 1 for logical, 0 for a handle). MATLAB counts 2 bytes a
+  letter for char and more for a string.
 
 A new function takes its MATLAB name and the result of its NumPy twin. When NumPy has no twin (`nthroot`), the test
 uses the exact value. [`ROADMAP.md`](ROADMAP.md) has the plan for what comes next.
@@ -52,21 +113,30 @@ uses the exact value. [`ROADMAP.md`](ROADMAP.md) has the plan for what comes nex
 | `src/functions.js`            | `sin`, `log`, `nthroot` and the other functions, `pi Inf NaN`      |
 | `src/matrix.js`               | Matrices: joins, broadcasting, `'`, `*` (Dot2), `:`, `linspace`    |
 | `src/data.js`                 | `sum`, `mean`, `var`, `median`, `max`, `sort`, `find`, `diff`, `trapz` |
+| `src/text.js`                 | `sprintf` with MATLAB's rules, `num2str`, `format short`           |
 | `src/random.js`               | Mersenne Twister, as `numpy.random.RandomState`                    |
 | `src/syntax.js`               | Text to tokens to tree, with `[ ; ]`, `:`, `'`, `end` and `x(i) =` |
-| `src/workspace.js`            | Variables in one `ArrayBuffer`: 8 bytes a number, 8n a matrix      |
-| `src/engine.js`               | Runs one line in a workspace: indexes, `size`, `zeros`, `plot`...  |
-| `src/figure.js`               | Axis ticks and labels for plots                                    |
+| `src/workspace.js`            | Variables in one `ArrayBuffer`: 8 bytes a number, 4 a letter       |
+| `src/engine.js`               | Runs one statement in a workspace: indexes, handles, `plot`...     |
+| `src/program.js`              | Runs a script: `if`, `for`, `while`, and functions at its end      |
+| `src/numeric.js`              | `polyfit`, `interp1`, `conv`, `filter`, LU, QR, `fzero`, `ode45`   |
+| `src/figure.js`               | Axis ticks and labels, log axes, line styles and histogram bins    |
 | `tests/<name>.test.js`        | Battery of cases for `src/<name>.js`                               |
 | `tests/<name>.json`           | Output of the battery, made by `run_js.py`                         |
 | `tests/test_<name>.py`        | Computes each case of `<name>.json` with NumPy and compares        |
 | `tests/oracle.py`             | Reference parser and evaluator: each line computed with NumPy      |
 | `tests/exact.py`              | Exact value of each function, from mpmath and checked by MPFR      |
+| `tests/printf.py`             | MATLAB's `sprintf` and `num2str` over Python's `%` operator        |
+| `tests/numeric_ref.py`        | The steps of `numeric.js` again, in Python doubles                 |
 | `tests/audit.py`              | Writes `AUDIT.md`                                                  |
 | `AUDIT.md`                    | Every case where Alisti and NumPy differ, against the exact value  |
 | `examples/*.alt`              | Example scripts for the Editor tab                                 |
+| `../_data/alisti_doc.json`    | The Doc tab: syntax, every function, examples and their results    |
+| `tests/doc.py`                | Writes the result of each Doc example into `alisti_doc.json`       |
 
-The page loads `src/*.js` in the order above. The command line itself is `assets/js/pages/alisti.js`.
+The page loads `src/*.js` in the order above. The command line itself is `assets/js/pages/alisti.js`. It sends
+each line and script to a Web Worker, `assets/js/pages/alisti-worker.js`, which loads the same files and holds the
+workspace. Values cross between them through `pack` and `unpack` in `matrix.js`.
 
 ## Tests
 
@@ -84,8 +154,10 @@ checks each value against the exact dot product (fractions): it must be within 1
 cancel almost completely. `AUDIT.md` lists every value where `numpy.matmul` gives another double.
 
 `rand` must give the same doubles as `numpy.random.RandomState`, and `randn` within 2 ULP (it uses `log`).
-`figure.js` has no NumPy twin. `test_figure.py` checks that each step is 1, 2 or 5 times a power of ten, the
-ticks cover the data and each label reads back as its tick.
+`figure.js` has no NumPy twin for its axes. `test_figure.py` checks that each step is 1, 2 or 5 times a power of
+ten, the ticks cover the data and each label reads back as its tick. A log axis must put its ticks at powers of
+ten, evenly spaced, that cover the data. Line styles such as `'--o'` are checked against a second parser written in
+Python. `histogram` must give the edges and counts of `numpy.histogram`, bit for bit.
 
 `nthroot` has no NumPy twin. `test_functions.py` checks it against the exact value (`exact.py`): for a whole `n` it
 must be that value rounded once, for other `n` within 1 ULP. `hypot` is checked against the exact value too.
@@ -94,6 +166,26 @@ must be that value rounded once, for other `n` within 1 ULP. `hypot` is checked 
 NumPy function of the same job, bit for bit. Sums add in NumPy's own order (pairwise, in blocks of 8 and 128), because
 another order can give another double. Where MATLAB has a rule NumPy lacks, the reference is built from NumPy code:
 the index of `max` and `min`, the empty `max` of an empty lane, and `find`, which counts down the columns.
+
+`src/text.js` is checked by `test_text.py` against `printf.py`: Python's `%` operator, with MATLAB's rules for
+`sprintf` written on top from its documentation. JavaScript's `toFixed` rounds ties up and stops at 1e21, so
+`text.js` takes the exact decimal value of each double from `BigInt` and rounds it once, ties to even, as C does.
+Text and strings sit in Memory as NumPy keeps them: a char array as `numpy.array(text, dtype='<U1')`, 4 bytes a
+letter, and a string array as `dtype='<Uk'`, k the longest string. A logical value takes 1 byte, as `numpy.bool_`.
+`test_workspace.py` compares every byte.
+
+`program.test.js` runs whole scripts with `if`, `for`, `while`, `break`, handles and functions, by hand and at
+random. `oracle.py` runs each one again with a program runner of its own. `test_program.py` checks that the same
+statements ran, each gave the same value as NumPy, the same error stopped the script on the same line, and the
+variables at the end are the same. A value sent to the worker and back must be the same, bit for bit.
+
+`src/numeric.js` has two checks in `test_numeric.py`. `polyval` and `interp1` must give the doubles of
+`numpy.polyval` and `numpy.interp`. The others have no repeatable NumPy value (BLAS and LAPACK), or no NumPy
+function at all (`filter`, `fzero`, `ode45`). Alisti runs one fixed algorithm for each, and `numeric_ref.py` runs
+the same steps in Python, which must give the same bits. Then each result is checked against the exact value:
+`conv` within 1 ULP, `det`, `inv` and `A \ b` within a bound set by the condition number of `A`, least squares
+against the exact solution in fractions, the 2-norm within 1 ULP, `fzero` within 4 eps of the true root and `ode45`
+within 1% of the true solution. `AUDIT.md` compares the error of each side for `det`, `inv`, `A \ b` and `conv`.
 
 Why each result differs from NumPy, with the source code and the standards behind it, is written as comments
 in `src/arithmetic.js` (`pow`) and `src/functions.js` (`round`, `hypot`, `tanh`, `nthroot`).
@@ -113,8 +205,18 @@ Needs `chromium`, Python 3, NumPy, mpmath and gmpy2 (`pip install numpy mpmath g
 battery, run all three and commit the new JSON files and `AUDIT.md`.
 
 A new example `examples/foo.alt` needs its name in `examples` in `_data/i18n.yml`, in English and Portuguese.
-`test_engine.py` runs every example against NumPy and checks that it ends with a plot. Comments in examples are
+`test_program.py` runs every example as a whole script against NumPy and checks that it draws a plot. Comments in examples are
 in English.
+
+The Doc tab comes from `_data/alisti_doc.json`, in English. `doc.test.js` runs each of its examples as a script, and
+`test_doc.py` checks it against NumPy as it checks a program. It also checks that every function, constant, keyword
+and command has an entry, and that the result shown under each example is the one its run gives. After changing an
+example or the engine, run `run_js.py doc` and then `doc.py`, which writes the new results into the JSON.
+
+The PDF of a plot comes from `assets/js/pages/alisti-pdf.js`. It reads the plot's SVG in the page and writes PDF
+paths and text in the standard PDF fonts, Helvetica and Courier, so the letters differ a little from the page's.
+
+A new function needs an entry in `_data/alisti_doc.json`, with at least one example.
 
 A new module `src/foo.js` needs `tests/foo.test.js`, `tests/test_foo.py` and its name in `SOURCES` in `run_js.py` and
 in `_includes/apps/alisti.html`.

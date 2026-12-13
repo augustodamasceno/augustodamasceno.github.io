@@ -1,0 +1,621 @@
+/*
+  Alisti Numeric
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
+/* Numerical methods, with MATLAB's names and call forms: polyval, polyfit, interp1, conv, filter, det, inv, A\b,
+ * A/B, norm, fzero and ode45. Needs matrix.js. Tests: alisti/tests/numeric.test.js and test_numeric.py.
+ *
+ * polyval and interp1 give numpy.polyval's and numpy.interp's doubles, bit for bit. NumPy sends the others to BLAS
+ * or LAPACK, whose last bits change from one machine to another, or has none (filter, fzero, ode45). For those Alisti
+ * runs one fixed algorithm, written step by step, so a run gives the same bits everywhere:
+ * - conv: each value is a Dot2 dot product (matrix.js), within 1 ULP of the exact value.
+ * - filter: direct form II transposed, the order of operations of scipy.signal.lfilter.
+ * - det, inv, A\b: LU with partial pivoting (LAPACK's dgetf2 without blocks). polyfit and A\b with more rows than
+ *   columns: Householder QR, least squares.
+ * - fzero: MATLAB's fzero, a search for a sign change, then Brent's method.
+ * - ode45: MATLAB's ode45, Dormand-Prince 5(4) with its step control and 4 output points a step.
+ * test_numeric.py runs the same steps in Python with NumPy doubles and checks each result against the exact value. */
+(function (A) {
+  'use strict';
+  const M = () => A.matrix;
+  // The values of v, in MATLAB's order: down the columns.
+  const colValues = (v) => {
+    const mm = M();
+    if (!mm.isMat(v)) return [v];
+    const out = [];
+    for (let j = 0; j < v.cols; j++) for (let i = 0; i < v.rows; i++) out.push(v.data[i * v.cols + j]);
+    return out;
+  };
+  const isVec = (v) => !M().isMat(v) || v.rows === 1 || v.cols === 1;
+  const isCol = (v) => M().isMat(v) && v.cols === 1 && v.rows > 1;
+  const row = (list) => M().tidy(new (M().Mat)(1, list.length, Float64Array.from(list)));
+  const col = (list) => M().tidy(new (M().Mat)(list.length, 1, Float64Array.from(list)));
+  // A row-major copy of a matrix as rows of numbers.
+  const rowsOf = (v) => {
+    const mm = M();
+    if (!mm.isMat(v)) return [[v]];
+    return Array.from({ length: v.rows }, (_, i) => Array.from(v.data.subarray(i * v.cols, (i + 1) * v.cols)));
+  };
+  const fromRows = (rows, r = rows.length, c = r ? rows[0].length : 0) => {
+    const mm = M();
+    const data = new Float64Array(r * c);
+    rows.forEach((x, i) => data.set(x, i * c));
+    return mm.tidy(new mm.Mat(r, c, data));
+  };
+  const shapeOf = (v) => (M().isMat(v) ? [v.rows, v.cols] : [1, 1]);
+  // v with each value through f, in memory order, as NumPy keeps it.
+  // A sum as numpy.sum of a vector: pairwise, from 0.
+  const sumPairwise = (xs) => 0 + A.data.pairwise(Float64Array.from(xs), 0, xs.length, 1);
+  const each = (v, f) => {
+    const mm = M();
+    if (!mm.isMat(v)) return f(v);
+    return mm.tidy(new mm.Mat(v.rows, v.cols, v.data.map(f)));
+  };
+
+  // ----- polyval: numpy.polyval, y = y * x + p(k) from y = 0 -----
+  const polyval = (p, x, fail) => {
+    if (!isVec(p)) fail('vector', 'polyval');
+    const ps = colValues(p);
+    return each(x, (xv) => {
+      let y = 0;
+      for (const pv of ps) y = y * xv + pv;
+      return y;
+    });
+  };
+
+  // ----- interp1: numpy.interp, with NaN outside, as MATLAB -----
+  // The index j with xs[j] <= x < xs[j + 1], -1 below, n above; n - 1 at the last point.
+  const search = (xs, x) => {
+    const n = xs.length;
+    if (x < xs[0]) return -1;
+    if (x > xs[n - 1]) return n;
+    let lo = 0;
+    let hi = n - 1;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (xs[mid] <= x) lo = mid;
+      else hi = mid;
+    }
+    return x === xs[n - 1] ? n - 1 : lo;
+  };
+  const interp1 = (x, v, xq, method, fail) => {
+    if (method !== undefined && method !== 'linear') fail('method', method);
+    if (!isVec(x) || !isVec(v)) fail('vector', 'interp1');
+    const xs0 = colValues(x);
+    const vs0 = colValues(v);
+    if (xs0.length !== vs0.length) fail('interplen', 'interp1');
+    if (xs0.length < 2) fail('interpfew', 'interp1');
+    if (xs0.some(Number.isNaN)) fail('interpx', 'interp1');
+    // MATLAB sorts the sample points, keeping each value with its point.
+    const order = xs0.map((_, i) => i).sort((a, b) => xs0[a] - xs0[b] || a - b);
+    const xs = order.map((i) => xs0[i]);
+    const fs = order.map((i) => vs0[i]);
+    for (let i = 1; i < xs.length; i++) if (!(xs[i] > xs[i - 1])) fail('interpx', 'interp1');
+    const n = xs.length;
+    const slope = (j) => (fs[j + 1] - fs[j]) / (xs[j + 1] - xs[j]);
+    const at = (xv) => {
+      if (Number.isNaN(xv)) return xv;
+      const j = search(xs, xv);
+      if (j === -1 || j === n) return NaN;
+      if (j === n - 1) return fs[j];
+      if (xs[j] === xv) return fs[j];
+      const s = slope(j);
+      let r = s * (xv - xs[j]) + fs[j];
+      if (Number.isNaN(r)) {
+        r = s * (xv - xs[j + 1]) + fs[j + 1];
+        if (Number.isNaN(r) && fs[j] === fs[j + 1]) r = fs[j];
+      }
+      return r;
+    };
+    return each(xq, at);
+  };
+
+  // ----- conv: each value a Dot2 dot product -----
+  const conv = (u, v, fail) => {
+    const mm = M();
+    if (!isVec(u) || !isVec(v)) fail('vector', 'conv');
+    const a = colValues(u);
+    const b = colValues(v);
+    if (!a.length || !b.length) return new mm.Mat(isCol(u) && isCol(v) ? 0 : 1, 0);
+    const out = [];
+    for (let k = 0; k < a.length + b.length - 1; k++) {
+      const xs = [];
+      const ys = [];
+      for (let i = Math.max(0, k - b.length + 1); i <= Math.min(k, a.length - 1); i++) { xs.push(a[i]); ys.push(b[k - i]); }
+      out.push(mm.dot2(xs, ys));
+    }
+    // A row, unless both are columns, as MATLAB since R2026a.
+    return isCol(u) && isCol(v) ? col(out) : row(out);
+  };
+
+  // ----- filter: direct form II transposed, as scipy.signal.lfilter -----
+  const filter = (b, a, x, fail) => {
+    const mm = M();
+    if (!isVec(b) || !isVec(a)) fail('vector', 'filter');
+    let bs = colValues(b);
+    let as = colValues(a);
+    if (!bs.length || !as.length) fail('filterab', 'filter');
+    if (as[0] === 0) fail('filtera0', 'filter');
+    const n = Math.max(bs.length, as.length);
+    while (bs.length < n) bs.push(0);
+    while (as.length < n) as.push(0);
+    if (as[0] !== 1) {
+      const a0 = as[0];
+      bs = bs.map((t) => t / a0);
+      as = as.map((t) => t / a0);
+    }
+    const run = (xs) => {
+      const z = new Array(n).fill(0);
+      return xs.map((xn) => {
+        if (n === 1) return xn * bs[0];
+        const yn = z[0] + bs[0] * xn;
+        for (let k = 0; k < n - 2; k++) z[k] = z[k + 1] + xn * bs[k + 1] - yn * as[k + 1];
+        z[n - 2] = xn * bs[n - 1] - yn * as[n - 1];
+        return yn;
+      });
+    };
+    // A vector as it is; a matrix column by column, as MATLAB.
+    if (isVec(x)) return each(x, ((ys) => { let i = 0; return () => ys[i++]; })(run(colValues(x))));
+    const out = new mm.Mat(x.rows, x.cols);
+    for (let j = 0; j < x.cols; j++) {
+      const ys = run(Array.from({ length: x.rows }, (_, i) => x.data[i * x.cols + j]));
+      ys.forEach((y, i) => { out.data[i * x.cols + j] = y; });
+    }
+    return out;
+  };
+
+  // ----- LU with partial pivoting, as LAPACK's dgetf2 without blocks -----
+  // { lu, piv, sign }: lu holds L below the diagonal (1 on it) and U on and above it, row by row.
+  const lu = (rows) => {
+    const n = rows.length;
+    const a = rows.map((r) => r.slice());
+    const piv = [...Array(n).keys()];
+    let sign = 1;
+    for (let k = 0; k < n; k++) {
+      // The first row with the largest |value| in column k.
+      let p = k;
+      for (let i = k + 1; i < n; i++) if (Math.abs(a[i][k]) > Math.abs(a[p][k])) p = i;
+      if (p !== k) {
+        [a[p], a[k]] = [a[k], a[p]];
+        [piv[p], piv[k]] = [piv[k], piv[p]];
+        sign = -sign;
+      }
+      const d = a[k][k];
+      if (d === 0) continue;
+      for (let i = k + 1; i < n; i++) {
+        const l = a[i][k] / d;
+        a[i][k] = l;
+        for (let j = k + 1; j < n; j++) a[i][j] -= l * a[k][j];
+      }
+    }
+    return { lu: a, piv, sign };
+  };
+  // x with L U x = P b, for each column of b (rows of numbers).
+  const luSolve = ({ lu: a, piv }, b) => {
+    const n = a.length;
+    const m = b[0] ? b[0].length : 0;
+    const x = piv.map((p) => b[p].slice());
+    for (let c = 0; c < m; c++) {
+      for (let i = 0; i < n; i++) for (let k = 0; k < i; k++) x[i][c] -= a[i][k] * x[k][c];
+      for (let i = n - 1; i >= 0; i--) {
+        for (let k = i + 1; k < n; k++) x[i][c] -= a[i][k] * x[k][c];
+        x[i][c] /= a[i][i];
+      }
+    }
+    return x;
+  };
+  const square = (v, name, fail) => {
+    const [r, c] = shapeOf(v);
+    if (r !== c) fail('square', name);
+    return rowsOf(v);
+  };
+  // det: the product of U's diagonal, in order, with the sign of the row swaps. det([]) is 1, as MATLAB.
+  const det = (v, fail) => {
+    const rows = square(v, 'det', fail);
+    if (!rows.length || !M().isMat(v)) return M().isMat(v) ? 1 : v;
+    const f = lu(rows);
+    let d = f.sign;
+    for (let i = 0; i < rows.length; i++) d *= f.lu[i][i];
+    return d;
+  };
+  const identity = (n) => Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? 1 : 0)));
+  const inv = (v, fail) => {
+    const rows = square(v, 'inv', fail);
+    if (!M().isMat(v)) return 1 / v;
+    if (!rows.length) return new (M().Mat)(0, 0);
+    return fromRows(luSolve(lu(rows), identity(rows.length)));
+  };
+
+  // ----- least squares: Householder QR, as LAPACK's dgeqr2 -----
+  // x that makes |A x - b| smallest, for A with at least as many rows as columns. Each column of b in turn.
+  const lstsq = (rows, b) => {
+    const m = rows.length;
+    const n = rows[0].length;
+    const a = rows.map((r) => r.slice());
+    const y = b.map((r) => r.slice());
+    const nb = y[0].length;
+    const diag = [];
+    for (let k = 0; k < n; k++) {
+      // The reflector that sends column k below the diagonal to one value.
+      let s = 0;
+      for (let i = k; i < m; i++) s += a[i][k] * a[i][k];
+      const norm = Math.sqrt(s);
+      const alpha = a[k][k] > 0 ? -norm : norm;
+      if (norm === 0) { diag.push(0); continue; }
+      const v = [];
+      for (let i = k; i < m; i++) v.push(a[i][k]);
+      v[0] -= alpha;
+      let vv = 0;
+      for (const t of v) vv += t * t;
+      // H = I - 2 v v' / (v' v), on the columns after k and on b.
+      const reflect = (get, set) => {
+        let d = 0;
+        for (let i = k; i < m; i++) d += v[i - k] * get(i);
+        const f = (2 * d) / vv;
+        for (let i = k; i < m; i++) set(i, get(i) - f * v[i - k]);
+      };
+      for (let j = k + 1; j < n; j++) reflect((i) => a[i][j], (i, t) => { a[i][j] = t; });
+      for (let c = 0; c < nb; c++) reflect((i) => y[i][c], (i, t) => { y[i][c] = t; });
+      diag.push(alpha);
+    }
+    // R x = Q' b, from the last row up.
+    const x = Array.from({ length: n }, () => new Array(nb).fill(0));
+    for (let c = 0; c < nb; c++) {
+      for (let i = n - 1; i >= 0; i--) {
+        let t = y[i][c];
+        for (let k = i + 1; k < n; k++) t -= a[i][k] * x[k][c];
+        x[i][c] = t / diag[i];
+      }
+    }
+    return x;
+  };
+
+  // A \ B: LU for a square A, least squares for more rows than columns, as MATLAB. A number on the left divides.
+  const mldivide = (a, b, fail) => {
+    const mm = M();
+    const [ra, ca] = shapeOf(a);
+    const [rb, cb] = shapeOf(b);
+    if (!mm.isMat(a)) return each(b, (t) => t / a);
+    if (ra !== rb) fail('solve', '\\');
+    if (!ra || !ca || !cb) return new mm.Mat(ca, cb);
+    if (ra === ca) return fromRows(luSolve(lu(rowsOf(a)), rowsOf(b)), ca, cb);
+    if (ra < ca) fail('underdetermined', '\\');
+    return fromRows(lstsq(rowsOf(a), rowsOf(b)), ca, cb);
+  };
+  // A / B = (B' \ A')', as MATLAB. A number below divides.
+  const mrdivide = (a, b, fail) => {
+    const mm = M();
+    if (!mm.isMat(b)) return each(a, (t) => t / b);
+    const t = (v) => (mm.isMat(v) ? mm.transpose(v) : v);
+    return t(mldivide(t(b), t(a), (code) => fail(code === 'solve' ? 'solve' : code, '/')));
+  };
+
+  // ----- polyfit: least squares on the Vandermonde matrix, coefficients from the highest power -----
+  const polyfit = (x, y, n, fail) => {
+    if (!isVec(x) || !isVec(y)) fail('vector', 'polyfit');
+    const xs = colValues(x);
+    const ys = colValues(y);
+    if (xs.length !== ys.length) fail('interplen', 'polyfit');
+    if (!Number.isInteger(n) || n < 0) fail('integer', 'polyfit');
+    if (xs.length < n + 1) fail('polyfew', 'polyfit');
+    const rows = xs.map((t) => {
+      const r = new Array(n + 1);
+      let p = 1;
+      for (let k = n; k >= 0; k--) { r[k] = p; p *= t; }
+      return r;
+    });
+    return row(lstsq(rows, ys.map((t) => [t])).map((r) => r[0]));
+  };
+
+  // ----- norm -----
+  // The 2-norm of a vector, scaled by a power of 2 so no square overflows, the squares added with Dot2.
+  const norm2 = (xs) => {
+    let big = 0;
+    for (const t of xs) {
+      if (Number.isNaN(t)) return NaN;
+      big = Math.max(big, Math.abs(t));
+    }
+    if (big === Infinity) return Infinity;
+    if (big === 0) return 0;
+    let scale = 1;
+    while (big * scale > 2 ** 500) scale /= 2 ** 500;
+    while (big * scale < 2 ** -500) scale *= 2 ** 500;
+    const s = xs.map((t) => t * scale);
+    return Math.sqrt(M().dot2(s, s)) / scale;
+  };
+  const norm = (v, p, fail) => {
+    const mm = M();
+    const kind = p === undefined ? 2 : mm.isChar(p) || mm.isStr(p) ? (mm.isStr(p) ? p.list[0] : mm.string(p)) : p;
+    if (isVec(v)) {
+      const xs = colValues(v);
+      if (kind === 2) return norm2(xs);
+      if (kind === 'fro') return norm2(xs);
+      if (kind === Infinity || kind === 'inf' || kind === 'Inf') return xs.reduce((m, t) => (Number.isNaN(t) || Number.isNaN(m) ? NaN : Math.max(m, Math.abs(t))), 0);
+      if (kind === -Infinity) return xs.reduce((m, t) => (Number.isNaN(t) || Number.isNaN(m) ? NaN : Math.min(m, Math.abs(t))), Infinity);
+      if (kind === 1) return sumPairwise(xs.map(Math.abs));
+      if (typeof kind === 'number' && kind > 0) return sumPairwise(xs.map((t) => Math.abs(t) ** kind)) ** (1 / kind);
+      fail('normp', 'norm');
+    }
+    const rows = rowsOf(v);
+    if (kind === 1) return Math.max(...rows[0].map((_, j) => sumPairwise(rows.map((r) => Math.abs(r[j])))));
+    if (kind === Infinity || kind === 'inf' || kind === 'Inf') return Math.max(...rows.map((r) => sumPairwise(r.map(Math.abs))));
+    if (kind === 'fro') return norm2(colValues(v));
+    // The 2-norm of a matrix needs its singular values, which Alisti does not have yet.
+    fail('normp', 'norm');
+    return 0;
+  };
+
+  // ----- fzero: MATLAB's search for a sign change, then Brent's method, to TolX = eps -----
+  const EPS = 2 ** -52;
+  const fzero = (call, x0, fail) => {
+    // The handle must give one number.
+    const real = (v) => {
+      const mm = M();
+      if (mm.isMat(v) && v.data.length === 1) return v.data[0];
+      if (typeof v !== 'number') fail('fzeroval', 'fzero');
+      return v;
+    };
+    const f = (t) => real(call(t));
+    const x0s = colValues(x0);
+    if (!x0s.length || x0s.length > 2 || !x0s.every(Number.isFinite)) fail('fzerox', 'fzero');
+    let a;
+    let b;
+    let fa;
+    let fb;
+    if (x0s.length === 2) {
+      [a, b] = x0s;
+      fa = f(a);
+      fb = f(b);
+      if (fa === 0) return [a, fa];
+      if (fb === 0) return [b, fb];
+      if ((fa > 0) === (fb > 0)) fail('fzerosign', 'fzero');
+    } else {
+      const x = x0s[0];
+      const fx = f(x);
+      if (fx === 0) return [x, fx];
+      if (!Number.isFinite(fx)) fail('fzerox', 'fzero');
+      let dx = x !== 0 ? x / 50 : 1 / 50;
+      const twosqrt = Math.sqrt(2);
+      a = x; fa = fx; b = x; fb = fx;
+      // As MATLAB, the search stops at a NaN or Inf and gives NaN.
+      while ((fa > 0) === (fb > 0)) {
+        dx *= twosqrt;
+        a = x - dx;
+        fa = f(a);
+        if (!Number.isFinite(fa) || !Number.isFinite(a)) return [NaN, NaN];
+        if ((fa > 0) !== (fb > 0)) break;
+        b = x + dx;
+        fb = f(b);
+        if (!Number.isFinite(fb) || !Number.isFinite(b)) return [NaN, NaN];
+      }
+    }
+    let fc = fb;
+    let c = 0;
+    let d = 0;
+    let e = 0;
+    while (fb !== 0 && a !== b) {
+      if ((fb > 0) === (fc > 0)) { c = a; fc = fa; d = b - a; e = d; }
+      if (Math.abs(fc) < Math.abs(fb)) { a = b; b = c; c = a; fa = fb; fb = fc; fc = fa; }
+      const m = 0.5 * (c - b);
+      const toler = 2.0 * EPS * Math.max(Math.abs(b), 1.0);
+      if (Math.abs(m) <= toler || fb === 0.0) break;
+      if (Math.abs(e) < toler || Math.abs(fa) <= Math.abs(fb)) {
+        d = m; e = m;
+      } else {
+        const s = fb / fa;
+        let p;
+        let q;
+        if (a === c) {
+          p = 2.0 * m * s;
+          q = 1.0 - s;
+        } else {
+          q = fa / fc;
+          const r = fb / fc;
+          p = s * (2.0 * m * q * (q - r) - (b - a) * (r - 1.0));
+          q = (q - 1.0) * (r - 1.0) * (s - 1.0);
+        }
+        if (p > 0) q = -q;
+        else p = -p;
+        if (2.0 * p < 3.0 * m * q - Math.abs(toler * q) && p < Math.abs(0.5 * e * q)) { e = d; d = p / q; }
+        else { d = m; e = m; }
+      }
+      a = b;
+      fa = fb;
+      if (Math.abs(d) > toler) b += d;
+      else if (b > c) b -= toler;
+      else b += toler;
+      fb = f(b);
+    }
+    return [b, fb];
+  };
+
+  // ----- ode45: MATLAB's Dormand-Prince 5(4), RelTol 1e-3, AbsTol 1e-6, 4 output points a step -----
+  // t^(1/5) for t >= 0 with + - * / only, so Python gives the same bits: t is scaled by 32 to [1, 32), then 8 Newton
+  // steps from 1.5. Within 1 ULP of the true root.
+  const root5 = (t) => {
+    if (t === 0 || !Number.isFinite(t)) return t;
+    let s = 1;
+    let u = t;
+    while (u >= 32) { u /= 32; s *= 2; }
+    while (u < 1) { u *= 32; s /= 2; }
+    let r = 1.5;
+    for (let i = 0; i < 8; i++) r -= (r - u / (r * r * r * r)) / 5;
+    return r * s;
+  };
+  // MATLAB's eps(t): the gap from |t| to the next double.
+  const epsOf = (t) => {
+    const x = Math.abs(t);
+    if (!Number.isFinite(x)) return NaN;
+    if (x < 2 ** -1022) return 2 ** -1074;
+    let e = 0;
+    let p = 1;
+    while (p * 2 <= x) { p *= 2; e += 1; }
+    while (p > x) { p /= 2; e -= 1; }
+    return 2 ** (e - 52);
+  };
+  const DP_A = [1 / 5, 3 / 10, 4 / 5, 8 / 9, 1, 1];
+  const DP_B = [
+    [1 / 5, 3 / 40, 44 / 45, 19372 / 6561, 9017 / 3168, 35 / 384],
+    [0, 9 / 40, -56 / 15, -25360 / 2187, -355 / 33, 0],
+    [0, 0, 32 / 9, 64448 / 6561, 46732 / 5247, 500 / 1113],
+    [0, 0, 0, -212 / 729, 49 / 176, 125 / 192],
+    [0, 0, 0, 0, -5103 / 18656, -2187 / 6784],
+    [0, 0, 0, 0, 0, 11 / 84],
+    [0, 0, 0, 0, 0, 0],
+  ];
+  const DP_E = [71 / 57600, 0, -71 / 16695, 71 / 1920, -17253 / 339200, 22 / 525, -1 / 40];
+  const DP_BI = [
+    [1, -183 / 64, 37 / 12, -145 / 128],
+    [0, 0, 0, 0],
+    [0, 1500 / 371, -1000 / 159, 1000 / 371],
+    [0, -125 / 32, 125 / 12, -375 / 64],
+    [0, 9477 / 3392, -729 / 106, 25515 / 6784],
+    [0, -11 / 7, 11 / 3, -55 / 28],
+    [0, 3 / 2, -4, 5 / 2],
+  ];
+  // f * w for f as 7 columns of neq values and w as 7 weights: each value summed in order of the columns.
+  const combine = (f, w) => f[0].map((_, i) => {
+    let s = 0;
+    for (let j = 0; j < 7; j++) s += f[j][i] * w[j];
+    return s;
+  });
+  const MAX_STEPS = 100000;
+  const ode45 = (call, tspan, y0, fail) => {
+    const ts = colValues(tspan);
+    const y = colValues(y0);
+    if (ts.length < 2 || !ts.every(Number.isFinite)) fail('tspan', 'ode45');
+    if (!y.length) fail('y0', 'ode45');
+    const t0 = ts[0];
+    const tfinal = ts[ts.length - 1];
+    if (t0 === tfinal) fail('tspan', 'ode45');
+    const tdir = Math.sign(tfinal - t0);
+    for (let i = 1; i < ts.length; i++) if (tdir * (ts[i] - ts[i - 1]) <= 0) fail('tspan', 'ode45');
+    const neq = y.length;
+    const F = (t, yv) => {
+      const mm = M();
+      const out = call(t, col(yv));
+      if (typeof out !== 'number' && !mm.isMat(out)) fail('odeout', 'ode45');
+      const vals = colValues(out);
+      if (vals.length !== neq || (mm.isMat(out) && out.cols !== 1)) fail('odeout', 'ode45');
+      return vals;
+    };
+    const rtol = 1e-3;
+    const atol = 1e-6;
+    const threshold = atol / rtol;
+    const pow5 = root5(rtol);
+    const hmax = 0.1 * Math.abs(tfinal - t0);
+    const htspan = Math.abs(ts[1] - ts[0]);
+    const refine = ts.length === 2;
+    let t = t0;
+    let yy = y.slice();
+    const f = Array.from({ length: 7 }, () => new Array(neq).fill(0));
+    f[0] = F(t, yy);
+    const tout = [t];
+    const yout = [yy.slice()];
+    let hmin = 16 * epsOf(t);
+    let absh = Math.min(hmax, htspan);
+    let rh = 0;
+    for (let i = 0; i < neq; i++) rh = Math.max(rh, Math.abs(f[0][i] / Math.max(Math.abs(yy[i]), threshold)));
+    rh /= 0.8 * pow5;
+    if (absh * rh > 1) absh = 1 / rh;
+    absh = Math.max(absh, hmin);
+    let next = 1;
+    let done = false;
+    let steps = 0;
+    const ntrp = (tq, h) => {
+      const s = (tq - t) / h;
+      const hb = DP_BI.map((r) => r.map((c) => h * c));
+      const g = [0, 1, 2, 3].map((k) => combine(f, hb.map((r) => r[k])));
+      const ss = [s, s * s, s * s * s, s * s * s * s];
+      return yy.map((yi, i) => {
+        let acc = 0;
+        for (let k = 0; k < 4; k++) acc += g[k][i] * ss[k];
+        return yi + acc;
+      });
+    };
+    while (!done) {
+      if (++steps > MAX_STEPS) fail('odesteps', 'ode45');
+      hmin = 16 * epsOf(t);
+      absh = Math.min(hmax, Math.max(hmin, absh));
+      let h = tdir * absh;
+      if (1.1 * absh >= Math.abs(tfinal - t)) {
+        h = tfinal - t;
+        absh = Math.abs(h);
+        done = true;
+      }
+      let nofailed = true;
+      let tnew;
+      let ynew;
+      let err;
+      for (;;) {
+        const hA = DP_A.map((c) => h * c);
+        const hB = DP_B.map((r) => r.map((c) => h * c));
+        const col_ = (k) => hB.map((r) => r[k]);
+        for (let k = 0; k < 5; k++) {
+          const add = combine(f, col_(k));
+          f[k + 1] = F(t + hA[k], yy.map((yi, i) => yi + add[i]));
+        }
+        tnew = t + hA[5];
+        if (done) tnew = tfinal;
+        h = tnew - t;
+        const add = combine(f, col_(5));
+        ynew = yy.map((yi, i) => yi + add[i]);
+        f[6] = F(tnew, ynew);
+        const fe = combine(f, DP_E);
+        let worst = 0;
+        for (let i = 0; i < neq; i++) {
+          const q = Math.abs(fe[i] / Math.max(Math.max(Math.abs(yy[i]), Math.abs(ynew[i])), threshold));
+          worst = Number.isNaN(q) || Number.isNaN(worst) ? NaN : Math.max(worst, q);
+        }
+        err = absh * worst;
+        if (err > rtol) {
+          if (absh <= hmin) fail('odetol', 'ode45');
+          if (nofailed) {
+            nofailed = false;
+            absh = Math.max(hmin, absh * Math.max(0.1, 0.8 * root5(rtol / err)));
+          } else {
+            absh = Math.max(hmin, 0.5 * absh);
+          }
+          h = tdir * absh;
+          done = false;
+        } else {
+          if (Number.isNaN(err)) fail('odenan', 'ode45');
+          break;
+        }
+      }
+      if (refine) {
+        for (let k = 1; k < 4; k++) {
+          const tq = t + (tnew - t) * (k / 4);
+          tout.push(tq);
+          yout.push(ntrp(tq, h));
+        }
+        tout.push(tnew);
+        yout.push(ynew);
+      } else {
+        while (next < ts.length && tdir * (tnew - ts[next]) >= 0) {
+          tout.push(ts[next]);
+          yout.push(ts[next] === tnew ? ynew : ntrp(ts[next], h));
+          next += 1;
+        }
+      }
+      if (done) break;
+      if (nofailed) {
+        const temp = 1.25 * root5(err / rtol);
+        if (temp > 0.2) absh /= temp;
+        else absh *= 5.0;
+      }
+      t = tnew;
+      yy = ynew;
+      f[0] = f[6];
+    }
+    return [col(tout), fromRows(yout, yout.length, neq)];
+  };
+
+  A.numeric = {
+    polyval, polyfit, interp1, conv, filter, det, inv, mldivide, mrdivide, norm, fzero, ode45, lu, lstsq, root5, epsOf,
+  };
+})(globalThis.Alisti = globalThis.Alisti || {});

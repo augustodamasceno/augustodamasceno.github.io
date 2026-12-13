@@ -9,11 +9,19 @@
 /* Helpers for the test batteries.
  * run_js.py loads alisti/src/*.js, this file and one *.test.js in headless Chromium, then writes cases to <name>.json.
  * Numbers go out as the shortest decimal text, so Python reads back the same double. NaN and infinity: nan, inf, -inf.
- * A Float64Array goes out as a list of those texts, a matrix as { rows, cols, data } with the values row by row. */
+ * A Float64Array goes out as a list of those texts, a matrix as { rows, cols, data } with the values row by row, and
+ * char: true when it is text (data then holds the codes of its letters), logical: true for a logical array (data
+ * then holds 0 and 1). A string array goes out as
+ * { rows, cols, strings }, row by row, null for <missing>. A function handle goes out as { fn: its text }. */
 const cases = [];
 const enc = (x) => {
   if (x instanceof Float64Array) return Array.from(x, enc);
-  if (Alisti.matrix && x instanceof Alisti.matrix.Mat) return { rows: x.rows, cols: x.cols, data: Array.from(x.data, enc) };
+  if (Alisti.matrix && x instanceof Alisti.matrix.Str) return { rows: x.rows, cols: x.cols, strings: x.list };
+  if (Alisti.matrix && x instanceof Alisti.matrix.Fn) return { fn: x.text };
+  if (Alisti.matrix && x instanceof Alisti.matrix.Mat) {
+    const out = { rows: x.rows, cols: x.cols, data: Array.from(x.data, enc) };
+    return x.char ? { ...out, char: true } : x.logical ? { ...out, logical: true } : out;
+  }
   return Number.isNaN(x) ? 'nan' : x === Infinity ? 'inf' : x === -Infinity ? '-inf' : Object.is(x, -0) ? '-0' : String(x);
 };
 const record = (fn, input, output) => { cases.push({ fn, in: input, out: output }); };
@@ -66,3 +74,40 @@ const bits = (x) => {
 // Values where floating point goes wrong most often.
 const SPECIAL = [0, -0, 1, -1, 0.5, 2, -3, 0.1, 1 / 3, 10, 2 ** 53, 1e300, 1e-300, 5e-324, -5e-324,
   2.2250738585072014e-308, Number.MAX_VALUE, -Number.MAX_VALUE, Infinity, -Infinity, NaN];
+
+// What a statement gave, as engine.test.js records a line: a value, { set, value }, { draw }, { figure },
+// { outputs }, { disp }, { print }, { none }; { quiet: true, out } for a statement that ends with ;.
+const encodeStatement = (text, r) => {
+  let out;
+  if (r.none) out = { none: true };
+  else if (r.disp !== undefined) out = { disp: enc(r.disp) };
+  else if (r.print !== undefined) out = { print: r.print };
+  else if (r.outputs) out = { outputs: r.outputs.map((o) => [o.name, enc(o.value)]) };
+  else if (r.draw) {
+    const series = r.draw.series.map((s) => ({ x: enc(s.x), y: enc(s.y), spec: s.spec, ...(s.edges ? { edges: enc(s.edges) } : {}) }));
+    out = { draw: { kind: r.draw.kind, series } };
+  } else if (r.figure) out = { figure: r.figure };
+  else out = r.name === 'ans' && !/^\s*ans\s*(\([^=]*\))?\s*=/.test(text) ? enc(r.value) : { set: r.name, value: enc(r.value) };
+  return r.quiet ? { quiet: true, out } : out;
+};
+
+// Runs a script, for program.test.js and doc.test.js. It records the statements that ran, with what each gave, the
+// error that stopped it (code and line), and the variables at the end. seen(node, r) gets each statement as it runs.
+const runScript = (source, seen = () => {}) => {
+  const ws = Alisti.workspace.create();
+  const log = [];
+  let error = null;
+  let steps = 0;
+  try {
+    const prog = Alisti.program.parse(source);
+    Alisti.program.run(prog, ws, {
+      statement: (node, r) => { log.push([node.text, encodeStatement(node.text, r)]); seen(node, r); },
+      command: () => {},
+      tick: () => { if (++steps > 100000) throw new Error('too many steps'); },
+    });
+  } catch (e) {
+    if (!(e instanceof Alisti.AlistiError)) throw e;
+    error = { error: e.code, line: e.line };
+  }
+  return { log, error, vars: ws.list().map((v) => [v.name, enc(v.value)]) };
+};

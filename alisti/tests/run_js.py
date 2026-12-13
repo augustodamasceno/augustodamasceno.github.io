@@ -19,7 +19,7 @@ __license__ = "BSD-2-Clause"
 #     python3 alisti/tests/run_js.py engine     # one battery
 #
 # Each page has the files of alisti/src/ (in the order of SOURCES), the example scripts of alisti/examples/ as
-# EXAMPLES (name to text), harness.js and one battery.
+# EXAMPLES (name to text), the Doc tab of _data/alisti_doc.json as DOC, harness.js and one battery.
 # Then test_<name>.py checks every case of <name>.json against NumPy.
 # Needs chromium.
 
@@ -35,7 +35,8 @@ TESTS = Path(__file__).resolve().parent
 SRC = TESTS.parent / "src"
 # Load order: each file may use the ones before it.
 EXAMPLES = TESTS.parent / "examples"
-SOURCES = ["literal.js", "arithmetic.js", "functions.js", "matrix.js", "data.js", "random.js", "syntax.js", "workspace.js", "engine.js", "figure.js"]
+DOC = TESTS.parent.parent / "_data" / "alisti_doc.json"
+SOURCES = ["literal.js", "arithmetic.js", "functions.js", "matrix.js", "data.js", "text.js", "random.js", "syntax.js", "workspace.js", "engine.js", "program.js", "numeric.js", "figure.js"]
 
 PAGE = """<!doctype html><meta charset="utf-8"><pre id="out"></pre>
 {scripts}
@@ -52,12 +53,26 @@ def script(path):
     return f"<script>\n{code}\n</script>"
 
 
+def line(case):
+    """One case as JSON, letters as they are. A lone surrogate (half of a UTF-16 pair, as text may hold) has no
+    UTF-8 form, so such a case keeps its \\u escapes."""
+    text = json.dumps(case, ensure_ascii=False)
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        text = json.dumps(case)
+    return text
+
+
 def run(name):
     battery = TESTS / f"{name}.test.js"
     files = [SRC / s for s in SOURCES] + [TESTS / "harness.js"]
     examples = {p.stem: p.read_text(encoding="utf-8") for p in sorted(EXAMPLES.glob("*.alt"))}
     # As JSON inside a script: < is written as \u003c, so no text in a script can end the tag.
     examples = "<script>\nconst EXAMPLES = " + json.dumps(examples).replace("<", "\\u003c") + ";\n</script>"
+    # The Doc tab of the page, whose examples doc.test.js runs.
+    doc = json.loads(DOC.read_text(encoding="utf-8"))
+    examples += "\n<script>\nconst DOC = " + json.dumps(doc).replace("<", "\\u003c") + ";\n</script>"
     # The battery runs inside try, so an error in it is written out instead of a short list of cases.
     body = script(battery).replace("<script>\n", "<script>\ntry {\n", 1)
     body = body.replace("\n</script>", "\n} catch (e) { window.__crash = String((e && e.stack) || e); }\n</script>")
@@ -75,7 +90,7 @@ def run(name):
         sys.exit(f"{name}: the battery stopped.\n{data['crash']}")
     cases = data["cases"]
     out = TESTS / f"{name}.json"
-    lines = ",\n".join("    " + json.dumps(c, ensure_ascii=False) for c in cases)
+    lines = ",\n".join("    " + line(c) for c in cases)
     out.write_text(
         "{\n"
         f'  "source": "alisti/src/{name}.js",\n'

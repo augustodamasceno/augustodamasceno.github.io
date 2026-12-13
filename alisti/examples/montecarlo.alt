@@ -1,0 +1,17 @@
+% Monte Carlo: estimate pi from random points in a square.
+% Change n, then press Run. More points give a better estimate.
+
+rng(2);
+n = 2000;
+x = rand(1, n);
+y = rand(1, n);
+inside = x.^2 + y.^2 <= 1;        % points inside the quarter circle
+
+estimate = 4 * sum(inside) / n
+gap = abs(estimate - pi)
+
+scatter(x(inside), y(inside))
+hold on
+scatter(x(~inside), y(~inside))
+hold off
+title('Points inside and outside the quarter circle')

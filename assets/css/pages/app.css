@@ -192,7 +192,9 @@ div.bit { display: grid; place-items: center; }
 .alisti__log:focus-visible, .alisti__panel:focus-visible { outline-offset: -3px; border-radius: var(--radius-lg); }
 .alisti__log p, .alisti__panel p { margin: 0 0 var(--space-3); }
 .alisti__log .alisti__echo { margin-bottom: var(--space-1); color: var(--color-purple); white-space: pre-wrap; }
-.alisti__result { color: var(--color-green); }
+.alisti__result { color: var(--color-green); white-space: pre-wrap; }
+/* Text that fprintf and disp write: kept as it is, spaces too. */
+.alisti__log .alisti__print { margin-bottom: 0; white-space: pre-wrap; }
 /* A matrix: a grid of right-aligned numbers, as MATLAB prints it. Wide ones scroll on their own. */
 .alisti__matrix { margin: 0 0 var(--space-3); overflow-x: auto; }
 .alisti__matrix p { margin: 0 0 var(--space-1); }
@@ -277,7 +279,28 @@ div.bit { display: grid; place-items: center; }
 .alisti__panel--editor:not([hidden]) { display: flex; }
 .alisti__tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .alisti__examples { flex: 1 1 10rem; width: auto; min-width: 0; min-height: 36px; padding-block: 0; font-size: .85rem; }
-.alisti__file { margin: 0; color: var(--color-text-muted); font-size: .8rem; overflow-wrap: anywhere; }
+/* The files open in the Editor, as tabs over the code. */
+.alisti__files { display: flex; align-items: stretch; min-width: 0; border-bottom: 1px solid var(--color-border); }
+.alisti__files-list {
+  display: flex;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-strong) transparent;
+}
+.alisti__files .alisti__tab { min-height: 36px; font: .8rem var(--font-mono); }
+.alisti__dirty { color: var(--color-pink); }
+.alisti__new {
+  flex: none;
+  min-width: 36px;
+  border: 0;
+  background: none;
+  color: var(--color-text-muted);
+  font: 1.1rem/1 var(--font-body);
+  cursor: pointer;
+}
+.alisti__new:hover, .alisti__new:focus-visible { color: var(--color-text); }
+.alisti__new:focus-visible { outline-offset: -3px; }
 .alisti__code {
   display: flex;
   flex: 1;
@@ -289,6 +312,8 @@ div.bit { display: grid; place-items: center; }
 }
 .alisti__code:focus-within { border-color: var(--color-purple); }
 .alisti__gutter, .alisti__text { margin: 0; padding: var(--space-2); font: .85rem/1.6 var(--font-mono); }
+/* Code shows each character typed: <= stays two characters. */
+.alisti__text, .alisti__hl { font-variant-ligatures: none; }
 .alisti__gutter {
   flex: none;
   min-width: 3.5ch;
@@ -317,15 +342,85 @@ div.bit { display: grid; place-items: center; }
   scrollbar-color: var(--color-border-strong) transparent;
 }
 .alisti__text:focus-visible { outline: none; }
+/* Syntax colors: the text area is see-through over a copy of its text with colors, which scrolls with it. */
+.alisti__edit { position: relative; flex: 1; min-width: 0; }
+.alisti__edit .alisti__text, .alisti__hl { position: absolute; inset: 0; width: 100%; height: 100%; box-sizing: border-box; }
+.alisti__edit .alisti__text { color: transparent; }
+.alisti__hl {
+  margin: 0;
+  padding: var(--space-2);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font: .85rem/1.6 var(--font-mono);
+  color: var(--color-text);
+  white-space: pre;
+  tab-size: 4;
+  overflow: hidden;
+  pointer-events: none;
+}
+.alisti__hl-k { color: var(--color-purple); }
+.alisti__hl-s { color: var(--color-pink); }
+.alisti__hl-c { color: var(--color-text-muted); }
+@media (forced-colors: active) {
+  .alisti__hl { display: none; }
+  .alisti__edit .alisti__text { color: CanvasText; }
+}
 .alisti__text::placeholder { color: var(--color-text-muted); opacity: 1; }
 .alisti__panel--editor .alisti__note { margin: 0; font-size: .8rem; }
 .alisti__panel--plot { padding: var(--space-4); }
+/* Doc: a search box and the sections stay on top while the entries scroll. */
+.alisti__panel--doc { padding-top: 0; font-family: var(--font-body); line-height: 1.55; }
+.alisti__doc-top {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  gap: var(--space-2);
+  margin: 0 calc(-1 * var(--space-5)) var(--space-3);
+  padding: var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+.alisti__doc-nav { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); font-size: .8rem; }
+.alisti__doc-nav a { display: inline-block; padding-block: 4px; }
+.alisti__doc-section { scroll-margin-top: 7.5rem; }
+.alisti__doc-section + .alisti__doc-section { margin-top: var(--space-5); }
+.alisti__doc-section h2 { margin: 0 0 var(--space-1); font-size: 1.15rem; }
+.alisti__doc-entry { padding: var(--space-3) 0; border-top: 1px solid var(--color-border); }
+.alisti__doc-entry h3 { margin: 0 0 var(--space-2); font-size: .95rem; }
+.alisti__doc-entry .alisti__doc-fn { color: var(--color-pink); font-family: var(--font-mono); }
+.alisti__panel .alisti__doc-forms { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); margin-bottom: var(--space-2); }
+.alisti__doc-ex {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 var(--space-2);
+  align-items: start;
+  margin-bottom: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+}
+.alisti__doc-ex pre { margin: 0; padding: 0; border: 0; background: none; font-size: .8rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.alisti__doc-code { color: var(--color-text); }
+.alisti__doc-out { grid-column: 1 / -1; color: var(--color-green); }
+.alisti__doc-out:empty { display: none; }
+.alisti__doc-run { min-height: 32px; }
 @media (max-width: 599.98px) { .alisti__panel--plot { padding: var(--space-3) var(--space-2); } }
-.alisti__stage { position: relative; }
+.alisti__plot-tools { display: flex; justify-content: flex-end; gap: var(--space-2); margin-bottom: var(--space-2); }
+.alisti__figure { display: grid; gap: 16px; }
+.alisti__axes { position: relative; min-width: 0; }
 .alisti__svg { display: block; overflow: visible; touch-action: pan-y; }
 .alisti__svg:focus-visible { outline-offset: 2px; border-radius: var(--radius-sm); }
 .alisti__grid line { stroke: var(--color-border); stroke-width: 1; shape-rendering: crispEdges; }
-.alisti__grid text { fill: var(--color-text-muted); font: 12px var(--font-mono); }
+.alisti__grid .alisti__base { stroke: var(--color-border-strong); }
+.alisti__tick { fill: var(--color-text-muted); font: 12px var(--font-mono); }
+.alisti__title { fill: var(--color-text); font: 600 14px var(--font-heading); }
+.alisti__label { fill: var(--color-text-muted); font: 12px var(--font-body); }
+.alisti__legend-text { fill: var(--color-text); font: 12px var(--font-body); }
+.alisti__mark { stroke-width: 2; stroke-linejoin: round; }
+.alisti__mark--fill { stroke: var(--color-surface); stroke-width: 1.5; }
 .alisti__line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .alisti__cross { stroke: var(--color-text-muted); stroke-width: 1; stroke-dasharray: 3 3; }
 .alisti__dot { stroke: var(--color-surface); stroke-width: 2; }
@@ -343,9 +438,8 @@ div.bit { display: grid; place-items: center; }
   pointer-events: none;
 }
 .alisti__tip-x { color: var(--color-text-muted); }
-.alisti__tip-row, .alisti__legend li { display: flex; align-items: center; gap: var(--space-2); }
+.alisti__tip-row { display: flex; align-items: center; gap: var(--space-2); }
 .alisti__key { flex: none; width: 12px; height: 3px; border-radius: 2px; }
-.alisti__legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: var(--space-3) 0 0; padding: 0; list-style: none; color: var(--color-text); }
 .alisti__data { margin-top: var(--space-3); }
 .alisti__data summary { min-height: 32px; color: var(--color-text-muted); font-family: var(--font-heading); cursor: pointer; }
 .alisti__table { max-height: 16rem; overflow: auto; scrollbar-width: thin; scrollbar-color: var(--color-border-strong) transparent; }

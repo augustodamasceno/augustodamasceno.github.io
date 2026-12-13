@@ -29,6 +29,9 @@ ALLOWED_EMAIL_DOMAINS = {"example.com", "example.org"}          # documentation 
 ALLOWED_URLS = ["https://github.com/augustodamasceno",           # profile links approved by the owner
                 "https://sophisticatedsys.com"]
 COMMIT_EMAIL = "augustodamasceno@protonmail.com"
+# Numbers that look like phone numbers but are test results, per file: sprintf outputs such as %+x of 2^53.
+ALLOWED_NUMBERS = {"alisti/tests/text.json": {"+20000000000000", "+20000000000002", "+132496393069",
+                                              "+15000000000000", "+920000000000"}}
 
 ROOT = Path(subprocess.check_output(["git", "rev-parse", "--show-toplevel"], text=True).strip())
 SELF = ".claude/skills/commit/check.py"
@@ -143,6 +146,8 @@ def scan_text(path, text, report):
             report("BLOCK", path, line_of(text, m.start()), "profile/location link not in allowlist", m.group(0))
     for sev, reason, rx in RULES:
         for m in rx.finditer(text):
+            if reason == "phone number" and m.group(0) in ALLOWED_NUMBERS.get(path, ()):
+                continue
             report(sev, path, line_of(text, m.start()), reason, m.group(0))
     if path.endswith(".svg"):
         for rx, reason in ((r"<metadata[\s>]", "SVG <metadata> block"), (r"(?:inkscape|sodipodi):[\w-]*(?:filename|docname)", "SVG editor file name"),

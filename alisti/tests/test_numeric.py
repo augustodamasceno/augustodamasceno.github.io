@@ -1,0 +1,314 @@
+#!/usr/bin/env python3
+"""
+  Alisti Numeric Tests
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+"""
+
+__author__ = "Augusto Damasceno"
+__version__ = "0.1"
+__copyright__ = "Copyright (c) 2026, Augusto Damasceno."
+__license__ = "BSD-2-Clause"
+
+# Checks alisti/src/numeric.js, case by case, from numeric.json, in two ways.
+#
+# 1. Bit for bit. polyval and interp1 against numpy.polyval and numpy.interp. The others against numeric_ref.py, which
+#    runs the same steps with Python doubles (NumPy sends them to BLAS and LAPACK, whose last bits change from one
+#    machine to another). fzero and ode45 run through oracle.py, handles and all.
+# 2. Against the exact value. conv within 1 ULP of the exact sum (unless it cancels almost completely). det, inv and
+#    A\b within a bound set by the condition number of A, against exact fractions. Least squares the same, against
+#    the exact solution of the normal equations. The 2-norm and root5 within 1 ULP of mpmath at 100 digits. fzero
+#    within 4 eps of the true root. ode45 within 1% of the true solution, as its tolerances of 1e-3 and 1e-6 allow.
+
+import math
+import unittest
+from fractions import Fraction
+
+import mpmath
+import numpy as np
+
+import numeric_ref as ref
+import oracle
+from common import load, report, value, vulps
+
+CASES = load("numeric")
+EPS = 2.0 ** -52
+mpmath.mp.dps = 100
+
+
+def arg(x):
+    v = value(x)
+    if isinstance(v, np.ndarray) and v.dtype.kind == "U":
+        return oracle.text_of(v)
+    return v
+
+
+def out_of(r):
+    if isinstance(r, np.ndarray):
+        return oracle.tidy(np.asarray(r, dtype=np.float64))
+    return np.float64(r)
+
+
+def expected(fn, args):
+    """What numeric.js must give: ('value', x) or ('error', code)."""
+    f = {"polyval": ref.polyval, "interp1": ref.interp1, "conv": ref.conv, "filter": ref.filter_, "det": ref.det,
+         "inv": ref.inv, "mldivide": ref.mldivide, "mrdivide": ref.mrdivide, "polyfit": ref.polyfit, "norm": ref.norm}[fn]
+    if fn == "norm" and len(args) > 1 and not isinstance(args[1], str):
+        args = [args[0], float(args[1])]
+    try:
+        with np.errstate(all="ignore"):
+            return ("value", out_of(f(*args)))
+    except ref.NumericError as e:
+        return ("error", e.code)
+
+
+def ulps(a, b):
+    """The number of doubles between a and b."""
+    if a == b:
+        return 0
+    ia = int(np.float64(a).view(np.int64))
+    ib = int(np.float64(b).view(np.int64))
+    ia = ia if ia >= 0 else -(ia & 0x7FFFFFFFFFFFFFFF)
+    ib = ib if ib >= 0 else -(ib & 0x7FFFFFFFFFFFFFFF)
+    return abs(ia - ib)
+
+
+def exact_solve(rows, b):
+    """x with A x = b in fractions, or None if A is singular."""
+    n = len(rows)
+    a = [[Fraction(x) for x in r] + [Fraction(t) for t in rb] for r, rb in zip(rows, b)]
+    m = len(b[0])
+    for k in range(n):
+        p = next((i for i in range(k, n) if a[i][k] != 0), None)
+        if p is None:
+            return None
+        a[k], a[p] = a[p], a[k]
+        for i in range(n):
+            if i != k and a[i][k] != 0:
+                f = a[i][k] / a[k][k]
+                a[i] = [x - f * y for x, y in zip(a[i], a[k])]
+    return [[a[i][n + c] / a[i][i] for c in range(m)] for i in range(n)]
+
+
+def exact_det(rows):
+    n = len(rows)
+    a = [[Fraction(x) for x in r] for r in rows]
+    d = Fraction(1)
+    for k in range(n):
+        p = next((i for i in range(k, n) if a[i][k] != 0), None)
+        if p is None:
+            return Fraction(0)
+        if p != k:
+            a[k], a[p] = a[p], a[k]
+            d = -d
+        d *= a[k][k]
+        for i in range(k + 1, n):
+            f = a[i][k] / a[k][k]
+            a[i] = [x - f * y for x, y in zip(a[i], a[k])]
+    return d
+
+
+def rel_error(got, want):
+    """|got - want| / |want| over all values, with fractions."""
+    num = max((abs(Fraction(float(g)) - w) for g, w in zip(got, want)), default=Fraction(0))
+    den = max((abs(w) for w in want), default=Fraction(0))
+    return float(num / den) if den else float(num)
+
+
+class Numeric(unittest.TestCase):
+    def test_bits(self):
+        """Every case gives the bits of NumPy or numeric_ref.py, or the same error."""
+        bad, count = [], 0
+        for c in CASES:
+            if c["fn"] in ("root5", "epsOf", "line"):
+                continue
+            count += 1
+            args = [arg(x) for x in c["in"]["args"]]
+            want = expected(c["fn"], args)
+            js = c["out"]
+            if want[0] == "error":
+                if not (isinstance(js, dict) and js.get("error") == want[1]):
+                    bad.append(f"{c['fn']}{c['in']['args']}: js {js}, expected error {want[1]}")
+            elif isinstance(js, dict) and "error" in js:
+                bad.append(f"{c['fn']}{c['in']['args']}: js {js}, expected {want[1]!r}")
+            elif vulps(value(js), want[1]):
+                bad.append(f"{c['fn']}{c['in']['args']}: js {js}, expected {want[1]!r}")
+        report(self, "numeric bits", bad, count)
+
+    def test_lines(self):
+        """fzero and ode45 lines give the bits of oracle.py, or the same error."""
+        bad = []
+        rows = [c for c in CASES if c["fn"] == "line"]
+        for c in rows:
+            try:
+                got = oracle.run(oracle.tree(c["in"]), {})
+            except oracle.EngineError as e:
+                if c["out"].get("error") != e.code:
+                    bad.append(f"{c['in']}: js {c['out']}, expected error {e.code}")
+                continue
+            js = c["out"]
+            if "error" in js:
+                bad.append(f"{c['in']}: js {js}, expected {got}")
+            elif got[0] == "multi":
+                if [n for n, _ in js["outputs"]] != [n for n, _ in got[1]] or any(
+                        vulps(value(v), w) for (_, v), (_, w) in zip(js["outputs"], got[1])):
+                    bad.append(f"{c['in']}: js {js}, expected {got}")
+            elif vulps(value(js["value"]), got[1]):
+                bad.append(f"{c['in']}: js {js}, expected {got}")
+        report(self, "fzero and ode45 lines", bad, len(rows))
+
+    def test_root5_eps(self):
+        """root5 within 1 ULP of the exact fifth root; epsOf is numpy.spacing."""
+        bad = []
+        rows = [c for c in CASES if c["fn"] in ("root5", "epsOf")]
+        for c in rows:
+            t, got = float(c["in"]), float(c["out"])
+            if c["fn"] == "epsOf":
+                want = float(np.spacing(np.float64(t))) if math.isfinite(t) else math.nan
+                ok = got == want or (math.isnan(got) and math.isnan(want))
+            elif t == 0 or not math.isfinite(t):
+                ok = got == t or (math.isnan(got) and math.isnan(t))
+            else:
+                ok = ulps(got, float(mpmath.root(mpmath.mpf(t), 5))) <= 1
+            if not ok:
+                bad.append(f"{c['fn']}({t}) = {got}")
+        report(self, "root5 and epsOf", bad, len(rows))
+
+    def test_exact(self):
+        """Accuracy against the exact value."""
+        bad, checked = [], 0
+        for c in CASES:
+            fn, js = c["fn"], c["out"]
+            if fn in ("root5", "epsOf", "line") or (isinstance(js, dict) and "error" in js):
+                continue
+            args = [arg(x) for x in c["in"]["args"]]
+            got = value(js)
+            flat = lambda v: list(np.asarray(v, dtype=np.float64).reshape(-1)) if isinstance(v, np.ndarray) else [v]  # noqa: E731
+            if not all(math.isfinite(x) for a in args if not isinstance(a, str) for x in flat(a)):
+                continue
+            if not all(math.isfinite(x) for x in flat(got)):
+                continue
+            why = None
+            if fn == "conv":
+                a, b = ref.col_values(args[0]), ref.col_values(args[1])
+                for k, g in enumerate(flat(got)):
+                    idx = range(max(0, k - len(b) + 1), min(k, len(a) - 1) + 1)
+                    terms = [Fraction(a[i]) * Fraction(b[k - i]) for i in idx]
+                    e, size = sum(terms), sum(abs(t) for t in terms)
+                    if size <= 2 ** 50 * abs(e) and ulps(float(g), float(e)) > 1:
+                        why = f"value {k}: {g}, exact {float(e)}"
+            elif fn in ("det", "inv", "mldivide") and isinstance(args[0], np.ndarray) and args[0].size:
+                A = args[0]
+                cond = np.linalg.cond(A)
+                if not np.isfinite(cond) or cond > 1e12:
+                    continue
+                rows = ref.rows_of(A)
+                n = A.shape[1]
+                bound = 100 * n * EPS * cond
+                if fn == "det":
+                    e = exact_det(rows)
+                    err = abs(Fraction(float(got)) - e) / abs(e) if e else abs(Fraction(float(got)))
+                    if float(err) > bound:
+                        why = f"det {got}, exact {float(e)}, error {float(err):.3g} > {bound:.3g}"
+                else:
+                    if fn == "inv":
+                        b = [[1.0 if i == j else 0.0 for j in range(n)] for i in range(n)]
+                    else:
+                        b = ref.rows_of(args[1])
+                    if A.shape[0] == A.shape[1]:
+                        want = exact_solve(rows, b)
+                    else:
+                        At = [list(col) for col in zip(*rows)]
+                        ata = [[sum(Fraction(x) * Fraction(y) for x, y in zip(r1, r2)) for r2 in At] for r1 in At]
+                        atb = [[sum(Fraction(x) * Fraction(r[c]) for x, r in zip(r1, b)) for c in range(len(b[0]))] for r1 in At]
+                        want = exact_solve(ata, atb)
+                        bound = 100 * n * EPS * cond * cond
+                    if want is None:
+                        continue
+                    err = rel_error(flat(np.asarray(got).reshape(np.shape(got) or (1, 1))),
+                                    [w for r in want for w in r])
+                    if err > bound:
+                        why = f"error {err:.3g} > {bound:.3g}"
+            elif fn == "polyfit":
+                xs, ys = ref.col_values(args[0]), ref.col_values(args[1])
+                deg = int(args[2])
+                V = np.array([[x ** k for k in range(deg, -1, -1)] for x in xs])
+                cond = np.linalg.cond(V)
+                if not np.isfinite(cond) or cond > 1e6:
+                    continue
+                rows = [[Fraction(x) ** k for k in range(deg, -1, -1)] for x in xs]
+                ata = [[sum(r[i] * r[j] for r in rows) for j in range(deg + 1)] for i in range(deg + 1)]
+                atb = [[sum(r[i] * Fraction(y) for r, y in zip(rows, ys))] for i in range(deg + 1)]
+                want = exact_solve(ata, atb)
+                if want is None:
+                    continue
+                err = rel_error(flat(got), [w[0] for w in want])
+                bound = 100 * (deg + 1) * EPS * cond * cond
+                if err > bound:
+                    why = f"error {err:.3g} > {bound:.3g}"
+            elif fn == "norm" and (len(args) == 1 or args[1] in (2.0, "fro")) and oracle.is_mat(args[0]) and (
+                    min(args[0].shape) == 1 or args[1:] == ["fro"]):
+                xs = [mpmath.mpf(float(x)) for x in flat(args[0])]
+                e = mpmath.sqrt(mpmath.fsum(x * x for x in xs))
+                if ulps(float(got), float(e)) > 1:
+                    why = f"{got}, exact {e}"
+            if why is not None:
+                checked += 1
+                bad.append(f"{fn}{c['in']['args']}: {why}")
+            elif fn in ("conv", "det", "inv", "mldivide", "polyfit", "norm"):
+                checked += 1
+        report(self, "against the exact value", bad, checked)
+
+    def test_exact_lines(self):
+        """fzero finds the true root within 4 eps; ode45 stays within 1% of the true solution."""
+        roots = {
+            "x.^2 - 2": [mpmath.sqrt(2), -mpmath.sqrt(2)], "x.^3 - x - 1": None, "1 ./ x - 3": [mpmath.mpf(1) / 3],
+            "x - 1e-3": [mpmath.mpf("1e-3")], "(x - 7) .* (x + 2)": [7, -2], "x.^5 - 3*x + 1": None,
+            "sqrt(x) - 1.5": [mpmath.mpf("2.25")], "x.^2 - 1e10": [mpmath.mpf(10) ** 5, -mpmath.mpf(10) ** 5],
+            "4*x - 3": [mpmath.mpf("0.75")], "x": [0],
+        }
+        polys = {"x.^3 - x - 1": [1, 0, -1, -1], "x.^5 - 3*x + 1": [1, 0, 0, 0, -3, 1]}
+        sols = {
+            "-y, [0 1], 1": lambda t: [mpmath.exp(-t)], "t, [0 2], 0": lambda t: [t * t / 2],
+            "[y(2); -y(1)], [0 6], [1 0]": lambda t: [mpmath.cos(t), -mpmath.sin(t)],
+            "y .* (1 - y), [0 5], 0.1": lambda t: [0.1 * mpmath.exp(t) / (0.9 + 0.1 * mpmath.exp(t))],
+            "-2 * t .* y, [0 2], 1": lambda t: [mpmath.exp(-t * t)], "-y, [0 0.5 1 2], 1": lambda t: [mpmath.exp(-t)],
+            "-y, [1 0], 1": lambda t: [mpmath.exp(1 - t)], "1 ./ (1 + t.^2), [0 10], 0": lambda t: [mpmath.atan(t)],
+            "-50 * (y - t), [0 1], 0": lambda t: [t - mpmath.mpf(1) / 50 + mpmath.exp(-50 * t) / 50],
+        }
+        bad, checked = [], 0
+        for c in CASES:
+            if c["fn"] != "line" or "error" in c["out"]:
+                continue
+            text, outs = c["in"], dict(c["out"].get("outputs", []))
+            if "fzero" in text:
+                body = text.split(") ", 1)[1].rsplit(",", 1)[0]
+                x = float(value(outs.get("x", c["out"].get("value"))))
+                want = roots.get(body)
+                if want is None and body in polys:
+                    want = [r.real for r in mpmath.polyroots(polys[body][::-1], maxsteps=200, extraprec=200, asc=True) if abs(r.imag) < 1e-30]
+                if want is None or math.isnan(x):
+                    continue
+                checked += 1
+                if min(abs(mpmath.mpf(x) - r) for r in want) > 4 * EPS * max(abs(x), 1):
+                    bad.append(f"{text}: x = {x!r}, roots {[float(r) for r in want]}")
+            else:
+                key = text.split("@(t, y) ", 1)[1].rsplit(")", 1)[0]
+                f = sols.get(key)
+                if f is None:
+                    continue
+                ts, ys = np.asarray(value(outs["t"])).reshape(-1), np.asarray(value(outs["y"]))
+                ys = ys.reshape(len(ts), -1)
+                checked += 1
+                worst = max(float(abs(mpmath.mpf(float(y)) - e)) / max(1.0, float(abs(e)))
+                            for t, row in zip(ts, ys) for y, e in zip(row, f(mpmath.mpf(float(t)))))
+                if worst > 1e-2:
+                    bad.append(f"{text}: error {worst:.3g}")
+        report(self, "fzero and ode45 against the true answer", bad, checked)
+
+
+if __name__ == "__main__":
+    unittest.main()

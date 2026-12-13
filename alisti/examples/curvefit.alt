@@ -1,0 +1,14 @@
+% Curve fit: a line and a parabola through noisy points, with polyfit.
+% Change the degree or the noise, then press Run.
+
+rng(1);
+x = linspace(0, 4, 20);
+y = 0.5*x.^2 - x + 1 + 0.6*(rand(1, 20) - 0.5);   % a parabola with noise
+
+p1 = polyfit(x, y, 1)      % line: slope and intercept
+p2 = polyfit(x, y, 2)      % parabola: close to [0.5 -1 1]
+
+xs = linspace(0, 4, 200);
+plot(x, y, 'o', xs, polyval(p1, xs), '--', xs, polyval(p2, xs))
+title('Least squares fit')
+legend('data', 'line', 'parabola')

@@ -45,7 +45,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. Its functions and arrays have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. You type a line in its command line and get the result. It has arithmetic, matrices, plots, variables and 55 functions, such as sin, sum, max and plot. A tab beside it shows the workspace memory, byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
+    alisti_text: "Math, science and engineering lab that runs in the browser. Its functions and arrays have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. You type a line in its command line and get the result. It has arithmetic, matrices, text, plots, loops, numerical methods, variables and 98 functions, such as sin, sum, sprintf and plot. A tab beside it shows the workspace memory, byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     contact_text: "Email is the best way to reach me. For professional contact, use my company's website."
@@ -902,17 +902,31 @@ en:
       swap: "Swap sides"
       editor: "Editor"
       run: "Run"
+      stop: "Stop"
+      share: "Share"
       open: "Open"
       save: "Save"
+      files: "Open files"
+      new_file: "New file"
+      doc: "Doc"
+      doc_search: "Search the doc"
+      doc_sections: "Doc sections"
+      doc_note: "Run puts an example on the command line. The result under each one was checked against NumPy."
+      doc_none: "Nothing matches."
       examples_label: "Examples"
       examples_pick: "Load an example"
       examples:
         - { file: "sine", name: "Sine wave with amplitude and phase" }
+        - { file: "taylor", name: "Taylor series of sin(x), with a loop and a function" }
+        - { file: "fourier", name: "Fourier series of a square wave" }
+        - { file: "spring", name: "Damped spring with ode45" }
+        - { file: "curvefit", name: "Curve fit with polyfit" }
+        - { file: "montecarlo", name: "Monte Carlo estimate of pi" }
       code_label: "Script, one command per line"
       code_placeholder: "% One command per line"
-      editor_note: "Run, or Ctrl+Enter, runs every line in order and stops at the first error. % starts a comment. Open and Save use .alt files, which are plain text."
+      editor_note: "Run, or Ctrl+Enter, runs the script and stops at the first error. Blocks such as if, for and while can span lines. Functions go at the end. % starts a comment. Open and Save use .alt files, which are plain text."
       resize: "Resize the panels"
-      memory_note: "Each number is a float64 of 8 bytes. A matrix of n values takes 8n bytes in a row, row by row, as NumPy keeps it. Bytes go in memory order, little-endian."
+      memory_note: "Each number is a float64 of 8 bytes. A matrix of n values takes 8n bytes in a row, row by row, as NumPy keeps it. Text takes 4 bytes a letter, as NumPy's <U. Bytes go in memory order, little-endian."
       memory_empty: "No variables yet. Type a = 2 to make one."
       js:
         help:
@@ -942,10 +956,45 @@ en:
           - { name: "any all diff", text: "any(x) is 1 if some value is not 0. all(x) is 1 if no value is 0. diff(x) gives each value minus the one before" }
           - { name: "trapz", text: "Area under y by the trapezoid rule. trapz(x, y) uses the points of x" }
           - { name: "[a, b] = f(x)", text: "Saves each output of f. ~ skips one, as in [~, i] = max(x)" }
-          - { name: "plot", text: "plot(x, y) draws y against x in a new tab. Also plot(y), and up to 3 pairs of x and y" }
-          - { name: "close", text: "Closes the last plot. close all closes every plot" }
+          - { name: "'text'", text: "Text, a row of letters. ['ab' 'cd'] joins texts. 'a' + 1 is 98, the code of b plus one" }
+          - { name: "disp fprintf", text: "disp(x) shows x without its name. fprintf('%d\\n', x) writes x with a format" }
+          - { name: "sprintf num2str", text: "sprintf('%.2f', pi) gives the text 3.14. num2str(pi) gives 3.1416" }
+          - { name: "double char", text: "double('Hi') gives the codes [72 105]. char([72 105]) gives 'Hi'" }
+          - { name: "\"string\"", text: "A string. \"a\" + \"b\" is \"ab\", \"x\" + 1 is \"x1\". [\"a\" \"b\"] is an array of 2 strings" }
+          - { name: "string strlength", text: "string(pi) gives \"3.1416\". strlength(\"abc\") gives 3" }
+          - { name: "format short", text: "Shows numbers with 4 decimals, as MATLAB. format long goes back to the exact value" }
+          - { name: "== ~= < <= > >=", text: "Compare value by value and give 1 or 0, a logical array. ~= means not equal" }
+          - { name: "& | ~", text: "And, or, not, value by value. && and || take one value on each side and stop early" }
+          - { name: "x(x > 0)", text: "A logical index picks the values where it is 1. x(x < 0) = 0 changes them" }
+          - { name: "true false", text: "Logical 1 and 0. Also logical(x), xor, isnan, isinf, isfinite, isempty" }
+          - { name: "if elseif else end", text: "Runs lines when a value is true, which means not empty and no 0 in it. if x > 0, y = 1; end fits on one line" }
+          - { name: "for end", text: "Repeats for each column of a value. for k = 1:10, s = s + k; end" }
+          - { name: "while end", text: "Repeats while a value is true. break leaves the loop, continue goes to its next turn" }
+          - { name: "f = @(x) x.^2", text: "A function handle. f(3) calls it. It keeps the variables it uses with the values they had when it was made. g = @sin also works" }
+          - { name: "function y = f(x)", text: "A function in a script, after its other lines and closed by end. Its variables are its own. return leaves it" }
+          - { name: "A \\ b", text: "Solves A x = b. With more rows than columns, it gives the least squares fit. b / A solves x A = b" }
+          - { name: "polyval polyfit", text: "polyval(p, x) gives the polynomial p at x. polyfit(x, y, n) fits one of degree n" }
+          - { name: "interp1", text: "interp1(x, v, xq) reads v at xq along straight lines. Outside x it gives NaN" }
+          - { name: "conv filter", text: "conv(u, v) multiplies polynomials. filter(b, a, x) runs a digital filter" }
+          - { name: "det inv norm", text: "Determinant, inverse and length of a vector. norm(x, 1), norm(x, inf) and norm(A, 'fro') also work" }
+          - { name: "fzero", text: "fzero(f, x0) finds where f is 0 near x0. [a b] in place of x0 gives a range" }
+          - { name: "ode45", text: "[t, y] = ode45(f, [t0 t1], y0) solves y' = f(t, y)" }
+          - { name: "who whos", text: "who lists the variables. whos adds their size, bytes and class" }
+          - { name: "save load", text: "save writes the variables to a .alt script that gives them back. save data x y writes data.alt with x and y. load opens one and runs it" }
+          - { name: "Tab", text: "Completes the name of a variable, a function or a command" }
+          - { name: "Ctrl+C", text: "Stops a line or script that takes too long, as the Stop button does. Variables keep their last values" }
+          - { name: "plot", text: "plot(x, y) draws y against x in a new tab. plot(x, y, '--o') sets the line and marker. Up to 3 lines" }
+          - { name: "semilogy loglog", text: "Like plot, with y on a log scale. loglog puts both axes on a log scale" }
+          - { name: "scatter bar", text: "scatter(x, y) draws points. bar(y) and bar(x, y) draw bars" }
+          - { name: "histogram", text: "histogram(x) counts the values of x in 10 bins of the same width. histogram(x, n) uses n bins" }
+          - { name: "title xlabel ylabel", text: "Names the plot and its axes, as in title('Speed')" }
+          - { name: "legend", text: "legend('a', 'b') names the lines. legend off hides the names" }
+          - { name: "hold grid axis", text: "hold on draws the next plot over the last one. grid on shows grid lines. axis([0 1 -1 1]) sets the limits" }
+          - { name: "subplot", text: "subplot(2, 1, 1) splits the plot into 2 rows and 1 column, and the next plot goes in place 1" }
+          - { name: "figure close", text: "figure opens a new plot tab. close closes the last plot, close all closes every plot" }
           - { name: "%", text: "Starts a comment, up to the end of the line" }
           - { name: "Editor", text: "Tab to write a script and run every line at once. It opens and saves .alt files" }
+          - { name: "Doc", text: "Tab with the syntax and every function, each with examples you can run" }
           - { name: "sin cos tan", text: "Trigonometry, in radians. Also asin acos atan atan2(y, x)" }
           - { name: "sinh cosh tanh", text: "Hyperbolic functions. Also asinh acosh atanh" }
           - { name: "exp log", text: "e^x and the natural log. Also log10 log2 expm1 log1p" }
@@ -962,13 +1011,28 @@ en:
         dims: "{rows}×{cols} matrix"
         values_dims: "{rows}×{cols}, {n} values"
         empty: "empty"
+        char: "text"
+        string: "string"
+        logical: "logical"
+        handle: "function handle"
+        stopped: "Stopped. Variables keep the values they had a moment before."
+        who: "Your variables are:"
+        whos: ["Name", "Size", "Bytes", "Class"]
+        save_done: "Saved {n} variables in {name}. Run it, or type load, to get them back."
+        load_line: "load opens a file, so it works on the command line only."
+        share_done: "Link copied. It holds the script itself, so anyone with the link can read it."
+        share_bar: "The link is in the address bar. It holds the script itself, so anyone with the link can read it."
+        share_loaded: "The script from the link is in the Editor."
+        share_bad: "The link does not hold a script Alisti can read."
+        series_skip: "An axes takes up to {n} lines, so the others were left out. Use subplot for more axes."
         plot: "Plot {n}"
         plot_done: "Plot {n} is in its own tab."
         run_line: "run {name}"
         run_done: "Ran {n} lines of {name}."
         run_error: "Line {n}: {text}"
         run_empty: "The editor is empty."
-        replace: "Replace the script in the editor?"
+        close_file: "{name} has changes you did not save. Close it?"
+        files_max: "The Editor holds {n} files. Close one to open another."
         open_error: "Could not read {name}. Alisti opens .alt text files up to 1 MB."
         example_error: "Could not load the example. Check the connection and try again."
         close: "Close {name}"
@@ -978,6 +1042,9 @@ en:
         data: "Data"
         no_points: "No finite point to draw."
         table_more: "First {shown} of {n} points."
+        save_plot: "Save {name} as {kind}"
+        bin: "{a} to {b}"
+        axes: "Axes {n}"
         chart: "{name}. x from {x0} to {x1}, y from {y0} to {y1}. Arrow keys move along the first line."
         clear_done: "Deleted {text}."
         clear_all: "Deleted every variable."
@@ -995,7 +1062,59 @@ en:
           arity1_2: "{text} takes one or two values, separated by a comma."
           arity2_3: "{text} takes two or three values, separated by commas."
           arity0_2: "{text} takes up to two values, such as {text}(2, 3)."
-          arityplot: "plot takes y, or pairs of x and y such as plot(x, y), up to 3 pairs."
+          arityplot: "{text} takes y, or pairs of x and y such as {text}(x, y), each with an optional style such as '--o', up to 3 lines."
+          arity0_1: "{text} takes no value or one, such as {text} on."
+          arity3: "{text} takes three values, separated by commas."
+          arity3_4: "{text} takes three or four values, separated by commas."
+          vector: "{text} takes vectors here, a row or a column."
+          method: "interp1 has no method {text} yet. Use 'linear'."
+          interplen: "The two vectors of {text} need the same number of values."
+          interpfew: "interp1 needs at least two points."
+          interpx: "The points x of interp1 must be different numbers, with no NaN."
+          filterab: "filter needs at least one value in b and in a."
+          filtera0: "The first value of a in filter cannot be 0."
+          square: "{text} needs a square matrix, with as many rows as columns."
+          solve: "A \\ b needs as many rows in A as in b. For b / A, as many columns."
+          underdetermined: "A has fewer rows than columns, so A \\ b has many answers. Alisti does not pick one yet."
+          polyfew: "polyfit of degree n needs at least n + 1 points."
+          normp: "norm takes 1, 2, inf, -inf, 'fro' or a p above 0 for a vector, and 1, inf or 'fro' for a matrix."
+          fzeroval: "The function of fzero must give one number."
+          fzerox: "fzero needs a finite start x0, or a range [a b], where the function gives a number."
+          fzerosign: "The function must change sign between the two ends of the range."
+          tspan: "tspan must have two or more different times, all going the same way, such as [0 10]."
+          y0: "ode45 needs a start value y0."
+          odeout: "The function of ode45 must give a column with one value for each value of y0."
+          odesteps: "ode45 took more than 100000 steps. Try a shorter time span."
+          odetol: "ode45 could not meet its tolerance with a step this small. The solution may blow up there."
+          odenan: "The function of ode45 gave NaN."
+          ode45out: "Write [t, y] = ode45(f, tspan, y0), with two outputs."
+          fnarg: "{text} takes a function handle first, such as @(x) x.^2 - 2."
+          linespec: "{text} is not a line style. Use a line (- -- : -.), a marker (o + * . x s d ^ v < > p h) and a color (r g b c m y k w), such as '--o'."
+          barx: "bar needs x in order, each value larger than the one before, with no NaN or Inf."
+          bins: "histogram takes a whole number of bins from 1 to 1000."
+          histrange: "The values are too far apart, or too close together, for this many bins."
+          axis: "axis takes [xmin xmax ymin ymax], each min below its max, or tight or auto."
+          onoff: "{text} takes on or off, such as {text} on."
+          subplot: "subplot(m, n, p) takes m and n from 1 to 4, and p from 1 to m*n."
+          condition: "if and while take numbers or logical values. A string or a function handle is neither true nor false."
+          fnop: "{text} does not take a function handle. Call the function first, such as f(x)."
+          fnargs: "{text} takes {count} inputs at most."
+          fewargs: "Not enough inputs. {text} was not given in the call."
+          recursion: "A function called itself {count} levels deep. Alisti stops there. Check the case that ends the calls."
+          unset: "The function did not give its output {text} a value. Set it before the function ends."
+          fnend: "Functions go at the end of a script. Move this line above the first function."
+          fnnest: "A function cannot start inside a block or another function. Close the block with end first."
+          header: "Write the function line as function y = name(a, b), or function [y, z] = name(a)."
+          fndup: "Two functions are named {text}. Rename one."
+          block: "{text} is outside any block. Check the if, for or while above it."
+          noend: "This {text} has no end. Add end after its last line."
+          loop: "{text} works only inside a for or while loop."
+          forvar: "Write for name = values, such as for k = 1:10."
+          outputs0: "{text} gives no value."
+          outputs_n: "{text} gives at most {count} values here."
+          internal: "Something went wrong inside Alisti ({text}). Your variables are kept. Please report it on GitHub."
+          nanlogic: "NaN is neither true nor false. Use isnan(x) to find it."
+          scalarlogic: "{text} takes one value on each side. Use any(x) or all(x) to turn a vector into one value."
           bracket: "The bracket at column {col} is not closed."
           count: "The number of values in {text} must be a whole number from 0 to {count}."
           big: "A matrix holds at most {count} values."
@@ -1018,7 +1137,7 @@ en:
           grow: "{text} is a matrix. To grow it, use two indexes, such as {text}(3, 1) = 5."
           delete: "To delete from {text}, take whole rows or whole columns, such as {text}(2, :) = []."
           reshape: "reshape cannot turn {text} into {count}. Both need the same number of values."
-          plotvec: "plot takes vectors. Use A(:, 1) to take a column of a matrix."
+          plotvec: "{text} takes vectors. Use A(:, 1) to take a column of a matrix."
           arity1_3: "{text} takes one to three values, separated by commas."
           dim: "{text} works along dim 1, down the columns, or dim 2, along the rows."
           weight: "{text} takes 0 or 1 as its second value. 0 divides by n - 1 and 1 by n."
@@ -1028,6 +1147,17 @@ en:
           outputs3: "{text} gives at most three values, such as [a, b, c] = {text}(x)."
           multi: "Only a function call fills several names, such as [m, i] = max(x)."
           trapz: "trapz needs x as long as y along dim, or x the size of y. Here x is {text} and y is {count}."
+          arity1+: "{text} takes at least one value."
+          quote: "The text at column {col} has no closing quote."
+          text: "{text} does not take text. Use double(x) to get the codes of the letters."
+          charcode: "Text holds whole codes from 0 to 65535. Use char(x) with codes such as 72 or 105."
+          format: "The format has an unknown conversion, {text}. Use %d %i %u %f %e %g %x %o %c %s, or %% for a %."
+          fmtarg: "{text} takes its format as one row of text, such as {text}('%d', 5)."
+          strop: "{text} does not take a string. Use char(s) for its letters or strlength(s) for its length. + joins strings."
+          strnum: "{text} writes numbers, not strings. Use %s for a string."
+          missing: "A <missing> string has no text. Give it one first, such as s(2) = \"b\"."
+          needtext: "{text} takes text, such as {text}(\"abc\") or {text}('abc')."
+          textrow: "{text} takes one row of text. Use string(x) to get one string a row."
 
 pt:
   html_lang: pt-BR
@@ -1074,7 +1204,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. As funções e os arrays têm a mesma interface do MATLAB, então o código escrito no Alisti também roda no MATLAB. Você digita uma linha na linha de comando e recebe o resultado. Tem aritmética, matrizes, gráficos, variáveis e 55 funções, como sin, sum, max e plot. Uma aba ao lado mostra a memória do workspace, byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. As funções e os arrays têm a mesma interface do MATLAB, então o código escrito no Alisti também roda no MATLAB. Você digita uma linha na linha de comando e recebe o resultado. Tem aritmética, matrizes, texto, gráficos, laços, métodos numéricos, variáveis e 98 funções, como sin, sum, sprintf e plot. Uma aba ao lado mostra a memória do workspace, byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     contact_text: "O melhor jeito de falar comigo é por email. Para contatos profissionais, use o site da minha empresa."
@@ -1931,17 +2061,31 @@ pt:
       swap: "Trocar os lados"
       editor: "Editor"
       run: "Rodar"
+      stop: "Parar"
+      share: "Compartilhar"
       open: "Abrir"
       save: "Salvar"
+      files: "Arquivos abertos"
+      new_file: "Novo arquivo"
+      doc: "Doc"
+      doc_search: "Buscar na documentação"
+      doc_sections: "Seções da documentação"
+      doc_note: "A documentação está em inglês. Rodar leva um exemplo para a linha de comando. O resultado embaixo de cada um foi conferido com o NumPy."
+      doc_none: "Nada encontrado."
       examples_label: "Exemplos"
       examples_pick: "Carregar um exemplo"
       examples:
         - { file: "sine", name: "Seno com amplitude e fase" }
+        - { file: "taylor", name: "Série de Taylor de sen(x), com laço e função" }
+        - { file: "fourier", name: "Série de Fourier de uma onda quadrada" }
+        - { file: "spring", name: "Mola amortecida com ode45" }
+        - { file: "curvefit", name: "Ajuste de curva com polyfit" }
+        - { file: "montecarlo", name: "Estimativa de pi por Monte Carlo" }
       code_label: "Script, um comando por linha"
       code_placeholder: "% Um comando por linha"
-      editor_note: "Rodar, ou Ctrl+Enter, roda cada linha em ordem e para no primeiro erro. % começa um comentário. Abrir e Salvar usam arquivos .alt, que são texto simples."
+      editor_note: "Rodar, ou Ctrl+Enter, roda o script e para no primeiro erro. Blocos como if, for e while podem ocupar várias linhas. As funções vão no fim. % começa um comentário. Abrir e Salvar usam arquivos .alt, que são texto simples."
       resize: "Mudar o tamanho dos painéis"
-      memory_note: "Cada número é um float64 de 8 bytes. Uma matriz de n valores ocupa 8n bytes seguidos, linha por linha, como no NumPy. Os bytes estão na ordem da memória, little-endian."
+      memory_note: "Cada número é um float64 de 8 bytes. Uma matriz de n valores ocupa 8n bytes seguidos, linha por linha, como no NumPy. Um texto ocupa 4 bytes por letra, como o <U do NumPy. Os bytes estão na ordem da memória, little-endian."
       memory_empty: "Nenhuma variável ainda. Digite a = 2 para criar uma."
       js:
         help:
@@ -1971,10 +2115,45 @@ pt:
           - { name: "any all diff", text: "any(x) dá 1 se algum valor não é 0. all(x) dá 1 se nenhum valor é 0. diff(x) dá cada valor menos o anterior" }
           - { name: "trapz", text: "Área sob y pela regra do trapézio. trapz(x, y) usa os pontos de x" }
           - { name: "[a, b] = f(x)", text: "Guarda cada saída de f. O ~ pula uma, como em [~, i] = max(x)" }
-          - { name: "plot", text: "plot(x, y) desenha y em função de x numa aba nova. Também plot(y), e até 3 pares de x e y" }
-          - { name: "close", text: "Fecha o último plot. close all fecha todos" }
+          - { name: "'texto'", text: "Texto, uma linha de letras. ['ab' 'cd'] junta textos. 'a' + 1 dá 98, o código do a mais um" }
+          - { name: "disp fprintf", text: "disp(x) mostra x sem o nome. fprintf('%d\\n', x) escreve x com um formato" }
+          - { name: "sprintf num2str", text: "sprintf('%.2f', pi) dá o texto 3.14. num2str(pi) dá 3.1416" }
+          - { name: "double char", text: "double('Hi') dá os códigos [72 105]. char([72 105]) dá 'Hi'" }
+          - { name: "\"string\"", text: "Uma string. \"a\" + \"b\" dá \"ab\", \"x\" + 1 dá \"x1\". [\"a\" \"b\"] é um array de 2 strings" }
+          - { name: "string strlength", text: "string(pi) dá \"3.1416\". strlength(\"abc\") dá 3" }
+          - { name: "format short", text: "Mostra os números com 4 casas decimais, como o MATLAB. format long volta ao valor exato" }
+          - { name: "== ~= < <= > >=", text: "Comparam valor a valor e dão 1 ou 0, um array lógico. ~= quer dizer diferente" }
+          - { name: "& | ~", text: "E, ou, não, valor a valor. && e || recebem um valor de cada lado e param cedo" }
+          - { name: "x(x > 0)", text: "Um índice lógico pega os valores onde ele é 1. x(x < 0) = 0 muda esses valores" }
+          - { name: "true false", text: "1 e 0 lógicos. Também logical(x), xor, isnan, isinf, isfinite, isempty" }
+          - { name: "if elseif else end", text: "Roda as linhas quando um valor é verdadeiro, ou seja, não é vazio e não tem 0. if x > 0, y = 1; end cabe numa linha" }
+          - { name: "for end", text: "Repete para cada coluna de um valor. for k = 1:10, s = s + k; end" }
+          - { name: "while end", text: "Repete enquanto um valor é verdadeiro. break sai do laço, continue pula para a próxima volta" }
+          - { name: "f = @(x) x.^2", text: "Um handle de função. f(3) chama a função. Ela guarda as variáveis que usa com os valores da hora em que foi criada. g = @sin também funciona" }
+          - { name: "function y = f(x)", text: "Uma função no script, depois das outras linhas e fechada com end. As variáveis dela são só dela. return sai da função" }
+          - { name: "A \\ b", text: "Resolve A x = b. Com mais linhas que colunas, dá o ajuste por mínimos quadrados. b / A resolve x A = b" }
+          - { name: "polyval polyfit", text: "polyval(p, x) dá o polinômio p em x. polyfit(x, y, n) ajusta um de grau n" }
+          - { name: "interp1", text: "interp1(x, v, xq) lê v em xq ao longo de retas. Fora de x dá NaN" }
+          - { name: "conv filter", text: "conv(u, v) multiplica polinômios. filter(b, a, x) aplica um filtro digital" }
+          - { name: "det inv norm", text: "Determinante, inversa e comprimento de um vetor. norm(x, 1), norm(x, inf) e norm(A, 'fro') também funcionam" }
+          - { name: "fzero", text: "fzero(f, x0) acha onde f vale 0 perto de x0. [a b] no lugar de x0 dá um intervalo" }
+          - { name: "ode45", text: "[t, y] = ode45(f, [t0 t1], y0) resolve y' = f(t, y)" }
+          - { name: "who whos", text: "who lista as variáveis. whos mostra também tamanho, bytes e classe" }
+          - { name: "save load", text: "save grava as variáveis num script .alt que as traz de volta. save dados x y grava dados.alt com x e y. load abre um desses e o roda" }
+          - { name: "Tab", text: "Completa o nome de uma variável, função ou comando" }
+          - { name: "Ctrl+C", text: "Para uma linha ou um script que demora demais, como o botão Parar. As variáveis ficam com os últimos valores" }
+          - { name: "plot", text: "plot(x, y) desenha y em função de x numa aba nova. plot(x, y, '--o') escolhe a linha e o marcador. Até 3 linhas" }
+          - { name: "semilogy loglog", text: "Como o plot, com y em escala log. O loglog põe os dois eixos em escala log" }
+          - { name: "scatter bar", text: "scatter(x, y) desenha pontos. bar(y) e bar(x, y) desenham barras" }
+          - { name: "histogram", text: "histogram(x) conta os valores de x em 10 faixas da mesma largura. histogram(x, n) usa n faixas" }
+          - { name: "title xlabel ylabel", text: "Dá nome ao gráfico e aos eixos, como em title('Velocidade')" }
+          - { name: "legend", text: "legend('a', 'b') dá nome às linhas. legend off esconde os nomes" }
+          - { name: "hold grid axis", text: "hold on desenha o próximo plot sobre o último. grid on mostra a grade. axis([0 1 -1 1]) fixa os limites" }
+          - { name: "subplot", text: "subplot(2, 1, 1) divide o plot em 2 linhas e 1 coluna, e o próximo plot vai na posição 1" }
+          - { name: "figure close", text: "figure abre uma aba de plot nova. close fecha o último plot, close all fecha todos" }
           - { name: "%", text: "Começa um comentário, até o fim da linha" }
           - { name: "Editor", text: "Aba para escrever um script e rodar todas as linhas de uma vez. Abre e salva arquivos .alt" }
+          - { name: "Doc", text: "Aba com a sintaxe e todas as funções, cada uma com exemplos para rodar. O texto está em inglês" }
           - { name: "sin cos tan", text: "Trigonometria, em radianos. Também asin acos atan atan2(y, x)" }
           - { name: "sinh cosh tanh", text: "Funções hiperbólicas. Também asinh acosh atanh" }
           - { name: "exp log", text: "e^x e o logaritmo natural. Também log10 log2 expm1 log1p" }
@@ -1991,13 +2170,28 @@ pt:
         dims: "matriz {rows}×{cols}"
         values_dims: "{rows}×{cols}, {n} valores"
         empty: "vazio"
+        char: "texto"
+        string: "string"
+        logical: "lógico"
+        handle: "handle de função"
+        stopped: "Parado. As variáveis ficam com os valores de um instante antes."
+        who: "Suas variáveis são:"
+        whos: ["Nome", "Tamanho", "Bytes", "Classe"]
+        save_done: "{n} variáveis salvas em {name}. Rode o arquivo, ou digite load, para trazê-las de volta."
+        load_line: "O load abre um arquivo, então só funciona na linha de comando."
+        share_done: "Link copiado. Ele leva o próprio script, então quem tiver o link consegue lê-lo."
+        share_bar: "O link está na barra de endereço. Ele leva o próprio script, então quem tiver o link consegue lê-lo."
+        share_loaded: "O script do link está no Editor."
+        share_bad: "O link não traz um script que o Alisti consiga ler."
+        series_skip: "Um eixo comporta até {n} linhas, então as outras ficaram de fora. Use subplot para ter mais eixos."
         plot: "Plot {n}"
         plot_done: "O Plot {n} está na sua aba."
         run_line: "run {name}"
         run_done: "{name}: {n} linhas rodadas."
         run_error: "Linha {n}: {text}"
         run_empty: "O editor está vazio."
-        replace: "Substituir o script que está no editor?"
+        close_file: "{name} tem mudanças que não foram salvas. Fechar mesmo assim?"
+        files_max: "O Editor guarda até {n} arquivos. Feche um para abrir outro."
         open_error: "Não deu para ler {name}. O Alisti abre arquivos .alt de texto com até 1 MB."
         example_error: "Não deu para carregar o exemplo. Confira a conexão e tente de novo."
         close: "Fechar {name}"
@@ -2007,6 +2201,9 @@ pt:
         data: "Dados"
         no_points: "Nenhum ponto finito para desenhar."
         table_more: "Primeiros {shown} de {n} pontos."
+        save_plot: "Salvar o {name} como {kind}"
+        bin: "De {a} a {b}"
+        axes: "Eixos {n}"
         chart: "{name}. x de {x0} a {x1}, y de {y0} a {y1}. As setas andam pela primeira linha."
         clear_done: "Apagado: {text}."
         clear_all: "Todas as variáveis foram apagadas."
@@ -2024,7 +2221,59 @@ pt:
           arity1_2: "{text} recebe um ou dois valores, separados por vírgula."
           arity2_3: "{text} recebe dois ou três valores, separados por vírgulas."
           arity0_2: "{text} recebe até dois valores, como em {text}(2, 3)."
-          arityplot: "plot recebe y, ou pares de x e y como plot(x, y), até 3 pares."
+          arityplot: "{text} recebe y, ou pares de x e y como {text}(x, y), cada um com um estilo opcional como '--o', até 3 linhas."
+          arity0_1: "{text} recebe nenhum valor ou um, como em {text} on."
+          arity3: "{text} recebe três valores, separados por vírgulas."
+          arity3_4: "{text} recebe três ou quatro valores, separados por vírgulas."
+          vector: "{text} recebe vetores aqui, uma linha ou uma coluna."
+          method: "O interp1 ainda não tem o método {text}. Use 'linear'."
+          interplen: "Os dois vetores de {text} precisam ter o mesmo número de valores."
+          interpfew: "O interp1 precisa de pelo menos dois pontos."
+          interpx: "Os pontos x do interp1 precisam ser números diferentes, sem NaN."
+          filterab: "O filter precisa de pelo menos um valor em b e em a."
+          filtera0: "O primeiro valor de a no filter não pode ser 0."
+          square: "{text} precisa de uma matriz quadrada, com tantas linhas quanto colunas."
+          solve: "A \\ b pede que A e b tenham o mesmo número de linhas. Em b / A, o mesmo número de colunas."
+          underdetermined: "A tem menos linhas que colunas, então A \\ b tem muitas respostas. O Alisti ainda não escolhe uma."
+          polyfew: "O polyfit de grau n precisa de pelo menos n + 1 pontos."
+          normp: "O norm recebe 1, 2, inf, -inf, 'fro' ou um p acima de 0 para um vetor, e 1, inf ou 'fro' para uma matriz."
+          fzeroval: "A função do fzero precisa dar um número só."
+          fzerox: "O fzero precisa de um x0 finito, ou de um intervalo [a b], onde a função dê um número."
+          fzerosign: "A função precisa mudar de sinal entre as duas pontas do intervalo."
+          tspan: "O tspan precisa de dois ou mais tempos diferentes, todos no mesmo sentido, como [0 10]."
+          y0: "O ode45 precisa de um valor inicial y0."
+          odeout: "A função do ode45 precisa dar uma coluna com um valor para cada valor de y0."
+          odesteps: "O ode45 passou de 100000 passos. Tente um intervalo de tempo menor."
+          odetol: "O ode45 não atingiu a tolerância com um passo tão pequeno. A solução pode explodir ali."
+          odenan: "A função do ode45 deu NaN."
+          ode45out: "Escreva [t, y] = ode45(f, tspan, y0), com duas saídas."
+          fnarg: "{text} recebe primeiro um handle de função, como @(x) x.^2 - 2."
+          linespec: "{text} não é um estilo de linha. Use uma linha (- -- : -.), um marcador (o + * . x s d ^ v < > p h) e uma cor (r g b c m y k w), como '--o'."
+          barx: "O bar precisa de x em ordem, cada valor maior que o anterior, sem NaN nem Inf."
+          bins: "O histogram recebe um número inteiro de faixas, de 1 a 1000."
+          histrange: "Os valores estão longe demais, ou perto demais, para tantas faixas."
+          axis: "O axis recebe [xmin xmax ymin ymax], cada mínimo abaixo do máximo, ou tight ou auto."
+          onoff: "{text} recebe on ou off, como em {text} on."
+          subplot: "subplot(m, n, p) recebe m e n de 1 a 4, e p de 1 a m*n."
+          condition: "if e while recebem números ou valores lógicos. Uma string ou um handle de função não é verdadeiro nem falso."
+          fnop: "{text} não recebe um handle de função. Chame a função antes, como f(x)."
+          fnargs: "{text} recebe no máximo {count} entradas."
+          fewargs: "Faltam entradas. {text} não veio na chamada."
+          recursion: "Uma função chamou a si mesma {count} níveis abaixo. O Alisti para aí. Confira o caso que encerra as chamadas."
+          unset: "A função não deu valor à saída {text}. Dê um valor a ela antes do fim da função."
+          fnend: "As funções vão no fim do script. Passe esta linha para antes da primeira função."
+          fnnest: "Uma função não pode começar dentro de um bloco ou de outra função. Feche o bloco com end antes."
+          header: "Escreva a linha da função como function y = nome(a, b), ou function [y, z] = nome(a)."
+          fndup: "Há duas funções chamadas {text}. Mude o nome de uma."
+          block: "{text} está fora de um bloco. Confira o if, for ou while acima dele."
+          noend: "Este {text} não tem end. Ponha end depois da última linha dele."
+          loop: "{text} só funciona dentro de um laço for ou while."
+          forvar: "Escreva for nome = valores, como for k = 1:10."
+          outputs0: "{text} não dá nenhum valor."
+          outputs_n: "{text} dá no máximo {count} valores aqui."
+          internal: "Algo deu errado dentro do Alisti ({text}). Suas variáveis foram mantidas. Por favor, avise no GitHub."
+          nanlogic: "NaN não é verdadeiro nem falso. Use isnan(x) para achá-lo."
+          scalarlogic: "{text} recebe um valor de cada lado. Use any(x) ou all(x) para reduzir um vetor a um valor."
           bracket: "O colchete da coluna {col} não foi fechado."
           count: "O número de valores do {text} precisa ser um inteiro de 0 a {count}."
           big: "Uma matriz guarda no máximo {count} valores."
@@ -2047,7 +2296,7 @@ pt:
           grow: "{text} é uma matriz. Para aumentar, use dois índices, como em {text}(3, 1) = 5."
           delete: "Para apagar de {text}, pegue linhas ou colunas inteiras, como em {text}(2, :) = []."
           reshape: "O reshape não transforma {text} em {count}. Os dois precisam do mesmo número de valores."
-          plotvec: "O plot recebe vetores. Use A(:, 1) para pegar uma coluna de uma matriz."
+          plotvec: "{text} recebe vetores. Use A(:, 1) para pegar uma coluna de uma matriz."
           arity1_3: "{text} recebe de um a três valores, separados por vírgulas."
           dim: "{text} trabalha na dimensão 1, descendo as colunas, ou na 2, ao longo das linhas."
           weight: "{text} recebe 0 ou 1 como segundo valor. 0 divide por n - 1 e 1 divide por n."
@@ -2057,3 +2306,14 @@ pt:
           outputs3: "{text} dá no máximo três valores, como em [a, b, c] = {text}(x)."
           multi: "Só uma chamada de função preenche vários nomes, como em [m, i] = max(x)."
           trapz: "O trapz precisa de x com o tamanho de y na dimensão dim, ou de x do tamanho de y. Aqui x é {text} e y é {count}."
+          arity1+: "{text} recebe pelo menos um valor."
+          quote: "O texto na coluna {col} não tem as aspas de fechamento."
+          text: "{text} não recebe texto. Use double(x) para pegar os códigos das letras."
+          charcode: "Um texto guarda códigos inteiros de 0 a 65535. Use char(x) com códigos como 72 ou 105."
+          format: "O formato tem uma conversão desconhecida, {text}. Use %d %i %u %f %e %g %x %o %c %s, ou %% para um %."
+          fmtarg: "{text} recebe o formato como uma linha de texto, como em {text}('%d', 5)."
+          strop: "{text} não recebe uma string. Use char(s) para as letras ou strlength(s) para o tamanho. O + junta strings."
+          strnum: "{text} escreve números, não strings. Use %s para uma string."
+          missing: "Uma string <missing> não tem texto. Dê um texto a ela antes, como em s(2) = \"b\"."
+          needtext: "{text} recebe texto, como em {text}(\"abc\") ou {text}('abc')."
+          textrow: "{text} recebe uma linha de texto. Use string(x) para ter uma string por linha."

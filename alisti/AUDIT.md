@@ -683,6 +683,20 @@ Each lane is listed once. dim 1 runs down a column, dim 2 along a row.
 | `max` | 2 | `[nan, -inf, nan]` | `-inf` | 2 | `-inf` | 1 |
 | `min` | 2 | `[nan, nan, inf]` | `inf` | 3 | `inf` | 1 |
 
+## Linear algebra and convolution (`numeric.js`)
+
+NumPy sends these to BLAS and LAPACK, whose last bits change from one machine to another. Alisti runs one
+fixed algorithm (LU with partial pivoting, Dot2 for `conv`). Both are measured here against the exact value
+in fractions: the error is the largest gap over the values, over the largest exact value. Only finite cases
+of `numeric.json` with a condition number up to 1e12 count.
+
+| Function | Cases | Bits differ | Alisti closer | NumPy closer | Worst Alisti error | Worst NumPy error |
+|----------|-------|-------------|---------------|--------------|--------------------|-------------------|
+| `det` and `numpy.linalg.det` | 82 | 72 | 62 | 10 | 4.3e-15 | 1.7e-14 |
+| `inv` and `numpy.linalg.inv` | 82 | 74 | 39 | 23 | 4.5e-15 | 4.7e-15 |
+| `A \ b` and `numpy.linalg.solve` | 105 | 80 | 39 | 28 | 4.6e-15 | 4.7e-15 |
+| `conv` and `numpy.convolve` | 274 | 161 | 85 | 0 | 1e-16 | 2.4e-16 |
+
 ## Command line (engine)
 
 Lines of the engine battery whose value differs from the same line computed with NumPy. Each one calls a

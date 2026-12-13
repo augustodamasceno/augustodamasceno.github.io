@@ -1,0 +1,329 @@
+/*
+  Alisti Text
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
+/* Numbers as text: sprintf with MATLAB's rules and num2str. Needs matrix.js.
+ * Tests: alisti/tests/text.test.js and test_text.py.
+ *
+ * %d %i %u %f %e %E %g %G %x %X %o %c %s write each value as Python's % operator does, which follows C's printf:
+ * the exact decimal value of the double, rounded once, ties to even. Where the two differ, Python's text is kept
+ * (%+x and %+u take a sign, %.0d of 0 is 0, %#x of 0 is 0x0), except %#o, which starts with 0 as in C (Python
+ * writes 0o). JavaScript's toFixed and toExponential round
+ * ties up and stop at 1e21, so the digits come from BigInt here.
+ * On top of C, the rules of MATLAB's sprintf: the values of every argument go in a row, counting down the columns;
+ * the format starts over while values are left; it stops at the first conversion with no value left. A value that
+ * does not fit its conversion takes %e instead: sprintf('%d', 1.5) is 1.500000e+00. Inf and NaN are Inf and NaN.
+ * %s takes a whole char array, or one string of a string array; on a number it writes the letter of that code, as
+ * %c. A string meets only %s and %c: a number conversion on it is the error strnum.
+ * short(x) is MATLAB's format short for one number: whole numbers as they are, else 4 decimals from 0.001 to 1000
+ * and 4 decimals with an exponent outside, as 1.2346e+03. */
+(function (A) {
+  'use strict';
+  const M = () => A.matrix;
+
+  // The exact decimal value of a finite double x > 0: digits (no leading or trailing zeros) and point, so that
+  // x = 0.digits × 10^point.
+  const view = new DataView(new ArrayBuffer(8));
+  const exact = (x) => {
+    view.setFloat64(0, x);
+    const hi = view.getUint32(0);
+    const lo = view.getUint32(4);
+    const bits = (hi >>> 20) & 0x7ff;
+    let m = (BigInt(hi & 0xfffff) << 32n) | BigInt(lo);
+    let e = bits - 1075;
+    if (bits) m |= 1n << 52n;
+    else e = -1074;
+    let digits;
+    let point;
+    if (e >= 0) {
+      digits = (m << BigInt(e)).toString();
+      point = digits.length;
+    } else {
+      digits = (m * 5n ** BigInt(-e)).toString();
+      point = digits.length + e;
+    }
+    digits = digits.replace(/0+$/, '');
+    return { digits, point };
+  };
+  // x = 0.digits × 10^point rounded to keep digits, ties to even: { digits, point } with keep digits, or one digit
+  // when a carry makes the first digit 1 (999 to 100, point + 1). keep 0 gives '' or the carry '1'.
+  const round = ({ digits, point }, keep) => {
+    if (keep < 0) return { digits: '', point };
+    if (digits.length <= keep) return { digits: digits.padEnd(keep, '0'), point };
+    const head = digits.slice(0, keep);
+    const next = digits[keep];
+    const odd = keep > 0 && Number(head[keep - 1]) % 2 === 1;
+    const up = next > '5' || (next === '5' && (/[1-9]/.test(digits.slice(keep + 1)) || odd));
+    if (!up) return { digits: head, point };
+    const n = (BigInt(head || '0') + 1n).toString().padStart(keep, '0');
+    return n.length > keep ? { digits: n.slice(0, Math.max(keep, 1)), point: point + 1 } : { digits: n, point };
+  };
+
+  // %f with p decimals, for a finite x >= 0, without sign: the integer x × 10^p rounded, with a point put back.
+  const fixed = (x, p) => {
+    let n = '0';
+    if (x !== 0) {
+      const d = exact(x);
+      const r = round(d, d.point + p);
+      if (r.digits) n = r.digits + '0'.repeat(r.point + p - r.digits.length);
+    }
+    const s = n.padStart(p + 1, '0');
+    return p ? `${s.slice(0, -p)}.${s.slice(-p)}` : s;
+  };
+  // %e with p decimals, for a finite x >= 0, without sign: d.ddde±XX, at least two digits of exponent.
+  const expo = (x, p, E = 'e') => {
+    let digits = '0'.repeat(p + 1);
+    let exp = 0;
+    if (x !== 0) {
+      const r = round(exact(x), p + 1);
+      digits = r.digits;
+      exp = r.point - 1;
+    }
+    const mant = p ? `${digits[0]}.${digits.slice(1)}` : digits[0];
+    return `${mant}${E}${exp < 0 ? '-' : '+'}${String(Math.abs(exp)).padStart(2, '0')}`;
+  };
+  // %g with p significant digits (0 is 1), as C: %e when the exponent X of x rounded to p digits is below -4 or at
+  // least p, else %f with p - 1 - X decimals. Without #, trailing zeros go, and a point with nothing after it.
+  const general = (x, p, alt, E = 'e') => {
+    const P = p === 0 ? 1 : p;
+    const X = x === 0 ? 0 : round(exact(x), P).point - 1;
+    const s = X < -4 || X >= P ? expo(x, P - 1, E) : fixed(x, P - 1 - X);
+    const at = s.indexOf(E);
+    let mant = at < 0 ? s : s.slice(0, at);
+    const tail = at < 0 ? '' : s.slice(at);
+    if (!alt && mant.includes('.')) mant = mant.replace(/0+$/, '').replace(/\.$/, '');
+    if (alt && !mant.includes('.')) mant += '.';
+    return mant + tail;
+  };
+
+  // One conversion of the format: { flags, width, precision, type }.
+  const pad = (body, sign, spec, zeroOk = true) => {
+    const { flags, width } = spec;
+    const left = flags.includes('-');
+    const text = sign + body;
+    if (width === null || text.length >= width) return text;
+    if (left) return text.padEnd(width, ' ');
+    if (flags.includes('0') && zeroOk) return sign + body.padStart(width - sign.length, '0');
+    return text.padStart(width, ' ');
+  };
+  const signOf = (negative, flags) => (negative ? '-' : flags.includes('+') ? '+' : flags.includes(' ') ? ' ' : '');
+  // A number with a numeric conversion, as C. x fits the conversion here (see fits).
+  const number = (x, spec) => {
+    const { flags, precision, type } = spec;
+    const neg = x < 0 || Object.is(x, -0);
+    if (!Number.isFinite(x)) {
+      const word = Number.isNaN(x) ? 'NaN' : 'Inf';
+      return pad(word, signOf(x < 0, flags), spec, false);
+    }
+    const a = Math.abs(x);
+    const p = precision === null ? 6 : precision;
+    const alt = flags.includes('#');
+    switch (type) {
+      case 'd': case 'i': case 'u': {
+        let digits = BigInt(a).toString();
+        if (precision !== null) digits = digits.padStart(precision, '0');
+        return pad(digits, signOf(x < 0, flags), spec, precision === null);
+      }
+      case 'x': case 'X': case 'o': {
+        let digits = BigInt(a).toString(type === 'o' ? 8 : 16);
+        if (type === 'X') digits = digits.toUpperCase();
+        if (precision !== null) digits = digits.padStart(precision, '0');
+        if (alt && type === 'o' && !digits.startsWith('0')) digits = `0${digits}`;
+        const prefix = alt && type !== 'o' ? `0${type}` : '';
+        return pad(digits, signOf(false, flags) + prefix, spec, precision === null);
+      }
+      case 'f': {
+        let s = fixed(a, p);
+        if (alt && p === 0) s += '.';
+        return pad(s, signOf(neg, flags), spec);
+      }
+      case 'e': case 'E': {
+        let s = expo(a, p, type);
+        if (alt && p === 0) s = s.replace(/^(\d)/, '$1.');
+        return pad(s, signOf(neg, flags), spec);
+      }
+      default: // g G
+        return pad(general(a, p, alt, type === 'G' ? 'E' : 'e'), signOf(neg, flags), spec);
+    }
+  };
+
+  // The pieces of a format: { text } with its escapes read (\n \t \\ ...), and conversions. An unknown conversion
+  // throws an Error whose code is 'format'.
+  const ESCAPES = { n: '\n', t: '\t', r: '\r', a: '\x07', b: '\b', f: '\f', v: '\v', '\\': '\\' };
+  const parseFormat = (fmt) => {
+    const pieces = [];
+    let text = '';
+    let i = 0;
+    while (i < fmt.length) {
+      const c = fmt[i];
+      if (c === '\\' && i + 1 < fmt.length && ESCAPES[fmt[i + 1]] !== undefined) {
+        text += ESCAPES[fmt[i + 1]];
+        i += 2;
+        continue;
+      }
+      if (c !== '%') {
+        text += c;
+        i++;
+        continue;
+      }
+      if (fmt[i + 1] === '%') {
+        text += '%';
+        i += 2;
+        continue;
+      }
+      const m = /^%([-+ 0#]*)(\d+)?(?:\.(\d+))?([diufeEgGxXocs])/.exec(fmt.slice(i));
+      if (!m) throw Object.assign(new Error('format'), { code: 'format', text: fmt.slice(i, i + 2) });
+      if (text) pieces.push({ text });
+      text = '';
+      pieces.push({
+        flags: m[1], width: m[2] === undefined ? null : Number(m[2]),
+        precision: m[3] === undefined ? null : Number(m[3]), type: m[4],
+      });
+      i += m[0].length;
+    }
+    if (text) pieces.push({ text });
+    return pieces;
+  };
+
+  // Does x fit the conversion as it is? Else MATLAB writes it with %e.
+  const fits = (x, type) => {
+    if (!Number.isFinite(x)) return type !== 'c' && type !== 's';
+    if ('diXxou'.includes(type)) return Number.isInteger(x) && (!'Xxou'.includes(type) || x >= 0);
+    if (type === 'c' || type === 's') return Number.isInteger(x) && x >= 0 && x <= 0xffff;
+    return true;
+  };
+
+  // sprintf(fmt, args...): args are values; a char array is text. Returns the text.
+  const sprintf = (fmt, args) => {
+    const mm = M();
+    const pieces = parseFormat(fmt);
+    // The values in order: { x } for a number, { chars } for a char array (taken whole by %s, one by one otherwise).
+    const items = [];
+    for (const v of args) {
+      if (mm.isStr(v)) {
+        for (let p = 0; p < v.list.length; p++) {
+          const s = v.list[(p % v.rows) * v.cols + Math.floor(p / v.rows)];
+          if (s === null) throw Object.assign(new Error('missing'), { code: 'missing', text: '' });
+          items.push({ chars: Array.from(mm.codes(s)), str: true });
+        }
+      } else if (mm.isChar(v)) {
+        if (mm.numel(v)) items.push({ chars: Array.from(mm.valuesF(v)) });
+      } else {
+        for (const x of mm.valuesF(v)) items.push({ x });
+      }
+    }
+    let k = 0; // the next item
+    let sub = 0; // the next letter inside a char item
+    const more = () => k < items.length;
+    const next = (whole) => {
+      const it = items[k];
+      if (it.chars) {
+        if (whole) {
+          const s = it.chars.slice(sub);
+          k++;
+          sub = 0;
+          return { text: String.fromCharCode(...s) };
+        }
+        const x = it.chars[sub++];
+        if (sub >= it.chars.length) { k++; sub = 0; }
+        return { x };
+      }
+      k++;
+      return { x: it.x };
+    };
+    const convs = pieces.filter((p) => !('text' in p)).length;
+    let out = '';
+    do {
+      for (const p of pieces) {
+        if ('text' in p) { out += p.text; continue; }
+        if (!more()) return out;
+        if (items[k].str && p.type !== 's' && p.type !== 'c') {
+          throw Object.assign(new Error('strnum'), { code: 'strnum', text: `%${p.type}` });
+        }
+        // A string meets %s whole; an empty one writes nothing but is used up.
+        if (items[k].str && !items[k].chars.length) {
+          k++;
+          out += pad('', '', p, false);
+          continue;
+        }
+        const v = next(p.type === 's' && items[k].chars);
+        if ('text' in v) { out += pad(precisionCut(v.text, p), '', p, false); continue; }
+        const x = v.x;
+        if (!fits(x, p.type)) { out += number(x, { ...p, type: 'e' }); continue; }
+        if (p.type === 'c' || p.type === 's') {
+          out += pad(precisionCut(String.fromCharCode(x), p), '', p, false);
+          continue;
+        }
+        out += number(x, p);
+      }
+    } while (convs && more());
+    return out;
+  };
+  const precisionCut = (s, p) => (p.type === 's' && p.precision !== null ? s.slice(0, p.precision) : s);
+
+  // num2str(x) for a number, as MATLAB's num2str.m: a whole number as %d; any other with %.{n}g, where n is
+  // floor(log10(|x|)) + 5, at least 5. Inf, -Inf and NaN as such.
+  const num2str = (x) => {
+    if (!Number.isFinite(x)) return Number.isNaN(x) ? 'NaN' : x > 0 ? 'Inf' : '-Inf';
+    if (Number.isInteger(x)) return number(x, { flags: '', width: null, precision: null, type: 'd' });
+    const n = Math.max(Math.floor(Math.log10(Math.abs(x))) + 5, 5);
+    return number(x, { flags: '', width: null, precision: n, type: 'g' });
+  };
+
+  // MATLAB's format short, for one number.
+  const short = (x) => {
+    if (Number.isNaN(x)) return 'NaN';
+    if (!Number.isFinite(x)) return x > 0 ? 'Inf' : '-Inf';
+    const sign = x < 0 ? '-' : '';
+    const a = Math.abs(x);
+    if (Number.isInteger(a) && a < 1e9) return a ? sign + BigInt(a).toString() : '0';
+    const f = fixed(a, 4);
+    if (a >= 0.001 && f.length < 9) return sign + f;
+    return sign + expo(a, 4);
+  };
+
+  // MATLAB code that gives v back, bit for bit: save writes the workspace with it. A number in its shortest exact
+  // text, NaN, Inf and -0 as words and signs; text in quotes, or char([codes]) when it holds a line break or a code
+  // a file cannot keep; a string array with string(NaN) for <missing>; empty values by their size. A handle as it
+  // was written: the values it kept are not written.
+  const source = (v) => {
+    const mm = A.matrix;
+    const num = (x) => (Number.isNaN(x) ? 'NaN' : x === Infinity ? 'Inf' : x === -Infinity ? '-Inf' : Object.is(x, -0) ? '-0' : String(x));
+    const plain = (codes) => codes.every((c) => c >= 32 && c !== 127 && (c < 0xd800 || c > 0xdfff));
+    const grid = (rows, cols, at) => {
+      const lines = Array.from({ length: rows }, (_, i) => Array.from({ length: cols }, (_, j) => at(i, j)).join(' '));
+      return rows * cols === 1 ? lines[0] : `[${lines.join('; ')}]`;
+    };
+    if (typeof v === 'number') return num(v);
+    if (mm.isFn(v)) return v.text;
+    if (mm.isStr(v)) {
+      if (!v.list.length) return v.rows || v.cols ? `reshape(string([]), ${v.rows}, ${v.cols})` : 'string([])';
+      const one = (s) => {
+        if (s === null) return 'string(NaN)';
+        const codes = Array.from(s, (ch) => ch.charCodeAt(0));
+        const units = Array.from({ length: s.length }, (_, k) => s.charCodeAt(k));
+        if (!plain(units) || !codes.length) return codes.length ? `string(char([${units.join(' ')}]))` : '""';
+        return `"${s.replace(/"/g, '""')}"`;
+      };
+      return grid(v.rows, v.cols, (i, j) => one(v.list[i * v.cols + j]));
+    }
+    if (!v.data.length) {
+      const zeros = v.rows || v.cols ? `zeros(${v.rows}, ${v.cols})` : '[]';
+      return v.char ? (v.rows || v.cols ? `char(${zeros})` : "''") : v.logical ? `logical(${zeros})` : zeros;
+    }
+    const at = (i, j) => v.data[i * v.cols + j];
+    if (v.char) {
+      if (!plain(Array.from(v.data))) return `char(${grid(v.rows, v.cols, (i, j) => num(at(i, j)))})`;
+      const rows = Array.from({ length: v.rows }, (_, i) => `'${String.fromCharCode(...v.data.subarray(i * v.cols, (i + 1) * v.cols)).replace(/'/g, "''")}'`);
+      return rows.length === 1 ? rows[0] : `[${rows.join('; ')}]`;
+    }
+    if (v.logical) return v.data.length === 1 ? (v.data[0] ? 'true' : 'false') : `logical(${grid(v.rows, v.cols, (i, j) => num(at(i, j)))})`;
+    return grid(v.rows, v.cols, (i, j) => num(at(i, j)));
+  };
+
+  A.text = { exact, round, fixed, expo, general, parseFormat, sprintf, num2str, number, short, source };
+})(globalThis.Alisti = globalThis.Alisti || {});

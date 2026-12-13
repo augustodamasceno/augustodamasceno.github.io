@@ -10,23 +10,31 @@
 const { evaluate } = Alisti.engine;
 const { create } = Alisti.workspace;
 // One line, with ans already set (or not, when ans is null). An expression gives its value; name = expr gives
-// { set, value }; plot(...) gives { plot: [{ x, y }] }; [a, b] = f(x) gives { outputs: [[name, value]] }. A line that
-// ends with ; gives { quiet: true, out }.
-const line = (ws, text) => attempt(() => {
-  const r = evaluate(text, ws);
+// { set, value }; plot(...) gives { draw: { kind, series: [{ x, y, spec }] } }, title(...) and the other figure
+// statements { figure: change }; [a, b] = f(x) gives { outputs: [[name, value]] }. A line that
+// ends with ; gives { quiet: true, out }. disp(x) gives { disp: value }, fprintf(...) gives { print: text }.
+const line = (ws, text) => attempt(() => encode(text, evaluate(text, ws)));
+// What a statement gave, as line() records it.
+const encode = (text, r) => {
   let out;
   if (r.none) out = { none: true };
+  else if (r.disp !== undefined) out = { disp: enc(r.disp) };
+  else if (r.print !== undefined) out = { print: r.print };
   else if (r.outputs) out = { outputs: r.outputs.map((o) => [o.name, enc(o.value)]) };
-  else if (r.plot) out = { plot: r.plot.map(({ x, y }) => ({ x: enc(x), y: enc(y) })) };
+  else if (r.draw) {
+    const series = r.draw.series.map((s) => ({ x: enc(s.x), y: enc(s.y), spec: s.spec, ...(s.edges ? { edges: enc(s.edges) } : {}) }));
+    out = { draw: { kind: r.draw.kind, series } };
+  } else if (r.figure) out = { figure: r.figure };
   else out = r.name === 'ans' && !/^\s*ans\s*(\([^=]*\))?\s*=/.test(text) ? enc(r.value) : { set: r.name, value: enc(r.value) };
   return r.quiet ? { quiet: true, out } : out;
-});
+};
 const value = (text, ans) => {
   const ws = create();
   if (ans !== null) ws.set('ans', ans);
   return line(ws, text);
 };
 
+const R = (...v) => Alisti.matrix.row(Float64Array.from(v));
 const HAND = [
   ['1+2', 0], ['0.1+0.2', 0], ['1 + 2 * 3', 0], ['(1 + 2) * 3', 0], ['2^3^2', 0], ['-2^2', 0], ['2^-1', 0],
   ['2^0.5', 0], ['10/3', 0], ['1/0', 0], ['-1/0', 0], ['0/0', 0], ['1/-0', 0], ['-0', 0], ['0*-1', 0],
@@ -132,6 +140,142 @@ const HAND = [
   ['[a, b] = 5', 0], ['[a, b] = [1 2]', 0], ['[a, b] = (max([1 2]))', 0], ['[a, b] = plot(1)', 0], ['[a, b] = foo(1)', 0],
   ['[pi, i] = max([1 2])', 0], ['[m, sum] = max([1 2])', 0], ['[a, a] = max([1 5])', 0], ['[~, ~] = max([1 2])', 0],
   ['[ans, i] = max([4 9])', 0], ['[m, i] = ans(1)', 5], ['[m, i] = max(x)', 0], ['[m, i] = max([1 2]', 0],
+  // Text: char arrays, as in MATLAB. Arithmetic takes the codes of the letters.
+  ["'abc'", 0], ["''", 0], ["'it''s'", 0], ["'a'", 0], ["'a' + 1", 0], ["'abc' + 1", 0], ["'abc' * 2", 0], ["-'a'", 0],
+  ["+'a'", 0], ["'ab' .* 'cd'", 0], ["'ab' == 'cd'", 0], ["'abc' + [1 2]", 0], ["'abc'''", 0], ["'abc'.'", 0],
+  ["['ab' 'cd']", 0], ["['ab'; 'cd']", 0], ["['ab'; 'c']", 0], ["['a' 66 67]", 0], ["[72 'i']", 0], ["['a' 1.5]", 0],
+  ["['a' -1]", 0], ["['a' 65536]", 0], ["['a' 65535]", 0], ["['a' []]", 0], ["['' '']", 0], ["['' 65]", 0],
+  ["[ans 'b']", 97], ["[ans 'b']", 0.5], ["['x' ans]", 0], ["'abc'(2)", 0], ["'a':'e'", 0], ["1:'c'", 0],
+  ["\"abc\"", 0], ["double('Hi')", 0], ["double('')", 0], ["double(5)", 0], ["char([72 105])", 0], ["char(72)", 0],
+  ["char('ok')", 0], ["char([72; 105])", 0], ["char(1.5)", 0], ["char(-1)", 0], ["char(65536)", 0], ["char([])", 0],
+  ["char(nan)", 0], ["char()", 0], ["char(1, 2)", 0], ["double", 0], ["char = 1", 0], ["sprintf = 2", 0],
+  ["sin('a')", 0], ["sqrt('abc')", 0], ["round('a', 1)", 0], ["round(1.25, '1')", 0], ["hypot('a', 1)", 0],
+  ["max('abc')", 0], ["mean('abc')", 0], ["sum('abc')", 0], ["sum('')", 0], ["sum(['ab'; 'cd'], 2)", 0],
+  ["sum('abc', 'a')", 0], ["sort('hello')", 0], ["sort(['db'; 'ca'], 2)", 0], ["[s, k] = sort('cab')", 0],
+  ["size('hello')", 0], ["size('')", 0], ["size('abc', 2)", 0], ["[r, c] = size('ab')", 0], ["numel('hello')", 0],
+  ["length('hello')", 0], ["reshape('abcd', 2, 2)", 0], ["repmat('ab', 2, 2)", 0], ["reshape(1:4, 'a', 2)", 0],
+  ["linspace('a', 5)", 0], ["zeros('a')", 0], ["plot('abc')", 0], ["find('ab')", 0], ["numel(sprintf(''))", 0],
+  // sprintf, num2str, disp and fprintf.
+  ["sprintf('%d', 42)", 0], ["sprintf('%d', 1.5)", 0], ["sprintf('%5.2f|', pi)", 0], ["sprintf('%e', 12345.678)", 0],
+  ["sprintf('%g', 0.0001)", 0], ["sprintf('%g', 1e-5)", 0], ["sprintf('%x', 255)", 0], ["sprintf('%o', 8)", 0],
+  ["sprintf('%c', 72, 105)", 0], ["sprintf('%s', 'hi')", 0], ["sprintf('%s and %s', 'a', 'b')", 0],
+  ["sprintf('%d,', [1 2 3])", 0], ["sprintf('%d,', [1 2; 3 4])", 0], ["sprintf('%d %d\\n', 1:5)", 0],
+  ["sprintf('x')", 0], ["sprintf('x', 1)", 0], ["sprintf('%d')", 0], ["sprintf('')", 0], ["sprintf('%%')", 0],
+  ["sprintf('%d', inf)", 0], ["sprintf('%d', -inf)", 0], ["sprintf('%f', nan)", 0], ["sprintf('%d', [])", 0],
+  ["sprintf('%q', 1)", 0], ["sprintf('%', 1)", 0], ["sprintf(5)", 0], ["sprintf(['a'; 'b'])", 0], ["sprintf()", 0],
+  ["sprintf('%s', 65)", 0], ["sprintf('%d', 'ab')", 0], ["sprintf('%s', 3.5)", 0], ["sprintf('%.3s', 'abcdef')", 0],
+  ["sprintf('%d', ans)", 0.1], ["sprintf('%.20f', ans)", 0.1], ["sprintf('%.17g', ans)", 2 / 3],
+  ["sprintf('%s', ['ab'; 'cd'])", 0], ["sprintf('%d', 2^53 + 2)", 0], ["sprintf('%f', 1e300)", 0],
+  ["sprintf('%5.1f|%-5d|%+d', 2.25, 3, 4)", 0], ["sprintf('it''s %d', 1)", 0], ["sprintf('\\t%d\\\\', 1)", 0],
+  ["num2str(pi)", 0], ["num2str(42)", 0], ["num2str(-0.5)", 0], ["num2str(123456.789)", 0], ["num2str(1e-10)", 0],
+  ["num2str(inf)", 0], ["num2str(-inf)", 0], ["num2str(nan)", 0], ["num2str(-0)", 0], ["num2str(1e20)", 0],
+  ["num2str(pi, 8)", 0], ["num2str(pi, 0)", 0], ["num2str(pi, 1.5)", 0], ["num2str(pi, '%10.5f')", 0],
+  ["num2str('abc')", 0], ["num2str([1 2])", 0], ["num2str()", 0], ["num2str(pi, [1 2])", 0], ["num2str(2^60)", 0],
+  ["disp(5)", 0], ["disp('hello')", 0], ["disp([1 2; 3 4])", 0], ["disp([])", 0], ["disp(ans)", 7], ["disp()", 0],
+  ["disp(1, 2)", 0], ["x = disp(1)", 0], ["fprintf('%d\\n', 42)", 0], ["fprintf('hello')", 0],
+  ["fprintf('%d %d\\n', [1 2; 3 4])", 0], ["fprintf('%s\\n', 'abc')", 0], ["fprintf(5)", 0], ["fprintf('%q')", 0],
+  ["y = fprintf('a')", 0], ["fprintf()", 0], ["disp(sprintf('%.2f', pi))", 0], ["['x = ' num2str(42)]", 0],
+  ["['pi is ' num2str(pi)]", 0], ["[num2str(1) 'a'; 'bc']", 0], ["'abc' (2)", 0],
+  ["'a😀b'", 0], ["size('a😀b')", 0], ["double('😀')", 0], ['"a😀"', 0], ['strlength("a😀")', 0],
+  // Strings: "text" is a 1×1 string array. + joins them.
+  ['"abc"', 0], ['""', 0], ['"say ""hi"""', 0], ['"it\'s"', 0], ['"a" + "b"', 0], ['"a" + \'bc\'', 0],
+  ["'bc' + \"a\"", 0], ['"x" + 1', 0], ['"x" + pi', 0], ['1.5 + "x"', 0], ['"x" + [1 2]', 0], ['"x" + []', 0],
+  ['"x" + inf', 0], ['"x" + nan', 0], ['"x" + -0', 0], ['"a" - "b"', 0], ['"a" * 2', 0], ['-"a"', 0], ['+"a"', 0],
+  ['"a":"c"', 0], ['1:"c"', 0], ['["a" "bc"]', 0], ['["a", "bc"]', 0], ['["a"; "bc"]', 0], ['["a" \'bc\']', 0],
+  ['["a" 1 2.5]', 0], ['["a" [1 2]]', 0], ['["a" []]', 0], ['["a" \'\']', 0], ['["a" [\'xy\'; \'zw\']]', 0],
+  ['["a"; [\'xy\'; \'zw\']]', 0], ['["a" "b"; "c"]', 0], ['["a" "b"] + "!"', 0], ['["a" "b"] + ["1"; "2"]', 0],
+  ['["a" "b"] + ["1" "2" "3"]', 0], ['["a" "b"]\'', 0], ['"abc"\'', 0], ['ans + "s"', 5], ['"s" + ans', 0.1],
+  ['string(5)', 0], ['string(pi)', 0], ['string(\'abc\')', 0], ['string(\'\')', 0], ['string([\'ab\'; \'cd\'])', 0],
+  ['string("x")', 0], ['string([])', 0], ['string([1 2])', 0], ['string()', 0], ['strlength("abc")', 0],
+  ['strlength(["a" "bcd"; "" "ef"])', 0], ['strlength(\'abc\')', 0], ['strlength(\'\')', 0],
+  ['strlength([\'ab\'; \'cd\'])', 0], ['strlength(5)', 0], ['char("abc")', 0], ['char(["a" "bcd"])', 0],
+  ['char(["a"; "bcd"])', 0], ['char("")', 0], ['char(["" ""])', 0], ['double("12")', 0], ['sin("a")', 0],
+  ['sum("a")', 0], ['num2str("a")', 0], ['num2str(1, "a")', 0], ['size("abc")', 0], ['size(["a" "b" "c"])', 0],
+  ['numel("abc")', 0], ['length(["a"; "b"])', 0], ['[r, c] = size(["a" "b"])', 0], ['reshape(["a" "b" "c" "d"], 2, 2)', 0],
+  ['repmat("ab", 2, 3)', 0], ['repmat(["a" "b"], 2)', 0], ['reshape("a", 1, 2)', 0], ['plot("a")', 0],
+  ['sprintf("%d", 5)', 0], ['sprintf("x")', 0], ['sprintf("")', 0], ['sprintf(\'%s\', "abc")', 0],
+  ['sprintf(\'%s|\', ["a" "bc"; "d" "e"])', 0], ['sprintf(\'%s|\', "")', 0], ['sprintf(\'%5s|\', "")', 0],
+  ['sprintf(\'%d\', "a")', 0], ['sprintf(\'%c.\', "ab")', 0], ['sprintf(["a" "b"])', 0], ['sprintf("%q")', 0],
+  ['fprintf("%d\\n", 3)', 0], ['fprintf(\'%s\\n\', "hi")', 0], ['disp("hello")', 0], ['disp(["a" "b"])', 0],
+  ['x = "a"', 0], ['string = 1', 0], ['"abc"(1)', 0], ['[a, b] = "x"', 0],
+  // Logic: comparisons and & | ~ give logical arrays, as MATLAB and NumPy's bool.
+  ['1 == 1', 0], ['1 ~= 1', 0], ['1 < 2', 0], ['2 <= 2', 0], ['3 > 4', 0], ['4 >= 5', 0], ['nan == nan', 0],
+  ['nan ~= nan', 0], ['nan < 1', 0], ['-0 == 0', 0], ['inf > 1e308', 0], ['[1 2 3] == 2', 0], ['[1 2 3] > [3 2 1]', 0],
+  ['[1; 2] < [1 2 3]', 0], ['[1 2] == [1 2 3]', 0], ['(1:3)\' >= 2', 0], ['\'abc\' == \'abd\'', 0], ['\'a\' < 98', 0],
+  ['\'ab\' == \'abc\'', 0], ['"a" == "a"', 0], ['"a" ~= "b"', 0], ['["a" "b"] == "a"', 0], ['"1" == 1', 0],
+  ['"a" == \'a\'', 0], ['"a" < "b"', 0], ['[string(nan) "a"] == string(nan)', 0], ['[string(nan) "a"] ~= "a"', 0],
+  ['true', 0], ['false', 0], ['true + true', 0], ['-true', 0], ['true * 3', 0], ['true(2)', 0], ['false(1, 3)', 0],
+  ['true(0)', 0], ['true(2, 0)', 0], ['~0', 0], ['~5', 0], ['~[1 0 2]', 0], ['~nan', 0], ['~[]', 0], ['~\'a\'', 0],
+  ['~"a"', 0], ['~~3', 0], ["~'ab'", 0], ["[~'a' 1]", 0], ['1 & 0', 0], ['1 | 0', 0], ['[1 0 1] & [1 1 0]', 0], ['[1 0] | [0; 1]', 0], ['nan & 1', 0],
+  ['0 & nan', 0], ['[] & 1', 0], ['[1 2] & [1 2 3]', 0], ['"a" & 1', 0], ['1 && 0', 0], ['0 || 1', 0], ['0 && nan', 0],
+  ['1 || nan', 0], ['1 && nan', 0], ['[1 1] && 1', 0], ['[] || 1', 0], ['0 || [1 1]', 0], ['1 || [1 1]', 0], ['"a" && 1', 0],
+  ['1 && \'a\'', 0], ['1 < 2 < 3', 0], ['3 > 2 > 1', 0], ['1 == 1 == 1', 0], ['1:3 == 1:3', 0], ['1 + 1 == 2', 0],
+  ['2 > 1 & 1 > 2 | 1', 0], ['~1 == 0', 0], ['-1 < -0', 0], ['2^~0', 0], ['logical(5)', 0], ['logical([2 0 -1])', 0],
+  ['logical(nan)', 0], ['logical(\'a\')', 0], ['logical("a")', 0], ['logical([])', 0], ['not(1)', 0], ['and(1, 0)', 0],
+  ['or([0 0], [0 1])', 0], ['xor(1, 1)', 0], ['xor([1 0], [1 1])', 0], ['xor(nan, 1)', 0], ['isnan([1 nan inf])', 0],
+  ['isinf([1 nan -inf])', 0], ['isfinite([1 nan inf])', 0], ['isnan(\'a\')', 0], ['isempty([])', 0], ['isempty(0)', 0],
+  ['isempty(\'\')', 0], ['isempty("")', 0], ['isempty(zeros(0, 3))', 0], ['islogical(true)', 0], ['islogical(1)', 0],
+  ['islogical(1 > 0)', 0], ['any([0 0 1])', 0], ['all([1 1 0])', 0], ['any([])', 0], ['all([])', 0], ['any([0 1; 0 0])', 0],
+  ['sum([1 2 3] > 1)', 0], ['mean([true false])', 0], ['max([true false])', 0], ['find([1 2 3] > 1)', 0],
+  ['double(true)', 0], ['char(true + 64)', 0], ['string(true)', 0], ['string([true false])', 0], ['num2str(true)', 0],
+  ['sprintf(\'%d\', 1 > 0)', 0], ['[true false]', 0], ['[true 2]', 0], ['[true; false]', 0], ['[true []]', 0],
+  ['[true \'a\']', 0], ['[true "a"]', 0], ['(1:3 > 1)\'', 0], ['reshape([1 0 1 0] > 0, 2, 2)', 0], ['repmat(true, 1, 3)', 0],
+  ['size(true(2, 3))', 0], ['numel(1 > 0)', 0], ['true:3', 0], ['1:true', 0], ['linspace(0, true, 3)', 0], ['true = 1', 0],
+  ['x = 5 > 3', 0], ['sin(true)', 0], ['abs(-(1 > 0))', 0], ['diff([1 3 2] > 1)', 0], ['sort([1 0 1] > 0)', 0],
+  // Logical indexes pick the places where they are true, as MATLAB's x(find(L)).
+  ['ans(ans > 2)', R(1, 3, 5, 2)], ['ans(logical([1 0 1 0]))', R(1, 3, 5, 2)], ['ans([1 0 1 0])', R(1, 3, 5, 2)],
+  ['ans(ans > 10)', R(1, 3, 5, 2)], ['ans(true)', 7], ['ans(false)', 7], ['ans(logical([0 0 0 0 1]))', R(1, 3, 5, 2)],
+  ['ans(logical([1 0 0 0 0]))', R(1, 3, 5, 2)], ['ans(logical([1 0 1]))', R(1, 3, 5, 2)], ['ans(~isnan(ans))', R(1, NaN, 2)],
+  ['ans(ans > 2 & ans < 5)', R(1, 3, 5, 2)], ['ans(end > 1)', R(1, 2)],
+  // Figures: what to draw, and changes to the current figure.
+  ['plot([1 2 3])', 0], ['plot([1 2], [3 4])', 0], ['plot([1 2], [3 4], \'--o\')', 0], ['plot([3 1 2], \'r:\')', 0],
+  ['plot(1:3, [1 4 9], \'k.\', 1:3, [1 2 3], \'-.\')', 0], ['plot(1:2, 1:2, 1:2, 2:3, 1:2, 3:4)', 0],
+  ['plot(1:2, 1:2, 1:2, 2:3, 1:2, 3:4, 1:2, 4:5)', 0], ['plot(1:3, \'--x\', 1:3)', 0], ['plot([1 2], \'abc\')', 0],
+  ['plot([1 2], [3 4], "r")', 0], ['plot([1 2], [3 4], [\'r\'; \'g\'])', 0], ['plot(\'abc\')', 0], ['plot()', 0],
+  ['plot([1 2; 3 4])', 0], ['plot([1 2], [1 2 3])', 0], ['plot(5)', 0], ['plot([1 2], \'ooo\')', 0],
+  ['plot(1:3, [1 2 3], \'\')', 0], ['semilogy(1:3, [1 10 100])', 0], ['loglog([1 10], [1 100], \'o-\')', 0],
+  ['semilogy([1 2])', 0], ['scatter([1 2 3], [3 1 2])', 0], ['scatter([1 2], [3 1 2])', 0], ['scatter(1)', 0],
+  ['bar([3 1 2])', 0], ['bar([1 2 4], [3 1 2])', 0], ['bar([2 1], [3 1])', 0], ['bar([1 1], [3 1])', 0],
+  ['bar([1 nan], [3 1])', 0], ['bar(\'ab\')', 0], ['histogram([1 2 2 3 3 3])', 0], ['histogram([1 2 2 3 3 3], 3)', 0],
+  ['histogram(5)', 0], ['histogram([])', 0], ['histogram([1 nan 2 inf])', 0], ['histogram([1 2], 0)', 0],
+  ['histogram([1 2], 1.5)', 0], ['histogram([1 2], 1001)', 0], ['histogram([-1e308 1e308])', 0],
+  ['histogram([5e-324 1e-323], 5)', 0], ['histogram([1 2; 3 4])', 0], ['histogram(\'abc\')', 0],
+  ['title(\'Sine\')', 0], ['title("Sine")', 0], ['title(5)', 0], ['title([\'ab\'; \'cd\'])', 0], ['title(["a" "b"])', 0],
+  ['xlabel(\'t (s)\')', 0], ['ylabel(\'\')', 0], ['title()', 0], ['legend(\'a\', \'b\')', 0], ['legend(["a" "b"])', 0],
+  ['legend(\'off\')', 0], ['legend off', 0], ['legend("off")', 0], ['legend(1)', 0], ['legend(\'a\', ["b"; "c"])', 0],
+  ['grid on', 0], ['grid off', 0], ['grid', 0], ['grid(\'on\')', 0], ['grid maybe', 0], ['grid on;', 0],
+  ['hold on', 0], ['hold off % done', 0], ['hold', 0], ['hold(1)', 0], ['hold on off', 0], ['axis([0 1 -1 1])', 0],
+  ['axis([0 1 1 -1])', 0], ['axis([0 1 -1])', 0], ['axis([0 inf 0 1])', 0], ['axis tight', 0], ['axis auto', 0],
+  ['axis equal', 0], ['axis(5)', 0], ['subplot(2, 1, 1)', 0], ['subplot(2, 2, 4)', 0], ['subplot(2, 2, 5)', 0],
+  ['subplot(5, 1, 1)', 0], ['subplot(1, 1, 1.5)', 0], ['subplot(2, 1)', 0], ['x = title(\'a\')', 0], ['title', 0],
+  ['plot = 1', 0], ['hold = 1', 0], ['y = hold', 0], ['[a, b] = plot(1)', 0],
+  // Numerical methods and the solving operators, through the engine.
+  ['[2 1; 1 3] \\ [3; 5]', 0], ['[4 -2; 1 1] \\ [2 1; 3 4]', 0], ['2 \\ [4 6]', 0], ['2 \\ 8', 0], ['[1 2 3] / [4 5 6]', 0],
+  ['[1 2; 3 4] / [5 6; 7 8]', 0], ['[1 2] / 2', 0], ['3 / [1 2]', 0], ['[1 2; 3 4] \\ [1 2 3]', 0], ['[1 2 3] \\ 4', 0],
+  ['[1; 2; 3] \\ [2; 4.1; 5.9]', 0], ['[1 1; 1 2; 1 3] \\ [1; 2; 2]', 0], ['[1 2; 2 4] \\ [1; 2]', 0], ['[] \\ []', 0],
+  ["'ab' \\ 2", 0], ['"a" \\ 2', 0], ['ans \\ 2', 4], ['1 \\ 2 \\ 4', 0], ['-[1 0; 0 2] \\ [1; 1]', 0],
+  ['polyval([1 2 3], 2)', 0], ['polyval([1 0 -1], [1 2; 3 4])', 0], ['polyval([], 3)', 0], ['polyval(3)', 0],
+  ['polyval([1 2; 3 4], 1)', 0], ["polyval('ab', 1)", 0], ['p = polyfit([1 2 3], [2 4 6], 1)', 0],
+  ['polyfit(1:5, [1 4 9 16 25], 2)', 0], ['polyfit(1:2, 1:2, 3)', 0], ['polyfit(1:3, 1:3, 1.5)', 0], ['polyfit(1:3, 1:4, 1)', 0],
+  ['interp1([1 2 3], [10 20 30], 2.5)', 0], ['interp1([3 1 2], [30 10 20], [0.5 1.5 3])', 0],
+  ["interp1([1 2], [1 4], 1.5, 'linear')", 0], ['interp1([1 2], [1 4], 1.5, "linear")', 0],
+  ["interp1([1 2], [1 4], 1.5, 'spline')", 0], ['interp1([1 1 2], [1 2 3], 1.5)', 0], ['interp1([1 2], [1 2 3], 1.5)', 0],
+  ['interp1([1 2], [1 2], [1.5; nan; 3])', 0], ['interp1(1, 2, 1)', 0], ['interp1([1 2], [1 2], 1, 2)', 0],
+  ['conv([1 2], [1 3])', 0], ['conv([1; 2], [1 3])', 0], ['conv([1; 2], [1; 3])', 0], ['conv([], [1 2])', 0],
+  ['conv([1 2; 3 4], 1)', 0], ['conv(0.1 * [1 2 3], [3 2 1])', 0],
+  ['filter(1, [1 -0.5], [1 1 1 1])', 0], ['filter([1 1] / 2, 1, [2 4 6 8])', 0], ['filter([1 2], [2 1], [1 0 0; 0 1 0])', 0],
+  ['filter(1, 0, 1)', 0], ['filter([], 1, 1)', 0], ['filter(1, [1 2], 5)', 0],
+  ['det([1 2; 3 4])', 0], ['det(5)', 0], ['det([])', 0], ['det([1 2 3])', 0], ['det(magic)', 0], ['det(eye(3) * 2)', 0],
+  ['inv([2 0; 0 4])', 0], ['inv([1 2; 2 4])', 0], ['inv(4)', 0], ['inv([])', 0], ['inv(1:3)', 0], ['inv([4 7; 2 6])', 0],
+  ['norm([3 4])', 0], ['norm([3; 4], 1)', 0], ['norm([3 -4], inf)', 0], ["norm([3 -4], 'inf')", 0], ['norm([3 -4], -inf)', 0],
+  ["norm([1 2; 3 4], 'fro')", 0], ['norm([1 2; 3 4], 1)', 0], ['norm([1 2; 3 4], inf)', 0], ['norm([1 2; 3 4])', 0],
+  ['norm([1e200 1e200])', 0], ['norm([1 2], 3)', 0], ['norm([1 2], 0)', 0], ["norm([1 2], 'x')", 0], ['norm([])', 0],
+  ['norm(-5)', 0], ['norm([nan 1])', 0], ['norm("a")', 0],
+  ['fzero(@(x) x - 2, 0)', 0], ['fzero(@cos, 1)', 0], ['fzero(@(x, y) x, 1)', 0], ['fzero(@() 1, 1)', 0],
+  ['fzero(@(x) "a", 1)', 0], ['fzero(@(x) x)', 0], ['[a, b, c] = fzero(@(x) x, 1)', 0], ['fzero(@(x) nosuch(x), 1)', 0],
+  ['[t, y] = ode45(@(t, y) 1, [0 1], 0)', 0], ['[t, y] = ode45(@(t, y) "a", [0 1], 0)', 0], ['[t, y] = ode45(1, [0 1], 0)', 0],
+  ['[t, y] = ode45(@(t, y) y, [0 1], [])', 0], ['[t, y] = ode45(@(t, y) y, [0 inf], 1)', 0], ['[t, y] = ode45(@(t, y) y, 1, 1)', 0],
+  ['ode45(@(t, y) y, [0 1], 1)', 0], ['[t, y] = ode45(@(t) t, [0 1], 1)', 0], ['norm(@sin)', 0], ['det(@sin)', 0],
 ];
 for (const [text, ans] of HAND) record('evaluate', [text, ans === null ? null : enc(ans)], value(text, ans));
 
@@ -191,8 +335,7 @@ session(['a = 2', 'b = 3', 'a * b', 'ans + 1', 'c = ans', 'a = a + 1', 'a']);
 session(['x = 1', 'x = x / 3', 'x * 3', 'y', 'y = x', 'pi = 3', 'pi']);
 session(['1 + 1', 'ans = ans * 10', 'ans', 'r = 5', 'area = pi * r^2', 'sqrt(area / pi)']);
 session(['x = linspace(0, 2*pi);', 'y = sin(x);', 'plot(x, y)', 'y(1)', 'x(100)', 'z = x .* 2', 'x = 3', 'x(1)', 'x(2)']);
-// The example scripts of alisti/examples/, line by line, as the Editor tab runs them.
-for (const text of Object.values(EXAMPLES)) session(text.split(/\r?\n/).filter((l) => !Alisti.syntax.blank(l)));
+
 session(['v = [1 2 3]', 'v = [v 4]', 'w = v .^ 2', 'v(4)', 'v = []', 'v', 'plot(w)', 'plot(v)', 'v = 5']);
 session(['A = [1 2 3; 4 5 6]', 'A(2, 3)', 'A(5)', 'A(end)', 'A(end, 1)', 'A(:, 2)', 'A(2, :)', 'A(:)', 'A(:, end)',
   'A(1, [1 3])', 'A([1 2], [3 1])', 'A([1 2; 3 4])', 'A(7)', 'A(3, 1)', 'A(0, 1)', 'A(1, 2, 3)', 'A(1:end-1)',
@@ -207,16 +350,69 @@ session(['x = [4 -1 7 7 0]', '[m, i] = max(x)', '[s, k] = sort(x)', 'x(k)', 'y =
   'A = reshape(1:6, 2, 3)', '[r, c] = size(A)', 'mean(A)', 'mean(A, 2)', 'var(A(:))', 'std(A, 1, 2)',
   '[r, c] = find(A - 3)', 'any(A - 1)', 'all(A - 1, 2)', 'trapz(A)', 'trapz(A, 2)', 'diff(A, 1, 2)', 'median(A(:))',
   '[~, j] = min(A, [], 2)', 'sum = 1', 'm = max(m, 10)']);
+session(["s = 'hello'", 's(1)', 's(end:-1:1)', "s(1) = 'J'", 's(6) = 33', 's(2) = 1.5', 's(2) = -1',
+  's(10) = 120', "s([1 2]) = []", 's + 0', 's\'', 'double(s)', "t = [s ' world']", 'numel(t)', 'u = 1:3',
+  "u(2) = 'b'", "v = 'abc'", 'v(2) = 66', "w = 'ab'", 'w(:) = []', "n = sprintf('%d', 7)", 'n * 2', 'm = s',
+  'm(1, 2) = 65', 'k = s(1)', 'k + 1', "fprintf('%s\\n', s)", 'disp(s)', 'sort(s)', 'sum(s)', 'size(s)', 'z = char(s + 1)']);
+session(["fprintf('a')", "fprintf('b\\n')", "fprintf('c')", 'x = 1', "fprintf('%d\\n', x)", "q = 'it''s'",
+  "r = ['ab'; 'cd']", 'r(2, :)', 'r(:)\'', 'r(:, 1)\'', "r(1, :) = 'xy'", "r(3, :) = 'ef'", 'r\'', "e = ''",
+  'e(3) = 65', "p = num2str(pi, 4)", "[a, b] = size(r)", "[~, k] = sort('dcba')"]);
+session(['s = "hello"', 's(1)', 's(2)', 's(3) = "c"', 's(2)', 's + "!"', 'strlength(s)', 'char(s)',
+  "sprintf('%s', s)", 's(2) = 7', 's(1) = \'x\'', 's(2) = []', 's(:)', 's(end)', 's(1, 3) = "z"', 's\'', 's(5) = 1.5',
+  'n = s', 'n(2) = []', 'n(:) = []', 'size(n)', 'w = ["a" "b"; "c" "d"]', 'w(2, 1)', 'w(:, 2)', 'w(end, end) = "D"',
+  'w(3)', 'w(1, :) = []', 'v = 1:3', 'v(2) = "x"', "c = 'abc'", 'c(1) = "x"', 'e = "x"', 'e("a") = "y"',
+  'e(2) = ["p" "q"]', 'z = strlength(w)', 'm = s', 'm(2) = []', 'disp(m)', "fprintf('%s,', m)", "sprintf('%s', s(2))"]);
+session(['x = [3 -1 4 -1 5 -9]', 'x(x < 0) = 0', 'm = x > 2', 'x(m)', 'x(~m) = []', 'y = m', 'y(2) = 5', 'y(8) = 1',
+  'z = true(2)', 'z(1, :) = false', 'z(:, 2) = []', 'w = [m; ~m]', 'w(:, end)', 'k = w(1, w(2, :))', 'q = x > 9',
+  'q(1) = nan', 'n = numel(m(m))', 'any(m) && ~all(m)', 's = ["a" "b" "a"]', 's(s == "a") = "c"', 'e = s ~= "c"']);
+session(['x = linspace(0, 1, 5);', 'subplot(2, 1, 1)', "plot(x, x.^2, '--o')", "title('Square')", 'hold on',
+  "plot(x, x, 'r')", "legend('x^2', 'x')", 'hold off', 'subplot(2, 1, 2)', 'histogram(x, 2)', 'grid on',
+  "xlabel('x')", 'axis([0 1 0 5])', 'semilogy(x + 1, exp(x))', 'bar(x)', 'scatter(x, -x)']);
 session(['A = eye(3)', 'B = reshape(1:9, 3, 3)', 'A * B', 'B * B', 'B\' * B', '(B * B)(1)', 'C = B * [1; 1; 1]',
   'C\' * C', 'D = repmat(C, 1, 2)', 'D * D\'']);
 const NAMES = ['a', 'b', 'c', 'x', 'y', 'v1', 'ans'];
 for (let n = 0; n < 200; n++) {
   const lines = Array.from({ length: int(1, 10) }, () => {
     if (random() < 0.08) return `plot(${pick(NAMES)})`;
+    if (random() < 0.06) return `${pick(NAMES)} = ${pick(["'abc'", "''", "'x'", "['ab'; 'cd']", `char(${int(32, 126)})`, `num2str(${expr(1, NAMES)})`, `sprintf('${pick(['%d', '%g', '%5.2f', '%s', '%c', '%x', '%e'])}', ${expr(1, NAMES)})`])}`;
+    if (random() < 0.04) return `${pick(['double', 'sum', 'sort', 'size', 'numel', 'disp', 'num2str', 'string', 'strlength', 'char'])}(${pick(NAMES)})`;
+    if (random() < 0.04) return `${pick(NAMES)} = ${pick(['"ab"', '""', '["x" "yz"]', `${pick(NAMES)} + "s"`, `"n" + ${pick(NAMES)}`, `[${pick(NAMES)} "t"]`, `string(${pick(NAMES)})`])}`;
     if (random() < 0.06) return `[${pick(NAMES)}, ${pick([...NAMES, '~'])}] = ${pick(['max', 'min', 'sort', 'size', 'find'])}(${pick(NAMES)})`;
     if (random() < 0.08) return `${pick(NAMES)}(${pick([int(0, 4), 'end', ':', `${int(1, 3)}, ${pick([int(1, 3), ':', 'end'])}`])})`;
     if (random() < 0.08) return `${pick(NAMES)}(${pick([int(1, 5), 'end+1', ':', `${int(1, 3)}, ${int(1, 3)}`])}) = ${pick([expr(int(0, 2), NAMES), '[]'])}`;
     return (random() < 0.5 ? `${pick(NAMES)} = ` : '') + expr(int(0, 3), NAMES) + (random() < 0.15 ? ';' : '');
   });
   session(lines);
+}
+
+// pack and unpack: a value sent to the worker and back is the same, bit for bit. A handle still runs, with the
+// variables it kept.
+const PACKS = ['3', '-0', 'nan', '-inf', '[]', 'zeros(0, 3)', '[1 2; 3 4] / 3', "'text'", "['ab'; 'cd']", '"s"', '["a" "bc"; string(nan) "d"]',
+  'string([])', 'true', '[1 0 2] > 0', 'logical([])', '1:7', "''", '@sin', '@(x) x.^2 + a', '@() 7', '@(x, y) [x, y, a]'];
+for (const text of PACKS) {
+  const ws = create();
+  evaluate('a = [1 2] / 7;', ws);
+  const v = evaluate(`v = ${text};`, ws).value;
+  const back = Alisti.matrix.unpack(structuredClone(Alisti.matrix.pack(v)));
+  let calls = null;
+  if (Alisti.matrix.isFn(v)) {
+    const args = v.name !== null ? '2' : v.params.map((_, i) => String(i + 2)).join(', ');
+    const w1 = create(); w1.set('f', v);
+    const w2 = create(); w2.set('f', back);
+    calls = [line(w1, `f(${args})`), line(w2, `f(${args})`)];
+  }
+  record('pack', text, { before: enc(v), after: enc(back), calls });
+}
+
+// text.js source: the code save writes gives each value back, bit for bit.
+const SOURCES = ['3', '-0', 'nan', '-inf', '1e300', '0.1 + 0.2', '[]', 'zeros(0, 3)', 'zeros(2, 0)', '[1 2; 3 4] / 3', 'pi * (1:7)',
+  "'text'", "['ab'; 'cd']", "'it''s'", "''", "char(zeros(1, 0))", 'char([72 10 105])', 'char(55296)', '"s"', '"say ""hi"""',
+  '["a" "bc"; string(nan) "d"]', 'string([])', '""', 'string(char([97 10]))', 'true', 'false', '[1 0 2] > 0', 'logical([])',
+  'logical(zeros(0, 2))', '@(x) x.^2 + 1', '@sin', '-[0 1e-320 5e-324]', 'rand(3, 2)'];
+for (const text of SOURCES) {
+  const ws = create();
+  const v = evaluate(`v = ${text};`, ws).value;
+  const src = Alisti.text.source(v);
+  const back = attempt(() => evaluate(`w = ${src};`, create()).value);
+  record('source', text, { src, before: enc(v), after: Alisti.matrix.isFn(back) || !(back && back.error) ? enc(back) : back });
 }

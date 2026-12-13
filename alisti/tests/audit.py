@@ -521,6 +521,79 @@ def write(func_rows, totals, power_rows, root_rows, root_stats, engine_rows, mm_
     OUT.write_text("\n".join(out), encoding="utf-8")
 
 
+def audit_lapack():
+    """numeric.js against NumPy's BLAS and LAPACK calls, both against the exact value (fractions), for each case of
+    numeric.json where A is finite and its condition number is at most 1e12. Rows: (name, cases, bits differ,
+    Alisti closer, NumPy closer, worst Alisti error, worst NumPy error)."""
+    from fractions import Fraction
+
+    import numeric_ref as ref
+    from common import load, value
+    from test_numeric import arg, exact_det, exact_solve, rel_error
+    numpy_of = {"det": np.linalg.det, "inv": np.linalg.inv, "mldivide": lambda a, b: np.linalg.solve(a, b),
+                "conv": lambda u, v: np.convolve(ref.col_values(u), ref.col_values(v))}
+    stats = {k: [0, 0, 0, 0, 0.0, 0.0] for k in numpy_of}
+    for c in load("numeric"):
+        fn, js = c["fn"], c["out"]
+        if fn not in numpy_of or (isinstance(js, dict) and "error" in js):
+            continue
+        args = [arg(x) for x in c["in"]["args"]]
+        flat = [x for a in args for x in np.asarray(a, dtype=np.float64).reshape(-1)]
+        if not all(np.isfinite(flat)):
+            continue
+        got = np.asarray(value(js), dtype=np.float64).reshape(-1)
+        if fn == "conv":
+            a, b = ref.col_values(args[0]), ref.col_values(args[1])
+            if not a or not b:
+                continue
+            want = [sum(Fraction(a[i]) * Fraction(b[k - i]) for i in range(max(0, k - len(b) + 1), min(k, len(a) - 1) + 1))
+                    for k in range(len(a) + len(b) - 1)]
+        else:
+            A = args[0]
+            if not isinstance(A, np.ndarray) or not A.size or A.shape[0] != A.shape[1]:
+                continue
+            if not np.isfinite(np.linalg.cond(A)) or np.linalg.cond(A) > 1e12:
+                continue
+            rows, n = ref.rows_of(A), A.shape[0]
+            if fn == "det":
+                want = [exact_det(rows)]
+            else:
+                b = [[1.0 if i == j else 0.0 for j in range(n)] for i in range(n)] if fn == "inv" else ref.rows_of(args[1])
+                sol = exact_solve(rows, b)
+                if sol is None:
+                    continue
+                want = [w for r in sol for w in r]
+        with np.errstate(all="ignore"):
+            theirs = np.asarray(numpy_of[fn](*[np.asarray(a, dtype=np.float64) for a in args]), dtype=np.float64).reshape(-1)
+        e_js, e_np = rel_error(list(got), want), rel_error(list(theirs), want)
+        s = stats[fn]
+        s[0] += 1
+        s[1] += int(not np.array_equal(got, theirs))
+        s[2] += int(e_js < e_np)
+        s[3] += int(e_np < e_js)
+        s[4], s[5] = max(s[4], e_js), max(s[5], e_np)
+    return [(k, *v) for k, v in stats.items()]
+
+
+def write_lapack(rows):
+    """The section for numeric.js, placed before the command line section."""
+    names = {"det": "`det` and `numpy.linalg.det`", "inv": "`inv` and `numpy.linalg.inv`",
+             "mldivide": "`A \\ b` and `numpy.linalg.solve`", "conv": "`conv` and `numpy.convolve`"}
+    out = ["## Linear algebra and convolution (`numeric.js`)", "",
+           "NumPy sends these to BLAS and LAPACK, whose last bits change from one machine to another. Alisti runs one",
+           "fixed algorithm (LU with partial pivoting, Dot2 for `conv`). Both are measured here against the exact value",
+           "in fractions: the error is the largest gap over the values, over the largest exact value. Only finite cases",
+           "of `numeric.json` with a condition number up to 1e12 count.", "",
+           "| Function | Cases | Bits differ | Alisti closer | NumPy closer | Worst Alisti error | Worst NumPy error |",
+           "|----------|-------|-------------|---------------|--------------|--------------------|-------------------|"]
+    for name, n, diff, js, npc, ejs, enp in rows:
+        out.append(f"| {names[name]} | {n} | {diff} | {js} | {npc} | {ejs:.2g} | {enp:.2g} |")
+    out.append("")
+    text = OUT.read_text(encoding="utf-8")
+    at = text.index("## Command line (engine)")
+    OUT.write_text(text[:at] + "\n".join(out) + "\n" + text[at:], encoding="utf-8")
+
+
 def main():
     func_rows, totals = audit_functions()
     power_rows = audit_power()
@@ -529,9 +602,11 @@ def main():
     mm_rows, mm_stats = audit_matmul()
     data_rows = audit_data()
     write(func_rows, totals, power_rows, root_rows, root_stats, engine_rows, mm_rows, mm_stats, data_rows)
+    lapack_rows = audit_lapack()
+    write_lapack(lapack_rows)
     print(f"{OUT.relative_to(TESTS.parent.parent)}: {len(func_rows)} function cases, {len(root_rows)} nthroot/cbrt "
           f"cases, {len(power_rows)} numpy.power cases, {len(mm_rows)} matrix product values, {len(data_rows)} max/min "
-          f"lanes, {len(engine_rows)} command lines")
+          f"lanes, {len(engine_rows)} command lines, {sum(r[1] for r in lapack_rows)} linear algebra cases")
 
 
 if __name__ == "__main__":

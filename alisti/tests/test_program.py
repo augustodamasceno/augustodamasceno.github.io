@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""
+  Alisti Program Tests
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+"""
+
+__author__ = "Augusto Damasceno"
+__version__ = "0.1"
+__copyright__ = "Copyright (c) 2026, Augusto Damasceno."
+__license__ = "BSD-2-Clause"
+
+# Checks alisti/src/program.js against NumPy, script by script, from program.json.
+#
+# Each script runs again in oracle.run_program, with its own parser for blocks and functions and NumPy for every
+# value. The same statements must run, in the same order, each with the result test_engine.check wants; the same
+# error must stop the script on the same line; and the variables at the end must be the same, bit for bit.
+
+import unittest
+from pathlib import Path
+
+import oracle
+from common import load, report, value, vulps
+from test_engine import SYNTAX, check
+
+CASES = load("program")
+EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
+
+
+def compare(source, js):
+    """Runs source in oracle.run_program and compares it with what the JS battery recorded: the same statements,
+    each with the result test_engine.check wants, the same error on the same line, and the same variables at the
+    end. Returns (why they differ or None, statements compared)."""
+    statements = 0
+    log, err, names = oracle.run_program(source)
+    why = None
+    if len(js["log"]) != len(log):
+        why = f"{len(js['log'])} statements ran, numpy {len(log)}: js {js['log']}, numpy {[t for t, _, _ in log]}"
+    else:
+        for (text, out), (_, node, want) in zip(js["log"], log):
+            statements += 1
+            w = check(text, out, want, node)
+            if w:
+                why = f"statement {text!r}: {w}"
+                break
+    if why is None:
+        got = js["error"]
+        if err is None and got is not None:
+            why = f"js error {got}, numpy ran to the end"
+        elif err is not None and got is None:
+            why = f"js ran to the end, numpy error {err}"
+        elif err is not None and (got["line"] != err[1] or (got["error"] not in SYNTAX if err[0] == "syntax"
+                                                      else got["error"] != err[0])):
+            why = f"js error {got}, numpy error {err}"
+    if why is None:
+        want = {n: v for n, v in names.items() if not n.startswith("#")}
+        got = dict(js["vars"])
+        if set(got) != set(want):
+            why = f"variables {sorted(got)}, numpy {sorted(want)}"
+        for n, v in want.items():
+            if why is None and (got[n] != {"fn": v.text} if isinstance(v, oracle.Fn) else vulps(value(got[n]), v)):
+                why = f"{n} = {got[n]}, numpy {v!r}"
+    return why, statements
+
+
+class Program(unittest.TestCase):
+    def test_programs(self):
+        """Scripts with if, for, while, functions and handles: the same statements run, each gives what the reference
+        gives, the same error stops it on the same line, and the variables at the end are the same."""
+        rows = [c for c in CASES if c["fn"] == "program"]
+        bad, statements = [], 0
+        for c in rows:
+            source = c["in"]
+            why, n = compare(source, c["out"])
+            statements += n
+            if why:
+                bad.append(f"program {source!r}: {why}")
+        report(self, "programs", bad, len(rows), f", {statements} statements as NumPy")
+
+    def test_examples(self):
+        """Each script in alisti/examples/ runs to its end with no error and draws a plot. Its values are checked by
+        test_programs, as every program."""
+        files = sorted(EXAMPLES.glob("*.alt"))
+        self.assertTrue(files, "alisti/examples/ has no .alt script")
+        programs = {c["in"]: c["out"] for c in CASES if c["fn"] == "program"}
+        for path in files:
+            out = programs.get(path.read_text(encoding="utf-8"))
+            self.assertIsNotNone(out, f"{path.name} is not in engine.json. Run run_js.py.")
+            self.assertIsNone(out["error"], f"{path.name} stops with {out['error']}")
+            draws = [o for _, o in out["log"] if isinstance(o, dict) and "draw" in o.get("out", o)]
+            self.assertTrue(draws, f"{path.name} must draw a plot")
+
+
+if __name__ == "__main__":
+    unittest.main()
