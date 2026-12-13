@@ -18,7 +18,7 @@
  *   Chrome's V8 takes them from LLVM's libc (src/base/ieee754.cc, https://github.com/v8/v8/blob/main/src/base/ieee754.cc).
  * - NumPy on Linux x86-64: the C library (glibc), except where it has its own SIMD code, as for tanh.
  * Measured in test_functions.py: every function but tanh gives the same double as NumPy in every case.
- * Where Alisti had to be written by hand (round, hypot, nthroot) and where it differs (tanh), the comment says why.
+ * Where Alisti had to be written by hand (round, nthroot, and hypot in complex.js) and where it differs (tanh), the comment says why.
  * alisti/AUDIT.md lists every case that differs from NumPy, against the exact value. */
 (function (A) {
   'use strict';
@@ -166,52 +166,8 @@
     return [p, ((ah * bh - p) + ah * bl + al * bh) + al * bl];
   };
 
-  // sqrt(x² + y²), as numpy.hypot, which calls the C library's hypot: glibc's steps, so the double is NumPy's.
-  //
-  // Math.hypot is 1 ULP off in 39 of 741 cases. V8 scales by the largest value, then sums the squares and takes sqrt,
-  // each step rounded on its own (MathHypot in src/builtins/math.tq, https://github.com/v8/v8/blob/main/src/builtins/math.tq).
-  // glibc 2.41 (sysdeps/ieee754/dbl-64/e_hypot.c) takes sqrt(x² + y²), then moves it by the correction of
-  // C. F. Borges, "An Improved Algorithm for hypot(a,b)", arXiv:1904.09481 (2019), https://arxiv.org/abs/1904.09481.
-  // On x86-64 it is built without fused multiply-adds, so this is that branch. glibc lists its error as below 0.8 ULP:
-  // it is not always the double nearest the exact value. AUDIT.md counts where it is not.
-  const kernel = (ax, ay) => {
-    let h = Math.sqrt(ax * ax + ay * ay);
-    let t1;
-    let t2;
-    if (h <= 2 * ay) {
-      const delta = h - ay;
-      t1 = ax * (2 * delta - ax);
-      t2 = (delta - 2 * (ax - ay)) * delta;
-    } else {
-      const delta = h - ax;
-      t1 = 2 * delta * (ax - 2 * ay);
-      t2 = (4 * delta - ay) * ay + delta * delta;
-    }
-    h -= (t1 + t2) / (2 * h);
-    return h;
-  };
-  const SCALE = 2 ** -600;
-  const hypot = (x, y) => {
-    if (!Number.isFinite(x) || !Number.isFinite(y)) {
-      if (x === Infinity || x === -Infinity || y === Infinity || y === -Infinity) return Infinity;
-      return NaN;
-    }
-    x = Math.abs(x);
-    y = Math.abs(y);
-    const ax = x < y ? y : x;
-    const ay = x < y ? x : y;
-    // Past 2^511 the squares would overflow, and below 2^-511 they would fall into subnormals: scale first.
-    if (ax > 2 ** 511) {
-      if (ay <= ax * 2 ** -54) return ax + ay;
-      return kernel(ax * SCALE, ay * SCALE) / SCALE;
-    }
-    if (ay < 2 ** -511) {
-      if (ax >= ay / 2 ** -54) return ax + ay;
-      return kernel(ax / SCALE, ay / SCALE) * SCALE;
-    }
-    if (ay <= ax * 2 ** -54) return ax + ay;
-    return kernel(ax, ay);
-  };
+  // hypot is in complex.js: it follows glibc step by step, so it lives in the file under glibc's license.
+  const hypot = (x, y) => A.complex.hypot(x, y);
 
   const functions = {
     sin: (x) => Math.sin(x),

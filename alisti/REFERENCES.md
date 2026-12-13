@@ -5,13 +5,15 @@ in `src/` say which function follows which source.
 
 ## Code followed step by step
 
-These functions take the same steps as another project's code, so they give the same doubles.
+These functions take the same steps as another project's code, so they give the same doubles. Each file keeps an
+open source license that the source allows for a derived work. So `src/complex.js`, which holds every function that
+follows glibc, is LGPL-2.1-or-later (text in `LICENSE.LGPL-2.1`). The rest of Alisti is BSD-2-Clause.
 
 | Source | License | Used in Alisti |
 |--------|---------|----------------|
 | fdlibm, Sun Microsystems, 1993: `k_sin.c`, `k_cos.c` | Sun's notice, kept in `src/fourier.js` | Sine and cosine polynomials for the twiddle factors of `fft` (`src/fourier.js`) |
 | GNU C Library (glibc) 2.41: `math/s_csqrt_template.c`, `s_cexp`, `s_clog`, `s_csinh`, `s_ccosh`, `s_csin`, `s_ccos`, `s_ctanh`, `s_ctan`, `s_casinh_template.c`, `k_casinh_template.c`, `s_casin`, `s_cacos`, `s_cacosh`, `s_catan`, `s_catanh`, `__x2y2m1` | LGPL-2.1-or-later | Complex `sqrt`, `exp`, `log`, `sin`, `cos`, `tan`, `sinh`, `cosh`, `tanh`, `asin`, `acos`, `atan`, `asinh`, `acosh` and `atanh` (`src/complex.js`) |
-| glibc 2.41: `sysdeps/ieee754/dbl-64/e_hypot.c` | LGPL-2.1-or-later | `hypot` (`src/functions.js`) |
+| glibc 2.41: `sysdeps/ieee754/dbl-64/e_hypot.c` | LGPL-2.1-or-later | `hypot` (`src/complex.js`) |
 | NumPy 2.5.5: `loops_utils.h.src` (`DOUBLE_pairwise_sum`, `CDOUBLE_pairwise_sum`) | BSD-3-Clause | `sum` and every sum under `mean`, `var`, `std` (`src/data.js`, `src/numeric.js`) |
 | NumPy 2.5.5: `_methods.py`, `lib/_function_base_impl.py`, `loops_minmax.dispatch.c.src` | BSD-3-Clause | `mean`, `var`, `std`, `median`, `max`, `min` (`src/data.js`) |
 | NumPy 2.5.5: `multiarray/calculation.c` | BSD-3-Clause | `round(x, n)` (`src/functions.js`) |
@@ -28,7 +30,7 @@ These functions take the same steps as another project's code, so they give the 
 |-------------|----------------|
 | M. Matsumoto and T. Nishimura, "Mersenne Twister: a 623-dimensionally equidistributed uniform pseudo-random number generator", ACM TOMACS 8(1), 3–30, 1998 | `rand` (`src/random.js`) |
 | G. Marsaglia and T. A. Bray, "A convenient method for generating normal variables", SIAM Review 6(3), 260–264, 1964 (the polar method) | `randn` (`src/random.js`) |
-| C. F. Borges, "An Improved Algorithm for hypot(a,b)", arXiv:1904.09481, 2019 | `hypot` (`src/functions.js`) |
+| C. F. Borges, "An Improved Algorithm for hypot(a,b)", arXiv:1904.09481, 2019 | `hypot` (`src/complex.js`) |
 | T. J. Dekker, "A floating-point technique for extending the available precision", Numerische Mathematik 18, 224–242, 1971 | Exact products (`src/functions.js`, `src/complex.js`) |
 | S. Boldo and G. Melquiond, "Emulation of FMA and correctly rounded sums: proved algorithms using rounding to odd", IEEE Transactions on Computers 57(4), 462–471, 2008 | Fused complex products (`src/complex.js`) |
 | R. L. Smith, "Algorithm 116: Complex division", Communications of the ACM 5(8), 435, 1962 | Complex division (`src/complex.js`, `src/eigen.js`, `src/matrix.js`) |

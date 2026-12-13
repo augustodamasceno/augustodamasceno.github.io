@@ -153,7 +153,7 @@ uses the exact value. [`ROADMAP.md`](ROADMAP.md) has the plan for what comes nex
 
 All of Alisti's JavaScript is written here, with no libraries. Some functions follow published algorithms or open
 source code: fdlibm, glibc, NumPy, LAPACK and EISPACK. [`REFERENCES.md`](REFERENCES.md) lists every source, its
-license and where Alisti uses it.
+license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Alisti offline.
 
 | Path                          | What it has                                                        |
 |-------------------------------|--------------------------------------------------------------------|
@@ -278,7 +278,7 @@ against the exact solution in fractions, the 2-norm within 1 ULP, `fzero` within
 within 1% of the true solution. `AUDIT.md` compares the error of each side for `det`, `inv`, `A \ b` and `conv`.
 
 Why each result differs from NumPy, with the source code and the standards behind it, is written as comments
-in `src/arithmetic.js` (`pow`) and `src/functions.js` (`round`, `hypot`, `tanh`, `nthroot`).
+in `src/arithmetic.js` (`pow`) and `src/functions.js` (`round`, `tanh`, `nthroot`) and `src/complex.js` (`hypot`).
 
 [`AUDIT.md`](AUDIT.md) lists every case where Alisti and NumPy give different doubles. For each one it shows the
 exact value, from mpmath at 400 bits, and which side gives it correctly rounded. Every exact value is checked by a
@@ -313,7 +313,8 @@ in `_includes/apps/alisti.html`.
 
 ## License
 
-BSD-2-Clause, as the rest of the site code: [`assets/LICENSE`](../assets/LICENSE).
+BSD-2-Clause, as the rest of the site code: [`assets/LICENSE`](../assets/LICENSE), except `src/complex.js`. That
+file follows the GNU C Library step by step, so it is LGPL-2.1-or-later, as glibc: [`LICENSE.LGPL-2.1`](LICENSE.LGPL-2.1).
 
 The sine and cosine kernels in `src/fourier.js` come from fdlibm and keep its notice there. See
 [`REFERENCES.md`](REFERENCES.md) for the license of each source.

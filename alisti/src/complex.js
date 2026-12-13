@@ -4,9 +4,16 @@
   Copyright (c) 2026, Augusto Damasceno.
   All rights reserved.
 
-  SPDX-License-Identifier: BSD-2-Clause
+  Parts follow the GNU C Library step by step:
+  Copyright (C) Free Software Foundation, Inc., and the GNU C Library contributors.
+
+  SPDX-License-Identifier: LGPL-2.1-or-later
 */
-/* Complex numbers, as NumPy complex128: a pair of doubles, the real part and the imaginary part. Needs functions.js.
+/* This file is under the GNU Lesser General Public License, version 2.1 or later, as the GNU C Library it follows
+ * (alisti/LICENSE.LGPL-2.1). The rest of Alisti is BSD-2-Clause. It holds every function that takes glibc's steps:
+ * the complex functions and hypot.
+ *
+ * Complex numbers, as NumPy complex128: a pair of doubles, the real part and the imaginary part. Needs functions.js.
  * Tests: alisti/tests/complex.test.js and test_complex.py.
  *
  * Each function takes the parts of its values and gives [re, im]. The steps are NumPy's, so the results are its
@@ -46,7 +53,52 @@
     while (n < -1000) { x *= 2 ** -1000; n += 1000; }
     return x * 2 ** n;
   };
-  const hypot = (x, y) => A.functions.functions.hypot(x, y);
+  // sqrt(x² + y²), as numpy.hypot, which calls the C library's hypot: glibc's steps, so the double is NumPy's.
+  //
+  // Math.hypot is 1 ULP off in 39 of 741 cases. V8 scales by the largest value, then sums the squares and takes sqrt,
+  // each step rounded on its own (MathHypot in src/builtins/math.tq, https://github.com/v8/v8/blob/main/src/builtins/math.tq).
+  // glibc 2.41 (sysdeps/ieee754/dbl-64/e_hypot.c) takes sqrt(x² + y²), then moves it by the correction of
+  // C. F. Borges, "An Improved Algorithm for hypot(a,b)", arXiv:1904.09481 (2019), https://arxiv.org/abs/1904.09481.
+  // On x86-64 it is built without fused multiply-adds, so this is that branch. glibc lists its error as below 0.8 ULP:
+  // it is not always the double nearest the exact value. AUDIT.md counts where it is not.
+  const kernel = (ax, ay) => {
+    let h = Math.sqrt(ax * ax + ay * ay);
+    let t1;
+    let t2;
+    if (h <= 2 * ay) {
+      const delta = h - ay;
+      t1 = ax * (2 * delta - ax);
+      t2 = (delta - 2 * (ax - ay)) * delta;
+    } else {
+      const delta = h - ax;
+      t1 = 2 * delta * (ax - 2 * ay);
+      t2 = (4 * delta - ay) * ay + delta * delta;
+    }
+    h -= (t1 + t2) / (2 * h);
+    return h;
+  };
+  const SCALE = 2 ** -600;
+  const hypot = (x, y) => {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) {
+      if (x === Infinity || x === -Infinity || y === Infinity || y === -Infinity) return Infinity;
+      return NaN;
+    }
+    x = Math.abs(x);
+    y = Math.abs(y);
+    const ax = x < y ? y : x;
+    const ay = x < y ? x : y;
+    // Past 2^511 the squares would overflow, and below 2^-511 they would fall into subnormals: scale first.
+    if (ax > 2 ** 511) {
+      if (ay <= ax * 2 ** -54) return ax + ay;
+      return kernel(ax * SCALE, ay * SCALE) / SCALE;
+    }
+    if (ay < 2 ** -511) {
+      if (ax >= ay / 2 ** -54) return ax + ay;
+      return kernel(ax / SCALE, ay / SCALE) * SCALE;
+    }
+    if (ay <= ax * 2 ** -54) return ax + ay;
+    return kernel(ax, ay);
+  };
   // sin and cos of x, as glibc's sincos, which gives the same doubles as sin and cos.
   const sincos = (x) => [Math.sin(x), Math.cos(x)];
 
@@ -751,6 +803,6 @@
     return [Math.log(l), Math.atan2(im, re + 1)];
   };
 
-  A.complex = { add, sub, mul, mulPlain, div, pow, sqrt, exp, log, log10, log2, sin, cos, tan, sinh, cosh, tanh, abs, angle,
+  A.complex = { hypot, add, sub, mul, mulPlain, div, pow, sqrt, exp, log, log10, log2, sin, cos, tan, sinh, cosh, tanh, abs, angle,
     asin, acos, atan, asinh, acosh, atanh, expm1, log1p, fma };
 })(globalThis.Alisti = globalThis.Alisti || {});
