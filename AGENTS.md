@@ -57,6 +57,13 @@ must match NumPy bit for bit. Only transcendental functions (sin, log...) may di
 follow NumPy (`round(2.5)` is 2). A function NumPy lacks is checked against the exact value (`tests/exact.py`): mpmath, checked by MPFR.
 `alisti/AUDIT.md`, written by `tests/audit.py`, lists every case where Alisti and NumPy differ. Alisti docs are
 English only. See `alisti/README.md`.
+Every commit that changes Alisti also updates its card on the home page (`alisti_text` in `_data/i18n.yml`, EN and
+PT) and the count at the top of `alisti/README.md`. The card says what Alisti does now, the areas of science and
+engineering its functions cover (with example functions), and its number of functions: the entries of the Doc tab
+(`_data/alisti_doc.json`) outside Syntax and Commands, less the constants pi, Inf and NaN.
+Alisti uses no libraries. Every algorithm, paper or open source code it follows goes in `alisti/REFERENCES.md`,
+with its license, in the same commit. Code taken step by step from another project keeps that project's notice
+when its license asks for it.
 
 ## Code headers
 Every code file the owner writes (JS, CSS, Python) starts with this header. The title is the project and the part,

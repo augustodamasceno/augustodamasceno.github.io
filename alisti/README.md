@@ -1,7 +1,7 @@
 # Alisti
 
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
-`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, logic, loops, numerical methods, 110 functions and variables. The side
+`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, logic, loops, numerical methods, variables, 109 functions and 9 commands. The side
 panel has tabs. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
 and so on, unless `hold on` or `subplot` puts it in the current one. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
 runs it and stops at the first error. Lines and scripts run in a Web Worker, so the page stays free. Stop (or Ctrl+C
@@ -150,6 +150,10 @@ A new function takes its MATLAB name and the result of its NumPy twin. When NumP
 uses the exact value. [`ROADMAP.md`](ROADMAP.md) has the plan for what comes next.
 
 ## Files
+
+All of Alisti's JavaScript is written here, with no libraries. Some functions follow published algorithms or open
+source code: fdlibm, glibc, NumPy, LAPACK and EISPACK. [`REFERENCES.md`](REFERENCES.md) lists every source, its
+license and where Alisti uses it.
 
 | Path                          | What it has                                                        |
 |-------------------------------|--------------------------------------------------------------------|
@@ -310,3 +314,6 @@ in `_includes/apps/alisti.html`.
 ## License
 
 BSD-2-Clause, as the rest of the site code: [`assets/LICENSE`](../assets/LICENSE).
+
+The sine and cosine kernels in `src/fourier.js` come from fdlibm and keep its notice there. See
+[`REFERENCES.md`](REFERENCES.md) for the license of each source.

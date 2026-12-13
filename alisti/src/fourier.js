@@ -23,6 +23,17 @@
 
   // ----- sine and cosine of 2 pi num / den, for whole 0 <= num < den -----
   // fdlibm's polynomials, for |x| <= pi / 4 (k_sin.c and k_cos.c, with y = 0).
+  // kernelSin and kernelCos are k_sin.c and k_cos.c of fdlibm, written in JavaScript. fdlibm's notice:
+  /*
+   * ====================================================
+   * Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
+   *
+   * Developed at SunPro, a Sun Microsystems, Inc. business.
+   * Permission to use, copy, modify, and distribute this
+   * software is freely granted, provided that this notice
+   * is preserved.
+   * ====================================================
+   */
   const S1 = -1.66666666666666324348e-01;
   const S2 = 8.33333333332248946124e-03;
   const S3 = -1.98412698298579493134e-04;

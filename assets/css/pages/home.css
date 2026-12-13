@@ -544,3 +544,18 @@ html:not(.js) .terminal, html:not(.js) .about__auda, html:not(.js) .project--aud
 @media (min-width: 640px) {
   .contact-panel { padding: var(--space-8) var(--space-7); }
 }
+
+/* ===== Project cards ===== */
+/* A second link in a card that links whole: above the card's link layer. */
+.card__footer--split { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.card__more {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 24px;
+  color: var(--color-text-muted);
+  font-size: .875rem;
+}
+.card__more:hover { color: var(--color-pink); }

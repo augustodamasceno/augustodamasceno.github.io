@@ -1,0 +1,62 @@
+# Alisti references
+
+All of Alisti's JavaScript is written here, with no libraries. This file lists every source it follows. The comments
+in `src/` say which function follows which source.
+
+## Code followed step by step
+
+These functions take the same steps as another project's code, so they give the same doubles.
+
+| Source | License | Used in Alisti |
+|--------|---------|----------------|
+| fdlibm, Sun Microsystems, 1993: `k_sin.c`, `k_cos.c` | Sun's notice, kept in `src/fourier.js` | Sine and cosine polynomials for the twiddle factors of `fft` (`src/fourier.js`) |
+| GNU C Library (glibc) 2.41: `math/s_csqrt_template.c`, `s_cexp`, `s_clog`, `s_csinh`, `s_ccosh`, `s_csin`, `s_ccos`, `s_ctanh`, `s_ctan`, `s_casinh_template.c`, `k_casinh_template.c`, `s_casin`, `s_cacos`, `s_cacosh`, `s_catan`, `s_catanh`, `__x2y2m1` | LGPL-2.1-or-later | Complex `sqrt`, `exp`, `log`, `sin`, `cos`, `tan`, `sinh`, `cosh`, `tanh`, `asin`, `acos`, `atan`, `asinh`, `acosh` and `atanh` (`src/complex.js`) |
+| glibc 2.41: `sysdeps/ieee754/dbl-64/e_hypot.c` | LGPL-2.1-or-later | `hypot` (`src/functions.js`) |
+| NumPy 2.5.5: `loops_utils.h.src` (`DOUBLE_pairwise_sum`, `CDOUBLE_pairwise_sum`) | BSD-3-Clause | `sum` and every sum under `mean`, `var`, `std` (`src/data.js`, `src/numeric.js`) |
+| NumPy 2.5.5: `_methods.py`, `lib/_function_base_impl.py`, `loops_minmax.dispatch.c.src` | BSD-3-Clause | `mean`, `var`, `std`, `median`, `max`, `min` (`src/data.js`) |
+| NumPy 2.5.5: `multiarray/calculation.c` | BSD-3-Clause | `round(x, n)` (`src/functions.js`) |
+| NumPy 2.5.5: `multiarray/ctors.c`, `function_base.py` | BSD-3-Clause | `a:s:b` and `linspace` (`src/matrix.js`) |
+| NumPy 2.5.5: `loops_umath_fp.dispatch.c.src`, `loops_arithm_fp.dispatch.c.src`, `npy_math_complex.c.src`, `loops_unary_complex.dispatch.c.src`, `funcs.inc.src` | BSD-3-Clause | `^`, and complex products, quotients, `^`, `abs`, `expm1` and `log1p` (`src/arithmetic.js`, `src/complex.js`) |
+| NumPy 2.5.5: `random/src/mt19937/mt19937.c` and the legacy normal of `RandomState` | BSD-3-Clause | `rng`, `rand` and `randn` (`src/random.js`) |
+| LAPACK: `dgetf2`, `dgeqr2`, `izamax`, the deflation test of `dlahqr`, `zlahqr`, `ztrevc`, `zgesvj` | BSD-3-Clause (modified BSD) | LU for `det`, `inv` and `A \ b`, Householder QR for `polyfit` and least squares (`src/numeric.js`), complex `eig` and `svd` (`src/eigen.js`) |
+| EISPACK: `balanc`, `balbak`, `orthes`, `ortran`, `hqr`, `hqr2`, `cbal` | Freely distributed on Netlib | Balancing, Hessenberg form and Francis QR for `eig` and `roots` (`src/eigen.js`) |
+| JAMA, a Java matrix package by MathWorks and NIST: `hqr2` and its complex division | Public domain | The way `src/eigen.js` writes EISPACK's `hqr2` and the eigenvectors |
+
+## Publications
+
+| Publication | Used in Alisti |
+|-------------|----------------|
+| M. Matsumoto and T. Nishimura, "Mersenne Twister: a 623-dimensionally equidistributed uniform pseudo-random number generator", ACM TOMACS 8(1), 3–30, 1998 | `rand` (`src/random.js`) |
+| G. Marsaglia and T. A. Bray, "A convenient method for generating normal variables", SIAM Review 6(3), 260–264, 1964 (the polar method) | `randn` (`src/random.js`) |
+| C. F. Borges, "An Improved Algorithm for hypot(a,b)", arXiv:1904.09481, 2019 | `hypot` (`src/functions.js`) |
+| T. J. Dekker, "A floating-point technique for extending the available precision", Numerische Mathematik 18, 224–242, 1971 | Exact products (`src/functions.js`, `src/complex.js`) |
+| S. Boldo and G. Melquiond, "Emulation of FMA and correctly rounded sums: proved algorithms using rounding to odd", IEEE Transactions on Computers 57(4), 462–471, 2008 | Fused complex products (`src/complex.js`) |
+| R. L. Smith, "Algorithm 116: Complex division", Communications of the ACM 5(8), 435, 1962 | Complex division (`src/complex.js`, `src/eigen.js`, `src/matrix.js`) |
+| L. I. Bluestein, "A linear filtering approach to the computation of discrete Fourier transform", IEEE Transactions on Audio and Electroacoustics 18(4), 451–455, 1970 | `fft` of a length with a prime factor above 32 (`src/fourier.js`) |
+| C. G. J. Jacobi, "Über ein leichtes Verfahren, die in der Theorie der Säcularstörungen vorkommenden Gleichungen numerisch aufzulösen", Journal für die reine und angewandte Mathematik 30, 51–94, 1846 | `eig` of a symmetric or Hermitian matrix (`src/eigen.js`) |
+| W. H. Press, S. A. Teukolsky, W. T. Vetterling and B. P. Flannery, Numerical Recipes, 3rd ed., Cambridge University Press, 2007, section 11.1 | The update formulas of a Jacobi rotation, with `tau = s / (1 + c)` (`src/eigen.js`). Only the formulas, not the book's code |
+| M. R. Hestenes, "Inversion of matrices by biorthogonalization and related results", Journal of SIAM 6(1), 51–90, 1958 | One-sided Jacobi for `svd` (`src/eigen.js`) |
+| J. G. F. Francis, "The QR transformation", The Computer Journal 4(3), 265–271, 1961, and 4(4), 332–345, 1962 | Francis QR for `eig` and `roots` (`src/eigen.js`) |
+| B. T. Smith et al., Matrix Eigensystem Routines: EISPACK Guide, Lecture Notes in Computer Science 6, Springer, 1976 | The EISPACK steps above |
+| M. Ahues and F. Tisseur, "A new deflation criterion for the QR algorithm", LAPACK Working Note 122, 1997 | The test for a small subdiagonal value in `eig` (`src/eigen.js`) |
+| R. P. Brent, Algorithms for Minimization without Derivatives, Prentice-Hall, 1973 | `fzero` (`src/numeric.js`) |
+| J. R. Dormand and P. J. Prince, "A family of embedded Runge-Kutta formulae", Journal of Computational and Applied Mathematics 6(1), 19–26, 1980 | `ode45` (`src/numeric.js`) |
+| L. F. Shampine and M. W. Reichelt, "The MATLAB ODE Suite", SIAM Journal on Scientific Computing 18(1), 1–22, 1997 | The step control and output points of `ode45` (`src/numeric.js`) |
+
+## Standards
+
+| Standard | Used in Alisti |
+|----------|----------------|
+| IEEE 754-2019, floating-point arithmetic | Every number |
+| ISO C11, Annex F and Annex G | `^`, and the special values of the complex functions (`src/arithmetic.js`, `src/complex.js`) |
+| ECMAScript (tc39.es/ecma262) | Where `Math` and `**` differ from C (`src/arithmetic.js`, `src/functions.js`) |
+
+## Interface
+
+Names, call forms, defaults and the layout of text follow MATLAB's documentation (mathworks.com/help/matlab), such as
+`sprintf`, `num2str`, `int2str`, `str2double`, `roots`, `fzero` and `ode45`. Alisti has none of MATLAB's code.
+
+## Tests only
+
+The tests in `tests/` run on NumPy 2.5.5 (BSD-3-Clause), mpmath (BSD-3-Clause), gmpy2 with MPFR (LGPL-3.0-or-later)
+and headless Chromium. None of them ships with the site.
