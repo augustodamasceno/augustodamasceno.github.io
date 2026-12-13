@@ -1347,6 +1347,138 @@
      ]
     },
     {
+     "name": "mod",
+     "forms": [
+      "mod(x, y)"
+     ],
+     "text": "Remainder after division, with the sign of y, as numpy.mod. mod(x, 0) is x, as MATLAB. Takes real numbers.",
+     "examples": [
+      {
+       "code": "mod(7, 3)",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "mod(-7, 3)",
+       "out": [
+        "ans = 2"
+       ]
+      },
+      {
+       "code": "mod(5.5, 2)",
+       "out": [
+        "ans = 1.5"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "rem",
+     "forms": [
+      "rem(x, y)"
+     ],
+     "text": "Remainder after division, with the sign of x, as numpy.fmod. rem(x, 0) is NaN. Takes real numbers.",
+     "examples": [
+      {
+       "code": "rem(7, 3)",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "rem(-7, 3)",
+       "out": [
+        "ans = -1"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "sign",
+     "forms": [
+      "sign(x)"
+     ],
+     "text": "1 for a positive value, -1 for a negative one, 0 for 0. For a complex z it is z / abs(z).",
+     "examples": [
+      {
+       "code": "sign([-2 0 3])",
+       "out": [
+        "ans = [-1 0 1]"
+       ]
+      },
+      {
+       "code": "sign(3 + 4i)",
+       "out": [
+        "ans = 0.6 + 0.8i"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "fix",
+     "forms": [
+      "fix(x)"
+     ],
+     "text": "Rounds toward 0, as numpy.trunc. Complex values round each part.",
+     "examples": [
+      {
+       "code": "fix([-2.5 2.5])",
+       "out": [
+        "ans = [-2 2]"
+       ]
+      },
+      {
+       "code": "fix(-3.7 + 2.2i)",
+       "out": [
+        "ans = -3 + 2i"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "gcd",
+     "forms": [
+      "gcd(a, b)"
+     ],
+     "text": "Greatest common divisor of whole numbers, value by value. It is never negative.",
+     "examples": [
+      {
+       "code": "gcd(12, 18)",
+       "out": [
+        "ans = 6"
+       ]
+      },
+      {
+       "code": "gcd([12 15 9], 6)",
+       "out": [
+        "ans = [6 3 3]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "lcm",
+     "forms": [
+      "lcm(a, b)"
+     ],
+     "text": "Least common multiple of whole numbers from 1 up, value by value, as MATLAB.",
+     "examples": [
+      {
+       "code": "lcm(4, 6)",
+       "out": [
+        "ans = 12"
+       ]
+      },
+      {
+       "code": "lcm([4 5 6], 10)",
+       "out": [
+        "ans = [20 10 30]"
+       ]
+      }
+     ]
+    },
+    {
      "name": "pi",
      "forms": [
       "pi"
@@ -1730,6 +1862,28 @@
      ]
     },
     {
+     "name": "logspace",
+     "forms": [
+      "logspace(a, b)",
+      "logspace(a, b, n)"
+     ],
+     "text": "n values from 10^a to 10^b, evenly spaced on a log scale, as numpy.logspace. n is 50 when left out. logspace(a, pi) ends at pi, as MATLAB.",
+     "examples": [
+      {
+       "code": "logspace(0, 2, 3)",
+       "out": [
+        "ans = [1 10 100]"
+       ]
+      },
+      {
+       "code": "logspace(-1, 1, 5)",
+       "out": [
+        "ans = [0.1 0.31622776601683794 1 3.1622776601683795 10]"
+       ]
+      }
+     ]
+    },
+    {
      "name": "size",
      "forms": [
       "size(A)",
@@ -1841,6 +1995,130 @@
        "code": "repmat(7, 1, 3)",
        "out": [
         "ans = [7 7 7]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "fliplr",
+     "forms": [
+      "fliplr(A)"
+     ],
+     "text": "Flips A left to right: the last column comes first. Works on text and strings too.",
+     "examples": [
+      {
+       "code": "fliplr([1 2 3; 4 5 6])",
+       "out": [
+        "ans = [3 2 1; 6 5 4]"
+       ]
+      },
+      {
+       "code": "fliplr('abc')",
+       "out": [
+        "ans = 'cba'"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "flipud",
+     "forms": [
+      "flipud(A)"
+     ],
+     "text": "Flips A upside down: the last row comes first.",
+     "examples": [
+      {
+       "code": "flipud([1 2; 3 4])",
+       "out": [
+        "ans = [3 4; 1 2]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "circshift",
+     "forms": [
+      "circshift(A, k)",
+      "circshift(A, [p q])",
+      "circshift(A, k, dim)"
+     ],
+     "text": "Shifts the values of A by k places in a circle, as numpy.roll. k alone shifts along the first size that is not 1, [p q] shifts rows by p and columns by q.",
+     "examples": [
+      {
+       "code": "circshift(1:5, 2)",
+       "out": [
+        "ans = [4 5 1 2 3]"
+       ]
+      },
+      {
+       "code": "circshift([1 2 3; 4 5 6], 1, 2)",
+       "out": [
+        "ans = [3 1 2; 6 4 5]"
+       ]
+      },
+      {
+       "code": "circshift([1 2; 3 4], [1 1])",
+       "out": [
+        "ans = [4 3; 2 1]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "horzcat",
+     "forms": [
+      "horzcat(A, B, ...)"
+     ],
+     "text": "Puts A, B... side by side, as [A, B].",
+     "examples": [
+      {
+       "code": "horzcat([1 2], [3 4])",
+       "out": [
+        "ans = [1 2 3 4]"
+       ]
+      },
+      {
+       "code": "horzcat('ab', 'cd')",
+       "out": [
+        "ans = 'abcd'"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "vertcat",
+     "forms": [
+      "vertcat(A, B, ...)"
+     ],
+     "text": "Puts A, B... one under the other, as [A; B].",
+     "examples": [
+      {
+       "code": "vertcat([1 2], [3 4])",
+       "out": [
+        "ans = [1 2; 3 4]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "meshgrid",
+     "forms": [
+      "[X, Y] = meshgrid(x, y)",
+      "[X, Y] = meshgrid(x)"
+     ],
+     "text": "Grids for a function of two variables: X repeats x in each row, Y repeats y in each column, as numpy.meshgrid. meshgrid(x) is meshgrid(x, x).",
+     "examples": [
+      {
+       "code": "[X, Y] = meshgrid(1:3, 4:5)",
+       "out": [
+        "X = [1 2 3; 1 2 3]",
+        "Y = [4 4 4; 5 5 5]"
+       ]
+      },
+      {
+       "code": "[X, Y] = meshgrid(-1:1); X.^2 + Y.^2",
+       "out": [
+        "ans = [2 1 2; 1 0 1; 2 1 2]"
        ]
       }
      ]
@@ -3083,6 +3361,98 @@
        "code": "norm([3i 4])",
        "out": [
         "ans = 5"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "dot",
+     "forms": [
+      "dot(a, b)",
+      "dot(A, B, dim)"
+     ],
+     "text": "Dot product. For complex values it is sum(conj(a) .* b). For matrices it works down each column, or along dim. Summed with Dot2, as the matrix product.",
+     "examples": [
+      {
+       "code": "dot([1 2 3], [4 5 6])",
+       "out": [
+        "ans = 32"
+       ]
+      },
+      {
+       "code": "dot([1 2; 3 4], [5 6; 7 8])",
+       "out": [
+        "ans = [26 44]"
+       ]
+      },
+      {
+       "code": "dot([1i 2], [3 4i])",
+       "out": [
+        "ans = 0 + 5i"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "cross",
+     "forms": [
+      "cross(a, b)",
+      "cross(A, B, dim)"
+     ],
+     "text": "Cross product of vectors of 3 values, as numpy.cross. For matrices it works along the first size of 3, or along dim.",
+     "examples": [
+      {
+       "code": "cross([1 0 0], [0 1 0])",
+       "out": [
+        "ans = [0 0 1]"
+       ]
+      },
+      {
+       "code": "cross([1 2 3], [4 5 6])",
+       "out": [
+        "ans = [-3 6 -3]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "kron",
+     "forms": [
+      "kron(A, B)"
+     ],
+     "text": "Kronecker product: each value of A times all of B, as numpy.kron.",
+     "examples": [
+      {
+       "code": "kron([1 2], [1; 1])",
+       "out": [
+        "ans = [1 2; 1 2]"
+       ]
+      },
+      {
+       "code": "kron(eye(2), [1 2])",
+       "out": [
+        "ans = [1 2 0 0; 0 0 1 2]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "trace",
+     "forms": [
+      "trace(A)"
+     ],
+     "text": "Sum of the diagonal of a square matrix, as numpy.trace.",
+     "examples": [
+      {
+       "code": "trace([1 2; 3 4])",
+       "out": [
+        "ans = 5"
+       ]
+      },
+      {
+       "code": "trace(eye(3))",
+       "out": [
+        "ans = 3"
        ]
       }
      ]

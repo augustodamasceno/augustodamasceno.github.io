@@ -36,8 +36,12 @@
           <button class="btn btn--primary btn--sm" id="alisti-run" type="button" aria-keyshortcuts="Control+Enter">{{ a.run }}</button>
           <select class="select alisti__examples" id="alisti-examples" aria-label="{{ a.examples_label }}" data-base="{{ '/alisti/examples/' | relative_url }}">
             <option value="">{{ a.examples_pick }}</option>
-            {%- for e in a.examples %}
-            <option value="{{ e.file }}">{{ e.name }}</option>
+            {%- for g in a.examples %}
+            <optgroup label="{{ g.area }}">
+              {%- for e in g.list %}
+              <option value="{{ g.dir }}/{{ e.file }}">{{ e.name }}</option>
+              {%- endfor %}
+            </optgroup>
             {%- endfor %}
           </select>
           <button class="btn btn--ghost btn--sm" id="alisti-open" type="button">{{ a.open }}</button>

@@ -1,0 +1,20 @@
+% Moving average: a noisy signal smoothed with filter.
+% Change the window size w, then press Run.
+
+rng(3);
+t = linspace(0, 1, 200);
+clean = sin(2*pi*2*t);
+x = clean + 0.4*randn(1, 200);
+
+w = 9;                              % points in the window
+y = filter(ones(1, w) / w, 1, x);   % each y is the mean of the last w values of x
+
+noisy_error = sqrt(mean((x - clean).^2))
+% The average lags (w - 1) / 2 points behind, so compare it with clean shifted by that much.
+lag = (w - 1) / 2;
+smooth_error = sqrt(mean((y(w:end) - clean(w-lag:end-lag)).^2))
+
+plot(t, x, ':', t, y, t, clean, '--')
+title('Moving average')
+legend('noisy', 'smoothed', 'clean')
+xlabel('time (s)')

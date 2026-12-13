@@ -1,0 +1,41 @@
+% PI, PD and PID control of the plant G(s) = 1 / (s^2 + 3 s + 2), for a step to 1.
+% The controller runs every dt seconds, as a digital one does. Change the gains, then press Run.
+
+[t, y1, u1] = loop(6, 6, 0);       % PI:  Kp = 6,  Ki = 6
+[t, y2, u2] = loop(10, 0, 2);      % PD:  Kp = 10, Kd = 2
+[t, y3, u3] = loop(10, 10, 2);     % PID: Kp = 10, Ki = 10, Kd = 2
+
+overshoot = [max(y1), max(y2), max(y3)] - 1
+final = [y1(end), y2(end), y3(end)]   % PD has no integral, so it stops at Kp / (2 + Kp)
+
+subplot(2, 1, 1)
+plot(t, y1, t, y2, '--', t, y3)
+title('Step response')
+ylabel('output y')
+legend('PI', 'PD', 'PID')
+grid on
+subplot(2, 1, 2)
+plot(t, u1, t, u2, '--', t, u3)
+title('Control signal')
+xlabel('time (s)')
+ylabel('u')
+grid on
+
+function [t, y, u] = loop(Kp, Ki, Kd)
+  dt = 0.01;
+  t = 0:dt:10;
+  y = zeros(size(t));
+  u = zeros(size(t));
+  x = [0; 0];                         % plant state: y and its speed
+  I = 0;                              % integral part
+  yp = 0;                             % last y
+  for k = 1:numel(t)
+    y(k) = x(1);
+    e = 1 - y(k);                     % error
+    D = -Kd * (y(k) - yp) / dt;       % derivative of y, not of e, so the step gives no kick
+    yp = y(k);
+    u(k) = Kp*e + I + D;
+    I = I + Ki*e*dt;
+    x = x + dt * [x(2); -2*x(1) - 3*x(2) + u(k)];
+  end
+end

@@ -45,7 +45,7 @@
   };
   // Functions that take a logical array as it is. Every other one takes its 0 and 1 as numbers, as double(x).
   const KEEP_LOGICAL = new Set(['size', 'numel', 'length', 'reshape', 'repmat', 'logical', 'not', 'and', 'or', 'xor',
-    'isempty', 'islogical', 'string', 'any', 'all']);
+    'isempty', 'islogical', 'string', 'any', 'all', 'fliplr', 'flipud', 'circshift', 'horzcat', 'vertcat']);
   // Comparisons value by value, as NumPy's: NaN is not equal to anything, -0 equals 0.
   const COMPARE = {
     '==': (x, y) => (x === y ? 1 : 0), '~=': (x, y) => (x !== y ? 1 : 0), '<': (x, y) => (x < y ? 1 : 0),
@@ -63,7 +63,7 @@
   const outputsOf = (name, count) => {
     if (name === 'max' || name === 'min') return count === 2 ? 1 : 2;
     if (name === 'size') return count === 1 ? 2 : 1;
-    return { sort: 2, find: 3, fzero: 2, ode45: 2, eig: 2, svd: 3 }[name] || 1;
+    return { sort: 2, find: 3, fzero: 2, ode45: 2, eig: 2, svd: 3, meshgrid: 2 }[name] || 1;
   };
   // Numerical methods of numeric.js: [fewest, most] values. fzero and ode45 take a function handle first; interp1
   // and norm take a word such as 'linear' or 'fro' at the place given here.
@@ -72,6 +72,9 @@
     norm: [1, 2], fzero: [2, 2], ode45: [3, 3], fft: [1, 3], ifft: [1, 3], eig: [1, 1], roots: [1, 1], svd: [1, 2],
   };
   const FN_FIRST = new Set(['fzero', 'ode45']);
+  // Functions that build or move arrays, and the products of vectors and matrices: [fewest, most] values.
+  const ARRAY = { fliplr: [1, 1], flipud: [1, 1], circshift: [2, 3], horzcat: [1, Infinity], vertcat: [1, Infinity],
+    meshgrid: [1, 2], logspace: [2, 3], dot: [2, 3], cross: [2, 3], kron: [2, 2], trace: [1, 1] };
   const WORD_AT = { interp1: 3, norm: 1, svd: 1 };
   // Functions on text: [fewest, most] values. disp and fprintf write text and give no value.
   const TEXT = {
@@ -80,13 +83,13 @@
   };
   // Functions whose first value may be text, and those where any value may be.
   const TEXT_FIRST = new Set(['size', 'numel', 'length', 'reshape', 'repmat', 'sum', 'sort', 'double', 'char', 'num2str', 'disp',
-    'string', 'strlength', 'str2double', 'isnan', 'isinf', 'isfinite', 'isempty', 'islogical']);
+    'string', 'strlength', 'str2double', 'isnan', 'isinf', 'isfinite', 'isempty', 'islogical', 'fliplr', 'flipud', 'circshift']);
   // Functions whose first value may be a string array.
   const STR_FIRST = new Set(['size', 'numel', 'length', 'reshape', 'repmat', 'char', 'disp', 'string', 'strlength', 'isempty',
-    'islogical', 'sort', 'double', 'str2double']);
+    'islogical', 'sort', 'double', 'str2double', 'fliplr', 'flipud', 'circshift']);
   // A word such as 'descend' may stand at this place of the call: WORD_AT, or after the first value of sort.
   const wordAt = (name, i) => WORD_AT[name] === i || (name === 'sort' && i > 0);
-  const TEXT_ANY = new Set(['sprintf', 'fprintf']);
+  const TEXT_ANY = new Set(['sprintf', 'fprintf', 'horzcat', 'vertcat']);
   // Called with no parentheses as well, as in MATLAB: rand is rand().
   const BARE = new Set(['zeros', 'ones', 'eye', 'rand', 'randn', 'true', 'false']);
   // These give no value: they are written alone on a line.
@@ -104,13 +107,14 @@
     'floor', 'ceil', 'fft', 'ifft', 'asin', 'acos', 'atan', 'asinh', 'acosh', 'atanh', 'expm1', 'log1p', 'max', 'min',
     'sort', 'det', 'inv', 'median', 'var', 'std', 'find', 'any', 'all', 'trapz', 'hypot', 'polyval', 'polyfit',
     'interp1', 'conv', 'filter', 'norm', 'eig', 'roots', 'svd', 'linspace', 'ode45', 'num2str', 'string', 'sprintf',
-    'fprintf']);
+    'fprintf', 'sign', 'fix', 'fliplr', 'flipud', 'circshift', 'horzcat', 'vertcat', 'meshgrid', 'dot', 'cross', 'kron',
+    'trace']);
   // Functions that take real numbers only, in MATLAB too.
-  const REAL_ONLY = new Set(['atan2', 'nthroot', 'fzero', 'complex']);
+  const REAL_ONLY = new Set(['atan2', 'nthroot', 'fzero', 'complex', 'mod', 'rem', 'gcd', 'lcm']);
   // The math functions with a complex version, and those that MATLAB makes complex for a negative real value.
   const CFN = { sqrt: 'sqrt', exp: 'exp', log: 'log', log10: 'log10', log2: 'log2', sin: 'sin', cos: 'cos', tan: 'tan',
     sinh: 'sinh', cosh: 'cosh', tanh: 'tanh', asin: 'asin', acos: 'acos', atan: 'atan', asinh: 'asinh', acosh: 'acosh',
-    atanh: 'atanh', expm1: 'expm1', log1p: 'log1p' };
+    atanh: 'atanh', expm1: 'expm1', log1p: 'log1p', sign: 'sign' };
   // A real value out of these domains makes the result complex, as MATLAB: sqrt(-1), asin(2), acosh(0.5).
   const OUTSIDE = { sqrt: (x) => x < 0, log: (x) => x < 0, log10: (x) => x < 0, log2: (x) => x < 0, log1p: (x) => x < -1,
     asin: (x) => Math.abs(x) > 1, acos: (x) => Math.abs(x) > 1, atanh: (x) => Math.abs(x) > 1, acosh: (x) => x < 1 };
@@ -507,6 +511,7 @@
     if (own(COMPLEX, name)) return [complexCall(node, args)];
     if (own(LOGIC, name)) return [logicCall(node, args)];
     if (own(NUMERIC, name)) return numericCall(node, ws, args, n);
+    if (own(ARRAY, name)) return arrayCall(node, args).slice(0, n);
     if (own(DATA, name)) {
       const out = data(node, args);
       // find gives k alone, or rows, columns and values.
@@ -569,12 +574,12 @@
   };
 
   const known = (name) => own(A.functions.functions, name) || own(SPECIAL, name) || own(DATA, name) || own(TEXT, name)
-    || own(FIGURE, name) || own(LOGIC, name) || own(NUMERIC, name) || own(COMPLEX, name);
+    || own(FIGURE, name) || own(LOGIC, name) || own(NUMERIC, name) || own(COMPLEX, name) || own(ARRAY, name);
   // The values of a call, after its count is checked. Text only goes where the function takes it.
   const values = (node, ws) => {
     const name = node.name;
     const table = own(SPECIAL, name) ? SPECIAL : own(DATA, name) ? DATA : own(TEXT, name) ? TEXT : own(LOGIC, name) ? LOGIC
-      : own(NUMERIC, name) ? NUMERIC : own(COMPLEX, name) ? COMPLEX : null;
+      : own(NUMERIC, name) ? NUMERIC : own(COMPLEX, name) ? COMPLEX : own(ARRAY, name) ? ARRAY : null;
     const [fewest, most] = table ? table[name] : A.functions.arity(name);
     if (node.args.length < fewest || node.args.length > most) {
       throw fail('arity', node, name, most === Infinity ? `${fewest}+` : fewest === most ? `${fewest}` : `${fewest}_${most}`);
@@ -879,6 +884,189 @@
     }
   };
 
+  // [a b; c d] of values: side by side, then one under the other, as numpy.block. With a string, all are strings.
+  const joined = (node, parts) => {
+    const mm = M();
+    if (parts.some((items) => items.some(mm.isStr))) return joinStr(node, parts);
+    const v = mm.concat(parts);
+    if (v === 'concat') throw fail('concat', node);
+    if (v === 'charcode') throw fail('charcode', node);
+    if (v === 'complex') throw fail('complextext', node);
+    if (v === 'big') throw fail('big', node, '', mm.MAX);
+    return v;
+  };
+
+  // v rows × cols, the value at (i, j) taken from place from(i, j) of v, counted row by row. It keeps text, logical,
+  // complex and strings.
+  const moved = (v, rows, cols, from) => {
+    const mm = M();
+    const n = rows * cols;
+    if (mm.isStr(v)) return new mm.Str(rows, cols, Array.from({ length: n }, (_, k) => v.list[from(Math.floor(k / cols), k % cols)]));
+    const w = mm.isMat(v) ? v : new mm.Mat(1, 1, Float64Array.of(v));
+    const data = new Float64Array(n);
+    const imag = w.imag && n ? new Float64Array(n) : null;
+    for (let k = 0; k < n; k++) {
+      const s = from(Math.floor(k / cols), k % cols);
+      data[k] = w.data[s];
+      if (imag) imag[k] = w.imag[s];
+    }
+    return mm.tidy(new mm.Mat(rows, cols, data, w.char, w.logical, imag));
+  };
+
+  // The products of vectors and matrices, and the functions that build or move arrays, as MATLAB's. Results are
+  // NumPy's: numpy.fliplr, flipud, roll, concatenate, meshgrid, logspace, cross, kron and trace. dot is
+  // sum(conj(a) .* b) by Dot2, as the matrix product (decision 1).
+  const arrayCall = (node, args) => {
+    const mm = M();
+    const D = A.data;
+    const C = A.complex;
+    const name = node.name;
+    const [a, b] = args;
+    const [r, c] = mm.shape(a);
+    const same = () => {
+      if (mm.shape(a).join() !== mm.shape(b).join()) throw fail('samesize', node, name);
+    };
+    switch (name) {
+      case 'fliplr': return [moved(a, r, c, (i, j) => i * c + (c - 1 - j))];
+      case 'flipud': return [moved(a, r, c, (i, j) => (r - 1 - i) * c + j)];
+      case 'circshift': {
+        // circshift(A, k) shifts along the first size that is not 1, circshift(A, [p q]) both ways, circshift(A, k,
+        // dim) along dim, as MATLAB. Each shift is a whole number, taken modulo the size, as numpy.roll.
+        const int = (x) => Number.isInteger(x);
+        if (mm.isComplex(b)) throw fail('shift', node, name);
+        let shifts;
+        if (args.length === 3) {
+          const dim = dimOf(node, args[2]);
+          if (mm.isMat(b) || !int(b)) throw fail('shift', node, name);
+          shifts = dim === 1 ? [b, 0] : [0, b];
+        } else if (mm.isMat(b)) {
+          if (mm.numel(b) !== 2 || !Array.from(b.data).every(int)) throw fail('shift', node, name);
+          shifts = Array.from(b.data);
+        } else {
+          if (!int(b)) throw fail('shift', node, name);
+          shifts = r !== 1 ? [b, 0] : [0, b];
+        }
+        const [sr, sc] = shifts.map((k, d) => {
+          const size = d ? c : r;
+          return size ? ((k % size) + size) % size : 0;
+        });
+        return [moved(a, r, c, (i, j) => ((i - sr + r) % r) * c + ((j - sc + c) % c))];
+      }
+      case 'horzcat': return [joined(node, [args])];
+      case 'vertcat': return [joined(node, args.map((v) => [v]))];
+      case 'meshgrid': {
+        // [X, Y] = meshgrid(x, y): X repeats x in each of numel(y) rows, Y repeats y in each of numel(x) columns, as
+        // numpy.meshgrid. meshgrid(x) is meshgrid(x, x).
+        const y = args.length > 1 ? b : a;
+        if (!mm.isVector(a) && mm.numel(a)) throw fail('vector', node, name);
+        if (!mm.isVector(y) && mm.numel(y)) throw fail('vector', node, name);
+        const nx = mm.numel(a);
+        const ny = mm.numel(y);
+        if (nx * ny > mm.MAX) throw fail('big', node, '', mm.MAX);
+        return [moved(a, ny, nx, (i, j) => j), moved(y, ny, nx, (i) => i)];
+      }
+      case 'logspace': {
+        // 10 .^ linspace(a, b, n), as numpy.logspace; n is 50 when not given. logspace(a, pi) ends at pi, as MATLAB.
+        if (mm.isMat(a) || mm.isMat(b)) throw fail('scalar', node, name);
+        const n = args.length > 2 ? args[2] : 50;
+        if (mm.isMat(n) || !whole(n, 0, mm.MAX)) throw fail('count', node, name, mm.MAX);
+        const top = b === Math.PI ? Math.log10(Math.PI) : b;
+        return [mm.map1((e) => A.arithmetic.pow(10, e), mm.linspace(a, top, n))];
+      }
+      case 'trace': {
+        // The sum of the diagonal, pairwise as numpy.trace.
+        if (r !== c) throw fail('square', node, name);
+        const w = mm.isMat(a) ? a : new mm.Mat(1, 1, Float64Array.of(a));
+        const diag = Float64Array.from({ length: r }, (_, i) => w.data[i * c + i]);
+        if (!mm.isComplex(a)) return [D.sum(new mm.Mat(r, 1, diag), 1)];
+        const im = Float64Array.from({ length: r }, (_, i) => a.imag[i * c + i]);
+        return [mm.narrow(D.complexOf('sum', mm.cplx(r, 1, diag, im), 1))];
+      }
+      case 'kron': {
+        // Every product a(i, j) * B, one rounding each, as numpy.kron; complex products are NumPy's.
+        const [p, q] = mm.shape(b);
+        const rows = r * p;
+        const cols = c * q;
+        if (rows * cols > mm.MAX) throw fail('big', node, '', mm.MAX);
+        const complex = mm.isComplex(a) || mm.isComplex(b);
+        const x = complex ? mm.toComplex(a) : mm.isMat(a) ? a : new mm.Mat(1, 1, Float64Array.of(a));
+        const y = complex ? mm.toComplex(b) : mm.isMat(b) ? b : new mm.Mat(1, 1, Float64Array.of(b));
+        const re = new Float64Array(rows * cols);
+        const im = complex ? new Float64Array(rows * cols) : null;
+        for (let i = 0; i < r; i++) for (let j = 0; j < c; j++) for (let k = 0; k < p; k++) for (let l = 0; l < q; l++) {
+          const at = (i * p + k) * cols + j * q + l;
+          const s = i * c + j;
+          const t = k * q + l;
+          if (complex) [re[at], im[at]] = C.mul(x.data[s], x.imag[s], y.data[t], y.imag[t]);
+          else re[at] = x.data[s] * y.data[t];
+        }
+        return [complex ? mm.narrow(mm.cplx(rows, cols, re, im)) : mm.tidy(new mm.Mat(rows, cols, re))];
+      }
+      default: break;
+    }
+    // dot and cross work on lanes: the values of a and b along dim, as pairs of vectors.
+    let dim;
+    if (name === 'dot' && args.length < 3 && mm.isVector(a) && mm.isVector(b) && (mm.isMat(a) || mm.isMat(b))) {
+      // Two vectors: one value, whatever their orientation, as MATLAB.
+      if (mm.numel(a) !== mm.numel(b)) throw fail('samesize', node, name);
+    } else {
+      same();
+      if (args.length > 2) dim = dimOf(node, args[2]);
+    }
+    const complex = mm.isComplex(a) || mm.isComplex(b);
+    const x = complex ? mm.toComplex(a) : mm.isMat(a) ? a : new mm.Mat(1, 1, Float64Array.of(a));
+    const y = complex ? mm.toComplex(b) : mm.isMat(b) ? b : new mm.Mat(1, 1, Float64Array.of(b));
+    const xi = (k) => (complex ? x.imag[k] : 0);
+    const yi = (k) => (complex ? y.imag[k] : 0);
+    if (name === 'cross') {
+      if (dim === undefined) {
+        if (mm.isVector(a) && mm.numel(a) === 3) dim = r === 3 ? 1 : 2;
+        else dim = r === 3 ? 1 : c === 3 ? 2 : 0;
+      }
+      if ((dim === 1 ? r : c) !== 3) throw fail('cross3', node, name);
+      // c0 = a1 b2 - a2 b1, c1 = a2 b0 - a0 b2, c2 = a0 b1 - a1 b0, each product rounded, then the difference, as
+      // numpy.cross.
+      const out = new Float64Array(r * c);
+      const outIm = complex ? new Float64Array(r * c) : null;
+      const lanes = dim === 1 ? c : r;
+      for (let l = 0; l < lanes; l++) {
+        const at = (k) => (dim === 1 ? k * c + l : l * c + k);
+        for (const [o, u, v] of [[0, 1, 2], [1, 2, 0], [2, 0, 1]]) {
+          if (complex) {
+            const p1 = C.mul(x.data[at(u)], xi(at(u)), y.data[at(v)], yi(at(v)));
+            const p2 = C.mul(x.data[at(v)], xi(at(v)), y.data[at(u)], yi(at(u)));
+            [out[at(o)], outIm[at(o)]] = C.sub(...p1, ...p2);
+          } else {
+            out[at(o)] = x.data[at(u)] * y.data[at(v)] - x.data[at(v)] * y.data[at(u)];
+          }
+        }
+      }
+      return [complex ? mm.narrow(mm.cplx(r, c, out, outIm)) : mm.tidy(new mm.Mat(r, c, out))];
+    }
+    // dot: each lane by Dot2. Complex: conj(a) .* b, so re = sum(ar br + ai bi) and im = sum(ar bi - ai br).
+    const lanesOf = () => {
+      if (dim === undefined && mm.isVector(a)) return [[Array.from({ length: mm.numel(a) }, (_, k) => k)], 1, 1];
+      // dot([], []) is 0, as sum([]).
+      if (dim === undefined && !r && !c) return [[[]], 1, 1];
+      const d = dim === undefined ? D.firstDim(a) : dim;
+      if (d === 1) return [Array.from({ length: c }, (_, j) => Array.from({ length: r }, (_, i) => i * c + j)), 1, c];
+      return [Array.from({ length: r }, (_, i) => Array.from({ length: c }, (_, j) => i * c + j)), r, 1];
+    };
+    const [lanes, rows, cols] = lanesOf();
+    const re = new Float64Array(lanes.length);
+    const im = complex ? new Float64Array(lanes.length) : null;
+    lanes.forEach((ks, n) => {
+      if (!complex) {
+        re[n] = mm.dot2(ks.map((k) => x.data[k]), ks.map((k) => y.data[k]));
+        return;
+      }
+      const xs = ks.flatMap((k) => [x.data[k], x.imag[k]]);
+      re[n] = mm.dot2(xs, ks.flatMap((k) => [y.data[k], y.imag[k]]));
+      im[n] = mm.dot2(xs, ks.flatMap((k) => [y.imag[k], -y.data[k]]));
+    });
+    return [complex ? mm.narrow(mm.cplx(rows, cols, re, im)) : mm.tidy(new mm.Mat(rows, cols, re))];
+  };
+
   // The value of a call: its first output.
   const call = (node, ws) => results(node, ws, 1)[0];
 
@@ -892,6 +1080,11 @@
     if (own(SPECIAL, node.name)) return special(node, ws, args);
     const f = F[node.name];
     const name = node.name;
+    // gcd takes whole numbers and lcm whole numbers from 1 up, as MATLAB.
+    if (name === 'gcd' || name === 'lcm') {
+      const ok = name === 'gcd' ? Number.isInteger : (x) => Number.isInteger(x) && x >= 1;
+      if (!args.every((v) => Array.from(mm.values(v)).every(ok))) throw fail(name === 'gcd' ? 'integer' : 'posint', node, name);
+    }
     // hypot of complex values is the hypot of their sizes, as MATLAB: sqrt(abs(a).^2 + abs(b).^2).
     if (name === 'hypot' && args.some(mm.isComplex)) {
       return apply(node, ws, args.map((v) => (mm.isComplex(v) ? mm.cmap1(A.complex.abs, v) : v)));
@@ -957,13 +1150,7 @@
       case 'matrix': {
         const parts = node.rows.map((items) => items.map((item) => run(item, ws, end)));
         if (parts.some((items) => items.some(mm.isFn))) throw fail('fnop', node, '[]');
-        if (parts.some((items) => items.some(mm.isStr))) return joinStr(node, parts);
-        const v = mm.concat(parts);
-        if (v === 'concat') throw fail('concat', node);
-        if (v === 'charcode') throw fail('charcode', node);
-        if (v === 'complex') throw fail('complextext', node);
-        if (v === 'big') throw fail('big', node, '', mm.MAX);
-        return v;
+        return joined(node, parts);
       }
       case 'range': {
         const parts = [node.start, node.step, node.stop].filter(Boolean).map((n) => run(n, ws, end));

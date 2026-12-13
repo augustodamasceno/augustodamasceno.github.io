@@ -8,7 +8,7 @@
 */
 /* Math functions and constants, as NumPy float64.
  * Tests: alisti/tests/functions.test.js and test_functions.py.
- * Names and call forms are MATLAB's: round(x, n), nthroot(x, n), atan2(y, x), Inf and NaN. Results are NumPy's:
+ * Names and call forms are MATLAB's: round(x, n), nthroot(x, n), atan2(y, x), mod, rem, fix, gcd, lcm, Inf and NaN. Results are NumPy's:
  * round(2.5) is 2, as numpy.round, where MATLAB gives 3. Angles are in radians. NumPy names: test_functions.py.
  *
  * Why results can differ from NumPy in the last bit:
@@ -169,6 +169,31 @@
   // hypot is in complex.js: it follows glibc step by step, so it lives in the file under glibc's license.
   const hypot = (x, y) => A.complex.hypot(x, y);
 
+  // mod(x, y): the remainder with the sign of y, as numpy.mod (npy_remainder in npy_math_internal.h.src): fmod, which
+  // is exact (JavaScript's % is C's fmod), then moved by y when the signs differ, and a zero takes the sign of y.
+  // mod(x, 0) is x, as MATLAB defines it; NumPy gives NaN there, with a warning.
+  const mod = (x, y) => {
+    if (y === 0) return x;
+    let m = x % y;
+    if (m !== 0) {
+      if ((y < 0) !== (m < 0)) m += y;
+    } else {
+      m = y < 0 ? -0 : 0;
+    }
+    return m;
+  };
+  // sign as numpy.sign: 1, -1, 0 for both zeros, NaN for NaN.
+  const sign = (x) => (x > 0 ? 1 : x < 0 ? -1 : x === 0 ? 0 : x);
+  // gcd and lcm of whole numbers, by Euclid on doubles: each % is exact, so the result is exact. lcm is
+  // |x| / gcd * |y|, rounded once, as numpy.lcm on integers converted to a double.
+  const gcd = (x, y) => {
+    let a = Math.abs(x);
+    let b = Math.abs(y);
+    while (b) [a, b] = [b, a % b];
+    return a;
+  };
+  const lcm = (x, y) => (x === 0 || y === 0 ? 0 : (Math.abs(x) / gcd(x, y)) * Math.abs(y));
+
   const functions = {
     sin: (x) => Math.sin(x),
     cos: (x) => Math.cos(x),
@@ -202,13 +227,22 @@
     round,
     atan2: (y, x) => Math.atan2(y, x),
     hypot,
+    mod,
+    // rem(x, y): the remainder with the sign of x, C's fmod, as numpy.fmod. rem(x, 0) is NaN, as MATLAB.
+    rem: (x, y) => x % y,
+    sign,
+    // fix rounds toward 0, as numpy.trunc (numpy.fix gives the same values).
+    fix: (x) => Math.trunc(x),
+    gcd,
+    lcm,
   };
 
   // As in MATLAB: no e (it is exp(1)), and Inf and NaN in both spellings.
   const constants = { pi: Math.PI, Inf: Infinity, inf: Infinity, NaN: NaN, nan: NaN };
 
   // How many values a function takes, as [fewest, most]: sin takes [1, 1], round [1, 2], atan2 [2, 2].
-  const ARITY = { round: [1, 2], atan2: [2, 2], hypot: [2, 2], nthroot: [2, 2] };
+  const ARITY = { round: [1, 2], atan2: [2, 2], hypot: [2, 2], nthroot: [2, 2], mod: [2, 2], rem: [2, 2], gcd: [2, 2],
+    lcm: [2, 2] };
   const arity = (name) => ARITY[name] || [1, 1];
 
   // Values that must be whole numbers: the n of round(x, n), a C int in NumPy. Returns the index of the first bad one, or -1.

@@ -45,7 +45,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. Its 109 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, inv), signal processing (fft, filter, conv), statistics (mean, std, histogram), differential equations (ode45), roots and curve fitting (fzero, roots, polyfit, interp1) and numerical integration (trapz). It works with matrices, complex numbers, text, loops and scripts, and draws plots you can save as SVG, PDF or PNG. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
+    alisti_text: "Math, science and engineering lab that runs in the browser. Its 126 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, inv, dot, cross), signal processing (fft, filter, conv), statistics (mean, std, histogram), differential equations (ode45), roots and curve fitting (fzero, roots, polyfit, interp1) and numerical integration (trapz). It works with matrices, complex numbers, text, loops and scripts, and draws plots you can save as SVG, PDF or PNG. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     alisti_refs: Sources and licenses
@@ -918,12 +918,41 @@ en:
       examples_label: "Examples"
       examples_pick: "Load an example"
       examples:
-        - { file: "sine", name: "Sine wave with amplitude and phase" }
-        - { file: "taylor", name: "Taylor series of sin(x), with a loop and a function" }
-        - { file: "fourier", name: "Fourier series of a square wave" }
-        - { file: "spring", name: "Damped spring with ode45" }
-        - { file: "curvefit", name: "Curve fit with polyfit" }
-        - { file: "montecarlo", name: "Monte Carlo estimate of pi" }
+        - area: "Math"
+          dir: "math"
+          list:
+            - { file: "sine", name: "Sine wave with amplitude and phase" }
+            - { file: "taylor", name: "Taylor series of sin(x), with a loop and a function" }
+            - { file: "newton", name: "Newton's method against fzero" }
+        - area: "Signals"
+          dir: "signals"
+          list:
+            - { file: "fourier", name: "Fourier series of a square wave" }
+            - { file: "spectrum", name: "Spectrum of two tones with fft" }
+            - { file: "smoothing", name: "Moving average with filter" }
+        - area: "Circuits"
+          dir: "circuits"
+          list:
+            - { file: "circuit", name: "Currents in a resistor network with A \\ b" }
+            - { file: "bode", name: "Frequency response of an RC filter" }
+        - area: "Physics"
+          dir: "physics"
+          list:
+            - { file: "spring", name: "Damped spring with ode45" }
+            - { file: "pendulum", name: "Pendulum with ode45, full and small angle" }
+        - area: "Statistics and data"
+          dir: "statistics"
+          list:
+            - { file: "stats", name: "Statistics and histogram of random samples" }
+            - { file: "montecarlo", name: "Monte Carlo estimate of pi" }
+            - { file: "curvefit", name: "Curve fit with polyfit" }
+        - area: "Control"
+          dir: "control"
+          list:
+            - { file: "pi_pd_pid", name: "PI, PD and PID step responses" }
+            - { file: "pi_windup", name: "PI with a limited actuator, with and without anti-windup" }
+            - { file: "pid_windup", name: "PID with a limited actuator, with and without anti-windup" }
+            - { file: "rootlocus", name: "Root locus of a feedback loop" }
       code_label: "Script, one command per line"
       code_placeholder: "% One command per line"
       editor_note: "Run, or Ctrl+Enter, runs the script and stops at the first error. Blocks such as if, for and while can span lines. Functions go at the end. % starts a comment. Open and Save use .alt files, which are plain text."
@@ -951,6 +980,9 @@ en:
           - { name: "rand randn rng", text: "Random numbers, uniform from 0 to 1 or normal. rng(1) sets the seed, as numpy.random.seed" }
           - { name: "reshape repmat", text: "reshape(A, m, n) puts the values of A in m rows and n columns. repmat(A, m, n) repeats A" }
           - { name: "linspace", text: "linspace(a, b, n) makes n values from a to b. n is 100 if left out" }
+          - { name: "logspace", text: "logspace(a, b, n) makes n values from 10^a to 10^b on a log scale. n is 50 if left out" }
+          - { name: "fliplr flipud circshift", text: "fliplr(A) flips left to right, flipud(A) upside down. circshift(x, k) shifts the values k places in a circle" }
+          - { name: "horzcat vertcat meshgrid", text: "horzcat(A, B) is [A, B] and vertcat(A, B) is [A; B]. [X, Y] = meshgrid(x, y) makes grids for a function of two variables" }
           - { name: "sum prod mean", text: "Sum, product and mean. On a matrix, of each column. sum(A, 2) goes along each row. Also cumsum and cumprod" }
           - { name: "max min", text: "Largest and smallest value, leaving NaN out. [m, i] = max(x) also gives the place. max(A, [], 2) goes along each row" }
           - { name: "median var std", text: "Median, variance and standard deviation. var(x, 1) divides by n instead of n - 1" }
@@ -980,6 +1012,7 @@ en:
           - { name: "interp1", text: "interp1(x, v, xq) reads v at xq along straight lines. Outside x it gives NaN" }
           - { name: "conv filter", text: "conv(u, v) multiplies polynomials. filter(b, a, x) runs a digital filter" }
           - { name: "det inv norm", text: "Determinant, inverse and length of a vector. norm(A) is the 2-norm of a matrix. norm(x, 1), norm(x, inf) and norm(A, 'fro') also work" }
+          - { name: "dot cross kron trace", text: "Dot and cross products of vectors, the Kronecker product of two matrices, and the sum of the diagonal" }
           - { name: "eig svd roots", text: "Eigenvalues of a square matrix, singular values, and roots of a polynomial. [V, D] = eig(A) and [U, S, V] = svd(A) give the vectors too" }
           - { name: "fft ifft", text: "Discrete Fourier transform and its inverse. fft(x, n) pads with zeros or cuts to n values" }
           - { name: "fzero", text: "fzero(f, x0) finds where f is 0 near x0. [a b] in place of x0 gives a range" }
@@ -1005,6 +1038,8 @@ en:
           - { name: "exp log", text: "e^x and the natural log. Also log10 log2 expm1 log1p" }
           - { name: "sqrt nthroot", text: "Square root and real n-th root. nthroot(-27, 3) is -3. Also hypot(x, y)" }
           - { name: "abs round", text: "Absolute value and rounding, half to even. round(x, 2) keeps 2 decimals. Also floor ceil" }
+          - { name: "mod rem sign fix", text: "mod(7, 3) is 1, with the sign of the divisor. rem keeps the sign of x. sign gives -1, 0 or 1. fix rounds toward 0" }
+          - { name: "gcd lcm", text: "Greatest common divisor and least common multiple of whole numbers. gcd(12, 18) is 6" }
           - { name: "pi Inf NaN", text: "Constants. inf and nan work too. For e, type exp(1)" }
           - { name: "1 + 2i", text: "Complex numbers. i and j are the imaginary unit, and sqrt(-1) is 0 + 1i. Also abs angle real imag conj, and z' is the conjugate transpose. eig, svd, roots, ode45, linspace, num2str and most other functions take them too" }
           - { name: "clear a", text: "Deletes the variable a. clear alone deletes all of them" }
@@ -1127,6 +1162,10 @@ en:
           complex: "{text} needs real numbers here. Use real(z), imag(z) or abs(z) first."
           complexplot: "{text}(x, y) needs real values. {text}(z) alone draws imag(z) against real(z)."
           sortdir: "{text} sorts with 'ascend' or 'descend', such as sort(x, 'descend')."
+          samesize: "{text} needs two values of the same size, or two vectors with as many values."
+          cross3: "{text} needs vectors of 3 values, or 3 rows or columns along dim, such as cross([1 0 0], [0 1 0])."
+          shift: "{text} takes a whole number of places, or [rows columns] to shift both ways, such as {text}(x, 1)."
+          posint: "{text} takes whole numbers from 1 up, such as {text}(4, 6)."
           lines3: "An axes takes up to 3 lines or bars, and {text} draws {count} here. Pick 3 columns, such as Y(:, 1:3), or use subplot."
           realonly: "{text} takes real numbers only, as in MATLAB. Use real(z), imag(z) or abs(z) first."
           complexlogic: "A complex number is neither true nor false. Test real(z) or abs(z) instead."
@@ -1222,7 +1261,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 109 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, inv), processamento de sinais (fft, filter, conv), estatística (mean, std, histogram), equações diferenciais (ode45), raízes e ajuste de curvas (fzero, roots, polyfit, interp1) e integração numérica (trapz). Trabalha com matrizes, números complexos, texto, laços e scripts, e desenha gráficos que podem ser salvos em SVG, PDF ou PNG. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 126 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, inv, dot, cross), processamento de sinais (fft, filter, conv), estatística (mean, std, histogram), equações diferenciais (ode45), raízes e ajuste de curvas (fzero, roots, polyfit, interp1) e integração numérica (trapz). Trabalha com matrizes, números complexos, texto, laços e scripts, e desenha gráficos que podem ser salvos em SVG, PDF ou PNG. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     alisti_refs: Fontes e licenças
@@ -2095,12 +2134,41 @@ pt:
       examples_label: "Exemplos"
       examples_pick: "Carregar um exemplo"
       examples:
-        - { file: "sine", name: "Seno com amplitude e fase" }
-        - { file: "taylor", name: "Série de Taylor de sen(x), com laço e função" }
-        - { file: "fourier", name: "Série de Fourier de uma onda quadrada" }
-        - { file: "spring", name: "Mola amortecida com ode45" }
-        - { file: "curvefit", name: "Ajuste de curva com polyfit" }
-        - { file: "montecarlo", name: "Estimativa de pi por Monte Carlo" }
+        - area: "Matemática"
+          dir: "math"
+          list:
+            - { file: "sine", name: "Seno com amplitude e fase" }
+            - { file: "taylor", name: "Série de Taylor de sen(x), com laço e função" }
+            - { file: "newton", name: "Método de Newton comparado ao fzero" }
+        - area: "Sinais"
+          dir: "signals"
+          list:
+            - { file: "fourier", name: "Série de Fourier de uma onda quadrada" }
+            - { file: "spectrum", name: "Espectro de dois tons com fft" }
+            - { file: "smoothing", name: "Média móvel com filter" }
+        - area: "Circuitos"
+          dir: "circuits"
+          list:
+            - { file: "circuit", name: "Correntes numa rede de resistores com A \\ b" }
+            - { file: "bode", name: "Resposta em frequência de um filtro RC" }
+        - area: "Física"
+          dir: "physics"
+          list:
+            - { file: "spring", name: "Mola amortecida com ode45" }
+            - { file: "pendulum", name: "Pêndulo com ode45, completo e de ângulo pequeno" }
+        - area: "Estatística e dados"
+          dir: "statistics"
+          list:
+            - { file: "stats", name: "Estatística e histograma de amostras aleatórias" }
+            - { file: "montecarlo", name: "Estimativa de pi por Monte Carlo" }
+            - { file: "curvefit", name: "Ajuste de curva com polyfit" }
+        - area: "Controle"
+          dir: "control"
+          list:
+            - { file: "pi_pd_pid", name: "Resposta ao degrau com PI, PD e PID" }
+            - { file: "pi_windup", name: "PI com atuador limitado, com e sem anti-windup" }
+            - { file: "pid_windup", name: "PID com atuador limitado, com e sem anti-windup" }
+            - { file: "rootlocus", name: "Lugar das raízes de uma malha de realimentação" }
       code_label: "Script, um comando por linha"
       code_placeholder: "% Um comando por linha"
       editor_note: "Rodar, ou Ctrl+Enter, roda o script e para no primeiro erro. Blocos como if, for e while podem ocupar várias linhas. As funções vão no fim. % começa um comentário. Abrir e Salvar usam arquivos .alt, que são texto simples."
@@ -2128,6 +2196,9 @@ pt:
           - { name: "rand randn rng", text: "Números aleatórios, uniformes de 0 a 1 ou normais. rng(1) fixa a semente, como numpy.random.seed" }
           - { name: "reshape repmat", text: "reshape(A, m, n) põe os valores de A em m linhas e n colunas. repmat(A, m, n) repete A" }
           - { name: "linspace", text: "linspace(a, b, n) cria n valores de a até b. Sem o n, são 100" }
+          - { name: "logspace", text: "logspace(a, b, n) cria n valores de 10^a até 10^b em escala log. Sem o n, são 50" }
+          - { name: "fliplr flipud circshift", text: "fliplr(A) inverte da esquerda para a direita, flipud(A) de cima para baixo. circshift(x, k) gira os valores k posições" }
+          - { name: "horzcat vertcat meshgrid", text: "horzcat(A, B) é [A, B] e vertcat(A, B) é [A; B]. [X, Y] = meshgrid(x, y) cria grades para uma função de duas variáveis" }
           - { name: "sum prod mean", text: "Soma, produto e média. Numa matriz, de cada coluna. sum(A, 2) vai ao longo de cada linha. Também cumsum e cumprod" }
           - { name: "max min", text: "Maior e menor valor, sem contar NaN. [m, i] = max(x) também dá a posição. max(A, [], 2) vai ao longo de cada linha" }
           - { name: "median var std", text: "Mediana, variância e desvio padrão. var(x, 1) divide por n em vez de n - 1" }
@@ -2157,6 +2228,7 @@ pt:
           - { name: "interp1", text: "interp1(x, v, xq) lê v em xq ao longo de retas. Fora de x dá NaN" }
           - { name: "conv filter", text: "conv(u, v) multiplica polinômios. filter(b, a, x) aplica um filtro digital" }
           - { name: "det inv norm", text: "Determinante, inversa e comprimento de um vetor. norm(A) é a norma 2 de uma matriz. norm(x, 1), norm(x, inf) e norm(A, 'fro') também funcionam" }
+          - { name: "dot cross kron trace", text: "Produtos escalar e vetorial de vetores, produto de Kronecker de duas matrizes e soma da diagonal" }
           - { name: "eig svd roots", text: "Autovalores de uma matriz quadrada, valores singulares e raízes de um polinômio. [V, D] = eig(A) e [U, S, V] = svd(A) também dão os vetores" }
           - { name: "fft ifft", text: "Transformada discreta de Fourier e sua inversa. fft(x, n) completa com zeros ou corta em n valores" }
           - { name: "fzero", text: "fzero(f, x0) acha onde f vale 0 perto de x0. [a b] no lugar de x0 dá um intervalo" }
@@ -2182,6 +2254,8 @@ pt:
           - { name: "exp log", text: "e^x e o logaritmo natural. Também log10 log2 expm1 log1p" }
           - { name: "sqrt nthroot", text: "Raiz quadrada e raiz n-ésima real. nthroot(-27, 3) dá -3. Também hypot(x, y)" }
           - { name: "abs round", text: "Valor absoluto e arredondamento, metade para o par. round(x, 2) deixa 2 casas. Também floor ceil" }
+          - { name: "mod rem sign fix", text: "mod(7, 3) dá 1, com o sinal do divisor. rem mantém o sinal de x. sign dá -1, 0 ou 1. fix arredonda em direção ao 0" }
+          - { name: "gcd lcm", text: "Máximo divisor comum e mínimo múltiplo comum de números inteiros. gcd(12, 18) dá 6" }
           - { name: "pi Inf NaN", text: "Constantes. inf e nan também valem. Para o e, digite exp(1)" }
           - { name: "1 + 2i", text: "Números complexos. i e j são a unidade imaginária, e sqrt(-1) dá 0 + 1i. Também abs angle real imag conj, e z' é a transposta conjugada. eig, svd, roots, ode45, linspace, num2str e quase todas as outras funções também aceitam complexos" }
           - { name: "clear a", text: "Apaga a variável a. Só clear apaga todas" }
@@ -2304,6 +2378,10 @@ pt:
           complex: "{text} precisa de números reais aqui. Use real(z), imag(z) ou abs(z) antes."
           complexplot: "{text}(x, y) precisa de valores reais. {text}(z) sozinho desenha imag(z) contra real(z)."
           sortdir: "{text} ordena com 'ascend' ou 'descend', como sort(x, 'descend')."
+          samesize: "{text} precisa de dois valores do mesmo tamanho, ou de dois vetores com o mesmo número de valores."
+          cross3: "{text} precisa de vetores com 3 valores, ou de 3 linhas ou colunas na dim, como cross([1 0 0], [0 1 0])."
+          shift: "{text} recebe um número inteiro de posições, ou [linhas colunas] para deslocar nos dois sentidos, como {text}(x, 1)."
+          posint: "{text} recebe números inteiros a partir de 1, como {text}(4, 6)."
           lines3: "Um eixo comporta até 3 linhas ou barras, e {text} desenha {count} aqui. Escolha 3 colunas, como Y(:, 1:3), ou use subplot."
           realonly: "{text} só recebe números reais, como no MATLAB. Use real(z), imag(z) ou abs(z) antes."
           complexlogic: "Um número complexo não é verdadeiro nem falso. Teste real(z) ou abs(z)."

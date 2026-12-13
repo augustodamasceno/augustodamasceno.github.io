@@ -1,0 +1,20 @@
+% Spectrum of a signal: two tones and noise, found with fft.
+% Change the frequencies or the noise, then press Run.
+
+fs = 100;                 % samples per second
+t = (0:199) / fs;         % 2 seconds
+rng(2);
+x = sin(2*pi*5*t) + 0.5*sin(2*pi*12*t) + 0.3*randn(1, 200);
+
+n = numel(x);
+X = abs(fft(x)) / n;      % size of each frequency
+f = (0:n-1) * fs / n;     % frequency of each bin, in Hz
+half = 1:n/2;             % up to fs / 2
+
+[~, k] = max(X(half));
+peak = f(k)               % the strongest tone, in Hz
+
+plot(f(half), 2*X(half))
+title('Spectrum')
+xlabel('frequency (Hz)')
+ylabel('amplitude')

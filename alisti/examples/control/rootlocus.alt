@@ -1,0 +1,34 @@
+% Root locus of G(s) = 1 / (s (s + 1) (s + 3)) with gain K in a feedback loop.
+% The closed-loop poles are the roots of s^3 + 4 s^2 + 3 s + K. Change den or K, then press Run.
+
+den = conv(conv([1 0], [1 1]), [1 3]);   % s (s + 1) (s + 3) = s^3 + 4 s^2 + 3 s
+K = 40 * linspace(0, 1, 400).^2;         % more gains near 0, where the poles move fast
+P = zeros(3, numel(K));                  % one row for each branch
+P(:, 1) = roots(den);
+for k = 2:numel(K)
+  r = roots(den + [0 0 0 K(k)]);         % closed-loop poles for this gain
+  for j = 1:3                            % each branch takes the pole nearest its last one
+    [~, m] = min(abs(r - P(j, k - 1)));
+    P(j, k) = r(m);
+    r(m) = [];
+  end
+end
+
+open_poles = roots(den)
+center = sum(open_poles) / 3      % G has no zeros, so the branches go to lines at 60, 180 and -60 degrees from here
+breakaway = max(roots([3 8 3]))   % where the slope of den is 0, between 0 and -1
+K_limit = 4 * 3                   % Routh: stable while K < 12
+edge = roots(den + [0 0 0 K_limit])   % two poles on the imaginary axis, at +-sqrt(3) i
+
+% NaN between the branches leaves a gap, so the three draw as one line.
+x = [real(P(1, :)) NaN real(P(2, :)) NaN real(P(3, :))];
+y = [imag(P(1, :)) NaN imag(P(2, :)) NaN imag(P(3, :))];
+plot(x, y)
+hold on
+plot(real(open_poles), imag(open_poles), 'x')
+plot(real(edge), imag(edge), 'o')
+title('Root locus')
+xlabel('real')
+ylabel('imaginary')
+legend('closed-loop poles', 'open loop', 'K = 12')
+grid on

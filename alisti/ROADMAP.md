@@ -132,6 +132,19 @@ steps in Python, and against the exact answer with a tolerance.
 - `plot(Y)` and `plot(x, Y)` draw a line for each column of a matrix. `bar(Y)` draws a group of bars for each row.
 - `num2str` of one number uses at most 16 digits, as `num2str.m`.
 
+## Phase 13: everyday functions (done)
+
+- Value by value: `mod`, `rem`, `sign` (complex too), `fix` (complex too), `gcd` and `lcm`.
+- Arrays: `fliplr`, `flipud`, `circshift`, `horzcat`, `vertcat`, `[X, Y] = meshgrid(x, y)` and `logspace`. They keep
+  text, logical values, complex values and strings where MATLAB does.
+- Products: `dot`, `cross`, `kron` and `trace`, with complex values too.
+- Tests: `mod`, `rem`, `sign` and `fix` against NumPy and `gcd` and `lcm` against the exact value, in the `functions`
+  battery. The others against NumPy in the `engine` battery, by hand and in random lines.
+- Examples: 8 new scripts in the Editor (spectrum, moving average, RC filter, root locus, Newton's method, resistor
+  network, pendulum, statistics) and 3 on control (PI, PD and PID, and anti-windup for PI and PID), 17 in all, one
+  folder per area. `test_program.py` runs each one and checks it against NumPy.
+- Not yet: `unique`, `cumtrapz`, `mode`, `cov`, `corrcoef`, `rank`, `pinv`, `expm`, `text`, `colorbar`, 3-D plots.
+
 Not planned: LAPACK's order of eigenvalues. It comes from its multishift QR with aggressive early deflation, whose
 steps depend on block sizes set for each machine, so Alisti keeps its own order (decision 22).
 
@@ -214,6 +227,12 @@ steps depend on block sizes set for each machine, so Alisti keeps its own order 
     `float()` on the same text. `str2double` of a number is an error (MATLAB gives NaN).
 32. `sort(..., 'descend')` keeps equal values in their order and puts NaN and `<missing>` first, as MATLAB. Strings
     go by their UTF-16 codes, as MATLAB's char codes.
+33. `mod(x, 0)` is `x`, as MATLAB defines it, where `numpy.mod` gives NaN with a warning. Every other value of `mod`
+    is `numpy.mod`'s. `gcd` takes whole numbers and `lcm` whole numbers from 1 up, as MATLAB, and both are checked
+    against the exact value, since `numpy.gcd` takes 64-bit integers only.
+34. `dot(a, b)` is `sum(conj(a) .* b)` by Dot2, as `A * B` (decision 1), not `numpy.dot`, which goes to BLAS.
+35. `circshift` with a dim, `meshgrid`, `cross` and `horzcat` take a little less than MATLAB: dim 1 or 2, vectors,
+    two values of the same size, and at least one value. Code that runs here still runs in MATLAB.
 
 A later option for decision 1 is a correctly rounded dot product (Dot2, with an exact fallback when the result is
 too close to a rounding boundary). Then every value of `A * B` would be the exact value rounded once.

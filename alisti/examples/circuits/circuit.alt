@@ -1,0 +1,21 @@
+% Currents in a resistor network, from Kirchhoff's laws, with A \ b.
+% Change the resistors or the source, then press Run.
+
+V = 12;                 % source, in volts
+R = [2 4 6 3];          % resistors R1 to R4, in ohms
+
+% Two loops share R2. The unknowns are the loop currents I(1) and I(2).
+%   loop 1: V = R1 I1 + R2 (I1 - I2)
+%   loop 2: 0 = R2 (I2 - I1) + R3 I2 + R4 I2
+A = [R(1) + R(2), -R(2); -R(2), R(2) + R(3) + R(4)];
+b = [V; 0];
+I = A \ b                                  % loop currents, in amperes
+
+currents = [I(1), I(1) - I(2), I(2), I(2)] % through R1 to R4
+power = currents.^2 .* R                   % watts in each resistor
+total = sum(power)                         % the same as V * I(1)
+
+bar(currents)
+title('Current in each resistor')
+xlabel('resistor')
+ylabel('current (A)')

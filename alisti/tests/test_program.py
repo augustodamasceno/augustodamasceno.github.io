@@ -41,6 +41,8 @@ def compare(source, js):
         why = f"{len(js['log'])} statements ran, numpy {len(log)}: js {js['log']}, numpy {[t for t, _, _ in log]}"
     else:
         for (text, out), (_, node, want) in zip(js["log"], log):
+            if isinstance(out, dict) and out.get("again"):
+                continue  # a quiet statement past its first runs (harness.js QUIET_RUNS): no value kept
             statements += 1
             w = check(text, out, want, node)
             if w:
@@ -81,9 +83,9 @@ class Program(unittest.TestCase):
         report(self, "programs", bad, len(rows), f", {statements} statements as NumPy")
 
     def test_examples(self):
-        """Each script in alisti/examples/ runs to its end with no error and draws a plot. Its values are checked by
+        """Each script in alisti/examples/ and its area folders runs to its end with no error and draws a plot. Its values are checked by
         test_programs, as every program."""
-        files = sorted(EXAMPLES.glob("*.alt"))
+        files = sorted(EXAMPLES.rglob("*.alt"))
         self.assertTrue(files, "alisti/examples/ has no .alt script")
         programs = {c["in"]: c["out"] for c in CASES if c["fn"] == "program"}
         for path in files:

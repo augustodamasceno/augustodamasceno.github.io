@@ -1,0 +1,21 @@
+% Newton's method for the square root of 2, against fzero.
+% Change the function, its derivative or the start, then press Run.
+
+f = @(x) x.^2 - 2;
+df = @(x) 2*x;
+
+x = 1;                  % start
+err = [];
+while abs(f(x)) > 1e-12
+  x = x - f(x) / df(x);
+  err(end + 1) = abs(x - sqrt(2));
+end
+x
+steps = numel(err)
+z = fzero(f, [1 2])
+
+% Each step about doubles the correct digits.
+semilogy(1:steps, err, '-o')
+title('Newton''s method')
+xlabel('step')
+ylabel('error')

@@ -25,7 +25,14 @@ const enc = (x) => {
   }
   return Number.isNaN(x) ? 'nan' : x === Infinity ? 'inf' : x === -Infinity ? '-inf' : Object.is(x, -0) ? '-0' : String(x);
 };
-const record = (fn, input, output) => { cases.push({ fn, in: input, out: output }); };
+// run_js.py runs a battery in parts: the address ends in #from,to and the page keeps only cases from to to - 1, so a
+// large battery never holds all its results at once. total counts every case, kept or not.
+const [PART_FROM, PART_TO] = (location.hash.slice(1) || '0,Infinity').split(',').map(Number);
+let total = 0;
+const record = (fn, input, output) => {
+  const i = total++;
+  if (i >= PART_FROM && i < PART_TO) cases.push({ fn, in: input, out: output });
+};
 // Runs f. An AlistiError becomes { error, pos, text }; any other error stops the battery.
 const attempt = (f) => {
   try { return f(); } catch (e) {
@@ -92,6 +99,11 @@ const encodeStatement = (text, r) => {
   return r.quiet ? { quiet: true, out } : out;
 };
 
+// A statement that ends with ; keeps its value only the first QUIET_RUNS times it runs; after that its line is
+// { quiet: true, again: true }. Without this a loop of 1500 steps that sets y(k) stores all of y at every step, and
+// the examples fill gigabytes. Later steps are still checked by the variables at the end and the plots.
+const QUIET_RUNS = 20;
+
 // Runs a script, for program.test.js and doc.test.js. It records the statements that ran, with what each gave, the
 // error that stopped it (code and line), and the variables at the end. seen(node, r) gets each statement as it runs.
 const runScript = (source, seen = () => {}) => {
@@ -99,10 +111,16 @@ const runScript = (source, seen = () => {}) => {
   const log = [];
   let error = null;
   let steps = 0;
+  const runs = new Map();
   try {
     const prog = Alisti.program.parse(source);
     Alisti.program.run(prog, ws, {
-      statement: (node, r) => { log.push([node.text, encodeStatement(node.text, r)]); seen(node, r); },
+      statement: (node, r) => {
+        const n = (runs.get(node) || 0) + 1;
+        runs.set(node, n);
+        log.push([node.text, r.quiet && n > QUIET_RUNS ? { quiet: true, again: true } : encodeStatement(node.text, r)]);
+        seen(node, r);
+      },
       command: () => {},
       tick: () => { if (++steps > 100000) throw new Error('too many steps'); },
     });

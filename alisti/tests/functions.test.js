@@ -42,11 +42,13 @@ const DOMAIN = {
   floor: () => pick([halves(), uniform(-1e6, 1e6), wide(), anyDouble()]),
   ceil: () => pick([halves(), uniform(-1e6, 1e6), wide(), anyDouble()]),
   round: () => pick([halves(), uniform(-1e6, 1e6), wide(), anyDouble(), 2 ** 52 + pick([0.5, 1.5, -0.5]) ]),
+  sign: () => pick([wide(), anyDouble(), 0, -0]),
+  fix: () => pick([halves(), uniform(-1e6, 1e6), wide(), anyDouble(), 2 ** 52 + pick([0.5, 1.5, -0.5]) ]),
 };
 
 // round(x, n) and nthroot(x, n) have batteries of their own, below.
 for (const [name, f] of Object.entries(F)) {
-  if (name === 'nthroot') continue;
+  if (name === 'nthroot' || name === 'gcd' || name === 'lcm') continue;
   if (arity(name)[1] === 1 || name === 'round') {
     for (const x of SPECIAL) record(name, [enc(x)], enc(f(x)));
     for (let n = 0; n < 300; n++) { const x = DOMAIN[name](); record(name, [enc(x)], enc(f(x))); }
@@ -108,4 +110,41 @@ for (let k = 0; k < 3000; k++) {
   const x = pick([uniform(-10, 10), wide(), 2 ** uniform(500, 520), 2 ** uniform(-530, -500), anyDouble()]);
   const y = pick([uniform(-10, 10), x * uniform(0.1, 3), x * 2 ** int(-60, -50), wide(), anyDouble()]);
   record('hypot', [enc(x), enc(y)], enc(F.hypot(x, y)));
+}
+
+// mod(x, y) and rem(x, y): whole numbers of both signs, multiples, values of every scale, and y far larger or smaller
+// than x, where fmod keeps every bit.
+for (const name of ['mod', 'rem']) {
+  for (let k = 0; k < 2000; k++) {
+    let x;
+    let y;
+    switch (int(0, 4)) {
+      case 0: x = int(-50, 50); y = pick([int(-12, 12), 0, -0]); break;
+      case 1: y = pick([int(1, 9), -int(1, 9), uniform(-5, 5)]); x = y * int(-20, 20) + pick([0, -0, 0.5]); break;
+      case 2: x = wide(); y = wide(); break;
+      case 3: x = uniform(-1e6, 1e6); y = pick([Math.PI, 2 * Math.PI, 0.1, -0.1, 1e-300]); break;
+      default: x = anyDouble(); y = anyDouble();
+    }
+    record(name, [enc(x), enc(y)], enc(F[name](x, y)));
+  }
+}
+// gcd(x, y) and lcm(x, y) of whole numbers: the engine lets only whole numbers through (lcm from 1 up). Small values,
+// products of powers of small primes, and values up to 2^53 and past it, where lcm rounds once.
+const smooth = () => 2 ** int(0, 30) * 3 ** int(0, 12) * 5 ** int(0, 8) * 7 ** int(0, 6);
+for (let k = 0; k < 3000; k++) {
+  let x;
+  let y;
+  switch (int(0, 3)) {
+    case 0: x = int(1, 100); y = int(1, 100); break;
+    case 1: x = smooth(); y = smooth(); break;
+    case 2: x = int(1, 2 ** 31) * int(1, 2 ** 22); y = int(1, 2 ** 31); break;
+    default: x = 2 ** int(0, 1000) * int(1, 99); y = 2 ** int(0, 1000) * int(1, 99);
+  }
+  record('lcm', [enc(x), enc(y)], enc(F.lcm(x, y)));
+  const sx = pick([1, -1]);
+  const sy = pick([1, -1]);
+  record('gcd', [enc(sx * x), enc(sy * y)], enc(F.gcd(sx * x, sy * y)));
+}
+for (const [x, y] of [[0, 0], [0, 5], [-5, 0], [-0, 3], [2 ** 53, 6], [2 ** 1023, 3 * 2 ** 1000], [1, 1]]) {
+  record('gcd', [enc(x), enc(y)], enc(F.gcd(x, y)));
 }

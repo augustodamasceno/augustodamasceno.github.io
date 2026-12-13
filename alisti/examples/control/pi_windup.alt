@@ -1,0 +1,48 @@
+% PI control with a limited actuator, with and without anti-windup.
+% Plant G(s) = 1 / (s^2 + 3 s + 2). The actuator gives at most umax.
+% Without anti-windup the integral keeps growing while the actuator is at its limit, so y overshoots.
+% Anti-windup by clamping: the integral stops while the actuator is at its limit and the error pushes further.
+
+Kp = 6;
+Ki = 6;
+umax = 2.5;          % y = 1 needs u = 2, so there is little room
+
+[t, y1, u1] = loop(Kp, Ki, umax, false);
+[t, y2, u2] = loop(Kp, Ki, umax, true);
+
+overshoot = [max(y1), max(y2)] - 1
+% Settling time: the last moment y is more than 2% away from 1.
+k1 = find(abs(y1 - 1) > 0.02);
+k2 = find(abs(y2 - 1) > 0.02);
+settling = [t(k1(end) + 1), t(k2(end) + 1)]
+
+subplot(2, 1, 1)
+plot(t, y1, '--', t, y2)
+title('PI with a limited actuator')
+ylabel('output y')
+legend('no anti-windup', 'anti-windup')
+grid on
+subplot(2, 1, 2)
+plot(t, u1, '--', t, u2)
+xlabel('time (s)')
+ylabel('actuator u')
+grid on
+
+function [t, y, u] = loop(Kp, Ki, umax, antiwindup)
+  dt = 0.01;
+  t = 0:dt:15;
+  y = zeros(size(t));
+  u = zeros(size(t));
+  x = [0; 0];                         % plant state: y and its speed
+  I = 0;                              % integral part
+  for k = 1:numel(t)
+    y(k) = x(1);
+    e = 1 - y(k);
+    v = Kp*e + I;                     % what the controller asks for
+    u(k) = min(max(v, -umax), umax);  % what the actuator gives
+    if ~antiwindup || u(k) == v || e*v < 0
+      I = I + Ki*e*dt;                % clamping: skip only while at the limit and e pushes further
+    end
+    x = x + dt * [x(2); -2*x(1) - 3*x(2) + u(k)];
+  end
+end

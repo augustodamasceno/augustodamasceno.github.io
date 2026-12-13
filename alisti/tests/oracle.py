@@ -51,6 +51,13 @@ TEXT = {"'": re.compile(r"'(?:[^']|'')*+'"), '"': re.compile(r'"(?:[^"]|"")*+"')
 # A ' right after one of these, with no space, is the transpose. Any other ' starts a text.
 ENDS_BEFORE_QUOTE = re.compile(r"[A-Za-z0-9_)\].'\"]")
 OPS = {ast.Add: "+", ast.Sub: "-", ast.Mult: "*", ast.Div: "/", ast.MatMult: ".*", ast.FloorDiv: "./"}
+def _mod(x, y):
+    """numpy.mod, with mod(x, 0) = x as MATLAB."""
+    x, y = np.broadcast_arrays(np.asarray(x, dtype=np.float64), np.asarray(y, dtype=np.float64))
+    with np.errstate(all="ignore"):
+        return np.where(y == 0, x, np.mod(x, y))
+
+
 FUNCTIONS = {
     "sin": np.sin, "cos": np.cos, "tan": np.tan, "asin": np.arcsin, "acos": np.arccos, "atan": np.arctan,
     "sinh": np.sinh, "cosh": np.cosh, "tanh": np.tanh, "asinh": np.arcsinh, "acosh": np.arccosh, "atanh": np.arctanh,
@@ -58,11 +65,20 @@ FUNCTIONS = {
     "sqrt": np.sqrt, "abs": np.abs, "floor": np.floor, "ceil": np.ceil,
     "round": lambda x, n=0: np.round(x, int(n)),
     "atan2": np.arctan2, "hypot": np.hypot,
+    # mod as numpy.mod, but mod(x, 0) is x, as MATLAB defines it (NumPy gives NaN). rem is numpy.fmod, fix numpy.trunc.
+    "mod": lambda x, y: _mod(x, y), "rem": np.fmod, "sign": np.sign, "fix": np.trunc,
+    # gcd and lcm of whole numbers, exact with Python integers, then rounded once to a double.
+    "gcd": np.vectorize(lambda x, y: float(math.gcd(int(x), int(y))), otypes=[np.float64]),
+    "lcm": np.vectorize(lambda x, y: float(math.lcm(int(x), int(y))), otypes=[np.float64]),
     # NumPy has no nthroot: the reference is the exact value, rounded once.
     "nthroot": np.vectorize(exact.nthroot, otypes=[np.float64]),
 }
 # Values each function takes, as (fewest, most), as in MATLAB.
-ARITY = {name: (1, 1) for name in FUNCTIONS} | {"round": (1, 2), "atan2": (2, 2), "hypot": (2, 2), "nthroot": (2, 2)}
+ARITY = {name: (1, 1) for name in FUNCTIONS} | {"round": (1, 2), "atan2": (2, 2), "hypot": (2, 2), "nthroot": (2, 2),
+                                               "mod": (2, 2), "rem": (2, 2), "gcd": (2, 2), "lcm": (2, 2)}
+# Functions that build or move arrays, and products of vectors and matrices, as (fewest, most) values.
+ARRAY = {"fliplr": (1, 1), "flipud": (1, 1), "circshift": (2, 3), "horzcat": (1, np.inf), "vertcat": (1, np.inf),
+         "meshgrid": (1, 2), "logspace": (2, 3), "dot": (2, 3), "cross": (2, 3), "kron": (2, 2), "trace": (1, 1)}
 # Data functions (data.js), as (fewest, most) values.
 DATA = {"sum": (1, 2), "prod": (1, 2), "mean": (1, 2), "median": (1, 2), "cumsum": (1, 2), "cumprod": (1, 2),
         "var": (1, 3), "std": (1, 3), "max": (1, 3), "min": (1, 3), "sort": (1, 3), "find": (1, 2), "any": (1, 2),
@@ -78,18 +94,18 @@ TEXT_FNS = {"double": (1, 1), "char": (1, 1), "num2str": (1, 2), "sprintf": (1, 
             "disp": (1, 1), "string": (1, 1), "strlength": (1, 1), "str2double": (1, 1)}
 # Functions whose first value may be text, and those where any value may be. Others give the error text.
 TEXT_FIRST = {"isnan", "isinf", "isfinite", "isempty", "islogical", "size", "numel", "length", "reshape", "repmat", "sum", "sort", "double", "char", "num2str", "disp",
-              "string", "strlength", "str2double"}
+              "string", "strlength", "str2double", "fliplr", "flipud", "circshift"}
 # Functions whose first value may be a string array. Any other use of a string is the error strop.
 STR_FIRST = {"size", "numel", "length", "reshape", "repmat", "char", "disp", "string", "strlength", "isempty", "islogical",
-             "sort", "double", "str2double"}
+             "sort", "double", "str2double", "fliplr", "flipud", "circshift"}
 # Logic functions, as (fewest, most) values. They give logical arrays: NumPy bool.
 LOGIC_FNS = {"logical": (1, 1), "not": (1, 1), "and": (2, 2), "or": (2, 2), "xor": (2, 2), "isnan": (1, 1), "isinf": (1, 1),
              "isfinite": (1, 1), "isempty": (1, 1), "islogical": (1, 1)}
 # Functions that take a logical array as it is; the rest take its 0 and 1 as float64.
 KEEP_LOGICAL = {"size", "numel", "length", "reshape", "repmat", "logical", "not", "and", "or", "xor", "isempty",
-                "islogical", "string", "any", "all"}
+                "islogical", "string", "any", "all", "fliplr", "flipud", "circshift", "horzcat", "vertcat"}
 COMPARE = {"==": np.equal, "~=": np.not_equal, "<": np.less, "<=": np.less_equal, ">": np.greater, ">=": np.greater_equal}
-TEXT_ANY = {"sprintf", "fprintf"}
+TEXT_ANY = {"sprintf", "fprintf", "horzcat", "vertcat"}
 BARE = {"zeros", "ones", "eye", "rand", "randn", "true", "false"}
 STATEMENTS = {"rng", "disp", "fprintf", "plot", "semilogy", "loglog", "scatter", "bar", "histogram", "title",
               "xlabel", "ylabel", "legend", "grid", "hold", "axis", "subplot"}
@@ -109,12 +125,13 @@ COMPLEX_OK = {"size", "numel", "length", "reshape", "repmat", "isempty", "islogi
               "round", "floor", "ceil", "fft", "ifft", "asin", "acos", "atan", "asinh", "acosh", "atanh", "expm1",
               "log1p", "max", "min", "sort", "det", "inv", "median", "var", "std", "find", "any", "all", "trapz",
               "hypot", "polyval", "polyfit", "interp1", "conv", "filter", "norm", "eig", "roots", "svd", "linspace",
-              "ode45", "num2str", "string", "sprintf", "fprintf"}
+              "ode45", "num2str", "string", "sprintf", "fprintf", "sign", "fix", "fliplr", "flipud", "circshift", "horzcat",
+              "vertcat", "meshgrid", "dot", "cross", "kron", "trace"}
 # Complex versions: NumPy's ufuncs on complex128. numpy.emath gives a complex result for a negative real value.
 CFN = {"sqrt": np.sqrt, "exp": np.exp, "log": np.log, "log10": np.log10, "log2": np.log2, "sin": np.sin, "cos": np.cos,
        "tan": np.tan, "sinh": np.sinh, "cosh": np.cosh, "tanh": np.tanh, "asin": np.arcsin, "acos": np.arccos,
        "atan": np.arctan, "asinh": np.arcsinh, "acosh": np.arccosh, "atanh": np.arctanh, "expm1": np.expm1,
-       "log1p": np.log1p}
+       "log1p": np.log1p, "sign": np.sign}
 # A real value out of these domains gives a complex result, as numpy.emath: the value + 0i, through the complex ufunc.
 OUTSIDE = {"sqrt": lambda x: x < 0, "log": lambda x: x < 0, "log10": lambda x: x < 0, "log2": lambda x: x < 0,
            "log1p": lambda x: x < -1, "asin": lambda x: abs(x) > 1, "acos": lambda x: abs(x) > 1,
@@ -1480,7 +1497,7 @@ def outputs_of(name, count):
         return 1 if count == 2 else 2
     if name == "size":
         return 2 if count == 1 else 1
-    return {"sort": 2, "find": 3, "fzero": 2, "ode45": 2, "eig": 2, "svd": 3}.get(name, 1)
+    return {"sort": 2, "find": 3, "fzero": 2, "ode45": 2, "eig": 2, "svd": 3, "meshgrid": 2}.get(name, 1)
 
 
 def results(node, names, n):
@@ -1512,6 +1529,8 @@ def results(node, names, n):
         return [logic_call(name, values)]
     if name in NUMERIC:
         return numeric_call(name, values, names, n)
+    if name in ARRAY:
+        return array_call(name, values)[:n]
     if name in COMPLEX_FNS:
         return [complex_call(name, values)]
     if name in DATA:
@@ -1520,6 +1539,121 @@ def results(node, names, n):
     if name == "size" and n > 1:
         return [np.float64(s) for s in shape(values[0])][:n]
     return [call(name, values, names)]
+
+
+def _lane_dot(x, y):
+    """dot of two lanes by Dot2, as the matrix product: complex values as conj(x) .* y, re = sum(xr yr + xi yi) and
+    im = sum(xr yi - xi yr), each part one Dot2 over interleaved values, as engine.js."""
+    if np.iscomplexobj(x) or np.iscomplexobj(y):
+        x, y = np.asarray(x, dtype=np.complex128), np.asarray(y, dtype=np.complex128)
+        xs = [p for z in x for p in (z.real, z.imag)]
+        re = dot2(xs, [p for z in y for p in (z.real, z.imag)])
+        im = dot2(xs, [p for z in y for p in (z.imag, -z.real)])
+        return pack_complex(re, im)
+    return dot2(x, y)
+
+
+def array_call(name, values):
+    """fliplr, flipud, circshift, horzcat, vertcat, meshgrid, logspace, dot, cross, kron and trace, with NumPy, in the
+    order of the checks of engine.js."""
+    a = values[0]
+    b = values[1] if len(values) > 1 else None
+    r, c = shape(a)
+    if name in ("fliplr", "flipud"):
+        return [tidy(np.ascontiguousarray((np.fliplr if name == "fliplr" else np.flipud)(a))) if is_mat(a) else a]
+    if name == "circshift":
+        if is_complex(b):
+            raise EngineError("shift", name)
+        if len(values) == 3:
+            dim = _dim(name, values[2])
+            if is_mat(b) or not integer(b):
+                raise EngineError("shift", name)
+            shifts = (b, 0) if dim == 1 else (0, b)
+        elif is_mat(b):
+            if b.size != 2 or not all(integer(x) for x in b.reshape(-1)):
+                raise EngineError("shift", name)
+            shifts = tuple(b.reshape(-1))
+        else:
+            if not integer(b):
+                raise EngineError("shift", name)
+            shifts = (b, 0) if r != 1 else (0, b)
+        if not is_mat(a):
+            return [a]
+        out = a
+        for axis, k in enumerate(shifts):
+            if a.shape[axis]:
+                out = np.roll(out, int(k), axis=axis)
+        return [tidy(np.ascontiguousarray(out))]
+    if name == "horzcat":
+        return [join_values([values])]
+    if name == "vertcat":
+        return [join_values([[v] for v in values])]
+    if name == "meshgrid":
+        y = b if len(values) > 1 else a
+        for v in (a, y):
+            if not is_vector(v) and numel(v):
+                raise EngineError("vector", name)
+        if numel(a) * numel(y) > MAX:
+            raise EngineError("big")
+        x_grid, y_grid = np.meshgrid(as2d(a).reshape(-1), as2d(y).reshape(-1))
+        return [tidy(np.ascontiguousarray(x_grid)), tidy(np.ascontiguousarray(y_grid))]
+    if name == "logspace":
+        if is_mat(a) or is_mat(b):
+            raise EngineError("scalar", name)
+        n = values[2] if len(values) > 2 else np.float64(50)
+        if is_mat(n) or not whole(n, 0, MAX):
+            raise EngineError("count", name)
+        top = np.log10(np.pi) if b == np.pi else b
+        with np.errstate(all="ignore"):
+            return [tidy(np.logspace(a, top, int(n)).reshape(1, -1))]
+    if name == "trace":
+        if r != c:
+            raise EngineError("square", name)
+        t = np.trace(as2d(a))
+        return [narrow(as2d(t)) if np.iscomplexobj(t) else tidy(np.float64(t))]
+    if name == "kron":
+        p, q = shape(b)
+        if r * p * c * q > MAX:
+            raise EngineError("big")
+        with np.errstate(all="ignore"):
+            out = np.kron(as2d(a), as2d(b))
+        return [narrow(out) if np.iscomplexobj(out) else tidy(out)]
+    # dot and cross.
+    dim = None
+    if name == "dot" and len(values) < 3 and is_vector(a) and is_vector(b) and (is_mat(a) or is_mat(b)):
+        if numel(a) != numel(b):
+            raise EngineError("samesize", name)
+    else:
+        if shape(a) != shape(b):
+            raise EngineError("samesize", name)
+        if len(values) > 2:
+            dim = _dim(name, values[2])
+    x, y = as2d(a), as2d(b)
+    if name == "cross":
+        if dim is None:
+            dim = (1 if r == 3 else 2) if is_vector(a) and numel(a) == 3 else 1 if r == 3 else 2 if c == 3 else 0
+        if (r if dim == 1 else c) != 3:
+            raise EngineError("cross3", name)
+        with np.errstate(all="ignore"):
+            out = np.cross(x, y, axis=dim - 1)
+        return [narrow(out) if np.iscomplexobj(out) else tidy(np.ascontiguousarray(out))]
+    if dim is None and is_vector(a):
+        lanes, out_shape = [(x.reshape(-1), y.reshape(-1))], (1, 1)
+    elif dim is None and r == 0 and c == 0:
+        lanes, out_shape = [([], [])], (1, 1)
+    else:
+        d = dim or _first_dim(a)
+        if d == 1:
+            lanes, out_shape = [(x[:, j], y[:, j]) for j in range(c)], (1, c)
+        else:
+            lanes, out_shape = [(x[i, :], y[i, :]) for i in range(r)], (r, 1)
+    complex_ = is_complex(a) or is_complex(b)
+    with np.errstate(all="ignore"):
+        parts = [_lane_dot(np.asarray(p, dtype=np.complex128 if complex_ else np.float64),
+                           np.asarray(q, dtype=np.complex128 if complex_ else np.float64)) for p, q in lanes]
+    if complex_:
+        return [narrow(np.array(parts, dtype=np.complex128).reshape(out_shape))]
+    return [tidy(np.array(parts, dtype=np.float64).reshape(out_shape))]
 
 
 def complex_call(name, values):
@@ -1551,7 +1685,7 @@ def _numeric_out(out):
 
 def known(name):
     return (name in FUNCTIONS or name in SPECIAL or name in DATA or name in TEXT_FNS or name in FIGURE or name in LOGIC_FNS
-            or name in NUMERIC or name in COMPLEX_FNS)
+            or name in NUMERIC or name in COMPLEX_FNS or name in ARRAY)
 
 
 # Numerical methods (numeric_ref.py), as (fewest, most) values. fzero and ode45 take a handle first; interp1 and norm
@@ -1674,7 +1808,7 @@ def arguments(node, names):
     """The values of a call, after its count is checked. Text only goes where the function takes it."""
     name, args = node[1], node[2:]
     fewest, most = (SPECIAL.get(name) or DATA.get(name) or TEXT_FNS.get(name) or LOGIC_FNS.get(name) or NUMERIC.get(name)
-                    or COMPLEX_FNS.get(name) or ARITY[name])
+                    or COMPLEX_FNS.get(name) or ARRAY.get(name) or ARITY[name])
     if not fewest <= len(args) <= most:
         raise EngineError("arity", name)
     values = [evaluate(a, names) for a in args]
@@ -1683,7 +1817,7 @@ def arguments(node, names):
     if any(is_fn(v) and not (i == 0 and name in FN_FIRST) for i, v in enumerate(values)):
         raise EngineError("fnop", name)
     if name not in COMPLEX_OK and any(is_complex(v) for v in values):
-        raise EngineError("realonly" if name in ("atan2", "nthroot", "fzero", "complex") else "complexlogic" if name in LOGIC_FNS else "complex",
+        raise EngineError("realonly" if name in ("atan2", "nthroot", "fzero", "complex", "mod", "rem", "gcd", "lcm") else "complexlogic" if name in LOGIC_FNS else "complex",
                           name)
     for i, v in enumerate(values):
         if is_str(v) and name not in TEXT_ANY and not (i == 0 and name in STR_FIRST) and not word_at(name, i):
@@ -1846,6 +1980,11 @@ def call(name, values, names):
         return to_logical(special(name, [codes(values[0]), *values[1:]], names))
     if name in SPECIAL:
         return special(name, values, names)
+    # gcd takes whole numbers and lcm whole numbers from 1 up, as MATLAB.
+    if name in ("gcd", "lcm"):
+        ok = integer if name == "gcd" else (lambda x: integer(x) and x >= 1)
+        if not all(ok(float(x)) for v in values for x in as2d(v).reshape(-1)):
+            raise EngineError("integer" if name == "gcd" else "posint", name)
     # hypot of complex values is the hypot of their sizes, as MATLAB: numpy.hypot(numpy.abs(a), numpy.abs(b)).
     if name == "hypot" and any(is_complex(v) for v in values):
         return call(name, [tidy(np.abs(v)) if is_complex(v) else v for v in values], names)
@@ -1877,6 +2016,41 @@ def call(name, values, names):
     if len(values) == 2:
         broadcast(values[0], values[1])
     return tidy(FUNCTIONS[name](*values))
+
+
+def join_values(values):
+    """[a b; c d] of values, as matrix.js: side by side, then one under the other. With any text the result is text,
+    and each number must be a whole code from 0 to 65535."""
+    # With a string, every piece becomes strings first.
+    string = any(is_str(v) for items in values for v in items)
+    if string:
+        values = [[to_str(v) for v in items] for items in values]
+    char = not string and any(is_char(v) for items in values for v in items)
+    if char and any(is_complex(v) for items in values for v in items):
+        raise EngineError("complextext")
+    if char and not all(is_char(v) or all(whole(x, 0, 65535) for x in as2d(v).reshape(-1))
+                        for items in values for v in items):
+        raise EngineError("charcode")
+    rows = []
+    for parts in [[v if string else as2d(codes(v)) for v in items] for items in values]:
+        parts = [p for p in parts if p.size]
+        if parts and len({p.shape[0] for p in parts}) > 1:
+            raise EngineError("concat")
+        if parts and parts[0].shape[0] * sum(p.shape[1] for p in parts) > MAX:
+            raise EngineError("big")
+        rows.append(np.hstack(parts) if parts else np.zeros((0, 0)))
+        rows[-1] = rows[-1] if rows[-1].dtype.kind in "cU" or string else rows[-1].astype(np.float64)
+    rows = [x for x in rows if x.size]
+    if rows and len({x.shape[1] for x in rows}) > 1:
+        raise EngineError("concat")
+    if rows and sum(x.shape[0] for x in rows) * rows[0].shape[1] > MAX:
+        raise EngineError("big")
+    out = tidy(np.vstack(rows)) if rows else strings(0, 0, []) if string else np.zeros((0, 0))
+    # Only logical pieces give a logical array; [] does not count.
+    full = [v for items in values for v in items if numel(v)]
+    if not string and not char and full and all(is_logical(v) for v in full):
+        return to_logical(out)
+    return to_char(out) if char else out
 
 
 def evaluate(node, names, end=None):
@@ -1923,36 +2097,7 @@ def evaluate(node, names, end=None):
         values = [[evaluate(a, names, end) for a in items] for items in node[1:]]
         if any(is_fn(v) for items in values for v in items):
             raise EngineError("fnop", "[]")
-        # With a string, every piece becomes strings first.
-        string = any(is_str(v) for items in values for v in items)
-        if string:
-            values = [[to_str(v) for v in items] for items in values]
-        char = not string and any(is_char(v) for items in values for v in items)
-        if char and any(is_complex(v) for items in values for v in items):
-            raise EngineError("complextext")
-        if char and not all(is_char(v) or all(whole(x, 0, 65535) for x in as2d(v).reshape(-1))
-                            for items in values for v in items):
-            raise EngineError("charcode")
-        rows = []
-        for parts in [[v if string else as2d(codes(v)) for v in items] for items in values]:
-            parts = [p for p in parts if p.size]
-            if parts and len({p.shape[0] for p in parts}) > 1:
-                raise EngineError("concat")
-            if parts and parts[0].shape[0] * sum(p.shape[1] for p in parts) > MAX:
-                raise EngineError("big")
-            rows.append(np.hstack(parts) if parts else np.zeros((0, 0)))
-            rows[-1] = rows[-1] if rows[-1].dtype.kind in "cU" or string else rows[-1].astype(np.float64)
-        rows = [x for x in rows if x.size]
-        if rows and len({x.shape[1] for x in rows}) > 1:
-            raise EngineError("concat")
-        if rows and sum(x.shape[0] for x in rows) * rows[0].shape[1] > MAX:
-            raise EngineError("big")
-        out = tidy(np.vstack(rows)) if rows else strings(0, 0, []) if string else np.zeros((0, 0))
-        # Only logical pieces give a logical array; [] does not count.
-        full = [v for items in values for v in items if numel(v)]
-        if not string and not char and full and all(is_logical(v) for v in full):
-            return to_logical(out)
-        return to_char(out) if char else out
+        return join_values(values)
     if kind == "range":
         parts = [evaluate(n, names, end) for n in node[1:]]
         if any(is_fn(p) for p in parts):

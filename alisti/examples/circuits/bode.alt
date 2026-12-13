@@ -1,0 +1,19 @@
+% Frequency response of an RC low-pass filter, on log axes.
+% Change R or C, then press Run.
+
+R = 1e3;                % resistance, in ohms
+C = 1e-6;               % capacitance, in farads
+fc = 1 / (2*pi*R*C)     % cutoff frequency, in Hz
+
+f = logspace(0, 5, 200);          % 1 Hz to 100 kHz
+H = 1 ./ (1 + 1i*2*pi*f*R*C);     % output over input, a complex number for each f
+gain = abs(H);
+
+gain_at_fc = abs(1 / (1 + 1i))               % 1 / sqrt(2)
+phase_at_fc = angle(1 / (1 + 1i)) * 180 / pi % -45 degrees
+
+loglog(f, gain)
+title('RC low-pass filter')
+xlabel('frequency (Hz)')
+ylabel('gain')
+grid on

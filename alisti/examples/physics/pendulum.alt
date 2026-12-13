@@ -1,0 +1,19 @@
+% Pendulum: the full equation against the small-angle one, with ode45.
+% Change the start angle, then press Run.
+
+g = 9.81;               % gravity, in m/s^2
+L = 1;                  % length, in m
+a0 = 60 * pi / 180;     % start angle: 60 degrees
+
+full = @(t, y) [y(2); -g / L * sin(y(1))];
+small = @(t, y) [y(2); -g / L * y(1)];
+[t1, y1] = ode45(full, [0 10], [a0 0]);
+[t2, y2] = ode45(small, [0 10], [a0 0]);
+
+period_small = 2*pi*sqrt(L / g)   % in seconds. The full pendulum swings a little slower.
+
+plot(t1, y1(:, 1) * 180 / pi, t2, y2(:, 1) * 180 / pi, '--')
+title('Pendulum')
+legend('full', 'small angle')
+xlabel('time (s)')
+ylabel('angle (degrees)')

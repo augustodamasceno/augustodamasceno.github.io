@@ -1,0 +1,16 @@
+% Statistics of random samples: mean, spread and a histogram.
+% Change the number of samples, then press Run.
+
+rng(4);
+n = 1000;
+x = 170 + 8*randn(n, 1);     % heights, in cm
+
+avg = mean(x)
+spread = std(x)
+middle = median(x)
+inside = mean(abs(x - avg) < spread)   % share within one std, near 0.68
+
+histogram(x, 20)
+title('Heights')
+xlabel('height (cm)')
+ylabel('count')

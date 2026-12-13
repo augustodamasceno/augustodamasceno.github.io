@@ -24,6 +24,7 @@ __license__ = "BSD-2-Clause"
 # must be that double. For other n it may be off by NTHROOT_ULPS (the error of pow, see functions.js). hypot takes
 # glibc's steps, so it is NumPy's double bit for bit, nearest to the exact value or not (AUDIT.md counts both). Why each function differs, with the sources: the comments in alisti/src/functions.js and AUDIT.md.
 
+import math
 import unittest
 
 import numpy as np
@@ -34,7 +35,7 @@ from common import dec, load, report, ulps
 CASES = load("functions")
 ULPS = 1
 NTHROOT_ULPS = 1
-EXACT = {"sqrt", "abs", "floor", "ceil", "round", "hypot"}
+EXACT = {"sqrt", "abs", "floor", "ceil", "round", "hypot", "mod", "rem", "sign", "fix"}
 NUMPY = {
     "sin": np.sin, "cos": np.cos, "tan": np.tan, "asin": np.arcsin, "acos": np.arccos, "atan": np.arctan,
     "sinh": np.sinh, "cosh": np.cosh, "tanh": np.tanh, "asinh": np.arcsinh, "acosh": np.arccosh, "atanh": np.arctanh,
@@ -42,9 +43,12 @@ NUMPY = {
     "sqrt": np.sqrt, "abs": np.abs, "floor": np.floor, "ceil": np.ceil,
     "round": lambda x, n=0: np.round(x, int(n)),
     "atan2": np.arctan2, "hypot": np.hypot,
+    # mod(x, 0) is x, as MATLAB defines it; NumPy gives NaN there. Every other value is numpy.mod's.
+    "mod": lambda x, y: x if y == 0 else np.mod(x, y), "rem": np.fmod, "sign": np.sign, "fix": np.trunc,
 }
 # How many values each function takes in MATLAB, as (fewest, most). Every other function takes one.
-ARITY = {"round": (1, 2), "atan2": (2, 2), "hypot": (2, 2), "nthroot": (2, 2)}
+ARITY = {"round": (1, 2), "atan2": (2, 2), "hypot": (2, 2), "nthroot": (2, 2), "mod": (2, 2), "rem": (2, 2),
+         "gcd": (2, 2), "lcm": (2, 2)}
 # MATLAB's constants. No e: MATLAB has exp(1).
 CONSTANTS = {"pi": np.pi, "Inf": np.inf, "inf": np.inf, "NaN": np.nan, "nan": np.nan}
 INT_MAX = 2 ** 31 - 1  # numpy.round takes decimals as a C int
@@ -53,7 +57,7 @@ INT_MAX = 2 ** 31 - 1  # numpy.round takes decimals as a C int
 class Functions(unittest.TestCase):
     def test_every_function_has_cases(self):
         names = {c["fn"] for c in CASES} - {"constant", "arity", "check"}
-        self.assertEqual(names, set(NUMPY) | {"nthroot"})
+        self.assertEqual(names, set(NUMPY) | {"nthroot", "gcd", "lcm"})
 
     def test_constants(self):
         rows = [c for c in CASES if c["fn"] == "constant"]
@@ -68,7 +72,7 @@ class Functions(unittest.TestCase):
         # NumPy's twin takes the same values: nin, plus decimals for round.
         for name, f in NUMPY.items():
             fewest, most = ARITY.get(name, (1, 1))
-            if name != "round" and getattr(f, "nin", 1) != most:
+            if name not in ("round", "mod") and getattr(f, "nin", 1) != most:
                 bad.append(f"{name}: numpy takes {f.nin}, MATLAB {most}")
         report(self, "arity", bad, len(rows))
 
@@ -87,6 +91,25 @@ class Functions(unittest.TestCase):
         with self.assertRaises(TypeError):
             np.round(np.float64(1.5), 2.5)
         report(self, "whole numbers", bad, len(rows))
+
+    def test_gcd_lcm(self):
+        """gcd and lcm of whole numbers against Python's exact math.gcd and math.lcm, rounded once to a double. numpy.gcd
+        and numpy.lcm take int64 only, so they cannot hold values past 2^63."""
+        for name, f in (("gcd", math.gcd), ("lcm", math.lcm)):
+            rows = [c for c in CASES if c["fn"] == name]
+            bad = []
+            for c in rows:
+                x, y = (int(dec(v)) for v in c["in"])
+                want = np.float64(float(f(x, y)))
+                if ulps(dec(c["out"]), want):
+                    bad.append(f"{name}{tuple(c['in'])}: js {c['out']}, exact {want!r}")
+            small = [c for c in rows if all(abs(dec(v)) < 2 ** 62 for v in c["in"])]
+            for c in small:
+                x, y = (np.int64(int(dec(v))) for v in c["in"])
+                want = (np.gcd if name == "gcd" else np.lcm)(x, y)
+                if name == "gcd" and dec(c["out"]) != float(want):
+                    bad.append(f"{name}{tuple(c['in'])}: js {c['out']}, numpy {want!r}")
+            report(self, name, bad, len(rows), ", all bit for bit")
 
     def test_values(self):
         for name, f in NUMPY.items():

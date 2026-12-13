@@ -1,13 +1,15 @@
 # Alisti
 
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
-`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, logic, loops, numerical methods, variables, 109 functions and 9 commands. The side
+`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, logic, loops, numerical methods, variables, 126 functions and 9 commands. The side
 panel has tabs. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
 and so on, unless `hold on` or `subplot` puts it in the current one. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
 runs it and stops at the first error. Lines and scripts run in a Web Worker, so the page stays free. Stop (or Ctrl+C
 in the command line) ends a run that takes too long, and the variables keep the values of the last update, at most
 100 ms old. The Editor
-opens and saves `.alt` files, which are plain text, and loads the example scripts in `examples/`. It holds up to 12
+opens and saves `.alt` files, which are plain text, and loads the 17 example scripts in `examples/`, one folder per area (math, signals, circuits, physics,
+statistics, control), from a sine wave to PID control with anti-windup, an RC filter on log axes
+and a resistor network. It holds up to 12
 files in tabs, colors keywords, text and comments, and marks a file with changes not saved. Share copies a link with
 the script in its address, after `#code=`, so no server keeps it; the link opens the script in a new tab. The
 command line keeps its last 200 lines in the browser (arrow up brings them back), and Tab completes the name of a
@@ -31,6 +33,8 @@ at the end of a script, `A \ b`, `b / A`, `polyval(p, x)`, `polyfit(x, y, n)`, `
 `filter(b, a, x)`, `det`, `inv`, `norm(x, 1)`, `norm(A)`, `fzero(f, x0)`, `[t, y] = ode45(f, tspan, y0)`, `1 + 2i`, `i`,
 `abs(z)`, `angle`, `real`, `imag`, `conj`, `complex(a, b)`, `isreal`, `z'` (conjugate transpose), `z.'`, `fft(x, n)`,
 `ifft`, `roots(p)`, `eig(A)`, `[V, D] = eig(A)`, `svd(A)`, `[U, S, V] = svd(A, 'econ')`, `asin(2)`, `sort(z)`,
+`mod(x, y)`, `rem`, `sign`, `fix`, `gcd`, `lcm`, `fliplr`, `flipud`, `circshift(A, k)`, `horzcat`, `vertcat`,
+`[X, Y] = meshgrid(x, y)`, `logspace(a, b, n)`, `dot(a, b)`, `cross(a, b)`, `kron(A, B)`, `trace(A)`,
 `;` at the end of a
 statement, `%` for a comment, several statements on a line (`a = 1; b =
 2, c = 3`). Results are NumPy's, because NumPy is easy to test and compare. Values are 2-D, as in MATLAB: a number
@@ -39,7 +43,18 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 ### Differences from MATLAB
 
 - `round(2.5)` is `2`, as `numpy.round`. MATLAB gives `3`.
-- `linspace(a, b, 1)` gives `a`, as `numpy.linspace`. MATLAB gives `b`.
+- `linspace(a, b, 1)` gives `a`, as `numpy.linspace`. MATLAB gives `b`. So `logspace(a, b, 1)` gives `10^a`, as
+  `numpy.logspace`.
+- `mod(x, 0)` is `x`, as MATLAB defines it. `numpy.mod` gives `NaN` there, with a warning. Every other value of `mod`
+  is `numpy.mod`'s, and `rem` is `numpy.fmod`.
+- `gcd` takes whole numbers and `lcm` whole numbers from 1 up, as MATLAB. Both are exact (Euclid, where each `%` is
+  exact), and `lcm` rounds once past 2^53. They are checked against Python's `math.gcd` and `math.lcm`, since
+  `numpy.gcd` takes 64-bit integers only.
+- `dot(a, b)` sums `conj(a) .* b` with Dot2, as `A * B` does. `numpy.dot` and `numpy.vdot` hand it to BLAS.
+- `sign(z)` of a complex `z` is `z / abs(z)`, as MATLAB and NumPy 2.
+- `circshift(A, k, dim)` takes dim 1 or 2, `meshgrid` takes vectors, `cross` takes `a` and `b` of the same size, and
+  `horzcat` and `vertcat` take at least one value. MATLAB also takes more dims, matrices in `meshgrid` and
+  `horzcat()`.
 - `a:s:b` has MATLAB's count, so `0:0.1:0.3` has 4 values. The values are `numpy.arange`'s: `a + i * ((a + s) - a)`.
   MATLAB works from both ends, so its last value may differ in the last bit.
 - `rng(s)` is `numpy.random.seed(s)`. `rand` and `randn` are `numpy.random.RandomState`'s `random_sample` and
@@ -159,14 +174,14 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 |-------------------------------|--------------------------------------------------------------------|
 | `src/literal.js`              | Reads and writes numbers                                           |
 | `src/arithmetic.js`           | `+ - * / ^`, as NumPy `float64`                                    |
-| `src/functions.js`            | `sin`, `log`, `nthroot` and the other functions, `pi Inf NaN`      |
+| `src/functions.js`            | `sin`, `log`, `nthroot`, `mod`, `gcd` and the others, `pi Inf NaN` |
 | `src/matrix.js`               | Matrices: joins, broadcasting, `'`, `*` (Dot2), `:`, `linspace`    |
 | `src/data.js`                 | `sum`, `mean`, `var`, `median`, `max`, `sort`, `find`, `diff`, `trapz` |
 | `src/text.js`                 | `sprintf` with MATLAB's rules, `num2str`, `str2double`, `short`    |
 | `src/random.js`               | Mersenne Twister, as `numpy.random.RandomState`                    |
 | `src/syntax.js`               | Text to tokens to tree, with `[ ; ]`, `:`, `'`, `end` and `x(i) =` |
 | `src/workspace.js`            | Variables in one `ArrayBuffer`: 8 bytes a number, 4 a letter       |
-| `src/engine.js`               | Runs one statement in a workspace: indexes, handles, `plot`...     |
+| `src/engine.js`               | Runs one statement: indexes, handles, `plot`, `dot`, `kron`...     |
 | `src/program.js`              | Runs a script: `if`, `for`, `while`, and functions at its end      |
 | `src/complex.js`              | Complex arithmetic and functions, as NumPy's `complex128`          |
 | `src/numeric.js`              | `polyfit`, `interp1`, `conv`, `filter`, LU, QR, `fzero`, `ode45`   |
@@ -184,7 +199,7 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `tests/eigen_ref.py`          | The steps of `eigen.js` again, in Python doubles                   |
 | `tests/audit.py`              | Writes `AUDIT.md`                                                  |
 | `AUDIT.md`                    | Every case where Alisti and NumPy differ, against the exact value  |
-| `examples/*.alt`              | Example scripts for the Editor tab                                 |
+| `examples/<area>/*.alt`       | Example scripts for the Editor tab, one folder per area            |
 | `../_data/alisti_doc.json`    | The Doc tab: syntax, every function, examples and their results    |
 | `tests/doc.py`                | Writes the result of each Doc example into `alisti_doc.json`       |
 
@@ -216,6 +231,12 @@ Python. `histogram` must give the edges and counts of `numpy.histogram`, bit for
 `nthroot` has no NumPy twin. `test_functions.py` checks it against the exact value (`exact.py`): for a whole `n` it
 must be that value rounded once, for other `n` within 1 ULP. `hypot` follows glibc's steps, as `numpy.hypot` does,
 bit for bit; in a few cases that is 1 ULP from the exact value (`AUDIT.md` counts them).
+`mod`, `rem`, `sign` and `fix` must give `numpy.mod` (with `mod(x, 0) = x`), `numpy.fmod`, `numpy.sign` and
+`numpy.trunc` bit for bit, and `gcd` and `lcm` the exact value, rounded once.
+
+`fliplr`, `flipud`, `circshift`, `horzcat`, `vertcat`, `meshgrid`, `logspace`, `cross`, `kron` and `trace` are checked
+by `test_engine.py` against `numpy.fliplr`, `flipud`, `roll`, `concatenate`, `meshgrid`, `logspace`, `cross`, `kron`
+and `trace`, bit for bit, by hand and in random lines. `dot` is checked against the same Dot2 steps in Python.
 
 `src/complex.js` is checked by `test_complex.py` against NumPy's complex128, bit for bit: `+ - * /`, `^`, `sqrt`,
 `exp`, `log`, `sin` and the others on every pair of special values (0, -0, Inf, NaN, huge, tiny) and at random.
@@ -287,6 +308,7 @@ another double, the tests stop.
 
 ```sh
 python3 alisti/tests/run_js.py                  # runs the batteries in headless Chromium, writes tests/*.json
+                                                # (each in parts of about 4 MB, to keep memory low)
 python3 -m unittest discover -s alisti/tests    # compares each case with NumPy
 python3 alisti/tests/audit.py                   # writes AUDIT.md
 ```
@@ -294,7 +316,8 @@ python3 alisti/tests/audit.py                   # writes AUDIT.md
 Needs `chromium`, Python 3, NumPy, mpmath and gmpy2 (`pip install numpy mpmath gmpy2`). After any change in `src/` or in a
 battery, run all three and commit the new JSON files and `AUDIT.md`.
 
-A new example `examples/foo.alt` needs its name in `examples` in `_data/i18n.yml`, in English and Portuguese.
+A new example `examples/<area>/foo.alt` needs its name under its area in `examples` in `_data/i18n.yml`, in English
+and Portuguese.
 `test_program.py` runs every example as a whole script against NumPy and checks that it draws a plot. Comments in examples are
 in English.
 

@@ -1371,7 +1371,7 @@
     try {
       const r = await fetch(`${examples.dataset.base}${file}.alt`);
       if (!r.ok) throw new Error(r.status);
-      load(`${file}.alt`, await r.text());
+      load(`${file.split('/').pop()}.alt`, await r.text());
     } catch {
       say(s.example_error, 'alisti__error');
     }

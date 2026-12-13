@@ -391,6 +391,41 @@ const HAND = [
   ['plot(1:2, ones(2), 1:2, ones(2))', 0], ['semilogy([1 2; 3 4])', 0], ['loglog(1:2, [1 2; 3 4])', 0], ['plot([1 2; 3 4], [1 2; 3 4i])', 0],
   ['bar([3 5; 2 4; 6 1])', 0], ['bar([2020 2021 2022], [3 5; 2 4; 6 1])', 0], ['bar([1 2], [3 5; 2 4; 6 1])', 0], ['bar(ones(2, 4))', 0],
   ['bar([2 1], [3 5; 2 4])', 0], ['bar([1 2; 3 4i])', 0], ['bar(zeros(0, 2))', 0], ["bar(['ab'; 'cd'])", 0], ['bar(ones(3, 3))', 0],
+  ['mod(7, 3)', 0], ['mod(-7, 3)', 0], ['mod(7, -3)', 0], ['mod(-7, -3)', 0], ['mod(5, 0)', 0],
+  ['mod(-0, 3)', 0], ['mod(0, -3)', 0], ['mod(6, 3)', 0], ['mod(-6, 3)', 0], ['mod(5.5, 2)', 0],
+  ['mod(-1e-20, 3)', 0], ['mod(5, Inf)', 0], ['mod(-5, Inf)', 0], ['mod(Inf, 3)', 0], ['mod(NaN, 3)', 0],
+  ['mod([1 2 3; 4 5 6], 4)', 0], ['mod(1:5, [2; 3])', 0], ['mod(1i, 2)', 0], ['mod(5)', 0], ['mod(true, 2)', 0],
+  ["mod('a', 2)", 0], ['mod([1 2], [1 2 3])', 0], ['rem(7, 3)', 0], ['rem(-7, 3)', 0], ['rem(7, -3)', 0],
+  ['rem(5, 0)', 0], ['rem(-6, 3)', 0], ['rem(5.5, 2)', 0], ['rem(5, Inf)', 0], ['rem(Inf, 2)', 0],
+  ['rem(1:6, 4)', 0], ['rem(2i, 3)', 0], ['sign([-2 0 -0 3 NaN Inf -Inf])', 0], ['sign(3 + 4i)', 0], ['sign([0 1i -1i 1+1i])', 0],
+  ['sign(complex(Inf, 2))', 0], ['sign(complex(2, -Inf))', 0], ['sign(complex(Inf, Inf))', 0], ['sign(complex(NaN, 1))', 0], ['sign(complex(Inf, NaN))', 0],
+  ['sign(true)', 0], ["sign('a')", 0], ['fix([-2.5 -0.5 0.5 2.5 -0 NaN Inf])', 0], ['fix(-3.7 + 2.2i)', 0], ['fix(1e300)', 0],
+  ['fix([1.5; -1.5])', 0], ['gcd(12, 18)', 0], ['gcd(-12, 18)', 0], ['gcd(0, 0)', 0], ['gcd(0, -5)', 0],
+  ['gcd([12 15 9], 6)', 0], ['gcd(2^53, 6)', 0], ['gcd(1.5, 3)', 0], ['gcd(Inf, 3)', 0], ['gcd(NaN, 3)', 0],
+  ['gcd(1i, 2)', 0], ['lcm(4, 6)', 0], ['lcm([4 5 6], 10)', 0], ['lcm(2^40, 3^20)', 0], ['lcm(0, 3)', 0],
+  ['lcm(-4, 6)', 0], ['lcm(4.5, 2)', 0], ['lcm(1, 1)', 0], ['gcd([1 2], [1 2 3])', 0], ['fliplr([1 2 3; 4 5 6])', 0],
+  ['flipud([1 2 3; 4 5 6])', 0], ['fliplr(5)', 0], ['fliplr([])', 0], ["fliplr('abc')", 0], ['fliplr([true false])', 0],
+  ['fliplr(["a" "b" "c"])', 0], ['flipud([1i; 2; 3])', 0], ["fliplr([1 2 3]')", 0], ['flipud(zeros(0, 3))', 0], ['fliplr(1, 2)', 0],
+  ['circshift(1:5, 2)', 0], ['circshift(1:5, -1)', 0], ["circshift((1:4)', 1)", 0], ['circshift([1 2 3; 4 5 6; 7 8 9], 1)', 0], ['circshift([1 2 3; 4 5 6], [1 1])', 0],
+  ['circshift([1 2 3; 4 5 6], 1, 2)', 0], ['circshift([1 2 3; 4 5 6], -1, 1)', 0], ['circshift(1:5, 12)', 0], ['circshift(1:5, 1e20)', 0], ['circshift(1:5, 1.5)', 0],
+  ['circshift(1:5, [1 2 3])', 0], ['circshift([], 2)', 0], ["circshift('hello', 2)", 0], ['circshift(["a" "b" "c"], 1)', 0], ['circshift([1i 2 3], 1)', 0],
+  ['circshift(1:3, 1, 3)', 0], ['circshift(7, 4)', 0], ['circshift([true false false], 1)', 0], ['circshift(1:3, Inf)', 0], ['circshift(1:3, -0)', 0],
+  ['horzcat([1 2], [3 4])', 0], ['vertcat([1 2], [3 4])', 0], ['horzcat(1, [2; 3])', 0], ['vertcat(1, [2 3])', 0], ['horzcat([], 1, [])', 0],
+  ['vertcat(1)', 0], ["horzcat('ab', 'cd')", 0], ["vertcat('ab', 'cd')", 0], ['horzcat("a", 1)', 0], ['vertcat(true, false)', 0],
+  ['horzcat(1i, 2)', 0], ["horzcat('a', 1i)", 0], ['horzcat()', 0], ['[X, Y] = meshgrid(1:3, 4:5)', 0], ['[X, Y] = meshgrid(1:2)', 0],
+  ['meshgrid(1:3, [4; 5])', 0], ['[X, Y] = meshgrid([1i 2], 3)', 0], ['meshgrid([], 1:2)', 0], ['meshgrid([1 2; 3 4])', 0], ['[X, Y, Z] = meshgrid(1:2)', 0],
+  ['meshgrid(true, 1)', 0], ["meshgrid('ab')", 0], ['logspace(0, 2, 3)', 0], ['logspace(0, 2)', 0], ['logspace(1, pi, 3)', 0],
+  ['logspace(-1, 1, 5)', 0], ['logspace(0, 1, 1)', 0], ['logspace(0, 1, 0)', 0], ['logspace(2, 0, 3)', 0], ['logspace(0, 400, 2)', 0],
+  ['logspace([0 1], 2)', 0], ['logspace(0, 2, 2.5)', 0], ['logspace(1i, 2)', 0], ['logspace(0, NaN, 3)', 0], ['dot([1 2 3], [4 5 6])', 0],
+  ['dot([1 2 3], [4; 5; 6])', 0], ['dot([1 2; 3 4], [5 6; 7 8])', 0], ['dot([1 2; 3 4], [5 6; 7 8], 2)', 0], ['dot([1 2 3], [4 5 6], 1)', 0], ['dot([1i 2], [3 4i])', 0],
+  ['dot([1+1i 2], [1+1i 2])', 0], ['dot([], [])', 0], ['dot(zeros(0, 3), zeros(0, 3))', 0], ['dot([1 2], [1 2 3])', 0], ['dot([1 2; 3 4], [1 2])', 0],
+  ['dot(2, 3)', 0], ['dot([0.1 0.2 0.3], [0.1 0.2 0.3])', 0], ['dot([1e308 1e308], [10 -10])', 0], ['dot([1 2], [3 4], 3)', 0], ['cross([1 0 0], [0 1 0])', 0],
+  ['cross([1 2 3], [4 5 6])', 0], ['cross([1; 2; 3], [4; 5; 6])', 0], ['cross([1 2 3; 4 5 6; 7 8 9], eye(3))', 0], ['cross([1 2 3; 4 5 6], [7 8 9; 1 2 3])', 0], ['cross([1 2 3; 4 5 6], [7 8 9; 1 2 3], 2)', 0],
+  ['cross([1 2], [3 4])', 0], ['cross([1 2 3], [4; 5; 6])', 0], ['cross([1i 2 3], [4 5 6i])', 0], ['cross(ones(3), ones(3), 2)', 0], ['cross(ones(2, 3), ones(2, 3), 1)', 0],
+  ['cross([0.1 0.2 0.3], [0.4 0.5 0.6])', 0], ['kron([1 2; 3 4], [1 1])', 0], ['kron(2, [1 2 3])', 0], ['kron([1 2], [1; 2])', 0], ['kron([1i 2], [3 1i])', 0],
+  ['kron([], [1 2])', 0], ['kron(eye(2), [0.1 0.2])', 0], ['kron(ones(1000), ones(2))', 0], ["kron('a', 2)", 0], ['trace([1 2; 3 4])', 0],
+  ['trace(5)', 0], ['trace([])', 0], ['trace([1 2 3])', 0], ['trace([1i 2; 3 4])', 0], ['trace(magic)', 0],
+  ['trace([0.1 0 0; 0 0.2 0; 0 0 0.3])', 0], ['trace([1 2; 3 4i] * 2)', 0], ['trace(true)', 0],
 ];
 for (const [text, ans] of HAND) record('evaluate', [text, ans === null ? null : enc(ans)], value(text, ans));
 
@@ -406,7 +441,7 @@ for (const [text, ans] of HAND) record('evaluate', [text, ans === null ? null : 
 
 // Random lines. Only functions with one right answer (IEEE 754, NumPy's round or rounded correctly), so every value
 // is bit for bit.
-const EXACT = ['sqrt', 'abs', 'floor', 'ceil', 'round'];
+const EXACT = ['sqrt', 'abs', 'floor', 'ceil', 'round', 'sign', 'fix'];
 // Data functions: every value bit for bit too. The second and third values cover dim, w, n, [] and wrong ones.
 const DATA = ['sum', 'prod', 'mean', 'median', 'cumsum', 'cumprod', 'var', 'std', 'max', 'min', 'sort', 'find', 'any',
   'all', 'diff', 'trapz'];
@@ -414,6 +449,25 @@ const dataCall = (depth, names) => {
   const extra = random() < 0.4 ? `, ${pick(['1', '2', '0', '3', '[]', '1.5', expr(depth - 1, names)])}` : '';
   const third = extra && random() < 0.3 ? `, ${pick(['1', '2', '3'])}` : '';
   return `${pick(DATA)}(${random() < 0.7 ? vector(depth - 1, names) : expr(depth - 1, names)}${extra}${third})`;
+};
+// The functions that move arrays and the products of vectors and matrices, on vectors and matrices.
+const arrayCall = (depth, names) => {
+  const v = () => vector(depth - 1, names);
+  switch (int(0, 9)) {
+    case 0: return `${pick(['fliplr', 'flipud', 'trace'])}(${v()})`;
+    case 1: return `circshift(${v()}, ${pick([String(int(-7, 7)), `[${int(-3, 3)} ${int(-3, 3)}]`, '1.5'])}${random() < 0.3 ? `, ${pick(['1', '2', '3'])}` : ''})`;
+    case 2: return `${pick(['horzcat', 'vertcat'])}(${v()}, ${random() < 0.5 ? v() : expr(depth - 1, names)})`;
+    case 3: return `kron(${v()}, ${v()})`;
+    case 4: return `dot(${v()}, ${v()}${random() < 0.2 ? `, ${pick(['1', '2'])}` : ''})`;
+    case 5: {
+      const t = `[${expr(depth - 1, names)} ${expr(depth - 1, names)} ${expr(depth - 1, names)}]`;
+      return `cross(${t}, ${random() < 0.8 ? `[${expr(depth - 1, names)} ${expr(depth - 1, names)} ${expr(depth - 1, names)}]` : v()})`;
+    }
+    case 6: return `logspace(${expr(depth - 1, names)}, ${expr(depth - 1, names)}, ${int(0, 6)})`;
+    case 7: return `meshgrid(${v()}${random() < 0.5 ? `, ${v()}` : ''})`;
+    case 8: return `${pick(['mod', 'rem'])}(${expr(depth - 1, names)}, ${expr(depth - 1, names)})`;
+    default: return `${pick(['gcd', 'lcm'])}(${int(-30, 30)}, ${pick([String(int(-30, 30)), `[${int(0, 12)} ${int(1, 40)}]`, decimal()])})`;
+  }
 };
 // A vector or a matrix: [a b; c d], with spaces or commas, linspace, a:b, zeros, eye or a transpose.
 const vector = (depth, names) => {
@@ -430,7 +484,7 @@ const vector = (depth, names) => {
 const expr = (depth, names = ['ans']) => {
   if (depth <= 0 || random() < 0.25) return random() < 0.15 ? pick([...names, 'pi']) : decimal();
   switch (int(0, 6)) {
-    case 6: return dataCall(depth, names);
+    case 6: return random() < 0.7 ? dataCall(depth, names) : arrayCall(depth, names);
     case 5: return vector(depth, names);
     case 0: return `-${expr(depth - 1, names)}`;
     case 1: return `(${expr(depth - 1, names)})`;
@@ -451,7 +505,7 @@ for (let n = 0; n < 2000; n++) {
 }
 
 // Random complex lines: complex values through arithmetic, the functions that take them and the data functions.
-const CEXACT = ['abs', 'real', 'imag', 'conj', 'round', 'floor', 'ceil', 'sqrt', 'angle'];
+const CEXACT = ['abs', 'real', 'imag', 'conj', 'round', 'floor', 'ceil', 'sqrt', 'angle', 'sign', 'fix'];
 const CINVERSE = ['asin', 'acos', 'atan', 'asinh', 'acosh', 'atanh', 'expm1', 'log1p'];
 const CORDER = ['max', 'min', 'sort', 'median', 'var', 'std', 'any', 'all', 'trapz'];
 const cexpr = (depth) => {
@@ -467,7 +521,13 @@ const cexpr = (depth) => {
     case 1: return `(${cexpr(depth - 1)})${pick(["'", ".'", ''])}`;
     case 2: return `${pick(random() < 0.7 ? CEXACT : CINVERSE)}(${cexpr(depth - 1)})`;
     case 3: return `${pick(['sum', 'prod', 'mean', 'cumsum', 'cumprod', 'diff', ...CORDER])}([${cexpr(depth - 1)}, ${cexpr(depth - 1)}; ${cexpr(depth - 1)}, ${cexpr(depth - 1)}]${pick(['', ', 1', ', 2'])})`;
-    case 4: return `[${cexpr(depth - 1)} ${cexpr(depth - 1)}](${pick(['1', '2', 'end', ':'])})`;
+    case 4: {
+      if (random() < 0.5) return `[${cexpr(depth - 1)} ${cexpr(depth - 1)}](${pick(['1', '2', 'end', ':'])})`;
+      const m = () => `[${cexpr(depth - 1)}, ${cexpr(depth - 1)}; ${cexpr(depth - 1)}, ${cexpr(depth - 1)}]`;
+      const t = () => `[${cexpr(depth - 1)} ${cexpr(depth - 1)} ${cexpr(depth - 1)}]`;
+      return pick([`dot(${m()}, ${m()})`, `kron(${m()}, ${m()})`, `trace(${m()})`, `fliplr(${m()})`, `circshift(${m()}, 1)`,
+        `cross(${t()}, ${t()})`, `horzcat(${m()}, ${m()})`]);
+    }
     default: return `${cexpr(depth - 1)} ${pick(['+', '-', '*', '/', '.*', './', '^', '.^', '==', '<'])} ${cexpr(depth - 1)}`;
   }
 };

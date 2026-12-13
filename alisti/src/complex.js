@@ -615,6 +615,19 @@
     return Math.sqrt(fma(q, q, 1)) * x;
   };
   const angle = (re, im) => Math.atan2(im, re);
+  // sign(z) is z / |z|, as MATLAB, with NumPy's steps (the complex sign loop of numpy/_core/src/umath/loops.c.src,
+  // v2.5.5): |z| by hypot; NaN gives NaN + NaNi, an infinite part gives the unit on its axis (both infinite: NaN), 0
+  // gives 0.
+  const sign = (re, im) => {
+    const h = hypot(re, im);
+    if (nan(h)) return [NaN, NaN];
+    if (h === Infinity) {
+      if (isInf(re)) return isInf(im) ? [NaN, NaN] : [re > 0 ? 1 : -1, 0];
+      return [0, im > 0 ? 1 : -1];
+    }
+    if (h === 0) return [0, 0];
+    return [re / h, im / h];
+  };
 
   // glibc __kernel_casinh: asinh of a finite z that is not 0. With adj, the imaginary part is the one cacos and
   // cacosh need, pi/2 less it. Each case keeps the digits that the direct formula log(z + sqrt(1 + z²)) loses.
@@ -803,6 +816,6 @@
     return [Math.log(l), Math.atan2(im, re + 1)];
   };
 
-  A.complex = { hypot, add, sub, mul, mulPlain, div, pow, sqrt, exp, log, log10, log2, sin, cos, tan, sinh, cosh, tanh, abs, angle,
+  A.complex = { hypot, add, sub, mul, mulPlain, div, pow, sqrt, exp, log, log10, log2, sin, cos, tan, sinh, cosh, tanh, abs, angle, sign,
     asin, acos, atan, asinh, acosh, atanh, expm1, log1p, fma };
 })(globalThis.Alisti = globalThis.Alisti || {});

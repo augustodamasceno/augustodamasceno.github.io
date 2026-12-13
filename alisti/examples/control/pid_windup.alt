@@ -1,0 +1,55 @@
+% PID control with a limited actuator, with and without anti-windup.
+% Plant G(s) = 1 / (s^2 + 3 s + 2). The actuator gives at most umax.
+% Anti-windup by back-calculation: the integral is pulled back by (u - v) / Tt,
+% the gap between what the actuator gives and what the controller asks for.
+
+Kp = 10;
+Ki = 10;
+Kd = 2;
+umax = 2.5;
+Tt = 0.5;            % how fast the integral is pulled back, in seconds
+
+[t, y1, u1] = loop(Kp, Ki, Kd, umax, 0);
+[t, y2, u2] = loop(Kp, Ki, Kd, umax, Tt);
+
+overshoot = [max(y1), max(y2)] - 1
+k1 = find(abs(y1 - 1) > 0.02);
+k2 = find(abs(y2 - 1) > 0.02);
+settling = [t(k1(end) + 1), t(k2(end) + 1)]   % last moment y is more than 2% away from 1
+
+subplot(2, 1, 1)
+plot(t, y1, '--', t, y2)
+title('PID with a limited actuator')
+ylabel('output y')
+legend('no anti-windup', 'back-calculation')
+grid on
+subplot(2, 1, 2)
+plot(t, u1, '--', t, u2)
+xlabel('time (s)')
+ylabel('actuator u')
+grid on
+
+% Tt = 0 turns anti-windup off.
+function [t, y, u] = loop(Kp, Ki, Kd, umax, Tt)
+  dt = 0.01;
+  t = 0:dt:15;
+  y = zeros(size(t));
+  u = zeros(size(t));
+  x = [0; 0];                         % plant state: y and its speed
+  I = 0;                              % integral part
+  yp = 0;                             % last y
+  for k = 1:numel(t)
+    y(k) = x(1);
+    e = 1 - y(k);
+    D = -Kd * (y(k) - yp) / dt;       % derivative of y, so the step gives no kick
+    yp = y(k);
+    v = Kp*e + I + D;                 % what the controller asks for
+    u(k) = min(max(v, -umax), umax);  % what the actuator gives
+    if Tt > 0
+      I = I + (Ki*e + (u(k) - v) / Tt) * dt;
+    else
+      I = I + Ki*e*dt;
+    end
+    x = x + dt * [x(2); -2*x(1) - 3*x(2) + u(k)];
+  end
+end
