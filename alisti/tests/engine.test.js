@@ -10,8 +10,9 @@
 const { evaluate } = Alisti.engine;
 const { create } = Alisti.workspace;
 // One line, with ans already set (or not, when ans is null). An expression gives its value; name = expr gives
-// { set, value }; plot(...) gives { draw: { kind, series: [{ x, y, spec }] } }, title(...) and the other figure
-// statements { figure: change }; [a, b] = f(x) gives { outputs: [[name, value]] }. A line that
+// { set, value }; plot(...) gives { draw: { kind, series: [{ x, y, spec }] } } (surf, imagesc and text have their own
+// fields), title(...) and the other figure statements { figure: change }; [a, b] = f(x) gives
+// { outputs: [[name, value]] }. A line that
 // ends with ; gives { quiet: true, out }. disp(x) gives { disp: value }, fprintf(...) gives { print: text }.
 const line = (ws, text) => attempt(() => encode(text, evaluate(text, ws)));
 // What a statement gave, as line() records it.
@@ -22,7 +23,8 @@ const encode = (text, r) => {
   else if (r.print !== undefined) out = { print: r.print };
   else if (r.outputs) out = { outputs: r.outputs.map((o) => [o.name, enc(o.value)]) };
   else if (r.draw) {
-    const series = r.draw.series.map((s) => ({ x: enc(s.x), y: enc(s.y), spec: s.spec, ...(s.edges ? { edges: enc(s.edges) } : {}), ...(s.group ? { group: s.group } : {}) }));
+    // Each field of a series: arrays of numbers as enc writes them, the rest (spec, group, rows, label) as they are.
+    const series = r.draw.series.map((s) => Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v instanceof Float64Array ? enc(v) : v])));
     out = { draw: { kind: r.draw.kind, series } };
   } else if (r.figure) out = { figure: r.figure };
   else out = r.name === 'ans' && !/^\s*ans\s*(\([^=]*\))?\s*=(?!=)/.test(text) ? enc(r.value) : { set: r.name, value: enc(r.value) };
@@ -354,6 +356,99 @@ const HAND = [
   ['svd([1 1i; 2 3])', 0], ['svd([1i 2 3])', 0], ['svd([1+1i; 2])', 0], ['[U, S, V] = svd([1 1i; 2 3])', 0],
   ["[U, S, V] = svd([1 1i; 2 3; 0 1], 'econ')", 0], ['[U, S, V] = svd([1i 2 3])', 0], ['[U, S, V] = svd([1i 1i; 1 1])', 0],
   ['logical(1i)', 0], ['and(1i, 1)', 0], ['xor(1, [1 1i])', 0], ['not(2i)', 0], ['norm([1 1i; 2 3])', 0], ['norm([3i 0; 0 4])', 0], ['norm([1 1i; nan 1])', 0], ['norm([1i 2; 3 4], 2)', 0],
+  // Phase 16: plot3, surf, mesh, imagesc, text, colorbar, view and zlabel.
+  ['plot3([1 2 3], [4 5 6], [7 8 9])', 0],
+  ["plot3(1:3, 4:6, 7:9, 'r--o')", 0],
+  ["plot3([1 2], [3 4], [5 6], [1 2], [3 4], [5 6], ':')", 0],
+  ["plot3([1 2], [3 4], [5 6], 'k', [1 2], [3 4], [5 6], [0 1], [1 0], [2 2])", 0],
+  ['plot3([1 2], [3 4], [5 6], [1 2], [3 4], [5 6], [1 2], [3 4], [5 6], [1 2], [3 4], [5 6])', 0],
+  ['plot3([1 2], [3 4])', 0],
+  ['plot3([1 2], [3 4], [5 6 7])', 0],
+  ['plot3([1 2], [3 4 5], [5 6])', 0],
+  ["plot3([1 2], [3 4], 'r')", 0],
+  ["plot3([1 2], [3 4], [5 6], 'q')", 0],
+  ['plot3([1 2; 3 4], [1 2], [1 2])', 0],
+  ['plot3(1i, 2, 3)', 0],
+  ["plot3('ab', [1 2], [3 4])", 0],
+  ['plot3(1, 2, 3)', 0],
+  ['plot3([1 nan 3], [1 2 inf], [0 0 0])', 0],
+  ["plot3([1 2], [3 4], [5 6], 'r', 'b')", 0],
+  ['surf([1 2; 3 4])', 0],
+  ['surf([1 2 3; 4 5 6])', 0],
+  ['surf(1:3, 1:2, [1 2 3; 4 5 6])', 0],
+  ['surf([1 2], [1 2], [1 2 3; 4 5 6])', 0],
+  ['surf([1 2; 3 4], [1 2; 3 4], [1 2; 3 4])', 0],
+  ['surf([1 2 3; 4 5 6], [1 2; 3 4], [1 2 3; 4 5 6])', 0],
+  ["surf(meshgrid(1:3), meshgrid(1:3)', ones(3))", 0],
+  ['surf(5)', 0],
+  ['surf([1 2 3])', 0],
+  ['surf([1 2], [3 4])', 0],
+  ['surf(zeros(102))', 0],
+  ['surf(zeros(101))', 0],
+  ['surf([1 1i; 2 3])', 0],
+  ["surf('ab')", 0],
+  ['surf(true(2))', 0],
+  ['mesh([1 nan; 3 4])', 0],
+  ['mesh([1 2; 3 4])', 0],
+  ['mesh(1:2, [5; 6], [1 2; 3 4])', 0],
+  ['mesh([], [], [])', 0],
+  ['imagesc([1 2; 3 4])', 0],
+  ['imagesc(5)', 0],
+  ['imagesc([1 2; 3 4], [0 10])', 0],
+  ['imagesc([1 2; 3 4], [10 0])', 0],
+  ['imagesc([1 2; 3 4], [0 inf])', 0],
+  ['imagesc([1 2; 3 4], [1 2 3])', 0],
+  ['imagesc(1:2, 1:2, [1 2; 3 4])', 0],
+  ['imagesc([0 1], 5, [1 2; 3 4])', 0],
+  ['imagesc([0 1 2 3], [5 6], [1 2; 3 4], [0 4])', 0],
+  ['imagesc([0 inf], [0 1], [1 2])', 0],
+  ["imagesc([1 2; 3 4], 'a')", 0],
+  ["imagesc('ab')", 0],
+  ['imagesc(zeros(201))', 0],
+  ['imagesc(zeros(200))', 0],
+  ['imagesc(true(2))', 0],
+  ['imagesc([1 nan; inf 4])', 0],
+  ['imagesc([])', 0],
+  ['imagesc(1, 2)', 0],
+  ['imagesc(1i)', 0],
+  ["text(1, 2, 'hi')", 0],
+  ["text(1, 2, 3, 'hi')", 0],
+  ["text([1 2], [3 4], 'ab')", 0],
+  ["text([1 2], 3, 'a')", 0],
+  ['text(1, 2, 3)', 0],
+  ['text(1, 2, "s")', 0],
+  ["text('a', 2, 'b')", 0],
+  ["text(1i, 2, 'a')", 0],
+  ["text(1, 2, ['ab'; 'cd'])", 0],
+  ["text([1 2; 3 4], [1 2; 3 4], 'a')", 0],
+  ['colorbar', 0],
+  ['colorbar off', 0],
+  ['colorbar on', 0],
+  ["colorbar('on')", 0],
+  ["colorbar('x')", 0],
+  ['colorbar(1)', 0],
+  ['colorbar(1, 2)', 0],
+  ['view(3)', 0],
+  ['view(2)', 0],
+  ['view(45, 30)', 0],
+  ['view([45 30])', 0],
+  ['view(-37.5, 30)', 0],
+  ['view(4)', 0],
+  ['view([1 2 3])', 0],
+  ['view(1, nan)', 0],
+  ["view('a')", 0],
+  ['view(1, 2, 3)', 0],
+  ['view(1i, 2)', 0],
+  ['view(true)', 0],
+  ["zlabel('z')", 0],
+  ['zlabel(5)', 0],
+  ['zlabel("height")', 0],
+  ['x = surf([1 2; 3 4])', 0],
+  ['1 + view(3)', 0],
+  ["t = text(1, 2, 'a')", 0],
+  ['colorbar + 1', 0],
+  ['zlabel', 0],
+  ['view', 0],
   // Phase 15: rank, pinv and expm.
   ['rank([1 2; 2 4])', 0],
   ['rank([])', 0],

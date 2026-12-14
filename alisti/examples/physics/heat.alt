@@ -1,0 +1,31 @@
+% Heat on a square plate: the steady temperature when the top edge is hot and the other edges are cold.
+% Each step sets every inner point to the mean of its 4 neighbors (Jacobi's method).
+% Change the size, the edge temperature or the number of steps, then press Run.
+
+n = 30;        % points on each side
+hot = 100;     % temperature of the top edge, in degrees C
+steps = 2000;  % more steps get closer to the steady state
+
+T = zeros(n);
+T(1, :) = hot;
+for k = 1:steps
+  T(2:end-1, 2:end-1) = (T(1:end-2, 2:end-1) + T(3:end, 2:end-1) + T(2:end-1, 1:end-2) + T(2:end-1, 3:end)) / 4;
+end
+
+% imagesc puts row 1, the hot edge, at the top.
+x = linspace(0, 1, n);
+subplot(2, 1, 1)
+imagesc(x, x, T)
+colorbar
+title('Temperature (C)')
+xlabel('x (m)')
+ylabel('y (m)')
+
+subplot(2, 1, 2)
+[X, Y] = meshgrid(x);
+surf(X, Y, T)
+view(-130, 30)
+title('The same, as a surface')
+xlabel('x (m)')
+ylabel('y (m)')
+zlabel('T (C)')

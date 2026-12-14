@@ -424,6 +424,13 @@ div.bit { display: grid; place-items: center; }
 .alisti__line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .alisti__cross { stroke: var(--color-text-muted); stroke-width: 1; stroke-dasharray: 3 3; }
 .alisti__dot { stroke: var(--color-surface); stroke-width: 2; }
+/* imagesc cells and color bar bands touch, with no seam; surf faces have thin edges in the background color; mesh
+   hides what is behind it with the plot surface. */
+.alisti__cells { stroke-width: 0.5; shape-rendering: crispEdges; }
+.alisti__face { stroke: var(--color-bg); stroke-width: 0.5; stroke-linejoin: round; }
+.alisti__mesh { fill: var(--color-surface); stroke-width: 1; stroke-linejoin: round; }
+.alisti__cbar { fill: none; stroke: var(--color-border-strong); stroke-width: 1; shape-rendering: crispEdges; }
+.alisti__annot { fill: var(--color-text); font: 12px var(--font-body); }
 .alisti__tip {
   position: absolute;
   top: var(--space-2);

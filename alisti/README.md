@@ -1,15 +1,16 @@
 # Alisti
 
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
-`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, logic, loops, numerical methods, variables, 134 functions and 9 commands. The side
+`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, logic, loops, numerical methods, variables, 142 functions and 9 commands. The side
 panel has tabs. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
-and so on, unless `hold on` or `subplot` puts it in the current one. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
+and so on, unless `hold on` or `subplot` puts it in the current one. Plots can be lines, bars, 3-D lines and
+surfaces, and matrices as colored cells. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
 runs it and stops at the first error. Lines and scripts run in a Web Worker, so the page stays free. Stop (or Ctrl+C
 in the command line) ends a run that takes too long, and the variables keep the values of the last update, at most
 100 ms old. The Editor
-opens and saves `.alt` files, which are plain text, and loads the 17 example scripts in `examples/`, one folder per area (math, signals, circuits, physics,
+opens and saves `.alt` files, which are plain text, and loads the 18 example scripts in `examples/`, one folder per area (math, signals, circuits, physics,
 statistics, control), from a sine wave to PID control with anti-windup, an RC filter on log axes
-and a resistor network. It holds up to 12
+a resistor network and the heat of a plate in 3-D. It holds up to 12
 files in tabs, colors keywords, text and comments, and marks a file with changes not saved. Share copies a link with
 the script in its address, after `#code=`, so no server keeps it; the link opens the script in a new tab. The
 command line keeps its last 200 lines in the browser (arrow up brings them back), and Tab completes the name of a
@@ -27,7 +28,9 @@ all`, `[1 2; 3 4]`, `1:0.5:3`, `A(2, :)`, `A(end)`, `A(:)`, `A(2, 3) = 5`, `A(:,
 size(A)`, `'it''s'`, `"say ""hi"""`, `['ab' 'cd']`, `"a" + 1`, `["a" "bc"]`, `sprintf('%5.2f\n', x)`,
 `fprintf`, `disp`, `num2str(pi, 8)`, `num2str(A)`, `double('Hi')`, `str2double('1.5')`, `char(72)`, `string(pi)`, `strlength`,
 `format short`, `plot(x, y, '--o')`, `plot(x, Y)` (a line for each column), `bar(Y)` (groups), `semilogy`, `loglog`, `scatter`, `bar`, `histogram(x, n)`, `title`, `xlabel`, `ylabel`,
-`legend('a', 'b')`, `hold on`, `grid on`, `axis([0 1 -1 1])`, `axis tight`, `subplot(2, 1, 1)`, `figure`, `==`,
+`legend('a', 'b')`, `hold on`, `grid on`, `axis([0 1 -1 1])`, `axis tight`, `subplot(2, 1, 1)`, `figure`,
+`plot3(x, y, z, 'r')`, `surf(X, Y, Z)`, `mesh(Z)`, `view(az, el)`, `view(2)`, `zlabel`, `imagesc(x, y, C)`,
+`imagesc(C, [0 1])`, `colorbar`, `text(x, y, 'peak')`, `==`,
 `~=`, `<=`, `&`, `|`, `~`, `&&`, `||`, `true`, `x(x > 0)`, `xor`, `isnan`, `if`/`elseif`/`else`/`end`,
 `for k = 1:10`, `while`, `break`, `continue`, `return`, `f = @(x) x.^2`, `@sin`, `function [s, p] = f(a, b) ... end`
 at the end of a script, `A \ b`, `b / A`, `polyval(p, x)`, `polyfit(x, y, n)`, `interp1(x, v, xq)`, `conv`,
@@ -112,7 +115,16 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   colors. `plot(x, Y)` of a matrix draws a line for each column, or for each row when only its rows match `x`, as
   MATLAB. `bar(Y)` of a matrix draws a group of bars for each row. Both stop at 3 columns.
 - `histogram(x)` uses 10 bins of the same width, as `numpy.histogram`. MATLAB picks the bin count from the data.
-- `hold`, `grid`, `axis` and `legend` take MATLAB's command form (`hold on`) with one word. MATLAB takes more words.
+- `hold`, `grid`, `axis`, `legend` and `colorbar` take MATLAB's command form (`hold on`) with one word. MATLAB takes
+  more words.
+- `surf`, `mesh` and `plot3` start in MATLAB's default view, az = -37.5 and el = 30, and `view` turns them, by
+  MATLAB's `viewmtx`. Faces are drawn from the back to the front, each in the color of its first corner, as
+  MATLAB's faceted shading. Lines and markers go over every face, where MATLAB hides the parts behind one. The box is
+  a cube. Not yet: `contour`, `colormap`, `shading interp`, lighting and log axes in 3-D.
+- `imagesc`, `surf`, `mesh` and `colorbar` share one color map, purple from dark (low) to light (high), with 256
+  colors. MATLAB's default is `parula`. The color of a value is MATLAB's scaled index. NaN cells of `imagesc` are left
+  empty. `imagesc` draws up to 40000 cells and `surf` and `mesh` up to 10000 faces; MATLAB has no such limit.
+- `text` takes no options such as `'FontSize'`.
 - Comparisons, `&`, `|`, `~`, `logical`, `reshape`, `repmat`, `'`, joins and indexes give logical values. Other
   functions give double, where MATLAB keeps logical in a few more, such as `sort`.
 - A function calls itself up to 100 levels deep. MATLAB's limit is 500.
@@ -204,7 +216,7 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `src/fourier.js`              | `fft` and `ifft`: mixed radix and Bluestein                        |
 | `src/eigen.js`                | `eig`, `roots`, `svd`, `norm(A)`: Jacobi, Francis QR, `hqr2`       |
 | `src/linalg.js`               | `rank`, `pinv` and `expm`: SVD, scaling and squaring               |
-| `src/figure.js`               | Axis ticks and labels, log axes, line styles and histogram bins    |
+| `src/figure.js`               | Ticks, log axes, line styles, histogram bins, colors, 3-D view     |
 | `tests/<name>.test.js`        | Battery of cases for `src/<name>.js`                               |
 | `tests/<name>.json`           | Output of the battery, made by `run_js.py`                         |
 | `tests/test_<name>.py`        | Computes each case of `<name>.json` with NumPy and compares        |
@@ -244,7 +256,10 @@ cancel almost completely. `AUDIT.md` lists every value where `numpy.matmul` give
 `figure.js` has no NumPy twin for its axes. `test_figure.py` checks that each step is 1, 2 or 5 times a power of
 ten, the ticks cover the data and each label reads back as its tick. A log axis must put its ticks at powers of
 ten, evenly spaced, that cover the data. Line styles such as `'--o'` are checked against a second parser written in
-Python. `histogram` must give the edges and counts of `numpy.histogram`, bit for bit.
+Python. `histogram` must give the edges and counts of `numpy.histogram`, bit for bit. The color map, the color
+index of a value and the color limits must match the same steps in NumPy, bit for bit. `sind` and `cosd` must be
+exact at multiples of 90 degrees and within the ULPs of `test_functions.py` of `np.sin` and `np.cos` elsewhere, and
+`viewmtx` must be made from them bit for bit.
 
 `nthroot` has no NumPy twin. `test_functions.py` checks it against the exact value (`exact.py`): for a whole `n` it
 must be that value rounded once, for other `n` within 1 ULP. `hypot` follows glibc's steps, as `numpy.hypot` does,

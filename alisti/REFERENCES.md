@@ -53,6 +53,8 @@ follows glibc, is LGPL-2.1-or-later (text in `LICENSE.LGPL-2.1`). The rest of Al
 | A. H. Al-Mohy and N. J. Higham, "A new scaling and squaring algorithm for the matrix exponential", SIAM Journal on Matrix Analysis and Applications 31(3), 970–989, 2009 | `expm`: Algorithm 5.1, the theta_m of Table 3.1 and ell(A, m) (`src/linalg.js`) |
 | N. J. Higham, "The scaling and squaring method for the matrix exponential revisited", SIAM Journal on Matrix Analysis and Applications 26(4), 1179–1193, 2005 | The evaluation of the Padé numerator and denominator in `expm` (`src/linalg.js`) |
 | R. Penrose, "A generalized inverse for matrices", Proceedings of the Cambridge Philosophical Society 51(3), 406–413, 1955 | `pinv` (`src/linalg.js`) |
+| M. E. Newell, R. G. Newell and T. L. Sancha, "A solution to the hidden surface problem", Proceedings of the ACM Annual Conference, 443–450, 1972 (the painter's order) | The faces of `surf` and `mesh`, drawn from the back to the front (`assets/js/pages/alisti.js`) |
+| C. G. J. Jacobi, "Ueber eine neue Auflösungsart der bei der Methode der kleinsten Quadrate vorkommenden linearen Gleichungen", Astronomische Nachrichten 22, 297–306, 1845 (Jacobi's iteration) | The example `examples/physics/heat.alt` |
 
 ## Standards
 
@@ -61,11 +63,13 @@ follows glibc, is LGPL-2.1-or-later (text in `LICENSE.LGPL-2.1`). The rest of Al
 | IEEE 754-2019, floating-point arithmetic | Every number |
 | ISO C11, Annex F and Annex G | `^`, and the special values of the complex functions (`src/arithmetic.js`, `src/complex.js`) |
 | ECMAScript (tc39.es/ecma262) | Where `Math` and `**` differ from C (`src/arithmetic.js`, `src/functions.js`) |
+| IEC 61966-2-1 (sRGB), CIE 15 (L*) and WCAG 2 (contrast ratio) | The color map (`src/figure.js`): its lightness grows (`tests/test_figure.py`), and its darkest color has 2:1 contrast with the plot surface |
 
 ## Interface
 
 Names, call forms, defaults and the layout of text follow MATLAB's documentation (mathworks.com/help/matlab), such as
-`sprintf`, `num2str`, `int2str`, `str2double`, `roots`, `fzero` and `ode45`. Alisti has none of MATLAB's code.
+`sprintf`, `num2str`, `int2str`, `str2double`, `roots`, `fzero`, `ode45`, `imagesc` (the scaled color index) and
+`viewmtx` (the 3-D view). Alisti has none of MATLAB's code.
 
 ## Tests only
 

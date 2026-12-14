@@ -7,7 +7,8 @@
   SPDX-License-Identifier: BSD-2-Clause
 */
 /* The math of a figure: the range of the data, axes with round ticks, and the text of each tick; log axes with a
- * tick at each power of ten; MATLAB's line specs such as '--o'; and the bins of a histogram, as numpy.histogram.
+ * tick at each power of ten; MATLAB's line specs such as '--o'; the bins of a histogram, as numpy.histogram; the
+ * color map of imagesc, surf and mesh, with MATLAB's scaled color index; and MATLAB's 3-D view (viewmtx).
  * The page draws it (assets/js/pages/alisti.js). Tests: alisti/tests/figure.test.js and test_figure.py. */
 (function (A) {
   'use strict';
@@ -171,5 +172,65 @@
     return { edges, counts };
   };
 
-  A.figure = { bounds, axis, label, roundStep, logAxis, lineSpec, histogram };
+  // ----- colors of values -----
+  // The color map: one hue, the site's purple, from dark (low values, near the dark background) to light (high
+  // values), so the order of the values shows in the lightness. 256 colors, as MATLAB's default map. Each color is
+  // linear in sRGB between three anchors: #553396, #b069ff (the site's purple) and #f1e8ff. Every channel grows or
+  // stays from one anchor to the next, so the lightness only grows. The darkest color has 2:1 contrast with the plot
+  // surface, so low cells still show.
+  const ANCHORS = [[0x55, 0x33, 0x96], [0xb0, 0x69, 0xff], [0xf1, 0xe8, 0xff]];
+  const MAP_SIZE = 256;
+  const colormap = (m = MAP_SIZE) => Array.from({ length: m }, (_, k) => {
+    const s = (m > 1 ? k / (m - 1) : 0) * 2;
+    const part = Math.min(1, Math.floor(s));
+    const u = s - part;
+    const [a, b] = [ANCHORS[part], ANCHORS[part + 1]];
+    return a.map((v, i) => Math.floor(v + (b[i] - v) * u + 0.5));
+  });
+  // The color limits of some values: the smallest and largest finite ones, or null when none is finite.
+  const climOf = (values) => {
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (const v of values) {
+      if (!Number.isFinite(v)) continue;
+      if (v < lo) lo = v;
+      if (v > hi) hi = v;
+    }
+    return lo <= hi ? [lo, hi] : null;
+  };
+  // MATLAB's scaled color index, from 0: floor((c - lo) / (hi - lo) * m), kept from 0 to m - 1, so lo takes the first
+  // color, hi the last, and values outside the limits the end colors. The differences are taken in halves, so that
+  // -MAX to MAX does not overflow. NaN gives -1: the cell is not drawn. With lo = hi every number takes the middle
+  // color.
+  const colorIndex = (c, lo, hi, m = MAP_SIZE) => {
+    if (Number.isNaN(c)) return -1;
+    if (!(lo < hi)) return Math.floor(m / 2);
+    const k = Math.floor(((c / 2 - lo / 2) / (hi / 2 - lo / 2)) * m);
+    return k < 0 ? 0 : k > m - 1 ? m - 1 : k;
+  };
+
+  // ----- 3-D -----
+  // sin and cos of an angle in degrees, exact at multiples of 90, as MATLAB's sind and cosd.
+  const turn = (d) => ((d % 360) + 360) % 360;
+  const sind = (d) => {
+    const r = turn(d);
+    return r % 90 === 0 ? [0, 1, 0, -1][r / 90] : Math.sin((r * Math.PI) / 180);
+  };
+  const cosd = (d) => {
+    const r = turn(d);
+    return r % 90 === 0 ? [1, 0, -1, 0][r / 90] : Math.cos((r * Math.PI) / 180);
+  };
+  // MATLAB's default view, and view(2) from above.
+  const VIEW3 = [-37.5, 30];
+  const VIEW2 = [0, 90];
+  // The rows of MATLAB's orthographic viewmtx(az, el): a point p goes to x = r1 . p across the screen, y = r2 . p up
+  // the screen, and r3 . p toward the viewer, so the faces with the smallest r3 . p are drawn first.
+  const viewMatrix = (az, el) => [
+    [cosd(az), sind(az), 0],
+    [-sind(el) * sind(az), sind(el) * cosd(az), cosd(el)],
+    [cosd(el) * sind(az), -cosd(el) * cosd(az), sind(el)],
+  ];
+
+  A.figure = { bounds, axis, label, roundStep, logAxis, lineSpec, histogram, colormap, climOf, colorIndex, MAP_SIZE,
+    sind, cosd, viewMatrix, VIEW3, VIEW2 };
 })(globalThis.Alisti = globalThis.Alisti || {});

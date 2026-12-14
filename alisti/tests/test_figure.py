@@ -21,13 +21,17 @@ __license__ = "BSD-2-Clause"
 # A log axis must put its ticks at powers of ten (the double nearest 10^k), evenly in k, cover the data, and read back.
 # lineSpec is checked against a second reading of MATLAB's rules, written here with a regular expression.
 # histogram must give numpy.histogram's edges and counts, bit for bit, on the finite values.
+# The color map, the color index of a value and the color limits must match the same steps done in NumPy, bit for
+# bit. sind and cosd must be exact at multiples of 90 degrees and within ULPS of np.sin and np.cos elsewhere (the one
+# transcendental step); viewMatrix must be MATLAB's viewmtx made from them, bit for bit.
 
 import re
 import unittest
 
 import numpy as np
 
-from common import dec, load, report, value
+from common import dec, load, report, value, vulps
+from test_functions import ULPS
 
 CASES = load("figure")
 BIG = np.finfo(np.float64).max
@@ -153,6 +157,97 @@ class Figure(unittest.TestCase):
             if not same:
                 bad.append(f"histogram({c['in']}): js {got}, numpy {want}")
         report(self, "histogram", bad, len(rows), ", edges and counts as numpy.histogram")
+
+    def test_colormap(self):
+        anchors = np.array([[0x55, 0x33, 0x96], [0xB0, 0x69, 0xFF], [0xF1, 0xE8, 0xFF]], dtype=np.float64)
+        rows = [c for c in CASES if c["fn"] == "colormap"]
+        bad = []
+        for c in rows:
+            m = c["in"]
+            k = np.arange(m, dtype=np.float64)
+            s = (k / (m - 1) if m > 1 else np.zeros(m)) * 2
+            part = np.minimum(1, np.floor(s)).astype(int)
+            u = (s - part)[:, None]
+            want = np.floor(anchors[part] + (anchors[part + 1] - anchors[part]) * u + 0.5)
+            got = np.array(c["out"], dtype=np.float64).reshape(-1, 3)
+            if not np.array_equal(got, want):
+                bad.append(f"colormap({m})")
+        report(self, "colormap", bad, len(rows))
+        # The map of 256 colors: lightness never falls from one color to the next (CIE L* of the sRGB color, from its
+        # luminance Y). Two neighbors may be the same color, where every channel rounds to the same whole number.
+        cmap = np.array(next(c["out"] for c in rows if c["in"] == 256), dtype=np.float64) / 255
+        lin = np.where(cmap <= 0.04045, cmap / 12.92, ((cmap + 0.055) / 1.055) ** 2.4)
+        y = lin @ np.array([0.2126, 0.7152, 0.0722])
+        light = np.where(y > (6 / 29) ** 3, 116 * np.cbrt(y) - 16, y * (29 / 3) ** 3)
+        self.assertTrue(np.all(np.diff(light) >= 0) and light[-1] > light[0], "the lightness of the map must grow")
+
+    def test_color_index(self):
+        rows = [c for c in CASES if c["fn"] == "colorIndex"]
+        bad = []
+        for c in rows:
+            cv, lo, hi = (np.float64(dec(x)) for x in c["in"][:3])
+            m = c["in"][3]
+            if np.isnan(cv):
+                want = -1
+            elif not lo < hi:
+                want = m // 2
+            else:
+                with np.errstate(all="ignore"):
+                    k = np.floor((cv / 2 - lo / 2) / (hi / 2 - lo / 2) * m)
+                want = int(min(max(k, 0), m - 1))
+            if c["out"] != want:
+                bad.append(f"colorIndex({c['in']}): js {c['out']}, numpy {want}")
+        report(self, "colorIndex", bad, len(rows))
+
+    def test_clim(self):
+        rows = [c for c in CASES if c["fn"] == "climOf"]
+        bad = []
+        for c in rows:
+            v = np.array([dec(x) for x in c["in"]], dtype=np.float64)
+            v = v[np.isfinite(v)]
+            got = c["out"]
+            if not v.size:
+                ok = got is None
+            else:
+                # The first of equal values is kept: -0 before 0 gives -0, as Math.min would not tell them apart.
+                lo = v[np.argmin(v)]
+                hi = v[np.argmax(v)]
+                ok = got is not None and vulps(value(got[0]), lo) == 0 and vulps(value(got[1]), hi) == 0 \
+                    and np.signbit(dec(got[0])) == np.signbit(lo) and np.signbit(dec(got[1])) == np.signbit(hi)
+            if not ok:
+                bad.append(f"climOf({c['in']}): js {got}, numpy {v.min() if v.size else None} {v.max() if v.size else None}")
+        report(self, "climOf", bad, len(rows))
+
+    def test_sind_cosd(self):
+        rows = [c for c in CASES if c["fn"] == "sincosd"]
+        bad, exact = [], 0
+        for c in rows:
+            d = np.float64(dec(c["in"]))
+            r = np.fmod(np.fmod(d, 360) + 360, 360)
+            if np.fmod(r, 90) == 0:
+                q = int(r // 90)
+                want, limit = (np.float64([0, 1, 0, -1][q]), np.float64([1, 0, -1, 0][q])), 0
+            else:
+                t = r * np.pi / 180
+                want, limit = (np.sin(t), np.cos(t)), ULPS
+            got = [np.float64(dec(x)) for x in c["out"]]
+            d0 = max(vulps(g, w) for g, w in zip(got, want))
+            exact += d0 == 0
+            if d0 > limit:
+                bad.append(f"sind/cosd({d}): js {got}, numpy {want} ({d0} ULP)")
+        report(self, "sind and cosd", bad, len(rows), f", {exact} the same bits as np.sin and np.cos")
+
+    def test_view_matrix(self):
+        trig = {c["in"]: [np.float64(dec(x)) for x in c["out"]] for c in CASES if c["fn"] == "sincosd"}
+        rows = [c for c in CASES if c["fn"] == "viewMatrix"]
+        bad = []
+        for c in rows:
+            (sa, ca), (se, ce) = trig[c["in"][0]], trig[c["in"][1]]
+            want = np.array([[ca, sa, 0], [-se * sa, se * ca, ce], [ce * sa, -ce * ca, se]], dtype=np.float64)
+            got = np.array([[dec(x) for x in r] for r in c["out"]], dtype=np.float64)
+            if not np.array_equal(got, want) or not np.array_equal(np.signbit(got), np.signbit(want)):
+                bad.append(f"viewMatrix({c['in']}): js {got.tolist()}, numpy {want.tolist()}")
+        report(self, "viewMatrix", bad, len(rows), ", MATLAB's viewmtx rows from sind and cosd")
 
 
 if __name__ == "__main__":

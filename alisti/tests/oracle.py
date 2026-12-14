@@ -110,7 +110,8 @@ COMPARE = {"==": np.equal, "~=": np.not_equal, "<": np.less, "<=": np.less_equal
 TEXT_ANY = {"sprintf", "fprintf", "horzcat", "vertcat"}
 BARE = {"zeros", "ones", "eye", "rand", "randn", "true", "false"}
 STATEMENTS = {"rng", "disp", "fprintf", "plot", "semilogy", "loglog", "scatter", "bar", "histogram", "title",
-              "xlabel", "ylabel", "legend", "grid", "hold", "axis", "subplot"}
+              "xlabel", "ylabel", "legend", "grid", "hold", "axis", "subplot", "plot3", "surf", "mesh", "imagesc", "text",
+              "colorbar", "view", "zlabel"}
 KEYWORDS = {"end"}
 INT_MAX = 2 ** 31 - 1
 MAX = 1000000  # most values in one matrix
@@ -2347,12 +2348,14 @@ def evaluate(node, names, end=None):
 # Figure statements, as (fewest, most) values. They give no value: ('draw', what) or ('figure', change).
 FIGURE = {"plot": (1, 9), "semilogy": (1, 9), "loglog": (1, 9), "scatter": (2, 2), "bar": (1, 2), "histogram": (1, 2),
           "title": (1, 1), "xlabel": (1, 1), "ylabel": (1, 1), "legend": (1, np.inf), "grid": (0, 1), "hold": (0, 1),
-          "axis": (1, 1), "subplot": (3, 3)}
+          "axis": (1, 1), "subplot": (3, 3), "plot3": (3, 12), "surf": (1, 3), "mesh": (1, 3), "imagesc": (1, 4),
+          "text": (3, 4), "colorbar": (0, 1), "view": (1, 2), "zlabel": (1, 1)}
 PLOTS = {"plot", "semilogy", "loglog"}
+MAX_CELLS, MAX_FACES = 40000, 10000
 EXACT |= set(FIGURE) | set(LOGIC_FNS) | (set(NUMERIC) - {"norm", "expm"})
 # A MATLAB line spec: a line, a marker and a color, each at most once, in any order.
 SPEC_PART = re.compile(r"(--|-\.|-|:)|([o+*.xsd^v<>ph])|([rgbcmykw])")
-COMMAND = re.compile(r"^(\s*)(hold|grid|axis|legend)(\s+)([A-Za-z]+)(\s*;?\s*(?:%.*)?)$")
+COMMAND = re.compile(r"^(\s*)(hold|grid|axis|legend|colorbar)(\s+)([A-Za-z]+)(\s*;?\s*(?:%.*)?)$")
 
 
 def command(text):
@@ -2438,7 +2441,7 @@ def figure_call(node, names):
     """What engine.js gives for a figure statement: ('draw', {kind, series}) or ('figure', {key: value})."""
     name, args = node[1], node[2:]
     fewest, most = FIGURE[name]
-    if not fewest <= len(args) <= most:
+    if not fewest <= len(args) <= most or (name in ("surf", "mesh") and len(args) == 2):
         raise EngineError("arity", name)
     values = [evaluate(a, names) for a in args]
     n = len(values)
@@ -2515,7 +2518,104 @@ def figure_call(node, names):
         x = edges[:-1] / 2 + edges[1:] / 2
         spec = {"line": "none", "marker": "none", "color": None}
         return "draw", {"kind": name, "series": [{"x": x, "y": counts.astype(np.float64), "edges": edges, "spec": spec}]}
-    if name in ("title", "xlabel", "ylabel"):
+    if name == "plot3":
+        series, i = [], 0
+        while i < n:
+            if i + 2 >= n or any(text(v) for v in values[i:i + 3]):
+                raise EngineError("arity", name)
+            x, y, z = (vector(name, v) for v in values[i:i + 3])
+            if not x.size == y.size == z.size:
+                raise EngineError("size", name)
+            i += 3
+            spec = line_spec("")
+            if i < n and text(values[i]):
+                spec = line_spec(word(name, values[i]))
+                if spec is None:
+                    raise EngineError("linespec", name)
+                i += 1
+            series.append({"x": x, "y": y, "z": z, "spec": spec})
+        if len(series) > 3:
+            raise EngineError("lines3", name)
+        return "draw", {"kind": name, "series": series}
+
+    def grid(v):
+        drawable(name, v)
+        return as2d(to_double(v)).astype(np.float64)
+    if name in ("surf", "mesh"):
+        Z = grid(values[-1])
+        rows, cols = Z.shape
+        if rows < 2 or cols < 2:
+            raise EngineError("surfsize", name)
+        if (rows - 1) * (cols - 1) > MAX_FACES:
+            raise EngineError("cells", name)
+
+        def axis_grid(v, along):
+            if is_mat(v) and not is_vector(v):
+                g = grid(v)
+                if g.shape != Z.shape:
+                    raise EngineError("size", name)
+                return g.reshape(-1)
+            t = vector(name, v)
+            if t.size != (cols if along == "x" else rows):
+                raise EngineError("size", name)
+            return (np.tile(t, rows) if along == "x" else np.repeat(t, cols)).astype(np.float64)
+        if n == 3:
+            x, y = axis_grid(values[0], "x"), axis_grid(values[1], "y")
+        else:
+            x = np.tile(np.arange(1, cols + 1, dtype=np.float64), rows)
+            y = np.repeat(np.arange(1, rows + 1, dtype=np.float64), cols)
+        return "draw", {"kind": name, "series": [{"x": x, "y": y, "z": Z.reshape(-1), "rows": rows, "cols": cols}]}
+    if name == "imagesc":
+        C = grid(values[2 if n >= 3 else 0])
+        if C.size > MAX_CELLS:
+            raise EngineError("cells", name)
+
+        def ends(v, count):
+            if v is None:
+                return np.array([1.0, float(max(count, 1))])
+            t = vector(name, v)
+            if not t.size or not (np.isfinite(t[0]) and np.isfinite(t[-1])):
+                raise EngineError("imagexy", name)
+            return np.array([t[0], t[-1]], dtype=np.float64)
+        x = ends(values[0] if n >= 3 else None, C.shape[1])
+        y = ends(values[1] if n >= 3 else None, C.shape[0])
+        clim = None
+        if n in (2, 4):
+            v = values[-1]
+            t = None if text(v) or is_complex(v) or is_fn(v) else as2d(to_double(v)).reshape(-1).astype(np.float64)
+            if t is None or t.size != 2 or not np.all(np.isfinite(t)) or not t[0] < t[1]:
+                raise EngineError("clim", name)
+            clim = t
+        return "draw", {"kind": name, "series": [{"c": C.reshape(-1), "rows": C.shape[0], "cols": C.shape[1], "x": x, "y": y,
+                                                  "clim": clim}]}
+    if name == "text":
+        label = word(name, values[-1])
+        at = [vector(name, v) for v in values[:-1]]
+        if any(v.size != at[0].size for v in at):
+            raise EngineError("size", name)
+        keys = ("x", "y", "z")
+        return "draw", {"kind": name, "series": [{**{keys[k]: v for k, v in enumerate(at)}, "label": label}]}
+    if name == "colorbar":
+        if not n:
+            return "figure", {"colorbar": True}
+        w = word(name, values[0])
+        if w not in ("on", "off"):
+            raise EngineError("onoff", name)
+        return "figure", {"colorbar": w == "on"}
+    if name == "view":
+        nums = [None if text(v) or is_complex(v) or is_fn(v) else as2d(to_double(v)).reshape(-1).astype(np.float64)
+                for v in values]
+        ae = None
+        if n == 2 and all(v is not None and v.size == 1 for v in nums):
+            ae = [nums[0][0], nums[1][0]]
+        elif n == 1 and nums[0] is not None and nums[0].size == 2:
+            ae = list(nums[0])
+        elif n == 1 and nums[0] is not None and nums[0].size == 1 and nums[0][0] in (2, 3):
+            ae = [0.0, 90.0] if nums[0][0] == 2 else [-37.5, 30.0]
+        if ae is None or not all(np.isfinite(t) for t in ae):
+            raise EngineError("view", name)
+        return "figure", {"view": [float(t) for t in ae]}
+    if name in ("title", "xlabel", "ylabel", "zlabel"):
         return "figure", {name: word(name, values[0])}
     if name == "legend":
         if n == 1 and (is_char(values[0]) or (is_str(values[0]) and values[0].size == 1)) and word(name, values[0]) == "off":
@@ -2563,7 +2663,7 @@ def run(node, names):
         node = node[1]
     readonly = lambda name: known(name) or name in CONSTANTS or name in KEYWORDS  # noqa: E731
     with np.errstate(all="ignore"):
-        alone = node[0] == "name" and node[1] in ("hold", "grid")
+        alone = node[0] == "name" and node[1] in ("hold", "grid", "colorbar")
         if (node[0] == "call" or alone) and node[1] in FIGURE:
             return figure_call(("call", node[1]) if alone else node, names)
         if node[0] == "call" and node[1] in ("disp", "fprintf") and node[1] not in names:

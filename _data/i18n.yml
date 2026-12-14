@@ -45,7 +45,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. Its 134 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, inv, pinv, rank, expm), signal processing (fft, filter, conv), statistics (mean, std, mode, cov, corrcoef, histogram), differential equations (ode45), roots and curve fitting (fzero, roots, polyfit, interp1) and numerical integration (trapz, cumtrapz). It works with matrices, complex numbers, text, loops and scripts, and draws plots you can save as SVG, PDF or PNG. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
+    alisti_text: "Math, science and engineering lab that runs in the browser. Its 142 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, inv, pinv, rank, expm), signal processing (fft, filter, conv), statistics (mean, std, mode, cov, corrcoef, histogram), differential equations (ode45), roots and curve fitting (fzero, roots, polyfit, interp1) and numerical integration (trapz, cumtrapz). It works with matrices, complex numbers, text, loops and scripts. It draws 2-D and 3-D plots (plot, bar, surf, mesh, imagesc) that you can save as SVG, PDF or PNG. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     alisti_refs: Sources and licenses
@@ -940,6 +940,7 @@ en:
           list:
             - { file: "spring", name: "Damped spring with ode45" }
             - { file: "pendulum", name: "Pendulum with ode45, full and small angle" }
+            - { file: "heat", name: "Heat on a plate, drawn with imagesc and surf" }
         - area: "Statistics and data"
           dir: "statistics"
           list:
@@ -1028,7 +1029,10 @@ en:
           - { name: "semilogy loglog", text: "Like plot, with y on a log scale. loglog puts both axes on a log scale" }
           - { name: "scatter bar", text: "scatter(x, y) draws points. bar(y) and bar(x, y) draw bars. A matrix gives a group of bars for each row" }
           - { name: "histogram", text: "histogram(x) counts the values of x in 10 bins of the same width. histogram(x, n) uses n bins" }
-          - { name: "title xlabel ylabel", text: "Names the plot and its axes, as in title('Speed')" }
+          - { name: "plot3 surf mesh", text: "3-D plots. plot3(x, y, z) draws a line through the points. surf(X, Y, Z) draws a surface colored by height, mesh(X, Y, Z) its grid. Use meshgrid for X and Y" }
+          - { name: "imagesc colorbar", text: "imagesc(C) draws a matrix as a grid of colored cells, dark for low values and light for high ones. colorbar shows which value each color is" }
+          - { name: "view text", text: "view(az, el) turns a 3-D plot, in degrees. view(2) looks from above. text(x, y, 'peak') writes on the plot" }
+          - { name: "title xlabel ylabel", text: "Names the plot and its axes, as in title('Speed'). zlabel names the z axis of a 3-D plot" }
           - { name: "legend", text: "legend('a', 'b') names the lines. legend off hides the names" }
           - { name: "hold grid axis", text: "hold on draws the next plot over the last one. grid on shows grid lines. axis([0 1 -1 1]) sets the limits" }
           - { name: "subplot", text: "subplot(2, 1, 1) splits the plot into 2 rows and 1 column, and the next plot goes in place 1" }
@@ -1087,6 +1091,9 @@ en:
         data: "Data"
         no_points: "No finite point to draw."
         table_more: "First {shown} of {n} points."
+        value: "value"
+        chart_3d: "{name}. 3-D plot. Point at it to read x, y and z. Data has every value."
+        chart_image: "{name}. Image of {rows} by {cols} values. Point at a cell to read it. Data has every value."
         save_plot: "Save {name} as {kind}"
         bin: "{a} to {b}"
         axes: "Axes {n}"
@@ -1111,6 +1118,15 @@ en:
           arity0_1: "{text} takes no value or one, such as {text} on."
           arity3: "{text} takes three values, separated by commas."
           arity3_4: "{text} takes three or four values, separated by commas."
+          arityplot3: "{text} takes x, y and z, each with an optional style such as '--o', up to 3 lines."
+          aritysurf: "{text} takes Z, or X, Y and Z, such as {text}(X, Y, Z)."
+          arityimagesc: "imagesc takes C, or x, y and C, with optional color limits [cmin cmax] at the end."
+          aritytext: "text takes x, y and the text, such as text(1, 2, 'peak'), or x, y, z and the text."
+          surfsize: "{text} needs Z with at least 2 rows and 2 columns."
+          cells: "{text} draws at most {count} cells. Take every other value, such as Z(1:2:end, 1:2:end)."
+          imagexy: "imagesc takes x and y as vectors whose first and last values are finite. They are the centers of the first and last cells."
+          clim: "The color limits are [cmin cmax], two finite numbers with cmin below cmax."
+          view: "view takes view(az, el) in degrees, view([az el]), view(2) or view(3)."
           vector: "{text} takes vectors here, a row or a column."
           method: "interp1 has no method {text} yet. Use 'linear'."
           interplen: "The two vectors of {text} need the same number of values."
@@ -1266,7 +1282,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 134 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, inv, pinv, rank, expm), processamento de sinais (fft, filter, conv), estatística (mean, std, mode, cov, corrcoef, histogram), equações diferenciais (ode45), raízes e ajuste de curvas (fzero, roots, polyfit, interp1) e integração numérica (trapz, cumtrapz). Trabalha com matrizes, números complexos, texto, laços e scripts, e desenha gráficos que podem ser salvos em SVG, PDF ou PNG. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 142 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, inv, pinv, rank, expm), processamento de sinais (fft, filter, conv), estatística (mean, std, mode, cov, corrcoef, histogram), equações diferenciais (ode45), raízes e ajuste de curvas (fzero, roots, polyfit, interp1) e integração numérica (trapz, cumtrapz). Trabalha com matrizes, números complexos, texto, laços e scripts. Desenha gráficos 2-D e 3-D (plot, bar, surf, mesh, imagesc) que podem ser salvos em SVG, PDF ou PNG. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     alisti_refs: Fontes e licenças
@@ -2161,6 +2177,7 @@ pt:
           list:
             - { file: "spring", name: "Mola amortecida com ode45" }
             - { file: "pendulum", name: "Pêndulo com ode45, completo e de ângulo pequeno" }
+            - { file: "heat", name: "Calor numa placa, desenhado com imagesc e surf" }
         - area: "Estatística e dados"
           dir: "statistics"
           list:
@@ -2249,7 +2266,10 @@ pt:
           - { name: "semilogy loglog", text: "Como o plot, com y em escala log. O loglog põe os dois eixos em escala log" }
           - { name: "scatter bar", text: "scatter(x, y) desenha pontos. bar(y) e bar(x, y) desenham barras. Uma matriz dá um grupo de barras por linha" }
           - { name: "histogram", text: "histogram(x) conta os valores de x em 10 faixas da mesma largura. histogram(x, n) usa n faixas" }
-          - { name: "title xlabel ylabel", text: "Dá nome ao gráfico e aos eixos, como em title('Velocidade')" }
+          - { name: "plot3 surf mesh", text: "Gráficos 3-D. plot3(x, y, z) desenha uma linha pelos pontos. surf(X, Y, Z) desenha uma superfície colorida pela altura, mesh(X, Y, Z) só a malha. Use meshgrid para X e Y" }
+          - { name: "imagesc colorbar", text: "imagesc(C) desenha uma matriz como uma grade de células coloridas, escuras para valores baixos e claras para os altos. colorbar mostra o valor de cada cor" }
+          - { name: "view text", text: "view(az, el) gira um gráfico 3-D, em graus. view(2) olha de cima. text(x, y, 'pico') escreve no gráfico" }
+          - { name: "title xlabel ylabel", text: "Dá nome ao gráfico e aos eixos, como em title('Velocidade'). zlabel dá nome ao eixo z de um gráfico 3-D" }
           - { name: "legend", text: "legend('a', 'b') dá nome às linhas. legend off esconde os nomes" }
           - { name: "hold grid axis", text: "hold on desenha o próximo plot sobre o último. grid on mostra a grade. axis([0 1 -1 1]) fixa os limites" }
           - { name: "subplot", text: "subplot(2, 1, 1) divide o plot em 2 linhas e 1 coluna, e o próximo plot vai na posição 1" }
@@ -2308,6 +2328,9 @@ pt:
         data: "Dados"
         no_points: "Nenhum ponto finito para desenhar."
         table_more: "Primeiros {shown} de {n} pontos."
+        value: "valor"
+        chart_3d: "{name}. Gráfico 3-D. Aponte para ler x, y e z. Todos os valores estão em Dados."
+        chart_image: "{name}. Imagem de {rows} por {cols} valores. Aponte para uma célula para ler o valor. Todos estão em Dados."
         save_plot: "Salvar o {name} como {kind}"
         bin: "De {a} a {b}"
         axes: "Eixos {n}"
@@ -2332,6 +2355,15 @@ pt:
           arity0_1: "{text} recebe nenhum valor ou um, como em {text} on."
           arity3: "{text} recebe três valores, separados por vírgulas."
           arity3_4: "{text} recebe três ou quatro valores, separados por vírgulas."
+          arityplot3: "{text} recebe x, y e z, cada trio com um estilo opcional como '--o', até 3 linhas."
+          aritysurf: "{text} recebe Z, ou X, Y e Z, como em {text}(X, Y, Z)."
+          arityimagesc: "O imagesc recebe C, ou x, y e C, com limites de cor [cmin cmax] opcionais no fim."
+          aritytext: "O text recebe x, y e o texto, como em text(1, 2, 'pico'), ou x, y, z e o texto."
+          surfsize: "{text} precisa de Z com pelo menos 2 linhas e 2 colunas."
+          cells: "{text} desenha no máximo {count} células. Pegue um valor sim, outro não, como em Z(1:2:end, 1:2:end)."
+          imagexy: "O imagesc recebe x e y como vetores com o primeiro e o último valor finitos. Eles são os centros da primeira e da última célula."
+          clim: "Os limites de cor são [cmin cmax], dois números finitos com cmin menor que cmax."
+          view: "O view recebe view(az, el) em graus, view([az el]), view(2) ou view(3)."
           vector: "{text} recebe vetores aqui, uma linha ou uma coluna."
           method: "O interp1 ainda não tem o método {text}. Use 'linear'."
           interplen: "Os dois vetores de {text} precisam ter o mesmo número de valores."

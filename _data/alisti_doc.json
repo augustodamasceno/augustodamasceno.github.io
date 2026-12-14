@@ -4002,6 +4002,121 @@
      ]
     },
     {
+     "name": "plot3",
+     "forms": [
+      "plot3(x, y, z)",
+      "plot3(x, y, z, spec)"
+     ],
+     "text": "Draws a line through the points (x, y, z) in 3-D. Each triple of vectors may have a line spec, as plot, up to 3 lines.",
+     "examples": [
+      {
+       "code": "t = linspace(0, 6*pi, 200);\nplot3(cos(t), sin(t), t)",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "plot3([0 1 1 0], [0 0 1 1], [0 1 2 3], '--o')",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "surf",
+     "forms": [
+      "surf(Z)",
+      "surf(X, Y, Z)"
+     ],
+     "text": "Draws the surface of heights Z in 3-D, each face colored by its height: dark for low, light for high. X and Y come from meshgrid, or are vectors as long as Z's columns and rows. NaN leaves a hole.",
+     "examples": [
+      {
+       "code": "[X, Y] = meshgrid(-2:0.2:2);\nsurf(X, Y, X .* exp(-X.^2 - Y.^2))",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "surf([1 2 3; 2 4 6; 3 6 9])",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "mesh",
+     "forms": [
+      "mesh(Z)",
+      "mesh(X, Y, Z)"
+     ],
+     "text": "Draws the grid lines of a surface, each colored by its height. It takes the same values as surf.",
+     "examples": [
+      {
+       "code": "[X, Y] = meshgrid(1:15, 1:10);\nmesh(X, Y, sin(X/3) .* cos(Y/3))",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "imagesc",
+     "forms": [
+      "imagesc(C)",
+      "imagesc(x, y, C)",
+      "imagesc(C, [cmin cmax])"
+     ],
+     "text": "Draws matrix C as a grid of colored cells, row 1 at the top: dark for the lowest value, light for the highest. x and y give the centers of the first and last columns and rows. [cmin cmax] fixes the values of the first and last colors. NaN cells are left empty.",
+     "examples": [
+      {
+       "code": "imagesc([1 2 3; 4 5 6; 7 8 9])\ncolorbar",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "x = linspace(-1, 1, 40);\n[X, Y] = meshgrid(x);\nimagesc(x, x, X.^2 + Y.^2)",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "colorbar",
+     "forms": [
+      "colorbar",
+      "colorbar off"
+     ],
+     "text": "Shows which value each color stands for, right of the current plot. colorbar off hides it.",
+     "examples": [
+      {
+       "code": "imagesc([1 2; 3 4])\ncolorbar",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "text",
+     "forms": [
+      "text(x, y, txt)",
+      "text(x, y, z, txt)"
+     ],
+     "text": "Writes txt on the current plot, starting at the point (x, y). Vectors x and y write it at each point. It does not change the limits.",
+     "examples": [
+      {
+       "code": "plot(1:5, [1 4 2 5 3])\ntext(4, 5, 'top')",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
      "name": "title",
      "forms": [
       "title(text)"
@@ -4040,6 +4155,21 @@
      "examples": [
       {
        "code": "plot([1 4 9])\nylabel('n^2')",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "zlabel",
+     "forms": [
+      "zlabel(text)"
+     ],
+     "text": "Names the z axis of a 3-D plot.",
+     "examples": [
+      {
+       "code": "surf([1 2; 3 4])\nzlabel('height')",
        "out": [
         "% draws a plot"
        ]
@@ -4106,6 +4236,30 @@
      "examples": [
       {
        "code": "plot([1 4 9])\naxis([0 4 0 10])",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "view",
+     "forms": [
+      "view(az, el)",
+      "view([az el])",
+      "view(2)",
+      "view(3)"
+     ],
+     "text": "Turns a 3-D plot. az turns it around the z axis and el raises the eye, both in degrees. view(2) looks from above. view(3) is the start view, az = -37.5 and el = 30.",
+     "examples": [
+      {
+       "code": "[X, Y] = meshgrid(1:10);\nsurf(X, Y, X + Y)\nview(60, 20)",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "surf([1 2 3; 2 4 6; 3 6 9])\nview(2)",
        "out": [
         "% draws a plot"
        ]

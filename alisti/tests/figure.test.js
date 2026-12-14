@@ -73,3 +73,34 @@ for (const [v, n] of HISTS) {
   const h = histogram(Float64Array.from(v), n);
   record('histogram', [v.map(enc), n], h && { edges: Array.from(h.edges, enc), counts: Array.from(h.counts, enc) });
 }
+
+// colormap(m): the color map as whole numbers from 0 to 255. colorIndex(c, lo, hi, m): the color of c. climOf(values):
+// the smallest and largest finite values. sind and cosd of an angle in degrees, and viewMatrix(az, el) from them.
+const { colormap, colorIndex, climOf, sind, cosd, viewMatrix } = Alisti.figure;
+for (const m of [256, 1, 2, 3, 7, 64, 255, 257, 1000]) record('colormap', m, colormap(m));
+const CI = [[0, 0, 1], [1, 0, 1], [0.5, 0, 1], [NaN, 0, 1], [Infinity, 0, 1], [-Infinity, 0, 1], [2, 0, 1], [-1, 0, 1], [5, 5, 5],
+  [NaN, 5, 5], [0.999999, 0, 1], [1e308, -1e308, 1e308], [-1e308, -1e308, 1e308], [0, -1e308, 1e308], [3, 1, 2], [4, 2, 1],
+  [5e-324, 0, 1e-323], [1e-323, 0, 1e-323], [0.1 + 0.2, 0, 0.3]];
+for (let k = 0; k < 3000; k++) {
+  const a = pick([Number(decimal()), random() * 10, int(-5, 5), anyDouble()]);
+  const b = pick([a + random() * 10, a * (1 + random()), Number(decimal()), a + 1, anyDouble()]);
+  const [lo, hi] = Number.isFinite(a) && Number.isFinite(b) ? [Math.min(a, b), Math.max(a, b)] : [0, 1];
+  const c = pick([lo + random() * (hi - lo), lo, hi, lo - random(), hi + random(), Number(decimal()), pick(SPECIAL), anyDouble(), lo + (hi - lo) * int(0, 8) / 8]);
+  CI.push([c, lo, hi]);
+}
+for (const [c, lo, hi] of CI) for (const m of [256, 64, 2, 1, 7]) record('colorIndex', [enc(c), enc(lo), enc(hi), m], colorIndex(c, lo, hi, m));
+const CL = [[], [NaN], [1], [1, 2], [NaN, Infinity, -Infinity], [-0, 0], [0, -0], [3, NaN, -2, Infinity], [5e-324], [-1e308, 1e308]];
+for (let k = 0; k < 300; k++) CL.push(Array.from({ length: int(0, 12) }, () => pick([Number(decimal()), random(), pick(SPECIAL), anyDouble()])));
+for (const v of CL) {
+  const out = climOf(v);
+  record('climOf', v.map(enc), out && out.map(enc));
+}
+const ANGLES = [0, 90, 180, 270, 360, -90, -180, -270, -360, 450, 720, -37.5, 30, 45, -45, 60, 1e20, -1e20, 0.5, 89.99999999999999,
+  5e-324, -0, 1e-300, 359.99999999999994, 3600, 135, 225, 315];
+for (let k = 0; k < 800; k++) ANGLES.push(pick([Number(decimal()), random() * 720 - 360, int(-720, 720), int(-8, 8) * 45, anyDouble()]));
+for (const d of ANGLES) if (Number.isFinite(d)) record('sincosd', enc(d), [enc(sind(d)), enc(cosd(d))]);
+for (let k = 0; k < 600; k++) {
+  const az = pick(ANGLES);
+  const el = pick(ANGLES);
+  if (Number.isFinite(az) && Number.isFinite(el)) record('viewMatrix', [enc(az), enc(el)], viewMatrix(az, el).map((r) => r.map(enc)));
+}

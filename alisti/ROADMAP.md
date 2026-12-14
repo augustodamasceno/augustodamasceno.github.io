@@ -174,17 +174,27 @@ steps in Python, and against the exact answer with a tolerance.
 - Not yet: the squaring of a triangular `A` in Code Fragment 2.1 of the paper; `diag`, which would make diagonal
   matrices easier to type.
 
-## Phase 16: plots (planned)
+## Phase 16: plots (done)
 
-- `text(x, y, 'label')`: text at a point of the axes, drawn in the SVG and in the PDF, PNG and JPG exports.
-- `imagesc(C)` and `colorbar`: a matrix as colored cells, with a color scale. A color map is needed first; build
-  it from the site palette (purple to pink to green) or a known one (viridis, with its license in REFERENCES).
-- 3-D: `plot3(x, y, z)`, `[X, Y] = meshgrid` with `surf(X, Y, Z)` and `mesh`, `view(az, el)`, `zlabel`. Project to
-  2-D in `src/figure.js` with MATLAB's default view (az -37.5, el 30) and draw back to front.
-- Maybe `contour(X, Y, Z)`: marching squares, checked against the levels NumPy gives.
-- Tests: the `figure` battery checks what each statement draws (points after the projection, colors of cells)
-  against the same math in NumPy. The page needs a live check of each plot and of each export.
-- Files: `src/figure.js`, `assets/js/pages/alisti.js` (drawing and export), engine STATEMENTS, i18n help and errors.
+- `text(x, y, 'label')` and `text(x, y, z, 'label')`: the label at each point, in the text color. It does not change
+  the limits, and a plot with `hold off` clears it, as MATLAB.
+- `imagesc(C)`, `imagesc(x, y, C)` and `imagesc(..., [cmin cmax])`: a matrix as colored cells, row 1 at the top and
+  the limits tight around the cells, as MATLAB. `colorbar` and `colorbar off`. One color map for every colored plot
+  (decision 42), with MATLAB's scaled color index.
+- 3-D: `plot3(x, y, z, spec)` up to 3 lines, `surf(Z)`, `surf(X, Y, Z)`, `mesh`, `view(az, el)`, `view([az el])`,
+  `view(2)`, `view(3)` and `zlabel`. MATLAB's `viewmtx` with its default view (az -37.5, el 30), from `sind` and
+  `cosd` exact at multiples of 90 degrees. A plot turned by `view` draws its 2-D lines at z = 0 (decision 43).
+- The hover layer shows the cell of an image under the pointer, or the 3-D point nearest the viewer within 16 px.
+  The Data table lists x, y and z, or each cell with its center. Every new kind saves as SVG, PDF, PNG and JPG.
+- New example: `examples/physics/heat.alt`, the steady heat of a plate by Jacobi steps, drawn with `imagesc` and
+  `surf`.
+- New errors: `surfsize`, `cells` (decision 44), `imagexy`, `clim` and `view`, and the call forms of `plot3`, `surf`,
+  `imagesc` and `text`.
+- Tests: the `figure` battery checks the color map, the color index, the color limits, `sind`, `cosd` and `viewmtx`
+  against the same steps in NumPy (np.sin and np.cos for the angles). The `engine` battery checks what each new
+  statement draws against `oracle.py`. The page was checked live for each kind and each export.
+- Not yet: `contour`, `colormap`, `shading interp`, lighting, log axes in 3-D, `text` options such as `'FontSize'`,
+  and hiding the parts of a line behind a face.
 
 ## After Phase 16
 
@@ -299,3 +309,14 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
     u = 2^-53: the condition number of e^A is at least ||A||. On the battery the largest error is 2.3 n u max(1,
     ||A||_1). A matrix far from normal can need more: it passes within 16 n u times its exact condition number.
     Chosen without the owner, who asked to go on without questions; it can change.
+42. One color map for `imagesc`, `surf`, `mesh` and `colorbar`: the site's purple from dark to light, 256 colors,
+    linear in sRGB between #553396, #b069ff and #f1e8ff. One hue that only grows in lightness shows the order of the
+    values, and it fits the dark page. MATLAB's default is `parula`; a known map such as viridis would need its data
+    and license. The darkest color has 2:1 contrast with the plot surface, so the hover and the Data table give
+    every value too. Chosen without the owner; it can change.
+43. 3-D is drawn with no library, in SVG: faces sorted from the back to the front by their mean depth (the painter's
+    order), each in the color of its first corner, as MATLAB's faceted shading; lines and markers go over the faces.
+    MATLAB hides what is behind with a depth buffer, so a line behind a face shows in Alisti. The box is drawn as a
+    cube. NaN cells of `imagesc` are left empty, so they do not pass for the lowest value. Chosen without the owner.
+44. `imagesc` draws at most 40000 cells and `surf` and `mesh` at most 10000 faces (error `cells`), so that the SVG
+    stays quick to draw and to save. MATLAB has no such limit. Chosen without the owner; it can change.

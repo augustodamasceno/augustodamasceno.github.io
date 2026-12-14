@@ -22,8 +22,9 @@
  * repmat, size and sort keep it text. A function that MATLAB may not take text in gives the error text instead.
  * "text" is a string array: + joins strings, and a number or a char array put with strings becomes a string, as
  * num2str writes it. Joins, indexes, transpose, reshape, repmat and size work on strings. Other uses give strop.
- * plot, semilogy, loglog, scatter, bar and histogram give what to draw; title, labels, legend, grid, hold, axis and
- * subplot change the figure. The page draws and keeps the figures. hold on is hold('on'), as MATLAB.
+ * plot, semilogy, loglog, scatter, bar, histogram, plot3, surf, mesh, imagesc and text give what to draw; title,
+ * labels, legend, grid, hold, axis, subplot, colorbar and view change the figure. The page draws and keeps the
+ * figures. hold on is hold('on'), as MATLAB.
  * Complex numbers, as MATLAB's: 2i and the constants i and j, which a variable may hide. Arithmetic on them is
  * NumPy's complex128 (complex.js). sqrt, log, log10 and log2 of a negative number, and a negative number to a power
  * that is not whole, give complex results, as MATLAB (NumPy's numpy.emath). A result whose imaginary parts are all 0
@@ -97,7 +98,8 @@
   const BARE = new Set(['zeros', 'ones', 'eye', 'rand', 'randn', 'true', 'false']);
   // These give no value: they are written alone on a line.
   const STATEMENTS = new Set(['rng', 'disp', 'fprintf', 'plot', 'semilogy', 'loglog', 'scatter', 'bar', 'histogram',
-    'title', 'xlabel', 'ylabel', 'legend', 'grid', 'hold', 'axis', 'subplot']);
+    'title', 'xlabel', 'ylabel', 'legend', 'grid', 'hold', 'axis', 'subplot', 'plot3', 'surf', 'mesh', 'imagesc', 'text',
+    'colorbar', 'view', 'zlabel']);
   const KEYWORDS = new Set(['end']);
   // i and j are the imaginary unit, as in MATLAB. Unlike pi, a variable may take their name: for i = 1:3 works.
   const UNITS = new Set(['i', 'j']);
@@ -1283,8 +1285,14 @@
   const FIGURE = {
     plot: [1, 9], semilogy: [1, 9], loglog: [1, 9], scatter: [2, 2], bar: [1, 2], histogram: [1, 2], title: [1, 1],
     xlabel: [1, 1], ylabel: [1, 1], legend: [1, Infinity], grid: [0, 1], hold: [0, 1], axis: [1, 1], subplot: [3, 3],
+    plot3: [3, 12], surf: [1, 3], mesh: [1, 3], imagesc: [1, 4], text: [3, 4], colorbar: [0, 1], view: [1, 2], zlabel: [1, 1],
   };
   const PLOTS = new Set(['plot', 'semilogy', 'loglog']);
+  // The arity message of the figure statements whose call forms are not a plain range.
+  const FORMS = { plot: 'plot', semilogy: 'plot', loglog: 'plot', plot3: 'plot3', surf: 'surf', mesh: 'surf', imagesc: 'imagesc', text: 'text' };
+  // The most cells imagesc draws, and the most faces of surf and mesh.
+  const MAX_CELLS = 40000;
+  const MAX_FACES = 10000;
   // The text of one row of char or one string, for titles, labels and specs.
   const wordOf = (node, name, v) => {
     const mm = M();
@@ -1382,13 +1390,97 @@
     if (out.length > 3) throw fail('lines3', node, name, out.length);
     return out;
   };
+  // plot3(x, y, z), with an optional spec after each triple, up to 3 lines, as MATLAB. x, y and z are vectors of one
+  // length.
+  const lines3Of = (node, name, args) => {
+    const mm = M();
+    const isText = (v) => mm.isChar(v) || mm.isStr(v);
+    const out = [];
+    let i = 0;
+    while (i < args.length) {
+      if (i + 2 >= args.length || args.slice(i, i + 3).some(isText)) throw fail('arity', node, name, 'plot3');
+      const [x, y, z] = args.slice(i, i + 3).map((v) => vectorOf(node, name, v));
+      if (x.length !== y.length || x.length !== z.length) {
+        const bad = x.length !== y.length ? y.length : z.length;
+        throw fail('size', node, `${x.length}`, bad);
+      }
+      i += 3;
+      let spec = A.figure.lineSpec('');
+      if (i < args.length && isText(args[i])) {
+        const text = wordOf(node, name, args[i]);
+        spec = A.figure.lineSpec(text);
+        if (!spec) throw fail('linespec', node, text);
+        i += 1;
+      }
+      out.push({ x, y, z, spec });
+    }
+    if (out.length > 3) throw fail('lines3', node, name, out.length);
+    return out;
+  };
+  // The values of a real matrix, row by row, for surf, mesh and imagesc.
+  const gridOf = (node, name, v) => {
+    const mm = M();
+    drawable(node, name, v);
+    const a = mm.toDouble(v);
+    const [r, c] = mm.shape(a);
+    return { rows: r, cols: c, data: Float64Array.from(mm.values(a)) };
+  };
+  // surf(Z), surf(X, Y, Z), and the same for mesh: { x, y, z, rows, cols }, each a full grid row by row. Without X and
+  // Y, x is the column and y the row, from 1. As MATLAB, X and Y may be vectors: X as long as Z has columns, Y as
+  // long as Z has rows.
+  const surfaceOf = (node, name, args) => {
+    const mm = M();
+    const Z = gridOf(node, name, args[args.length - 1]);
+    const { rows, cols } = Z;
+    if (rows < 2 || cols < 2) throw fail('surfsize', node, name);
+    if ((rows - 1) * (cols - 1) > MAX_FACES) throw fail('cells', node, name, MAX_FACES);
+    const axisGrid = (v, along) => {
+      if (mm.isMat(v) && !mm.isVector(v)) {
+        const g = gridOf(node, name, v);
+        if (g.rows !== rows || g.cols !== cols) throw fail('size', node, dims(v), dims(args[2]));
+        return g.data;
+      }
+      const t = vectorOf(node, name, v);
+      if (t.length !== (along === 'x' ? cols : rows)) throw fail('size', node, dims(v), dims(args[2]));
+      return Float64Array.from({ length: rows * cols }, (_, k) => (along === 'x' ? t[k % cols] : t[Math.floor(k / cols)]));
+    };
+    const x = args.length === 3 ? axisGrid(args[0], 'x') : Float64Array.from({ length: rows * cols }, (_, k) => (k % cols) + 1);
+    const y = args.length === 3 ? axisGrid(args[1], 'y') : Float64Array.from({ length: rows * cols }, (_, k) => Math.floor(k / cols) + 1);
+    return { x, y, z: Z.data, rows, cols };
+  };
+  // imagesc(C), imagesc(C, [cmin cmax]), imagesc(x, y, C) and imagesc(x, y, C, [cmin cmax]): { c, rows, cols, x, y,
+  // clim }. x and y are the centers of the first and last columns and rows: MATLAB takes the first and last values of
+  // vectors x and y. clim is the color limits, or null for those of C.
+  const imageOf = (node, name, args) => {
+    const n = args.length;
+    const at = n >= 3 ? 2 : 0;
+    const C = gridOf(node, name, args[at]);
+    if (C.rows * C.cols > MAX_CELLS) throw fail('cells', node, name, MAX_CELLS);
+    const ends = (v, count) => {
+      if (v === undefined) return Float64Array.of(1, Math.max(count, 1));
+      const t = vectorOf(node, name, v);
+      if (!t.length || !Number.isFinite(t[0]) || !Number.isFinite(t[t.length - 1])) throw fail('imagexy', node, name);
+      return Float64Array.of(t[0], t.length > 1 ? t[t.length - 1] : t[0]);
+    };
+    const x = ends(n >= 3 ? args[0] : undefined, C.cols);
+    const y = ends(n >= 3 ? args[1] : undefined, C.rows);
+    let clim = null;
+    if (n === 2 || n === 4) {
+      const v = args[n - 1];
+      const t = M().isChar(v) || M().isStr(v) || M().isComplex(v) || M().isFn(v) ? null : M().values(M().toDouble(v));
+      if (!t || t.length !== 2 || !t.every(Number.isFinite) || !(t[0] < t[1])) throw fail('clim', node, name);
+      clim = Float64Array.from(t);
+    }
+    return { c: C.data, rows: C.rows, cols: C.cols, x, y, clim };
+  };
   const figureCall = (node, ws) => {
     const mm = M();
     const name = node.name;
     const [fewest, most] = FIGURE[name];
     const n = node.args.length;
-    if (n < fewest || n > most) {
-      const count = PLOTS.has(name) ? 'plot' : most === Infinity ? `${fewest}+` : fewest === most ? `${fewest}` : `${fewest}_${most}`;
+    const forms = name === 'surf' || name === 'mesh' ? n !== 2 : true;
+    if (n < fewest || n > most || !forms) {
+      const count = FORMS[name] || (most === Infinity ? `${fewest}+` : fewest === most ? `${fewest}` : `${fewest}_${most}`);
       throw fail('arity', node, name, count);
     }
     const args = node.args.map((arg) => run(arg, ws));
@@ -1424,7 +1516,35 @@
       const spec = { line: 'none', marker: 'none', color: null };
       return { draw: { kind: name, series: [{ x, y: h.counts, edges: h.edges, spec }] } };
     }
-    if (name === 'title' || name === 'xlabel' || name === 'ylabel') return { figure: { [name]: wordOf(node, name, args[0]) } };
+    if (name === 'plot3') return { draw: { kind: name, series: lines3Of(node, name, args) } };
+    if (name === 'surf' || name === 'mesh') return { draw: { kind: name, series: [surfaceOf(node, name, args)] } };
+    if (name === 'imagesc') return { draw: { kind: name, series: [imageOf(node, name, args)] } };
+    if (name === 'text') {
+      // text(x, y, 'label') and text(x, y, z, 'label'): the label at each point, as MATLAB. It does not change the
+      // limits of the axes, and a plot with hold off clears it.
+      const label = wordOf(node, name, args[n - 1]);
+      const at = args.slice(0, n - 1).map((v) => vectorOf(node, name, v));
+      if (at.some((v) => v.length !== at[0].length)) throw fail('size', node, `${at[0].length}`, at.find((v) => v.length !== at[0].length).length);
+      const [x, y, z] = at;
+      return { draw: { kind: name, series: [z ? { x, y, z, label } : { x, y, label }] } };
+    }
+    if (name === 'colorbar') {
+      if (!n) return { figure: { colorbar: true } };
+      const w = wordOf(node, name, args[0]);
+      if (w !== 'on' && w !== 'off') throw fail('onoff', node, name);
+      return { figure: { colorbar: w === 'on' } };
+    }
+    if (name === 'view') {
+      // view(az, el), view([az el]), view(2) from above and view(3), MATLAB's default 3-D view.
+      const nums = args.map((v) => (isText(v) || mm.isComplex(v) || mm.isFn(v) ? null : Array.from(mm.values(mm.toDouble(v)))));
+      let ae = null;
+      if (n === 2 && nums.every((v) => v && v.length === 1)) ae = [nums[0][0], nums[1][0]];
+      else if (n === 1 && nums[0] && nums[0].length === 2) ae = nums[0];
+      else if (n === 1 && nums[0] && nums[0].length === 1 && (nums[0][0] === 2 || nums[0][0] === 3)) ae = nums[0][0] === 2 ? A.figure.VIEW2 : A.figure.VIEW3;
+      if (!ae || !ae.every(Number.isFinite)) throw fail('view', node, name);
+      return { figure: { view: [ae[0], ae[1]] } };
+    }
+    if (name === 'title' || name === 'xlabel' || name === 'ylabel' || name === 'zlabel') return { figure: { [name]: wordOf(node, name, args[0]) } };
     if (name === 'legend') {
       const one = isText(args[0]) && (!mm.isStr(args[0]) || args[0].list.length === 1);
       if (n === 1 && one && wordOf(node, name, args[0]) === 'off') return { figure: { legend: null } };
@@ -1484,7 +1604,7 @@
     const { functions: F, constants: C } = A.functions;
     const readonly = (name) => known(name) || own(C, name) || KEYWORDS.has(name);
     // hold and grid alone switch, as MATLAB.
-    const alone = tree.type === 'name' && (tree.name === 'hold' || tree.name === 'grid');
+    const alone = tree.type === 'name' && (tree.name === 'hold' || tree.name === 'grid' || tree.name === 'colorbar');
     if ((tree.type === 'call' || alone) && own(FIGURE, tree.name)) return { ...figureCall(alone ? { ...tree, args: [] } : tree, ws), quiet };
     // disp(x) shows x without its name; fprintf(fmt, ...) writes text. Neither gives a value.
     if (tree.type === 'call' && (tree.name === 'disp' || tree.name === 'fprintf') && !ws.has(tree.name)) {

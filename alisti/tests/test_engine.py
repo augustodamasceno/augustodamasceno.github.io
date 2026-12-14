@@ -24,6 +24,7 @@ __license__ = "BSD-2-Clause"
 # Sessions run several lines in one workspace and check every line and the variables at the end.
 
 import unittest
+
 import numpy as np
 
 import oracle
@@ -81,13 +82,17 @@ def check(text, js, want, node):
         got = js.get("draw") if isinstance(js, dict) else None
         if got is None or got["kind"] != x["kind"] or len(got["series"]) != len(x["series"]):
             return f"js {js!r}, numpy {x!r}"
+        # Every field of each series: arrays by ULPs (the values drawn, y, z and c, within the limit; the others
+        # exact), the rest (spec, group, rows, cols, label) equal.
         for g, w in zip(got["series"], x["series"]):
-            if g["spec"] != w["spec"] or vulps(value(g["x"]), w["x"]) or vulps(value(g["y"]), w["y"]) > limit:
+            if set(g) != set(w):
                 return f"js {js!r}, numpy {x!r}"
-            if g.get("group") != w.get("group"):
-                return f"js {js!r}, numpy {x!r}"
-            if ("edges" in g) != ("edges" in w) or ("edges" in w and vulps(value(g["edges"]), w["edges"])):
-                return f"js {js!r}, numpy {x!r}"
+            for k, want in w.items():
+                if isinstance(want, np.ndarray):
+                    if g[k] is None or vulps(value(g[k]), want) > (limit if k in ("y", "z", "c") else 0):
+                        return f"js {js!r}, numpy {x!r}"
+                elif g[k] != want:
+                    return f"js {js!r}, numpy {x!r}"
         return None
     if name == "figure":
         got = js.get("figure") if isinstance(js, dict) else None
