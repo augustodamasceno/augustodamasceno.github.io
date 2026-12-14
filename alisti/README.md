@@ -1,7 +1,7 @@
 # Alisti
 
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
-`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, logic, loops, numerical methods, variables, 142 functions and 9 commands. The side
+`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, logic, loops, numerical methods, variables, 145 functions and 9 commands. The side
 panel has tabs. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
 and so on, unless `hold on` or `subplot` puts it in the current one. Plots can be lines, bars, 3-D lines and
 surfaces, and matrices as colored cells. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
@@ -24,7 +24,7 @@ forms are MATLAB's: `nthroot(x, n)`, `round(x, n)`, `atan2(y, x)`, `pi`, `Inf`, 
 all`, `[1 2; 3 4]`, `1:0.5:3`, `A(2, :)`, `A(end)`, `A(:)`, `A(2, 3) = 5`, `A(:, 1) = []`, `A'`, `A * B`, `.*`,
 `size`, `zeros(2, 3)`, `eye(3)`, `rand`, `rng(1)`, `reshape`, `repmat`, `linspace(a, b, n)`, `sum(A)`, `sum(A, 2)`,
 `max(A, [], 2)`, `var(x, 1)`, `trapz(x, y)`, `cumtrapz(x, y)`, `[m, f] = mode(x)`,
-`[c, ia, ic] = unique(x, 'stable')`, `cov(x, y)`, `corrcoef(A)`, `find(X, n)`, `[m, i] = max(x)`, `[~, i] = sort(x)`, `sort(x, 'descend')`, `[r, c] =
+`[c, ia, ic] = unique(x, 'stable')`, `unique(A, 'rows', 'last')`, `cov(x, y)`, `corrcoef(A)`, `find(X, n)`, `[m, i] = max(x)`, `[~, i] = sort(x)`, `sort(x, 'descend')`, `[r, c] =
 size(A)`, `'it''s'`, `"say ""hi"""`, `['ab' 'cd']`, `"a" + 1`, `["a" "bc"]`, `sprintf('%5.2f\n', x)`,
 `fprintf`, `disp`, `num2str(pi, 8)`, `num2str(A)`, `double('Hi')`, `str2double('1.5')`, `char(72)`, `string(pi)`, `strlength`,
 `format short`, `plot(x, y, '--o')`, `plot(x, Y)` (a line for each column), `bar(Y)` (groups), `semilogy`, `loglog`, `scatter`, `bar`, `histogram(x, n)`, `title`, `xlabel`, `ylabel`,
@@ -39,7 +39,7 @@ at the end of a script, `A \ b`, `b / A`, `polyval(p, x)`, `polyfit(x, y, n)`, `
 `ifft`, `roots(p)`, `eig(A)`, `[V, D] = eig(A)`, `svd(A)`, `[U, S, V] = svd(A, 'econ')`, `asin(2)`, `sort(z)`,
 `mod(x, y)`, `rem`, `sign`, `fix`, `gcd`, `lcm`, `fliplr`, `flipud`, `circshift(A, k)`, `horzcat`, `vertcat`,
 `[X, Y] = meshgrid(x, y)`, `logspace(a, b, n)`, `dot(a, b)`, `cross(a, b)`, `kron(A, B)`, `trace(A)`, `rank(A)`,
-`rank(A, tol)`, `pinv(A)`, `pinv(A, tol)`, `expm(A)`,
+`rank(A, tol)`, `pinv(A)`, `pinv(A, tol)`, `expm(A)`, `diag(v, k)`, `diag(A)`, `triu(A, k)`, `tril(A, k)`,
 `;` at the end of a
 statement, `%` for a comment, several statements on a line (`a = 1; b =
 2, c = 3`). Results are NumPy's, because NumPy is easy to test and compare. Values are 2-D, as in MATLAB: a number
@@ -77,8 +77,12 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `corrcoef` puts an exact `1` on its diagonal, as MATLAB. `numpy.corrcoef` can leave `0.9999999999999998` there.
 - `unique` keeps each `NaN` apart, as MATLAB, and is checked against `numpy.unique(..., equal_nan=False)`. Of `0` and
   `-0` it keeps the one that comes first, and so does `mode`. `mode` leaves `NaN` out and takes the smallest value on
-  a tie, as MATLAB. Not yet: `unique` of complex values and strings, the options `'rows'` and `'last'`, and the third
+  a tie, as MATLAB. With `'last'`, `ia` points at the last place of each value, and of `0` and `-0` `unique` keeps
+  that one. With `'stable'` and `'last'` together, `c` is in the order each value first comes: the MATLAB docs do not
+  say which order. `unique` of complex values goes by `abs`, then angle, as `sort`, and takes `0` and `-0` in either
+  part as equal. Of strings it goes by the UTF-16 codes, and keeps each `<missing>` apart, last. Not yet: the third
   output of `mode`, which needs cell arrays.
+- `diag(A, k)` of a matrix is always a column, as MATLAB; `numpy.diag` gives a 1-D array. `diag([])` is `[]`.
 - `any` takes `NaN` as not 0, as `numpy.any`: `any(NaN)` is `1`. MATLAB's `any` leaves `NaN` out. `max` and `min`
   leave it out in both.
 - The data functions (`sum`, `max`, `sort`...) take dim 1 or 2, since every value is 2-D. `sort(x, 'descend')` puts
@@ -267,9 +271,9 @@ bit for bit; in a few cases that is 1 ULP from the exact value (`AUDIT.md` count
 `mod`, `rem`, `sign` and `fix` must give `numpy.mod` (with `mod(x, 0) = x`), `numpy.fmod`, `numpy.sign` and
 `numpy.trunc` bit for bit, and `gcd` and `lcm` the exact value, rounded once.
 
-`fliplr`, `flipud`, `circshift`, `horzcat`, `vertcat`, `meshgrid`, `logspace`, `cross`, `kron` and `trace` are checked
-by `test_engine.py` against `numpy.fliplr`, `flipud`, `roll`, `concatenate`, `meshgrid`, `logspace`, `cross`, `kron`
-and `trace`, bit for bit, by hand and in random lines. `dot` is checked against the same Dot2 steps in Python.
+`fliplr`, `flipud`, `circshift`, `horzcat`, `vertcat`, `meshgrid`, `logspace`, `cross`, `kron`, `trace`, `diag`,
+`triu` and `tril` are checked by `test_engine.py` against `numpy.fliplr`, `flipud`, `roll`, `concatenate`,
+`meshgrid`, `logspace`, `cross`, `kron`, `trace`, `diag`, `triu` and `tril`, bit for bit, by hand and in random lines. `dot` is checked against the same Dot2 steps in Python.
 
 `src/complex.js` is checked by `test_complex.py` against NumPy's complex128, bit for bit: `+ - * /`, `^`, `sqrt`,
 `exp`, `log`, `sin` and the others on every pair of special values (0, -0, Inf, NaN, huge, tiny) and at random.
@@ -310,7 +314,9 @@ NumPy function of the same job, bit for bit. Sums add in NumPy's own order (pair
 another order can give another double. Where MATLAB has a rule NumPy lacks, the reference is built from NumPy code:
 the index of `max` and `min`, the empty `max` of an empty lane, and `find`, which counts down the columns.
 `cumtrapz` takes the steps of SciPy's `cumulative_trapezoid` on NumPy. `mode` is checked against `numpy.unique` with
-counts, and `unique` against `numpy.unique(A(:), return_index=True, return_inverse=True, equal_nan=False)`. `cov` and
+counts, and `unique` against `numpy.unique(A(:), return_index=True, return_inverse=True, equal_nan=False)`. `unique`
+of complex values and strings, and with `'rows'` or `'last'`, is checked against a stable `numpy.lexsort` on the same
+order; rows of numbers without `NaN` also against `numpy.unique(A, axis=0)`. `cov` and
 `corrcoef` take the steps of `numpy.cov` and `numpy.corrcoef`, with each sum of products by Dot2 in place of BLAS, as
 `A * B`. `AUDIT.md` compares them with `numpy.cov` and `numpy.corrcoef` themselves.
 

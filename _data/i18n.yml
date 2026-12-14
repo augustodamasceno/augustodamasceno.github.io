@@ -45,7 +45,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. Its 142 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, inv, pinv, rank, expm), signal processing (fft, filter, conv), statistics (mean, std, mode, cov, corrcoef, histogram), differential equations (ode45), roots and curve fitting (fzero, roots, polyfit, interp1) and numerical integration (trapz, cumtrapz). It works with matrices, complex numbers, text, loops and scripts. It draws 2-D and 3-D plots (plot, bar, surf, mesh, imagesc) that you can save as SVG, PDF or PNG. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
+    alisti_text: "Math, science and engineering lab that runs in the browser. Its 145 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, inv, pinv, rank, expm, diag, triu), signal processing (fft, filter, conv), statistics (mean, std, mode, cov, corrcoef, histogram), differential equations (ode45), roots and curve fitting (fzero, roots, polyfit, interp1) and numerical integration (trapz, cumtrapz). It works with matrices, complex numbers, text, loops and scripts. It draws 2-D and 3-D plots (plot, bar, surf, mesh, imagesc) that you can save as SVG, PDF or PNG. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     alisti_refs: Sources and licenses
@@ -984,13 +984,14 @@ en:
           - { name: "logspace", text: "logspace(a, b, n) makes n values from 10^a to 10^b on a log scale. n is 50 if left out" }
           - { name: "fliplr flipud circshift", text: "fliplr(A) flips left to right, flipud(A) upside down. circshift(x, k) shifts the values k places in a circle" }
           - { name: "horzcat vertcat meshgrid", text: "horzcat(A, B) is [A, B] and vertcat(A, B) is [A; B]. [X, Y] = meshgrid(x, y) makes grids for a function of two variables" }
+          - { name: "diag triu tril", text: "diag(v) puts v on the diagonal of a square matrix. diag(A) gives the diagonal of A. triu(A) keeps the upper triangle, tril(A) the lower one" }
           - { name: "sum prod mean", text: "Sum, product and mean. On a matrix, of each column. sum(A, 2) goes along each row. Also cumsum and cumprod" }
           - { name: "max min", text: "Largest and smallest value, leaving NaN out. [m, i] = max(x) also gives the place. max(A, [], 2) goes along each row" }
           - { name: "median var std", text: "Median, variance and standard deviation. var(x, 1) divides by n instead of n - 1" }
           - { name: "sort find", text: "sort(x) puts the values in order, and sort(x, 'descend') from the largest. [y, i] = sort(x) also gives the places. find(x) gives the places of the values that are not 0" }
           - { name: "any all diff", text: "any(x) is 1 if some value is not 0. all(x) is 1 if no value is 0. diff(x) gives each value minus the one before" }
           - { name: "trapz cumtrapz", text: "Area under y by the trapezoid rule. trapz(x, y) uses the points of x. cumtrapz gives the area so far at each point" }
-          - { name: "mode unique", text: "mode(x) is the value that comes most often. unique(x) gives each value once, in order, or as they first come with 'stable'" }
+          - { name: "mode unique", text: "mode(x) is the value that comes most often. unique(x) gives each value once, in order, or as they first come with 'stable'. unique(A, 'rows') gives each row once" }
           - { name: "cov corrcoef", text: "Covariance and correlation. Each column of A is a variable. cov(x, y) and corrcoef(x, y) give the 2×2 matrix of x and y" }
           - { name: "[a, b] = f(x)", text: "Saves each output of f. ~ skips one, as in [~, i] = max(x)" }
           - { name: "'text'", text: "Text, a row of letters. ['ab' 'cd'] joins texts. 'a' + 1 is 98, the code of b plus one" }
@@ -1182,7 +1183,7 @@ en:
           complex: "{text} needs real numbers here. Use real(z), imag(z) or abs(z) first."
           complexplot: "{text}(x, y) needs real values. {text}(z) alone draws imag(z) against real(z)."
           sortdir: "{text} sorts with 'ascend' or 'descend', such as sort(x, 'descend')."
-          uniqueopt: "{text} takes 'sorted' or 'stable', such as unique(x, 'stable')."
+          uniqueopt: "{text} takes 'sorted' or 'stable', 'first' or 'last', and 'rows', each at most once, such as unique(x, 'stable')."
           samesize: "{text} needs two values of the same size, or two vectors with as many values."
           cross3: "{text} needs vectors of 3 values, or 3 rows or columns along dim, such as cross([1 0 0], [0 1 0])."
           shift: "{text} takes a whole number of places, or [rows columns] to shift both ways, such as {text}(x, 1)."
@@ -1282,7 +1283,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 142 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, inv, pinv, rank, expm), processamento de sinais (fft, filter, conv), estatística (mean, std, mode, cov, corrcoef, histogram), equações diferenciais (ode45), raízes e ajuste de curvas (fzero, roots, polyfit, interp1) e integração numérica (trapz, cumtrapz). Trabalha com matrizes, números complexos, texto, laços e scripts. Desenha gráficos 2-D e 3-D (plot, bar, surf, mesh, imagesc) que podem ser salvos em SVG, PDF ou PNG. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 145 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, inv, pinv, rank, expm, diag, triu), processamento de sinais (fft, filter, conv), estatística (mean, std, mode, cov, corrcoef, histogram), equações diferenciais (ode45), raízes e ajuste de curvas (fzero, roots, polyfit, interp1) e integração numérica (trapz, cumtrapz). Trabalha com matrizes, números complexos, texto, laços e scripts. Desenha gráficos 2-D e 3-D (plot, bar, surf, mesh, imagesc) que podem ser salvos em SVG, PDF ou PNG. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     alisti_refs: Fontes e licenças
@@ -2221,13 +2222,14 @@ pt:
           - { name: "logspace", text: "logspace(a, b, n) cria n valores de 10^a até 10^b em escala log. Sem o n, são 50" }
           - { name: "fliplr flipud circshift", text: "fliplr(A) inverte da esquerda para a direita, flipud(A) de cima para baixo. circshift(x, k) gira os valores k posições" }
           - { name: "horzcat vertcat meshgrid", text: "horzcat(A, B) é [A, B] e vertcat(A, B) é [A; B]. [X, Y] = meshgrid(x, y) cria grades para uma função de duas variáveis" }
+          - { name: "diag triu tril", text: "diag(v) põe v na diagonal de uma matriz quadrada. diag(A) dá a diagonal de A. triu(A) mantém o triângulo de cima, tril(A) o de baixo" }
           - { name: "sum prod mean", text: "Soma, produto e média. Numa matriz, de cada coluna. sum(A, 2) vai ao longo de cada linha. Também cumsum e cumprod" }
           - { name: "max min", text: "Maior e menor valor, sem contar NaN. [m, i] = max(x) também dá a posição. max(A, [], 2) vai ao longo de cada linha" }
           - { name: "median var std", text: "Mediana, variância e desvio padrão. var(x, 1) divide por n em vez de n - 1" }
           - { name: "sort find", text: "sort(x) põe os valores em ordem, e sort(x, 'descend') do maior para o menor. [y, i] = sort(x) também dá as posições. find(x) dá as posições dos valores diferentes de 0" }
           - { name: "any all diff", text: "any(x) dá 1 se algum valor não é 0. all(x) dá 1 se nenhum valor é 0. diff(x) dá cada valor menos o anterior" }
           - { name: "trapz cumtrapz", text: "Área sob y pela regra do trapézio. trapz(x, y) usa os pontos de x. cumtrapz dá a área acumulada em cada ponto" }
-          - { name: "mode unique", text: "mode(x) é o valor que mais aparece. unique(x) dá cada valor uma vez, em ordem, ou na ordem em que aparecem com 'stable'" }
+          - { name: "mode unique", text: "mode(x) é o valor que mais aparece. unique(x) dá cada valor uma vez, em ordem, ou na ordem em que aparecem com 'stable'. unique(A, 'rows') dá cada linha uma vez" }
           - { name: "cov corrcoef", text: "Covariância e correlação. Cada coluna de A é uma variável. cov(x, y) e corrcoef(x, y) dão a matriz 2×2 de x e y" }
           - { name: "[a, b] = f(x)", text: "Guarda cada saída de f. O ~ pula uma, como em [~, i] = max(x)" }
           - { name: "'texto'", text: "Texto, uma linha de letras. ['ab' 'cd'] junta textos. 'a' + 1 dá 98, o código do a mais um" }
@@ -2419,7 +2421,7 @@ pt:
           complex: "{text} precisa de números reais aqui. Use real(z), imag(z) ou abs(z) antes."
           complexplot: "{text}(x, y) precisa de valores reais. {text}(z) sozinho desenha imag(z) contra real(z)."
           sortdir: "{text} ordena com 'ascend' ou 'descend', como sort(x, 'descend')."
-          uniqueopt: "{text} recebe 'sorted' ou 'stable', como unique(x, 'stable')."
+          uniqueopt: "{text} recebe 'sorted' ou 'stable', 'first' ou 'last', e 'rows', cada um no máximo uma vez, como unique(x, 'stable')."
           samesize: "{text} precisa de dois valores do mesmo tamanho, ou de dois vetores com o mesmo número de valores."
           cross3: "{text} precisa de vetores com 3 valores, ou de 3 linhas ou colunas na dim, como cross([1 0 0], [0 1 0])."
           shift: "{text} recebe um número inteiro de posições, ou [linhas colunas] para deslocar nos dois sentidos, como {text}(x, 1)."

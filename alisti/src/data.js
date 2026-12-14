@@ -671,36 +671,86 @@
     return [reduce(v, dim, (l) => best[l]), reduce(v, dim, (l) => freq[l])];
   };
 
-  // [C, ia, ic] = unique(A) and unique(A, 'stable'): the values of A once each, so that C = A(ia) and A(:) = C(ic).
-  // C is in order, or with stable in the order they first come. NaN is never equal to NaN, so each NaN stays, last,
-  // as MATLAB. ia points at the first place of each value, so of 0 and -0 C keeps the one that comes first.
-  // C is a row when A is a row, 0×0 when A is 0×0, and a column otherwise; ia and ic are columns.
-  // The reference is numpy.unique(A(:), return_index=True, return_inverse=True, equal_nan=False), whose sort is
-  // stable when it gives return_index.
-  const unique = (v, stable = false) => {
+  // [C, ia, ic] = unique(A, ...): the values of A once each, so that C = A(ia) and A(:) = C(ic). With rows, the rows
+  // of A once each, so that C = A(ia, :) and A = C(ic, :). C is in order, or with stable in the order each value
+  // first comes in A. ia points at the first place of each value, or with last at its last place, so of 0 and -0 C
+  // keeps the one ia points at. NaN is never equal to NaN, and <missing> never to <missing>: each one stays, last, as
+  // MATLAB. Numbers go in numeric order, complex values by abs and then angle (as sort), strings by their UTF-16
+  // codes; rows by their first column, then the next. C is a row when A is a row, 0×0 when A is 0×0, and a column
+  // otherwise; ia and ic are columns.
+  // The reference is numpy.unique(A(:), return_index=True, return_inverse=True, equal_nan=False) for real values,
+  // whose sort is stable when it gives return_index, and numpy.lexsort for the others (tests/oracle.py unique_ref).
+  const unique = (v, stable = false, { last = false, rows = false } = {}) => {
     const mm = M();
-    const [r, c] = mm.shape(v);
-    const f = mm.valuesF(v);
-    const n = f.length;
-    const nan = (k) => Number.isNaN(f[k]);
-    const idx = Array.from({ length: n }, (_, k) => k)
-      .sort((i, j) => (nan(i) || nan(j) ? nan(i) - nan(j) : f[i] < f[j] ? -1 : f[i] > f[j] ? 1 : 0));
+    const str = mm.isStr(v);
+    const cpx = !str && mm.isComplex(v);
+    const [r, c] = str ? [v.rows, v.cols] : mm.shape(v);
+    const n = r * c;
+    // Each value, by its place in the row-major data: an order and an equality.
+    let cmp;
+    let eq;
+    if (str) {
+      const L = v.list;
+      cmp = (p, q) => (L[p] === null || L[q] === null ? (L[p] === null) - (L[q] === null) : L[p] < L[q] ? -1 : L[p] > L[q] ? 1 : 0);
+      eq = (p, q) => L[p] !== null && L[p] === L[q];
+    } else if (cpx) {
+      const { re, im, cmp: by } = ckeys(v);
+      // Every zero is equal, whatever its signs, so their angles must not part them.
+      const zero = (p) => re[p] === 0 && im[p] === 0;
+      cmp = (p, q) => (zero(p) && zero(q) ? 0 : by(p, q));
+      eq = (p, q) => re[p] === re[q] && im[p] === im[q];
+    } else {
+      const f = mm.values(v);
+      cmp = (p, q) => {
+        const a = Number.isNaN(f[p]);
+        const b = Number.isNaN(f[q]);
+        return a || b ? a - b : f[p] < f[q] ? -1 : f[p] > f[q] ? 1 : 0;
+      };
+      eq = (p, q) => f[p] === f[q];
+    }
+    // The units: each value of A(:), in column order, or each row.
+    const count = rows ? r : n;
+    const width = rows ? c : 1;
+    const at = rows ? (u, j) => u * c + j : (u) => (u % r) * c + Math.floor(u / r);
+    const ucmp = (u, w) => {
+      for (let j = 0; j < width; j++) {
+        const d = cmp(at(u, j), at(w, j));
+        if (d) return d;
+      }
+      return 0;
+    };
+    const ueq = (u, w) => {
+      for (let j = 0; j < width; j++) if (!eq(at(u, j), at(w, j))) return false;
+      return true;
+    };
+    const idx = Array.from({ length: count }, (_, u) => u).sort(ucmp);
     const first = [];
-    const group = new Array(n);
-    idx.forEach((k, q) => {
-      if (q === 0 || nan(k) || f[k] !== f[idx[q - 1]]) first.push(k);
-      group[k] = first.length - 1;
+    const final = [];
+    const group = new Array(count);
+    idx.forEach((u, q) => {
+      if (q === 0 || !ueq(idx[q - 1], u)) { first.push(u); final.push(u); }
+      final[final.length - 1] = u;
+      group[u] = first.length - 1;
     });
-    let order = first.map((_, g) => g);
-    if (stable) order.sort((g, h) => first[g] - first[h]);
-    const rank = new Array(first.length);
-    order.forEach((g, q) => { rank[g] = q; });
     const m = first.length;
-    const vals = Float64Array.from(order, (g) => f[first[g]]);
-    const C = r === 0 && c === 0 ? mm.empty() : r === 1 ? new mm.Mat(1, m, vals) : new mm.Mat(m, 1, vals);
-    const ia = new mm.Mat(m, 1, Float64Array.from(order, (g) => first[g] + 1));
-    const ic = new mm.Mat(n, 1, Float64Array.from(group, (g) => rank[g] + 1));
-    return [mm.tidy(C), mm.tidy(ia), mm.tidy(ic)];
+    const order = first.map((_, g) => g);
+    if (stable) order.sort((g, h) => first[g] - first[h]);
+    const rank = new Array(m);
+    order.forEach((g, q) => { rank[g] = q; });
+    const chosen = order.map((g) => (last ? final[g] : first[g]));
+    // C, from the chosen units, as a list of row-major places.
+    const [cr, cc] = rows ? [m, c] : r === 0 && c === 0 ? [0, 0] : r === 1 ? [1, m] : [m, 1];
+    const from = rows ? Array.from({ length: m * c }, (_, k) => at(chosen[Math.floor(k / c)], k % c)) : chosen.map((u) => at(u, 0));
+    let C;
+    if (str) C = new mm.Str(cr, cc, from.map((p) => v.list[p]));
+    else {
+      const re = mm.values(v);
+      const data = Float64Array.from(from, (p) => re[p]);
+      C = cpx ? mm.narrow(mm.cplx(cr, cc, data, Float64Array.from(from, (p) => v.imag[p]))) : mm.tidy(new mm.Mat(cr, cc, data));
+    }
+    const ia = new mm.Mat(m, 1, Float64Array.from(chosen, (u) => u + 1));
+    const ic = new mm.Mat(count, 1, Float64Array.from(group, (g) => rank[g] + 1));
+    return [C, mm.tidy(ia), mm.tidy(ic)];
   };
 
   // cov of an n×p matrix X, one variable a column, as numpy.cov(X, rowvar=False, ddof=1 - w)

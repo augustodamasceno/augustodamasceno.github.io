@@ -46,7 +46,8 @@
   };
   // Functions that take a logical array as it is. Every other one takes its 0 and 1 as numbers, as double(x).
   const KEEP_LOGICAL = new Set(['size', 'numel', 'length', 'reshape', 'repmat', 'logical', 'not', 'and', 'or', 'xor',
-    'isempty', 'islogical', 'string', 'any', 'all', 'fliplr', 'flipud', 'circshift', 'horzcat', 'vertcat', 'unique']);
+    'isempty', 'islogical', 'string', 'any', 'all', 'fliplr', 'flipud', 'circshift', 'horzcat', 'vertcat', 'unique', 'diag',
+    'triu', 'tril']);
   // Comparisons value by value, as NumPy's: NaN is not equal to anything, -0 equals 0.
   const COMPARE = {
     '==': (x, y) => (x === y ? 1 : 0), '~=': (x, y) => (x !== y ? 1 : 0), '<': (x, y) => (x < y ? 1 : 0),
@@ -56,7 +57,7 @@
   const DATA = {
     sum: [1, 2], prod: [1, 2], mean: [1, 2], median: [1, 2], cumsum: [1, 2], cumprod: [1, 2], var: [1, 3], std: [1, 3],
     max: [1, 3], min: [1, 3], sort: [1, 3], find: [1, 2], any: [1, 2], all: [1, 2], diff: [1, 3], trapz: [1, 3],
-    cumtrapz: [1, 3], mode: [1, 2], unique: [1, 2], cov: [1, 3], corrcoef: [1, 2],
+    cumtrapz: [1, 3], mode: [1, 2], unique: [1, 4], cov: [1, 3], corrcoef: [1, 2],
   };
   // Reductions that MATLAB takes over all values of [] when no dim is given: sum([]) is 0, mean([]) is NaN.
   const REDUCE = new Set(['sum', 'prod', 'mean', 'median', 'var', 'std', 'any', 'all', 'mode']);
@@ -77,8 +78,9 @@
   const FN_FIRST = new Set(['fzero', 'ode45']);
   // Functions that build or move arrays, and the products of vectors and matrices: [fewest, most] values.
   const ARRAY = { fliplr: [1, 1], flipud: [1, 1], circshift: [2, 3], horzcat: [1, Infinity], vertcat: [1, Infinity],
-    meshgrid: [1, 2], logspace: [2, 3], dot: [2, 3], cross: [2, 3], kron: [2, 2], trace: [1, 1] };
-  const WORD_AT = { interp1: 3, norm: 1, svd: 1, unique: 1 };
+    meshgrid: [1, 2], logspace: [2, 3], dot: [2, 3], cross: [2, 3], kron: [2, 2], trace: [1, 1], diag: [1, 2], triu: [1, 2],
+    tril: [1, 2] };
+  const WORD_AT = { interp1: 3, norm: 1, svd: 1 };
   // Functions on text: [fewest, most] values. disp and fprintf write text and give no value.
   const TEXT = {
     double: [1, 1], char: [1, 1], num2str: [1, 2], sprintf: [1, Infinity], fprintf: [1, Infinity], disp: [1, 1],
@@ -87,12 +89,12 @@
   // Functions whose first value may be text, and those where any value may be.
   const TEXT_FIRST = new Set(['size', 'numel', 'length', 'reshape', 'repmat', 'sum', 'sort', 'double', 'char', 'num2str', 'disp',
     'string', 'strlength', 'str2double', 'isnan', 'isinf', 'isfinite', 'isempty', 'islogical', 'fliplr', 'flipud', 'circshift',
-    'unique']);
+    'unique', 'diag', 'triu', 'tril']);
   // Functions whose first value may be a string array.
   const STR_FIRST = new Set(['size', 'numel', 'length', 'reshape', 'repmat', 'char', 'disp', 'string', 'strlength', 'isempty',
-    'islogical', 'sort', 'double', 'str2double', 'fliplr', 'flipud', 'circshift']);
-  // A word such as 'descend' may stand at this place of the call: WORD_AT, or after the first value of sort.
-  const wordAt = (name, i) => WORD_AT[name] === i || (name === 'sort' && i > 0);
+    'islogical', 'sort', 'double', 'str2double', 'fliplr', 'flipud', 'circshift', 'unique']);
+  // A word such as 'descend' may stand at this place of the call: WORD_AT, or after the first value of sort and unique.
+  const wordAt = (name, i) => WORD_AT[name] === i || ((name === 'sort' || name === 'unique') && i > 0);
   const TEXT_ANY = new Set(['sprintf', 'fprintf', 'horzcat', 'vertcat']);
   // Called with no parentheses as well, as in MATLAB: rand is rand().
   const BARE = new Set(['zeros', 'ones', 'eye', 'rand', 'randn', 'true', 'false']);
@@ -113,7 +115,7 @@
     'sort', 'det', 'inv', 'median', 'var', 'std', 'find', 'any', 'all', 'trapz', 'hypot', 'polyval', 'polyfit',
     'interp1', 'conv', 'filter', 'norm', 'eig', 'roots', 'svd', 'linspace', 'ode45', 'num2str', 'string', 'sprintf',
     'fprintf', 'sign', 'fix', 'fliplr', 'flipud', 'circshift', 'horzcat', 'vertcat', 'meshgrid', 'dot', 'cross', 'kron',
-    'trace', 'cumtrapz', 'rank', 'pinv', 'expm']);
+    'trace', 'cumtrapz', 'rank', 'pinv', 'expm', 'unique', 'diag', 'triu', 'tril']);
   // Functions that take real numbers only, in MATLAB too.
   const REAL_ONLY = new Set(['atan2', 'nthroot', 'fzero', 'complex', 'mod', 'rem', 'gcd', 'lcm']);
   // The math functions with a complex version, and those that MATLAB makes complex for a negative real value.
@@ -486,10 +488,19 @@
       return [name === 'cov' ? D.cov(X, w) : D.corrcoef(X)];
     }
     if (name === 'unique') {
-      // unique(A), unique(A, 'sorted'), unique(A, 'stable'). Text stays text and logical values stay logical.
-      const how = args.length > 1 ? wordOf(node, name, args[1]) : 'sorted';
-      if (how !== 'sorted' && how !== 'stable') throw fail('uniqueopt', node, name);
-      const [c, ia, ic] = D.unique(mm.toDouble(a), how === 'stable');
+      // unique(A, ...) with up to three words in any order, as MATLAB: 'sorted' or 'stable', 'first' or 'last', and
+      // 'rows'. Each kind of word once. Text stays text, strings stay strings and logical values stay logical.
+      const seen = {};
+      const GROUP = { sorted: 'order', stable: 'order', first: 'place', last: 'place', rows: 'rows' };
+      for (const v of args.slice(1)) {
+        const w = wordOf(node, name, v);
+        if (!GROUP[w] || seen[GROUP[w]]) throw fail('uniqueopt', node, name);
+        seen[GROUP[w]] = w;
+      }
+      const opts = { last: seen.place === 'last', rows: seen.rows === 'rows' };
+      const stable = seen.order === 'stable';
+      if (mm.isStr(a) || mm.isComplex(a)) return D.unique(a, stable, opts);
+      const [c, ia, ic] = D.unique(mm.toDouble(a), stable, opts);
       return [mm.isChar(a) ? mm.toChar(c) : mm.isLogical(a) ? mm.toLogical(c) : c, ia, ic];
     }
     if (args.slice(1).some(mm.isComplex)) throw fail('complex', node, name);
@@ -953,8 +964,24 @@
     return mm.tidy(new mm.Mat(rows, cols, data, w.char, w.logical, imag));
   };
 
+  // A rows×cols matrix of the values of v at the places from(i, j) gives, and +0 where it gives -1. The kind of v
+  // stays: text, logical or complex (narrowed when its imaginary parts left are all 0).
+  const placed = (v, rows, cols, from) => {
+    const mm = M();
+    const n = rows * cols;
+    const data = new Float64Array(n);
+    const imag = v.imag && n ? new Float64Array(n) : null;
+    for (let k = 0; k < n; k++) {
+      const s = from(Math.floor(k / cols), k % cols);
+      if (s < 0) continue;
+      data[k] = v.data[s];
+      if (imag) imag[k] = v.imag[s];
+    }
+    return mm.narrow(mm.tidy(new mm.Mat(rows, cols, data, v.char, v.logical, imag)));
+  };
+
   // The products of vectors and matrices, and the functions that build or move arrays, as MATLAB's. Results are
-  // NumPy's: numpy.fliplr, flipud, roll, concatenate, meshgrid, logspace, cross, kron and trace. dot is
+  // NumPy's: numpy.fliplr, flipud, roll, concatenate, meshgrid, logspace, cross, kron, trace, diag, triu and tril. dot is
   // sum(conj(a) .* b) by Dot2, as the matrix product (decision 1).
   const arrayCall = (node, args) => {
     const mm = M();
@@ -1012,6 +1039,35 @@
         if (mm.isMat(n) || !whole(n, 0, mm.MAX)) throw fail('count', node, name, mm.MAX);
         const top = b === Math.PI ? Math.log10(Math.PI) : b;
         return [mm.map1((e) => A.arithmetic.pow(10, e), mm.linspace(a, top, n))];
+      }
+      case 'diag': {
+        // diag(v, k) of a vector: a square matrix of size n + |k| with v on diagonal k, 0 elsewhere. diag(A, k) of a
+        // matrix: a column of its diagonal k, empty when k is past its corner. As numpy.diag, with MATLAB's column.
+        // k > 0 is above the main diagonal. diag([]) is [], as MATLAB. Text stays text and logical values stay logical.
+        const k = args.length > 1 ? b : 0;
+        if (mm.isMat(k) || mm.isComplex(k) || !Number.isInteger(k)) throw fail('integer', node, name);
+        const w = mm.isMat(a) ? a : new mm.Mat(1, 1, Float64Array.of(a));
+        if (r === 0 && c === 0) return [placed(w, 0, 0, () => -1)];
+        if (r === 1 || c === 1) {
+          const len = r * c;
+          const size = len + Math.abs(k);
+          if (size * size > mm.MAX) throw fail('big', node, '', mm.MAX);
+          const [i0, j0] = k >= 0 ? [0, k] : [-k, 0];
+          return [placed(w, size, size, (i, j) => (i - i0 === j - j0 && i >= i0 && i - i0 < len ? i - i0 : -1))];
+        }
+        const [i0, j0] = k >= 0 ? [0, k] : [-k, 0];
+        const len = Math.max(0, Math.min(r - i0, c - j0));
+        return [placed(w, len, 1, (i) => (i0 + i) * c + j0 + i)];
+      }
+      case 'triu':
+      case 'tril': {
+        // The values on and above diagonal k (triu), or on and below it (tril), 0 elsewhere, as numpy.triu and
+        // numpy.tril. A NaN outside becomes 0.
+        const k = args.length > 1 ? b : 0;
+        if (mm.isMat(k) || mm.isComplex(k) || !Number.isInteger(k)) throw fail('integer', node, name);
+        const w = mm.isMat(a) ? a : new mm.Mat(1, 1, Float64Array.of(a));
+        const keep = name === 'triu' ? (i, j) => j - i >= k : (i, j) => j - i <= k;
+        return [placed(w, r, c, (i, j) => (keep(i, j) ? i * c + j : -1))];
       }
       case 'trace': {
         // The sum of the diagonal, pairwise as numpy.trace.

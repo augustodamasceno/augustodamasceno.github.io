@@ -68,8 +68,10 @@ follows glibc, is LGPL-2.1-or-later (text in `LICENSE.LGPL-2.1`). The rest of Al
 ## Interface
 
 Names, call forms, defaults and the layout of text follow MATLAB's documentation (mathworks.com/help/matlab), such as
-`sprintf`, `num2str`, `int2str`, `str2double`, `roots`, `fzero`, `ode45`, `imagesc` (the scaled color index) and
-`viewmtx` (the 3-D view). Alisti has none of MATLAB's code.
+`sprintf`, `num2str`, `int2str`, `str2double`, `roots`, `fzero`, `ode45`, `imagesc` (the scaled color index),
+`viewmtx` (the 3-D view), `diag` (a column of the diagonal) and `unique` (its options `'rows'`, `'first'` and
+`'last'`, each `NaN` and `<missing>` apart). Alisti has none of MATLAB's code. `unique` of complex values, strings and
+rows is Alisti's own stable sort; the tests compare it with `numpy.lexsort` and `numpy.unique(A, axis=0)`.
 
 ## Tests only
 

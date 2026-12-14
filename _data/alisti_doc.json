@@ -2124,6 +2124,86 @@
      ]
     },
     {
+     "name": "diag",
+     "forms": [
+      "diag(v)",
+      "diag(v, k)",
+      "diag(A)",
+      "diag(A, k)"
+     ],
+     "text": "Of a vector v: a square matrix with v on its diagonal and 0 elsewhere. k moves the diagonal up (k > 0) or down (k < 0), and the matrix grows by |k|. Of a matrix A: its diagonal as a column. As numpy.diag, but always a column, as in MATLAB.",
+     "examples": [
+      {
+       "code": "diag([1 2 3])",
+       "out": [
+        "ans = [1 0 0; 0 2 0; 0 0 3]"
+       ]
+      },
+      {
+       "code": "diag([1 2], 1)",
+       "out": [
+        "ans = [0 1 0; 0 0 2; 0 0 0]"
+       ]
+      },
+      {
+       "code": "diag([1 2 3; 4 5 6; 7 8 9])",
+       "out": [
+        "ans = [1; 5; 9]"
+       ]
+      },
+      {
+       "code": "diag([1 2 3; 4 5 6; 7 8 9], -1)",
+       "out": [
+        "ans = [4; 8]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "triu",
+     "forms": [
+      "triu(A)",
+      "triu(A, k)"
+     ],
+     "text": "The upper triangle of A: the values on and above diagonal k, 0 below it. k = 0 is the main diagonal, k > 0 is above it. As numpy.triu.",
+     "examples": [
+      {
+       "code": "triu([1 2 3; 4 5 6; 7 8 9])",
+       "out": [
+        "ans = [1 2 3; 0 5 6; 0 0 9]"
+       ]
+      },
+      {
+       "code": "triu([1 2 3; 4 5 6; 7 8 9], 1)",
+       "out": [
+        "ans = [0 2 3; 0 0 6; 0 0 0]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "tril",
+     "forms": [
+      "tril(A)",
+      "tril(A, k)"
+     ],
+     "text": "The lower triangle of A: the values on and below diagonal k, 0 above it. k = 0 is the main diagonal, k < 0 is below it. As numpy.tril.",
+     "examples": [
+      {
+       "code": "tril([1 2 3; 4 5 6; 7 8 9])",
+       "out": [
+        "ans = [1 0 0; 4 5 0; 7 8 9]"
+       ]
+      },
+      {
+       "code": "tril([1 2 3; 4 5 6; 7 8 9], -1)",
+       "out": [
+        "ans = [0 0 0; 4 0 0; 7 8 0]"
+       ]
+      }
+     ]
+    },
+    {
      "name": "true",
      "forms": [
       "true",
@@ -2712,9 +2792,11 @@
      "forms": [
       "unique(x)",
       "unique(x, 'stable')",
+      "unique(x, 'last')",
+      "unique(A, 'rows')",
       "[c, ia, ic] = unique(x)"
      ],
-     "text": "Each value once, in increasing order, or in the order they first come with 'stable'. [c, ia, ic] = unique(x) also gives where each value first is, so c = x(ia), and where each value of x went, so x(:) = c(ic). Each NaN stays, as in MATLAB. A row gives a row, anything else a column.",
+     "text": "Each value once, in increasing order, or in the order they first come with 'stable'. [c, ia, ic] = unique(x) also gives where each value first is, so c = x(ia), and where each value of x went, so x(:) = c(ic). With 'last', ia points at the last place of each value. With 'rows', each row of A once, so c = A(ia, :). Complex values go by abs, then angle, as in sort. Strings go by their letter codes. Each NaN and each <missing> stays, as in MATLAB. A row gives a row, anything else a column. The options may come in any order.",
      "examples": [
       {
        "code": "unique([3 1 2 1 3])",
@@ -2734,6 +2816,25 @@
         "c = [10 20]",
         "ia = [1; 2]",
         "ic = [1; 2; 1]"
+       ]
+      },
+      {
+       "code": "[c, ia] = unique([10 20 10], 'last')",
+       "out": [
+        "c = [10 20]",
+        "ia = [3; 2]"
+       ]
+      },
+      {
+       "code": "unique([1 2; 3 4; 1 2], 'rows')",
+       "out": [
+        "ans = [1 2; 3 4]"
+       ]
+      },
+      {
+       "code": "unique([\"b\" \"a\" \"b\"])",
+       "out": [
+        "ans = [\"a\" \"b\"]"
        ]
       },
       {

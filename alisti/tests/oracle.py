@@ -79,11 +79,12 @@ ARITY = {name: (1, 1) for name in FUNCTIONS} | {"round": (1, 2), "atan2": (2, 2)
                                                "mod": (2, 2), "rem": (2, 2), "gcd": (2, 2), "lcm": (2, 2)}
 # Functions that build or move arrays, and products of vectors and matrices, as (fewest, most) values.
 ARRAY = {"fliplr": (1, 1), "flipud": (1, 1), "circshift": (2, 3), "horzcat": (1, np.inf), "vertcat": (1, np.inf),
-         "meshgrid": (1, 2), "logspace": (2, 3), "dot": (2, 3), "cross": (2, 3), "kron": (2, 2), "trace": (1, 1)}
+         "meshgrid": (1, 2), "logspace": (2, 3), "dot": (2, 3), "cross": (2, 3), "kron": (2, 2), "trace": (1, 1),
+         "diag": (1, 2), "triu": (1, 2), "tril": (1, 2)}
 # Data functions (data.js), as (fewest, most) values.
 DATA = {"sum": (1, 2), "prod": (1, 2), "mean": (1, 2), "median": (1, 2), "cumsum": (1, 2), "cumprod": (1, 2),
         "var": (1, 3), "std": (1, 3), "max": (1, 3), "min": (1, 3), "sort": (1, 3), "find": (1, 2), "any": (1, 2),
-        "all": (1, 2), "diff": (1, 3), "trapz": (1, 3), "cumtrapz": (1, 3), "mode": (1, 2), "unique": (1, 2),
+        "all": (1, 2), "diff": (1, 3), "trapz": (1, 3), "cumtrapz": (1, 3), "mode": (1, 2), "unique": (1, 4),
         "cov": (1, 3), "corrcoef": (1, 2)}
 # MATLAB takes these over all the values of [] when no dim is given: numpy with axis=None.
 REDUCE = {"sum", "prod", "mean", "median", "var", "std", "any", "all", "mode"}
@@ -96,16 +97,17 @@ TEXT_FNS = {"double": (1, 1), "char": (1, 1), "num2str": (1, 2), "sprintf": (1, 
             "disp": (1, 1), "string": (1, 1), "strlength": (1, 1), "str2double": (1, 1)}
 # Functions whose first value may be text, and those where any value may be. Others give the error text.
 TEXT_FIRST = {"isnan", "isinf", "isfinite", "isempty", "islogical", "size", "numel", "length", "reshape", "repmat", "sum", "sort", "double", "char", "num2str", "disp",
-              "string", "strlength", "str2double", "fliplr", "flipud", "circshift", "unique"}
+              "string", "strlength", "str2double", "fliplr", "flipud", "circshift", "unique", "diag", "triu", "tril"}
 # Functions whose first value may be a string array. Any other use of a string is the error strop.
 STR_FIRST = {"size", "numel", "length", "reshape", "repmat", "char", "disp", "string", "strlength", "isempty", "islogical",
-             "sort", "double", "str2double", "fliplr", "flipud", "circshift"}
+             "sort", "double", "str2double", "fliplr", "flipud", "circshift", "unique"}
 # Logic functions, as (fewest, most) values. They give logical arrays: NumPy bool.
 LOGIC_FNS = {"logical": (1, 1), "not": (1, 1), "and": (2, 2), "or": (2, 2), "xor": (2, 2), "isnan": (1, 1), "isinf": (1, 1),
              "isfinite": (1, 1), "isempty": (1, 1), "islogical": (1, 1)}
 # Functions that take a logical array as it is; the rest take its 0 and 1 as float64.
 KEEP_LOGICAL = {"size", "numel", "length", "reshape", "repmat", "logical", "not", "and", "or", "xor", "isempty",
-                "islogical", "string", "any", "all", "fliplr", "flipud", "circshift", "horzcat", "vertcat", "unique"}
+                "islogical", "string", "any", "all", "fliplr", "flipud", "circshift", "horzcat", "vertcat", "unique", "diag",
+                "triu", "tril"}
 COMPARE = {"==": np.equal, "~=": np.not_equal, "<": np.less, "<=": np.less_equal, ">": np.greater, ">=": np.greater_equal}
 TEXT_ANY = {"sprintf", "fprintf", "horzcat", "vertcat"}
 BARE = {"zeros", "ones", "eye", "rand", "randn", "true", "false"}
@@ -129,7 +131,8 @@ COMPLEX_OK = {"size", "numel", "length", "reshape", "repmat", "isempty", "islogi
               "log1p", "max", "min", "sort", "det", "inv", "median", "var", "std", "find", "any", "all", "trapz",
               "hypot", "polyval", "polyfit", "interp1", "conv", "filter", "norm", "eig", "roots", "svd", "linspace",
               "ode45", "num2str", "string", "sprintf", "fprintf", "sign", "fix", "fliplr", "flipud", "circshift", "horzcat",
-              "vertcat", "meshgrid", "dot", "cross", "kron", "trace", "cumtrapz", "rank", "pinv", "expm"}
+              "vertcat", "meshgrid", "dot", "cross", "kron", "trace", "cumtrapz", "rank", "pinv", "expm",
+              "unique", "diag", "triu", "tril"}
 # Complex versions: NumPy's ufuncs on complex128. numpy.emath gives a complex result for a negative real value.
 CFN = {"sqrt": np.sqrt, "exp": np.exp, "log": np.log, "log10": np.log10, "log2": np.log2, "sin": np.sin, "cos": np.cos,
        "tan": np.tan, "sinh": np.sinh, "cosh": np.cosh, "tanh": np.tanh, "asin": np.arcsin, "acos": np.arccos,
@@ -1475,10 +1478,17 @@ def data(name, values):
                 X = as2d(a0).ravel(order="F").reshape(-1, 1) if is_vector(a0) or empty(a0) else as2d(a0)
             return [cov_ref(X, int(w)) if name == "cov" else corrcoef_ref(X)]
         if name == "unique":
-            how = word(name, values[1]) if len(values) > 1 else "sorted"
-            if how not in ("sorted", "stable"):
-                raise EngineError("uniqueopt", name)
-            c, ia, ic = unique_ref(to_double(a), how == "stable")
+            group = {"sorted": "order", "stable": "order", "first": "place", "last": "place", "rows": "rows"}
+            seen = {}
+            for v in values[1:]:
+                w = word(name, v)
+                if w not in group or group[w] in seen:
+                    raise EngineError("uniqueopt", name)
+                seen[group[w]] = w
+            opts = dict(stable=seen.get("order") == "stable", last=seen.get("place") == "last", rows="rows" in seen)
+            if is_str(a) or is_complex(a):
+                return unique_ref(a, **opts)
+            c, ia, ic = unique_ref(to_double(a), **opts)
             return [to_char(c) if is_char(a) else to_logical(c) if is_logical(a) else c, ia, ic]
         if any(is_complex(x) for x in values[1:]):
             raise EngineError("complex", name)
@@ -1568,24 +1578,86 @@ def mode_ref(a, axis):
     return [tidy(np.array(vals, dtype=np.float64).reshape(shape)), tidy(np.array(freq, dtype=np.float64).reshape(shape))]
 
 
-def unique_ref(a, stable=False):
-    """[C, ia, ic] = unique(A) or unique(A, 'stable'): numpy.unique(A(:), return_index=True, return_inverse=True,
-    equal_nan=False), so each NaN stays, as MATLAB. With stable, C in the order of ia. C is a row for a row, 0×0 for
-    0×0 and a column otherwise; ia and ic are columns."""
+def unique_ref(a, stable=False, last=False, rows=False):
+    """[C, ia, ic] = unique(A, ...). Real values without rows: numpy.unique(A(:), return_index=True,
+    return_inverse=True, equal_nan=False), so each NaN stays, as MATLAB. Complex values, strings and rows: a stable
+    numpy.lexsort of the units (each value of A(:), or each row) on MATLAB's order of each value: NaN or <missing>
+    last; complex values by numpy.abs and then numpy.angle (every zero equal); strings by their UTF-16 codes. Then
+    neighbors that are equal (==, so NaN never) make one value. ia is the first place of each value, or the last with
+    last; with stable, C is in the order of the first places. C is a row for a row, 0x0 for 0x0, a column otherwise,
+    and with rows the unique rows; ia and ic are columns."""
+    strs = is_str(a)
     a = as2d(a)
-    f = a.ravel(order="F")
-    u, ia, ic = np.unique(f, return_index=True, return_inverse=True, equal_nan=False)
-    ic = np.ravel(ic)
-    if stable:
-        order = np.argsort(ia, kind="stable")
-        rank = np.empty_like(order)
-        rank[order] = np.arange(order.size)
-        u, ia, ic = u[order], ia[order], rank[ic]
-    if a.shape == (0, 0):
-        c = np.zeros((0, 0))
+    r, c = a.shape
+    if not (strs or np.iscomplexobj(a) or rows or last):
+        f = a.ravel(order="F")
+        u, ia, ic = np.unique(f, return_index=True, return_inverse=True, equal_nan=False)
+        ic = np.ravel(ic)
+        if stable:
+            order = np.argsort(ia, kind="stable")
+            rank = np.empty_like(order)
+            rank[order] = np.arange(order.size)
+            u, ia, ic = u[order], ia[order], rank[ic]
+        if a.shape == (0, 0):
+            c = np.zeros((0, 0))
+        else:
+            c = u.reshape(1, -1) if a.shape[0] == 1 else u.reshape(-1, 1)
+        return [tidy(c.astype(np.float64)), tidy((ia + 1.0).reshape(-1, 1)), tidy((ic + 1.0).reshape(-1, 1))]
+    # The units as rows of a table: each value of A(:) alone, or each row of A.
+    units = a if rows else a.ravel(order="F").reshape(-1, 1)
+    count, width = units.shape
+    keys = []  # numpy.lexsort takes its most important key last
+    for j in reversed(range(width)):
+        col = units[:, j]
+        if strs:
+            miss = np.array([x is None for x in col])
+            codes = [b"" if x is None else x.encode("utf-16-be", "surrogatepass") for x in col]
+            # The rank of each string among the column's strings, in UTF-16 order.
+            uniq = sorted(set(codes))
+            keys += [np.array([uniq.index(x) for x in codes]), miss]
+        elif np.iscomplexobj(units):
+            bad, size, turn = _ckeys(col)
+            keys += [np.where(size == 0, 0.0, turn), size, bad]
+        else:
+            col = col.astype(np.float64)
+            nan = np.isnan(col)
+            keys += [np.where(nan, 0.0, col), nan]
+    order = np.lexsort(keys) if keys else np.arange(count)
+    if not keys:
+        order = np.arange(count)
+
+    def equal(u, w):
+        x, y = units[u], units[w]
+        if strs:
+            return all(p is not None and p == q for p, q in zip(x, y))
+        with np.errstate(invalid="ignore"):
+            return bool(np.all(x == y))
+    first, final, group = [], [], np.zeros(count, dtype=int)
+    for q, u in enumerate(order):
+        if q == 0 or not equal(order[q - 1], u):
+            first.append(u)
+            final.append(u)
+        final[-1] = u
+        group[u] = len(first) - 1
+    m = len(first)
+    ranks = sorted(range(m), key=lambda g: first[g]) if stable else list(range(m))
+    rank = np.empty(m, dtype=int)
+    rank[ranks] = np.arange(m)
+    chosen = [(final if last else first)[g] for g in ranks]
+    if rows:
+        cmat = units[chosen, :] if m else units[:0, :]
     else:
-        c = u.reshape(1, -1) if a.shape[0] == 1 else u.reshape(-1, 1)
-    return [tidy(c.astype(np.float64)), tidy((ia + 1.0).reshape(-1, 1)), tidy((ic + 1.0).reshape(-1, 1))]
+        vals = units[chosen, 0] if m else units[:0, 0]
+        cmat = vals.reshape(0, 0) if (r, c) == (0, 0) else vals.reshape(1, -1) if r == 1 else vals.reshape(-1, 1)
+    if strs:
+        out = np.array(cmat, dtype=object).reshape(cmat.shape)
+    elif np.iscomplexobj(cmat):
+        out = narrow(cmat.astype(np.complex128))
+    else:
+        out = tidy(cmat.astype(np.float64))
+    ia = np.array(chosen, dtype=np.float64).reshape(-1, 1) + 1
+    ic = (rank[group] + 1.0).reshape(-1, 1)
+    return [out, tidy(ia), tidy(ic)]
 
 
 def cov_ref(X, w):
@@ -1737,6 +1809,28 @@ def array_call(name, values):
         top = np.log10(np.pi) if b == np.pi else b
         with np.errstate(all="ignore"):
             return [tidy(np.logspace(a, top, int(n)).reshape(1, -1))]
+    if name in ("diag", "triu", "tril"):
+        k = values[1] if len(values) > 1 else np.float64(0)
+        if is_mat(k) or is_complex(k) or not integer(k):
+            raise EngineError("integer", name)
+        m = as2d(to_double(a))
+        # A k past every corner gives the same as one just past it, and keeps NumPy from huge ranges. diag of a vector
+        # takes k as it is: it sets the size.
+        whole_k = k
+        k = int(max(min(k, r + c + 1), -(r + c + 1)))
+        if name == "diag":
+            if m.shape == (0, 0):
+                out = m.copy()
+            elif r == 1 or c == 1:
+                if (m.size + abs(whole_k)) ** 2 > MAX:
+                    raise EngineError("big")
+                out = np.diag(m.ravel(), int(whole_k))
+            else:
+                out = np.diag(m, k).reshape(-1, 1).copy()
+        else:
+            out = (np.triu if name == "triu" else np.tril)(m, k)
+        return [narrow(out) if np.iscomplexobj(out) else to_char(out) if is_char(a) else to_logical(out) if is_logical(a)
+                else tidy(out.astype(np.float64))]
     if name == "trace":
         if r != c:
             raise EngineError("square", name)
@@ -1825,12 +1919,12 @@ NUMERIC = {"polyval": (2, 2), "polyfit": (3, 3), "interp1": (3, 4), "conv": (2, 
            "inv": (1, 1), "norm": (1, 2), "fzero": (2, 2), "ode45": (3, 3), "fft": (1, 3), "ifft": (1, 3),
            "eig": (1, 1), "roots": (1, 1), "svd": (1, 2), "rank": (1, 2), "pinv": (1, 2), "expm": (1, 1)}
 FN_FIRST = {"fzero", "ode45"}
-WORD_AT = {"interp1": 3, "norm": 1, "svd": 1, "unique": 1}
+WORD_AT = {"interp1": 3, "norm": 1, "svd": 1}
 
 
 def word_at(name, i):
-    """May a word stand at place i of the call? WORD_AT, or after the first value of sort ('descend')."""
-    return WORD_AT.get(name) == i or (name == "sort" and i > 0)
+    """May a word stand at place i of the call? WORD_AT, or after the first value of sort ('descend') and unique."""
+    return WORD_AT.get(name) == i or (name in ("sort", "unique") and i > 0)
 
 
 def numeric_call(name, values, names, n):

@@ -138,6 +138,26 @@ for (let n = 0; n < 200; n++) {
   record('unique', ['ties', A, false], D.unique(a).map(enc));
   record('unique', ['ties', A, true], D.unique(a, true).map(enc));
 }
+// unique with 'last' and 'rows', and of complex values and string arrays, with every mix of options. Values from a
+// few, so that many repeat: zeros of both signs, NaN, <missing>, and complex values of the same abs.
+{
+  const PARTS = [0, -0, 1, -1, 2, NaN, Infinity];
+  const WORDS = ['', 'a', 'b', 'ab', 'B', 'é', null];
+  const OPTS = [];
+  for (const stable of [false, true]) for (const last of [false, true]) for (const rows of [false, true]) OPTS.push([stable, last, rows]);
+  for (let n = 0; n < 300; n++) {
+    const [r, c] = pick(SHAPES.filter(([p, q]) => p * q <= 64));
+    const few = (list) => Array.from({ length: r * c }, () => pick(list));
+    const narrowCols = (data) => (random() < 0.5 ? data : data.map((x, k) => (k % c === 0 ? x : 0)));
+    const kinds3 = [
+      () => M.tidy(mat(r, c, narrowCols(few(PARTS)))),
+      () => M.cplx(r, c, Float64Array.from(few(PARTS)), Float64Array.from(few(PARTS))),
+      () => new M.Str(r, c, few(WORDS)),
+    ];
+    const v = kinds3[n % 3]();
+    for (const [stable, last, rows] of OPTS) record('unique_opts', [enc(v), stable, last, rows], D.unique(v, stable, { last, rows }).map(enc));
+  }
+}
 // pairwise alone, for every length up to 600: the blocks of 8 and the halves past 128.
 for (let n = 0; n <= 600; n++) {
   const data = Float64Array.from({ length: n }, KINDS.mixed);

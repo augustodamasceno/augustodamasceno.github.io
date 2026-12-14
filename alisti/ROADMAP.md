@@ -196,10 +196,23 @@ steps in Python, and against the exact answer with a tolerance.
 - Not yet: `contour`, `colormap`, `shading interp`, lighting, log axes in 3-D, `text` options such as `'FontSize'`,
   and hiding the parts of a line behind a face.
 
-## After Phase 16
+## Phase 17: matrix parts and unique (done)
 
-The "Not yet" lists above: `unique` of complex values and strings, `'rows'`, the third output of `mode` (cell
-arrays), complex `cov` and `corrcoef`, `sprintf` and `plot` details from Phases 3 and 4, and a recursion limit near
+Chosen without the owner, from the "Not yet" lists above.
+
+- `diag(v)`, `diag(v, k)`, `diag(A)` and `diag(A, k)`, `triu(A, k)` and `tril(A, k)`, as `numpy.diag`, `numpy.triu`
+  and `numpy.tril`. They keep text, logical and complex values. `diag(A, k)` of a matrix is a column, as MATLAB.
+  k must be a whole number (error `integer`), and `diag` of a long vector stops at the size limit (error `big`).
+- `unique` of complex values (by `abs`, then angle, as `sort`), of string arrays (by UTF-16 codes, each `<missing>`
+  apart and last), and the options `'rows'`, `'first'` and `'last'`, with `'sorted'` or `'stable'`, in any order and
+  each once (error `uniqueopt`). Decision 45.
+- Tests: the `data` battery runs each mix of options on numbers, complex values and strings with many repeats, against
+  a stable `numpy.lexsort` in `oracle.unique_ref`; rows of numbers also against `numpy.unique(A, axis=0)`. The
+  `engine` battery has hand lines and random lines for the three new functions and the new options.
+
+## After Phase 17
+
+The "Not yet" lists above: the third output of `mode` (cell arrays), complex `cov` and `corrcoef`, `sprintf` and `plot` details from Phases 3 and 4, and a recursion limit near
 MATLAB's 500.
 
 Not planned: LAPACK's order of eigenvalues. It comes from its multishift QR with aggressive early deflation, whose
@@ -320,3 +333,7 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
     cube. NaN cells of `imagesc` are left empty, so they do not pass for the lowest value. Chosen without the owner.
 44. `imagesc` draws at most 40000 cells and `surf` and `mesh` at most 10000 faces (error `cells`), so that the SVG
     stays quick to draw and to save. MATLAB has no such limit. Chosen without the owner; it can change.
+45. `unique(A, 'stable', 'last')` puts c in the order each value first comes, and ia at the last place of each value.
+    MATLAB allows the pair since R2025a, and its docs say only that c keeps the order of A. Of complex values,
+    `unique` takes `0` and `-0` in either part as equal, as `==`, so their angles do not part them. Chosen without
+    the owner; to check against MATLAB.

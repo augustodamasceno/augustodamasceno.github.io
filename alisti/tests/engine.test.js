@@ -356,6 +356,106 @@ const HAND = [
   ['svd([1 1i; 2 3])', 0], ['svd([1i 2 3])', 0], ['svd([1+1i; 2])', 0], ['[U, S, V] = svd([1 1i; 2 3])', 0],
   ["[U, S, V] = svd([1 1i; 2 3; 0 1], 'econ')", 0], ['[U, S, V] = svd([1i 2 3])', 0], ['[U, S, V] = svd([1i 1i; 1 1])', 0],
   ['logical(1i)', 0], ['and(1i, 1)', 0], ['xor(1, [1 1i])', 0], ['not(2i)', 0], ['norm([1 1i; 2 3])', 0], ['norm([3i 0; 0 4])', 0], ['norm([1 1i; nan 1])', 0], ['norm([1i 2; 3 4], 2)', 0],
+  // Phase 17: diag, triu, tril, and unique of complex values, strings, 'rows' and 'last'.
+  ['diag([1 2 3])', 0],
+  ['diag([1; 2; 3])', 0],
+  ['diag([1 2 3], 1)', 0],
+  ['diag([1 2 3], -2)', 0],
+  ['diag([1 2; 3 4])', 0],
+  ['diag([1 2 3; 4 5 6], 1)', 0],
+  ['diag([1 2 3; 4 5 6], -1)', 0],
+  ['diag([1 2 3; 4 5 6], 5)', 0],
+  ['diag([1 2 3; 4 5 6], -5)', 0],
+  ['diag(5)', 0],
+  ['diag(5, 2)', 0],
+  ['diag([])', 0],
+  ['diag(zeros(1, 0))', 0],
+  ['diag(zeros(0, 3))', 0],
+  ['diag(zeros(1, 0), 2)', 0],
+  ['diag([1i 2])', 0],
+  ['diag([1i 2; 3 4])', 0],
+  ['diag([1i 2; 3 4], 1)', 0],
+  ["diag('abc')", 0],
+  ["diag(['ab'; 'cd'])", 0],
+  ['diag([true false])', 0],
+  ['diag(true(2))', 0],
+  ['diag([-0 -0])', 0],
+  ['diag([nan inf])', 0],
+  ['diag([1 2], 1.5)', 0],
+  ['diag([1 2], [1 2])', 0],
+  ['diag([1 2], 1i)', 0],
+  ["diag([1 2], 'a')", 0],
+  ['diag(["a" "b"])', 0],
+  ['diag(1:1000)', 0],
+  ['diag(1:500, 600)', 0],
+  ['diag([1 2 3], 1e300)', 0],
+  ['diag(ones(2), 1e300)', 0],
+  ['diag([1 2], -0)', 0],
+  ['triu([1 2 3; 4 5 6; 7 8 9])', 0],
+  ['triu([1 2 3; 4 5 6; 7 8 9], 1)', 0],
+  ['triu([1 2 3; 4 5 6; 7 8 9], -1)', 0],
+  ['tril([1 2 3; 4 5 6; 7 8 9])', 0],
+  ['tril([1 2 3; 4 5 6; 7 8 9], -1)', 0],
+  ['tril([1 2 3; 4 5 6; 7 8 9], 1)', 0],
+  ['triu([1 2 3 4; 5 6 7 8])', 0],
+  ['tril([1 2 3 4; 5 6 7 8], 2)', 0],
+  ['triu([1; 2; 3])', 0],
+  ['tril([1 2 3])', 0],
+  ['triu(5)', 0],
+  ['triu(5, 1)', 0],
+  ['triu([])', 0],
+  ['triu(zeros(0, 3))', 0],
+  ['triu([nan nan; nan nan])', 0],
+  ['tril([-0 -0; -0 -0])', 0],
+  ['triu([1i 2; 3i 4])', 0],
+  ['tril([1i 2; 3i 4])', 0],
+  ["triu('abcd')", 0],
+  ["tril(['ab'; 'cd'])", 0],
+  ['triu(true(3))', 0],
+  ['triu(ones(3), 1e300)', 0],
+  ['tril(ones(3), -1e300)', 0],
+  ['triu(ones(3), 0.5)', 0],
+  ['triu(ones(3), [1 2])', 0],
+  ['triu(["a" "b"])', 0],
+  ['tril(ones(2), 1, 2)', 0],
+  ["unique([3 1 2 1 3], 'last')", 0],
+  ["unique([3 1 2 1 3], 'first')", 0],
+  ["unique([3 1 2 1 3], 'stable', 'last')", 0],
+  ["unique([3 1 2 1 3], 'last', 'stable')", 0],
+  ["unique([3 1 2 1 3], 'sorted', 'first')", 0],
+  ["unique([3 1 2 1 3], 'stable', 'stable')", 0],
+  ["unique([3 1 2 1 3], 'first', 'last')", 0],
+  ["unique([3 1 2 1 3], 'legacy')", 0],
+  ["unique([3 1 2 1 3], 'rows')", 0],
+  ["unique([1 2; 1 2; 0 5], 'rows')", 0],
+  ["unique([1 2; 1 2; 0 5], 'rows', 'stable')", 0],
+  ["unique([1 2; 1 2; 0 5], 'rows', 'last')", 0],
+  ["unique([1 2; 1 2; 0 5], 'stable', 'rows', 'last')", 0],
+  ["unique([1 nan; 1 nan], 'rows')", 0],
+  ["unique([-0 1; 0 1], 'rows')", 0],
+  ["unique([-0 1; 0 1], 'rows', 'last')", 0],
+  ["unique(zeros(0, 3), 'rows')", 0],
+  ["unique(zeros(3, 0), 'rows')", 0],
+  ["unique([], 'rows')", 0],
+  ["unique(['ab'; 'cd'; 'ab'], 'rows')", 0],
+  ["unique([true false; true false], 'rows')", 0],
+  ['unique([1i 2 1i 3])', 0],
+  ['unique([1i -1i 1 -1 2])', 0],
+  ["unique([1+1i 1-1i sqrt(2) -1i 1i], 'stable')", 0],
+  ['unique([complex(0, 0) complex(-0, 0) complex(0, -0)])', 0],
+  ['unique([nan*1i nan*1i 1i])', 0],
+  ["unique([1i 2; 1i 2], 'rows')", 0],
+  ["unique([1i 2 3], 'last')", 0],
+  ['unique(["b" "a" "b" "c"])', 0],
+  ["unique([\"b\" \"a\" \"b\" \"c\"], 'stable')", 0],
+  ["unique([\"b\" \"a\" \"b\" \"c\"], 'last')", 0],
+  ['unique(["b"; "a"; "b"])', 0],
+  ["unique([\"a\" \"b\"; \"a\" \"b\"; \"c\" \"d\"], 'rows')", 0],
+  ['unique([string(nan) "a" string(nan)])', 0],
+  ['unique(["a" "A" "é" "e" ""])', 0],
+  ['unique("x")', 0],
+  ['unique([1 2], 1)', 0],
+  ['unique([1 2], "stable")', 0],
   // Phase 16: plot3, surf, mesh, imagesc, text, colorbar, view and zlabel.
   ['plot3([1 2 3], [4 5 6], [7 8 9])', 0],
   ["plot3(1:3, 4:6, 7:9, 'r--o')", 0],
@@ -660,7 +760,8 @@ const dataCall = (depth, names) => {
 const arrayCall = (depth, names) => {
   const v = () => vector(depth - 1, names);
   switch (int(0, 9)) {
-    case 0: return `${pick(['fliplr', 'flipud', 'trace'])}(${v()})`;
+    case 0: return random() < 0.5 ? `${pick(['fliplr', 'flipud', 'trace'])}(${v()})`
+      : `${pick(['diag', 'triu', 'tril'])}(${v()}${random() < 0.5 ? `, ${pick([String(int(-4, 4)), '-0', '0.5', '[]'])}` : ''})`;
     case 1: return `circshift(${v()}, ${pick([String(int(-7, 7)), `[${int(-3, 3)} ${int(-3, 3)}]`, '1.5'])}${random() < 0.3 ? `, ${pick(['1', '2', '3'])}` : ''})`;
     case 2: return `${pick(['horzcat', 'vertcat'])}(${v()}, ${random() < 0.5 ? v() : expr(depth - 1, names)})`;
     case 3: return `kron(${v()}, ${v()})`;
@@ -683,7 +784,10 @@ const statsCall = (depth, names) => {
     case 5: return `${pick(['rank', 'pinv'])}(${v()}${random() < 0.3 ? `, ${pick(['0', '1e-10', '1', e()])}` : ''})`;
     case 6: return `expm(${random() < 0.7 ? `[${e()} ${e()}; ${e()} ${e()}]` : v()})`;
     case 0: return `mode(${v()}${random() < 0.3 ? `, ${pick(['1', '2'])}` : ''})`;
-    case 1: return `unique(${v()}${random() < 0.4 ? `, '${pick(['stable', 'sorted'])}'` : ''})`;
+    case 1: {
+      const words = Array.from({ length: int(0, 3) }, () => `'${pick(['stable', 'sorted', 'first', 'last', 'rows'])}'`);
+      return `unique(${v()}${words.map((w) => `, ${w}`).join('')})`;
+    }
     case 2: return `cumtrapz(${random() < 0.3 ? `${v()}, ` : ''}${v()}${random() < 0.3 ? `, ${pick(['1', '2'])}` : ''})`;
     case 3: return `cov(${v()}${random() < 0.4 ? `, ${v()}` : ''}${random() < 0.3 ? `, ${pick(['0', '1'])}` : ''})`;
     default: return `corrcoef(${v()}${random() < 0.5 ? `, ${v()}` : ''})`;
@@ -749,7 +853,8 @@ const cexpr = (depth) => {
       const m = () => `[${cexpr(depth - 1)}, ${cexpr(depth - 1)}; ${cexpr(depth - 1)}, ${cexpr(depth - 1)}]`;
       const t = () => `[${cexpr(depth - 1)} ${cexpr(depth - 1)} ${cexpr(depth - 1)}]`;
       return pick([`dot(${m()}, ${m()})`, `kron(${m()}, ${m()})`, `trace(${m()})`, `fliplr(${m()})`, `circshift(${m()}, 1)`,
-        `cross(${t()}, ${t()})`, `horzcat(${m()}, ${m()})`]);
+        `cross(${t()}, ${t()})`, `horzcat(${m()}, ${m()})`, `diag(${m()})`, `diag(${t()}, ${int(-2, 2)})`, `triu(${m()})`,
+        `tril(${m()}, ${int(-1, 1)})`, `unique(${t()})`, `unique(${m()}, 'rows')`, `unique(${t()}, 'stable', 'last')`]);
     }
     default: return `${cexpr(depth - 1)} ${pick(['+', '-', '*', '/', '.*', './', '^', '.^', '==', '<'])} ${cexpr(depth - 1)}`;
   }

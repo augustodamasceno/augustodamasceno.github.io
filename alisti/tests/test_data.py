@@ -37,7 +37,7 @@ from oracle import corrcoef_ref, cov_ref, cumtrapz_ref, mode_ref, unique_ref
 
 CASES = load("data")
 INPUTS = {c["in"][0]: c["out"] for c in CASES if c["fn"] == "input"}
-MULTI = {"sort", "sort_down", "max", "min", "find", "find_n", "fmax", "mode", "unique"}  # outputs that are lists
+MULTI = {"sort", "sort_down", "max", "min", "find", "find_n", "fmax", "mode", "unique", "unique_opts"}  # outputs that are lists
 
 
 def rows(fn):
@@ -60,6 +60,17 @@ def same(a, b):
         return False
     bits = a.view(np.int64) == b.view(np.int64)
     return bool(np.all(bits | (np.isnan(a) & np.isnan(b))))
+
+
+def equal_any(a, b):
+    """same() for doubles, and for complex values (each part bit for bit) and string arrays (the same strings and
+    <missing>, in the same shape)."""
+    a, b = np.asarray(a), np.asarray(b)
+    if a.dtype == object or b.dtype == object:
+        return a.shape == b.shape and a.dtype == b.dtype and a.tolist() == b.tolist()
+    if np.iscomplexobj(a) or np.iscomplexobj(b):
+        return np.iscomplexobj(a) == np.iscomplexobj(b) and same(a.real, b.real) and same(a.imag, b.imag)
+    return same(a, b)
 
 
 def zero_sign_only(a, b):
@@ -265,6 +276,28 @@ class Data(unittest.TestCase):
         return_inverse, equal_nan=False), and in the order of ia with 'stable' (oracle.mode_ref, unique_ref)."""
         self.check("mode", lambda c: mode_ref(matrix(c["in"][1]), c["in"][2] - 1))
         self.check("unique", lambda c: unique_ref(matrix(c["in"][1]), c["in"][2]))
+
+    def test_unique_options(self):
+        """unique with 'stable', 'last' and 'rows', of numbers, complex values and string arrays: a stable
+        numpy.lexsort on MATLAB's order of each value (oracle.unique_ref). For rows of numbers without NaN, the rows
+        must also be those of numpy.unique(A, axis=0), and ic the same as its inverse."""
+        cases, bad, rows_np = rows("unique_opts"), [], 0
+        self.assertTrue(cases)
+        for c in cases:
+            v, stable, last, by_rows = value(c["in"][0]), *c["in"][1:]
+            v = v if np.ndim(v) == 2 else as2d(v)
+            want = quiet(lambda: unique_ref(v, stable=stable, last=last, rows=by_rows))
+            js = [value(x) for x in c["out"]]
+            ok = all(equal_any(a, b) for a, b in zip(js, want))
+            if ok and by_rows and not stable and v.dtype == np.float64 and v.size and not np.isnan(v).any():
+                u, inv = np.unique(v, axis=0, return_inverse=True)
+                rows_np += 1
+                # -0 and 0 are equal in a row, so only the values are compared, not the sign of a zero.
+                ok = zero_sign_only(as2d(js[0]), u) and same(as2d(js[2]).ravel(), np.ravel(inv) + 1.0)
+            if not ok:
+                bad.append(f"unique({show(v)}, stable={stable}, last={last}, rows={by_rows}): js {[show(a) for a in js]}, "
+                           f"python {[show(b) for b in want]}")
+        report(self, "unique_opts", bad, len(cases), f", {rows_np} rows also as numpy.unique(axis=0)")
 
     def test_cov_corrcoef(self):
         """cov and corrcoef: the steps of numpy.cov and numpy.corrcoef with rowvar=False, each sum of products by
