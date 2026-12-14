@@ -210,10 +210,175 @@ Chosen without the owner, from the "Not yet" lists above.
   a stable `numpy.lexsort` in `oracle.unique_ref`; rows of numbers also against `numpy.unique(A, axis=0)`. The
   `engine` battery has hand lines and random lines for the three new functions and the new options.
 
-## After Phase 17
+## Phase 18: examples of numerical methods (planned)
 
-The "Not yet" lists above: the third output of `mode` (cell arrays), complex `cov` and `corrcoef`, `sprintf` and `plot` details from Phases 3 and 4, and a recursion limit near
-MATLAB's 500.
+Example scripts in a new folder `examples/numerical`, written with the functions Alisti has now. Each one does the
+method by hand, step by step, and checks it against Alisti's own function where there is one.
+
+- Linear systems: `gauss.alt` (elimination with partial pivoting and back substitution, against `A \ b`),
+  `jacobi.alt` (Jacobi and Gauss-Seidel, the residual of each step on `semilogy`), `convergence.alt` (the row
+  criterion, Sassenfeld's criterion and the spectral radius of each iteration matrix by `eig`, with a system where
+  Jacobi diverges).
+- Least squares: `lsq_line.alt` (the normal equations of a line, against `polyfit`), `lsq_poly.alt` (degrees 1 to 3
+  from the Vandermonde matrix, the residual of each), `lsq_general.alt` (any basis, such as 1, sin x and cos x),
+  `linearization.alt` (y = a e^(bx) through `log`, y = a x^b through `log` on both sides).
+- Interpolation: `newton_interp.alt` (the table of divided differences and Newton's form), `lagrange.alt` (the basis
+  polynomials, and Runge's function on even and Chebyshev nodes).
+- Integration: `integration.alt` (composite trapezoid, Simpson 1/3 and Simpson 3/8, the error against n on `loglog`,
+  slopes 2 and 4).
+- ODEs: `ode_methods.alt` (Euler, Heun, midpoint and fourth-order Runge-Kutta, each error against h on `loglog`),
+  `ode_system.alt` (Runge-Kutta for predator and prey, against `ode45`, with the phase plane).
+- New folder `examples/optimization`: `lp_graphical.alt` (two variables, the constraint lines, the corners found by
+  `A \ b` and the best one) and `simplex.alt` (the simplex tableau, printed at each step).
+- `examples/statistics/ols.alt`: ordinary least squares with several variables, `X \ y` against the normal
+  equations, R², the standard error and t of each coefficient, and the residuals.
+- Every example phase adds each script's name in English and Portuguese to the list in `_data/i18n.yml`, and the
+  count of examples to `alisti/README.md`. Script comments are in English, as the other examples.
+- `test_program.py` runs each script against NumPy, as the 18 examples now. Loops stay short, so the `program`
+  battery stays under its memory cap.
+
+## Phase 19: functions for the examples (planned)
+
+What the examples of Phases 20 to 22 need, and Alisti lacks.
+
+- Plots: `axis equal` and `axis square`, `fill` (a polygon), `quiver` (arrows), `semilogx`, `stairs` and `stem`.
+  More than 3 series in an axes: the 3 checked colors again, dashed from the 4th, with markers from the 7th, up to 9
+  (a new decision on top of decision 9).
+- Bits and bases: `bitand`, `bitor`, `bitxor`, `bitshift`, `dec2bin`, `bin2dec`, `dec2hex` and `hex2dec`, on whole
+  numbers from 0 to 2^53 - 1, checked against NumPy's `uint64` operators and `numpy.binary_repr`.
+- `randperm` (`numpy.random.permutation` on the same generator) and `conv2` (checked against the exact sum, as `conv`).
+- The Editor's example menu, with about 90 scripts in 14 areas, stays quick to scan (checked with `preview`).
+
+## Phase 20: examples of computer engineering (planned)
+
+New folder `examples/computing`.
+
+- Numbers: `bases.alt` (binary, hex and two's complement), `float.alt` (IEEE 754 doubles, the spacing of numbers,
+  `0.1 + 0.2`, and the cancellation in `(1 - cos x) / x^2`).
+- Logic and codes: `adder.alt` (gates, a full adder, a 4-bit ripple carry adder), `hamming.alt` (Hamming (7,4), one
+  bit flipped and found by the syndrome), `crc.alt` (CRC-8 of a message by division mod 2), `lfsr.alt` (an 8-bit
+  LFSR, its period of 255 and its autocorrelation), `fsm.alt` (a Mealy machine that finds `1011` in a bit stream,
+  drawn with `stairs`).
+- Hardware: `adc.alt` (an N-bit ADC on a sine, the SNR against 6.02 N + 1.76 dB), `cache.alt` (the hit rate of a
+  direct-mapped and a 2-way cache on an address trace), `amdahl.alt` (Amdahl's and Gustafson's laws against the
+  number of cores), `cmos.alt` (dynamic power α C V² f as voltage and clock change).
+- Algorithms: `sorting.alt` (the comparisons of bubble sort and merge sort against n² and n log n), `dijkstra.alt`
+  (shortest paths in a weighted graph, drawn with `text`), `pagerank.alt` (power iteration against `eig`),
+  `queue.alt` (an M/M/1 queue simulated, its mean wait against 1 / (μ - λ)).
+- Data: `rsa.alt` (small RSA keys, modular power by squaring, the inverse by extended Euclid), `entropy.alt` (the
+  Shannon entropy of a text from its letter counts), `sobel.alt` (edges of an image by `conv2`, drawn with
+  `imagesc`).
+
+## Phase 21: examples of physics (planned)
+
+- `examples/mechanics` (new; `spring.alt` and `pendulum.alt` move here): `projectile.alt` (with and without air drag,
+  the range against the angle), `incline.alt` (a block on a slope with friction), `collisions.alt` (elastic and
+  inelastic, momentum and energy before and after), `freefall.alt` (kinetic, potential and total energy),
+  `rolling.alt` (a ring, a cylinder and a ball down a slope), `orbit.alt` (a planet by `ode45`, its energy and
+  Kepler's third law on `loglog`), `coupled.alt` (two masses and three springs, normal modes by `eig`).
+- `examples/electromagnetism` (new): `dipole.alt` (the potential of two charges by `imagesc` and `surf`, the field by
+  `quiver`), `fieldlines.alt` (field lines traced step by step, one series with NaN between lines), `wire.alt` (the
+  field of a straight wire and of a loop on its axis, Biot-Savart summed against the formula), `cyclotron.alt` (a
+  charge in a magnetic field, a helix by `plot3`), `induction.alt` (the flux and the EMF of a turning coil).
+  `examples/circuits/rlc.alt`: the step response of a series RLC, underdamped, critical and overdamped.
+- `examples/waves` (new): `beats.alt`, `standing.alt` (harmonics of a string, `surf` of y(x, t)), `string.alt` (the
+  wave equation by finite differences, a plucked string), `doppler.alt`, `slits.alt` (two slits and a grating of N
+  slits, the intensity against the angle), `packet.alt` (group and phase velocity of deep water waves).
+- `examples/quantum` (new): `box.alt` (infinite well, ψ and |ψ|² of the first states), `finite_well.alt` (the bound
+  states of a finite well from `eig` of the finite difference Hamiltonian), `oscillator.alt` (Hermite functions by
+  their recursion, quantum against classical probability), `hydrogen.alt` (levels -13.6 / n² eV and the Balmer
+  lines), `tunneling.alt` (transmission through a barrier against the energy), `blackbody.alt` (Planck against
+  Rayleigh-Jeans, Wien's peak), `photoelectric.alt` (Planck's constant from a line fit of the stopping voltage).
+- `examples/materials` (new; `heat.alt` moves here): `xrd.alt`, from the owner's notebook `drx.ipynb` in
+  knowledge-journal (BSD-2-Clause). It holds the measured pattern of the Fe-C sample (4001 points, 2θ from 10° to
+  90°), finds the peaks as `scipy.signal.find_peaks(y, distance=700, height=1.1 mean)` does (checked against SciPy
+  in the test), takes d = n λ / (2 sin θ) for each with the cobalt wavelength 1.79 Å, prints the table and marks
+  the peaks on the plot. It adds the peaks that bcc iron (a = 2.866 Å) gives for the same λ.
+
+## Phase 22: examples of geometry and counting (planned)
+
+- `examples/geometry` (new): `polygons.alt` (Archimedes' polygons around a circle, the area against pi),
+  `conics.alt` (ellipse, parabola and hyperbola with their foci), `triangle.alt` (centroid, incenter, circumcenter,
+  orthocenter and the Euler line), `transforms.alt` (rotation, scale and shear of a shape, the area times `det`),
+  `solids.alt` (sphere, cylinder, cone and torus by `surf`, their volume by `trapz` against the formula),
+  `platonic.alt` (the five Platonic solids by `plot3`, V - E + F = 2), `revolution.alt` (a solid of revolution and
+  its volume by disks).
+- `examples/combinatorics` (new): `counting.alt` (permutations, arrangements and combinations), `pascal.alt`
+  (Pascal's triangle, and mod 2 as `imagesc`), `birthday.alt` (the exact chance against a simulation),
+  `derangements.alt` (D(n) / n! against 1/e, the recursion and random permutations), `catalan.alt` (Catalan numbers
+  and lattice paths). They use `prod` until Phase 26 adds `nchoosek` and `factorial`, then switch to them.
+
+## Phase 23: matrix power and factorizations (planned)
+
+- `A^n` for a whole n: repeated squaring, each product by Dot2, as `A * B`. `A^-n` is `inv(A)^n`. `A^p` for p not
+  whole and `s^A` go through `[V, D] = eig(A)` and `expm(log(s) * A)`. The error `^` on matrices goes away.
+  Checked against the exact value (mpmath), since `numpy.linalg.matrix_power` goes to BLAS.
+- `[L, U, P] = lu(A)` and `[L, U] = lu(A)`, from the LU with partial pivoting that `A \ b` already runs.
+- `[Q, R] = qr(A)`, `qr(A, 0)` and `qr(A, 'econ')`, real and complex, from the Householder QR of `A \ b`.
+- `R = chol(A)` and `[R, p] = chol(A)`. A matrix that is not positive definite gives the error `posdef`, as MATLAB.
+- `cond(A)` and `cond(A, p)`, `null(A)` and `orth(A)`, from `svd`.
+- Files: `src/linalg.js`, `tests/linalg.test.js`, `tests/linalg_ref.py` (the same steps, bit for bit) and
+  `tests/test_linalg.py`, which checks `L * U` against `P * A` and `Q' * Q` against `I` with an ULP bound, as Phase 15.
+
+## Phase 24: cell arrays and structs (planned)
+
+- Syntax: `{1, 'a'; [1 2], "s"}`, `{}`, `c{k}`, `c(k)`, `c{k} = v`, `c(k) = []`, `s.a = 1`, `s.a.b` and
+  `struct('a', 1, 'b', 'x')`.
+- Functions: `cell`, `iscell`, `cellfun` (with `'UniformOutput', false`), `num2cell`, `fieldnames`, `isfield`,
+  `rmfield` and `isstruct`.
+- Memory shows a cell array as a NumPy `object` array (8-byte pointers, each value in a block of its own) and a struct
+  as a `dict`, its fields in order. A new decision says how.
+- `save` writes cell arrays and structs as a script that runs in MATLAB. `whos` gives the class `cell` or `struct`.
+- The third output of `[m, f, c] = mode(A)`.
+- Files: `src/cell.js` (new), `syntax.js`, `program.js`, `workspace.js` and the reference parser in `oracle.py`. New
+  `cell` battery, and lines in the `engine` battery.
+
+## Phase 25: text functions (planned)
+
+- `upper`, `lower`, `strtrim`, `strcat`, `strrep`, `strsplit`, `strjoin`, `strcmp`, `strcmpi`, `strncmp`,
+  `strfind`, `contains`, `startsWith`, `endsWith`, `replace`, `int2str` and `mat2str`.
+- Types: `ischar`, `isstring`, `isnumeric`, `iscellstr`, `isequal` and `class`.
+- Checked against Python's `str` methods and `numpy.strings`, by UTF-16 code unit (decision 8). The text of
+  `mat2str` must give its value back, bit for bit, through the parser of `oracle.py`.
+- Files: `src/text.js`, `tests/text.test.js`, `tests/test_text.py`.
+
+## Phase 26: special functions and whole numbers (planned)
+
+- `gamma`, `gammaln`, `factorial`, `beta`, `erf`, `erfc`, `erfinv`, `nchoosek(n, k)` (the count, and the
+  combinations of a vector), `primes`, `isprime`, `factor` and `perms`.
+- NumPy has no `gamma` or `erf`. Alisti follows a published algorithm (glibc or fdlibm) and is checked against the
+  exact value (mpmath, then MPFR) within the ULPs set in `test_functions.py`. Code taken step by step from glibc goes
+  in an LGPL file, as `complex.js`, and in `REFERENCES.md`.
+- `primes`, `isprime`, `factor`, `nchoosek` and `perms` are exact, checked against Python (`math.comb` and a sieve in
+  `exact.py`).
+
+## Phase 27: integrals, minimums and ODEs (planned)
+
+- `integral(f, a, b)`: adaptive Gauss-Kronrod 7-15 with MATLAB's `AbsTol` and `RelTol`, and infinite limits by a
+  change of variable.
+- `fminbnd` (Brent's method), `fminsearch` (Nelder-Mead as Lagarias et al., 1998), `ode23` (Bogacki-Shampine) and
+  `odeset` for `RelTol` and `AbsTol`, which needs the structs of Phase 24.
+- Checked bit for bit against the same steps in `tests/numeric_ref.py`, and against the exact answer with a
+  tolerance, as `fzero` and `ode45`.
+- New examples: `math/integral.alt` and `statistics/fit_fminsearch.alt`. `numerical/integration.alt` and
+  `numerical/ode_methods.alt` add `integral` and `ode23` at their end.
+
+## Phase 28: plots (planned)
+
+- `contour(Z)`, `contour(X, Y, Z, n)` and `contourf`, by marching squares, with MATLAB's levels.
+- `colormap` with maps given by a formula (`gray`, `hot`, `jet`, `cool`). The purple map of decision 42 stays the
+  default. `parula` stays out, since its data has a license. `shading flat` and `shading interp`.
+- `errorbar`, `area` and `polarplot` (`fill`, `stairs` and `stem` come in Phase 19). `dipole.alt` and
+  `pascal.alt` add `contour`.
+- Tests: the levels and segments of `contour` against the same steps in NumPy, in the `figure` battery. The page is
+  checked live for each kind and each export.
+
+## Phase 29: the rest (planned)
+
+- Complex `cov` and `corrcoef`, the `'Rows'` option of `corrcoef`, `cummax`, `cummin`, `histcounts`, `interp2`, and
+  `interp1` with `'spline'` and `'pchip'`.
+- A recursion limit near MATLAB's 500, measured against the stack of the Worker.
+- The `sprintf` and `plot` details left in Phases 3 and 4.
 
 Not planned: LAPACK's order of eigenvalues. It comes from its multishift QR with aggressive early deflation, whose
 steps depend on block sizes set for each machine, so Alisti keeps its own order (decision 22).
