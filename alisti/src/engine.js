@@ -71,6 +71,7 @@
   const NUMERIC = {
     polyval: [2, 2], polyfit: [3, 3], interp1: [3, 4], conv: [2, 2], filter: [3, 3], det: [1, 1], inv: [1, 1],
     norm: [1, 2], fzero: [2, 2], ode45: [3, 3], fft: [1, 3], ifft: [1, 3], eig: [1, 1], roots: [1, 1], svd: [1, 2],
+    rank: [1, 2], pinv: [1, 2], expm: [1, 1],
   };
   const FN_FIRST = new Set(['fzero', 'ode45']);
   // Functions that build or move arrays, and the products of vectors and matrices: [fewest, most] values.
@@ -110,7 +111,7 @@
     'sort', 'det', 'inv', 'median', 'var', 'std', 'find', 'any', 'all', 'trapz', 'hypot', 'polyval', 'polyfit',
     'interp1', 'conv', 'filter', 'norm', 'eig', 'roots', 'svd', 'linspace', 'ode45', 'num2str', 'string', 'sprintf',
     'fprintf', 'sign', 'fix', 'fliplr', 'flipud', 'circshift', 'horzcat', 'vertcat', 'meshgrid', 'dot', 'cross', 'kron',
-    'trace', 'cumtrapz']);
+    'trace', 'cumtrapz', 'rank', 'pinv', 'expm']);
   // Functions that take real numbers only, in MATLAB too.
   const REAL_ONLY = new Set(['atan2', 'nthroot', 'fzero', 'complex', 'mod', 'rem', 'gcd', 'lcm']);
   // The math functions with a complex version, and those that MATLAB makes complex for a negative real value.
@@ -906,6 +907,9 @@
       case 'eig': return A.eigen.eig(a, n, bad);
       case 'roots': return [A.eigen.roots(a, bad)];
       case 'svd': return A.eigen.svd(a, n, args.length > 1 ? word(b) : undefined, bad);
+      case 'rank': return [A.linalg.rank(a, b, bad)];
+      case 'pinv': return [A.linalg.pinv(a, b, bad)];
+      case 'expm': return [A.linalg.expm(a, bad)];
       case 'det': return [N.det(a, bad)];
       case 'inv': return [N.inv(a, bad)];
       case 'norm': return [N.norm(a, args.length > 1 ? word(b) : undefined, bad)];

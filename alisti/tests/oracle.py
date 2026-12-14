@@ -31,6 +31,7 @@ import numpy as np
 import exact
 import eigen_ref
 import fourier_ref
+import linalg_ref
 import numeric_ref
 import printf
 from common import tidy as _tidy
@@ -127,7 +128,7 @@ COMPLEX_OK = {"size", "numel", "length", "reshape", "repmat", "isempty", "islogi
               "log1p", "max", "min", "sort", "det", "inv", "median", "var", "std", "find", "any", "all", "trapz",
               "hypot", "polyval", "polyfit", "interp1", "conv", "filter", "norm", "eig", "roots", "svd", "linspace",
               "ode45", "num2str", "string", "sprintf", "fprintf", "sign", "fix", "fliplr", "flipud", "circshift", "horzcat",
-              "vertcat", "meshgrid", "dot", "cross", "kron", "trace", "cumtrapz"}
+              "vertcat", "meshgrid", "dot", "cross", "kron", "trace", "cumtrapz", "rank", "pinv", "expm"}
 # Complex versions: NumPy's ufuncs on complex128. numpy.emath gives a complex result for a negative real value.
 CFN = {"sqrt": np.sqrt, "exp": np.exp, "log": np.log, "log10": np.log10, "log2": np.log2, "sin": np.sin, "cos": np.cos,
        "tan": np.tan, "sinh": np.sinh, "cosh": np.cosh, "tanh": np.tanh, "asin": np.arcsin, "acos": np.arccos,
@@ -1821,7 +1822,7 @@ def known(name):
 # take a word at the place in WORD_AT.
 NUMERIC = {"polyval": (2, 2), "polyfit": (3, 3), "interp1": (3, 4), "conv": (2, 2), "filter": (3, 3), "det": (1, 1),
            "inv": (1, 1), "norm": (1, 2), "fzero": (2, 2), "ode45": (3, 3), "fft": (1, 3), "ifft": (1, 3),
-           "eig": (1, 1), "roots": (1, 1), "svd": (1, 2)}
+           "eig": (1, 1), "roots": (1, 1), "svd": (1, 2), "rank": (1, 2), "pinv": (1, 2), "expm": (1, 1)}
 FN_FIRST = {"fzero", "ode45"}
 WORD_AT = {"interp1": 3, "norm": 1, "svd": 1, "unique": 1}
 
@@ -1860,6 +1861,12 @@ def numeric_call(name, values, names, n):
         except eigen_ref.EigenError as e:
             raise EngineError(e.code, name) from None
         return [tidy(x) for x in out]
+    if name in ("rank", "pinv", "expm"):
+        try:
+            out = getattr(linalg_ref, name)(*values)
+        except linalg_ref.LinalgError as e:
+            raise EngineError(e.code, name) from None
+        return [tidy(out) if isinstance(out, np.ndarray) else np.float64(out)]
     if name in ("fft", "ifft"):
         try:
             out = fourier_ref.fourier(name, values)
@@ -2342,7 +2349,7 @@ FIGURE = {"plot": (1, 9), "semilogy": (1, 9), "loglog": (1, 9), "scatter": (2, 2
           "title": (1, 1), "xlabel": (1, 1), "ylabel": (1, 1), "legend": (1, np.inf), "grid": (0, 1), "hold": (0, 1),
           "axis": (1, 1), "subplot": (3, 3)}
 PLOTS = {"plot", "semilogy", "loglog"}
-EXACT |= set(FIGURE) | set(LOGIC_FNS) | (set(NUMERIC) - {"norm"})
+EXACT |= set(FIGURE) | set(LOGIC_FNS) | (set(NUMERIC) - {"norm", "expm"})
 # A MATLAB line spec: a line, a marker and a color, each at most once, in any order.
 SPEC_PART = re.compile(r"(--|-\.|-|:)|([o+*.xsd^v<>ph])|([rgbcmykw])")
 COMMAND = re.compile(r"^(\s*)(hold|grid|axis|legend)(\s+)([A-Za-z]+)(\s*;?\s*(?:%.*)?)$")

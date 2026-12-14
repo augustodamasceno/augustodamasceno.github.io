@@ -1,7 +1,7 @@
 # Alisti
 
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
-`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, logic, loops, numerical methods, variables, 131 functions and 9 commands. The side
+`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, logic, loops, numerical methods, variables, 134 functions and 9 commands. The side
 panel has tabs. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
 and so on, unless `hold on` or `subplot` puts it in the current one. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
 runs it and stops at the first error. Lines and scripts run in a Web Worker, so the page stays free. Stop (or Ctrl+C
@@ -35,7 +35,8 @@ at the end of a script, `A \ b`, `b / A`, `polyval(p, x)`, `polyfit(x, y, n)`, `
 `abs(z)`, `angle`, `real`, `imag`, `conj`, `complex(a, b)`, `isreal`, `z'` (conjugate transpose), `z.'`, `fft(x, n)`,
 `ifft`, `roots(p)`, `eig(A)`, `[V, D] = eig(A)`, `svd(A)`, `[U, S, V] = svd(A, 'econ')`, `asin(2)`, `sort(z)`,
 `mod(x, y)`, `rem`, `sign`, `fix`, `gcd`, `lcm`, `fliplr`, `flipud`, `circshift(A, k)`, `horzcat`, `vertcat`,
-`[X, Y] = meshgrid(x, y)`, `logspace(a, b, n)`, `dot(a, b)`, `cross(a, b)`, `kron(A, B)`, `trace(A)`,
+`[X, Y] = meshgrid(x, y)`, `logspace(a, b, n)`, `dot(a, b)`, `cross(a, b)`, `kron(A, B)`, `trace(A)`, `rank(A)`,
+`rank(A, tol)`, `pinv(A)`, `pinv(A, tol)`, `expm(A)`,
 `;` at the end of a
 statement, `%` for a comment, several statements on a line (`a = 1; b =
 2, c = 3`). Results are NumPy's, because NumPy is easy to test and compare. Values are 2-D, as in MATLAB: a number
@@ -163,6 +164,13 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   in pairs, or by a complex number of size 1 when `A` is complex: Alisti makes the largest value of each column of
   `V` real and positive (of `U` when `A` has more columns than rows). `eig` of a Hermitian matrix gives real
   eigenvalues in ascending order, as MATLAB. `eig`, `svd` and `roots` of a matrix with NaN or Inf are an error, as MATLAB.
+- `rank` and `pinv` take MATLAB's default tol, `max(size(A)) * eps(norm(A))`. `numpy.linalg.matrix_rank` takes
+  `S.max() * max(M, N) * eps`, which can be up to twice as large. The singular values come from Alisti's `svd`, so one
+  right at tol can fall on the other side from NumPy's. `rank`, `pinv` and `expm` of a matrix with NaN or Inf are an
+  error. MATLAB's `expm` gives NaN there.
+- `expm` follows Algorithm 5.1 of Al-Mohy and Higham (2009), as MATLAB's and SciPy's. As SciPy, it takes exact
+  1-norms in place of estimates and leaves out the paper's checks on the size of `p_m(|A|)`. Not yet: the special
+  squaring of a triangular `A` (the paper's Code Fragment 2.1), which MATLAB uses.
 - `save` writes a `.alt` script, not a `.mat` file, and `load` runs one. MATLAB's `load` reads `.mat` and text
   tables. A handle is saved as its text, without the values it kept. `load` works on the command line only, since
   it opens a file.
@@ -195,6 +203,7 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `src/numeric.js`              | `polyfit`, `interp1`, `conv`, `filter`, LU, QR, `fzero`, `ode45`   |
 | `src/fourier.js`              | `fft` and `ifft`: mixed radix and Bluestein                        |
 | `src/eigen.js`                | `eig`, `roots`, `svd`, `norm(A)`: Jacobi, Francis QR, `hqr2`       |
+| `src/linalg.js`               | `rank`, `pinv` and `expm`: SVD, scaling and squaring               |
 | `src/figure.js`               | Axis ticks and labels, log axes, line styles and histogram bins    |
 | `tests/<name>.test.js`        | Battery of cases for `src/<name>.js`                               |
 | `tests/<name>.json`           | Output of the battery, made by `run_js.py`                         |
@@ -205,6 +214,7 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `tests/numeric_ref.py`        | The steps of `numeric.js` again, in Python doubles                 |
 | `tests/fourier_ref.py`        | The steps of `fourier.js` again, in Python doubles                 |
 | `tests/eigen_ref.py`          | The steps of `eigen.js` again, in Python doubles                   |
+| `tests/linalg_ref.py`         | The steps of `linalg.js` again, in Python doubles                  |
 | `tests/audit.py`              | Writes `AUDIT.md`                                                  |
 | `AUDIT.md`                    | Every case where Alisti and NumPy differ, against the exact value  |
 | `examples/<area>/*.alt`       | Example scripts for the Editor tab, one folder per area            |
@@ -288,6 +298,14 @@ the index of `max` and `min`, the empty `max` of an empty lane, and `find`, whic
 counts, and `unique` against `numpy.unique(A(:), return_index=True, return_inverse=True, equal_nan=False)`. `cov` and
 `corrcoef` take the steps of `numpy.cov` and `numpy.corrcoef`, with each sum of products by Dot2 in place of BLAS, as
 `A * B`. `AUDIT.md` compares them with `numpy.cov` and `numpy.corrcoef` themselves.
+
+`src/linalg.js` gives the bits of `linalg_ref.py`, which runs the same steps in Python. `test_linalg.py` then checks
+`rank` against the count of exact singular values (mpmath) above tol, and `pinv` against the exact pseudo-inverse,
+within 16 k eps (s1 / sr). NumPy has no `expm`, so `expm` is checked against mpmath's: the relative error in the
+1-norm must be at most 16 n u max(1, ||A||_1), u = 2^-53. A matrix far from normal can have a larger condition
+number than `||A||`: such a case passes if it is within 16 n u times its exact condition number. `test_linalg.py`
+also checks that each Padé degree (3, 5, 7, 9 and 13) is taken, and the constants of the paper against their
+exact values.
 
 `src/text.js` is checked by `test_text.py` against `printf.py`: Python's `%` operator, with MATLAB's rules for
 `sprintf` written on top from its documentation, the layout of `num2str` and `int2str` for a matrix, and a regular expression

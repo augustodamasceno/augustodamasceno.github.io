@@ -914,6 +914,102 @@ def write_stats(stats):
     OUT.write_text(text[:at] + "\n".join(out) + text[at:], encoding="utf-8")
 
 
+def audit_linalg():
+    """rank, pinv and expm of the linalg battery. rank against numpy.linalg.matrix_rank with the same tol and with
+    NumPy's default; pinv against numpy.linalg.pinv with the same cutoff, both against the exact pseudo-inverse cut to
+    the same r (mpmath); expm against the exact e^A (mpmath), as NumPy has no expm."""
+    import mpmath
+
+    import linalg_ref
+    import test_linalg as tl
+    mpmath.mp.dps = 40
+    eps = 2.0 ** -52
+    st = {"rank": 0, "rank_same": 0, "rank_default": 0, "pinv": 0, "pinv_bits": 0, "pinv_alisti": 0, "pinv_numpy": 0,
+          "pinv_tie": 0, "pinv_worst": 0.0, "expm": 0, "expm_values": 0, "expm_rounded": 0, "expm_errors": []}
+    for c in load("linalg"):
+        if not isinstance(c["out"], list):
+            continue
+        args = tl.args_of(c)
+        a = linalg_ref.prepare(args[0])[1]
+        if not a.size:
+            continue
+        got = np.atleast_2d(decode(c["out"][0]))
+        if c["fn"] in ("rank", "pinv"):
+            s = [float(x) for x in np.asarray(linalg_ref.eigen_ref.svd(linalg_ref.prepare(args[0])[0], 1)[0]).reshape(-1)]
+            tol = tl.tol_for(c, a, s[0])
+        if c["fn"] == "rank":
+            st["rank"] += 1
+            st["rank_same"] += int(np.linalg.matrix_rank(a, tol=tol) == int(got[0, 0]))
+            if len(args) == 1:
+                st["rank_default"] += int(np.linalg.matrix_rank(a) != int(got[0, 0]))
+        elif c["fn"] == "pinv":
+            r = sum(1 for x in s if x > tol)
+            if not r or tol <= 0 or len(args) > 1:
+                continue
+            with np.errstate(all="ignore"):
+                theirs = np.atleast_2d(np.linalg.pinv(a, rcond=tol / s[0]))
+            S = np.linalg.svd(a, compute_uv=False)
+            if sum(1 for x in S if x > tol / s[0] * S[0]) != r:
+                continue
+            Uf, Sv, Vf = (mpmath.svd_c if np.iscomplexobj(a) else mpmath.svd_r)(tl.mp(a))
+            sv = [mpmath.re(Sv[i]) for i in range(len(Sv))]
+            if sv[r - 1] <= 4 * max(a.shape) * eps * sv[0]:
+                continue
+            X = mpmath.zeros(a.shape[1], a.shape[0])
+            for t in range(r):
+                for i in range(a.shape[1]):
+                    for j in range(a.shape[0]):
+                        X[i, j] += mpmath.conj(Vf[t, i]) * mpmath.conj(Uf[j, t]) / sv[t]
+            st["pinv"] += 1
+            st["pinv_bits"] += int(np.array_equal(got, theirs))
+            ea = mpmath.mnorm(tl.mp(got) - X, "f")
+            en = mpmath.mnorm(tl.mp(theirs) - X, "f")
+            key = "pinv_alisti" if ea < en else "pinv_numpy" if en < ea else "pinv_tie"
+            st[key] += 1
+            size = mpmath.mnorm(X, "f")
+            st["pinv_worst"] = max(st["pinv_worst"], float(mpmath.mnorm(tl.mp(got) - tl.mp(theirs), "f") / size))
+        else:
+            n = a.shape[0]
+            E = mpmath.expm(tl.mp(a))
+            size = tl.norm1(E, n)
+            if not np.all(np.isfinite(got)) or size > 2.0 ** 1023 or size < 2.0 ** -1022:
+                continue
+            st["expm"] += 1
+            rel = tl.norm1(tl.mp(got) - E, n) / size
+            st["expm_errors"].append(float(rel / (n * 2.0 ** -53 * max(1, float(tl.norm1(tl.mp(a), n))))))
+            for i in range(n):
+                for j in range(n):
+                    z = complex(got[i, j])
+                    e = complex(E[i, j])
+                    st["expm_values"] += 1
+                    st["expm_rounded"] += int(z == e)
+    return st
+
+
+def write_linalg(st):
+    """The section on rank, pinv and expm, before the command line."""
+    text = OUT.read_text(encoding="utf-8")
+    errs = sorted(st["expm_errors"])
+    pct = lambda q: errs[min(len(errs) - 1, int(q * len(errs)))]  # noqa: E731
+    out = ["## `rank`, `pinv` and `expm`", "",
+           "`rank` and `pinv` count the singular values of Alisti's `svd` (one-sided Jacobi) above tol. MATLAB's",
+           "default tol is `max(size(A)) * eps(norm(A))`; NumPy's is `S.max() * max(M, N) * eps`, up to twice as large.",
+           "", f"- `rank`: in {st['rank_same']} of {st['rank']} cases `numpy.linalg.matrix_rank` with the same tol gives the",
+           f"  same count. With NumPy's own default tol the count differs in {st['rank_default']}"
+           f" case{'' if st['rank_default'] == 1 else 's'}: there a singular value lies between the two defaults.",
+           f"- `pinv` (default tol, the same r on both sides, {st['pinv']} cases): the same bits as `numpy.linalg.pinv`",
+           f"  in {st['pinv_bits']}. NumPy's `pinv` goes through LAPACK's SVD and BLAS. Against the exact pseudo-inverse",
+           f"  (mpmath, cut to the same r), Alisti is nearer in {st['pinv_alisti']} cases, NumPy in {st['pinv_numpy']},",
+           f"  and they tie in {st['pinv_tie']}. The largest gap between the two is {st['pinv_worst']:.3g} of the size",
+           "  of the result (Frobenius norm).",
+           f"- `expm` (NumPy has none; {st['expm']} cases with a finite, normal result): against mpmath's `expm`, the",
+           "  relative error in the 1-norm, in units of n u max(1, ||A||_1) with u = 2^-53, is at most",
+           f"  {errs[-1]:.3g}, with half the cases below {pct(0.5):.3g} and 90% below {pct(0.9):.3g}. The test allows 16.",
+           f"  Of the {st['expm_values']} values, {st['expm_rounded']} are the exact value rounded once.", "", ""]
+    at = text.index("## Command line (engine)")
+    OUT.write_text(text[:at] + "\n".join(out) + text[at:], encoding="utf-8")
+
+
 def main():
     func_rows, totals = audit_functions()
     power_rows = audit_power()
@@ -926,6 +1022,7 @@ def main():
     write_lapack(lapack_rows)
     write_spectral(audit_complex(), audit_fourier(), audit_eigen(), audit_vectors())
     write_stats(audit_stats())
+    write_linalg(audit_linalg())
     print(f"{OUT.relative_to(TESTS.parent.parent)}: {len(func_rows)} function cases, {len(root_rows)} nthroot/cbrt "
           f"cases, {len(power_rows)} numpy.power cases, {len(mm_rows)} matrix product values, {len(data_rows)} max/min "
           f"lanes, {len(engine_rows)} command lines, {sum(r[1] for r in lapack_rows)} linear algebra cases")

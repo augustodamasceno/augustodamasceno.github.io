@@ -19,6 +19,7 @@ follows glibc, is LGPL-2.1-or-later (text in `LICENSE.LGPL-2.1`). The rest of Al
 | NumPy 2.5.5: `multiarray/calculation.c` | BSD-3-Clause | `round(x, n)` (`src/functions.js`) |
 | NumPy 2.5.5: `lib/_function_base_impl.py` (`cov`, `corrcoef`), `lib/_arraysetops_impl.py` (`unique`) | BSD-3-Clause | `cov`, `corrcoef`, `unique` and `mode` (`src/data.js`) |
 | SciPy: `integrate/_quadrature.py` (`cumulative_trapezoid`) | BSD-3-Clause | `cumtrapz` (`src/data.js`) |
+| NumPy 2.5.5: `linalg/_linalg.py` (`pinv`: each row of U' times 1 / s, then the product) | BSD-3-Clause | The order of the steps of `pinv` (`src/linalg.js`) |
 | NumPy 2.5.5: `multiarray/ctors.c`, `function_base.py` | BSD-3-Clause | `a:s:b` and `linspace` (`src/matrix.js`) |
 | NumPy 2.5.5: `loops_umath_fp.dispatch.c.src`, `loops_arithm_fp.dispatch.c.src`, `npy_math_complex.c.src`, `loops_unary_complex.dispatch.c.src`, `funcs.inc.src` | BSD-3-Clause | `^`, and complex products, quotients, `^`, `abs`, `expm1` and `log1p` (`src/arithmetic.js`, `src/complex.js`) |
 | NumPy 2.5.5: `random/src/mt19937/mt19937.c` and the legacy normal of `RandomState` | BSD-3-Clause | `rng`, `rand` and `randn` (`src/random.js`) |
@@ -49,6 +50,9 @@ follows glibc, is LGPL-2.1-or-later (text in `LICENSE.LGPL-2.1`). The rest of Al
 | R. P. Brent, Algorithms for Minimization without Derivatives, Prentice-Hall, 1973 | `fzero` (`src/numeric.js`) |
 | J. R. Dormand and P. J. Prince, "A family of embedded Runge-Kutta formulae", Journal of Computational and Applied Mathematics 6(1), 19–26, 1980 | `ode45` (`src/numeric.js`) |
 | L. F. Shampine and M. W. Reichelt, "The MATLAB ODE Suite", SIAM Journal on Scientific Computing 18(1), 1–22, 1997 | The step control and output points of `ode45` (`src/numeric.js`) |
+| A. H. Al-Mohy and N. J. Higham, "A new scaling and squaring algorithm for the matrix exponential", SIAM Journal on Matrix Analysis and Applications 31(3), 970–989, 2009 | `expm`: Algorithm 5.1, the theta_m of Table 3.1 and ell(A, m) (`src/linalg.js`) |
+| N. J. Higham, "The scaling and squaring method for the matrix exponential revisited", SIAM Journal on Matrix Analysis and Applications 26(4), 1179–1193, 2005 | The evaluation of the Padé numerator and denominator in `expm` (`src/linalg.js`) |
+| R. Penrose, "A generalized inverse for matrices", Proceedings of the Cambridge Philosophical Society 51(3), 406–413, 1955 | `pinv` (`src/linalg.js`) |
 
 ## Standards
 

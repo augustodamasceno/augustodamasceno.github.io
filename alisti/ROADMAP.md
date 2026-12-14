@@ -159,22 +159,20 @@ steps in Python, and against the exact answer with a tolerance.
 - Not yet: `unique` of complex values and strings, `'rows'` and `'last'`; the third output of `mode`; complex `cov`
   and `corrcoef`; the options `'Rows'` of `corrcoef`.
 
-## Phase 15: linear algebra (planned)
+## Phase 15: linear algebra (done)
 
-- `rank(A)` and `rank(A, tol)`: the count of singular values of `svd` above tol. MATLAB's default tol is
-  `max(size(A)) * eps(norm(A))`; `numpy.linalg.matrix_rank` takes `S.max() * max(M, N) * eps`. Pick one and write it
-  as a decision. Reference: `numpy.linalg.matrix_rank` with the same tol. Alisti's `svd` (one-sided Jacobi) and LAPACK
-  differ in the last bits, so a singular value right at tol can fall on either side: AUDIT.md lists those cases.
-- `pinv(A)` and `pinv(A, tol)`, real and complex: `V * diag(1 ./ s) * U'` from Alisti's `[U, S, V] = svd(A)`, the
-  values under tol left out. NumPy's `pinv` goes through LAPACK, so it cannot be bit for bit. Check the four
-  Moore-Penrose conditions within a few eps, as `svd` is checked, and compare with `numpy.linalg.pinv` in AUDIT.md.
-- `expm(A)`: scaling and squaring with Padé approximants (Al-Mohy and Higham, SIAM J. Matrix Anal. Appl. 31(3),
-  2009), the method of `scipy.linalg.expm` and of MATLAB's `expm`. NumPy has none. Reference: the exact value from
-  mpmath (`mpmath.expm` at high precision, rounded once), within a bound to choose and write down, since the result
-  cannot be bit for bit. Ask the owner about that bound before the tests are final.
-- Errors to add: square matrix for `expm`; tol must be a real number.
-- Files: `src/eigen.js` (it holds `svd`) or a new `src/linalg.js`, `tests/eigen_ref.py` or a new reference, the
-  `eigen` or a new battery, Doc entries, help lines, card count, README, REFERENCES (Al-Mohy and Higham), AUDIT.
+- `rank(A)` and `rank(A, tol)`: the singular values of Alisti's `svd` above tol, with MATLAB's default tol
+  (decision 39). Checked against the count of exact singular values (mpmath); NumPy's `matrix_rank` with the same tol
+  gives the same count in every case of the battery.
+- `pinv(A)` and `pinv(A, tol)`, real and complex: `V(:, 1:r) * diag(1 ./ s) * U(:, 1:r)'` from `svd(A, 'econ')`, in
+  the order of `numpy.linalg.pinv`, by Dot2. Checked against the exact pseudo-inverse of A cut to the same r, within
+  16 k eps (s1 / sr). AUDIT.md compares it with `numpy.linalg.pinv`.
+- `expm(A)`, real and complex: Algorithm 5.1 of Al-Mohy and Higham (2009), with exact 1-norms (decision 40). No log2
+  or power is taken, so `linalg_ref.py` gives the same bits. Checked against mpmath's `expm` (decision 41).
+- New error: `tol`. `expm` of a non-square matrix gives `square`, and NaN or Inf gives `finite`, as `svd`.
+- Files: `src/linalg.js`, `tests/linalg.test.js`, `tests/linalg_ref.py`, `tests/test_linalg.py`.
+- Not yet: the squaring of a triangular `A` in Code Fragment 2.1 of the paper; `diag`, which would make diagonal
+  matrices easier to type.
 
 ## Phase 16: plots (planned)
 
@@ -292,3 +290,12 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
     the single number 0 or 1 is `w`, so `cov(x, 1)` divides by n.
 38. `corrcoef` takes MATLAB's exact 1 on the diagonal on top of NumPy's steps, where NumPy can leave
     `0.9999999999999998`. Off the diagonal it keeps NumPy's value, clipped to [-1, 1] as both do.
+39. `rank` and `pinv` take MATLAB's default tol, `max(size(A)) * eps(norm(A))`, by the rule that defaults come from
+    MATLAB. NumPy's `matrix_rank` and `pinv` default to `S.max() * max(M, N) * eps`, up to twice as large.
+40. `expm` takes exact 1-norms of A^4, A^6, A^8 and A^10 in place of the paper's estimates, as SciPy does for small
+    matrices, and leaves out the paper's checks on `p_m(|A|)`, as SciPy. A diagonal `A` gives `exp` of its diagonal, as
+    MATLAB's `expm`. NaN or Inf in `A` is an error (MATLAB gives NaN).
+41. `expm` has no NumPy value. Its bound against the exact value is 16 n u max(1, ||A||_1), relative in the 1-norm,
+    u = 2^-53: the condition number of e^A is at least ||A||. On the battery the largest error is 2.3 n u max(1,
+    ||A||_1). A matrix far from normal can need more: it passes within 16 n u times its exact condition number.
+    Chosen without the owner, who asked to go on without questions; it can change.

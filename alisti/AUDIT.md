@@ -803,12 +803,27 @@ its default gives fewer values there.
 `mode` and `cumtrapz` have no NumPy function. Their references are `numpy.unique` with counts and SciPy's
 `cumulative_trapezoid` steps on NumPy, which Alisti matches bit for bit.
 
+## `rank`, `pinv` and `expm`
+
+`rank` and `pinv` count the singular values of Alisti's `svd` (one-sided Jacobi) above tol. MATLAB's
+default tol is `max(size(A)) * eps(norm(A))`; NumPy's is `S.max() * max(M, N) * eps`, up to twice as large.
+
+- `rank`: in 648 of 648 cases `numpy.linalg.matrix_rank` with the same tol gives the
+  same count. With NumPy's own default tol the count differs in 1 case: there a singular value lies between the two defaults.
+- `pinv` (default tol, the same r on both sides, 440 cases): the same bits as `numpy.linalg.pinv`
+  in 26. NumPy's `pinv` goes through LAPACK's SVD and BLAS. Against the exact pseudo-inverse
+  (mpmath, cut to the same r), Alisti is nearer in 350 cases, NumPy in 64,
+  and they tie in 26. The largest gap between the two is 6.65e-13 of the size
+  of the result (Frobenius norm).
+- `expm` (NumPy has none; 724 cases with a finite, normal result): against mpmath's `expm`, the
+  relative error in the 1-norm, in units of n u max(1, ||A||_1) with u = 2^-53, is at most
+  2.31, with half the cases below 0.225 and 90% below 0.583. The test allows 16.
+  Of the 20222 values, 7488 are the exact value rounded once.
+
 ## Command line (engine)
 
 Lines of the engine battery whose value differs from the same line computed with NumPy. Each one calls a
 function above. The last column computes the line again with every function correctly rounded and the
 arithmetic as IEEE 754, and says which side matches it.
 
-| Line | Alisti | NumPy | Correctly rounded functions | Matches |
-|------|--------|-------|-----------------------------|---------|
-| `b = corrcoef([pi, 3.05595183002806696e108; 927, .077300]);` | `[0.9999999999999998 -0.9999999999999999; -0.9999999999999998 1.0]` | `[1.0 -0.9999999999999999; -0.9999999999999998 1.0]` | `[1.0 -0.9999999999999999; -0.9999999999999998 1.0]` | **NumPy** |
+None.

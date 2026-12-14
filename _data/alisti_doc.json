@@ -3686,6 +3686,95 @@
      ]
     },
     {
+     "name": "rank",
+     "forms": [
+      "rank(A)",
+      "rank(A, tol)"
+     ],
+     "text": "Rank of a matrix: how many singular values of svd(A) are above tol. MATLAB's default tol is max(size(A)) * eps(norm(A)). The singular values come from Alisti's svd, so one right at tol can fall on the other side from NumPy's matrix_rank.",
+     "examples": [
+      {
+       "code": "rank([1 2; 2 4])",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "rank([1 2 3; 4 5 6; 7 8 9])",
+       "out": [
+        "ans = 2"
+       ]
+      },
+      {
+       "code": "rank([1 0; 0 1e-12], 1e-10)",
+       "out": [
+        "ans = 1"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "pinv",
+     "forms": [
+      "X = pinv(A)",
+      "X = pinv(A, tol)"
+     ],
+     "text": "Pseudo-inverse (Moore-Penrose) of a matrix, from [U, S, V] = svd(A, 'econ'): V * diag(1 ./ s) * U', without the singular values s at or below tol. The default tol is the one of rank. For a square A of full rank, pinv(A) is inv(A). x = pinv(A) * b is the least squares solution with the smallest norm. A can be complex.",
+     "examples": [
+      {
+       "code": "pinv([1 2; 2 4])",
+       "out": [
+        "ans = [0.04000000000000001 0.08000000000000002; 0.08000000000000002 0.16000000000000003]"
+       ]
+      },
+      {
+       "code": "pinv([1 2; 3 4; 5 6])",
+       "out": [
+        "ans = [-1.333333333333333 -0.3333333333333335 0.6666666666666666; 1.083333333333333 0.3333333333333334 -0.41666666666666663]"
+       ]
+      },
+      {
+       "code": "x = pinv([1 1; 1 1]) * [2; 4]",
+       "out": [
+        "x = [1.5000000000000004; 1.5000000000000004]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "expm",
+     "forms": [
+      "expm(A)"
+     ],
+     "text": "Matrix exponential e^A of a square matrix, by scaling and squaring with Padé approximants (Al-Mohy and Higham, 2009). It solves x' = A x: x(t) = expm(A*t) * x0. exp(A) is not the same: it works value by value. A diagonal A gives exp of its diagonal. A can be complex.",
+     "examples": [
+      {
+       "code": "expm([0 1; -1 0])",
+       "out": [
+        "ans = [0.5403023058681397 0.8414709848078965; -0.8414709848078965 0.5403023058681398]"
+       ]
+      },
+      {
+       "code": "expm([0 1; 0 0])",
+       "out": [
+        "ans = [1 1; 0 1]"
+       ]
+      },
+      {
+       "code": "expm([1 2; 3 4])",
+       "out": [
+        "ans = [51.96895619870504 74.73656456700327; 112.10484685050491 164.07380304920997]"
+       ]
+      },
+      {
+       "code": "x = expm([0 1; -2 -3] * 0.5) * [1; 0]",
+       "out": [
+        "x = [0.8451818782538245; -0.4773024370823822]"
+       ]
+      }
+     ]
+    },
+    {
      "name": "fft",
      "names": [
       "fft",
