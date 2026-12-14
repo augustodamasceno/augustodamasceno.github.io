@@ -239,15 +239,17 @@ method by hand, step by step, and checks it against Alisti's own function where 
 
 ## Phase 19: functions for the examples (planned)
 
-What the examples of Phases 20 to 22 need, and Alisti lacks.
+What the examples of Phases 20 to 27 need, and Alisti lacks.
 
-- Plots: `axis equal` and `axis square`, `fill` (a polygon), `quiver` (arrows), `semilogx`, `stairs` and `stem`.
-  More than 3 series in an axes: the 3 checked colors again, dashed from the 4th, with markers from the 7th, up to 9
-  (a new decision on top of decision 9).
+- Plots: `contour(Z)`, `contour(X, Y, Z, n)` and `contourf`, by marching squares with MATLAB's levels, checked
+  against the same steps in NumPy in the `figure` battery. `axis equal` and `axis square`, `fill` (a polygon),
+  `quiver` (arrows), `semilogx`, `stairs` and `stem`. More than 3 series in an axes: the 3 checked colors again,
+  dashed from the 4th, with markers from the 7th, up to 9 (a new decision on top of decision 9).
 - Bits and bases: `bitand`, `bitor`, `bitxor`, `bitshift`, `dec2bin`, `bin2dec`, `dec2hex` and `hex2dec`, on whole
   numbers from 0 to 2^53 - 1, checked against NumPy's `uint64` operators and `numpy.binary_repr`.
 - `randperm` (`numpy.random.permutation` on the same generator) and `conv2` (checked against the exact sum, as `conv`).
-- The Editor's example menu, with about 90 scripts in 14 areas, stays quick to scan (checked with `preview`).
+- The Editor's example menu, with about 155 scripts in about 20 areas (AI in 5 groups), stays quick to scan: a list
+  of areas, then the scripts of one area (checked with `preview`).
 
 ## Phase 20: examples of computer engineering (planned)
 
@@ -276,7 +278,7 @@ New folder `examples/computing`.
   inelastic, momentum and energy before and after), `freefall.alt` (kinetic, potential and total energy),
   `rolling.alt` (a ring, a cylinder and a ball down a slope), `orbit.alt` (a planet by `ode45`, its energy and
   Kepler's third law on `loglog`), `coupled.alt` (two masses and three springs, normal modes by `eig`).
-- `examples/electromagnetism` (new): `dipole.alt` (the potential of two charges by `imagesc` and `surf`, the field by
+- `examples/electromagnetism` (new): `dipole.alt` (the potential of two charges by `contour`, `imagesc` and `surf`, the field by
   `quiver`), `fieldlines.alt` (field lines traced step by step, one series with NaN between lines), `wire.alt` (the
   field of a straight wire and of a loop on its axis, Biot-Savart summed against the formula), `cyclotron.alt` (a
   charge in a magnetic field, a helix by `plot3`), `induction.alt` (the flux and the EMF of a turning coil).
@@ -306,9 +308,107 @@ New folder `examples/computing`.
 - `examples/combinatorics` (new): `counting.alt` (permutations, arrangements and combinations), `pascal.alt`
   (Pascal's triangle, and mod 2 as `imagesc`), `birthday.alt` (the exact chance against a simulation),
   `derangements.alt` (D(n) / n! against 1/e, the recursion and random permutations), `catalan.alt` (Catalan numbers
-  and lattice paths). They use `prod` until Phase 26 adds `nchoosek` and `factorial`, then switch to them.
+  and lattice paths). They use `prod` until Phase 33 adds `nchoosek` and `factorial`, then switch to them.
 
-## Phase 23: matrix power and factorizations (planned)
+## Phase 23: examples of AI, part 1: machine learning (planned)
+
+AI comes in five parts (Phases 23 to 26, and 32), each with its own folder under `examples/ai`. Every script draws
+at least one plot, so the method can be seen, and not only its numbers. The data is made in the script by `rand`
+and `randn` after `rng`, so each run gives the same plot.
+
+New folder `examples/ai/learning`.
+
+- `linear_gd.alt`: linear regression by gradient descent, the path of the weights over the `contour` of the loss,
+  against `X \ y`.
+- `logistic.alt`: logistic regression of two classes, the decision line over the `scatter` of the points.
+- `knn.alt`: k nearest neighbors, the class of each pixel of the plane as `imagesc`, for k = 1, 5 and 15.
+- `kmeans.alt`: k-means, the centers moving at each step, and the elbow curve of the error against k.
+- `pca.alt`: principal components by `svd`, the data turned onto them, and the variance each one explains on `bar`.
+- `naive_bayes.alt`: Gaussian naive Bayes, the two densities and the boundary between them.
+- `tree.alt`: a decision tree of depth 3 by Gini impurity, its regions on the plane.
+- `svm.alt`: a linear support vector machine by subgradient steps (Pegasos), the margin and the support vectors.
+- `overfitting.alt`: polynomials of growing degree, the training and test error, and k-fold cross-validation.
+- `metrics.alt`: the confusion matrix as `imagesc`, precision, recall, and the ROC curve with its area by `trapz`.
+
+## Phase 24: examples of AI, part 2: neural networks (planned)
+
+New folder `examples/ai/neural`.
+
+- `perceptron.alt`: the perceptron rule on two classes, the line after each pass.
+- `activations.alt`: sigmoid, tanh, ReLU and GELU (its `tanh` form), with their derivatives.
+- `mlp.alt`: a small network learns XOR by backpropagation, the loss on `semilogy` and the output on the plane.
+- `regression_net.alt`: a network fits a sine, the fit after 10, 100 and 1000 steps.
+- `optimizers.alt`: gradient descent, momentum and Adam on the same loss, their paths over its `contour`, with
+  warmup and a cosine learning rate.
+- `regularization.alt`: weight decay and early stopping, the training and test loss of each.
+- `vanishing.alt`: the size of the gradient at each layer of a deep network, sigmoid against ReLU.
+- `cnn.alt`: a convolution layer by `conv2`, its feature maps and max pooling as `imagesc`.
+- `rnn.alt`: a recurrent network learns the next value of a sine wave, unrolled in time.
+
+## Phase 25: examples of AI, part 3: language models (planned)
+
+New folder `examples/ai/language`. Each script builds one part of a language model with matrices, small enough to
+run in the browser in a few seconds. The text they learn from is written in the script. No library and no trained
+weights are loaded.
+
+- Text to numbers: `tokens.alt` (characters to ids with `unique` and back, the count of each on `bar`, its
+  entropy), `bigram.alt` (the table of next-character counts as `imagesc`, text sampled from it, the perplexity).
+- Model parts: `softmax.alt` (a stable softmax, temperature, top-k and top-p, on `bar`), `embedding.alt` (word
+  vectors, cosine similarity as `imagesc`, the words placed on their first two principal components),
+  `positions.alt` (the sine positional encoding as `imagesc`, and RoPE, which turns pairs of values by an angle),
+  `attention.alt` (scaled dot product attention, the causal mask from `triu`, the weights as `imagesc`),
+  `multihead.alt` (several heads, each on its slice of the vector, the weights of each), `layernorm.alt` (the
+  values before and after layer norm, on `histogram`).
+- Training: `char_model.alt` (a one-layer next-character model trained by cross-entropy, the loss curve, text
+  sampled before and after).
+- Size and cost: `quantize.alt` (weights rounded to int8 and int4 with a scale per row, the error of a product on
+  `histogram`), `lora.alt` (a low-rank update by `svd`, the parameters it saves against the error), `scaling.alt`
+  (parameters, memory of the weights and of the KV cache, and the compute of training, against model size on
+  `loglog`), `beam.alt` (greedy decoding against beam search, the probability of each sequence on `bar`).
+- Later: `bpe.alt` (byte pair encoding) needs the text functions of Phase 30.
+- Loops stay short: the oracle in `test_program.py` runs every step in Python, and the `program` battery has a
+  memory cap.
+
+## Phase 26: examples of AI, part 4: search, games and learning by reward (planned)
+
+New folder `examples/ai/search`.
+
+- `maze.alt`: breadth-first search, depth-first search and A* on a grid maze, the cells each one visits as
+  `imagesc` and the path found.
+- `minimax.alt`: tic-tac-toe by minimax with alpha-beta pruning, the nodes it saves on `bar`.
+- `bandit.alt`: epsilon-greedy and UCB on a multi-armed bandit, the regret of each over time.
+- `qlearning.alt`: Q-learning on a grid world, the value of each cell as `imagesc`, the best action of each cell by
+  `quiver`, and the reward per episode.
+- `genetic.alt`: a genetic algorithm (selection, crossover, mutation), the best and mean fitness per generation.
+- `annealing.alt`: simulated annealing on a traveling salesman tour, the tour before and after, and its length
+  against the temperature.
+- `swarm.alt`: particle swarm on the Rastrigin function, the particles over its `contour` at several steps.
+
+## Phase 27: examples of FPGA design (planned)
+
+New folder `examples/fpga`. MATLAB's Fixed-Point Designer and HDL Coder are toolboxes, so the scripts model the
+hardware with whole numbers, `round`, `floor`, `mod` and the bit functions of Phase 19. Each `for` step is one clock
+cycle, where the design is a circuit.
+
+- Numbers in hardware: `fixed_point.alt` (Q formats, rounding modes, wrap and saturate, the error of each),
+  `multiplier.alt` (shift-and-add and radix-4 Booth, the partial products of each), `divide_sqrt.alt` (reciprocal by
+  Newton-Raphson and a non-restoring square root, bit by bit), `cordic.alt` (sine, cosine and atan by shifts and
+  adds, the error against the number of steps), `gray.alt` (binary to Gray code and back, why a counter that
+  crosses clock domains uses it).
+- Signal processing: `fir_fixed.alt` (FIR coefficients quantized to 8, 12 and 16 bits, the frequency response of
+  each), `cic.alt` (a CIC decimator, its bit growth and its droop), `dds.alt` (an NCO with a phase accumulator and a
+  sine table, its spurs by `fft`), `fft_butterfly.alt` (a radix-2 FFT in fixed point, a scale per stage, against
+  `fft`).
+- Logic and timing: `lut.alt` (any function of 6 inputs as a 64-bit LUT), `timing.alt` (the highest clock from the
+  delays of a path, and what pipelining does to clock and latency), `metastability.alt` (the MTBF of one and two
+  flip-flop synchronizers), `fifo_depth.alt` (the depth a FIFO between two clocks needs for a burst), `pll.alt`
+  (multiplier and divider values that give a clock within the VCO range, and their error).
+- Interfaces: `uart.alt` (the bits of a UART frame and the receiver's sampling at 16 times the baud rate, drawn with
+  `stairs`), `pwm.alt` (a PWM counter and the RC filter after it), `debounce.alt` (a button's bounces and a counter
+  that filters them), `vga.alt` (the timing of 640×480 at 60 Hz, sync pulses and porches from the pixel clock).
+- Each script states the bit widths and the cycle count it models, so the numbers match a real design.
+
+## Phase 28: matrix power and factorizations (planned)
 
 - `A^n` for a whole n: repeated squaring, each product by Dot2, as `A * B`. `A^-n` is `inv(A)^n`. `A^p` for p not
   whole and `s^A` go through `[V, D] = eig(A)` and `expm(log(s) * A)`. The error `^` on matrices goes away.
@@ -320,7 +420,7 @@ New folder `examples/computing`.
 - Files: `src/linalg.js`, `tests/linalg.test.js`, `tests/linalg_ref.py` (the same steps, bit for bit) and
   `tests/test_linalg.py`, which checks `L * U` against `P * A` and `Q' * Q` against `I` with an ULP bound, as Phase 15.
 
-## Phase 24: cell arrays and structs (planned)
+## Phase 29: cell arrays and structs (planned)
 
 - Syntax: `{1, 'a'; [1 2], "s"}`, `{}`, `c{k}`, `c(k)`, `c{k} = v`, `c(k) = []`, `s.a = 1`, `s.a.b` and
   `struct('a', 1, 'b', 'x')`.
@@ -333,7 +433,7 @@ New folder `examples/computing`.
 - Files: `src/cell.js` (new), `syntax.js`, `program.js`, `workspace.js` and the reference parser in `oracle.py`. New
   `cell` battery, and lines in the `engine` battery.
 
-## Phase 25: text functions (planned)
+## Phase 30: text functions (planned)
 
 - `upper`, `lower`, `strtrim`, `strcat`, `strrep`, `strsplit`, `strjoin`, `strcmp`, `strcmpi`, `strncmp`,
   `strfind`, `contains`, `startsWith`, `endsWith`, `replace`, `int2str` and `mat2str`.
@@ -342,7 +442,46 @@ New folder `examples/computing`.
   `mat2str` must give its value back, bit for bit, through the parser of `oracle.py`.
 - Files: `src/text.js`, `tests/text.test.js`, `tests/test_text.py`.
 
-## Phase 26: special functions and whole numbers (planned)
+## Phase 31: fuzzy logic (planned)
+
+The functions of MATLAB's Fuzzy Logic Toolbox for a Mamdani system, with their names and call forms. Sugeno comes
+after Mamdani works.
+
+- Membership functions: `trimf`, `trapmf`, `gaussmf`, `gauss2mf`, `gbellmf`, `sigmf`, `dsigmf`, `psigmf`, `smf`,
+  `zmf` and `pimf`, as `trimf(x, [a b c])`. `probor`, the probabilistic OR.
+- `defuzz(x, mf, type)` with `'centroid'`, `'bisector'`, `'mom'`, `'som'` and `'lom'`.
+- A Mamdani system: `fis = mamfis('Name', 'tipper')`, `addInput`, `addOutput`, `addMF`, `addRule` (with rule text
+  such as `"service==poor | food==rancid => tip=cheap"`, or a rule matrix), `evalfis(fis, x)` and `showrule`. The
+  defaults are MATLAB's: AND by `min`, OR by `max`, implication by `min`, aggregation by `max`, centroid
+  defuzzification, and the output range sampled at 101 points.
+- `fis` is a struct with the field names of MATLAB's `mamfis` object (`fis.Inputs(1).MembershipFunctions(2)`), so a
+  script that reads or sets them runs in both. `class(fis)` is `struct` here and `mamfis` in MATLAB (a new decision).
+- Plots: `plotmf(fis, 'input', 1)` draws each membership function of a variable, `gensurf(fis)` draws the output
+  against two inputs by `surf`, and `plotfis` draws the inputs, the rules and the output as boxes.
+- Then `sugfis` (Sugeno of order 0 and 1, output by weighted average), so the examples can compare the two.
+- Tests: a `fuzzy` battery. The reference is built from NumPy code (`tests/fuzzy_ref.py`), the formulas of each
+  membership function as MATLAB's documentation writes them, bit for bit. `defuzz` and `evalfis` are also checked
+  against the exact value (mpmath). MATLAB's own results for `evalfis` are not checked.
+- Needs the structs of Phase 29 and the text functions of Phase 30.
+- Files: `src/fuzzy.js`, `tests/fuzzy.test.js`, `tests/fuzzy_ref.py`, `tests/test_fuzzy.py`.
+
+## Phase 32: examples of AI, part 5: fuzzy logic (planned)
+
+New folder `examples/ai/fuzzy`. Each script draws its membership functions with `plotmf` and its output with
+`gensurf` or a time plot.
+
+- `membership.alt`: every membership function of Phase 31 on one axis, and fuzzy AND, OR and NOT of two of them.
+- `defuzz.alt`: one aggregated set and the five defuzzification methods marked on it.
+- `tipper.alt`: the tip from service and food quality, step by step: fuzzify, apply the rules, aggregate,
+  defuzzify, then the whole surface by `gensurf`.
+- `fan.alt`: a fan speed controller from temperature and humidity.
+- `tank.alt`: the water level of a tank held by a fuzzy valve controller, against a PI controller.
+- `fuzzy_pid.alt`: a fuzzy PD controller against the PID of `examples/control`, on the same plant, with their step
+  responses.
+- `braking.alt`: brake force from speed and distance to an obstacle, the stop simulated for several speeds.
+- `mamdani_sugeno.alt`: the same rules in a Mamdani and a Sugeno system, their surfaces side by side.
+
+## Phase 33: special functions and whole numbers (planned)
 
 - `gamma`, `gammaln`, `factorial`, `beta`, `erf`, `erfc`, `erfinv`, `nchoosek(n, k)` (the count, and the
   combinations of a vector), `primes`, `isprime`, `factor` and `perms`.
@@ -352,28 +491,25 @@ New folder `examples/computing`.
 - `primes`, `isprime`, `factor`, `nchoosek` and `perms` are exact, checked against Python (`math.comb` and a sieve in
   `exact.py`).
 
-## Phase 27: integrals, minimums and ODEs (planned)
+## Phase 34: integrals, minimums and ODEs (planned)
 
 - `integral(f, a, b)`: adaptive Gauss-Kronrod 7-15 with MATLAB's `AbsTol` and `RelTol`, and infinite limits by a
   change of variable.
 - `fminbnd` (Brent's method), `fminsearch` (Nelder-Mead as Lagarias et al., 1998), `ode23` (Bogacki-Shampine) and
-  `odeset` for `RelTol` and `AbsTol`, which needs the structs of Phase 24.
+  `odeset` for `RelTol` and `AbsTol`, which needs the structs of Phase 29.
 - Checked bit for bit against the same steps in `tests/numeric_ref.py`, and against the exact answer with a
   tolerance, as `fzero` and `ode45`.
 - New examples: `math/integral.alt` and `statistics/fit_fminsearch.alt`. `numerical/integration.alt` and
   `numerical/ode_methods.alt` add `integral` and `ode23` at their end.
 
-## Phase 28: plots (planned)
+## Phase 35: plots (planned)
 
-- `contour(Z)`, `contour(X, Y, Z, n)` and `contourf`, by marching squares, with MATLAB's levels.
 - `colormap` with maps given by a formula (`gray`, `hot`, `jet`, `cool`). The purple map of decision 42 stays the
   default. `parula` stays out, since its data has a license. `shading flat` and `shading interp`.
-- `errorbar`, `area` and `polarplot` (`fill`, `stairs` and `stem` come in Phase 19). `dipole.alt` and
-  `pascal.alt` add `contour`.
-- Tests: the levels and segments of `contour` against the same steps in NumPy, in the `figure` battery. The page is
-  checked live for each kind and each export.
+- `errorbar`, `area` and `polarplot` (`contour`, `fill`, `stairs` and `stem` come in Phase 19).
+- Tests: the `figure` battery for each new kind. The page is checked live for each kind and each export.
 
-## Phase 29: the rest (planned)
+## Phase 36: the rest (planned)
 
 - Complex `cov` and `corrcoef`, the `'Rows'` option of `corrcoef`, `cummax`, `cummin`, `histcounts`, `interp2`, and
   `interp1` with `'spline'` and `'pchip'`.
