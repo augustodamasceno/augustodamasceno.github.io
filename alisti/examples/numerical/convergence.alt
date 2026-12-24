@@ -1,0 +1,59 @@
+% When do Jacobi and Gauss-Seidel converge?
+% Row criterion: in each row, the other values sum to less than the diagonal one, so the largest ratio is below 1.
+% Sassenfeld's criterion (Gauss-Seidel): every beta below 1.
+% Both are enough, not needed. What decides is the spectral radius of the iteration matrix: below 1, it converges.
+% Write A = L + D + U. Jacobi steps with -D \ (L + U), Gauss-Seidel with -(D + L) \ U.
+
+A1 = [4 1 1; 1 5 2; 1 2 6];         % meets both criteria
+A2 = [2 -1 1; 2 2 2; -1 -1 2];      % meets neither: Jacobi diverges, Gauss-Seidel converges
+b = [1; 2; 3];
+
+[rows1, beta1, jacobi1, seidel1] = criteria(A1)
+[rows2, beta2, jacobi2, seidel2] = criteria(A2)
+
+steps = 30;
+e1 = errors(A1, b, steps, false);
+e2 = errors(A2, b, steps, false);
+e3 = errors(A2, b, steps, true);
+
+semilogy(1:steps, e1, '-o', 1:steps, e2, '-s', 1:steps, e3, '-^')
+title('Error of each step')
+xlabel('step')
+ylabel('norm(x - A \ b)')
+legend('Jacobi on A1', 'Jacobi on A2', 'Gauss-Seidel on A2')
+grid on
+
+function [rows, beta, rj, rg] = criteria(A)
+  n = size(A, 1);
+  d = abs(diag(A));
+  rows = max((sum(abs(A), 2) - d) ./ d);
+  beta = zeros(n, 1);
+  for i = 1:n
+    beta(i) = (abs(A(i, 1:i-1)) * beta(1:i-1) + sum(abs(A(i, i+1:n)))) / d(i);
+  end
+  D = diag(diag(A));
+  L = tril(A, -1);
+  U = triu(A, 1);
+  rj = max(abs(eig(-D \ (L + U))));
+  rg = max(abs(eig(-(D + L) \ U)));
+end
+
+% The error of each step, Jacobi or Gauss-Seidel (seidel true).
+function e = errors(A, b, steps, seidel)
+  n = size(A, 1);
+  exact = A \ b;
+  x = zeros(n, 1);
+  e = zeros(1, steps);
+  for s = 1:steps
+    old = x;
+    for i = 1:n
+      o = [1:i-1, i+1:n];
+      if seidel
+        x(i) = (b(i) - A(i, o) * x(o)) / A(i, i);
+      else
+        x(i) = (b(i) - A(i, o) * old(o)) / A(i, i);
+      end
+    end
+    e(s) = norm(x - exact);
+  end
+end

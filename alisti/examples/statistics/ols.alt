@@ -1,0 +1,35 @@
+% Ordinary least squares with two variables: y = b0 + b1 x1 + b2 x2.
+% X \ y gives the coefficients. The normal equations X' X b = X' y give the same.
+% The standard error of each one comes from s^2 inv(X' X), and t is the coefficient over its error.
+% Change the data, the noise or n, then press Run.
+
+rng(6);
+n = 40;
+x1 = 10 * rand(n, 1);
+x2 = 5 * rand(n, 1);
+y = 3 + 2*x1 - 1.5*x2 + randn(n, 1);
+
+X = [ones(n, 1) x1 x2];
+b = X \ y
+b_normal = (X' * X) \ (X' * y)
+
+fitted = X * b;
+r = y - fitted;                     % residuals
+p = size(X, 2);
+s2 = sum(r.^2) / (n - p);           % the variance of the noise
+se = sqrt(s2 * diag(inv(X' * X)));
+t = b ./ se;
+fprintf('b%d = %8.4f   se = %.4f   t = %7.2f\n', [0:p-1; b'; se'; t']);
+R2 = 1 - sum(r.^2) / sum((y - mean(y)).^2)
+
+subplot(2, 1, 1)
+plot(fitted, y, 'o', [min(y) max(y)], [min(y) max(y)], '--')
+title('Measured against fitted')
+ylabel('y')
+grid on
+subplot(2, 1, 2)
+plot(fitted, r, 'o', [min(fitted) max(fitted)], [0 0], '--')
+title('Residuals')
+xlabel('fitted y')
+ylabel('y - X b')
+grid on

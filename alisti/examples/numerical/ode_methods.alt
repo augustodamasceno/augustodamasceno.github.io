@@ -1,0 +1,55 @@
+% Euler, Heun, midpoint and fourth-order Runge-Kutta for y' = y - t^2 + 1, y(0) = 0.5, up to t = 2.
+% The exact solution is (t + 1)^2 - e^t / 2. Halving h divides the error by 2 (Euler),
+% 4 (Heun and midpoint) and 16 (Runge-Kutta). Change f, T or h, then press Run.
+
+f = @(t, y) y - t^2 + 1;
+exact = @(t) (t + 1)^2 - exp(t) / 2;
+T = 2;
+h = [0.2 0.1 0.05 0.025 0.0125];
+
+e = zeros(4, numel(h));
+for m = 1:4
+  for k = 1:numel(h)
+    e(m, k) = abs(solve(f, 0.5, T, h(k), m) - exact(T));
+  end
+end
+e
+for m = 1:4
+  s = polyfit(log(h), log(e(m, :)), 1);
+  order(m) = s(1);
+end
+order                               % near 1, 2, 2 and 4
+
+subplot(2, 1, 1)
+loglog(h, e(1, :), '-o', h, e(2, :), '-s', h, e(4, :), '-^')
+title('Error at t = 2')
+legend('Euler', 'Heun', 'Runge-Kutta 4')
+grid on
+subplot(2, 1, 2)
+loglog(h, e(2, :), '-s', h, e(3, :), '--o')
+title('Heun and midpoint, both order 2')
+xlabel('step h')
+legend('Heun', 'midpoint')
+grid on
+
+% y at t = T, by method m: 1 Euler, 2 Heun, 3 midpoint, 4 Runge-Kutta.
+function y = solve(f, y, T, h, m)
+  for k = 1:round(T / h)
+    t = (k - 1) * h;
+    if m == 1
+      y = y + h * f(t, y);
+    elseif m == 2
+      k1 = f(t, y);
+      k2 = f(t + h, y + h*k1);
+      y = y + h/2 * (k1 + k2);
+    elseif m == 3
+      y = y + h * f(t + h/2, y + h/2 * f(t, y));
+    else
+      k1 = f(t, y);
+      k2 = f(t + h/2, y + h/2 * k1);
+      k3 = f(t + h/2, y + h/2 * k2);
+      k4 = f(t + h, y + h*k3);
+      y = y + h/6 * (k1 + 2*k2 + 2*k3 + k4);
+    end
+  end
+end

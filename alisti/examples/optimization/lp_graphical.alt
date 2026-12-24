@@ -1,0 +1,44 @@
+% Linear programming in two variables, by the corners.
+% Most profit 3 x + 5 y with x <= 4, 2 y <= 12, 3 x + 2 y <= 18, x >= 0, y >= 0.
+% Each pair of constraint lines meets at a point, found by A \ b. The points that meet every
+% constraint are the corners of the region. The best one is the largest profit among them.
+% Change the profit or the constraints, then press Run.
+
+A = [1 0; 0 2; 3 2; -1 0; 0 -1];    % A [x; y] <= b
+b = [4; 12; 18; 0; 0];
+profit = [3 5];
+
+P = zeros(2, 0);                    % the corners, one per column
+m = size(A, 1);
+for i = 1:m-1
+  for j = i+1:m
+    M = A([i j], :);
+    if det(M) ~= 0                  % parallel lines never meet
+      p = M \ b([i j]) + 0;         % + 0 turns -0 into 0
+      if all(A*p <= b + 1e-9)
+        P(:, end + 1) = p;
+      end
+    end
+  end
+end
+P
+z = profit * P
+[best, k] = max(z);
+best
+corner = P(:, k)'
+
+% The corners in order around their center, to draw the region.
+[~, o] = sort(atan2(P(2, :) - mean(P(2, :)), P(1, :) - mean(P(1, :))));
+R = P(:, [o o(1)]);
+
+% The three constraint lines, as one line with NaN between them.
+lx = [4 4 NaN 0 7 NaN 0 6];
+ly = [0 9 NaN 6 6 NaN 9 0];
+plot(lx, ly, ':', R(1, :), R(2, :), '-o', corner(1), corner(2), '*')
+text(corner(1) + 0.2, corner(2) + 0.4, sprintf('best: %g', best))
+title('Region and its corners')
+xlabel('x')
+ylabel('y')
+legend('constraints', 'region', 'best corner')
+axis([0 7 0 9])
+grid on

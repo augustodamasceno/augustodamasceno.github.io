@@ -210,7 +210,7 @@ Chosen without the owner, from the "Not yet" lists above.
   a stable `numpy.lexsort` in `oracle.unique_ref`; rows of numbers also against `numpy.unique(A, axis=0)`. The
   `engine` battery has hand lines and random lines for the three new functions and the new options.
 
-## Phase 18: examples of numerical methods (planned)
+## Phase 18: examples of numerical methods (done)
 
 Example scripts in a new folder `examples/numerical`, written with the functions Alisti has now. Each one does the
 method by hand, step by step, and checks it against Alisti's own function where there is one.
@@ -234,8 +234,12 @@ method by hand, step by step, and checks it against Alisti's own function where 
   equations, R², the standard error and t of each coefficient, and the residuals.
 - Every example phase adds each script's name in English and Portuguese to the list in `_data/i18n.yml`, and the
   count of examples to `alisti/README.md`. Script comments are in English, as the other examples.
-- `test_program.py` runs each script against NumPy, as the 18 examples now. Loops stay short, so the `program`
+- `test_program.py` runs each script against NumPy, as every example. Loops stay short, so the `program`
   battery stays under its memory cap.
+- Done with 15 scripts, 33 examples in all. Two of them work around limits of now. `ode_methods.alt` draws its
+  four methods in two axes, since an axes holds 3 lines until Phase 19. `simplex.alt` fills its tableau one row at
+  a time, since a matrix in brackets cannot span lines yet (Phase 36). `lp_graphical.alt` draws its three
+  constraint lines as one line with NaN between them.
 
 ## Phase 19: functions for the examples (planned)
 
@@ -515,6 +519,7 @@ New folder `examples/ai/fuzzy`. Each script draws its membership functions with 
   `interp1` with `'spline'` and `'pchip'`.
 - A recursion limit near MATLAB's 500, measured against the stack of the Worker.
 - The `sprintf` and `plot` details left in Phases 3 and 4.
+- A matrix in brackets over several lines, each line a row, and `...` to go on with a statement on the next line.
 
 Not planned: LAPACK's order of eigenvalues. It comes from its multishift QR with aggressive early deflation, whose
 steps depend on block sizes set for each machine, so Alisti keeps its own order (decision 22).

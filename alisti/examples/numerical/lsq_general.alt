@@ -1,0 +1,21 @@
+% Least squares with any basis: y = c1 + c2 sin(x) + c3 cos(x).
+% Each column of G is one basis function at the points. The normal equations G' G c = G' y give c,
+% and G \ y gives the same c by QR. Change the basis or the noise, then press Run.
+
+rng(4);
+m = 30;
+x = linspace(0, 2*pi, m)';
+y = 0.5 + 2*sin(x) - cos(x) + 0.2*randn(m, 1);
+
+G = [ones(m, 1) sin(x) cos(x)];
+c_normal = (G' * G) \ (G' * y)
+c_backslash = G \ y
+difference = max(abs(c_normal - c_backslash))
+
+xs = linspace(0, 2*pi, 200)';
+fit = [ones(200, 1) sin(xs) cos(xs)] * c_normal;
+plot(x, y, 'o', xs, fit, xs, 0.5 + 2*sin(xs) - cos(xs), '--')
+title('Fit with 1, sin x and cos x')
+xlabel('x')
+legend('data', 'fit', 'true curve')
+grid on

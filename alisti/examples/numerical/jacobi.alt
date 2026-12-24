@@ -1,0 +1,33 @@
+% Jacobi and Gauss-Seidel iterations for A x = b.
+% Jacobi uses only the last step. Gauss-Seidel uses each new value as soon as it has it.
+% The residual norm(b - A x) of each step goes on a log axis. Change A, b or steps, then press Run.
+
+A = [10 -1 2 0; -1 11 -1 3; 2 -1 10 -1; 0 3 -1 8];
+b = [6; 25; -11; 15];
+n = size(A, 1);
+steps = 15;
+
+xj = zeros(n, 1);                   % Jacobi
+xg = zeros(n, 1);                   % Gauss-Seidel
+rj = zeros(1, steps);
+rg = zeros(1, steps);
+for s = 1:steps
+  old = xj;
+  for i = 1:n
+    o = [1:i-1, i+1:n];             % every column but i
+    xj(i) = (b(i) - A(i, o) * old(o)) / A(i, i);
+    xg(i) = (b(i) - A(i, o) * xg(o)) / A(i, i);
+  end
+  rj(s) = norm(b - A*xj);
+  rg(s) = norm(b - A*xg);
+end
+xj
+xg
+exact = A \ b
+
+semilogy(1:steps, rj, '-o', 1:steps, rg, '-s')
+title('Residual of each step')
+xlabel('step')
+ylabel('norm(b - A x)')
+legend('Jacobi', 'Gauss-Seidel')
+grid on

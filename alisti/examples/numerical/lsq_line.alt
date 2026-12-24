@@ -1,0 +1,26 @@
+% Least squares line y = a x + b from the normal equations, against polyfit.
+% Setting the derivatives of sum((a x + b - y).^2) to zero gives
+%   a sum(x.^2) + b sum(x) = sum(x .* y)
+%   a sum(x)    + b n      = sum(y)
+% Change the data or the noise, then press Run.
+
+rng(2);
+x = (0:0.5:5)';
+n = numel(x);
+y = 1.5*x + 2 + 0.4*randn(n, 1);
+
+N = [sum(x.^2) sum(x); sum(x) n];
+c = [sum(x .* y); sum(y)];
+ab = N \ c
+p = polyfit(x, y, 1)
+difference = abs(ab' - p)
+
+r = y - polyval(ab, x);             % residuals
+SSE = sum(r.^2)
+
+plot(x, y, 'o', x, polyval(ab, x))
+title('Least squares line')
+xlabel('x')
+ylabel('y')
+legend('data', 'normal equations')
+grid on

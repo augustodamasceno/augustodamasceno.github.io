@@ -1,0 +1,44 @@
+% Predator and prey (Lotka-Volterra) by fourth-order Runge-Kutta, against ode45.
+% x' = a x - b x y   (prey)
+% y' = -c y + d x y  (predators)
+% Both curves repeat, so the phase plane shows a closed loop. Change the rates or h, then press Run.
+
+a = 1;
+b = 0.1;
+c = 1.5;
+d = 0.075;
+f = @(t, z) [a*z(1) - b*z(1)*z(2); -c*z(2) + d*z(1)*z(2)];
+
+T = 15;
+h = 0.05;
+n = round(T / h);
+t = (0:n) * h;
+Z = zeros(2, n + 1);
+Z(:, 1) = [10; 5];
+for k = 1:n
+  z = Z(:, k);
+  k1 = f(t(k), z);
+  k2 = f(t(k) + h/2, z + h/2 * k1);
+  k3 = f(t(k) + h/2, z + h/2 * k2);
+  k4 = f(t(k) + h, z + h*k3);
+  Z(:, k + 1) = z + h/6 * (k1 + 2*k2 + 2*k3 + k4);
+end
+rk4_at_T = Z(:, end)'
+
+[t45, y45] = ode45(f, [0 T], [10; 5]);
+ode45_at_T = y45(end, :)
+steps_ode45 = numel(t45) - 1
+
+subplot(2, 1, 1)
+plot(t, Z(1, :), t, Z(2, :), '--')
+title('Prey and predators')
+xlabel('time')
+legend('prey', 'predators')
+grid on
+subplot(2, 1, 2)
+plot(Z(1, :), Z(2, :), y45(:, 1), y45(:, 2), 'o')
+title('Phase plane')
+xlabel('prey')
+ylabel('predators')
+legend('Runge-Kutta 4', 'ode45')
+grid on

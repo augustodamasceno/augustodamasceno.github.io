@@ -1,0 +1,49 @@
+% The simplex method on a tableau, printed at each step.
+% Most profit 3 x1 + 5 x2 with x1 <= 4, 2 x2 <= 12, 3 x1 + 2 x2 <= 18, all >= 0.
+% Slack variables s1 s2 s3 make each row an equation. The last row holds -profit.
+% Each step brings in the column with the most negative cost, and the ratio test picks the row
+% that leaves. It stops when no cost is negative. Change the tableau, then press Run.
+
+% Columns x1 x2 s1 s2 s3 and b.
+T = zeros(4, 6);
+T(1, :) = [ 1  0  1  0  0   4];
+T(2, :) = [ 0  2  0  1  0  12];
+T(3, :) = [ 3  2  0  0  1  18];
+T(4, :) = [-3 -5  0  0  0   0];
+basis = [3 4 5];                    % s1 s2 s3 start in the basis
+m = 3;
+fmt = [repmat(' %7.2f', 1, size(T, 2)) '\n'];
+path = [0; 0];                      % the point (x1, x2) of each step
+
+for step = 1:10
+  fprintf('step %d, basis %d %d %d\n', step - 1, basis);
+  fprintf('      x1      x2      s1      s2      s3       b\n');
+  fprintf(fmt, T');
+  [cost, e] = min(T(end, 1:end-1));
+  if cost >= 0
+    break
+  end
+  col = T(1:m, e);
+  ratio = T(1:m, end) ./ col;
+  ratio(col <= 0) = Inf;
+  [~, r] = min(ratio);
+  T(r, :) = T(r, :) / T(r, e);      % the pivot becomes 1
+  for i = [1:r-1, r+1:m+1]
+    T(i, :) = T(i, :) - T(i, e) * T(r, :);
+  end
+  basis(r) = e;
+  x = zeros(1, 5);
+  x(basis) = T(1:m, end);
+  path(:, end + 1) = x(1:2)';
+end
+profit = T(end, end)
+path
+
+region = [0 4 4 2 0 0; 0 0 3 6 6 0];
+plot(region(1, :), region(2, :), path(1, :), path(2, :), '-o')
+title('Path of the simplex method')
+xlabel('x1')
+ylabel('x2')
+legend('region', 'simplex steps')
+axis([0 5 0 7])
+grid on

@@ -1,0 +1,31 @@
+% Fits that become lines after a log.
+% y = a e^(b x)  gives  log(y) = log(a) + b x, a line in x.
+% y = a x^b      gives  log(y) = log(a) + b log(x), a line in log(x).
+% polyfit of degree 1 finds each line. Change a, b or the noise, then press Run.
+
+rng(5);
+m = 12;
+x = linspace(0.5, 3, m)';
+xs = linspace(0.5, 3, 100)';
+
+y1 = 2*exp(0.8*x) .* (1 + 0.05*randn(m, 1));
+p = polyfit(x, log(y1), 1);
+a1 = exp(p(2))                      % near 2
+b1 = p(1)                           % near 0.8
+
+y2 = 3*x.^1.5 .* (1 + 0.05*randn(m, 1));
+q = polyfit(log(x), log(y2), 1);
+a2 = exp(q(2))                      % near 3
+b2 = q(1)                           % near 1.5
+
+subplot(2, 1, 1)
+semilogy(x, y1, 'o', xs, a1*exp(b1*xs))
+title('y = a e^{bx}, a line on a log y axis')
+legend('data', 'fit')
+grid on
+subplot(2, 1, 2)
+loglog(x, y2, 'o', xs, a2*xs.^b2)
+title('y = a x^b, a line on log axes')
+xlabel('x')
+legend('data', 'fit')
+grid on

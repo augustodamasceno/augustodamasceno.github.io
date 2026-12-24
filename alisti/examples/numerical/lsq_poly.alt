@@ -1,0 +1,33 @@
+% Least squares polynomials of degree 1, 2 and 3, from the Vandermonde matrix.
+% Columns x.^d down to x.^0, as polyfit. The normal equations V' V c = V' y give c.
+% A higher degree never gives a larger residual. Change the data or the degrees, then press Run.
+
+rng(3);
+m = 15;
+x = linspace(-1, 2, m)';
+y = x.^3 - 2*x + 1 + 0.3*randn(m, 1);
+xs = linspace(-1, 2, 200)';
+
+res = zeros(1, 3);
+F = zeros(200, 3);
+for d = 1:3
+  V = zeros(m, d + 1);
+  for k = 0:d
+    V(:, d + 1 - k) = x.^k;
+  end
+  c = (V' * V) \ (V' * y);
+  res(d) = norm(y - V*c);
+  F(:, d) = polyval(c, xs);
+  fprintf('degree %d: residual %.4f, largest gap to polyfit %.1e\n', d, res(d), max(abs(c' - polyfit(x, y, d))));
+end
+
+subplot(2, 1, 1)
+plot(x, y, 'o', xs, F(:, 1), '--', xs, F(:, 3))
+title('Least squares polynomials')
+legend('data', 'degree 1', 'degree 3')
+grid on
+subplot(2, 1, 2)
+bar(res)
+title('Residual norm(y - V c)')
+xlabel('degree')
+grid on

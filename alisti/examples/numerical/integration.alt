@@ -1,0 +1,58 @@
+% Composite trapezoid, Simpson 1/3 and Simpson 3/8 rules for the integral of e^x from 0 to 1.
+% Halving h divides the trapezoid error by 4 and both Simpson errors by 16:
+% slopes 2, 4 and 4 on log axes. Change f, the interval or n, then press Run.
+
+f = @(x) exp(x);
+a = 0;
+b = 1;
+exact = exp(1) - 1;
+
+n = [6 12 24 48 96 192];            % multiples of 6, so both Simpson rules fit
+e = zeros(3, numel(n));
+for k = 1:numel(n)
+  e(1, k) = abs(trap(f, a, b, n(k)) - exact);
+  e(2, k) = abs(simpson13(f, a, b, n(k)) - exact);
+  e(3, k) = abs(simpson38(f, a, b, n(k)) - exact);
+end
+e
+
+% The slope of each line on log axes, the order of the rule.
+for r = 1:3
+  s = polyfit(log(n), log(e(r, :)), 1);
+  slope(r) = -s(1);
+end
+slope
+
+x = linspace(a, b, 7);
+gap_to_trapz = trap(f, a, b, 6) - trapz(x, f(x))
+
+loglog(n, e(1, :), '-o', n, e(2, :), '-s', n, e(3, :), '-^')
+title('Error of the integral of e^x from 0 to 1')
+xlabel('n intervals')
+ylabel('error')
+legend('trapezoid', 'Simpson 1/3', 'Simpson 3/8')
+grid on
+
+function s = trap(f, a, b, n)
+  y = f(linspace(a, b, n + 1));
+  h = (b - a) / n;
+  s = h * (sum(y) - (y(1) + y(n + 1)) / 2);
+end
+
+% n must be even.
+function s = simpson13(f, a, b, n)
+  y = f(linspace(a, b, n + 1));
+  h = (b - a) / n;
+  s = h/3 * (y(1) + 4*sum(y(2:2:n)) + 2*sum(y(3:2:n-1)) + y(n + 1));
+end
+
+% n must be a multiple of 3. Weights 1 3 3 2 3 3 2 ... 3 3 1.
+function s = simpson38(f, a, b, n)
+  y = f(linspace(a, b, n + 1));
+  h = (b - a) / n;
+  w = 3 * ones(1, n + 1);
+  w(1:3:n+1) = 2;
+  w(1) = 1;
+  w(n + 1) = 1;
+  s = 3*h/8 * sum(w .* y);
+end
