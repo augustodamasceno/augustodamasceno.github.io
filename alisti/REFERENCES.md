@@ -71,6 +71,12 @@ follows glibc, is LGPL-2.1-or-later (text in `LICENSE.LGPL-2.1`). The rest of Al
 | A. Radford et al., "Language Models are Unsupervised Multitask Learners", OpenAI, 2019 (the shapes of GPT-2) | The example `examples/ai/language/scaling.alt` |
 | J. Kaplan et al., "Scaling Laws for Neural Language Models", 2020, arXiv:2001.08361 (6 operations for each parameter and token) | The example `examples/ai/language/scaling.alt` |
 | J. Hoffmann et al., "Training Compute-Optimal Large Language Models", 2022, arXiv:2203.15556 (about 20 tokens for each parameter) | The example `examples/ai/language/scaling.alt` |
+| P. E. Hart, N. J. Nilsson and B. Raphael, "A Formal Basis for the Heuristic Determination of Minimum Cost Paths", IEEE Transactions on Systems Science and Cybernetics 4(2), 100–107, 1968 (A*) | The example `examples/ai/search/maze.alt` |
+| D. E. Knuth and R. W. Moore, "An analysis of alpha-beta pruning", Artificial Intelligence 6(4), 293–326, 1975 | The example `examples/ai/search/minimax.alt` |
+| P. Auer, N. Cesa-Bianchi and P. Fischer, "Finite-time Analysis of the Multiarmed Bandit Problem", Machine Learning 47, 235–256, 2002 (UCB; the script uses a smaller bonus, sqrt(log(t) / (2 n))) | The example `examples/ai/search/bandit.alt` |
+| C. J. C. H. Watkins and P. Dayan, "Q-learning", Machine Learning 8, 279–292, 1992 | The example `examples/ai/search/qlearning.alt` |
+| S. Kirkpatrick, C. D. Gelatt and M. P. Vecchi, "Optimization by Simulated Annealing", Science 220(4598), 671–680, 1983 | The example `examples/ai/search/annealing.alt` |
+| J. Kennedy and R. Eberhart, "Particle Swarm Optimization", Proceedings of ICNN'95, International Conference on Neural Networks, 1942–1948, 1995 | The example `examples/ai/search/swarm.alt` |
 
 ## Data
 

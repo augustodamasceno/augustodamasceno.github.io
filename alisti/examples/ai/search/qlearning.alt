@@ -1,0 +1,73 @@
+% Q-learning: a robot learns the way to the goal from rewards alone, with no map.
+% Q holds how good each move is in each cell. After a move, Q goes a bit toward
+% the reward plus the best Q of the new cell. Change the map or the rates, then press Run.
+
+rng(1)
+map = [0 0 0 0 0 0; 0 1 1 0 1 0; 0 0 0 0 2 0; 0 1 0 1 1 0; 0 0 0 0 0 3];    % 1 wall, 2 pit, 3 goal
+[rows, cols] = size(map);
+dr = [-1 1 0 0];                             % up, down, left, right
+dc = [0 0 -1 1];
+Q = zeros(rows * cols, 4);
+rate = 0.3;
+keep = 0.95;                                 % a reward one step later is worth 5% less
+start = 1;
+
+for episode = 1:250
+  explore = max(0.05, 1 - episode / 100);    % many random moves first, few later
+  at = start;
+  total = 0;
+  for step = 1:40
+    if rand < explore
+      a = floor(4 * rand) + 1;
+    else
+      [~, a] = max(Q(at, :));
+    end
+    r = mod(at - 1, rows) + 1 + dr(a);
+    c = floor((at - 1) / rows) + 1 + dc(a);
+    next = at;
+    if r >= 1 && r <= rows && c >= 1 && c <= cols && map(max(r, 1), max(c, 1)) ~= 1
+      next = r + (c - 1) * rows;
+    end
+    reward = -0.04 + (map(next) == 3) - (map(next) == 2);
+    done = map(next) >= 2;
+    Q(at, a) = Q(at, a) + rate * (reward + keep * (1 - done) * max(Q(next, :)) - Q(at, a));
+    total = total + reward;
+    at = next;
+    if done
+      break
+    end
+  end
+  gain(episode) = total;
+  ended(episode) = map(at);
+end
+goals_in_last_50 = sum(ended(201:250) == 3)
+mean_gain = [mean(gain(1:50)) mean(gain(201:250))]
+
+% The value of each cell, and the best move from it.
+[best, a] = max(Q, [], 2);
+V = reshape(best, rows, cols);
+V(map == 3) = 1;
+V(map == 2) = -1;
+V(map == 1) = min(best);
+free = find(map == 0 & reshape(any(Q, 2), rows, cols));
+x = floor((free - 1) / rows) + 1;
+y = mod(free - 1, rows) + 1;
+
+subplot(2, 1, 1)
+imagesc(V, [-1 5])                           % a wide scale keeps the cells dark, so the arrows show
+hold on
+quiver(x, y, 0.4 * dc(a(free))', 0.4 * dr(a(free))', 0)
+text(4.9, 3, 'pit')
+text(5.85, 5, 'goal')
+for k = find(map == 1)'
+  text(floor((k - 1) / rows) + 0.85, mod(k - 1, rows) + 1, 'wall')
+end
+hold off
+title('Value of each cell and the best move')
+subplot(2, 1, 2)
+mean_10 = conv(gain, ones(1, 10) / 10);
+plot(10:250, mean_10(10:250))
+title('Reward of each episode, mean of 10')
+xlabel('episode')
+ylabel('reward')
+grid on

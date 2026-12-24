@@ -419,7 +419,7 @@ These scripts showed a flaw in the test reference. After `'`, `reshape` or `A(ma
 matrix in column order. NumPy then adds its rows in another order, and the last bit of a sum may change. The reference
 now keeps every matrix row by row, as Alisti does.
 
-## Phase 26: examples of AI, part 4: search, games and learning by reward (planned)
+## Phase 26: examples of AI, part 4: search, games and learning by reward (done)
 
 New folder `examples/ai/search`.
 
@@ -433,6 +433,10 @@ New folder `examples/ai/search`.
 - `annealing.alt`: simulated annealing on a traveling salesman tour, the tour before and after, and its length
   against the temperature.
 - `swarm.alt`: particle swarm on the Rastrigin function, the particles over its `contour` at several steps.
+
+Done with the 7 scripts, 129 in all. `genetic.alt` compares its knapsack with the exact answer, by dynamic
+programming. `minimax.alt` starts from a board with three moves played: the whole game has too many positions for the
+step limit.
 
 ## Phase 27: examples of FPGA design (planned)
 
@@ -568,6 +572,7 @@ New folder `examples/ai/fuzzy`. Each script draws its membership functions with 
 - A matrix in brackets over several lines, each line a row, and `...` to go on with a statement on the next line.
 - `[]` for one size in `reshape(A, 1, [])`, and an indexed output such as `[a, b(k)] = f(x)`.
 - `NaN(m, n)` and `Inf(m, n)`, matrices filled with one value.
+- The line style and color of `quiver`, such as `quiver(x, y, u, v, 0, 'w')`, and `conv(u, v, 'valid')`.
 
 Not planned: LAPACK's order of eigenvalues. It comes from its multishift QR with aggressive early deflation, whose
 steps depend on block sizes set for each machine, so Alisti keeps its own order (decision 22).

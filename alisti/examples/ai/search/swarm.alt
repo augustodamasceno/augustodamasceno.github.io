@@ -1,0 +1,54 @@
+% Particle swarm: points fly over a surface full of holes. Each one is pulled toward the best
+% place it has seen and the best place any of them has seen.
+% The Rastrigin function has its lowest point, 0, at (0, 0). Change the pulls, then press Run.
+
+rng(12)                                      % with rng(3) it stops in the hole beside the lowest one
+f = @(x, y) 20 + x .* x - 10 * cos(2 * pi * x) + y .* y - 10 * cos(2 * pi * y);
+n = 25;
+P = 8 * rand(n, 2) - 4;                      % the places
+V = zeros(n, 2);                             % the speeds
+own = P;
+own_value = f(P(:, 1), P(:, 2));
+[lowest, k] = min(own_value);
+best = P(k, :);
+
+shots = [0 5 40];
+S = P;                                       % the places at each of these steps, side by side
+low = lowest;
+for t = 1:40
+  V = 0.7 * V + 1.5 * rand(n, 2) .* (own - P) + 1.5 * rand(n, 2) .* (best - P);
+  P = P + V;
+  v = f(P(:, 1), P(:, 2));
+  better = v < own_value;
+  own(better, :) = P(better, :);
+  own_value(better) = v(better);
+  [m, k] = min(own_value);
+  if m < lowest
+    lowest = m;
+    best = own(k, :);
+  end
+  low(t + 1) = lowest;
+  if any(shots == t)
+    S = [S, P];
+  end
+end
+best
+lowest
+
+[X, Y] = meshgrid(linspace(-4.5, 4.5, 46));
+Z = f(X, Y);
+for k = 1:3
+  subplot(2, 2, k)
+  contour(X, Y, Z, [5 15 25 35])
+  hold on
+  plot(S(:, 2*k-1), S(:, 2*k), 'wo')
+  hold off
+  axis([-4.5 4.5 -4.5 4.5])
+  axis square
+  title(sprintf('Step %d', shots(k)))
+end
+subplot(2, 2, 4)
+semilogy(0:40, low)
+title('Lowest value found')
+xlabel('step')
+grid on

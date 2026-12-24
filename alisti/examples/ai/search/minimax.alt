@@ -1,0 +1,78 @@
+% Tic-tac-toe by minimax: try every game to the end, and take the move that is best
+% when the other side also plays its best. Alpha-beta skips moves that cannot change the answer.
+% X is 1 and O is -1. Change the board, keeping it O's turn, then press Run.
+
+board = [1 0 0; 0 -1 0; 0 0 1];              % X holds two corners, and O the center
+free = find(board == 0)';
+
+value = NaN * ones(3);                       % what each move of O leads to: 1 X wins, 0 draw, -1 O wins
+nodes = [0 0];
+for cell = free
+  next = board;
+  next(cell) = -1;
+  [v, plain] = play(next, 1, -2, 2, false);
+  [w, pruned] = play(next, 1, -2, 2, true);
+  value(cell) = v;
+  same(cell) = v == w;
+  nodes = nodes + [plain pruned];
+end
+value                                        % a corner loses, a side draws
+both_agree = all(same(free))
+nodes                                        % positions looked at: all, and with alpha-beta
+
+picture = value;
+picture(isnan(value)) = -1;
+subplot(2, 1, 1)
+imagesc(picture, [-1 3])                     % a wide scale keeps the cells dark, so the text shows
+axis square
+hold on
+marks = ["O" "" "X"];
+results = ["O wins" "draw" "X wins"];
+for r = 1:3
+  for c = 1:3
+    if board(r, c) ~= 0
+      text(c - 0.05, r, marks(board(r, c) + 2))
+    else
+      text(c - 0.25, r, results(value(r, c) + 2))
+    end
+  end
+end
+hold off
+title('If O plays here')
+subplot(2, 1, 2)
+bar(nodes)
+title('Positions looked at: minimax, and with alpha-beta')
+ylabel('positions')
+
+% The value of a board when side plays next, and how many positions were looked at.
+function [best, count] = play(b, side, alpha, beta, prune)
+  count = 1;
+  lines = [sum(b, 1), sum(b, 2)', b(1) + b(5) + b(9), b(3) + b(5) + b(7)];
+  if any(abs(lines) == 3)
+    best = -side;                            % the last move won
+    return
+  end
+  best = 0;
+  free = find(b == 0)';
+  if isempty(free)
+    return
+  end
+  best = -2 * side;
+  for cell = free
+    next = b;
+    next(cell) = side;
+    [v, more] = play(next, -side, alpha, beta, prune);
+    count = count + more;
+    if side * v > side * best
+      best = v;
+    end
+    if side == 1
+      alpha = max(alpha, best);
+    else
+      beta = min(beta, best);
+    end
+    if prune && alpha >= beta
+      break
+    end
+  end
+end

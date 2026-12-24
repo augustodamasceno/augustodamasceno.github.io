@@ -1,0 +1,63 @@
+% Simulated annealing: a short tour through 25 cities. Each step turns a part of the tour around.
+% A shorter tour is always kept, and a longer one only by chance, less and less as it cools.
+% So it can leave a bad tour that no single change improves. Change the cooling, then press Run.
+
+rng(4)
+n = 25;
+x = 10 * rand(n, 1);
+y = 10 * rand(n, 1);
+D = hypot(x - x', y - y');                   % the distance between each pair
+
+tour = 1:n;
+long = sum(D(tour + n * (tour([2:n, 1]) - 1)));
+first_tour = tour;
+first_length = long
+best = long;
+best_tour = tour;
+T = 3;
+steps = 6000;
+for k = 1:steps
+  cut = sort(floor((n - 1) * rand(1, 2)) + 2);         % turns around the cities from i to j
+  i = cut(1);
+  j = cut(2);
+  before = tour(i - 1);
+  after = tour(mod(j, n) + 1);
+  change = D(before, tour(j)) + D(tour(i), after) - D(before, tour(i)) - D(tour(j), after);
+  if change < 0 || rand < exp(-change / T)
+    tour(i:j) = tour(j:-1:i);
+    long = long + change;
+    if long < best
+      best = long;
+      best_tour = tour;
+    end
+  end
+  if mod(k, 50) == 0
+    heat(k / 50) = T;
+    size_at(k / 50) = long;
+  end
+  T = T * 0.999;
+end
+best_length = best
+right = abs(sum(D(best_tour + n * (best_tour([2:n, 1]) - 1))) - best) < 1e-9
+
+subplot(2, 2, 1)
+loop = [first_tour, first_tour(1)];
+plot(x(loop), y(loop), '-o')
+axis square
+title('Before')
+subplot(2, 2, 2)
+loop = [best_tour, best_tour(1)];
+plot(x(loop), y(loop), '-o')
+axis square
+title('After')
+subplot(2, 2, 3)
+semilogx(heat, size_at)
+title('Length at each temperature')
+xlabel('temperature')
+ylabel('length')
+grid on
+subplot(2, 2, 4)
+plot(50 * (1:numel(size_at)), size_at)
+title('Length at each step')
+xlabel('step')
+grid on

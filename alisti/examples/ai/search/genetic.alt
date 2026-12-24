@@ -1,0 +1,63 @@
+% A genetic algorithm fills a knapsack: which items give the most value within the weight limit?
+% Each solution is a row of 0 and 1. Good ones have children, which mix two parents
+% and change a few items. Change the rates or the limit, then press Run.
+
+rng(2)
+items = 30;
+weight = floor(20 * rand(1, items)) + 5;
+value = floor(30 * rand(1, items)) + 10;
+limit = floor(0.4 * sum(weight));
+
+people = 40;
+G = double(rand(people, items) < 0.3);
+for t = 1:60
+  f = fitness(G, weight, value, limit);
+  [m, k] = max(f);
+  top(t) = m;
+  average(t) = mean(f);
+  elite = G(k, :);
+  % Selection: of two at random, the better one is a parent.
+  a = floor(people * rand(people, 2)) + 1;
+  b = floor(people * rand(people, 2)) + 1;
+  parent = a;
+  second = f(b) > f(a);
+  parent(second) = b(second);
+  % Crossover: each item comes from one parent or the other. Mutation: 1 item in 50 changes.
+  mask = rand(people, items) < 0.5;
+  mother = G(parent(:, 1), :);
+  G = G(parent(:, 2), :);
+  G(mask) = mother(mask);
+  flip = rand(people, items) < 0.02;
+  G(flip) = 1 - G(flip);
+  G(1, :) = elite;                           % the best one always goes on
+end
+found = top(end)
+its_weight = [elite * weight', limit]
+
+% The exact answer: the best value for each weight, adding one item at a time.
+best = zeros(1, limit + 1);
+for k = 1:items
+  w = weight(k);
+  best(w+1:end) = max(best(w+1:end), best(1:end-w) + value(k));
+end
+exact = best(end)
+
+subplot(2, 1, 1)
+plot(1:60, top, 1:60, average, '--', [1 60], [exact exact], ':')
+title('Value in each generation')
+xlabel('generation')
+ylabel('value')
+legend('best', 'mean', 'exact answer')
+grid on
+subplot(2, 1, 2)
+plot(weight(elite == 0), value(elite == 0), 'o', weight(elite == 1), value(elite == 1), 's')
+title('The items')
+xlabel('weight')
+ylabel('value')
+legend('left out', 'in the knapsack')
+grid on
+
+% The value of each solution. One above the limit loses 10 for each unit of weight.
+function f = fitness(G, weight, value, limit)
+  f = G * value' - 10 * max(0, G * weight' - limit);
+end

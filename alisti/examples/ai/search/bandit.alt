@@ -1,0 +1,52 @@
+% Six slot machines pay with different chances that nobody knows. Trying all of them costs plays,
+% and staying with one may miss the best. Regret is what was lost against always playing the best.
+% Change the chances or epsilon, then press Run.
+
+rng(1)
+chance = [0.2 0.35 0.5 0.55 0.6 0.75];
+arms = numel(chance);
+players = 100;                               % each line of the matrices is one player
+steps = 500;
+
+[greedy, share1] = gamble(chance, players, steps, 0, false);
+[epsilon, share2] = gamble(chance, players, steps, 0.1, false);
+[ucb, share3] = gamble(chance, players, steps, 0, true);
+last_regret = [greedy(end) epsilon(end) ucb(end)]
+plays_on_the_best = [share1(arms) share2(arms) share3(arms)]
+
+subplot(2, 1, 1)
+plot(1:steps, greedy, 1:steps, epsilon, '--', 1:steps, ucb)
+title('Regret, mean of 100 players')
+xlabel('play')
+ylabel('prizes lost')
+legend('greedy', 'epsilon 0.1', 'UCB')
+grid on
+subplot(2, 1, 2)
+bar(100 * [share1; share2; share3]')
+title('Plays on each machine')
+xlabel('machine, from worst to best')
+ylabel('%')
+legend('greedy', 'epsilon 0.1', 'UCB')
+
+function [regret, share] = gamble(chance, players, steps, epsilon, ucb)
+  arms = numel(chance);
+  won = double(rand(players, arms) < chance);        % one play on each machine to start
+  plays = ones(players, arms);
+  for t = 1:steps
+    score = won ./ plays;
+    if ucb
+      score = score + sqrt(log(t + arms) ./ (2 * plays));      % less tried, more hope
+    end
+    [~, arm] = max(score, [], 2);
+    any_arm = floor(arms * rand(players, 1)) + 1;
+    explore = rand(players, 1) < epsilon;
+    arm(explore) = any_arm(explore);
+    cell = (arm - 1) * players + (1:players)';
+    p = chance(arm)';
+    won(cell) = won(cell) + (rand(players, 1) < p);
+    plays(cell) = plays(cell) + 1;
+    lost(t) = max(chance) - mean(p);
+  end
+  regret = cumsum(lost);
+  share = mean(plays, 1) / (steps + arms);
+end
