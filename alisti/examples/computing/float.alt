@@ -1,0 +1,49 @@
+% IEEE 754 doubles have 52 bits after the binary point.
+% So the gap between one double and the next grows with the size of the number.
+
+% The gap after 1, found by halving until 1 + e/2 rounds back to 1.
+e = 1;
+while 1 + e/2 > 1
+  e = e / 2;
+end
+e
+log2(e)
+
+% 0.1, 0.2 and 0.3 have no exact binary form, so the sum is off by a fraction of a gap.
+0.1 + 0.2 == 0.3
+fprintf('%.20f\n', 0.1 + 0.2, 0.3)
+off_by = ((0.1 + 0.2) - 0.3) / e
+
+% The gap after x = 2^k: always x * 2^-52.
+k = 0:4:60;
+gap = zeros(size(k));
+for i = 1:numel(k)
+  x = 2^k(i);
+  g = x;
+  while x + g/2 > x
+    g = g / 2;
+  end
+  gap(i) = g;
+end
+ratio = gap ./ 2.^k
+
+subplot(2, 1, 1)
+loglog(2.^k, gap, '-o')
+title('Gap after x')
+xlabel('x')
+ylabel('gap')
+grid on
+
+% (1 - cos x) / x^2 tends to 1/2, but 1 - cos x loses its digits when x is small.
+% 2 sin(x/2)^2 / x^2 is the same function with no subtraction.
+x = logspace(-1, -8, 50);
+naive = (1 - cos(x)) ./ x.^2;
+stable = 2 * sin(x/2).^2 ./ x.^2;
+worst = max(abs(naive - 0.5))
+
+subplot(2, 1, 2)
+semilogx(x, naive, x, stable, '--')
+title('Cancellation in (1 - cos x) / x^2')
+xlabel('x')
+legend('(1 - cos x) / x^2', '2 sin(x/2)^2 / x^2')
+grid on

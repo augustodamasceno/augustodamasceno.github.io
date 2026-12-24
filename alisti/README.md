@@ -8,9 +8,9 @@ surfaces, and matrices as colored cells. An axes takes up to 9 lines. A plot tab
 runs it and stops at the first error. Lines and scripts run in a Web Worker, so the page stays free. Stop (or Ctrl+C
 in the command line) ends a run that takes too long, and the variables keep the values of the last update, at most
 100 ms old. The Editor
-opens and saves `.alt` files, which are plain text, and loads the 33 example scripts in `examples/`, one folder per area (math, numerical methods, signals, circuits,
-physics, statistics, optimization, control), from a sine wave to PID control with anti-windup, an RC filter on log axes,
-a resistor network, the heat of a plate in 3-D, Gaussian elimination, Runge-Kutta and the simplex method. It holds up to 12
+opens and saves `.alt` files, which are plain text, and loads the 51 example scripts in `examples/`, one folder per area (math, numerical methods, computer engineering,
+signals, circuits, physics, statistics, optimization, control), from a sine wave to PID control with anti-windup, an RC filter on log axes,
+a resistor network, the heat of a plate in 3-D, Gaussian elimination, Runge-Kutta, the simplex method, a Hamming code, CRC-8, RSA and a cache simulation. It holds up to 12
 files in tabs, colors keywords, text and comments, and marks a file with changes not saved. Share copies a link with
 the script in its address, after `#code=`, so no server keeps it; the link opens the script in a new tab. The
 command line keeps its last 200 lines in the browser (arrow up brings them back), and Tab completes the name of a

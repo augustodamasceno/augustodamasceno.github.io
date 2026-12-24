@@ -1407,10 +1407,10 @@
   // Figure statements: [fewest, most] values. They give no value: { draw } adds lines or bars to a plot, { figure }
   // changes the current one (title, labels, legend, grid, hold, axis, subplot). The page keeps the figures.
   const FIGURE = {
-    plot: [1, 9], semilogy: [1, 9], loglog: [1, 9], scatter: [2, 2], bar: [1, 2], histogram: [1, 2], title: [1, 1],
+    plot: [1, 27], semilogy: [1, 27], loglog: [1, 27], scatter: [2, 2], bar: [1, 2], histogram: [1, 2], title: [1, 1],
     xlabel: [1, 1], ylabel: [1, 1], legend: [1, Infinity], grid: [0, 1], hold: [0, 1], axis: [1, 1], subplot: [3, 3],
-    plot3: [3, 12], surf: [1, 3], mesh: [1, 3], imagesc: [1, 4], text: [3, 4], colorbar: [0, 1], view: [1, 2], zlabel: [1, 1],
-    semilogx: [1, 9], stairs: [1, 3], stem: [1, 3], fill: [3, 3], quiver: [2, 5], contour: [1, 4], contourf: [1, 4],
+    plot3: [3, 36], surf: [1, 3], mesh: [1, 3], imagesc: [1, 4], text: [3, 4], colorbar: [0, 1], view: [1, 2], zlabel: [1, 1],
+    semilogx: [1, 27], stairs: [1, 3], stem: [1, 3], fill: [3, 3], quiver: [2, 5], contour: [1, 4], contourf: [1, 4],
   };
   const PLOTS = new Set(['plot', 'semilogy', 'loglog', 'semilogx']);
   // An axes holds up to 9 lines: the 3 checked colors, then dashed, then dashed with markers (decision 47). Bars keep 3.

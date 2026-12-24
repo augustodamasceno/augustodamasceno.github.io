@@ -1,0 +1,43 @@
+% Hamming (7,4): 4 data bits get 3 parity bits.
+% Any single flipped bit is found by the syndrome and fixed.
+
+P = [1 1 0; 1 0 1; 0 1 1; 1 1 1];
+G = [eye(4) P];            % generator: codeword = data * G, mod 2
+H = [P' eye(3)];           % parity check: H * codeword' = 0, mod 2
+check = mod(H * G', 2)
+
+data = [1 0 1 1];
+codeword = mod(data * G, 2)
+
+% Flip bit 3 on the way.
+received = codeword;
+received(3) = 1 - received(3);
+syndrome = mod(H * received', 2)'
+
+% The syndrome is the column of H at the flipped bit.
+bad = find(all(H == syndrome', 1))
+fixed = received;
+fixed(bad) = 1 - fixed(bad);
+decoded = fixed(1:4)
+
+% Every message and every single error.
+corrected = 0;
+for m = 0:15
+  d = mod(floor(m ./ [8 4 2 1]), 2);
+  c = mod(d * G, 2);
+  for k = 1:7
+    r = c;
+    r(k) = 1 - r(k);
+    s = mod(H * r', 2);
+    p = find(all(H == s, 1));
+    r(p) = 1 - r(p);
+    corrected = corrected + all(r == c);
+  end
+end
+corrected                  % of 16 * 7 = 112
+
+% Each bit position has its own syndrome, read as a number from 1 to 7.
+stem(1:7, [4 2 1] * H)
+title('Syndrome of a flip at each bit')
+xlabel('flipped bit')
+ylabel('syndrome as a number')

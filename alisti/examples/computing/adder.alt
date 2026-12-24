@@ -1,0 +1,30 @@
+% Logic gates with &, |, ~ and xor, a full adder, and a 4-bit ripple carry adder.
+
+% Every input of a full adder: a, b and the carry in.
+a = [0 0 0 0 1 1 1 1];
+b = [0 0 1 1 0 0 1 1];
+c = [0 1 0 1 0 1 0 1];
+s = xor(xor(a, b), c);
+carry = (a & b) | (c & xor(a, b));
+truth_table = [a; b; c; s; carry]'
+correct = all(a + b + c == 2 * carry + s)
+
+% A 4-bit adder chains 4 full adders: the carry out of each bit goes into the next.
+% Here it adds every pair of numbers from 0 to 15 at once.
+[A, B] = meshgrid(0:15);
+S = zeros(16);
+carry = zeros(16);
+for k = 0:3
+  ak = mod(floor(A / 2^k), 2);
+  bk = mod(floor(B / 2^k), 2);
+  S = S + 2^k * xor(xor(ak, bk), carry);
+  carry = (ak & bk) | (carry & xor(ak, bk));
+end
+overflows = sum(carry(:))
+all_correct = all(all(S + 16 * carry == A + B))
+
+imagesc(0:15, 0:15, S)
+colorbar
+title('4-bit sum of a and b, mod 16')
+xlabel('a')
+ylabel('b')

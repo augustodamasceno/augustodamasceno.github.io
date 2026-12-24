@@ -1,0 +1,63 @@
+% RSA with small keys: two primes, a public exponent, and the private one found by extended Euclid.
+% Every product stays below 2^53, so the doubles are exact.
+
+p = 1009;
+q = 1013;
+n = p * q
+phi = (p - 1) * (q - 1);
+e = 65537;
+[g, d] = inverse(e, phi);
+g                              % 1: e and phi share no factor
+d
+check = mod(e * d, phi)
+
+message = 'Hi Alisti';
+m = double(message);
+c = zeros(size(m));
+back = zeros(size(m));
+for k = 1:numel(m)
+  c(k) = powmod(m(k), e, n);
+  back(k) = powmod(c(k), d, n);
+end
+c
+decrypted = char(back)
+
+subplot(2, 1, 1)
+stem(m)
+title('Message, as letter codes')
+subplot(2, 1, 2)
+stem(c)
+title('Encrypted: m^e mod n')
+
+% b^e mod m by squaring: one square for each bit of e, one product for each 1 bit.
+function r = powmod(b, e, m)
+  r = 1;
+  b = mod(b, m);
+  while e > 0
+    if mod(e, 2) == 1
+      r = mod(r * b, m);
+    end
+    b = mod(b * b, m);
+    e = floor(e / 2);
+  end
+end
+
+% g = gcd(a, m) and the inverse x of a mod m, by the extended Euclidean algorithm.
+function [g, x] = inverse(a, m)
+  r0 = m;
+  r1 = a;
+  t0 = 0;
+  t1 = 1;
+  while r1 ~= 0
+    k = floor(r0 / r1);
+    [r0, r1] = swap(r1, r0 - k * r1);
+    [t0, t1] = swap(t1, t0 - k * t1);
+  end
+  g = r0;
+  x = mod(t0, m);
+end
+
+function [a, b] = swap(x, y)
+  a = x;
+  b = y;
+end

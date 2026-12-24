@@ -1,0 +1,29 @@
+% An N-bit ADC on a full-scale sine. The quantization error makes the SNR close to 6.02 N + 1.76 dB.
+
+t = (0:4095) / 4096;
+x = sin(2 * pi * 31 * t);         % 31 cycles in the window, so every phase is sampled
+N = 2:12;
+snr = zeros(size(N));
+for i = 1:numel(N)
+  q = 2 / 2^N(i);                  % step size over the range -1 to 1
+  xq = min(q * (floor(x / q) + 0.5), 1 - q/2);
+  e = xq - x;
+  snr(i) = 10 * log10(sum(x.^2) / sum(e.^2));
+end
+snr
+ideal = 6.02 * N + 1.76;
+largest_gap = max(abs(snr - ideal))
+
+subplot(2, 1, 1)
+q = 2 / 2^3;
+x3 = min(q * (floor(x / q) + 0.5), 1 - q/2);
+plot(t(1:133), x(1:133), t(1:133), x3(1:133))
+title('One cycle, 3 bits')
+legend('input', '3-bit output')
+subplot(2, 1, 2)
+plot(N, snr, 'o', N, ideal, '--')
+title('SNR against the number of bits')
+xlabel('bits')
+ylabel('SNR in dB')
+legend('measured', '6.02 N + 1.76')
+grid on

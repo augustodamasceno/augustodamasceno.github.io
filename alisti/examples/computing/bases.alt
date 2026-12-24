@@ -1,0 +1,32 @@
+% Numbers in base 2 and base 16, and negative numbers in two's complement.
+% dec2bin and dec2hex write a number as text. bin2dec and hex2dec read it back.
+
+n = 2026;
+b = dec2bin(n)
+h = dec2hex(n)
+back = [bin2dec(b) hex2dec(h)]
+
+% Each hex digit is 4 bits.
+digits = hex2dec(h')';
+nibbles = dec2bin(digits, 4)
+
+% 8-bit two's complement: a negative x is stored as x + 256.
+x = [-128 -100 -5 -1 0 1 5 100 127];
+u = mod(x, 256);
+bits = dec2bin(u, 8)
+signed = u - 256 * (u >= 128)
+
+% To negate, flip every bit and add 1.
+flipped = bitxor(u, 255);
+v = mod(flipped + 1, 256);
+negated = v - 256 * (v >= 128)
+
+% 127 + 1 does not fit in 8 bits: it wraps to -128.
+w = mod(127 + 1, 256);
+wrapped = w - 256 * (w >= 128)
+
+ones_count = sum(bits == '1', 2)';
+bar(x, ones_count)
+title('Bits set to 1 in 8-bit two''s complement')
+xlabel('x')
+ylabel('bits set to 1')

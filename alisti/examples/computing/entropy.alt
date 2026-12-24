@@ -1,0 +1,32 @@
+% Shannon entropy of a text, from its letter counts: H = -sum(p log2 p) bits a letter.
+% It is the least number of bits a letter that a code can use on average.
+
+text1 = 'the quick brown fox jumps over the lazy dog while the old farmer watches from the barn';
+codes = double(text1(text1 ~= ' '));
+letters = unique(codes);
+counts = sum(codes' == letters, 1);
+p = counts / sum(counts);
+H = -sum(p .* log2(p))
+fixed_bits = ceil(log2(numel(letters)))
+
+H_repeat = entropy_of('abababababababababababab')
+H_one = entropy_of('aaaaaaaaaaaaaaaaaaaaaaaa')
+H_all = entropy_of('abcdefghijklmnopqrstuvwxyz')
+
+bar(counts)
+hold on
+for k = 1:numel(letters)
+  text(k - 0.2, counts(k) + 0.4, char(letters(k)))
+end
+hold off
+axis([0 numel(letters) + 1 0 max(counts) + 1])
+title(sprintf('Letter counts, H = %.3f bits a letter', H))
+xlabel('letter')
+ylabel('count')
+
+function H = entropy_of(t)
+  u = unique(t);
+  c = sum(double(t)' == double(u), 1);
+  q = c / sum(c);
+  H = -sum(q .* log2(q)) + 0;      % + 0 turns -0 into 0
+end

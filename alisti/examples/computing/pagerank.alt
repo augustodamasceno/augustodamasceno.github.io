@@ -1,0 +1,41 @@
+% PageRank of 6 pages by power iteration, against the eigenvector of eigenvalue 1.
+% L(i, j) = 1 when page j links to page i.
+
+L = zeros(6);
+links = [1 2; 1 3; 2 3; 3 1; 3 4; 4 3; 4 5; 5 4; 5 6; 6 5; 2 4; 6 3];   % from, to
+for k = 1:size(links, 1)
+  L(links(k, 2), links(k, 1)) = 1;
+end
+M = L ./ sum(L, 1);              % each column sums to 1
+d = 0.85;                        % the chance of following a link
+n = 6;
+G = d * M + (1 - d) / n;
+
+r = ones(n, 1) / n;
+change = [];
+for k = 1:200
+  r_next = G * r;
+  change(end + 1) = norm(r_next - r, 1);
+  r = r_next;
+  if change(end) < 1e-12
+    break
+  end
+end
+steps = k
+r'
+
+[V, D] = eig(G);
+[~, i] = max(real(diag(D)));
+v = real(V(:, i));
+v = v / sum(v);
+largest_difference = max(abs(r - v))
+
+subplot(1, 2, 1)
+bar(r)
+title('PageRank')
+xlabel('page')
+subplot(1, 2, 2)
+semilogy(change, '-o')
+title('Change at each step')
+xlabel('step')
+grid on

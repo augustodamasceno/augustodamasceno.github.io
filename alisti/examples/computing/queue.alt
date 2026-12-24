@@ -1,0 +1,27 @@
+% An M/M/1 queue: arrivals at rate lambda, one server at rate mu, both random (exponential).
+% The mean time in the system is 1 / (mu - lambda). A simulation of 5000 customers checks it.
+
+rng(3);
+mu = 1;
+lambda = [0.3 0.5 0.6 0.7];
+n = 5000;
+simulated = zeros(size(lambda));
+for k = 1:numel(lambda)
+  gaps = -log(rand(1, n)) / lambda(k);       % time between arrivals
+  service = -log(rand(1, n)) / mu;
+  wait = zeros(1, n);
+  for c = 2:n
+    wait(c) = max(0, wait(c - 1) + service(c - 1) - gaps(c));
+  end
+  simulated(k) = mean(wait + service);
+end
+simulated
+theory = 1 ./ (mu - lambda)
+
+rho = 0:0.01:0.75;
+plot(lambda, simulated, 'o', rho, 1 ./ (mu - rho))
+title('Mean time in an M/M/1 queue, mu = 1')
+xlabel('arrival rate lambda')
+ylabel('time in the system')
+legend('simulated', '1 / (mu - lambda)')
+grid on

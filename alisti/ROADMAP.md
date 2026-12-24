@@ -263,7 +263,7 @@ Done with 17 new functions (162 in all). The page draws the new plots, and `figu
 - `quiver` scales the arrows so the longest fills 0.9 of the space between points, which is close to MATLAB's
   automatic scale but may not match it.
 
-## Phase 20: examples of computer engineering (planned)
+## Phase 20: examples of computer engineering (done)
 
 New folder `examples/computing`.
 
@@ -282,6 +282,11 @@ New folder `examples/computing`.
 - Data: `rsa.alt` (small RSA keys, modular power by squaring, the inverse by extended Euclid), `entropy.alt` (the
   Shannon entropy of a text from its letter counts), `sobel.alt` (edges of an image by `conv2`, drawn with
   `imagesc`).
+
+Done with the 18 scripts. `plot`, `semilogx`, `semilogy` and `loglog` now take up to 27 arguments (9 lines with
+their styles), and `plot3` up to 36. Limits met: `reshape(A, 1, [])` is not there yet (Phase 36), and
+`[a, b(k)] = f(x)` cannot put an output into an index (Phase 36). `trace` cannot be a variable name, since it is a
+function.
 
 ## Phase 21: examples of physics (planned)
 
@@ -528,6 +533,7 @@ New folder `examples/ai/fuzzy`. Each script draws its membership functions with 
 - A recursion limit near MATLAB's 500, measured against the stack of the Worker.
 - The `sprintf` and `plot` details left in Phases 3 and 4.
 - A matrix in brackets over several lines, each line a row, and `...` to go on with a statement on the next line.
+- `[]` for one size in `reshape(A, 1, [])`, and an indexed output such as `[a, b(k)] = f(x)`.
 
 Not planned: LAPACK's order of eigenvalues. It comes from its multishift QR with aggressive early deflation, whose
 steps depend on block sizes set for each machine, so Alisti keeps its own order (decision 22).

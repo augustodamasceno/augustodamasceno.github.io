@@ -1,0 +1,47 @@
+% The hit rate of a direct-mapped cache and a 2-way set associative cache (LRU) on an address trace.
+% The trace reads A(i) and B(i) in turn. B starts 256 words after A, so both map to the same lines.
+
+i = 0:63;
+pass = reshape([i; 256 + i], 1, 128);   % A(0) B(0) A(1) B(1) ...
+addresses = [pass pass];
+words = 4;                               % words in a line
+lines = [8 16 32 64];
+direct = zeros(size(lines));
+two_way = zeros(size(lines));
+for k = 1:numel(lines)
+  direct(k) = simulate(addresses, lines(k), 1, words);
+  two_way(k) = simulate(addresses, lines(k), 2, words);
+end
+size_in_words = lines * words
+direct
+two_way
+
+plot(size_in_words, direct, '-o', size_in_words, two_way, '-s')
+axis([0 300 -0.05 1])
+title('Hit rate on A(i), B(i) in turn')
+xlabel('cache size in words')
+ylabel('hit rate')
+legend('direct-mapped', '2-way, LRU')
+grid on
+
+% Runs the addresses through a cache with lines lines of words words, ways lines in each set.
+function rate = simulate(addresses, lines, ways, words)
+  sets = lines / ways;
+  tags = -ones(sets, ways);              % -1: empty
+  used = zeros(sets, ways);              % time of the last use, for LRU
+  hits = 0;
+  for t = 1:numel(addresses)
+    block = floor(addresses(t) / words);
+    s = mod(block, sets) + 1;
+    tag = floor(block / sets);
+    w = find(tags(s, :) == tag);
+    if isempty(w)
+      [~, w] = min(used(s, :));
+      tags(s, w) = tag;
+    else
+      hits = hits + 1;
+    end
+    used(s, w) = t;
+  end
+  rate = hits / numel(addresses);
+end

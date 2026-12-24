@@ -1,0 +1,49 @@
+% CRC-8 of a message by division mod 2, with the polynomial x^8 + x^2 + x + 1.
+% The sender adds the 8-bit remainder. The receiver divides again and gets 0 if no bit changed.
+
+message = 'Alisti';
+bits = dec2bin(double(message), 8)';
+bits = bits(:)' - '0';            % one row of 0 and 1, 8 bits a letter
+poly = [1 0 0 0 0 0 1 1 1];
+
+crc = remainder([bits zeros(1, 8)], poly)
+crc_hex = dec2hex(bin2dec(char(crc + '0')), 2)
+
+frame = [bits crc];
+at_receiver = remainder(frame, poly)
+
+% Flip each bit of the frame, one at a time: the remainder is never 0.
+missed = 0;
+for k = 1:numel(frame)
+  f = frame;
+  f(k) = 1 - f(k);
+  missed = missed + all(remainder(f, poly) == 0);
+end
+missed
+
+% Every burst of 8 bits or less is found too.
+missed_bursts = 0;
+for len = 2:8
+  for k = 1:numel(frame) - len + 1
+    f = frame;
+    f([k, k + len - 1]) = 1 - f([k, k + len - 1]);
+    missed_bursts = missed_bursts + all(remainder(f, poly) == 0);
+  end
+end
+missed_bursts
+
+stairs(0:numel(frame), [frame frame(end)])
+axis([0 numel(frame) -0.5 1.5])
+title('The frame: 48 bits of text, then the CRC')
+xlabel('bit')
+
+% The remainder of bits divided by poly, mod 2: the last numel(poly) - 1 bits after long division.
+function r = remainder(bits, poly)
+  n = numel(poly) - 1;
+  for i = 1:numel(bits) - n
+    if bits(i)
+      bits(i:i+n) = mod(bits(i:i+n) + poly, 2);
+    end
+  end
+  r = bits(end-n+1:end);
+end

@@ -1,0 +1,37 @@
+% An 8-bit linear feedback shift register with taps 8, 6, 5 and 4 (x^8 + x^6 + x^5 + x^4 + 1).
+% That polynomial is primitive, so the register goes through all 255 states that are not 0 before it repeats.
+
+state = [1 0 0 0 0 0 0 0];
+start = state;
+steps = 300;
+out = zeros(1, steps);
+period = 0;
+for k = 1:steps
+  out(k) = state(8);
+  feedback = mod(state(8) + state(6) + state(5) + state(4), 2);
+  state = [feedback state(1:7)];
+  if period == 0 && all(state == start)
+    period = k;
+  end
+end
+period
+
+% One period has 128 ones and 127 zeros.
+ones_in_period = sum(out(1:255))
+
+% Autocorrelation of the sequence as +1 and -1: 1 at lag 0, -1/255 at every other lag.
+x = 2 * out(1:255) - 1;
+R = zeros(1, 255);
+for lag = 0:254
+  R(lag + 1) = sum(x .* circshift(x, lag)) / 255;
+end
+off_peak = unique(R(2:end))
+
+subplot(2, 1, 1)
+stairs(0:40, out(1:41))
+axis([0 40 -0.5 1.5])
+title('First 40 output bits')
+subplot(2, 1, 2)
+plot(0:254, R)
+title('Autocorrelation over one period')
+xlabel('lag')

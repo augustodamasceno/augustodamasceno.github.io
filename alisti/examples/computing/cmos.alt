@@ -1,0 +1,33 @@
+% Dynamic power of CMOS logic: P = a C V^2 f, with a the share of gates that switch each cycle.
+% A lower voltage saves power as V^2, but the gates get slower, so the clock must drop too.
+
+a = 0.1;                    % activity
+C = 1e-9;                   % switched capacitance, F
+V = 0.6:0.05:1.2;           % supply, V
+f = 2e9;                    % clock, Hz
+P_fixed = a * C * V.^2 * f;
+
+% Highest clock at each voltage, by the alpha-power law with alpha = 2 and a threshold of 0.3 V.
+Vt = 0.3;
+f_max = 3e9 * ((V - Vt).^2 ./ V) / ((1.2 - Vt)^2 / 1.2);
+P_scaled = a * C * V.^2 .* f_max;
+energy_per_cycle = a * C * V.^2;
+
+saved = 1 - (0.9 / 1.2)^2          % from 1.2 V to 0.9 V at the same clock
+fprintf('At 1.2 V: %.2f W at %.1f GHz\n', P_scaled(end), f_max(end) / 1e9)
+fprintf('At 0.6 V: %.3f W at %.2f GHz\n', P_scaled(1), f_max(1) / 1e9)
+
+subplot(1, 2, 1)
+plot(V, P_fixed, V, P_scaled, '--')
+title('Dynamic power')
+xlabel('supply in V')
+ylabel('power in W')
+legend('2 GHz', 'highest clock')
+grid on
+subplot(1, 2, 2)
+[Vg, Fg] = meshgrid(V, linspace(0.5e9, 3e9, 26));
+contourf(Vg, Fg / 1e9, a * C * Vg.^2 .* Fg, 10)
+colorbar
+title('Power in W')
+xlabel('supply in V')
+ylabel('clock in GHz')

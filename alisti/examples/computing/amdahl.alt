@@ -1,0 +1,22 @@
+% Amdahl's law: with a share p of the work in parallel, N cores give a speedup of 1 / ((1 - p) + p / N).
+% It can never pass 1 / (1 - p). Gustafson's law grows the work with N: speedup (1 - p) + p N.
+
+N = 2.^(0:10);
+p = [0.5; 0.9; 0.95; 0.99];
+amdahl = 1 ./ ((1 - p) + p ./ N);
+limit = 1 ./ (1 - p)'
+at_1024 = amdahl(:, end)'
+gustafson = (1 - p) + p .* N;
+
+subplot(1, 2, 1)
+semilogx(N, amdahl')
+title('Amdahl: fixed work')
+xlabel('cores')
+ylabel('speedup')
+legend('p = 0.5', 'p = 0.9', 'p = 0.95', 'p = 0.99')
+grid on
+subplot(1, 2, 2)
+loglog(N, gustafson')
+title('Gustafson: work grows with cores')
+xlabel('cores')
+grid on
