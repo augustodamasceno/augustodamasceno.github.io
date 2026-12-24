@@ -1,0 +1,37 @@
+% A coil turns in a magnetic field, as in a generator. The flux through it changes with the angle.
+% Faraday's law gives the voltage: EMF = -N d(flux)/dt.
+% Change the turns of wire, the area or the frequency, then press Run.
+
+N = 100;           % turns of wire
+A = 0.02;          % area, in m^2
+B = 0.25;          % field, in T
+freq = 60;         % turns of the coil in a second
+w = 2 * pi * freq;
+
+t = linspace(0, 2 / freq, 401);
+flux = B * A * cos(w * t);              % through one turn of wire, in Wb
+emf = N * B * A * w * sin(w * t);       % in V
+
+% The same from the flux alone, by differences between neighbor points.
+dt = t(2) - t(1);
+emf_diff = -N * diff(flux) / dt;
+t_mid = (t(1:end-1) + t(2:end)) / 2;
+largest_gap = max(abs(emf_diff - N * B * A * w * sin(w * t_mid)))    % in V
+
+peak = N * B * A * w                     % in V
+rms = sqrt(trapz(t, emf.^2) / t(end))
+peak_over_rms = peak / rms               % sqrt(2) for a sine
+
+subplot(2, 1, 1)
+plot(1000 * t, 1000 * flux)
+title('Flux through one turn of wire')
+xlabel('time (ms)')
+ylabel('flux (mWb)')
+grid on
+subplot(2, 1, 2)
+plot(1000 * t, emf, 1000 * t_mid(1:10:end), emf_diff(1:10:end), 'o')
+title('Voltage of the coil')
+xlabel('time (ms)')
+ylabel('EMF (V)')
+legend('N B A w sin(w t)', 'from the flux')
+grid on

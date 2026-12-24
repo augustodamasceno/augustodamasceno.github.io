@@ -22,6 +22,13 @@ __license__ = "BSD-2-Clause"
 import unittest
 from pathlib import Path
 
+import numpy as np
+
+try:
+    from scipy.signal import find_peaks
+except ImportError:
+    find_peaks = None
+
 import oracle
 from common import load, report, value, vulps
 from test_engine import SYNTAX, check
@@ -94,6 +101,16 @@ class Program(unittest.TestCase):
             self.assertIsNone(out["error"], f"{path.name} stops with {out['error']}")
             draws = [o for _, o in out["log"] if isinstance(o, dict) and "draw" in o.get("out", o)]
             self.assertTrue(draws, f"{path.name} must draw a plot")
+
+    @unittest.skipIf(find_peaks is None, "SciPy is not installed")
+    def test_xrd_peaks(self):
+        """The peaks of examples/materials/xrd.alt are those of scipy.signal.find_peaks on the same counts."""
+        source = (EXAMPLES / "materials" / "xrd.alt").read_text(encoding="utf-8")
+        names = next(dict(c["out"]["vars"]) for c in CASES if c["fn"] == "program" and c["in"] == source)
+        y = value(names["y"]).ravel()
+        want, _ = find_peaks(y, distance=700, height=int(1.1 * np.mean(y)))
+        want = [i + 1 for i in want if 10 + 0.02 * i > 20]
+        self.assertEqual([int(i) for i in value(names["peaks"]).ravel()], want)
 
 
 if __name__ == "__main__":

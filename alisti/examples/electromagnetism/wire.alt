@@ -1,0 +1,55 @@
+% The magnetic field of a long straight wire and of a loop, by the law of Biot and Savart.
+% The wire is cut into short pieces. Each adds mu0 I / (4 pi) * dl x r / r^3, and the sum is
+% compared with the formula. Change the current or the number of pieces, then press Run.
+
+mu0 = 4e-7 * pi;        % in T m / A
+I = 10;                 % current, in A
+
+% A straight wire along z, 4 m long, seen from 1 cm to 10 cm away.
+n = 1000;
+z = linspace(-2, 2, n + 1);
+wire = [zeros(1, n + 1); zeros(1, n + 1); z];
+d = 0.01:0.01:0.1;
+B_wire = zeros(size(d));
+for k = 1:numel(d)
+  B = biot_savart(wire, [d(k); 0; 0], mu0 * I);
+  B_wire(k) = B(2);                    % the field circles the wire: along y here
+end
+formula_wire = mu0 * I ./ (2 * pi * d);        % for a wire with no end
+error_wire = max(abs(B_wire ./ formula_wire - 1))
+
+% A loop of radius 5 cm in the xy plane, seen from its axis.
+R = 0.05;
+a = linspace(0, 2*pi, 101);
+ring = [R * cos(a); R * sin(a); zeros(1, 101)];
+h = linspace(-0.15, 0.15, 31);
+B_loop = zeros(size(h));
+for k = 1:numel(h)
+  B = biot_savart(ring, [0; 0; h(k)], mu0 * I);
+  B_loop(k) = B(3);                    % along the axis
+end
+formula_loop = mu0 * I * R^2 ./ (2 * (R^2 + h.^2).^1.5);
+error_loop = max(abs(B_loop ./ formula_loop - 1))
+
+subplot(2, 1, 1)
+plot(100 * d, 1e6 * formula_wire, 100 * d, 1e6 * B_wire, 'o')
+title('Long straight wire')
+xlabel('distance (cm)')
+ylabel('B (microtesla)')
+legend('mu0 I / (2 pi d)', 'Biot-Savart sum')
+grid on
+subplot(2, 1, 2)
+plot(100 * h, 1e6 * formula_loop, 100 * h, 1e6 * B_loop, 'o')
+title('Loop, on its axis')
+xlabel('height above the loop (cm)')
+ylabel('B (microtesla)')
+legend('formula', 'Biot-Savart sum')
+grid on
+
+% The field at point p of a path with one point in each column. m is mu0 times the current.
+function B = biot_savart(path, p, m)
+  dl = diff(path, 1, 2);
+  r = p - (path(:, 1:end-1) + path(:, 2:end)) / 2;     % from the middle of each piece to p
+  r3 = sum(r.^2, 1).^1.5;
+  B = m / (4 * pi) * sum(cross(dl, r) ./ r3, 2);
+end

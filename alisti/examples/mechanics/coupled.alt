@@ -1,0 +1,41 @@
+% Two masses between two walls, joined by three springs: k1, k2 (the middle one) and k3.
+% m x'' = -K x. Each eigenvector of K / m is a normal mode, and its eigenvalue is the square of its frequency.
+% With a weak middle spring the motion goes from one mass to the other and back. Change k2, then press Run.
+
+m = 1;        % each mass, in kg
+k1 = 10;      % stiffness, in N/m
+k2 = 1;
+k3 = 10;
+K = [k1+k2, -k2; -k2, k2+k3];
+[V, D] = eig(K / m);
+w = sqrt(diag(D));             % in rad/s
+modes = V                      % column 1: together. Column 2: against each other.
+frequencies = w / (2*pi)       % in Hz
+
+% Start at rest with mass 1 pulled 1 cm. The modes add up to that start.
+x0 = [1; 0];
+c = V' * x0;
+t = linspace(0, 40, 801);
+x = V * (c .* cos(w * t));
+
+% ode45 on the same equation. s holds x1, x2 and their speeds.
+f = @(t, s) [s(3:4); -K * s(1:2) / m];
+[t45, s] = ode45(f, 0:40, [x0; 0; 0]);
+gap = s(:, 1:2)' - V * (c .* cos(w * t45'));
+largest_gap = max(abs(gap(:)))         % in cm. ode45 keeps about 3 digits.
+exchange_time = pi / (w(2) - w(1))     % seconds for the motion to reach mass 2
+
+subplot(2, 1, 1)
+plot(t, x(1, :), t45, s(:, 1), 'o')
+title('Mass 1')
+xlabel('time (s)')
+ylabel('x (cm)')
+legend('normal modes', 'ode45')
+grid on
+subplot(2, 1, 2)
+plot(t, x(2, :), t45, s(:, 2), 'o')
+title('Mass 2')
+xlabel('time (s)')
+ylabel('x (cm)')
+legend('normal modes', 'ode45')
+grid on

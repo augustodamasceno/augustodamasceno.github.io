@@ -1,0 +1,37 @@
+% A ball, a cylinder and a ring roll down a slope without slipping. Which one gets there first?
+% Part of the energy goes into the spin: a = g sin(slope) / (1 + c), with I = c m r^2.
+% The mass and the radius cancel out. Change the slope or the length, then press Run.
+
+g = 9.81;                    % gravity, in m/s^2
+slope = 20 * pi / 180;       % 20 degrees
+L = 2;                       % length of the slope, in m
+names = ["ball" "cylinder" "ring"];
+c = [2/5 1/2 1];             % I / (m r^2) of a solid ball, a solid cylinder and a thin ring
+
+a = g * sin(slope) ./ (1 + c);
+t_end = sqrt(2 * L ./ a);
+v_end = a .* t_end;
+spin_share = c ./ (1 + c);               % part of the energy in the spin
+mu_needed = tan(slope) * spin_share;     % with less friction than this, it slips
+for k = 1:3
+  fprintf('%s: %.3f s, %.3f m/s, %.1f%% of the energy in the spin, needs mu of %.3f\n', names(k), t_end(k), v_end(k), 100 * spin_share(k), mu_needed(k))
+end
+
+% The energy at the bottom, per kg, is the height times g for all of them.
+energy = v_end.^2 / 2 + c .* v_end.^2 / 2
+height_times_g = g * L * sin(slope)
+
+t = linspace(0, max(t_end), 100);
+x = min(a' * t.^2 / 2, L);
+subplot(2, 1, 1)
+plot(t, x(1, :), t, x(2, :), '--', t, x(3, :), ':')
+title('Distance down the slope')
+xlabel('time (s)')
+ylabel('distance (m)')
+legend('ball', 'cylinder', 'ring')
+grid on
+subplot(2, 1, 2)
+bar(100 * spin_share)
+title('Energy in the spin of the ball (1), cylinder (2) and ring (3)')
+xlabel('body')
+ylabel('%')

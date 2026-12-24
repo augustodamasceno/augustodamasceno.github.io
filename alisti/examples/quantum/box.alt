@@ -1,0 +1,37 @@
+% An electron in a box with walls it cannot cross. Only whole numbers of half waves fit.
+% psi_n = sqrt(2/L) sin(n pi x / L) and E_n = n^2 h^2 / (8 m L^2).
+% Change the width of the box, then press Run. A smaller box has higher energies.
+
+h = 6.62607015e-34;       % Planck's constant, in J s
+m = 9.1093837e-31;        % mass of the electron, in kg
+eV = 1.602176634e-19;     % 1 eV, in J
+L = 1e-9;                 % width of the box, in m
+
+n = 1:3;
+E = n.^2 * h^2 / (8 * m * L^2) / eV      % in eV
+% The photon of a jump from n = 2 to n = 1.
+wavelength_nm = 1239.84 / (E(2) - E(1))
+
+x = linspace(0, 1, 201);                 % in units of L
+psi = sqrt(2) * sin(pi * n' * x);        % one state in each row
+total = trapz(x, psi.^2, 2)'             % the chance to be anywhere is 1
+overlap = trapz(x, psi(1, :) .* psi(2, :))      % different states give 0
+
+% The chance to find the electron in the middle third of the box.
+third = linspace(1/3, 2/3, 201);
+middle = trapz(third, 2 * sin(pi * n' * third).^2, 2)'
+
+subplot(2, 1, 1)
+plot(x, psi(1, :), x, psi(2, :), '--', x, psi(3, :), ':')
+title('Wave functions')
+xlabel('x / L')
+ylabel('psi')
+legend('n = 1', 'n = 2', 'n = 3')
+grid on
+subplot(2, 1, 2)
+plot(x, psi(1, :).^2, x, psi(2, :).^2, '--', x, psi(3, :).^2, ':')
+title('Chance to find the electron at x')
+xlabel('x / L')
+ylabel('|psi|^2')
+legend('n = 1', 'n = 2', 'n = 3')
+grid on

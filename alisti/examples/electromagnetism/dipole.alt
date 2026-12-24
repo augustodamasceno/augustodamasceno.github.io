@@ -1,0 +1,58 @@
+% The potential and the field of two point charges, one positive and one negative.
+% V = k q / r for each charge, and the field E points from high to low potential.
+% Change the charges (try two equal ones) or their places, then press Run.
+
+k = 8.99;                  % Coulomb's constant, in V m / nC
+q = [1 -1];                % charges, in nC
+px = [-0.5 0.5];           % their places, in m
+py = [0 0];
+
+% An even number of points, so no point falls on a charge.
+[X, Y] = meshgrid(linspace(-1.5, 1.5, 40));
+V = zeros(size(X));
+for j = 1:2
+  V = V + k * q(j) ./ hypot(X - px(j), Y - py(j));
+end
+V_cut = max(min(V, 40), -40);     % V has no limit at the charges, so cut it for the plots
+
+subplot(2, 2, 1)
+contour(X, Y, V, [-32 -16 -8 -4 -2 0 2 4 8 16 32])
+axis equal
+title('Lines of equal V')
+xlabel('x (m)')
+ylabel('y (m)')
+
+% The field on fewer points. Each arrow has length 1, to show only the direction.
+[A, B] = meshgrid(linspace(-1.4, 1.4, 14));
+Ex = zeros(size(A));
+Ey = zeros(size(A));
+for j = 1:2
+  r3 = hypot(A - px(j), B - py(j)).^3;
+  Ex = Ex + k * q(j) * (A - px(j)) ./ r3;
+  Ey = Ey + k * q(j) * (B - py(j)) ./ r3;
+end
+E = hypot(Ex, Ey);
+subplot(2, 2, 2)
+quiver(A, B, Ex ./ E, Ey ./ E)
+axis equal
+title('Direction of the field')
+xlabel('x (m)')
+ylabel('y (m)')
+
+subplot(2, 2, 3)
+imagesc([-1.5 1.5], [-1.5 1.5], V_cut)
+colorbar
+title('V (V), cut at 40')
+xlabel('x (m)')
+ylabel('y (m)')
+subplot(2, 2, 4)
+surf(X, Y, V_cut)
+title('The same, as a surface')
+xlabel('x (m)')
+ylabel('y (m)')
+zlabel('V (V)')
+
+% The potential of one charge falls with 1 / r. The two cancel out far away, and V falls with 1 / r^2.
+far = [10 20 40];
+V_far = k * q(1) ./ (far - px(1)) + k * q(2) ./ (far - px(2));
+ratios = V_far(1:2) ./ V_far(2:3)      % close to 4: twice as far, 4 times less

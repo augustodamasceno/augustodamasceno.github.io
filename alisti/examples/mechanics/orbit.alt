@@ -1,0 +1,60 @@
+% A planet around the Sun with ode45, its energy, and Kepler's third law.
+% Distances are in astronomical units (au) and times in years, so G M is 4 pi^2.
+% Change the eccentricity e or the semi-major axis a, then press Run.
+
+GM = 4 * pi^2;
+a = 1;
+e = 0.5;
+T = 2 * pi * sqrt(a^3 / GM);     % Kepler's third law, in years
+
+% Start at the closest point to the Sun, where the speed is the highest.
+r0 = a * (1 - e);
+v0 = sqrt(GM * (1 + e) / r0);
+f = @(t, s) [s(3); s(4); -GM * s(1) / hypot(s(1), s(2))^3; -GM * s(2) / hypot(s(1), s(2))^3];
+[t, s] = ode45(f, [0 3*T], [r0; 0; 0; v0]);
+x = s(:, 1);
+y = s(:, 2);
+r = hypot(x, y);
+speed = hypot(s(:, 3), s(:, 4));
+farthest = max(r)
+expected = a * (1 + e)
+
+% The energy per kg should stay at -G M / (2 a). ode45 keeps about 3 digits, so it drifts,
+% and the orbit drifts with it.
+energy = speed.^2 / 2 - GM ./ r;
+drift = 100 * (energy - energy(1)) / abs(energy(1));
+worst_drift = max(abs(drift))      % in %
+
+subplot(2, 2, 1)
+plot(x, y, 0, 0, 'o')
+axis equal
+title('Orbit, 3 turns')
+xlabel('x (au)')
+ylabel('y (au)')
+legend('planet', 'Sun')
+grid on
+subplot(2, 2, 2)
+plot(t, speed)
+title('Speed')
+xlabel('time (years)')
+ylabel('speed (au/year)')
+grid on
+subplot(2, 2, 3)
+plot(t, drift)
+title('Drift of the energy')
+xlabel('time (years)')
+ylabel('change (%)')
+grid on
+
+% The 8 planets, Mercury to Neptune: semi-major axis in au and period in years.
+semi_axis = [0.387 0.723 1 1.524 5.203 9.537 19.19 30.07];
+period = [0.241 0.615 1 1.881 11.86 29.45 84.02 164.8];
+p = polyfit(log(semi_axis), log(period), 1);
+kepler_slope = p(1)                % Kepler says 3/2
+subplot(2, 2, 4)
+loglog(semi_axis, semi_axis.^1.5, semi_axis, period, 'o')
+title('Kepler: T^2 = a^3')
+xlabel('a (au)')
+ylabel('T (years)')
+legend('T = a^1.5', 'planets')
+grid on

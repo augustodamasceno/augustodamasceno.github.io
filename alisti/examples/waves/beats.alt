@@ -1,0 +1,33 @@
+% Two tones of close frequencies add up to one tone that gets loud and soft: beats.
+% sin(a) + sin(b) = 2 cos((a - b) / 2) sin((a + b) / 2), so the loudness repeats |f1 - f2| times a second.
+% Change the frequencies, then press Run. Tuning a guitar by ear uses the same effect.
+
+f1 = 40;              % in Hz
+f2 = 44;
+n = 1024;             % samples in one second
+t = (0:n-1) / n;
+y = sin(2*pi*f1*t) + sin(2*pi*f2*t);
+envelope = 2 * abs(cos(pi * (f1 - f2) * t));
+
+beats_a_second = abs(f1 - f2)
+heard_tone = (f1 + f2) / 2
+largest_gap = max(abs(y) - envelope)      % the envelope is never crossed
+
+% The spectrum still has only the two tones.
+Y = abs(fft(y)) / (n / 2);
+[~, order] = sort(Y(1:n/2), 'descend');
+tones = sort(order(1:2) - 1)
+
+subplot(2, 1, 1)
+plot(t, y, t, envelope, '--', t, -envelope, '--')
+title(sprintf('%g Hz + %g Hz', f1, f2))
+xlabel('time (s)')
+ylabel('y')
+legend('sum', 'envelope')
+grid on
+subplot(2, 1, 2)
+stem(0:80, Y(1:81))
+title('Spectrum')
+xlabel('frequency (Hz)')
+ylabel('amplitude')
+grid on

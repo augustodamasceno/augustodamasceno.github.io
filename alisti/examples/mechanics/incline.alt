@@ -1,0 +1,50 @@
+% A block on a slope with friction. It stays still until tan(angle) passes the static coefficient.
+% Then it slides with a = g (sin(angle) - mu_k cos(angle)).
+% Change the coefficients or the length, then press Run.
+
+g = 9.81;       % gravity, in m/s^2
+m = 2;          % mass, in kg
+mu_s = 0.5;     % static friction
+mu_k = 0.3;     % kinetic friction, while it slides
+L = 3;          % length of the slope, in m
+
+critical_angle = atan(mu_s) * 180 / pi    % in degrees
+
+slope = 0:0.5:90;
+q = slope * pi / 180;
+pull = m * g * sin(q);                    % the weight along the slope
+slides = tan(q) > mu_s;
+friction = pull;                          % at rest, friction cancels the pull
+friction(slides) = mu_k * m * g * cos(q(slides));
+a = (pull - friction) / m;
+
+% Time and speed at the bottom, from rest: L = a t^2 / 2.
+for d = [20 30 45 60]
+  k = find(slope == d);
+  if a(k) > 0
+    t = sqrt(2 * L / a(k));
+    fprintf('%d degrees: a = %.2f m/s^2, %.2f s to the bottom, %.2f m/s there\n', d, a(k), t, a(k) * t)
+  else
+    fprintf('%d degrees: the block stays still\n', d)
+  end
+end
+
+% The energy lost to friction is the work of the friction force.
+k = find(slope == 45);
+v = sqrt(2 * a(k) * L);
+lost = m * g * L * sin(q(k)) - m * v^2 / 2
+work = friction(k) * L
+
+subplot(2, 1, 1)
+plot(slope, pull, '--', slope, friction)
+title('Forces along the slope')
+xlabel('angle (degrees)')
+ylabel('force (N)')
+legend('weight along the slope', 'friction')
+grid on
+subplot(2, 1, 2)
+plot(slope, a)
+title('Acceleration')
+xlabel('angle (degrees)')
+ylabel('a (m/s^2)')
+grid on

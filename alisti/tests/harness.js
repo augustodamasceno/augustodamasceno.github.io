@@ -28,10 +28,11 @@ const enc = (x) => {
 // run_js.py runs a battery in parts: the address ends in #from,to and the page keeps only cases from to to - 1, so a
 // large battery never holds all its results at once. total counts every case, kept or not.
 const [PART_FROM, PART_TO] = (location.hash.slice(1) || '0,Infinity').split(',').map(Number);
+// output may be a function that gives it: then a case outside the part is not run at all.
 let total = 0;
 const record = (fn, input, output) => {
   const i = total++;
-  if (i >= PART_FROM && i < PART_TO) cases.push({ fn, in: input, out: output });
+  if (i >= PART_FROM && i < PART_TO) cases.push({ fn, in: input, out: typeof output === 'function' ? output() : output });
 };
 // Runs f. An AlistiError becomes { error, pos, text }; any other error stops the battery.
 const attempt = (f) => {

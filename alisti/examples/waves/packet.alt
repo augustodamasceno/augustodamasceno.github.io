@@ -1,0 +1,40 @@
+% A group of waves on deep water: the crests move twice as fast as the group.
+% Waves of wavenumber k have w = sqrt(g k). A crest moves at w / k and the group at dw/dk, half of that.
+% Change the wavelength or the spread, then press Run.
+
+g = 9.81;                      % gravity, in m/s^2
+k0 = 2 * pi / 100;             % middle wavelength of 100 m
+spread = 0.12 * k0;
+k = linspace(0.5 * k0, 1.5 * k0, 41)';
+w = sqrt(g * k);
+d = (k - k0) / spread;
+weight = exp(-d .* d / 2);
+weight = weight / sum(weight);
+
+% The sum of the waves as complex numbers: the real part is the water and abs is the envelope.
+packet = @(x, t) sum(weight .* exp(1i * (k * x - w * t)), 1);
+
+x = linspace(-200, 1000, 481);
+times = [0 50 100];
+for n = 1:3
+  z = packet(x, times(n));
+  [~, j] = max(abs(z));
+  center(n) = x(j);
+  subplot(3, 1, n)
+  plot(x, real(z), x, abs(z), '--')
+  axis([-200 1000 -1 1])
+  title(sprintf('t = %d s', times(n)))
+  xlabel('x (m)')
+  ylabel('height')
+  legend('water', 'envelope')
+  grid on
+end
+
+group_speed = (center(3) - center(1)) / times(3)     % in m/s
+expected_group = sqrt(g / k0) / 2
+
+% The crest that starts at x = 0, found again 2 s later.
+near = 15:0.05:35;
+[~, j] = max(real(packet(near, 2)));
+crest_speed = near(j) / 2
+expected_crest = sqrt(g / k0)

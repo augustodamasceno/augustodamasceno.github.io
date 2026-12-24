@@ -1,0 +1,50 @@
+% A ball dropped from a height, with no air. Potential energy turns into kinetic energy.
+% The total stays the same until the ball hits the ground. Each bounce then keeps e^2 of it.
+% Change the height or the restitution e, then press Run.
+
+g = 9.81;     % gravity, in m/s^2
+m = 0.5;      % mass, in kg
+h0 = 10;      % start height, in m
+e = 0.8;      % speed after a bounce over speed before it
+bounces = 4;
+
+fall_time = sqrt(2 * h0 / g)       % in s
+impact_speed = sqrt(2 * g * h0)    % in m/s
+
+% Each flight starts at time t0 and height y0 with speed v0 upward, and lasts T.
+t = [];
+y = [];
+v = [];
+t0 = 0;
+y0 = h0;
+v0 = 0;
+for k = 0:bounces
+  T = (v0 + sqrt(v0^2 + 2 * g * y0)) / g;
+  s = linspace(0, T, 60);
+  t = [t, t0 + s];
+  y = [y, y0 + v0*s - g * s.^2 / 2];
+  v = [v, v0 - g*s];
+  t0 = t0 + T;
+  y0 = 0;
+  v0 = e * abs(v(end));
+end
+
+kinetic = m * v.^2 / 2;
+potential = m * g * y;
+total = kinetic + potential;
+energy_of_each_flight = total(1:60:end)
+ratio = energy_of_each_flight(2:end) ./ energy_of_each_flight(1:end-1)    % e^2
+
+subplot(2, 1, 1)
+plot(t, y)
+title('Height')
+xlabel('time (s)')
+ylabel('height (m)')
+grid on
+subplot(2, 1, 2)
+plot(t, kinetic, t, potential, '--', t, total, ':')
+title('Energy')
+xlabel('time (s)')
+ylabel('energy (J)')
+legend('kinetic', 'potential', 'total')
+grid on

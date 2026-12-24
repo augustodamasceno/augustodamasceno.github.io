@@ -56,7 +56,13 @@ follows glibc, is LGPL-2.1-or-later (text in `LICENSE.LGPL-2.1`). The rest of Al
 | R. Penrose, "A generalized inverse for matrices", Proceedings of the Cambridge Philosophical Society 51(3), 406–413, 1955 | `pinv` (`src/linalg.js`) |
 | M. E. Newell, R. G. Newell and T. L. Sancha, "A solution to the hidden surface problem", Proceedings of the ACM Annual Conference, 443–450, 1972 (the painter's order) | The faces of `surf` and `mesh`, drawn from the back to the front (`assets/js/pages/alisti.js`) |
 | W. E. Lorensen and H. E. Cline, "Marching cubes: a high resolution 3D surface construction algorithm", Computer Graphics (SIGGRAPH 87) 21(4), 163–169, 1987, in its 2-D form (marching squares), with the saddle decided by the mean of the four corners | `contour` and `contourf` (`src/figure.js`) |
-| C. G. J. Jacobi, "Ueber eine neue Auflösungsart der bei der Methode der kleinsten Quadrate vorkommenden linearen Gleichungen", Astronomische Nachrichten 22, 297–306, 1845 (Jacobi's iteration) | The example `examples/physics/heat.alt` |
+| C. G. J. Jacobi, "Ueber eine neue Auflösungsart der bei der Methode der kleinsten Quadrate vorkommenden linearen Gleichungen", Astronomische Nachrichten 22, 297–306, 1845 (Jacobi's iteration) | The example `examples/materials/heat.alt` |
+
+## Data
+
+| Data | License | Used in Alisti |
+|------|---------|----------------|
+| Measured X-ray pattern of an Fe-C sample, `mixed/materials/drx/data.txt` of the owner's [knowledge-journal](https://github.com/augustodamasceno/knowledge-journal) | BSD-2-Clause | `examples/materials/xrd.alt`, which finds the peaks by the rule of SciPy's `find_peaks` |
 
 ## Standards
 

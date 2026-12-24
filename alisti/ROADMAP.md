@@ -288,7 +288,7 @@ their styles), and `plot3` up to 36. Limits met: `reshape(A, 1, [])` is not ther
 `[a, b(k)] = f(x)` cannot put an output into an index (Phase 36). `trace` cannot be a variable name, since it is a
 function.
 
-## Phase 21: examples of physics (planned)
+## Phase 21: examples of physics (done)
 
 - `examples/mechanics` (new; `spring.alt` and `pendulum.alt` move here): `projectile.alt` (with and without air drag,
   the range against the angle), `incline.alt` (a block on a slope with friction), `collisions.alt` (elastic and
@@ -313,6 +313,17 @@ function.
   90°), finds the peaks as `scipy.signal.find_peaks(y, distance=700, height=1.1 mean)` does (checked against SciPy
   in the test), takes d = n λ / (2 sin θ) for each with the cobalt wavelength 1.79 Å, prints the table and marks
   the peaks on the plot. It adds the peaks that bcc iron (a = 2.866 Å) gives for the same λ.
+
+Done with 27 new scripts, 78 in all, and the folder `examples/physics` gone: its three scripts moved. Notes:
+- `xrd.alt` keeps the cobalt wavelength of the notebook, and also shows copper (1.5406 Å). With copper the three
+  peaks give a cell of 2.864, 2.870 and 2.866 Å, the side of bcc iron. With cobalt they give 3.33 Å. So the pattern
+  looks like one taken with a copper tube. To confirm with the owner.
+- `photoelectric.alt` uses simulated data, and says so.
+- `orbit.alt` and `cyclotron.alt` show how much `ode45` drifts at its default tolerance, since it takes no options.
+- The `program` battery now runs each script only in the part that keeps it, 10 scripts a part. It fits in 1.1 GB,
+  where it needed 2.5 GB.
+- `x.^2` can be 1 ULP off in the browser, and `exp` of it 3 ULP. `packet.alt` uses `d .* d`, which rounds
+  only once.
 
 ## Phase 22: examples of geometry and counting (planned)
 

@@ -1,0 +1,41 @@
+% Light through two slits and through a grating of N slits: the intensity against the angle.
+% The waves of all the slits add up when d sin(angle) is a whole number of wavelengths.
+% The width b of each slit sets the slow curve over the peaks. Change N, d or b, then press Run.
+
+wavelength = 0.633;     % red laser, in micrometers
+d = 4;                  % distance between slits, in micrometers
+b = 1;                  % width of each slit, in micrometers
+
+% An even number of points, so the angle is never 0, where the formulas are 0/0.
+angles = linspace(-30, 30, 1200);
+s = sin(angles * pi / 180);
+one_slit = (sin(pi * b * s / wavelength) ./ (pi * b * s / wavelength)).^2;
+g = pi * d * s / wavelength;
+two = one_slit .* (sin(2 * g) ./ (2 * sin(g))).^2;
+eight = one_slit .* (sin(8 * g) ./ (8 * sin(g))).^2;
+
+% Peaks of the grating from d sin(angle) = m wavelength, and the ones found on the curve.
+% With d = 4 b, the 4th peak falls on a zero of the single slit and is missing.
+m = 1:3;
+expected = asin(m * wavelength / d) * 180 / pi
+for k = m
+  near = find(abs(angles - expected(k)) < 2);
+  [~, j] = max(eight(near));
+  found(k) = angles(near(j));
+end
+found
+
+subplot(2, 1, 1)
+plot(angles, two, angles, one_slit, '--')
+title('Two slits')
+xlabel('angle (degrees)')
+ylabel('intensity')
+legend('two slits', 'one slit')
+grid on
+subplot(2, 1, 2)
+plot(angles, eight, angles, one_slit, '--')
+title('Grating of 8 slits: same places, thinner peaks')
+xlabel('angle (degrees)')
+ylabel('intensity')
+legend('8 slits', 'one slit')
+grid on

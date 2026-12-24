@@ -120,7 +120,8 @@ const PROGRAMS = [
   'h = @(x) nosuch(x); h(1)',
   'f = @(x) x; disp(f)',
 ];
-for (const source of PROGRAMS) record('program', source, runProgram(source));
+// Each program runs only in the part that keeps it (harness.js record).
+for (const source of PROGRAMS) record('program', source, () => runProgram(source));
 // Random programs: loops over random values with sums, conditions, break and continue.
 for (let n = 0; n < 150; n++) {
   const b = int(0, 6);
@@ -132,8 +133,8 @@ for (let n = 0; n < 150; n++) {
   if (random() < 0.6) lines.push(`c = 0;\nwhile ${pick(['abs(s) > 1', 's ~= 0', 'x < 10'])} && c < ${int(1, 40)}\n  s = s / 2; x = x + 1; c = c + 1;\nend`);
   if (random() < 0.4) lines.push(`f = @(t) t ${op} ${decimal()};\ny = f(s)`);
   if (random() < 0.3) lines.push(`z = g(s, x)\nfunction r = g(a, b)\n  r = ${pick(['a + b', 'a .* b', 'max(a, b)', 'a - b / 2'])};\nend`);
-  record('program', lines.join('\n'), runProgram(lines.join('\n')));
+  record('program', lines.join('\n'), () => runProgram(lines.join('\n')));
 }
 
 // The example scripts of alisti/examples/, whole, as the Editor tab runs them.
-for (const text of Object.values(EXAMPLES)) record('program', text, runProgram(text));
+for (const text of Object.values(EXAMPLES)) record('program', text, () => runProgram(text));

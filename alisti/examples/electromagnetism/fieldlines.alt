@@ -1,0 +1,53 @@
+% Field lines of two charges, traced step by step: each step follows the direction of the field.
+% The lines leave the positive charge and end on the negative one, or go far away.
+% Change the charges, then press Run. The first one must be positive.
+
+q = [2 -1];             % charges
+px = [-0.5 0.5];        % their places
+py = [0 0];
+count = 24;             % number of lines
+step = 0.05;
+steps = 160;
+
+% Every line starts on a small circle around the first charge. x and y hold one point of each line.
+a = ((1:count) - 0.5) * 2 * pi / count;
+x = px(1) + 0.05 * cos(a);
+y = py(1) + 0.05 * sin(a);
+X = x;
+Y = y;
+for n = 1:steps
+  % Midpoint method: take the direction half a step ahead.
+  [ux, uy] = direction(x, y, q, px, py);
+  [ux, uy] = direction(x + step/2 * ux, y + step/2 * uy, q, px, py);
+  x = x + step * ux;
+  y = y + step * uy;
+  x(hypot(x - px(2), y - py(2)) < 0.06) = NaN;     % arrived at the second charge
+  X(n + 1, :) = x;
+  Y(n + 1, :) = y;
+end
+arrived = sum(isnan(X(end, :)))        % half of the lines, as the charges are 2 and -1
+
+% One series with every line: a row of NaN between two lines breaks the drawing there.
+X(steps + 2, :) = NaN;
+Y(steps + 2, :) = NaN;
+plot(X(:), Y(:), px(1), py(1), 'o', px(2), py(2), 's')
+axis([-3 3 -3 3])
+axis equal
+title('Field lines')
+xlabel('x')
+ylabel('y')
+legend('field', 'charge 2', 'charge -1')
+
+% The direction of the field at each point (x, y), with length 1.
+function [ux, uy] = direction(x, y, q, px, py)
+  ux = 0;
+  uy = 0;
+  for j = 1:2
+    r3 = hypot(x - px(j), y - py(j)).^3;
+    ux = ux + q(j) * (x - px(j)) ./ r3;
+    uy = uy + q(j) * (y - py(j)) ./ r3;
+  end
+  E = hypot(ux, uy);
+  ux = ux ./ E;
+  uy = uy ./ E;
+end

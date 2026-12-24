@@ -45,7 +45,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. Its 162 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, inv, pinv, rank, expm, diag, triu), signal and image processing (fft, filter, conv, conv2), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, mode, cov, corrcoef, histogram), differential equations (ode45), roots and curve fitting (fzero, roots, polyfit, interp1) and numerical integration (trapz, cumtrapz). It works with matrices, complex numbers, text, loops and scripts. It draws 2-D and 3-D plots (plot, bar, stem, contour, quiver, surf, imagesc) that you can save as SVG, PDF or PNG. The Editor loads 51 example scripts, such as Gaussian elimination, the simplex method, a Hamming code and RSA. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
+    alisti_text: "Math, science and engineering lab that runs in the browser. Its 162 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, inv, pinv, rank, expm, diag, triu), signal and image processing (fft, filter, conv, conv2), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, mode, cov, corrcoef, histogram), differential equations (ode45), roots and curve fitting (fzero, roots, polyfit, interp1) and numerical integration (trapz, cumtrapz). It works with matrices, complex numbers, text, loops and scripts. It draws 2-D and 3-D plots (plot, bar, stem, contour, quiver, surf, imagesc) that you can save as SVG, PDF or PNG. The Editor loads 78 example scripts, such as Gaussian elimination, the simplex method, RSA, the orbit of a planet and the energy levels of an electron. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     alisti_refs: Sources and licenses
@@ -973,11 +973,50 @@ en:
           list:
             - { file: "circuit", name: "Currents in a resistor network with A \\ b" }
             - { file: "bode", name: "Frequency response of an RC filter" }
-        - area: "Physics"
-          dir: "physics"
+            - { file: "rlc", name: "Step response of an RLC circuit" }
+        - area: "Mechanics"
+          dir: "mechanics"
           list:
+            - { file: "projectile", name: "Thrown ball with and without air drag" }
+            - { file: "incline", name: "Block on a slope with friction" }
+            - { file: "collisions", name: "Elastic and inelastic collisions" }
+            - { file: "freefall", name: "Energy of a ball that falls and bounces" }
+            - { file: "rolling", name: "Ball, cylinder and ring rolling down a slope" }
             - { file: "spring", name: "Damped spring with ode45" }
             - { file: "pendulum", name: "Pendulum with ode45, full and small angle" }
+            - { file: "coupled", name: "Two masses and three springs, normal modes by eig" }
+            - { file: "orbit", name: "Orbit of a planet and Kepler's third law" }
+        - area: "Electromagnetism"
+          dir: "electromagnetism"
+          list:
+            - { file: "dipole", name: "Potential and field of two charges" }
+            - { file: "fieldlines", name: "Field lines traced step by step" }
+            - { file: "wire", name: "Magnetic field of a wire and of a loop, Biot-Savart" }
+            - { file: "cyclotron", name: "Proton in a magnetic field, a helix in 3-D" }
+            - { file: "induction", name: "Voltage of a coil that turns in a field" }
+        - area: "Waves"
+          dir: "waves"
+          list:
+            - { file: "beats", name: "Beats of two close tones" }
+            - { file: "standing", name: "Standing waves and harmonics of a string" }
+            - { file: "string", name: "Plucked string by finite differences" }
+            - { file: "doppler", name: "Doppler effect and the cone of a sonic boom" }
+            - { file: "slits", name: "Light through two slits and a grating" }
+            - { file: "packet", name: "Group and phase velocity of water waves" }
+        - area: "Quantum physics"
+          dir: "quantum"
+          list:
+            - { file: "box", name: "Electron in a box, the first 3 states" }
+            - { file: "finite_well", name: "Finite well, bound states by eig" }
+            - { file: "oscillator", name: "Harmonic oscillator, quantum and classical" }
+            - { file: "hydrogen", name: "Hydrogen levels and the Balmer lines" }
+            - { file: "tunneling", name: "Tunneling through a barrier" }
+            - { file: "blackbody", name: "Light of a hot body, Planck and Wien" }
+            - { file: "photoelectric", name: "Planck's constant from the photoelectric effect" }
+        - area: "Materials"
+          dir: "materials"
+          list:
+            - { file: "xrd", name: "X-ray diffraction of an Fe-C sample" }
             - { file: "heat", name: "Heat on a plate, drawn with imagesc and surf" }
         - area: "Statistics and data"
           dir: "statistics"
@@ -1344,7 +1383,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 162 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, inv, pinv, rank, expm, diag, triu), processamento de sinais e imagens (fft, filter, conv, conv2), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, mode, cov, corrcoef, histogram), equações diferenciais (ode45), raízes e ajuste de curvas (fzero, roots, polyfit, interp1) e integração numérica (trapz, cumtrapz). Trabalha com matrizes, números complexos, texto, laços e scripts. Desenha gráficos 2-D e 3-D (plot, bar, stem, contour, quiver, surf, imagesc) que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 51 scripts de exemplo, como a eliminação de Gauss, o método simplex, um código de Hamming e o RSA. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 162 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, inv, pinv, rank, expm, diag, triu), processamento de sinais e imagens (fft, filter, conv, conv2), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, mode, cov, corrcoef, histogram), equações diferenciais (ode45), raízes e ajuste de curvas (fzero, roots, polyfit, interp1) e integração numérica (trapz, cumtrapz). Trabalha com matrizes, números complexos, texto, laços e scripts. Desenha gráficos 2-D e 3-D (plot, bar, stem, contour, quiver, surf, imagesc) que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 78 scripts de exemplo, como a eliminação de Gauss, o método simplex, o RSA, a órbita de um planeta e os níveis de energia de um elétron. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     alisti_refs: Fontes e licenças
@@ -2272,11 +2311,50 @@ pt:
           list:
             - { file: "circuit", name: "Correntes numa rede de resistores com A \\ b" }
             - { file: "bode", name: "Resposta em frequência de um filtro RC" }
-        - area: "Física"
-          dir: "physics"
+            - { file: "rlc", name: "Resposta ao degrau de um circuito RLC" }
+        - area: "Mecânica"
+          dir: "mechanics"
           list:
+            - { file: "projectile", name: "Lançamento de uma bola com e sem resistência do ar" }
+            - { file: "incline", name: "Bloco numa rampa com atrito" }
+            - { file: "collisions", name: "Colisões elásticas e inelásticas" }
+            - { file: "freefall", name: "Energia de uma bola que cai e quica" }
+            - { file: "rolling", name: "Esfera, cilindro e anel rolando numa rampa" }
             - { file: "spring", name: "Mola amortecida com ode45" }
             - { file: "pendulum", name: "Pêndulo com ode45, completo e de ângulo pequeno" }
+            - { file: "coupled", name: "Duas massas e três molas, modos normais por eig" }
+            - { file: "orbit", name: "Órbita de um planeta e a terceira lei de Kepler" }
+        - area: "Eletromagnetismo"
+          dir: "electromagnetism"
+          list:
+            - { file: "dipole", name: "Potencial e campo de duas cargas" }
+            - { file: "fieldlines", name: "Linhas de campo traçadas passo a passo" }
+            - { file: "wire", name: "Campo magnético de um fio e de uma espira, Biot-Savart" }
+            - { file: "cyclotron", name: "Próton num campo magnético, uma hélice em 3-D" }
+            - { file: "induction", name: "Tensão de uma bobina que gira num campo" }
+        - area: "Ondas"
+          dir: "waves"
+          list:
+            - { file: "beats", name: "Batimentos de dois tons próximos" }
+            - { file: "standing", name: "Ondas estacionárias e harmônicos de uma corda" }
+            - { file: "string", name: "Corda dedilhada por diferenças finitas" }
+            - { file: "doppler", name: "Efeito Doppler e o cone do estrondo sônico" }
+            - { file: "slits", name: "Luz por duas fendas e por uma rede de difração" }
+            - { file: "packet", name: "Velocidade de grupo e de fase de ondas na água" }
+        - area: "Física quântica"
+          dir: "quantum"
+          list:
+            - { file: "box", name: "Elétron numa caixa, os 3 primeiros estados" }
+            - { file: "finite_well", name: "Poço finito, estados ligados por eig" }
+            - { file: "oscillator", name: "Oscilador harmônico, quântico e clássico" }
+            - { file: "hydrogen", name: "Níveis do hidrogênio e as linhas de Balmer" }
+            - { file: "tunneling", name: "Tunelamento através de uma barreira" }
+            - { file: "blackbody", name: "Luz de um corpo quente, Planck e Wien" }
+            - { file: "photoelectric", name: "Constante de Planck pelo efeito fotoelétrico" }
+        - area: "Materiais"
+          dir: "materials"
+          list:
+            - { file: "xrd", name: "Difração de raios X de uma amostra de Fe-C" }
             - { file: "heat", name: "Calor numa placa, desenhado com imagesc e surf" }
         - area: "Estatística e dados"
           dir: "statistics"

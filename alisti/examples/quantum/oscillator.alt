@@ -1,0 +1,38 @@
+% The quantum harmonic oscillator: Hermite functions by their recursion.
+% psi_(n+1) = sqrt(2/(n+1)) x psi_n - sqrt(n/(n+1)) psi_(n-1), with E_n = n + 1/2.
+% x is in units of sqrt(hbar / (m w)) and E in units of hbar w. Change N, then press Run.
+
+N = 15;                          % the high state of the second plot
+x = linspace(-8, 8, 321);
+ground = pi^(-1/4) * exp(-x.^2 / 2);
+psi = [ground; sqrt(2) * x .* ground];      % psi_n goes in row n + 1
+for n = 1:N-1
+  psi(n + 2, :) = sqrt(2 / (n + 1)) * x .* psi(n + 1, :) - sqrt(n / (n + 1)) * psi(n, :);
+end
+total = trapz(x, psi([1 2 N+1], :).^2, 2)'      % each one is 1
+
+% The mean of x^2 is n + 1/2, so half of the energy is potential.
+mean_x2 = trapz(x, x.^2 .* psi([1 2 N+1], :).^2, 2)'
+
+% A classical mass with the same energy goes between -A and A and stays longer near the ends.
+A = sqrt(2 * N + 1);
+inside = abs(x) < 0.99 * A;
+classical = 1 ./ (pi * sqrt(A^2 - x(inside).^2));
+% The chance to be beyond A, where the classical mass never goes.
+beyond = 1 - trapz(x(abs(x) <= A), psi(N + 1, abs(x) <= A).^2)
+
+subplot(2, 1, 1)
+plot(x, psi(1, :), x, psi(2, :), '--', x, psi(3, :), ':')
+axis([-5 5 -1 1])
+title('First 3 states')
+xlabel('x')
+ylabel('psi')
+legend('n = 0', 'n = 1', 'n = 2')
+grid on
+subplot(2, 1, 2)
+plot(x, psi(N + 1, :).^2, x(inside), classical, '--')
+title(sprintf('State n = %d against a classical mass', N))
+xlabel('x')
+ylabel('chance per unit of x')
+legend('quantum', 'classical')
+grid on

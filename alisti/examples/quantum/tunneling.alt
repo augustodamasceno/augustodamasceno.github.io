@@ -1,0 +1,39 @@
+% An electron meets a barrier higher than its energy. It still has a chance to pass: tunneling.
+% T = 1 / (1 + V0^2 sinh(kappa a)^2 / (4 E (V0 - E))), with kappa = sqrt(2 m (V0 - E)) / hbar.
+% Change the height or the width of the barrier, then press Run.
+
+c = 0.0380998;            % hbar^2 / (2 m) of an electron, in eV nm^2
+V0 = 1;                   % height, in eV
+a = 1;                    % width, in nm
+
+% Above the barrier kappa is imaginary, and the same formula holds: sinh(i b) = i sin(b).
+kappa = @(E) sqrt((V0 - E) / c);
+T = @(E, a) real(1 ./ (1 + V0^2 * sinh(kappa(E) * a).^2 ./ (4 * E .* (V0 - E))));
+
+chance_at_half = T(0.5, a)
+% Each extra 0.1 nm divides the chance by about exp(2 kappa 0.1).
+% A tunneling microscope measures heights this way.
+one_step = T(0.5, a) / T(0.5, a + 0.1)
+expected = exp(2 * kappa(0.5) * 0.1)
+
+% Above V0 the barrier is fully clear only when half waves fit in it.
+clear_at = V0 + c * ((1:3) * pi / a).^2
+T_there = T(clear_at, a)
+
+E = linspace(0.0101, 5, 400);       % no point falls on E = V0, where the formula is 0/0
+classical = double(E > V0);
+subplot(2, 1, 1)
+plot(E, T(E, a), E, classical, '--')
+title('Chance to pass a barrier of 1 eV and 1 nm')
+xlabel('energy (eV)')
+ylabel('T')
+legend('quantum', 'classical')
+grid on
+subplot(2, 1, 2)
+widths = linspace(0.1, 2, 60);
+semilogy(widths, T(0.5, widths), widths, T(0.9, widths), '--')
+title('Chance against the width')
+xlabel('width (nm)')
+ylabel('T')
+legend('E = 0.5 eV', 'E = 0.9 eV')
+grid on

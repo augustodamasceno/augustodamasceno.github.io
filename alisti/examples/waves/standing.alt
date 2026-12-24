@@ -1,0 +1,38 @@
+% Standing waves on a string with both ends fixed. Only whole numbers of half waves fit.
+% The frequencies are f_n = n / (2 L) * sqrt(T / mu), the harmonics.
+% Change the string or the harmonic of the surface, then press Run.
+
+L = 0.65;            % length of a guitar string, in m
+T = 70;              % tension, in N
+mu = 0.4e-3;         % mass of each meter, in kg/m
+c = sqrt(T / mu)             % speed of a wave on the string, in m/s
+n = 1:4;
+f = n * c / (2 * L)          % in Hz
+
+% Two equal waves that go in opposite directions add up to a standing wave.
+m = 3;                       % harmonic of the surface
+k = m * pi / L;
+w = k * c;
+x = linspace(0, L, 41);
+t = linspace(0, 2*pi / w, 31);
+[X, S] = meshgrid(x, t);
+right = sin(k*X - w*S) / 2;
+left = sin(k*X + w*S) / 2;
+Y = right + left;
+gap = Y - sin(k*X) .* cos(w*S);
+largest_gap = max(abs(gap(:)))
+
+subplot(2, 1, 1)
+x1 = linspace(0, L, 101);
+plot(100*x1, sin(pi*x1/L), 100*x1, sin(2*pi*x1/L), 100*x1, sin(3*pi*x1/L), 100*x1, sin(4*pi*x1/L))
+title('First 4 harmonics')
+xlabel('x (cm)')
+ylabel('shape')
+legend('n = 1', 'n = 2', 'n = 3', 'n = 4')
+grid on
+subplot(2, 1, 2)
+surf(100 * X, 1000 * S, Y)
+title(sprintf('Harmonic %d in one period', m))
+xlabel('x (cm)')
+ylabel('time (ms)')
+zlabel('y')

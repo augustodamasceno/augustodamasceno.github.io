@@ -1,0 +1,42 @@
+% The levels of hydrogen, E_n = -13.6 / n^2 eV, and the light of the Balmer lines.
+% A jump from level n to level 2 gives a photon with the energy between them.
+% Change the lower level to 1 (Lyman, ultraviolet) or 3 (Paschen, infrared), then press Run.
+
+R = 1.0967758e7;          % Rydberg constant of hydrogen, in 1/m
+hc = 1239.84198;          % in eV nm
+air = 1.00028;            % refractive index of air, where the lines were measured
+lower = 2;
+
+n = 1:7;
+E = -hc * R * 1e-9 ./ n.^2                 % in eV
+
+upper = lower + (1:4);
+wavelength = 1e9 ./ (R * (1 / lower^2 - 1 ./ upper.^2)) / air;     % in nm
+photon = hc ./ (wavelength * air);                                 % in eV
+for k = 1:4
+  fprintf('%d to %d: %.2f nm, %.3f eV\n', upper(k), lower, wavelength(k), photon(k))
+end
+if lower == 2
+  measured = [656.28 486.13 434.05 410.17];       % red, blue-green, blue and violet, in nm
+  gap_nm = wavelength - measured
+end
+
+subplot(2, 1, 1)
+% The levels are one series, with NaN between them.
+across = [0; 1; NaN] * ones(1, 7);
+heights = ones(3, 1) * E;
+plot(across(:), heights(:))
+hold on
+for k = 1:4
+  plot([0.2 0.2] * k, [E(upper(k)) E(lower)], '-v')
+end
+hold off
+legend off
+title('Levels, and the jumps of the lines')
+ylabel('energy (eV)')
+subplot(2, 1, 2)
+stem(wavelength, photon)
+title('Lines')
+xlabel('wavelength (nm)')
+ylabel('photon energy (eV)')
+grid on

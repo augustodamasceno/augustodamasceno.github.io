@@ -1,0 +1,51 @@
+% An electron in a well of finite depth. The bound states come from the eigenvalues of a matrix.
+% -hbar^2/(2m) psi'' + V psi = E psi, with psi'' taken by differences between neighbor points.
+% The exact levels come from fzero. Change the depth or the width, then press Run.
+
+c = 0.0380998;         % hbar^2 / (2 m) of an electron, in eV nm^2
+V0 = 5;                % depth, in eV
+a = 1;                 % width, in nm
+
+% The edges of the well fall halfway between two points.
+n = 80;
+dx = a / 34;
+x = ((1:n) - (n + 1) / 2) * dx;
+V = V0 * (abs(x) > a / 2);
+H = diag(V + 2 * c / dx^2) - c / dx^2 * (diag(ones(1, n-1), 1) + diag(ones(1, n-1), -1));
+[P, D] = eig(H);
+E = diag(D);
+bound = E(E < V0)'
+
+% Exact: with z = k a / 2, z tan(z) = sqrt(z0^2 - z^2) for even states and
+% -z / tan(z) = sqrt(z0^2 - z^2) for odd ones. Each quarter turn of z holds one state.
+z0 = a / 2 * sqrt(V0 / c);
+states = ceil(z0 / (pi / 2));
+even = @(z) z * sin(z) - sqrt(z0^2 - z^2) * cos(z);
+odd = @(z) z * cos(z) + sqrt(z0^2 - z^2) * sin(z);
+for j = 1:states
+  range = [(j - 1) * pi / 2, min(j * pi / 2, z0)];
+  if mod(j, 2) == 1
+    z = fzero(even, range);
+  else
+    z = fzero(odd, range);
+  end
+  exact(j) = c * (2 * z / a)^2;
+end
+exact
+error_percent = 100 * (bound ./ exact - 1)
+
+% The chance to be outside the well, where a ball could never go.
+outside = sum(P(abs(x) > a / 2, 1:states).^2, 1)
+
+% Each state is drawn at the height of its energy.
+plot(x, V, 'w')
+hold on
+for j = 1:states
+  plot(x, E(j) + 2 * P(:, j)')
+end
+hold off
+legend off
+title('Finite well: bound states at their energies')
+xlabel('x (nm)')
+ylabel('energy (eV)')
+grid on

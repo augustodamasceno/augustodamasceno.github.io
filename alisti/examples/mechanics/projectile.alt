@@ -1,0 +1,56 @@
+% A thrown ball with and without air drag, and the range against the launch angle.
+% Drag pushes against the speed with a force of rho*Cd*A*v^2 / 2.
+% Change the speed, the mass or the drag coefficient, then press Run.
+
+g = 9.81;                      % gravity, in m/s^2
+v0 = 40;                       % launch speed, in m/s
+m = 0.145;                     % mass of a baseball, in kg
+r = 0.0366;                    % its radius, in m
+Cd = 0.4;                      % drag coefficient of a ball
+rho = 1.2;                     % density of air, in kg/m^3
+k = rho * Cd * pi * r^2 / (2 * m);
+terminal_speed = sqrt(g / k)   % the drag equals the weight at this speed
+
+angles = 10:5:80;
+range_vacuum = v0^2 * sin(2 * angles * pi / 180) / g;
+range_drag = zeros(size(angles));
+for j = 1:numel(angles)
+  [~, ~, landing] = fly(angles(j), v0, g, k);
+  range_drag(j) = landing;
+end
+[best_vacuum, j] = max(range_vacuum);
+fprintf('No drag: best angle %d degrees, range %.1f m\n', angles(j), best_vacuum)
+[best_drag, j] = max(range_drag);
+fprintf('Drag: best angle %d degrees, range %.1f m\n', angles(j), best_drag)
+
+[x1, y1] = fly(45, v0, g, 0);
+[x2, y2] = fly(45, v0, g, k);
+subplot(2, 1, 1)
+plot(x1, y1, '--', x2, y2)
+title('Path at 45 degrees')
+xlabel('x (m)')
+ylabel('y (m)')
+legend('no drag', 'drag')
+grid on
+subplot(2, 1, 2)
+plot(angles, range_vacuum, '--', angles, range_drag, '-o')
+title('Range against the angle')
+xlabel('angle (degrees)')
+ylabel('range (m)')
+legend('no drag', 'drag')
+grid on
+
+% The path until the ball is back on the ground, and its range.
+function [x, y, range] = fly(angle0, v0, g, k)
+  vx = v0 * cos(angle0 * pi / 180);
+  vy = v0 * sin(angle0 * pi / 180);
+  f = @(t, s) [s(3); s(4); -k * hypot(s(3), s(4)) * s(3); -g - k * hypot(s(3), s(4)) * s(4)];
+  % With drag the ball lands sooner than without, so 2 vy / g is long enough.
+  [~, s] = ode45(f, linspace(0, 2.01 * vy / g, 200), [0; 0; vx; vy]);
+  under = find(s(2:end, 2) <= 0, 1);     % the last point above the ground
+  % The ground is between two points, on a straight line.
+  w = s(under, 2) / (s(under, 2) - s(under + 1, 2));
+  range = s(under, 1) + w * (s(under + 1, 1) - s(under, 1));
+  x = [s(1:under, 1); range];
+  y = [s(1:under, 2); 0];
+end

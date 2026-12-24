@@ -41,6 +41,8 @@ SOURCES = ["literal.js", "arithmetic.js", "functions.js", "complex.js", "matrix.
 # Size of the parts a battery is run in (see run), so no step holds a whole large battery in memory.
 PART_BYTES = 4_000_000
 FIRST_CASES = 2000
+# Batteries whose cases are few and large take parts of a fixed number of cases.
+FIXED_CASES = {"program": 10}
 
 PAGE = """<!doctype html><meta charset="utf-8"><pre id="out"></pre>
 {scripts}
@@ -89,7 +91,8 @@ def run(name):
         file.write_text(page, encoding="utf-8")
         # Parts of about PART_BYTES of JSON each. The first part takes FIRST_CASES; the next ones are sized by the
         # bytes per case seen so far. Every part runs the whole battery again, but keeps only its own cases.
-        start, size, total, written = 0, FIRST_CASES, None, 0
+        fixed = FIXED_CASES.get(name)
+        start, size, total, written = 0, fixed or FIRST_CASES, None, 0
         while total is None or start < total:
             data = run_part(name, file, start, start + size)
             total = data["total"]
@@ -105,7 +108,7 @@ def run(name):
                 f.write(("\n" if written == 0 else ",\n") + text)
                 written += len(text)
             start += size
-            size = max(1, int(PART_BYTES * start / max(written, 1)))
+            size = fixed or max(1, int(PART_BYTES * start / max(written, 1)))
         f.write("\n  ]\n}\n")
     part.replace(out)
     print(f"{out.relative_to(TESTS.parent.parent)}: {total} cases")

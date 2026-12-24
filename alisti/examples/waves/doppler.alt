@@ -1,0 +1,64 @@
+% The Doppler effect: a siren that moves crowds its waves in front of it and spreads them behind.
+% Someone at rest hears f c / (c - v) when it comes and f c / (c + v) when it goes away.
+% Above the speed of sound the waves pile up in a cone. Change the speeds, then press Run.
+
+c = 343;             % speed of sound, in m/s
+f = 700;             % the siren, in Hz
+v = 30;              % its speed, in m/s (108 km/h)
+
+f_coming = f * c / (c - v)
+f_going = f * c / (c + v)
+
+% The siren passes 10 m from the listener at t = 0. Only the speed towards the listener counts.
+% The sound sent at time t arrives later, after it covers the distance.
+t = linspace(-4, 4, 201);
+distance = hypot(v * t, 10);
+towards = -v^2 * t ./ distance;
+heard = f * c ./ (c - towards);
+arrival = t + distance / c;
+
+subplot(2, 2, 1)
+[x, y] = waves(0.5);
+plot(x, y, 0, 0, 'o')
+legend('waves', 'source')
+axis equal
+title('Source at half the speed of sound')
+xlabel('x')
+ylabel('y')
+subplot(2, 2, 2)
+[x, y] = waves(1.6);
+plot(x, y, 0, 0, 'o')
+legend('waves', 'source')
+axis equal
+title('Source at 1.6 times the speed of sound')
+xlabel('x')
+ylabel('y')
+cone_angle = asin(1 / 1.6) * 180 / pi      % half the angle of the cone, in degrees
+subplot(2, 2, 3)
+plot(arrival, heard, [-4 4], [f f], '--')
+axis([-4 4 600 800])
+title('Siren that passes 10 m away')
+xlabel('time (s)')
+ylabel('frequency heard (Hz)')
+legend('heard', 'sent')
+grid on
+subplot(2, 2, 4)
+speeds = 0:10:200;
+plot(speeds, f * c ./ (c - speeds), speeds, f * c ./ (c + speeds), '--')
+title('Heard at each speed')
+xlabel('speed (m/s)')
+ylabel('frequency heard (Hz)')
+legend('coming', 'going away')
+grid on
+
+% Circles sent at 10 past times by a source that is now at 0 and moves to the right at M times
+% the speed of sound. NaN breaks the line between two circles.
+function [x, y] = waves(M)
+  a = linspace(0, 2*pi, 61);
+  x = [];
+  y = [];
+  for age = 1:10
+    x = [x, -M * age + age * cos(a), NaN];
+    y = [y, age * sin(a), NaN];
+  end
+end

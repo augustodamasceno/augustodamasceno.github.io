@@ -1,0 +1,44 @@
+% A plucked string by finite differences: y_tt = c^2 y_xx, with both ends fixed.
+% Each step needs only the two steps before it. r = c dt / dx must not pass 1.
+% Set r to 1.05 to see the method blow up. Then change where the string is plucked and press Run.
+
+n = 40;                 % pieces of the string
+L = 1;                  % length, in m
+c = 1;                  % speed of the wave, in m/s
+r = 1;                  % with r = 1 this method is exact at the points
+dx = L / n;
+dt = r * dx / c;
+steps = round(2 * L / c / dt);      % one period of the string
+
+x = (0:n) * dx;
+pluck = 0.25;                       % where the finger pulls the string up by 1
+y = min(x / pluck, (1 - x) / (1 - pluck));
+start = y;
+
+% The first step comes from a start at rest. Row k + 1 of Y is the string after k steps.
+in = 2:n;
+next = y;
+next(in) = y(in) + r^2 / 2 * (y(in+1) - 2*y(in) + y(in-1));
+Y = [y; next];
+for k = 2:steps
+  before = y;
+  y = next;
+  next(in) = 2*y(in) - before(in) + r^2 * (y(in+1) - 2*y(in) + y(in-1));
+  Y(k + 1, :) = next;
+end
+back_to_start = max(abs(next - start))      % after one period the string is back
+
+subplot(2, 1, 1)
+q = round(steps * [0 1 2 3 4] / 8) + 1;
+plot(x, Y(q(1), :), x, Y(q(2), :), x, Y(q(3), :), x, Y(q(4), :), x, Y(q(5), :))
+title('The string in the first half of the period')
+xlabel('x (m)')
+ylabel('y')
+legend('start', '1/8', '1/4', '3/8', '1/2')
+grid on
+subplot(2, 1, 2)
+imagesc(x, (0:steps) * dt, Y)
+colorbar
+title('y at each place and time')
+xlabel('x (m)')
+ylabel('time (s)')
