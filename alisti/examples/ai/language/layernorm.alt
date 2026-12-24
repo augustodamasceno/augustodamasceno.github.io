@@ -1,0 +1,47 @@
+% Layer norm: each token is shifted to mean 0 and scaled to variance 1, by its own values.
+% So the next layer always gets numbers of the same size, however large the last one made them.
+% Change the scales of the tokens, then press Run.
+
+rng(1)
+tokens = 40;
+d = 64;
+grow = 0.5 + 6 * rand(tokens, 1);                  % each token with its own scale and shift
+X = grow .* randn(tokens, d) + 5 * randn(tokens, 1);
+
+m = mean(X, 2);
+v = mean((X - m) .* (X - m), 2);
+Y = (X - m) ./ sqrt(v + 1e-5);
+
+% RMSNorm, used by many newer models, only divides. It costs less, and the mean stays.
+R = X ./ sqrt(mean(X .* X, 2) + 1e-5);
+
+range_before = [min(X(:)) max(X(:))]
+range_after = [min(Y(:)) max(Y(:))]
+largest_mean = max(abs(mean(Y, 2))) < 1e-12
+variances = [min(var(Y, 1, 2)) max(var(Y, 1, 2))]
+
+% A token 100 times larger gives the same result.
+Z = 100 * X;
+mz = mean(Z, 2);
+Z = (Z - mz) ./ sqrt(mean((Z - mz) .* (Z - mz), 2) + 1e-5);
+largest_change = max(max(abs(Z - Y)))
+
+subplot(2, 2, 1)
+histogram(X(:), 30)
+title('Before')
+ylabel('values')
+subplot(2, 2, 2)
+histogram(Y(:), 30)
+title('After layer norm')
+subplot(2, 2, 3)
+bar(sqrt(mean(X .* X, 2)))
+title('Size of each token before')
+xlabel('token')
+subplot(2, 2, 4)
+plot(mean(R, 2))
+hold on
+plot(mean(Y, 2), '--')
+hold off
+legend('RMSNorm', 'layer norm')
+title('Mean of each token after')
+xlabel('token')

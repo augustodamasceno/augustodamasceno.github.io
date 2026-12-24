@@ -61,6 +61,16 @@ follows glibc, is LGPL-2.1-or-later (text in `LICENSE.LGPL-2.1`). The rest of Al
 | D. P. Kingma and J. Ba, "Adam: A Method for Stochastic Optimization", International Conference on Learning Representations (ICLR), 2015, arXiv:1412.6980 | The example `examples/ai/neural/optimizers.alt` |
 | D. Hendrycks and K. Gimpel, "Gaussian Error Linear Units (GELUs)", 2016, arXiv:1606.08415 (the form with tanh) | The example `examples/ai/neural/activations.alt` |
 | K. He, X. Zhang, S. Ren and J. Sun, "Delving Deep into Rectifiers: Surpassing Human-Level Performance on ImageNet Classification", IEEE International Conference on Computer Vision (ICCV), 2015, arXiv:1502.01852 (the size of the weights for ReLU) | The example `examples/ai/neural/vanishing.alt` |
+| A. Vaswani et al., "Attention Is All You Need", Advances in Neural Information Processing Systems (NIPS), 2017, arXiv:1706.03762 | The examples `attention.alt`, `multihead.alt` and `positions.alt` in `examples/ai/language/` |
+| J. Su et al., "RoFormer: Enhanced Transformer with Rotary Position Embedding", 2021, arXiv:2104.09864 | The example `examples/ai/language/positions.alt` |
+| O. Levy and Y. Goldberg, "Neural Word Embedding as Implicit Matrix Factorization", Advances in Neural Information Processing Systems (NIPS), 2014 (word vectors by the svd of positive PMI) | The example `examples/ai/language/embedding.alt` |
+| A. Holtzman et al., "The Curious Case of Neural Text Degeneration", 2019, arXiv:1904.09751 (top-p) | The example `examples/ai/language/softmax.alt` |
+| J. L. Ba, J. R. Kiros and G. E. Hinton, "Layer Normalization", 2016, arXiv:1607.06450 | The example `examples/ai/language/layernorm.alt` |
+| B. Zhang and R. Sennrich, "Root Mean Square Layer Normalization", 2019, arXiv:1910.07467 | The example `examples/ai/language/layernorm.alt` |
+| E. J. Hu et al., "LoRA: Low-Rank Adaptation of Large Language Models", 2021, arXiv:2106.09685 | The example `examples/ai/language/lora.alt` |
+| A. Radford et al., "Language Models are Unsupervised Multitask Learners", OpenAI, 2019 (the shapes of GPT-2) | The example `examples/ai/language/scaling.alt` |
+| J. Kaplan et al., "Scaling Laws for Neural Language Models", 2020, arXiv:2001.08361 (6 operations for each parameter and token) | The example `examples/ai/language/scaling.alt` |
+| J. Hoffmann et al., "Training Compute-Optimal Large Language Models", 2022, arXiv:2203.15556 (about 20 tokens for each parameter) | The example `examples/ai/language/scaling.alt` |
 
 ## Data
 

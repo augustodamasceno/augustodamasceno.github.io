@@ -770,7 +770,10 @@ def to_str(v):
 
 
 def tidy(x):
-    """common.tidy, but text and strings stay as they are."""
+    """common.tidy, but text and strings stay as they are. The result is in C order, row by row, as Alisti keeps every
+    matrix: NumPy adds a matrix in column order in another order, and the last bit of a sum may change."""
+    if isinstance(x, np.ndarray) and x.ndim == 2:
+        x = np.ascontiguousarray(x)
     if is_complex(x):
         # An empty complex value is real, as MATLAB's isreal([]).
         return x if x.size else np.zeros(x.shape)
@@ -2449,7 +2452,7 @@ def evaluate(node, names, end=None):
             raise EngineError("fnop")
         # ' also negates the imaginary parts, as MATLAB's ctranspose and numpy.conj.
         if is_complex(v) and kind == "'":
-            return np.conj(v.T)
+            return tidy(np.conj(v.T))
         return tidy(v.T) if is_mat(v) else v
     if kind == "not":
         v = evaluate(node[1], names, end)

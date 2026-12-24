@@ -1,0 +1,64 @@
+% A model of one layer learns to give the next character, by cross-entropy and gradient descent.
+% It starts with no idea and ends near the table of pairs of bigram.alt, the best it can do
+% with one character of context. Change the text, the rate or the steps, then press Run.
+
+rng(1)
+txt = 'the cat sat on the mat. the dog sat on the log. a cat and a dog ran to the mat. ';
+txt = [txt 'the cat ran to the dog and the dog ran to the cat. a rat sat on a hat. '];
+[letters, ~, ids] = unique(txt);
+v = numel(letters);
+n = numel(ids) - 1;
+C = zeros(v);                                % how often each character (row) comes before each other
+for k = 1:n
+  C(ids(k), ids(k + 1)) = C(ids(k), ids(k + 1)) + 1;
+end
+seen = sum(C, 2);
+
+W = 0.1 * randn(v);                          % the score of each next character, by row
+before = write(W, letters, 50);
+rate = 20;
+loss = [];
+for k = 1:200
+  P = softmax(W);
+  loss(k) = -sum(sum(C .* log(P))) / n;      % the mean of -log(chance of the right character)
+  W = W - rate * (seen .* P - C) / n;        % the chance given, less what came, for each pair
+end
+after = write(W, letters, 50);
+before
+after
+first_and_last_loss = loss([1 200])
+
+% The least loss with one character of context, from the counts of the pairs.
+F = C ./ max(seen, 1);
+at = C > 0;
+least = -sum(C(at) .* log(F(at))) / n
+
+subplot(2, 1, 1)
+plot(1:200, loss, [1 200], [least least], '--')
+title('Cross-entropy at each step')
+xlabel('step')
+ylabel('loss')
+legend('model', 'least')
+grid on
+subplot(2, 1, 2)
+imagesc(softmax(W))
+colorbar
+title('Chance of the next character, as learned')
+xlabel('next')
+ylabel('character')
+
+function P = softmax(Z)
+  E = exp(Z - max(Z, [], 2));
+  P = E ./ sum(E, 2);
+end
+
+% Text drawn from the model, one character at a time.
+function s = write(W, letters, n)
+  P = softmax(W);
+  last = 1;
+  for k = 1:n
+    last = min([find(rand < cumsum(P(last, :)), 1), numel(letters)]);
+    out(k) = last;
+  end
+  s = letters(out);
+end

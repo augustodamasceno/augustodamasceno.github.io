@@ -1,0 +1,50 @@
+% The smallest language model: a table of how often each character follows another one.
+% To write, it draws the next character from the row of the last one.
+% Perplexity: among how many equal choices the model hesitates. Change the text, then press Run.
+
+rng(1)
+txt = 'the cat sat on the mat. the dog sat on the log. a cat and a dog ran to the mat. ';
+txt = [txt 'the cat ran to the dog and the dog ran to the cat. a rat sat on a hat. '];
+[letters, ~, ids] = unique(txt);
+v = numel(letters);
+n = numel(ids);
+
+C = zeros(v);
+for k = 1:n - 1
+  C(ids(k), ids(k + 1)) = C(ids(k), ids(k + 1)) + 1;
+end
+P = (C + 0.01) ./ sum(C + 0.01, 2);         % a little for every pair, so none is impossible
+
+% The chance the model gave to each character that really came next.
+for k = 1:n - 1
+  chance(k) = P(ids(k), ids(k + 1));
+end
+perplexity = exp(-mean(log(chance)))
+share = sum(C, 1) / (n - 1);
+one = share(ids(2:n));
+perplexity_no_context = exp(-mean(log(one)))      % only the frequency of each character
+characters = v
+
+% Text drawn from the table.
+last = find(letters == 't');
+for k = 1:60
+  last = find(rand < cumsum(P(last, :)), 1);
+  out(k) = last;
+end
+written = letters(out)
+
+subplot(2, 1, 1)
+imagesc(P)
+colorbar
+hold on
+for k = 2:v
+  text(k - 0.2, 1, letters(k))
+  text(0.8, k, letters(k))
+end
+hold off
+title('Chance of the next character (columns) after each one (rows)')
+subplot(2, 1, 2)
+bar([characters perplexity_no_context perplexity])
+title('Equal choices, frequencies only, the table')
+xlabel('model')
+ylabel('perplexity')

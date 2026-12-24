@@ -1,0 +1,45 @@
+% Text to numbers: a language model reads ids, not letters. Here each character is one token.
+% The entropy says how many bits a character needs when only its frequency is known.
+% Write your own text, then press Run.
+
+txt = 'the cat sat on the mat. the dog sat on the log. a cat and a dog ran to the mat.';
+[letters, ~, ids] = unique(txt);
+letters
+vocabulary = numel(letters)
+first_ids = ids(1:12)'
+back = letters(ids(1:12))                % from ids to text again
+
+for k = 1:vocabulary
+  count(k) = sum(ids == k);
+end
+p = count / sum(count);
+entropy = -sum(p .* log2(p))             % bits for each character
+same_for_all = log2(vocabulary)          % bits if every character were as common
+
+% One row for each token, with a single 1 at its id: what the first layer of a model gets.
+n = 30;
+onehot = zeros(vocabulary, n);
+for k = 1:n
+  onehot(ids(k), k) = 1;
+end
+
+subplot(2, 1, 1)
+bar(count)
+hold on
+for k = 1:vocabulary
+  name = letters(k);
+  if name == ' '
+    name = '_';
+  end
+  text(k - 0.15, count(k) + 1, name)
+end
+hold off
+axis([0 vocabulary+1 0 25])
+title('How often each character appears (_ is the space)')
+xlabel('id')
+ylabel('count')
+subplot(2, 1, 2)
+imagesc(onehot)
+title('The first 30 characters, one column each')
+xlabel('place in the text')
+ylabel('id')

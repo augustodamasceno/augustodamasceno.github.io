@@ -1,0 +1,49 @@
+% Softmax turns the scores of a model into chances. Temperature, top-k and top-p change
+% which tokens it may pick: colder text repeats, warmer text surprises.
+% Change the scores or the limits, then press Run.
+
+z = [4 3.2 2.5 2 1 0.5 -1 -2];               % the score of each of 8 tokens
+
+% exp of a large score is Inf. Taking the largest away first gives the same chances, safely.
+big = z + 1000;
+direct = exp(big) / sum(exp(big))            % Inf / Inf
+stable = softmax(big)
+same = max(abs(stable - softmax(z))) < 1e-12
+
+cold = softmax(z / 0.5);
+warm = softmax(z / 2);
+p = softmax(z);
+
+% Top-k: only the k largest stay.
+k = 3;
+[s, order] = sort(p, 'descend');
+top_k = zeros(size(p));
+top_k(order(1:k)) = s(1:k) / sum(s(1:k));
+
+% Top-p: the fewest tokens whose chances reach 0.9.
+m = find(cumsum(s) >= 0.9, 1)
+top_p = zeros(size(p));
+top_p(order(1:m)) = s(1:m) / sum(s(1:m));
+
+subplot(2, 2, 1)
+bar([cold' p' warm'])
+legend('T = 0.5', '1', '2')
+title('Temperature')
+ylabel('chance')
+subplot(2, 2, 2)
+bar(cumsum(s))
+title('Sum of the largest')
+subplot(2, 2, 3)
+bar(top_k)
+title('Top-k, k = 3')
+xlabel('token')
+ylabel('chance')
+subplot(2, 2, 4)
+bar(top_p)
+title('Top-p, p = 0.9')
+xlabel('token')
+
+function p = softmax(z)
+  e = exp(z - max(z));
+  p = e / sum(e);
+end

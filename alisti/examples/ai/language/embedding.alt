@@ -1,0 +1,68 @@
+% Word vectors from counts: words used next to the same words get similar vectors.
+% Nobody tells the script that cat and dog are alike. It finds that in 80 short sentences.
+% Change the words or the number of sentences, then press Run.
+
+rng(2)
+words = ["cat" "dog" "horse" "eats" "wants" "bread" "meat" "fruit" "car" "bus" "truck" "uses" "burns" "fuel" "gas" "oil"];
+v = numel(words);
+
+% Each sentence has a subject, a verb and an object: an animal with food, or a vehicle with fuel.
+C = zeros(v);
+for k = 1:80
+  pick = floor([3 2 3] .* rand(1, 3)) + [1 4 6];
+  if rand < 0.5
+    pick = pick + 8;
+  end
+  for i = 1:3
+    for j = 1:3
+      if i ~= j
+        C(pick(i), pick(j)) = C(pick(i), pick(j)) + 1;
+      end
+    end
+  end
+end
+
+% How much more often than by chance two words meet, on a log scale (PPMI).
+total = sum(C(:));
+expected = sum(C, 2) * sum(C, 1) / total;
+M = log(max(C ./ expected, 1));
+[U, S, V] = svd(M);
+E = U(:, 1:4) .* sqrt(diag(S(1:4, 1:4)))';       % 4 numbers for each word
+
+unit = E ./ sqrt(sum(E .* E, 2));
+similar = unit * unit';                          % the cosine between each pair
+cat_and_dog = similar(1, 2)
+cat_and_bread = similar(1, 6)
+cat_and_car = similar(1, 9)
+
+% The word nearest to each one.
+near = similar - 2 * eye(v);
+[~, at] = max(near, [], 2);
+for k = 1:v
+  fprintf('%s: %s\n', words(k), words(at(k)))
+end
+
+% The directions in which the vectors vary most. Direction 1 splits animals from vehicles.
+% Directions 2 and 3 split the words of each group, so they are drawn together.
+[~, ~, A] = svd(E - mean(E), 'econ');
+D = (E - mean(E)) * A;
+xy = [D(:, 1), D(:, 2) + D(:, 3)];
+shift = 0.22 * [1 0 -1 0.5 -0.5 1 0 -1];        % keeps the names of near words apart
+shift = [shift shift];
+subplot(2, 1, 1)
+imagesc(similar)
+axis square
+colorbar
+title('Cosine between the words')
+subplot(2, 1, 2)
+plot(xy(:, 1), xy(:, 2), 'o')
+hold on
+for k = 1:v
+  text(xy(k, 1) + 0.06, xy(k, 2) + shift(k), words(k))
+end
+hold off
+axis([-1 1 -1.5 1.5])
+title('The words on their principal components')
+xlabel('component 1')
+ylabel('components 2 + 3')
+grid on

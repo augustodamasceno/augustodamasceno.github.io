@@ -1,0 +1,61 @@
+% Several heads: each one looks for something else in the same text.
+% In a real model the heads are learned. Here their weights are written by hand,
+% so each map can be read. Change the text, then press Run.
+
+txt = 'abcabcbba';
+n = numel(txt);
+[letters, ~, ids] = unique(txt);
+v = numel(letters);
+
+% Each token: a 1 at its letter, then a 1 at its position.
+X = zeros(n, v + n);
+for k = 1:n
+  X(k, ids(k)) = 1;
+  X(k, v + k) = 1;
+end
+letter = [eye(v); zeros(n, v)];              % picks the letter out of a token
+place = [zeros(v, n); eye(n)];               % picks the position
+
+% The question and the key of each head. A head may use only a slice of the token.
+before = diag(ones(1, n - 1), -1);           % position p asks for position p - 1
+A1 = attend(8 * X * place * before, X * place);
+A2 = attend(8 * X * letter, X * letter);
+A3 = attend(8 * ones(n, 1), X * place(:, 1));
+A4 = attend(zeros(n, 1), X * place(:, 1));
+
+% The outputs of the heads go side by side. Here each one gives the letter it found.
+Y = [A1 * X * letter, A2 * X * letter];
+[~, found] = max(A1 * X * letter, [], 2);
+text_read = txt
+letter_before = letters(found)
+output_size = size(Y)
+
+subplot(2, 2, 1)
+imagesc(A1)
+axis square
+title('The token before')
+ylabel('token that asks')
+subplot(2, 2, 2)
+imagesc(A2)
+axis square
+title('The same letter')
+subplot(2, 2, 3)
+imagesc(A3)
+axis square
+title('The first token')
+xlabel('token that answers')
+ylabel('token that asks')
+subplot(2, 2, 4)
+imagesc(A4)
+axis square
+title('All before, equally')
+xlabel('token that answers')
+
+% The weights of one head, with the causal mask.
+function A = attend(Q, K)
+  n = size(Q, 1);
+  S = Q * K';
+  S(triu(ones(n), 1) == 1) = -Inf;
+  E = exp(S - max(S, [], 2));
+  A = E ./ sum(E, 2);
+end

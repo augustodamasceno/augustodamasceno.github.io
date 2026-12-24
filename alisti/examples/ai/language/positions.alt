@@ -1,0 +1,47 @@
+% Attention does not see the order of the tokens, so the model needs a mark of the position.
+% The first transformer added sines of many speeds. RoPE turns pairs of values by an angle
+% that grows with the position. Change the sizes, then press Run.
+
+n = 60;                                      % positions
+d = 32;                                      % size of each vector
+speed = exp(-log(10000) * (0:d/2-1) / (d/2));       % from 1 down to near 1/10000
+angle_of = (0:n-1)' * speed;
+E = zeros(n, d);
+E(:, 1:2:d) = sin(angle_of);
+E(:, 2:2:d) = cos(angle_of);
+
+% The product of two positions depends only on how far apart they are.
+G = E * E';
+apart_5 = [G(1, 6) G(20, 25) G(50, 55)]
+
+% RoPE: q and k are turned by their own position. Their product then depends on the distance too.
+rng(1)
+q = randn(1, d);
+k = randn(1, d);
+rope_5 = [turn(q, 3, speed) * turn(k, 8, speed)', turn(q, 40, speed) * turn(k, 45, speed)']
+size_kept = abs(norm(turn(q, 40, speed)) - norm(q)) < 1e-12
+
+subplot(2, 1, 1)
+imagesc(E')
+colorbar
+title('Sine encoding: one column for each position')
+xlabel('position')
+ylabel('place in the vector')
+subplot(2, 1, 2)
+plot(0:n-1, G(1, :), 0:n-1, G(30, :), '--')
+title('Product with position 0 and with position 29')
+xlabel('position')
+ylabel('product')
+legend('0', '29')
+grid on
+
+% Turns each pair of values (1 and 2, 3 and 4...) by position * speed.
+function y = turn(x, position, speed)
+  c = cos(position * speed);
+  s = sin(position * speed);
+  a = x(1:2:end);
+  b = x(2:2:end);
+  y = zeros(size(x));
+  y(1:2:end) = a .* c - b .* s;
+  y(2:2:end) = a .* s + b .* c;
+end

@@ -1,0 +1,56 @@
+% Greedy decoding takes the best token at each step, and may miss the best sentence.
+% Beam search keeps the best few beginnings and extends all of them.
+% Change the seed, the length or the widths, then press Run.
+
+rng(20)
+v = 5;                                       % tokens
+steps = 6;
+R = rand(v);
+P = R .* R .* R + 0.001;
+P(eye(v) == 1) = 0.001;                      % a token seldom follows itself
+P = P ./ sum(P, 2);                          % the chance of each token (columns) after each one (rows)
+L = log(P);
+
+widths = [1 2 3 5];
+for k = 1:numel(widths)
+  [sentence, best] = beam(L, 1, steps, widths(k));
+  sentences(k, :) = sentence;
+  chance(k) = exp(best);
+end
+sentences                                    % one row for each width. Width 1 is greedy
+chance
+
+% All the sentences, to know the best: the same search with nothing thrown away.
+[sentence, best] = beam(L, 1, steps, v^steps);
+best_sentence = sentence
+best_chance = exp(best)
+looked_at = [v * widths * steps, v^steps]    % beginnings each search looks at, at most
+
+subplot(2, 1, 1)
+bar(100 * [chance best_chance])
+title('Chance of the sentence: widths 1, 2, 3, 5 and all')
+ylabel('%')
+subplot(2, 1, 2)
+imagesc(P)
+colorbar
+title('Chance of the next token (columns)')
+xlabel('next')
+ylabel('token')
+
+% Keeps the best sentences of each length. s has one in each row, and score their log chances.
+function [sentence, best] = beam(L, first, steps, width)
+  s = first;
+  score = 0;
+  v = size(L, 2);
+  for t = 1:steps
+    all_scores = score + L(s(:, end), :);
+    n = size(s, 1);
+    [sorted, order] = sort(all_scores(:), 'descend');
+    keep = order(1:min(width, n * v));
+    row = mod(keep - 1, n) + 1;
+    s = [s(row, :), floor((keep - 1) / n) + 1];
+    score = sorted(1:numel(keep));
+  end
+  sentence = s(1, 2:end);
+  best = score(1);
+end

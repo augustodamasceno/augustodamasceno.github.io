@@ -1,0 +1,38 @@
+% LoRA: to adapt a large matrix of weights, learn only a thin update A * B of low rank.
+% The svd gives the best update of each rank, so it shows how much a small rank can keep.
+% Change the true rank or the noise, then press Run.
+
+rng(1)
+m = 36;
+n = 24;
+true_rank = 4;
+change = randn(m, true_rank) * randn(true_rank, n) / 2 + 0.15 * randn(m, n);   % the full update
+
+[U, S, V] = svd(change, 'econ');
+s = diag(S)';
+ranks = 1:12;
+for r = ranks
+  A = U(:, 1:r) .* s(1:r);                   % m x r
+  B = V(:, 1:r)';                            % r x n
+  rest = change - A * B;
+  err(r) = 100 * sqrt(sum(rest(:) .* rest(:)) / sum(change(:) .* change(:)));
+  numbers(r) = r * (m + n);
+end
+full = m * n
+at_rank_4 = [numbers(4) err(4)]              % numbers to learn, and the error in %
+
+% The error left is the part of the singular values that was cut.
+by_s = 100 * sqrt(sum(s(5:end) .* s(5:end)) / sum(s .* s))
+
+subplot(2, 1, 1)
+semilogy(s, '-o')
+title('Singular values of the update')
+xlabel('number')
+ylabel('size')
+grid on
+subplot(2, 1, 2)
+plot(100 * numbers / full, err, '-o')
+title('Error against the numbers to learn, ranks 1 to 12')
+xlabel('numbers, % of the full update')
+ylabel('error, %')
+grid on

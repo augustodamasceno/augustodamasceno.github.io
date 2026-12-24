@@ -1,0 +1,57 @@
+% Attention: each token asks a question (q), and each token has a key (k) and a value (v).
+% The better a key fits the question, the more of its value the token takes.
+% The causal mask hides the tokens that come later. Change the seed or the sizes, then press Run.
+
+rng(3)
+n = 8;                                       % tokens
+d = 16;                                      % size of each vector
+X = randn(n, d);                             % the tokens, as vectors
+WQ = randn(d) / sqrt(d);                     % in a real model these three are learned
+WK = randn(d) / sqrt(d);
+WV = randn(d) / sqrt(d);
+
+[open, ~] = attend(X, WQ, WK, WV, false);
+[A, Y] = attend(X, WQ, WK, WV, true);
+rows_add_to_1 = all(abs(sum(A, 2) - 1) < 1e-12)
+first_row = A(1, :)                          % the first token sees only itself
+
+% With the mask, a new last token changes nothing before it. So a model can write one token at a time.
+X2 = X;
+X2(n, :) = randn(1, d);
+[~, Y2] = attend(X2, WQ, WK, WV, true);
+change = max(abs(Y2 - Y), [], 2)'
+
+% Why divide by sqrt(d): the products grow with d, and softmax would give all to one token.
+[B, ~] = attend(X, WQ * sqrt(d), WK, WV, true);
+largest_weight = [mean(max(A, [], 2)) mean(max(B, [], 2))]
+
+subplot(2, 2, 1)
+imagesc(open)
+axis square
+title('No mask')
+ylabel('token that asks')
+subplot(2, 2, 2)
+imagesc(A)
+axis square
+title('Causal mask')
+subplot(2, 2, 3)
+imagesc(B)
+axis square
+title('Not divided by sqrt(d)')
+xlabel('token that answers')
+ylabel('token that asks')
+subplot(2, 2, 4)
+bar(change)
+title('Change at each token')
+xlabel('token')
+
+function [A, Y] = attend(X, WQ, WK, WV, causal)
+  n = size(X, 1);
+  S = X * WQ * (X * WK)' / sqrt(size(WK, 2));
+  if causal
+    S(triu(ones(n), 1) == 1) = -Inf;         % exp(-Inf) is 0
+  end
+  E = exp(S - max(S, [], 2));
+  A = E ./ sum(E, 2);
+  Y = A * (X * WV);
+end

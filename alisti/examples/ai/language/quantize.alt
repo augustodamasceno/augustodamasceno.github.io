@@ -1,0 +1,48 @@
+% Quantization: store each weight as a small whole number and one scale for each row.
+% int8 takes half the memory of 16-bit floats, and int4 a quarter. The price is a rounding error.
+% Change the bits or the spread of the weights, then press Run.
+
+rng(1)
+n = 48;
+W = randn(n) .* (0.2 + 2 * rand(n, 1));      % each row has its own size
+X = randn(n, 40);                            % 40 vectors that go through the layer
+Y = W * X;
+
+[W8, s8] = quantize(W, 127, true);
+[W4, s4] = quantize(W, 7, true);
+[W4one, s1] = quantize(W, 7, false);         % one scale for the whole matrix
+E8 = (W8 .* s8) * X - Y;
+E4 = (W4 .* s4) * X - Y;
+E1 = (W4one * s1) * X - Y;
+
+size_of = @(M) sqrt(mean(M(:) .* M(:)));
+error_percent = 100 * [size_of(E8) size_of(E4) size_of(E1)] / size_of(Y)
+whole_numbers = W4(1, 1:8)
+bytes_16bit = 2 * n * n
+bytes_int8 = n * n + 2 * n                   % with a 16-bit scale for each row
+bytes_int4 = n * n / 2 + 2 * n
+
+subplot(2, 2, 1)
+histogram(E8(:), 25)
+title('Error of W x, int8')
+ylabel('values')
+subplot(2, 2, 2)
+histogram(E4(:), 25)
+title('Error of W x, int4')
+subplot(2, 2, 3)
+bar(error_percent)
+title('int8, int4, int4 with 1 scale')
+ylabel('error, %')
+subplot(2, 2, 4)
+bar([bytes_16bit bytes_int8 bytes_int4])
+title('Bytes: 16 bits, int8, int4')
+
+% The largest weight of each row (or of all) becomes top. The others round to whole numbers.
+function [Q, s] = quantize(W, top, by_row)
+  if by_row
+    s = max(abs(W), [], 2) / top;
+  else
+    s = max(abs(W(:))) / top;
+  end
+  Q = round(W ./ s);
+end

@@ -1,0 +1,40 @@
+% How large is a language model? Its parameters, memory and training compute from its shape.
+% The four shapes are those of GPT-2 (2019), whose sizes are public.
+% Add a shape of your own to layers and width, then press Run.
+
+layers = [12 24 36 48];
+width = [768 1024 1280 1600];
+vocabulary = 50257;
+context = 1024;
+
+% Each layer: 4 d^2 in attention, 8 d^2 in the two matrices after it, and 13 d in shifts and norms.
+d = width;
+parameters = layers .* (12 * d .* d + 13 * d) + (vocabulary + context) * d + 2 * d;
+fprintf('%2d layers of %4d: %6.1f million parameters\n', [layers; width; parameters / 1e6])
+
+% Memory with 2 bytes for each number.
+weights_gb = 2 * parameters / 1e9
+% The KV cache keeps a key and a value for each token and layer, so it grows with the text.
+cache_gb = 2 * 2 * layers .* d * context / 1e9
+
+% Training: about 6 operations for each parameter and token. Chinchilla found that
+% about 20 tokens for each parameter use the compute best.
+tokens = 20 * parameters;
+operations = 6 * parameters .* tokens
+days = operations / 1e14 / 86400             % on one machine that does 10^14 each second
+
+subplot(2, 1, 1)
+loglog(parameters, weights_gb, '-o', parameters, cache_gb, '-s')
+axis([1e8 1e10 0.01 10])
+title('Memory')
+xlabel('parameters')
+ylabel('GB')
+legend('weights', 'KV cache, 1024 tokens')
+grid on
+subplot(2, 1, 2)
+loglog(parameters, operations, '-o')
+axis([1e8 1e10 1e18 1e21])
+title('Training compute: twice the parameters, four times the work')
+xlabel('parameters')
+ylabel('operations')
+grid on

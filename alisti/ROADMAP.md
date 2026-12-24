@@ -388,7 +388,7 @@ weights match NumPy bit for bit after up to 1500 steps.
 `program.json` got smaller with the same checks. A statement of a loop past its first 20 runs is now a number, the
 place where it ran first, and no longer its text again.
 
-## Phase 25: examples of AI, part 3: language models (planned)
+## Phase 25: examples of AI, part 3: language models (done)
 
 New folder `examples/ai/language`. Each script builds one part of a language model with matrices, small enough to
 run in the browser in a few seconds. The text they learn from is written in the script. No library and no trained
@@ -411,6 +411,13 @@ weights are loaded.
 - Later: `bpe.alt` (byte pair encoding) needs the text functions of Phase 30.
 - Loops stay short: the oracle in `test_program.py` runs every step in Python, and the `program` battery has a
   memory cap.
+
+Done with the 13 scripts, 122 in all. `bpe.alt` still waits for Phase 30. `scaling.alt` gives the sizes of the four
+GPT-2 models from their shapes.
+
+These scripts showed a flaw in the test reference. After `'`, `reshape` or `A(mask) = x`, `oracle.py` could keep a
+matrix in column order. NumPy then adds its rows in another order, and the last bit of a sum may change. The reference
+now keeps every matrix row by row, as Alisti does.
 
 ## Phase 26: examples of AI, part 4: search, games and learning by reward (planned)
 
