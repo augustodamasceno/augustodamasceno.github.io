@@ -1,0 +1,55 @@
+% A network with one hidden layer learns XOR: the answer is 1 when the two inputs differ.
+% No single line splits these points, so one neuron cannot do it. Four hidden ones can.
+% Change the hidden neurons, the rate or the seed, then press Run.
+
+rng(3)
+X = [0 0; 0 1; 1 0; 1 1];
+truth = [0; 1; 1; 0];
+hidden = 4;
+A = randn(2, hidden);                    % weights and shifts of the hidden layer
+a = randn(1, hidden);
+B = randn(hidden, 1);                    % and of the output
+b = 0;
+
+squash = @(z) 2 ./ (1 + exp(-2 * z)) - 1;    % tanh, written with exp
+rate = 1;
+steps = 1000;
+loss = [];
+for k = 1:steps
+  % Forward: from the inputs to the answer.
+  H = squash(X * A + a);
+  p = 1 ./ (1 + exp(-(H * B + b)));
+  loss(k) = -mean(truth .* log(p) + (1 - truth) .* log(1 - p));
+  % Backward: the error at the output, then the part of it that belongs to each hidden neuron.
+  d = (p - truth) / 4;
+  D = d * B' .* (1 - H .* H);
+  B = B - rate * H' * d;
+  b = b - rate * sum(d);
+  A = A - rate * X' * D;
+  a = a - rate * sum(D, 1);
+end
+answers = [X p]
+first_and_last_loss = loss([1 steps])
+
+% The answer of the network on the whole plane.
+side = linspace(-0.5, 1.5, 30);
+[U, V] = meshgrid(side);
+Q = [U(:), V(:)];
+Z = reshape(1 ./ (1 + exp(-(squash(Q * A + a) * B + b))), 30, 30);
+
+subplot(2, 1, 1)
+semilogy(loss)
+title('Loss at each step')
+xlabel('step')
+ylabel('loss')
+grid on
+subplot(2, 1, 2)
+imagesc(side, side, Z)
+colorbar
+hold on
+plot([0 1], [0 1], 'wo', [0 1], [1 0], 'gs')
+hold off
+legend('answer 0', 'answer 1')
+title('Output on the plane')
+xlabel('x1')
+ylabel('x2')

@@ -1,0 +1,51 @@
+% A network with one hidden layer fits a sine from 40 points with noise.
+% The first steps find the trend. The bends come later.
+% Change the hidden neurons, the rate or the curve, then press Run.
+
+rng(2)
+f = @(x) sin(pi * x);
+n = 40;
+x = linspace(-1, 1, n)';
+y = f(x) + 0.1 * randn(n, 1);
+
+hidden = 12;
+A = 3 * randn(1, hidden);
+a = 2 * randn(1, hidden);
+B = 0.3 * randn(hidden, 1);
+b = 0;
+t = linspace(-1, 1, 101)';
+squash = @(z) 2 ./ (1 + exp(-2 * z)) - 1;    % tanh, written with exp
+rate = 0.2;
+loss = [];
+fits = [];
+for k = 1:1000
+  H = squash(x * A + a);
+  e = H * B + b - y;
+  loss(k) = mean(e .* e);
+  d = 2 * e / n;
+  D = d * B' .* (1 - H .* H);
+  B = B - rate * H' * d;
+  b = b - rate * sum(d);
+  A = A - rate * x' * D;
+  a = a - rate * sum(D, 1);
+  if k == 10 || k == 100 || k == 1000
+    fits(:, end + 1) = squash(t * A + a) * B + b;
+  end
+end
+loss_after = loss([1 10 100 1000])
+parameters = numel(A) + numel(a) + numel(B) + 1
+far_from_sine = max(abs(fits - f(t)))          % after 10, 100 and 1000 steps
+
+subplot(2, 1, 1)
+plot(x, y, 'o', t, fits(:, 1), ':', t, fits(:, 2), '--', t, fits(:, 3), 'w')
+title('The fit after 10, 100 and 1000 steps')
+xlabel('x')
+ylabel('y')
+legend('data', '10', '100', '1000')
+grid on
+subplot(2, 1, 2)
+loglog(loss)
+title('Mean squared error')
+xlabel('step')
+ylabel('error')
+grid on

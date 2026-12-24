@@ -366,7 +366,7 @@ Done with the 10 scripts, 100 in all. The training loops match NumPy bit for bit
 need no tolerance of their own. A loop with many more steps may meet an `exp` that differs by 1 ULP. The next steps
 would carry that difference on.
 
-## Phase 24: examples of AI, part 2: neural networks (planned)
+## Phase 24: examples of AI, part 2: neural networks (done)
 
 New folder `examples/ai/neural`.
 
@@ -380,6 +380,13 @@ New folder `examples/ai/neural`.
 - `vanishing.alt`: the size of the gradient at each layer of a deep network, sigmoid against ReLU.
 - `cnn.alt`: a convolution layer by `conv2`, its feature maps and max pooling as `imagesc`.
 - `rnn.alt`: a recurrent network learns the next value of a sine wave, unrolled in time.
+
+Done with the 9 scripts, 109 in all. NumPy has a `tanh` of its own, up to 1 ULP from Alisti's (see `AUDIT.md`), and
+training makes that difference grow. So the networks write `tanh` with `exp`, which is the same in both, and their
+weights match NumPy bit for bit after up to 1500 steps.
+
+`program.json` got smaller with the same checks. A statement of a loop past its first 20 runs is now a number, the
+place where it ran first, and no longer its text again.
 
 ## Phase 25: examples of AI, part 3: language models (planned)
 

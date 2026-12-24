@@ -47,9 +47,13 @@ def compare(source, js):
     if len(js["log"]) != len(log):
         why = f"{len(js['log'])} statements ran, numpy {len(log)}: js {js['log']}, numpy {[t for t, _, _ in log]}"
     else:
-        for (text, out), (_, node, want) in zip(js["log"], log):
-            if isinstance(out, dict) and out.get("again"):
-                continue  # a quiet statement past its first runs (harness.js QUIET_RUNS): no value kept
+        for entry, (ref, node, want) in zip(js["log"], log):
+            if isinstance(entry, int):  # a quiet statement past its first runs (harness.js QUIET_RUNS): no value kept
+                if js["log"][entry][0].strip() != ref.strip():
+                    why = f"statement {js['log'][entry][0]!r} ran, numpy {ref!r}"
+                    break
+                continue
+            text, out = entry
             statements += 1
             w = check(text, out, want, node)
             if w:
@@ -99,7 +103,7 @@ class Program(unittest.TestCase):
             out = programs.get(path.read_text(encoding="utf-8"))
             self.assertIsNotNone(out, f"{path.name} is not in engine.json. Run run_js.py.")
             self.assertIsNone(out["error"], f"{path.name} stops with {out['error']}")
-            draws = [o for _, o in out["log"] if isinstance(o, dict) and "draw" in o.get("out", o)]
+            draws = [e[1] for e in out["log"] if isinstance(e, list) and isinstance(e[1], dict) and "draw" in e[1].get("out", e[1])]
             self.assertTrue(draws, f"{path.name} must draw a plot")
 
     @unittest.skipIf(find_peaks is None, "SciPy is not installed")

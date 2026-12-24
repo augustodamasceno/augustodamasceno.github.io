@@ -102,8 +102,9 @@ const encodeStatement = (text, r) => {
 };
 
 // A statement that ends with ; keeps its value only the first QUIET_RUNS times it runs; after that its line is
-// { quiet: true, again: true }. Without this a loop of 1500 steps that sets y(k) stores all of y at every step, and
-// the examples fill gigabytes. Later steps are still checked by the variables at the end and the plots.
+// only a number, the place in the log (from 0) where that statement ran first. Without this a loop of 1500 steps that
+// sets y(k) stores all of y at every step, and the examples fill gigabytes. Later steps are still checked by the order
+// of the statements, the variables at the end and the plots.
 const QUIET_RUNS = 20;
 
 // Runs a script, for program.test.js and doc.test.js. It records the statements that ran, with what each gave, the
@@ -113,14 +114,15 @@ const runScript = (source, seen = () => {}) => {
   const log = [];
   let error = null;
   let steps = 0;
-  const runs = new Map();
+  const runs = new Map(); // statement: [times it ran, place of the first]
   try {
     const prog = Alisti.program.parse(source);
     Alisti.program.run(prog, ws, {
       statement: (node, r) => {
-        const n = (runs.get(node) || 0) + 1;
-        runs.set(node, n);
-        log.push([node.text, r.quiet && n > QUIET_RUNS ? { quiet: true, again: true } : encodeStatement(node.text, r)]);
+        const run = runs.get(node) || [0, log.length];
+        run[0]++;
+        runs.set(node, run);
+        log.push(r.quiet && run[0] > QUIET_RUNS ? run[1] : [node.text, encodeStatement(node.text, r)]);
         seen(node, r);
       },
       command: () => {},

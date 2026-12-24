@@ -1,0 +1,49 @@
+% The perceptron: the first network that learned, one neuron that answers -1 or 1.
+% It looks at one point at a time. A wrong answer moves the line toward that point.
+% If a line can split the classes, it stops after some passes. Change the classes, then press Run.
+
+rng(8)
+n = 30;                                      % points in each class
+P = [randn(n, 2) - [1.8 1.2]; randn(n, 2) + [1.8 1.2]];
+truth = [-ones(n, 1); ones(n, 1)];
+gap = P * [1.8; 1.2] .* truth > 0.15;         % leave out the points too close to the border
+P = P(gap, :);
+truth = truth(gap);
+X = [P, ones(size(P, 1), 1)];                % the column of ones gives the shift
+
+w = [1 -1 1];                                % a bad line to start
+path = w;
+for pass = 1:20
+  wrong = 0;
+  for k = 1:size(X, 1)
+    if truth(k) * (X(k, :) * w') <= 0
+      w = w + 0.1 * truth(k) * X(k, :);
+      wrong = wrong + 1;
+    end
+  end
+  mistakes(pass) = wrong;
+  path(end + 1, :) = w;
+  if wrong == 0
+    break
+  end
+end
+passes = pass
+mistakes
+w
+
+x = [-5 5];
+at = @(k) -(path(k, 1) * x + path(k, 3)) / path(k, 2);     % the line after pass k - 1
+subplot(2, 1, 1)
+one = truth == 1;
+plot(P(~one, 1), P(~one, 2), 'o', P(one, 1), P(one, 2), 's', x, at(1), ':', x, at(2), '--', x, at(passes), 'w')
+axis([-5 5 -5 5])
+title('The line at the start, after 1 pass and at the end')
+xlabel('x1')
+ylabel('x2')
+legend('class -1', 'class 1', 'start', '1 pass', 'end')
+grid on
+subplot(2, 1, 2)
+bar(mistakes)
+title('Wrong answers in each pass')
+xlabel('pass')
+ylabel('points')

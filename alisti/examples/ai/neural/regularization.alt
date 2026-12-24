@@ -1,0 +1,68 @@
+% Two ways to stop a network from learning the noise. Weight decay pulls every weight
+% toward 0 at each step. Early stopping keeps the weights of the best step on test data.
+% Change the decay, the noise or the hidden neurons, then press Run.
+
+rng(5)
+f = @(x) sin(3 * x);
+x = linspace(-1, 1, 14)';                    % few points, with much noise
+y = f(x) + 0.35 * randn(14, 1);
+x_test = 2 * rand(60, 1) - 1;
+y_test = f(x_test) + 0.35 * randn(60, 1);
+
+steps = 1500;
+[plain, plain_fit, early_fit, at] = train(x, y, x_test, y_test, 0, steps);
+[decay, decay_fit, ~, ~] = train(x, y, x_test, y_test, 0.003, steps);
+stop_at = at
+training_loss = [plain(end, 1) plain(at, 1) decay(end, 1)]     % plain, early stopping, decay
+test_loss = [plain(end, 2) plain(at, 2) decay(end, 2)]
+
+subplot(2, 1, 1)
+k = 10:10:steps;
+semilogy(k, plain(k, 1), 'm:', k, plain(k, 2), 'm-', k, decay(k, 1), 'g:', k, decay(k, 2), 'g-', at, plain(at, 2), 'wo')
+title('Loss on the training and test data')
+xlabel('step')
+ylabel('loss')
+legend('plain, train', 'plain, test', 'decay, train', 'decay, test', 'stop here')
+grid on
+subplot(2, 1, 2)
+t = linspace(-1, 1, 81)';
+plot(x, y, 'wo', t, f(t), 'w:', t, plain_fit, 'm-', t, early_fit, 'm--', t, decay_fit, 'g-')
+title('The three fits')
+xlabel('x')
+ylabel('y')
+legend('data', 'true curve', 'plain', 'early stop', 'decay')
+grid on
+
+% Trains one hidden layer with momentum. Every call starts from the same weights.
+function [loss, last, best, at] = train(x, y, x_test, y_test, decay, steps)
+  rng(2)
+  hidden = 20;
+  n = numel(x);
+  A = [4 * randn(1, hidden); 3 * randn(1, hidden)];
+  B = 0.2 * randn(hidden + 1, 1);
+  X = [x, ones(n, 1)];
+  T = [x_test, ones(numel(x_test), 1)];
+  S = [linspace(-1, 1, 81)', ones(81, 1)];
+  VA = 0;
+  VB = 0;
+  squash = @(z) 2 ./ (1 + exp(-2 * z)) - 1;  % tanh, written with exp
+  low = Inf;
+  loss = [];
+  for k = 1:steps
+    e_test = [squash(T * A), ones(size(T, 1), 1)] * B - y_test;
+    H = [squash(X * A), ones(n, 1)];
+    e = H * B - y;
+    loss(k, :) = [mean(e .* e), mean(e_test .* e_test)];
+    if loss(k, 2) < low
+      low = loss(k, 2);
+      at = k;
+      best = [squash(S * A), ones(81, 1)] * B;
+    end
+    D = e * B(1:hidden)' .* (1 - H(:, 1:hidden) .* H(:, 1:hidden));
+    VB = 0.9 * VB + 2 * H' * e / n + 2 * decay * B;
+    VA = 0.9 * VA + 2 * X' * D / n + 2 * decay * A;
+    B = B - 0.02 * VB;
+    A = A - 0.02 * VA;
+  end
+  last = [squash(S * A), ones(81, 1)] * B;
+end

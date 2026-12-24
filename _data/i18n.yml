@@ -45,7 +45,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. Its 162 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, inv, pinv, rank, expm, diag, triu), signal and image processing (fft, filter, conv, conv2), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, mode, cov, corrcoef, histogram), differential equations (ode45), roots and curve fitting (fzero, roots, polyfit, interp1) and numerical integration (trapz, cumtrapz). It works with matrices, complex numbers, text, loops and scripts. It draws 2-D and 3-D plots (plot, bar, stem, contour, quiver, surf, imagesc) that you can save as SVG, PDF or PNG. The Editor loads 100 example scripts, such as Gaussian elimination, the simplex method, RSA, k-means, a decision tree, the orbit of a planet and the energy levels of an electron. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
+    alisti_text: "Math, science and engineering lab that runs in the browser. Its 162 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, inv, pinv, rank, expm, diag, triu), signal and image processing (fft, filter, conv, conv2), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, mode, cov, corrcoef, histogram), differential equations (ode45), roots and curve fitting (fzero, roots, polyfit, interp1) and numerical integration (trapz, cumtrapz). It works with matrices, complex numbers, text, loops and scripts. It draws 2-D and 3-D plots (plot, bar, stem, contour, quiver, surf, imagesc) that you can save as SVG, PDF or PNG. The Editor loads 109 example scripts, such as Gaussian elimination, the simplex method, RSA, k-means, a neural network that learns XOR, the orbit of a planet and the energy levels of an electron. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     alisti_refs: Sources and licenses
@@ -993,6 +993,18 @@ en:
             - { file: "svm", name: "Linear support vector machine (Pegasos)" }
             - { file: "overfitting", name: "Overfitting and cross-validation" }
             - { file: "metrics", name: "Confusion matrix, precision, recall and ROC" }
+        - area: "AI: neural networks"
+          dir: "ai/neural"
+          list:
+            - { file: "perceptron", name: "Perceptron: the line after each pass" }
+            - { file: "activations", name: "Sigmoid, tanh, ReLU, GELU and their slopes" }
+            - { file: "mlp", name: "A network learns XOR by backpropagation" }
+            - { file: "regression_net", name: "A network fits a sine" }
+            - { file: "optimizers", name: "Gradient descent, momentum and Adam" }
+            - { file: "regularization", name: "Weight decay and early stopping" }
+            - { file: "vanishing", name: "Vanishing gradient, sigmoid against ReLU" }
+            - { file: "cnn", name: "Convolution layer, feature maps and pooling" }
+            - { file: "rnn", name: "A recurrent network continues a sine wave" }
         - area: "Signals"
           dir: "signals"
           list:
@@ -1414,7 +1426,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 162 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, inv, pinv, rank, expm, diag, triu), processamento de sinais e imagens (fft, filter, conv, conv2), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, mode, cov, corrcoef, histogram), equações diferenciais (ode45), raízes e ajuste de curvas (fzero, roots, polyfit, interp1) e integração numérica (trapz, cumtrapz). Trabalha com matrizes, números complexos, texto, laços e scripts. Desenha gráficos 2-D e 3-D (plot, bar, stem, contour, quiver, surf, imagesc) que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 100 scripts de exemplo, como a eliminação de Gauss, o método simplex, o RSA, o k-means, uma árvore de decisão, a órbita de um planeta e os níveis de energia de um elétron. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 162 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, inv, pinv, rank, expm, diag, triu), processamento de sinais e imagens (fft, filter, conv, conv2), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, mode, cov, corrcoef, histogram), equações diferenciais (ode45), raízes e ajuste de curvas (fzero, roots, polyfit, interp1) e integração numérica (trapz, cumtrapz). Trabalha com matrizes, números complexos, texto, laços e scripts. Desenha gráficos 2-D e 3-D (plot, bar, stem, contour, quiver, surf, imagesc) que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 109 scripts de exemplo, como a eliminação de Gauss, o método simplex, o RSA, o k-means, uma rede neural que aprende o XOR, a órbita de um planeta e os níveis de energia de um elétron. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     alisti_refs: Fontes e licenças
@@ -2362,6 +2374,18 @@ pt:
             - { file: "svm", name: "Máquina de vetores de suporte linear (Pegasos)" }
             - { file: "overfitting", name: "Sobreajuste e validação cruzada" }
             - { file: "metrics", name: "Matriz de confusão, precisão, recall e ROC" }
+        - area: "IA: redes neurais"
+          dir: "ai/neural"
+          list:
+            - { file: "perceptron", name: "Perceptron: a reta depois de cada passada" }
+            - { file: "activations", name: "Sigmoide, tanh, ReLU, GELU e suas derivadas" }
+            - { file: "mlp", name: "Uma rede aprende o XOR por retropropagação" }
+            - { file: "regression_net", name: "Uma rede ajusta um seno" }
+            - { file: "optimizers", name: "Descida do gradiente, momento e Adam" }
+            - { file: "regularization", name: "Decaimento de pesos e parada antecipada" }
+            - { file: "vanishing", name: "Gradiente que some, sigmoide contra ReLU" }
+            - { file: "cnn", name: "Camada de convolução, mapas e pooling" }
+            - { file: "rnn", name: "Uma rede recorrente continua um seno" }
         - area: "Sinais"
           dir: "signals"
           list:

@@ -1,0 +1,50 @@
+% Activations: the curve each neuron applies to its sum. Without one, many layers
+% would be the same as a single layer. The slope is what goes back in training.
+% Change the range or add a curve of your own, then press Run.
+
+x = linspace(-4, 4, 161);
+
+s = 1 ./ (1 + exp(-x));
+sigmoid_slope = s .* (1 - s);
+up = exp(x);
+down = exp(-x);
+t = (up - down) ./ (up + down);          % tanh, by its definition
+as_tanh = max(abs(t - tanh(x))) < 1e-15
+tanh_slope = 4 ./ ((up + down) .* (up + down));
+relu = max(0, x);
+relu_slope = double(x > 0);
+% GELU in the form with tanh, used by GPT-2: x times a smooth step.
+c = sqrt(2 / pi);
+u = c * (x + 0.044715 * x .* x .* x);
+step = 1 ./ (1 + exp(-2 * u));           % the same as (1 + tanh(u)) / 2
+gelu = x .* step;
+gelu_slope = step + 2 * x .* step .* (1 - step) .* (c * (1 + 3 * 0.044715 * x .* x));
+
+largest_slopes = [max(sigmoid_slope) max(tanh_slope) max(relu_slope) max(gelu_slope)]
+[lowest, k] = min(gelu);
+lowest                                   % GELU goes a little below 0
+at = x(k)
+
+% Each slope against a difference of the curve, to check the formulas.
+h = x(2) - x(1);
+middle = 2:160;
+check = @(f, d) max(abs((f(3:161) - f(1:159)) / (2 * h) - d(middle)));
+error_sigmoid = check(s, sigmoid_slope)
+error_tanh = check(t, tanh_slope)
+error_gelu = check(gelu, gelu_slope)
+
+subplot(2, 1, 1)
+plot(x, s, x, t, '--', x, relu, x, gelu, '--')
+axis([-4 4 -1.5 4])
+title('The curves')
+xlabel('sum that enters')
+ylabel('output')
+legend('sigmoid', 'tanh', 'ReLU', 'GELU')
+grid on
+subplot(2, 1, 2)
+plot(x, sigmoid_slope, x, tanh_slope, '--', x, relu_slope, x, gelu_slope, '--')
+title('Their slopes')
+xlabel('sum that enters')
+ylabel('slope')
+legend('sigmoid', 'tanh', 'ReLU', 'GELU')
+grid on

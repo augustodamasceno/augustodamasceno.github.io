@@ -1,0 +1,58 @@
+% A convolution layer: a small filter slides over the picture and gives a map of where
+% its pattern is. ReLU keeps the positive part, and max pooling keeps the largest of each 2 x 2.
+% Draw another picture or change the filters, then press Run.
+
+% The picture: a square and a diagonal line, 20 x 20.
+I = zeros(20);
+I(3:10, 3:10) = 1;
+for k = 1:8
+  I(10 + k, 10 + k) = 1;
+  I(10 + k, 11 + k) = 1;
+end
+
+% Networks slide the filter without turning it. conv2 turns it half way round, so turn it before.
+slide = @(I, F) conv2(I, rot(F), 'valid');
+left_edge = [-1 0 1; -1 0 1; -1 0 1];        % dark on the left, bright on the right
+top_edge = left_edge';
+diagonal = [2 -1 -1; -1 2 -1; -1 -1 2];
+A = max(0, slide(I, left_edge));
+B = max(0, slide(I, top_edge));
+C = max(0, slide(I, diagonal));
+map_size = size(A)
+strongest = [max(A(:)) max(B(:)) max(C(:))]
+
+pooled = pool(C)
+pooled_size = size(pooled)
+
+% The same few weights serve the whole picture. A full layer has one for each pair of pixels.
+weights_conv = numel(left_edge)
+weights_full = numel(I) * numel(A)
+
+subplot(2, 2, 1)
+imagesc(I)
+axis square
+title('Picture')
+subplot(2, 2, 2)
+imagesc(A)
+axis square
+title('Left edges')
+subplot(2, 2, 3)
+imagesc(B)
+axis square
+title('Top edges')
+subplot(2, 2, 4)
+imagesc(pooled)
+axis square
+title('Diagonal, after pooling')
+
+function R = rot(F)
+  R = F(end:-1:1, end:-1:1);
+end
+
+function P = pool(M)
+  for r = 1:size(M, 1) / 2
+    for c = 1:size(M, 2) / 2
+      P(r, c) = max(max(M(2*r-1:2*r, 2*c-1:2*c)));
+    end
+  end
+end

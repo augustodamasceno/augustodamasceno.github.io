@@ -1,0 +1,74 @@
+% A recurrent network learns the next value of a sine wave. It reads one value at a time
+% and keeps a memory h. Training unrolls it in time and sends the error back step by step.
+% The first answer of a wave is a guess: one value does not tell if the wave goes up or down.
+% Change the memory size, the wave or the steps, then press Run.
+
+rng(1)
+hidden = 8;
+T = 20;                                      % values in each training wave
+W = 0.5 * randn(hidden) / sqrt(hidden);      % memory to memory
+U = 0.5 * randn(1, hidden);                  % input to memory
+c = zeros(1, hidden);
+V = 0.5 * randn(hidden, 1);                  % memory to output
+rate = 0.2;
+
+squash = @(z) 2 ./ (1 + exp(-2 * z)) - 1;    % tanh, written with exp
+
+loss = [];
+for step = 1:600
+  wave = sin(0.5 * (0:T)' + 2 * pi * rand);  % the same wave from a random place
+  x = wave(1:T);
+  H = zeros(T + 1, hidden);                  % H(t + 1, :) is the memory after x(t)
+  for t = 1:T
+    H(t + 1, :) = squash(H(t, :) * W + x(t) * U + c);
+  end
+  e = H(2:T+1, :) * V - wave(2:T+1);
+  loss(step) = mean(e .* e);
+  % Back in time: each memory gets the error of its own output and of the memories after it.
+  D = zeros(T + 1, hidden);
+  for t = T:-1:1
+    D(t, :) = (e(t) * V' + D(t + 1, :) * W') .* (1 - H(t + 1, :) .* H(t + 1, :));
+  end
+  D = 2 * D(1:T, :) / T;
+  GW = H(1:T, :)' * D;
+  GU = x' * D;
+  GV = 2 * H(2:T+1, :)' * e / T;
+  long = sqrt(sum(GW(:) .* GW(:)) + sum(GU .* GU) + sum(GV .* GV));
+  r = rate * min(1, 1 / long);               % a gradient longer than 1 is cut to 1
+  W = W - r * GW;
+  U = U - r * GU;
+  V = V - r * GV;
+  c = c - r * sum(D, 1);
+end
+first_loss = mean(loss(1:20))
+last_loss = mean(loss(581:600))
+
+% Now it goes on alone: after 20 true values, each answer is its next input.
+truth = sin(0.5 * (0:59));
+h = zeros(1, hidden);
+in = truth(1);
+for t = 1:59
+  h = squash(h * W + in * U + c);
+  out(t) = h * V;
+  if t < 20
+    in = truth(t + 1);
+  else
+    in = out(t);
+  end
+end
+error_reading = max(abs(out(5:19) - truth(6:20)))
+error_alone = max(abs(out(20:59) - truth(21:60)))
+
+subplot(2, 1, 1)
+semilogy(loss)
+title('Loss at each step')
+xlabel('step')
+ylabel('loss')
+grid on
+subplot(2, 1, 2)
+plot(0:59, truth, 'w:', 1:19, out(1:19), '-o', 20:59, out(20:59), '-s')
+title('The next value: reading the wave, then alone')
+xlabel('time')
+ylabel('value')
+legend('wave', 'reading', 'alone')
+grid on
