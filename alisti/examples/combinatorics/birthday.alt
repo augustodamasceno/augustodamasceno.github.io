@@ -1,0 +1,31 @@
+% The birthday problem: the chance that two people in a room share a birthday.
+% The chance that all are different is 365/365 * 364/365 * 363/365...
+% With 23 people the chance of a match is already over one half.
+
+days = 365;
+people = 1:70;
+different = cumprod((days - people + 1) / days);
+match = 1 - different;
+first_over_half = find(match > 0.5, 1)
+chance_with_23 = match(23)
+chance_with_60 = match(60)
+
+% Simulation: each column is a room. After sort, a match is two equal neighbors.
+rng(1)
+rooms = 2000;
+n = 5:5:60;
+for k = 1:numel(n)
+  found(k) = mean(any(diff(sort(floor(days * rand(n(k), rooms)))) == 0));
+end
+largest_gap = max(abs(found - match(n)))      % about 1 / sqrt(rooms)
+
+% Pairs explain it: 23 people make 253 pairs, and each pair matches with chance 1/365.
+pairs = 23 * 22 / 2
+approximation = 1 - exp(-people .* (people - 1) / (2 * days));
+
+plot(people, match, people, approximation, ':', n, found, 'o', [0 70], [0.5 0.5], 'w--')
+title('Chance that two people share a birthday')
+xlabel('people')
+ylabel('chance')
+legend('exact', '1 - exp(-n(n-1) / 730)', 'simulation', 'one half')
+grid on

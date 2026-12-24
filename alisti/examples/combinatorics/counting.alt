@@ -1,0 +1,58 @@
+% Permutations, arrangements and combinations, by formula and by listing them all.
+% Permutations: n! orders of n things. Arrangements: n! / (n-k)! ways to pick k in order.
+% Combinations: n! / (k! (n-k)!) ways to pick k when the order does not matter.
+
+n = 5;
+k = 3;
+permutations = prod(1:n)
+arrangements = prod(n-k+1:n)
+combinations = choose(n, k)
+
+% Every way to pick 3 of 5 in order, then the ones that go up, which are the combinations.
+list = [];
+for a = 1:n
+  for b = 1:n
+    for c = 1:n
+      if a ~= b && b ~= c && a ~= c
+        list(end + 1, :) = [a b c];
+      end
+    end
+  end
+end
+listed = size(list, 1)
+up = list(list(:, 1) < list(:, 2) & list(:, 2) < list(:, 3), :)
+listed_up = size(up, 1)
+
+% Poker: the chance of a full house, 3 cards of one rank and 2 of another.
+hands = choose(52, 5)
+full_house = 13 * choose(4, 3) * 12 * choose(4, 2)
+one_in = hands / full_house
+
+% How many ways to pick k of 10, and how fast n! grows against Stirling's formula.
+for j = 0:10
+  row(j + 1) = choose(10, j);
+end
+total = sum(row)                 % 2^10: each thing is in or out
+subplot(2, 1, 1)
+bar(0:10, row)
+title('Ways to pick k of 10')
+xlabel('k')
+ylabel('combinations')
+m = 1:20;
+factorials = cumprod(m);
+stirling = sqrt(2 * pi * m) .* (m / exp(1)).^m;
+subplot(2, 1, 2)
+semilogy(m, factorials, 'o', m, stirling, '--')
+title('n! and Stirling''s formula')
+xlabel('n')
+ylabel('n!')
+legend('n!', 'sqrt(2 pi n) (n / e)^n')
+grid on
+
+% Ways to pick k of n. Multiplying and dividing in turn keeps every step a whole number.
+function c = choose(n, k)
+  c = 1;
+  for j = 1:k
+    c = c * (n - k + j) / j;
+  end
+end

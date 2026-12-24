@@ -1,0 +1,46 @@
+% Derangements: orders of n things that leave none in its place.
+% n people take a hat at random. The chance that nobody gets their own hat tends to 1/e.
+% D(n) = (n - 1) (D(n-1) + D(n-2)), with D(1) = 0 and D(2) = 1.
+
+D = [0 1];
+for n = 3:12
+  D(n) = (n - 1) * (D(n-1) + D(n-2));
+end
+D
+factorials = cumprod(1:12);
+chance = D ./ factorials
+limit = exp(-1)
+rounded = round(factorials / exp(1));     % D(n) is n!/e rounded to a whole number
+same = all(rounded == D)
+
+% Random orders of 8 hats: count how many people get their own.
+rng(1)
+n = 8;
+tries = 2000;
+own = zeros(1, tries);
+for k = 1:tries
+  own(k) = sum(randperm(n) == 1:n);
+end
+nobody = mean(own == 0)
+mean_own = mean(own)                      % one person on average, for any n
+
+for k = 0:5
+  simulated(k + 1) = mean(own == k);
+end
+% The chance of k own hats: pick the k people, and the others are a derangement.
+all_D = [1 D];                            % D(0) = 1
+k = 0:5;
+exact = all_D(n - k + 1) ./ factorials(n - k) ./ [1 factorials(1:5)]
+
+subplot(2, 1, 1)
+semilogy(1:12, abs(chance - limit), '-o')
+title('Distance from D(n) / n! to 1/e')
+xlabel('n')
+ylabel('distance')
+grid on
+subplot(2, 1, 2)
+bar(k, [exact' simulated'])
+title('People who get their own hat, of 8')
+xlabel('people')
+ylabel('chance')
+legend('exact', 'simulation')

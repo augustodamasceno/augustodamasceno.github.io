@@ -1,0 +1,46 @@
+% The five Platonic solids: every face is the same regular polygon, and every corner is alike.
+% The edges join the corners that are closest to each other.
+% Euler's rule holds for all of them: corners - edges + faces = 2.
+
+g = (1 + sqrt(5)) / 2;            % the golden ratio
+tetrahedron = [1 1 1; 1 -1 -1; -1 1 -1; -1 -1 1];
+octahedron = [eye(3); -eye(3)];
+cube = zeros(8, 3);
+for k = 0:7
+  cube(k + 1, :) = 2 * [bitand(k, 1), bitand(k, 2) / 2, bitand(k, 4) / 4] - 1;
+end
+% Corners (0, +-1, +-g), and the same with x, y and z moved one place.
+sq = [1 1; 1 -1; -1 1; -1 -1];
+icosahedron = [zeros(4, 1), sq(:, 1), g * sq(:, 2)];
+icosahedron = [icosahedron; circshift(icosahedron, 1, 2); circshift(icosahedron, 2, 2)];
+d = [zeros(4, 1), sq(:, 1) / g, g * sq(:, 2)];
+dodecahedron = [cube; d; circshift(d, 1, 2); circshift(d, 2, 2)];
+
+show(tetrahedron, 3, 1, 'Tetrahedron')
+show(cube, 4, 2, 'Cube')
+show(octahedron, 3, 3, 'Octahedron')
+show(dodecahedron, 5, 4, 'Dodecahedron')
+show(icosahedron, 3, 5, 'Icosahedron')
+
+% Counts and draws a solid with corners P and faces of p sides.
+function show(P, p, place, name)
+  n = size(P, 1);
+  D = zeros(n);
+  for k = 1:3
+    D = D + (P(:, k) - P(:, k)').^2;
+  end
+  shortest = min(D(D > 0.01));
+  [i1, i2] = find(triu(abs(D - shortest) < 0.01));
+  edges = numel(i1);
+  faces = 2 * edges / p;               % each edge is on two faces
+  fprintf('%s: %d corners - %d edges + %d faces = %d\n', name, n, edges, faces, n - edges + faces)
+  % One series with every edge, and NaN between two edges.
+  gap = NaN * ones(1, edges);
+  x = [P(i1, 1)'; P(i2, 1)'; gap];
+  y = [P(i1, 2)'; P(i2, 2)'; gap];
+  z = [P(i1, 3)'; P(i2, 3)'; gap];
+  subplot(3, 2, place)
+  plot3(x(:), y(:), z(:))
+  view(-25, 20)
+  title(name)
+end

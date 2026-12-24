@@ -1,0 +1,44 @@
+% Pascal's triangle: each number is the sum of the two above it.
+% Row n holds the ways to pick k of n. The odd numbers draw Sierpinski's triangle.
+% Change the size or the divisor m, then press Run. Try m = 3 or m = 5.
+
+for n = 0:9
+  row = 1;
+  for k = 1:n
+    row(k + 1) = row(k) * (n - k + 1) / k;
+  end
+  disp(num2str(row))
+end
+
+% What the last row says: it adds up to 2^n, and with + and - in turn to 0.
+total = sum(row)
+in_turn = sum(row .* (-1).^(0:9))
+
+% The diagonals of the triangle add up to the Fibonacci numbers.
+size_f = 12;
+P = zeros(size_f);
+P(:, 1) = 1;
+for n = 2:size_f
+  P(n, 2:n) = P(n-1, 1:n-1) + P(n-1, 2:n);
+end
+for n = 1:size_f
+  fibonacci(n) = sum(diag(fliplr(P(1:n, 1:n))));
+end
+fibonacci
+
+% The triangle mod m, 64 rows. Only the remainders are kept, so the numbers stay small.
+m = 2;
+rows = 64;
+row = [1 zeros(1, rows - 1)];
+S = row;
+for n = 2:rows
+  row = mod(row + [0 row(1:rows-1)], m);
+  S = [S; row];
+end
+odd_numbers = sum(S(:) > 0)        % 3^6: each time the rows double, the odd ones triple
+
+imagesc(0:rows-1, 0:rows-1, S)
+axis square
+title(sprintf('Pascal''s triangle mod %d', m))
+xlabel('k')
+ylabel('n')

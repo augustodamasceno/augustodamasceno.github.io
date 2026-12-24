@@ -1,0 +1,48 @@
+% The four centers of a triangle. Three of them are always on one line, the Euler line.
+% Centroid G: mean of the corners. Circumcenter O: same distance to the corners.
+% Orthocenter H: where the heights meet. Incenter I: same distance to the sides.
+% Move the corners, then press Run.
+
+A = [0; 0];
+B = [6; 0];
+C = [1.5; 5];
+
+a = norm(B - C);               % each side has the name of the corner in front of it
+b = norm(C - A);
+c = norm(A - B);
+area = abs(det([B - A, C - A])) / 2
+
+G = (A + B + C) / 3
+I = (a*A + b*B + c*C) / (a + b + c)
+% O is where two perpendicular bisectors meet: (B - A)' O = (B'B - A'A) / 2.
+M = [(B - A)'; (C - A)'];
+O = M \ ([B'*B - A'*A; C'*C - A'*A] / 2)
+% H is where two heights meet: (C - B)' H = (C - B)' A.
+H = [(C - B)'; (C - A)'] \ [(C - B)' * A; (C - A)' * B]
+
+R = norm(A - O)                          % circle through the corners
+r = 2 * area / (a + b + c)               % circle that touches the sides
+product = a * b * c / (4 * area)         % R again
+
+% Euler line: G is on the way from O to H, at one third of it.
+on_a_line = det([G - O, H - O])          % 0
+one_third = norm(G - O) / norm(H - O)
+
+t = linspace(0, 2*pi, 121);
+corners = [A B C A];
+plot(corners(1, :), corners(2, :), '-o', O(1) + R*cos(t), O(2) + R*sin(t), I(1) + r*cos(t), I(2) + r*sin(t), [O(1) H(1)], [O(2) H(2)], 'w--')
+hold on
+P = [G I O H];
+plot(P(1, :), P(2, :), 'ws')
+names = 'GIOH';
+shift = [0.15 -0.4 0.15 0.15];           % up or down, so the names stay apart
+for k = 1:4
+  text(P(1, k) + 0.12, P(2, k) + shift(k), names(k))
+end
+hold off
+axis equal
+title('Centers of a triangle and the Euler line')
+xlabel('x')
+ylabel('y')
+legend('triangle', 'outer circle', 'inner circle', 'Euler line', 'centers')
+grid on

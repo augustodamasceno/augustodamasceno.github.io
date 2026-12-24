@@ -1,0 +1,43 @@
+% Sphere, cylinder, cone and torus drawn with surf, and their volumes.
+% Each volume adds up the area of thin slices with trapz, against the formula.
+% Change the sizes, then press Run.
+
+r = 1;        % radius of the sphere, the cylinder and the cone
+h = 2;        % height of the cylinder and the cone
+R = 1.5;      % torus: from the center of the hole to the center of the tube
+s = 0.5;      % torus: radius of the tube
+
+% Slices along z. For round solids z = r sin(u), which puts more slices near the ends.
+u = linspace(-pi/2, pi/2, 201);
+z = r * sin(u);
+sphere = [trapz(z, pi * (r^2 - z.^2)), 4/3 * pi * r^3]
+z = linspace(0, h, 201);
+cylinder = [trapz(z, pi * r^2 * ones(1, 201)), pi * r^2 * h]
+cone = [trapz(z, pi * (r * (1 - z / h)).^2), pi * r^2 * h / 3]
+% A slice of the torus is a ring between R - w and R + w.
+z = s * sin(u);
+w = s * cos(u);
+torus = [trapz(z, pi * ((R + w).^2 - (R - w).^2)), 2 * pi^2 * R * s^2]
+
+% Archimedes was proud of this one: cone, sphere and cylinder of height 2r are as 1 to 2 to 3.
+cone_sphere_cylinder = [cone(2) sphere(2) cylinder(2)] / cone(2)
+
+a = linspace(0, 2*pi, 31);
+[A, U] = meshgrid(a, linspace(-pi/2, pi/2, 16));
+subplot(2, 2, 1)
+surf(r * cos(U) .* cos(A), r * cos(U) .* sin(A), r * sin(U))
+title('Sphere')
+subplot(2, 2, 2)
+[A, Z] = meshgrid(a, linspace(0, h, 9));
+surf(r * cos(A), r * sin(A), Z)
+title('Cylinder')
+subplot(2, 2, 3)
+surf(r * (1 - Z / h) .* cos(A), r * (1 - Z / h) .* sin(A), Z)
+title('Cone')
+subplot(2, 2, 4)
+[A, B] = meshgrid(a, linspace(0, 2*pi, 17));
+surf((R + s * cos(B)) .* cos(A), (R + s * cos(B)) .* sin(A), s * sin(B))
+hold on
+plot3([0 0], [0 0], [-2 2], 'w--')       % its axis, as tall as the torus is wide
+hold off
+title('Torus')

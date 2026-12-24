@@ -325,7 +325,7 @@ Done with 27 new scripts, 78 in all, and the folder `examples/physics` gone: its
 - `x.^2` can be 1 ULP off in the browser, and `exp` of it 3 ULP. `packet.alt` uses `d .* d`, which rounds
   only once.
 
-## Phase 22: examples of geometry and counting (planned)
+## Phase 22: examples of geometry and counting (done)
 
 - `examples/geometry` (new): `polygons.alt` (Archimedes' polygons around a circle, the area against pi),
   `conics.alt` (ellipse, parabola and hyperbola with their foci), `triangle.alt` (centroid, incenter, circumcenter,
@@ -337,6 +337,10 @@ Done with 27 new scripts, 78 in all, and the folder `examples/physics` gone: its
   (Pascal's triangle, and mod 2 as `imagesc`), `birthday.alt` (the exact chance against a simulation),
   `derangements.alt` (D(n) / n! against 1/e, the recursion and random permutations), `catalan.alt` (Catalan numbers
   and lattice paths). They use `prod` until Phase 33 adds `nchoosek` and `factorial`, then switch to them.
+
+Done with the 12 scripts, 90 in all. Each one checks its result against a formula or a second way to count.
+`counting.alt` has its own `choose` function until Phase 33. `NaN(1, n)`, as MATLAB allows, is not there yet, so
+`platonic.alt` writes `NaN * ones(1, n)` (Phase 36).
 
 ## Phase 23: examples of AI, part 1: machine learning (planned)
 
@@ -545,6 +549,7 @@ New folder `examples/ai/fuzzy`. Each script draws its membership functions with 
 - The `sprintf` and `plot` details left in Phases 3 and 4.
 - A matrix in brackets over several lines, each line a row, and `...` to go on with a statement on the next line.
 - `[]` for one size in `reshape(A, 1, [])`, and an indexed output such as `[a, b(k)] = f(x)`.
+- `NaN(m, n)` and `Inf(m, n)`, matrices filled with one value.
 
 Not planned: LAPACK's order of eigenvalues. It comes from its multishift QR with aggressive early deflation, whose
 steps depend on block sizes set for each machine, so Alisti keeps its own order (decision 22).

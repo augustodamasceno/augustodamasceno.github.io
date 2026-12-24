@@ -1,0 +1,45 @@
+% Rotation, scale and shear of a shape. Each one is a 2x2 matrix that multiplies every corner.
+% The area changes by the determinant of the matrix. Change a matrix or the shape, then press Run.
+
+% The letter F, one corner in each column.
+F = [0 3 3 1 1 2 2 1 1 0 0; 0 0 1 1 2 2 3 3 5 5 0];
+F(2, :) = 5 - F(2, :);                 % turn it the right way up
+area = polygon_area(F)
+
+q = 30 * pi / 180;
+rotation = [cos(q) -sin(q); sin(q) cos(q)];
+scale = [1.5 0; 0 0.5];
+shear = [1 0.6; 0 1];
+
+names = ["Rotation by 30 degrees" "Scale by 1.5 and 0.5" "Shear" "Rotation, then shear"];
+for k = 1:4
+  if k == 1
+    T = rotation;
+  elseif k == 2
+    T = scale;
+  elseif k == 3
+    T = shear;
+  else
+    T = shear * rotation;              % the matrix on the right acts first
+  end
+  G = T * F;
+  fprintf('%s: det = %.4f, area ratio = %.4f\n', names(k), det(T), polygon_area(G) / area)
+  subplot(2, 2, k)
+  plot(F(1, :), F(2, :), '--', G(1, :), G(2, :))
+  axis equal
+  title(names(k))
+  xlabel('x')
+  ylabel('y')
+  legend('before', 'after')
+  grid on
+end
+
+% The order matters: these two products are not the same.
+shear * rotation - rotation * shear
+
+% Area of a closed polygon by the shoelace formula.
+function s = polygon_area(P)
+  x = P(1, :);
+  y = P(2, :);
+  s = abs(sum(x(1:end-1) .* y(2:end) - x(2:end) .* y(1:end-1))) / 2;
+end

@@ -1,0 +1,75 @@
+% Ellipse, parabola and hyperbola with their foci, and the rule that each one follows.
+% Ellipse: the distances to the two foci add up to 2a. Hyperbola: they differ by 2a.
+% Parabola: the distance to the focus is the distance to a line. Change a, b or p, then press Run.
+
+a = 3;
+b = 2;
+t = linspace(0, 2*pi, 201);
+x = a * cos(t);
+y = b * sin(t);
+c = sqrt(a^2 - b^2);                      % each focus is c away from the center
+sums = hypot(x - c, y) + hypot(x + c, y);
+ellipse_rule = [min(sums) max(sums)]      % 2a = 6
+eccentricity_ellipse = c / a
+
+subplot(2, 2, 1)
+plot(x, y, [-c c], [0 0], 'o')
+axis equal
+title('Ellipse')
+xlabel('x')
+ylabel('y')
+legend('ellipse', 'foci')
+grid on
+
+p = 1;                                    % distance from the vertex to the focus
+x = linspace(-4, 4, 101);
+y = x.^2 / (4 * p);
+gap = hypot(x, y - p) - (y + p);          % focus at (0, p), line at y = -p
+parabola_rule = max(abs(gap))             % 0
+
+subplot(2, 2, 2)
+plot(x, y, 0, p, 'o', [-4 4], [-p -p], '--')
+axis equal
+title('Parabola')
+xlabel('x')
+ylabel('y')
+legend('parabola', 'focus', 'line')
+grid on
+
+a = 1;
+b = 1.5;
+c = sqrt(a^2 + b^2);
+s = linspace(-1.6, 1.6, 101);
+x = a * cosh(s);                          % the right branch. The left one is its mirror.
+y = b * sinh(s);
+differences = hypot(x + c, y) - hypot(x - c, y);
+hyperbola_rule = [min(differences) max(differences)]      % 2a = 2
+eccentricity_hyperbola = c / a
+
+subplot(2, 2, 3)
+plot([x NaN -x], [y NaN y], [-c c], [0 0], 'o')
+axis equal
+title('Hyperbola')
+xlabel('x')
+ylabel('y')
+legend('hyperbola', 'foci')
+grid on
+
+% One formula for the three, with a focus at 0: r = 1 / (1 + e cos(angle)).
+subplot(2, 2, 4)
+q = linspace(-pi, pi, 301);
+hold on
+for e = [0.5 1 1.5]
+  r = 1 ./ (1 + e * cos(q));
+  r(r < 0 | r > 4) = NaN;
+  plot(r .* cos(q), r .* sin(q))
+end
+plot(0, 0, 'o')
+hold off
+axis([-5 5 -4 4])
+axis equal
+title('e = 0.5, 1 and 1.5')
+xlabel('x')
+ylabel('y')
+legend('0.5', '1', '1.5', 'focus')
+grid on

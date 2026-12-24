@@ -1,0 +1,35 @@
+% A solid of revolution: the curve y = f(x) turns around the x axis and makes a vase.
+% Its volume is the sum of thin disks, pi f(x)^2 dx. More disks give a better volume.
+% Change the curve, then press Run. The exact value below is only for this curve.
+
+f = @(x) 2 + sin(x);
+a = 0;
+b = 5;
+% The integral of (2 + sin x)^2 is 4.5 x - 4 cos(x) - sin(2x) / 4.
+F = @(x) 4.5 * x - 4 * cos(x) - sin(2 * x) / 4;
+exact = pi * (F(b) - F(a))
+
+n = [5 10 20 40 80 160];
+for k = 1:numel(n)
+  dx = (b - a) / n(k);
+  middle = a + ((1:n(k)) - 0.5) * dx;
+  volume(k) = sum(pi * f(middle).^2 * dx);
+end
+volume
+off_by = abs(volume - exact);
+p = polyfit(log(n), log(off_by), 1);
+order = -p(1)                   % twice the disks, 4 times less error
+
+subplot(2, 1, 1)
+[X, Q] = meshgrid(linspace(a, b, 31), linspace(0, 2*pi, 31));
+surf(X, f(X) .* cos(Q), f(X) .* sin(Q))
+title('y = 2 + sin(x) around the x axis')
+xlabel('x')
+ylabel('y')
+zlabel('z')
+subplot(2, 1, 2)
+loglog(n, off_by, '-o')
+title('Error of the volume')
+xlabel('disks')
+ylabel('error')
+grid on

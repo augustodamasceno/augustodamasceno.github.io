@@ -1,0 +1,59 @@
+% Catalan numbers count the paths on a grid that never go above the diagonal.
+% They also count the ways to match n pairs of brackets: (()) and ()() for n = 2.
+% C(n+1) = C(0) C(n) + C(1) C(n-1) + ... + C(n) C(0), with C(0) = 1.
+
+N = 12;
+C = 1;                                 % C(n) goes in place n + 1
+for n = 1:N
+  C(n + 1) = sum(C .* fliplr(C));
+end
+C
+n = 0:N;
+
+% By counting paths: each point is reached from the left or from below.
+W = zeros(N + 1);                      % W(y + 1, x + 1): paths from (0, 0) to (x, y)
+W(1, :) = 1;
+for y = 1:N
+  for x = y:N
+    W(y + 1, x + 1) = W(y, x + 1) + W(y + 1, x);
+  end
+end
+paths = diag(W)';
+same = all(paths == C)
+
+% C(n) is also the ways to pick n of 2n, over n + 1.
+middle = cumprod([1, (2*n(2:end) - 1) .* (2*n(2:end)) ./ n(2:end).^2]);
+largest_gap = max(abs(middle ./ (n + 1) ./ C - 1))
+
+% One path for n = 6, picked step by step so that every path has the same chance.
+rng(3)
+x = 6;
+y = 6;
+px = x;
+py = y;
+while x > 0
+  if y > 0 && rand < W(y, x + 1) / W(y + 1, x + 1)
+    y = y - 1;                         % the last step came from below
+  else
+    x = x - 1;
+  end
+  px(end + 1) = x;
+  py(end + 1) = y;
+end
+
+subplot(2, 1, 1)
+plot([0 6], [0 6], '--', px, py, '-o')
+axis equal
+title('One of the 132 paths for n = 6')
+xlabel('x')
+ylabel('y')
+legend('diagonal', 'path')
+grid on
+subplot(2, 1, 2)
+growth = 4.^n(2:end) ./ (n(2:end).^1.5 * sqrt(pi));
+semilogy(n(2:end), C(2:end), 'o', n(2:end), growth, '--')
+title('Growth of C(n)')
+xlabel('n')
+ylabel('C(n)')
+legend('C(n)', '4^n / (n^1.5 sqrt(pi))')
+grid on
