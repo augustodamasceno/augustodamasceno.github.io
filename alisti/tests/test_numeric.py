@@ -58,7 +58,7 @@ def out_of(r):
 
 def expected(fn, args):
     """What numeric.js must give: ('value', x) or ('error', code)."""
-    f = {"polyval": ref.polyval, "interp1": ref.interp1, "conv": ref.conv, "filter": ref.filter_, "det": ref.det,
+    f = {"polyval": ref.polyval, "interp1": ref.interp1, "conv": ref.conv, "conv2": ref.conv2, "filter": ref.filter_, "det": ref.det,
          "inv": ref.inv, "mldivide": ref.mldivide, "mrdivide": ref.mrdivide, "polyfit": ref.polyfit, "norm": ref.norm}[fn]
     if fn == "norm" and len(args) > 1 and not isinstance(args[1], str) and not np.iscomplexobj(args[1]):
         args = [args[0], float(args[1])]
@@ -295,6 +295,19 @@ class Numeric(unittest.TestCase):
                     e, size = sum(terms), sum(abs(t) for t in terms)
                     if size <= 2 ** 50 * abs(e) and ulps(float(g), float(e)) > 1:
                         why = f"value {k}: {g}, exact {float(e)}"
+            elif fn == "conv2":
+                A, B = (np.asarray(v, dtype=np.float64).reshape(np.shape(v) or (1, 1)) for v in args[:2])
+                ma, na = A.shape
+                mb, nb = B.shape
+                full = np.asarray(got, dtype=np.float64).reshape(np.shape(got) or (1, 1))
+                r0, c0 = {"full": (0, 0), "same": (mb // 2, nb // 2), "valid": (mb - 1, nb - 1)}[args[2]]
+                for (i, j), g in np.ndenumerate(full):
+                    terms = [Fraction(float(A[p, q])) * Fraction(float(B[i + r0 - p, j + c0 - q]))
+                             for p in range(ma) for q in range(na)
+                             if 0 <= i + r0 - p < mb and 0 <= j + c0 - q < nb]
+                    e, size = sum(terms), sum(abs(t) for t in terms)
+                    if size <= 2 ** 50 * abs(e) and ulps(float(g), float(e)) > 1:
+                        why = f"value ({i}, {j}): {g}, exact {float(e)}"
             elif fn in ("det", "inv", "mldivide") and isinstance(args[0], np.ndarray) and args[0].size:
                 A = args[0]
                 cond = np.linalg.cond(A)
@@ -353,7 +366,7 @@ class Numeric(unittest.TestCase):
             if why is not None:
                 checked += 1
                 bad.append(f"{fn}{c['in']['args']}: {why}")
-            elif fn in ("conv", "det", "inv", "mldivide", "polyfit", "norm"):
+            elif fn in ("conv", "conv2", "det", "inv", "mldivide", "polyfit", "norm"):
                 checked += 1
         report(self, "against the exact value", bad, checked)
 

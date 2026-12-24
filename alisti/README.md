@@ -1,10 +1,10 @@
 # Alisti
 
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
-`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, logic, loops, numerical methods, variables, 145 functions and 9 commands. The side
+`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, logic, loops, numerical methods, variables, 162 functions and 9 commands. The side
 panel has tabs. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
-and so on, unless `hold on` or `subplot` puts it in the current one. Plots can be lines, bars, 3-D lines and
-surfaces, and matrices as colored cells. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
+and so on, unless `hold on` or `subplot` puts it in the current one. Plots can be lines, steps, stems, bars, filled polygons, arrows, contours, 3-D lines and
+surfaces, and matrices as colored cells. An axes takes up to 9 lines. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
 runs it and stops at the first error. Lines and scripts run in a Web Worker, so the page stays free. Stop (or Ctrl+C
 in the command line) ends a run that takes too long, and the variables keep the values of the last update, at most
 100 ms old. The Editor
@@ -27,7 +27,8 @@ all`, `[1 2; 3 4]`, `1:0.5:3`, `A(2, :)`, `A(end)`, `A(:)`, `A(2, 3) = 5`, `A(:,
 `[c, ia, ic] = unique(x, 'stable')`, `unique(A, 'rows', 'last')`, `cov(x, y)`, `corrcoef(A)`, `find(X, n)`, `[m, i] = max(x)`, `[~, i] = sort(x)`, `sort(x, 'descend')`, `[r, c] =
 size(A)`, `'it''s'`, `"say ""hi"""`, `['ab' 'cd']`, `"a" + 1`, `["a" "bc"]`, `sprintf('%5.2f\n', x)`,
 `fprintf`, `disp`, `num2str(pi, 8)`, `num2str(A)`, `double('Hi')`, `str2double('1.5')`, `char(72)`, `string(pi)`, `strlength`,
-`format short`, `plot(x, y, '--o')`, `plot(x, Y)` (a line for each column), `bar(Y)` (groups), `semilogy`, `loglog`, `scatter`, `bar`, `histogram(x, n)`, `title`, `xlabel`, `ylabel`,
+`format short`, `plot(x, y, '--o')`, `plot(x, Y)` (a line for each column), `bar(Y)` (groups), `semilogy`, `semilogx`, `loglog`, `stairs`, `stem(x, y)`, `fill(x, y, 'g')`,
+`quiver(X, Y, U, V)`, `contour(X, Y, Z, n)`, `contourf`, `axis equal`, `axis square`, `scatter`, `bar`, `histogram(x, n)`, `title`, `xlabel`, `ylabel`,
 `legend('a', 'b')`, `hold on`, `grid on`, `axis([0 1 -1 1])`, `axis tight`, `subplot(2, 1, 1)`, `figure`,
 `plot3(x, y, z, 'r')`, `surf(X, Y, Z)`, `mesh(Z)`, `view(az, el)`, `view(2)`, `zlabel`, `imagesc(x, y, C)`,
 `imagesc(C, [0 1])`, `colorbar`, `text(x, y, 'peak')`, `==`,
@@ -40,6 +41,8 @@ at the end of a script, `A \ b`, `b / A`, `polyval(p, x)`, `polyfit(x, y, n)`, `
 `mod(x, y)`, `rem`, `sign`, `fix`, `gcd`, `lcm`, `fliplr`, `flipud`, `circshift(A, k)`, `horzcat`, `vertcat`,
 `[X, Y] = meshgrid(x, y)`, `logspace(a, b, n)`, `dot(a, b)`, `cross(a, b)`, `kron(A, B)`, `trace(A)`, `rank(A)`,
 `rank(A, tol)`, `pinv(A)`, `pinv(A, tol)`, `expm(A)`, `diag(v, k)`, `diag(A)`, `triu(A, k)`, `tril(A, k)`,
+`randperm(n, k)`, `conv2(A, B, 'same')`, `bitand`, `bitor`, `bitxor`, `bitshift(a, k)`, `dec2bin(d, n)`, `bin2dec`,
+`dec2hex`, `hex2dec`,
 `;` at the end of a
 statement, `%` for a comment, several statements on a line (`a = 1; b =
 2, c = 3`). Results are NumPy's, because NumPy is easy to test and compare. Values are 2-D, as in MATLAB: a number
@@ -210,17 +213,18 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `src/matrix.js`               | Matrices: joins, broadcasting, `'`, `*` (Dot2), `:`, `linspace`    |
 | `src/data.js`                 | `sum`, `var`, `max`, `sort`, `trapz`, `mode`, `unique`, `cov`...       |
 | `src/text.js`                 | `sprintf` with MATLAB's rules, `num2str`, `str2double`, `short`    |
-| `src/random.js`               | Mersenne Twister, as `numpy.random.RandomState`                    |
+| `src/random.js`               | Mersenne Twister, as `numpy.random.RandomState`, and `randperm`    |
 | `src/syntax.js`               | Text to tokens to tree, with `[ ; ]`, `:`, `'`, `end` and `x(i) =` |
 | `src/workspace.js`            | Variables in one `ArrayBuffer`: 8 bytes a number, 4 a letter       |
 | `src/engine.js`               | Runs one statement: indexes, handles, `plot`, `dot`, `kron`...     |
 | `src/program.js`              | Runs a script: `if`, `for`, `while`, and functions at its end      |
 | `src/complex.js`              | Complex arithmetic and functions, as NumPy's `complex128`          |
-| `src/numeric.js`              | `polyfit`, `interp1`, `conv`, `filter`, LU, QR, `fzero`, `ode45`   |
+| `src/numeric.js`              | `polyfit`, `interp1`, `conv`, `conv2`, `filter`, LU, QR, `fzero`, `ode45` |
 | `src/fourier.js`              | `fft` and `ifft`: mixed radix and Bluestein                        |
 | `src/eigen.js`                | `eig`, `roots`, `svd`, `norm(A)`: Jacobi, Francis QR, `hqr2`       |
 | `src/linalg.js`               | `rank`, `pinv` and `expm`: SVD, scaling and squaring               |
-| `src/figure.js`               | Ticks, log axes, line styles, histogram bins, colors, 3-D view     |
+| `src/bits.js`                 | `bitand`, `bitshift`, `dec2bin`, `hex2dec`: whole numbers as 64 bits |
+| `src/figure.js`               | Ticks, log axes, line styles, histogram bins, colors, 3-D view, contours |
 | `tests/<name>.test.js`        | Battery of cases for `src/<name>.js`                               |
 | `tests/<name>.json`           | Output of the battery, made by `run_js.py`                         |
 | `tests/test_<name>.py`        | Computes each case of `<name>.json` with NumPy and compares        |
@@ -263,7 +267,13 @@ ten, evenly spaced, that cover the data. Line styles such as `'--o'` are checked
 Python. `histogram` must give the edges and counts of `numpy.histogram`, bit for bit. The color map, the color
 index of a value and the color limits must match the same steps in NumPy, bit for bit. `sind` and `cosd` must be
 exact at multiples of 90 degrees and within the ULPs of `test_functions.py` of `np.sin` and `np.cos` elsewhere, and
-`viewmtx` must be made from them bit for bit.
+`viewmtx` must be made from them bit for bit. The lines and filled regions of `contour` and `contourf` come from
+marching squares; `test_figure.py` runs the same steps in Python and checks every point, bit for bit. Their levels
+are checked by `test_engine.py`, against the ticks of the axis.
+
+The bit functions (`bitand`, `bitor`, `bitxor`, `bitshift`) must give NumPy's `uint64` operators, and `dec2bin`,
+`dec2hex`, `bin2dec` and `hex2dec` must give `numpy.binary_repr`, `numpy.base_repr` and Python's `int(text, base)`.
+`randperm` must give `numpy.random.permutation` on the same generator, plus 1.
 
 `nthroot` has no NumPy twin. `test_functions.py` checks it against the exact value (`exact.py`): for a whole `n` it
 must be that value rounded once, for other `n` within 1 ULP. `hypot` follows glibc's steps, as `numpy.hypot` does,
@@ -345,7 +355,7 @@ variables at the end are the same. A value sent to the worker and back must be t
 `numpy.polyval` and `numpy.interp`. The others have no repeatable NumPy value (BLAS and LAPACK), or no NumPy
 function at all (`filter`, `fzero`, `ode45`). Alisti runs one fixed algorithm for each, and `numeric_ref.py` runs
 the same steps in Python, which must give the same bits. Then each result is checked against the exact value:
-`conv` within 1 ULP, `det`, `inv` and `A \ b` within a bound set by the condition number of `A`, least squares
+`conv` and `conv2` within 1 ULP, `det`, `inv` and `A \ b` within a bound set by the condition number of `A`, least squares
 against the exact solution in fractions, the 2-norm within 1 ULP, `fzero` within 4 eps of the true root and `ode45`
 within 1% of the true solution. `AUDIT.md` compares the error of each side for `det`, `inv`, `A \ b` and `conv`.
 

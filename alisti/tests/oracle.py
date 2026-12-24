@@ -91,16 +91,20 @@ REDUCE = {"sum", "prod", "mean", "median", "var", "std", "any", "all", "mode"}
 # Functions of the engine itself.
 SPECIAL = {"linspace": (2, 3), "size": (1, 2), "numel": (1, 1), "length": (1, 1), "zeros": (0, 2),
            "ones": (0, 2), "eye": (0, 2), "rand": (0, 2), "randn": (0, 2), "rng": (1, 1), "reshape": (2, 3),
-           "repmat": (2, 3), "true": (0, 2), "false": (0, 2)}
+           "repmat": (2, 3), "true": (0, 2), "false": (0, 2), "randperm": (1, 2)}
 # Functions on text (text.js and the engine), as (fewest, most) values.
 TEXT_FNS = {"double": (1, 1), "char": (1, 1), "num2str": (1, 2), "sprintf": (1, np.inf), "fprintf": (1, np.inf),
             "disp": (1, 1), "string": (1, 1), "strlength": (1, 1), "str2double": (1, 1)}
 # Functions whose first value may be text, and those where any value may be. Others give the error text.
 TEXT_FIRST = {"isnan", "isinf", "isfinite", "isempty", "islogical", "size", "numel", "length", "reshape", "repmat", "sum", "sort", "double", "char", "num2str", "disp",
-              "string", "strlength", "str2double", "fliplr", "flipud", "circshift", "unique", "diag", "triu", "tril"}
+              "string", "strlength", "str2double", "fliplr", "flipud", "circshift", "unique", "diag", "triu", "tril",
+              "bin2dec", "hex2dec"}
 # Functions whose first value may be a string array. Any other use of a string is the error strop.
 STR_FIRST = {"size", "numel", "length", "reshape", "repmat", "char", "disp", "string", "strlength", "isempty", "islogical",
-             "sort", "double", "str2double", "fliplr", "flipud", "circshift", "unique"}
+             "sort", "double", "str2double", "fliplr", "flipud", "circshift", "unique", "bin2dec", "hex2dec"}
+# Bits and bases of whole numbers (bits.js), as (fewest, most) values.
+BITS = {"bitand": (2, 2), "bitor": (2, 2), "bitxor": (2, 2), "bitshift": (2, 2), "dec2bin": (1, 2), "dec2hex": (1, 2),
+        "bin2dec": (1, 1), "hex2dec": (1, 1)}
 # Logic functions, as (fewest, most) values. They give logical arrays: NumPy bool.
 LOGIC_FNS = {"logical": (1, 1), "not": (1, 1), "and": (2, 2), "or": (2, 2), "xor": (2, 2), "isnan": (1, 1), "isinf": (1, 1),
              "isfinite": (1, 1), "isempty": (1, 1), "islogical": (1, 1)}
@@ -113,7 +117,7 @@ TEXT_ANY = {"sprintf", "fprintf", "horzcat", "vertcat"}
 BARE = {"zeros", "ones", "eye", "rand", "randn", "true", "false"}
 STATEMENTS = {"rng", "disp", "fprintf", "plot", "semilogy", "loglog", "scatter", "bar", "histogram", "title",
               "xlabel", "ylabel", "legend", "grid", "hold", "axis", "subplot", "plot3", "surf", "mesh", "imagesc", "text",
-              "colorbar", "view", "zlabel"}
+              "colorbar", "view", "zlabel", "semilogx", "stairs", "stem", "fill", "quiver", "contour", "contourf"}
 KEYWORDS = {"end"}
 INT_MAX = 2 ** 31 - 1
 MAX = 1000000  # most values in one matrix
@@ -1214,6 +1218,16 @@ def special(name, values, names):
         return tidy(np.eye(*size_args(name, values)))
     if name in ("true", "false"):
         return np.full(size_args(name, values), name == "true")
+    if name == "randperm":
+        # numpy.random.permutation(n) + 1; randperm(n, k) the first k of it (decision 46).
+        n = values[0]
+        if is_mat(n) or not whole(n, 0, MAX):
+            raise EngineError("count", name)
+        if len(values) > 1 and (is_mat(values[1]) or not whole(values[1], 0, n)):
+            raise EngineError("count", name)
+        p = generator(names).permutation(int(n)).astype(np.float64) + 1
+        m = int(values[1]) if len(values) > 1 else int(n)
+        return tidy(p[:m].reshape(1, m))
     if name in ("rand", "randn"):
         m, n = size_args(name, values)
         g = generator(names)
@@ -1734,6 +1748,8 @@ def results(node, names, n):
         return numeric_call(name, values, names, n)
     if name in ARRAY:
         return array_call(name, values)[:n]
+    if name in BITS:
+        return [bits_call(name, values)]
     if name in COMPLEX_FNS:
         return [complex_call(name, values)]
     if name in DATA:
@@ -1881,6 +1897,77 @@ def array_call(name, values):
     return [tidy(np.array(parts, dtype=np.float64).reshape(out_shape))]
 
 
+def bits_call(name, values):
+    """bitand, bitor, bitxor and bitshift on NumPy uint64, value by value with broadcasting; dec2bin and dec2hex by
+    numpy.binary_repr and numpy.base_repr, one row for each value in column order, padded with 0 to the widest;
+    bin2dec and hex2dec by Python's int(text, base), rounded once to a double."""
+    top = 2 ** 53 - 1
+
+    def ok(v):
+        return all(math.isfinite(x) and float(x).is_integer() and 0 <= x <= top for x in np.asarray(as2d(v), dtype=np.float64).reshape(-1))
+    if name in ("bin2dec", "hex2dec"):
+        base = 2 if name == "bin2dec" else 16
+        v = values[0]
+        if is_str(v):
+            if any(t is None for t in v.reshape(-1)):
+                raise EngineError("missing", name)
+            items, shp = list(v.reshape(-1)), v.shape
+        elif is_char(v):
+            items = ["".join(ch or "\0" for ch in row) for row in v]
+            shp = (v.shape[0], 1) if v.shape[0] else (0, 0)
+        else:
+            raise EngineError("needtext", name)
+        digits = re.compile("[01]{1,64}" if base == 2 else "[0-9A-Fa-f]{1,16}")
+        out = []
+        for t in items:
+            t = t.replace(" ", "")
+            if not digits.fullmatch(t):
+                raise EngineError("bindigits" if base == 2 else "hexdigits", name)
+            out.append(float(int(t, base)))
+        return tidy(np.array(out, dtype=np.float64).reshape(shp))
+    if name in ("dec2bin", "dec2hex"):
+        d = values[0]
+        if not ok(d):
+            raise EngineError("bitint", name)
+        if len(values) > 1 and (is_mat(values[1]) or not whole(values[1], 0, 1000)):
+            raise EngineError("integer", name)
+        vals = [int(x) for x in np.asarray(as2d(d), dtype=np.float64).flatten(order="F")]
+        if not vals:
+            return np.zeros((0, 0), dtype="<U1")
+        texts = [np.binary_repr(x) if name == "dec2bin" else np.base_repr(x, 16) for x in vals]
+        width = max([int(values[1]) if len(values) > 1 else 0] + [len(t) for t in texts])
+        return text_rows([t.rjust(width, "0") for t in texts], width)
+    a, b = values
+    if not ok(a):
+        raise EngineError("bitint", name)
+    if name == "bitshift":
+        if not all(math.isfinite(x) and float(x).is_integer() for x in np.asarray(as2d(b), dtype=np.float64).reshape(-1)):
+            raise EngineError("integer", name)
+    elif not ok(b):
+        raise EngineError("bitint", name)
+    broadcast(a, b)
+    x = np.asarray(a, dtype=np.float64).astype(np.uint64)
+    if name == "bitshift":
+        k = np.asarray(b, dtype=np.float64)
+        def shift(xv, kv):
+            if kv >= 64 or kv <= -64:
+                return 0.0
+            xv = int(xv)
+            return float((xv << int(kv)) & (2 ** 64 - 1) if kv >= 0 else xv >> int(-kv))
+        out = np.vectorize(shift, otypes=[np.float64])(x, k)
+        # The same shifts by NumPy's uint64 operators, for shifts below 64, where C defines them.
+        small = np.abs(k) < 64
+        if np.any(small):
+            kk = np.where(small, np.abs(k), 0).astype(np.uint64)
+            with np.errstate(all="ignore"):
+                by_numpy = np.where(k >= 0, np.left_shift(x, kk), np.right_shift(x, kk)).astype(np.float64)
+            assert np.array_equal(np.where(small, by_numpy, out), out), "bitshift: Python int and NumPy uint64 differ"
+    else:
+        y = np.asarray(b, dtype=np.float64).astype(np.uint64)
+        out = {"bitand": np.bitwise_and, "bitor": np.bitwise_or, "bitxor": np.bitwise_xor}[name](x, y).astype(np.float64)
+    return tidy(out) if is_mat(a) or is_mat(b) else np.float64(out)
+
+
 def complex_call(name, values):
     """real, imag, conj, angle, complex and isreal, with NumPy."""
     a = values[0]
@@ -1910,16 +1997,17 @@ def _numeric_out(out):
 
 def known(name):
     return (name in FUNCTIONS or name in SPECIAL or name in DATA or name in TEXT_FNS or name in FIGURE or name in LOGIC_FNS
-            or name in NUMERIC or name in COMPLEX_FNS or name in ARRAY)
+            or name in NUMERIC or name in COMPLEX_FNS or name in ARRAY or name in BITS)
 
 
 # Numerical methods (numeric_ref.py), as (fewest, most) values. fzero and ode45 take a handle first; interp1 and norm
 # take a word at the place in WORD_AT.
 NUMERIC = {"polyval": (2, 2), "polyfit": (3, 3), "interp1": (3, 4), "conv": (2, 2), "filter": (3, 3), "det": (1, 1),
            "inv": (1, 1), "norm": (1, 2), "fzero": (2, 2), "ode45": (3, 3), "fft": (1, 3), "ifft": (1, 3),
-           "eig": (1, 1), "roots": (1, 1), "svd": (1, 2), "rank": (1, 2), "pinv": (1, 2), "expm": (1, 1)}
+           "eig": (1, 1), "roots": (1, 1), "svd": (1, 2), "rank": (1, 2), "pinv": (1, 2), "expm": (1, 1),
+           "conv2": (2, 3)}
 FN_FIRST = {"fzero", "ode45"}
-WORD_AT = {"interp1": 3, "norm": 1, "svd": 1}
+WORD_AT = {"interp1": 3, "norm": 1, "svd": 1, "conv2": 2}
 
 
 def word_at(name, i):
@@ -2021,6 +2109,8 @@ def numeric_call(name, values, names, n):
             out = numeric_ref.interp1(v[0], v[1], v[2], word(v[3]) if len(values) > 3 else None)
         elif name == "conv":
             out = numeric_ref.conv(v[0], v[1])
+        elif name == "conv2":
+            out = numeric_ref.conv2(v[0], v[1], word(v[2]) if len(values) > 2 else "full")
         elif name == "filter":
             out = numeric_ref.filter_(v[0], v[1], v[2])
         elif name == "det":
@@ -2039,7 +2129,7 @@ def arguments(node, names):
     """The values of a call, after its count is checked. Text only goes where the function takes it."""
     name, args = node[1], node[2:]
     fewest, most = (SPECIAL.get(name) or DATA.get(name) or TEXT_FNS.get(name) or LOGIC_FNS.get(name) or NUMERIC.get(name)
-                    or COMPLEX_FNS.get(name) or ARRAY.get(name) or ARITY[name])
+                    or COMPLEX_FNS.get(name) or ARRAY.get(name) or BITS.get(name) or ARITY[name])
     if not fewest <= len(args) <= most:
         raise EngineError("arity", name)
     values = [evaluate(a, names) for a in args]
@@ -2443,8 +2533,10 @@ def evaluate(node, names, end=None):
 FIGURE = {"plot": (1, 9), "semilogy": (1, 9), "loglog": (1, 9), "scatter": (2, 2), "bar": (1, 2), "histogram": (1, 2),
           "title": (1, 1), "xlabel": (1, 1), "ylabel": (1, 1), "legend": (1, np.inf), "grid": (0, 1), "hold": (0, 1),
           "axis": (1, 1), "subplot": (3, 3), "plot3": (3, 12), "surf": (1, 3), "mesh": (1, 3), "imagesc": (1, 4),
-          "text": (3, 4), "colorbar": (0, 1), "view": (1, 2), "zlabel": (1, 1)}
-PLOTS = {"plot", "semilogy", "loglog"}
+          "text": (3, 4), "colorbar": (0, 1), "view": (1, 2), "zlabel": (1, 1), "semilogx": (1, 9), "stairs": (1, 3),
+          "stem": (1, 3), "fill": (3, 3), "quiver": (2, 5), "contour": (1, 4), "contourf": (1, 4)}
+PLOTS = {"plot", "semilogy", "loglog", "semilogx"}
+MAX_LINES, MAX_LEVELS = 9, 100
 MAX_CELLS, MAX_FACES = 40000, 10000
 EXACT |= set(FIGURE) | set(LOGIC_FNS) | (set(NUMERIC) - {"norm", "expm"})
 # A MATLAB line spec: a line, a marker and a color, each at most once, in any order.
@@ -2531,6 +2623,121 @@ def line_pairs(name, xv, yv):
     return [(xv[:, j].astype(np.float64), yv[:, j].astype(np.float64)) for j in range(xv.shape[1])]
 
 
+def _round_step(span, count):
+    """figure.js roundStep: 1, 2 or 5 times a power of ten near span / count."""
+    raw = span / count
+    power = 10.0 ** math.floor(math.log10(raw))
+    m = raw / power
+    return (1 if m <= 1 else 2 if m <= 2 else 5 if m <= 5 else 10) * power
+
+
+def axis_ticks(lo, hi, count=5):
+    """The ticks of figure.js axis(lo, hi, count), the same steps in Python doubles."""
+    big = np.finfo(np.float64).max
+    step = _round_step(hi / 2 - lo / 2, count / 2)
+    if lo == hi or not step > 0 or not math.isfinite(step) or (hi - lo) / step > 100:
+        wide = max(abs(lo), abs(hi)) / 10
+        room = wide if wide > 1e-300 else 1.0
+        lo, hi = max(lo - room, -big), min(hi + room, big)
+        step = _round_step(hi / 2 - lo / 2, count / 2)
+    first, last = math.floor(lo / step), math.ceil(hi / step)
+    if first * step > lo:
+        first -= 1
+    if last * step < hi:
+        last += 1
+    if not math.isfinite(first * step):
+        first += 1
+    if not math.isfinite(last * step):
+        last -= 1
+    ticks = []
+    k = first
+    while k <= last and len(ticks) < 50:
+        t = k * step
+        ticks.append(t if t != 0 else 0.0)
+        k += 1
+    return ticks
+
+
+def levels_of(name, z, v):
+    """The levels of contour and contourf, as engine.js levelsOf (decision 48)."""
+    fin = z[np.isfinite(z)]
+    lo, hi = (float(fin.min()), float(fin.max())) if fin.size else (math.nan, math.nan)
+    if v is None:
+        if not lo < hi:
+            return np.zeros(0)
+        return np.array([t for t in axis_ticks(lo, hi, 10) if lo < t < hi], dtype=np.float64)
+    t = None if is_char(v) or is_str(v) or is_complex(v) or is_fn(v) else [float(x) for x in as2d(to_double(v)).reshape(-1)]
+    if not t or not all(math.isfinite(x) for x in t):
+        raise EngineError("levels", name)
+    if len(t) == 1:
+        if not whole(t[0], 1, MAX_LEVELS):
+            raise EngineError("levels", name)
+        if not lo < hi:
+            return np.zeros(0)
+        return np.linspace(lo, hi, int(t[0]) + 2)[1:-1].copy()
+    out = []
+    for x in sorted(t):
+        if not out or x != out[-1]:
+            out.append(x)
+    if len(out) > MAX_LEVELS:
+        raise EngineError("levels", name)
+    return np.array([x + 0.0 for x in out], dtype=np.float64)
+
+
+def quiver_of(name, values, grid):
+    """quiver as engine.js quiverOf: the tails, and the arrows scaled so the longest is 0.9 of the step, times s."""
+    n = len(values)
+    U, V = (grid(v) for v in (values[2:4] if n >= 4 else values[0:2]))
+    if U.shape != V.shape:
+        raise EngineError("size", name)
+    rows, cols = U.shape
+    N = rows * cols
+    s = 1.0
+    if n in (3, 5):
+        t = values[-1]
+        if is_mat(t) or not math.isfinite(t) or t < 0:
+            raise EngineError("quiverscale", name)
+        s = float(t)
+
+    def axis_of(v, along):
+        g = grid(v)
+        if g.shape == (rows, cols):
+            return g.reshape(-1)
+        if (g.shape[0] == 1 or g.shape[1] == 1) and g.size == (cols if along == "x" else rows) and rows > 1 and cols > 1:
+            t = g.reshape(-1)
+            return (np.tile(t, rows) if along == "x" else np.repeat(t, cols)).astype(np.float64)
+        raise EngineError("size", name)
+    if n >= 4:
+        x, y = axis_of(values[0], "x"), axis_of(values[1], "y")
+    else:
+        x = np.tile(np.arange(1, cols + 1, dtype=np.float64), rows)
+        y = np.repeat(np.arange(1, rows + 1, dtype=np.float64), cols)
+    u, v = U.reshape(-1), V.reshape(-1)
+    factor = 1.0
+    if s > 0:
+        m = k = math.sqrt(N) if rows == 1 or cols == 1 else None
+        if m is None:
+            m, k = rows, cols
+
+        def span(t):
+            f = t[np.isfinite(t)]
+            return float(f.max()) - float(f.min()) if f.size else 0.0
+        dx, dy = span(x) / k, span(y) / m
+        step = dx * dx + dy * dy
+        longest = 0.0
+        if step > 0:
+            for a, b in zip(u, v):
+                with np.errstate(all="ignore"):
+                    ln = float(np.sqrt((np.float64(a) * a + np.float64(b) * b) / step))
+                if ln > longest:
+                    longest = ln
+        factor = s * 0.9 / longest if longest > 0 and math.isfinite(longest) else s * 0.9
+    if factor != 1:
+        with np.errstate(all="ignore"):
+            u, v = u * factor, v * factor
+    return {"x": x, "y": y, "u": u.astype(np.float64), "v": v.astype(np.float64), "spec": line_spec("")}
+
+
 def figure_call(node, names):
     """What engine.js gives for a figure statement: ('draw', {kind, series}) or ('figure', {key: value})."""
     name, args = node[1], node[2:]
@@ -2540,7 +2747,7 @@ def figure_call(node, names):
     values = [evaluate(a, names) for a in args]
     n = len(values)
     text = lambda v: is_char(v) or is_str(v)  # noqa: E731
-    if name in PLOTS:
+    if name in PLOTS or name in ("stairs", "stem"):
         series, i = [], 0
         while i < n:
             if i + 1 < n and not text(values[i + 1]):
@@ -2567,8 +2774,11 @@ def figure_call(node, names):
                     raise EngineError("linespec", name)
                 i += 1
             series.extend({"x": x, "y": y, "spec": spec} for x, y in lines)
-        if len(series) > 3:
-            raise EngineError("lines3", name)
+        if len(series) > MAX_LINES:
+            raise EngineError("lines9", name)
+        # stem draws a circle at each value unless the spec names a marker.
+        if name == "stem":
+            series = [{**sr, "spec": {**sr["spec"], "marker": "o"}} if sr["spec"]["marker"] == "none" else sr for sr in series]
         return "draw", {"kind": name, "series": series}
     # bar(Y) of a matrix: a group for each row, a bar for each column.
     if name == "bar" and not is_vector(drawable(name, values[-1])):
@@ -2612,6 +2822,14 @@ def figure_call(node, names):
         x = edges[:-1] / 2 + edges[1:] / 2
         spec = {"line": "none", "marker": "none", "color": None}
         return "draw", {"kind": name, "series": [{"x": x, "y": counts.astype(np.float64), "edges": edges, "spec": spec}]}
+    if name == "fill":
+        x, y = vector(name, values[0]), vector(name, values[1])
+        if x.size != y.size:
+            raise EngineError("size", name)
+        c = word(name, values[2]) if text(values[2]) else ""
+        if len(c) != 1 or c not in "rgbcmykw":
+            raise EngineError("fillcolor", name)
+        return "draw", {"kind": name, "series": [{"x": x, "y": y, "spec": {"line": "-", "marker": "none", "color": c}}]}
     if name == "plot3":
         series, i = [], 0
         while i < n:
@@ -2628,8 +2846,8 @@ def figure_call(node, names):
                     raise EngineError("linespec", name)
                 i += 1
             series.append({"x": x, "y": y, "z": z, "spec": spec})
-        if len(series) > 3:
-            raise EngineError("lines3", name)
+        if len(series) > MAX_LINES:
+            raise EngineError("lines9", name)
         return "draw", {"kind": name, "series": series}
 
     def grid(v):
@@ -2659,6 +2877,35 @@ def figure_call(node, names):
             x = np.tile(np.arange(1, cols + 1, dtype=np.float64), rows)
             y = np.repeat(np.arange(1, rows + 1, dtype=np.float64), cols)
         return "draw", {"kind": name, "series": [{"x": x, "y": y, "z": Z.reshape(-1), "rows": rows, "cols": cols}]}
+    if name in ("contour", "contourf"):
+        # The grid as surf takes it, then the levels (levels_of).
+        Z = grid(values[2] if n >= 3 else values[0])
+        rows, cols = Z.shape
+        if rows < 2 or cols < 2:
+            raise EngineError("surfsize", name)
+        if (rows - 1) * (cols - 1) > MAX_FACES:
+            raise EngineError("cells", name)
+
+        def axis_grid2(v, along):
+            if is_mat(v) and not is_vector(v):
+                g = grid(v)
+                if g.shape != Z.shape:
+                    raise EngineError("size", name)
+                return g.reshape(-1)
+            t = vector(name, v)
+            if t.size != (cols if along == "x" else rows):
+                raise EngineError("size", name)
+            return (np.tile(t, rows) if along == "x" else np.repeat(t, cols)).astype(np.float64)
+        if n >= 3:
+            x, y = axis_grid2(values[0], "x"), axis_grid2(values[1], "y")
+        else:
+            x = np.tile(np.arange(1, cols + 1, dtype=np.float64), rows)
+            y = np.repeat(np.arange(1, rows + 1, dtype=np.float64), cols)
+        levels = levels_of(name, Z.reshape(-1), values[-1] if n in (2, 4) else None)
+        return "draw", {"kind": name, "series": [{"x": x, "y": y, "z": Z.reshape(-1), "rows": rows, "cols": cols,
+                                                  "levels": levels}]}
+    if name == "quiver":
+        return "draw", {"kind": name, "series": [quiver_of(name, values, grid)]}
     if name == "imagesc":
         C = grid(values[2 if n >= 3 else 0])
         if C.size > MAX_CELLS:
@@ -2735,7 +2982,7 @@ def figure_call(node, names):
         v = values[0]
         if text(v):
             w = word(name, v)
-            if w not in ("tight", "auto"):
+            if w not in ("tight", "auto", "equal", "square", "normal"):
                 raise EngineError("axis", name)
             return "figure", {"axis": w}
         lim = as2d(v).reshape(-1) if is_mat(v) and v.size == 4 else None

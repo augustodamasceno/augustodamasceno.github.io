@@ -23,6 +23,7 @@ follows glibc, is LGPL-2.1-or-later (text in `LICENSE.LGPL-2.1`). The rest of Al
 | NumPy 2.5.5: `multiarray/ctors.c`, `function_base.py` | BSD-3-Clause | `a:s:b` and `linspace` (`src/matrix.js`) |
 | NumPy 2.5.5: `loops_umath_fp.dispatch.c.src`, `loops_arithm_fp.dispatch.c.src`, `npy_math_complex.c.src`, `loops_unary_complex.dispatch.c.src`, `funcs.inc.src` | BSD-3-Clause | `^`, and complex products, quotients, `^`, `abs`, `expm1` and `log1p` (`src/arithmetic.js`, `src/complex.js`) |
 | NumPy 2.5.5: `random/src/mt19937/mt19937.c` and the legacy normal of `RandomState` | BSD-3-Clause | `rng`, `rand` and `randn` (`src/random.js`) |
+| NumPy 2.5.5: `random/mtrand.pyx` (`RandomState.shuffle`, `permutation`) and `random/src/legacy/legacy-distributions.c` (`random_interval`, by a mask and redraws) | BSD-3-Clause | `randperm` (`src/random.js`) |
 | NumPy 2.5.5: `npy_remainder` in `npy_math_internal.h.src`, the complex `sign` loop of `loops.c.src`, and the order of products in `numpy.cross` | BSD-3-Clause | `mod` (`src/functions.js`), `sign` of a complex value (`src/complex.js`), `cross` (`src/engine.js`) |
 | LAPACK: `dgetf2`, `dgeqr2`, `izamax`, the deflation test of `dlahqr`, `zlahqr`, `ztrevc`, `zgesvj` | BSD-3-Clause (modified BSD) | LU for `det`, `inv` and `A \ b`, Householder QR for `polyfit` and least squares (`src/numeric.js`), complex `eig` and `svd` (`src/eigen.js`) |
 | EISPACK: `balanc`, `balbak`, `orthes`, `ortran`, `hqr`, `hqr2`, `cbal` | Freely distributed on Netlib | Balancing, Hessenberg form and Francis QR for `eig` and `roots` (`src/eigen.js`) |
@@ -54,6 +55,7 @@ follows glibc, is LGPL-2.1-or-later (text in `LICENSE.LGPL-2.1`). The rest of Al
 | N. J. Higham, "The scaling and squaring method for the matrix exponential revisited", SIAM Journal on Matrix Analysis and Applications 26(4), 1179–1193, 2005 | The evaluation of the Padé numerator and denominator in `expm` (`src/linalg.js`) |
 | R. Penrose, "A generalized inverse for matrices", Proceedings of the Cambridge Philosophical Society 51(3), 406–413, 1955 | `pinv` (`src/linalg.js`) |
 | M. E. Newell, R. G. Newell and T. L. Sancha, "A solution to the hidden surface problem", Proceedings of the ACM Annual Conference, 443–450, 1972 (the painter's order) | The faces of `surf` and `mesh`, drawn from the back to the front (`assets/js/pages/alisti.js`) |
+| W. E. Lorensen and H. E. Cline, "Marching cubes: a high resolution 3D surface construction algorithm", Computer Graphics (SIGGRAPH 87) 21(4), 163–169, 1987, in its 2-D form (marching squares), with the saddle decided by the mean of the four corners | `contour` and `contourf` (`src/figure.js`) |
 | C. G. J. Jacobi, "Ueber eine neue Auflösungsart der bei der Methode der kleinsten Quadrate vorkommenden linearen Gleichungen", Astronomische Nachrichten 22, 297–306, 1845 (Jacobi's iteration) | The example `examples/physics/heat.alt` |
 
 ## Standards
@@ -69,7 +71,7 @@ follows glibc, is LGPL-2.1-or-later (text in `LICENSE.LGPL-2.1`). The rest of Al
 
 Names, call forms, defaults and the layout of text follow MATLAB's documentation (mathworks.com/help/matlab), such as
 `sprintf`, `num2str`, `int2str`, `str2double`, `roots`, `fzero`, `ode45`, `imagesc` (the scaled color index),
-`viewmtx` (the 3-D view), `diag` (a column of the diagonal) and `unique` (its options `'rows'`, `'first'` and
+`viewmtx` (the 3-D view), `contour` (its levels), `quiver` (its scaling), `diag` (a column of the diagonal) and `unique` (its options `'rows'`, `'first'` and
 `'last'`, each `NaN` and `<missing>` apart). Alisti has none of MATLAB's code. `unique` of complex values, strings and
 rows is Alisti's own stable sort; the tests compare it with `numpy.lexsort` and `numpy.unique(A, axis=0)`.
 

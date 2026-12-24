@@ -8,7 +8,8 @@
 */
 /* The math of a figure: the range of the data, axes with round ticks, and the text of each tick; log axes with a
  * tick at each power of ten; MATLAB's line specs such as '--o'; the bins of a histogram, as numpy.histogram; the
- * color map of imagesc, surf and mesh, with MATLAB's scaled color index; and MATLAB's 3-D view (viewmtx).
+ * color map of imagesc, surf and mesh, with MATLAB's scaled color index; MATLAB's 3-D view (viewmtx); and the lines
+ * and filled regions of contour and contourf, by marching squares.
  * The page draws it (assets/js/pages/alisti.js). Tests: alisti/tests/figure.test.js and test_figure.py. */
 (function (A) {
   'use strict';
@@ -231,6 +232,95 @@
     [cosd(el) * sind(az), -cosd(el) * cosd(az), sind(el)],
   ];
 
+  // ----- contours -----
+  // Marching squares on a grid of rows × cols points, row by row: x, y and z hold rows * cols values each. A cell has
+  // corners 0 (i, j), 1 (i, j + 1), 2 (i + 1, j + 1) and 3 (i + 1, j), and edge k goes from corner k to corner k + 1.
+  // A corner is inside when z >= level. Where an edge goes from inside to outside, the level crosses it at
+  // t = (level - za) / (zb - za) of the way, by linear interpolation. A cell with a corner that is not finite is left
+  // out. A saddle, two opposite corners inside and the other two outside, joins its inside corners when the mean of the
+  // four, ((z0 + z1) + z2) + z3 divided by 4, is inside too.
+  const cornersOf = (cols, i, j) => [i * cols + j, i * cols + j + 1, (i + 1) * cols + j + 1, (i + 1) * cols + j];
+  const crossing = (x, y, z, a, b, level) => {
+    const t = (level - z[a]) / (z[b] - z[a]);
+    return [x[a] + t * (x[b] - x[a]), y[a] + t * (y[b] - y[a])];
+  };
+  // The crossings of one cell, in edge order: [edge, x, y].
+  const crossingsOf = (x, y, z, c, level) => {
+    const out = [];
+    for (let e = 0; e < 4; e++) {
+      const [a, b] = [c[e], c[(e + 1) % 4]];
+      if ((z[a] >= level) !== (z[b] >= level)) out.push([e, ...crossing(x, y, z, a, b, level)]);
+    }
+    return out;
+  };
+  const joined = (z, c, level) => (((z[c[0]] + z[c[1]]) + z[c[2]]) + z[c[3]]) / 4 >= level;
+  // The segments of one level: [x1, y1, x2, y2] for each, cell by cell.
+  const contourLines = (x, y, z, rows, cols, level) => {
+    const out = [];
+    for (let i = 0; i + 1 < rows; i++) {
+      for (let j = 0; j + 1 < cols; j++) {
+        const c = cornersOf(cols, i, j);
+        if (!c.every((k) => Number.isFinite(z[k]))) continue;
+        const p = crossingsOf(x, y, z, c, level);
+        if (p.length === 2) out.push(p[0][1], p[0][2], p[1][1], p[1][2]);
+        else if (p.length === 4) {
+          // The inside corners joined through the center, or each cut off on its own: the segments go around the
+          // corners that stand apart, 1 and 3 or 0 and 2.
+          const around13 = joined(z, c, level) === (z[c[0]] >= level);
+          const pairs = around13 ? [[0, 1], [2, 3]] : [[3, 0], [1, 2]];
+          for (const [u, v] of pairs) out.push(p[u][1], p[u][2], p[v][1], p[v][2]);
+        }
+      }
+    }
+    return out;
+  };
+  // The part of a cell where z >= level, as a polygon [x0, y0, x1, y1, ...]: the inside corners in order with the
+  // crossings between them. A saddle whose center is outside gives a triangle for each inside corner.
+  const insideOf = (x, y, z, c, level) => {
+    const p = crossingsOf(x, y, z, c, level);
+    const at = (e) => p.find((q) => q[0] === e);
+    const corner = (k) => [x[c[k]], y[c[k]]];
+    if (p.length === 4 && !joined(z, c, level)) {
+      const out = [];
+      for (let k = 0; k < 4; k++) {
+        if (z[c[k]] < level) continue;
+        const a = at((k + 3) % 4);
+        const b = at(k);
+        out.push([a[1], a[2], ...corner(k), b[1], b[2]]);
+      }
+      return out;
+    }
+    const poly = [];
+    for (let k = 0; k < 4; k++) {
+      if (z[c[k]] >= level) poly.push(...corner(k));
+      const q = at(k);
+      if (q) poly.push(q[1], q[2]);
+    }
+    return [poly];
+  };
+  // The filled regions of contourf, cell by cell: [band, polygon]. levels go up. Band k is from level k to level k + 1;
+  // band -1 is below the first level. Each cell is first filled with the band of its lowest corner, then, for each
+  // level above that corner and at or below its highest one, the part at or above the level gets that level's band,
+  // drawn over it.
+  const contourFill = (x, y, z, rows, cols, levels) => {
+    const out = [];
+    for (let i = 0; i + 1 < rows; i++) {
+      for (let j = 0; j + 1 < cols; j++) {
+        const c = cornersOf(cols, i, j);
+        if (!c.every((k) => Number.isFinite(z[k]))) continue;
+        const lo = Math.min(z[c[0]], z[c[1]], z[c[2]], z[c[3]]);
+        const hi = Math.max(z[c[0]], z[c[1]], z[c[2]], z[c[3]]);
+        let base = -1;
+        while (base + 1 < levels.length && levels[base + 1] <= lo) base += 1;
+        out.push([base, c.flatMap((k) => [x[k], y[k]])]);
+        for (let k = base + 1; k < levels.length && levels[k] <= hi; k++) {
+          for (const poly of insideOf(x, y, z, c, levels[k])) out.push([k, poly]);
+        }
+      }
+    }
+    return out;
+  };
+
   A.figure = { bounds, axis, label, roundStep, logAxis, lineSpec, histogram, colormap, climOf, colorIndex, MAP_SIZE,
-    sind, cosd, viewMatrix, VIEW3, VIEW2 };
+    sind, cosd, viewMatrix, VIEW3, VIEW2, contourLines, contourFill };
 })(globalThis.Alisti = globalThis.Alisti || {});

@@ -34,16 +34,16 @@
       <div class="alisti__panel alisti__panel--editor" id="alisti-editor" role="tabpanel" aria-labelledby="alisti-tab-editor" hidden>
         <div class="alisti__tools">
           <button class="btn btn--primary btn--sm" id="alisti-run" type="button" aria-keyshortcuts="Control+Enter">{{ a.run }}</button>
-          <select class="select alisti__examples" id="alisti-examples" aria-label="{{ a.examples_label }}" data-base="{{ '/alisti/examples/' | relative_url }}">
+          <div class="alisti__pick">
+          <select class="select alisti__examples" id="alisti-area" aria-label="{{ a.examples_area }}">
             <option value="">{{ a.examples_pick }}</option>
             {%- for g in a.examples %}
-            <optgroup label="{{ g.area }}">
-              {%- for e in g.list %}
-              <option value="{{ g.dir }}/{{ e.file }}">{{ e.name }}</option>
-              {%- endfor %}
-            </optgroup>
+            <option value="{{ forloop.index0 }}">{{ g.area }} ({{ g.list | size }})</option>
             {%- endfor %}
           </select>
+          <select class="select alisti__examples" id="alisti-examples" aria-label="{{ a.examples_label }}" data-base="{{ '/alisti/examples/' | relative_url }}" data-pick="{{ a.examples_script }}" hidden></select>
+          </div>
+          <script type="application/json" id="alisti-example-list">{{ a.examples | jsonify }}</script>
           <button class="btn btn--ghost btn--sm" id="alisti-open" type="button">{{ a.open }}</button>
           <button class="btn btn--ghost btn--sm" id="alisti-save" type="button">{{ a.save }}</button>
           <button class="btn btn--ghost btn--sm" id="alisti-share" type="button">{{ a.share }}</button>
@@ -111,7 +111,7 @@
   </section>
 </div>
 <p class="note alisti__tests">{{ a.note_tests }} <a href="https://github.com/{{ site.github_user }}/{{ site.github_user }}.github.io/tree/main/alisti" rel="noopener">{{ a.code }}</a> · <a href="https://github.com/{{ site.github_user }}/{{ site.github_user }}.github.io/blob/main/alisti/INSTALL.md" rel="noopener">{{ a.offline }}</a></p>
-{%- assign files = "literal,arithmetic,functions,complex,matrix,data,text,random,syntax,workspace,engine,program,numeric,fourier,eigen,linalg,figure" | split: "," %}
+{%- assign files = "literal,arithmetic,functions,complex,matrix,data,text,random,syntax,workspace,engine,program,numeric,fourier,eigen,linalg,bits,figure" | split: "," %}
 {%- for f in files %}
 {%- capture path %}/alisti/src/{{ f }}.js{% endcapture %}
 <script src="{% include asset.html path=path %}" defer></script>

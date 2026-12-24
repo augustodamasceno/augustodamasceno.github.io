@@ -59,6 +59,15 @@ const C2 = mat(2, 2, small);
 const C1 = mat(1, 2, small);
 run('conv', [C2, C1], () => N.conv(C2, C1, fail));
 
+// conv2: full, same and valid, matrices up to 6×6 and kernels up to 4×4, and empty ones.
+for (let i = 0; i < 300; i++) {
+  const a = random() < 0.05 ? mat(0, int(0, 3), num) : mat(int(1, 6), int(1, 6), random() < 0.8 ? small : num);
+  const b = random() < 0.03 ? mat(int(0, 2), 0, num) : mat(int(1, 4), int(1, 4), random() < 0.8 ? small : num);
+  const shape = pick(['full', 'full', 'same', 'valid']);
+  run('conv2', [a, b, Alisti.matrix.text(shape)], () => N.conv2(a, b, shape, fail));
+}
+run('conv2', [C2, C1, Alisti.matrix.text('wide')], () => N.conv2(C2, C1, 'wide', fail));
+
 for (let i = 0; i < 400; i++) {
   const b = vec(int(1, 4), small);
   const a = random() < 0.05 ? vec(int(1, 3), () => 0) : vec(int(1, 4), () => small() / 4);

@@ -1834,6 +1834,28 @@
      ]
     },
     {
+     "name": "randperm",
+     "forms": [
+      "randperm(n)",
+      "randperm(n, k)"
+     ],
+     "text": "A random order of the whole numbers 1 to n, as a row. randperm(n, k) gives the first k of them, all different. It uses the same generator as rand, so rng(s) makes it repeat, with the same numbers as NumPy's permutation plus 1.",
+     "examples": [
+      {
+       "code": "rng(0); randperm(6)",
+       "out": [
+        "ans = [6 3 2 4 1 5]"
+       ]
+      },
+      {
+       "code": "rng(1); randperm(10, 3)",
+       "out": [
+        "ans = [3 10 7]"
+       ]
+      }
+     ]
+    },
+    {
      "name": "linspace",
      "forms": [
       "linspace(a, b)",
@@ -3349,6 +3371,183 @@
    ]
   },
   {
+   "id": "bits",
+   "title": "Bits and bases",
+   "text": "Bit operations and numbers written in base 2 or 16, on whole numbers from 0 to 2^53 - 1.",
+   "entries": [
+    {
+     "name": "bitand",
+     "forms": [
+      "bitand(a, b)"
+     ],
+     "text": "The bits that are 1 in both a and b. a and b are whole numbers from 0 to 2^53 - 1, or arrays of them.",
+     "examples": [
+      {
+       "code": "bitand(12, 10)",
+       "out": [
+        "ans = 8"
+       ]
+      },
+      {
+       "code": "bitand([5 6 7], 3)",
+       "out": [
+        "ans = [1 2 3]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "bitor",
+     "forms": [
+      "bitor(a, b)"
+     ],
+     "text": "The bits that are 1 in a, in b or in both.",
+     "examples": [
+      {
+       "code": "bitor(12, 10)",
+       "out": [
+        "ans = 14"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "bitxor",
+     "forms": [
+      "bitxor(a, b)"
+     ],
+     "text": "The bits that are 1 in a or in b, but not in both.",
+     "examples": [
+      {
+       "code": "bitxor(12, 10)",
+       "out": [
+        "ans = 6"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "bitshift",
+     "forms": [
+      "bitshift(a, k)"
+     ],
+     "text": "Moves the bits of a by k places: to the left when k is positive, to the right when it is negative. The value is taken as 64 bits, so bits past the 64th are lost.",
+     "examples": [
+      {
+       "code": "bitshift(1, 10)",
+       "out": [
+        "ans = 1024"
+       ]
+      },
+      {
+       "code": "bitshift(1024, -3)",
+       "out": [
+        "ans = 128"
+       ]
+      },
+      {
+       "code": "bitshift(5, [1 2 3])",
+       "out": [
+        "ans = [10 20 40]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "dec2bin",
+     "forms": [
+      "dec2bin(d)",
+      "dec2bin(d, n)"
+     ],
+     "text": "The binary digits of d, as text. With n, at least n digits, with zeros in front. For an array, one row for each value, all as wide as the widest.",
+     "examples": [
+      {
+       "code": "dec2bin(10)",
+       "out": [
+        "ans = '1010'"
+       ]
+      },
+      {
+       "code": "dec2bin(5, 8)",
+       "out": [
+        "ans = '00000101'"
+       ]
+      },
+      {
+       "code": "dec2bin([1 2 7])",
+       "out": [
+        "ans = ['001'; '010'; '111']"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "bin2dec",
+     "forms": [
+      "bin2dec(text)"
+     ],
+     "text": "The number written in binary in the text. Spaces are skipped. A char matrix gives one number for each row.",
+     "examples": [
+      {
+       "code": "bin2dec('1010')",
+       "out": [
+        "ans = 10"
+       ]
+      },
+      {
+       "code": "bin2dec(['011'; '110'])",
+       "out": [
+        "ans = [3; 6]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "dec2hex",
+     "forms": [
+      "dec2hex(d)",
+      "dec2hex(d, n)"
+     ],
+     "text": "The hexadecimal digits of d, as text, with capital letters. With n, at least n digits.",
+     "examples": [
+      {
+       "code": "dec2hex(255)",
+       "out": [
+        "ans = 'FF'"
+       ]
+      },
+      {
+       "code": "dec2hex(10, 4)",
+       "out": [
+        "ans = '000A'"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "hex2dec",
+     "forms": [
+      "hex2dec(text)"
+     ],
+     "text": "The number written in hexadecimal in the text. Letters can be small or capital.",
+     "examples": [
+      {
+       "code": "hex2dec('FF')",
+       "out": [
+        "ans = 255"
+       ]
+      },
+      {
+       "code": "hex2dec('7fff')",
+       "out": [
+        "ans = 32767"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
    "id": "numeric",
    "title": "Numerical methods",
    "text": "Polynomials, interpolation, filters, Fourier transforms, linear algebra, eigenvalues, roots and ODEs.",
@@ -3485,6 +3684,29 @@
        "code": "conv([1 1i], [1 -1i])",
        "out": [
         "ans = [1 0 1]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "conv2",
+     "forms": [
+      "conv2(A, B)",
+      "conv2(A, B, 'same')",
+      "conv2(A, B, 'valid')"
+     ],
+     "text": "2-D convolution of two matrices, as used to blur an image or find its edges. 'full' gives every overlap; 'same' gives the central part, as large as A; 'valid' gives only the parts where B fits inside A. Each value is summed with a small error, as conv.",
+     "examples": [
+      {
+       "code": "conv2([1 2; 3 4], [1 1; 1 1])",
+       "out": [
+        "ans = [1 3 2; 4 10 6; 3 7 4]"
+       ]
+      },
+      {
+       "code": "conv2([1 2 3; 4 5 6; 7 8 9], [1 0; 0 -1], 'valid')",
+       "out": [
+        "ans = [4 4; 4 4]"
        ]
       }
      ]
@@ -4021,6 +4243,21 @@
      ]
     },
     {
+     "name": "semilogx",
+     "forms": [
+      "semilogx(x, y)"
+     ],
+     "text": "Like plot, with x on a log scale. Used for frequency responses.",
+     "examples": [
+      {
+       "code": "f = logspace(0, 4, 50);\nsemilogx(f, 1 ./ sqrt(1 + (f / 100).^2))",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
      "name": "loglog",
      "forms": [
       "loglog(x, y)"
@@ -4074,6 +4311,72 @@
       },
       {
        "code": "bar([3 5; 2 4; 6 1])",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "stairs",
+     "forms": [
+      "stairs(y)",
+      "stairs(x, y)",
+      "stairs(x, y, 'r--')"
+     ],
+     "text": "Like plot, but each value holds until the next x, as a step. Used for digital signals and sampled data.",
+     "examples": [
+      {
+       "code": "stairs(0:5, [0 1 1 0 1 0])",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "stem",
+     "forms": [
+      "stem(y)",
+      "stem(x, y)",
+      "stem(x, y, 'r')"
+     ],
+     "text": "A line from 0 to each value, with a circle at its end. Used for discrete signals.",
+     "examples": [
+      {
+       "code": "n = 0:10;\nstem(n, 0.8.^n)",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "fill",
+     "forms": [
+      "fill(x, y, 'r')"
+     ],
+     "text": "Draws the polygon with corners x and y, filled with a color letter: r g b c m y k or w.",
+     "examples": [
+      {
+       "code": "t = linspace(0, 2*pi, 7);\nfill(cos(t), sin(t), 'g')\naxis equal",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "quiver",
+     "forms": [
+      "quiver(U, V)",
+      "quiver(X, Y, U, V)",
+      "quiver(X, Y, U, V, s)"
+     ],
+     "text": "Arrows from each point (X, Y) in the direction (U, V), as for a field or a flow. The arrows are scaled so the longest fits the space between points; s multiplies that, and s = 0 draws them at their true length.",
+     "examples": [
+      {
+       "code": "[X, Y] = meshgrid(-2:0.5:2);\nquiver(X, Y, -Y, X)",
        "out": [
         "% draws a plot"
        ]
@@ -4179,6 +4482,46 @@
       },
       {
        "code": "x = linspace(-1, 1, 40);\n[X, Y] = meshgrid(x);\nimagesc(x, x, X.^2 + Y.^2)",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "contour",
+     "forms": [
+      "contour(Z)",
+      "contour(Z, n)",
+      "contour(Z, levels)",
+      "contour(X, Y, Z, n)"
+     ],
+     "text": "Lines where Z has the same height, colored by height: dark for low, light for high. With n, n levels evenly spaced; with a vector, those levels. X and Y come from meshgrid, or are vectors, as for surf. The lines are found by marching squares.",
+     "examples": [
+      {
+       "code": "[X, Y] = meshgrid(-2:0.1:2);\ncontour(X, Y, X.^2 + 2*Y.^2)",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "contour([1 2 3; 4 5 6; 7 8 10], [2 5])",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "contourf",
+     "forms": [
+      "contourf(Z)",
+      "contourf(X, Y, Z, n)"
+     ],
+     "text": "Like contour, with each band between two levels filled with its color.",
+     "examples": [
+      {
+       "code": "[X, Y] = meshgrid(-2:0.1:2);\ncontourf(X, Y, X .* exp(-X.^2 - Y.^2), 8)\ncolorbar",
        "out": [
         "% draws a plot"
        ]
@@ -4331,12 +4674,21 @@
      "name": "axis",
      "forms": [
       "axis([xmin xmax ymin ymax])",
-      "axis tight"
+      "axis tight",
+      "axis equal",
+      "axis square",
+      "axis normal"
      ],
-     "text": "Sets the limits of the axes. axis tight fits them to the data.",
+     "text": "Sets the limits of the axes. axis tight fits them to the data. axis equal makes a unit as long on x as on y, so a circle looks round. axis square makes the plot box square. axis normal undoes both.",
      "examples": [
       {
        "code": "plot([1 4 9])\naxis([0 4 0 10])",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "t = linspace(0, 2*pi, 100);\nplot(cos(t), sin(t))\naxis equal",
        "out": [
         "% draws a plot"
        ]

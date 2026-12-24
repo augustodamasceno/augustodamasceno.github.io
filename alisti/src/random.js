@@ -13,6 +13,9 @@
  * Alisti follows NumPy. A new workspace starts at seed 0.
  * randn is NumPy's legacy normal: the polar method, which keeps the second value for the next call. It uses log,
  * so it may differ from NumPy in the last bit; rand never does.
+ * permutation(n) is numpy's legacy RandomState.permutation: 0 to n - 1 shuffled from the last place down, each place i
+ * swapped with a place drawn by random_interval(i), which masks 32-bit draws to the bits of i and draws again past i
+ * (numpy/random/mtrand.pyx _shuffle_raw and src/distributions/distributions.c, v2.5.5).
  * Tests: alisti/tests/random.test.js and test_random.py. */
 (function (A) {
   'use strict';
@@ -72,8 +75,31 @@
       gauss = f * x1;
       return f * x2;
     };
+    // A whole number from 0 to max, max below 2^32.
+    const interval = (max) => {
+      if (max === 0) return 0;
+      let mask = max;
+      mask |= mask >>> 1;
+      mask |= mask >>> 2;
+      mask |= mask >>> 4;
+      mask |= mask >>> 8;
+      mask |= mask >>> 16;
+      let v;
+      do v = (next32() & mask) >>> 0; while (v > max);
+      return v;
+    };
+    const permutation = (n) => {
+      const a = Array.from({ length: n }, (_, k) => k);
+      for (let i = n - 1; i >= 1; i--) {
+        const j = interval(i);
+        const t = a[i];
+        a[i] = a[j];
+        a[j] = t;
+      }
+      return a;
+    };
     reseed(seed);
-    return { seed: reseed, rand, randn, next32 };
+    return { seed: reseed, rand, randn, next32, permutation };
   };
 
   A.random = { create };

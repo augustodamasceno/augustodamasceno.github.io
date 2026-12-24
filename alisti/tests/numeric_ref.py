@@ -191,6 +191,35 @@ def conv(u, v):
     return mat([[t] for t in out]) if both else mat([out])
 
 
+def conv2(a, b, shape="full"):
+    """conv2(A, B, shape) as numeric.js: each value one Dot2 over A(p, q) B(i - p, j - q), p then q in order."""
+    if shape not in ("full", "same", "valid"):
+        raise NumericError("convshape")
+    x, y = (np.asarray(v, dtype=np.float64).reshape(np.shape(v) or (1, 1)) if isinstance(v, np.ndarray)
+            else np.array([[float(v)]]) for v in (a, b))
+    (ma, na), (mb, nb) = x.shape, y.shape
+    if not ma or not na or not mb or not nb:
+        return np.zeros((0, 0))
+    r0, c0, rows, cols = 0, 0, ma + mb - 1, na + nb - 1
+    if shape == "same":
+        r0, c0, rows, cols = mb // 2, nb // 2, ma, na
+    if shape == "valid":
+        r0, c0, rows, cols = mb - 1, nb - 1, max(ma - mb + 1, 0), max(na - nb + 1, 0)
+    if rows * cols > 1000000 or ma * na * mb * nb > 50000000:
+        raise NumericError("big")
+    out = np.zeros((rows, cols))
+    for i in range(rows):
+        for j in range(cols):
+            I, J = i + r0, j + c0
+            xs, ys = [], []
+            for p in range(max(0, I - mb + 1), min(I, ma - 1) + 1):
+                for q in range(max(0, J - nb + 1), min(J, na - 1) + 1):
+                    xs.append(float(x[p, q]))
+                    ys.append(float(y[I - p, J - q]))
+            out[i, j] = dot2(xs, ys)
+    return out
+
+
 def cfilter(b, a, x):
     bs, as_ = ccol_values(b), ccol_values(a)
     if not bs or not as_:

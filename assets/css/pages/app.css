@@ -278,6 +278,8 @@ div.bit { display: grid; place-items: center; }
 .alisti__panel--editor { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); }
 .alisti__panel--editor:not([hidden]) { display: flex; }
 .alisti__tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+/* The example menu, an area then its scripts, on its own row under the buttons. */
+.alisti__pick { order: 1; display: flex; flex: 1 1 100%; gap: var(--space-2); min-width: 0; }
 .alisti__examples { flex: 1 1 10rem; width: auto; min-width: 0; min-height: 36px; padding-block: 0; font-size: .85rem; }
 /* The files open in the Editor, as tabs over the code. */
 .alisti__files { display: flex; align-items: stretch; min-width: 0; border-bottom: 1px solid var(--color-border); }
@@ -427,6 +429,10 @@ div.bit { display: grid; place-items: center; }
 /* imagesc cells and color bar bands touch, with no seam; surf faces have thin edges in the background color; mesh
    hides what is behind it with the plot surface. */
 .alisti__cells { stroke-width: 0.5; shape-rendering: crispEdges; }
+.alisti__band { stroke-width: 0.6; stroke-linejoin: round; }
+.alisti__contour { fill: none; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.alisti__contour--edge { stroke: var(--color-bg); stroke-width: 0.75; }
+.alisti__fill { stroke-width: 1.5; stroke-linejoin: round; }
 .alisti__face { stroke: var(--color-bg); stroke-width: 0.5; stroke-linejoin: round; }
 .alisti__mesh { fill: var(--color-surface); stroke-width: 1; stroke-linejoin: round; }
 .alisti__cbar { fill: none; stroke: var(--color-border-strong); stroke-width: 1; shape-rendering: crispEdges; }

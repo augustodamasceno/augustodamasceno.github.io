@@ -45,7 +45,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. Its 145 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, inv, pinv, rank, expm, diag, triu), signal processing (fft, filter, conv), statistics (mean, std, mode, cov, corrcoef, histogram), differential equations (ode45), roots and curve fitting (fzero, roots, polyfit, interp1) and numerical integration (trapz, cumtrapz). It works with matrices, complex numbers, text, loops and scripts. It draws 2-D and 3-D plots (plot, bar, surf, mesh, imagesc) that you can save as SVG, PDF or PNG. The Editor loads 33 example scripts, such as Gaussian elimination and the simplex method. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
+    alisti_text: "Math, science and engineering lab that runs in the browser. Its 162 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, inv, pinv, rank, expm, diag, triu), signal and image processing (fft, filter, conv, conv2), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, mode, cov, corrcoef, histogram), differential equations (ode45), roots and curve fitting (fzero, roots, polyfit, interp1) and numerical integration (trapz, cumtrapz). It works with matrices, complex numbers, text, loops and scripts. It draws 2-D and 3-D plots (plot, bar, stem, contour, quiver, surf, imagesc) that you can save as SVG, PDF or PNG. The Editor loads 33 example scripts, such as Gaussian elimination and the simplex method. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     alisti_refs: Sources and licenses
@@ -915,8 +915,10 @@ en:
       doc_sections: "Doc sections"
       doc_note: "Run puts an example on the command line. The result under each one was checked against NumPy."
       doc_none: "Nothing matches."
-      examples_label: "Examples"
+      examples_label: "Example scripts"
+      examples_area: "Example areas"
       examples_pick: "Load an example"
+      examples_script: "Pick a script"
       examples:
         - area: "Math"
           dir: "math"
@@ -1000,6 +1002,7 @@ en:
           - { name: "size numel", text: "size(A) gives rows and columns. numel(A) the count of values. Also length" }
           - { name: "zeros ones eye", text: "zeros(2, 3) is a 2×3 matrix of zeros. ones fills with 1. eye(3) is the 3×3 identity" }
           - { name: "rand randn rng", text: "Random numbers, uniform from 0 to 1 or normal. rng(1) sets the seed, as numpy.random.seed" }
+          - { name: "randperm", text: "randperm(n) gives 1 to n in a random order. randperm(n, k) gives k of them, all different" }
           - { name: "reshape repmat", text: "reshape(A, m, n) puts the values of A in m rows and n columns. repmat(A, m, n) repeats A" }
           - { name: "linspace", text: "linspace(a, b, n) makes n values from a to b. n is 100 if left out" }
           - { name: "logspace", text: "logspace(a, b, n) makes n values from 10^a to 10^b on a log scale. n is 50 if left out" }
@@ -1036,6 +1039,9 @@ en:
           - { name: "polyval polyfit", text: "polyval(p, x) gives the polynomial p at x. polyfit(x, y, n) fits one of degree n" }
           - { name: "interp1", text: "interp1(x, v, xq) reads v at xq along straight lines. Outside x it gives NaN" }
           - { name: "conv filter", text: "conv(u, v) multiplies polynomials. filter(b, a, x) runs a digital filter" }
+          - { name: "conv2", text: "conv2(A, B) is the 2-D convolution, used to blur an image or find its edges. 'same' keeps the size of A, 'valid' keeps only where B fits" }
+          - { name: "bitand bitor bitxor bitshift", text: "Bit operations on whole numbers from 0 to 2^53 - 1. bitand(12, 10) gives 8. bitshift(1, 3) gives 8" }
+          - { name: "dec2bin bin2dec dec2hex hex2dec", text: "dec2bin(10) gives '1010' and bin2dec('1010') gives 10. dec2hex and hex2dec use base 16" }
           - { name: "det inv norm", text: "Determinant, inverse and length of a vector. norm(A) is the 2-norm of a matrix. norm(x, 1), norm(x, inf) and norm(A, 'fro') also work" }
           - { name: "dot cross kron trace", text: "Dot and cross products of vectors, the Kronecker product of two matrices, and the sum of the diagonal" }
           - { name: "eig svd roots", text: "Eigenvalues of a square matrix, singular values, and roots of a polynomial. [V, D] = eig(A) and [U, S, V] = svd(A) give the vectors too" }
@@ -1047,16 +1053,19 @@ en:
           - { name: "save load", text: "save writes the variables to a .alt script that gives them back. save data x y writes data.alt with x and y. load opens one and runs it" }
           - { name: "Tab", text: "Completes the name of a variable, a function or a command" }
           - { name: "Ctrl+C", text: "Stops a line or script that takes too long, as the Stop button does. Variables keep their last values" }
-          - { name: "plot", text: "plot(x, y) draws y against x in a new tab. plot(x, y, '--o') sets the line and marker. A matrix gives a line for each column. Up to 3 lines" }
-          - { name: "semilogy loglog", text: "Like plot, with y on a log scale. loglog puts both axes on a log scale" }
+          - { name: "plot", text: "plot(x, y) draws y against x in a new tab. plot(x, y, '--o') sets the line and marker. A matrix gives a line for each column. Up to 9 lines" }
+          - { name: "semilogy semilogx loglog", text: "Like plot, with y on a log scale. semilogx puts x on a log scale, and loglog both axes" }
           - { name: "scatter bar", text: "scatter(x, y) draws points. bar(y) and bar(x, y) draw bars. A matrix gives a group of bars for each row" }
+          - { name: "stairs stem", text: "stairs(x, y) draws steps, as a digital signal. stem(x, y) draws a line from 0 to each value" }
+          - { name: "fill quiver", text: "fill(x, y, 'g') draws a filled polygon. quiver(X, Y, U, V) draws arrows, as for a field" }
           - { name: "histogram", text: "histogram(x) counts the values of x in 10 bins of the same width. histogram(x, n) uses n bins" }
           - { name: "plot3 surf mesh", text: "3-D plots. plot3(x, y, z) draws a line through the points. surf(X, Y, Z) draws a surface colored by height, mesh(X, Y, Z) its grid. Use meshgrid for X and Y" }
           - { name: "imagesc colorbar", text: "imagesc(C) draws a matrix as a grid of colored cells, dark for low values and light for high ones. colorbar shows which value each color is" }
+          - { name: "contour contourf", text: "contour(X, Y, Z) draws lines of the same height. contourf fills the bands between them. contour(Z, n) uses n levels" }
           - { name: "view text", text: "view(az, el) turns a 3-D plot, in degrees. view(2) looks from above. text(x, y, 'peak') writes on the plot" }
           - { name: "title xlabel ylabel", text: "Names the plot and its axes, as in title('Speed'). zlabel names the z axis of a 3-D plot" }
           - { name: "legend", text: "legend('a', 'b') names the lines. legend off hides the names" }
-          - { name: "hold grid axis", text: "hold on draws the next plot over the last one. grid on shows grid lines. axis([0 1 -1 1]) sets the limits" }
+          - { name: "hold grid axis", text: "hold on draws the next plot over the last one. grid on shows grid lines. axis([0 1 -1 1]) sets the limits. axis equal makes circles round" }
           - { name: "subplot", text: "subplot(2, 1, 1) splits the plot into 2 rows and 1 column, and the next plot goes in place 1" }
           - { name: "figure close", text: "figure opens a new plot tab. close closes the last plot, close all closes every plot" }
           - { name: "%", text: "Starts a comment, up to the end of the line" }
@@ -1136,11 +1145,13 @@ en:
           arity1_2: "{text} takes one or two values, separated by a comma."
           arity2_3: "{text} takes two or three values, separated by commas."
           arity0_2: "{text} takes up to two values, such as {text}(2, 3)."
-          arityplot: "{text} takes y, or pairs of x and y such as {text}(x, y), each with an optional style such as '--o', up to 3 lines."
+          arityplot: "{text} takes y, or pairs of x and y such as {text}(x, y), each with an optional style such as '--o', up to 9 lines."
           arity0_1: "{text} takes no value or one, such as {text} on."
           arity3: "{text} takes three values, separated by commas."
           arity3_4: "{text} takes three or four values, separated by commas."
-          arityplot3: "{text} takes x, y and z, each with an optional style such as '--o', up to 3 lines."
+          arityplot3: "{text} takes x, y and z, each with an optional style such as '--o', up to 9 lines."
+          arityquiver: "quiver takes U and V, or X, Y, U and V, with an optional scale at the end, such as quiver(X, Y, U, V, 0.5)."
+          aritycontour: "{text} takes Z, or X, Y and Z, with optional levels at the end: a count or a vector, such as {text}(Z, 8)."
           aritysurf: "{text} takes Z, or X, Y and Z, such as {text}(X, Y, Z)."
           arityimagesc: "imagesc takes C, or x, y and C, with optional color limits [cmin cmax] at the end."
           aritytext: "text takes x, y and the text, such as text(1, 2, 'peak'), or x, y, z and the text."
@@ -1180,7 +1191,7 @@ en:
           barx: "bar needs x in order, each value larger than the one before, with no NaN or Inf."
           bins: "histogram takes a whole number of bins from 1 to 1000."
           histrange: "The values are too far apart, or too close together, for this many bins."
-          axis: "axis takes [xmin xmax ymin ymax], each min below its max, or tight or auto."
+          axis: "axis takes [xmin xmax ymin ymax], each min below its max, or tight, auto, equal, square or normal."
           onoff: "{text} takes on or off, such as {text} on."
           subplot: "subplot(m, n, p) takes m and n from 1 to 4, and p from 1 to m*n."
           condition: "if and while take numbers or logical values. A string or a function handle is neither true nor false."
@@ -1209,7 +1220,15 @@ en:
           cross3: "{text} needs vectors of 3 values, or 3 rows or columns along dim, such as cross([1 0 0], [0 1 0])."
           shift: "{text} takes a whole number of places, or [rows columns] to shift both ways, such as {text}(x, 1)."
           posint: "{text} takes whole numbers from 1 up, such as {text}(4, 6)."
-          lines3: "An axes takes up to 3 lines or bars, and {text} draws {count} here. Pick 3 columns, such as Y(:, 1:3), or use subplot."
+          lines3: "An axes takes up to 3 bars in a group, and {text} draws {count} here. Pick 3 columns, such as Y(:, 1:3), or use subplot."
+          lines9: "An axes takes up to 9 lines, and {text} draws {count} here. Pick 9 columns, such as Y(:, 1:9), or use subplot."
+          fillcolor: "fill takes a color letter as its third value, one of r g b c m y k w, such as fill(x, y, 'r')."
+          quiverscale: "The scale of quiver is a number from 0 up. 0 draws the arrows as they are."
+          levels: "The levels of {text} are a whole number from 1 to {count}, or a vector of finite values."
+          bitint: "{text} takes whole numbers from 0 to 2^53 - 1, such as {text}(12, 10)."
+          bindigits: "bin2dec takes text of 1 to 64 binary digits, 0 or 1, such as bin2dec('1010')."
+          hexdigits: "hex2dec takes text of 1 to 16 hex digits, 0 to 9 and A to F, such as hex2dec('FF')."
+          convshape: "conv2 takes 'full', 'same' or 'valid' as its third value."
           realonly: "{text} takes real numbers only, as in MATLAB. Use real(z), imag(z) or abs(z) first."
           complexlogic: "A complex number is neither true nor false. Test real(z) or abs(z) instead."
           complexindex: "An index must be real. Use real(k) when its imaginary part is 0."
@@ -1304,7 +1323,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 145 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, inv, pinv, rank, expm, diag, triu), processamento de sinais (fft, filter, conv), estatística (mean, std, mode, cov, corrcoef, histogram), equações diferenciais (ode45), raízes e ajuste de curvas (fzero, roots, polyfit, interp1) e integração numérica (trapz, cumtrapz). Trabalha com matrizes, números complexos, texto, laços e scripts. Desenha gráficos 2-D e 3-D (plot, bar, surf, mesh, imagesc) que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 33 scripts de exemplo, como a eliminação de Gauss e o método simplex. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 162 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, inv, pinv, rank, expm, diag, triu), processamento de sinais e imagens (fft, filter, conv, conv2), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, mode, cov, corrcoef, histogram), equações diferenciais (ode45), raízes e ajuste de curvas (fzero, roots, polyfit, interp1) e integração numérica (trapz, cumtrapz). Trabalha com matrizes, números complexos, texto, laços e scripts. Desenha gráficos 2-D e 3-D (plot, bar, stem, contour, quiver, surf, imagesc) que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 33 scripts de exemplo, como a eliminação de Gauss e o método simplex. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     alisti_refs: Fontes e licenças
@@ -2174,8 +2193,10 @@ pt:
       doc_sections: "Seções da documentação"
       doc_note: "A documentação está em inglês. Rodar leva um exemplo para a linha de comando. O resultado embaixo de cada um foi conferido com o NumPy."
       doc_none: "Nada encontrado."
-      examples_label: "Exemplos"
+      examples_label: "Scripts de exemplo"
+      examples_area: "Áreas dos exemplos"
       examples_pick: "Carregar um exemplo"
+      examples_script: "Escolha um script"
       examples:
         - area: "Matemática"
           dir: "math"
@@ -2259,6 +2280,7 @@ pt:
           - { name: "size numel", text: "size(A) dá as linhas e as colunas. numel(A) dá quantos valores A tem. Também length" }
           - { name: "zeros ones eye", text: "zeros(2, 3) é uma matriz 2×3 de zeros. ones preenche com 1. eye(3) é a identidade 3×3" }
           - { name: "rand randn rng", text: "Números aleatórios, uniformes de 0 a 1 ou normais. rng(1) fixa a semente, como numpy.random.seed" }
+          - { name: "randperm", text: "randperm(n) dá os números de 1 a n numa ordem aleatória. randperm(n, k) dá k deles, todos diferentes" }
           - { name: "reshape repmat", text: "reshape(A, m, n) põe os valores de A em m linhas e n colunas. repmat(A, m, n) repete A" }
           - { name: "linspace", text: "linspace(a, b, n) cria n valores de a até b. Sem o n, são 100" }
           - { name: "logspace", text: "logspace(a, b, n) cria n valores de 10^a até 10^b em escala log. Sem o n, são 50" }
@@ -2295,6 +2317,9 @@ pt:
           - { name: "polyval polyfit", text: "polyval(p, x) dá o polinômio p em x. polyfit(x, y, n) ajusta um de grau n" }
           - { name: "interp1", text: "interp1(x, v, xq) lê v em xq ao longo de retas. Fora de x dá NaN" }
           - { name: "conv filter", text: "conv(u, v) multiplica polinômios. filter(b, a, x) aplica um filtro digital" }
+          - { name: "conv2", text: "conv2(A, B) é a convolução 2-D, usada para borrar uma imagem ou achar as bordas dela. 'same' mantém o tamanho de A, 'valid' fica só onde B cabe" }
+          - { name: "bitand bitor bitxor bitshift", text: "Operações com bits em inteiros de 0 a 2^53 - 1. bitand(12, 10) dá 8. bitshift(1, 3) dá 8" }
+          - { name: "dec2bin bin2dec dec2hex hex2dec", text: "dec2bin(10) dá '1010' e bin2dec('1010') dá 10. dec2hex e hex2dec usam a base 16" }
           - { name: "det inv norm", text: "Determinante, inversa e comprimento de um vetor. norm(A) é a norma 2 de uma matriz. norm(x, 1), norm(x, inf) e norm(A, 'fro') também funcionam" }
           - { name: "dot cross kron trace", text: "Produtos escalar e vetorial de vetores, produto de Kronecker de duas matrizes e soma da diagonal" }
           - { name: "eig svd roots", text: "Autovalores de uma matriz quadrada, valores singulares e raízes de um polinômio. [V, D] = eig(A) e [U, S, V] = svd(A) também dão os vetores" }
@@ -2306,16 +2331,19 @@ pt:
           - { name: "save load", text: "save grava as variáveis num script .alt que as traz de volta. save dados x y grava dados.alt com x e y. load abre um desses e o roda" }
           - { name: "Tab", text: "Completa o nome de uma variável, função ou comando" }
           - { name: "Ctrl+C", text: "Para uma linha ou um script que demora demais, como o botão Parar. As variáveis ficam com os últimos valores" }
-          - { name: "plot", text: "plot(x, y) desenha y em função de x numa aba nova. plot(x, y, '--o') escolhe a linha e o marcador. Uma matriz dá uma linha por coluna. Até 3 linhas" }
-          - { name: "semilogy loglog", text: "Como o plot, com y em escala log. O loglog põe os dois eixos em escala log" }
+          - { name: "plot", text: "plot(x, y) desenha y em função de x numa aba nova. plot(x, y, '--o') escolhe a linha e o marcador. Uma matriz dá uma linha por coluna. Até 9 linhas" }
+          - { name: "semilogy semilogx loglog", text: "Como o plot, com y em escala log. O semilogx põe o x em escala log, e o loglog os dois eixos" }
           - { name: "scatter bar", text: "scatter(x, y) desenha pontos. bar(y) e bar(x, y) desenham barras. Uma matriz dá um grupo de barras por linha" }
+          - { name: "stairs stem", text: "stairs(x, y) desenha degraus, como um sinal digital. stem(x, y) desenha uma linha do 0 até cada valor" }
+          - { name: "fill quiver", text: "fill(x, y, 'g') desenha um polígono preenchido. quiver(X, Y, U, V) desenha setas, como as de um campo" }
           - { name: "histogram", text: "histogram(x) conta os valores de x em 10 faixas da mesma largura. histogram(x, n) usa n faixas" }
           - { name: "plot3 surf mesh", text: "Gráficos 3-D. plot3(x, y, z) desenha uma linha pelos pontos. surf(X, Y, Z) desenha uma superfície colorida pela altura, mesh(X, Y, Z) só a malha. Use meshgrid para X e Y" }
           - { name: "imagesc colorbar", text: "imagesc(C) desenha uma matriz como uma grade de células coloridas, escuras para valores baixos e claras para os altos. colorbar mostra o valor de cada cor" }
+          - { name: "contour contourf", text: "contour(X, Y, Z) desenha as linhas de mesma altura. contourf preenche as faixas entre elas. contour(Z, n) usa n níveis" }
           - { name: "view text", text: "view(az, el) gira um gráfico 3-D, em graus. view(2) olha de cima. text(x, y, 'pico') escreve no gráfico" }
           - { name: "title xlabel ylabel", text: "Dá nome ao gráfico e aos eixos, como em title('Velocidade'). zlabel dá nome ao eixo z de um gráfico 3-D" }
           - { name: "legend", text: "legend('a', 'b') dá nome às linhas. legend off esconde os nomes" }
-          - { name: "hold grid axis", text: "hold on desenha o próximo plot sobre o último. grid on mostra a grade. axis([0 1 -1 1]) fixa os limites" }
+          - { name: "hold grid axis", text: "hold on desenha o próximo plot sobre o último. grid on mostra a grade. axis([0 1 -1 1]) fixa os limites. axis equal deixa os círculos redondos" }
           - { name: "subplot", text: "subplot(2, 1, 1) divide o plot em 2 linhas e 1 coluna, e o próximo plot vai na posição 1" }
           - { name: "figure close", text: "figure abre uma aba de plot nova. close fecha o último plot, close all fecha todos" }
           - { name: "%", text: "Começa um comentário, até o fim da linha" }
@@ -2395,11 +2423,13 @@ pt:
           arity1_2: "{text} recebe um ou dois valores, separados por vírgula."
           arity2_3: "{text} recebe dois ou três valores, separados por vírgulas."
           arity0_2: "{text} recebe até dois valores, como em {text}(2, 3)."
-          arityplot: "{text} recebe y, ou pares de x e y como {text}(x, y), cada um com um estilo opcional como '--o', até 3 linhas."
+          arityplot: "{text} recebe y, ou pares de x e y como {text}(x, y), cada um com um estilo opcional como '--o', até 9 linhas."
           arity0_1: "{text} recebe nenhum valor ou um, como em {text} on."
           arity3: "{text} recebe três valores, separados por vírgulas."
           arity3_4: "{text} recebe três ou quatro valores, separados por vírgulas."
-          arityplot3: "{text} recebe x, y e z, cada trio com um estilo opcional como '--o', até 3 linhas."
+          arityplot3: "{text} recebe x, y e z, cada trio com um estilo opcional como '--o', até 9 linhas."
+          arityquiver: "O quiver recebe U e V, ou X, Y, U e V, com uma escala opcional no fim, como em quiver(X, Y, U, V, 0.5)."
+          aritycontour: "{text} recebe Z, ou X, Y e Z, com níveis opcionais no fim: uma quantidade ou um vetor, como em {text}(Z, 8)."
           aritysurf: "{text} recebe Z, ou X, Y e Z, como em {text}(X, Y, Z)."
           arityimagesc: "O imagesc recebe C, ou x, y e C, com limites de cor [cmin cmax] opcionais no fim."
           aritytext: "O text recebe x, y e o texto, como em text(1, 2, 'pico'), ou x, y, z e o texto."
@@ -2439,7 +2469,7 @@ pt:
           barx: "O bar precisa de x em ordem, cada valor maior que o anterior, sem NaN nem Inf."
           bins: "O histogram recebe um número inteiro de faixas, de 1 a 1000."
           histrange: "Os valores estão longe demais, ou perto demais, para tantas faixas."
-          axis: "O axis recebe [xmin xmax ymin ymax], cada mínimo abaixo do máximo, ou tight ou auto."
+          axis: "O axis recebe [xmin xmax ymin ymax], cada mínimo abaixo do máximo, ou tight, auto, equal, square ou normal."
           onoff: "{text} recebe on ou off, como em {text} on."
           subplot: "subplot(m, n, p) recebe m e n de 1 a 4, e p de 1 a m*n."
           condition: "if e while recebem números ou valores lógicos. Uma string ou um handle de função não é verdadeiro nem falso."
@@ -2468,7 +2498,15 @@ pt:
           cross3: "{text} precisa de vetores com 3 valores, ou de 3 linhas ou colunas na dim, como cross([1 0 0], [0 1 0])."
           shift: "{text} recebe um número inteiro de posições, ou [linhas colunas] para deslocar nos dois sentidos, como {text}(x, 1)."
           posint: "{text} recebe números inteiros a partir de 1, como {text}(4, 6)."
-          lines3: "Um eixo comporta até 3 linhas ou barras, e {text} desenha {count} aqui. Escolha 3 colunas, como Y(:, 1:3), ou use subplot."
+          lines3: "Um eixo comporta até 3 barras por grupo, e {text} desenha {count} aqui. Escolha 3 colunas, como Y(:, 1:3), ou use subplot."
+          lines9: "Um eixo comporta até 9 linhas, e {text} desenha {count} aqui. Escolha 9 colunas, como Y(:, 1:9), ou use subplot."
+          fillcolor: "O fill recebe uma letra de cor como terceiro valor, uma de r g b c m y k w, como em fill(x, y, 'r')."
+          quiverscale: "A escala do quiver é um número a partir de 0. Com 0 as setas ficam do tamanho que têm."
+          levels: "Os níveis do {text} são um número inteiro de 1 a {count}, ou um vetor de valores finitos."
+          bitint: "{text} recebe números inteiros de 0 a 2^53 - 1, como em {text}(12, 10)."
+          bindigits: "O bin2dec recebe um texto de 1 a 64 dígitos binários, 0 ou 1, como em bin2dec('1010')."
+          hexdigits: "O hex2dec recebe um texto de 1 a 16 dígitos hexadecimais, de 0 a 9 e de A a F, como em hex2dec('FF')."
+          convshape: "O conv2 recebe 'full', 'same' ou 'valid' como terceiro valor."
           realonly: "{text} só recebe números reais, como no MATLAB. Use real(z), imag(z) ou abs(z) antes."
           complexlogic: "Um número complexo não é verdadeiro nem falso. Teste real(z) ou abs(z)."
           complexindex: "Um índice precisa ser real. Use real(k) quando a parte imaginária for 0."

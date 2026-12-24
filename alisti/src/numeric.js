@@ -6,14 +6,14 @@
 
   SPDX-License-Identifier: BSD-2-Clause
 */
-/* Numerical methods, with MATLAB's names and call forms: polyval, polyfit, interp1, conv, filter, det, inv, A\b,
+/* Numerical methods, with MATLAB's names and call forms: polyval, polyfit, interp1, conv, conv2, filter, det, inv, A\b,
  * A/B, norm, fzero and ode45. Needs matrix.js and complex.js. Tests: alisti/tests/numeric.test.js and
  * test_numeric.py.
  *
  * polyval and interp1 give numpy.polyval's and numpy.interp's doubles, bit for bit. NumPy sends the others to BLAS
  * or LAPACK, whose last bits change from one machine to another, or has none (filter, fzero, ode45). For those Alisti
  * runs one fixed algorithm, written step by step, so a run gives the same bits everywhere:
- * - conv: each value is a Dot2 dot product (matrix.js), within 1 ULP of the exact value.
+ * - conv and conv2: each value is a Dot2 dot product (matrix.js), within 1 ULP of the exact value.
  * - filter: direct form II transposed, the order of operations of scipy.signal.lfilter.
  * - det, inv, A\b: LU with partial pivoting (LAPACK's dgetf2 without blocks). polyfit and A\b with more rows than
  *   columns: Householder QR, least squares. Complex matrices take the same steps on complex values, with plain
@@ -117,6 +117,41 @@
       return r;
     };
     return each(xq, at);
+  };
+
+  // ----- conv2: each value a Dot2 dot product, as conv -----
+  // conv2(A, B) is the full 2-D convolution, (ma + mb - 1) × (na + nb - 1): value (i, j), from 0, is the sum of
+  // A(p, q) B(i - p, j - q) over every p and q where both exist, p then q in order. 'same' keeps the middle part the
+  // size of A, from row floor(mb / 2) and column floor(nb / 2) of the full one, as MATLAB; 'valid' the part where B
+  // fits inside A, max(ma - mb + 1, 0) × max(na - nb + 1, 0). An empty A or B gives 0×0.
+  const conv2 = (a, b, shape, fail) => {
+    const mm = M();
+    if (shape !== 'full' && shape !== 'same' && shape !== 'valid') fail('convshape', 'conv2');
+    const grid = (v) => (mm.isMat(v) ? v : new mm.Mat(1, 1, Float64Array.of(v)));
+    const x = grid(a);
+    const y = grid(b);
+    const [ma, na, mb, nb] = [x.rows, x.cols, y.rows, y.cols];
+    if (!ma || !na || !mb || !nb) return new mm.Mat(0, 0);
+    let [r0, c0, rows, cols] = [0, 0, ma + mb - 1, na + nb - 1];
+    if (shape === 'same') [r0, c0, rows, cols] = [Math.floor(mb / 2), Math.floor(nb / 2), ma, na];
+    if (shape === 'valid') [r0, c0, rows, cols] = [mb - 1, nb - 1, Math.max(ma - mb + 1, 0), Math.max(na - nb + 1, 0)];
+    if (rows * cols > mm.MAX || ma * na * mb * nb > mm.WORK) fail('big', 'conv2', mm.MAX);
+    const out = new Float64Array(rows * cols);
+    for (let i = 0; i < rows; i++) {
+      for (let j = 0; j < cols; j++) {
+        const [I, J] = [i + r0, j + c0];
+        const xs = [];
+        const ys = [];
+        for (let p = Math.max(0, I - mb + 1); p <= Math.min(I, ma - 1); p++) {
+          for (let q = Math.max(0, J - nb + 1); q <= Math.min(J, na - 1); q++) {
+            xs.push(x.data[p * na + q]);
+            ys.push(y.data[(I - p) * nb + (J - q)]);
+          }
+        }
+        out[i * cols + j] = mm.dot2(xs, ys);
+      }
+    }
+    return mm.tidy(new mm.Mat(rows, cols, out));
   };
 
   // ----- conv: each value a Dot2 dot product -----
@@ -898,6 +933,6 @@
   };
 
   A.numeric = {
-    polyval, polyfit, interp1, conv, filter, det, inv, mldivide, mrdivide, norm, fzero, ode45, lu, lstsq, root5, epsOf,
+    polyval, polyfit, interp1, conv, conv2, filter, det, inv, mldivide, mrdivide, norm, fzero, ode45, lu, lstsq, root5, epsOf,
   };
 })(globalThis.Alisti = globalThis.Alisti || {});

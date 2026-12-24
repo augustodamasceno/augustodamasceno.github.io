@@ -95,6 +95,37 @@ for (const v of CL) {
   const out = climOf(v);
   record('climOf', v.map(enc), out && out.map(enc));
 }
+// contourLines and contourFill on random grids, with levels at grid values, between them and outside, saddles, NaN and
+// inf corners, and grids that are not evenly spaced.
+{
+  const { contourLines, contourFill } = Alisti.figure;
+  const GRIDS = [];
+  GRIDS.push({ rows: 2, cols: 2, x: [0, 1, 0, 1], y: [0, 0, 1, 1], z: [1, 0, 1, 0], levels: [0.5] });
+  GRIDS.push({ rows: 2, cols: 2, x: [0, 1, 0, 1], y: [0, 0, 1, 1], z: [1, 0, 0, 1], levels: [0.4, 0.5, 0.6] });
+  GRIDS.push({ rows: 2, cols: 2, x: [0, 1, 0, 1], y: [0, 0, 1, 1], z: [0, 1, 1, 0], levels: [0.5, 0.25, 0.75].sort() });
+  GRIDS.push({ rows: 3, cols: 3, x: [0, 1, 2, 0, 1, 2, 0, 1, 2], y: [0, 0, 0, 1, 1, 1, 2, 2, 2], z: [0, 1, 0, 1, NaN, 1, 0, Infinity, 0], levels: [0.5] });
+  for (let k = 0; k < 150; k++) {
+    const rows = int(2, 7);
+    const cols = int(2, 7);
+    const n = rows * cols;
+    const xs = Array.from({ length: cols }, (_, j) => j * pick([1, 0.5, 0.1]) + (random() < 0.3 ? random() * 0.1 : 0));
+    const ys = Array.from({ length: rows }, (_, i) => i * pick([1, 2, 0.3]) - pick([0, 5]));
+    const z = Array.from({ length: n }, () => (random() < 0.03 ? pick([NaN, Infinity]) : pick([int(-3, 3), Number(decimal()), random() * 10 - 5])));
+    const fin = z.filter(Number.isFinite);
+    const levels = Array.from({ length: int(0, 5) }, () => pick([pick(fin.length ? fin : [0]), random() * 10 - 5, int(-3, 3) + 0.5, Number(decimal())]));
+    const sorted = Array.from(new Set(levels)).sort((a, b) => a - b);
+    GRIDS.push({ rows, cols, x: Array.from({ length: n }, (_, q) => xs[q % cols]), y: Array.from({ length: n }, (_, q) => ys[Math.floor(q / cols)]), z, levels: sorted });
+  }
+  for (const g of GRIDS) {
+    const x = Float64Array.from(g.x);
+    const y = Float64Array.from(g.y);
+    const z = Float64Array.from(g.z);
+    const input = [g.rows, g.cols, g.x.map(enc), g.y.map(enc), g.z.map(enc), g.levels.map(enc)];
+    record('contourLines', input, g.levels.map((L) => contourLines(x, y, z, g.rows, g.cols, L).map(enc)));
+    record('contourFill', input, contourFill(x, y, z, g.rows, g.cols, Float64Array.from(g.levels)).map(([b, p]) => [b, p.map(enc)]));
+  }
+}
+
 const ANGLES = [0, 90, 180, 270, 360, -90, -180, -270, -360, 450, 720, -37.5, 30, 45, -45, 60, 1e20, -1e20, 0.5, 89.99999999999999,
   5e-324, -0, 1e-300, 359.99999999999994, 3600, 135, 225, 315];
 for (let k = 0; k < 800; k++) ANGLES.push(pick([Number(decimal()), random() * 720 - 360, int(-720, 720), int(-8, 8) * 45, anyDouble()]));

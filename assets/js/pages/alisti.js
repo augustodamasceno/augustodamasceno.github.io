@@ -196,18 +196,32 @@
   // legend, grid and limits, and draws itself as SVG at the width of its cell, 1 SVG unit per pixel, so the text keeps
   // its size. As MATLAB: plot with hold off starts the axes over, hold on adds to it. A plot outside a subplot grid
   // opens a new tab, unless the current one is empty.
-  // Series colors were checked for color vision deficiency on the dark surface, in this order. That allows 3 series
-  // in an axes. MATLAB's color letters pick from them; k and w take the text colors.
+  // Series colors were checked for color vision deficiency on the dark surface, in this order. An axes takes 9 lines:
+  // the 3 colors, then the 3 colors dashed, then dashed with circles (decision 47). MATLAB's color letters pick from
+  // them; k and w take the text colors.
   const COLORS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)'];
   const LETTERS = {
     b: COLORS[0], c: COLORS[0], g: COLORS[1], r: COLORS[2], m: COLORS[2], y: COLORS[2],
     k: 'var(--color-text-muted)', w: 'var(--color-text)',
   };
   const DASH = { '-': null, '--': '8 5', ':': '2 4', '-.': '8 4 2 4', none: null };
-  const MAX_SERIES = 3;
-  // imagesc, surf and mesh color their values from one map, dark to light (figure.colormap). They take no line
-  // color and no legend entry. plot3, surf and mesh draw in 3-D.
-  const SHADED = new Set(['imagesc', 'surf', 'mesh']);
+  const MAX_SERIES = 9;
+  // The style of line k: from the 4th, a solid line becomes dashed; from the 7th, a line with no marker gets circles.
+  const styled = (spec, k) => (k < 3 ? spec : { ...spec, line: spec.line === '-' ? '--' : spec.line, marker: k >= 6 && spec.marker === 'none' ? 'o' : spec.marker });
+  // imagesc, surf, mesh, contour and contourf color their values from one map, dark to light (figure.colormap). They
+  // take no line color and no legend entry. plot3, surf and mesh draw in 3-D. contour and contourf hold z but are flat.
+  const SHADED = new Set(['imagesc', 'surf', 'mesh', 'contour', 'contourf']);
+  const FLAT = new Set(['contour', 'contourf']);
+  // A solid color share parts of the way from the surface to color, for the face of fill: PDF has no see-through.
+  const mixed = (root, color, share) => {
+    const cs = getComputedStyle(root);
+    const read = (c) => { const m = /var\((--[\w-]+)\)/.exec(c); return (m ? cs.getPropertyValue(m[1]) : c).trim(); };
+    const rgb = (h) => { const m = /^#([0-9a-f]{6})$/i.exec(h); return m ? [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)) : null; };
+    const a = rgb(read(color));
+    const b = rgb(read('var(--color-surface)'));
+    if (!a || !b) return color;
+    return `rgb(${a.map((v, i) => Math.round(v * share + b[i] * (1 - share))).join(',')})`;
+  };
   const SOLID = new Set(['plot3', 'surf', 'mesh']);
   const CMAP = figure.colormap().map(([r, g, b]) => `rgb(${r},${g},${b})`);
   const SVG = 'http://www.w3.org/2000/svg';
@@ -275,6 +289,18 @@
       const side = (ends, d) => [Math.min(ends[0], ends[1]) - Math.abs(d) / 2, Math.max(ends[0], ends[1]) + Math.abs(d) / 2];
       return { x: side(sr.x, sr.dx), y: side(sr.y, sr.dy) };
     }
+    // Arrows reach from each tail to its head.
+    if (sr.kind === 'quiver') {
+      const r = { x: [Infinity, -Infinity], y: [Infinity, -Infinity] };
+      for (let i = 0; i < sr.x.length; i++) {
+        for (const [px, py] of [[sr.x[i], sr.y[i]], [sr.x[i] + sr.u[i], sr.y[i] + sr.v[i]]]) {
+          if (!Number.isFinite(px) || !Number.isFinite(py)) continue;
+          r.x = [Math.min(r.x[0], px), Math.max(r.x[1], px)];
+          r.y = [Math.min(r.y[0], py), Math.max(r.y[1], py)];
+        }
+      }
+      return r.x[0] <= r.x[1] ? r : null;
+    }
     if (sr.kind !== 'bar') return null;
     const xs = sr.x;
     let gap = Infinity;
@@ -288,7 +314,7 @@
 
   const newAxes = () => ({
     series: [], logx: false, logy: false, title: '', xlabel: '', ylabel: '', zlabel: '', legend: undefined, grid: 'default',
-    limits: 'auto', texts: [], view: null, colorbar: false, reverse: false,
+    limits: 'auto', texts: [], view: null, colorbar: false, reverse: false, aspect: 'normal',
   });
   const nameOf = (sr, k, a) => (Array.isArray(a.legend) && k < a.legend.length ? a.legend[k] : fill(s.line, { n: k + 1 }));
   // The name of a series in the tooltip and the table: its legend name, or the function that drew a colored one.
@@ -303,7 +329,7 @@
     let set = null;
     for (const sr of a.series) {
       if (sr.clim) set = sr.clim;
-      const c = sr.kind === 'imagesc' ? figure.climOf(sr.c) : sr.kind === 'surf' || sr.kind === 'mesh' ? figure.climOf(sr.z) : null;
+      const c = sr.kind === 'imagesc' ? figure.climOf(sr.c) : sr.kind === 'surf' || sr.kind === 'mesh' || FLAT.has(sr.kind) ? figure.climOf(sr.z) : null;
       if (c) { lo = Math.min(lo, c[0]); hi = Math.max(hi, c[1]); }
     }
     if (set) return [set[0], set[1]];
@@ -348,6 +374,7 @@
       const y = (a.title ? 38 : 12) + r * 20 + 4;
       for (const { sr, name, w } of row) {
         if (sr.kind === 'bar' || sr.kind === 'histogram') legend.append(svg('path', { d: barPath(x + 4, x + 20, y + 5, y - 5), class: 'alisti__bar', fill: sr.color }));
+        else if (sr.kind === 'fill') legend.append(svg('rect', { x: x + 2, y: y - 6, width: 20, height: 12, class: 'alisti__fill', fill: sr.face, stroke: sr.color }));
         else {
           if (sr.spec.line !== 'none') legend.append(svg('line', { x1: x, x2: x + 24, y1: y, y2: y, class: 'alisti__line', stroke: sr.color, 'stroke-dasharray': DASH[sr.spec.line] }));
           if (sr.spec.marker !== 'none') {
@@ -416,7 +443,8 @@
     root.replaceChildren();
     cell.tip.hidden = true;
     // An axes with plot3, surf or mesh, or one turned by view, is drawn in 3-D.
-    if (a.view || a.series.some((sr) => sr.z)) { drawAxes3(a, cell, W, H, figName); return; }
+    if (a.view || a.series.some((sr) => sr.z && !FLAT.has(sr.kind))) { drawAxes3(a, cell, W, H, figName); return; }
+    for (const sr of a.series) if (sr.kind === 'fill') sr.face = mixed(root, sr.color, 0.35);
     const measure = measurer(root);
     const rows = legendRows(a, measure, W);
     const plotH0 = H - (12 + (a.title ? 26 : 0) + rows.length * 20) - (32 + (a.xlabel ? 22 : 0));
@@ -424,6 +452,8 @@
     const pad = { top: 12 + (a.title ? 26 : 0) + rows.length * 20, right: 16 + bar.w, bottom: 32 + (a.xlabel ? 22 : 0), left: 0 };
     // imagesc makes the axes tight around the image, with y going down, as MATLAB.
     const image = a.series.find((sr) => sr.kind === 'imagesc');
+    // contour and contourf are tight around the grid too, as MATLAB.
+    const contours = a.series.filter((sr) => FLAT.has(sr.kind));
 
     // Data range. Bars stand on 0 on a linear y axis; on a log axis they start at its low end.
     const all = a.series.map((sr) => ({ sr, ext: extent(sr) }));
@@ -434,6 +464,8 @@
       if (ext.y) b.y = [Math.min(b.y[0], ext.y[0]), Math.max(b.y[1], ext.y[1])];
       if (!a.logy && (sr.kind === 'bar' || sr.kind === 'histogram')) b.y = [Math.min(b.y[0], 0), Math.max(b.y[1], 0)];
     }
+    // stem stands on y = 0.
+    if (b && !a.logy && a.series.some((sr) => sr.kind === 'stem')) b.y = [Math.min(b.y[0], 0), Math.max(b.y[1], 0)];
     const empty = !a.series.length;
     const none = !empty && !b;
     if (!b) b = { x: a.logx ? [1, 10] : [0, 1], y: a.logy ? [1, 10] : [0, 1] };
@@ -444,12 +476,12 @@
       // Tight, or x of data with a span: the axis ends at the data. Otherwise it ends on ticks.
       return (ends || a.limits === 'tight') && lo < hi ? { lo, hi, ax } : { lo: ax.lo, hi: ax.hi, ax };
     };
-    const plotH = H - pad.top - pad.bottom;
-    const ry = range(b.y[0], b.y[1], a.logy, lim && lim.slice(2), Boolean(image), Math.max(3, Math.round(plotH / 60)));
+    let plotH = H - pad.top - pad.bottom;
+    const ry = range(b.y[0], b.y[1], a.logy, lim && lim.slice(2), Boolean(image) || contours.length > 0, Math.max(3, Math.round(plotH / 60)));
     const yLabels = ry.ax.ticks.filter((t) => t >= ry.lo && t <= ry.hi).map((t, i) => ({ t, text: ry.ax.log ? ry.ax.labels[ry.ax.ticks.indexOf(t)] : figure.label(t, ry.ax.step), i }));
     const wide = Math.max(0, ...yLabels.map((l) => measure(l.text, 'alisti__tick')));
     pad.left = Math.ceil(wide) + 12 + (a.ylabel ? 22 : 0);
-    const plotW = W - pad.left - pad.right;
+    let plotW = W - pad.left - pad.right;
     const rx = range(b.x[0], b.x[1], a.logx, lim && lim.slice(0, 2), true, Math.max(5, Math.round(plotW / 80)));
     // Up to 20 bars get a tick each, as MATLAB.
     const bars = a.series.length > 0 && a.series.every((sr) => sr.kind === 'bar') && a.series[0].x.length <= 20;
@@ -463,6 +495,24 @@
       const back = log ? (p) => 10 ** (l0 + p * (l1 - l0)) : (p) => lo + p * (hi / 2 - lo / 2) * 2;
       return { to: flip ? (v) => from + size - f(v) * size : (v) => from + f(v) * size, back };
     };
+    // axis square makes the plot box square; axis equal makes a unit as long on x as on y, by shrinking the box along
+    // one side, centered. Log axes keep their box.
+    let fitW = plotW;
+    let fitH = plotH;
+    if (a.aspect === 'square') fitW = fitH = Math.min(plotW, plotH);
+    if (a.aspect === 'equal' && !a.logx && !a.logy && rx.hi > rx.lo && ry.hi > ry.lo) {
+      const unit = Math.max((rx.hi - rx.lo) / plotW, (ry.hi - ry.lo) / plotH);
+      fitW = (rx.hi - rx.lo) / unit;
+      fitH = (ry.hi - ry.lo) / unit;
+    }
+    if (fitW < plotW || fitH < plotH) {
+      pad.left += (plotW - fitW) / 2;
+      pad.right += (plotW - fitW) / 2;
+      pad.top += (plotH - fitH) / 2;
+      pad.bottom += (plotH - fitH) / 2;
+      plotW = fitW;
+      plotH = fitH;
+    }
     const sx = scale(rx.lo, rx.hi, a.logx, pad.left, plotW, false);
     const sy = scale(ry.lo, ry.hi, a.logy, pad.top, plotH, !a.reverse);
     const px = sx.to;
@@ -525,9 +575,72 @@
       // A thin stroke of the same color closes the seams that smoothing leaves between cells in PDF viewers.
       for (const [c, d] of paths) marks.append(svg('path', { d, fill: c, stroke: c, class: 'alisti__cells' }));
     }
+    // contourf: the regions of each band in its color, one path for each color, then the level lines over them. contour:
+    // the lines of each level in the color of the level.
+    const poly = (p) => {
+      let d = '';
+      for (let k = 0; k + 1 < p.length; k += 2) d += `${k ? 'L' : 'M'}${px(p[k]).toFixed(1)} ${py(p[k + 1]).toFixed(1)}`;
+      return `${d}Z`;
+    };
+    const segments = (s) => {
+      let d = '';
+      for (let k = 0; k + 3 < s.length; k += 4) d += `M${px(s[k]).toFixed(1)} ${py(s[k + 1]).toFixed(1)}L${px(s[k + 2]).toFixed(1)} ${py(s[k + 3]).toFixed(1)}`;
+      return d;
+    };
+    for (const sr of contours) {
+      if (sr.kind === 'contourf') {
+        const paths = new Map();
+        for (const [band, p] of figure.contourFill(sr.x, sr.y, sr.z, sr.rows, sr.cols, sr.levels)) {
+          const c = colorAt(band < 0 ? clim[0] : sr.levels[band], clim);
+          if (c) paths.set(c, (paths.get(c) || '') + poly(p));
+        }
+        for (const [c, d] of paths) marks.append(svg('path', { d, fill: c, stroke: c, class: 'alisti__band' }));
+      }
+      for (const L of sr.levels) {
+        const d = segments(figure.contourLines(sr.x, sr.y, sr.z, sr.rows, sr.cols, L));
+        if (d) marks.append(svg('path', { d, class: sr.kind === 'contourf' ? 'alisti__contour alisti__contour--edge' : 'alisti__contour', stroke: sr.kind === 'contourf' ? null : colorAt(L, clim) }));
+      }
+    }
     const isBar = (sr) => sr.kind === 'bar' || sr.kind === 'histogram';
-    for (const sr of [...a.series.filter(isBar), ...a.series.filter((v) => !isBar(v) && v.kind !== 'imagesc')]) {
+    const order = [...a.series.filter(isBar), ...a.series.filter((v) => v.kind === 'fill'),
+      ...a.series.filter((v) => !isBar(v) && v.kind !== 'fill' && v.kind !== 'imagesc' && !FLAT.has(v.kind))];
+    for (const sr of order) {
       const { x, y } = sr;
+      if (sr.kind === 'fill') {
+        let d = '';
+        for (let i = 0; i < x.length; i++) {
+          if (!ok(sr, i)) continue;
+          d += `${d ? 'L' : 'M'}${px(x[i]).toFixed(1)} ${py(y[i]).toFixed(1)}`;
+        }
+        if (d) marks.append(svg('path', { d: `${d}Z`, class: 'alisti__fill', fill: sr.face, stroke: sr.color }));
+        continue;
+      }
+      if (sr.kind === 'quiver') {
+        // Each arrow from its tail to its head, with two short strokes at the head, 30% of its length, at most 10 px.
+        let d = '';
+        for (let i = 0; i < x.length; i++) {
+          const [X0, Y0, X1, Y1] = [px(x[i]), py(y[i]), px(x[i] + sr.u[i]), py(y[i] + sr.v[i])];
+          if (![X0, Y0, X1, Y1].every(Number.isFinite)) continue;
+          d += `M${X0.toFixed(1)} ${Y0.toFixed(1)}L${X1.toFixed(1)} ${Y1.toFixed(1)}`;
+          const len = Math.hypot(X1 - X0, Y1 - Y0);
+          if (len < 1) continue;
+          const h = Math.min(10, len * 0.3);
+          const t = Math.atan2(Y1 - Y0, X1 - X0);
+          for (const side of [-0.45, 0.45]) d += `M${X1.toFixed(1)} ${Y1.toFixed(1)}l${(h * Math.cos(t + Math.PI + side)).toFixed(1)} ${(h * Math.sin(t + Math.PI + side)).toFixed(1)}`;
+        }
+        marks.append(svg('path', { d, class: 'alisti__line', stroke: sr.color, 'stroke-dasharray': DASH[sr.spec.line] }));
+        continue;
+      }
+      if (sr.kind === 'stem' && sr.spec.line !== 'none') {
+        // A line from y = 0 up to each value.
+        let d = '';
+        for (let i = 0; i < x.length; i++) {
+          const X = px(x[i]);
+          const Y = py(y[i]);
+          if (ok(sr, i) && Number.isFinite(X) && Number.isFinite(Y)) d += `M${X.toFixed(1)} ${yBase.toFixed(1)}V${Y.toFixed(1)}`;
+        }
+        marks.append(svg('path', { d, class: 'alisti__line', stroke: sr.color, 'stroke-dasharray': DASH[sr.spec.line] }));
+      }
       if (sr.kind === 'bar' || sr.kind === 'histogram') {
         // Bars with a 2 px gap between them.
         let d = '';
@@ -540,7 +653,7 @@
         marks.append(svg('path', { d, class: 'alisti__bar', fill: sr.color }));
         continue;
       }
-      if (sr.spec.line !== 'none') {
+      if (sr.spec.line !== 'none' && sr.kind !== 'stem') {
         let d = '';
         let pen = false;
         for (let i = 0; i < x.length; i++) {
@@ -548,7 +661,9 @@
           const Y = py(y[i]);
           // NaN, inf and values a log axis cannot show leave a gap, as in MATLAB.
           if (!ok(sr, i) || !Number.isFinite(X) || !Number.isFinite(Y)) { pen = false; continue; }
-          d += `${pen ? 'L' : 'M'}${X.toFixed(1)} ${Y.toFixed(1)}`;
+          // stairs goes across at the last value, then up or down to the new one.
+          if (sr.kind === 'stairs' && pen) d += `H${X.toFixed(1)}V${Y.toFixed(1)}`;
+          else d += `${pen ? 'L' : 'M'}${X.toFixed(1)} ${Y.toFixed(1)}`;
           pen = true;
         }
         marks.append(svg('path', { d, class: 'alisti__line', stroke: sr.color, 'stroke-dasharray': DASH[sr.spec.line] }));
@@ -579,7 +694,23 @@
     root.setAttribute('aria-label', empty ? label : image ? fill(s.chart_image, { name: label, rows: image.rows, cols: image.cols })
       : fill(s.chart, { name: label, x0: short(rx.lo, 4), x1: short(rx.hi, 4), y0: short(ry.lo, 4), y1: short(ry.hi, 4) }));
     // An axes with an image shows the cell under the pointer: its x, y and value.
-    const pick = image && ((mx, my) => {
+    // An axes with contour shows the grid point nearest the pointer, within 24 px: its x, y and z.
+    const pickGrid = !image && contours.length > 0 && ((mx, my) => {
+      let best = null;
+      let gap = 24 * 24;
+      for (const sr of contours) {
+        for (let i = 0; i < sr.x.length; i++) {
+          const X = px(sr.x[i]);
+          const Y = py(sr.y[i]);
+          const d = (X - mx) ** 2 + (Y - my) ** 2;
+          if (d < gap) { gap = d; best = { X, Y, sr, i }; }
+        }
+      }
+      if (!best) return null;
+      const { sr, i } = best;
+      return { X: best.X, Y: best.Y, color: colorAt(sr.z[i], clim) || 'var(--color-text)', head: `x = ${short(sr.x[i], 6)}, y = ${short(sr.y[i], 6)}`, rows: [`z = ${literal.format(sr.z[i])}`] };
+    });
+    const pick = pickGrid || image && ((mx, my) => {
       const xv = rx.lo + ((mx - pad.left) / plotW) * (rx.hi - rx.lo);
       const yv = a.reverse ? ry.lo + ((my - pad.top) / plotH) * (ry.hi - ry.lo) : ry.hi - ((my - pad.top) / plotH) * (ry.hi - ry.lo);
       for (const sr of a.series.filter((v) => v.kind === 'imagesc').reverse()) {
@@ -939,6 +1070,7 @@
     }
     const out = [['x', (i) => sr.x[i]], ['y', (i) => sr.y[i]]];
     if (sr.z) out.push(['z', (i) => sr.z[i]]);
+    if (sr.u) out.push(['u', (i) => sr.u[i]], ['v', (i) => sr.v[i]]);
     return { n: sr.x.length, cols: out };
   };
   // The data as tables, one per axes, for screen readers and for reading exact values.
@@ -1172,15 +1304,15 @@
     if (fresh) { f = addFigure(); a = undefined; }
     if (!a || !holdOn) {
       a = newAxes();
-      a.logx = kind === 'loglog';
+      a.logx = kind === 'loglog' || kind === 'semilogx';
       a.logy = kind === 'loglog' || kind === 'semilogy';
       // plot3, surf and mesh turn to MATLAB's 3-D view; imagesc puts row 1 at the top.
       if (SOLID.has(kind)) a.view = figure.VIEW3;
       a.reverse = kind === 'imagesc';
       f.axes.set(f.place, a);
     }
-    // Only 3 colors pass the color vision checks, so an axes takes 3 lines; the others are left out, with a note.
-    // imagesc, surf and mesh take their colors from the map, so they do not count.
+    // An axes takes 9 lines (styled); the others are left out, with a note. imagesc, surf, mesh, contour and contourf
+    // take their colors from the map, so they do not count.
     const lines = a.series.filter((v) => v.k >= 0).length;
     if (!SHADED.has(kind) && lines + series.length > MAX_SERIES) {
       say(fill(s.series_skip, { n: MAX_SERIES }), 'alisti__error');
@@ -1189,7 +1321,8 @@
     for (const sr of series) {
       // k counts the lines, markers and bars, which take a color and a legend entry; colored series have k = -1.
       const k = SHADED.has(kind) ? -1 : a.series.filter((v) => v.k >= 0).length;
-      const add = { ...sr, kind, k, color: k < 0 ? 'var(--color-text)' : sr.spec.color ? LETTERS[sr.spec.color] : COLORS[k] };
+      const add = { ...sr, kind, k, color: k < 0 ? 'var(--color-text)' : sr.spec.color ? LETTERS[sr.spec.color] : COLORS[k % 3] };
+      if (k >= 0 && sr.spec && kind !== 'bar' && kind !== 'histogram' && kind !== 'fill') add.spec = styled(sr.spec, k);
       if (kind === 'imagesc') Object.assign(add, { dx: cellStep(sr.x, sr.cols), dy: cellStep(sr.y, sr.rows) });
       a.series.push(add);
     }
@@ -1216,7 +1349,10 @@
     // grid alone switches: a 2-D axes shows the y lines at first, so it turns all on; a 3-D one shows all, so it turns
     // them off.
     if ('grid' in c) a.grid = c.grid === 'toggle' ? (a.view ? a.grid === false : a.grid !== true) : c.grid;
-    else if ('axis' in c) a.limits = c.axis;
+    else if ('axis' in c) {
+      if (['equal', 'square', 'normal'].includes(c.axis)) a.aspect = c.axis;
+      else a.limits = c.axis;
+    }
     else Object.assign(a, c);
     select($(`alisti-plot-${f.n}-tab`));
     redraw(f);
@@ -1614,6 +1750,8 @@
   const fileTabs = $('alisti-files');
   const codeLabel = code.getAttribute('aria-label');
   const examples = $('alisti-examples');
+  const areas = $('alisti-area');
+  const exampleList = JSON.parse($('alisti-example-list').textContent);
   const fileInput = $('alisti-file');
   const SCRIPT_KEY = 'alisti-script';
   const FILE_MAX = 1024 * 1024;
@@ -1791,6 +1929,15 @@
     log.scrollTop = log.scrollHeight;
   });
 
+  // The example menu: an area first, then the scripts of that area in a second list.
+  areas.addEventListener('change', () => {
+    const g = exampleList[Number(areas.value)];
+    examples.hidden = !g;
+    if (!g) return;
+    const first = new Option(examples.dataset.pick, '');
+    examples.replaceChildren(first, ...g.list.map((e) => new Option(e.name, `${g.dir}/${e.file}`)));
+    examples.focus();
+  });
   examples.addEventListener('change', async () => {
     const file = examples.value;
     examples.value = '';

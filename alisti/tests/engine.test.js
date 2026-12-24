@@ -732,8 +732,97 @@ const HAND = [
   ['corrcoef([1 2 3], [1 4 9])', 0], ['corrcoef([1 2 3], [3 2 1])', 0], ['corrcoef([1 2; 3 5; 4 4])', 0], ['corrcoef([1 2 3])', 0], ['corrcoef(5)', 0],
   ['corrcoef([1 1 1], [1 2 3])', 0], ['corrcoef([])', 0], ['corrcoef([1 2], [1 2 3])', 0], ['corrcoef([1 2 3], [1 2 3], 1)', 0], ['corrcoef([0.1 0.2 0.3 0.4], [0.3 0.1 0.4 0.15])', 0],
   ['corrcoef(zeros(0, 2))', 0], ['corrcoef([1 2; 2 4; 3 6])', 0], ['corrcoef([1i 2], [1 2])', 0],
+  ['bitand(12, 10)', 0], ['bitor(12, 10)', 0], ['bitxor(12, 10)', 0], ['bitand([1 2 3; 4 5 6], 6)', 0], ['bitor(1:4, [1; 2])', 0],
+  ['bitand(2^53 - 1, 2^52 + 5)', 0], ['bitxor(2^53 - 1, 0)', 0], ['bitand(2^53, 1)', 0], ['bitand(-1, 1)', 0], ['bitand(1.5, 1)', 0],
+  ['bitor(NaN, 1)', 0], ['bitor(Inf, 1)', 0], ['bitand(-0, 7)', 0], ['bitand(true, 1)', 0], ["bitand('a', 1)", 0],
+  ['bitand(1i, 1)', 0], ['bitand([1 2], [1 2 3])', 0], ['bitand([], 3)', 0], ['bitand(1)', 0], ['bitxor(zeros(2, 0), 1)', 0],
+  ['bitshift(1, 3)', 0], ['bitshift(16, -2)', 0], ['bitshift(5, -3)', 0], ['bitshift(1, 52)', 0], ['bitshift(1, 53)', 0],
+  ['bitshift(1, 63)', 0], ['bitshift(1, 64)', 0], ['bitshift(2^53 - 1, 11)', 0], ['bitshift(2^53 - 1, 12)', 0], ['bitshift(2^53 - 1, -60)', 0],
+  ['bitshift(7, -64)', 0], ['bitshift(7, 1e20)', 0], ['bitshift(7, -0)', 0], ['bitshift(7, 1.5)', 0], ['bitshift(7, Inf)', 0],
+  ['bitshift(7, NaN)', 0], ['bitshift(1:4, 1)', 0], ['bitshift(255, [-4 -2 0 2 4])', 0], ['bitshift(3, [1; 2])', 0], ['bitshift(-1, 1)', 0],
+  ['dec2bin(10)', 0], ['dec2bin(0)', 0], ['dec2bin(10, 8)', 0], ['dec2bin(10, 2)', 0], ['dec2bin(10, 0)', 0],
+  ['dec2bin([1 2; 3 4])', 0], ['dec2bin([1 2; 3 4], 4)', 0], ['dec2bin(2^53 - 1)', 0], ['dec2bin([])', 0], ['dec2bin(1.5)', 0],
+  ['dec2bin(-1)', 0], ['dec2bin(5, 1.5)', 0], ['dec2bin(5, -1)', 0], ['dec2bin(5, [1 2])', 0], ['dec2bin(true)', 0],
+  ["dec2bin('a')", 0], ['dec2bin(1i)', 0], ['dec2bin(5, 1001)', 0], ['dec2bin(5, 1000)', 0], ['dec2hex(255)', 0],
+  ['dec2hex(0)', 0], ['dec2hex(255, 4)', 0], ['dec2hex([10 11 4095])', 0], ['dec2hex(2^53 - 1)', 0], ['dec2hex(2^53)', 0],
+  ["bin2dec('1010')", 0], ["bin2dec('0')", 0], ["bin2dec('00001')", 0], ["bin2dec(['101'; '011'])", 0], ['bin2dec("111")', 0],
+  ['bin2dec(["1" "10"; "11" "100"])', 0], ["bin2dec(' 1 0 1 ')", 0], ["bin2dec('102')", 0], ["bin2dec('')", 0], ["bin2dec('   ')", 0],
+  ["bin2dec(repmat('1', 1, 53))", 0], ["bin2dec(repmat('1', 1, 54))", 0], ["bin2dec(repmat('1', 1, 64))", 0], ["bin2dec(repmat('1', 1, 65))", 0], ['bin2dec(101)', 0],
+  ['bin2dec(string(NaN))', 0], ["bin2dec('-1')", 0], ["hex2dec('FF')", 0], ["hex2dec('ff')", 0], ["hex2dec('7FFFFFFFFFFFFFFF')", 0],
+  ["hex2dec('FFFFFFFFFFFFFFFF')", 0], ["hex2dec('10000000000000000')", 0], ["hex2dec('0x1F')", 0], ["hex2dec('G')", 0], ["hex2dec(['0A'; 'FF'])", 0],
+  ["bin2dec(dec2bin([5 9 200]))", 0], ["hex2dec(dec2hex(123456789))", 0], ['randperm(10)', 0], ['randperm(1)', 0], ['randperm(0)', 0],
+  ['randperm(10, 3)', 0], ['randperm(5, 5)', 0], ['randperm(5, 0)', 0], ['randperm(5, 6)', 0], ['randperm(1.5)', 0],
+  ['randperm(-1)', 0], ['randperm([3 4])', 0], ['randperm(1000)', 0], ['randperm(70000, 5)', 0], ['randperm(3, 1.5)', 0],
+  ['conv2([1 2; 3 4], [1 1; 1 1])', 0], ["conv2([1 2; 3 4], [1 1; 1 1], 'same')", 0], ["conv2([1 2; 3 4], [1 1; 1 1], 'valid')", 0],
+  ["conv2([16 2 3 13; 5 11 10 8; 9 7 6 12; 4 14 15 1], [1 0 -1; 2 0 -2; 1 0 -1], 'same')", 0], ['conv2(5, 3)', 0], ['conv2([1 2 3], [1; 1])', 0], ['conv2([], [1 2])', 0],
+  ["conv2([1 2], [1 2 3], 'valid')", 0], ["conv2([1 2; 3 4], 1, 'same')", 0], ["conv2([1 2; 3 4], [1 2 3; 4 5 6; 7 8 9], 'same')", 0],
+  ["conv2([1 2], [3 4], 'middle')", 0], ['conv2([1 2], [3 4], 2)', 0], ["conv2('ab', 1)", 0], ['conv2(1i, 2)', 0], ['conv2(1)', 0],
+  ['semilogx([1 10 100], [1 2 3])', 0], ["semilogx(1:3, [1 2 3], 'r--')", 0], ['semilogx([1 2; 3 4])', 0], ['stairs([1 3 2])', 0],
+  ['stairs(1:3, [1 3 2])', 0], ["stairs(1:3, [1 3 2], 'r')", 0], ["stairs([1 3 2], '--')", 0], ['stairs([1 2; 3 4])', 0], ['stairs(1:3, [1 3 2], 1:3)', 0],
+  ["stairs(1:3, [1 3 2], 'q')", 0], ['stairs()', 0], ['stem([1 3 2])', 0], ['stem(1:3, [1 3 2])', 0], ["stem(1:3, [1 3 2], 'r')", 0],
+  ["stem(1:3, [1 3 2], ':s')", 0], ["stem([1 -2], 'x')", 0], ['stem([1 2; 3 4])', 0], ['stem(1:3, [1 2])', 0], ['stem(1:3, [1 3 2], 1:3, [1 2 3])', 0],
+  ["fill([0 1 1 0], [0 0 1 1], 'r')", 0], ["fill([0 1 0.5], [0 0 1], 'g')", 0], ['fill([0 1 0.5], [0 0 1], "b")', 0], ["fill([0 1 0.5], [0 0 1], 'q')", 0],
+  ["fill([0 1 0.5], [0 0 1], 'rg')", 0], ['fill([0 1 0.5], [0 0 1], 1)', 0], ["fill([0 1], [0 0 1], 'r')", 0], ["fill([0 1; 2 3], [0 0; 1 1], 'r')", 0],
+  ['fill([0 1], [0 1])', 0], ["fill([1i 2], [0 1], 'r')", 0], ['quiver([1 2; 3 4], [0 1; 1 0])', 0], ['quiver(1:3, 1:2, [1 2 3; 4 5 6], [1 0 1; 0 1 0])', 0],
+  ['quiver([0 1 2], [0 0 0], [1 1 1], [0 1 2])', 0], ['quiver([0 1 2], [0 0 0], [1 1 1], [0 1 2], 0)', 0], ['quiver([0 1 2], [0 0 0], [1 1 1], [0 1 2], 2)', 0],
+  ['quiver([1 2], [3 4], 0.5)', 0], ['quiver([1 2], [3 4], -1)', 0], ['quiver([1 2], [3 4], [1 2])', 0], ['quiver([1 2], [3 4 5])', 0], ['quiver(1, 1)', 0],
+  ['quiver(0, 0)', 0], ['quiver([1 NaN 3], [0 1 Inf])', 0], ['quiver(1:2, 1:3, ones(2), ones(2))', 0], ['quiver(1)', 0], ['quiver(1, 2, 3, 4, 5, 6)', 0],
+  ["quiver('a', 1)", 0], ['quiver([1 2; 3 4], [1 2; 3 4], [1 2; 3 4], [1 2; 3 4])', 0], ['quiver(zeros(2), zeros(2))', 0], ['quiver([5 5], [0 0], [1 2], [1 2])', 0],
+  ['contour([1 2; 3 4])', 0], ['contour([1 2 3; 4 5 6; 7 8 10])', 0], ['contour([1 2 3; 4 5 6; 7 8 10], 3)', 0], ['contour([1 2 3; 4 5 6; 7 8 10], [2 5])', 0],
+  ['contour([1 2 3; 4 5 6; 7 8 10], [5 5])', 0], ['contour([1 2 3; 4 5 6; 7 8 10], [5 2 2 -0 0])', 0], ['contour(1:3, [0 10], [1 2 3; 4 5 6])', 0],
+  ['contour(1:3, [0 10], [1 2 3; 4 5 6], 4)', 0], ['contourf([1 2; 3 4])', 0], ['contourf([1 2; 3 4], 2)', 0], ['contour(ones(3))', 0], ['contour(ones(3), 4)', 0],
+  ['contour(ones(3), [1 2])', 0], ['contour([NaN NaN; NaN NaN])', 0], ['contour([1 NaN; 3 4])', 0], ['contour([1 2 3])', 0], ['contour([1 2; 3 4], 0)', 0],
+  ['contour([1 2; 3 4], 1.5)', 0], ['contour([1 2; 3 4], 101)', 0], ['contour([1 2; 3 4], 100)', 0], ['contour([1 2; 3 4], [1 Inf])', 0], ["contour([1 2; 3 4], 'a')", 0],
+  ['contour([1 2; 3 4], [])', 0], ['contour(1:2, 1:3, [1 2; 3 4])', 0], ['contour([1 2; 3 4], 2, 3)', 0], ['contour([0 1e-310; 2e-310 3e-310])', 0],
+  ['contour([-1e308 0; 0 1e308])', 0], ['contour([0 0.1; 0.2 0.3])', 0], ['contour([1e6 2e6; 3e6 4.5e6])', 0], ['contour(zeros(102, 102))', 0],
+  ['contour(1i * ones(2))', 0], ['axis equal', 0], ['axis square', 0], ['axis normal', 0], ["axis('wide')", 0],
+  ['plot(1:3, [1 2 3; 4 5 6; 7 8 9; 1 2 3; 4 5 6; 7 8 9; 1 2 3; 4 5 6; 7 8 9])', 0], ['plot(1:3, ones(10, 3))', 0], ['plot(ones(3, 9))', 0],
+  ['plot3(1:2, 1:2, 1:2, 1:2, 1:2, 1:2, 1:2, 1:2, 1:2, 1:2, 1:2, 1:2)', 0], ['bar(ones(3, 4))', 0],
+  ['conv2([0.1 0.2; 0.3 0.4], [0.7 -0.1; 1e16 1])', 0], ['conv2([1 NaN; Inf 2], [1 1])', 0], ['conv2(ones(3), ones(2), "same")', 0],
 ];
 for (const [text, ans] of HAND) record('evaluate', [text, ans === null ? null : enc(ans)], value(text, ans));
+
+// Bits, bases, conv2 and randperm on random values.
+{
+  const w = () => pick([0, 1, 2, 3, 7, 8, 255, 256, 1023, 2 ** 31, 2 ** 32 - 1, 2 ** 52, 2 ** 53 - 1, int(0, 1000), int(0, 2 ** 30) * 8192]);
+  const m = () => (random() < 0.4 ? String(w()) : `[${Array.from({ length: int(1, 4) }, w).join(' ')}]`);
+  const g = () => `[${Array.from({ length: int(1, 4) }, () => Array.from({ length: 3 }, () => decimal()).join(' ')).join('; ')}]`;
+  for (let k = 0; k < 400; k++) {
+    let text;
+    switch (int(0, 5)) {
+      case 0: text = `${pick(['bitand', 'bitor', 'bitxor'])}(${m()}, ${m()})`; break;
+      case 1: text = `bitshift(${m()}, ${pick([String(int(-70, 70)), `[${int(-60, 60)} ${int(-60, 60)}]`])})`; break;
+      case 2: text = `${pick(['dec2bin', 'dec2hex'])}(${m()}${random() < 0.4 ? `, ${int(0, 70)}` : ''})`; break;
+      case 3: text = `${pick(['bin2dec(dec2bin', 'hex2dec(dec2hex'])}(${m()}))`; break;
+      case 4: text = `conv2(${g()}, ${random() < 0.5 ? g() : `[${decimal()} ${decimal()}]`}${random() < 0.5 ? `, '${pick(['full', 'same', 'valid'])}'` : ''})`; break;
+      default: text = `rng(${int(0, 99)}); randperm(${int(0, 300)}${random() < 0.3 ? `, ${int(0, 50)}` : ''})`;
+    }
+    if (text.startsWith('rng')) {
+      const [seed, rest] = text.split('; ');
+      const ws = create();
+      const outs = [line(ws, seed), line(ws, rest)];
+      record('session', [seed, rest], { outs, vars: ws.list().map((v) => [v.name, enc(v.value), v.address]) });
+    } else record('evaluate', [text, null], value(text, null));
+  }
+}
+
+// contour, contourf and quiver on random grids.
+{
+  const g = (r, c) => `[${Array.from({ length: r }, () => Array.from({ length: c }, () => pick([decimal(), String(int(-9, 9)), 'NaN'].slice(0, random() < 0.05 ? 3 : 2))).join(' ')).join('; ')}]`;
+  for (let k = 0; k < 200; k++) {
+    const r = int(1, 5);
+    const c = int(1, 5);
+    let text;
+    if (random() < 0.6) {
+      const tail = pick(['', `, ${int(0, 12)}`, `, [${decimal()} ${decimal()} ${int(-3, 3)}]`]);
+      text = random() < 0.5 ? `${pick(['contour', 'contourf'])}(${g(r, c)}${tail})` : `${pick(['contour', 'contourf'])}(1:${c}, linspace(0, ${int(1, 9)}, ${r}), ${g(r, c)}${tail})`;
+    } else {
+      const s = random() < 0.4 ? `, ${pick(['0', '0.5', '1', '2', decimal()])}` : '';
+      text = random() < 0.5 ? `quiver(${g(r, c)}, ${g(r, c)}${s})` : `quiver(1:${c}, ${int(-3, 3)}:${int(-3, 3) + r - 1}, ${g(r, c)}, ${g(r, c)}${s})`;
+    }
+    record('evaluate', [text, null], value(text, null));
+  }
+}
 
 // Complex linspace against numpy.linspace: random ends with every kind of part, counts from 0 to 12.
 {

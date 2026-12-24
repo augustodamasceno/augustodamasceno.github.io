@@ -685,14 +685,14 @@ of `numeric.json` with a condition number up to 1e12 count. Complex matrices (sq
 
 | Function | Cases | Bits differ | Alisti closer | NumPy closer | Worst Alisti error | Worst NumPy error |
 |----------|-------|-------------|---------------|--------------|--------------------|-------------------|
-| `det` and `numpy.linalg.det` | 82 | 72 | 62 | 10 | 4.3e-15 | 1.7e-14 |
-| `inv` and `numpy.linalg.inv` | 82 | 74 | 39 | 23 | 4.5e-15 | 4.7e-15 |
-| `A \ b` and `numpy.linalg.solve` | 105 | 80 | 39 | 28 | 4.6e-15 | 4.7e-15 |
-| `conv` and `numpy.convolve` | 279 | 161 | 85 | 0 | 1e-16 | 2.4e-16 |
-| `det`, complex | 185 | 164 | 127 | 37 | 3.1e-15 | 4.4e-15 |
-| `inv`, complex | 185 | 166 | 89 | 69 | 3e-15 | 4.4e-15 |
-| `A \ b`, complex | 185 | 166 | 80 | 82 | 2.6e-15 | 7.7e-15 |
-| `conv`, complex | 328 | 227 | 140 | 0 | 1e-16 | 2.5e-16 |
+| `det` and `numpy.linalg.det` | 94 | 76 | 57 | 19 | 1.1e-13 | 1.1e-13 |
+| `inv` and `numpy.linalg.inv` | 94 | 86 | 42 | 32 | 1.1e-13 | 1.1e-13 |
+| `A \ b` and `numpy.linalg.solve` | 110 | 83 | 37 | 34 | 1.1e-13 | 1.1e-13 |
+| `conv` and `numpy.convolve` | 282 | 161 | 85 | 0 | 1e-16 | 2.4e-16 |
+| `det`, complex | 177 | 149 | 117 | 32 | 6.8e-15 | 1e-14 |
+| `inv`, complex | 177 | 145 | 76 | 64 | 6.7e-15 | 1e-14 |
+| `A \ b`, complex | 177 | 150 | 80 | 66 | 6.6e-15 | 1e-14 |
+| `conv`, complex | 334 | 223 | 126 | 0 | 1e-16 | 2.1e-16 |
 
 ## Complex numbers (`complex.js`)
 

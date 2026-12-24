@@ -241,7 +241,7 @@ method by hand, step by step, and checks it against Alisti's own function where 
   a time, since a matrix in brackets cannot span lines yet (Phase 36). `lp_graphical.alt` draws its three
   constraint lines as one line with NaN between them.
 
-## Phase 19: functions for the examples (planned)
+## Phase 19: functions for the examples (done)
 
 What the examples of Phases 20 to 27 need, and Alisti lacks.
 
@@ -254,6 +254,14 @@ What the examples of Phases 20 to 27 need, and Alisti lacks.
 - `randperm` (`numpy.random.permutation` on the same generator) and `conv2` (checked against the exact sum, as `conv`).
 - The Editor's example menu, with about 155 scripts in about 20 areas (AI in 5 groups), stays quick to scan: a list
   of areas, then the scripts of one area (checked with `preview`).
+
+Done with 17 new functions (162 in all). The page draws the new plots, and `figure.js` finds the lines and bands of
+`contour` by marching squares. Notes, not checked against MATLAB itself:
+- `bin2dec` and `hex2dec` skip spaces; other letters give an error. `dec2bin` and `dec2hex` of a value that is not a
+  whole number from 0 to 2^53 - 1 give an error.
+- `conv2` of an empty matrix gives a 0×0 matrix.
+- `quiver` scales the arrows so the longest fills 0.9 of the space between points, which is close to MATLAB's
+  automatic scale but may not match it.
 
 ## Phase 20: examples of computer engineering (planned)
 
@@ -643,3 +651,16 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
     MATLAB allows the pair since R2025a, and its docs say only that c keeps the order of A. Of complex values,
     `unique` takes `0` and `-0` in either part as equal, as `==`, so their angles do not part them. Chosen without
     the owner; to check against MATLAB.
+
+46. `randperm(n)` is `numpy.random.permutation(n) + 1` on the generator of `rand`, and `randperm(n, k)` its first k
+    values. MATLAB draws `randperm(n, k)` in another way, so the numbers differ from MATLAB's for the same seed, as
+    `rand` does. Chosen without the owner.
+
+47. An axes takes 9 lines. Only 3 colors pass the color vision checks (decision 9), so lines 4 to 6 take the same
+    colors, dashed, and lines 7 to 9 add circles when they have no marker. A line with its own style keeps it. Bars
+    keep 3 groups. Chosen without the owner.
+
+48. The levels of `contour` with no count are the ticks of an axis over the range of Z that fall strictly inside it,
+    like MATLAB's automatic levels. `contour(Z, n)` gives n levels evenly spaced, the ends left out, as MATLAB. A
+    vector gives those levels, sorted, each once. At most 100 levels. A saddle cell is decided by the mean of its
+    four corners. Chosen without the owner; to check against MATLAB.
