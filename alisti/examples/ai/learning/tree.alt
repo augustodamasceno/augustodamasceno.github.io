@@ -1,0 +1,66 @@
+% A decision tree of depth 3. Each node asks one question, x1 < t or x2 < t.
+% It picks the question that leaves the purest groups, by the Gini impurity 2 p (1 - p).
+% Change the depth or the shape of class 1, then press Run.
+
+rng(6)
+n = 120;
+P = 4 * rand(n, 2) - 2;
+label = double(P(:, 1) > -0.8 & P(:, 1) < 1 & P(:, 2) > -0.5);      % class 1 is a box
+flip = randperm(n, 5);
+label(flip) = 1 - label(flip);              % 5 labels are wrong, as in real data
+
+side = linspace(-2, 2, 40);
+[X, Y] = meshgrid(side);
+Q = [X(:), Y(:); P];                        % the cells of the plane, then the points
+for depth = 1:3
+  guess = grow(P, label, Q, depth, depth == 3, ' ');
+  accuracy(depth) = mean(guess(end-n+1:end) == label);
+end
+accuracy
+
+imagesc(side, side, reshape(guess(1:end-n), 40, 40))
+hold on
+one = label == 1;
+plot(P(~one, 1), P(~one, 2), 'wo', P(one, 1), P(one, 2), 'gs')
+hold off
+legend('class 0', 'class 1')
+axis square
+title('Regions of a tree of depth 3')
+xlabel('x1')
+ylabel('x2')
+
+% Builds the tree from the points P and gives the class of each point of Q.
+function guess = grow(P, label, Q, depth, show, indent)
+  p = mean(label);
+  guess = double(p > 0.5) * ones(size(Q, 1), 1);
+  n = numel(label);
+  if depth == 0 || p == 0 || p == 1
+    if show
+      fprintf('%sclass %d (%d points)\n', indent, p > 0.5, n)
+    end
+    return
+  end
+  best = Inf;
+  for j = 1:2
+    % Every place to cut the sorted values: the first k points go left.
+    [v, order] = sort(P(:, j));
+    ones_left = cumsum(label(order));
+    k = (1:n-1)';
+    left = ones_left(1:n-1) ./ k;
+    right = (ones_left(n) - ones_left(1:n-1)) ./ (n - k);
+    impurity = (k .* 2 .* left .* (1 - left) + (n - k) .* 2 .* right .* (1 - right)) / n;
+    [m, at] = min(impurity);
+    if m < best
+      best = m;
+      feature = j;
+      cut = (v(at) + v(at + 1)) / 2;
+    end
+  end
+  if show
+    fprintf('%sx%d < %.2f ?\n', indent, feature, cut)
+  end
+  in = P(:, feature) < cut;
+  q = Q(:, feature) < cut;
+  guess(q) = grow(P(in, :), label(in), Q(q, :), depth - 1, show, [indent '  ']);
+  guess(~q) = grow(P(~in, :), label(~in), Q(~q, :), depth - 1, show, [indent '  ']);
+end

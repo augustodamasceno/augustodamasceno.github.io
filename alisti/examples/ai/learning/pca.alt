@@ -1,0 +1,51 @@
+% Principal components: turn the data so that its first axis has the most variance.
+% The columns of V in the svd of the centered data are the new axes.
+% Change how the three measures depend on each other, then press Run.
+
+rng(3)
+n = 100;
+% Three measures that mostly follow one hidden value.
+hidden = randn(n, 1);
+X = [2 * hidden + 0.3 * randn(n, 1), hidden + 0.4 * randn(n, 1), -hidden + 0.2 * randn(n, 1)];
+
+centered = X - mean(X);
+[U, S, V] = svd(centered, 'econ');
+variance = diag(S)'.^2 / (n - 1)
+share = 100 * variance / sum(variance)       % % of the variance on each axis
+axes_found = V
+
+% The same from the covariance matrix: its eigenvalues are the variances.
+e = sort(eig(cov(X)), 'descend')'
+
+% Scores: the data on the new axes. They do not depend on each other.
+scores = centered * V;
+largest_covariance = max(max(abs(cov(scores) - diag(variance))))
+
+% Keep only the first axis and go back: 1 number for each point instead of 3.
+back = scores(:, 1) * V(:, 1)';
+kept = 100 * (1 - sum((centered(:) - back(:)).^2) / sum(centered(:).^2))    % in %
+
+subplot(2, 2, 1)
+s = [-7 7];
+plot(centered(:, 1), centered(:, 2), 'o', s * V(1, 1), s * V(2, 1), 'w')
+axis equal
+title('Data and the first axis')
+xlabel('measure 1')
+ylabel('measure 2')
+subplot(2, 2, 2)
+plot(scores(:, 1), scores(:, 2), 'o')
+axis equal
+title('Turned data')
+xlabel('axis 1')
+ylabel('axis 2')
+subplot(2, 2, 3)
+bar(share)
+title('Variance on each axis')
+xlabel('axis')
+ylabel('%')
+subplot(2, 2, 4)
+plot(centered(:, 1), centered(:, 3), 'o', back(:, 1), back(:, 3), 'x')
+title('Back from 1 number each')
+xlabel('measure 1')
+ylabel('measure 3')
+legend('data', 'back')

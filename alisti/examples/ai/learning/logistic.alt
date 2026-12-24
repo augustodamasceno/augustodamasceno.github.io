@@ -1,0 +1,39 @@
+% Logistic regression: the chance that a point belongs to class 1, learned by gradient descent.
+% p = 1 / (1 + exp(-(w1 x1 + w2 x2 + b))), and the loss is the mean of -log(p of the right class).
+% Move the classes closer or change the learning rate, then press Run.
+
+rng(1)
+n = 60;                                  % points in each class
+P = [randn(n, 2) - 1.2; randn(n, 2) + 1.2];
+label = [zeros(n, 1); ones(n, 1)];
+X = [P, ones(2*n, 1)];                   % the column of ones gives the shift b
+w = zeros(3, 1);
+rate = 0.5;
+steps = 100;
+loss = zeros(1, steps);
+for k = 1:steps
+  p = 1 ./ (1 + exp(-X * w));
+  loss(k) = -mean(label .* log(p) + (1 - label) .* log(1 - p));
+  w = w - rate * X' * (p - label) / (2*n);
+end
+w
+last_loss = loss(end)
+guess = X * w > 0;
+accuracy = mean(guess == label)
+
+subplot(2, 1, 1)
+x = [-4 4];
+line = -(w(1) * x + w(3)) / w(2);        % where p is one half
+plot(P(1:n, 1), P(1:n, 2), 'o', P(n+1:end, 1), P(n+1:end, 2), 's', x, line, 'w--')
+axis([-4 4 -4 4])
+title('Two classes and the decision line')
+xlabel('x1')
+ylabel('x2')
+legend('class 0', 'class 1', 'p = 0.5')
+grid on
+subplot(2, 1, 2)
+plot(loss)
+title('Loss at each step')
+xlabel('step')
+ylabel('loss')
+grid on

@@ -1,0 +1,69 @@
+% k-means: split the points into k groups. Two moves repeat until nothing changes:
+% each point joins its nearest center, then each center moves to the mean of its points.
+% Change k or the spread, then press Run.
+
+rng(2)
+n = 40;
+P = [0.7 * randn(n, 2); 0.7 * randn(n, 2) + 3.5; [0.7 * randn(n, 1) + 4, 0.7 * randn(n, 1) - 0.5]];
+
+k = 3;
+C = P([1 2 3], :);                       % a poor start: three points of the first group
+path_x = C(:, 1)';
+path_y = C(:, 2)';
+for step = 1:20
+  [C2, group, ~] = move(P, C);
+  path_x(end + 1, :) = C2(:, 1)';
+  path_y(end + 1, :) = C2(:, 2)';
+  if all(all(C2 == C))
+    break
+  end
+  C = C2;
+end
+step
+centers = C
+for j = 1:k
+  count(j) = sum(group == j);
+end
+count
+
+% The elbow: the error falls fast until k is the number of groups, then slowly.
+% Each k starts 8 times from random points, and the best one stays.
+for k = 1:6
+  best = Inf;
+  for start = 1:8
+    pick = randperm(3*n, k);
+    C = P(pick, :);
+    for step = 1:12
+      [C, ~, e] = move(P, C);
+    end
+    best = min(best, e);
+  end
+  spread(k) = best;
+end
+spread
+
+subplot(2, 1, 1)
+plot(P(:, 1), P(:, 2), 'o', path_x(:, 1), path_y(:, 1), 'w-s', path_x(:, 2), path_y(:, 2), 'w-s', path_x(:, 3), path_y(:, 3), 'w-s')
+title('Points, and the path of each center')
+xlabel('x')
+ylabel('y')
+legend('points', 'center 1', 'center 2', 'center 3')
+grid on
+subplot(2, 1, 2)
+plot(1:6, spread, '-o')
+title('The elbow at k = 3')
+xlabel('k')
+ylabel('mean squared distance')
+grid on
+
+% One round: the group of each point, the new centers and the mean squared distance.
+function [C, group, e] = move(P, C)
+  D = (P(:, 1) - C(:, 1)').^2 + (P(:, 2) - C(:, 2)').^2;
+  [m, group] = min(D, [], 2);
+  e = mean(m);
+  for j = 1:size(C, 1)
+    if any(group == j)
+      C(j, :) = mean(P(group == j, :), 1);
+    end
+  end
+end

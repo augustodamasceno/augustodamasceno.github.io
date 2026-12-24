@@ -1,0 +1,51 @@
+% Overfitting: a polynomial of higher degree always fits the training points better,
+% and at some point it gets worse on new ones. Cross-validation finds that point
+% without new data. Change the noise or the number of points, then press Run.
+
+rng(8)
+f = @(x) sin(3 * x);
+n = 20;
+x = 2 * rand(n, 1) - 1;
+y = f(x) + 0.2 * randn(n, 1);
+x_new = 2 * rand(200, 1) - 1;
+y_new = f(x_new) + 0.2 * randn(200, 1);
+
+degrees = 0:9;
+folds = 5;
+for k = 1:numel(degrees)
+  p = polyfit(x, y, degrees(k));
+  train(k) = mean((polyval(p, x) - y).^2);
+  test(k) = mean((polyval(p, x_new) - y_new).^2);
+  % Leave out one fifth of the points at a time, fit the others and measure on the fifth.
+  e = 0;
+  for j = 1:folds
+    out = mod(1:n, folds) == j - 1;
+    q = polyfit(x(~out), y(~out), degrees(k));
+    e = e + mean((polyval(q, x(out)) - y(out)).^2) / folds;
+  end
+  by_folds(k) = e;
+end
+errors = [degrees' train' test' by_folds'];
+fprintf('degree %d: training %.4f, new points %.4f, cross-validation %.4f\n', errors')
+[~, k] = min(by_folds);
+picked = degrees(k)                    % by cross-validation
+[~, k] = min(test);
+best = degrees(k)                      % by the new points
+noise = 0.2^2                          % no fit can do better than this on new points
+
+t = linspace(-1, 1, 201);
+subplot(2, 1, 1)
+plot(x, y, 'o', t, f(t), 'w--', t, polyval(polyfit(x, y, 1), t), t, polyval(polyfit(x, y, picked), t), t, polyval(polyfit(x, y, 9), t))
+axis([-1 1 -2 2])
+title('Degree 1, the picked one and 9')
+xlabel('x')
+ylabel('y')
+legend('data', 'true curve', 'degree 1', 'picked', 'degree 9')
+grid on
+subplot(2, 1, 2)
+semilogy(degrees, train, '-o', degrees, test, '-s', degrees, by_folds, '-^')
+title('Mean squared error')
+xlabel('degree')
+ylabel('error')
+legend('training', 'new points', 'cross-validation')
+grid on

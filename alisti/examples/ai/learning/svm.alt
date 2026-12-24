@@ -1,0 +1,39 @@
+% A linear support vector machine: the line with the widest street between two classes.
+% Each step looks at one random point and moves the line only if the point is inside the
+% street or on the wrong side (Pegasos). Change lambda or the classes, then press Run.
+
+rng(7)
+n = 40;                                      % points in each class
+P = [randn(n, 2) - 1.8; randn(n, 2) + 1.8];
+side = [-ones(n, 1); ones(n, 1)];            % the classes are -1 and 1
+X = [P, ones(2*n, 1)];
+
+lambda = 0.02;                               % larger: a wider street, with more points inside
+steps = 2000;
+w = zeros(1, 3);
+mean_w = zeros(1, 3);
+for t = 1:steps
+  k = floor(2 * n * rand) + 1;
+  inside = side(k) * (X(k, :) * w') < 1;
+  w = (1 - 1 / t) * w + inside * side(k) / (lambda * t) * X(k, :);
+  if t > steps / 2
+    mean_w = mean_w + w / (steps / 2);       % the mean of the last half is steadier
+  end
+end
+w = mean_w
+margin = side .* (X * w');
+accuracy = mean(margin > 0)
+support = find(margin <= 1)'                 % only these points hold the line in place
+street_width = 2 / norm(w(1:2))
+loss = lambda / 2 * (w * w') + mean(max(0, 1 - margin))
+
+x = [-5 5];
+at = @(c) (c - w(1) * x - w(3)) / w(2);      % the line where w1 x1 + w2 x2 + b = c
+plot(P(1:n, 1), P(1:n, 2), 'o', P(n+1:end, 1), P(n+1:end, 2), 's', x, at(0), 'w', x, at(1), 'w--', x, at(-1), 'w--', P(support, 1), P(support, 2), 'wx')
+axis([-5 5 -5 5])
+axis equal
+title('The widest street between two classes')
+xlabel('x1')
+ylabel('x2')
+legend('class -1', 'class 1', 'line', 'edge', 'edge', 'support')
+grid on

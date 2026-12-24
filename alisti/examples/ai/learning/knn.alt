@@ -1,0 +1,43 @@
+% k nearest neighbors: a point takes the class that most of its k nearest points have.
+% A small k follows every point, noise too. A large k gives a smoother border.
+% Change k or the spread of the points, then press Run.
+
+rng(4)
+n = 20;                                   % points in each class
+P = [randn(n, 2) - 0.8; randn(n, 2) + 0.8];
+label = [zeros(n, 1); ones(n, 1)];
+
+% The class of each cell of the plane. D holds the distance from each cell to each point.
+side = linspace(-3, 3, 24);
+[X, Y] = meshgrid(side);
+D = hypot(X(:) - P(:, 1)', Y(:) - P(:, 2)');
+[~, order] = sort(D, 2);
+
+% Points left out, to count the errors: a new sample of the same two classes.
+T = [randn(200, 2) - 0.8; randn(200, 2) + 0.8];
+truth = [zeros(200, 1); ones(200, 1)];
+[~, near] = sort(hypot(T(:, 1) - P(:, 1)', T(:, 2) - P(:, 2)'), 2);
+
+ks = [1 5 15];
+for j = 1:3
+  k = ks(j);
+  votes = mean(reshape(label(order(:, 1:k)), numel(X), k), 2);
+  C = reshape(double(votes > 0.5), 24, 24);
+  guess = mean(reshape(label(near(:, 1:k)), 400, k), 2) > 0.5;
+  accuracy(j) = mean(guess == truth);
+  subplot(2, 2, j)
+  imagesc(side, side, C)
+  hold on
+  plot(P(1:n, 1), P(1:n, 2), 'wo', P(n+1:end, 1), P(n+1:end, 2), 'gs')
+  hold off
+  legend('class 0', 'class 1')
+  title(sprintf('k = %d', k))
+end
+accuracy
+
+% For these classes the best border is the line x + y = 0. On average, no rule beats it.
+best = mean((T(:, 1) + T(:, 2) > 0) == truth)
+subplot(2, 2, 4)
+bar(100 * [accuracy best])
+title('Right on new points: k = 1, 5, 15, best')
+ylabel('%')

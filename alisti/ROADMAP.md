@@ -342,7 +342,7 @@ Done with the 12 scripts, 90 in all. Each one checks its result against a formul
 `counting.alt` has its own `choose` function until Phase 33. `NaN(1, n)`, as MATLAB allows, is not there yet, so
 `platonic.alt` writes `NaN * ones(1, n)` (Phase 36).
 
-## Phase 23: examples of AI, part 1: machine learning (planned)
+## Phase 23: examples of AI, part 1: machine learning (done)
 
 AI comes in five parts (Phases 23 to 26, and 32), each with its own folder under `examples/ai`. Every script draws
 at least one plot, so the method can be seen, and not only its numbers. The data is made in the script by `rand`
@@ -361,6 +361,10 @@ New folder `examples/ai/learning`.
 - `svm.alt`: a linear support vector machine by subgradient steps (Pegasos), the margin and the support vectors.
 - `overfitting.alt`: polynomials of growing degree, the training and test error, and k-fold cross-validation.
 - `metrics.alt`: the confusion matrix as `imagesc`, precision, recall, and the ROC curve with its area by `trapz`.
+
+Done with the 10 scripts, 100 in all. The training loops match NumPy bit for bit, `exp` and `log` included, so they
+need no tolerance of their own. A loop with many more steps may meet an `exp` that differs by 1 ULP. The next steps
+would carry that difference on.
 
 ## Phase 24: examples of AI, part 2: neural networks (planned)
 

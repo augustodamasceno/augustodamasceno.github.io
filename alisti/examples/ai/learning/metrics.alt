@@ -1,0 +1,50 @@
+% How good is a classifier? A test for a rare case gives each person a score.
+% Accuracy hides its mistakes. The confusion matrix, precision, recall and the ROC curve show them.
+% Change the threshold or how far apart the scores are, then press Run.
+
+rng(9)
+truth = [ones(1, 40), zeros(1, 360)];                % 1 in 10 has the case
+score = [randn(1, 40) + 1.8, randn(1, 360)];
+threshold = 1.2;
+
+guess = score > threshold;
+hit = sum(guess == 1 & truth == 1);
+miss = sum(guess == 0 & truth == 1);
+false_alarm = sum(guess == 1 & truth == 0);
+right_no = sum(guess == 0 & truth == 0);
+confusion = [hit miss; false_alarm right_no]
+
+accuracy = (hit + right_no) / numel(truth)
+always_no = mean(truth == 0)                         % the accuracy of saying no to everyone
+precision = hit / (hit + false_alarm)                % of the alarms, how many are real
+recall = hit / (hit + miss)                          % of the real cases, how many are found
+f1 = 2 * precision * recall / (precision + recall)
+
+% ROC: go through every threshold, from the highest score down.
+[~, order] = sort(score, 'descend');
+found = [0 cumsum(truth(order))] / sum(truth);
+alarms = [0 cumsum(1 - truth(order))] / sum(1 - truth);
+area = trapz(alarms, found)
+% The area is also the chance that a real case scores higher than another person.
+pairs = mean(mean(score(1:40)' > score(41:end)))
+
+subplot(2, 1, 1)
+imagesc(confusion, [0 700])              % a wide scale keeps the cells dark, so the text shows
+hold on
+names = ["found" "missed"; "false alarm" "right no"];
+for r = 1:2
+  for c = 1:2
+    text(c - 0.2, r, names(r, c) + ": " + confusion(r, c))
+  end
+end
+hold off
+title('Confusion matrix: truth in rows, answer in columns')
+xlabel('answer: yes, no')
+ylabel('truth: no, yes')
+subplot(2, 1, 2)
+plot(alarms, found, [0 1], [0 1], '--', false_alarm / 360, recall, 'o')
+title(sprintf('ROC curve, area %.3f', area))
+xlabel('false alarms, part of the others')
+ylabel('found, part of the cases')
+legend('scores', 'by chance', 'this threshold')
+grid on

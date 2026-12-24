@@ -1,0 +1,43 @@
+% Gaussian naive Bayes: each class is a bell curve times how common the class is.
+% A new value goes to the class whose curve is higher there. The border is where they cross.
+% Change the means, the spreads or the counts, then press Run.
+
+rng(5)
+a = 1.0 * randn(150, 1);                   % class A: mean 0, spread 1
+b = 0.6 * randn(50, 1) + 2.2;              % class B: fewer, and closer together
+n = numel(a) + numel(b);
+chance_a = numel(a) / n;                   % how common each class is
+chance_b = numel(b) / n;
+mean_a = mean(a)
+mean_b = mean(b)
+var_a = var(a, 1);
+var_b = var(b, 1);
+
+% The logs of the two curves are parabolas, so they cross where a parabola is 0.
+p = [1/(2*var_b) - 1/(2*var_a), mean_a/var_a - mean_b/var_b, 0];
+p(3) = mean_b^2/(2*var_b) - mean_a^2/(2*var_a) + log(chance_a/chance_b) + log(var_b/var_a)/2;
+borders = sort(roots(p))'                  % class B is between these two
+
+is_b = @(x) x > borders(1) & x < borders(2);
+right_a = mean(~is_b(a))
+right_b = mean(is_b(b))
+right = (sum(~is_b(a)) + sum(is_b(b))) / n
+
+x = linspace(-3.5, 5, 201);
+bell = @(x, m, v) exp(-(x - m) .* (x - m) / (2 * v)) / sqrt(2 * pi * v);
+curve_a = chance_a * bell(x, mean_a, var_a);
+curve_b = chance_b * bell(x, mean_b, var_b);
+subplot(2, 1, 1)
+plot(x, curve_a, x, curve_b, '--', [1 1] * borders(1), [0 0.4], 'w:', [1 1] * borders(2), [0 0.4], 'w:')
+title('Each class as a bell curve, and the borders')
+xlabel('x')
+ylabel('density')
+legend('class A', 'class B', 'borders')
+grid on
+subplot(2, 1, 2)
+plot(x, curve_b ./ (curve_a + curve_b), a, zeros(size(a)), 'o', b, ones(size(b)), 's')
+title('Chance of class B at x')
+xlabel('x')
+ylabel('chance')
+legend('chance of B', 'data of A', 'data of B')
+grid on
