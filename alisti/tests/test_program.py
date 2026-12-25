@@ -33,10 +33,10 @@ except ImportError:
     find_peaks = None
 
 import oracle
-from common import load, report, value, vulps
+from common import load, report, unfold, value, vulps
 from test_engine import INEXACT_ULPS, SYNTAX, check
 
-CASES = load("program")
+CASES = [{**c, "out": unfold(c["out"])} for c in load("program")]
 sys.setrecursionlimit(20000)  # 100 calls of a script, each many calls deep in oracle.py
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 SPECIAL = {"gamma", "gammaln", "beta", "erf", "erfc", "erfinv"}

@@ -8,7 +8,7 @@
 */
 /* Battery for alisti/src/program.js. Output: program.json. Checked by test_program.py. */
 const { create } = Alisti.workspace;
-const runProgram = (source) => runScript(source);
+const runProgram = (source) => runScript(source, undefined, true);
 const PROGRAMS = [
   // Cell arrays and structs in blocks and functions (more in cell.test.js).
   "c = {1, 'ab'; [1 2 3], {4}};\nfor k = 1:numel(c)\n  n(k) = numel(c{k});\nend\nn",

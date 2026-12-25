@@ -93,7 +93,8 @@ def fingerprints(site, urls):
 
 # ---------- screenshots ----------
 def chromium(args):
-    return sh(["timeout", "90", "chromium", "--headless=new", "--no-sandbox", "--disable-gpu",
+    # Without --password-store=basic Chromium may wait for the keyring and never load the page.
+    return sh(["timeout", "90", "chromium", "--headless=new", "--no-sandbox", "--disable-gpu", "--password-store=basic",
                "--hide-scrollbars", "--virtual-time-budget=6000", *args])
 
 

@@ -15,6 +15,7 @@ __license__ = "BSD-2-Clause"
 
 # Shared by the test_*.py files: reads the output of the JavaScript batteries and compares doubles.
 
+import base64
 import json
 import struct
 import sys
@@ -32,6 +33,28 @@ def load(name):
     if not path.exists():
         raise SystemExit(f"{path.name} is missing. Run python3 alisti/tests/run_js.py first.")
     return json.loads(path.read_text(encoding="utf-8"))["cases"]
+
+
+def unfold(out):
+    """What harness.js packed (packer), with each {packed: text} as its list of numbers."""
+    seen = []
+
+    def walk(x):
+        if isinstance(x, list):
+            return [walk(v) for v in x]
+        if not isinstance(x, dict):
+            return x
+        if x.keys() != {"packed"}:
+            return {k: walk(v) for k, v in x.items()}
+        text = x["packed"]
+        if text.startswith("#"):
+            return seen[int(text[1:])]
+        if text.startswith("="):
+            seen.append(np.frombuffer(base64.b64decode(text[1:], validate=True), dtype="<f8").tolist())
+        else:
+            seen.append([float(t) for t in text.split()])
+        return seen[-1]
+    return walk(out)
 
 
 def dec(text):

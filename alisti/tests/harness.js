@@ -14,17 +14,39 @@
  * then holds 0 and 1), imag: [...] for a complex array (the imaginary parts, row by row). A string array goes out as
  * { rows, cols, strings }, row by row, null for <missing>. A function handle goes out as { fn: its text }. A cell array
  * goes out as { rows, cols, cells }, its values row by row, and a struct array as { rows, cols, fields, records }, for
- * each struct the values of its fields. */
+ * each struct the values of its fields. program.json packs its lists (packer). */
 const cases = [];
+// Lists of numbers, packed, for scripts with large arrays: { packed: text }. The text is the shorter of the decimal texts
+// with a space between them, and = with the 64 bits of each value in base64 (little endian). A list that came before in
+// the same script is # and its place among the lists that are not #, from 0. common.py unfold reads them back.
+const packer = () => {
+  const seen = new Map();
+  return (list) => {
+    const words = Array.from(list, enc).join(' ');
+    let text = words;
+    if (words.length > (list.length * 32) / 3) {
+      const bytes = new Uint8Array(Float64Array.from(list).buffer);
+      let raw = '';
+      for (let i = 0; i < bytes.length; i += 8192) raw += String.fromCharCode(...bytes.subarray(i, i + 8192));
+      const b64 = `=${btoa(raw)}`;
+      if (b64.length < words.length) text = b64;
+    }
+    if (seen.has(text)) return { packed: `#${seen.get(text)}` };
+    seen.set(text, seen.size);
+    return { packed: text };
+  };
+};
+let pack = null;
+const listOf = (x) => (pack ? pack(x) : Array.from(x, enc));
 const enc = (x) => {
-  if (x instanceof Float64Array) return Array.from(x, enc);
+  if (x instanceof Float64Array) return listOf(x);
   if (Alisti.matrix && x instanceof Alisti.matrix.Str) return { rows: x.rows, cols: x.cols, strings: x.list };
   if (Alisti.matrix && x instanceof Alisti.matrix.Fn) return { fn: x.text };
   if (Alisti.matrix && x instanceof Alisti.matrix.Cell) return { rows: x.rows, cols: x.cols, cells: x.list.map(enc) };
   if (Alisti.matrix && x instanceof Alisti.matrix.Struct) return { rows: x.rows, cols: x.cols, fields: x.fields, records: x.list.map((rec) => rec.map(enc)) };
   if (Alisti.matrix && x instanceof Alisti.matrix.Mat) {
-    const out = { rows: x.rows, cols: x.cols, data: Array.from(x.data, enc) };
-    if (x.imag) return { ...out, imag: Array.from(x.imag, enc) };
+    const out = { rows: x.rows, cols: x.cols, data: listOf(x.data) };
+    if (x.imag) return { ...out, imag: listOf(x.imag) };
     return x.char ? { ...out, char: true } : x.logical ? { ...out, logical: true } : out;
   }
   return Number.isNaN(x) ? 'nan' : x === Infinity ? 'inf' : x === -Infinity ? '-inf' : Object.is(x, -0) ? '-0' : String(x);
@@ -111,9 +133,13 @@ const encodeStatement = (text, r) => {
 // of the statements, the variables at the end and the plots.
 const QUIET_RUNS = 20;
 
-// Runs a script, for program.test.js and doc.test.js. It records the statements that ran, with what each gave, the
+// Runs a script, for program.test.js (packed) and doc.test.js. It records the statements that ran, with what each gave, the
 // error that stopped it (code and line), and the variables at the end. seen(node, r) gets each statement as it runs.
-const runScript = (source, seen = () => {}) => {
+const runScript = (source, seen = () => {}, packed = false) => {
+  pack = packed ? packer() : null;
+  try { return runPlain(source, seen); } finally { pack = null; }
+};
+const runPlain = (source, seen) => {
   const ws = Alisti.workspace.create();
   const log = [];
   let error = null;

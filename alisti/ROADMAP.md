@@ -650,6 +650,59 @@ solution of 12 equations and its derivative, with both solvers and two tolerance
 
 Decisions 80 to 84 are new.
 
+## Phase 40: smaller test files (done)
+
+- `program.json` went from 43.8 MB to 17.2 MB with every value kept. Each list of numbers is written once per script, as
+  text or as the base64 of its 64 bits, whichever is shorter (`packer` in `harness.js`, `unfold` in `common.py`).
+- The 3031253 values were compared with the file from before, bit for bit.
+- The preview passes `--password-store=basic` to Chromium.
+
+The owner approved Phases 40 to 49 and their order on 2026-12-25.
+
+## Phase 41: everyday arrays (planned)
+
+- `nnz`, `flip`, `rot90`, `sub2ind`, `ind2sub`, `accumarray`, `ismember`, `union`, `intersect`, `setdiff`, `sortrows`, `randi`,
+  `magic`, `isvector`, `isrow`, `eps`, `realmax`.
+- `xrd.alt` takes the copper wavelength: the owner says the sample was measured with a copper tube.
+
+## Phase 42: language (planned)
+
+- `try`/`catch`, `error`, `warning`, `nargin`, `nargout`, `varargin`, `varargout`, `feval`, `func2str`, `tic`, `toc`.
+
+## Phase 43: statistics (planned)
+
+- `quantile`, `prctile`, `iqr`, `skewness`, `kurtosis`, `movmean`, `zscore`, `normpdf`, `normcdf`, `norminv`, `tcdf`, `binopdf`,
+  `poisspdf`.
+
+## Phase 44: polynomials and signals (planned)
+
+- `polyder`, `polyint`, `deconv`, `residue`, `gradient`, `fftshift`, `fft2`, `ifft2`, `xcorr`, `hann`, `hamming`, `butter`,
+  `freqz`, `filtfilt`, `detrend`, `unwrap`.
+
+## Phase 45: control (planned)
+
+- `tf`, `ss`, `feedback`, `step`, `impulse`, `lsim`, `bode`, `nyquist`, `rlocus`, `margin`, `c2d`. A system is a struct, as a
+  fuzzy one.
+
+## Phase 46: solvers (planned)
+
+- `integral2`, `ode15s` for stiff equations, `fsolve`, `lsqcurvefit`, `linprog`, `quadprog`. Each needs its own error bound.
+
+## Phase 47: text (planned)
+
+- `regexp`, `regexprep`, `sscanf`, `split`, `join`, `extractBetween`, `pad`. Functions of numbers take text: `sin('a')`, `max('abc')`.
+
+## Phase 48: plots (planned)
+
+- `pie`, `barh`, `scatter3`, `fplot`, `xticks`, `yticks`, `sgtitle`, `yyaxis`, `boxplot`, `patch`, `'FontSize'`, colors as `[r g b]`
+  and log axes in 3-D.
+
+## Phase 49: number types (planned)
+
+- `single`, `int8` to `uint64`, `cast`, `idivide`, `intmax`. It touches every function and the Memory tab.
+
+Each phase also brings 3 to 6 examples that use its functions.
+
 Not planned: lighting. A light changes the color of a face, and here the color says the height (decision 84).
 
 Not planned: LAPACK's order of eigenvalues. It comes from its multishift QR with aggressive early deflation, whose
