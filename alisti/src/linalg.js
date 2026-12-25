@@ -6,7 +6,8 @@
 
   SPDX-License-Identifier: BSD-2-Clause
 */
-/* rank, pinv and expm, with MATLAB's names, call forms and defaults. Needs matrix.js, complex.js, numeric.js and
+/* rank, pinv, expm, lu, qr, chol, cond, null, orth and the power of a matrix, with MATLAB's names, call forms and
+ * defaults. Needs matrix.js, complex.js, numeric.js and
  * eigen.js. Tests: alisti/tests/linalg.test.js and test_linalg.py, against linalg_ref.py (the same steps in Python),
  * NumPy and the exact values (mpmath).
  * - rank(A) and rank(A, tol): the singular values of svd above tol. MATLAB's default tol is
@@ -18,7 +19,16 @@
  *   expm, the norms are exact 1-norms (the matrices here are small), and the tests of lines 5, 13, 22 and 33 of the
  *   paper (the size of p_m(|A|)) are left out. A diagonal A gives exp of its diagonal, as MATLAB's expm.
  *   No log2 or power is taken: each test d_k <= theta becomes ||A^k||_1 <= theta^k, with theta^k rounded once, and
- *   each ceil(log2(x)) a search over powers of 2. So the steps give the same bits everywhere. */
+ *   each ceil(log2(x)) a search over powers of 2. So the steps give the same bits everywhere.
+ * - A^p: for a whole p, repeated squaring in the order of numpy.linalg.matrix_power, each product by Dot2, and A^-p is
+ *   inv(A)^p. For any other p, V * D^p / V from [V, D] = eig(A) (V * D^p * V' when A = A'). s^A is expm(log(s) * A).
+ * - lu(A): the LU with partial pivoting of A \ b (numeric.js), for any size.
+ * - qr(A): Householder reflectors with LAPACK's signs (dgeqr2, dlarfg), as MATLAB and numpy.linalg.qr: R(k, k) has the
+ *   sign opposite to the value it replaces, and a column already 0 below the diagonal stays as it is. The length of
+ *   each column is by Dot2 (norm2 of numeric.js).
+ * - chol(A): column by column, as LAPACK's dpotf2, each sum by Dot2.
+ * - cond(A): the largest singular value over the smallest; cond(A, p) is norm(A, p) * norm(inv(A), p).
+ * - null(A) and orth(A): the columns of V past the rank, and those of U up to it, from svd, with the tol of rank. */
 (function (A) {
   'use strict';
   const M = () => A.matrix;
@@ -34,6 +44,9 @@
   };
   // MATLAB's default tol for rank and pinv: max(size(A)) * eps(largest singular value).
   const defaultTol = (r, c, top) => Math.max(r, c) * A.numeric.epsOf(top);
+  // Smith's quotients and plain products of pairs [re, im], as numeric.js.
+  const cmul = (x, y) => C().mulPlain(x[0], x[1], y[0], y[1]);
+  const cdiv = (x, y) => C().div(x[0], x[1], y[0], y[1]);
   // tol: one real number. Logical and char values count as numbers.
   const tolOf = (t, name, fail) => {
     const mm = M();
@@ -307,5 +320,299 @@
     return mm.isMat(X) ? mm.narrow(X) : X;
   };
 
-  A.linalg = { rank, pinv, expm, ell, norm1, ldexp, expOf };
+  // ----- the power of a matrix -----
+  const product = (x, y, fail) => {
+    const out = M().matmul(x, y);
+    if (out === 'big') fail('big', '^', M().MAX);
+    return out;
+  };
+  const eyeRows = (n) => Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? 1 : 0)));
+  // A^p of a whole p, in the order of numpy.linalg.matrix_power: A^3 is (A A) A; past 3, A, A^2, A^4... by squaring,
+  // and the product of those in the binary digits of p, from the lowest.
+  const wholePower = (a, p, fail) => {
+    const mm = M();
+    if (p === 0) return A.numeric.fromRows(eyeRows(a.rows));
+    const base = p < 0 ? A.numeric.inv(a, fail) : a;
+    let k = Math.abs(p);
+    if (k <= 3) {
+      let out = base;
+      for (let t = 1; t < k; t++) out = product(out, base, fail);
+      return mm.narrow(out);
+    }
+    let square = null;
+    let out = null;
+    while (k > 0) {
+      square = square === null ? base : product(square, square, fail);
+      if (k % 2) out = out === null ? square : product(out, square, fail);
+      k = Math.floor(k / 2);
+    }
+    return mm.narrow(out);
+  };
+  const hermitian = (a) => {
+    const n = a.rows;
+    const im = M().imagOf(a);
+    for (let i = 0; i < n; i++) {
+      for (let j = i; j < n; j++) if (a.data[i * n + j] !== a.data[j * n + i] || im[i * n + j] !== -im[j * n + i]) return false;
+    }
+    return true;
+  };
+  // V f(D) V^-1 from [V, D] = eig(A). f takes an eigenvalue as (re, im) and gives [re, im]. V^-1 is V' for A = A'.
+  // { X, d }: the result, and the eigenvalues.
+  const viaEig = (a, f, fail) => {
+    const mm = M();
+    const n = a.rows;
+    const [V, D] = A.eigen.eig(a, 2, (code) => fail(code, 'eig'));
+    const di = mm.imagOf(D);
+    const d = Array.from({ length: n }, (_, j) => [D.data[j * n + j], di[j * n + j]]);
+    const w = d.map(([x, y]) => f(x, y));
+    const vi = mm.imagOf(V);
+    const re = new Float64Array(n * n);
+    const im = new Float64Array(n * n);
+    for (let t = 0; t < n * n; t++) [re[t], im[t]] = cmul([V.data[t], vi[t]], w[t % n]);
+    const left = mm.narrow(mm.cplx(n, n, re, im));
+    const X = hermitian(a) ? product(left, mm.ctranspose(V), fail) : A.numeric.mrdivide(left, V, fail);
+    return { X: mm.narrow(X), d };
+  };
+  // x^y of two numbers, as .^ : real when it can be, else NumPy's complex power.
+  const power = (xr, xi, yr, yi) => (xi === 0 && yi === 0 && (!(xr < 0) || Number.isInteger(yr))
+    ? [A.arithmetic.pow(xr, yr), 0] : C().pow(xr, xi, yr, yi));
+  // A^p and s^A, for a square A of 2 × 2 or more (or empty) and one number on the other side.
+  const mpower = (a, b, fail) => {
+    const mm = M();
+    const up = mm.numel(b) === 1;
+    const [x, s] = (up ? [a, b] : [b, a]).map(mm.toDouble);
+    const [r, c] = mm.shape(x);
+    if (mm.numel(s) !== 1 || r !== c) fail('matrix', '^');
+    if (!r) return new mm.Mat(0, 0);
+    const sr = mm.values(s)[0];
+    const si = mm.imagOf(s)[0];
+    if (!finite(s)) fail('finite', '^');
+    if (up && si === 0 && Number.isInteger(sr)) return wholePower(x, sr, fail);
+    if (!finite(x)) fail('finite', '^');
+    if (up) {
+      const { X, d } = viaEig(x, (p, q) => power(p, q, sr, si), fail);
+      // The principal power of a real A is real when no eigenvalue is negative: what is left there is rounding.
+      return !mm.isComplex(x) && si === 0 && d.every(([p, q]) => q !== 0 || p >= 0) ? mm.realOf(X) : X;
+    }
+    const n = r;
+    const xi = mm.imagOf(x);
+    if (x.data.every((t, k) => k % (n + 1) === 0 || (t === 0 && xi[k] === 0))) {
+      const re = new Float64Array(n * n);
+      const im = new Float64Array(n * n);
+      for (let t = 0; t < n * n; t += n + 1) [re[t], im[t]] = power(sr, si, x.data[t], xi[t]);
+      return mm.narrow(mm.cplx(n, n, re, im));
+    }
+    // log(0) has no value, so 0^A goes through eig.
+    if (sr === 0 && si === 0) {
+      const { X } = viaEig(x, (p, q) => power(0, 0, p, q), fail);
+      return mm.isComplex(x) ? X : mm.realOf(X);
+    }
+    const L = si === 0 && sr > 0 ? Math.log(sr) : mm.cplx(1, 1, ...C().log(sr, si).map((t) => Float64Array.of(t)));
+    const LA = typeof L === 'number' && !mm.isComplex(x) ? new mm.Mat(n, n, x.data.map((t) => L * t)) : mm.cmap2(C().mul, L, x);
+    return expm(LA, (code) => fail(code, '^'));
+  };
+
+  // ----- lu -----
+  // The rows of v, each value a number, or a pair [re, im] when v is complex, and the way back.
+  const read = (v) => {
+    const mm = M();
+    const a = mm.toDouble(v);
+    const [m, n] = mm.shape(a);
+    const complex = mm.isComplex(a);
+    return { a, m, n, complex, rows: complex ? A.numeric.crowsOf(a) : A.numeric.rowsOf(a) };
+  };
+  const write = (rows, r, c, complex) => (complex ? A.numeric.fromCRows : A.numeric.fromRows)(rows, r, c);
+  const grid = (r, c, f) => Array.from({ length: r }, (_, i) => Array.from({ length: c }, (_, j) => f(i, j)));
+  // Y = lu(A), [L, U] = lu(A) with P' * L for L, and [L, U, P] = lu(A), P a matrix or, with 'vector', a row.
+  const lu = (v, n, option, fail) => {
+    if (option !== undefined && option !== 'matrix' && option !== 'vector') fail('luopt', 'lu');
+    const { m, n: c, complex, rows } = read(v);
+    const { lu: f, piv } = (complex ? A.numeric.clu : A.numeric.lu)(rows);
+    if (n < 2) return [write(f, m, c, complex)];
+    const k = Math.min(m, c);
+    const [zero, one] = complex ? [[0, 0], [1, 0]] : [0, 1];
+    const L = grid(m, k, (i, j) => (i > j ? f[i][j] : i === j ? one : zero));
+    const U = write(grid(k, c, (i, j) => (i <= j ? f[i][j] : zero)), k, c, complex);
+    if (n === 2) {
+      const back = [];
+      piv.forEach((p, i) => { back[p] = L[i]; });
+      return [write(back, m, k, complex), U];
+    }
+    const P = option === 'vector' ? A.numeric.fromRows([piv.map((p) => p + 1)], 1, m)
+      : A.numeric.fromRows(grid(m, m, (i, j) => (piv[i] === j ? 1 : 0)), m, m);
+    return [write(L, m, k, complex), U, P];
+  };
+
+  // ----- qr -----
+  // The sign LAPACK takes: -0 counts as negative.
+  const negative = (x) => x < 0 || Object.is(x, -0);
+  // R and the reflectors H = I - tau v v', v(1) = 1, of the columns of a matrix given as rows (null: H is I).
+  const reflectors = (rows, m, n) => {
+    const a = rows.map((r) => r.slice());
+    const hs = [];
+    for (let j = 0; j < Math.min(m, n); j++) {
+      const x = [];
+      for (let i = j; i < m; i++) x.push(a[i][j]);
+      if (!x.some((t, i) => i && t !== 0)) { hs.push(null); continue; }
+      const size = A.numeric.norm2(x);
+      const beta = negative(x[0]) ? size : -size;
+      const h = { tau: (beta - x[0]) / beta, v: x.map((t, i) => (i ? t / (x[0] - beta) : 1)) };
+      for (let c = j + 1; c < n; c++) reflect(a, h, j, c);
+      for (let i = j; i < m; i++) a[i][j] = i === j ? beta : 0;
+      hs.push(h);
+    }
+    return { a, hs };
+  };
+  // Column c of a, from row j down, minus tau (v' a) v.
+  const reflect = (a, { tau, v }, j, c) => {
+    let w = a[j][c];
+    for (let i = 1; i < v.length; i++) w += v[i] * a[j + i][c];
+    w *= tau;
+    for (let i = 0; i < v.length; i++) a[j + i][c] -= v[i] * w;
+  };
+  // The same on pairs [re, im], as LAPACK's zlarfg: beta is real, so R has a real diagonal. R takes H', Q takes H.
+  const creflectors = (rows, m, n) => {
+    const a = rows.map((r) => r.slice());
+    const hs = [];
+    for (let j = 0; j < Math.min(m, n); j++) {
+      const x = [];
+      for (let i = j; i < m; i++) x.push(a[i][j]);
+      const [p, q] = x[0];
+      if (q === 0 && !x.some((t, i) => i && (t[0] !== 0 || t[1] !== 0))) { hs.push(null); continue; }
+      const size = A.numeric.norm2(x.flat());
+      const beta = negative(p) ? size : -size;
+      const h = { tau: [(beta - p) / beta, -q / beta], v: x.map((t, i) => (i ? cdiv(t, [p - beta, q]) : [1, 0])) };
+      for (let c = j + 1; c < n; c++) creflect(a, { tau: [h.tau[0], -h.tau[1]], v: h.v }, j, c);
+      for (let i = j; i < m; i++) a[i][j] = i === j ? [beta, 0] : [0, 0];
+      hs.push(h);
+    }
+    return { a, hs };
+  };
+  const creflect = (a, { tau, v }, j, c) => {
+    let w = a[j][c];
+    for (let i = 1; i < v.length; i++) {
+      const t = cmul([v[i][0], -v[i][1]], a[j + i][c]);
+      w = [w[0] + t[0], w[1] + t[1]];
+    }
+    w = cmul(tau, w);
+    for (let i = 0; i < v.length; i++) {
+      const t = cmul(v[i], w);
+      a[j + i][c] = [a[j + i][c][0] - t[0], a[j + i][c][1] - t[1]];
+    }
+  };
+  // R = qr(A), [Q, R] = qr(A), and the economy size with 'econ' or 0: Q m × k and R k × n, k = min(m, n).
+  const qr = (v, n, option, fail) => {
+    if (option !== undefined && option !== 'econ' && option !== 0) fail('qropt', 'qr');
+    const { m, n: c, complex, rows } = read(v);
+    const size = option === undefined ? m : Math.min(m, c);
+    const { a, hs } = (complex ? creflectors : reflectors)(rows, m, c);
+    const [zero, one] = complex ? [[0, 0], [1, 0]] : [0, 1];
+    const R = write(grid(size, c, (i, j) => (i <= j ? a[i][j] : zero)), size, c, complex);
+    if (n < 2) return [R];
+    // Q = H1 H2 ... Hk times the first columns of I, from the last reflector.
+    const q = grid(m, size, (i, j) => (i === j ? one : zero));
+    for (let j = hs.length - 1; j >= 0; j--) {
+      if (hs[j]) for (let t = j; t < size; t++) (complex ? creflect : reflect)(q, hs[j], j, t);
+    }
+    return [write(q, m, size, complex), R];
+  };
+
+  // ----- chol -----
+  // R = chol(A), R upper with R' * R = A, from the diagonal and the upper triangle of A; chol(A, 'lower') gives L with
+  // L * L' = A, from the lower one. [R, p] = chol(A): p is 0, or the first column where A is not positive definite,
+  // and then R is that of A(1:p-1, 1:p-1).
+  const chol = (v, n, option, fail) => {
+    const mm = M();
+    if (option !== undefined && option !== 'upper' && option !== 'lower') fail('cholopt', 'chol');
+    const lower = option === 'lower';
+    const { m, n: c, complex, rows } = read(v);
+    if (m !== c) fail('square', 'chol');
+    const at = (i, j) => {
+      const t = lower ? rows[j][i] : rows[i][j];
+      return complex ? [t[0], lower ? -t[1] : t[1]] : [t, 0];
+    };
+    const R = grid(m, m, () => [0, 0]);
+    let p = 0;
+    for (let j = 0; j < m && !p; j++) {
+      for (let i = 0; i <= j && !p; i++) {
+        // A(i, j) minus the sum of conj(R(k, i)) R(k, j) over k < i.
+        const [re, im] = at(i, j);
+        const xs = [re];
+        const yr = [1];
+        const zs = [im];
+        const yi = [1];
+        for (let k = 0; k < i; k++) {
+          const [a, b] = R[k][i];
+          const [e, f] = R[k][j];
+          xs.push(-a);
+          yr.push(e);
+          if (complex) {
+            xs.push(-b);
+            yr.push(f);
+            zs.push(-a, b);
+            yi.push(f, e);
+          }
+        }
+        const sr = mm.dot2(xs, yr);
+        if (i < j) R[i][j] = [sr / R[i][i][0], complex ? mm.dot2(zs, yi) / R[i][i][0] : 0];
+        else if (im !== 0 || !(sr > 0)) p = j + 1;
+        else R[j][j] = [Math.sqrt(sr), 0];
+      }
+    }
+    if (p && n < 2) fail('posdef', 'chol');
+    const size = p ? p - 1 : m;
+    const out = grid(size, size, (i, j) => (lower ? [R[j][i][0], -R[j][i][1]] : R[i][j]));
+    return [complex ? write(out, size, size, true) : write(out.map((row) => row.map((t) => t[0])), size, size, false), p];
+  };
+
+  // ----- cond, null and orth -----
+  // cond(A) and cond(A, p), p = 1, 2, inf or 'fro'. Infinity for a singular A, as MATLAB and numpy.linalg.cond.
+  const cond = (v, p, fail) => {
+    const mm = M();
+    const a = mm.toDouble(v);
+    const kind = p === undefined ? 2 : p === 'inf' || p === 'Inf' ? Infinity : p;
+    if (![1, 2, Infinity, 'fro'].includes(kind)) fail('condp', 'cond');
+    if (!finite(a)) fail('finite', 'cond');
+    const [r, c] = mm.shape(a);
+    if (!r || !c) return 0;
+    if (kind !== 2 && r !== c) fail('square', 'cond');
+    let out;
+    if (kind === 2) {
+      const s = mm.values(A.eigen.svd(a, 1, undefined, fail)[0]);
+      out = s[0] / s[s.length - 1];
+    } else out = A.numeric.norm(a, kind, fail) * A.numeric.norm(A.numeric.inv(a, fail), kind, fail);
+    return Number.isNaN(out) ? Infinity : out;
+  };
+  // The columns from up to to of a matrix.
+  const columnsOf = (v, from, to) => {
+    const mm = M();
+    const [re, im] = parts(v);
+    const out = build(re.map((row) => row.slice(from, to)), im.map((row) => row.slice(from, to)), mm.shape(v)[0], to - from, mm.isComplex(v));
+    return mm.isComplex(out) ? mm.narrow(out) : mm.tidy(out);
+  };
+  // { U, V, r } from svd, with r the singular values above tol.
+  const split = (v, tol, name, option, fail) => {
+    const mm = M();
+    const a = mm.toDouble(v);
+    if (!finite(a)) fail('finite', name);
+    const t = tol === undefined ? undefined : tolOf(tol, name, fail);
+    const [m, n] = mm.shape(a);
+    if (!m || !n) return { m, n, r: 0 };
+    const [U, S, V] = A.eigen.svd(a, 3, option, fail);
+    const s = Array.from({ length: Math.min(m, n) }, (_, i) => (mm.isMat(S) ? S.data[i * S.cols + i] : S));
+    const limit = t === undefined ? defaultTol(m, n, s[0]) : t;
+    return { m, n, U, V, r: s.filter((x) => x > limit).length };
+  };
+  // null(A): an orthonormal basis of the x with A x = 0, n × (n - rank). orth(A): one of the columns of A, m × rank.
+  const nullOf = (v, tol, fail) => {
+    const { m, n, V, r } = split(v, tol, 'null', 0, fail);
+    if (!n) return new (M().Mat)(0, 0);
+    return m ? columnsOf(V, r, n) : A.numeric.fromRows(eyeRows(n));
+  };
+  const orth = (v, tol, fail) => {
+    const { m, n, U, r } = split(v, tol, 'orth', 'econ', fail);
+    return m && n ? columnsOf(U, 0, r) : new (M().Mat)(m, 0);
+  };
+
+  A.linalg = { rank, pinv, expm, mpower, lu, qr, chol, cond, null: nullOf, orth, ell, norm1, ldexp, expOf };
 })(globalThis.Alisti = globalThis.Alisti || {});

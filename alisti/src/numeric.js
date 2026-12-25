@@ -211,16 +211,18 @@
   };
 
   // ----- LU with partial pivoting, as LAPACK's dgetf2 without blocks -----
-  // { lu, piv, sign }: lu holds L below the diagonal (1 on it) and U on and above it, row by row.
+  // { lu, piv, sign }: lu holds L below the diagonal (1 on it) and U on and above it, row by row. rows may be m × n;
+  // det, inv and A \ b pass square ones, lu (linalg.js) any.
   const lu = (rows) => {
-    const n = rows.length;
+    const m = rows.length;
+    const n = m ? rows[0].length : 0;
     const a = rows.map((r) => r.slice());
-    const piv = [...Array(n).keys()];
+    const piv = [...Array(m).keys()];
     let sign = 1;
-    for (let k = 0; k < n; k++) {
+    for (let k = 0; k < Math.min(m, n); k++) {
       // The first row with the largest |value| in column k.
       let p = k;
-      for (let i = k + 1; i < n; i++) if (Math.abs(a[i][k]) > Math.abs(a[p][k])) p = i;
+      for (let i = k + 1; i < m; i++) if (Math.abs(a[i][k]) > Math.abs(a[p][k])) p = i;
       if (p !== k) {
         [a[p], a[k]] = [a[k], a[p]];
         [piv[p], piv[k]] = [piv[k], piv[p]];
@@ -228,7 +230,7 @@
       }
       const d = a[k][k];
       if (d === 0) continue;
-      for (let i = k + 1; i < n; i++) {
+      for (let i = k + 1; i < m; i++) {
         const l = a[i][k] / d;
         a[i][k] = l;
         for (let j = k + 1; j < n; j++) a[i][j] -= l * a[k][j];
@@ -350,13 +352,14 @@
     return mm.narrow(mm.cplx(r, c, re, im));
   };
   const clu = (rows) => {
-    const n = rows.length;
+    const m = rows.length;
+    const n = m ? rows[0].length : 0;
     const a = rows.map((r) => r.slice());
-    const piv = [...Array(n).keys()];
+    const piv = [...Array(m).keys()];
     let sign = 1;
-    for (let k = 0; k < n; k++) {
+    for (let k = 0; k < Math.min(m, n); k++) {
       let p = k;
-      for (let i = k + 1; i < n; i++) if (cabs1(a[i][k]) > cabs1(a[p][k])) p = i;
+      for (let i = k + 1; i < m; i++) if (cabs1(a[i][k]) > cabs1(a[p][k])) p = i;
       if (p !== k) {
         [a[p], a[k]] = [a[k], a[p]];
         [piv[p], piv[k]] = [piv[k], piv[p]];
@@ -364,7 +367,7 @@
       }
       const d = a[k][k];
       if (d[0] === 0 && d[1] === 0) continue;
-      for (let i = k + 1; i < n; i++) {
+      for (let i = k + 1; i < m; i++) {
         const l = cdiv(a[i][k], d);
         a[i][k] = l;
         for (let j = k + 1; j < n; j++) a[i][j] = csub(a[i][j], cmul(l, a[k][j]));
@@ -934,5 +937,6 @@
 
   A.numeric = {
     polyval, polyfit, interp1, conv, conv2, filter, det, inv, mldivide, mrdivide, norm, fzero, ode45, lu, lstsq, root5, epsOf,
+    clu, rowsOf, fromRows, crowsOf, fromCRows, norm2,
   };
 })(globalThis.Alisti = globalThis.Alisti || {});

@@ -136,6 +136,7 @@ COMPLEX_OK = {"size", "numel", "length", "reshape", "repmat", "isempty", "islogi
               "hypot", "polyval", "polyfit", "interp1", "conv", "filter", "norm", "eig", "roots", "svd", "linspace",
               "ode45", "num2str", "string", "sprintf", "fprintf", "sign", "fix", "fliplr", "flipud", "circshift", "horzcat",
               "vertcat", "meshgrid", "dot", "cross", "kron", "trace", "cumtrapz", "rank", "pinv", "expm",
+              "lu", "qr", "chol", "cond", "null", "orth",
               "unique", "diag", "triu", "tril"}
 # Complex versions: NumPy's ufuncs on complex128. numpy.emath gives a complex result for a negative real value.
 CFN = {"sqrt": np.sqrt, "exp": np.exp, "log": np.log, "log10": np.log10, "log2": np.log2, "sin": np.sin, "cos": np.cos,
@@ -1717,7 +1718,7 @@ def outputs_of(name, count):
     if name == "size":
         return 2 if count == 1 else 1
     return {"sort": 2, "find": 3, "fzero": 2, "ode45": 2, "eig": 2, "svd": 3, "meshgrid": 2, "mode": 2,
-            "unique": 3}.get(name, 1)
+            "unique": 3, "lu": 3, "qr": 2, "chol": 2}.get(name, 1)
 
 
 def results(node, names, n):
@@ -2008,9 +2009,9 @@ def known(name):
 NUMERIC = {"polyval": (2, 2), "polyfit": (3, 3), "interp1": (3, 4), "conv": (2, 2), "filter": (3, 3), "det": (1, 1),
            "inv": (1, 1), "norm": (1, 2), "fzero": (2, 2), "ode45": (3, 3), "fft": (1, 3), "ifft": (1, 3),
            "eig": (1, 1), "roots": (1, 1), "svd": (1, 2), "rank": (1, 2), "pinv": (1, 2), "expm": (1, 1),
-           "conv2": (2, 3)}
+           "conv2": (2, 3), "lu": (1, 2), "qr": (1, 2), "chol": (1, 2), "cond": (1, 2), "null": (1, 2), "orth": (1, 2)}
 FN_FIRST = {"fzero", "ode45"}
-WORD_AT = {"interp1": 3, "norm": 1, "svd": 1, "conv2": 2}
+WORD_AT = {"interp1": 3, "norm": 1, "svd": 1, "conv2": 2, "lu": 1, "qr": 1, "chol": 1, "cond": 1}
 
 
 def word_at(name, i):
@@ -2047,7 +2048,15 @@ def numeric_call(name, values, names, n):
         except eigen_ref.EigenError as e:
             raise EngineError(e.code, name) from None
         return [tidy(x) for x in out]
-    if name in ("rank", "pinv", "expm"):
+    if name in ("lu", "qr", "chol"):
+        try:
+            out = getattr(linalg_ref, name)(values[0], n, word(values[1]) if len(values) > 1 else None)
+        except linalg_ref.LinalgError as e:
+            raise EngineError(e.code, name) from None
+        return [tidy(np.asarray(x)) for x in out][:max(n, 1)]
+    if name == "cond":
+        values = [values[0], *(word(x) for x in values[1:])]
+    if name in ("rank", "pinv", "expm", "cond", "null", "orth"):
         try:
             out = getattr(linalg_ref, name)(*values)
         except linalg_ref.LinalgError as e:
@@ -2517,7 +2526,10 @@ def evaluate(node, names, end=None):
     except numeric_ref.NumericError as e:
         raise EngineError(e.code, kind) from None
     if kind == "^" and ((is_mat(a) and not (complex_ and one(a))) or (is_mat(b) and not (complex_ and one(b)))):
-        raise EngineError("matrix", kind)
+        try:
+            return tidy(np.asarray(linalg_ref.mpower(a, b)))
+        except linalg_ref.LinalgError as e:
+            raise EngineError(e.code, kind) from None
     broadcast(a, b)
     # A negative number to a power that is not whole is complex, as MATLAB: then numpy.power on complex128.
     if kind in ("^", ".^") and not complex_:

@@ -20,12 +20,14 @@ follows glibc, is LGPL-2.1-or-later (text in `LICENSE.LGPL-2.1`). The rest of Al
 | NumPy 2.5.5: `lib/_function_base_impl.py` (`cov`, `corrcoef`), `lib/_arraysetops_impl.py` (`unique`) | BSD-3-Clause | `cov`, `corrcoef`, `unique` and `mode` (`src/data.js`) |
 | SciPy: `integrate/_quadrature.py` (`cumulative_trapezoid`) | BSD-3-Clause | `cumtrapz` (`src/data.js`) |
 | NumPy 2.5.5: `linalg/_linalg.py` (`pinv`: each row of U' times 1 / s, then the product) | BSD-3-Clause | The order of the steps of `pinv` (`src/linalg.js`) |
+| NumPy 2.5.5: `linalg/_linalg.py` (`matrix_power`, `cond`) | BSD-3-Clause | The order of the products of `A^p` for a whole p, and `cond(A, p)` (`src/linalg.js`) |
+| LAPACK: `dgeqr2`, `dlarfg`, `dorg2r`, `zgeqr2`, `zlarfg`, `zung2r`, `dpotf2` | BSD-3-Clause (modified BSD) | The steps and signs of `qr`, and the order of the steps of `chol` (`src/linalg.js`) |
 | NumPy 2.5.5: `multiarray/ctors.c`, `function_base.py` | BSD-3-Clause | `a:s:b` and `linspace` (`src/matrix.js`) |
 | NumPy 2.5.5: `loops_umath_fp.dispatch.c.src`, `loops_arithm_fp.dispatch.c.src`, `npy_math_complex.c.src`, `loops_unary_complex.dispatch.c.src`, `funcs.inc.src` | BSD-3-Clause | `^`, and complex products, quotients, `^`, `abs`, `expm1` and `log1p` (`src/arithmetic.js`, `src/complex.js`) |
 | NumPy 2.5.5: `random/src/mt19937/mt19937.c` and the legacy normal of `RandomState` | BSD-3-Clause | `rng`, `rand` and `randn` (`src/random.js`) |
 | NumPy 2.5.5: `random/mtrand.pyx` (`RandomState.shuffle`, `permutation`) and `random/src/legacy/legacy-distributions.c` (`random_interval`, by a mask and redraws) | BSD-3-Clause | `randperm` (`src/random.js`) |
 | NumPy 2.5.5: `npy_remainder` in `npy_math_internal.h.src`, the complex `sign` loop of `loops.c.src`, and the order of products in `numpy.cross` | BSD-3-Clause | `mod` (`src/functions.js`), `sign` of a complex value (`src/complex.js`), `cross` (`src/engine.js`) |
-| LAPACK: `dgetf2`, `dgeqr2`, `izamax`, the deflation test of `dlahqr`, `zlahqr`, `ztrevc`, `zgesvj` | BSD-3-Clause (modified BSD) | LU for `det`, `inv` and `A \ b`, Householder QR for `polyfit` and least squares (`src/numeric.js`), complex `eig` and `svd` (`src/eigen.js`) |
+| LAPACK: `dgetf2`, `dgeqr2`, `izamax`, the deflation test of `dlahqr`, `zlahqr`, `ztrevc`, `zgesvj` | BSD-3-Clause (modified BSD) | LU for `det`, `inv` and `A \ b`, `lu`, Householder QR for `polyfit` and least squares (`src/numeric.js`), complex `eig` and `svd` (`src/eigen.js`) |
 | EISPACK: `balanc`, `balbak`, `orthes`, `ortran`, `hqr`, `hqr2`, `cbal` | Freely distributed on Netlib | Balancing, Hessenberg form and Francis QR for `eig` and `roots` (`src/eigen.js`) |
 | JAMA, a Java matrix package by MathWorks and NIST: `hqr2` and its complex division | Public domain | The way `src/eigen.js` writes EISPACK's `hqr2` and the eigenvectors |
 
@@ -36,7 +38,7 @@ follows glibc, is LGPL-2.1-or-later (text in `LICENSE.LGPL-2.1`). The rest of Al
 | M. Matsumoto and T. Nishimura, "Mersenne Twister: a 623-dimensionally equidistributed uniform pseudo-random number generator", ACM TOMACS 8(1), 3–30, 1998 | `rand` (`src/random.js`) |
 | G. Marsaglia and T. A. Bray, "A convenient method for generating normal variables", SIAM Review 6(3), 260–264, 1964 (the polar method) | `randn` (`src/random.js`) |
 | C. F. Borges, "An Improved Algorithm for hypot(a,b)", arXiv:1904.09481, 2019 | `hypot` (`src/complex.js`) |
-| T. Ogita, S. M. Rump and S. Oishi, "Accurate sum and dot product", SIAM Journal on Scientific Computing 26(6), 1955–1988, 2005 (Dot2) | `A * B`, `dot`, `cov` and `corrcoef` (`src/matrix.js`, `src/engine.js`, `src/data.js`) |
+| T. Ogita, S. M. Rump and S. Oishi, "Accurate sum and dot product", SIAM Journal on Scientific Computing 26(6), 1955–1988, 2005 (Dot2) | `A * B`, `dot`, `cov` and `corrcoef` (`src/matrix.js`, `src/engine.js`, `src/data.js`), and `chol` and `A^p` (`src/linalg.js`) |
 | T. J. Dekker, "A floating-point technique for extending the available precision", Numerische Mathematik 18, 224–242, 1971 | Exact products (`src/functions.js`, `src/complex.js`) |
 | S. Boldo and G. Melquiond, "Emulation of FMA and correctly rounded sums: proved algorithms using rounding to odd", IEEE Transactions on Computers 57(4), 462–471, 2008 | Fused complex products (`src/complex.js`) |
 | R. L. Smith, "Algorithm 116: Complex division", Communications of the ACM 5(8), 435, 1962 | Complex division (`src/complex.js`, `src/eigen.js`, `src/matrix.js`) |

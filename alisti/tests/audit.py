@@ -927,7 +927,7 @@ def audit_linalg():
     st = {"rank": 0, "rank_same": 0, "rank_default": 0, "pinv": 0, "pinv_bits": 0, "pinv_alisti": 0, "pinv_numpy": 0,
           "pinv_tie": 0, "pinv_worst": 0.0, "expm": 0, "expm_values": 0, "expm_rounded": 0, "expm_errors": []}
     for c in load("linalg"):
-        if not isinstance(c["out"], list):
+        if c["fn"] not in ("rank", "pinv", "expm") or not isinstance(c["out"], list):
             continue
         args = tl.args_of(c)
         a = linalg_ref.prepare(args[0])[1]
@@ -986,6 +986,101 @@ def audit_linalg():
     return st
 
 
+def audit_factors():
+    """A^p, qr, chol and cond of the linalg battery against numpy.linalg.matrix_power, qr, cholesky and cond, which go
+    to BLAS and LAPACK. For A^p of a whole p >= 0 the exact power, in fractions, says which side is nearer."""
+    from fractions import Fraction
+
+    import linalg_ref
+    import test_linalg as tl
+    st = {k: {"cases": 0, "same": 0, "values": 0, "equal": 0, "worst": 0.0} for k in ("mpower", "qr", "chol", "cond")}
+    near = {"alisti": 0, "numpy": 0, "tie": 0, "rounded": 0, "numpy_rounded": 0}
+
+    def add(name, mine, theirs):
+        mine, theirs = np.atleast_2d(mine), np.atleast_2d(theirs)
+        if mine.shape != theirs.shape or not (np.all(np.isfinite(mine)) and np.all(np.isfinite(theirs))):
+            return False
+        s, size = st[name], np.max(np.abs(theirs), initial=0)
+        s["cases"] += 1
+        s["same"] += int(np.array_equal(mine, theirs))
+        s["values"] += mine.size
+        s["equal"] += int(np.sum(mine == theirs))
+        if size:
+            s["worst"] = max(s["worst"], float(np.max(np.abs(mine - theirs)) / size))
+        return True
+    for c in load("linalg"):
+        if c["fn"] not in st or not isinstance(c["out"], list):
+            continue
+        args = tl.args_of(c)
+        with np.errstate(all="ignore"):
+            if c["fn"] == "mpower":
+                a, p = args
+                if np.size(p) != 1 or np.size(a) < 2 or np.iscomplexobj(p) or not 0 <= p <= 25 or p != int(p) or not np.all(np.isfinite(a)):
+                    continue
+                a = np.asarray(a) + 0.0
+                mine, theirs = np.atleast_2d(decode(c["out"][0])), np.linalg.matrix_power(a, int(p))
+                if np.iscomplexobj(theirs) and np.all(theirs.imag == 0):
+                    theirs = theirs.real
+                if not add("mpower", mine, theirs) or p < 2:
+                    continue
+                exact, A = tl.identity(a.shape[0]), tl.fractions(a)
+                for _ in range(int(p)):
+                    exact = tl.fmul(exact, A)
+                for i in range(a.shape[0]):
+                    for j in range(a.shape[0]):
+                        gaps = []
+                        for z in (complex(mine[i, j]), complex(theirs[i, j])):
+                            gaps.append(sum(abs(Fraction(x) - e) for x, e in zip((z.real, z.imag), exact[i][j])))
+                        near["alisti" if gaps[0] < gaps[1] else "numpy" if gaps[1] < gaps[0] else "tie"] += 1
+                        once = complex(*(float(e) for e in exact[i][j]))
+                        near["rounded"] += int(complex(mine[i, j]) == once)
+                        near["numpy_rounded"] += int(complex(theirs[i, j]) == once)
+                continue
+            a = linalg_ref.prepare(args[0])[1]
+            if not a.size or not np.all(np.isfinite(a)):
+                continue
+            if c["fn"] == "qr" and len(c["out"]) == 2:
+                Q, R = np.linalg.qr(a, "reduced" if len(args) > 1 else "complete")
+                # Far from singular only: past a pivot at the level of rounding the columns of Q are free.
+                if a.shape[0] >= a.shape[1] and np.linalg.cond(a) < 1e8 and not (len(args) == 1 and a.shape[0] > a.shape[1]):
+                    add("qr", np.vstack([np.atleast_2d(decode(x)).reshape(y.shape) for x, y in zip(c["out"], (Q, R))]), np.vstack([Q, R]))
+            elif c["fn"] == "chol" and (len(c["out"]) == 1 or not float(decode(c["out"][1]))):
+                try:
+                    add("chol", decode(c["out"][0]), np.linalg.cholesky(a, upper="lower" not in args[1:]))
+                except np.linalg.LinAlgError:
+                    pass
+            elif c["fn"] == "cond":
+                kind = args[1] if len(args) > 1 else None
+                kind = np.inf if kind in ("inf", "Inf") else kind
+                try:
+                    theirs = float(np.linalg.cond(a, kind))
+                except np.linalg.LinAlgError:
+                    continue
+                if theirs < 1e8:
+                    add("cond", decode(c["out"][0]), theirs)
+    return st, near
+
+
+def write_factors(st, near):
+    """The section on A^p, qr, chol and cond, before the command line."""
+    text = OUT.read_text(encoding="utf-8")
+    label = {"mpower": "`A^p`, p whole from 0 to 25 | `matrix_power`", "qr": "`qr`, cond(A) below 1e8 | `qr`",
+             "chol": "`chol` | `cholesky`", "cond": "`cond`, below 1e8 | `cond`"}
+    out = ["## Matrix power, `qr`, `chol` and `cond`", "",
+           "NumPy hands these to BLAS and LAPACK, whose last bits change from one machine to another. Alisti runs one fixed",
+           "algorithm for each. The largest gap is relative to the largest value of the result. In `chol` and `cond` it comes",
+           "from matrices near singular, which make any rounding grow.", "",
+           "| Alisti | numpy.linalg | Cases | Same bits | Values | Equal values | Largest gap |",
+           "|--------|--------------|------:|----------:|-------:|-------------:|------------:|"]
+    for k, s in st.items():
+        out.append(f"| {label[k]} | {s['cases']} | {s['same']} | {s['values']} | {s['equal']} | {s['worst']:.2g} |")
+    out += ["", f"Against the exact power (fractions, p from 2 up), Alisti is nearer in {near['alisti']} values, NumPy in {near['numpy']},",
+            f"and they tie in {near['tie']}. Alisti gives the exact value rounded once in {near['rounded']}, NumPy in {near['numpy_rounded']}.", "",
+            "`lu`, `null` and `orth` have no function in NumPy. `test_linalg.py` checks them against the exact values.", "", ""]
+    at = text.index("## Command line (engine)")
+    OUT.write_text(text[:at] + "\n".join(out) + text[at:], encoding="utf-8")
+
+
 def write_linalg(st):
     """The section on rank, pinv and expm, before the command line."""
     text = OUT.read_text(encoding="utf-8")
@@ -1023,6 +1118,7 @@ def main():
     write_spectral(audit_complex(), audit_fourier(), audit_eigen(), audit_vectors())
     write_stats(audit_stats())
     write_linalg(audit_linalg())
+    write_factors(*audit_factors())
     print(f"{OUT.relative_to(TESTS.parent.parent)}: {len(func_rows)} function cases, {len(root_rows)} nthroot/cbrt "
           f"cases, {len(power_rows)} numpy.power cases, {len(mm_rows)} matrix product values, {len(data_rows)} max/min "
           f"lanes, {len(engine_rows)} command lines, {sum(r[1] for r in lapack_rows)} linear algebra cases")

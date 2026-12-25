@@ -45,7 +45,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. Its 162 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, inv, pinv, rank, expm, diag, triu), signal and image processing (fft, filter, conv, conv2), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, mode, cov, corrcoef, histogram), differential equations (ode45), roots and curve fitting (fzero, roots, polyfit, interp1) and numerical integration (trapz, cumtrapz). It works with matrices, complex numbers, text, loops and scripts. It draws 2-D and 3-D plots (plot, bar, stem, contour, quiver, surf, imagesc) that you can save as SVG, PDF or PNG. The Editor loads 147 example scripts, such as Gaussian elimination, the simplex method, RSA, k-means, a neural network that learns XOR, the attention of a language model, Q-learning, a CORDIC and a UART receiver for FPGAs, the orbit of a planet and the energy levels of an electron. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
+    alisti_text: "Math, science and engineering lab that runs in the browser. Its 168 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, lu, qr, chol, inv, pinv, rank, expm), signal and image processing (fft, filter, conv, conv2), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, mode, cov, corrcoef, histogram), differential equations (ode45), roots and curve fitting (fzero, roots, polyfit, interp1) and numerical integration (trapz, cumtrapz). It works with matrices, complex numbers, text, loops and scripts. It draws 2-D and 3-D plots (plot, bar, stem, contour, quiver, surf, imagesc) that you can save as SVG, PDF or PNG. The Editor loads 147 example scripts, such as Gaussian elimination, the simplex method, RSA, k-means, a neural network that learns XOR, the attention of a language model, Q-learning, a CORDIC and a UART receiver for FPGAs, the orbit of a planet and the energy levels of an electron. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     alisti_refs: Sources and licenses
@@ -1148,6 +1148,7 @@ en:
           - { name: "A(2, 3) = 5", text: "Changes values of A, and grows it if needed. A(2, :) = [] deletes row 2" }
           - { name: "A'", text: "Transpose. Rows become columns" }
           - { name: "*", text: "Matrix product. A * B needs as many columns in A as rows in B" }
+          - { name: "A ^ 2", text: "Power of a square matrix. A ^ 2 is A * A, A ^ -1 is inv(A), and A ^ 0.5 and 2 ^ A work too" }
           - { name: ".* ./ .^", text: "Value by value. A number, a row or a column on one side spreads over the other side" }
           - { name: "size numel", text: "size(A) gives rows and columns. numel(A) the count of values. Also length" }
           - { name: "zeros ones eye", text: "zeros(2, 3) is a 2×3 matrix of zeros. ones fills with 1. eye(3) is the 3×3 identity" }
@@ -1196,6 +1197,8 @@ en:
           - { name: "dot cross kron trace", text: "Dot and cross products of vectors, the Kronecker product of two matrices, and the sum of the diagonal" }
           - { name: "eig svd roots", text: "Eigenvalues of a square matrix, singular values, and roots of a polynomial. [V, D] = eig(A) and [U, S, V] = svd(A) give the vectors too" }
           - { name: "rank pinv expm", text: "Rank and pseudo-inverse of a matrix, from its singular values, and the matrix exponential e^A. expm(A*t) * x0 solves x' = A x" }
+          - { name: "lu qr chol", text: "Factors of a matrix. [L, U, P] = lu(A) gives P*A = L*U, [Q, R] = qr(A) gives A = Q*R, and R = chol(A) gives A = R'*R for a positive definite A" }
+          - { name: "cond null orth", text: "cond(A) says how much A \\ b can grow an error. null(A) gives a basis of the x with A*x = 0, and orth(A) one of the columns of A" }
           - { name: "fft ifft", text: "Discrete Fourier transform and its inverse. fft(x, n) pads with zeros or cuts to n values" }
           - { name: "fzero", text: "fzero(f, x0) finds where f is 0 near x0. [a b] in place of x0 gives a range" }
           - { name: "ode45", text: "[t, y] = ode45(f, [t0 t1], y0) solves y' = f(t, y)" }
@@ -1325,6 +1328,11 @@ en:
           finite: "{text} needs finite values. Find NaN and Inf with isnan(x) and isinf(x)."
           converge: "{text} did not converge on this matrix. Try scaling it, or check it for very large and very small values."
           svdopt: "svd takes 'econ' or 0 as its second value, for the economy size."
+          luopt: "lu takes 'matrix' or 'vector' as its second value, the form of P."
+          qropt: "qr takes 'econ' or 0 as its second value, for the economy size."
+          cholopt: "chol takes 'upper' or 'lower' as its second value."
+          posdef: "The matrix is not positive definite, so {text} has no factor. [R, p] = chol(A) shows where it stops."
+          condp: "cond takes 1, 2, inf or 'fro' as its second value."
           tol: "{text} takes tol as one real number, such as {text}(A, 1e-10)."
           fzeroval: "The function of fzero must give one number."
           fzerox: "fzero needs a finite start x0, or a range [a b], where the function gives a number."
@@ -1388,7 +1396,7 @@ en:
           count: "The number of values in {text} must be a whole number from 0 to {count}."
           big: "A matrix holds at most {count} values."
           size: "The sizes do not fit: {text} and {count}. Each side must match, or be 1."
-          matrix: "Alisti has no {text} on matrices yet. Use .{text} to go value by value."
+          matrix: "{text} on matrices takes a square matrix and one number, such as A{text}2 or 2{text}A. Use .{text} to go value by value."
           index: "{text} has {count} values. Use a whole number from 1 to {count}, such as {text}(1)."
           index2: "{text} is {count}. Use whole numbers from 1 up to each size, such as {text}(1, 1)."
           scalar: "{text} takes single numbers here, not vectors or matrices."
@@ -1473,7 +1481,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 162 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, inv, pinv, rank, expm, diag, triu), processamento de sinais e imagens (fft, filter, conv, conv2), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, mode, cov, corrcoef, histogram), equações diferenciais (ode45), raízes e ajuste de curvas (fzero, roots, polyfit, interp1) e integração numérica (trapz, cumtrapz). Trabalha com matrizes, números complexos, texto, laços e scripts. Desenha gráficos 2-D e 3-D (plot, bar, stem, contour, quiver, surf, imagesc) que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 147 scripts de exemplo, como a eliminação de Gauss, o método simplex, o RSA, o k-means, uma rede neural que aprende o XOR, a atenção de um modelo de linguagem, o Q-learning, um CORDIC e um receptor UART para FPGA, a órbita de um planeta e os níveis de energia de um elétron. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 168 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, lu, qr, chol, inv, pinv, rank, expm), processamento de sinais e imagens (fft, filter, conv, conv2), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, mode, cov, corrcoef, histogram), equações diferenciais (ode45), raízes e ajuste de curvas (fzero, roots, polyfit, interp1) e integração numérica (trapz, cumtrapz). Trabalha com matrizes, números complexos, texto, laços e scripts. Desenha gráficos 2-D e 3-D (plot, bar, stem, contour, quiver, surf, imagesc) que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 147 scripts de exemplo, como a eliminação de Gauss, o método simplex, o RSA, o k-means, uma rede neural que aprende o XOR, a atenção de um modelo de linguagem, o Q-learning, um CORDIC e um receptor UART para FPGA, a órbita de um planeta e os níveis de energia de um elétron. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     alisti_refs: Fontes e licenças
@@ -2576,6 +2584,7 @@ pt:
           - { name: "A(2, 3) = 5", text: "Muda valores de A e aumenta A se precisar. A(2, :) = [] apaga a linha 2" }
           - { name: "A'", text: "Transposta. As linhas viram colunas" }
           - { name: "*", text: "Produto de matrizes. A * B pede que A tenha tantas colunas quanto B tem linhas" }
+          - { name: "A ^ 2", text: "Potência de uma matriz quadrada. A ^ 2 é A * A, A ^ -1 é inv(A), e A ^ 0.5 e 2 ^ A também funcionam" }
           - { name: ".* ./ .^", text: "Valor a valor. Um número, uma linha ou uma coluna de um lado se repete sobre o outro lado" }
           - { name: "size numel", text: "size(A) dá as linhas e as colunas. numel(A) dá quantos valores A tem. Também length" }
           - { name: "zeros ones eye", text: "zeros(2, 3) é uma matriz 2×3 de zeros. ones preenche com 1. eye(3) é a identidade 3×3" }
@@ -2624,6 +2633,8 @@ pt:
           - { name: "dot cross kron trace", text: "Produtos escalar e vetorial de vetores, produto de Kronecker de duas matrizes e soma da diagonal" }
           - { name: "eig svd roots", text: "Autovalores de uma matriz quadrada, valores singulares e raízes de um polinômio. [V, D] = eig(A) e [U, S, V] = svd(A) também dão os vetores" }
           - { name: "rank pinv expm", text: "Posto e pseudoinversa de uma matriz, a partir dos valores singulares, e a exponencial de matriz e^A. expm(A*t) * x0 resolve x' = A x" }
+          - { name: "lu qr chol", text: "Fatores de uma matriz. [L, U, P] = lu(A) dá P*A = L*U, [Q, R] = qr(A) dá A = Q*R, e R = chol(A) dá A = R'*R quando A é positiva definida" }
+          - { name: "cond null orth", text: "cond(A) diz quanto A \\ b pode aumentar um erro. null(A) dá uma base dos x com A*x = 0, e orth(A) uma base das colunas de A" }
           - { name: "fft ifft", text: "Transformada discreta de Fourier e sua inversa. fft(x, n) completa com zeros ou corta em n valores" }
           - { name: "fzero", text: "fzero(f, x0) acha onde f vale 0 perto de x0. [a b] no lugar de x0 dá um intervalo" }
           - { name: "ode45", text: "[t, y] = ode45(f, [t0 t1], y0) resolve y' = f(t, y)" }
@@ -2753,6 +2764,11 @@ pt:
           finite: "{text} precisa de valores finitos. Ache NaN e Inf com isnan(x) e isinf(x)."
           converge: "{text} não convergiu nesta matriz. Tente mudar a escala ou procure valores muito grandes e muito pequenos."
           svdopt: "O svd recebe 'econ' ou 0 como segundo valor, para o tamanho econômico."
+          luopt: "O lu recebe 'matrix' ou 'vector' como segundo valor, a forma de P."
+          qropt: "O qr recebe 'econ' ou 0 como segundo valor, para o tamanho econômico."
+          cholopt: "O chol recebe 'upper' ou 'lower' como segundo valor."
+          posdef: "A matriz não é positiva definida, então o {text} não tem fator. [R, p] = chol(A) mostra onde ele para."
+          condp: "O cond recebe 1, 2, inf ou 'fro' como segundo valor."
           tol: "{text} recebe tol como um único número real, como {text}(A, 1e-10)."
           fzeroval: "A função do fzero precisa dar um número só."
           fzerox: "O fzero precisa de um x0 finito, ou de um intervalo [a b], onde a função dê um número."
@@ -2816,7 +2832,7 @@ pt:
           count: "O número de valores do {text} precisa ser um inteiro de 0 a {count}."
           big: "Uma matriz guarda no máximo {count} valores."
           size: "Os tamanhos não combinam: {text} e {count}. Cada lado precisa ser igual, ou 1."
-          matrix: "O Alisti ainda não tem {text} com matrizes. Use .{text} para fazer valor a valor."
+          matrix: "{text} com matrizes recebe uma matriz quadrada e um número, como A{text}2 ou 2{text}A. Use .{text} para fazer valor a valor."
           index: "{text} tem {count} valores. Use um inteiro de 1 a {count}, como {text}(1)."
           index2: "{text} é {count}. Use inteiros de 1 até cada tamanho, como {text}(1, 1)."
           scalar: "{text} recebe números simples aqui, não vetores nem matrizes."

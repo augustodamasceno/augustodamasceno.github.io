@@ -1053,3 +1053,43 @@ for (const text of SOURCES) {
   const back = attempt(() => evaluate(`w = ${src};`, create()).value);
   record('source', text, { src, before: enc(v), after: Alisti.matrix.isFn(back) || !(back && back.error) ? enc(back) : back });
 }
+
+// The power of a matrix, lu, qr, chol, cond, null and orth: by hand, then at random.
+const FACTORS = ['[1 2; 3 4] ^ 0', '[1 2; 3 4] ^ 1', '[1 2; 3 4] ^ 3', '[1 1; 1 0] ^ 50', '[1 2; 3 4] ^ -1', '[1 2; 3 4] ^ -2', '[1 2; 2 4] ^ -1',
+  '[2 1; 1 2] ^ 0.5', '[1 2; 3 4] ^ 0.5', '[0 1; -1 0] ^ 0.5', '[4 0; 0 9] ^ 0.5', '[1 2; 3 4] ^ 1i', '[1 1i; -1i 2] ^ 3', '[1 1i; 2 3] ^ 1.5',
+  '2 ^ [1 2; 3 4]', '2 ^ [1 0; 0 3]', '(-2) ^ [2 0; 0 3]', '(-2) ^ [1 2; 3 4]', '0 ^ [2 1; 1 2]', '1i ^ [1 2; 3 4]', '2 ^ [1 1i; 2 3]', '1 ^ [1 2; 3 4]',
+  '[1 2; 3 4] ** 2', '2 ** [1 2; 3 4]', '-[1 2; 3 4] ^ 2', "[1 2; 3 4] ^ 2'", '[1 2; 3 4] ^ 2 ^ 2', '[1 2 3; 4 5 6] ^ 2', '2 ^ [1 2 3]', '[1 2; 3 4] ^ [1 2; 3 4]',
+  '[] ^ 2', '2 ^ []', '[] ^ []', 'zeros(0, 3) ^ 2', '[1 2; 3 4] ^ NaN', '[1 2; 3 4] ^ Inf', '[1 NaN; 3 4] ^ 2', '[1 NaN; 3 4] ^ 0.5', '2 ^ [1 Inf; 3 4]',
+  'NaN ^ [1 2; 3 4]', "[1 2; 3 4] ^ 'a'", "['ab'; 'cd'] ^ 2", '[1 2; 3 4] ^ "a"', 'true(2) ^ 2', 'true(2) ^ 1', '[1 2; 3 4] ^ true', '[1 2; 3 4] ^ 1000', 'ones(400) ^ 2',
+  'lu([1 2; 3 4])', '[L, U] = lu([1 2; 3 4])', '[L, U, P] = lu([1 2; 3 4])', "[L, U, p] = lu([1 2; 3 4], 'vector')", "[L, U, p] = lu([1 2; 3 4], \"matrix\")",
+  '[L, U, P] = lu([1 2 3; 4 5 6])', '[L, U, P] = lu([1 2; 3 4; 5 6])', '[L, ~] = lu([1 1i; 2 3])', '[~, ~, P] = lu(magic)', "lu([1 2; 3 4], 'econ')", 'lu([1 2; 3 4], 0)',
+  'lu()', 'lu(1, 2, 3)', '[a, b, c, d] = lu(1)', 'lu([])', 'lu(5)', "lu('ab')", 'lu("ab")', 'lu([1 NaN; 2 3])', '[L, U, P] = lu([0 0; 0 0])', 'lu(true(2))',
+  'qr([1 2; 3 4])', '[Q, R] = qr([1 2; 3 4])', '[Q, R] = qr([1 2; 3 4; 5 6])', "[Q, R] = qr([1 2; 3 4; 5 6], 'econ')", '[Q, R] = qr([1 2; 3 4; 5 6], 0)', '[Q, R] = qr([1 2 3; 4 5 6])',
+  '[Q, R] = qr([1 1i; 2 3])', '[Q, R] = qr([1 2; 0 3])', '[Q, R, P] = qr([1 2; 3 4])', "qr([1 2; 3 4], 'full')", 'qr([1 2; 3 4], 1)', 'qr([])', 'qr(-5)', 'qr(1i)', 'qr(@sin)', '[Q, R] = qr([])',
+  'chol([4 2; 2 3])', "chol([4 2; 2 3], 'lower')", "chol([4 2; 2 3], 'upper')", "chol([4 2; 2 3], 'x')", 'chol([1 2; 2 1])', '[R, p] = chol([1 2; 2 1])', '[R, p] = chol([4 2; 2 3])',
+  '[R, p] = chol(-1)', 'chol(4)', 'chol(0)', 'chol([1 2 3])', 'chol([])', '[R, p] = chol([])', 'chol([2 1i; -1i 2])', 'chol([2 1i; -1i 2i])', 'chol([4 2; 99 3])', "chol([4 99; 2 3], 'lower')",
+  '[R, p, q] = chol(4)', 'chol([NaN 1; 1 2])', 'cond([1 2; 3 4])', 'cond([1 2; 2 4])', 'cond([1 2; 3 4], 1)', "cond([1 2; 3 4], 'fro')", 'cond([1 2; 3 4], inf)', "cond([1 2; 3 4], 'inf')",
+  'cond([1 2; 3 4], 3)', "cond([1 2; 3 4], 'x')", 'cond([1 2 3; 4 5 6])', 'cond([1 2 3; 4 5 6], 1)', 'cond([])', 'cond(5)', 'cond(0)', 'cond(eye(3))', 'cond([1 NaN; 1 1])', 'cond([1 2; 2 4], 1)', 'cond([1 1i; 2 3])',
+  'cond([1 2; 3 4], 1i)', 'cond([1 2; 3 4], [1 2])', 'null([1 1])', 'null([1 2; 2 4])', 'null(eye(2))', 'null([])', 'null(zeros(2))', 'null(zeros(0, 2))', 'null(zeros(2, 0))', 'null([1 1; 1 1.0001], 0.01)', 'null([1 1i])', 'null(5)', 'null(0)',
+  'null([1 Inf])', "null([1 2], 'r')", 'null([1 2], [1 2])', 'null("a")', 'orth([1 2; 2 4])', 'orth([1 2; 3 4])', 'orth([])', 'orth(zeros(2))', 'orth(zeros(2, 0))', 'orth([1 1; 1 1.0001], 0.01)', 'orth([1; 1i])', 'orth(5)', 'orth(NaN)',
+  'lu = 3', 'null = 1', "f = @(A) A ^ 2; f([1 2; 3 4])", 'inv([1 2; 3 4]) - [1 2; 3 4] ^ -1'];
+for (const text of FACTORS) record('evaluate', [text, null], value(text, null));
+session(['A = [4 1 2; 1 5 3; 2 3 6]', '[L, U, P] = lu(A)', 'P * A - L * U', '[Q, R] = qr(A)', 'Q * R', "Q' * Q", 'R = chol(A)', "R' * R", 'B = A ^ 0.5', 'B * B', 'A ^ -1 * A',
+  "[L, U, p] = lu(A, 'vector');", 'A(p, :) - L * U', '[R, p] = chol(A - 5 * eye(3))', 'Z = null(A(1:2, :))', 'A(1:2, :) * Z', 'cond(A)', 'orth(A(:, 1))', "[~, R] = qr([A; A], 'econ');", 'size(R)']);
+for (let k = 0; k < 500; k++) {
+  const n = int(1, 4);
+  const z = () => (random() < 0.15 ? cexpr(1) : random() < 0.5 ? String(int(-9, 9)) : decimal());
+  const m = (r, c) => `[${Array.from({ length: r }, () => Array.from({ length: c }, z).join(', ')).join('; ')}]`;
+  const option = (...words) => (random() < 0.4 ? `, ${pick(words)}` : '');
+  let text;
+  switch (int(0, 7)) {
+    case 0: text = `${m(n, n)} ^ ${pick([String(int(-4, 12)), decimal(), '0.5', '-0.5', '2i'])}`; break;
+    case 1: text = `(${pick([decimal(), '2', '-1.5', '0', '1i'])}) ^ ${m(n, n)}`; break;
+    case 2: text = `${pick(['', '[a, b] = ', '[a, b, c] = '])}lu(${m(n, int(1, 4))}${option("'vector'", "'matrix'")})`; break;
+    case 3: text = `${pick(['', '[a, b] = '])}qr(${m(n, int(1, 4))}${option("'econ'", '0')})`; break;
+    case 4: { const b = m(int(1, 4), n); text = `${pick(['', '[a, b] = '])}chol(${b}' * ${b}${option("'lower'", "'upper'")})`; break; }
+    case 5: text = `cond(${m(n, n)}${option('1', '2', 'inf', "'fro'")})`; break;
+    default: text = `${pick(['null', 'orth'])}(${m(n, int(1, 4))}${option('1e-10', '1')})`;
+  }
+  record('evaluate', [text, null], value(text, null));
+}

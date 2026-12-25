@@ -1,7 +1,7 @@
 # Alisti
 
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
-`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, logic, loops, numerical methods, variables, 162 functions and 9 commands. The side
+`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, logic, loops, numerical methods, variables, 168 functions and 9 commands. The side
 panel has tabs. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
 and so on, unless `hold on` or `subplot` puts it in the current one. Plots can be lines, steps, stems, bars, filled polygons, arrows, contours, 3-D lines and
 surfaces, and matrices as colored cells. An axes takes up to 9 lines. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
@@ -40,7 +40,8 @@ at the end of a script, `A \ b`, `b / A`, `polyval(p, x)`, `polyfit(x, y, n)`, `
 `ifft`, `roots(p)`, `eig(A)`, `[V, D] = eig(A)`, `svd(A)`, `[U, S, V] = svd(A, 'econ')`, `asin(2)`, `sort(z)`,
 `mod(x, y)`, `rem`, `sign`, `fix`, `gcd`, `lcm`, `fliplr`, `flipud`, `circshift(A, k)`, `horzcat`, `vertcat`,
 `[X, Y] = meshgrid(x, y)`, `logspace(a, b, n)`, `dot(a, b)`, `cross(a, b)`, `kron(A, B)`, `trace(A)`, `rank(A)`,
-`rank(A, tol)`, `pinv(A)`, `pinv(A, tol)`, `expm(A)`, `diag(v, k)`, `diag(A)`, `triu(A, k)`, `tril(A, k)`,
+`rank(A, tol)`, `pinv(A)`, `pinv(A, tol)`, `expm(A)`, `A ^ 2`, `2 ^ A`, `[L, U, P] = lu(A)`,
+`[Q, R] = qr(A, 'econ')`, `R = chol(A)`, `[R, p] = chol(A)`, `cond(A, p)`, `null(A)`, `orth(A)`, `diag(v, k)`, `diag(A)`, `triu(A, k)`, `tril(A, k)`,
 `randperm(n, k)`, `conv2(A, B, 'same')`, `bitand`, `bitor`, `bitxor`, `bitshift(a, k)`, `dec2bin(d, n)`, `bin2dec`,
 `dec2hex`, `hex2dec`,
 `;` at the end of a
@@ -69,8 +70,12 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   `standard_normal`. For `s` from 1 up, MATLAB's `rand` gives the same values. MATLAB's `rng(0)` means seed 5489, and
   its `randn` uses another method. A new workspace starts at seed 0.
 - `A * B` is Dot2 (see Tests). MATLAB and NumPy hand it to BLAS, whose last bit changes from one machine to another.
-- `^` goes left to right, as in MATLAB: `2^3^2` is `64`. `^` on matrices (matrix power) is not there yet: it gives
-  an error that points to `.^`.
+- `^` goes left to right, as in MATLAB: `2^3^2` is `64`. `A^p` needs a square `A` and one number. For a whole `p` it
+  multiplies in the order of `numpy.linalg.matrix_power`, each product by Dot2. For any other `p` it takes
+  `V * D^p / V` from `[V, D] = eig(A)`. A matrix without enough eigenvectors, such as `[1 1; 0 1]`, gives a poor
+  result or `Inf` there. When `A` is real and no eigenvalue is negative, the exact power is real, so Alisti drops the
+  imaginary part that rounding leaves. `s^A` is `expm(log(s) * A)`. A power with `NaN` or `Inf` is an error, except a
+  whole power of a matrix that holds them.
 - Memory keeps a matrix row by row, as NumPy (C order). Indexes count down the columns, as MATLAB: `A(2)` of
   `[1 2; 3 4]` is `3`, and `reshape` and `A(:)` follow the same order (`order='F'` in NumPy).
 - MATLAB has no `e`, so neither does Alisti: type `exp(1)`.
@@ -190,6 +195,14 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `expm` follows Algorithm 5.1 of Al-Mohy and Higham (2009), as MATLAB's and SciPy's. As SciPy, it takes exact
   1-norms in place of estimates and leaves out the paper's checks on the size of `p_m(|A|)`. Not yet: the special
   squaring of a triangular `A` (the paper's Code Fragment 2.1), which MATLAB uses.
+- `lu`, `qr` and `chol` run one fixed algorithm, so their last bits can differ from MATLAB's and NumPy's (LAPACK).
+  `lu` takes the first row with the largest value as the pivot (`|re| + |im|` for complex). `qr` has LAPACK's signs,
+  so the diagonal of `R` can be negative. `chol` reads one triangle of `A` and does not check the other. Not yet:
+  `[Q, R, P] = qr(A)` with column pivoting, and the sparse forms of the three.
+- `cond` of a matrix with NaN or Inf is an error, as `svd`. `cond(A, p)` of a singular matrix is `Inf`, as MATLAB and
+  `numpy.linalg.cond`.
+- `null` and `orth` take the default tol of `rank`. Their columns come from Alisti's `svd`, so one can differ from
+  MATLAB's by -1, and several by a rotation. Not yet: `null(A, 'rational')`.
 - `save` writes a `.alt` script, not a `.mat` file, and `load` runs one. MATLAB's `load` reads `.mat` and text
   tables. A handle is saved as its text, without the values it kept. `load` works on the command line only, since
   it opens a file.
@@ -222,7 +235,7 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `src/numeric.js`              | `polyfit`, `interp1`, `conv`, `conv2`, `filter`, LU, QR, `fzero`, `ode45` |
 | `src/fourier.js`              | `fft` and `ifft`: mixed radix and Bluestein                        |
 | `src/eigen.js`                | `eig`, `roots`, `svd`, `norm(A)`: Jacobi, Francis QR, `hqr2`       |
-| `src/linalg.js`               | `rank`, `pinv` and `expm`: SVD, scaling and squaring               |
+| `src/linalg.js`               | `rank`, `pinv`, `expm`, `A^p`, `lu`, `qr`, `chol`, `cond`, `null`, `orth` |
 | `src/bits.js`                 | `bitand`, `bitshift`, `dec2bin`, `hex2dec`: whole numbers as 64 bits |
 | `src/figure.js`               | Ticks, log axes, line styles, histogram bins, colors, 3-D view, contours |
 | `tests/<name>.test.js`        | Battery of cases for `src/<name>.js`                               |
@@ -337,6 +350,14 @@ within 16 k eps (s1 / sr). NumPy has no `expm`, so `expm` is checked against mpm
 number than `||A||`: such a case passes if it is within 16 n u times its exact condition number. `test_linalg.py`
 also checks that each Padé degree (3, 5, 7, 9 and 13) is taken, and the constants of the paper against their
 exact values.
+
+The rest of `linalg.js` is checked against exact values too, in fractions or with mpmath. `A^p` of a whole p must be
+within (p - 1) u |A|^p, value by value (twice that for complex). `A^p` of other p and `s^A` have a bound from the
+condition of the eigenvectors and the slope of the function; cases with a zero or repeated eigenvalue have only the
+check of the bits. `L * U` must give `P * A`, `Q * R` must give `A`, `Q' * Q` the identity and `R' * R` the matrix
+of `chol`, each within a few eps. The diagonal of `R` must have the signs of `numpy.linalg.qr`. When `chol` stops at
+column p, the exact smallest eigenvalue of that block must not be clearly above 0. `cond` is checked against the exact
+singular values or the exact inverse. `null` and `orth` must have orthonormal columns, as many as `rank` says.
 
 `src/text.js` is checked by `test_text.py` against `printf.py`: Python's `%` operator, with MATLAB's rules for
 `sprintf` written on top from its documentation, the layout of `num2str` and `int2str` for a matrix, and a regular expression

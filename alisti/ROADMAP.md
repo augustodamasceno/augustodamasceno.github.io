@@ -467,7 +467,7 @@ filter as one FIR, value by value. `fifo_depth.alt` counts the 2 clocks of each 
 where the usual rule gives 72. The delays in `timing.alt` and `metastability.alt` are example values, and the scripts
 say so. `fft_butterfly.alt` does the 32 butterflies of a stage at once, and counts 192 clocks for the 6 stages.
 
-## Phase 28: matrix power and factorizations (planned)
+## Phase 28: matrix power and factorizations (done)
 
 - `A^n` for a whole n: repeated squaring, each product by Dot2, as `A * B`. `A^-n` is `inv(A)^n`. `A^p` for p not
   whole and `s^A` go through `[V, D] = eig(A)` and `expm(log(s) * A)`. The error `^` on matrices goes away.
@@ -478,6 +478,10 @@ say so. `fft_butterfly.alt` does the 32 butterflies of a stage at once, and coun
 - `cond(A)` and `cond(A, p)`, `null(A)` and `orth(A)`, from `svd`.
 - Files: `src/linalg.js`, `tests/linalg.test.js`, `tests/linalg_ref.py` (the same steps, bit for bit) and
   `tests/test_linalg.py`, which checks `L * U` against `P * A` and `Q' * Q` against `I` with an ULP bound, as Phase 15.
+
+Done with 6 new functions (168 in all) and `^` on matrices. Also there: `lu(A, 'vector')`, `chol(A, 'lower')`, the
+tol of `null` and `orth`, and complex values in all of them. Left out: `qr` with column pivoting. `AUDIT.md` compares
+`A^p`, `qr`, `chol` and `cond` with NumPy. Decisions 49 and 50 are new.
 
 ## Phase 29: cell arrays and structs (planned)
 
@@ -714,3 +718,12 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
     like MATLAB's automatic levels. `contour(Z, n)` gives n levels evenly spaced, the ends left out, as MATLAB. A
     vector gives those levels, sorted, each once. At most 100 levels. A saddle cell is decided by the mean of its
     four corners. Chosen without the owner; to check against MATLAB.
+
+49. `A^p` of a real `A` and a real p that is not whole is real when no eigenvalue is a negative real number, since the
+    exact power is real then. Alisti drops the imaginary part that rounding leaves. MATLAB may keep a small one.
+    Chosen without the owner; to check against MATLAB.
+
+50. `qr` has LAPACK's signs, so `R` can have negative values on its diagonal, as in MATLAB and `numpy.linalg.qr`.
+    Making the diagonal positive would be neater, but code that reads the signs would then change between Alisti and
+    MATLAB. `s^A` is `expm(log(s) * A)`, which also holds for a matrix without enough eigenvectors. Chosen without the
+    owner.

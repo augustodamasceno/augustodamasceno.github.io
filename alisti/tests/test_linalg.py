@@ -24,6 +24,10 @@ __license__ = "BSD-2-Clause"
 #   e^A is at least ||A|| (equal for a normal A, in the 2-norm). For an A far from normal it can be much larger: a case
 #   over the bound passes if it is within 16 n u kappa, kappa the exact relative condition number in the Frobenius
 #   norm (from the Kronecker form of the Frechet derivative). A result that underflows or overflows is left out.
+# - A^p of a whole p: within (p - 1) u |A|^p of the exact power, value by value. A^p of other p and s^A: a bound from
+#   the condition of the eigenvectors and the slope of the function.
+# - lu, qr, chol: the product of the factors gives A back, within a few eps; qr has LAPACK's signs. cond: the exact
+#   singular values, or the exact inverse. null and orth: orthonormal columns, as many as the rank says.
 
 import math
 import re
@@ -35,6 +39,7 @@ import mpmath
 import numpy as np
 
 import linalg_ref as ref
+import oracle
 from common import load, report, value, vulps
 
 CASES = load("linalg")
@@ -44,13 +49,22 @@ INEXACT_ULPS = 2
 SOURCE = (Path(__file__).resolve().parent.parent / "src" / "linalg.js").read_text(encoding="utf-8")
 
 
+FACTORS = ("lu", "qr", "chol")
+
+
 def args_of(c):
-    return [value(a) for a in c["in"]["args"]]
+    """The values given: words as str, the rest as test values."""
+    return [a["word"] if isinstance(a, dict) and "word" in a else value(a) for a in c["in"]["args"]]
 
 
 def expected(c):
+    args = args_of(c)
     try:
-        return [getattr(ref, c["fn"])(*args_of(c))]
+        if c["fn"] in FACTORS:
+            out = getattr(ref, c["fn"])(args[0], c["in"]["n"], *args[1:])
+        else:
+            out = [getattr(ref, c["fn"])(*args)]
+        return [oracle.tidy(np.asarray(x)) for x in out]
     except ref.LinalgError as e:
         return e.code
 
@@ -77,6 +91,27 @@ def tol_for(c, a, s1):
     if len(args) > 1:
         return ref.tol_of(args[1])
     return ref.default_tol(a.shape[0], a.shape[1], s1)
+
+
+def fractions(a):
+    """A matrix as rows of exact pairs (re, im)."""
+    return [[(Fraction(float(np.real(z))), Fraction(float(np.imag(z)))) for z in r] for r in a]
+
+
+def identity(n):
+    return [[(Fraction(int(i == j)), Fraction(0)) for j in range(n)] for i in range(n)]
+
+
+def fmul(x, y):
+    """The exact product of two matrices of pairs."""
+    def dot(r, j):
+        re = im = Fraction(0)
+        for (a, b), row in zip(r, y):
+            c, d = row[j]
+            re += a * c - b * d
+            im += a * d + b * c
+        return re, im
+    return [[dot(r, j) for j in range(len(y[0]))] for r in x]
 
 
 def norm1(m, n):
@@ -126,7 +161,7 @@ class Linalg(unittest.TestCase):
                 continue
             # exp of a diagonal A comes from the browser's exp.
             limit = INEXACT_ULPS if c["fn"] == "expm" and ref.last.get("m") is None else 0
-            if not GOOD(c) or len(got) != 1 or vulps(value(got[0]), want[0]) > limit:
+            if not GOOD(c) or len(got) != len(want) or any(vulps(value(g), w) > limit for g, w in zip(got, want)):
                 bad.append(f"{c['fn']}{c['in']}: {got}, linalg_ref {want!r}")
         report(self, "bits", bad, len(CASES))
 
@@ -250,6 +285,247 @@ class Linalg(unittest.TestCase):
         if not {3, 5, 7, 9, 13} <= seen or most_s < 5 or not ells:
             bad.append(f"degrees {sorted(m for m in seen if m)}, largest s {most_s}, ell used {ells} times")
         report(self, "expm", bad, count, f", {by_kappa} within the bound from the condition number")
+
+    def power_cases(self):
+        """The mpower cases with a finite result: (A or s, p or A, the result), matrices as 2-D arrays."""
+        for c in CASES:
+            if c["fn"] == "mpower" and GOOD(c):
+                a, b = args_of(c)
+                got = matrix(value(c["out"][0]))
+                if got.size and np.all(np.isfinite(got)):
+                    yield a, b, got
+
+    def test_mpower_whole(self):
+        """A^p of a whole p: each value within (p - 1) u |A|^p of the exact power, in fractions. Each product by Dot2
+        adds one rounding, and |A|^p bounds what it grows to. A^-p: A^p times it is I, within the same kind of bound."""
+        bad, count, inverses = [], 0, 0
+        for a, b, got in self.power_cases():
+            if np.size(b) != 1 or np.size(a) == 1 or not np.all(np.isfinite(a)):
+                continue
+            p = complex(np.asarray(b).reshape(-1)[0])
+            if p.imag or not p.real.is_integer() or abs(p.real) > 100 or not np.any(got):
+                continue
+            k, n = abs(int(p.real)), a.shape[0]
+            A = fractions(a)
+            exact, size = identity(n), [[Fraction(int(i == j)) for j in range(n)] for i in range(n)]
+            absolute = [[abs(x) + abs(y) for x, y in r] for r in A]
+            for _ in range(k):
+                exact = fmul(exact, A)
+                size = [[sum(size[i][t] * absolute[t][j] for t in range(n)) for j in range(n)] for i in range(n)]
+            G = fractions(got)
+            if p.real >= 0:
+                count += 1
+                grow = Fraction(max(k - 1, 0)) * Fraction(U) * (1 + Fraction(1, 2 ** 20)) * (2 if np.iscomplexobj(a) else 1)
+                if any(max(abs(x - y) for x, y in zip(G[i][j], exact[i][j])) > grow * size[i][j] + Fraction(5, 10 ** 324)
+                       for i in range(n) for j in range(n)):
+                    bad.append(f"{a.tolist()}^{k}: {got.tolist()}")
+                continue
+            kappa = np.linalg.cond(a)
+            if kappa * k > 1e6:
+                continue
+            inverses += 1
+            exact_inv = mpmath.inverse(mp(a) ** k)
+            err = mpmath.mnorm(mp(got) - exact_inv, "f") / mpmath.mnorm(exact_inv, "f")
+            # The relative error of inv(A) is at most c n eps kappa, and its power multiplies it by k ||A^-1||^k / ||A^-k||.
+            spread = mpmath.mnorm(mpmath.inverse(mp(a)), "f") ** k / mpmath.mnorm(exact_inv, "f")
+            if err > 16 * n * EPS * k * kappa * spread:
+                bad.append(f"{a.tolist()}^-{k}: relative error {float(err):.3g}, kappa {kappa:.3g}")
+        report(self, "A^p, p whole", bad, count + inverses, f", {inverses} with p < 0")
+
+    def test_mpower_functions(self):
+        """A^p of other p and s^A: near the exact value, from mpmath's eigenvalues at 60 digits. The bound comes from
+        the condition of the eigenvectors and the slope of the function between eigenvalues."""
+        mpmath.mp.dps = 60
+        bad, count, left = [], 0, 0
+        for a, b, got in self.power_cases():
+            up = np.size(b) == 1
+            x, s = (a, b) if up else (b, a)
+            s = complex(np.asarray(s).reshape(-1)[0])
+            if up and s.imag == 0 and s.real.is_integer() or not s:
+                continue
+            n = x.shape[0]
+            z = mpmath.mpc(s)
+            E, V = mpmath.eig(mp(x))
+            norm = mpmath.mnorm(mp(x), "f")
+            if any(abs(E[i] - E[j]) <= 1e-9 * norm for i in range(n) for j in range(i)) or any(abs(e) <= 1e-9 * norm for e in E):
+                left += 1          # a repeated or zero eigenvalue: no bound of this kind
+                continue
+            # An eigenvalue on the negative axis is on the cut of the power: rounding decides the side unless it is real.
+            if up and any(mpmath.re(e) < 0 and 0 < abs(mpmath.im(e)) < 1e-9 * norm for e in E):
+                left += 1
+                continue
+            E = [mpmath.mpc(mpmath.re(e), 0) if abs(mpmath.im(e)) < 1e-40 * norm else e for e in E]
+            f = (lambda t: mpmath.exp(z * mpmath.log(t))) if up else (lambda t: mpmath.exp(t * mpmath.log(z)))
+            slope = (lambda t: abs(z * f(t) / t)) if up else (lambda t: abs(mpmath.log(z) * f(t)))
+            W = mpmath.inverse(V)
+            kv = mpmath.mnorm(V, "f") * mpmath.mnorm(W, "f")
+            F = [f(e) for e in E]
+            steep = max([slope(e) for e in E] + [abs((F[i] - F[j]) / (E[i] - E[j])) for i in range(n) for j in range(i)])
+            exact = V * mpmath.diag(F) * W
+            err = mpmath.mnorm(mp(got) - exact, "f")
+            bound = 16 * n * EPS * kv * kv * (steep * norm + max(abs(t) for t in F))
+            count += 1
+            if err > bound:
+                bad.append(f"{np.asarray(a).tolist()}^{np.asarray(b).tolist()}: error {float(err):.3g}, bound {float(bound):.3g}")
+        report(self, "A^p and s^A", bad, count, f", {left} left out with a zero or repeated eigenvalue, or one next to the cut")
+
+    def factor_cases(self, name):
+        for c in CASES:
+            if c["fn"] == name and GOOD(c):
+                a = ref.prepare(args_of(c)[0])[1]
+                if a.size and np.all(np.isfinite(a)):
+                    yield c, a, [matrix(value(x)) if np.ndim(value(x)) == 2 or i < 2 else value(x) for i, x in enumerate(c["out"])]
+
+    def test_lu(self):
+        """L * U = P * A: each value within k eps |L| |U|, in fractions. L is unit lower, with no value above 1 (above
+        sqrt(2) in a complex one, whose pivot has the largest |re| + |im|)."""
+        bad, count = [], 0
+        for c, a, out in self.factor_cases("lu"):
+            if len(out) < 2 or not 1e-140 < np.max(np.abs(a)) < 1e140:
+                continue
+            count += 1
+            L, W = out[0], out[1]
+            k = min(a.shape)
+            pa = a
+            if len(out) == 3:
+                P = matrix(out[2])
+                pa = a[P.reshape(-1).astype(int) - 1] if "vector" in args_of(c)[1:] else P @ a
+                if np.any(np.triu(L, 1)) or np.any(np.diag(L) != 1):
+                    bad.append(f"lu({a.tolist()}): L is not unit lower")
+            if np.any(np.tril(W, -1)) or np.max(np.abs(L)) > (1.4142136 if np.iscomplexobj(a) else 1):
+                bad.append(f"lu({a.tolist()}): shape of L or U")
+            LU, size, X = fmul(fractions(L), fractions(W)), np.abs(L) @ np.abs(W), fractions(pa)
+            err = np.array([[max(float(abs(p - q)) for p, q in zip(LU[i][j], X[i][j])) for j in range(a.shape[1])] for i in range(a.shape[0])])
+            if np.any(err > 4 * k * EPS * size + 1e-300):
+                bad.append(f"lu({a.tolist()}): error {err.max():.3g}")
+        report(self, "lu", bad, count)
+
+    def test_qr(self):
+        """Q * R = A and Q' * Q = I within 8 m n eps, and R has the signs of numpy.linalg.qr (LAPACK)."""
+        bad, count, signs = [], 0, 0
+        for c, a, out in self.factor_cases("qr"):
+            m, n = a.shape
+            top = np.max(np.abs(a))
+            if len(out) < 2 or not (top == 0 or 1e-140 < top < 1e140):
+                continue
+            count += 1
+            Q, R = out
+            econ = len(args_of(c)) > 1
+            if np.any(np.tril(R, -1)) or Q.shape != (m, min(m, n) if econ else m) or R.shape != (Q.shape[1], n):
+                bad.append(f"qr({a.tolist()}): shapes {Q.shape} and {R.shape}")
+                continue
+            bound = 8 * m * n * EPS
+            size = mpmath.mnorm(mp(a), "f")
+            if mpmath.mnorm(mp(Q) * mp(R) - mp(a), "f") > bound * size:
+                bad.append(f"qr({a.tolist()}): Q R is not A")
+            if mpmath.mnorm(mp(Q).H * mp(Q) - mpmath.eye(Q.shape[1]), "f") > bound:
+                bad.append(f"qr({a.tolist()}): Q' Q is not I")
+            theirs = np.diag(np.linalg.qr(a)[1])
+            mine = np.diag(R)[:len(theirs)]
+            # The sign comes from the value that was on the diagonal, x: tau is 1 - x / R(k, k). When R(k, k) or x is at
+            # the level of rounding, the sign says nothing, nor does any after it.
+            m_, n_, cx, rows = ref.read(args_of(c)[0])
+            hs = ref._reflectors(rows, m_, n_, cx)[1]
+            sure = [h is None or abs((h[0][0] if cx else h[0]) - 1) > 1e-9 for h in hs]
+            clear = np.minimum.accumulate((np.abs(theirs) > 1e-9 * float(size)) & np.array(sure))
+            signs += int(np.sum(clear))
+            if np.any(np.abs(mine - theirs)[clear] > 1e-5 * float(size)):
+                bad.append(f"qr({a.tolist()}): diagonal {mine}, LAPACK {theirs}")
+        report(self, "qr", bad, count, f", {signs} diagonal values with LAPACK's sign")
+
+    def test_chol(self):
+        """R' * R = A within (n + 1) eps |R'| |R|, and p where the first leading block is not positive definite."""
+        bad, count, failed = [], 0, 0
+        for c, a, out in self.factor_cases("chol"):
+            if not (np.max(np.abs(a)) == 0 or 1e-140 < np.max(np.abs(a)) < 1e140):
+                continue
+            count += 1
+            lower = "lower" in args_of(c)[1:]
+            n = a.shape[0]
+            half = np.tril(a) if lower else np.triu(a)
+            full = half + (half.conj().T - np.diag(np.diag(half).conj()))
+            R = out[0].conj().T if lower and out[0].size else out[0]
+            p = int(np.asarray(value(c["out"][1])).reshape(-1)[0]) if len(out) > 1 else 0
+            q = p - 1 if p else n
+            if R.size:
+                X, F, size = fmul(fractions(R.conj().T), fractions(R)), fractions(full), np.abs(R).T @ np.abs(R)
+                if any(max(float(abs(s - t)) for s, t in zip(X[i][j], F[i][j])) > 2 * (n + 1) * EPS * size[i, j] for i in range(q) for j in range(q)):
+                    bad.append(f"chol({a.tolist()}): R' R is not A")
+            if p:
+                # Not positive definite: the smallest exact eigenvalue of the block of size p is not clearly above 0.
+                failed += 1
+                block = full[:p, :p]
+                if np.all(np.diag(block).imag == 0):
+                    low = min(mpmath.re(t) for t in mpmath.eighe(mp(block), eigvals_only=True))
+                    if low > 8 * n * EPS * mpmath.mnorm(mp(block), "f"):
+                        bad.append(f"chol({a.tolist()}): p = {p}, but the smallest eigenvalue is {float(low):.3g}")
+        report(self, "chol", bad, count, f", {failed} not positive definite")
+
+    def test_cond(self):
+        """cond: within 16 k eps cond of the exact value, relative, up to cond 1e12. Infinity for an exactly singular one."""
+        bad, count = [], 0
+        for c in CASES:
+            if c["fn"] != "cond" or not GOOD(c):
+                continue
+            args = args_of(c)
+            a = ref.prepare(args[0])[1]
+            if not a.size:
+                continue
+            if 0 < np.max(np.abs(a)) < 1e-300:
+                continue          # the inverse overflows, in NumPy too
+            got = float(value(c["out"][0]))
+            kind = args[1] if len(args) > 1 else 2
+            A = mp(a)
+            if kind == 2:
+                sv = exact_sv(a)
+                exact = sv[0] / sv[-1] if sv[-1] > sv[0] * mpmath.mpf(10) ** -35 else mpmath.inf
+            else:
+                if mpmath.det(A) == 0:
+                    exact = mpmath.inf
+                else:
+                    how = {"inf": mpmath.inf, "fro": "f"}.get(kind, None) if isinstance(kind, str) else mpmath.inf if kind == math.inf else 1
+                    exact = mpmath.mnorm(A, how) * mpmath.mnorm(mpmath.inverse(A), how)
+            count += 1
+            if exact > 1e12:
+                if got < 1e11:
+                    bad.append(f"cond({a.tolist()}, {kind}) = {got}, exact {float(exact):.3g}")
+            elif abs(got - exact) > 16 * max(a.shape) * EPS * exact * exact:
+                bad.append(f"cond({a.tolist()}, {kind}) = {got}, exact {float(exact):.17g}")
+        report(self, "cond", bad, count)
+
+    def test_null_orth(self):
+        """null: orthonormal columns that A takes to 0, n - rank of them. orth: orthonormal columns, rank of them, that
+        hold every column of A."""
+        bad, count = [], 0
+        for c in CASES:
+            if c["fn"] not in ("null", "orth") or not GOOD(c):
+                continue
+            args = args_of(c)
+            a = ref.prepare(args[0])[1]
+            if not a.size:
+                continue
+            Z = matrix(value(c["out"][0]))
+            if Z.shape[0] != (a.shape[1] if c["fn"] == "null" else a.shape[0]):
+                Z = Z.reshape(-1, 1) if np.size(Z) else Z
+            r = ref.rank(*args)
+            count += 1
+            want = a.shape[1] - r if c["fn"] == "null" else r
+            if Z.shape[1] != want:
+                bad.append(f"{c['fn']}({a.tolist()}): {Z.shape[1]} columns, expected {want}")
+                continue
+            if not want:
+                continue
+            k = max(a.shape)
+            sv = exact_sv(a)
+            Zm, A = mp(Z), mp(a)
+            if mpmath.mnorm(Zm.H * Zm - mpmath.eye(want), "f") > 16 * k * k * EPS:
+                bad.append(f"{c['fn']}({a.tolist()}): the columns are not orthonormal")
+            # What the singular values left out allow, at most tol each, and rounding.
+            rest = A * Zm if c["fn"] == "null" else A - Zm * (Zm.H * A)
+            cut = mpmath.sqrt(sum(x * x for x in sv[r:]))
+            if mpmath.mnorm(rest, "f") > cut + 16 * k * k * EPS * sv[0]:
+                bad.append(f"{c['fn']}({a.tolist()}): {float(mpmath.mnorm(rest, 'f')):.3g} left")
+        report(self, "null and orth", bad, count)
 
 
 if __name__ == "__main__":

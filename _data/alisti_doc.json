@@ -388,6 +388,40 @@
      ]
     },
     {
+     "name": "Matrix power",
+     "forms": [
+      "A ^ p",
+      "s ^ A"
+     ],
+     "text": "The power of a square matrix. A^2 is A * A, and A^-1 is inv(A). For a whole p, Alisti squares and multiplies in the order of numpy.linalg.matrix_power, each product by Dot2. For any other p it goes through the eigenvalues, [V, D] = eig(A), and an A without enough eigenvectors gives a poor result, as in MATLAB. s^A is e^(log(s) A). Use .^ to go value by value.",
+     "examples": [
+      {
+       "code": "[1 1; 1 0] ^ 10",
+       "out": [
+        "ans = [89 55; 55 34]"
+       ]
+      },
+      {
+       "code": "[1 2; 3 4] ^ -1",
+       "out": [
+        "ans = [-1.9999999999999998 1; 1.4999999999999998 -0.49999999999999994]"
+       ]
+      },
+      {
+       "code": "[4 0; 0 9] ^ 0.5",
+       "out": [
+        "ans = [2 0; 0 3]"
+       ]
+      },
+      {
+       "code": "2 ^ [1 0; 0 3]",
+       "out": [
+        "ans = [2 0; 0 8]"
+       ]
+      }
+     ]
+    },
+    {
      "name": "Value by value",
      "forms": [
       "A .* B",
@@ -4093,6 +4127,179 @@
        "code": "x = expm([0 1; -2 -3] * 0.5) * [1; 0]",
        "out": [
         "x = [0.8451818782538245; -0.4773024370823822]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "lu",
+     "forms": [
+      "Y = lu(A)",
+      "[L, U] = lu(A)",
+      "[L, U, P] = lu(A)",
+      "[L, U, p] = lu(A, 'vector')"
+     ],
+     "text": "LU factorization with partial pivoting, the one A \\ b uses. With three outputs P * A = L * U: L is lower with 1 on its diagonal, U is upper and P is a permutation matrix. With 'vector', p is a row and A(p, :) = L * U. With two outputs L is P' * L, so A = L * U. With one, Y holds both factors, U on and above the diagonal and L below it. A can have any size and can be complex.",
+     "examples": [
+      {
+       "code": "[L, U, P] = lu([1 2; 3 4])",
+       "out": [
+        "L = [1 0; 0.3333333333333333 1]",
+        "U = [3 4; 0 0.6666666666666667]",
+        "P = [0 1; 1 0]"
+       ]
+      },
+      {
+       "code": "[L, U] = lu([1 2; 3 4])",
+       "out": [
+        "L = [0.3333333333333333 1; 1 0]",
+        "U = [3 4; 0 0.6666666666666667]"
+       ]
+      },
+      {
+       "code": "[L, U, p] = lu([1 2; 3 4], 'vector');\np",
+       "out": [
+        "p = [2 1]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "qr",
+     "forms": [
+      "R = qr(A)",
+      "[Q, R] = qr(A)",
+      "[Q, R] = qr(A, 'econ')",
+      "[Q, R] = qr(A, 0)"
+     ],
+     "text": "QR factorization by Householder reflectors: A = Q * R, with Q orthogonal (unitary for a complex A) and R upper. The signs are LAPACK's, as in MATLAB and numpy.linalg.qr, so R often has negative values on its diagonal. For an m by n A, Q is m by m; 'econ' or 0 keeps its first min(m, n) columns.",
+     "examples": [
+      {
+       "code": "[Q, R] = qr([3 1; 4 2])",
+       "out": [
+        "Q = [-0.6000000000000001 -0.8; -0.8 0.6]",
+        "R = [-5 -2.2; 0 0.3999999999999999]"
+       ]
+      },
+      {
+       "code": "[Q, R] = qr([1 2; 2 1; 2 0], 'econ')",
+       "out": [
+        "Q = [-0.33333333333333326 0.866578244826242; -0.6666666666666666 0.06189844605901729; -0.6666666666666666 -0.4951875684721383]",
+        "R = [-3 -1.333333333333333; 0 1.795054935711501]"
+       ]
+      },
+      {
+       "code": "R = qr([3 1; 4 2])",
+       "out": [
+        "R = [-5 -2.2; 0 0.3999999999999999]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "chol",
+     "forms": [
+      "R = chol(A)",
+      "L = chol(A, 'lower')",
+      "[R, p] = chol(A)"
+     ],
+     "text": "Cholesky factor of a positive definite matrix: R is upper and R' * R = A. 'lower' gives L with L * L' = A. Only the diagonal and the upper triangle of A are read, or the lower one with 'lower'. If A is not positive definite, chol(A) is an error. [R, p] = chol(A) gives no error: p is 0 when it works, else the column where it stopped, and R is the factor of the part before it.",
+     "examples": [
+      {
+       "code": "chol([4 2; 2 5])",
+       "out": [
+        "ans = [2 1; 0 2]"
+       ]
+      },
+      {
+       "code": "chol([4 2; 2 5], 'lower')",
+       "out": [
+        "ans = [2 0; 1 2]"
+       ]
+      },
+      {
+       "code": "[R, p] = chol([1 2; 2 1])",
+       "out": [
+        "R = 1",
+        "p = 2"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "cond",
+     "forms": [
+      "cond(A)",
+      "cond(A, p)"
+     ],
+     "text": "Condition number of a matrix: how much A \\ b can grow a relative error in b. It is the largest singular value over the smallest. cond(A, p) is norm(A, p) * norm(inv(A), p), with p 1, 2, inf or 'fro'. A singular matrix gives Inf, or a number near 1e16 when rounding leaves a small singular value.",
+     "examples": [
+      {
+       "code": "cond([2 0; 0 1])",
+       "out": [
+        "ans = 2"
+       ]
+      },
+      {
+       "code": "cond([1 2; 3 4], 1)",
+       "out": [
+        "ans = 20.999999999999996"
+       ]
+      },
+      {
+       "code": "cond([0 1; 0 2])",
+       "out": [
+        "ans = Inf"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "null",
+     "forms": [
+      "Z = null(A)",
+      "null(A, tol)"
+     ],
+     "text": "An orthonormal basis of the null space: A * Z is 0 and Z' * Z is the identity. The columns are the last ones of V in [U, S, V] = svd(A), for the singular values at or below tol. The default tol is the one of rank. A column can differ from MATLAB's by -1, or by a rotation when there are several.",
+     "examples": [
+      {
+       "code": "null([1 1])",
+       "out": [
+        "ans = [0.7071067811865476; -0.7071067811865475]"
+       ]
+      },
+      {
+       "code": "null([1 2; 2 4])",
+       "out": [
+        "ans = [0.8944271909999159; -0.4472135954999579]"
+       ]
+      },
+      {
+       "code": "null([1 0; 0 1])",
+       "out": [
+        "ans = zeros(2, 0)"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "orth",
+     "forms": [
+      "Q = orth(A)",
+      "orth(A, tol)"
+     ],
+     "text": "An orthonormal basis of the space the columns of A span. It has rank(A) columns, the first ones of U in [U, S, V] = svd(A). The default tol is the one of rank.",
+     "examples": [
+      {
+       "code": "orth([1 2; 2 4])",
+       "out": [
+        "ans = [0.447213595499958; 0.894427190999916]"
+       ]
+      },
+      {
+       "code": "orth([3 0; 0 2])",
+       "out": [
+        "ans = [1 0; 0 1]"
        ]
       }
      ]

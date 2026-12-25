@@ -11,8 +11,8 @@
  * Tests: alisti/tests/engine.test.js and test_engine.py.
  *
  * A value is a number or a matrix (matrix.js). Math functions and + - .* ./ .^ work value by value, as NumPy ufuncs,
- * with broadcasting. * of two matrices is the matrix product. / with a matrix on the right and ^ with any matrix are
- * matrix operations Alisti does not have yet, so they give an error that points to ./ and .^.
+ * with broadcasting. * of two matrices is the matrix product, / and \ solve (numeric.js), and ^ with a square matrix is
+ * the matrix power (linalg.js).
  * x(k) and x(i, j) are counted from 1, as in MATLAB. One index counts down the columns. end inside an index is the
  * last place, : is every place. x(k) = v and x(i, j) = v change those places and grow x when needed, with zeros.
  * x(k) = [] deletes.
@@ -67,7 +67,8 @@
   const outputsOf = (name, count) => {
     if (name === 'max' || name === 'min') return count === 2 ? 1 : 2;
     if (name === 'size') return count === 1 ? 2 : 1;
-    return { sort: 2, find: 3, fzero: 2, ode45: 2, eig: 2, svd: 3, meshgrid: 2, mode: 2, unique: 3 }[name] || 1;
+    return { sort: 2, find: 3, fzero: 2, ode45: 2, eig: 2, svd: 3, meshgrid: 2, mode: 2, unique: 3,
+      lu: 3, qr: 2, chol: 2 }[name] || 1;
   };
   // Numerical methods of numeric.js: [fewest, most] values. fzero and ode45 take a function handle first; interp1
   // and norm take a word such as 'linear' or 'fro' at the place given here.
@@ -75,13 +76,14 @@
     polyval: [2, 2], polyfit: [3, 3], interp1: [3, 4], conv: [2, 2], filter: [3, 3], det: [1, 1], inv: [1, 1],
     norm: [1, 2], fzero: [2, 2], ode45: [3, 3], fft: [1, 3], ifft: [1, 3], eig: [1, 1], roots: [1, 1], svd: [1, 2],
     rank: [1, 2], pinv: [1, 2], expm: [1, 1], conv2: [2, 3],
+    lu: [1, 2], qr: [1, 2], chol: [1, 2], cond: [1, 2], null: [1, 2], orth: [1, 2],
   };
   const FN_FIRST = new Set(['fzero', 'ode45']);
   // Functions that build or move arrays, and the products of vectors and matrices: [fewest, most] values.
   const ARRAY = { fliplr: [1, 1], flipud: [1, 1], circshift: [2, 3], horzcat: [1, Infinity], vertcat: [1, Infinity],
     meshgrid: [1, 2], logspace: [2, 3], dot: [2, 3], cross: [2, 3], kron: [2, 2], trace: [1, 1], diag: [1, 2], triu: [1, 2],
     tril: [1, 2] };
-  const WORD_AT = { interp1: 3, norm: 1, svd: 1, conv2: 2 };
+  const WORD_AT = { interp1: 3, norm: 1, svd: 1, conv2: 2, lu: 1, qr: 1, chol: 1, cond: 1 };
   // Bits and bases of whole numbers (bits.js): [fewest, most] values.
   const BITS = { bitand: [2, 2], bitor: [2, 2], bitxor: [2, 2], bitshift: [2, 2], dec2bin: [1, 2], dec2hex: [1, 2],
     bin2dec: [1, 1], hex2dec: [1, 1] };
@@ -119,7 +121,8 @@
     'sort', 'det', 'inv', 'median', 'var', 'std', 'find', 'any', 'all', 'trapz', 'hypot', 'polyval', 'polyfit',
     'interp1', 'conv', 'filter', 'norm', 'eig', 'roots', 'svd', 'linspace', 'ode45', 'num2str', 'string', 'sprintf',
     'fprintf', 'sign', 'fix', 'fliplr', 'flipud', 'circshift', 'horzcat', 'vertcat', 'meshgrid', 'dot', 'cross', 'kron',
-    'trace', 'cumtrapz', 'rank', 'pinv', 'expm', 'unique', 'diag', 'triu', 'tril']);
+    'trace', 'cumtrapz', 'rank', 'pinv', 'expm', 'unique', 'diag', 'triu', 'tril', 'lu', 'qr', 'chol', 'cond', 'null',
+    'orth']);
   // Functions that take real numbers only, in MATLAB too.
   const REAL_ONLY = new Set(['atan2', 'nthroot', 'fzero', 'complex', 'mod', 'rem', 'gcd', 'lcm']);
   // The math functions with a complex version, and those that MATLAB makes complex for a negative real value.
@@ -940,6 +943,9 @@
       case 'rank': return [A.linalg.rank(a, b, bad)];
       case 'pinv': return [A.linalg.pinv(a, b, bad)];
       case 'expm': return [A.linalg.expm(a, bad)];
+      case 'lu': case 'qr': case 'chol': return A.linalg[node.name](a, n, args.length > 1 ? word(b) : undefined, bad);
+      case 'cond': return [A.linalg.cond(a, args.length > 1 ? word(b) : undefined, bad)];
+      case 'null': case 'orth': return [A.linalg[node.name](a, b, bad)];
       case 'det': return [N.det(a, bad)];
       case 'inv': return [N.inv(a, bad)];
       case 'norm': return [N.norm(a, args.length > 1 ? word(b) : undefined, bad)];
@@ -1384,7 +1390,7 @@
         if (node.type === '/' && mm.isMat(b) && !one(b)) return A.numeric.mrdivide(a, b, bad);
         if (node.type === '\\') return A.numeric.mldivide(a, b, bad);
         if (node.type === '^' && ((mm.isMat(a) && !(complex && mm.numel(a) === 1)) || (mm.isMat(b) && !(complex && mm.numel(b) === 1)))) {
-          throw fail('matrix', node, node.type);
+          return A.linalg.mpower(a, b, bad);
         }
         const op = ARITH[node.type];
         // A negative number to a power that is not whole is complex, as MATLAB: then every value goes through the

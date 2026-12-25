@@ -303,13 +303,15 @@ def filter_(b, a, x):
 
 
 def lu(rows):
-    n = len(rows)
+    """LU with partial pivoting of an m × n matrix."""
+    m = len(rows)
+    n = len(rows[0]) if m else 0
     a = [r[:] for r in rows]
-    piv = list(range(n))
+    piv = list(range(m))
     sign = 1.0
-    for k in range(n):
+    for k in range(min(m, n)):
         p = k
-        for i in range(k + 1, n):
+        for i in range(k + 1, m):
             if abs(a[i][k]) > abs(a[p][k]):
                 p = i
         if p != k:
@@ -319,7 +321,7 @@ def lu(rows):
         d = a[k][k]
         if d == 0:
             continue
-        for i in range(k + 1, n):
+        for i in range(k + 1, m):
             l = div(a[i][k], d)
             a[i][k] = l
             for j in range(k + 1, n):
@@ -494,14 +496,15 @@ def cmat(rows, r=None, c=None):
 
 
 def clu(rows):
-    n = len(rows)
+    m = len(rows)
+    n = len(rows[0]) if m else 0
     a = [r[:] for r in rows]
-    piv = list(range(n))
+    piv = list(range(m))
     sign = 1.0
     cabs1 = lambda x: abs(x[0]) + abs(x[1])  # noqa: E731
-    for k in range(n):
+    for k in range(min(m, n)):
         p = k
-        for i in range(k + 1, n):
+        for i in range(k + 1, m):
             if cabs1(a[i][k]) > cabs1(a[p][k]):
                 p = i
         if p != k:
@@ -511,7 +514,7 @@ def clu(rows):
         d = a[k][k]
         if d[0] == 0 and d[1] == 0:
             continue
-        for i in range(k + 1, n):
+        for i in range(k + 1, m):
             l = cdiv(a[i][k], d)
             a[i][k] = l
             for j in range(k + 1, n):

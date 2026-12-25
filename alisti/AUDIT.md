@@ -820,6 +820,24 @@ default tol is `max(size(A)) * eps(norm(A))`; NumPy's is `S.max() * max(M, N) * 
   2.31, with half the cases below 0.225 and 90% below 0.583. The test allows 16.
   Of the 20222 values, 7488 are the exact value rounded once.
 
+## Matrix power, `qr`, `chol` and `cond`
+
+NumPy hands these to BLAS and LAPACK, whose last bits change from one machine to another. Alisti runs one fixed
+algorithm for each. The largest gap is relative to the largest value of the result. In `chol` and `cond` it comes
+from matrices near singular, which make any rounding grow.
+
+| Alisti | numpy.linalg | Cases | Same bits | Values | Equal values | Largest gap |
+|--------|--------------|------:|----------:|-------:|-------------:|------------:|
+| `A^p`, p whole from 0 to 25 | `matrix_power` | 450 | 159 | 7179 | 3160 | 1.7e-15 |
+| `qr`, cond(A) below 1e8 | `qr` | 263 | 62 | 8215 | 3910 | 1.6e-15 |
+| `chol` | `cholesky` | 576 | 144 | 9872 | 7139 | 2.7e-09 |
+| `cond`, below 1e8 | `cond` | 816 | 312 | 816 | 312 | 3.1e-10 |
+
+Against the exact power (fractions, p from 2 up), Alisti is nearer in 2981 values, NumPy in 1033,
+and they tie in 2064. Alisti gives the exact value rounded once in 3104, NumPy in 2106.
+
+`lu`, `null` and `orth` have no function in NumPy. `test_linalg.py` checks them against the exact values.
+
 ## Command line (engine)
 
 Lines of the engine battery whose value differs from the same line computed with NumPy. Each one calls a

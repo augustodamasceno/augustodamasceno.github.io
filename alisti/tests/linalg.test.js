@@ -7,7 +7,8 @@
   SPDX-License-Identifier: BSD-2-Clause
 */
 /* Battery for alisti/src/linalg.js. Output: linalg.json. Checked by test_linalg.py.
- * Each case is { name, args }: rank, pinv or expm and the values given; out is what came back or { error }. */
+ * Each case is { name, args }: the function and the values given, words as they are; out is what came back or
+ * { error }. lu, qr and chol add n, the number of outputs asked for. */
 const L = Alisti.linalg;
 const mx = Alisti.matrix;
 const { Mat } = mx;
@@ -19,8 +20,13 @@ const cmat = (r, c, f, g) => mx.narrow(mx.cplx(r, c, Float64Array.from({ length:
   Float64Array.from({ length: r * c }, (_, i) => g(i))));
 const M = (r, c, ...xs) => mx.tidy(new Mat(r, c, Float64Array.from(xs)));
 const CM = (r, c, re, im) => cmat(r, c, (i) => re[i], (i) => im[i]);
-const run = (name, args) => record(name, { args: args.map(enc) }, attempt(() => {
+const word = (x) => (typeof x === 'string' ? { word: x } : enc(x));
+// lu, qr and chol with n outputs.
+const factor = (name, n, a, option) => record(name, { args: option === undefined ? [enc(a)] : [enc(a), word(option)], n },
+  attempt(() => L[name](a, n, option, fail).map(enc)));
+const run = (name, args) => record(name, { args: args.map(word) }, attempt(() => {
   const [a, t] = args;
+  if (name === 'mpower' || name === 'cond' || name === 'null' || name === 'orth') return [enc(L[name](a, t, fail))];
   if (name === 'rank') return [enc(L.rank(a, t, fail))];
   if (name === 'pinv') return [enc(L.pinv(a, t, fail))];
   return [enc(L.expm(a, fail))];
@@ -106,3 +112,70 @@ for (const a of [M(2, 2, 0, 1, -1, 0), M(2, 2, 1, 2, 3, 4), M(2, 2, -49, 24, -64
   CM(1, 1, [1], [Math.PI]), M(2, 2, -1, 1e4, 0, -2), M(3, 3, -1, 100, 1e4, 0, -2, 100, 0, 0, -3), M(2, 2, -10, 1e6, 0, -10.5)]) {
   run('expm', [a]);
 }
+
+// A^p and s^A. Whole p (and -p), fractions, complex numbers; s from 0 up, negative and complex.
+const complexOf = (re, im) => mx.cplx(1, 1, Float64Array.of(re), Float64Array.of(im));
+const small = () => pick([int(-3, 3), uniform(-2, 2), Number(uniform(-3, 3).toPrecision(2))]);
+const squareOf = (n, kind) => {
+  if (kind < 0.35) return mat(n, n, small);
+  if (kind < 0.5) return cmat(n, n, small, small);
+  const v = Array.from({ length: n * n }, small);
+  if (kind < 0.6) return mat(n, n, (i) => v[Math.min(i, (i % n) * n + Math.floor(i / n))]);
+  // B' * B, positive definite, or its complex form.
+  const b = kind < 0.85 ? mat(n, n, small) : cmat(n, n, small, small);
+  return mx.isMat(b) ? mx.narrow(mx.matmul(mx.ctranspose(b), b)) : b;
+};
+for (let k = 0; k < 500; k++) {
+  const a = squareOf(pick([2, 2, 3, 3, 4, 5, 7]), random());
+  run('mpower', [a, pick([0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 16, 25, -1, -2, -3, -5])]);
+  if (k % 2) run('mpower', [a, pick([0.5, -0.5, 1 / 3, 1.5, 2.5, -1.25, 0.1, complexOf(0.5, 1), complexOf(2, -0.5)])]);
+  else run('mpower', [pick([2, 0.5, 10, Math.E, 1, 1.5, -2, -0.5, complexOf(1, 1), complexOf(0, 2)]), a]);
+}
+// lu, qr and chol: square, tall, wide, low rank, scaled, sparse, complex.
+const anyMatrix = () => {
+  const [r, c] = [int(1, 8), int(1, 8)];
+  const kind = random();
+  if (kind < 0.35) return mat(r, c, value);
+  if (kind < 0.55) return cmat(r, c, value, value);
+  if (kind < 0.7) return lowRank(r, c, int(0, Math.min(r, c)), random() < 0.3);
+  if (kind < 0.8) { const e = int(-300, 300); return mat(r, c, () => value() * 2 ** e); }
+  if (kind < 0.9) return cmat(r, c, () => pick([0, 0, 1, -1]), () => pick([0, 0, 0, 2]));
+  return mat(r, c, () => pick([0, 0, 1, -1, 2, -0]));
+};
+for (let k = 0; k < 400; k++) {
+  const a = anyMatrix();
+  factor('lu', int(1, 3), a);
+  factor('lu', 3, a, pick(['vector', 'matrix']));
+  factor('qr', int(1, 2), a);
+  factor('qr', 2, a, pick(['econ', 0]));
+  run('cond', [a]);
+  run('null', [a]);
+  run('orth', [a]);
+  if (k % 4 === 0) { run('null', [a, pick([1e-10, 1, 0, -1])]); run('orth', [a, pick([1e-10, 1, 0, -1])]); }
+  const b = squareOf(int(1, 7), 0.6 + 0.4 * random());
+  const option = pick([undefined, 'upper', 'lower']);
+  factor('chol', int(1, 2), b, option);
+  factor('chol', 2, squareOf(int(2, 5), random()), option);
+  run('cond', [squareOf(int(2, 6), random()), pick([1, 2, Infinity, 'inf', 'fro'])]);
+}
+// Known cases and errors.
+for (const a of [M(0, 0), M(0, 3), M(3, 0), 0, 5, -0, -3, M(2, 2, 1, 2, 2, 4), M(3, 3, 1, 0, 0, 0, 1, 0, 0, 0, 1),
+  M(2, 3, 1, 2, 3, 4, 5, 6), M(3, 2, 1, 2, 3, 4, 5, 6), M(2, 2, 0, 0, 0, 0), M(1, 3, 1, 1, 1), M(3, 1, 0, 3, 4), M(2, 2, 1e-300, 0, 0, 1),
+  M(2, 2, 5e-324, 0, 0, 5e-324), M(2, 2, 1e300, 1e300, 1e300, 1e300), M(2, 2, NaN, 1, 1, 1), M(2, 2, Infinity, 1, 1, 1),
+  CM(2, 2, [2, 1, 1, 2], [0, 1, -1, 0]), CM(2, 2, [2, 1, 1, 2], [1, 0, 0, 0]), CM(1, 1, [3], [4]), mx.text('ab'), mx.toLogical(M(2, 2, 1, 0, 0, 1)),
+  M(2, 2, 4, 2, 9, 3), M(2, 2, -0, 1, 1, 0), M(3, 3, 4, 2, 1, 2, 1, 5, 1, 5, 9), M(3, 3, 2, -1, 0, -1, 2, -1, 0, -1, 2),
+  M(4, 4, 16, 2, 3, 13, 5, 11, 10, 8, 9, 7, 6, 12, 4, 14, 15, 1)]) {
+  for (const n of [1, 2, 3]) factor('lu', n, a);
+  for (const n of [1, 2]) { factor('qr', n, a); factor('chol', n, a); factor('chol', n, a, 'lower'); }
+  for (const option of ['econ', 0, 1, 'full']) factor('qr', 2, a, option);
+  for (const name of ['cond', 'null', 'orth']) run(name, [a]);
+  for (const p of [1, 2, 'fro', Infinity, -Infinity, 3, 'x', NaN]) run('cond', [a, p]);
+  for (const p of [0, 1, 2, 3, 10, -1, 0.5, NaN, Infinity, 1e300, complexOf(0, 1)]) if (mx.isMat(a) && mx.numel(a) !== 1) run('mpower', [a, p]);
+  for (const s of [2, 0, -1, 1, NaN, Infinity, complexOf(0, 1)]) if (mx.isMat(a) && mx.numel(a) !== 1) run('mpower', [s, a]);
+}
+factor('lu', 1, M(2, 2, 1, 2, 3, 4), 'full');
+factor('chol', 1, M(2, 2, 1, 2, 3, 4), 'full');
+for (const [a, b] of [[M(2, 2, 1, 2, 3, 4), M(2, 2, 1, 2, 3, 4)], [M(2, 2, 0, 1, -1, 0), 0.5], [M(2, 2, 1, 1, 0, 1), 0.5], [M(2, 2, 1, 1, 0, 1), 100],
+  [M(2, 2, 1, 1, 1, 0), 70], [M(2, 2, 1, 1, 1, 0), 1000], [M(2, 2, 4, 0, 0, 9), 0.5], [M(2, 2, -4, 0, 0, 9), 0.5], [2, M(2, 2, 1, 0, 0, 3)],
+  [-2, M(2, 2, 2, 0, 0, 0.5)], [2, M(2, 2, 1, 1, 0, 1)], [0, M(2, 2, 2, 1, 1, 2)], [0, M(2, 2, 0, 1, -1, 0)], [M(2, 2, 0, 1, 0, 0), 2],
+  [M(2, 2, 1, 2, 2, 4), -1], [M(2, 2, 2, 1, 1, 2), 0.5], [CM(2, 2, [2, 0, 0, 2], [0, 1, -1, 0]), 0.5], [M(2, 2, 2, 1, 1, 2), complexOf(2, 0)]]) run('mpower', [a, b]);

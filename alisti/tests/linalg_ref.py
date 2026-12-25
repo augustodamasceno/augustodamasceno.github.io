@@ -13,7 +13,7 @@ __version__ = "0.1"
 __copyright__ = "Copyright (c) 2026, Augusto Damasceno."
 __license__ = "BSD-2-Clause"
 
-# The steps of alisti/src/linalg.js (rank, pinv, expm) in Python floats (IEEE 754 doubles), one operation at a time,
+# The steps of alisti/src/linalg.js (rank, pinv, expm, mpower, lu, qr, chol, cond, null, orth) in Python floats (IEEE 754 doubles), one operation at a time,
 # so the results are the same bits. Products go through oracle.matmul (Dot2, as matrix.js), solves through
 # numeric_ref.mldivide and singular values through eigen_ref. test_linalg.py checks linalg.js against these steps,
 # and both against NumPy and the exact values (mpmath).
@@ -341,3 +341,316 @@ def _expm(v):
     for _ in range(s):
         X = mul(X, X)
     return oracle.narrow(X)
+
+
+# ----- the power of a matrix -----
+def _numeric(f, *args):
+    try:
+        with np.errstate(all="ignore"):
+            return f(*args)
+    except numeric_ref.NumericError as err:
+        raise LinalgError(err.code) from None
+
+
+def whole_power(a, p):
+    """A^p of a whole p, in the order of numpy.linalg.matrix_power, each product by Dot2."""
+    if p == 0:
+        return np.eye(a.shape[0])
+    base = as2d(_numeric(numeric_ref.inv, a)) if p < 0 else a
+    if np.iscomplexobj(base):
+        base = as2d(oracle.narrow(base))
+    k = int(abs(p))
+    if k <= 3:
+        out = base
+        for _ in range(k - 1):
+            out = mul(out, base)
+        return oracle.narrow(out)
+    square = out = None
+    while k > 0:
+        square = base if square is None else mul(square, square)
+        k, bit = divmod(k, 2)
+        if bit:
+            out = square if out is None else mul(out, square)
+    return oracle.narrow(out)
+
+
+def power(x, y):
+    """x^y of two complex numbers, as .^ : real when it can be, else numpy.power on complex128."""
+    if x.imag == 0 and y.imag == 0 and (not x.real < 0 or float(y.real).is_integer()):
+        return complex(float(np.float64(x.real) ** np.float64(y.real)), 0.0)
+    return complex(np.power(np.array([[x]], dtype=np.complex128), np.array([[y]], dtype=np.complex128))[0, 0])
+
+
+def via_eig(a, f):
+    """V f(D) V^-1 from [V, D] = eig(A), with V' for V^-1 when A = A'. Gives the result and the eigenvalues."""
+    n = a.shape[0]
+    try:
+        V, D = (as2d(x) for x in eigen_ref.eig(a, 2))
+    except eigen_ref.EigenError as err:
+        raise LinalgError(err.code) from None
+    d = [complex(D[j, j]) for j in range(n)]
+    w = [f(z) for z in d]
+    left = np.zeros((n, n), dtype=np.complex128)
+    for i in range(n):
+        for j in range(n):
+            left[i, j] = complex(*numeric_ref.cmul((float(V[i, j].real), float(V[i, j].imag)), (w[j].real, w[j].imag)))
+    left = as2d(oracle.narrow(left))
+    if np.array_equal(a, a.conj().T):
+        X = mul(left, np.ascontiguousarray(V.conj().T))
+    else:
+        X = as2d(_numeric(numeric_ref.mrdivide, left, V))
+    return oracle.narrow(X), d
+
+
+def mpower(a, b):
+    a, b = oracle.to_double(a), oracle.to_double(b)
+    up = np.size(b) == 1
+    x, s = (a, b) if up else (b, a)
+    if np.size(s) != 1 or np.ndim(x) != 2 or x.shape[0] != x.shape[1]:
+        raise LinalgError("matrix")
+    if not x.size:
+        return np.zeros((0, 0))
+    s = complex(np.asarray(s).reshape(-1)[0])
+    if not np.isfinite(s):
+        raise LinalgError("finite")
+    if up and s.imag == 0 and s.real.is_integer():
+        return whole_power(x, s.real)
+    if not finite(x):
+        raise LinalgError("finite")
+    cx = np.iscomplexobj(x)
+    n = x.shape[0]
+    with np.errstate(all="ignore"):
+        if up:
+            X, d = via_eig(x, lambda z: power(z, s))
+            real = not cx and s.imag == 0 and all(z.imag != 0 or z.real >= 0 for z in d)
+            return oracle.tidy(np.array(X.real)) if real else X
+        off = x.copy()
+        np.fill_diagonal(off, 0)
+        if not np.any(off):
+            out = np.zeros((n, n), dtype=np.complex128)
+            for i in range(n):
+                out[i, i] = power(s, complex(x[i, i]))
+            return oracle.narrow(out)
+        if s == 0:
+            X, _ = via_eig(x, lambda z: power(0j, z))
+            return X if cx else oracle.tidy(np.array(X.real))
+        if s.imag == 0 and s.real > 0 and not cx:
+            return expm(np.log(np.float64(s.real)) * x)
+        log = np.array([[complex(np.log(np.float64(s.real)), 0.0)]]) if s.imag == 0 and s.real > 0 \
+            else np.log(np.array([[s]], dtype=np.complex128))
+        return expm(oracle.narrow(np.multiply(log, x.astype(np.complex128))))
+
+
+# ----- lu, qr and chol -----
+def read(v):
+    """The rows of v, each value a number or a pair (re, im) when v is complex."""
+    _, a = prepare(v)
+    cx = np.iscomplexobj(a)
+    rows = [[(float(z.real), float(z.imag)) if cx else float(z) for z in r] for r in a]
+    return a.shape[0], a.shape[1], cx, rows
+
+
+def write(rows, r, c, cx):
+    if not r or not c:
+        return np.zeros((r, c))
+    if not cx:
+        return np.array(rows, dtype=np.float64).reshape(r, c)
+    return oracle.narrow(pairs(rows, r, c))
+
+
+def pairs(rows, r, c):
+    out = np.zeros((r, c), dtype=np.complex128)
+    for i in range(r):
+        for j in range(c):
+            out.real[i, j], out.imag[i, j] = rows[i][j]
+    return out
+
+
+def grid(r, c, f):
+    return [[f(i, j) for j in range(c)] for i in range(r)]
+
+
+def lu(v, n=1, option=None):
+    if option not in (None, "matrix", "vector"):
+        raise LinalgError("luopt")
+    m, c, cx, rows = read(v)
+    with np.errstate(all="ignore"):
+        f, piv, _ = (numeric_ref.clu if cx else numeric_ref.lu)(rows)
+    if n < 2:
+        return [write(f, m, c, cx)]
+    k = min(m, c)
+    zero, one = ((0.0, 0.0), (1.0, 0.0)) if cx else (0.0, 1.0)
+    L = grid(m, k, lambda i, j: f[i][j] if i > j else one if i == j else zero)
+    U = write(grid(k, c, lambda i, j: f[i][j] if i <= j else zero), k, c, cx)
+    if n == 2:
+        back = [None] * m
+        for i, p in enumerate(piv):
+            back[p] = L[i]
+        return [write(back, m, k, cx), U]
+    if option == "vector":
+        P = np.array([[p + 1.0 for p in piv]]).reshape(1, m)
+    else:
+        P = np.array(grid(m, m, lambda i, j: float(piv[i] == j))).reshape(m, m)
+    return [write(L, m, k, cx), U, P]
+
+
+def _cx(z):
+    return z if isinstance(z, tuple) else (z, 0.0)
+
+
+def _reflect(a, tau, v, j, c, cx):
+    """Column c of a, from row j down, minus tau (v' a) v."""
+    if not cx:
+        w = a[j][c]
+        for i in range(1, len(v)):
+            w += v[i] * a[j + i][c]
+        w *= tau
+        for i, x in enumerate(v):
+            a[j + i][c] -= x * w
+        return
+    w = a[j][c]
+    for i in range(1, len(v)):
+        t = numeric_ref.cmul((v[i][0], -v[i][1]), a[j + i][c])
+        w = (w[0] + t[0], w[1] + t[1])
+    w = numeric_ref.cmul(tau, w)
+    for i, x in enumerate(v):
+        a[j + i][c] = numeric_ref.csub(a[j + i][c], numeric_ref.cmul(x, w))
+
+
+def _reflectors(rows, m, n, cx):
+    """R below LAPACK's signs (dgeqr2 and dlarfg, or zgeqr2 and zlarfg), and the reflectors, None where H is I."""
+    a = [r[:] for r in rows]
+    hs = []
+    div = numeric_ref.div
+    for j in range(min(m, n)):
+        x = [a[i][j] for i in range(j, m)]
+        p, q = _cx(x[0])
+        if q == 0 and all(_cx(t) == (0.0, 0.0) for t in x[1:]):
+            hs.append(None)
+            continue
+        size = numeric_ref.norm2([t for z in x for t in z] if cx else x)
+        beta = size if math.copysign(1.0, p) < 0 and not math.isnan(p) else -size
+        if cx:
+            tau = (div(beta - p, beta), div(-q, beta))
+            v = [(1.0, 0.0)] + [numeric_ref.cdiv(t, (p - beta, q)) for t in x[1:]]
+            back = (tau[0], -tau[1])
+        else:
+            back = tau = div(beta - p, beta)
+            v = [1.0] + [div(t, p - beta) for t in x[1:]]
+        for c in range(j + 1, n):
+            _reflect(a, back, v, j, c, cx)
+        for i in range(j, m):
+            value = beta if i == j else 0.0
+            a[i][j] = (value, 0.0) if cx else value
+        hs.append((tau, v))
+    return a, hs
+
+
+def qr(v, n=1, option=None):
+    if option is not None and option != "econ" and not (isinstance(option, (float, np.floating)) and option == 0):
+        raise LinalgError("qropt")
+    m, c, cx, rows = read(v)
+    size = m if option is None else min(m, c)
+    with np.errstate(all="ignore"):
+        a, hs = _reflectors(rows, m, c, cx)
+        zero, one = ((0.0, 0.0), (1.0, 0.0)) if cx else (0.0, 1.0)
+        R = write(grid(size, c, lambda i, j: a[i][j] if i <= j else zero), size, c, cx)
+        if n < 2:
+            return [R]
+        q = grid(m, size, lambda i, j: one if i == j else zero)
+        for j in range(len(hs) - 1, -1, -1):
+            if hs[j]:
+                for t in range(j, size):
+                    _reflect(q, *hs[j], j, t, cx)
+    return [write(q, m, size, cx), R]
+
+
+def chol(v, n=1, option=None):
+    if option not in (None, "upper", "lower"):
+        raise LinalgError("cholopt")
+    lower = option == "lower"
+    m, c, cx, rows = read(v)
+    if m != c:
+        raise LinalgError("square")
+    div, dot2 = numeric_ref.div, numeric_ref.dot2
+    R = grid(m, m, lambda i, j: (0.0, 0.0))
+    p = 0
+    with np.errstate(all="ignore"):
+        for j in range(m):
+            for i in range(j + 1):
+                re, im = _cx(rows[j][i] if lower else rows[i][j])
+                im = -im if lower else im
+                xs, yr, zs, yi = [re], [1.0], [im], [1.0]
+                for k in range(i):
+                    (a, b), (e, f) = R[k][i], R[k][j]
+                    xs.append(-a)
+                    yr.append(e)
+                    if cx:
+                        xs.append(-b)
+                        yr.append(f)
+                        zs += [-a, b]
+                        yi += [f, e]
+                s = dot2(xs, yr)
+                if i < j:
+                    R[i][j] = (div(s, R[i][i][0]), div(dot2(zs, yi), R[i][i][0]) if cx else 0.0)
+                elif im != 0 or not s > 0:
+                    p = j + 1
+                else:
+                    R[j][j] = (math.sqrt(s), 0.0)
+            if p:
+                break
+    if p and n < 2:
+        raise LinalgError("posdef")
+    size = p - 1 if p else m
+    out = grid(size, size, lambda i, j: (R[j][i][0], -R[j][i][1]) if lower else R[i][j])
+    return [write(out if cx else [[t[0] for t in r] for r in out], size, size, cx), float(p)]
+
+
+# ----- cond, null and orth -----
+def cond(v, p=None):
+    kind = 2.0 if p is None else math.inf if isinstance(p, str) and p in ("inf", "Inf") else p
+    if not (isinstance(kind, str) and kind == "fro"
+            or isinstance(kind, (float, np.floating)) and kind in (1, 2, math.inf)):
+        raise LinalgError("condp")
+    v, a = prepare(v)
+    if not finite(a):
+        raise LinalgError("finite")
+    r, c = a.shape
+    if not a.size:
+        return 0.0
+    if kind != 2 and r != c:
+        raise LinalgError("square")
+    kind = kind if isinstance(kind, str) else float(kind)
+    with np.errstate(all="ignore"):
+        if kind == 2:
+            s = eigen_ref.svd(v, 1)[0].reshape(-1)
+            out = numeric_ref.div(s[0], s[-1])
+        else:
+            out = numeric_ref.norm(v, kind) * numeric_ref.norm(oracle.tidy(np.asarray(numeric_ref.inv(v))), kind)
+    return math.inf if math.isnan(out) else float(out)
+
+
+def split(v, tol, option):
+    v, a = prepare(v)
+    if not finite(a):
+        raise LinalgError("finite")
+    t = None if tol is None else tol_of(tol)
+    m, n = a.shape
+    if not a.size:
+        return m, n, None, None, 0
+    U, S, V = (as2d(x) for x in eigen_ref.svd(v, 3, option))
+    s = [float(S[i, i]) for i in range(min(m, n))]
+    limit = default_tol(m, n, s[0]) if t is None else t
+    return m, n, U, V, sum(1 for x in s if x > limit)
+
+
+def null(v, tol=None):
+    m, n, _, V, r = split(v, tol, 0.0)
+    if not n:
+        return np.zeros((0, 0))
+    return oracle.narrow(np.ascontiguousarray(V[:, r:])) if m else np.eye(n)
+
+
+def orth(v, tol=None):
+    m, n, U, _, r = split(v, tol, "econ")
+    return oracle.narrow(np.ascontiguousarray(U[:, :r])) if m and n else np.zeros((m, 0))
