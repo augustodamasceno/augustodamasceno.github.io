@@ -1,0 +1,19 @@
+% Response times of a server. The mean hides the slow answers, so teams watch percentiles.
+rng(7)
+r = rand(1, 2000);
+slow = r .* r .* r;
+ms = 20 + 40 * rand(1, 2000) + 500 * slow .* slow .* slow;
+
+p = prctile(ms, [50 95 99])
+average = mean(ms)
+spread = iqr(ms)
+lean = skewness(ms)
+
+histogram(ms, 40)
+xline(average, '--', 'mean')
+xline(p(1), 'g', '50%')
+xline(p(2), 'g', '95%')
+xline(p(3), 'g', '99%')
+title('Response times')
+xlabel('time (ms)')
+ylabel('answers')

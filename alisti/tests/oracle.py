@@ -95,7 +95,9 @@ FREE = {"area", "colormap", "cool", "errorbar", "gray", "hot", "jet", "polarplot
         "accumarray", "ismember", "union", "intersect", "setdiff", "setxor", "sortrows", "randi", "magic",
         "isvector", "isrow", "iscolumn", "isscalar", "ismatrix", "eps", "realmax", "realmin",
         "error", "warning", "MException", "throw", "rethrow", "assert", "nargin", "nargout", "narginchk",
-        "feval", "func2str", "str2func", "tic", "toc"}
+        "feval", "func2str", "str2func", "tic", "toc",
+        "quantile", "prctile", "iqr", "skewness", "kurtosis", "movmean", "zscore",
+        "normpdf", "normcdf", "norminv", "tcdf", "binopdf", "poisspdf"}
 # Data functions (data.js), as (fewest, most) values.
 DATA = {"sum": (1, 2), "prod": (1, 2), "mean": (1, 2), "median": (1, 2), "cumsum": (1, 2), "cumprod": (1, 2),
         "cummax": (1, 2), "cummin": (1, 2), "var": (1, 3), "std": (1, 3), "max": (1, 3), "min": (1, 3), "sort": (1, 3), "find": (1, 2), "any": (1, 2),
@@ -163,6 +165,11 @@ SETS = {"nnz": (1, 1), "flip": (1, 2), "rot90": (1, 2), "sub2ind": (3, 3), "ind2
 LANGUAGE = {"error": (1, np.inf), "warning": (1, np.inf), "MException": (2, np.inf), "throw": (1, 1), "rethrow": (1, 1),
             "assert": (1, np.inf), "nargin": (0, 0), "nargout": (0, 0), "narginchk": (2, 2), "feval": (1, np.inf),
             "func2str": (1, 1), "str2func": (1, 1), "tic": (0, 0), "toc": (0, 1)}
+# Quantiles, moments and distributions (stats.js, stats_ref.py), as (fewest, most) values.
+STATS = {"quantile": (2, 3), "prctile": (2, 3), "iqr": (1, 2), "skewness": (1, 3), "kurtosis": (1, 3), "movmean": (2, 7), "zscore": (1, 3),
+         "normpdf": (1, 3), "normcdf": (1, 4), "norminv": (1, 3), "tcdf": (2, 3), "binopdf": (3, 3), "poisspdf": (2, 2)}
+# The reference of these is the exact value, so alisti may differ by a few ULPs: see test_stats.py.
+DISTRIBUTIONS = {"normpdf", "normcdf", "norminv", "tcdf", "binopdf", "poisspdf"}
 ACTIONS = {"error", "warning", "throw", "rethrow", "assert", "narginchk"}  # they give no value
 BOX_FIRST = {"size", "numel", "length", "isempty", "islogical", "reshape", "repmat", "fliplr", "flipud", "circshift", "disp",
              "horzcat", "vertcat"}
@@ -2776,6 +2783,8 @@ def outputs_of(name, count):
     """How many outputs a call can give, as in MATLAB."""
     if name == "feval":
         return np.inf
+    if name == "zscore":
+        return 3
     if name in ("max", "min"):
         return 1 if count == 2 else 2
     if name == "size":
@@ -2836,6 +2845,9 @@ def results(node, names, n):
     if name in INTERP:
         import interp_ref
         return interp_ref.run(name, values)[:n]
+    if name in STATS:
+        import stats_ref
+        return stats_ref.run(name, values, n)[:n]
     if name in LANGUAGE:
         return language_ref().run(name, values, n, names)[:n]
     if name in SETS:
@@ -3137,7 +3149,7 @@ def known(name):
     return (name in FUNCTIONS or name in SPECIAL or name in DATA or name in TEXT_FNS or name in FIGURE or name in LOGIC_FNS
             or name in NUMERIC or name in COMPLEX_FNS or name in ARRAY or name in BITS
             or name in CELLS or name in STRINGS or name in FUZZY or name in NUMBERS or name in SOLVE or name in INTERP
-            or name in SETS or name in LANGUAGE)
+            or name in SETS or name in LANGUAGE or name in STATS)
 
 
 # Numerical methods (numeric_ref.py), as (fewest, most) values. interp1 and norm
@@ -3227,7 +3239,7 @@ def arguments(node, names):
     name, args = node[1], node[2:]
     fewest, most = (SPECIAL.get(name) or DATA.get(name) or TEXT_FNS.get(name) or LOGIC_FNS.get(name) or NUMERIC.get(name)
                     or COMPLEX_FNS.get(name) or ARRAY.get(name) or BITS.get(name) or CELLS.get(name) or STRINGS.get(name) or FUZZY.get(name)
-                    or NUMBERS.get(name) or SOLVE.get(name) or INTERP.get(name) or SETS.get(name) or LANGUAGE.get(name) or ARITY[name])
+                    or NUMBERS.get(name) or SOLVE.get(name) or INTERP.get(name) or SETS.get(name) or LANGUAGE.get(name) or STATS.get(name) or ARITY[name])
     # c{:} may give any number of values: with one, the count is checked after the values.
     late = any(a[0] == "get" for a in args)
     if not late and not fewest <= len(args) <= most:
@@ -3235,7 +3247,7 @@ def arguments(node, names):
     values = evaluate_all(args, names)
     if late and not fewest <= len(values) <= most:
         raise EngineError("arity", name)
-    if (name in CELLS and name != "cell") or name in STRINGS or name in FUZZY or name in NUMBERS or name in SOLVE or name in SETS or name in LANGUAGE:
+    if (name in CELLS and name != "cell") or name in STRINGS or name in FUZZY or name in NUMBERS or name in SOLVE or name in SETS or name in LANGUAGE or name in STATS:
         return values
     if name not in KEEP_LOGICAL:
         values = [plain(v) for v in values]
@@ -3688,7 +3700,7 @@ LOCATIONS = {*PLACES, *(p + "outside" for p in PLACES), "layout", "none"}
 PLOTS = {"plot", "semilogy", "loglog", "semilogx", "polarplot"}
 MAX_LINES, MAX_LEVELS = 9, 100
 MAX_CELLS, MAX_FACES = 40000, 10000
-EXACT |= set(FIGURE) | set(LOGIC_FNS) | (set(NUMERIC) - {"norm", "expm"}) | set(SOLVE) | set(MAPS) | set(INTERP) | set(SETS) | set(LANGUAGE)
+EXACT |= set(FIGURE) | set(LOGIC_FNS) | (set(NUMERIC) - {"norm", "expm"}) | set(SOLVE) | set(MAPS) | set(INTERP) | set(SETS) | set(LANGUAGE) | (set(STATS) - DISTRIBUTIONS)
 # A MATLAB line spec: a line, a marker and a color, each at most once, in any order.
 SPEC_PART = re.compile(r"(--|-\.|-|:)|([o+*.xsd^v<>ph])|([rgbcmykw])")
 COMMAND = re.compile(r"^(\s*)(hold|grid|axis|legend|colorbar|colormap|shading|xlim|ylim|zlim|clim|rlim|thetalim|warning)(\s+)([A-Za-z]+)(\s*;?\s*(?:%.*)?)$")

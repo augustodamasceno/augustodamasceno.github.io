@@ -1,0 +1,24 @@
+% A buyer tests n parts of a lot and takes the lot when at most c of them are bad.
+% The curve gives the chance of taking a lot with each rate of bad parts.
+rate = linspace(0, 0.15, 61);
+plans = [50 1; 100 2; 200 4];
+names = {};
+for k = 1:size(plans, 1)
+  n = plans(k, 1);
+  c = plans(k, 2);
+  taken = zeros(size(rate));
+  for j = 1:numel(rate)
+    taken(j) = sum(binopdf(0:c, n, rate(j)));
+  end
+  plot(100 * rate, 100 * taken)
+  hold on
+  names{k} = sprintf('n = %d, c = %d', n, c);
+  good = 100 * sum(binopdf(0:c, n, 0.01));
+  bad = 100 * sum(binopdf(0:c, n, 0.06));
+  fprintf('%s: takes %.1f%% of the lots with 1%% bad and %.1f%% with 6%%\n', names{k}, good, bad)
+end
+legend(names{:})
+grid on
+title('Chance of taking a lot')
+xlabel('bad parts in the lot (%)')
+ylabel('lots taken (%)')

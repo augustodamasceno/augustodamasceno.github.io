@@ -66,7 +66,7 @@ jekyll build
 
 ## Tests (optional)
 
-The tests check every Alisti function against NumPy. They need Python 3 with NumPy, mpmath and gmpy2, and Chromium.
+The tests check every Alisti function against NumPy. They need Python 3 with NumPy, SciPy, mpmath and gmpy2, and Chromium.
 See [Tests in the README](README.md#tests).
 
 ## License

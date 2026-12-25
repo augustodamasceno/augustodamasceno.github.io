@@ -34,7 +34,7 @@ except ImportError:
 
 import oracle
 from common import load, report, unfold, value, vulps
-from test_engine import INEXACT_ULPS, SYNTAX, check
+from test_engine import DISTRIBUTION_ULPS, INEXACT_ULPS, SYNTAX, check
 
 CASES = [{**c, "out": unfold(c["out"])} for c in load("program")]
 sys.setrecursionlimit(20000)  # 100 calls of a script, each many calls deep in oracle.py
@@ -48,6 +48,8 @@ def compare(source, js):
     end. Returns (why they differ or None, statements compared)."""
     statements = 0
     log, err, names = oracle.run_program(source)
+    # After a distribution, whose reference is the exact value, every number may be a little apart.
+    slack = DISTRIBUTION_ULPS if any(node and oracle.functions_in(node) & oracle.DISTRIBUTIONS for _, node, _ in log) else 0
     why = None
     if len(js["log"]) != len(log):
         why = f"{len(js['log'])} statements ran, numpy {len(log)}: js {js['log']}, numpy {[t for t, _, _ in log]}"
@@ -60,7 +62,7 @@ def compare(source, js):
                 continue
             text, out = entry
             statements += 1
-            w = check(text, out, want, node)
+            w = check(text, out, want, node, slack)
             if w:
                 why = f"statement {text!r}: {w}"
                 break
@@ -76,7 +78,7 @@ def compare(source, js):
     if why is None:
         want = {n: v for n, v in names.items() if not n.startswith("#")}
         got = dict(js["vars"])
-        limit = INEXACT_ULPS if any(node and oracle.functions_in(node) & SPECIAL for _, node, _ in log) else 0
+        limit = slack or INEXACT_ULPS if slack or any(node and oracle.functions_in(node) & SPECIAL for _, node, _ in log) else 0
         if set(got) != set(want):
             why = f"variables {sorted(got)}, numpy {sorted(want)}"
         for n, v in want.items():

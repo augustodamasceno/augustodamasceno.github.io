@@ -1,0 +1,19 @@
+% The goals of each team in a football match follow a Poisson law. The product of two of
+% them gives the probability of each score.
+home = 1.7;
+away = 1.1;
+goals = 0:6;
+P = poisspdf(goals, home)' * poisspdf(goals, away);
+
+fprintf('home wins %.1f%%\n', 100 * sum(sum(tril(P, -1))))
+fprintf('tie       %.1f%%\n', 100 * trace(P))
+fprintf('away wins %.1f%%\n', 100 * sum(sum(triu(P, 1))))
+[best, k] = max(P(:));
+[h, a] = ind2sub(size(P), k);
+fprintf('likeliest score: %d x %d, with %.1f%%\n', h - 1, a - 1, 100 * best)
+
+imagesc(goals, goals, 100 * P)
+colorbar
+title('Probability of each score (%)')
+xlabel('goals of the away team')
+ylabel('goals of the home team')

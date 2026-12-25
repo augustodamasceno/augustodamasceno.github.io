@@ -1,0 +1,20 @@
+% Visits to a site for 12 weeks. The moving mean of 7 days takes out the weekends, and
+% z-scores point to the days that stand out from it.
+rng(11)
+days = 1:84;
+week = [1.1 1.2 1.2 1.1 1 0.6 0.5];
+visits = round((400 + 2 * days) .* repmat(week, 1, 12) + 60 * (rand(1, 84) - 0.5));
+visits(38) = 1100;
+
+trend = movmean(visits, 7);
+z = zscore(visits - trend);
+odd = find(abs(z) > 3)
+
+plot(days, visits, days, trend, 'LineWidth', 2)
+hold on
+plot(days(odd), visits(odd), 'ro')
+legend('visits', 'mean of 7 days', 'stands out')
+grid on
+title('Visits per day')
+xlabel('day')
+ylabel('visits')

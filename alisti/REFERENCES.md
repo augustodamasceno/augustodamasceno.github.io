@@ -18,7 +18,7 @@ The rest of Alisti is BSD-2-Clause.
 | GNU C Library (glibc) 2.41: `math/s_csqrt_template.c`, `s_cexp`, `s_clog`, `s_csinh`, `s_ccosh`, `s_csin`, `s_ccos`, `s_ctanh`, `s_ctan`, `s_casinh_template.c`, `k_casinh_template.c`, `s_casin`, `s_cacos`, `s_cacosh`, `s_catan`, `s_catanh`, `__x2y2m1` | LGPL-2.1-or-later | Complex `sqrt`, `exp`, `log`, `sin`, `cos`, `tan`, `sinh`, `cosh`, `tanh`, `asin`, `acos`, `atan`, `asinh`, `acosh` and `atanh` (`src/complex.js`) |
 | glibc 2.41: `sysdeps/ieee754/dbl-64/e_hypot.c` | LGPL-2.1-or-later | `hypot` (`src/complex.js`) |
 | NumPy 2.5.5: `loops_utils.h.src` (`DOUBLE_pairwise_sum`, `CDOUBLE_pairwise_sum`) | BSD-3-Clause | `sum` and every sum under `mean`, `var`, `std` (`src/data.js`, `src/numeric.js`) |
-| NumPy 2.5.5: `_methods.py`, `lib/_function_base_impl.py`, `loops_minmax.dispatch.c.src` | BSD-3-Clause | `mean`, `var`, `std`, `median`, `max`, `min` (`src/data.js`) |
+| NumPy 2.5.5: `_methods.py`, `lib/_function_base_impl.py`, `loops_minmax.dispatch.c.src` | BSD-3-Clause | `mean`, `var`, `std`, `median`, `max`, `min` (`src/data.js`), `quantile` (`src/stats.js`) |
 | NumPy 2.5.5: `multiarray/calculation.c` | BSD-3-Clause | `round(x, n)` (`src/functions.js`) |
 | NumPy 2.5.5: `lib/_function_base_impl.py` (`cov`, `corrcoef`), `lib/_arraysetops_impl.py` (`unique`) | BSD-3-Clause | `cov`, `corrcoef`, `unique` and `mode` (`src/data.js`) |
 | SciPy: `integrate/_quadrature.py` (`cumulative_trapezoid`) | BSD-3-Clause | `cumtrapz` (`src/data.js`) |
@@ -89,7 +89,11 @@ The rest of Alisti is BSD-2-Clause.
 | C. J. C. H. Watkins and P. Dayan, "Q-learning", Machine Learning 8, 279–292, 1992 | The example `examples/ai/search/qlearning.alt` |
 | S. Kirkpatrick, C. D. Gelatt and M. P. Vecchi, "Optimization by Simulated Annealing", Science 220(4598), 671–680, 1983 | The example `examples/ai/search/annealing.alt` |
 | J. Kennedy and R. Eberhart, "Particle Swarm Optimization", Proceedings of ICNN'95, International Conference on Neural Networks, 1942–1948, 1995 | The example `examples/ai/search/swarm.alt` |
-| M. J. Wichura, "Algorithm AS 241: The Percentage Points of the Normal Distribution", Applied Statistics 37(3), 477–484, 1988 (the coefficients) | The first value of `erfinv`, before a Newton step (`src/special.js`) |
+| M. J. Wichura, "Algorithm AS 241: The Percentage Points of the Normal Distribution", Applied Statistics 37(3), 477–484, 1988 (the coefficients) | The first value of `erfinv` and `norminv`, before a Newton step (`src/special.js`, `src/stats.js`) |
+| C. Loader, "Fast and Accurate Computation of Binomial Probabilities", 2000 | `binopdf` and `poisspdf`: the deviance and the error of Stirling's formula (`src/stats.js`). Written from the paper |
+| A. R. DiDonato and A. H. Morris, "Algorithm 708: Significant digit computation of the incomplete beta function ratios", ACM Transactions on Mathematical Software 18(3), 360–373, 1992, and the NIST Digital Library of Mathematical Functions, section 8.17 | The continued fraction and the series of `tcdf` (`src/stats.js`). Only the formulas |
+| W. J. Lentz, "Generating Bessel functions in Mie scattering calculations using continued fractions", Applied Optics 15(3), 668–671, 1976 | How `tcdf` works out its continued fraction (`src/stats.js`) |
+| R. J. Hyndman and Y. Fan, "Sample Quantiles in Statistical Packages", The American Statistician 50(4), 361–365, 1996 | Definition 5, the one of `quantile`, `prctile` and `iqr` (`src/stats.js`) |
 | J. Sorenson and J. Webster, "Strong pseudoprimes to twelve prime bases", Mathematics of Computation 86, 985–1003, 2017 | `isprime` and `factor`: Miller-Rabin with 12 bases is a proof up to 2^53 (`src/numbers.js`) |
 | L. A. Zadeh, "Fuzzy sets", Information and Control 8(3), 338–353, 1965 | Degrees, and `and`, `or` and `not` of them (`src/fuzzy.js`) |
 | E. H. Mamdani and S. Assilian, "An experiment in linguistic synthesis with a fuzzy logic controller", International Journal of Man-Machine Studies 7(1), 1–13, 1975 | `mamfis` and `evalfis` (`src/fuzzy.js`) |

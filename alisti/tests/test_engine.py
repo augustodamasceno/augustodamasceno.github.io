@@ -32,6 +32,7 @@ from common import dec, load, report, value, vulps
 
 CASES = load("engine")
 INEXACT_ULPS = 2
+DISTRIBUTION_ULPS = 256  # normpdf, tcdf and the like, against the exact value. test_stats.py has the tight bounds.
 SYNTAX = {"char", "unexpected", "end", "paren", "bracket", "brace", "quote"}
 
 
@@ -45,8 +46,8 @@ def expected(node, names):
         return ("error", e.code)
 
 
-def check(text, js, want, node):
-    """None when js is what the reference wants, or the reason."""
+def check(text, js, want, node, slack=0):
+    """None when js is what the reference wants, or the reason. slack: ULPs that a value may differ by, whatever the line has."""
     if want[0] == "syntax":
         return None if isinstance(js, dict) and js.get("error") in SYNTAX else f"js {js!r}, Python rejects it"
     if want[0] == "error":
@@ -60,7 +61,8 @@ def check(text, js, want, node):
         js, node = js["out"], node[1]
     elif isinstance(js, dict) and "quiet" in js:
         return f"js {js!r} is quiet, but the line has no ;"
-    limit = 0 if oracle.functions_in(node) <= oracle.EXACT else INEXACT_ULPS
+    used = oracle.functions_in(node)
+    limit = max(slack, 0 if used <= oracle.EXACT else DISTRIBUTION_ULPS if used & oracle.DISTRIBUTIONS else INEXACT_ULPS)
     if name == "rng":
         return None if js == {"none": True} else f"js {js!r}, rng gives no value"
     if name == "print":

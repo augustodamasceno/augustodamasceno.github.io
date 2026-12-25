@@ -682,10 +682,14 @@ The owner approved Phases 40 to 49 and their order on 2026-12-25.
 - New examples, 176 in all: `numerical/bracket.alt`, `numerical/root_race.alt`, `computing/retry.alt` and `computing/speed.alt`.
 - Decisions 88 to 91.
 
-## Phase 43: statistics (planned)
+## Phase 43: statistics (done)
 
-- `quantile`, `prctile`, `iqr`, `skewness`, `kurtosis`, `movmean`, `zscore`, `normpdf`, `normcdf`, `norminv`, `tcdf`, `binopdf`,
-  `poisspdf`.
+- `src/stats.js` (new), 13 functions: `quantile`, `prctile`, `iqr`, `skewness`, `kurtosis`, `movmean`, `zscore`, `normpdf`, `normcdf`,
+  `norminv`, `tcdf`, `binopdf`, `poisspdf`. The Doc tab has a new section, Probability.
+- The distributions are checked against the exact value, from `normcdf(-38)` to `binopdf` with 10^12 tries.
+- New examples, 181 in all: `statistics/percentiles.alt`, `statistics/ttest.alt`, `statistics/goals.alt`, `statistics/acceptance.alt` and
+  `signals/moving_average.alt`.
+- Decisions 92 to 94.
 
 ## Phase 44: polynomials and signals (planned)
 
@@ -990,3 +994,12 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
     owner.
 
 91. `tic` gives a double, since Alisti has no `uint64` yet. The time comes from `performance.now`. Chosen without the owner.
+
+92. The quantiles are MATLAB's: the sorted values stand at (k - 0.5) / n. NumPy has them as `method='hazen'`, while its default is
+    another rule. Chosen without the owner.
+
+93. The tests of the distributions compare with the exact value, since NumPy has none of them. A script that uses one is compared
+    with a limit of 256 ULP in every line, and `test_stats.py` has the tight limits. Chosen without the owner.
+
+94. A form that was not confirmed in MATLAB's documentation is an error and not a guess: `quantile(x, n)` for equal steps, and
+    `norminv` with sigma 0. Chosen without the owner.

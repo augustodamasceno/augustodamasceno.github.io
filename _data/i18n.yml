@@ -45,7 +45,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. Its 308 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, lu, qr, chol, inv, pinv, rank, expm), signal and image processing (fft, filter, conv, conv2), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, mode, cov, corrcoef, histogram, histcounts), differential equations (ode45, ode23, deval), roots and curve fitting (fzero, roots, polyfit), interpolation (interp1, interp2, spline, pchip), minimization (fminbnd, fminsearch), numerical integration (integral, trapz, cumtrapz), special functions (gamma, beta, erf), number theory (primes, isprime, factor), sets and groups (union, intersect, ismember, accumarray, sortrows), counting (factorial, nchoosek, perms) and fuzzy logic (trimf, mamfis, evalfis). It works with matrices, complex numbers, text (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), loops, switch, scripts and errors (try, error, warning), and times code with tic and toc. It draws 2-D and 3-D plots (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc), with axis limits and reference lines (xlim, clim, xline, yline), that you can save as SVG, PDF or PNG. The Editor loads 176 example scripts, such as Gaussian elimination, the simplex method, RSA, the Game of Life, k-means, a neural network that learns XOR, the attention of a language model, Q-learning, a fuzzy controller, a CORDIC and a UART receiver for FPGAs, the orbit of a planet and the energy levels of an electron. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
+    alisti_text: "Math, science and engineering lab that runs in the browser. Its 321 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, lu, qr, chol, inv, pinv, rank, expm), signal and image processing (fft, filter, conv, conv2), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, quantile, movmean, zscore, corrcoef, histogram), probability (normcdf, norminv, tcdf, binopdf, poisspdf), differential equations (ode45, ode23, deval), roots and curve fitting (fzero, roots, polyfit), interpolation (interp1, interp2, spline, pchip), minimization (fminbnd, fminsearch), numerical integration (integral, trapz, cumtrapz), special functions (gamma, beta, erf), number theory (primes, isprime, factor), sets and groups (union, intersect, ismember, accumarray, sortrows), counting (factorial, nchoosek, perms) and fuzzy logic (trimf, mamfis, evalfis). It works with matrices, complex numbers, text (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), loops, switch, scripts and errors (try, error, warning), and times code with tic and toc. It draws 2-D and 3-D plots (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc), with axis limits and reference lines (xlim, clim, xline, yline), that you can save as SVG, PDF or PNG. The Editor loads 181 example scripts, such as Gaussian elimination, the simplex method, RSA, the Game of Life, k-means, a neural network that learns XOR, the attention of a language model, Q-learning, a fuzzy controller, a CORDIC and a UART receiver for FPGAs, the orbit of a planet and the energy levels of an electron. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     alisti_refs: Sources and licenses
@@ -1083,6 +1083,7 @@ en:
             - { file: "fourier", name: "Fourier series of a square wave" }
             - { file: "spectrum", name: "Spectrum of two tones with fft" }
             - { file: "smoothing", name: "Moving average with filter" }
+            - { file: "moving_average", name: "Moving mean of the visits to a site" }
         - area: "Circuits"
           dir: "circuits"
           list:
@@ -1146,6 +1147,10 @@ en:
             - { file: "control_chart", name: "Control chart of a filling machine" }
             - { file: "dice", name: "Sum of two dice, thrown and exact" }
             - { file: "league", name: "League table from random games" }
+            - { file: "percentiles", name: "Percentiles of the response times of a server" }
+            - { file: "ttest", name: "Two groups compared with Welch's t test" }
+            - { file: "goals", name: "Scores of a football match by Poisson" }
+            - { file: "acceptance", name: "Sampling plans to take or refuse a lot" }
             - { file: "ols", name: "Linear regression with two variables, t and R²" }
         - area: "Optimization"
           dir: "optimization"
@@ -1202,6 +1207,11 @@ en:
           - { name: "cov corrcoef", text: "Covariance and correlation. Each column of A is a variable. cov(x, y) and corrcoef(x, y) give the 2×2 matrix of x and y. cov(A, 'omitrows') and corrcoef(A, 'Rows', 'complete') leave out rows with NaN" }
           - { name: "cummax cummin histcounts", text: "cummax(x) is the largest value so far. histcounts(x, edges) counts the values between each two edges, and histcounts(x, n) uses n bins" }
           - { name: "nnz accumarray sortrows", text: "nnz(A) counts the values that are not 0. accumarray(places, values) adds the values that go to the same place. sortrows(A, 2) puts the rows in order by column 2, and sortrows(A, -2) from the largest" }
+          - { name: "quantile prctile iqr", text: "quantile(x, 0.9) is the value with 90% of x below it, and prctile(x, 90) the same in percent. iqr(x) is the width of the middle half" }
+          - { name: "skewness kurtosis zscore", text: "skewness(x) is 0 for a balanced sample and positive with a long tail to the right. kurtosis(x) is 3 for a normal one. zscore(x) counts standard deviations from the mean" }
+          - { name: "movmean", text: "movmean(x, 7) is the mean of each value with its neighbors, 7 in all. movmean(x, [6 0]) uses the 6 before it" }
+          - { name: "normpdf normcdf norminv", text: "Normal distribution. normcdf(x, mu, sigma) is the probability below x, normcdf(x, 'upper') above it, and norminv(p) goes back" }
+          - { name: "tcdf binopdf poisspdf", text: "tcdf(t, nu) is the probability below t in Student's t. binopdf(k, n, p) is the chance of k hits in n tries. poisspdf(k, lambda) is the chance of k events" }
           - { name: "ismember union intersect setdiff setxor", text: "Sets: ismember(a, B) says which values of a are in B. union, intersect, setdiff and setxor give their values once, in order, for numbers, text and rows" }
           - { name: "flip rot90 magic sub2ind ind2sub", text: "flip(A) turns an array around and rot90(A) turns it 90 degrees. magic(n) is a magic square. sub2ind and ind2sub change between rows and columns and one index" }
           - { name: "randi eps realmax realmin", text: "randi(6, 1, 10) gives 10 whole numbers from 1 to 6. eps is the distance from 1 to the next number, and realmax the largest number" }
@@ -1584,6 +1594,15 @@ en:
           tocid: "toc takes the value that t = tic gave."
           str2func: "str2func takes the name of a function, such as 'sin', or a handle in text, such as '@(x) x + 1'."
           varargout: "The function {text} must put its other outputs in varargout, a cell array with one value for each. {count} are needed here."
+          arity2_7: "{text} takes from two to seven values, separated by commas."
+          novalues: "{text} needs at least one value."
+          probs: "{text} takes a row or a column of numbers from 0 to {count}."
+          biasflag: "The second value of {text} is 1, or 0 to correct the bias of a small sample."
+          window: "The window of movmean is a whole number above 0, or [before after] with two whole numbers."
+          movopt: "movmean takes 'omitnan' and 'Endpoints' with 'shrink', 'discard', 'fill' or a number. 'fill' and 'omitnan' do not go together."
+          upperopt: "{text} takes its numbers and then, if you want, 'upper' for the probability above x."
+          distsize: "{text} takes arrays of the same size, or single numbers with an array."
+          sigmazero: "norminv needs a sigma above 0."
           edges: "The edges of {text} must be two or more numbers going up."
           convempty: "conv with 'same' or 'valid' needs two vectors with values."
           structone: "structfun takes one struct after the function, such as structfun(@numel, s)."
@@ -1679,7 +1698,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 308 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, lu, qr, chol, inv, pinv, rank, expm), processamento de sinais e imagens (fft, filter, conv, conv2), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, mode, cov, corrcoef, histogram, histcounts), equações diferenciais (ode45, ode23, deval), raízes e ajuste de curvas (fzero, roots, polyfit), interpolação (interp1, interp2, spline, pchip), minimização (fminbnd, fminsearch), integração numérica (integral, trapz, cumtrapz), funções especiais (gamma, beta, erf), teoria dos números (primes, isprime, factor), conjuntos e grupos (union, intersect, ismember, accumarray, sortrows), contagem (factorial, nchoosek, perms) e lógica fuzzy (trimf, mamfis, evalfis). Trabalha com matrizes, números complexos, texto (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), laços, switch, scripts e erros (try, error, warning), e mede o tempo do código com tic e toc. Desenha gráficos 2-D e 3-D (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc), com limites dos eixos e linhas de referência (xlim, clim, xline, yline), que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 176 scripts de exemplo, como a eliminação de Gauss, o método simplex, o RSA, o Jogo da Vida, o k-means, uma rede neural que aprende o XOR, a atenção de um modelo de linguagem, o Q-learning, um controlador fuzzy, um CORDIC e um receptor UART para FPGA, a órbita de um planeta e os níveis de energia de um elétron. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 321 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, lu, qr, chol, inv, pinv, rank, expm), processamento de sinais e imagens (fft, filter, conv, conv2), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, quantile, movmean, zscore, corrcoef, histogram), probabilidade (normcdf, norminv, tcdf, binopdf, poisspdf), equações diferenciais (ode45, ode23, deval), raízes e ajuste de curvas (fzero, roots, polyfit), interpolação (interp1, interp2, spline, pchip), minimização (fminbnd, fminsearch), integração numérica (integral, trapz, cumtrapz), funções especiais (gamma, beta, erf), teoria dos números (primes, isprime, factor), conjuntos e grupos (union, intersect, ismember, accumarray, sortrows), contagem (factorial, nchoosek, perms) e lógica fuzzy (trimf, mamfis, evalfis). Trabalha com matrizes, números complexos, texto (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), laços, switch, scripts e erros (try, error, warning), e mede o tempo do código com tic e toc. Desenha gráficos 2-D e 3-D (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc), com limites dos eixos e linhas de referência (xlim, clim, xline, yline), que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 181 scripts de exemplo, como a eliminação de Gauss, o método simplex, o RSA, o Jogo da Vida, o k-means, uma rede neural que aprende o XOR, a atenção de um modelo de linguagem, o Q-learning, um controlador fuzzy, um CORDIC e um receptor UART para FPGA, a órbita de um planeta e os níveis de energia de um elétron. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     alisti_refs: Fontes e licenças
@@ -2717,6 +2736,7 @@ pt:
             - { file: "fourier", name: "Série de Fourier de uma onda quadrada" }
             - { file: "spectrum", name: "Espectro de dois tons com fft" }
             - { file: "smoothing", name: "Média móvel com filter" }
+            - { file: "moving_average", name: "Média móvel das visitas a um site" }
         - area: "Circuitos"
           dir: "circuits"
           list:
@@ -2780,6 +2800,10 @@ pt:
             - { file: "control_chart", name: "Carta de controle de uma máquina de envase" }
             - { file: "dice", name: "Soma de dois dados, sorteada e exata" }
             - { file: "league", name: "Tabela de um campeonato com jogos sorteados" }
+            - { file: "percentiles", name: "Percentis dos tempos de resposta de um servidor" }
+            - { file: "ttest", name: "Dois grupos comparados com o teste t de Welch" }
+            - { file: "goals", name: "Placares de um jogo de futebol por Poisson" }
+            - { file: "acceptance", name: "Planos de amostragem para aceitar ou recusar um lote" }
             - { file: "ols", name: "Regressão linear com duas variáveis, t e R²" }
         - area: "Otimização"
           dir: "optimization"
@@ -2836,6 +2860,11 @@ pt:
           - { name: "cov corrcoef", text: "Covariância e correlação. Cada coluna de A é uma variável. cov(x, y) e corrcoef(x, y) dão a matriz 2×2 de x e y. cov(A, 'omitrows') e corrcoef(A, 'Rows', 'complete') deixam de fora as linhas com NaN" }
           - { name: "cummax cummin histcounts", text: "cummax(x) é o maior valor até ali. histcounts(x, edges) conta os valores entre cada duas bordas, e histcounts(x, n) usa n faixas" }
           - { name: "nnz accumarray sortrows", text: "nnz(A) conta os valores diferentes de 0. accumarray(lugares, valores) soma os valores que vão para o mesmo lugar. sortrows(A, 2) põe as linhas em ordem pela coluna 2, e sortrows(A, -2) do maior para o menor" }
+          - { name: "quantile prctile iqr", text: "quantile(x, 0.9) é o valor com 90% de x abaixo dele, e prctile(x, 90) o mesmo em porcentagem. iqr(x) é a largura da metade do meio" }
+          - { name: "skewness kurtosis zscore", text: "skewness(x) é 0 em uma amostra equilibrada e positivo com uma cauda longa à direita. kurtosis(x) é 3 em uma normal. zscore(x) conta desvios padrão a partir da média" }
+          - { name: "movmean", text: "movmean(x, 7) é a média de cada valor com os vizinhos, 7 ao todo. movmean(x, [6 0]) usa os 6 anteriores" }
+          - { name: "normpdf normcdf norminv", text: "Distribuição normal. normcdf(x, mu, sigma) é a probabilidade abaixo de x, normcdf(x, 'upper') acima dele, e norminv(p) faz o caminho de volta" }
+          - { name: "tcdf binopdf poisspdf", text: "tcdf(t, nu) é a probabilidade abaixo de t na t de Student. binopdf(k, n, p) é a chance de k acertos em n tentativas. poisspdf(k, lambda) é a chance de k eventos" }
           - { name: "ismember union intersect setdiff setxor", text: "Conjuntos: ismember(a, B) diz quais valores de a estão em B. union, intersect, setdiff e setxor dão os valores uma vez, em ordem, para números, textos e linhas" }
           - { name: "flip rot90 magic sub2ind ind2sub", text: "flip(A) inverte a ordem e rot90(A) gira 90 graus. magic(n) é um quadrado mágico. sub2ind e ind2sub trocam linha e coluna por um índice só, e o contrário" }
           - { name: "randi eps realmax realmin", text: "randi(6, 1, 10) dá 10 inteiros de 1 a 6. eps é a distância de 1 até o próximo número, e realmax é o maior número" }
@@ -3218,6 +3247,15 @@ pt:
           tocid: "O toc recebe o valor que t = tic deu."
           str2func: "O str2func recebe o nome de uma função, como 'sin', ou um handle em texto, como '@(x) x + 1'."
           varargout: "A função {text} precisa pôr as outras saídas em varargout, um cell array com um valor para cada. Aqui são necessárias {count}."
+          arity2_7: "{text} recebe de dois a sete valores, separados por vírgulas."
+          novalues: "{text} precisa de pelo menos um valor."
+          probs: "{text} recebe uma linha ou coluna de números de 0 a {count}."
+          biasflag: "O segundo valor de {text} é 1, ou 0 para corrigir o viés de uma amostra pequena."
+          window: "A janela do movmean é um inteiro acima de 0, ou [antes depois] com dois inteiros."
+          movopt: "O movmean recebe 'omitnan' e 'Endpoints' com 'shrink', 'discard', 'fill' ou um número. 'fill' e 'omitnan' não andam juntos."
+          upperopt: "{text} recebe os números e depois, se quiser, 'upper' para a probabilidade acima de x."
+          distsize: "{text} recebe matrizes do mesmo tamanho, ou números sozinhos com uma matriz."
+          sigmazero: "O norminv precisa de um sigma acima de 0."
           edges: "As bordas de {text} precisam ser dois ou mais números em ordem crescente."
           convempty: "O conv com 'same' ou 'valid' precisa de dois vetores com valores."
           structone: "O structfun recebe um struct depois da função, como em structfun(@numel, s)."

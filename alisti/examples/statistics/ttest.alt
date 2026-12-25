@@ -1,0 +1,26 @@
+% Two groups of plants, one with fertilizer. Is the difference of the means more than luck?
+% Welch's t test does not ask for groups with the same spread.
+plain = [4.8 5.1 4.4 5.6 4.9 5.0 4.6 5.3 4.7 5.2];
+fed = [5.4 5.9 5.1 6.2 5.6 5.0 6.0 5.8 5.5 5.7];
+
+va = var(plain) / numel(plain);
+vb = var(fed) / numel(fed);
+t = (mean(fed) - mean(plain)) / sqrt(va + vb);
+nu = (va + vb) ^ 2 / (va ^ 2 / (numel(plain) - 1) + vb ^ 2 / (numel(fed) - 1));
+p = 2 * tcdf(-abs(t), nu);
+fprintf('t = %.3f with %.1f degrees of freedom\n', t, nu)
+fprintf('p = %.5f\n', p)
+if p < 0.05
+  disp('The difference is more than luck would give 5% of the time.')
+else
+  disp('Luck alone could give this difference.')
+end
+
+x = linspace(-5, 5, 201);
+plot(x, tcdf(x, nu), x, normcdf(x), '--')
+xline(t, 'g', 'our t')
+legend('Student t', 'normal')
+grid on
+title('Probability of a smaller t by luck')
+xlabel('t')
+ylabel('probability')

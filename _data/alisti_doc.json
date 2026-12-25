@@ -4069,11 +4069,166 @@
        ]
       }
      ]
+    },
+    {
+     "name": "quantile",
+     "forms": [
+      "quantile(x, p)",
+      "quantile(A, p, dim)",
+      "quantile(A, p, 'all')"
+     ],
+     "text": "The value with a fraction p of the data below it, for p from 0 to 1. p can be a vector. For a matrix, each column gives its own. NaN is left out. The sorted values stand at (k - 0.5) / n, with straight lines between them.",
+     "examples": [
+      {
+       "code": "quantile([1 2 3 4 5], 0.5)",
+       "out": [
+        "ans = 3"
+       ]
+      },
+      {
+       "code": "quantile([2 4 4 5 7 9], [0.25 0.75])",
+       "out": [
+        "ans = [4 7]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "prctile",
+     "forms": [
+      "prctile(x, p)",
+      "prctile(A, p, dim)",
+      "prctile(A, p, 'all')"
+     ],
+     "text": "quantile with p in percent, from 0 to 100.",
+     "examples": [
+      {
+       "code": "prctile(1:10, [10 50 90])",
+       "out": [
+        "ans = [1.5 5.5 9.5]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "iqr",
+     "forms": [
+      "iqr(x)",
+      "iqr(A, dim)",
+      "iqr(A, 'all')"
+     ],
+     "text": "The width of the middle half of the data: the 75% quantile less the 25% one.",
+     "examples": [
+      {
+       "code": "iqr([1 2 3 4])",
+       "out": [
+        "ans = 2"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "skewness",
+     "forms": [
+      "skewness(x)",
+      "skewness(x, flag)",
+      "skewness(A, flag, dim)"
+     ],
+     "text": "How much longer one tail is than the other: 0 when balanced, positive with a long tail to the right. flag 0 corrects the bias of a small sample. NaN is left out.",
+     "examples": [
+      {
+       "code": "skewness([1 2 3 10])",
+       "out": [
+        "ans = 1.0182337649086284"
+       ]
+      },
+      {
+       "code": "skewness([1 2 3 10], 0)",
+       "out": [
+        "ans = 1.763632614803888"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "kurtosis",
+     "forms": [
+      "kurtosis(x)",
+      "kurtosis(x, flag)",
+      "kurtosis(A, flag, dim)"
+     ],
+     "text": "How heavy the tails are. A normal distribution has 3. flag 0 corrects the bias of a small sample. NaN is left out.",
+     "examples": [
+      {
+       "code": "kurtosis([1 2 3 10])",
+       "out": [
+        "ans = 2.2304"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "zscore",
+     "forms": [
+      "zscore(x)",
+      "zscore(x, flag, dim)",
+      "[z, mu, sigma] = zscore(x)"
+     ],
+     "text": "How many standard deviations each value is from the mean. flag 0 divides by n - 1 and flag 1 by n, as in std.",
+     "examples": [
+      {
+       "code": "zscore([1 2 3])",
+       "out": [
+        "ans = [-1 0 1]"
+       ]
+      },
+      {
+       "code": "[z, mu, sigma] = zscore([2 4 9])",
+       "out": [
+        "z = [-0.8320502943378437 -0.2773500981126146 1.1094003924504583]",
+        "mu = 5",
+        "sigma = 3.605551275463989"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "movmean",
+     "forms": [
+      "movmean(x, k)",
+      "movmean(x, [before after])",
+      "movmean(A, k, dim)",
+      "movmean(..., 'omitnan')",
+      "movmean(..., 'Endpoints', way)"
+     ],
+     "text": "The mean of each value with its neighbors, k values in all. An even k takes one more before than after. At the ends the window shrinks. 'Endpoints' can also be 'discard', 'fill' (NaN) or a number for the missing values.",
+     "examples": [
+      {
+       "code": "movmean([4 8 6 -1 -2], 3)",
+       "out": [
+        "ans = [6 6 4.333333333333333 1 -1.5]"
+       ]
+      },
+      {
+       "code": "movmean([4 8 6 -1 -2], [2 0])",
+       "out": [
+        "ans = [4 6 6 4.333333333333333 1]"
+       ]
+      },
+      {
+       "code": "movmean([4 8 6 -1 -2], 3, 'Endpoints', 'discard')",
+       "out": [
+        "ans = [6 4.333333333333333 1]"
+       ]
+      }
+     ]
     }
    ]
   },
   {
+   "id": "sets",
    "title": "Sets",
+   "text": "Lists of values: what they share, what they do not, and where each value is.",
    "entries": [
     {
      "name": "ismember",
@@ -4206,6 +4361,150 @@
        "code": "setxor([1 2 3], [3 4])",
        "out": [
         "ans = [1 2 4]"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "probability",
+   "title": "Probability",
+   "text": "Normal, Student, binomial and Poisson distributions. Arrays of the same size go value by value, and a single number goes with every value.",
+   "entries": [
+    {
+     "name": "normpdf",
+     "forms": [
+      "normpdf(x)",
+      "normpdf(x, mu, sigma)"
+     ],
+     "text": "The height of the normal curve at x. mu is the mean and sigma the standard deviation, 0 and 1 when left out.",
+     "examples": [
+      {
+       "code": "normpdf(0)",
+       "out": [
+        "ans = 0.3989422804014327"
+       ]
+      },
+      {
+       "code": "normpdf([90 100 110], 100, 15)",
+       "out": [
+        "ans = [0.02129653370149015 0.02659615202676218 0.02129653370149015]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "normcdf",
+     "forms": [
+      "normcdf(x)",
+      "normcdf(x, mu, sigma)",
+      "normcdf(x, mu, sigma, 'upper')"
+     ],
+     "text": "The probability of a value up to x in a normal distribution. 'upper' gives the probability above x, with all its digits even when it is tiny.",
+     "examples": [
+      {
+       "code": "p = normcdf([-1 1]);\np(2) - p(1)",
+       "out": [
+        "ans = 0.682689492137086"
+       ]
+      },
+      {
+       "code": "normcdf(130, 100, 15, 'upper')",
+       "out": [
+        "ans = 0.022750131948179205"
+       ]
+      },
+      {
+       "code": "normcdf(10, 'upper')",
+       "out": [
+        "ans = 7.619853024160525e-24"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "norminv",
+     "forms": [
+      "norminv(p)",
+      "norminv(p, mu, sigma)"
+     ],
+     "text": "The x with probability p below it: normcdf the other way around.",
+     "examples": [
+      {
+       "code": "norminv([0.025 0.975])",
+       "out": [
+        "ans = [-1.9599639845400543 1.9599639845400538]"
+       ]
+      },
+      {
+       "code": "norminv(0.9, 100, 15)",
+       "out": [
+        "ans = 119.22327348316901"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "tcdf",
+     "forms": [
+      "tcdf(t, nu)",
+      "tcdf(t, nu, 'upper')"
+     ],
+     "text": "The probability of a value up to t in Student's t distribution with nu degrees of freedom. 'upper' gives the probability above t. A t test uses 2 * tcdf(-abs(t), nu).",
+     "examples": [
+      {
+       "code": "tcdf(2, 10)",
+       "out": [
+        "ans = 0.9633059826146299"
+       ]
+      },
+      {
+       "code": "p = 2 * tcdf(-abs(2.5), 18)",
+       "out": [
+        "p = 0.02230802023202223"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "binopdf",
+     "forms": [
+      "binopdf(k, n, p)"
+     ],
+     "text": "The probability of k successes in n tries, when each try succeeds with probability p.",
+     "examples": [
+      {
+       "code": "binopdf(0:4, 4, 0.5)",
+       "out": [
+        "ans = [0.0625 0.25000000000000006 0.375 0.25000000000000006 0.0625]"
+       ]
+      },
+      {
+       "code": "sum(binopdf(0:2, 50, 0.01))",
+       "out": [
+        "ans = 0.9861827291693996"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "poisspdf",
+     "forms": [
+      "poisspdf(k, lambda)"
+     ],
+     "text": "The probability of k events, when lambda of them come on average.",
+     "examples": [
+      {
+       "code": "poisspdf(0:3, 2)",
+       "out": [
+        "ans = [0.1353352832366127 0.2706705664732254 0.2706705664732254 0.18044704431548358]"
+       ]
+      },
+      {
+       "code": "1 - poisspdf(0, 1.7)",
+       "out": [
+        "ans = 0.8173164759472653"
        ]
       }
      ]

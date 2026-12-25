@@ -157,6 +157,15 @@
     return y < 0 ? -z : z;
   };
 
+  // The normal value with probability p below it, for p up to 0.5: AS 241 with no step after it.
+  const wichura = (p) => {
+    const q = p - 0.5;
+    if (Math.abs(q) <= 0.425) return (q * poly(0.180625 - q * q, AS[0][0])) / poly(0.180625 - q * q, AS[0][1]);
+    const r = Math.sqrt(-Math.log(p));
+    const [s, c] = r <= 5 ? [r - 1.6, AS[1]] : [r - 5, AS[2]];
+    return -poly(s, c[0]) / poly(s, c[1]);
+  };
+
   // ----- gammaln for x >= 0: e_lgamma_r.c -----
   const LA = [[7.72156649015328655494e-02, 6.73523010531292681824e-02, 7.38555086081402883957e-03,
     1.19270763183362067845e-03, 2.20862790713908385557e-04, 2.52144565451257326939e-05], [3.22467033424113591611e-01, 2.05808084325167332806e-02, 2.89051383673415629091e-03,
@@ -335,5 +344,5 @@
     return value(g);
   };
 
-  A.special = { gamma, gammaln, beta, erf, erfc, erfinv, factorial };
+  A.special = { gamma, gammaln, beta, erf, erfc, erfinv, wichura, factorial };
 })(globalThis.Alisti = globalThis.Alisti || {});
