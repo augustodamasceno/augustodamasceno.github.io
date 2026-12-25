@@ -45,7 +45,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. Its 355 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, lu, qr, chol, inv, pinv, rank, expm), signal and image processing (fft, fft2, filter, butter, freqz, filtfilt, xcorr, conv2), control systems (tf, ss, feedback, step, bode, margin, c2d), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, quantile, movmean, zscore, corrcoef, histogram), probability (normcdf, norminv, tcdf, binopdf, poisspdf), differential equations (ode45, ode23, deval), polynomials (roots, polyfit, polyder, deconv, residue), interpolation (interp1, interp2, spline, pchip), zeros and minima of functions (fzero, fminbnd, fminsearch), numerical integration (integral, trapz, cumtrapz), special functions (gamma, beta, erf), number theory (primes, isprime, factor), sets and groups (union, intersect, ismember, accumarray, sortrows), counting (factorial, nchoosek, perms) and fuzzy logic (trimf, mamfis, evalfis). It works with matrices, complex numbers, text (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), loops, switch, scripts and errors (try, error, warning), and times code with tic and toc. It draws 2-D and 3-D plots (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc), with axis limits and reference lines (xlim, clim, xline, yline), that you can save as SVG, PDF or PNG. The Editor loads 191 example scripts, such as Gaussian elimination, the simplex method, RSA, the Game of Life, k-means, a neural network that learns XOR, the attention of a language model, Q-learning, a fuzzy controller, a CORDIC and a UART receiver for FPGAs, the orbit of a planet and the energy levels of an electron. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
+    alisti_text: "Math, science and engineering lab that runs in the browser. Its 361 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, lu, qr, chol, inv, pinv, rank, expm), signal and image processing (fft, fft2, filter, butter, freqz, filtfilt, xcorr, conv2), control systems (tf, ss, feedback, step, bode, margin, c2d), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, quantile, movmean, zscore, corrcoef, histogram), probability (normcdf, norminv, tcdf, binopdf, poisspdf), differential equations (ode45, ode23, ode15s, deval), polynomials (roots, polyfit, polyder, deconv, residue), interpolation (interp1, interp2, spline, pchip), zeros and minima of functions (fzero, fsolve, fminbnd, fminsearch), optimization (linprog, quadprog), curve fitting (lsqcurvefit), numerical integration (integral, integral2, trapz, cumtrapz), special functions (gamma, beta, erf), number theory (primes, isprime, factor), sets and groups (union, intersect, ismember, accumarray, sortrows), counting (factorial, nchoosek, perms) and fuzzy logic (trimf, mamfis, evalfis). It works with matrices, complex numbers, text (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), loops, switch, scripts and errors (try, error, warning), and times code with tic and toc. It draws 2-D and 3-D plots (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc), with axis limits and reference lines (xlim, clim, xline, yline), that you can save as SVG, PDF or PNG. The Editor loads 197 example scripts, such as Gaussian elimination, the simplex method, RSA, the Game of Life, k-means, a neural network that learns XOR, the attention of a language model, Q-learning, a fuzzy controller, a CORDIC and a UART receiver for FPGAs, the orbit of a planet and the energy levels of an electron. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     alisti_refs: Sources and licenses
@@ -970,6 +970,8 @@ en:
             - { file: "ode_system", name: "Predator and prey by Runge-Kutta 4 and ode45" }
             - { file: "splines", name: "Lines, a spline and pchip through the same points" }
             - { file: "terrain", name: "Heights of a terrain read between the measured points" }
+            - { file: "volume", name: "Volume and balance point of a solid with integral2" }
+            - { file: "stiff", name: "A stiff chemical reaction with ode15s and ode45" }
         - area: "Computer engineering"
           dir: "computing"
           list:
@@ -1106,6 +1108,7 @@ en:
             - { file: "rolling", name: "Ball, cylinder and ring rolling down a slope" }
             - { file: "spring", name: "Damped spring with ode45" }
             - { file: "pendulum", name: "Pendulum with ode45, full and small angle" }
+            - { file: "robot_arm", name: "Angles of a two-link robot arm with fsolve" }
             - { file: "coupled", name: "Two masses and three springs, normal modes by eig" }
             - { file: "orbit", name: "Orbit of a planet and Kepler's third law" }
         - area: "Electromagnetism"
@@ -1148,6 +1151,7 @@ en:
             - { file: "montecarlo", name: "Monte Carlo estimate of pi" }
             - { file: "curvefit", name: "Curve fit with polyfit" }
             - { file: "fit_fminsearch", name: "Curve fit with fminsearch, a cup that cools" }
+            - { file: "oscillation", name: "Damped oscillation fitted with lsqcurvefit" }
             - { file: "errorbars", name: "Means with 95% error bars" }
             - { file: "control_chart", name: "Control chart of a filling machine" }
             - { file: "dice", name: "Sum of two dice, thrown and exact" }
@@ -1162,6 +1166,8 @@ en:
           list:
             - { file: "lp_graphical", name: "Linear programming by the corners of the region" }
             - { file: "simplex", name: "Simplex method, the tableau at each step" }
+            - { file: "transport", name: "Cheapest shipping from 3 plants to 4 cities with linprog" }
+            - { file: "portfolio", name: "Portfolios with the least risk with quadprog" }
         - area: "Control"
           dir: "control"
           list:
@@ -1283,8 +1289,13 @@ en:
           - { name: "c2d", text: "c2d(G, 0.1) turns G into a discrete system that holds its input for 0.1 s. c2d(G, 0.1, 'tustin') uses the bilinear rule" }
           - { name: "fzero", text: "fzero(f, x0) finds where f is 0 near x0. [a b] in place of x0 gives a range" }
           - { name: "integral", text: "integral(f, a, b) is the area under f from a to b. The ends may be -Inf and Inf. With 'ArrayValued', true, f gives an array" }
+          - { name: "integral2", text: "integral2(f, x0, x1, y0, y1) is the volume under f(x, y). y0 and y1 can be functions of x, such as @(x) 1 - x" }
           - { name: "fminbnd fminsearch", text: "fminbnd(f, a, b) finds the lowest point of f between a and b. fminsearch(f, x0) looks near x0, with one or more variables. optimset sets their options" }
+          - { name: "fsolve", text: "fsolve(f, x0) solves a system of equations. f takes x and gives a value for each equation, which must reach 0" }
+          - { name: "lsqcurvefit", text: "lsqcurvefit(f, p0, x, y) finds the p that brings f(p, x) closest to the points y. Bounds for p come next" }
+          - { name: "linprog quadprog", text: "linprog(f, A, b) finds the x with the least f*x and A*x <= b. quadprog(H, f, A, b) does it for x'*H*x/2 + f*x. Aeq, beq, lb and ub come next" }
           - { name: "ode45 ode23", text: "[t, y] = ode45(f, [t0 t1], y0) solves y' = f(t, y). ode23 is a lower order method. odeset sets their options, such as RelTol" }
+          - { name: "ode15s", text: "[t, y] = ode15s(f, [t0 t1], y0) is for stiff equations, where one part changes much faster than the rest and ode45 needs too many steps" }
           - { name: "deval", text: "deval(sol, t) reads the solution of sol = ode45(f, tspan, y0) at any t" }
           - { name: "who whos", text: "who lists the variables. whos adds their size, bytes and class" }
           - { name: "save load", text: "save writes the variables to a .alt script that gives them back. save data x y writes data.alt with x and y. load opens one and runs it" }
@@ -1562,12 +1573,23 @@ en:
           optpairs: "Options come in pairs, a name and its value, such as 'TolX', 1e-6."
           optstruct: "{text} takes its options from odeset or optimset."
           optdisplay: "Display can be 'off', 'none' or 'notify'."
-          integraltol: "integral could not meet its tolerance. The area may be infinite, or f changes too fast at some point."
-          integralnan: "The function of integral gave NaN or Inf inside the interval."
+          integraltol: "{text} could not meet its tolerance. The area may be infinite, or f changes too fast at some point."
+          integralnan: "The function of {text} gave NaN or Inf inside the interval."
           integralsize: "The function of integral gets a row of points and must give one value for each. Use .* ./ and .^ in it."
-          integrallim: "integral needs two different ends. They may be -Inf and Inf."
+          integrallim: "{text} needs two different ends. They may be -Inf and Inf."
           fminrange: "fminbnd needs two finite ends, the lower first."
-          fminstart: "fminsearch needs a start with finite numbers."
+          stiffout: "Write [t, y] = ode15s(f, tspan, y0). Alisti does not have sol = ode15s(...)."
+          integral2size: "The function of integral2 gets x and y of the same size and must give one value for each pair. Use .* ./ and .^ in it."
+          integral2side: "A limit of integral2 gets a row of x and must give one value for each."
+          fitstart: "The function of {text} gives NaN or Inf at the start. Try another x0."
+          fitnan: "The function of {text} gives NaN or Inf near the point it reached. Bounds or another x0 may help."
+          fsolveout: "The function of fsolve must give numbers, and an array of the same size each time."
+          fitsize: "The function of lsqcurvefit must give numbers, in an array of the size of ydata."
+          lpsizes: "The sizes do not fit. A needs a column for each variable and b a value for each row of A. Aeq and beq too."
+          lpbounds: "The bounds need one number for each variable, or []. The lower one can be -Inf and the upper one Inf."
+          lpbig: "{text} takes at most {count} rows of constraints. quadprog takes that many variables too."
+          quadsquare: "H must be a square matrix, with a row and a column for each variable."
+          fminstart: "{text} needs a start with finite numbers."
           arityerrorbar: "errorbar takes y and err, x, y and err, x, y, neg and pos, or x, y and the four lengths. The direction and a line style may come last, such as errorbar(x, y, err, 'both', 'o')."
           areax: "area needs x and the base with no NaN or Inf."
           colormap: "colormap takes gray, hot, jet, cool or default, or a matrix with 3 columns, up to {count} rows and values from 0 to 1."
@@ -1772,7 +1794,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 355 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, lu, qr, chol, inv, pinv, rank, expm), processamento de sinais e imagens (fft, fft2, filter, butter, freqz, filtfilt, xcorr, conv2), sistemas de controle (tf, ss, feedback, step, bode, margin, c2d), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, quantile, movmean, zscore, corrcoef, histogram), probabilidade (normcdf, norminv, tcdf, binopdf, poisspdf), equações diferenciais (ode45, ode23, deval), polinômios (roots, polyfit, polyder, deconv, residue), interpolação (interp1, interp2, spline, pchip), zeros e mínimos de funções (fzero, fminbnd, fminsearch), integração numérica (integral, trapz, cumtrapz), funções especiais (gamma, beta, erf), teoria dos números (primes, isprime, factor), conjuntos e grupos (union, intersect, ismember, accumarray, sortrows), contagem (factorial, nchoosek, perms) e lógica fuzzy (trimf, mamfis, evalfis). Trabalha com matrizes, números complexos, texto (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), laços, switch, scripts e erros (try, error, warning), e mede o tempo do código com tic e toc. Desenha gráficos 2-D e 3-D (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc), com limites dos eixos e linhas de referência (xlim, clim, xline, yline), que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 191 scripts de exemplo, como a eliminação de Gauss, o método simplex, o RSA, o Jogo da Vida, o k-means, uma rede neural que aprende o XOR, a atenção de um modelo de linguagem, o Q-learning, um controlador fuzzy, um CORDIC e um receptor UART para FPGA, a órbita de um planeta e os níveis de energia de um elétron. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 361 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, lu, qr, chol, inv, pinv, rank, expm), processamento de sinais e imagens (fft, fft2, filter, butter, freqz, filtfilt, xcorr, conv2), sistemas de controle (tf, ss, feedback, step, bode, margin, c2d), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, quantile, movmean, zscore, corrcoef, histogram), probabilidade (normcdf, norminv, tcdf, binopdf, poisspdf), equações diferenciais (ode45, ode23, ode15s, deval), polinômios (roots, polyfit, polyder, deconv, residue), interpolação (interp1, interp2, spline, pchip), zeros e mínimos de funções (fzero, fsolve, fminbnd, fminsearch), otimização (linprog, quadprog), ajuste de curvas (lsqcurvefit), integração numérica (integral, integral2, trapz, cumtrapz), funções especiais (gamma, beta, erf), teoria dos números (primes, isprime, factor), conjuntos e grupos (union, intersect, ismember, accumarray, sortrows), contagem (factorial, nchoosek, perms) e lógica fuzzy (trimf, mamfis, evalfis). Trabalha com matrizes, números complexos, texto (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), laços, switch, scripts e erros (try, error, warning), e mede o tempo do código com tic e toc. Desenha gráficos 2-D e 3-D (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc), com limites dos eixos e linhas de referência (xlim, clim, xline, yline), que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 197 scripts de exemplo, como a eliminação de Gauss, o método simplex, o RSA, o Jogo da Vida, o k-means, uma rede neural que aprende o XOR, a atenção de um modelo de linguagem, o Q-learning, um controlador fuzzy, um CORDIC e um receptor UART para FPGA, a órbita de um planeta e os níveis de energia de um elétron. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     alisti_refs: Fontes e licenças
@@ -2697,6 +2719,8 @@ pt:
             - { file: "ode_system", name: "Predador e presa por Runge-Kutta 4 e ode45" }
             - { file: "splines", name: "Retas, spline e pchip pelos mesmos pontos" }
             - { file: "terrain", name: "Alturas de um terreno lidas entre os pontos medidos" }
+            - { file: "volume", name: "Volume e ponto de equilíbrio de um sólido com integral2" }
+            - { file: "stiff", name: "Uma reação química rígida com ode15s e ode45" }
         - area: "Engenharia de computação"
           dir: "computing"
           list:
@@ -2833,6 +2857,7 @@ pt:
             - { file: "rolling", name: "Esfera, cilindro e anel rolando numa rampa" }
             - { file: "spring", name: "Mola amortecida com ode45" }
             - { file: "pendulum", name: "Pêndulo com ode45, completo e de ângulo pequeno" }
+            - { file: "robot_arm", name: "Ângulos de um braço robótico de dois elos com fsolve" }
             - { file: "coupled", name: "Duas massas e três molas, modos normais por eig" }
             - { file: "orbit", name: "Órbita de um planeta e a terceira lei de Kepler" }
         - area: "Eletromagnetismo"
@@ -2875,6 +2900,7 @@ pt:
             - { file: "montecarlo", name: "Estimativa de pi por Monte Carlo" }
             - { file: "curvefit", name: "Ajuste de curva com polyfit" }
             - { file: "fit_fminsearch", name: "Ajuste de curva com fminsearch, uma xícara que esfria" }
+            - { file: "oscillation", name: "Oscilação amortecida ajustada com lsqcurvefit" }
             - { file: "errorbars", name: "Médias com barras de erro de 95%" }
             - { file: "control_chart", name: "Carta de controle de uma máquina de envase" }
             - { file: "dice", name: "Soma de dois dados, sorteada e exata" }
@@ -2889,6 +2915,8 @@ pt:
           list:
             - { file: "lp_graphical", name: "Programação linear pelos vértices da região" }
             - { file: "simplex", name: "Método simplex, o quadro a cada passo" }
+            - { file: "transport", name: "Transporte mais barato de 3 fábricas para 4 cidades com linprog" }
+            - { file: "portfolio", name: "Carteiras de menor risco com quadprog" }
         - area: "Controle"
           dir: "control"
           list:
@@ -3010,8 +3038,13 @@ pt:
           - { name: "c2d", text: "c2d(G, 0.1) transforma G em um sistema discreto que segura a entrada por 0.1 s. c2d(G, 0.1, 'tustin') usa a regra bilinear" }
           - { name: "fzero", text: "fzero(f, x0) acha onde f vale 0 perto de x0. [a b] no lugar de x0 dá um intervalo" }
           - { name: "integral", text: "integral(f, a, b) é a área sob f de a até b. Os extremos podem ser -Inf e Inf. Com 'ArrayValued', true, f dá uma matriz" }
+          - { name: "integral2", text: "integral2(f, x0, x1, y0, y1) é o volume sob f(x, y). y0 e y1 podem ser funções de x, como @(x) 1 - x" }
           - { name: "fminbnd fminsearch", text: "fminbnd(f, a, b) acha o ponto mais baixo de f entre a e b. fminsearch(f, x0) procura perto de x0, com uma ou mais variáveis. optimset define as opções" }
+          - { name: "fsolve", text: "fsolve(f, x0) resolve um sistema de equações. f recebe x e dá um valor para cada equação, que precisa chegar a 0" }
+          - { name: "lsqcurvefit", text: "lsqcurvefit(f, p0, x, y) acha o p que deixa f(p, x) mais perto dos pontos y. Os limites de p vêm depois" }
+          - { name: "linprog quadprog", text: "linprog(f, A, b) acha o x com o menor f*x e A*x <= b. quadprog(H, f, A, b) faz isso para x'*H*x/2 + f*x. Aeq, beq, lb e ub vêm depois" }
           - { name: "ode45 ode23", text: "[t, y] = ode45(f, [t0 t1], y0) resolve y' = f(t, y). ode23 é um método de ordem menor. odeset define as opções, como RelTol" }
+          - { name: "ode15s", text: "[t, y] = ode15s(f, [t0 t1], y0) é para equações rígidas (stiff), em que uma parte muda muito mais rápido que o resto e o ode45 precisa de passos demais" }
           - { name: "deval", text: "deval(sol, t) lê a solução de sol = ode45(f, tspan, y0) em qualquer t" }
           - { name: "who whos", text: "who lista as variáveis. whos mostra também tamanho, bytes e classe" }
           - { name: "save load", text: "save grava as variáveis num script .alt que as traz de volta. save dados x y grava dados.alt com x e y. load abre um desses e o roda" }
@@ -3289,12 +3322,23 @@ pt:
           optpairs: "As opções vêm em pares, um nome e o valor dele, como 'TolX', 1e-6."
           optstruct: "{text} recebe as opções do odeset ou do optimset."
           optdisplay: "O Display pode ser 'off', 'none' ou 'notify'."
-          integraltol: "O integral não atingiu a tolerância. A área pode ser infinita, ou f muda rápido demais em algum ponto."
-          integralnan: "A função do integral deu NaN ou Inf dentro do intervalo."
+          integraltol: "O {text} não atingiu a tolerância. A área pode ser infinita, ou f muda rápido demais em algum ponto."
+          integralnan: "A função do {text} deu NaN ou Inf dentro do intervalo."
           integralsize: "A função do integral recebe uma linha de pontos e precisa dar um valor para cada um. Use .* ./ e .^ nela."
-          integrallim: "O integral precisa de dois extremos diferentes. Eles podem ser -Inf e Inf."
+          integrallim: "O {text} precisa de dois extremos diferentes. Eles podem ser -Inf e Inf."
           fminrange: "O fminbnd precisa de dois extremos finitos, o menor primeiro."
-          fminstart: "O fminsearch precisa de um ponto inicial com números finitos."
+          stiffout: "Escreva [t, y] = ode15s(f, tspan, y0). O Alisti não tem sol = ode15s(...)."
+          integral2size: "A função do integral2 recebe x e y do mesmo tamanho e precisa dar um valor para cada par. Use .* ./ e .^ nela."
+          integral2side: "Um limite do integral2 recebe uma linha de x e precisa dar um valor para cada um."
+          fitstart: "A função do {text} dá NaN ou Inf no início. Tente outro x0."
+          fitnan: "A função do {text} dá NaN ou Inf perto do ponto a que chegou. Limites ou outro x0 podem ajudar."
+          fsolveout: "A função do fsolve precisa dar números, em um array do mesmo tamanho todas as vezes."
+          fitsize: "A função do lsqcurvefit precisa dar números, em um array do tamanho de ydata."
+          lpsizes: "Os tamanhos não combinam. A precisa de uma coluna para cada variável, e b de um valor para cada linha de A. Aeq e beq também."
+          lpbounds: "Os limites precisam de um número para cada variável, ou []. O de baixo pode ser -Inf e o de cima Inf."
+          lpbig: "{text} aceita no máximo {count} linhas de restrições. O quadprog também aceita até esse número de variáveis."
+          quadsquare: "H precisa ser uma matriz quadrada, com uma linha e uma coluna para cada variável."
+          fminstart: "O {text} precisa de um ponto inicial com números finitos."
           arityerrorbar: "O errorbar recebe y e err, x, y e err, x, y, neg e pos, ou x, y e os quatro comprimentos. A direção e um estilo de linha podem vir no fim, como em errorbar(x, y, err, 'both', 'o')."
           areax: "O area precisa de x e da base sem NaN nem Inf."
           colormap: "O colormap recebe gray, hot, jet, cool ou default, ou uma matriz com 3 colunas, até {count} linhas e valores de 0 a 1."

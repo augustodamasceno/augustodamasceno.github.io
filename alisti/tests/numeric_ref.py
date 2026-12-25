@@ -41,11 +41,12 @@ def div(a, b):
 
 
 def jmax(a, b):
-    return math.nan if math.isnan(a) or math.isnan(b) else max(a, b)
+    """JavaScript's Math.max: NaN when one is NaN, and 0 for 0 and -0."""
+    return math.nan if math.isnan(a) or math.isnan(b) else a + b if a == b == 0 else max(a, b)
 
 
 def jmin(a, b):
-    return math.nan if math.isnan(a) or math.isnan(b) else min(a, b)
+    return math.nan if math.isnan(a) or math.isnan(b) else -(-a - b) if a == b == 0 else min(a, b)
 
 
 def col_values(v):

@@ -100,7 +100,8 @@ FREE = {"area", "colormap", "cool", "errorbar", "gray", "hot", "jet", "polarplot
         "normpdf", "normcdf", "norminv", "tcdf", "binopdf", "poisspdf",
         "polyder", "polyint", "deconv", "residue", "gradient", "fftshift", "ifftshift", "fft2", "ifft2", "xcorr", "hann", "hamming",
         "butter", "freqz", "filtfilt", "detrend", "unwrap",
-        "tf", "ss", "feedback", "series", "parallel", "pole", "zero", "dcgain", "evalfr", "c2d", "step", "impulse", "lsim", "bode", "nyquist", "rlocus", "margin"}
+        "tf", "ss", "feedback", "series", "parallel", "pole", "zero", "dcgain", "evalfr", "c2d", "step", "impulse", "lsim", "bode", "nyquist", "rlocus", "margin",
+        "integral2", "ode15s", "fsolve", "lsqcurvefit", "linprog", "quadprog"}
 # Data functions (data.js), as (fewest, most) values.
 DATA = {"sum": (1, 2), "prod": (1, 2), "mean": (1, 2), "median": (1, 2), "cumsum": (1, 2), "cumprod": (1, 2),
         "cummax": (1, 2), "cummin": (1, 2), "var": (1, 3), "std": (1, 3), "max": (1, 3), "min": (1, 3), "sort": (1, 3), "find": (1, 2), "any": (1, 2),
@@ -179,6 +180,8 @@ SIGNAL = {"polyder": (1, 2), "polyint": (1, 2), "deconv": (2, 2), "residue": (2,
 CONTROL = {"tf": (1, 3), "ss": (1, 5), "feedback": (2, 3), "series": (2, 2), "parallel": (2, 2), "pole": (1, 1), "zero": (1, 1), "dcgain": (1, 1),
            "evalfr": (2, 2), "c2d": (2, 3), "step": (1, 10), "impulse": (1, 10), "lsim": (2, 5), "bode": (1, 10), "nyquist": (1, 10),
            "rlocus": (1, 2), "margin": (1, 1)}
+# integral2, ode15s, linprog and the like (optim.js, optim_ref.py), as (fewest, most) values.
+OPTIM = {"integral2": (5, 11), "ode15s": (3, 4), "fsolve": (2, 3), "lsqcurvefit": (4, 7), "linprog": (3, 8), "quadprog": (2, 10)}
 CONTROL_PLOTS = {"step", "impulse", "lsim", "bode", "nyquist", "rlocus", "margin", "freqz"}
 # These use atan2 and log10, so their angles and sizes in dB may differ by a tiny part: see near in test_engine.py.
 ANGLES = {"bode", "margin", "freqz"}
@@ -2827,7 +2830,8 @@ def outputs_of(name, count):
             "unique": 3, "cellfun": np.inf, "arrayfun": np.inf, "structfun": np.inf, "histcounts": 2, "strsplit": 2, "evalfis": 5, "plotmf": 2, "gensurf": 3, "lu": 3, "qr": 2, "chol": 2,
             "fminbnd": 4, "fminsearch": 4, "ode45": 2, "ode23": 2, "fzero": 4, "deval": 2,
             "ind2sub": 2, "ismember": 2, "union": 3, "intersect": 3, "setdiff": 2, "setxor": 3, "sortrows": 2,
-            "step": 2, "impulse": 2, "lsim": 2, "rlocus": 2, "margin": 4, "deconv": 2, "gradient": 2, "xcorr": 2, "freqz": 2, "butter": 3}.get(name, 1)
+            "step": 2, "impulse": 2, "lsim": 2, "rlocus": 2, "margin": 4, "deconv": 2, "gradient": 2, "xcorr": 2, "freqz": 2, "butter": 3,
+            "ode15s": 2, "fsolve": 5, "lsqcurvefit": 5, "linprog": 4, "quadprog": 4}.get(name, 1)
 
 
 def results(node, names, n):
@@ -2877,6 +2881,9 @@ def results(node, names, n):
     if name in SOLVE:
         import solve_ref
         return solve_ref.run(name, [plain(v) for v in values], n, lambda f, vals: call_fn(f, vals, names, 1)[0])[:n]
+    if name in OPTIM:
+        import optim_ref
+        return optim_ref.run(name, [plain(v) for v in values], n, lambda f, vals: call_fn(f, vals, names, 1)[0])[:n]
     if name in INTERP:
         import interp_ref
         return interp_ref.run(name, values)[:n]
@@ -3189,7 +3196,7 @@ def known(name):
     return (name in FUNCTIONS or name in SPECIAL or name in DATA or name in TEXT_FNS or name in FIGURE or name in LOGIC_FNS
             or name in NUMERIC or name in COMPLEX_FNS or name in ARRAY or name in BITS
             or name in CELLS or name in STRINGS or name in FUZZY or name in NUMBERS or name in SOLVE or name in INTERP
-            or name in SETS or name in LANGUAGE or name in STATS or name in SIGNAL or name in CONTROL)
+            or name in SETS or name in LANGUAGE or name in STATS or name in SIGNAL or name in CONTROL or name in OPTIM)
 
 
 # Numerical methods (numeric_ref.py), as (fewest, most) values. interp1 and norm
@@ -3279,7 +3286,7 @@ def arguments(node, names):
     name, args = node[1], node[2:]
     fewest, most = (SPECIAL.get(name) or DATA.get(name) or TEXT_FNS.get(name) or LOGIC_FNS.get(name) or NUMERIC.get(name)
                     or COMPLEX_FNS.get(name) or ARRAY.get(name) or BITS.get(name) or CELLS.get(name) or STRINGS.get(name) or FUZZY.get(name)
-                    or NUMBERS.get(name) or SOLVE.get(name) or INTERP.get(name) or SETS.get(name) or LANGUAGE.get(name) or STATS.get(name) or SIGNAL.get(name) or CONTROL.get(name) or ARITY[name])
+                    or NUMBERS.get(name) or SOLVE.get(name) or INTERP.get(name) or SETS.get(name) or LANGUAGE.get(name) or STATS.get(name) or SIGNAL.get(name) or CONTROL.get(name) or OPTIM.get(name) or ARITY[name])
     # c{:} may give any number of values: with one, the count is checked after the values.
     late = any(a[0] == "get" for a in args)
     if not late and not fewest <= len(args) <= most:
@@ -3287,7 +3294,7 @@ def arguments(node, names):
     values = evaluate_all(args, names)
     if late and not fewest <= len(values) <= most:
         raise EngineError("arity", name)
-    if (name in CELLS and name != "cell") or name in STRINGS or name in FUZZY or name in NUMBERS or name in SOLVE or name in SETS or name in LANGUAGE or name in STATS or name in SIGNAL or name in CONTROL:
+    if (name in CELLS and name != "cell") or name in STRINGS or name in FUZZY or name in NUMBERS or name in SOLVE or name in SETS or name in LANGUAGE or name in STATS or name in SIGNAL or name in CONTROL or name in OPTIM:
         return values
     if name not in KEEP_LOGICAL:
         values = [plain(v) for v in values]
@@ -3746,7 +3753,7 @@ LOCATIONS = {*PLACES, *(p + "outside" for p in PLACES), "layout", "none"}
 PLOTS = {"plot", "semilogy", "loglog", "semilogx", "polarplot"}
 MAX_LINES, MAX_LEVELS = 9, 100
 MAX_CELLS, MAX_FACES = 40000, 10000
-EXACT |= set(FIGURE) | set(LOGIC_FNS) | (set(NUMERIC) - {"norm", "expm"}) | set(SOLVE) | set(MAPS) | set(INTERP) | set(SETS) | set(LANGUAGE) | (set(STATS) - DISTRIBUTIONS) | set(SIGNAL) | set(CONTROL)
+EXACT |= set(FIGURE) | set(LOGIC_FNS) | (set(NUMERIC) - {"norm", "expm"}) | set(SOLVE) | set(MAPS) | set(INTERP) | set(SETS) | set(LANGUAGE) | (set(STATS) - DISTRIBUTIONS) | set(SIGNAL) | set(CONTROL) | set(OPTIM)
 # A MATLAB line spec: a line, a marker and a color, each at most once, in any order.
 SPEC_PART = re.compile(r"(--|-\.|-|:)|([o+*.xsd^v<>ph])|([rgbcmykw])")
 COMMAND = re.compile(r"^(\s*)(hold|grid|axis|legend|colorbar|colormap|shading|xlim|ylim|zlim|clim|rlim|thetalim|warning)(\s+)([A-Za-z]+)(\s*;?\s*(?:%.*)?)$")

@@ -734,5 +734,5 @@
     return [shaped(out[0]), out[1], out[2], report(out, 'Nelder-Mead simplex direct search')].slice(0, n);
   };
 
-  A.solve = { FUNCTIONS, OUTPUTS, run, root3 };
+  A.solve = { FUNCTIONS, OUTPUTS, run, root3, reals, isText, textOf, optionsOf, integral };
 })(globalThis.Alisti = globalThis.Alisti || {});

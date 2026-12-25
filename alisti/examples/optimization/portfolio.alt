@@ -1,0 +1,45 @@
+% Portfolios with the least risk for each return, by Markowitz (1952), with quadprog.
+% w is the share of the money in each asset. The variance of the return is w' S w.
+% The shares add up to 1 and none is negative. Change the returns or the risks, then press Run.
+
+names = {'bonds', 'utilities', 'stocks', 'startups'};
+r = [0.04 0.07 0.10 0.15];          % mean return in a year
+s = [0.05 0.12 0.18 0.32];          % standard deviation
+R = [ 1.0  0.2  0.1  0.0
+      0.2  1.0  0.5  0.3
+      0.1  0.5  1.0  0.6
+      0.0  0.3  0.6  1.0];          % correlations
+S = (s' * s) .* R;
+n = numel(r);
+
+goals = linspace(min(r), max(r), 23);
+risk = zeros(size(goals));
+W = zeros(n, numel(goals));
+for k = 1:numel(goals)
+  % quadprog takes w'Hw/2, so H is 2 S.
+  [w, v] = quadprog(2*S, zeros(n, 1), [], [], [ones(1, n); r], [1; goals(k)], zeros(n, 1));
+  W(:, k) = w;
+  risk(k) = sqrt(v);
+end
+
+% The least risk of all, with no goal for the return.
+[w0, v0] = quadprog(2*S, zeros(n, 1), [], [], ones(1, n), 1, zeros(n, 1));
+for i = 1:n
+  fprintf('%-10s %5.1f %%\n', names{i}, 100 * w0(i));
+end
+fprintf('risk %.2f %%, return %.2f %%\n', 100 * sqrt(v0), 100 * r * w0);
+
+subplot(2, 1, 1)
+plot(100 * risk, 100 * goals, 100 * s, 100 * r, 'o', 100 * sqrt(v0), 100 * r * w0, 's')
+title('Return against risk')
+xlabel('standard deviation (%)')
+ylabel('return (%)')
+legend('least risk', 'one asset', 'least of all')
+grid on
+subplot(2, 1, 2)
+plot(100 * goals, 100 * W)
+title('Shares of the portfolio')
+xlabel('return (%)')
+ylabel('share (%)')
+legend(names{:})
+grid on

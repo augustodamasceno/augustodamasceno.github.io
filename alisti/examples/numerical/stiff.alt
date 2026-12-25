@@ -1,0 +1,39 @@
+% Robertson's reaction (1966), a stiff problem, with ode15s and ode45.
+% A turns into B slowly. B turns into C, and back into A, a million times faster.
+% ode45 must take steps as short as the fast part asks, all the way. ode15s grows its steps.
+% Change the speeds or T, then press Run.
+
+k1 = 0.04;
+k2 = 3e7;
+k3 = 1e4;
+f = @(t, y) [-k1*y(1) + k3*y(2)*y(3)
+              k1*y(1) - k3*y(2)*y(3) - k2*y(2)*y(2)
+              k2*y(2)*y(2)];
+y0 = [1; 0; 0];
+
+% Both solvers on a short time.
+T = 5;
+[t45, y45] = ode45(f, [0 T], y0, odeset('Refine', 1));
+[t15, y15] = ode15s(f, [0 T], y0);
+steps_ode45 = numel(t45) - 1
+steps_ode15s = numel(t15) - 1
+
+% ode15s alone, up to 4e6 s.
+[t, y] = ode15s(f, [0 4e6], y0, odeset('RelTol', 1e-5, 'AbsTol', 1e-9));
+steps_long = numel(t) - 1
+total = max(abs(sum(y, 2) - 1))     % A + B + C stays 1
+
+subplot(2, 1, 1)
+semilogx(t(2:end), y(2:end, 1), t(2:end), 1e4 * y(2:end, 2), t(2:end), y(2:end, 3))
+title('Robertson''s reaction')
+xlabel('time (s)')
+ylabel('concentration')
+legend('A', '10^4 B', 'C')
+grid on
+subplot(2, 1, 2)
+semilogy(t45(2:end), diff(t45), t15(2:end), diff(t15), 'o')
+title('Length of each step up to 5 s')
+xlabel('time (s)')
+ylabel('step (s)')
+legend('ode45', 'ode15s')
+grid on

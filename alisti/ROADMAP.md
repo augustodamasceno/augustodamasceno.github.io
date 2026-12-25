@@ -709,9 +709,11 @@ The owner approved Phases 40 to 49 and their order on 2026-12-25.
   `control/sampling.alt`.
 - Decisions 99 to 103.
 
-## Phase 46: solvers (planned)
+## Phase 46: solvers (done)
 
-- `integral2`, `ode15s` for stiff equations, `fsolve`, `lsqcurvefit`, `linprog`, `quadprog`. Each needs its own error bound.
+- `src/optim.js` (new), 6 functions: `integral2`, `ode15s` for stiff equations, `fsolve`, `lsqcurvefit`, `linprog`, `quadprog`.
+- Each has its own check against SciPy or the exact value (`tests/test_optim.py`).
+- 6 examples: shipping, portfolios, a stiff reaction, the volume of a solid, a robot arm and the fit of an oscillation.
 
 ## Phase 47: text (planned)
 
@@ -1035,3 +1037,14 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
     frequency 0 in `margin`), Alisti has its own rule and the README says so. Chosen without the owner.
 
 103. `bode`, `margin` and `freqz` open a tab of their own, and the next plot does not draw over them. Chosen without the owner.
+
+104. `linprog` uses the simplex method with bounds and `quadprog` an active set method, both dense, with at most 200 rows of constraints. MATLAB's
+    defaults are other methods, so the answer can differ when there is more than one. Chosen without the owner.
+
+105. `fsolve` and `lsqcurvefit` share one Levenberg-Marquardt. `fsolve` says it found a root only when every value of the function is within `TolFun`, or
+    as near 0 as rounding allows. Chosen without the owner.
+
+106. `ode15s` gives `[t, y]` for real values. `sol = ode15s(...)`, complex values and the options `Jacobian`, `Mass` and `Events` are errors. Its default
+    `Refine` is 1. Chosen without the owner.
+
+107. The multipliers (`lambda`) of `linprog`, `quadprog` and `lsqcurvefit` are not given yet, so asking for them is an error. Chosen without the owner.

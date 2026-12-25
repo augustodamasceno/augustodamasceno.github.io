@@ -81,6 +81,7 @@
     if (own(A.stats.OUTPUTS, name)) return A.stats.OUTPUTS[name];
     if (own(A.signal.FUNCTIONS, name)) return A.signal.outputs(name, count);
     if (own(A.control.OUTPUTS, name)) return A.control.OUTPUTS[name];
+    if (own(A.optim.OUTPUTS, name)) return A.optim.OUTPUTS[name];
     if (name === 'feval') return Infinity;
     return { sort: 2, find: 3, eig: 2, svd: 3, meshgrid: 2, mode: 3, unique: 3, cellfun: Infinity, arrayfun: Infinity,
       structfun: Infinity, strsplit: 2,
@@ -107,7 +108,8 @@
     'error', 'warning', 'MException', 'throw', 'rethrow', 'assert', 'nargin', 'nargout', 'narginchk', 'feval', 'func2str', 'str2func', 'tic', 'toc',
     'quantile', 'prctile', 'iqr', 'skewness', 'kurtosis', 'movmean', 'zscore', 'normpdf', 'normcdf', 'norminv', 'tcdf', 'binopdf', 'poisspdf',
     'polyder', 'polyint', 'deconv', 'residue', 'gradient', 'fftshift', 'ifftshift', 'fft2', 'ifft2', 'xcorr', 'hann', 'hamming', 'butter', 'freqz', 'filtfilt', 'detrend', 'unwrap',
-    'tf', 'ss', 'feedback', 'series', 'parallel', 'pole', 'zero', 'dcgain', 'evalfr', 'c2d', 'step', 'impulse', 'lsim', 'bode', 'nyquist', 'rlocus', 'margin']);
+    'tf', 'ss', 'feedback', 'series', 'parallel', 'pole', 'zero', 'dcgain', 'evalfr', 'c2d', 'step', 'impulse', 'lsim', 'bode', 'nyquist', 'rlocus', 'margin',
+    'integral2', 'ode15s', 'fsolve', 'lsqcurvefit', 'linprog', 'quadprog']);
   const WORD_AT = { interp1: 3, norm: 1, svd: 1, conv: 2, conv2: 2, lu: 1, qr: 1, chol: 1, cond: 1 };
   // Bits and bases of whole numbers (bits.js): [fewest, most] values.
   const BITS = { bitand: [2, 2], bitor: [2, 2], bitxor: [2, 2], bitshift: [2, 2], dec2bin: [1, 2], dec2hex: [1, 2],
@@ -818,6 +820,7 @@
   const STATS = A.stats.FUNCTIONS;
   const SIGNAL = A.signal.FUNCTIONS;
   const CONTROL = A.control.FUNCTIONS;
+  const OPTIM = A.optim.FUNCTIONS;
   // What language.js needs from a call.
   const languageCall = (node, ws) => ({
     bad: badOf(node),
@@ -881,6 +884,7 @@
     if (own(STATS, name)) return A.stats.run(name, args, badOf(node)).slice(0, n);
     if (own(SIGNAL, name)) return A.signal.run(name, args, n, badOf(node), moved).slice(0, n);
     if (own(CONTROL, name)) return A.control.run(name, args, n, badOf(node)).slice(0, n);
+    if (own(OPTIM, name)) return A.optim.run(name, args.map(plain), n, badOf(node), caller(node, ws)).slice(0, n);
     if (own(LANGUAGE, name)) return A.language.run(name, args, n, languageCall(node, ws)).slice(0, n);
     if (own(SETS, name)) {
       return A.sets.run(name, args, n, badOf(node), { moved, sizes: (list) => sizeArgs(node, list), rand: () => generator(ws).rand(), call: caller(node, ws) }).slice(0, n);
@@ -950,7 +954,7 @@
   const known = (name) => own(A.functions.functions, name) || own(SPECIAL, name) || own(DATA, name) || own(TEXT, name)
     || own(FIGURE, name) || own(LOGIC, name) || own(NUMERIC, name) || own(COMPLEX, name) || own(ARRAY, name) || own(BITS, name)
     || own(CELLS, name) || own(STRINGS, name) || own(FUZZY, name) || own(NUMBERS, name) || own(SOLVE, name) || own(INTERP, name)
-    || own(SETS, name) || own(LANGUAGE, name) || own(STATS, name) || own(SIGNAL, name) || own(CONTROL, name);
+    || own(SETS, name) || own(LANGUAGE, name) || own(STATS, name) || own(SIGNAL, name) || own(CONTROL, name) || own(OPTIM, name);
   const reserved = (name) => (known(name) && !FREE.has(name)) || KEYWORDS.has(name);
   // The values of a call, after its count is checked. Text only goes where the function takes it.
   const values = (node, ws) => {
@@ -959,7 +963,7 @@
       : own(NUMERIC, name) ? NUMERIC : own(COMPLEX, name) ? COMPLEX : own(ARRAY, name) ? ARRAY : own(BITS, name) ? BITS
         : own(CELLS, name) ? CELLS : own(STRINGS, name) ? STRINGS : own(FUZZY, name) ? FUZZY : own(NUMBERS, name) ? NUMBERS
           : own(SOLVE, name) ? SOLVE : own(INTERP, name) ? INTERP : own(SETS, name) ? SETS : own(LANGUAGE, name) ? LANGUAGE : own(STATS, name) ? STATS
-            : own(SIGNAL, name) ? SIGNAL : own(CONTROL, name) ? CONTROL : null;
+            : own(SIGNAL, name) ? SIGNAL : own(CONTROL, name) ? CONTROL : own(OPTIM, name) ? OPTIM : null;
     const [fewest, most] = table ? table[name] : A.functions.arity(name);
     const check = (count) => {
       if (count < fewest || count > most) {
@@ -971,9 +975,9 @@
     if (!lists) check(node.args.length);
     const given = listAll(node.args, ws);
     if (lists) check(given.length);
-    // cell.js, strings.js, fuzzy.js, numbers.js, solve.js, sets.js, language.js, stats.js, signal.js and control.js take any kind of value, and check their own.
+    // cell.js, strings.js, fuzzy.js, numbers.js, solve.js, sets.js, language.js, stats.js, signal.js, control.js and optim.js take any kind of value, and check their own.
     if ((own(CELLS, name) && name !== 'cell') || own(STRINGS, name) || own(FUZZY, name) || own(NUMBERS, name) || own(SOLVE, name) || own(SETS, name)
-      || own(LANGUAGE, name) || own(STATS, name) || own(SIGNAL, name) || own(CONTROL, name)) return given;
+      || own(LANGUAGE, name) || own(STATS, name) || own(SIGNAL, name) || own(CONTROL, name) || own(OPTIM, name)) return given;
     const args = given.map((v) => (KEEP_LOGICAL.has(name) ? v : plain(v)));
     if (args.some(M().isFn)) throw fail('fnop', node, name);
     refuse(node, name, ...args.filter((v, i) => !M().isFn(v) && !(i === 0 ? BOX_FIRST : BOX_ANY).has(name)
@@ -2587,6 +2591,6 @@
   A.engine = {
     evaluate, parseLine, execute, setMap, condition, chosen, matches, loop, bind, child, value: (tree, ws) => run(tree, ws), SPECIAL, DATA, TEXT,
     readonly: (name) => reserved(name) || own(A.functions.constants, name),
-    FIGURE, LOGIC, NUMERIC, COMPLEX, ARRAY, BITS, CELLS, STRINGS, FUZZY, NUMBERS, SOLVE, INTERP, SETS, LANGUAGE, STATS, SIGNAL, CONTROL, UNITS: [...UNITS], BARE, enter, counted, variadic, KEYWORDS: ['try', 'catch', 'if', 'elseif', 'else', 'end', 'for', 'while', 'break', 'continue', 'function', 'return', 'switch', 'case', 'otherwise'],
+    FIGURE, LOGIC, NUMERIC, COMPLEX, ARRAY, BITS, CELLS, STRINGS, FUZZY, NUMBERS, SOLVE, INTERP, SETS, LANGUAGE, STATS, SIGNAL, CONTROL, OPTIM, UNITS: [...UNITS], BARE, enter, counted, variadic, KEYWORDS: ['try', 'catch', 'if', 'elseif', 'else', 'end', 'for', 'while', 'break', 'continue', 'function', 'return', 'switch', 'case', 'otherwise'],
   };
 })(globalThis.Alisti = globalThis.Alisti || {});

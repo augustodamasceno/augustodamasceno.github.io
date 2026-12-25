@@ -1,0 +1,36 @@
+% Fit of a damped oscillation to noisy measurements, with lsqcurvefit.
+% y = A exp(-d t) cos(w t) + c. The bounds keep A, d and w positive.
+% The residuals show no pattern when the model is right. Change the noise or the start, then press Run.
+
+rng(4)
+t = linspace(0, 10, 60);
+true_p = [3 0.35 2.4 0.5];
+model = @(p, t) p(1)*exp(-p(2)*t).*cos(p(3)*t) + p(4);
+y = model(true_p, t) + 0.15*randn(size(t));
+
+start = [2 0.1 2 0];
+lb = [0 0 0 -Inf];
+ub = [10 5 10 Inf];
+[p, resnorm, r, flag] = lsqcurvefit(model, start, t, y, lb, ub, optimset('Display', 'off'));
+
+names = {'A', 'd', 'w', 'c'};
+fprintf('      true     fit\n');
+for k = 1:4
+  fprintf('%s %8.3f %8.3f\n', names{k}, true_p(k), p(k));
+end
+noise = sqrt(resnorm / (numel(t) - 4))   % near 0.15
+
+subplot(2, 1, 1)
+fine = linspace(0, 10, 300);
+plot(t, y, 'o', fine, model(p, fine), fine, model(start, fine), '--')
+title('Damped oscillation')
+xlabel('time (s)')
+ylabel('y')
+legend('measured', 'fit', 'start')
+grid on
+subplot(2, 1, 2)
+stem(t, r)
+title('Residuals of the fit')
+xlabel('time (s)')
+ylabel('fit - measured')
+grid on

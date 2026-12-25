@@ -1,0 +1,51 @@
+% The cheapest way to ship goods from 3 plants to 4 cities, with linprog.
+% x(i, j) is the number of boxes from plant i to city j, at the cost C(i, j) each.
+% No plant ships more than it makes, and each city gets what it needs.
+% Change the costs, the supply or the demand, then press Run.
+
+C = [ 4  6  9  7
+      5  3  4  8
+      9  7  3  2];
+supply = [80 90 70];
+demand = [50 60 55 45];
+[p, c] = size(C);
+
+% linprog takes x as one column, so x(i, j) is in the place i + (j - 1)*p.
+A = zeros(p, p * c);                % one row for each plant
+for i = 1:p
+  A(i, i:p:end) = 1;
+end
+Aeq = zeros(c, p * c);              % one row for each city
+for j = 1:c
+  Aeq(j, (j - 1)*p + (1:p)) = 1;
+end
+[x, cost, flag] = linprog(C(:), A, supply, Aeq, demand, zeros(p * c, 1));
+X = reshape(x, p, c)
+cost
+left = supply' - sum(X, 2)          % boxes that stay at each plant
+
+% The cheapest cost as plant 3 grows.
+size3 = 20:5:120;
+costs = zeros(size(size3));
+for k = 1:numel(size3)
+  [~, v, ok] = linprog(C(:), A, [80 90 size3(k)], Aeq, demand, zeros(p * c, 1));
+  if ok == 1
+    costs(k) = v;
+  else
+    costs(k) = NaN;                 % the plants cannot serve every city
+  end
+end
+
+subplot(2, 1, 1)
+bar(X')
+title(sprintf('Boxes to each city, cost %g', cost))
+xlabel('city')
+ylabel('boxes')
+legend('plant 1', 'plant 2', 'plant 3')
+grid on
+subplot(2, 1, 2)
+plot(size3, costs, '-o')
+title('Cost against the size of plant 3')
+xlabel('boxes plant 3 can make')
+ylabel('cost')
+grid on

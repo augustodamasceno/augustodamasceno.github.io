@@ -1,0 +1,41 @@
+% Volume and balance point of a solid under a surface, with integral2.
+% The base is the region between y = x^2 and y = 2 - x^2. The height at (x, y) is h(x, y).
+% V is the integral of h, and the balance point is the mean of x and y with h as the weight.
+% Change h or the two curves, then press Run.
+
+h = @(x, y) 1 + 0.5*x + 0.3*sin(3*y);
+low = @(x) x.^2;
+high = @(x) 2 - x.^2;
+
+V = integral2(h, -1, 1, low, high)
+xc = integral2(@(x, y) x .* h(x, y), -1, 1, low, high) / V
+yc = integral2(@(x, y) y .* h(x, y), -1, 1, low, high) / V
+base = integral2(@(x, y) ones(size(x)), -1, 1, low, high)   % the area is 8/3
+
+% The same volume by a sum over n by n cells, and its error.
+n = [4 8 16 32 64 128];
+err = zeros(size(n));
+for k = 1:numel(n)
+  u = ((1:n(k)) - 0.5) / n(k);
+  [P, Q] = meshgrid(-1 + 2*u, u);
+  width = high(P) - low(P);
+  cells = h(P, low(P) + Q .* width) .* width * 2 / n(k)^2;
+  err(k) = abs(sum(cells(:)) - V);
+end
+
+% The surface over the base.
+[P, Q] = meshgrid(linspace(-1, 1, 25), linspace(0, 1, 25));
+Y = low(P) + Q .* (high(P) - low(P));
+subplot(2, 1, 1)
+surf(P, Y, h(P, Y))
+title(sprintf('Volume %.4f', V))
+xlabel('x')
+ylabel('y')
+zlabel('height')
+subplot(2, 1, 2)
+loglog(n, err, '-o', n, err(1) * (n(1) ./ n).^2, '--')
+title('Error of the sum of cells')
+xlabel('cells on each side')
+ylabel('error')
+legend('sum', '1/n^2')
+grid on

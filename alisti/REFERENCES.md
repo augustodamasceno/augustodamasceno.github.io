@@ -62,7 +62,12 @@ The rest of Alisti is BSD-2-Clause.
 | L. F. Shampine, "Vectorized adaptive quadrature in MATLAB", Journal of Computational and Applied Mathematics 211(2), 131–140, 2008 | `integral` (`src/solve.js`) |
 | A. S. Kronrod, Nodes and Weights of Quadrature Formulas, Consultants Bureau, 1965 (the rule of 7 and 15 points) | `integral` (`src/solve.js`) |
 | J. C. Lagarias, J. A. Reeds, M. H. Wright and P. E. Wright, "Convergence properties of the Nelder-Mead simplex method in low dimensions", SIAM Journal on Optimization 9(1), 112–147, 1998 | `fminsearch` (`src/solve.js`) |
-| L. F. Shampine and M. W. Reichelt, "The MATLAB ODE Suite", SIAM Journal on Scientific Computing 18(1), 1–22, 1997 | The step control and output points of `ode45` and `ode23`, and `deval` (`src/solve.js`) |
+| L. F. Shampine and M. W. Reichelt, "The MATLAB ODE Suite", SIAM Journal on Scientific Computing 18(1), 1–22, 1997 | The step control and output points of `ode45` and `ode23`, and `deval` (`src/solve.js`). The formulas, coefficients and step control of `ode15s` (`src/optim.js`) |
+| J. J. Moré, "The Levenberg-Marquardt algorithm: implementation and theory", Numerical Analysis, Lecture Notes in Mathematics 630, 105–116, 1978 | The scaling in `fsolve` and `lsqcurvefit` (`src/optim.js`) |
+| R. G. Bland, "New finite pivoting rules for the simplex method", Mathematics of Operations Research 2(2), 103–107, 1977 | `linprog`, so that it always ends (`src/optim.js`) |
+| J. Nocedal and S. J. Wright, Numerical Optimization, 2nd edition, Springer, 2006 (chapters 13 and 16) | The simplex method of `linprog` and the active set method of `quadprog` (`src/optim.js`) |
+| H. H. Robertson, "The solution of a set of reaction rate equations", in Numerical Analysis: An Introduction, Academic Press, 178–182, 1966 | `examples/numerical/stiff.alt`, and a test of `ode15s` |
+| H. Markowitz, "Portfolio Selection", The Journal of Finance 7(1), 77–91, 1952 | `examples/optimization/portfolio.alt` |
 | A. H. Al-Mohy and N. J. Higham, "A new scaling and squaring algorithm for the matrix exponential", SIAM Journal on Matrix Analysis and Applications 31(3), 970–989, 2009 | `expm`: Algorithm 5.1, the theta_m of Table 3.1 and ell(A, m) (`src/linalg.js`) |
 | N. J. Higham, "The scaling and squaring method for the matrix exponential revisited", SIAM Journal on Matrix Analysis and Applications 26(4), 1179–1193, 2005 | The evaluation of the Padé numerator and denominator in `expm` (`src/linalg.js`) |
 | R. Penrose, "A generalized inverse for matrices", Proceedings of the Cambridge Philosophical Society 51(3), 406–413, 1955 | `pinv` (`src/linalg.js`) |
@@ -147,5 +152,5 @@ rows is Alisti's own stable sort; the tests compare it with `numpy.lexsort` and 
 
 ## Tests only
 
-The tests in `tests/` run on NumPy 2.5.5 (BSD-3-Clause), mpmath (BSD-3-Clause), gmpy2 with MPFR (LGPL-3.0-or-later)
+The tests in `tests/` run on NumPy 2.5.5 (BSD-3-Clause), SciPy (BSD-3-Clause), mpmath (BSD-3-Clause), gmpy2 with MPFR (LGPL-3.0-or-later)
 and headless Chromium. None of them ships with the site.

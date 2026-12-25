@@ -7241,6 +7241,37 @@
      ]
     },
     {
+     "name": "fsolve",
+     "forms": [
+      "fsolve(f, x0)",
+      "fsolve(f, x0, options)",
+      "[x, fval, exitflag, output, J] = fsolve(...)"
+     ],
+     "text": "Solves a system of equations f(x) = 0 from the start x0. f gives one value for each equation, and x has the shape of x0. It uses the Levenberg-Marquardt method. exitflag is 1 when every value of f is within TolFun (1e-6), 0 when it ran out of turns, and -2 when it stopped at a point that is not a root. J has the derivatives of f, a column for each variable.",
+     "examples": [
+      {
+       "code": "fsolve(@(x) [x(1) + x(2) - 3; x(1)*x(2) - 2], [0; 3])",
+       "out": [
+        "ans = [0.9999999999999967; 2.0000000000000053]"
+       ]
+      },
+      {
+       "code": "[x, fval, flag] = fsolve(@(x) x^2 - 2, 1)",
+       "out": [
+        "x = 1.4142135623730951",
+        "fval = 4.440892098500626e-16",
+        "flag = 1"
+       ]
+      },
+      {
+       "code": "[x, fval, flag] = fsolve(@(x) x^2 + 1, 1);\nflag",
+       "out": [
+        "flag = -2"
+       ]
+      }
+     ]
+    },
+    {
      "name": "fminbnd",
      "forms": [
       "fminbnd(f, a, b)",
@@ -7285,6 +7316,86 @@
         "x = 3.0000000000000044",
         "fx = 1.9721522630525295e-29",
         "flag = 1"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "lsqcurvefit",
+     "forms": [
+      "lsqcurvefit(f, p0, xdata, ydata)",
+      "lsqcurvefit(f, p0, xdata, ydata, lb, ub)",
+      "lsqcurvefit(f, p0, xdata, ydata, lb, ub, options)",
+      "[p, resnorm, residual, exitflag, output] = lsqcurvefit(...)"
+     ],
+     "text": "Finds the p that brings the curve f(p, xdata) closest to ydata, with the least sum of squares. lb and ub are the bounds of p, and [] means none. resnorm is that sum, and residual is f(p, xdata) - ydata. It goes down from p0, so another p0 can end at another answer.",
+     "examples": [
+      {
+       "code": "x = [0 1 2 3];\ny = [8 4 2 1];\np = lsqcurvefit(@(p, x) p(1)./(1 + p(2)*x), [1 1], x, y)",
+       "out": [
+        "p = [8.06256581289117 1.3384550828672455]"
+       ]
+      },
+      {
+       "code": "[p, resnorm] = lsqcurvefit(@(p, x) p*x, 1, [1 2 3], [2 4 7], 0, 2)",
+       "out": [
+        "p = 2",
+        "resnorm = 1"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "linprog",
+     "forms": [
+      "linprog(f, A, b)",
+      "linprog(f, A, b, Aeq, beq)",
+      "linprog(f, A, b, Aeq, beq, lb, ub)",
+      "linprog(f, A, b, Aeq, beq, lb, ub, options)",
+      "[x, fval, exitflag, output] = linprog(...)"
+     ],
+     "text": "Linear programming: the x with the least f*x among those with A*x <= b, Aeq*x = beq and lb <= x <= ub. Write [] for a part you do not need. It uses the simplex method. exitflag is 1 when it found x, -2 when no x meets every constraint, and -3 when f*x goes down with no end. Then x is []. For the most, change the sign of f.",
+     "examples": [
+      {
+       "code": "[x, fval] = linprog([-3 -5], [1 0; 0 2; 3 2], [4 12 18], [], [], [0 0])",
+       "out": [
+        "x = [2; 6]",
+        "fval = -36"
+       ]
+      },
+      {
+       "code": "[x, fval, flag] = linprog([1 1], [1 1], -1, [], [], [0 0])",
+       "out": [
+        "x = []",
+        "fval = []",
+        "flag = -2"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "quadprog",
+     "forms": [
+      "quadprog(H, f)",
+      "quadprog(H, f, A, b)",
+      "quadprog(H, f, A, b, Aeq, beq)",
+      "quadprog(H, f, A, b, Aeq, beq, lb, ub)",
+      "quadprog(H, f, A, b, Aeq, beq, lb, ub, x0, options)",
+      "[x, fval, exitflag, output] = quadprog(...)"
+     ],
+     "text": "Quadratic programming: the x with the least x'*H*x/2 + f'*x, with the constraints of linprog. H must be convex, with no negative eigenvalue, or exitflag is -6. It uses an active set method, which does not need x0. exitflag is 1, 0, -2 and -3 as in linprog.",
+     "examples": [
+      {
+       "code": "[x, fval] = quadprog([1 -1; -1 2], [-2 -6], [1 1; -1 2; 2 1], [2 2 3])",
+       "out": [
+        "x = [0.6666666666666667; 1.3333333333333333]",
+        "fval = -8.222222222222223"
+       ]
+      },
+      {
+       "code": "quadprog(eye(2), [0 0], [], [], [1 1], 1)",
+       "out": [
+        "ans = [0.5000000000000001; 0.5]"
        ]
       }
      ]
@@ -7341,6 +7452,28 @@
      ]
     },
     {
+     "name": "integral2",
+     "forms": [
+      "integral2(f, xmin, xmax, ymin, ymax)",
+      "integral2(f, xmin, xmax, ymin, ymax, name, value, ...)"
+     ],
+     "text": "The integral of f(x, y) over a region, which is the volume under f. ymin and ymax are numbers or functions of x. f gets x and y of the same size and gives one value for each pair, so write .* and .^ in it. AbsTol (1e-10) and RelTol (1e-6) set how close it gets.",
+     "examples": [
+      {
+       "code": "integral2(@(x, y) x.*y, 0, 1, 0, 2)",
+       "out": [
+        "ans = 0.9999999999999999"
+       ]
+      },
+      {
+       "code": "integral2(@(x, y) x + y, 0, 1, 0, @(x) 1 - x)",
+       "out": [
+        "ans = 0.3333333333333333"
+       ]
+      }
+     ]
+    },
+    {
      "name": "ode45",
      "forms": [
       "[t, y] = ode45(f, [t0 t1], y0)",
@@ -7384,6 +7517,30 @@
        "out": [
         "t = [0; 1; 2]",
         "y = [1; 0.3677441810280593; 0.13523843983379316]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "ode15s",
+     "forms": [
+      "[t, y] = ode15s(f, [t0 t1], y0)",
+      "[t, y] = ode15s(f, [t0 t1 ... tn], y0)",
+      "[t, y] = ode15s(f, tspan, y0, options)"
+     ],
+     "text": "Solves y' = f(t, y) as ode45 does, for stiff problems. In those, one part changes much faster than the rest, and ode45 needs a great number of steps. Its formulas have orders 1 to 5, and it finds the derivatives of f by itself. It takes real values, and the options RelTol, AbsTol, MaxStep, InitialStep and Refine.",
+     "examples": [
+      {
+       "code": "[t, y] = ode15s(@(t, y) -1000*(y - 1), [0 1 2], 0)",
+       "out": [
+        "t = [0; 1; 2]",
+        "y = [0; 1.0000000000000184; 1]"
+       ]
+      },
+      {
+       "code": "f = @(t, y) -1000*(y - cos(t));\n[t1, y1] = ode15s(f, [0 5], 1);\n[t2, y2] = ode45(f, [0 5], 1);\n[numel(t1) < 100, numel(t2) > 1000]",
+       "out": [
+        "ans = [1 1]"
        ]
       }
      ]

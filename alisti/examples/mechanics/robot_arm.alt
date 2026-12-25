@@ -1,0 +1,50 @@
+% The angles of a robot arm with two links whose hand follows a circle, with fsolve.
+% The hand is at x = L1 cos(a) + L2 cos(a + b), y = L1 sin(a) + L2 sin(a + b).
+% For each point, fsolve finds a and b from the angles of the point before.
+% Change the lengths or the circle, then press Run.
+
+L1 = 1;
+L2 = 0.8;
+hand = @(q) [L1*cos(q(1)) + L2*cos(q(1) + q(2)); L1*sin(q(1)) + L2*sin(q(1) + q(2))];
+
+n = 61;
+s = linspace(0, 2*pi, n);
+path = [1.0 + 0.4*cos(s); 0.7 + 0.4*sin(s)];
+opts = optimset('Display', 'off', 'TolFun', 1e-10);
+Q = zeros(2, n);
+q = [0; 1];                         % the first guess, with the elbow down
+for k = 1:n
+  [q, ~, flag] = fsolve(@(v) hand(v) - path(:, k), q, opts);
+  if flag <= 0
+    error('The hand does not reach point %d.', k)
+  end
+  Q(:, k) = q;
+end
+
+% The law of cosines gives b with no search.
+b = acos((sum(path.^2, 1) - L1^2 - L2^2) / (2*L1*L2));
+worst = max(abs(b - Q(2, :)))
+
+subplot(2, 1, 1)
+plot(path(1, :), path(2, :), '--')
+hold on
+for k = [1 16 31 46]
+  elbow = [L1*cos(Q(1, k)); L1*sin(Q(1, k))];
+  plot([0 elbow(1) path(1, k)], [0 elbow(2) path(2, k)], '-o')
+end
+hold off
+axis equal
+xlim([-1.5 3.5])
+ylim([-0.6 1.4])
+title('The arm at 4 points of the circle')
+xlabel('x (m)')
+ylabel('y (m)')
+legend('circle', '0', '90', '180', '270 degrees')
+grid on
+subplot(2, 1, 2)
+plot(s * 180/pi, Q(1, :) * 180/pi, s * 180/pi, Q(2, :) * 180/pi, '--')
+title('Angles of the joints')
+xlabel('place on the circle (degrees)')
+ylabel('angle (degrees)')
+legend('shoulder', 'elbow')
+grid on
