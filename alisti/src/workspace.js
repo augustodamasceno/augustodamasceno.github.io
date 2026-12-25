@@ -265,7 +265,7 @@
   };
   const whos = (v) => {
     const bytes = sizeOf(v.value);
-    const kind = v.fn ? 'function_handle' : v.cell ? 'cell' : v.struct ? 'struct' : v.string ? 'string' : v.char ? 'char' : v.logical ? 'logical' : 'double';
+    const kind = v.fn ? 'function_handle' : v.cell ? 'cell' : v.struct ? (A.matrix.isException(v.value) ? 'MException' : 'struct') : v.string ? 'string' : v.char ? 'char' : v.logical ? 'logical' : 'double';
     return { name: v.name, size: `${v.rows}x${v.cols}`, bytes, kind, attr: v.complex ? 'complex' : '' };
   };
 

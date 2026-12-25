@@ -875,6 +875,35 @@
      ]
     },
     {
+     "name": "try",
+     "forms": [
+      "try ... catch err ... end",
+      "try ... catch ... end",
+      "try ... end"
+     ],
+     "text": "Runs the lines after try. At the first error it leaves them and runs the lines after catch. err keeps the error: err.message is its text and err.identifier its short name. An error of Alisti has an identifier such as Alisti:size. MATLAB has other texts and identifiers for the same errors, so compare only the ones your script gives to error.",
+     "examples": [
+      {
+       "code": "try\n  x = [1 2 3] * [4 5 6];\ncatch err\n  disp('Sizes do not fit')\n  x = 0;\nend\nx",
+       "out": [
+        "Sizes do not fit",
+        "x = 0"
+       ]
+      },
+      {
+       "code": "try\n  error('shop:price', 'No price for %s', 'tea')\ncatch err\n  err.identifier\n  err.message\nend",
+       "out": [
+        "ans = 'shop:price'",
+        "ans = 'No price for tea'"
+       ]
+      }
+     ],
+     "names": [
+      "try",
+      "catch"
+     ]
+    },
+    {
      "name": "for",
      "forms": [
       "for k = values ... end"
@@ -982,6 +1011,34 @@
      "names": [
       "function",
       "return"
+     ]
+    },
+    {
+     "name": "varargin and varargout",
+     "forms": [
+      "function y = f(a, varargin) ... end",
+      "function varargout = f(x) ... end",
+      "f = @(varargin) expr"
+     ],
+     "text": "A last input with the name varargin takes any more values of the call, in a cell array. A last output with the name varargout gives more outputs, one from each value of a cell array.",
+     "examples": [
+      {
+       "code": "total(1, 2, 3)\n\nfunction s = total(varargin)\n  s = 0;\n  for k = 1:numel(varargin)\n    s = s + varargin{k};\n  end\nend",
+       "out": [
+        "ans = 6"
+       ]
+      },
+      {
+       "code": "[a, b] = ends([4 7 9])\n\nfunction varargout = ends(x)\n  varargout = {x(1), x(end)};\nend",
+       "out": [
+        "a = 4",
+        "b = 9"
+       ]
+      }
+     ],
+     "names": [
+      "varargin",
+      "varargout"
      ]
     }
    ]
@@ -5144,6 +5201,285 @@
        "code": "s = struct('a', 1, 'b', 2); rmfield(s, 'a')",
        "out": [
         "ans = struct('b', 2)"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "errors",
+   "title": "Errors, calls and time",
+   "text": "Stop with a message, take an error, call functions by name and time code.",
+   "entries": [
+    {
+     "name": "error",
+     "forms": [
+      "error(msg)",
+      "error(format, a, b, ...)",
+      "error(id, format, a, ...)"
+     ],
+     "text": "Stops the script with a message. With more values it builds the message as sprintf does. An identifier, such as 'shop:price', gives the error a short name for catch. error('') does nothing.",
+     "examples": [
+      {
+       "code": "try\n  error('Too big: %d', 12)\ncatch err\n  err.message\nend",
+       "out": [
+        "ans = 'Too big: 12'"
+       ]
+      },
+      {
+       "code": "try\n  error('bank:empty', 'Only %.2f left', 3.5)\ncatch err\n  err.identifier\nend",
+       "out": [
+        "ans = 'bank:empty'"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "warning",
+     "forms": [
+      "warning(msg)",
+      "warning(id, format, a, ...)",
+      "warning('off', id)",
+      "warning('on', id)",
+      "warning off",
+      "warning on"
+     ],
+     "text": "Prints a message and goes on. warning('off', id) hides the warnings with that identifier, and warning off hides them all.",
+     "examples": [
+      {
+       "code": "warning('Only %d values left', 3)",
+       "out": [
+        "Warning: Only 3 values left"
+       ]
+      },
+      {
+       "code": "warning('off', 'my:note')\nwarning('my:note', 'This one is hidden')\nwarning('This one is not')",
+       "out": [
+        "Warning: This one is not"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "assert",
+     "forms": [
+      "assert(cond)",
+      "assert(cond, msg)",
+      "assert(cond, id, format, a, ...)"
+     ],
+     "text": "Stops with an error when a condition is false. The message works as in error.",
+     "examples": [
+      {
+       "code": "assert(2 > 1)\ndisp('fine')",
+       "out": [
+        "fine"
+       ]
+      },
+      {
+       "code": "try\n  assert(1 > 2, 'one is less than two')\ncatch err\n  err.message\nend",
+       "out": [
+        "ans = 'one is less than two'"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "rethrow",
+     "forms": [
+      "rethrow(err)"
+     ],
+     "text": "Stops again with an error that catch took, with the same message and identifier.",
+     "examples": [
+      {
+       "code": "try\n  try\n    error('a:b', 'first')\n  catch err\n    disp('cleaning up')\n    rethrow(err)\n  end\ncatch again\n  again.message\nend",
+       "out": [
+        "cleaning up",
+        "ans = 'first'"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "throw",
+     "forms": [
+      "throw(err)"
+     ],
+     "text": "Stops with an error made by MException.",
+     "examples": [
+      {
+       "code": "err = MException('a:b', 'no %s here', 'tea');\ntry\n  throw(err)\ncatch e\n  e.message\nend",
+       "out": [
+        "ans = 'no tea here'"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "MException",
+     "forms": [
+      "MException(id, msg)",
+      "MException(id, format, a, ...)"
+     ],
+     "text": "Makes an error and keeps it in a variable. throw stops with it. Its fields are identifier and message.",
+     "examples": [
+      {
+       "code": "err = MException('shop:price', 'No price for %s', 'tea')",
+       "out": [
+        "err = MException('shop:price', '%s', 'No price for tea')"
+       ]
+      },
+      {
+       "code": "err = MException('a:b', 'text');\nclass(err)",
+       "out": [
+        "ans = 'MException'"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "nargin",
+     "forms": [
+      "nargin"
+     ],
+     "text": "How many values the call gave to the function. It works only inside a function of a script.",
+     "examples": [
+      {
+       "code": "area(3)\narea(3, 5)\n\nfunction r = area(w, h)\n  if nargin < 2, h = w; end\n  r = w * h;\nend",
+       "out": [
+        "ans = 9",
+        "ans = 15"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "nargout",
+     "forms": [
+      "nargout"
+     ],
+     "text": "How many outputs the call asked for. It is 0 when the call is alone on its line. It works only inside a function of a script.",
+     "examples": [
+      {
+       "code": "[a, b] = asked()\n\nfunction [n, m] = asked()\n  n = nargout;\n  m = 10 * n;\nend",
+       "out": [
+        "a = 2",
+        "b = 20"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "narginchk",
+     "forms": [
+      "narginchk(lowest, highest)"
+     ],
+     "text": "Stops with an error when the function got fewer inputs than the lowest number, or more than the highest. Inf sets no highest.",
+     "examples": [
+      {
+       "code": "try\n  mid(1)\ncatch err\n  err.identifier\nend\n\nfunction m = mid(varargin)\n  narginchk(2, Inf)\n  m = varargin{2};\nend",
+       "out": [
+        "ans = 'Alisti:narginfew'"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "feval",
+     "forms": [
+      "feval(f, a, b, ...)",
+      "feval('name', a, ...)",
+      "[p, q] = feval(...)"
+     ],
+     "text": "Calls a function from its handle or its name.",
+     "examples": [
+      {
+       "code": "feval(@(x) x + 1, 2)",
+       "out": [
+        "ans = 3"
+       ]
+      },
+      {
+       "code": "[m, k] = feval('max', [3 9 1])",
+       "out": [
+        "m = 9",
+        "k = 2"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "func2str",
+     "forms": [
+      "func2str(f)"
+     ],
+     "text": "The text of a handle, without spaces.",
+     "examples": [
+      {
+       "code": "func2str(@sin)",
+       "out": [
+        "ans = 'sin'"
+       ]
+      },
+      {
+       "code": "func2str(@(x) x.^2 + 1)",
+       "out": [
+        "ans = '@(x)x.^2+1'"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "str2func",
+     "forms": [
+      "str2func('name')",
+      "str2func('@(x) expr')"
+     ],
+     "text": "Makes a handle from text. The expression sees none of the variables of the script.",
+     "examples": [
+      {
+       "code": "f = str2func('sqrt');\nf(16)",
+       "out": [
+        "ans = 4"
+       ]
+      },
+      {
+       "code": "g = str2func('@(x) 3 * x');\ng(5)",
+       "out": [
+        "ans = 15"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "tic",
+     "forms": [
+      "tic",
+      "t = tic"
+     ],
+     "text": "Starts the clock that toc reads. t = tic keeps the start in t, for toc(t), and does not touch the clock of tic alone.",
+     "examples": [
+      {
+       "code": "t = tic;\ns = sum(1:1000);\ntoc(t) < 60",
+       "out": [
+        "ans = 1"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "toc",
+     "forms": [
+      "toc",
+      "s = toc",
+      "toc(t)"
+     ],
+     "text": "Shows the seconds since tic. s = toc keeps them in s. Browsers round the time, some to 0.1 ms, so repeat a short calculation many times.",
+     "examples": [
+      {
+       "code": "tic\nx = rand(100);\ns = toc;\ns < 60",
+       "out": [
+        "ans = 1"
        ]
       }
      ]

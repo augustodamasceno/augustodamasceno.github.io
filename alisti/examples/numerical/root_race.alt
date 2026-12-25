@@ -1,0 +1,49 @@
+% Three methods look for the root of cos(x) = x. The function race takes any number of
+% methods, and draws the error of each one after each step.
+f = @(x) cos(x) - x;
+df = @(x) -sin(x) - 1;
+race(f, df, @bisection, @secant, @newton)
+
+function race(f, df, varargin)
+  root = fzero(f, [0 1]);
+  names = {};
+  for k = 1:numel(varargin)
+    x = feval(varargin{k}, f, df);
+    names{k} = func2str(varargin{k});
+    fprintf('%-9s  %.12f\n', names{k}, x(end))
+    semilogy(1:numel(x), abs(x - root) + 1e-17, 'o-')
+    hold on
+  end
+  legend(names{:})
+  grid on
+  title('Error of three root finders')
+  xlabel('step')
+  ylabel('distance to the root')
+end
+
+function x = bisection(f, df)
+  a = 0;
+  b = 1;
+  for k = 1:12
+    x(k) = (a + b) / 2;
+    if f(a) * f(x(k)) <= 0
+      b = x(k);
+    else
+      a = x(k);
+    end
+  end
+end
+
+function x = secant(f, df)
+  x = [0 1];
+  for k = 2:6
+    x(k + 1) = x(k) - f(x(k)) * (x(k) - x(k - 1)) / (f(x(k)) - f(x(k - 1)));
+  end
+end
+
+function x = newton(f, df)
+  x = 0;
+  for k = 1:5
+    x(k + 1) = x(k) - f(x(k)) / df(x(k));
+  end
+end

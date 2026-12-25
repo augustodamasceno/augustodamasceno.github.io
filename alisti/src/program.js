@@ -6,7 +6,7 @@
 
   SPDX-License-Identifier: BSD-2-Clause
 */
-/* Runs a script or a line of the command line: statements, if/elseif/else/end, switch/case/otherwise/end, for/end,
+/* Runs a script or a line of the command line: statements, if/elseif/else/end, switch/case/otherwise/end, try/catch/end, for/end,
  * while/end, break, continue, return, and functions at the end of a script, as MATLAB. Needs syntax.js, matrix.js,
  * workspace.js and engine.js.
  * Tests: alisti/tests/engine.test.js (programs) and test_engine.py.
@@ -17,11 +17,14 @@
  * memory. A statement can go on over several lines (syntax.lines). switch runs the first case whose value is the same
  * number or the same text as its own; a case with a cell array takes any value in it. if and while take a value as true
  * when all of it is not 0 and it is not empty, as MATLAB.
+ * try runs its lines, and at the first error goes on after catch. catch err keeps the error in err (language.js). With no catch
+ * the error is left behind.
  * function y = f(x) ... end, function [a, b] = g(x, y) ... end and function h(x) ... end go after the other lines of a
- * script, as MATLAB requires. Each call runs in a new workspace with its own variables. */
+ * script, as MATLAB requires. Each call runs in a new workspace with its own variables. A last
+ * input varargin takes any more values in a cell array, and a last output varargout gives more outputs from one. */
 (function (A) {
   'use strict';
-  const KEYWORD = /^(\s*)(if|elseif|else|end|for|while|break|continue|function|return|switch|case|otherwise)(?![A-Za-z0-9_])/;
+  const KEYWORD = /^(\s*)(if|elseif|else|end|for|while|break|continue|function|return|switch|case|otherwise|try|catch)(?![A-Za-z0-9_])/;
   const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
   // function, function name(a, b), function y = name(...), function [a, b] = name(...).
   const HEADER = /^\s*(?:(?:\[([^\]]*)\]|([A-Za-z_][A-Za-z0-9_]*))\s*=\s*)?([A-Za-z_][A-Za-z0-9_]*)\s*(?:\(([^)]*)\))?\s*;?\s*$/;
@@ -120,6 +123,22 @@
         if (!blank) throw fail('unexpected', start + rest.search(/\S/), rest.trim()[0]);
         frame.node.otherwise = [];
         frame.body = frame.node.otherwise;
+      } else if (word === 'try') {
+        const node = { type: 'try', body: [], name: null, handler: null, ...spot };
+        frame.body.push(node);
+        stack.push({ kind: 'try', node, body: node.body, spot });
+        // try x = 1: the statement after try, on the same line.
+        if (!blank) statement(' '.repeat(start) + rest, spot);
+      } else if (word === 'catch') {
+        if (frame.kind !== 'try' || frame.node.handler) throw fail('block', m[1].length, word);
+        if (!blank) {
+          const name = rest.replace(/;\s*$/, '').trim();
+          if (!NAME.test(name)) throw fail('catchname', start + rest.search(/\S/));
+          frame.node.name = name;
+          frame.node.pos = start + rest.search(/\S/);
+        }
+        frame.node.handler = [];
+        frame.body = frame.node.handler;
       } else if (word === 'elseif' || word === 'else') {
         if (frame.kind !== 'if' || frame.node.otherwise) throw fail('block', m[1].length, word);
         if (word === 'elseif') {
@@ -219,6 +238,18 @@
           if (node.otherwise) exec(node.otherwise, w);
           return;
         }
+        case 'try': {
+          if (node.name && E.readonly(node.name)) throw fail('readonly', node.pos, node.name);
+          try {
+            exec(node.body, w);
+          } catch (e) {
+            // break, return, Stop and the end of the stack go on up.
+            if (!(e instanceof A.AlistiError)) throw e;
+            if (node.name) w.set(node.name, A.language.caught(e));
+            if (node.handler) exec(node.handler, w);
+          }
+          return;
+        }
         case 'for': {
           if (E.readonly(node.name)) throw fail('readonly', node.pos, node.name);
           const seq = E.loop(node.value, w);
@@ -254,21 +285,37 @@
     // alone on its line, gives the first output when the function sets it.
     const invoke = (name, args, n, node, w) => {
       const def = program.functions.get(name);
-      if (args.length > def.params.length) throw fail('fnargs', node.pos || 0, name, def.params.length);
-      if (n > Math.max(1, def.outs.length)) throw fail('outputs', node.pos || 0, name, def.outs.length);
+      const more = E.variadic(def.outs, 'varargout');
+      if (args.length > def.params.length && !E.variadic(def.params, 'varargin')) throw fail('fnargs', node.pos || 0, name, def.params.length);
+      if (n > Math.max(1, def.outs.length) && !more) throw fail('outputs', node.pos || 0, name, def.outs.length);
       const inner = E.child(w, node);
-      def.params.forEach((p, i) => { if (i < args.length) inner.set(p, args[i]); });
-      E.leftOut(inner, def.params, args.length);
+      E.enter(inner, def.params, args, { name, pos: node.pos || 0 });
+      E.counted(inner, args.length, n);
       try {
         exec(def.body, inner);
       } catch (s) {
         if (s !== RETURN) throw s;
       }
-      if (n === 0) return def.outs.length && inner.has(def.outs[0]) ? [inner.get(def.outs[0])] : [];
-      return def.outs.slice(0, n).map((o) => {
+      // The outputs with a name, then the values of varargout.
+      const outs = more ? def.outs.slice(0, -1) : def.outs;
+      const rest = () => {
+        if (!inner.has('varargout')) return [];
+        const v = inner.get('varargout');
+        if (!A.matrix.isCell(v)) throw fail('varargout', node.pos || 0, name, 0);
+        return A.matrix.listF(v);
+      };
+      if (n === 0) {
+        if (!outs.length) return more ? rest().slice(0, 1) : [];
+        return inner.has(outs[0]) ? [inner.get(outs[0])] : [];
+      }
+      const given = outs.slice(0, n).map((o) => {
         if (!inner.has(o)) throw fail('unset', node.pos || 0, o);
         return inner.get(o);
       });
+      if (n <= outs.length || !more) return given;
+      const list = rest();
+      if (list.length < n - outs.length) throw fail('varargout', node.pos || 0, name, n - outs.length);
+      return [...given, ...list.slice(0, n - outs.length)];
     };
     E.bind(ws, { functions: program.functions, invoke });
     try {

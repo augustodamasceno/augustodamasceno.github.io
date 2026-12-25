@@ -108,13 +108,15 @@
     if (small) return `[${all[0]}${sep}… ${all[all.length - 1]}]`;
     return `[${all.slice(0, most - 2).join(sep)}${sep}… ${all.slice(-2).join(sep)}] (${fill(s.values, { n: all.length })})`;
   };
+  // struct, or MException for the value of catch err.
+  const kindOf = (x) => (matrix.isException(x) ? 'MException' : s.struct);
   // A value inside a cell or a struct on one line, cut after most letters.
   const brief = (x, most) => {
     let t;
     if (matrix.isCell(x)) {
       t = !x.list.length ? `{} (${x.rows}×${x.cols})` : x.list.length > 6 ? `{${x.rows}×${x.cols}}`
         : `{${Array.from({ length: x.rows }, (_, i) => x.list.slice(i * x.cols, (i + 1) * x.cols).map((y) => brief(y, 16)).join(', ')).join('; ')}}`;
-    } else if (matrix.isStruct(x)) t = x.list.length === 1 ? `${s.struct} (${x.fields.join(', ')})` : `${s.struct} ${x.rows}×${x.cols} (${x.fields.join(', ')})`;
+    } else if (matrix.isStruct(x)) t = x.list.length === 1 ? `${kindOf(x)} (${x.fields.join(', ')})` : `${s.struct} ${x.rows}×${x.cols} (${x.fields.join(', ')})`;
     else t = show(x, true);
     return t.length > most ? `${t.slice(0, most - 1)}…` : t;
   };
@@ -124,7 +126,7 @@
     if (matrix.isStruct(x)) {
       if (x.list.length !== 1) return brief(x, 200);
       const wide = Math.max(0, ...x.fields.map((f) => f.length));
-      return x.fields.length ? `${s.struct}${x.fields.map((f, k) => `\n  ${f.padStart(wide)}: ${brief(x.list[0][k], 60)}`).join('')}` : `${s.struct} ()`;
+      return x.fields.length ? `${kindOf(x)}${x.fields.map((f, k) => `\n  ${f.padStart(wide)}: ${brief(x.list[0][k], 60)}`).join('')}` : `${s.struct} ()`;
     }
     if (!x.list.length) return `{} (${x.rows}×${x.cols})`;
     const text = picks(x.rows, GRID_ROWS).map((i) => picks(x.cols, GRID_COLS).map((j) => {
@@ -1814,9 +1816,7 @@
   };
   // An error, with its line in a script. The column counts from the start of the line.
   const failed = (e, job) => {
-    let code = e.code === 'arity' || e.code === 'outputs' ? `${e.code}${e.count}` : e.code;
-    if (!s.errors[code]) code = e.code === 'outputs' ? 'outputs_n' : 'internal';
-    const message = fill(s.errors[code], { text: e.text, col: (e.at || 0) + (e.pos || 0) + 1, count: e.count });
+    const message = Alisti.language.message(e, s.errors);
     say(job && job.script && e.line ? fill(s.run_error, { n: e.line, text: message }) : message, 'alisti__error');
   };
 
@@ -1833,7 +1833,7 @@
     const w = new Worker(root.dataset.worker);
     // Messages of a worker that Stop ended are dropped.
     w.onmessage = ({ data }) => { if (w === worker) receive(data); };
-    w.postMessage({ type: 'init', scripts });
+    w.postMessage({ type: 'init', scripts, errors: s.errors });
     worker = w;
   };
   // Stop shows only when a run takes more than a moment, so a quick line does not make it blink.
@@ -1935,7 +1935,7 @@
   const COMMANDS = ['clc', 'clear', 'close', 'figure', 'format', 'help', 'load', 'save', 'who', 'whos'];
   const allNames = () => {
     const E = Alisti.engine;
-    const tables = [Alisti.functions.functions, Alisti.functions.constants, E.SPECIAL, E.DATA, E.TEXT, E.FIGURE, E.LOGIC, E.NUMERIC, E.COMPLEX, E.ARRAY, E.BITS, E.CELLS, E.STRINGS, E.FUZZY, E.NUMBERS, E.SOLVE, E.INTERP, E.SETS];
+    const tables = [Alisti.functions.functions, Alisti.functions.constants, E.SPECIAL, E.DATA, E.TEXT, E.FIGURE, E.LOGIC, E.NUMERIC, E.COMPLEX, E.ARRAY, E.BITS, E.CELLS, E.STRINGS, E.FUZZY, E.NUMBERS, E.SOLVE, E.INTERP, E.SETS, E.LANGUAGE];
     return [...new Set([...mem.vars.map((v) => v.name), ...tables.flatMap(Object.keys), ...E.KEYWORDS, ...COMMANDS])].sort();
   };
   const complete = (e) => {
@@ -2200,7 +2200,7 @@
   });
   // Syntax colors: keywords, text in quotes and comments, on a copy of the text under the text area.
   const hl = $('alisti-hl');
-  const KEYWORD = /\b(if|elseif|else|end|for|while|break|continue|function|return|switch|case|otherwise)\b/g;
+  const KEYWORD = /\b(if|elseif|else|end|for|while|break|continue|function|return|switch|case|otherwise|try|catch)\b/g;
   const esc = (x) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const span = (kind, x) => `<span class="alisti__hl-${kind}">${esc(x)}</span>`;
   const paint = (line) => {

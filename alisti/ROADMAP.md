@@ -673,9 +673,14 @@ The owner approved Phases 40 to 49 and their order on 2026-12-25.
   `combinatorics/stickers.alt` and `numerical/best_step.alt`.
 - Decisions 85 to 87.
 
-## Phase 42: language (planned)
+## Phase 42: language (done)
 
-- `try`/`catch`, `error`, `warning`, `nargin`, `nargout`, `varargin`, `varargout`, `feval`, `func2str`, `tic`, `toc`.
+- `try`/`catch`, `varargin` and `varargout` in `src/program.js` and `src/engine.js`.
+- `src/language.js` (new), 14 functions: `error`, `warning`, `MException`, `throw`, `rethrow`, `assert`, `nargin`, `nargout`,
+  `narginchk`, `feval`, `func2str`, `str2func`, `tic`, `toc`. The Doc tab has a new section, Errors, calls and time.
+- `language_ref.py` is their reference in Python. 400 of the test scripts are random blocks inside blocks.
+- New examples, 176 in all: `numerical/bracket.alt`, `numerical/root_race.alt`, `computing/retry.alt` and `computing/speed.alt`.
+- Decisions 88 to 91.
 
 ## Phase 43: statistics (planned)
 
@@ -974,3 +979,14 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
 
 87. `eps(realmax)` is 2^971, the distance to the number before it, as in MATLAB. `numpy.spacing` gives Inf there. Chosen
     without the owner.
+
+88. `MException`, `throw`, `rethrow`, `assert`, `narginchk` and `str2func` came with the functions of the plan, since they share their
+    code. A script may use the names of all 14 for its own variables, as in decision 66. Chosen without the owner.
+
+89. An error of Alisti has the identifier `Alisti:` and its code, and the text that the page shows. MATLAB's own identifiers were not
+    copied, so a script that compares them finds no match in Alisti. Chosen without the owner.
+
+90. `err` has `identifier` and `message` only. `stack` is an error, since its values would differ from MATLAB's. Chosen without the
+    owner.
+
+91. `tic` gives a double, since Alisti has no `uint64` yet. The time comes from `performance.now`. Chosen without the owner.

@@ -472,6 +472,7 @@
       return `{${Array.from({ length: rows }, (_, i) => Array.from({ length: cols }, (_, j) => one(at(i, j))).join(', ')).join('; ')}}`;
     };
     if (mm.isCell(v)) return cells(v.rows, v.cols, (i, j) => v.list[i * v.cols + j]);
+    if (mm.isException(v) && v.list.length === 1) return `MException(${source(v.list[0][0])}, '%s', ${source(v.list[0][1])})`;
     if (mm.isStruct(v)) {
       const single = v.rows === 1 && v.cols === 1;
       if (!v.fields.length) return single ? 'struct()' : `repmat(struct(), ${v.rows}, ${v.cols})`;

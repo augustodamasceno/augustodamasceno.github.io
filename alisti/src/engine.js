@@ -78,6 +78,7 @@
     if (own(A.solve.OUTPUTS, name)) return A.solve.OUTPUTS[name];
     if (own(A.interp.OUTPUTS, name)) return A.interp.OUTPUTS[name];
     if (own(A.sets.OUTPUTS, name)) return A.sets.OUTPUTS[name];
+    if (name === 'feval') return Infinity;
     return { sort: 2, find: 3, eig: 2, svd: 3, meshgrid: 2, mode: 3, unique: 3, cellfun: Infinity, arrayfun: Infinity,
       structfun: Infinity, strsplit: 2,
       lu: 3, qr: 2, chol: 2 }[name] || 1;
@@ -99,7 +100,8 @@
     'histcounts', 'interp2', 'spline', 'pchip', 'arrayfun', 'structfun', 'sind', 'cosd', 'tand', 'deg2rad', 'rad2deg',
     'deval', 'xlim', 'ylim', 'zlim', 'clim', 'rlim', 'thetalim', 'xline', 'yline',
     'nnz', 'flip', 'rot90', 'sub2ind', 'ind2sub', 'accumarray', 'ismember', 'union', 'intersect', 'setdiff', 'setxor',
-    'sortrows', 'randi', 'magic', 'isvector', 'isrow', 'iscolumn', 'isscalar', 'ismatrix', 'eps', 'realmax', 'realmin']);
+    'sortrows', 'randi', 'magic', 'isvector', 'isrow', 'iscolumn', 'isscalar', 'ismatrix', 'eps', 'realmax', 'realmin',
+    'error', 'warning', 'MException', 'throw', 'rethrow', 'assert', 'nargin', 'nargout', 'narginchk', 'feval', 'func2str', 'str2func', 'tic', 'toc']);
   const WORD_AT = { interp1: 3, norm: 1, svd: 1, conv: 2, conv2: 2, lu: 1, qr: 1, chol: 1, cond: 1 };
   // Bits and bases of whole numbers (bits.js): [fewest, most] values.
   const BITS = { bitand: [2, 2], bitor: [2, 2], bitxor: [2, 2], bitshift: [2, 2], dec2bin: [1, 2], dec2hex: [1, 2],
@@ -134,7 +136,7 @@
     'title', 'xlabel', 'ylabel', 'legend', 'grid', 'hold', 'axis', 'subplot', 'plot3', 'surf', 'mesh', 'imagesc', 'text',
     'colorbar', 'view', 'zlabel', 'semilogx', 'stairs', 'stem', 'fill', 'quiver', 'contour', 'contourf',
     'errorbar', 'area', 'polarplot', 'colormap', 'shading',
-    'xlim', 'ylim', 'zlim', 'clim', 'rlim', 'thetalim', 'xline', 'yline']);
+    'xlim', 'ylim', 'zlim', 'clim', 'rlim', 'thetalim', 'xline', 'yline', ...A.language.ACTIONS]);
   const KEYWORDS = new Set(['end']);
   // i and j are the imaginary unit, as in MATLAB. Unlike pi, a variable may take their name: for i = 1:3 works.
   const UNITS = new Set(['i', 'j']);
@@ -186,7 +188,7 @@
     const scope = scopeOf(ws);
     if (scope.depth >= 100) throw fail('recursion', node, '', 100);
     const w = A.workspace.create();
-    scopes.set(w, { ...scope, depth: scope.depth + 1, missing: null });
+    scopes.set(w, { ...scope, depth: scope.depth + 1, missing: null, nargin: null, nargout: null });
     return w;
   };
   const userFn = (ws, name) => scopeOf(ws).functions.has(name);
@@ -195,6 +197,22 @@
     const missing = new Set(params.slice(given));
     if (missing.size) scopes.set(ws, { ...scopeOf(ws), missing });
   };
+  // A last input with the name varargin takes the values past the others, in a cell array of one row, or {}.
+  const variadic = (list, name) => list[list.length - 1] === name;
+  // Puts the values of a call in the variables of its inputs. More values than inputs is the error fnargs.
+  const enter = (ws, params, args, node) => {
+    const rest = variadic(params, 'varargin');
+    const names = rest ? params.slice(0, -1) : params;
+    if (args.length > names.length && !rest) throw fail('fnargs', node, node.name, params.length);
+    names.forEach((name, i) => { if (i < args.length) ws.set(name, args[i]); });
+    if (rest) {
+      const more = args.slice(names.length);
+      keep(node, ws, 'varargin', new (M().Cell)(more.length ? 1 : 0, more.length, more));
+    }
+    leftOut(ws, names, args.length);
+  };
+  // What nargin and nargout give in a function of a script.
+  const counted = (ws, nargin, nargout) => { scopes.set(ws, { ...scopeOf(ws), nargin, nargout }); };
   const missing = (ws, name) => Boolean(scopeOf(ws).missing && scopeOf(ws).missing.has(name));
   // One random generator for the command line and every call made from it, as MATLAB's, made on first use with seed 0.
   const generators = new WeakMap();
@@ -375,6 +393,7 @@
       const field = fieldOf(step, ws);
       const s = fresh ? new mm.Struct(1, 1, [], [[]]) : old;
       if (!mm.isStruct(s)) throw fail('notstruct', node, label);
+      if (mm.isException(s)) throw fail('exceptionset', node, label);
       if (s.list.length !== 1) throw fail('structarray', node, label, s.list.length);
       const k = s.fields.indexOf(field);
       return mm.setField(s, field, rest.length ? put(node, k < 0 ? null : s.list[0][k], rest, ws, rhs, `${label}.${field}`) : rhs);
@@ -788,6 +807,23 @@
   // spline, pchip, interp2 and histcounts are in interp.js.
   const INTERP = A.interp.FUNCTIONS;
   const SETS = A.sets.FUNCTIONS;
+  const LANGUAGE = A.language.FUNCTIONS;
+  // What language.js needs from a call.
+  const languageCall = (node, ws) => ({
+    bad: badOf(node),
+    raise: (identifier, text) => { throw Object.assign(fail('user', node, text), { identifier }); },
+    format: (args) => {
+      const list = args.map((value) => ({ type: 'value', value, pos: node.pos }));
+      const out = results({ type: 'call', name: 'sprintf', args: list, pos: node.pos }, A.workspace.create(), 1)[0];
+      return M().isStr(out) ? out.list[0] : M().string(out);
+    },
+    truth: (v) => scalarTruth({ ...node, type: node.name }, v),
+    nargin: scopeOf(ws).nargin === undefined ? null : scopeOf(ws).nargin,
+    nargout: scopeOf(ws).nargout === undefined ? null : scopeOf(ws).nargout,
+    root: scopeOf(ws).root,
+    call: (fn, args, n) => callFn(fn, { name: node.name, pos: node.pos, args: args.map((value) => ({ type: 'value', value, pos: node.pos })) }, ws, n),
+    value: (tree) => run(tree, child(ws, node)),
+  });
   const badOf = (node) => (code, text = node.name, count = 0) => { throw fail(code, node, text, count); };
   // A call of cell.js. Its errors point to the call.
   const cellCall = (node, ws, args, n) => A.cell.run(node.name, args, n, {
@@ -832,6 +868,7 @@
     if (own(NUMBERS, name)) return [A.numbers.run(name, args, badOf(node))];
     if (own(SOLVE, name)) return A.solve.run(name, args.map(plain), n, badOf(node), caller(node, ws)).slice(0, n);
     if (own(INTERP, name)) return A.interp.run(name, args, n, badOf(node)).slice(0, n);
+    if (own(LANGUAGE, name)) return A.language.run(name, args, n, languageCall(node, ws)).slice(0, n);
     if (own(SETS, name)) {
       return A.sets.run(name, args, n, badOf(node), { moved, sizes: (list) => sizeArgs(node, list), rand: () => generator(ws).rand(), call: caller(node, ws) }).slice(0, n);
     }
@@ -900,7 +937,7 @@
   const known = (name) => own(A.functions.functions, name) || own(SPECIAL, name) || own(DATA, name) || own(TEXT, name)
     || own(FIGURE, name) || own(LOGIC, name) || own(NUMERIC, name) || own(COMPLEX, name) || own(ARRAY, name) || own(BITS, name)
     || own(CELLS, name) || own(STRINGS, name) || own(FUZZY, name) || own(NUMBERS, name) || own(SOLVE, name) || own(INTERP, name)
-    || own(SETS, name);
+    || own(SETS, name) || own(LANGUAGE, name);
   const reserved = (name) => (known(name) && !FREE.has(name)) || KEYWORDS.has(name);
   // The values of a call, after its count is checked. Text only goes where the function takes it.
   const values = (node, ws) => {
@@ -908,7 +945,7 @@
     const table = own(SPECIAL, name) ? SPECIAL : own(DATA, name) ? DATA : own(TEXT, name) ? TEXT : own(LOGIC, name) ? LOGIC
       : own(NUMERIC, name) ? NUMERIC : own(COMPLEX, name) ? COMPLEX : own(ARRAY, name) ? ARRAY : own(BITS, name) ? BITS
         : own(CELLS, name) ? CELLS : own(STRINGS, name) ? STRINGS : own(FUZZY, name) ? FUZZY : own(NUMBERS, name) ? NUMBERS
-          : own(SOLVE, name) ? SOLVE : own(INTERP, name) ? INTERP : own(SETS, name) ? SETS : null;
+          : own(SOLVE, name) ? SOLVE : own(INTERP, name) ? INTERP : own(SETS, name) ? SETS : own(LANGUAGE, name) ? LANGUAGE : null;
     const [fewest, most] = table ? table[name] : A.functions.arity(name);
     const check = (count) => {
       if (count < fewest || count > most) {
@@ -920,8 +957,9 @@
     if (!lists) check(node.args.length);
     const given = listAll(node.args, ws);
     if (lists) check(given.length);
-    // cell.js, strings.js, fuzzy.js, numbers.js, solve.js and sets.js take any kind of value, and check their own.
-    if ((own(CELLS, name) && name !== 'cell') || own(STRINGS, name) || own(FUZZY, name) || own(NUMBERS, name) || own(SOLVE, name) || own(SETS, name)) return given;
+    // cell.js, strings.js, fuzzy.js, numbers.js, solve.js, sets.js and language.js take any kind of value, and check their own.
+    if ((own(CELLS, name) && name !== 'cell') || own(STRINGS, name) || own(FUZZY, name) || own(NUMBERS, name) || own(SOLVE, name) || own(SETS, name)
+      || own(LANGUAGE, name)) return given;
     const args = given.map((v) => (KEEP_LOGICAL.has(name) ? v : plain(v)));
     if (args.some(M().isFn)) throw fail('fnop', node, name);
     refuse(node, name, ...args.filter((v, i) => !M().isFn(v) && !(i === 0 ? BOX_FIRST : BOX_ANY).has(name)
@@ -1128,11 +1166,10 @@
       const call = { type: 'call', name: fn.name, args: args.map((_, i) => ({ type: 'name', name: `#${i}`, pos: node.pos })), pos: node.pos };
       return results(call, w, n);
     }
-    if (args.length > fn.params.length) throw fail('fnargs', node, node.name, fn.params.length);
+    if (args.length > fn.params.length && !variadic(fn.params, 'varargin')) throw fail('fnargs', node, node.name, fn.params.length);
     if (n > 1) throw fail('outputs', node, node.name, 1);
     fn.captured.forEach((v, name) => w.set(name, v));
-    fn.params.forEach((name, i) => { if (i < args.length) w.set(name, args[i]); });
-    leftOut(w, fn.params, args.length);
+    enter(w, fn.params, args, node);
     try {
       return [run(fn.body, w)];
     } catch (e) {
@@ -1625,7 +1662,7 @@
         if (BARE.has(node.name)) return special(node, ws, []);
         if (own(A.figure.maps, node.name)) return arrayCall(node, [])[0];
         if (node.name === 'colormap') return mapNow(ws);
-        if (A.sets.BARE.has(node.name)) return results({ ...node, type: 'call', args: [] }, ws, 1)[0];
+        if (A.sets.BARE.has(node.name) || A.language.BARE.has(node.name)) return results({ ...node, type: 'call', args: [] }, ws, 1)[0];
         if (node.name === 'struct') return cellCall({ ...node, args: [] }, ws, [], 1)[0];
         if (node.name === 'mamfis' || node.name === 'sugfis') return A.fuzzy.run(node.name, [], 1, badOf(node))[0];
         if (missing(ws, node.name)) throw fail('fewargs', node, node.name);
@@ -2456,6 +2493,11 @@
       const out = textCall(tree, args);
       return { print: M().isStr(out) ? out.list[0] : M().string(out), quiet };
     }
+    // error, warning, toc and the like alone on a line.
+    if ((tree.type === 'call' || tree.type === 'name') && A.language.ALONE.has(tree.name) && !ws.has(tree.name) && !userFn(ws, tree.name)) {
+      const call = { ...tree, type: 'call', args: tree.args || [] };
+      return { ...A.language.act(tree.name, values(call, ws), languageCall(call, ws)), quiet };
+    }
     // A function of the script, alone on its line: its first output goes to ans; with none, nothing is shown.
     if ((tree.type === 'call' || tree.type === 'name') && userFn(ws, tree.name) && !ws.has(tree.name)) {
       const outs = scopeOf(ws).invoke(tree.name, listAll(tree.args || [], ws), 0, tree, ws);
@@ -2525,6 +2567,6 @@
   A.engine = {
     evaluate, parseLine, execute, setMap, condition, chosen, matches, loop, bind, child, value: (tree, ws) => run(tree, ws), SPECIAL, DATA, TEXT,
     readonly: (name) => reserved(name) || own(A.functions.constants, name),
-    FIGURE, LOGIC, NUMERIC, COMPLEX, ARRAY, BITS, CELLS, STRINGS, FUZZY, NUMBERS, SOLVE, INTERP, SETS, UNITS: [...UNITS], BARE, leftOut, KEYWORDS: ['if', 'elseif', 'else', 'end', 'for', 'while', 'break', 'continue', 'function', 'return', 'switch', 'case', 'otherwise'],
+    FIGURE, LOGIC, NUMERIC, COMPLEX, ARRAY, BITS, CELLS, STRINGS, FUZZY, NUMBERS, SOLVE, INTERP, SETS, LANGUAGE, UNITS: [...UNITS], BARE, enter, counted, variadic, KEYWORDS: ['try', 'catch', 'if', 'elseif', 'else', 'end', 'for', 'while', 'break', 'continue', 'function', 'return', 'switch', 'case', 'otherwise'],
   };
 })(globalThis.Alisti = globalThis.Alisti || {});

@@ -1,0 +1,35 @@
+% Times the same sum of squares in a loop and with arrays. Each one runs again and again
+% for 0.05 s, and tic and toc give the time of one run. The times change from run to run.
+sizes = [10 30 100 300 1000 3000];
+slow = zeros(size(sizes));
+fast = zeros(size(sizes));
+for k = 1:numel(sizes)
+  x = rand(1, sizes(k));
+  slow(k) = timeof(@() loopsum(x));
+  fast(k) = timeof(@() sum(x .^ 2));
+end
+fprintf('%d values: the loop takes %.0f times longer\n', sizes(end), slow(end) / fast(end))
+
+loglog(sizes, slow * 1e6, 'o-', sizes, fast * 1e6, 's-')
+grid on
+legend('loop', 'array')
+title('Time of a sum of squares')
+xlabel('number of values')
+ylabel('time (µs)')
+
+function t = timeof(f)
+  runs = 0;
+  start = tic;
+  while toc(start) < 0.05
+    f();
+    runs = runs + 1;
+  end
+  t = toc(start) / runs;
+end
+
+function s = loopsum(x)
+  s = 0;
+  for k = 1:numel(x)
+    s = s + x(k) ^ 2;
+  end
+end

@@ -1,0 +1,50 @@
+% A line loses 40% of the messages. Each loss is an error, and the sender tries again
+% after a wait that doubles each time.
+rng(3)
+loss = 0.4;
+most = 8;
+sent = 500;
+tries = zeros(1, sent);
+waits = zeros(1, sent);
+lost = 0;
+for k = 1:sent
+  try
+    [tries(k), waits(k)] = deliver(loss, most);
+  catch err
+    lost = lost + 1;
+    disp(err.message)
+  end
+end
+fprintf('%d of %d messages lost\n', lost, sent)
+fprintf('mean wait: %.2f s\n', mean(waits))
+
+share = zeros(1, most);
+for n = 1:most
+  share(n) = sum(tries == n) / sent;
+end
+bar(1:most, share)
+hold on
+plot(1:most, (1 - loss) * loss .^ (0:most - 1), 'go-')
+legend('simulated', 'exact')
+title('Tries until a message arrives')
+xlabel('tries')
+ylabel('share of the messages')
+
+function [n, wait] = deliver(loss, most)
+  wait = 0;
+  for n = 1:most
+    try
+      transmit(loss)
+      return
+    catch
+      wait = wait + 2 ^ (n - 1);
+    end
+  end
+  error('net:lost', 'Gave up after %d tries', most)
+end
+
+function transmit(loss)
+  if rand < loss
+    error('net:drop', 'The message was lost')
+  end
+end

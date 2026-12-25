@@ -8,7 +8,7 @@
 */
 /* Runs Alisti in a Web Worker, so a long loop does not freeze the page and Stop can end it. The worker holds the
    workspace; the page shows what happens.
-   The page posts { type: 'init', scripts } with the addresses of alisti/src/, { type: 'run', id, source, map } for a line
+   The page posts { type: 'init', scripts, errors } with the addresses of alisti/src/ and the texts of the errors, { type: 'run', id, source, map } for a line
    or a script, with the color map of the current plot, and { type: 'restore', vars } to put variables back after Stop.
    The worker posts { type: 'events', events, memory, changed } at most every 100 ms and at the end of each run, then
    { type: 'done', id, ok }. Events: { e: 'stmt', text, line, r } after a statement, { e: 'cmd', text, line } for a
@@ -110,6 +110,7 @@ const run = ({ id, source, map }) => {
 self.onmessage = ({ data }) => {
   if (data.type === 'init') {
     importScripts(...data.scripts);
+    Alisti.language.texts.errors = data.errors;
     ws = Alisti.workspace.create();
   } else if (data.type === 'restore') {
     for (const [name, value] of data.vars) ws.set(name, Alisti.matrix.unpack(value));

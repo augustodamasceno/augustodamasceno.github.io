@@ -93,7 +93,9 @@ FREE = {"area", "colormap", "cool", "errorbar", "gray", "hot", "jet", "polarplot
         "interp2", "spline", "pchip", "arrayfun", "structfun", "sind", "cosd", "tand", "deg2rad", "rad2deg", "deval", "xlim", "ylim",
         "zlim", "clim", "rlim", "thetalim", "xline", "yline", "nnz", "flip", "rot90", "sub2ind", "ind2sub",
         "accumarray", "ismember", "union", "intersect", "setdiff", "setxor", "sortrows", "randi", "magic",
-        "isvector", "isrow", "iscolumn", "isscalar", "ismatrix", "eps", "realmax", "realmin"}
+        "isvector", "isrow", "iscolumn", "isscalar", "ismatrix", "eps", "realmax", "realmin",
+        "error", "warning", "MException", "throw", "rethrow", "assert", "nargin", "nargout", "narginchk",
+        "feval", "func2str", "str2func", "tic", "toc"}
 # Data functions (data.js), as (fewest, most) values.
 DATA = {"sum": (1, 2), "prod": (1, 2), "mean": (1, 2), "median": (1, 2), "cumsum": (1, 2), "cumprod": (1, 2),
         "cummax": (1, 2), "cummin": (1, 2), "var": (1, 3), "std": (1, 3), "max": (1, 3), "min": (1, 3), "sort": (1, 3), "find": (1, 2), "any": (1, 2),
@@ -157,6 +159,11 @@ SETS = {"nnz": (1, 1), "flip": (1, 2), "rot90": (1, 2), "sub2ind": (3, 3), "ind2
         "ismember": (2, 3), "union": (2, 4), "intersect": (2, 4), "setdiff": (2, 4), "setxor": (2, 4), "sortrows": (1, 3),
         "randi": (1, 3), "magic": (1, 1), "isvector": (1, 1), "isrow": (1, 1), "iscolumn": (1, 1), "isscalar": (1, 1),
         "ismatrix": (1, 1), "eps": (0, 1), "realmax": (0, 0), "realmin": (0, 0)}
+# Errors, calls and time (language.js, language_ref.py), as (fewest, most) values.
+LANGUAGE = {"error": (1, np.inf), "warning": (1, np.inf), "MException": (2, np.inf), "throw": (1, 1), "rethrow": (1, 1),
+            "assert": (1, np.inf), "nargin": (0, 0), "nargout": (0, 0), "narginchk": (2, 2), "feval": (1, np.inf),
+            "func2str": (1, 1), "str2func": (1, 1), "tic": (0, 0), "toc": (0, 1)}
+ACTIONS = {"error", "warning", "throw", "rethrow", "assert", "narginchk"}  # they give no value
 BOX_FIRST = {"size", "numel", "length", "isempty", "islogical", "reshape", "repmat", "fliplr", "flipud", "circshift", "disp",
              "horzcat", "vertcat"}
 BOX_ANY = {"horzcat", "vertcat"}
@@ -171,7 +178,7 @@ STATEMENTS = {"rng", "disp", "fprintf", "plot", "semilogy", "loglog", "scatter",
               "xlabel", "ylabel", "legend", "grid", "hold", "axis", "subplot", "plot3", "surf", "mesh", "imagesc", "text",
               "colorbar", "view", "zlabel", "semilogx", "stairs", "stem", "fill", "quiver", "contour", "contourf",
               "errorbar", "area", "polarplot", "colormap", "shading", "xlim", "ylim", "zlim", "clim", "rlim", "thetalim", "xline",
-              "yline"}
+              "yline", "error", "warning", "throw", "rethrow", "assert", "narginchk"}
 KEYWORDS = {"end"}
 INT_MAX = 2 ** 31 - 1
 MAX = 1000000  # most values in one matrix
@@ -212,6 +219,7 @@ EXACT = ({"deg2rad", "rad2deg", "sqrt", "abs", "floor", "ceil", "round", "hypot"
 # Workspace keys that are not variables: the random generator, and a list with the last color map given, or None.
 RNG = "#rng"
 MAP = "#map"
+STATE = "#state"  # the start of tic, and the warnings turned off
 
 
 def utf16(text, i):
@@ -837,7 +845,31 @@ def child(names):
     scope = scope_of(names)
     if scope["depth"] >= 100:
         raise EngineError("recursion")
-    return {RNG: generator(names), MAP: names.setdefault(MAP, [None]), SCOPE: {**scope, "depth": scope["depth"] + 1, "missing": set()}}
+    return {RNG: generator(names), MAP: names.setdefault(MAP, [None]), STATE: language_ref().state_of(names),
+            SCOPE: {**scope, "depth": scope["depth"] + 1, "missing": set(), "nargin": None, "nargout": None}}
+
+
+def language_ref():
+    import language_ref as module
+    return module
+
+
+def variadic(names_, name):
+    return bool(names_) and names_[-1] == name
+
+
+def enter(w, params, args, name=""):
+    """Puts the values of a call in the variables of its inputs. varargin, when last, takes the others in a cell array."""
+    rest = variadic(params, "varargin")
+    fixed = params[:-1] if rest else params
+    if len(args) > len(fixed) and not rest:
+        raise EngineError("fnargs", name)
+    for p, v in zip(fixed, args):
+        w[p] = v
+    if rest:
+        more = args[len(fixed):]
+        keep(w, "varargin", Cell(objects(1 if more else 0, len(more), more)))
+    w[SCOPE]["missing"] = set(fixed[len(args):])
 
 
 def user_fn(names, name):
@@ -868,14 +900,12 @@ def call_fn(fn, args, names, n):
         for i, v in enumerate(args):
             w[f"#{i}"] = v
         return results(("call", fn.name, *(("name", f"#{i}") for i in range(len(args)))), w, n)
-    if len(args) > len(fn.params):
+    if len(args) > len(fn.params) and not variadic(fn.params, "varargin"):
         raise EngineError("fnargs")
     if n > 1:
         raise EngineError("outputs")
     w.update(fn.captured)
-    for name, v in zip(fn.params, args):
-        w[name] = v
-    w[SCOPE]["missing"] = set(fn.params[len(args):])
+    enter(w, fn.params, args)
     return [evaluate(fn.body, w)]
 
 
@@ -1373,6 +1403,8 @@ def put(old, steps, rhs, names):
         s = Struct([], objects(1, 1, [{}])) if fresh else old
         if not is_struct(s):
             raise EngineError("notstruct")
+        if language_ref().is_exception(s):
+            raise EngineError("exceptionset")
         if s.v.size != 1:
             raise EngineError("structarray")
         rec = s.v[0, 0]
@@ -1488,7 +1520,7 @@ def cell_call(name, values, names, n):
     if name == "iscell":
         return [flag(is_cell(a))]
     if name == "isstruct":
-        return [flag(is_struct(a))]
+        return [flag(is_struct(a) and not language_ref().is_exception(a))]
     if name == "cell":
         r, c = size_args(name, values)
         return [Cell(objects(r, c, [np.zeros((0, 0)) for _ in range(r * c)]))]
@@ -1537,7 +1569,7 @@ def cell_call(name, values, names, n):
             raise EngineError("fnop", name)
         fields = None
         if name == "structfun":
-            if not is_struct(cells[0]) or cells[0].v.size != 1:
+            if not is_struct(cells[0]) or language_ref().is_exception(cells[0]) or cells[0].v.size != 1:
                 raise EngineError("structone", name)
             fields = list(cells[0].fields)
             rec = _items(cells[0])[0]
@@ -1579,11 +1611,11 @@ def cell_call(name, values, names, n):
             return tidy(np.array(items, dtype=np.float64).reshape(size))
         return [flat(v, k) for v, k in zip(outs, kinds)]
     if name == "isfield":
-        if not is_struct(a):
+        if not is_struct(a) or language_ref().is_exception(a):
             return [flag(False)]
         size = values[1].v.shape if is_cell(values[1]) else values[1].shape if is_str(values[1]) else (1, 1)
         return [np.array([w in a.fields for w in words(values[1])], dtype=bool).reshape(size)]
-    if not is_struct(a):
+    if not is_struct(a) or language_ref().is_exception(a):
         raise EngineError("structarg", name)
     if name == "fieldnames":
         return [Cell(objects(len(a.fields), 1, [text_value(f) for f in a.fields]))]
@@ -1714,7 +1746,7 @@ def mat2str_ref(v, digits):
 
 
 def class_of(v):
-    return ("function_handle" if is_fn(v) else "cell" if is_cell(v) else "struct" if is_struct(v) else "string" if is_str(v)
+    return ("function_handle" if is_fn(v) else "cell" if is_cell(v) else "MException" if language_ref().is_exception(v) else "struct" if is_struct(v) else "string" if is_str(v)
             else "char" if is_char(v) else "logical" if is_logical(v) else "double")
 
 
@@ -2742,6 +2774,8 @@ def related_ref(name, X, w, how):
 
 def outputs_of(name, count):
     """How many outputs a call can give, as in MATLAB."""
+    if name == "feval":
+        return np.inf
     if name in ("max", "min"):
         return 1 if count == 2 else 2
     if name == "size":
@@ -2802,6 +2836,8 @@ def results(node, names, n):
     if name in INTERP:
         import interp_ref
         return interp_ref.run(name, values)[:n]
+    if name in LANGUAGE:
+        return language_ref().run(name, values, n, names)[:n]
     if name in SETS:
         import sets_ref
         return sets_ref.run(name, values, n, names, lambda f, vals: call_fn(f, vals, names, 1)[0])[:n]
@@ -3101,7 +3137,7 @@ def known(name):
     return (name in FUNCTIONS or name in SPECIAL or name in DATA or name in TEXT_FNS or name in FIGURE or name in LOGIC_FNS
             or name in NUMERIC or name in COMPLEX_FNS or name in ARRAY or name in BITS
             or name in CELLS or name in STRINGS or name in FUZZY or name in NUMBERS or name in SOLVE or name in INTERP
-            or name in SETS)
+            or name in SETS or name in LANGUAGE)
 
 
 # Numerical methods (numeric_ref.py), as (fewest, most) values. interp1 and norm
@@ -3191,7 +3227,7 @@ def arguments(node, names):
     name, args = node[1], node[2:]
     fewest, most = (SPECIAL.get(name) or DATA.get(name) or TEXT_FNS.get(name) or LOGIC_FNS.get(name) or NUMERIC.get(name)
                     or COMPLEX_FNS.get(name) or ARRAY.get(name) or BITS.get(name) or CELLS.get(name) or STRINGS.get(name) or FUZZY.get(name)
-                    or NUMBERS.get(name) or SOLVE.get(name) or INTERP.get(name) or SETS.get(name) or ARITY[name])
+                    or NUMBERS.get(name) or SOLVE.get(name) or INTERP.get(name) or SETS.get(name) or LANGUAGE.get(name) or ARITY[name])
     # c{:} may give any number of values: with one, the count is checked after the values.
     late = any(a[0] == "get" for a in args)
     if not late and not fewest <= len(args) <= most:
@@ -3199,7 +3235,7 @@ def arguments(node, names):
     values = evaluate_all(args, names)
     if late and not fewest <= len(values) <= most:
         raise EngineError("arity", name)
-    if (name in CELLS and name != "cell") or name in STRINGS or name in FUZZY or name in NUMBERS or name in SOLVE or name in SETS:
+    if (name in CELLS and name != "cell") or name in STRINGS or name in FUZZY or name in NUMBERS or name in SOLVE or name in SETS or name in LANGUAGE:
         return values
     if name not in KEEP_LOGICAL:
         values = [plain(v) for v in values]
@@ -3504,7 +3540,7 @@ def evaluate(node, names, end=None):
             return array_call(name, [])[0]
         if name == "colormap":
             return map_now(names)
-        if name in ("eps", "realmax", "realmin"):
+        if name in ("eps", "realmax", "realmin", "nargin", "nargout", "tic", "toc"):
             return results(("call", name), names, 1)[0]
         if name in ("mamfis", "sugfis"):
             return fuzzy_ref().run(name, [], 1)[0]
@@ -3652,10 +3688,10 @@ LOCATIONS = {*PLACES, *(p + "outside" for p in PLACES), "layout", "none"}
 PLOTS = {"plot", "semilogy", "loglog", "semilogx", "polarplot"}
 MAX_LINES, MAX_LEVELS = 9, 100
 MAX_CELLS, MAX_FACES = 40000, 10000
-EXACT |= set(FIGURE) | set(LOGIC_FNS) | (set(NUMERIC) - {"norm", "expm"}) | set(SOLVE) | set(MAPS) | set(INTERP) | set(SETS)
+EXACT |= set(FIGURE) | set(LOGIC_FNS) | (set(NUMERIC) - {"norm", "expm"}) | set(SOLVE) | set(MAPS) | set(INTERP) | set(SETS) | set(LANGUAGE)
 # A MATLAB line spec: a line, a marker and a color, each at most once, in any order.
 SPEC_PART = re.compile(r"(--|-\.|-|:)|([o+*.xsd^v<>ph])|([rgbcmykw])")
-COMMAND = re.compile(r"^(\s*)(hold|grid|axis|legend|colorbar|colormap|shading|xlim|ylim|zlim|clim|rlim|thetalim)(\s+)([A-Za-z]+)(\s*;?\s*(?:%.*)?)$")
+COMMAND = re.compile(r"^(\s*)(hold|grid|axis|legend|colorbar|colormap|shading|xlim|ylim|zlim|clim|rlim|thetalim|warning)(\s+)([A-Za-z]+)(\s*;?\s*(?:%.*)?)$")
 
 
 def command(text):
@@ -4387,6 +4423,9 @@ def run(node, names):
                 return "disp", values[0]
             out = text("fprintf", values)
             return "print", out[0, 0] if is_str(out) else text_of(out)
+        if (node[0] in ("call", "name") and node[1] in ACTIONS | {"tic", "toc"} and node[1] not in names
+                and not user_fn(names, node[1])):
+            return language_ref().act(node[1], arguments(("call", *node[1:]), names), names)
         if node[0] in ("call", "name") and user_fn(names, node[1]) and node[1] not in names:
             outs = scope_of(names)["invoke"](node[1], evaluate_all(node[2:], names), 0, names)
             if not outs:
@@ -4455,7 +4494,7 @@ def run(node, names):
 
 
 # ---- Programs: if, for, while, break, continue, return and functions, as program.js.
-KEYWORD_LINE = re.compile(r"^(\s*)(if|elseif|else|end|for|while|break|continue|function|return|switch|case|otherwise)(?![A-Za-z0-9_])")
+KEYWORD_LINE = re.compile(r"^(\s*)(if|elseif|else|end|for|while|break|continue|function|return|switch|case|otherwise|try|catch)(?![A-Za-z0-9_])")
 HEADER = re.compile(r"^\s*(?:(?:\[([^\]]*)\]|([A-Za-z_][A-Za-z0-9_]*))\s*=\s*)?([A-Za-z_][A-Za-z0-9_]*)\s*"
                     r"(?:\(([^)]*)\))?\s*;?\s*$")
 WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -4467,6 +4506,15 @@ class ProgramError(Exception):
     def __init__(self, code, line):
         super().__init__(f"{code} at line {line}")
         self.code, self.line = code, line
+        self.identifier = self.message = ""  # of an error with the code user
+
+
+def at_line(e, line):
+    """An error of a statement, with its line."""
+    out = ProgramError(e.code, line)
+    if e.code == "user":
+        out.identifier, out.message = e.identifier, e.message
+    return out
 
 
 def statements(line):
@@ -4548,6 +4596,21 @@ def program(source):
                 node = ("while", cond, [], line)
                 frame["body"].append(node)
                 stack.append({"kind": "while", "node": node, "body": node[2], "line": line})
+        elif word == "try":
+            node = ["try", [], None, None, line]
+            frame["body"].append(node)
+            stack.append({"kind": "try", "node": node, "body": node[1], "line": line})
+            if not blank:
+                statement(rest, line)
+        elif word == "catch":
+            if frame["kind"] != "try" or frame["node"][3] is not None:
+                raise ProgramError("block", line)
+            if not blank:
+                name = rest.strip().removesuffix(";").strip()
+                if not WORD.fullmatch(name):
+                    raise ProgramError("catchname", line)
+                frame["node"][2] = name
+            frame["body"] = frame["node"][3] = []
         elif word in ("elseif", "else"):
             if frame["kind"] != "if" or frame["node"][2] is not None:
                 raise ProgramError("block", line)
@@ -4717,11 +4780,11 @@ def run_program(source, max_steps=100000):
             steps[0] += 1
             if steps[0] > max_steps:
                 raise RuntimeError("steps")
-            line = node[-1] if node[0] in ("break", "continue", "return") else node[2] if node[0] == "stmt" else node[-1] if node[0] in ("while", "for", "switch") else None
+            line = node[-1] if node[0] in ("break", "continue", "return") else node[2] if node[0] == "stmt" else node[-1] if node[0] in ("while", "for", "switch", "try") else None
             try:
                 step(node, w)
             except EngineError as e:
-                raise ProgramError(e.code, getattr(e, "line", None) or line) from None
+                raise at_line(e, line) from None
 
     def step(node, w):
         kind = node[0]
@@ -4733,7 +4796,7 @@ def run_program(source, max_steps=100000):
                     try:
                         yes = condition(cond, w)
                     except EngineError as e:
-                        raise ProgramError(e.code, line) from None
+                        raise at_line(e, line) from None
                     if yes:
                         exec_(block, w)
                         return
@@ -4745,12 +4808,23 @@ def run_program(source, max_steps=100000):
                     try:
                         yes = matches(a, evaluate(value, w))
                     except EngineError as e:
-                        raise ProgramError(e.code, line) from None
+                        raise at_line(e, line) from None
                     if yes:
                         exec_(block, w)
                         return
                 if node[3] is not None:
                     exec_(node[3], w)
+            elif kind == "try":
+                _, block, name, handler, line = node
+                if name and ((known(name) and name not in FREE) or name in CONSTANTS or name in KEYWORDS):
+                    raise EngineError("readonly", name)
+                try:
+                    exec_(block, w)
+                except ProgramError as e:
+                    if name:
+                        w[name] = language_ref().caught(e)
+                    if handler is not None:
+                        exec_(handler, w)
             elif kind == "for":
                 _, name, value, block, line = node
                 if (known(name) and name not in FREE) or name in CONSTANTS or name in KEYWORDS:
@@ -4781,25 +4855,41 @@ def run_program(source, max_steps=100000):
 
     def invoke(name, args, n, w):
         params, outs, block = functions[name]
-        if len(args) > len(params):
+        more = variadic(outs, "varargout")
+        if len(args) > len(params) and not variadic(params, "varargin"):
             raise EngineError("fnargs", name)
-        if n > max(1, len(outs)):
+        if n > max(1, len(outs)) and not more:
             raise EngineError("outputs", name)
         inner = child(w)
-        for p, v in zip(params, args):
-            inner[p] = v
-        inner[SCOPE]["missing"] = set(params[len(args):])
+        enter(inner, params, args, name)
+        inner[SCOPE].update(nargin=len(args), nargout=n)
         try:
             exec_(block, inner)
         except _Signal as s:
             if s.kind != "return":
                 raise
+        fixed = outs[:-1] if more else outs
+
+        def rest():
+            if "varargout" not in inner:
+                return []
+            if not is_cell(inner["varargout"]):
+                raise EngineError("varargout", name)
+            return _items_f(inner["varargout"])
         if n == 0:
-            return [inner[outs[0]]] if outs and outs[0] in inner else []
-        missing = [o for o in outs[:n] if o not in inner]
+            if not fixed:
+                return rest()[:1] if more else []
+            return [inner[fixed[0]]] if fixed[0] in inner else []
+        missing = [o for o in fixed[:n] if o not in inner]
         if missing:
             raise EngineError("unset", missing[0])
-        return [inner[o] for o in outs[:n]]
+        given = [inner[o] for o in fixed[:n]]
+        if n <= len(fixed) or not more:
+            return given
+        others = rest()
+        if len(others) < n - len(fixed):
+            raise EngineError("varargout", name)
+        return given + others[:n - len(fixed)]
 
     names[SCOPE] = {"functions": functions, "depth": 0, "invoke": invoke}
     try:

@@ -76,11 +76,18 @@ class Cell:
         self.v = v
 
 
+class ExceptionFields(list):
+    """The fields of the value of catch err. A struct with this list is of MATLAB's class MException."""
+
+    def __init__(self):
+        super().__init__(["identifier", "message"])
+
+
 class Struct:
     """A struct array: fields, the names in order, and v, a 2-D NumPy object array of dicts with those keys."""
 
     def __init__(self, fields, v):
-        self.fields, self.v = list(fields), v
+        self.fields, self.v = fields if isinstance(fields, ExceptionFields) else list(fields), v
 
 
 def objects(rows, cols, items):
@@ -100,7 +107,7 @@ def value(out):
         return Cell(objects(out["rows"], out["cols"], [value(x) for x in out["cells"]]))
     if isinstance(out, dict) and "records" in out:
         recs = [dict(zip(out["fields"], [value(x) for x in rec], strict=True)) for rec in out["records"]]
-        return Struct(out["fields"], objects(out["rows"], out["cols"], recs))
+        return Struct(ExceptionFields() if out.get("exception") else out["fields"], objects(out["rows"], out["cols"], recs))
     if isinstance(out, dict) and "fn" in out:
         return Handle(out["fn"])
     if isinstance(out, dict) and "strings" in out:
@@ -166,7 +173,7 @@ def vulps(a, b):
             return 0 if a.text == b.text else float("inf")
         if isinstance(a, Cell) and isinstance(b, Cell) and a.v.shape == b.v.shape:
             return max((vulps(x, y) for x, y in zip(a.v.flat, b.v.flat)), default=0)
-        if isinstance(a, Struct) and isinstance(b, Struct) and a.v.shape == b.v.shape and a.fields == b.fields:
+        if isinstance(a, Struct) and isinstance(b, Struct) and a.v.shape == b.v.shape and a.fields == b.fields and type(a.fields) is type(b.fields):
             return max((vulps(x[f], y[f]) for x, y in zip(a.v.flat, b.v.flat) for f in a.fields), default=0)
         return float("inf")
     av, bv = isinstance(a, np.ndarray), isinstance(b, np.ndarray)
