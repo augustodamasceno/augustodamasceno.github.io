@@ -1,7 +1,7 @@
 # Alisti
 
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
-`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, variables, 200 functions and 9 commands. The side
+`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, variables, 223 functions and 9 commands. The side
 panel has tabs. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
 and so on, unless `hold on` or `subplot` puts it in the current one. Plots can be lines, steps, stems, bars, filled polygons, arrows, contours, 3-D lines and
 surfaces, and matrices as colored cells. An axes takes up to 9 lines. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
@@ -97,10 +97,15 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   part as equal. Of strings it goes by the UTF-16 codes, and keeps each `<missing>` apart, last. The third output of
   `mode` is a cell array with every value that ties, in a column, for each lane. A lane with no values gives a 0×1
   column there, which is not checked against MATLAB.
-- A cell array or a struct goes only to the functions of `src/cell.js` and `src/strings.js` and to `size`, `numel`, `length`, `isempty`,
+- A cell array or a struct goes only to the functions of `src/cell.js`, `src/strings.js` and `src/fuzzy.js` and to `size`, `numel`, `length`, `isempty`,
   `islogical`, `reshape`, `repmat`, `fliplr`, `flipud`, `circshift`, `horzcat`, `vertcat` and `disp`. The others give an
   error. Not yet: `sort`, `unique`, `string` and `char` of a cell array of text, `arrayfun`, `structfun`, `switch` and
   `[a, b(2)] = f(x)`.
+- A fuzzy system is a struct with the fields of MATLAB's `mamfis` or `sugfis` object, so `fis.Inputs(1).Range` runs in
+  both. `class(fis)` is `struct` here, and calls through the object, such as `fis.addRule(...)`, are not taken. Each
+  function checks the whole system first, since a script can set any field. Parameters out of order, such as `trimf(x, [3 2 1])`, are an error.
+  Not yet: `plotfis`, `genfis`, `anfis`, type 2 sets, `evalfisOptions`, `gensurfOptions`, `'NumInputs'` and
+  `'NumMFs'`, and membership functions written by the user.
 - `cellfun` takes a function handle, not a name in text such as `'isempty'`, and no `'ErrorHandler'`.
 - `c{:}` alone on a line shows each value as `ans`, and `ans` keeps the last. A list such as `c{:}` or `s.a` of a struct
   array works in a call, in `[ ]`, in `{ }` and in an index. Anywhere else it must have one value.
@@ -261,6 +266,7 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `src/workspace.js`            | Variables in one `ArrayBuffer`: 8 bytes a number, 4 a letter       |
 | `src/cell.js`                | `cell`, `cellfun`, `num2cell`, `struct`, `fieldnames`, `rmfield`...   |
 | `src/strings.js`              | `strsplit`, `strrep`, `strcmp`, `contains`, `mat2str`, `isequal`, `class`... |
+| `src/fuzzy.js`                | `trimf`, `gaussmf`, `defuzz`, `mamfis`, `addRule`, `evalfis`, `gensurf`... |
 | `src/engine.js`               | Runs one statement: indexes, handles, `plot`, `dot`, `kron`...     |
 | `src/program.js`              | Runs a script: `if`, `for`, `while`, and functions at its end      |
 | `src/complex.js`              | Complex arithmetic and functions, as NumPy's `complex128`          |
@@ -280,6 +286,7 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `tests/fourier_ref.py`        | The steps of `fourier.js` again, in Python doubles                 |
 | `tests/eigen_ref.py`          | The steps of `eigen.js` again, in Python doubles                   |
 | `tests/linalg_ref.py`         | The steps of `linalg.js` again, in Python doubles                  |
+| `tests/fuzzy_ref.py`          | Fuzzy logic on NumPy arrays, a whole vector at a time              |
 | `tests/audit.py`              | Writes `AUDIT.md`                                                  |
 | `AUDIT.md`                    | Every case where Alisti and NumPy differ, against the exact value  |
 | `examples/<area>/*.alt`       | Example scripts for the Editor tab, one folder per area            |
@@ -408,6 +415,12 @@ that the code `save` writes gives each variable back.
 `strings.test.js` calls each text function with every kind of value in each place, and 6000 times with random text.
 `test_strings.py` checks each result, or error, against Python's `str` methods and `re`. It also checks 37 results printed in
 MATLAB's documentation, all 65536 letters of `upper` and `lower`, and that the text of `mat2str(A, 17)` gives A back.
+
+`fuzzy.test.js` builds 500 random fuzzy systems, line by line, and calls every function with every kind of value.
+`fuzzy_ref.py` works them out again on NumPy arrays. Systems of straight and quadratic sets must agree bit for bit. Sets
+with `exp` or a power may differ by 1e-12, since the browser and NumPy use different math libraries. Systems with
+straight sets are also checked against exact fractions, and the tipper of MATLAB's documentation against the results
+printed there.
 
 `program.test.js` runs whole scripts with `if`, `for`, `while`, `break`, handles and functions, by hand and at
 random. `oracle.py` runs each one again with a program runner of its own. `test_program.py` checks that the same

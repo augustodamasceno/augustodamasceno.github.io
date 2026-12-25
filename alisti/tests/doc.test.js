@@ -26,7 +26,7 @@ const docValue = (v) => {
 };
 // What a statement shows, as the command line shows it: name = value, printed text, or a note for a plot.
 const shownOf = (node, r) => {
-  if (r.quiet || r.none || r.figure) return [];
+  if (r.quiet || r.none || (r.figure && !r.draw)) return [];
   if (r.print !== undefined) return [r.print.replace(/\n$/, '')];
   if (r.disp !== undefined) {
     const v = r.disp;
@@ -57,7 +57,7 @@ for (const section of DOC.sections) {
 const E = Alisti.engine;
 const F = Alisti.functions;
 record('names', null, {
-  functions: [...[F.functions, F.constants, E.SPECIAL, E.DATA, E.TEXT, E.FIGURE, E.LOGIC, E.NUMERIC, E.COMPLEX, E.ARRAY, E.BITS, E.CELLS, E.STRINGS].flatMap(Object.keys), ...E.UNITS],
+  functions: [...[F.functions, F.constants, E.SPECIAL, E.DATA, E.TEXT, E.FIGURE, E.LOGIC, E.NUMERIC, E.COMPLEX, E.ARRAY, E.BITS, E.CELLS, E.STRINGS, E.FUZZY].flatMap(Object.keys), ...E.UNITS],
   keywords: [...E.KEYWORDS],
   commands: ['clc', 'clear', 'format', 'who', 'whos', 'save', 'load', 'figure', 'close', 'help'],
 });

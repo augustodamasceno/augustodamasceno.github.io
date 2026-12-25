@@ -45,7 +45,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. Its 200 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, lu, qr, chol, inv, pinv, rank, expm), signal and image processing (fft, filter, conv, conv2), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, mode, cov, corrcoef, histogram), differential equations (ode45), roots and curve fitting (fzero, roots, polyfit, interp1) and numerical integration (trapz, cumtrapz). It works with matrices, complex numbers, text (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, fieldnames), loops and scripts. It draws 2-D and 3-D plots (plot, bar, stem, contour, quiver, surf, imagesc) that you can save as SVG, PDF or PNG. The Editor loads 147 example scripts, such as Gaussian elimination, the simplex method, RSA, k-means, a neural network that learns XOR, the attention of a language model, Q-learning, a CORDIC and a UART receiver for FPGAs, the orbit of a planet and the energy levels of an electron. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
+    alisti_text: "Math, science and engineering lab that runs in the browser. Its 223 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, lu, qr, chol, inv, pinv, rank, expm), signal and image processing (fft, filter, conv, conv2), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, mode, cov, corrcoef, histogram), differential equations (ode45), roots and curve fitting (fzero, roots, polyfit, interp1), numerical integration (trapz, cumtrapz) and fuzzy logic (trimf, mamfis, evalfis). It works with matrices, complex numbers, text (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, fieldnames), loops and scripts. It draws 2-D and 3-D plots (plot, bar, stem, contour, quiver, surf, imagesc) that you can save as SVG, PDF or PNG. The Editor loads 147 example scripts, such as Gaussian elimination, the simplex method, RSA, k-means, a neural network that learns XOR, the attention of a language model, Q-learning, a CORDIC and a UART receiver for FPGAs, the orbit of a planet and the energy levels of an electron. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     alisti_refs: Sources and licenses
@@ -1422,6 +1422,22 @@ en:
           joincount: "strjoin needs one delimiter fewer than the texts, or a single one for every gap."
           fnequal: "isequal does not compare two functions made with @(x). It compares named ones, such as @sin."
           strequal: "isequal does not compare a string with a number or a cell array. Use strcmp for text."
+          fisarg: "{text} takes a fuzzy system made with mamfis or sugfis. A field of this one is missing, or its value does not fit."
+          fisempty: "{text} needs a system with inputs, outputs and membership functions. Add them with addInput, addOutput and addMF."
+          fuzzyopt: "That is not an option of {text}, or the option does not take that value. The Doc tab lists the options."
+          fuzzyword: "Names in a fuzzy system take only letters, digits and _, so that a rule can use them."
+          fuzzytwice: "The name {text} is already in use."
+          fuzzyname: "The fuzzy system has nothing named {text}."
+          fuzzyrange: "The range takes two numbers, the lowest first, such as [0 10]."
+          fuzzyindex: "{text} takes the number of a variable, from 1 to how many there are, and from 2 to 10000 points."
+          mftype: "{text} is not a type of membership function for this variable. Inputs take trimf, gaussmf and the like. Outputs of sugfis take constant and linear."
+          mfparams: "The parameters do not fit {text}. The Doc tab shows how many it takes and in what order."
+          ruletext: "This rule cannot be read: {text}. Write it as a==x & b==y => c=z, or If a is x and b is y then c is z."
+          rulematrix: "Each row of the rule matrix needs an index for each input and each output, a weight from 0 to 1, and 1 for and or 2 for or."
+          fuzzyinput: "The system {text} takes {count} inputs: one column for each, and one row for each point."
+          defuzztype: "defuzz takes 'centroid', 'bisector', 'mom', 'som' or 'lom'."
+          zeroarea: "Every degree is 0, so defuzz has no value to give."
+          sugenomf: "The outputs of a Sugeno system are numbers, not sets, so plotmf has nothing to draw."
           cellarg: "cellfun takes cell arrays after the function, such as cellfun(@numel, {1, [2 3]})."
           cellsize: "The cell arrays given to cellfun need the same size."
           cellfunopt: "cellfun takes one option, 'UniformOutput', with true or false."
@@ -1515,7 +1531,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 200 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, lu, qr, chol, inv, pinv, rank, expm), processamento de sinais e imagens (fft, filter, conv, conv2), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, mode, cov, corrcoef, histogram), equações diferenciais (ode45), raízes e ajuste de curvas (fzero, roots, polyfit, interp1) e integração numérica (trapz, cumtrapz). Trabalha com matrizes, números complexos, texto (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, fieldnames), laços e scripts. Desenha gráficos 2-D e 3-D (plot, bar, stem, contour, quiver, surf, imagesc) que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 147 scripts de exemplo, como a eliminação de Gauss, o método simplex, o RSA, o k-means, uma rede neural que aprende o XOR, a atenção de um modelo de linguagem, o Q-learning, um CORDIC e um receptor UART para FPGA, a órbita de um planeta e os níveis de energia de um elétron. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 223 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, lu, qr, chol, inv, pinv, rank, expm), processamento de sinais e imagens (fft, filter, conv, conv2), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, mode, cov, corrcoef, histogram), equações diferenciais (ode45), raízes e ajuste de curvas (fzero, roots, polyfit, interp1), integração numérica (trapz, cumtrapz) e lógica fuzzy (trimf, mamfis, evalfis). Trabalha com matrizes, números complexos, texto (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, fieldnames), laços e scripts. Desenha gráficos 2-D e 3-D (plot, bar, stem, contour, quiver, surf, imagesc) que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 147 scripts de exemplo, como a eliminação de Gauss, o método simplex, o RSA, o k-means, uma rede neural que aprende o XOR, a atenção de um modelo de linguagem, o Q-learning, um CORDIC e um receptor UART para FPGA, a órbita de um planeta e os níveis de energia de um elétron. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     alisti_refs: Fontes e licenças
@@ -2892,6 +2908,22 @@ pt:
           joincount: "strjoin precisa de um delimitador a menos que os textos, ou de um só para todos os espaços."
           fnequal: "isequal não compara duas funções feitas com @(x). Ele compara as que têm nome, como @sin."
           strequal: "isequal não compara uma string com um número nem com um cell array. Use strcmp para texto."
+          fisarg: "{text} recebe um sistema fuzzy feito com mamfis ou sugfis. Falta um campo neste, ou o valor dele não serve."
+          fisempty: "{text} precisa de um sistema com entradas, saídas e funções de pertinência. Crie com addInput, addOutput e addMF."
+          fuzzyopt: "Isso não é uma opção de {text}, ou a opção não aceita esse valor. A aba Doc lista as opções."
+          fuzzyword: "Os nomes de um sistema fuzzy só levam letras, dígitos e _, para que uma regra possa usar."
+          fuzzytwice: "O nome {text} já está em uso."
+          fuzzyname: "O sistema fuzzy não tem nada chamado {text}."
+          fuzzyrange: "A faixa recebe dois números, o menor primeiro, como [0 10]."
+          fuzzyindex: "{text} recebe o número de uma variável, de 1 até quantas existem, e de 2 a 10000 pontos."
+          mftype: "{text} não é um tipo de função de pertinência para esta variável. Entradas recebem trimf, gaussmf e parecidas. Saídas do sugfis recebem constant e linear."
+          mfparams: "Os parâmetros não servem para {text}. A aba Doc mostra quantos são e em que ordem."
+          ruletext: "Não dá para ler esta regra: {text}. Escreva como a==x & b==y => c=z, ou If a is x and b is y then c is z."
+          rulematrix: "Cada linha da matriz de regras precisa de um índice para cada entrada e cada saída, um peso de 0 a 1, e 1 para and ou 2 para or."
+          fuzzyinput: "O sistema {text} recebe {count} entradas: uma coluna para cada uma e uma linha para cada ponto."
+          defuzztype: "defuzz recebe 'centroid', 'bisector', 'mom', 'som' ou 'lom'."
+          zeroarea: "Todos os graus são 0, então o defuzz não tem um valor para dar."
+          sugenomf: "As saídas de um sistema Sugeno são números, não conjuntos, então o plotmf não tem o que desenhar."
           cellarg: "O cellfun recebe cell arrays depois da função, como em cellfun(@numel, {1, [2 3]})."
           cellsize: "Os cell arrays dados ao cellfun precisam ter o mesmo tamanho."
           cellfunopt: "O cellfun recebe uma opção, 'UniformOutput', com true ou false."

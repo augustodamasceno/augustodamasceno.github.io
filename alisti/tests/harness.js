@@ -99,7 +99,7 @@ const encodeStatement = (text, r) => {
   else if (r.draw) {
     // Each field of a series: arrays of numbers as enc writes them, the rest (spec, group, rows, label) as they are.
     const series = r.draw.series.map((s) => Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v instanceof Float64Array ? enc(v) : v])));
-    out = { draw: { kind: r.draw.kind, series } };
+    out = { draw: { kind: r.draw.kind, series }, ...(r.figure && { figure: r.figure }) };
   } else if (r.figure) out = { figure: r.figure };
   else out = r.name === 'ans' && !/^\s*ans\s*([({.][^=]*[)}\w])?\s*=(?!=)/.test(text) ? enc(r.value) : { set: r.name, value: enc(r.value) };
   return r.quiet ? { quiet: true, out } : out;

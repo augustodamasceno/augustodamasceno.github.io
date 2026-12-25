@@ -128,6 +128,12 @@ STRINGS = {"upper": (1, 1), "lower": (1, 1), "strtrim": (1, 1), "strcat": (2, np
            "startsWith": (2, 4), "endsWith": (2, 4), "replace": (3, 3), "int2str": (1, 1), "mat2str": (1, 3),
            "ischar": (1, 1), "isstring": (1, 1), "isnumeric": (1, 1), "iscellstr": (1, 1), "isequal": (2, np.inf),
            "class": (1, 1)}
+# Fuzzy logic (fuzzy.js, fuzzy_ref.py), as (fewest, most) values. plotmf and gensurf draw when alone on a line.
+FUZZY = {**{name: (2, 2) for name in ("trimf", "trapmf", "gaussmf", "gauss2mf", "gbellmf", "sigmf", "dsigmf", "psigmf", "smf",
+                                      "zmf", "pimf")}, "probor": (1, 1), "defuzz": (3, 3), "mamfis": (0, np.inf),
+         "sugfis": (0, np.inf), "addInput": (1, 4), "addOutput": (1, 4), "addMF": (2, 8), "addRule": (2, 2), "evalfis": (2, 2),
+         "showrule": (1, 3), "plotmf": (3, 4), "gensurf": (1, 1)}
+FUZZY_PLOTS = ("plotmf", "gensurf")
 BOX_FIRST = {"size", "numel", "length", "isempty", "islogical", "reshape", "repmat", "fliplr", "flipud", "circshift", "disp",
              "horzcat", "vertcat"}
 BOX_ANY = {"horzcat", "vertcat"}
@@ -173,7 +179,8 @@ OUTSIDE = {"sqrt": lambda x: x < 0, "log": lambda x: x < 0, "log10": lambda x: x
 ZERO_SIDE = {"asin": lambda x: x > 1, "acos": lambda x: x >= -1}
 # Functions whose value has one right answer: IEEE 754, NumPy's round, or rounded correctly in both Alisti and NumPy.
 EXACT = ({"sqrt", "abs", "floor", "ceil", "round", "hypot", "nthroot", "linspace"} | (set(SPECIAL) - {"randn"}) | set(DATA)
-         | set(TEXT_FNS) | set(CELLS) | set(STRINGS))
+         | set(TEXT_FNS) | set(CELLS) | set(STRINGS)
+         | (set(FUZZY) - {"gaussmf", "gauss2mf", "gbellmf", "sigmf", "dsigmf", "psigmf"}))
 # Workspace keys that are not variables: the random generator.
 RNG = "#rng"
 
@@ -1745,6 +1752,12 @@ def string_call(name, values):
     return [_one_text(mat2str_ref(a, int(digits)))]
 
 
+def fuzzy_ref():
+    """fuzzy_ref.py, which uses this file, so it is read on the first call."""
+    import fuzzy_ref as ref
+    return ref
+
+
 def picks(k, most, code, name):
     """Places from 0, row by row through k. Each must be a whole number from 1 to most."""
     values = as2d(k).reshape(-1)
@@ -2451,7 +2464,7 @@ def outputs_of(name, count):
     if name == "size":
         return 2 if count == 1 else 1
     return {"sort": 2, "find": 3, "fzero": 2, "ode45": 2, "eig": 2, "svd": 3, "meshgrid": 2, "mode": 3,
-            "unique": 3, "cellfun": np.inf, "strsplit": 2, "lu": 3, "qr": 2, "chol": 2}.get(name, 1)
+            "unique": 3, "cellfun": np.inf, "strsplit": 2, "evalfis": 5, "plotmf": 2, "gensurf": 3, "lu": 3, "qr": 2, "chol": 2}.get(name, 1)
 
 
 def results(node, names, n):
@@ -2491,6 +2504,8 @@ def results(node, names, n):
         return cell_call(name, values, names, n)
     if name in STRINGS:
         return string_call(name, values)[:n]
+    if name in FUZZY:
+        return fuzzy_ref().run(name, values, n)[:n]
     if name in COMPLEX_FNS:
         return [complex_call(name, values)]
     if name in DATA:
@@ -2744,7 +2759,7 @@ def _numeric_out(out):
 def known(name):
     return (name in FUNCTIONS or name in SPECIAL or name in DATA or name in TEXT_FNS or name in FIGURE or name in LOGIC_FNS
             or name in NUMERIC or name in COMPLEX_FNS or name in ARRAY or name in BITS
-            or name in CELLS or name in STRINGS)
+            or name in CELLS or name in STRINGS or name in FUZZY)
 
 
 # Numerical methods (numeric_ref.py), as (fewest, most) values. fzero and ode45 take a handle first; interp1 and norm
@@ -2885,7 +2900,8 @@ def arguments(node, names):
     """The values of a call, after its count is checked. Text only goes where the function takes it."""
     name, args = node[1], node[2:]
     fewest, most = (SPECIAL.get(name) or DATA.get(name) or TEXT_FNS.get(name) or LOGIC_FNS.get(name) or NUMERIC.get(name)
-                    or COMPLEX_FNS.get(name) or ARRAY.get(name) or BITS.get(name) or CELLS.get(name) or STRINGS.get(name) or ARITY[name])
+                    or COMPLEX_FNS.get(name) or ARRAY.get(name) or BITS.get(name) or CELLS.get(name) or STRINGS.get(name) or FUZZY.get(name)
+                    or ARITY[name])
     # c{:} may give any number of values: with one, the count is checked after the values.
     late = any(a[0] == "get" for a in args)
     if not late and not fewest <= len(args) <= most:
@@ -2893,7 +2909,7 @@ def arguments(node, names):
     values = evaluate_all(args, names)
     if late and not fewest <= len(values) <= most:
         raise EngineError("arity", name)
-    if (name in CELLS and name != "cell") or name in STRINGS:
+    if (name in CELLS and name != "cell") or name in STRINGS or name in FUZZY:
         return values
     if name not in KEEP_LOGICAL:
         values = [plain(v) for v in values]
@@ -3186,6 +3202,8 @@ def evaluate(node, names, end=None):
             return pack_complex([[0.0]], [[1.0]])
         if name in BARE:
             return special(name, [], names)
+        if name in ("mamfis", "sugfis"):
+            return fuzzy_ref().run(name, [], 1)[0]
         if name == "struct":
             return cell_call(name, [], names, 1)[0]
         if name in scope_of(names).get("missing", ()):
@@ -3792,6 +3810,8 @@ def run(node, names):
         alone = node[0] == "name" and node[1] in ("hold", "grid", "colorbar")
         if (node[0] == "call" or alone) and node[1] in FIGURE:
             return figure_call(("call", node[1]) if alone else node, names)
+        if node[0] == "call" and node[1] in FUZZY_PLOTS and node[1] not in names:
+            return fuzzy_ref().draw(node[1], arguments(node, names))
         if node[0] == "call" and node[1] in ("disp", "fprintf") and node[1] not in names:
             values = arguments(node, names)
             if node[1] == "disp":

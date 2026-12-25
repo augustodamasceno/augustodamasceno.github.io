@@ -93,7 +93,8 @@ def check(text, js, want, node):
                         return f"js {js!r}, numpy {x!r}"
                 elif g[k] != want:
                     return f"js {js!r}, numpy {x!r}"
-        return None
+        # plotmf and gensurf set the labels too.
+        return None if js.get("figure") == x.get("figure") else f"js {js.get('figure')!r}, numpy {x.get('figure')!r}"
     if name == "figure":
         got = js.get("figure") if isinstance(js, dict) else None
         return None if got == x else f"js {js!r}, numpy {x!r}"

@@ -516,7 +516,7 @@ that kind. The battery runs 14439 lines and checks 37 results printed in MATLAB'
 `quantum/hydrogen` had variables named `lower` and `upper`, now functions, so they are `low` and `high`. Left out:
 `'ForceCellOutput'` of `strfind` and regular expressions in `strsplit`. Decisions 55 to 57 are new.
 
-## Phase 31: fuzzy logic (planned)
+## Phase 31: fuzzy logic (done)
 
 The functions of MATLAB's Fuzzy Logic Toolbox for a Mamdani system, with their names and call forms. Sugeno comes
 after Mamdani works.
@@ -531,13 +531,17 @@ after Mamdani works.
 - `fis` is a struct with the field names of MATLAB's `mamfis` object (`fis.Inputs(1).MembershipFunctions(2)`), so a
   script that reads or sets them runs in both. `class(fis)` is `struct` here and `mamfis` in MATLAB (a new decision).
 - Plots: `plotmf(fis, 'input', 1)` draws each membership function of a variable, `gensurf(fis)` draws the output
-  against two inputs by `surf`, and `plotfis` draws the inputs, the rules and the output as boxes.
+  against two inputs by `surf`.
 - Then `sugfis` (Sugeno of order 0 and 1, output by weighted average), so the examples can compare the two.
 - Tests: a `fuzzy` battery. The reference is built from NumPy code (`tests/fuzzy_ref.py`), the formulas of each
   membership function as MATLAB's documentation writes them, bit for bit. `defuzz` and `evalfis` are also checked
-  against the exact value (mpmath). MATLAB's own results for `evalfis` are not checked.
+  against the exact value (fractions), and against the results MATLAB's documentation prints.
 - Needs the structs of Phase 29 and the text functions of Phase 30.
 - Files: `src/fuzzy.js`, `tests/fuzzy.test.js`, `tests/fuzzy_ref.py`, `tests/test_fuzzy.py`.
+
+Done with 23 new functions (223 in all), Mamdani and Sugeno. The battery runs 13081 lines. The tipper of MATLAB's
+documentation gives the results printed there. Left out: `plotfis`, which needs boxes the figure does not draw yet.
+Decisions 58 to 61 are new.
 
 ## Phase 32: examples of AI, part 5: fuzzy logic (planned)
 
@@ -764,3 +768,16 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
 
 57. `replace` with several old texts takes the first of the list that matches at each place. `strcat` keeps the white space at the
     end of a row of char when a string or a cell array is in the call. Chosen without the owner; to check against MATLAB.
+
+58. A fuzzy system is a struct, so `class(fis)` is `struct` where MATLAB gives `mamfis`. It shows its fields as any struct.
+    A system with `DefuzzificationMethod` `wtaver` or `wtsum` is a Sugeno system.
+
+59. Parameters of a membership function that make no sense are an error: out of order, a width of 0, or not finite. So are `&`
+    and `|` in one rule, which has one connection only. Chosen without the owner.
+
+60. When no rule holds, `evalfis` gives the middle of the output range, as MATLAB. MATLAB also warns, and Alisti has no
+    warnings, so it says nothing. `defuzz` of a set that is 0 everywhere is an error. Chosen without the owner.
+
+61. The documentation read does not say how `linear` orders its numbers: Alisti takes one for each input, then the constant. Also
+    chosen without it: `bisector` gives the first point where the area reaches half, and a new input of a Sugeno system
+    adds a 0 to each `linear`. To check against MATLAB.

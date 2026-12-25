@@ -79,6 +79,9 @@ follows glibc, is LGPL-2.1-or-later (text in `LICENSE.LGPL-2.1`). The rest of Al
 | C. J. C. H. Watkins and P. Dayan, "Q-learning", Machine Learning 8, 279–292, 1992 | The example `examples/ai/search/qlearning.alt` |
 | S. Kirkpatrick, C. D. Gelatt and M. P. Vecchi, "Optimization by Simulated Annealing", Science 220(4598), 671–680, 1983 | The example `examples/ai/search/annealing.alt` |
 | J. Kennedy and R. Eberhart, "Particle Swarm Optimization", Proceedings of ICNN'95, International Conference on Neural Networks, 1942–1948, 1995 | The example `examples/ai/search/swarm.alt` |
+| L. A. Zadeh, "Fuzzy sets", Information and Control 8(3), 338–353, 1965 | Degrees, and `and`, `or` and `not` of them (`src/fuzzy.js`) |
+| E. H. Mamdani and S. Assilian, "An experiment in linguistic synthesis with a fuzzy logic controller", International Journal of Man-Machine Studies 7(1), 1–13, 1975 | `mamfis` and `evalfis` (`src/fuzzy.js`) |
+| T. Takagi and M. Sugeno, "Fuzzy identification of systems and its applications to modeling and control", IEEE Transactions on Systems, Man, and Cybernetics SMC-15(1), 116–132, 1985 | `sugfis` and `evalfis` (`src/fuzzy.js`) |
 | A. D. Booth, "A Signed Binary Multiplication Technique", Quarterly Journal of Mechanics and Applied Mathematics 4(2), 236–240, 1951 (the script uses the later form with 2 bits per step) | The example `examples/fpga/multiplier.alt` |
 | Y. Li and W. Chu, "A New Non-Restoring Square Root Algorithm and Its VLSI Implementations", IEEE International Conference on Computer Design (ICCD), 1996 | The example `examples/fpga/divide_sqrt.alt` |
 | J. E. Volder, "The CORDIC Trigonometric Computing Technique", IRE Transactions on Electronic Computers EC-8(3), 330–334, 1959 | The example `examples/fpga/cordic.alt` |
@@ -110,7 +113,8 @@ follows glibc, is LGPL-2.1-or-later (text in `LICENSE.LGPL-2.1`). The rest of Al
 Names, call forms, defaults and the layout of text follow MATLAB's documentation (mathworks.com/help/matlab), such as
 `sprintf`, `num2str`, `int2str`, `str2double`, `roots`, `fzero`, `ode45`, `imagesc` (the scaled color index),
 `viewmtx` (the 3-D view), `contour` (its levels), `quiver` (its scaling), `diag` (a column of the diagonal) and `unique` (its options `'rows'`, `'first'` and
-`'last'`, each `NaN` and `<missing>` apart). Alisti has none of MATLAB's code. `unique` of complex values, strings and
+`'last'`, each `NaN` and `<missing>` apart). Those of `src/fuzzy.js`, with the formula of each membership function, follow
+the documentation of the Fuzzy Logic Toolbox (mathworks.com/help/fuzzy). Alisti has none of MATLAB's code. `unique` of complex values, strings and
 rows is Alisti's own stable sort; the tests compare it with `numpy.lexsort` and `numpy.unique(A, axis=0)`.
 
 ## Tests only

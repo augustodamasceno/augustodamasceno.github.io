@@ -5227,6 +5227,417 @@
    ]
   },
   {
+   "id": "fuzzy",
+   "title": "Fuzzy logic",
+   "text": "Sets with degrees from 0 to 1, and systems that decide by rules such as \"if food is bad then tip is low\".",
+   "entries": [
+    {
+     "name": "trimf",
+     "forms": [
+      "trimf(x, [a b c])"
+     ],
+     "text": "Triangle: 0 at a, 1 at b, 0 at c. Gives the degree of each value of x.",
+     "examples": [
+      {
+       "code": "trimf(0:4, [0 2 4])",
+       "out": [
+        "ans = [0 0.5 1 0.5 0]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "trapmf",
+     "forms": [
+      "trapmf(x, [a b c d])"
+     ],
+     "text": "Trapezoid: rises from a to b, stays at 1 up to c, falls to 0 at d.",
+     "examples": [
+      {
+       "code": "trapmf(0:5, [0 2 3 5])",
+       "out": [
+        "ans = [0 0.5 1 1 0.5 0]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "gaussmf",
+     "forms": [
+      "gaussmf(x, [s c])"
+     ],
+     "text": "Gaussian curve with center c and standard deviation s. Its area is not 1: its top is.",
+     "examples": [
+      {
+       "code": "gaussmf([3 5 7], [2 5])",
+       "out": [
+        "ans = [0.6065306597126334 1 0.6065306597126334]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "gauss2mf",
+     "forms": [
+      "gauss2mf(x, [s1 c1 s2 c2])"
+     ],
+     "text": "The left side of one Gaussian and the right side of another. The degree is 1 between c1 and c2.",
+     "examples": [
+      {
+       "code": "gauss2mf(1:5, [1 2 1 4])",
+       "out": [
+        "ans = [0.6065306597126334 1 1 1 0.6065306597126334]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "gbellmf",
+     "forms": [
+      "gbellmf(x, [a b c])"
+     ],
+     "text": "Bell with center c. It is 0.5 at c - a and c + a, and b sets how steep the sides are.",
+     "examples": [
+      {
+       "code": "gbellmf([3 5 7], [2 4 5])",
+       "out": [
+        "ans = [0.5 1 0.5]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "sigmf",
+     "forms": [
+      "sigmf(x, [a c])"
+     ],
+     "text": "S curve that is 0.5 at c. A positive a rises, a negative a falls.",
+     "examples": [
+      {
+       "code": "sigmf([4 5 6], [2 5])",
+       "out": [
+        "ans = [0.11920292202211755 0.5 0.8807970779778823]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "dsigmf",
+     "forms": [
+      "dsigmf(x, [a1 c1 a2 c2])"
+     ],
+     "text": "The absolute difference of two sigmf curves.",
+     "examples": [
+      {
+       "code": "dsigmf([2 5 8], [5 3 5 7])",
+       "out": [
+        "ans = [0.006692850910396912 0.9999092042625952 0.00669285091039673]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "psigmf",
+     "forms": [
+      "psigmf(x, [a1 c1 a2 c2])"
+     ],
+     "text": "The product of two sigmf curves.",
+     "examples": [
+      {
+       "code": "psigmf([2 5 8], [5 3 -5 7])",
+       "out": [
+        "ans = [0.0066928509241919055 0.9999092063235617 0.0066928509241919055]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "smf",
+     "forms": [
+      "smf(x, [a b])"
+     ],
+     "text": "S-shaped curve made of two parabolas: 0 up to a, 1 from b on.",
+     "examples": [
+      {
+       "code": "smf(0:4, [0 4])",
+       "out": [
+        "ans = [0 0.125 0.5 0.875 1]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "zmf",
+     "forms": [
+      "zmf(x, [a b])"
+     ],
+     "text": "Z-shaped curve made of two parabolas: 1 up to a, 0 from b on.",
+     "examples": [
+      {
+       "code": "zmf(0:4, [0 4])",
+       "out": [
+        "ans = [1 0.875 0.5 0.125 0]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "pimf",
+     "forms": [
+      "pimf(x, [a b c d])"
+     ],
+     "text": "smf from a to b times zmf from c to d.",
+     "examples": [
+      {
+       "code": "pimf(0:6, [0 2 4 6])",
+       "out": [
+        "ans = [0 0.5 1 1 1 0.5 0]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "probor",
+     "forms": [
+      "probor(A)"
+     ],
+     "text": "Probabilistic OR, a + b - ab, down each column. A single row comes back as it is.",
+     "examples": [
+      {
+       "code": "probor([0.5; 0.5])",
+       "out": [
+        "ans = 0.75"
+       ]
+      },
+      {
+       "code": "probor([0.2 0.5; 0.5 0])",
+       "out": [
+        "ans = [0.6 0.5]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "defuzz",
+     "forms": [
+      "defuzz(x, mf, 'centroid')",
+      "defuzz(x, mf, 'bisector')",
+      "defuzz(x, mf, 'mom')",
+      "defuzz(x, mf, 'som')",
+      "defuzz(x, mf, 'lom')"
+     ],
+     "text": "One value for the set with degree mf(k) at x(k). centroid is the center of the area and bisector splits the area in half. mom, som and lom are the mean, smallest and largest x where the degree is highest.",
+     "examples": [
+      {
+       "code": "defuzz(0:4, [0 1 1 0.5 0], 'centroid')",
+       "out": [
+        "ans = 1.8"
+       ]
+      },
+      {
+       "code": "defuzz(0:4, [0 1 1 0.5 0], 'mom')",
+       "out": [
+        "ans = 1.5"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "mamfis",
+     "forms": [
+      "mamfis",
+      "mamfis('Name', name)",
+      "mamfis(option, value, ...)"
+     ],
+     "text": "A new Mamdani system, whose outputs are sets. The options are Name, AndMethod ('min', 'prod'), OrMethod ('max', 'probor'), ImplicationMethod ('min', 'prod'), AggregationMethod ('max', 'probor', 'sum') and DefuzzificationMethod (those of defuzz). Each first value is the default. The system is a struct, so fis.Inputs(1).Name reads it.",
+     "examples": [
+      {
+       "code": "fis = mamfis('Name', 'tipper'); fis.Name",
+       "out": [
+        "ans = \"tipper\""
+       ]
+      }
+     ]
+    },
+    {
+     "name": "sugfis",
+     "forms": [
+      "sugfis",
+      "sugfis(option, value, ...)"
+     ],
+     "text": "A new Sugeno system, whose outputs are numbers. The output is their average, weighted by how much each rule holds ('wtaver'), or their sum ('wtsum'). The defaults are 'prod' for and and 'probor' for or.",
+     "examples": [
+      {
+       "code": "s = sugfis; s = addInput(s, [0 10], 'Name', 'x'); s = addMF(s, 'x', 'trimf', [-10 0 10]); s = addMF(s, 'x', 'trimf', [0 10 20]); s = addOutput(s); s = addMF(s, 'output1', 'constant', 1); s = addMF(s, 'output1', 'linear', [2 0]); s = addRule(s, [1 1 1 1; 2 2 1 1]); evalfis(s, 5)",
+       "out": [
+        "ans = 5.5"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "addInput",
+     "forms": [
+      "addInput(fis)",
+      "addInput(fis, [low high])",
+      "addInput(fis, [low high], 'Name', name)"
+     ],
+     "text": "The system with one more input. The range is [0 1] and the name is input1, input2... when not given.",
+     "examples": [
+      {
+       "code": "fis = addInput(mamfis, [0 10], 'Name', 'food'); fis.Inputs(1).Range",
+       "out": [
+        "ans = [0 10]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "addOutput",
+     "forms": [
+      "addOutput(fis)",
+      "addOutput(fis, [low high])",
+      "addOutput(fis, [low high], 'Name', name)"
+     ],
+     "text": "The system with one more output, as addInput.",
+     "examples": [
+      {
+       "code": "fis = addOutput(mamfis, [0 30]); fis.Outputs(1).Name",
+       "out": [
+        "ans = \"output1\""
+       ]
+      }
+     ]
+    },
+    {
+     "name": "addMF",
+     "forms": [
+      "addMF(fis, variable)",
+      "addMF(fis, variable, type, parameters)",
+      "addMF(fis, variable, type, parameters, 'Name', name)",
+      "addMF(..., 'VariableType', 'output')"
+     ],
+     "text": "The system with one more membership function in an input or output. type is the name of a function, such as 'trimf'. Outputs of sugfis take 'constant' with one number, and 'linear' with one number for each input and the constant last. VariableType tells an input from an output with the same name.",
+     "examples": [
+      {
+       "code": "fis = addInput(mamfis, [0 10], 'Name', 'food'); fis = addMF(fis, 'food', 'trimf', [0 0 10], 'Name', 'bad'); fis.Inputs(1).MembershipFunctions(1).Type",
+       "out": [
+        "ans = \"trimf\""
+       ]
+      }
+     ]
+    },
+    {
+     "name": "addRule",
+     "forms": [
+      "addRule(fis, text)",
+      "addRule(fis, texts)",
+      "addRule(fis, matrix)"
+     ],
+     "text": "The system with more rules. A text is \"a==x & b~=y => c=z (0.5)\" or \"If a is x and b is not y then c is z (0.5)\", with | or the word or in place of and. The weight at the end is 1 when left out. Each row of a matrix is a rule: the index of the set of each input and output (0 leaves it out, a negative index means not), the weight, and 1 for and or 2 for or.",
+     "examples": [
+      {
+       "code": "fis = mamfis; fis = addInput(fis, [0 10], 'Name', 'food'); fis = addMF(fis, 'food', 'trimf', [0 0 10], 'Name', 'bad'); fis = addMF(fis, 'food', 'trimf', [0 10 10], 'Name', 'good'); fis = addOutput(fis, [0 20], 'Name', 'tip'); fis = addMF(fis, 'tip', 'trimf', [0 5 10], 'Name', 'low'); fis = addMF(fis, 'tip', 'trimf', [10 15 20], 'Name', 'high'); fis = addRule(fis, \"food==bad => tip=low\"); fis.Rules(1).Description",
+       "out": [
+        "ans = \"food==bad => tip=low (1)\""
+       ]
+      },
+      {
+       "code": "fis = mamfis; fis = addInput(fis, [0 10], 'Name', 'food'); fis = addMF(fis, 'food', 'trimf', [0 0 10], 'Name', 'bad'); fis = addMF(fis, 'food', 'trimf', [0 10 10], 'Name', 'good'); fis = addOutput(fis, [0 20], 'Name', 'tip'); fis = addMF(fis, 'tip', 'trimf', [0 5 10], 'Name', 'low'); fis = addMF(fis, 'tip', 'trimf', [10 15 20], 'Name', 'high'); fis = addRule(fis, [1 1 1 1; 2 2 1 1]); showrule(fis)",
+       "out": [
+        "ans = ['1. If (food is bad) then (tip is low) (1)  '; '2. If (food is good) then (tip is high) (1)']"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "evalfis",
+     "forms": [
+      "evalfis(fis, x)",
+      "[y, inputs, rules, total, firing] = evalfis(fis, x)"
+     ],
+     "text": "The outputs of the system. Each row of x is a point, with one column for each input. The sets of an output are sampled at 101 points. When no rule holds, the output is the middle of its range. The other outputs are for the last row: the degree of each input, the set each rule gives, their total, and how much each rule holds.",
+     "examples": [
+      {
+       "code": "fis = mamfis; fis = addInput(fis, [0 10], 'Name', 'food'); fis = addMF(fis, 'food', 'trimf', [0 0 10], 'Name', 'bad'); fis = addMF(fis, 'food', 'trimf', [0 10 10], 'Name', 'good'); fis = addOutput(fis, [0 20], 'Name', 'tip'); fis = addMF(fis, 'tip', 'trimf', [0 5 10], 'Name', 'low'); fis = addMF(fis, 'tip', 'trimf', [10 15 20], 'Name', 'high'); fis = addRule(fis, [\"food==bad => tip=low\"; \"food==good => tip=high\"]); evalfis(fis, [0; 5; 10])",
+       "out": [
+        "ans = [5; 10.000000000000002; 14.999999999999998]"
+       ]
+      },
+      {
+       "code": "fis = mamfis; fis = addInput(fis, [0 10], 'Name', 'food'); fis = addMF(fis, 'food', 'trimf', [0 0 10], 'Name', 'bad'); fis = addMF(fis, 'food', 'trimf', [0 10 10], 'Name', 'good'); fis = addOutput(fis, [0 20], 'Name', 'tip'); fis = addMF(fis, 'tip', 'trimf', [0 5 10], 'Name', 'low'); fis = addMF(fis, 'tip', 'trimf', [10 15 20], 'Name', 'high'); fis = addRule(fis, [\"food==bad => tip=low\"; \"food==good => tip=high\"]); [y, inputs, rules, total, firing] = evalfis(fis, 2.5); firing",
+       "out": [
+        "firing = [0.75; 0.25]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "showrule",
+     "forms": [
+      "showrule(fis)",
+      "showrule(fis, 'Format', 'symbolic')"
+     ],
+     "text": "The rules as text, one row for each.",
+     "examples": [
+      {
+       "code": "fis = mamfis; fis = addInput(fis, [0 10], 'Name', 'food'); fis = addMF(fis, 'food', 'trimf', [0 0 10], 'Name', 'bad'); fis = addMF(fis, 'food', 'trimf', [0 10 10], 'Name', 'good'); fis = addOutput(fis, [0 20], 'Name', 'tip'); fis = addMF(fis, 'tip', 'trimf', [0 5 10], 'Name', 'low'); fis = addMF(fis, 'tip', 'trimf', [10 15 20], 'Name', 'high'); fis = addRule(fis, [\"food==bad => tip=low\"; \"food==good => tip=high\"]); showrule(fis)",
+       "out": [
+        "ans = ['1. If (food is bad) then (tip is low) (1)  '; '2. If (food is good) then (tip is high) (1)']"
+       ]
+      },
+      {
+       "code": "fis = mamfis; fis = addInput(fis, [0 10], 'Name', 'food'); fis = addMF(fis, 'food', 'trimf', [0 0 10], 'Name', 'bad'); fis = addMF(fis, 'food', 'trimf', [0 10 10], 'Name', 'good'); fis = addOutput(fis, [0 20], 'Name', 'tip'); fis = addMF(fis, 'tip', 'trimf', [0 5 10], 'Name', 'low'); fis = addMF(fis, 'tip', 'trimf', [10 15 20], 'Name', 'high'); fis = addRule(fis, [\"food==bad => tip=low\"; \"food==good => tip=high\"]); showrule(fis, 'Format', 'symbolic')",
+       "out": [
+        "ans = ['1. (food==bad) => (tip=low) (1)  '; '2. (food==good) => (tip=high) (1)']"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "plotmf",
+     "forms": [
+      "plotmf(fis, 'input', k)",
+      "plotmf(fis, 'output', k)",
+      "plotmf(fis, 'input', k, points)",
+      "[x, y] = plotmf(fis, 'input', k)"
+     ],
+     "text": "Draws the membership functions of input or output k, at 181 points or as many as you ask. With outputs it draws nothing and gives the points, a column for each function.",
+     "examples": [
+      {
+       "code": "fis = mamfis; fis = addInput(fis, [0 10], 'Name', 'food'); fis = addMF(fis, 'food', 'trimf', [0 0 10], 'Name', 'bad'); fis = addMF(fis, 'food', 'trimf', [0 10 10], 'Name', 'good'); fis = addOutput(fis, [0 20], 'Name', 'tip'); fis = addMF(fis, 'tip', 'trimf', [0 5 10], 'Name', 'low'); fis = addMF(fis, 'tip', 'trimf', [10 15 20], 'Name', 'high'); fis = addRule(fis, [\"food==bad => tip=low\"; \"food==good => tip=high\"]); plotmf(fis, 'input', 1)",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "fis = mamfis; fis = addInput(fis, [0 10], 'Name', 'food'); fis = addMF(fis, 'food', 'trimf', [0 0 10], 'Name', 'bad'); fis = addMF(fis, 'food', 'trimf', [0 10 10], 'Name', 'good'); fis = addOutput(fis, [0 20], 'Name', 'tip'); fis = addMF(fis, 'tip', 'trimf', [0 5 10], 'Name', 'low'); fis = addMF(fis, 'tip', 'trimf', [10 15 20], 'Name', 'high'); fis = addRule(fis, [\"food==bad => tip=low\"; \"food==good => tip=high\"]); [x, y] = plotmf(fis, 'input', 1, 3)",
+       "out": [
+        "x = [0 0; 5 5; 10 10]",
+        "y = [1 0; 0.5 0.5; 0 1]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "gensurf",
+     "forms": [
+      "gensurf(fis)",
+      "[X, Y, Z] = gensurf(fis)"
+     ],
+     "text": "Draws the first output against the first two inputs, on a grid of 15 by 15 points. Other inputs stay at the middle of their range. A system with one input gives a curve.",
+     "examples": [
+      {
+       "code": "fis = mamfis; fis = addInput(fis, [0 10], 'Name', 'food'); fis = addMF(fis, 'food', 'trimf', [0 0 10], 'Name', 'bad'); fis = addMF(fis, 'food', 'trimf', [0 10 10], 'Name', 'good'); fis = addOutput(fis, [0 20], 'Name', 'tip'); fis = addMF(fis, 'tip', 'trimf', [0 5 10], 'Name', 'low'); fis = addMF(fis, 'tip', 'trimf', [10 15 20], 'Name', 'high'); fis = addRule(fis, [\"food==bad => tip=low\"; \"food==good => tip=high\"]); gensurf(fis)",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
    "id": "plots",
    "title": "Plots",
    "text": "Each plot opens in a Plot tab, which saves it as SVG, PDF, PNG or JPG.",
