@@ -90,7 +90,8 @@ ARRAY = {"fliplr": (1, 1), "flipud": (1, 1), "circshift": (2, 3), "horzcat": (1,
          "diag": (1, 2), "triu": (1, 2), "tril": (1, 2), "gray": (0, 1), "hot": (0, 1), "jet": (0, 1), "cool": (0, 1)}
 # The names that a script may use for its own variables and functions.
 FREE = {"area", "colormap", "cool", "errorbar", "gray", "hot", "jet", "polarplot", "shading", "cummax", "cummin", "histcounts",
-        "interp2", "spline", "pchip", "arrayfun", "structfun", "sind", "cosd", "tand", "deg2rad", "rad2deg", "deval"}
+        "interp2", "spline", "pchip", "arrayfun", "structfun", "sind", "cosd", "tand", "deg2rad", "rad2deg", "deval", "xlim", "ylim",
+        "zlim", "clim", "rlim", "thetalim", "xline", "yline"}
 # Data functions (data.js), as (fewest, most) values.
 DATA = {"sum": (1, 2), "prod": (1, 2), "mean": (1, 2), "median": (1, 2), "cumsum": (1, 2), "cumprod": (1, 2),
         "cummax": (1, 2), "cummin": (1, 2), "var": (1, 3), "std": (1, 3), "max": (1, 3), "min": (1, 3), "sort": (1, 3), "find": (1, 2), "any": (1, 2),
@@ -162,7 +163,8 @@ BARE = {"zeros", "ones", "eye", "rand", "randn", "true", "false"}
 STATEMENTS = {"rng", "disp", "fprintf", "plot", "semilogy", "loglog", "scatter", "bar", "histogram", "title",
               "xlabel", "ylabel", "legend", "grid", "hold", "axis", "subplot", "plot3", "surf", "mesh", "imagesc", "text",
               "colorbar", "view", "zlabel", "semilogx", "stairs", "stem", "fill", "quiver", "contour", "contourf",
-              "errorbar", "area", "polarplot", "colormap", "shading"}
+              "errorbar", "area", "polarplot", "colormap", "shading", "xlim", "ylim", "zlim", "clim", "rlim", "thetalim", "xline",
+              "yline"}
 KEYWORDS = {"end"}
 INT_MAX = 2 ** 31 - 1
 MAX = 1000000  # most values in one matrix
@@ -200,8 +202,9 @@ EXACT = ({"deg2rad", "rad2deg", "sqrt", "abs", "floor", "ceil", "round", "hypot"
          | set(TEXT_FNS) | set(CELLS) | set(STRINGS)
          | (set(FUZZY) - {"gaussmf", "gauss2mf", "gbellmf", "sigmf", "dsigmf", "psigmf"})
          | {"factorial", "nchoosek", "primes", "isprime", "factor", "perms"})
-# Workspace keys that are not variables: the random generator.
+# Workspace keys that are not variables: the random generator, and a list with the last color map given, or None.
 RNG = "#rng"
+MAP = "#map"
 
 
 def utf16(text, i):
@@ -827,7 +830,7 @@ def child(names):
     scope = scope_of(names)
     if scope["depth"] >= 100:
         raise EngineError("recursion")
-    return {RNG: generator(names), SCOPE: {**scope, "depth": scope["depth"] + 1, "missing": set()}}
+    return {RNG: generator(names), MAP: names.setdefault(MAP, [None]), SCOPE: {**scope, "depth": scope["depth"] + 1, "missing": set()}}
 
 
 def user_fn(names, name):
@@ -1182,6 +1185,17 @@ def generator(names):
     if RNG not in names:
         names[RNG] = np.random.RandomState(0)
     return names[RNG]
+
+
+def map_now(names):
+    """The last map given to colormap, else the map of the page: whole numbers from 0 to 255 between three colors."""
+    rgb = names.setdefault(MAP, [None])[0]
+    if rgb is not None:
+        return rgb
+    anchors = np.array([[0x55, 0x33, 0x96], [0xB0, 0x69, 0xFF], [0xF1, 0xE8, 0xFF]], dtype=np.float64)
+    s = np.arange(256, dtype=np.float64) / 255 * 2
+    part = np.minimum(1, np.floor(s)).astype(int)
+    return np.floor(anchors[part] + (anchors[part + 1] - anchors[part]) * (s - part)[:, None] + 0.5) / 255
 
 
 def size_args(name, values, square=True):
@@ -2748,6 +2762,8 @@ def results(node, names, n):
         raise EngineError("fewargs", name)
     if not known(name):
         raise EngineError("notfn", name)
+    if name == "colormap" and not args and n < 2:
+        return [map_now(names)]
     if name in STATEMENTS:
         raise EngineError("noval", name)
     values = arguments(node, names)
@@ -3279,12 +3295,16 @@ def text(name, values):
         one = is_str(fmt) and fmt.size == 1 and fmt[0, 0] is not None
         if not one and (not is_char(fmt) or (fmt.size and fmt.shape[0] != 1)):
             raise EngineError("fmtarg", name)
-        items = [("strings", list(v.reshape(-1, order="F"))) if is_str(v) else ("text", text_of(v.T)) if is_char(v)
+        items = [("strings", list(v.reshape(-1, order="F"))) if is_str(v) else ("text", text_of(v.T), v.shape[0])[:2 + (v.shape[0] > 1)] if is_char(v)
                  else [float(x) for x in np.real(as2d(v)).reshape(-1, order="F")] for v in rest]
         try:
             return printf.sprintf(fmt[0, 0] if one else text_of(fmt), items)
         except printf.FormatError:
             raise EngineError("format", name) from None
+        except printf.StarError:
+            raise EngineError("formatstar", name) from None
+        except printf.IdError:
+            raise EngineError("formatid", name) from None
         except printf.StrNum:
             raise EngineError("strnum", name) from None
         except printf.Missing:
@@ -3470,6 +3490,8 @@ def evaluate(node, names, end=None):
             return special(name, [], names)
         if name in MAPS:
             return array_call(name, [])[0]
+        if name == "colormap":
+            return map_now(names)
         if name in ("mamfis", "sugfis"):
             return fuzzy_ref().run(name, [], 1)[0]
         if name == "struct":
@@ -3598,19 +3620,28 @@ def evaluate(node, names, end=None):
 
 
 # Figure statements, as (fewest, most) values. They give no value: ('draw', what) or ('figure', change).
-FIGURE = {"plot": (1, 27), "semilogy": (1, 27), "loglog": (1, 27), "scatter": (2, 2), "bar": (1, 2), "histogram": (1, 2),
-          "title": (1, 1), "xlabel": (1, 1), "ylabel": (1, 1), "legend": (1, np.inf), "grid": (0, 1), "hold": (0, 1),
+FIGURE = {"plot": (1, 27), "semilogy": (1, 27), "loglog": (1, 27), "scatter": (2, 4), "bar": (1, 2), "histogram": (1, 2),
+          "title": (1, 1), "xlabel": (1, 1), "ylabel": (1, 1), "legend": (0, np.inf), "grid": (0, 1), "hold": (0, 1),
           "axis": (1, 1), "subplot": (3, 3), "plot3": (3, 36), "surf": (1, 3), "mesh": (1, 3), "imagesc": (1, 4),
           "text": (3, 4), "colorbar": (0, 1), "view": (1, 2), "zlabel": (1, 1), "semilogx": (1, 27), "stairs": (1, 3),
-          "stem": (1, 3), "fill": (3, 3), "quiver": (2, 5), "contour": (1, 4), "contourf": (1, 4), "errorbar": (2, 6),
-          "area": (1, 3), "polarplot": (1, 27), "colormap": (1, 1), "shading": (1, 1)}
+          "stem": (1, 3), "fill": (3, 3), "quiver": (2, 6), "contour": (1, 4), "contourf": (1, 4), "errorbar": (2, 6),
+          "area": (1, 3), "polarplot": (1, 27), "colormap": (1, 1), "shading": (1, 1), "xlim": (1, 1), "ylim": (1, 1), "zlim": (1, 1),
+          "clim": (1, 1), "rlim": (1, 1), "thetalim": (1, 1), "xline": (1, 3), "yline": (1, 3)}
+LIMITS = {"xlim": "x", "ylim": "y", "zlim": "z", "clim": "c", "rlim": "r", "thetalim": "theta"}
+# The plots that take options after their values, up to 5 pairs over the counts above.
+LINED = {"plot", "semilogy", "loglog", "semilogx", "polarplot", "plot3", "stairs", "stem", "errorbar", "quiver", "xline", "yline"}
+LINE_NAMES = {"linewidth", "color", "linestyle", "marker", "displayname"}
+COLOR_WORDS = {"red": "r", "green": "g", "blue": "b", "cyan": "c", "magenta": "m", "yellow": "y", "black": "k", "white": "w"}
+MARKER_WORDS = {"square": "s", "diamond": "d", "pentagram": "p", "hexagram": "h"}
+PLACES = [a + b for a in ("", "north", "south") for b in ("", "east", "west") if a or b] + ["best"]
+LOCATIONS = {*PLACES, *(p + "outside" for p in PLACES), "layout", "none"}
 PLOTS = {"plot", "semilogy", "loglog", "semilogx", "polarplot"}
 MAX_LINES, MAX_LEVELS = 9, 100
 MAX_CELLS, MAX_FACES = 40000, 10000
 EXACT |= set(FIGURE) | set(LOGIC_FNS) | (set(NUMERIC) - {"norm", "expm"}) | set(SOLVE) | set(MAPS) | set(INTERP)
 # A MATLAB line spec: a line, a marker and a color, each at most once, in any order.
 SPEC_PART = re.compile(r"(--|-\.|-|:)|([o+*.xsd^v<>ph])|([rgbcmykw])")
-COMMAND = re.compile(r"^(\s*)(hold|grid|axis|legend|colorbar|colormap|shading)(\s+)([A-Za-z]+)(\s*;?\s*(?:%.*)?)$")
+COMMAND = re.compile(r"^(\s*)(hold|grid|axis|legend|colorbar|colormap|shading|xlim|ylim|zlim|clim|rlim|thetalim)(\s+)([A-Za-z]+)(\s*;?\s*(?:%.*)?)$")
 
 
 def command(text):
@@ -3753,15 +3784,115 @@ def levels_of(name, z, v):
     return np.array([x + 0.0 for x in out], dtype=np.float64)
 
 
+def lower_of(v):
+    """One row of text in lower case, or None."""
+    if is_str(v):
+        return v[0, 0].lower() if v.size == 1 and v[0, 0] is not None else None
+    return text_of(v).lower() if is_char(v) and v.shape[0] == 1 else None
+
+
+def line_options(name, values):
+    """(values, None), or the values before the options with the changes to the spec and the other keys of each series."""
+    k = next((i for i, v in enumerate(values) if lower_of(v) in LINE_NAMES), None)
+    if k is None:
+        return values, None
+    pairs, spec, more = values[k:], {}, {}
+    if len(pairs) % 2:
+        raise EngineError("lineopt", name)
+    for key, v in zip(map(lower_of, pairs[::2]), pairs[1::2]):
+        said = is_char(v) or is_str(v)
+        if key not in LINE_NAMES or said == (key == "linewidth"):
+            raise EngineError("lineopt", name)
+        if key == "linewidth":
+            w = math.nan if is_complex(v) or as2d(v).size != 1 else float(as2d(v)[0, 0])
+            if not 0 < w <= 50:
+                raise EngineError("lineopt", name)
+            more["width"] = w
+            continue
+        t = word(name, v)
+        if key == "displayname":
+            more["name"] = t
+        elif key == "color":
+            spec["color"] = COLOR_WORDS.get(t.lower(), t)
+            if spec["color"] not in list("rgbcmykw"):
+                raise EngineError("lineopt", name)
+        elif key == "linestyle":
+            spec["line"] = t
+            if t not in ("-", "--", ":", "-.", "none"):
+                raise EngineError("lineopt", name)
+        else:
+            spec["marker"] = MARKER_WORDS.get(t, t)
+            if spec["marker"] not in ["none", *"o+*.xsd^v<>ph"]:
+                raise EngineError("lineopt", name)
+    return values[:k], (spec, more)
+
+
+def limits_of(name, v):
+    """The limits of one axis: a word, or two numbers with None for an end left to the data."""
+    room = name in ("xlim", "ylim", "zlim")
+    if is_char(v) or is_str(v):
+        w = word(name, v)
+        if w != "auto" and not (room and w == "tight"):
+            raise EngineError("limits", name)
+        return w
+    t = [] if is_complex(v) else [float(x) for x in as2d(to_double(v)).reshape(-1)]
+    if len(t) != 2 or not t[0] < t[1] or (not room and not all(map(math.isfinite, t))) or (name == "thetalim" and t[1] - t[0] > 360):
+        raise EngineError("limits", name)
+    ends = [x if math.isfinite(x) else None for x in t]
+    return "auto" if ends == [None, None] else ends
+
+
+def legend_of(name, values):
+    """The names of legend, 'show', or None for off."""
+    k = next((i for i, v in enumerate(values) if lower_of(v) in ("location", "orientation")), None)
+    if k is not None:
+        pairs = values[k:]
+        takes = {"location": LOCATIONS, "orientation": {"vertical", "horizontal"}}
+        if len(pairs) % 2 or not all(lower_of(v) in takes.get(lower_of(key), ()) for key, v in zip(pairs[::2], pairs[1::2])):
+            raise EngineError("legendopt", name)
+        values = values[:k]
+    if not values:
+        return "show"
+    if len(values) == 1 and is_cell(values[0]):
+        return list(texts_of(name, values[0]).reshape(-1))
+    refuse(name, *values)
+    out = []
+    for v in values:
+        if is_str(v):
+            items = list(v.reshape(-1, order="F"))
+            if None in items:
+                raise EngineError("missing", name)
+            out.extend(items)
+        else:
+            out.append(word(name, v))
+    if len(out) == 1 and k is None:
+        if out[0] in ("off", "hide"):
+            return None
+        if out[0] == "show":
+            return "show"
+        if out[0] in ("toggle", "boxon", "boxoff"):
+            raise EngineError("legendopt", name)
+    return out
+
+
 def quiver_of(name, values, grid):
     """quiver as engine.js quiverOf: the tails, and the arrows scaled so the longest is 0.9 of the step, times s."""
+    spec, off = line_spec(""), False
+    if is_char(values[-1]) or is_str(values[-1]):
+        t, values = word(name, values[-1]), values[:-1]
+        off = t == "off" and len(values) % 2 == 0
+        spec = spec if off else line_spec(t)
+        if spec is None or spec["marker"] != "none":
+            raise EngineError("linespec2", name)
     n = len(values)
+    if not 2 <= n <= 5:
+        raise EngineError("arity", name)
     U, V = (grid(v) for v in (values[2:4] if n >= 4 else values[0:2]))
     if U.shape != V.shape:
         raise EngineError("size", name)
     rows, cols = U.shape
     N = rows * cols
-    s = 1.0
+    s = 0.0 if off else 1.0
     if n in (3, 5):
         t = values[-1]
         if is_mat(t) or not math.isfinite(t) or t < 0:
@@ -3804,7 +3935,7 @@ def quiver_of(name, values, grid):
     if factor != 1:
         with np.errstate(all="ignore"):
             u, v = u * factor, v * factor
-    return {"x": x, "y": y, "u": u.astype(np.float64), "v": v.astype(np.float64), "spec": line_spec("")}
+    return {"x": x, "y": y, "u": u.astype(np.float64), "v": v.astype(np.float64), "spec": spec}
 
 
 def errorbars_of(name, values):
@@ -3900,12 +4031,58 @@ def figure_call(node, names):
     fewest, most = FIGURE[name]
     values = evaluate_all(args, names) if any(a[0] == "get" for a in args) else None
     n = len(args) if values is None else len(values)
-    if not fewest <= n <= most or (name in ("surf", "mesh") and n == 2):
+    if not fewest <= n <= most + 10 * (name in LINED) or (name in ("surf", "mesh") and n == 2):
         raise EngineError("arity", name)
     if values is None:
         values = [evaluate(a, names) for a in args]
+    if name == "legend":
+        return "figure", {"legend": legend_of(name, values)}
     refuse(name, *values)
     text = lambda v: is_char(v) or is_str(v)  # noqa: E731
+    if name in LINED:
+        values, options = line_options(name, values)
+        if not fewest <= len(values) <= most:
+            raise EngineError("arity", name)
+        if options:
+            kind, out = figure_draw(name, values, names)
+            series = [{**sr, "spec": {**sr["spec"], **options[0]}, **options[1]} for sr in out["series"]]
+            return kind, {"kind": name, "series": series}
+    return figure_draw(name, values, names)
+
+
+def figure_draw(name, values, names):
+    """figure_call with the values of the call, without options."""
+    n = len(values)
+    text = lambda v: is_char(v) or is_str(v)  # noqa: E731
+    if name in LIMITS:
+        return "figure", {"limits": [LIMITS[name], limits_of(name, values[0])]}
+    if name in ("xline", "yline"):
+        at = vector(name, values[0])
+        if not at.size or not np.all(np.isfinite(at)):
+            raise EngineError("crossat", name)
+        spec = line_spec(word(name, values[1]) if n > 1 else "")
+        if spec is None or spec["marker"] != "none":
+            raise EngineError("linespec2", name)
+        return "draw", {"kind": name, "series": [{"at": at, "spec": spec, "label": word(name, values[2]) if n > 2 else ""}]}
+    if name == "scatter":
+        x, y = vector(name, values[0]), vector(name, values[1])
+        if x.size != y.size:
+            raise EngineError("size", name)
+        mark, filled = None, {}
+        for v in values[2:]:
+            if not text(v):
+                raise EngineError("scatteropt", name)
+            w = word(name, v)
+            if w == "filled" and not filled:
+                filled = {"filled": True}
+                continue
+            spec = line_spec(w) if w and not re.search("[-:]", w) else None
+            if spec is None or mark:
+                raise EngineError("scatteropt", name)
+            mark = spec
+        mark = mark or {"marker": "none", "color": None}
+        spec = {"line": "none", "marker": mark["marker"] if mark["marker"] != "none" else "o", "color": mark["color"]}
+        return "draw", {"kind": name, "series": [{"x": x, "y": y, "spec": spec, **filled}]}
     if name in PLOTS or name in ("stairs", "stem"):
         series, i = [], 0
         while i < n:
@@ -3956,14 +4133,14 @@ def figure_call(node, names):
         spec = {"line": "none", "marker": "none", "color": None}
         return "draw", {"kind": name, "series": [{"x": x, "y": m[:, j], "spec": spec, "group": [j, m.shape[1]]}
                                                  for j in range(m.shape[1])]}
-    if name in ("scatter", "bar"):
+    if name == "bar":
         y = vector(name, values[-1])
         x = vector(name, values[0]) if n == 2 else np.arange(1, y.size + 1, dtype=np.float64)
         if x.size != y.size:
             raise EngineError("size", name)
-        if name == "bar" and not (np.all(np.isfinite(x)) and np.all(np.diff(x) > 0)):
+        if not (np.all(np.isfinite(x)) and np.all(np.diff(x) > 0)):
             raise EngineError("barx", name)
-        spec = {"line": "none", "marker": "o" if name == "scatter" else "none", "color": None}
+        spec = {"line": "none", "marker": "none", "color": None}
         return "draw", {"kind": name, "series": [{"x": x, "y": y, "spec": spec}]}
     if name == "histogram":
         if text(values[0]):
@@ -4078,6 +4255,8 @@ def figure_call(node, names):
         if text(v):
             w = word(name, v)
             if w == "default":
+                names[MAP] = names.get(MAP) or [None]
+                names[MAP][0] = None
                 return "figure", {"colormap": None}
             if w not in MAPS:
                 raise EngineError("colormap", name)
@@ -4088,6 +4267,7 @@ def figure_call(node, names):
             rgb = to_double(v)
             if not np.all((rgb >= 0) & (rgb <= 1)):
                 raise EngineError("colormap", name)
+        names.setdefault(MAP, [None])[0] = np.array(rgb, dtype=np.float64)
         return "figure", {"colormap": np.floor(rgb * 255 + 0.5).astype(int).tolist()}
     if name == "shading":
         w = word(name, values[0])
@@ -4146,19 +4326,6 @@ def figure_call(node, names):
         return "figure", {"view": [float(t) for t in ae]}
     if name in ("title", "xlabel", "ylabel", "zlabel"):
         return "figure", {name: word(name, values[0])}
-    if name == "legend":
-        if n == 1 and (is_char(values[0]) or (is_str(values[0]) and values[0].size == 1)) and word(name, values[0]) == "off":
-            return "figure", {"legend": None}
-        out = []
-        for v in values:
-            if is_str(v):
-                items = list(v.reshape(-1, order="F"))
-                if None in items:
-                    raise EngineError("missing", name)
-                out.extend(items)
-            else:
-                out.append(word(name, v))
-        return "figure", {"legend": out}
     if name in ("grid", "hold"):
         if not n:
             return "figure", {name: "toggle"}
@@ -4170,11 +4337,11 @@ def figure_call(node, names):
         v = values[0]
         if text(v):
             w = word(name, v)
-            if w not in ("tight", "auto", "equal", "square", "normal"):
+            if w not in ("tight", "auto", "equal", "square", "normal", "on", "off"):
                 raise EngineError("axis", name)
             return "figure", {"axis": w}
-        lim = as2d(v).reshape(-1) if is_mat(v) and v.size == 4 else None
-        if lim is None or not np.all(np.isfinite(lim)) or not (lim[0] < lim[1] and lim[2] < lim[3]):
+        lim = as2d(v).reshape(-1) if is_mat(v) and not is_complex(v) and v.size in (4, 6) else None
+        if lim is None or not np.all(np.isfinite(lim)) or not np.all(lim[::2] < lim[1::2]):
             raise EngineError("axis", name)
         return "figure", {"axis": [float(x) for x in lim]}
     m, k, place = values
@@ -4194,8 +4361,9 @@ def run(node, names):
     with np.errstate(all="ignore"):
         if node[0] == "call" and node[1] in ("ode45", "ode23") and node[1] not in names and not user_fn(names, node[1]):
             raise EngineError("ode45out", node[1])
-        alone = node[0] == "name" and node[1] in ("hold", "grid", "colorbar")
-        if (node[0] == "call" or alone) and node[1] in FIGURE and node[1] not in names and not user_fn(names, node[1]):
+        alone = node[0] == "name" and node[1] in ("hold", "grid", "colorbar", "legend")
+        asks = node == ("call", "colormap")
+        if (node[0] == "call" or alone) and not asks and node[1] in FIGURE and node[1] not in names and not user_fn(names, node[1]):
             return figure_call(("call", node[1]) if alone else node, names)
         if node[0] == "call" and node[1] in FUZZY_PLOTS and node[1] not in names:
             return fuzzy_ref().draw(node[1], arguments(node, names))

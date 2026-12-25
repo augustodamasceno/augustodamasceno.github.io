@@ -13,7 +13,7 @@ const run = (fmt, args) => {
   try {
     return T.sprintf(fmt, args);
   } catch (e) {
-    if (e.code === 'format') return { error: 'format', text: e.text };
+    if (['format', 'formatid', 'formatstar'].includes(e.code)) return { error: e.code, text: e.text };
     throw e;
   }
 };
@@ -143,4 +143,26 @@ for (const [fmt, args] of [['%s|', [S('ab', '', 'c')]], ['%5s|', [S('')]], ['%-4
     const t = pick([String(x), x.toExponential(int(0, 20)), x.toFixed(int(0, 20)), x.toPrecision(int(1, 21))]);
     record('str2double', t, T.str2double(t).map(enc));
   }
+}
+
+// Phase 39: * for the width and the precision, l and h, %n$d and the escapes \x41 and \101.
+{
+  const go = (fmt, args) => record('sprintf_many', [fmt, args.map(arg)], run(fmt, args));
+  for (let k = 0; k < 800; k++) {
+    const type = pick([...'diuxXofeEgGcs']);
+    const flags = pick(['', '', '-', '+', '0', ' ', '#']);
+    const [w, p] = [pick(['', '*', '7']), pick(['', '.*', '.3'])];
+    const args = [];
+    for (let j = 0; j < int(1, 3); j++) {
+      if (w === '*') args.push(int(-12, 12));
+      if (p === '.*') args.push(int(-2, 9));
+      args.push(pick([int(-300, 300), int(32, 126), Number(decimal()), t('abc'), 1e-310, -2.5e300, 98765.4321, -0, Infinity, NaN]));
+    }
+    go('%' + flags + w + p + ('diuxXo'.includes(type) ? pick(['', 'l', 'h']) : '') + type + '|', args);
+  }
+  for (let k = 0; k < 300; k++) {
+    const args = Array.from({ length: int(1, 4) }, () => pick([int(-300, 300), Number(decimal()), t('ab'), t('q')]));
+    go(Array.from({ length: int(1, 4) }, () => '%' + int(1, args.length) + '$' + pick(['', '-8', '6.2', '+']) + pick([...'dfgsx'])).join(' '), args);
+  }
+  for (let k = 0; k < 200; k++) go(Array.from({ length: int(1, 6) }, () => pick(['\\x' + int(32, 126).toString(16), '\\' + int(32, 126).toString(8), '\\n', 'a', '8', '\\\\', 'f', '%d'])).join(''), [int(0, 9), int(0, 9)]);
 }

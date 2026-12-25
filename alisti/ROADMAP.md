@@ -637,11 +637,20 @@ The Worker's stack ends at about 160 levels for a plain function, and at about 7
 would need an engine that keeps its own stack, and the limit stays at 100. `deval` is checked against the exact
 solution of 12 equations and its derivative, with both solvers and two tolerances. Decisions 76 to 79 are new.
 
-## Phase 39: details of plots and text (planned)
+## Phase 39: details of plots and text (done)
 
-- The `sprintf` and `plot` details left in Phases 3 and 4.
-- `cmap = colormap`, `rlim`, `thetalim`, `clim` and lighting.
-- The line style and color of `quiver`, such as `quiver(x, y, u, v, 0, 'w')`.
+- `xlim`, `ylim`, `zlim`, `clim`, `rlim` and `thetalim`, and `axis` with 6 values, `on` and `off`.
+- `xline` and `yline`, with a style and a label.
+- `cmap = colormap`.
+- `'LineWidth'`, `'LineStyle'`, `'Marker'`, `'Color'` and `'DisplayName'` in the plots made of lines. The style of `quiver`, and
+  the marker and `'filled'` of `scatter`.
+- `legend` with `'Location'`, `'Orientation'`, a cell array and `show`. Before, it took these words as names of lines.
+- `sprintf` with `*`, `%2$s`, `%ld`, `\x41` and `\101`.
+- New example: `statistics/control_chart.alt`, 166 in all.
+
+Decisions 80 to 84 are new.
+
+Not planned: lighting. A light changes the color of a face, and here the color says the height (decision 84).
 
 Not planned: LAPACK's order of eigenvalues. It comes from its multishift QR with aggressive early deflation, whose
 steps depend on block sizes set for each machine, so Alisti keeps its own order (decision 22).
@@ -881,3 +890,17 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
     and `'pairwise'` each value of the diagonal uses every row of its own column. Chosen without the owner.
 
 79. A stack that ends before 100 levels gives the error `stack`, on the line where it ended. Chosen without the owner.
+
+80. `cmap = colormap` gives the map of the current plot. After `figure` or `close` inside a script it gives the default map,
+    also when `close` leaves an older plot with a map of its own. Chosen without the owner.
+
+81. A limit of `-Inf` or `Inf` leaves that end to the data, as MATLAB. The lines of `xline` and `yline` count for the limits,
+    so each one shows. This was not checked against MATLAB. Chosen without the owner.
+
+82. A line of `'LineWidth'` 0.5 is 2 pixels wide, the usual line of the site, and each point more adds 4/3 of a pixel. Chosen
+    without the owner.
+
+83. `legend` takes MATLAB's places and keeps the names above the plot, where they hide no data. With `%2$s`, a value with
+    many numbers is an error, since its order was not checked against MATLAB. Chosen without the owner.
+
+84. No lighting. The color of a surface says its height, and a light would change it. Chosen without the owner.

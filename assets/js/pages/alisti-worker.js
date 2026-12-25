@@ -8,8 +8,8 @@
 */
 /* Runs Alisti in a Web Worker, so a long loop does not freeze the page and Stop can end it. The worker holds the
    workspace; the page shows what happens.
-   The page posts { type: 'init', scripts } with the addresses of alisti/src/, { type: 'run', id, source } for a line
-   or a script, and { type: 'restore', vars } to put variables back after Stop.
+   The page posts { type: 'init', scripts } with the addresses of alisti/src/, { type: 'run', id, source, map } for a line
+   or a script, with the color map of the current plot, and { type: 'restore', vars } to put variables back after Stop.
    The worker posts { type: 'events', events, memory, changed } at most every 100 ms and at the end of each run, then
    { type: 'done', id, ok }. Events: { e: 'stmt', text, line, r } after a statement, { e: 'cmd', text, line } for a
    command of the page, { e: 'clear', names, missing } and { e: 'error', code, pos, text, count, line, at }. */
@@ -31,6 +31,7 @@ const packResult = (r) => {
   const out = { ...r };
   if ('value' in r) out.value = pack(r.value);
   if ('disp' in r) out.disp = pack(r.disp);
+  if (r.map) out.map = pack(r.map);
   if (r.outputs) out.outputs = r.outputs.map((o) => ({ name: o.name, value: pack(o.value) }));
   return out;
 };
@@ -83,13 +84,16 @@ const hooks = {
       events.push({ e: 'save', file, n: vars.length, missing, text: `% Variables saved by Alisti. Run this script to get them back.\n${lines.join('\n')}\n` });
       return;
     }
+    // A new plot starts with the color map of the page.
+    if (words[0] === 'figure' || words[0] === 'close') Alisti.engine.setMap(ws, null);
     events.push({ e: 'cmd', text: words.join(' '), line: node.line });
   },
   tick,
 };
 
-const run = ({ id, source }) => {
+const run = ({ id, source, map }) => {
   let ok = true;
+  Alisti.engine.setMap(ws, map ? Alisti.matrix.unpack(map) : null);
   last = performance.now();
   try {
     Alisti.program.run(Alisti.program.parse(source, isCommand), ws, hooks);

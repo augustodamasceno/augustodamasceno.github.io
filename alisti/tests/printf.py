@@ -30,12 +30,22 @@ from decimal import Decimal
 
 import numpy as np
 
-SPEC = re.compile(r"%([-+ 0#]*)(\d+)?(?:\.(\d+))?([diuxXofeEgGcs])")
+SPEC = re.compile(r"%(?:([1-9][0-9]*)\$)?([-+ 0#]*)([0-9]+|\*)?(?:\.([0-9]+|\*))?(?:[lh](?=[diuxXo]))?([diuxXofeEgGcs])")
+CODE = re.compile(r"\\(?:x([0-9a-fA-F]{1,4})|([0-7]{1,3}))")
+MAX_WIDTH = 1000  # the largest width and precision that * takes
 ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "a": "\a", "b": "\b", "f": "\f", "v": "\v", "\\": "\\"}
 
 
 class FormatError(Exception):
     pass
+
+
+class StarError(Exception):
+    """The value of a * is not a whole number."""
+
+
+class IdError(Exception):
+    """%n$d with a conversion that has no number, or with a value that is not one number or one text."""
 
 
 class StrNum(Exception):
@@ -51,12 +61,16 @@ class String(str):
 
 
 def pieces(fmt):
-    """Text and conversions, as (text,) and (flags, width, precision, type)."""
+    """Text and conversions, as (text,) and (flags, width, precision, type, n of %n$d or None)."""
     out, text, i = [], "", 0
     while i < len(fmt):
         if fmt[i] == "\\" and i + 1 < len(fmt) and fmt[i + 1] in ESCAPES:
             text += ESCAPES[fmt[i + 1]]
             i += 2
+        elif fmt[i] == "\\" and CODE.match(fmt, i):
+            m = CODE.match(fmt, i)
+            text += chr(int(m[1], 16) if m[1] else int(m[2], 8))
+            i = m.end()
         elif fmt.startswith("%%", i):
             text += "%"
             i += 2
@@ -67,7 +81,7 @@ def pieces(fmt):
             if text:
                 out.append((text,))
             text = ""
-            out.append((m[1], m[2], m[3], m[4]))
+            out.append((m[2], m[3], m[4], m[5], m[1]))
             i = m.end()
         else:
             text += fmt[i]
@@ -110,6 +124,9 @@ def convert(x, flags, width, precision, kind):
             if "0" in flags and precision is None:
                 return sign + body.zfill(w - len(sign))
             return (sign + body).rjust(w)
+        # C leaves the flag 0 out when there is a precision. Python does not.
+        if precision is not None:
+            spec = "%" + flags.replace("0", "") + spec[1 + len(flags):]
         return (spec + kind) % int(x)
     if kind in "cs":
         return (spec + "s") % chr(int(x)) if kind == "s" else (spec + "c") % chr(int(x))
@@ -119,8 +136,21 @@ def convert(x, flags, width, precision, kind):
 def sprintf(fmt, args):
     """MATLAB's sprintf over Python's %. args: lists of numbers, in column order; ('text', s) for text, its letters
     in column order; ('strings', [s or None]) for a string array, in column order. Raises FormatError for an unknown
-    conversion, StrNum and Missing."""
+    conversion, StarError, IdError, StrNum and Missing."""
     parts = pieces(fmt)
+    convs = [p for p in parts if len(p) > 1]
+    numbered = any(p[4] for p in convs)
+    if numbered:
+        # Each conversion takes the value it names, once.
+        if any(not p[4] or int(p[4]) > len(args) or "*" in p[1:3] for p in convs):
+            raise IdError()
+        if any(len(a[1]) != 1 if isinstance(a, tuple) and a[0] == "strings" else (len(a) > 2 or not a[1]) if isinstance(a, tuple) else len(a) != 1 for a in args):
+            raise IdError()
+        # Only %s takes a text of many letters.
+        letters = lambda a: (1 if a[1][0] is None else len(a[1][0])) if a[0] == "strings" else len(a[1])  # noqa: E731
+        if any(p[3] != "s" and isinstance(args[int(p[4]) - 1], tuple) and letters(args[int(p[4]) - 1]) != 1 for p in convs):
+            raise IdError()
+        args = [args[int(p[4]) - 1] for p in convs]
     items = []
     for a in args:
         if isinstance(a, tuple) and a[0] == "strings":
@@ -132,16 +162,29 @@ def sprintf(fmt, args):
                 items.append(a[1])
         else:
             items.extend(a)
-    convs = sum(len(p) == 4 for p in parts)
+    convs = 0 if numbered else len(convs)
     out, k, sub = "", 0, 0
     while True:
         for p in parts:
             if len(p) == 1:
                 out += p[0]
                 continue
+            flags, width, precision, kind, _ = p
+            stars = []
+            for _ in range((width == "*") + (precision == "*")):
+                if k >= len(items):
+                    return out
+                if isinstance(items[k], str) or not float(items[k]).is_integer() or abs(items[k]) > MAX_WIDTH:
+                    raise StarError()
+                stars.append(int(items[k]))
+                k += 1
+            if precision == "*":
+                t = stars.pop()
+                precision = str(t) if t >= 0 else None
+            if width == "*":
+                flags, width = flags + "-" * (stars[0] < 0), str(abs(stars[0]))
             if k >= len(items):
                 return out
-            flags, width, precision, kind = p
             it = items[k]
             if isinstance(it, String) and kind not in "sc":
                 raise StrNum("%" + kind)

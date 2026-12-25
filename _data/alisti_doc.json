@@ -3698,7 +3698,7 @@
      "forms": [
       "sprintf(format, a, ...)"
      ],
-     "text": "Text from a format, as C's printf. %d, %f, %e, %g and %s take values in order. \\n is a new line. When there are more values than fields, the format repeats. A complex value gives its real part, as MATLAB.",
+     "text": "Text from a format, as C's printf. %d, %f, %e, %g and %s take values in order. \\n is a new line, and \\x41 is the letter with that code. When there are more values than fields, the format repeats. A * takes the width or the precision from the values, as in '%*d'. %2$s takes the second value, so the format can change the order. A complex value gives its real part, as MATLAB.",
      "examples": [
       {
        "code": "sprintf('%.2f', pi)",
@@ -3722,6 +3722,18 @@
        "code": "sprintf('%g', 2 + 3i)",
        "out": [
         "ans = '2'"
+       ]
+      },
+      {
+       "code": "sprintf('%*d|%.*f', 6, 42, 3, pi)",
+       "out": [
+        "ans = '    42|3.142'"
+       ]
+      },
+      {
+       "code": "sprintf('%2$s, %1$s', 'Ada', 'Lovelace')",
+       "out": [
+        "ans = 'Lovelace, Ada'"
        ]
       }
      ]
@@ -6499,9 +6511,10 @@
       "plot(x, y)",
       "plot(x, Y)",
       "plot(x, y, spec)",
-      "plot(x1, y1, x2, y2, ...)"
+      "plot(x1, y1, x2, y2, ...)",
+      "plot(..., 'LineWidth', 2)"
      ],
-     "text": "Draws y against x in a new Plot tab. spec sets the line and the marker, such as '--', ':', 'o', 's' or '-o'. A matrix Y gives a line for each column, as MATLAB (for each row when only its rows match x). A plot holds 3 lines at most. plot(z) of a complex z draws imag(z) against real(z), as MATLAB. In plot(x, y), x and y must be real.",
+     "text": "Draws y against x in a new Plot tab. spec sets the line and the marker, such as '--', ':', 'o', 's' or '-o'. A matrix Y gives a line for each column, as MATLAB (for each row when only its rows match x). A plot holds up to 9 lines. After the data go options in pairs: 'LineWidth', 'LineStyle', 'Marker', 'Color' (a letter or a name such as 'red') and 'DisplayName', the name in the legend. They work in every plot made of lines. plot(z) of a complex z draws imag(z) against real(z), as MATLAB. In plot(x, y), x and y must be real.",
      "examples": [
       {
        "code": "x = linspace(0, 2*pi, 50);\nplot(x, sin(x))",
@@ -6523,6 +6536,12 @@
       },
       {
        "code": "plot(exp(1i*linspace(0, 2*pi, 50)))",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "x = linspace(0, 2*pi, 100);\nplot(x, sin(x), 'LineWidth', 3, 'Color', 'g', 'DisplayName', 'sine')\nlegend show",
        "out": [
         "% draws a plot"
        ]
@@ -6577,12 +6596,20 @@
     {
      "name": "scatter",
      "forms": [
-      "scatter(x, y)"
+      "scatter(x, y)",
+      "scatter(x, y, spec)",
+      "scatter(x, y, 'filled')"
      ],
-     "text": "Draws points with no line.",
+     "text": "Draws points with no line. spec sets the marker and the color, such as 'xr' or 's'. 'filled' fills the marker.",
      "examples": [
       {
        "code": "rng(0);\nscatter(rand(1, 20), rand(1, 20))",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "scatter(1:5, [2 4 3 6 5], 'sg', 'filled')",
        "out": [
         "% draws a plot"
        ]
@@ -6696,12 +6723,20 @@
      "forms": [
       "quiver(U, V)",
       "quiver(X, Y, U, V)",
-      "quiver(X, Y, U, V, s)"
+      "quiver(X, Y, U, V, s)",
+      "quiver(..., spec)",
+      "quiver(..., 'off')"
      ],
-     "text": "Arrows from each point (X, Y) in the direction (U, V), as for a field or a flow. The arrows are scaled so the longest fits the space between points; s multiplies that, and s = 0 draws them at their true length.",
+     "text": "Arrows from each point (X, Y) in the direction (U, V), as for a field or a flow. The arrows are scaled so the longest fits the space between points; s multiplies that, and s = 0 or 'off' draws them at their true length. spec sets a line and a color, such as 'w' or '--r'.",
      "examples": [
       {
        "code": "[X, Y] = meshgrid(-2:0.5:2);\nquiver(X, Y, -Y, X)",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "[X, Y] = meshgrid(-2:0.5:2);\nquiver(X, Y, -Y, X, 0.8, 'g')",
        "out": [
         "% draws a plot"
        ]
@@ -6911,9 +6946,10 @@
      "forms": [
       "colormap(name)",
       "colormap name",
-      "colormap(map)"
+      "colormap(map)",
+      "cmap = colormap"
      ],
-     "text": "The colors of the current figure. The names are gray, hot, jet, cool and default. A map of your own is a matrix with a row for each color, red, green and blue from 0 to 1.",
+     "text": "The colors of the current figure. The names are gray, hot, jet, cool and default. A map of your own is a matrix with a row for each color, red, green and blue from 0 to 1. With no input it gives the map in use.",
      "examples": [
       {
        "code": "imagesc([1 2 3; 4 5 6])\ncolormap hot",
@@ -6925,6 +6961,13 @@
        "code": "imagesc([1 2 3; 4 5 6])\ncolormap([0 0 0.5; 1 1 1; 0.8 0 0])",
        "out": [
         "% draws a plot"
+       ]
+      },
+      {
+       "code": "imagesc([1 2 3; 4 5 6])\ncolormap(1 - gray)\ncmap = colormap;\ncmap(1, :)",
+       "out": [
+        "% draws a plot",
+        "ans = [1 1 1]"
        ]
       }
      ]
@@ -7090,9 +7133,12 @@
      "name": "legend",
      "forms": [
       "legend(name1, name2, ...)",
-      "legend off"
+      "legend off",
+      "legend({name1, name2})",
+      "legend(..., 'Location', place)",
+      "legend show"
      ],
-     "text": "Names the lines of the current plot, in order. legend off hides the names.",
+     "text": "Names the lines of the current plot, in order. legend show uses the names from 'DisplayName'. legend off hides the names. 'Location' takes MATLAB's places, such as 'northwest', but the names always stay above the plot.",
      "examples": [
       {
        "code": "x = 1:3;\nplot(x, x.^2, x, 2*x)\nlegend('square', 'double')",
@@ -7143,9 +7189,12 @@
       "axis tight",
       "axis equal",
       "axis square",
-      "axis normal"
+      "axis normal",
+      "axis([xmin xmax ymin ymax zmin zmax])",
+      "axis auto",
+      "axis off"
      ],
-     "text": "Sets the limits of the axes. axis tight fits them to the data. axis equal makes a unit as long on x as on y, so a circle looks round. axis square makes the plot box square. axis normal undoes both.",
+     "text": "Sets the limits of the axes. Six values also set z in a 3-D plot. axis tight fits them to the data, and axis auto goes back to round numbers. axis equal makes a unit as long on x as on y, so a circle looks round. axis square makes the plot box square. axis normal undoes both. axis off hides the axes and leaves the drawing and its title.",
      "examples": [
       {
        "code": "plot([1 4 9])\naxis([0 4 0 10])",
@@ -7155,6 +7204,145 @@
       },
       {
        "code": "t = linspace(0, 2*pi, 100);\nplot(cos(t), sin(t))\naxis equal",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "xlim",
+     "forms": [
+      "xlim([lo hi])",
+      "xlim auto",
+      "xlim tight"
+     ],
+     "text": "Sets the ends of the x axis. -Inf or Inf leaves that end to the data. xlim auto goes back to the usual ends.",
+     "examples": [
+      {
+       "code": "x = 0:0.1:20;\nplot(x, sin(x))\nxlim([5 10])",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "ylim",
+     "forms": [
+      "ylim([lo hi])",
+      "ylim auto",
+      "ylim tight"
+     ],
+     "text": "Sets the ends of the y axis. -Inf or Inf leaves that end to the data.",
+     "examples": [
+      {
+       "code": "x = 0:0.01:3;\nplot(x, tan(x))\nylim([-5 5])",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "plot([3 4 6])\nylim([0 Inf])",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "zlim",
+     "forms": [
+      "zlim([lo hi])",
+      "zlim auto",
+      "zlim tight"
+     ],
+     "text": "Sets the ends of the z axis of a 3-D plot.",
+     "examples": [
+      {
+       "code": "[X, Y] = meshgrid(-2:0.25:2);\nsurf(X, Y, X.^2 + Y.^2)\nzlim([0 20])",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "clim",
+     "forms": [
+      "clim([lo hi])",
+      "clim auto"
+     ],
+     "text": "Sets the values of the first and the last color. Values outside take the color of the nearest end. Use it to give two plots the same colors.",
+     "examples": [
+      {
+       "code": "imagesc([1 2 3; 4 5 60])\nclim([0 10])\ncolorbar",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "rlim",
+     "forms": [
+      "rlim([lo hi])",
+      "rlim auto"
+     ],
+     "text": "Sets the radius at the center and at the edge of a polar plot.",
+     "examples": [
+      {
+       "code": "t = linspace(0, 2*pi, 200);\npolarplot(t, 10 + cos(5*t))\nrlim([8 11])",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "thetalim",
+     "forms": [
+      "thetalim([lo hi])",
+      "thetalim auto"
+     ],
+     "text": "Shows one sector of a polar plot, in degrees.",
+     "examples": [
+      {
+       "code": "t = linspace(0, pi/2, 50);\npolarplot(t, sin(2*t))\nthetalim([0 90])",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "xline",
+     "forms": [
+      "xline(x)",
+      "xline(x, spec)",
+      "xline(x, spec, label)"
+     ],
+     "text": "Draws a vertical line across the plot at each value of x. spec sets the line and the color, such as '--r'. label is written next to it.",
+     "examples": [
+      {
+       "code": "x = 0:0.1:10;\nplot(x, exp(-x/3))\nxline(3, '--', 'time constant')",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "yline",
+     "forms": [
+      "yline(y)",
+      "yline(y, spec)",
+      "yline(y, spec, label)"
+     ],
+     "text": "Draws a horizontal line across the plot at each value of y.",
+     "examples": [
+      {
+       "code": "plot([4 7 5 9 6], 'o-')\nhold on\nyline(mean([4 7 5 9 6]), ':', 'mean')\nhold off",
        "out": [
         "% draws a plot"
        ]

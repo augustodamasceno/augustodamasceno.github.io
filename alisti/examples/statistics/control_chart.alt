@@ -1,0 +1,31 @@
+% Control chart: is a filling machine still working as it should?
+% The limits come from the first 20 bottles. A point outside them asks for a look at the machine.
+% Change the volumes or the 3 in the limits, then press Run.
+
+ml = [500.2 499.1 500.8 501.0 499.6 500.3 498.9 500.5 499.7 500.9 ...
+      500.1 499.4 500.6 499.8 501.2 500.0 499.3 500.4 499.9 500.7 ...
+      501.1 501.6 502.0 502.3 503.1 503.4];     % volume of each bottle, in ml
+k = 1:numel(ml);
+base = ml(1:20);
+
+center = mean(base)
+sigma = mean(abs(diff(base))) / 1.128          % 1.128 turns the mean step between two values into sigma
+top = center + 3 * sigma;
+low = center - 3 * sigma;
+out = ml > top | ml < low;
+
+plot(k, ml, 'o-', 'LineWidth', 1)
+hold on
+scatter(k(out), ml(out), 'sr', 'filled')
+yline(center, '-', 'center')
+yline([low top], '--', '3 sigma')
+xline(20.5, ':', 'new bottles')
+hold off
+legend('bottle', 'out of control', 'Location', 'northwest')
+title('Control chart of a filling machine')
+xlabel('bottle')
+ylabel('volume (ml)')
+xlim([0 30])
+
+fprintf('Limits: %.*f to %.*f ml\n', 2, low, 2, top)
+fprintf('Out of control: bottle %d\n', k(out))

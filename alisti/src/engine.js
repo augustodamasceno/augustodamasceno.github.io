@@ -96,7 +96,7 @@
   // Names that a script may use for its own variables and functions, as MATLAB: these came after scripts that use them.
   const FREE = new Set(['area', 'colormap', 'cool', 'errorbar', 'gray', 'hot', 'jet', 'polarplot', 'shading', 'cummax', 'cummin',
     'histcounts', 'interp2', 'spline', 'pchip', 'arrayfun', 'structfun', 'sind', 'cosd', 'tand', 'deg2rad', 'rad2deg',
-    'deval']);
+    'deval', 'xlim', 'ylim', 'zlim', 'clim', 'rlim', 'thetalim', 'xline', 'yline']);
   const WORD_AT = { interp1: 3, norm: 1, svd: 1, conv: 2, conv2: 2, lu: 1, qr: 1, chol: 1, cond: 1 };
   // Bits and bases of whole numbers (bits.js): [fewest, most] values.
   const BITS = { bitand: [2, 2], bitor: [2, 2], bitxor: [2, 2], bitshift: [2, 2], dec2bin: [1, 2], dec2hex: [1, 2],
@@ -130,7 +130,8 @@
   const STATEMENTS = new Set(['rng', 'disp', 'fprintf', 'plot', 'semilogy', 'loglog', 'scatter', 'bar', 'histogram',
     'title', 'xlabel', 'ylabel', 'legend', 'grid', 'hold', 'axis', 'subplot', 'plot3', 'surf', 'mesh', 'imagesc', 'text',
     'colorbar', 'view', 'zlabel', 'semilogx', 'stairs', 'stem', 'fill', 'quiver', 'contour', 'contourf',
-    'errorbar', 'area', 'polarplot', 'colormap', 'shading']);
+    'errorbar', 'area', 'polarplot', 'colormap', 'shading',
+    'xlim', 'ylim', 'zlim', 'clim', 'rlim', 'thetalim', 'xline', 'yline']);
   const KEYWORDS = new Set(['end']);
   // i and j are the imaginary unit, as in MATLAB. Unlike pi, a variable may take their name: for i = 1:3 works.
   const UNITS = new Set(['i', 'j']);
@@ -810,6 +811,7 @@
     }
     if (missing(ws, name)) throw fail('fewargs', node, name);
     if (!known(name)) throw fail('notfn', node, name);
+    if (name === 'colormap' && !node.args.length && n < 2) return [mapNow(ws)];
     if (STATEMENTS.has(name)) throw fail('noval', node, name);
     const args = values(node, ws);
     const most2 = outputsOf(name, args.length);
@@ -999,7 +1001,7 @@
       try {
         return T.sprintf(one ? fmt.list[0] : mm.string(fmt), list);
       } catch (e) {
-        if (e.code === 'format' || e.code === 'strnum') throw fail(e.code, node, e.text);
+        if (['format', 'strnum', 'formatid', 'formatstar'].includes(e.code)) throw fail(e.code, node, e.text);
         if (e.code === 'missing') throw fail('missing', node, name);
         throw e;
       }
@@ -1614,6 +1616,7 @@
         if (UNITS.has(node.name)) return mm.cplx(1, 1, Float64Array.of(0), Float64Array.of(1));
         if (BARE.has(node.name)) return special(node, ws, []);
         if (own(A.figure.maps, node.name)) return arrayCall(node, [])[0];
+        if (node.name === 'colormap') return mapNow(ws);
         if (node.name === 'struct') return cellCall({ ...node, args: [] }, ws, [], 1)[0];
         if (node.name === 'mamfis' || node.name === 'sugfis') return A.fuzzy.run(node.name, [], 1, badOf(node))[0];
         if (missing(ws, node.name)) throw fail('fewargs', node, node.name);
@@ -1728,12 +1731,22 @@
   // Figure statements: [fewest, most] values. They give no value: { draw } adds lines or bars to a plot, { figure }
   // changes the current one (title, labels, legend, grid, hold, axis, subplot). The page keeps the figures.
   const FIGURE = {
-    plot: [1, 27], semilogy: [1, 27], loglog: [1, 27], scatter: [2, 2], bar: [1, 2], histogram: [1, 2], title: [1, 1],
-    xlabel: [1, 1], ylabel: [1, 1], legend: [1, Infinity], grid: [0, 1], hold: [0, 1], axis: [1, 1], subplot: [3, 3],
+    plot: [1, 27], semilogy: [1, 27], loglog: [1, 27], scatter: [2, 4], bar: [1, 2], histogram: [1, 2], title: [1, 1],
+    xlabel: [1, 1], ylabel: [1, 1], legend: [0, Infinity], grid: [0, 1], hold: [0, 1], axis: [1, 1], subplot: [3, 3],
     plot3: [3, 36], surf: [1, 3], mesh: [1, 3], imagesc: [1, 4], text: [3, 4], colorbar: [0, 1], view: [1, 2], zlabel: [1, 1],
-    semilogx: [1, 27], stairs: [1, 3], stem: [1, 3], fill: [3, 3], quiver: [2, 5], contour: [1, 4], contourf: [1, 4],
+    semilogx: [1, 27], stairs: [1, 3], stem: [1, 3], fill: [3, 3], quiver: [2, 6], contour: [1, 4], contourf: [1, 4],
     errorbar: [2, 6], area: [1, 3], polarplot: [1, 27], colormap: [1, 1], shading: [1, 1],
+    xlim: [1, 1], ylim: [1, 1], zlim: [1, 1], clim: [1, 1], rlim: [1, 1], thetalim: [1, 1], xline: [1, 3], yline: [1, 3],
   };
+  // The plots that take options after their values, such as 'LineWidth', 2: up to 5 pairs over the counts above.
+  const LINED = new Set(['plot', 'semilogy', 'loglog', 'semilogx', 'polarplot', 'plot3', 'stairs', 'stem', 'errorbar', 'quiver', 'xline', 'yline']);
+  const LINE_NAMES = new Set(['linewidth', 'color', 'linestyle', 'marker', 'displayname']);
+  const COLOR_WORDS = { red: 'r', green: 'g', blue: 'b', cyan: 'c', magenta: 'm', yellow: 'y', black: 'k', white: 'w' };
+  const MARKER_WORDS = { square: 's', diamond: 'd', pentagram: 'p', hexagram: 'h' };
+  const MAX_WIDTH = 50;
+  // Where legend may go in MATLAB. Alisti takes the word and keeps the legend over the plot.
+  const PLACES = ['north', 'south', 'east', 'west', 'northeast', 'northwest', 'southeast', 'southwest', 'best'];
+  const LOCATIONS = new Set([...PLACES, ...PLACES.map((p) => `${p}outside`), 'layout', 'none']);
   const PLOTS = new Set(['plot', 'semilogy', 'loglog', 'semilogx', 'polarplot']);
   // An axes holds up to 9 lines: the 3 checked colors, then dashed, then dashed with markers (decision 47). Bars keep 3.
   const MAX_LINES = 9;
@@ -1967,13 +1980,25 @@
   // sqrt(dx^2 + dy^2), with dx the span of x over the points per row (sqrt(N) for vectors) and dy the same for y.
   const quiverOf = (node, name, args) => {
     const mm = M();
+    // The style comes last: a line and a color, such as '--r', or 'off' for no scale.
+    let spec = A.figure.lineSpec('');
+    let off = false;
+    const last = args[args.length - 1];
+    if (mm.isChar(last) || mm.isStr(last)) {
+      const text = wordOf(node, name, last);
+      args = args.slice(0, -1);
+      off = text === 'off' && args.length % 2 === 0;
+      if (!off) spec = A.figure.lineSpec(text);
+      if (!spec || spec.marker !== 'none') throw fail('linespec2', node, name);
+    }
+    if (args.length < 2 || args.length > 5) throw fail('arity', node, name, 'quiver');
     const n = args.length;
     const scaled = n === 3 || n === 5;
     const [U, V] = (n >= 4 ? args.slice(2, 4) : args.slice(0, 2)).map((v) => gridOf(node, name, v));
     if (U.rows !== V.rows || U.cols !== V.cols) throw fail('size', node, `${U.rows}×${U.cols}`, `${V.rows}×${V.cols}`);
     const { rows, cols } = U;
     const N = rows * cols;
-    let s = 1;
+    let s = off ? 0 : 1;
     if (scaled) {
       const t = args[n - 1];
       if (mm.isMat(t) || !Number.isFinite(t) || t < 0) throw fail('quiverscale', node, name);
@@ -2011,7 +2036,7 @@
     }
     const u = factor === 1 ? U.data : U.data.map((t) => t * factor);
     const v = factor === 1 ? V.data : V.data.map((t) => t * factor);
-    return { x, y, u, v, spec: A.figure.lineSpec('') };
+    return { x, y, u, v, spec };
   };
   // errorbar(y, err), errorbar(x, y, err), errorbar(x, y, neg, pos) and errorbar(x, y, yneg, ypos, xneg, xpos), then the
   // direction of the bars ('vertical', 'horizontal' or 'both') and a line spec, as MATLAB. A matrix y gives a line for
@@ -2104,21 +2129,126 @@
       return { x, y: low, y0, v, spec };
     });
   };
-  // colormap(name) and colormap(map), as MATLAB: rows of whole numbers [r, g, b] from 0 to 255, or null for the map the page
-  // starts with.
+  // The map of the current plot, by the workspace of the command line: none for the map the page starts with. The page and
+  // colormap set it, and cmap = colormap reads it.
+  const mapsNow = new WeakMap();
+  const setMap = (ws, map) => { if (map) mapsNow.set(scopeOf(ws).root, map); else mapsNow.delete(scopeOf(ws).root); };
+  const mapNow = (ws) => mapsNow.get(scopeOf(ws).root)
+    || new (M().Mat)(A.figure.MAP_SIZE, 3, Float64Array.from(A.figure.colormap().flat(), (v) => v / 255));
+  // colormap(name) and colormap(map), as MATLAB: { rows, map }, rows of whole numbers [r, g, b] from 0 to 255 and the map as
+  // a matrix. Both are null for the map the page starts with.
   const mapOf = (node, name, v) => {
     const mm = M();
     let rows = null;
     if (mm.isChar(v) || mm.isStr(v)) {
       const word = wordOf(node, name, v);
-      if (word === 'default') return null;
+      if (word === 'default') return { rows: null, map: null };
       if (own(A.figure.maps, word)) rows = A.figure.maps[word](A.figure.MAP_SIZE);
     } else if (mm.isMat(v) && !mm.isComplex(v) && v.cols === 3 && v.rows >= 1 && v.rows <= MAX_COLORS) {
       const all = Array.from(mm.values(mm.toDouble(v)));
       if (all.every((t) => t >= 0 && t <= 1)) rows = Array.from({ length: v.rows }, (_, i) => all.slice(3 * i, 3 * i + 3));
     }
     if (!rows) throw fail('colormap', node, name, MAX_COLORS);
-    return rows.map((r) => r.map(A.figure.channel));
+    return { rows: rows.map((r) => r.map(A.figure.channel)), map: new mm.Mat(rows.length, 3, Float64Array.from(rows.flat())) };
+  };
+  // One row of text in lower case, or null for any other value.
+  const lowerOf = (v) => {
+    const mm = M();
+    if (mm.isStr(v)) return v.list.length === 1 && v.list[0] !== null ? v.list[0].toLowerCase() : null;
+    return mm.isChar(v) && v.rows === 1 ? mm.string(v).toLowerCase() : null;
+  };
+  // The options after the lines of a plot, as pairs of a name and a value: { args, options }, args without them.
+  // 'LineWidth', 'LineStyle', 'Marker', 'Color' and 'DisplayName', as MATLAB, in any case.
+  const lineOptions = (node, name, args) => {
+    const mm = M();
+    const k = args.findIndex((v) => LINE_NAMES.has(lowerOf(v)));
+    if (k < 0) return { args, options: null };
+    const bad = () => fail('lineopt', node, name);
+    if ((args.length - k) % 2) throw bad();
+    const options = { spec: {}, more: {} };
+    for (let i = k; i < args.length; i += 2) {
+      const key = lowerOf(args[i]);
+      const v = args[i + 1];
+      if (!LINE_NAMES.has(key)) throw bad();
+      if (key === 'linewidth') {
+        const w = mm.isChar(v) || mm.isStr(v) || mm.isComplex(v) || mm.numel(v) !== 1 ? NaN : mm.values(v)[0];
+        if (!(w > 0 && w <= MAX_WIDTH)) throw bad();
+        options.more.width = Number(w);
+        continue;
+      }
+      if (!(mm.isChar(v) || mm.isStr(v))) throw bad();
+      const word = wordOf(node, name, v);
+      if (key === 'displayname') { options.more.name = word; continue; }
+      if (key === 'color') {
+        const c = own(COLOR_WORDS, word.toLowerCase()) ? COLOR_WORDS[word.toLowerCase()] : word;
+        if (c.length !== 1 || !'rgbcmykw'.includes(c)) throw bad();
+        options.spec.color = c;
+      } else if (key === 'linestyle') {
+        if (!['-', '--', ':', '-.', 'none'].includes(word)) throw bad();
+        options.spec.line = word;
+      } else {
+        const m = own(MARKER_WORDS, word) ? MARKER_WORDS[word] : word;
+        if (m !== 'none' && (m.length !== 1 || !'o+*.xsd^v<>ph'.includes(m))) throw bad();
+        options.spec.marker = m;
+      }
+    }
+    return { args: args.slice(0, k), options };
+  };
+  // xlim([a b]), ylim, zlim, clim, rlim and thetalim (in degrees): the limits of one axis, or auto. For x, y and z, -Inf
+  // and Inf leave that end to the data, as MATLAB, and tight ends the axis at the data.
+  const LIMITS = { xlim: 'x', ylim: 'y', zlim: 'z', clim: 'c', rlim: 'r', thetalim: 'theta' };
+  const limitsOf = (node, name, v) => {
+    const mm = M();
+    const room = ['xlim', 'ylim', 'zlim'].includes(name);
+    if (mm.isChar(v) || mm.isStr(v)) {
+      const w = wordOf(node, name, v);
+      if (w !== 'auto' && !(room && w === 'tight')) throw fail('limits', node, name);
+      return w;
+    }
+    const [lo, hi] = mm.isComplex(v) || mm.numel(v) !== 2 ? [NaN, NaN] : Array.from(mm.values(mm.toDouble(v)));
+    if (!(lo < hi) || (!room && !(Number.isFinite(lo) && Number.isFinite(hi))) || (name === 'thetalim' && hi - lo > 360)) throw fail('limits', node, name);
+    if (lo === -Infinity && hi === Infinity) return 'auto';
+    return [lo === -Infinity ? null : lo, hi === Infinity ? null : hi];
+  };
+  // legend('a', 'b'), legend({'a', 'b'}), legend, legend show and legend off, with 'Location' and 'Orientation' at the end.
+  const legendOf = (node, name, args) => {
+    const mm = M();
+    const k = args.findIndex((v) => ['location', 'orientation'].includes(lowerOf(v)));
+    if (k >= 0) {
+      const pairs = args.slice(k);
+      const fits = (i) => (lowerOf(pairs[i]) === 'location' ? LOCATIONS.has(lowerOf(pairs[i + 1])) : lowerOf(pairs[i]) === 'orientation' && ['vertical', 'horizontal'].includes(lowerOf(pairs[i + 1])));
+      if (pairs.length % 2 || !pairs.every((_, i) => i % 2 || fits(i))) throw fail('legendopt', node, name);
+      args = args.slice(0, k);
+    }
+    if (!args.length) return 'show';
+    if (args.length === 1 && mm.isCell(args[0])) {
+      const { list } = textsOf(node, name, args[0]);
+      if (list.includes(null)) throw fail('missing', node, name);
+      return list;
+    }
+    refuse(node, name, ...args);
+    const names = [];
+    for (const v of args) {
+      if (mm.isStr(v)) {
+        if (v.list.includes(null)) throw fail('missing', node, name);
+        for (let p = 0; p < v.list.length; p++) names.push(v.list[(p % v.rows) * v.cols + Math.floor(p / v.rows)]);
+      } else names.push(wordOf(node, name, v));
+    }
+    if (names.length === 1 && k < 0) {
+      if (names[0] === 'off' || names[0] === 'hide') return null;
+      if (names[0] === 'show') return 'show';
+      if (['toggle', 'boxon', 'boxoff'].includes(names[0])) throw fail('legendopt', node, name);
+    }
+    return names;
+  };
+  // xline(x), xline(x, spec) and xline(x, spec, label), and the same for yline: a line across the axes at each value.
+  const crossOf = (node, name, args) => {
+    const at = vectorOf(node, name, args[0]);
+    if (!at.length || !at.every(Number.isFinite)) throw fail('crossat', node, name);
+    const text = args.length > 1 ? wordOf(node, name, args[1]) : '';
+    const spec = A.figure.lineSpec(text);
+    if (!spec || spec.marker !== 'none') throw fail('linespec2', node, name);
+    return { at, spec, label: args.length > 2 ? wordOf(node, name, args[2]) : '' };
   };
   const figureCall = (node, ws) => {
     const mm = M();
@@ -2128,14 +2258,21 @@
     const given = node.args.some((arg) => arg.type === 'get') ? listAll(node.args, ws) : null;
     const n = given ? given.length : node.args.length;
     const forms = name === 'surf' || name === 'mesh' ? n !== 2 : true;
-    if (n < fewest || n > most || !forms) {
+    if (n < fewest || n > most + (LINED.has(name) ? 10 : 0) || !forms) {
       const count = FORMS[name] || (most === Infinity ? `${fewest}+` : fewest === most ? `${fewest}` : `${fewest}_${most}`);
       throw fail('arity', node, name, count);
     }
-    const args = given || node.args.map((arg) => run(arg, ws));
-    refuse(node, name, ...args);
+    const every = given || node.args.map((arg) => run(arg, ws));
+    if (name === 'legend') return { figure: { legend: legendOf(node, name, every) } };
+    refuse(node, name, ...every);
     const isText = (v) => mm.isChar(v) || mm.isStr(v);
-    if (PLOTS.has(name)) return { draw: { kind: name, series: linesOf(node, name, args) } };
+    const { args, options } = LINED.has(name) ? lineOptions(node, name, every) : { args: every, options: null };
+    if (LINED.has(name) && (args.length < fewest || args.length > most)) throw fail('arity', node, name, FORMS[name] || `${fewest}_${most}`);
+    // The options go to every line of the call.
+    const drawn = (series) => ({ draw: { kind: name, series: options ? series.map((sr) => ({ ...sr, spec: { ...sr.spec, ...options.spec }, ...options.more })) : series } });
+    if (own(LIMITS, name)) return { figure: { limits: [LIMITS[name], limitsOf(node, name, args[0])] } };
+    if (name === 'xline' || name === 'yline') return drawn([crossOf(node, name, args)]);
+    if (PLOTS.has(name)) return drawn(linesOf(node, name, args));
     // bar(Y) and bar(x, Y) of a matrix: a group of bars for each row, one bar for each column, as MATLAB.
     if (name === 'bar' && !isVec(drawable(node, name, args[n - 1]))) {
       const m = args[n - 1];
@@ -2146,13 +2283,30 @@
       const spec = { line: 'none', marker: 'none', color: null };
       return { draw: { kind: name, series: columns(m).map((y, k) => ({ x, y, spec, group: [k, m.cols] })) } };
     }
-    if (name === 'scatter' || name === 'bar') {
+    if (name === 'scatter') {
+      // scatter(x, y), then a marker with a color and 'filled', in any order.
+      const [x, y] = [vectorOf(node, name, args[0]), vectorOf(node, name, args[1])];
+      if (x.length !== y.length) throw fail('size', node, `${x.length}`, y.length);
+      let mark = null;
+      let filled = false;
+      for (const v of args.slice(2)) {
+        if (!isText(v)) throw fail('scatteropt', node, name);
+        const w = wordOf(node, name, v);
+        if (w === 'filled' && !filled) { filled = true; continue; }
+        const spec = /[-:]/.test(w) || !w ? null : A.figure.lineSpec(w);
+        if (!spec || mark) throw fail('scatteropt', node, name);
+        mark = spec;
+      }
+      const spec = { line: 'none', marker: mark && mark.marker !== 'none' ? mark.marker : 'o', color: mark ? mark.color : null };
+      return { draw: { kind: name, series: [filled ? { x, y, spec, filled } : { x, y, spec }] } };
+    }
+    if (name === 'bar') {
       const y = vectorOf(node, name, args[n - 1]);
       const x = n === 2 ? vectorOf(node, name, args[0]) : Float64Array.from(y, (_, k) => k + 1);
       if (x.length !== y.length) throw fail('size', node, `${x.length}`, y.length);
       // Bars stand at finite x, each right of the one before.
-      if (name === 'bar' && !x.every((v, k) => Number.isFinite(v) && (k === 0 || v > x[k - 1]))) throw fail('barx', node, name);
-      const spec = { line: 'none', marker: name === 'scatter' ? 'o' : 'none', color: null };
+      if (!x.every((v, k) => Number.isFinite(v) && (k === 0 || v > x[k - 1]))) throw fail('barx', node, name);
+      const spec = { line: 'none', marker: 'none', color: null };
       return { draw: { kind: name, series: [{ x, y, spec }] } };
     }
     if (name === 'histogram') {
@@ -2166,13 +2320,13 @@
       const spec = { line: 'none', marker: 'none', color: null };
       return { draw: { kind: name, series: [{ x, y: h.counts, edges: h.edges, spec }] } };
     }
-    if (name === 'plot3') return { draw: { kind: name, series: lines3Of(node, name, args) } };
+    if (name === 'plot3') return drawn(lines3Of(node, name, args));
     // stairs and stem take one pair at most, as MATLAB: (y), (x, y), and a spec after them. A matrix gives a series
     // for each column. stem draws a circle at each value unless the spec names a marker.
     if (name === 'stairs' || name === 'stem') {
       const series = linesOf(node, name, args);
       if (name === 'stem') for (const sr of series) if (sr.spec.marker === 'none') sr.spec = { ...sr.spec, marker: 'o' };
-      return { draw: { kind: name, series } };
+      return drawn(series);
     }
     // fill(x, y, c): the polygon through the points, closed, in color c, a letter of rgbcmykw, as MATLAB.
     if (name === 'fill') {
@@ -2183,10 +2337,14 @@
       if (c.length !== 1 || !'rgbcmykw'.includes(c)) throw fail('fillcolor', node, name);
       return { draw: { kind: name, series: [{ x, y, spec: { line: '-', marker: 'none', color: c } }] } };
     }
-    if (name === 'quiver') return { draw: { kind: name, series: [quiverOf(node, name, args)] } };
-    if (name === 'errorbar') return { draw: { kind: name, series: errorbarsOf(node, name, args) } };
+    if (name === 'quiver') return drawn([quiverOf(node, name, args)]);
+    if (name === 'errorbar') return drawn(errorbarsOf(node, name, args));
     if (name === 'area') return { draw: { kind: name, series: areasOf(node, name, args) } };
-    if (name === 'colormap') return { figure: { colormap: mapOf(node, name, args[0]) } };
+    if (name === 'colormap') {
+      const { rows, map } = mapOf(node, name, args[0]);
+      setMap(ws, map);
+      return { figure: { colormap: rows }, map };
+    }
     // shading flat, interp or faceted: how the surfaces of the axes are colored.
     if (name === 'shading') {
       const w = wordOf(node, name, args[0]);
@@ -2227,18 +2385,6 @@
       return { figure: { view: [ae[0], ae[1]] } };
     }
     if (name === 'title' || name === 'xlabel' || name === 'ylabel' || name === 'zlabel') return { figure: { [name]: wordOf(node, name, args[0]) } };
-    if (name === 'legend') {
-      const one = isText(args[0]) && (!mm.isStr(args[0]) || args[0].list.length === 1);
-      if (n === 1 && one && wordOf(node, name, args[0]) === 'off') return { figure: { legend: null } };
-      const names = [];
-      for (const v of args) {
-        if (mm.isStr(v)) {
-          if (v.list.includes(null)) throw fail('missing', node, name);
-          for (let p = 0; p < v.list.length; p++) names.push(v.list[(p % v.rows) * v.cols + Math.floor(p / v.rows)]);
-        } else names.push(wordOf(node, name, v));
-      }
-      return { figure: { legend: names } };
-    }
     if (name === 'grid' || name === 'hold') {
       if (!n) return { figure: { [name]: 'toggle' } };
       const w = wordOf(node, name, args[0]);
@@ -2249,11 +2395,11 @@
       const v = args[0];
       if (isText(v)) {
         const w = wordOf(node, name, v);
-        if (!['tight', 'auto', 'equal', 'square', 'normal'].includes(w)) throw fail('axis', node, name);
+        if (!['tight', 'auto', 'equal', 'square', 'normal', 'on', 'off'].includes(w)) throw fail('axis', node, name);
         return { figure: { axis: w } };
       }
-      const lim = mm.isMat(v) && !mm.isComplex(v) && mm.numel(v) === 4 ? Array.from(mm.values(v)) : null;
-      if (!lim || !lim.every(Number.isFinite) || !(lim[0] < lim[1] && lim[2] < lim[3])) throw fail('axis', node, name);
+      const lim = mm.isMat(v) && !mm.isComplex(v) && [4, 6].includes(mm.numel(v)) ? Array.from(mm.values(v)) : null;
+      if (!lim || !lim.every(Number.isFinite) || !lim.every((t, k) => k % 2 === 0 || lim[k - 1] < t)) throw fail('axis', node, name);
       return { figure: { axis: lim } };
     }
     // subplot(m, n, p): an m×n grid, up to 4×4, and place p counting along the rows, as MATLAB.
@@ -2288,9 +2434,10 @@
     const quiet = Boolean(tree.quiet);
     const { functions: F, constants: C } = A.functions;
     const readonly = (name) => reserved(name) || own(C, name);
-    // hold and grid alone switch, as MATLAB.
-    const alone = tree.type === 'name' && (tree.name === 'hold' || tree.name === 'grid' || tree.name === 'colorbar');
-    if ((tree.type === 'call' || alone) && own(FIGURE, tree.name) && !ws.has(tree.name) && !userFn(ws, tree.name)) return { ...figureCall(alone ? { ...tree, args: [] } : tree, ws), quiet };
+    // hold and grid alone switch, as MATLAB. colormap() alone gives the map.
+    const alone = tree.type === 'name' && (tree.name === 'hold' || tree.name === 'grid' || tree.name === 'colorbar' || tree.name === 'legend');
+    const asks = tree.name === 'colormap' && tree.type === 'call' && !tree.args.length;
+    if ((tree.type === 'call' || alone) && !asks && own(FIGURE, tree.name) && !ws.has(tree.name) && !userFn(ws, tree.name)) return { ...figureCall(alone ? { ...tree, args: [] } : tree, ws), quiet };
     // plotmf and gensurf alone on a line draw. With outputs they give the points.
     if (tree.type === 'call' && A.fuzzy.PLOTS.has(tree.name) && !ws.has(tree.name)) return { ...A.fuzzy.plot(tree.name, values(tree, ws), badOf(tree)), quiet };
     // disp(x) shows x without its name; fprintf(fmt, ...) writes text. Neither gives a value.
@@ -2367,7 +2514,7 @@
   };
 
   A.engine = {
-    evaluate, parseLine, execute, condition, chosen, matches, loop, bind, child, value: (tree, ws) => run(tree, ws), SPECIAL, DATA, TEXT,
+    evaluate, parseLine, execute, setMap, condition, chosen, matches, loop, bind, child, value: (tree, ws) => run(tree, ws), SPECIAL, DATA, TEXT,
     readonly: (name) => reserved(name) || own(A.functions.constants, name),
     FIGURE, LOGIC, NUMERIC, COMPLEX, ARRAY, BITS, CELLS, STRINGS, FUZZY, NUMBERS, SOLVE, INTERP, UNITS: [...UNITS], BARE, leftOut, KEYWORDS: ['if', 'elseif', 'else', 'end', 'for', 'while', 'break', 'continue', 'function', 'return', 'switch', 'case', 'otherwise'],
   };

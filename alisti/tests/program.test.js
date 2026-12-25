@@ -188,7 +188,7 @@ for (const source of ['x = 5\ny = f(1)\nfunction y = f(n)\n  y = f(n + 1);\nend'
   'x = 5\ny = f(1)\nfunction y = f(n)\n  y = cellfun(@(t) f(t), {n});\nend', 'y = f(40)\nfunction y = f(n)\n  if n < 1\n    y = 0;\n  else\n    y = 1 + f(n - 1);\n  end\nend',
   'y = f(1)\nfunction y = f(n)\n  y = fzero(@(t) f(t), 1);\nend', 'y = f(1)\nfunction y = f(n)\n  switch n\n    case 1\n      while true\n        y = integral(@(t) f(1) + t, 0, 1);\n      end\n  end\nend']) record('program', source, () => runProgram(source));
 // With many blocks and parentheses in each call the stack of the browser ends before 100 levels: error stack.
-for (const n of [60, 90, 300]) for (const m of [1, 12]) {
+for (const n of [60, 90, 300]) for (const m of [1, 12, 80]) {
   const source = 'z = 5\nx = f(' + n + ')\nfunction y = f(n)\n  y = 0;\n  for k = 1:1\n    if n > 0\n      switch 1\n        case 1\n          while y == 0\n            y = 1 + ' + '(0 + '.repeat(m) + 'f(n - 1)' + ')'.repeat(m) + ';\n          end\n      end\n    end\n  end\nend';
   record('stack', [n, source], () => { const { error, vars } = runProgram(source); return { error, vars }; });
 }

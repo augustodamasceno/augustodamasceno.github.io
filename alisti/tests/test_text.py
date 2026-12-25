@@ -23,7 +23,7 @@ import unittest
 import numpy as np
 
 from common import dec, load, report
-from printf import (FormatError, Missing, StrNum, cnum2str, num2str, num2str_format, num2str_rows, short, sprintf,
+from printf import (FormatError, IdError, Missing, StarError, StrNum, cnum2str, num2str, num2str_format, num2str_rows, short, sprintf,
                     str2double)
 
 CASES = load("text")
@@ -47,6 +47,10 @@ def reference(fmt, args):
         return sprintf(fmt, [decode_arg(a) for a in args])
     except FormatError as e:
         return {"error": "format", "text": str(e)}
+    except StarError:
+        return {"error": "formatstar", "text": ""}
+    except IdError:
+        return {"error": "formatid", "text": ""}
     except StrNum as e:
         return {"error": "strnum", "text": str(e)}
     except Missing:

@@ -56,7 +56,7 @@ class CellTests(unittest.TestCase):
                     break
             else:
                 got = {n: value(v) for n, v in c["out"]["vars"]}
-                names = {n: v for n, v in names.items() if n != oracle.RNG}
+                names = {n: v for n, v in names.items() if not n.startswith("#")}
                 if set(got) != set(names) or any(vulps(got[n], names[n]) for n in names):
                     bad.append(f"session {c['in']}: variables {c['out']['vars']}, numpy {names}")
         report(self, "cell sessions", bad, lines, f" in {len(rows)} sessions, {errors} of them errors in both")

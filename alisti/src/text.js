@@ -152,8 +152,9 @@
     }
   };
 
-  // The pieces of a format: { text } with its escapes read (\n \t \\ ...), and conversions. An unknown conversion
-  // throws an Error whose code is 'format'.
+  // The pieces of a format: { text } with its escapes read (\n \t \\ \x41 \101 ...), and conversions. A width or a precision
+  // of * is '*'. at is the n of %n$d, or 0. l and h before a whole number conversion change nothing, as in MATLAB. An
+  // unknown conversion throws an Error whose code is 'format'.
   const ESCAPES = { n: '\n', t: '\t', r: '\r', a: '\x07', b: '\b', f: '\f', v: '\v', '\\': '\\' };
   const parseFormat = (fmt) => {
     const pieces = [];
@@ -166,6 +167,13 @@
         i += 2;
         continue;
       }
+      // A letter by its code: \x and hexadecimal digits, or \ and up to 3 octal digits.
+      const code = c === '\\' ? /^\\(?:x([0-9a-fA-F]{1,4})|([0-7]{1,3}))/.exec(fmt.slice(i, i + 6)) : null;
+      if (code) {
+        text += String.fromCharCode(code[1] ? parseInt(code[1], 16) : parseInt(code[2], 8));
+        i += code[0].length;
+        continue;
+      }
       if (c !== '%') {
         text += c;
         i++;
@@ -176,13 +184,13 @@
         i += 2;
         continue;
       }
-      const m = /^%([-+ 0#]*)(\d+)?(?:\.(\d+))?([diufeEgGxXocs])/.exec(fmt.slice(i));
+      const m = /^%(?:([1-9]\d*)\$)?([-+ 0#]*)(\d+|\*)?(?:\.(\d+|\*))?(?:[lh](?=[diuxXo]))?([diufeEgGxXocs])/.exec(fmt.slice(i));
       if (!m) throw Object.assign(new Error('format'), { code: 'format', text: fmt.slice(i, i + 2) });
       if (text) pieces.push({ text });
       text = '';
       pieces.push({
-        flags: m[1], width: m[2] === undefined ? null : Number(m[2]),
-        precision: m[3] === undefined ? null : Number(m[3]), type: m[4],
+        flags: m[2], width: m[3] === undefined ? null : m[3] === '*' ? '*' : Number(m[3]),
+        precision: m[4] === undefined ? null : m[4] === '*' ? '*' : Number(m[4]), type: m[5], at: Number(m[1] || 0),
       });
       i += m[0].length;
     }
@@ -198,10 +206,24 @@
     return true;
   };
 
+  // The largest width and precision that * takes.
+  const MAX_WIDTH = 1000;
   // sprintf(fmt, args...): args are values; a char array is text. Returns the text.
   const sprintf = (fmt, args) => {
     const mm = M();
     const pieces = parseFormat(fmt);
+    const stop = (code) => { throw Object.assign(new Error(code), { code, text: '' }); };
+    // With %n$d every conversion names its value, and the format runs once. A value is one number or one text.
+    const numbered = pieces.some((p) => p.at);
+    if (numbered) {
+      const all = pieces.filter((p) => !('text' in p));
+      if (all.some((p) => !p.at || p.at > args.length || p.width === '*' || p.precision === '*')) stop('formatid');
+      if (args.some((v) => (mm.isStr(v) ? v.list.length !== 1 : mm.isChar(v) ? v.rows !== 1 || !v.cols : mm.numel(v) !== 1))) stop('formatid');
+      // Only %s takes a text of many letters.
+      const letters = (v) => (mm.isStr(v) ? (v.list[0] ?? ' ').length : mm.isChar(v) ? v.cols : 1);
+      if (all.some((p) => p.type !== 's' && letters(args[p.at - 1]) !== 1)) stop('formatid');
+      args = all.map((p) => args[p.at - 1]);
+    }
     // The values in order: { x } for a number, { chars } for a char array (taken whole by %s, one by one otherwise).
     const items = [];
     for (const v of args) {
@@ -236,11 +258,29 @@
       k++;
       return { x: it.x };
     };
-    const convs = pieces.filter((p) => !('text' in p)).length;
+    // The value of a *: a whole number.
+    const star = () => {
+      const it = items[k];
+      if (it.chars || !Number.isInteger(it.x) || Math.abs(it.x) > MAX_WIDTH) stop('formatstar');
+      k++;
+      return it.x;
+    };
+    const convs = numbered ? 0 : pieces.filter((p) => !('text' in p)).length;
     let out = '';
     do {
-      for (const p of pieces) {
-        if ('text' in p) { out += p.text; continue; }
+      for (const piece of pieces) {
+        if ('text' in piece) { out += piece.text; continue; }
+        let p = piece;
+        if (p.width === '*') {
+          if (!more()) return out;
+          const w = star();
+          p = { ...p, width: Math.abs(w), flags: w < 0 ? `${p.flags}-` : p.flags };
+        }
+        if (p.precision === '*') {
+          if (!more()) return out;
+          const w = star();
+          p = { ...p, precision: w < 0 ? null : w };
+        }
         if (!more()) return out;
         if (items[k].str && p.type !== 's' && p.type !== 'c') {
           throw Object.assign(new Error('strnum'), { code: 'strnum', text: `%${p.type}` });

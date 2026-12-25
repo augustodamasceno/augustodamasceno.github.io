@@ -144,7 +144,7 @@ class Engine(unittest.TestCase):
                     bad.append(f"session {c['in']}, line {text!r}: {why}")
                     break
             got = {n: value(v) for n, v, _ in c["out"]["vars"]}
-            names = {n: v for n, v in names.items() if n != oracle.RNG}
+            names = {n: v for n, v in names.items() if not n.startswith("#")}
             if set(got) != set(names) or any(vulps(got[n], names[n]) for n in names):
                 bad.append(f"session {c['in']}: variables {c['out']['vars']}, numpy {names}")
         report(self, "sessions", bad, lines, f" in {len(rows)} sessions, with the variables at the end")

@@ -182,7 +182,7 @@ def audit_engine():
                 lines, names = [], {}
                 for text, js in zip(c["in"], c["out"]["outs"]):
                     lines.append((text, js, copy.deepcopy(names)))
-                    node = oracle.tree(text)
+                    node = oracle.tree(oracle.command(text))
                     if node is not None:
                         try:
                             oracle.FUNCTIONS.clear()
@@ -193,7 +193,7 @@ def audit_engine():
             else:
                 continue
             for text, js, names in lines:
-                node = oracle.tree(text)
+                node = oracle.tree(oracle.command(text))
                 if node is None:
                     continue
                 if node[0] == "quiet":

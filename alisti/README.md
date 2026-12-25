@@ -1,14 +1,14 @@
 # Alisti
 
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
-`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, 264 functions and 9 commands. The side
+`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, 272 functions and 9 commands. The side
 panel has tabs. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
 and so on, unless `hold on` or `subplot` puts it in the current one. Plots can be lines, steps, stems, bars, filled polygons, stacked areas, error bars, arrows, contours, polar plots, 3-D lines and
 surfaces, and matrices as colored cells. An axes takes up to 9 lines. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
 runs it and stops at the first error. Lines and scripts run in a Web Worker, so the page stays free. Stop (or Ctrl+C
 in the command line) ends a run that takes too long, and the variables keep the values of the last update, at most
 100 ms old. The Editor
-opens and saves `.alt` files, which are plain text, and loads the 165 example scripts in `examples/`, one folder per area (math, geometry, combinatorics, numerical methods, computer engineering, machine learning, neural networks, language models, search and games, fuzzy logic, FPGA design,
+opens and saves `.alt` files, which are plain text, and loads the 166 example scripts in `examples/`, one folder per area (math, geometry, combinatorics, numerical methods, computer engineering, machine learning, neural networks, language models, search and games, fuzzy logic, FPGA design,
 signals, circuits, mechanics, electromagnetism, waves, quantum physics, materials, statistics, optimization, control), from a sine wave to PID control with anti-windup, an RC filter on log axes,
 a resistor network, the heat of a plate in 3-D, Gaussian elimination, Runge-Kutta, the simplex method, a Hamming code, CRC-8, RSA, a cache simulation, the orbit of a planet, the field of two charges, a plucked string, the levels of a finite well, a measured X-ray pattern, the Platonic solids, the birthday problem, k-means, a decision tree, a network that learns XOR, the attention of a language model, Q-learning, a CORDIC and a UART receiver. It holds up to 12
 files in tabs, colors keywords, text and comments, and marks a file with changes not saved. Share copies a link with
@@ -35,7 +35,9 @@ size(A)`, `'it''s'`, `"say ""hi"""`, `['ab' 'cd']`, `"a" + 1`, `["a" "bc"]`, `sp
 `int2str(x)`, `mat2str(A, 17)`, `class(x)`, `isequal(a, b)`, `ischar`, `isstring`, `isnumeric`, `iscellstr`,
 `format short`, `plot(x, y, '--o')`, `plot(x, Y)` (a line for each column), `bar(Y)` (groups), `semilogy`, `semilogx`, `loglog`, `stairs`, `stem(x, y)`, `fill(x, y, 'g')`,
 `quiver(X, Y, U, V)`, `contour(X, Y, Z, n)`, `contourf`, `axis equal`, `axis square`, `scatter`, `bar`, `histogram(x, n)`, `title`, `xlabel`, `ylabel`,
-`legend('a', 'b')`, `hold on`, `grid on`, `axis([0 1 -1 1])`, `axis tight`, `subplot(2, 1, 1)`, `figure`,
+`plot(x, y, 'LineWidth', 2, 'DisplayName', 'a')`, `scatter(x, y, 'filled')`, `quiver(X, Y, U, V, 0, 'w')`, `legend('a', 'b')`, `legend show`,
+`xlim([0 5])`, `ylim`, `zlim`, `clim`, `rlim`, `thetalim`, `xline(2, '--', 'limit')`, `yline`, `cmap = colormap`,
+`sprintf('%*d', 5, x)`, `sprintf('%2$s %1$s', a, b)`, `hold on`, `grid on`, `axis([0 1 -1 1])`, `axis tight`, `axis off`, `subplot(2, 1, 1)`, `figure`,
 `plot3(x, y, z, 'r')`, `surf(X, Y, Z)`, `mesh(Z)`, `view(az, el)`, `view(2)`, `zlabel`, `imagesc(x, y, C)`,
 `imagesc(C, [0 1])`, `colorbar`, `colormap hot`, `colormap(map)`, `jet(64)`, `shading interp`, `errorbar(x, y, err, 'o')`,
 `area(x, Y)`, `polarplot(theta, rho)`, `text(x, y, 'peak')`, `==`,
@@ -103,7 +105,7 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   column there, which is not checked against MATLAB.
 - A cell array or a struct goes only to the functions of `src/cell.js`, `src/strings.js` and `src/fuzzy.js` and to `size`, `numel`, `length`, `isempty`,
   `islogical`, `reshape`, `repmat`, `fliplr`, `flipud`, `circshift`, `horzcat`, `vertcat` and `disp`. The others give an
-  error. Not yet: `sort`, `unique`, `string` and `char` of a cell array of text, `arrayfun` and `structfun`.
+  error. `sort`, `unique`, `string` and `char` take a cell array of text, and `arrayfun` and `structfun` any value.
 - A fuzzy system is a struct with the fields of MATLAB's `mamfis` or `sugfis` object, so `fis.Inputs(1).Range` runs in
   both. `class(fis)` is `struct` here, and calls through the object, such as `fis.addRule(...)`, are not taken. Each
   function checks the whole system first, since a script can set any field. Parameters out of order, such as `trimf(x, [3 2 1])`, are an error.
@@ -149,7 +151,9 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `sprintf` writes each value as Python's `%` operator, which follows C's `printf` with correctly rounded digits.
   MATLAB's rules sit on top: the format starts over while values are left, `%d` of `1.5` is `1.500000e+00`, Inf
   and NaN are words. Where C and Python differ, Python wins (`%+x` takes a sign, `%#x` of 0 is `0x0`), except `%#o`,
-  which starts with 0 as in C.
+  which starts with 0 as in C, and the flag `0` with a precision, which does nothing, as in C (`%05.3d`). A `*` takes a whole
+  number from -1000 to 1000 out of the values. With `%2$s` each value is one number or one text, and the format runs
+  once. `\x` takes up to 4 digits. `%bx`, `%tx` and `%a` are errors.
 - `num2str(A)` of a matrix lays out its text as MATLAB's `num2str` and `int2str` do, checked against the examples of
   MATLAB's documentation. Whole values (Inf and NaN too) take `'%{w}.0f'` with
   `w = floor(log10(m)) + 3`, `m` the largest `|x|` (Inf and NaN count as 314). Others take `'%{d+7}.{d}g'`, with `d`
@@ -168,25 +172,29 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   numbers below 1e9 as they are. MATLAB puts one scale factor over a whole matrix. The default display is the exact
   shortest text, as `format long` (MATLAB's default is `short`).
 - A plot with `hold off` opens a new tab, unless the current axes is empty or part of a `subplot` grid. MATLAB draws
-  over the current figure. An axes holds up to 3 lines, the colors checked for color vision deficiency. With
-  `hold on`, a 4th line is left out with a note, and the script goes on. Color letters such as `'r'` pick from those
+  over the current figure. An axes holds up to 9 lines: the 3 colors checked for color vision deficiency, then dashed, then dashed with
+  markers. With `hold on`, a 10th line is left out with a note, and the script goes on. Color letters such as `'r'` pick from those
   colors. `plot(x, Y)` of a matrix draws a line for each column, or for each row when only its rows match `x`, as
-  MATLAB. `bar(Y)` of a matrix draws a group of bars for each row. Both stop at 3 columns.
+  MATLAB. `bar(Y)` of a matrix draws a group of bars for each row, with up to 3 columns.
+- The plots made of lines take `'LineWidth'`, `'LineStyle'`, `'Marker'`, `'Color'` and `'DisplayName'` after their data. Other options, and a color
+  as `[r g b]`, are errors. A line of width 0.5, MATLAB's default, is 2 pixels wide.
+- `legend` takes `'Location'` and `'Orientation'`, but the names always stay above the plot. `scatter` takes no size.
+- `xlim` and the other limits give no value, so `lim = xlim` is an error. `xlim` and `ylim` take no `'manual'`.
 - `histogram(x)` uses 10 bins of the same width, as `numpy.histogram`. MATLAB picks the bin count from the data.
   `histcounts` counts the same way, and `histcounts(x, n)` has the edges of `numpy.histogram`, where MATLAB rounds them. Its
   options, such as `'BinWidth'`, are errors. `histcounts(x, edges)` counts as MATLAB does.
-- `hold`, `grid`, `axis`, `legend`, `colorbar`, `colormap` and `shading` take MATLAB's command form (`hold on`) with one word. MATLAB takes
+- `hold`, `grid`, `axis`, `legend`, `colorbar`, `colormap`, `shading`, `xlim` and the other limits take MATLAB's command form (`hold on`) with one word. MATLAB takes
   more words.
 - `surf`, `mesh` and `plot3` start in MATLAB's default view, az = -37.5 and el = 30, and `view` turns them, by
   MATLAB's `viewmtx`. Faces are drawn from the back to the front, each in the color of its first corner, as
   MATLAB's faceted shading. Lines and markers go over every face, where MATLAB hides the parts behind one. The box is
-  a cube. Not yet: lighting and log axes in 3-D.
+  a cube. There is no lighting, so the color of a face always says its height. Not yet: log axes in 3-D.
 - `imagesc`, `surf`, `mesh` and `colorbar` start with one color map, purple from dark (low) to light (high), with 256
   colors. MATLAB's default is `parula`. `colormap` takes `gray`, `hot`, `jet`, `cool`, `default` or a matrix of up to 1024 colors, for the
-  whole figure. It gives no value, so `cmap = colormap` is an error. `gray` without a size has 256 rows; MATLAB takes the size of
+  whole figure. `cmap = colormap` gives the map in use, and `cmap = colormap(hot)` is an error. `gray` without a size has 256 rows; MATLAB takes the size of
   the current map. `shading interp` is drawn as up to 64 flat parts in each face, and `shading` leaves `mesh` as it is.
 - A polar plot and an x-y plot cannot share an axes. `polarplot(rho)` puts the first value at 0 and the last at 2 pi. `axis` does
-  nothing on a polar axes, and there is no `rlim` or `thetalim`.
+  nothing on a polar axes, where `rlim` and `thetalim` set the limits.
 - `errorbar` takes each length with the size of `y`, or `[]` for no bar on that side. `area` takes one vector `x`.
 - The color of a value is MATLAB's scaled index. NaN cells of `imagesc` are left empty. `imagesc` draws up to 40000 cells and
   `surf` and `mesh` up to 10000 faces; MATLAB has no such limit.
