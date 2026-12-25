@@ -34,6 +34,7 @@ import fourier_ref
 import linalg_ref
 import numeric_ref
 import printf
+from common import Cell, Handle, Struct, objects
 from common import tidy as _tidy
 
 # Numbers as Alisti writes them. Python also reads 1_000, 0x10 and 1j, which Alisti does not.
@@ -41,16 +42,19 @@ NUMBER = re.compile(r"(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?", re.ASCII)
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*", re.ASCII)
 SYMBOLS = {"+": "+", "-": "-", "−": "-", "*": "*", "×": "*", "/": "/", "÷": "/", "\\": "\\", "^": "^", "(": "(", ")": ")",
            ",": ",", "=": "=", "[": "[", "]": "]", ";": ";", ":": ":", "~": "~", "<": "<", ">": ">", "&": "&",
-           "|": "|", "@": "@"}
+           "|": "|", "@": "@", "{": "{", "}": "}"}
 TWO = ("==", "~=", "<=", ">=", "&&", "||")
 # Binding power of the logic operators, lowest first, as MATLAB: || && | & and the comparisons, all left to right.
 LOGIC = {"||": 1, "&&": 2, "|": 3, "&": 4, "==": 5, "~=": 5, "<": 5, "<=": 5, ">": 5, ">=": 5}
-ENDS_VALUE = {"num", "name", ")", "]", "'", "~", "str"}
+ENDS_VALUE = {"num", "name", ")", "]", "}", "'", "~", "str", "field"}
+# What a { for an index, or a . for a field, may follow with no space.
+REACHES = {"name", ")", "}", "field"}
+FIELD = re.compile(r"\.[A-Za-z][A-Za-z0-9_]*", re.ASCII)
 # A text in quotes: two quotes in a row are one quote inside it. *+ never gives back a pair of quotes, so 'a'' has no
 # closing quote, as MATLAB reads it (Python 3.11 or later).
 TEXT = {"'": re.compile(r"'(?:[^']|'')*+'"), '"': re.compile(r'"(?:[^"]|"")*+"')}
 # A ' right after one of these, with no space, is the transpose. Any other ' starts a text.
-ENDS_BEFORE_QUOTE = re.compile(r"[A-Za-z0-9_)\].'\"]")
+ENDS_BEFORE_QUOTE = re.compile(r"[A-Za-z0-9_)\]}.'\"]")
 OPS = {ast.Add: "+", ast.Sub: "-", ast.Mult: "*", ast.Div: "/", ast.MatMult: ".*", ast.FloorDiv: "./"}
 def _mod(x, y):
     """numpy.mod, with mod(x, 0) = x as MATLAB."""
@@ -114,6 +118,17 @@ KEEP_LOGICAL = {"size", "numel", "length", "reshape", "repmat", "logical", "not"
                 "triu", "tril"}
 COMPARE = {"==": np.equal, "~=": np.not_equal, "<": np.less, "<=": np.less_equal, ">": np.greater, ">=": np.greater_equal}
 TEXT_ANY = {"sprintf", "fprintf", "horzcat", "vertcat"}
+# Functions of cell arrays and structs (cell.js), as (fewest, most) values, and the others that take one: as the first
+# value, or as any value.
+CELLS = {"cell": (1, 2), "iscell": (1, 1), "cellfun": (2, np.inf), "num2cell": (1, 1), "struct": (0, np.inf),
+         "isstruct": (1, 1), "fieldnames": (1, 1), "isfield": (2, 2), "rmfield": (2, 2)}
+BOX_FIRST = {"size", "numel", "length", "isempty", "islogical", "reshape", "repmat", "fliplr", "flipud", "circshift", "disp",
+             "horzcat", "vertcat"}
+BOX_ANY = {"horzcat", "vertcat"}
+# Words MATLAB does not take as a field name.
+RESERVED = {"if", "elseif", "else", "end", "for", "while", "break", "continue", "function", "return", "switch", "case",
+            "otherwise", "try", "catch", "global", "persistent", "parfor", "spmd", "classdef"}
+DEEP = 100  # most levels of cells and structs
 BARE = {"zeros", "ones", "eye", "rand", "randn", "true", "false"}
 STATEMENTS = {"rng", "disp", "fprintf", "plot", "semilogy", "loglog", "scatter", "bar", "histogram", "title",
               "xlabel", "ylabel", "legend", "grid", "hold", "axis", "subplot", "plot3", "surf", "mesh", "imagesc", "text",
@@ -152,7 +167,7 @@ OUTSIDE = {"sqrt": lambda x: x < 0, "log": lambda x: x < 0, "log10": lambda x: x
 ZERO_SIDE = {"asin": lambda x: x > 1, "acos": lambda x: x >= -1}
 # Functions whose value has one right answer: IEEE 754, NumPy's round, or rounded correctly in both Alisti and NumPy.
 EXACT = ({"sqrt", "abs", "floor", "ceil", "round", "hypot", "nthroot", "linspace"} | (set(SPECIAL) - {"randn"}) | set(DATA)
-         | set(TEXT_FNS))
+         | set(TEXT_FNS) | set(CELLS))
 # Workspace keys that are not variables: the random generator.
 RNG = "#rng"
 
@@ -165,7 +180,7 @@ def _starts_value(text, i):
     c = text[i]
     if c == "~":
         return text[i + 1:i + 2] != "="
-    if re.match(r"[0-9A-Za-z_(\['\"]", c):
+    if re.match(r"[0-9A-Za-z_(\[{@'\"]", c):
         return True
     if c == ".":
         return bool(re.match(r"[0-9]", text[i + 1:i + 2]))
@@ -202,6 +217,7 @@ def tokens(text):
     or {'error': 'char' | 'quote', 'pos', 'text'}."""
     text = uncomment(text)
     out, open_, i, last_end = [], [], 0, -1
+    inputs = -1  # the place in out of the ) that closed the inputs of a handle: it ends no value
     while i < len(text):
         # A transpose follows a value with no space between.
         after = bool(out) and out[-1][0] in ENDS_VALUE and out[-1][0] != "~" and last_end == i
@@ -209,8 +225,20 @@ def tokens(text):
             at = i
             while i < len(text) and re.match(r"\s", text[i]):
                 i += 1
-            if open_ and open_[-1] == "[" and out and out[-1][0] in ENDS_VALUE and i < len(text) and _starts_value(text, i):
+            if (open_ and open_[-1] in ("[", "{") and out and out[-1][0] in ENDS_VALUE and inputs != len(out) - 1
+                    and i < len(text) and _starts_value(text, i)):
                 out.append([",", " ", utf16(text, at)])
+            continue
+        reaches = after and out[-1][0] in REACHES and inputs != len(out) - 1
+        m = FIELD.match(text, i) if reaches else None
+        if m:
+            out.append(["field", m[0], utf16(text, i)])
+            i = m.end()
+            last_end = i
+            continue
+        if reaches and text[i:i + 2] == ".(":
+            out.append([".", ".", utf16(text, i)])
+            i += 1
             continue
         m = NUMBER.match(text, i)
         if m:
@@ -258,10 +286,14 @@ def tokens(text):
             last_end = i
         elif text[i] in SYMBOLS:
             c = text[i]
+            # Spaces separate values inside [ and { but not inside ( nor the { of an index, kept as "i".
             if c in "([":
-                open_.append(c)
-            if c in ")]" and open_:
-                open_.pop()
+                open_.append("@" if c == "(" and out and out[-1][0] == "@" else c)
+            if c == "{":
+                index_ = bool(out) and out[-1][0] in REACHES and inputs != len(out) - 1
+                open_.append("i" if index_ else c)
+            if c in ")]}" and open_ and open_.pop() == "@":
+                inputs = len(out)
             out.append([SYMBOLS[c], c, utf16(text, i)])
             i += 1
             last_end = i
@@ -349,23 +381,26 @@ class _Parser:
             return ("num", text)
         if kind == "str":
             return ("char" if text[0] == "'" else "string", text)
-        if kind == "name" and self.peek() == "(":
-            self.take()
-            args = []
-            if self.peek() != ")":
-                while True:
-                    if self.peek() == ":" and self.peek(1) in (",", ")"):
-                        self.take()
-                        args.append(("all",))
-                    else:
-                        args.append(self.logic())
-                    if self.peek() != ",":
-                        break
-                    self.take()
-            self.take(")")
-            return ("call", text, *args)
         if kind == "name":
-            return ("name", text)
+            steps = []
+            while self.peek() in ("(", "{", "field", "."):
+                # After ( ) only a field may come, as MATLAB.
+                if steps and steps[-1][0] == "()" and self.peek() in ("(", "{"):
+                    break
+                t = self.take()
+                if t[0] == "field":
+                    steps.append((".", t[1][1:]))
+                elif t[0] == ".":
+                    self.take("(")
+                    steps.append((".()", self.logic()))
+                    self.take(")")
+                else:
+                    steps.append(self.indexes(t[0]))
+            if not steps:
+                return ("name", text)
+            if len(steps) == 1 and steps[0][0] == "()":
+                return ("call", text, *steps[0][1:])
+            return ("get", text, *steps)
         if kind == "(":
             inside = self.logic()
             self.take(")")
@@ -387,9 +422,10 @@ class _Parser:
             # The source of the handle, to show it as written: from @ to the end of the last token of the body.
             last = self.toks[self.k - 1]
             return ("lambda", tuple(params), body, self.source[at:last[2] + len(last[1])])
-        if kind == "[":
+        if kind in ("[", "{"):
+            shut = "]" if kind == "[" else "}"
             rows, items = [], []
-            while self.peek() not in ("]", "end"):
+            while self.peek() not in (shut, "end"):
                 if self.peek() == ";":
                     self.take()
                     if items:
@@ -399,15 +435,32 @@ class _Parser:
                 items.append(self.logic())
                 if self.peek() == ",":
                     self.take()
-                    if self.peek() in (",", ";", "]", "end"):
+                    if self.peek() in (",", ";", shut, "end"):
                         raise _Fail()
-                elif self.peek() not in (";", "]"):
+                elif self.peek() not in (";", shut):
                     raise _Fail()
             if items:
                 rows.append(tuple(items))
-            self.take("]")
-            return ("matrix", *rows)
+            self.take(shut)
+            return ("matrix" if kind == "[" else "cell", *rows)
         raise _Fail()
+
+    def indexes(self, kind):
+        """The step ("()", *args) or ("{}", *args), with its ( or { already read. { } needs one value at least."""
+        shut = ")" if kind == "(" else "}"
+        args = []
+        if self.peek() != shut or kind == "{":
+            while True:
+                if self.peek() == ":" and self.peek(1) in (",", shut):
+                    self.take()
+                    args.append(("all",))
+                else:
+                    args.append(self.logic())
+                if self.peek() != ",":
+                    break
+                self.take()
+        self.take(shut)
+        return (kind + shut, *args)
 
 
 def _unparen(node):
@@ -426,9 +479,9 @@ def _outputs(p, toks):
         return None
     depth, close = 0, None
     for j, (kind, _, _) in enumerate(toks):
-        if kind in ("[", "("):
+        if kind in ("[", "(", "{"):
             depth += 1
-        elif kind in ("]", ")"):
+        elif kind in ("]", ")", "}"):
             depth -= 1
             if depth == 0:
                 close = j
@@ -458,7 +511,9 @@ def tree(text):
     ('num', text) | ('name', name) | ('call', name, *args) | ('all',) for a lone : | ('matrix', *rows), each row a
     tuple of nodes | ('range', start, stop) | ('range', start, step, stop) | ('neg' | 'pos' | "'", arg) |
     (op, left, right) | ('set', name, value) for name = value | ('setindex', ('call', name, *args), value) for
-    x(i) = value | ('quiet', line) for a line that ends with ;.
+    x(i) = value | ('cell', *rows) for { } | ('get', name, *steps) for c{k}, s.a and longer, each step ('()', *args),
+    ('{}', *args), ('.', field) or ('.()', expr) | ('setget', get, value) for s.a = value | ('quiet', line) for a line
+    that ends with ;.
     """
     toks = tokens(text)
     if isinstance(toks, dict):
@@ -471,10 +526,11 @@ def tree(text):
         node = _outputs(p, toks) or p.logic()
         if node[0] != "multi" and p.peek() == "=":
             p.take()
-            if node[0] not in ("name", "call"):
+            if node[0] not in ("name", "call", "get"):
                 return None
             value = p.logic()
-            node = ("set", node[1], value) if node[0] == "name" else ("setindex", node, value)
+            node = (("set", node[1], value) if node[0] == "name"
+                    else ("setindex" if node[0] == "call" else "setget", node, value))
         quiet = p.peek() == ";"
         if quiet:
             p.take()
@@ -543,7 +599,7 @@ def python_tree(text):
     if isinstance(toks, dict):
         return None
     toks = toks[:-1]
-    if any(t[0] in (":", "'", ";", "=", "str", "~", "@", "\\") or t[0] in LOGIC for t in toks):
+    if any(t[0] in (":", "'", ";", "=", "str", "~", "@", "\\", "{", "}", "field", ".") or t[0] in LOGIC for t in toks):
         return None
     if any(a == "," and b in (")", "]") for a, b in zip([t[0] for t in toks], [t[0] for t in toks][1:])):
         return None
@@ -580,8 +636,18 @@ def show(node):
         return "(" + " ".join([node[1], *(show(n) for n in node[2:])]) + ")"
     if kind == "set":
         return f"(= {node[1]} {show(node[2])})"
-    if kind == "setindex":
+    if kind in ("setindex", "setget"):
         return f"(= {show(node[1])} {show(node[2])})"
+    if kind == "cell":
+        return "(" + " ".join(["cell", *("(" + " ".join(["vec", *(show(n) for n in items)]) + ")" for items in node[1:])]) + ")"
+    if kind == "get":
+        def step(t):
+            if t[0] == ".":
+                return "." + t[1]
+            if t[0] == ".()":
+                return f".({show(t[1])})"
+            return t[0][0] + " ".join(show(n) for n in t[1:]) + t[0][1]
+        return "(" + " ".join(["get", node[1], *(step(t) for t in node[2:])]) + ")"
     if kind == "multi":
         return "(= [" + " ".join(n or "~" for n in node[1]) + f"] {show(node[2])})"
     if kind == "handle":
@@ -595,7 +661,7 @@ def functions_in(node):
     """Names of the functions a tree calls, and '*' when it may multiply two matrices."""
     if not isinstance(node, tuple) or not node or node[0] in ("num", "name", "all", "char", "string", "handle"):
         return set()
-    out = {node[1]} if node[0] == "call" else set()
+    out = {node[1]} if node[0] in ("call", "get") else set()
     if node[0] == "*":
         out.add("*")
     for n in node[1:]:
@@ -612,7 +678,7 @@ class EngineError(Exception):
         self.code = code
 
 
-class Fn:
+class Fn(Handle):
     """A function handle: @(params) body with the variables it read when it was made, or @name."""
 
     def __init__(self, params=(), body=None, captured=None, text="", name=None):
@@ -651,7 +717,7 @@ def names_in(node):
             for n in node:
                 out |= names_in(n)
             return out
-        if node[0] in ("name", "call") and isinstance(node[1], str):
+        if node[0] in ("name", "call", "get") and isinstance(node[1], str):
             out.add(node[1])
         for n in node[1:]:
             if isinstance(n, tuple):
@@ -675,6 +741,25 @@ def call_fn(fn, args, names, n):
         w[name] = v
     w[SCOPE]["missing"] = set(fn.params[len(args):])
     return [evaluate(fn.body, w)]
+
+
+def is_cell(v):
+    return isinstance(v, Cell)
+
+
+def is_struct(v):
+    return isinstance(v, Struct)
+
+
+def is_box(v):
+    return isinstance(v, (Cell, Struct))
+
+
+def refuse(what, *vals):
+    """Stops when a value is a handle, a cell array or a struct, which what does not take."""
+    for kind, code in ((Fn, "fnop"), (Cell, "cellop"), (Struct, "structop")):
+        if any(isinstance(v, kind) for v in vals):
+            raise EngineError(code, what)
 
 
 def is_mat(v):
@@ -836,11 +921,11 @@ def as2d(v):
 
 
 def shape(v):
-    return v.shape if is_mat(v) else (1, 1)
+    return v.shape if is_mat(v) else v.v.shape if is_box(v) else (1, 1)
 
 
 def numel(v):
-    return v.size if is_mat(v) else 1
+    return v.size if is_mat(v) else v.v.size if is_box(v) else 1
 
 
 def is_vector(v):
@@ -1002,6 +1087,7 @@ def subscript(arg, names, end):
     if arg[0] == "all":
         return None
     k = evaluate(arg, names, end)
+    refuse("()", k)
     if is_str(k):
         raise EngineError("strop", "()")
     if is_complex(k):
@@ -1023,6 +1109,330 @@ def _strings_at(k, items):
     return strings(k.shape[0], k.shape[1], [items[int(i) - 1] if i else None for i in k.reshape(-1)])
 
 
+def _items(v):
+    """The values of a cell array, or the dicts of a struct array, row by row."""
+    return list(v.v.reshape(-1))
+
+
+def _items_f(v):
+    """The same, down the columns, as MATLAB lists c{:}."""
+    return list(v.v.reshape(-1, order="F"))
+
+
+def _box(like, rows, cols, items):
+    """rows×cols items as a cell array, or as a struct array with the fields of like."""
+    v = objects(rows, cols, items)
+    return Cell(v) if is_cell(like) else Struct(like.fields, v)
+
+
+def _box_at(k, items, like):
+    """Numbers from _numbered back to a cell or struct array. 0, a place made by growing, is [] or a struct of []."""
+    k = as2d(k)
+    none = lambda: np.zeros((0, 0)) if is_cell(like) else {f: np.zeros((0, 0)) for f in like.fields}  # noqa: E731
+    return _box(like, k.shape[0], k.shape[1], [items[int(i) - 1] if i else none() for i in k.reshape(-1)])
+
+
+def is_none(v):
+    """[]: a real 0×0 array of numbers, which deletes places and which any kind of value may grow from."""
+    return is_mat(v) and not is_char(v) and not is_str(v) and not is_logical(v) and v.shape == (0, 0)
+
+
+def with_fields(s, fields, only=False):
+    """s with these fields too, after its own, [] in each. only: the fields in this order, or None when s has others."""
+    if only:
+        if sorted(fields) != sorted(s.fields):
+            return None
+        order = list(fields)
+    else:
+        order = s.fields + [f for f in fields if f not in s.fields]
+    recs = [{f: rec.get(f, np.zeros((0, 0))) for f in order} for rec in _items(s)]
+    return Struct(order, objects(*s.v.shape, recs))
+
+
+def word_of(v):
+    """The text of one string or one row of char, or None."""
+    if is_str(v):
+        return v.reshape(-1)[0] if v.size == 1 else None
+    return text_of(v) if is_char(v) and v.shape[0] <= 1 else None
+
+
+def field_name(s):
+    return s is not None and re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", s, re.ASCII) is not None and s not in RESERVED
+
+
+def field_of(step, names):
+    """The field of a step .name or .(expr)."""
+    name = step[1] if step[0] == "." else word_of(evaluate(step[1], names))
+    if not field_name(name):
+        raise EngineError("fieldname")
+    return name
+
+
+def evaluate_all(args, names, end=None):
+    """The values of the nodes. c{:} and s.a of a struct array give a list, each a value of its own."""
+    out = []
+    for a in args:
+        out.extend(reach(a, names, 1) if a[0] == "get" else [evaluate(a, names, end)])
+    return out
+
+
+def spread(args, names):
+    """The nodes of an index with those lists written out as ("value", v)."""
+    out = []
+    for a in args:
+        out.extend([("value", v) for v in reach(a, names, 1)] if a[0] == "get" else [a])
+    return tuple(out)
+
+
+def reach(node, names, n):
+    """The values of ("get", name, *steps): a list, longer than one for c{:} or a field of a struct array."""
+    name, steps = node[1], node[2:]
+    if name in names:
+        values = [names[name]]
+    elif steps[0][0] == "()":
+        values = [results(("call", name, *steps[0][1:]), names, 1)[0]]
+        steps = steps[1:]
+    else:
+        values = [evaluate(("name", name), names)]
+    for i, step in enumerate(steps):
+        if len(values) != 1:
+            raise EngineError("list", name)
+        v = values[0]
+        if step[0] == "()":
+            if is_fn(v):
+                values = call_fn(v, evaluate_all(step[1:], names), names, n if i == len(steps) - 1 else 1)
+            else:
+                values = [index(name, v, step[1:], names)]
+        elif step[0] == "{}":
+            if not is_cell(v):
+                raise EngineError("notcell", name)
+            values = _items_f(index(name, v, step[1:], names))
+        else:
+            field = field_of(step, names)
+            if not is_struct(v):
+                raise EngineError("notstruct", name)
+            if field not in v.fields:
+                raise EngineError("nofield", field)
+            values = [rec[field] for rec in _items_f(v)]
+    return values
+
+
+def put(old, steps, rhs, names):
+    """old after old step step... = rhs. old None or []: the first step makes it, a dict or an object array."""
+    step, rest = steps[0], steps[1:]
+    fresh = old is None or is_none(old)
+    if step[0] in (".", ".()"):
+        field = field_of(step, names)
+        s = Struct([], objects(1, 1, [{}])) if fresh else old
+        if not is_struct(s):
+            raise EngineError("notstruct")
+        if s.v.size != 1:
+            raise EngineError("structarray")
+        rec = s.v[0, 0]
+        new = put(rec.get(field), rest, rhs, names) if rest else rhs
+        return Struct(s.fields + ([] if field in rec else [field]), objects(1, 1, [{**rec, field: new}]))
+    args = spread(step[1:], names)
+    if step[0] == "()" and not rest:
+        return assign(("call", "", *args), rhs, names, old)
+    cell = step[0] == "{}"
+    if not fresh and not (is_cell(old) if cell else is_struct(old)):
+        raise EngineError("notcell" if cell else "notstruct")
+    base = old if not fresh else Cell(objects(0, 0, [])) if cell else Struct([], objects(0, 0, []))
+    if len(args) > 2:
+        raise EngineError("dims")
+    r, c = base.v.shape
+    sizes = [r * c] if len(args) == 1 else [r, c]
+    ks = [subscript(a, names, np.float64(size)) for a, size in zip(args, sizes)]
+    count = 1
+    for k, size in zip(ks, sizes):
+        count *= size if k is None else numel(k)
+    if count != 1:
+        raise EngineError("cellone" if cell else "structarray")
+    fixed = tuple(("all",) if k is None else ("value", k) for k in ks)
+    if cell and not rest:
+        return assign_box(fixed, Cell(objects(1, 1, [rhs])), names, base)
+    firsts = [(as2d(k).reshape(-1)[0], size) for k, size in zip(ks, sizes) if k is not None]
+    past = any(whole(k, 1, np.inf) and k > size for k, size in firsts)
+    now = None if past else index("", base, fixed, names)
+    if cell:
+        value = put(None if now is None else now.v[0, 0], rest, rhs, names)
+        return assign_box(fixed, Cell(objects(1, 1, [value])), names, base)
+    if now is None:
+        now = Struct(base.fields, objects(1, 1, [{f: np.zeros((0, 0)) for f in base.fields}]))
+    value = put(now, rest, rhs, names)
+    return assign_box(fixed, value, names, with_fields(base, value.fields))
+
+
+def assign_box(args, rhs, names, old):
+    """x(args) = rhs of a cell array or a struct array, as assignBox of engine.js."""
+    base = _box(rhs, 0, 0, []) if old is None or is_none(old) else old
+    remove = is_none(rhs)
+    if not is_box(base):
+        refuse("()", rhs)
+    if not remove and is_cell(base) and not (is_cell(rhs) and rhs.v.size):
+        raise EngineError("cellassign")
+    if not remove and is_struct(base):
+        if not (is_struct(rhs) and rhs.v.size):
+            raise EngineError("structassign")
+        rhs = with_fields(rhs, base.fields, only=True)
+        if rhs is None:
+            raise EngineError("fields")
+    n = base.v.size
+    out = _place(("call", "", *args), rhs if remove else _numbered(rhs.v, n), names,
+                 _numbered(base.v) if n else np.zeros((0, 0)))
+    return _box_at(out, _items(base) + ([] if remove else _items(rhs)), base)
+
+
+def keep(names, name, value):
+    """Puts a value in a variable. A cell or a struct has a limit of values and of levels, as engine.js."""
+    if is_box(value):
+        total = [0, 0]
+
+        def weigh(x, depth):
+            if total[0] > MAX:
+                return
+            total[0] += 1
+            total[1] = max(total[1], depth)
+            if depth > DEEP:
+                return
+            if is_box(x):
+                for item in _items(x):
+                    for y in item.values() if is_struct(x) else [item]:
+                        weigh(y, depth + 1)
+            else:
+                total[0] += numel(x)
+        weigh(value, 0)
+        if total[1] > DEEP:
+            raise EngineError("deep")
+        if total[0] > MAX:
+            raise EngineError("big")
+    names[name] = value
+
+
+def _join_boxes(rows):
+    """[a b; c d] with a cell array or a struct in it. With a cell array, other values go in a cell and [] is left out."""
+    every = [v for items in rows for v in items]
+    if any(is_cell(v) for v in every):
+        rows = [[v if is_cell(v) else Cell(objects(1, 1, [v])) for v in items if not is_none(v)] for items in rows]
+        like = Cell(objects(0, 0, []))
+    else:
+        every = [v for v in every if not is_none(v)]
+        if not all(is_struct(v) for v in every):
+            raise EngineError("structop", "[]")
+        like = every[0]
+        rows = [[with_fields(v, like.fields, only=True) for v in items if not is_none(v)] for items in rows]
+        if any(v is None for items in rows for v in items):
+            raise EngineError("fields", "[]")
+    pool, numbers = [], []
+    for items in rows:
+        numbers.append([])
+        for v in items:
+            numbers[-1].append(_numbered(v.v, len(pool)) if v.v.size else np.zeros((0, 0)))
+            pool.extend(_items(v))
+    return _box_at(join_values(numbers), pool, like)
+
+
+def cell_call(name, values, names, n):
+    """The functions of cell.js, with dicts and object arrays, in the order of their checks."""
+    a = values[0] if values else None
+    flag = lambda yes: np.array([[bool(yes)]])  # noqa: E731
+    words = lambda v: (list(v.reshape(-1)) if is_str(v)  # noqa: E731
+                       else [word_of(x) for x in _items(v)] if is_cell(v) else [word_of(v)])
+    if name == "iscell":
+        return [flag(is_cell(a))]
+    if name == "isstruct":
+        return [flag(is_struct(a))]
+    if name == "cell":
+        r, c = size_args(name, values)
+        return [Cell(objects(r, c, [np.zeros((0, 0)) for _ in range(r * c)]))]
+    if name == "num2cell":
+        if is_fn(a):
+            raise EngineError("fnop", name)
+        if is_box(a):
+            return [Cell(objects(*a.v.shape, [_box(a, 1, 1, [x]) for x in _items(a)]))]
+        A = as2d(a)
+        parts = [A[i:i + 1, j:j + 1].copy() for i in range(A.shape[0]) for j in range(A.shape[1])]
+        return [Cell(objects(*A.shape, [p if is_char(a) or is_str(a) or is_logical(a) or is_complex(a) else tidy(p)
+                                        for p in parts]))]
+    if name == "struct":
+        if len(values) % 2:
+            raise EngineError("structargs", name)
+        size, fields = None, {}
+        for key, v in zip(values[::2], values[1::2]):
+            key = word_of(key)
+            if not field_name(key) or key in fields:
+                raise EngineError("fieldname", name)
+            fields[key] = v
+            if is_cell(v) and v.v.size != 1:
+                if size not in (None, v.v.shape):
+                    raise EngineError("structsize", name)
+                size = v.v.shape
+        r, c = size or (1, 1)
+        at = lambda v, k: v if not is_cell(v) else _items(v)[0 if v.v.size == 1 else k]  # noqa: E731
+        return [Struct(fields, objects(r, c, [{f: at(v, k) for f, v in fields.items()} for k in range(r * c)]))]
+    if name == "cellfun":
+        f, cells, uniform = a, values[1:], True
+        if not is_fn(f):
+            raise EngineError("fnarg", name)
+        option = word_of(cells[-2]) if len(cells) > 2 else None
+        if option is not None:
+            v = cells[-1]
+            single = not (is_box(v) or is_fn(v) or is_char(v) or is_str(v) or is_complex(v)) and numel(v) == 1
+            if option.lower() != "uniformoutput" or not single or float(as2d(v)[0, 0]) not in (0.0, 1.0):
+                raise EngineError("cellfunopt", name)
+            uniform = bool(as2d(v)[0, 0])
+            cells = cells[:-2]
+        if not all(is_cell(v) for v in cells):
+            raise EngineError("cellarg", name)
+        size = cells[0].v.shape
+        if any(v.v.shape != size for v in cells):
+            raise EngineError("cellsize", name)
+        count = max(n, 1)
+        outs = [np.empty(size, dtype=object) for _ in range(count)]
+        kinds = [set() for _ in range(count)]
+        for j in range(size[1]):
+            for i in range(size[0]):
+                got = call_fn(f, [v.v[i, j] for v in cells], names, count)
+                for q in range(count):
+                    v = got[q]
+                    if uniform:
+                        if is_box(v) or is_fn(v) or is_str(v) or numel(v) != 1:
+                            raise EngineError("uniform", name)
+                        kinds[q].add("char" if is_char(v) else "logical" if is_logical(v) else "number")
+                        if len(kinds[q]) > 1:
+                            raise EngineError("uniform", name)
+                    outs[q][i, j] = v
+        if not uniform:
+            return [Cell(v) for v in outs]
+
+        def flat(v, kind):
+            items = [as2d(x)[0, 0] for x in v.reshape(-1)]
+            if kind == {"char"}:
+                return to_char(np.array([[float(x) for x in as2d(codes(y)).reshape(-1)] for y in v.reshape(-1)]).reshape(size))
+            if kind == {"logical"}:
+                return np.array(items, dtype=bool).reshape(size)
+            if any(is_complex(x) for x in v.reshape(-1)):
+                return narrow(np.array(items, dtype=np.complex128).reshape(size))
+            return tidy(np.array(items, dtype=np.float64).reshape(size))
+        return [flat(v, k) for v, k in zip(outs, kinds)]
+    if name == "isfield":
+        if not is_struct(a):
+            return [flag(False)]
+        size = values[1].v.shape if is_cell(values[1]) else values[1].shape if is_str(values[1]) else (1, 1)
+        return [np.array([w in a.fields for w in words(values[1])], dtype=bool).reshape(size)]
+    if not is_struct(a):
+        raise EngineError("structarg", name)
+    if name == "fieldnames":
+        return [Cell(objects(len(a.fields), 1, [text_value(f) for f in a.fields]))]
+    gone = words(values[1])  # rmfield
+    if None in gone:
+        raise EngineError("needtext", name)
+    if any(w not in a.fields for w in gone):
+        raise EngineError("nofield", name)
+    kept = [f for f in a.fields if f not in gone]
+    return [Struct(kept, objects(*a.v.shape, [{f: rec[f] for f in kept} for rec in _items(a)]))]
+
+
 def picks(k, most, code, name):
     """Places from 0, row by row through k. Each must be a whole number from 1 to most."""
     values = as2d(k).reshape(-1)
@@ -1032,7 +1442,10 @@ def picks(k, most, code, name):
 
 
 def index(name, v, args, names):
-    """x(k) and x(i, j). Text stays text; strings stay strings."""
+    """x(k) and x(i, j). Text stays text; strings stay strings, and cell and struct arrays too."""
+    args = spread(args, names)
+    if is_box(v):
+        return _box_at(_pick(name, _numbered(v.v), args, names), _items(v), v)
     if is_str(v):
         return _strings_at(_pick(name, _numbered(v), args, names), list(v.reshape(-1)))
     out = _pick(name, codes(v), args, names)
@@ -1067,11 +1480,15 @@ def _pick(name, v, args, names):
     return tidy(V[np.ix_(rows, cols)])
 
 
-def assign(target, rhs, names):
+def assign(target, rhs, names, old):
     """x(k) = v and x(i, j) = v, as engine.js. Returns the new value of x. Text stays text; numbers put in it must be
-    whole codes from 0 to 65535. A new x takes the kind of v."""
+    whole codes from 0 to 65535. A new x takes the kind of v. old: the value of x, None when there is none."""
     name = target[1]
-    old = names.get(name)
+    target = (*target[:2], *spread(target[2:], names))
+    if is_fn(rhs) or is_fn(old):
+        raise EngineError("fnop", "()")
+    if is_box(rhs) or is_box(old):
+        return assign_box(target[2:], rhs, names, old)
     if is_str(rhs) if old is None else is_str(old):
         base = strings(0, 0, []) if old is None else old
         remove = is_mat(rhs) and not is_char(rhs) and not is_str(rhs) and rhs.shape == (0, 0)
@@ -1575,25 +1992,29 @@ def cumtrapz_ref(y, axis, x=None, dx=1.0):
 
 
 def mode_ref(a, axis):
-    """[M, F] = mode(A, dim): for each lane without its NaN, numpy.unique(lane, return_index=True, return_counts=True)
+    """[M, F, C] = mode(A, dim): for each lane without its NaN, numpy.unique(lane, return_index=True, return_counts=True)
     and numpy.argmax of the counts, the first, so the smallest value. return_index makes the sort stable, so of 0 and
-    -0 the first in the lane stays. No numbers: NaN, F = 0. axis None (mode of []) is one lane of no values."""
+    -0 the first in the lane stays. No numbers: NaN, F = 0. axis None (mode of []) is one lane of no values. C is an
+    object array: for each lane, the column of every value with the largest count."""
     if axis is None:
-        return [NAN, np.float64(0)]
+        return [NAN, np.float64(0), Cell(objects(1, 1, [np.zeros((0, 1))]))]
     lanes = a.T if axis == 0 else a
-    vals, freq = [], []
+    vals, freq, ties = [], [], []
     for lane in lanes:
         x = lane[~np.isnan(lane)]
         if x.size == 0:
             vals.append(NAN)
             freq.append(0.0)
+            ties.append(np.zeros((0, 1)))
             continue
         u, _, counts = np.unique(x, return_index=True, return_counts=True)
         k = int(np.argmax(counts))
         vals.append(u[k])
         freq.append(float(counts[k]))
+        ties.append(tidy(u[counts == counts.max()].reshape(-1, 1)))
     shape = (1, -1) if axis == 0 else (-1, 1)
-    return [tidy(np.array(vals, dtype=np.float64).reshape(shape)), tidy(np.array(freq, dtype=np.float64).reshape(shape))]
+    return [tidy(np.array(vals, dtype=np.float64).reshape(shape)), tidy(np.array(freq, dtype=np.float64).reshape(shape)),
+            Cell(objects(*((1, len(ties)) if axis == 0 else (len(ties), 1)), ties))]
 
 
 def unique_ref(a, stable=False, last=False, rows=False):
@@ -1717,8 +2138,8 @@ def outputs_of(name, count):
         return 1 if count == 2 else 2
     if name == "size":
         return 2 if count == 1 else 1
-    return {"sort": 2, "find": 3, "fzero": 2, "ode45": 2, "eig": 2, "svd": 3, "meshgrid": 2, "mode": 2,
-            "unique": 3, "lu": 3, "qr": 2, "chol": 2}.get(name, 1)
+    return {"sort": 2, "find": 3, "fzero": 2, "ode45": 2, "eig": 2, "svd": 3, "meshgrid": 2, "mode": 3,
+            "unique": 3, "cellfun": np.inf, "lu": 3, "qr": 2, "chol": 2}.get(name, 1)
 
 
 def results(node, names, n):
@@ -1726,12 +2147,12 @@ def results(node, names, n):
     name, args = node[1], node[2:]
     if name in names:
         if is_fn(names[name]):
-            return call_fn(names[name], [evaluate(a, names) for a in args], names, n)
+            return call_fn(names[name], evaluate_all(args, names), names, n)
         if n > 1:
             raise EngineError("outputs", name)
         return [index(name, names[name], args, names)]
     if user_fn(names, name):
-        outs = scope_of(names)["invoke"](name, [evaluate(a, names) for a in args], n, names)
+        outs = scope_of(names)["invoke"](name, evaluate_all(args, names), n, names)
         if not outs:
             raise EngineError("noval", name)
         return outs
@@ -1754,6 +2175,8 @@ def results(node, names, n):
         return array_call(name, values)[:n]
     if name in BITS:
         return [bits_call(name, values)]
+    if name in CELLS:
+        return cell_call(name, values, names, n)
     if name in COMPLEX_FNS:
         return [complex_call(name, values)]
     if name in DATA:
@@ -1783,7 +2206,10 @@ def array_call(name, values):
     b = values[1] if len(values) > 1 else None
     r, c = shape(a)
     if name in ("fliplr", "flipud"):
-        return [tidy(np.ascontiguousarray((np.fliplr if name == "fliplr" else np.flipud)(a))) if is_mat(a) else a]
+        turn = np.fliplr if name == "fliplr" else np.flipud
+        if is_box(a):
+            return [_box(a, r, c, list(turn(a.v).reshape(-1)))]
+        return [tidy(np.ascontiguousarray(turn(a))) if is_mat(a) else a]
     if name == "circshift":
         if is_complex(b):
             raise EngineError("shift", name)
@@ -1800,12 +2226,14 @@ def array_call(name, values):
             if not integer(b):
                 raise EngineError("shift", name)
             shifts = (b, 0) if r != 1 else (0, b)
-        if not is_mat(a):
+        if not is_mat(a) and not is_box(a):
             return [a]
-        out = a
+        out = a.v if is_box(a) else a
         for axis, k in enumerate(shifts):
-            if a.shape[axis]:
+            if (r, c)[axis]:
                 out = np.roll(out, int(k), axis=axis)
+        if is_box(a):
+            return [_box(a, r, c, list(out.reshape(-1)))]
         return [tidy(np.ascontiguousarray(out))]
     if name == "horzcat":
         return [join_values([values])]
@@ -2001,7 +2429,8 @@ def _numeric_out(out):
 
 def known(name):
     return (name in FUNCTIONS or name in SPECIAL or name in DATA or name in TEXT_FNS or name in FIGURE or name in LOGIC_FNS
-            or name in NUMERIC or name in COMPLEX_FNS or name in ARRAY or name in BITS)
+            or name in NUMERIC or name in COMPLEX_FNS or name in ARRAY or name in BITS
+            or name in CELLS)
 
 
 # Numerical methods (numeric_ref.py), as (fewest, most) values. fzero and ode45 take a handle first; interp1 and norm
@@ -2032,6 +2461,7 @@ def numeric_call(name, values, names, n):
             raise EngineError("fnarg", name)
         def run(*vals):
             out = call_fn(fn, list(vals), names, 1)[0]
+            refuse(name, out)
             if real and is_complex(out):
                 raise EngineError("realonly", name)
             return out
@@ -2141,14 +2571,21 @@ def arguments(node, names):
     """The values of a call, after its count is checked. Text only goes where the function takes it."""
     name, args = node[1], node[2:]
     fewest, most = (SPECIAL.get(name) or DATA.get(name) or TEXT_FNS.get(name) or LOGIC_FNS.get(name) or NUMERIC.get(name)
-                    or COMPLEX_FNS.get(name) or ARRAY.get(name) or BITS.get(name) or ARITY[name])
-    if not fewest <= len(args) <= most:
+                    or COMPLEX_FNS.get(name) or ARRAY.get(name) or BITS.get(name) or CELLS.get(name) or ARITY[name])
+    # c{:} may give any number of values: with one, the count is checked after the values.
+    late = any(a[0] == "get" for a in args)
+    if not late and not fewest <= len(args) <= most:
         raise EngineError("arity", name)
-    values = [evaluate(a, names) for a in args]
+    values = evaluate_all(args, names)
+    if late and not fewest <= len(values) <= most:
+        raise EngineError("arity", name)
+    if name in CELLS and name != "cell":
+        return values
     if name not in KEEP_LOGICAL:
         values = [plain(v) for v in values]
     if any(is_fn(v) and not (i == 0 and name in FN_FIRST) for i, v in enumerate(values)):
         raise EngineError("fnop", name)
+    refuse(name, *(v for i, v in enumerate(values) if not is_fn(v) and name not in (BOX_ANY if i else BOX_FIRST)))
     if name not in COMPLEX_OK and any(is_complex(v) for v in values):
         raise EngineError("realonly" if name in ("atan2", "nthroot", "fzero", "complex", "mod", "rem", "gcd", "lcm") else "complexlogic" if name in LOGIC_FNS else "complex",
                           name)
@@ -2166,8 +2603,7 @@ def scalar_truth(v, op):
     """One value as True or False, for && || if and while: a single value, not NaN."""
     if is_str(v):
         raise EngineError("strop", op)
-    if is_fn(v):
-        raise EngineError("fnop", op)
+    refuse(op, v)
     if numel(v) != 1:
         raise EngineError("scalarlogic", op)
     return bool(to_logical(v)[0, 0])
@@ -2301,6 +2737,8 @@ def text(name, values):
 
 def call(name, values, names):
     """The value of a function of functions.js or of the engine, from its values."""
+    if name in ("reshape", "repmat") and is_box(values[0]):
+        return _box_at(special(name, [_numbered(values[0].v), *values[1:]], names), _items(values[0]), values[0])
     if name in ("reshape", "repmat") and is_str(values[0]):
         v = values[0]
         m, n = special(name, [np.zeros(v.shape), *values[1:]], names).shape if v.size else (0, 0)
@@ -2354,6 +2792,8 @@ def call(name, values, names):
 def join_values(values):
     """[a b; c d] of values, as matrix.js: side by side, then one under the other. With any text the result is text,
     and each number must be a whole code from 0 to 65535."""
+    if any(is_box(v) for items in values for v in items):
+        return _join_boxes(values)
     # With a string, every piece becomes strings first.
     string = any(is_str(v) for items in values for v in items)
     if string:
@@ -2390,6 +2830,19 @@ def evaluate(node, names, end=None):
     """The value of a tree, with NumPy doubles and 2-D arrays. names: the workspace, as a dict. end: the value of end
     inside an index."""
     kind = node[0]
+    if kind == "value":
+        return node[1]
+    if kind == "get":
+        values = reach(node, names, 1)
+        if len(values) != 1:
+            raise EngineError("list", node[1])
+        return values[0]
+    if kind == "cell":
+        # Each value in a place of its own. A row that gives no value is left out.
+        rows = [row for row in (evaluate_all(items, names, end) for items in node[1:]) if row]
+        if len({len(row) for row in rows}) > 1:
+            raise EngineError("concat")
+        return Cell(objects(len(rows), len(rows[0]) if rows else 0, [v for row in rows for v in row]))
     if kind == "num":
         if node[1][-1] in "ij":
             return pack_complex([[0.0]], [[float(node[1][:-1])]])
@@ -2419,6 +2872,8 @@ def evaluate(node, names, end=None):
             return pack_complex([[0.0]], [[1.0]])
         if name in BARE:
             return special(name, [], names)
+        if name == "struct":
+            return cell_call(name, [], names, 1)[0]
         if name in scope_of(names).get("missing", ()):
             raise EngineError("fewargs", name)
         raise EngineError("fn" if known(name) else "name", name)
@@ -2427,14 +2882,13 @@ def evaluate(node, names, end=None):
     if kind == "matrix":
         # Every value first, then the joins, as matrix.js. With any text the result is text, and each number must be
         # a whole code from 0 to 65535.
-        values = [[evaluate(a, names, end) for a in items] for items in node[1:]]
+        values = [evaluate_all(items, names, end) for items in node[1:]]
         if any(is_fn(v) for items in values for v in items):
             raise EngineError("fnop", "[]")
         return join_values(values)
     if kind == "range":
         parts = [evaluate(n, names, end) for n in node[1:]]
-        if any(is_fn(p) for p in parts):
-            raise EngineError("fnop", ":")
+        refuse(":", *parts)
         if any(is_str(p) for p in parts):
             raise EngineError("strop", ":")
         if any(is_char(p) for p in parts):
@@ -2450,8 +2904,7 @@ def evaluate(node, names, end=None):
         return results(node, names, 1)[0]
     if kind in ("neg", "pos"):
         v = evaluate(node[1], names, end)
-        if is_fn(v):
-            raise EngineError("fnop")
+        refuse("-", v)
         if is_str(v):
             raise EngineError("strop", "-" if kind == "neg" else "+")
         return tidy((np.negative if kind == "neg" else np.positive)(to_double(v)))
@@ -2459,14 +2912,15 @@ def evaluate(node, names, end=None):
         v = evaluate(node[1], names, end)
         if is_fn(v):
             raise EngineError("fnop")
+        if is_box(v):
+            return _box(v, *v.v.T.shape, list(v.v.T.reshape(-1)))
         # ' also negates the imaginary parts, as MATLAB's ctranspose and numpy.conj.
         if is_complex(v) and kind == "'":
             return tidy(np.conj(v.T))
         return tidy(v.T) if is_mat(v) else v
     if kind == "not":
         v = evaluate(node[1], names, end)
-        if is_fn(v):
-            raise EngineError("fnop")
+        refuse("~", v)
         if is_str(v):
             raise EngineError("strop", "~")
         return np.logical_not(to_logical(v))
@@ -2477,8 +2931,7 @@ def evaluate(node, names, end=None):
             return np.array([[left]])
         return np.array([[scalar_truth(evaluate(node[2], names, end), kind)]])
     a, b = evaluate(node[1], names, end), evaluate(node[2], names, end)
-    if is_fn(a) or is_fn(b):
-        raise EngineError("fnop", kind)
+    refuse(kind, a, b)
     if kind in COMPARE:
         if is_str(a) or is_str(b):
             if kind not in ("==", "~="):
@@ -2757,10 +3210,13 @@ def figure_call(node, names):
     """What engine.js gives for a figure statement: ('draw', {kind, series}) or ('figure', {key: value})."""
     name, args = node[1], node[2:]
     fewest, most = FIGURE[name]
-    if not fewest <= len(args) <= most or (name in ("surf", "mesh") and len(args) == 2):
+    values = evaluate_all(args, names) if any(a[0] == "get" for a in args) else None
+    n = len(args) if values is None else len(values)
+    if not fewest <= n <= most or (name in ("surf", "mesh") and n == 2):
         raise EngineError("arity", name)
-    values = [evaluate(a, names) for a in args]
-    n = len(values)
+    if values is None:
+        values = [evaluate(a, names) for a in args]
+    refuse(name, *values)
     text = lambda v: is_char(v) or is_str(v)  # noqa: E731
     if name in PLOTS or name in ("stairs", "stem"):
         series, i = [], 0
@@ -3029,15 +3485,16 @@ def run(node, names):
             out = text("fprintf", values)
             return "print", out[0, 0] if is_str(out) else text_of(out)
         if node[0] in ("call", "name") and user_fn(names, node[1]) and node[1] not in names:
-            outs = scope_of(names)["invoke"](node[1], [evaluate(a, names) for a in node[2:]], 0, names)
+            outs = scope_of(names)["invoke"](node[1], evaluate_all(node[2:], names), 0, names)
             if not outs:
                 return "rng", None
-            names["ans"] = outs[0]
+            keep(names, "ans", outs[0])
             return "ans", outs[0]
         if node[0] == "call" and node[1] == "rng":
             if len(node) != 3:
                 raise EngineError("arity", "rng")
             s = evaluate(node[2], names)
+            refuse("rng", s)
             if is_mat(s) or not whole(s, 0, 2 ** 32 - 1):
                 raise EngineError("integer", "rng")
             generator(names).seed(int(s))
@@ -3047,27 +3504,38 @@ def run(node, names):
             for name in targets:
                 if name is not None and readonly(name):
                     raise EngineError("readonly", name)
-            if value[0] != "call" or paren:
+            if value[0] not in ("call", "get") or paren:
                 raise EngineError("multi")
-            outs = results(value, names, len(targets))
+            outs = (results if value[0] == "call" else reach)(value, names, len(targets))
+            if value[0] == "get" and len(outs) < len(targets):
+                raise EngineError("outputs", value[1])
             done = []
             for name, v in zip(targets, outs):
                 if name is not None:
-                    names[name] = v
+                    keep(names, name, v)
                     done.append((name, v))
             return "multi", done
-        if node[0] in ("set", "setindex"):
+        if node[0] == "get":
+            # c{:} alone on a line: each value goes to ans in turn.
+            outs = reach(node, names, 1)
+            if not outs:
+                return "rng", None
+            keep(names, "ans", outs[-1])
+            return ("ans", outs[0]) if len(outs) == 1 else ("multi", [("ans", v) for v in outs])
+        if node[0] in ("set", "setindex", "setget"):
             name = node[1] if node[0] == "set" else node[1][1]
             if readonly(name):
                 raise EngineError("readonly", name)
             rhs = evaluate(node[2], names)
-            value = rhs if node[0] == "set" else assign(node[1], rhs, names)
-            names[name] = value
+            old = names.get(name)
+            value = (rhs if node[0] == "set" else assign(node[1], rhs, names, old) if node[0] == "setindex"
+                     else put(old, node[1][2:], rhs, names))
+            keep(names, name, value)
             return name, value
         if node[0] == "name" and node[1] in names:
             return node[1], names[node[1]]
         value = evaluate(node, names)
-        names["ans"] = value
+        keep(names, "ans", value)
         return "ans", value
 
 
@@ -3087,7 +3555,7 @@ class ProgramError(Exception):
 
 
 def statements(line):
-    """The statements of a line, split at ; and , outside ( ), [ ] and text, as syntax.statements."""
+    """The statements of a line, split at ; and , outside ( ), [ ], { } and text, as syntax.statements."""
     text, out, depth, start = uncomment(line), [], 0, 0
     inside = {k for a, b in texts(text) for k in range(a, b)}
 
@@ -3099,9 +3567,9 @@ def statements(line):
     for i, c in enumerate(text):
         if i in inside:
             continue
-        if c in "([":
+        if c in "([{":
             depth += 1
-        elif c in ")]" and depth > 0:
+        elif c in ")]}" and depth > 0:
             depth -= 1
         elif depth == 0 and c == ";":
             start = cut(i + 1, i + 1)
@@ -3231,7 +3699,7 @@ class _Signal(Exception):
 def condition(node, names):
     """if and while: true when every value is not 0 and there is one at least. NaN gives nanlogic."""
     v = evaluate(node, names)
-    if is_str(v) or is_fn(v):
+    if is_str(v) or is_fn(v) or is_box(v):
         raise EngineError("condition")
     if is_complex(v):
         raise EngineError("complexlogic")
@@ -3245,7 +3713,7 @@ def loop_values(node, names):
     """The values of a for loop: one for each column, as MATLAB. a:s:b one at a time, as numpy.arange gives them."""
     if node[0] == "range":
         parts = [plain(evaluate(n, names)) for n in node[1:]]
-        if all(not is_mat(p) and not is_str(p) and not is_fn(p) for p in parts):
+        if all(not is_mat(p) and not is_str(p) and not is_fn(p) and not is_box(p) for p in parts):
             a, s, b = parts if len(parts) == 3 else (parts[0], np.float64(1), parts[1])
             if not all(np.isfinite([a, s, b])):
                 raise EngineError("range")
@@ -3259,6 +3727,8 @@ def loop_values(node, names):
     v = evaluate(node, names)
     if is_fn(v):
         raise EngineError("fnop")
+    if is_box(v):
+        return v.v.shape[1], lambda j: _box(v, v.v.shape[0], 1, list(v.v[:, j]))
     if not is_mat(v):
         return 1, lambda i: v
     def column(j):

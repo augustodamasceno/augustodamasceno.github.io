@@ -45,7 +45,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. Its 168 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, lu, qr, chol, inv, pinv, rank, expm), signal and image processing (fft, filter, conv, conv2), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, mode, cov, corrcoef, histogram), differential equations (ode45), roots and curve fitting (fzero, roots, polyfit, interp1) and numerical integration (trapz, cumtrapz). It works with matrices, complex numbers, text, loops and scripts. It draws 2-D and 3-D plots (plot, bar, stem, contour, quiver, surf, imagesc) that you can save as SVG, PDF or PNG. The Editor loads 147 example scripts, such as Gaussian elimination, the simplex method, RSA, k-means, a neural network that learns XOR, the attention of a language model, Q-learning, a CORDIC and a UART receiver for FPGAs, the orbit of a planet and the energy levels of an electron. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
+    alisti_text: "Math, science and engineering lab that runs in the browser. Its 177 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, lu, qr, chol, inv, pinv, rank, expm), signal and image processing (fft, filter, conv, conv2), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, mode, cov, corrcoef, histogram), differential equations (ode45), roots and curve fitting (fzero, roots, polyfit, interp1) and numerical integration (trapz, cumtrapz). It works with matrices, complex numbers, text, cell arrays, structs (struct, cellfun, fieldnames), loops and scripts. It draws 2-D and 3-D plots (plot, bar, stem, contour, quiver, surf, imagesc) that you can save as SVG, PDF or PNG. The Editor loads 147 example scripts, such as Gaussian elimination, the simplex method, RSA, k-means, a neural network that learns XOR, the attention of a language model, Q-learning, a CORDIC and a UART receiver for FPGAs, the orbit of a planet and the energy levels of an electron. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     alisti_refs: Sources and licenses
@@ -1131,7 +1131,7 @@ en:
       code_placeholder: "% One command per line"
       editor_note: "Run, or Ctrl+Enter, runs the script and stops at the first error. Blocks such as if, for and while can span lines. Functions go at the end. % starts a comment. Open and Save use .alt files, which are plain text."
       resize: "Resize the panels"
-      memory_note: "Each number is a float64 of 8 bytes. A matrix of n values takes 8n bytes in a row, row by row, as NumPy keeps it. Text takes 4 bytes a letter, as NumPy's <U. Bytes go in memory order, little-endian."
+      memory_note: "Each number is a float64 of 8 bytes. A matrix of n values takes 8n bytes in a row, row by row, as NumPy keeps it. Text takes 4 bytes a letter, as NumPy's <U. A cell array or a struct keeps the address of each value, 8 bytes an address. Bytes go in memory order, little-endian."
       memory_empty: "No variables yet. Type a = 2 to make one."
       js:
         help:
@@ -1248,6 +1248,9 @@ en:
         logical: "logical"
         complex: "complex"
         handle: "function handle"
+        cell: "cell"
+        struct: "struct"
+        more_values: "{n} more values"
         stopped: "Stopped. Variables keep the values they had a moment before."
         who: "Your variables are:"
         whos: ["Name", "Size", "Bytes", "Class", "Attributes"]
@@ -1352,7 +1355,7 @@ en:
           axis: "axis takes [xmin xmax ymin ymax], each min below its max, or tight, auto, equal, square or normal."
           onoff: "{text} takes on or off, such as {text} on."
           subplot: "subplot(m, n, p) takes m and n from 1 to 4, and p from 1 to m*n."
-          condition: "if and while take numbers or logical values. A string or a function handle is neither true nor false."
+          condition: "if and while take numbers or logical values. A string, a cell array, a struct or a function handle is neither true nor false."
           fnop: "{text} does not take a function handle. Call the function first, such as f(x)."
           fnargs: "{text} takes {count} inputs at most."
           fewargs: "Not enough inputs. {text} was not given in the call."
@@ -1393,6 +1396,28 @@ en:
           complextext: "Text and complex numbers cannot go in the same [ ]. Join num2str(real(z)) and num2str(imag(z)) instead."
           scalarlogic: "{text} takes one value on each side. Use any(x) or all(x) to turn a vector into one value."
           bracket: "The bracket at column {col} is not closed."
+          brace: "The brace at column {col} is not closed."
+          arity2+: "{text} takes at least two values, separated by commas."
+          cellop: "{text} does not take a cell array. Take a value out of it first, such as c{1}."
+          structop: "{text} does not take a struct. Take one of its fields first, such as s.a."
+          notcell: "{text} is not a cell array, so { } does not work on it. Use ( )."
+          notstruct: "{text} is not a struct, so it has no fields."
+          nofield: "The struct has no field named {text}. fieldnames(s) lists the fields."
+          list: "Only one value fits here, and {text} gives {count}. Pick one, such as c{1} or s(1).a."
+          structarray: "{text} holds {count} structs, and this sets one at a time. Pick one, such as s(1).a = 5."
+          cellone: "c{k} = v sets one place at a time, and this names {count}. Use ( ) for several, such as c(1:2) = {5}."
+          cellassign: "{text} is a cell array, so {text}(k) = v needs a cell array on the right. Use {text}{1} = 5 to set the value of a place."
+          structassign: "{text} is a struct, so {text}(k) = v needs a struct on the right."
+          fields: "The structs of one array need the same fields."
+          fieldname: "{text} does not work as a field name here. Start with a letter and use letters, digits and _. Keywords such as end are out, and struct takes each name once."
+          structsize: "The cell arrays given to struct need the same size, or a single place."
+          structargs: "struct takes names and values in pairs, such as struct('a', 1, 'b', 2)."
+          structarg: "{text} takes a struct as its first value."
+          cellarg: "cellfun takes cell arrays after the function, such as cellfun(@numel, {1, [2 3]})."
+          cellsize: "The cell arrays given to cellfun need the same size."
+          cellfunopt: "cellfun takes one option, 'UniformOutput', with true or false."
+          uniform: "The function must give one number, one letter or one logical value each time, all of one kind. Add 'UniformOutput', false to get a cell array."
+          deep: "Cell arrays and structs go at most {count} levels deep."
           count: "The number of values in {text} must be a whole number from 0 to {count}."
           big: "A matrix holds at most {count} values."
           size: "The sizes do not fit: {text} and {count}. Each side must match, or be 1."
@@ -1481,7 +1506,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 168 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, lu, qr, chol, inv, pinv, rank, expm), processamento de sinais e imagens (fft, filter, conv, conv2), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, mode, cov, corrcoef, histogram), equações diferenciais (ode45), raízes e ajuste de curvas (fzero, roots, polyfit, interp1) e integração numérica (trapz, cumtrapz). Trabalha com matrizes, números complexos, texto, laços e scripts. Desenha gráficos 2-D e 3-D (plot, bar, stem, contour, quiver, surf, imagesc) que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 147 scripts de exemplo, como a eliminação de Gauss, o método simplex, o RSA, o k-means, uma rede neural que aprende o XOR, a atenção de um modelo de linguagem, o Q-learning, um CORDIC e um receptor UART para FPGA, a órbita de um planeta e os níveis de energia de um elétron. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 177 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, lu, qr, chol, inv, pinv, rank, expm), processamento de sinais e imagens (fft, filter, conv, conv2), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, mode, cov, corrcoef, histogram), equações diferenciais (ode45), raízes e ajuste de curvas (fzero, roots, polyfit, interp1) e integração numérica (trapz, cumtrapz). Trabalha com matrizes, números complexos, texto, cell arrays, structs (struct, cellfun, fieldnames), laços e scripts. Desenha gráficos 2-D e 3-D (plot, bar, stem, contour, quiver, surf, imagesc) que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 147 scripts de exemplo, como a eliminação de Gauss, o método simplex, o RSA, o k-means, uma rede neural que aprende o XOR, a atenção de um modelo de linguagem, o Q-learning, um CORDIC e um receptor UART para FPGA, a órbita de um planeta e os níveis de energia de um elétron. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     alisti_refs: Fontes e licenças
@@ -2567,7 +2592,7 @@ pt:
       code_placeholder: "% Um comando por linha"
       editor_note: "Rodar, ou Ctrl+Enter, roda o script e para no primeiro erro. Blocos como if, for e while podem ocupar várias linhas. As funções vão no fim. % começa um comentário. Abrir e Salvar usam arquivos .alt, que são texto simples."
       resize: "Mudar o tamanho dos painéis"
-      memory_note: "Cada número é um float64 de 8 bytes. Uma matriz de n valores ocupa 8n bytes seguidos, linha por linha, como no NumPy. Um texto ocupa 4 bytes por letra, como o <U do NumPy. Os bytes estão na ordem da memória, little-endian."
+      memory_note: "Cada número é um float64 de 8 bytes. Uma matriz de n valores ocupa 8n bytes seguidos, linha por linha, como no NumPy. Um texto ocupa 4 bytes por letra, como o <U do NumPy. Um cell array ou uma struct guarda o endereço de cada valor, 8 bytes por endereço. Os bytes estão na ordem da memória, little-endian."
       memory_empty: "Nenhuma variável ainda. Digite a = 2 para criar uma."
       js:
         help:
@@ -2684,6 +2709,9 @@ pt:
         logical: "lógico"
         complex: "complexo"
         handle: "handle de função"
+        cell: "cell"
+        struct: "struct"
+        more_values: "mais {n} valores"
         stopped: "Parado. As variáveis ficam com os valores de um instante antes."
         who: "Suas variáveis são:"
         whos: ["Nome", "Tamanho", "Bytes", "Classe", "Atributos"]
@@ -2788,7 +2816,7 @@ pt:
           axis: "O axis recebe [xmin xmax ymin ymax], cada mínimo abaixo do máximo, ou tight, auto, equal, square ou normal."
           onoff: "{text} recebe on ou off, como em {text} on."
           subplot: "subplot(m, n, p) recebe m e n de 1 a 4, e p de 1 a m*n."
-          condition: "if e while recebem números ou valores lógicos. Uma string ou um handle de função não é verdadeiro nem falso."
+          condition: "if e while recebem números ou valores lógicos. Uma string, um cell array, uma struct ou um handle de função não é verdadeiro nem falso."
           fnop: "{text} não recebe um handle de função. Chame a função antes, como f(x)."
           fnargs: "{text} recebe no máximo {count} entradas."
           fewargs: "Faltam entradas. {text} não veio na chamada."
@@ -2829,6 +2857,28 @@ pt:
           complextext: "Texto e números complexos não entram no mesmo [ ]. Junte num2str(real(z)) e num2str(imag(z))."
           scalarlogic: "{text} recebe um valor de cada lado. Use any(x) ou all(x) para reduzir um vetor a um valor."
           bracket: "O colchete da coluna {col} não foi fechado."
+          brace: "A chave da coluna {col} não foi fechada."
+          arity2+: "{text} recebe pelo menos dois valores, separados por vírgulas."
+          cellop: "{text} não recebe um cell array. Pegue um valor dele antes, como em c{1}."
+          structop: "{text} não recebe uma struct. Pegue um campo dela antes, como em s.a."
+          notcell: "{text} não é um cell array, então { } não funciona nele. Use ( )."
+          notstruct: "{text} não é uma struct, então não tem campos."
+          nofield: "A struct não tem um campo chamado {text}. fieldnames(s) lista os campos."
+          list: "Aqui só cabe um valor, e {text} dá {count}. Escolha um, como em c{1} ou s(1).a."
+          structarray: "{text} guarda {count} structs, e aqui só dá para mudar uma por vez. Escolha uma, como em s(1).a = 5."
+          cellone: "c{k} = v muda um lugar por vez, e aqui há {count}. Use ( ) para vários, como em c(1:2) = {5}."
+          cellassign: "{text} é um cell array, então {text}(k) = v pede um cell array à direita. Use {text}{1} = 5 para mudar o valor de um lugar."
+          structassign: "{text} é uma struct, então {text}(k) = v pede uma struct à direita."
+          fields: "As structs de um mesmo array precisam ter os mesmos campos."
+          fieldname: "{text} não serve como nome de campo aqui. Comece com uma letra e use letras, dígitos e _. Palavras como end não valem, e a struct recebe cada nome uma vez só."
+          structsize: "Os cell arrays dados à struct precisam ter o mesmo tamanho, ou um lugar só."
+          structargs: "struct recebe pares de nome e valor, como em struct('a', 1, 'b', 2)."
+          structarg: "{text} recebe uma struct como primeiro valor."
+          cellarg: "O cellfun recebe cell arrays depois da função, como em cellfun(@numel, {1, [2 3]})."
+          cellsize: "Os cell arrays dados ao cellfun precisam ter o mesmo tamanho."
+          cellfunopt: "O cellfun recebe uma opção, 'UniformOutput', com true ou false."
+          uniform: "A função precisa dar um número, uma letra ou um valor lógico a cada vez, todos do mesmo tipo. Ponha 'UniformOutput', false para receber um cell array."
+          deep: "Cell arrays e structs vão até {count} níveis de profundidade."
           count: "O número de valores do {text} precisa ser um inteiro de 0 a {count}."
           big: "Uma matriz guarda no máximo {count} valores."
           size: "Os tamanhos não combinam: {text} e {count}. Cada lado precisa ser igual, ou 1."

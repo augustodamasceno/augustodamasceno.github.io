@@ -68,6 +68,8 @@
     if (typeof x === 'number') return num(x);
     // A function handle as it was written, as MATLAB shows it.
     if (matrix.isFn(x)) return x.text;
+    // A cell array and a struct with each value on its place, as MATLAB shows them: rows of { }, or a line a field.
+    if (matrix.isCell(x) || matrix.isStruct(x)) return small ? brief(x, 24) : boxText(x);
     // Strings in double quotes, as MATLAB shows them; <missing> as it is. Rows go each on its own line.
     if (matrix.isStr(x)) {
       const one = (t) => (t === null ? '<missing>' : `"${t}"`);
@@ -105,6 +107,32 @@
     if (all.length <= most) return `[${all.join(sep)}]`;
     if (small) return `[${all[0]}${sep}… ${all[all.length - 1]}]`;
     return `[${all.slice(0, most - 2).join(sep)}${sep}… ${all.slice(-2).join(sep)}] (${fill(s.values, { n: all.length })})`;
+  };
+  // A value inside a cell or a struct on one line, cut after most letters.
+  const brief = (x, most) => {
+    let t;
+    if (matrix.isCell(x)) {
+      t = !x.list.length ? `{} (${x.rows}×${x.cols})` : x.list.length > 6 ? `{${x.rows}×${x.cols}}`
+        : `{${Array.from({ length: x.rows }, (_, i) => x.list.slice(i * x.cols, (i + 1) * x.cols).map((y) => brief(y, 16)).join(', ')).join('; ')}}`;
+    } else if (matrix.isStruct(x)) t = x.list.length === 1 ? `${s.struct} (${x.fields.join(', ')})` : `${s.struct} ${x.rows}×${x.cols} (${x.fields.join(', ')})`;
+    else t = show(x, true);
+    return t.length > most ? `${t.slice(0, most - 1)}…` : t;
+  };
+  // A cell array: a line for each row, up to 12 rows and 8 columns. A struct: a line for each field. A struct array: its
+  // size and its fields.
+  const boxText = (x) => {
+    if (matrix.isStruct(x)) {
+      if (x.list.length !== 1) return brief(x, 200);
+      const wide = Math.max(0, ...x.fields.map((f) => f.length));
+      return x.fields.length ? `${s.struct}${x.fields.map((f, k) => `\n  ${f.padStart(wide)}: ${brief(x.list[0][k], 60)}`).join('')}` : `${s.struct} ()`;
+    }
+    if (!x.list.length) return `{} (${x.rows}×${x.cols})`;
+    const text = picks(x.rows, GRID_ROWS).map((i) => picks(x.cols, GRID_COLS).map((j) => {
+      if (i < 0) return '⋮';
+      return j < 0 ? '…' : `{${brief(x.list[i * x.cols + j], 30)}}`;
+    }));
+    const wide = text[0].map((_, j) => Math.max(...text.map((r) => r[j].length)));
+    return `${x.rows}×${x.cols} ${s.cell}${text.map((r) => `\n  ${r.map((t, j) => t.padEnd(wide[j])).join('  ').trimEnd()}`).join('')}`;
   };
   // A matrix as a grid, up to 12 rows and 8 columns. A larger one shows its first rows and columns, then ⋮ and …,
   // then the last row and column.
@@ -174,13 +202,17 @@
   const showMemory = (changed) => {
     const vars = mem.vars;
     const isNew = (name) => (Array.isArray(changed) ? changed.includes(name) : name === changed);
-    $('alisti-vars').replaceChildren(...vars.map((v) => {
-      const li = el('li', 'alisti__var' + (isNew(v.name) ? ' alisti__var--new' : ''));
+    // What a cell or a struct holds comes under it, each value with its own address.
+    const kindOf = (v) => (v.char ? ` ${s.char}` : v.string ? ` ${s.string}` : v.logical ? ` ${s.logical}` : v.complex ? ` ${s.complex}`
+      : v.cell ? ` ${s.cell}` : v.struct ? ` ${s.struct}` : '');
+    $('alisti-vars').replaceChildren(...vars.flatMap((v) => [v, ...(v.parts || []), ...(v.more ? [{ left: v.more }] : [])]).map((v) => {
+      if (v.left) return el('li', 'alisti__note alisti__var--part', fill(s.more_values, { n: v.left }));
+      const li = el('li', 'alisti__var' + (isNew(v.name) ? ' alisti__var--new' : '') + (/[.{]/.test(v.name) ? ' alisti__var--part' : ''));
       li.append(
         el('span', 'alisti__name', v.name),
         el('span', 'alisti__value', show(v.live, true)),
         el('span', 'alisti__addr', v.fn ? s.handle : v.address === null ? s.empty
-          : v.matrix ? `0x${hex(v.address, 4)} · ${v.rows}×${v.cols}${v.char ? ` ${s.char}` : v.string ? ` ${s.string}` : v.logical ? ` ${s.logical}` : v.complex ? ` ${s.complex}` : ''}` : `0x${hex(v.address, 4)}`),
+          : v.matrix ? `0x${hex(v.address, 4)} · ${v.rows}×${v.cols}${kindOf(v)}` : `0x${hex(v.address, 4)}`),
         el('span', 'alisti__bytes', v.bytes.map((b) => hex(b, 2)).join(' ')),
       );
       return li;
@@ -1460,8 +1492,8 @@
       if (!r.quiet) for (const o of r.outputs) result(`${o.name} =`, matrix.unpack(o.value));
       return;
     }
-    // ans = ... and ans(k) = ... set ans by name; any other line gives ans as its result.
-    if (!r.quiet) result(r.name === 'ans' && !/^\s*ans\s*(\([^=]*\))?\s*=/.test(text) ? '=' : `${r.name} =`, matrix.unpack(r.value));
+    // ans = ..., ans(k) = ... and ans.a = ... set ans by name; any other line gives ans as its result.
+    if (!r.quiet) result(r.name === 'ans' && !/^\s*ans\s*([({.][^=]*[)}\w])?\s*=(?!=)/.test(text) ? '=' : `${r.name} =`, matrix.unpack(r.value));
   };
   // whos: a table of the variables, with MATLAB's columns. Bytes are those NumPy keeps.
   const whos = (vars) => {
@@ -1537,7 +1569,8 @@
         else if (ev.e === 'error') failed(ev, job);
       }
       if (data.memory) {
-        mem = { ...data.memory, vars: data.memory.vars.map((v) => ({ ...v, live: matrix.unpack(v.value) })) };
+        const live = (v) => ({ ...v, live: matrix.unpack(v.value), ...(v.parts && { parts: v.parts.map(live) }) });
+        mem = { ...data.memory, vars: data.memory.vars.map(live) };
         showMemory(data.changed);
       }
       // The log keeps its last 2000 lines, so a long loop that prints does not slow the page.
@@ -1604,7 +1637,7 @@
   const COMMANDS = ['clc', 'clear', 'close', 'figure', 'format', 'help', 'load', 'save', 'who', 'whos'];
   const allNames = () => {
     const E = Alisti.engine;
-    const tables = [Alisti.functions.functions, Alisti.functions.constants, E.SPECIAL, E.DATA, E.TEXT, E.FIGURE, E.LOGIC, E.NUMERIC, E.COMPLEX];
+    const tables = [Alisti.functions.functions, Alisti.functions.constants, E.SPECIAL, E.DATA, E.TEXT, E.FIGURE, E.LOGIC, E.NUMERIC, E.COMPLEX, E.ARRAY, E.BITS, E.CELLS];
     return [...new Set([...mem.vars.map((v) => v.name), ...tables.flatMap(Object.keys), ...E.KEYWORDS, ...COMMANDS])].sort();
   };
   const complete = (e) => {

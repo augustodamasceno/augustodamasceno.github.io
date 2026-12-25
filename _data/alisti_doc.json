@@ -654,6 +654,100 @@
      ]
     },
     {
+     "name": "Cell arrays",
+     "names": [
+      "Cell arrays",
+      "{ }"
+     ],
+     "forms": [
+      "{1, 'a'; [1 2], \"s\"}",
+      "{}",
+      "c{k}",
+      "c(k)",
+      "c{k} = v",
+      "c(k) = []"
+     ],
+     "text": "A cell array holds a value of any kind in each place. c{2} gives the value of a place and c(2) gives a cell array with that place. c{:} gives every value, one after the other, so [c{:}] joins them and max(c{:}) passes them as inputs. c{end+1} = v adds a place, and c(2) = [] takes one out. Memory keeps it as a NumPy object array: 8 bytes a place, the address of its value.",
+     "examples": [
+      {
+       "code": "c = {1, 'abc'; [1 2 3], \"s\"}",
+       "out": [
+        "c = {1, 'abc'; [1 2 3], \"s\"}"
+       ]
+      },
+      {
+       "code": "c = {5, [1 2 3]}; c{2}(3)",
+       "out": [
+        "ans = 3"
+       ]
+      },
+      {
+       "code": "c = {4, 2, 8}; [c{:}]",
+       "out": [
+        "ans = [4 2 8]"
+       ]
+      },
+      {
+       "code": "c = {}; c{3} = 7",
+       "out": [
+        "c = {[], [], 7}"
+       ]
+      },
+      {
+       "code": "c = {1, {2, 3}}; c{2}{1}",
+       "out": [
+        "ans = 2"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "Structs",
+     "names": [
+      "Structs"
+     ],
+     "forms": [
+      "s.a = 1",
+      "s.a.b",
+      "s.(name)",
+      "s(2).a = 5",
+      "[s.a]"
+     ],
+     "text": "A struct keeps values under names, its fields. s.a = 1 makes the field a, and the struct too when there is none. s.(name) takes the field whose name is in a variable. s(2).a = 5 makes a struct array, where every struct has the same fields, and [s.a] joins the field a of all of them. A field name starts with a letter and has letters, digits and _.",
+     "examples": [
+      {
+       "code": "s.name = 'copper'; s.density = 8.96",
+       "out": [
+        "s = struct('name', 'copper', 'density', 8.96)"
+       ]
+      },
+      {
+       "code": "s.a.b = 2; s.a.b * 10",
+       "out": [
+        "ans = 20"
+       ]
+      },
+      {
+       "code": "s(1).x = 3; s(2).x = 4; [s.x]",
+       "out": [
+        "ans = [3 4]"
+       ]
+      },
+      {
+       "code": "name = 'mass'; p.(name) = 2.5; p.mass",
+       "out": [
+        "ans = 2.5"
+       ]
+      },
+      {
+       "code": "s.f = @(t) t^2; s.f(3)",
+       "out": [
+        "ans = 9"
+       ]
+      }
+     ]
+    },
+    {
      "name": "Several outputs",
      "forms": [
       "[a, b] = f(x)",
@@ -2818,9 +2912,10 @@
      "forms": [
       "mode(x)",
       "mode(A, dim)",
-      "[m, f] = mode(x)"
+      "[m, f] = mode(x)",
+      "[m, f, c] = mode(x)"
      ],
-     "text": "The value that comes most often, each column by default. On a tie, the smallest one. [m, f] = mode(x) also gives how many times it comes. NaN is left out.",
+     "text": "The value that comes most often, each column by default. On a tie, the smallest one. [m, f] = mode(x) also gives how many times it comes, and c is a cell array with every value that ties, in a column. NaN is left out.",
      "examples": [
       {
        "code": "mode([1 2 2 3 3])",
@@ -2839,6 +2934,14 @@
        "code": "mode([1 2; 1 3; 4 3])",
        "out": [
         "ans = [1 3]"
+       ]
+      },
+      {
+       "code": "[m, f, c] = mode([1 2 2 3 3])",
+       "out": [
+        "m = 2",
+        "f = 2",
+        "c = {[2; 3]}"
        ]
       }
      ]
@@ -3223,6 +3326,217 @@
        "code": "str2double('ten')",
        "out": [
         "ans = NaN"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cells",
+   "title": "Cell arrays and structs",
+   "text": "Functions that make cell arrays and structs, or work on what they hold. size, numel, length, isempty, reshape, repmat, fliplr, flipud, circshift, horzcat, vertcat and disp take them too.",
+   "entries": [
+    {
+     "name": "cell",
+     "forms": [
+      "cell(n)",
+      "cell(m, n)",
+      "cell([m n])"
+     ],
+     "text": "A cell array of that size, with [] in each place.",
+     "examples": [
+      {
+       "code": "cell(1, 3)",
+       "out": [
+        "ans = {[], [], []}"
+       ]
+      },
+      {
+       "code": "c = cell(2); c{1, 2} = 5",
+       "out": [
+        "c = {[], 5; [], []}"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "iscell",
+     "forms": [
+      "iscell(x)"
+     ],
+     "text": "1 when x is a cell array, 0 for any other value.",
+     "examples": [
+      {
+       "code": "iscell({1, 2})",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "iscell([1 2])",
+       "out": [
+        "ans = 0"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "cellfun",
+     "forms": [
+      "cellfun(f, c)",
+      "cellfun(f, c, d)",
+      "cellfun(f, c, 'UniformOutput', false)",
+      "[a, b] = cellfun(f, c)"
+     ],
+     "text": "Calls f with the value of each place, and with the values of the same place when there are several cell arrays. The results make an array, so each must be one number, one letter or one logical value, all of one kind. With 'UniformOutput', false they make a cell array and can be anything. f is a function handle.",
+     "examples": [
+      {
+       "code": "cellfun(@numel, {'one', 'three', []})",
+       "out": [
+        "ans = [3 5 0]"
+       ]
+      },
+      {
+       "code": "[m, i] = cellfun(@max, {[1 5 2], [9 3]})",
+       "out": [
+        "m = [5 9]",
+        "i = [2 1]"
+       ]
+      },
+      {
+       "code": "cellfun(@(x) x * 2, {1, [2 3]}, 'UniformOutput', false)",
+       "out": [
+        "ans = {2, [4 6]}"
+       ]
+      },
+      {
+       "code": "cellfun(@(x, y) x + y, {1, 2}, {10, 20})",
+       "out": [
+        "ans = [11 22]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "num2cell",
+     "forms": [
+      "num2cell(A)"
+     ],
+     "text": "A cell array the size of A, with one value of A in each place.",
+     "examples": [
+      {
+       "code": "num2cell([1 2; 3 4])",
+       "out": [
+        "ans = {1, 2; 3, 4}"
+       ]
+      },
+      {
+       "code": "num2cell('ab')",
+       "out": [
+        "ans = {'a', 'b'}"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "struct",
+     "forms": [
+      "struct(name, value, ...)",
+      "struct()"
+     ],
+     "text": "A struct with those fields. A value that is a cell array gives a struct array, one struct for each place; the other values are the same in all of them. To keep a cell array in a field, put it inside another one: {{1, 2}}.",
+     "examples": [
+      {
+       "code": "struct('name', 'iron', 'z', 26)",
+       "out": [
+        "ans = struct('name', 'iron', 'z', 26)"
+       ]
+      },
+      {
+       "code": "s = struct('z', {1, 2, 6}); [s.z]",
+       "out": [
+        "ans = [1 2 6]"
+       ]
+      },
+      {
+       "code": "s = struct('list', {{1, 2}}); s.list",
+       "out": [
+        "ans = {1, 2}"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "isstruct",
+     "forms": [
+      "isstruct(x)"
+     ],
+     "text": "1 when x is a struct or a struct array, 0 for any other value.",
+     "examples": [
+      {
+       "code": "isstruct(struct('a', 1))",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "isstruct(5)",
+       "out": [
+        "ans = 0"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "fieldnames",
+     "forms": [
+      "fieldnames(s)"
+     ],
+     "text": "The names of the fields of s, in order, as a cell array with one column.",
+     "examples": [
+      {
+       "code": "fieldnames(struct('x', 1, 'y', 2))",
+       "out": [
+        "ans = {'x'; 'y'}"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "isfield",
+     "forms": [
+      "isfield(s, name)",
+      "isfield(s, {name1, name2})"
+     ],
+     "text": "1 when s has a field with that name. With a cell array or a string array of names, one value for each. 0 when s is not a struct.",
+     "examples": [
+      {
+       "code": "s.a = 1; isfield(s, 'a')",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "s.a = 1; isfield(s, {'a', 'b'})",
+       "out": [
+        "ans = [1 0]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "rmfield",
+     "forms": [
+      "rmfield(s, name)",
+      "rmfield(s, {name1, name2})"
+     ],
+     "text": "s without that field, or without several of them.",
+     "examples": [
+      {
+       "code": "s = struct('a', 1, 'b', 2); rmfield(s, 'a')",
+       "out": [
+        "ans = struct('b', 2)"
        ]
       }
      ]

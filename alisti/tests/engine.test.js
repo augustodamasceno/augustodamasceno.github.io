@@ -1024,7 +1024,7 @@ for (let n = 0; n < 200; n++) {
 
 // pack and unpack: a value sent to the worker and back is the same, bit for bit. A handle still runs, with the
 // variables it kept.
-const PACKS = ['3 + 4i', '[1 2i; -0i 3]', 'complex(1, -0)', '3', '-0', 'nan', '-inf', '[]', 'zeros(0, 3)', '[1 2; 3 4] / 3', "'text'", "['ab'; 'cd']", '"s"', '["a" "bc"; string(nan) "d"]',
+const PACKS = ["{1, 'a', @(x) x + 1}", "struct('a', {1, 2}, 'b', @sin)", '{{}, {[1 2]}}', '3 + 4i', '[1 2i; -0i 3]', 'complex(1, -0)', '3', '-0', 'nan', '-inf', '[]', 'zeros(0, 3)', '[1 2; 3 4] / 3', "'text'", "['ab'; 'cd']", '"s"', '["a" "bc"; string(nan) "d"]',
   'string([])', 'true', '[1 0 2] > 0', 'logical([])', '1:7', "''", '@sin', '@(x) x.^2 + a', '@() 7', '@(x, y) [x, y, a]'];
 for (const text of PACKS) {
   const ws = create();
@@ -1074,6 +1074,8 @@ const FACTORS = ['[1 2; 3 4] ^ 0', '[1 2; 3 4] ^ 1', '[1 2; 3 4] ^ 3', '[1 1; 1 
   'null([1 Inf])', "null([1 2], 'r')", 'null([1 2], [1 2])', 'null("a")', 'orth([1 2; 2 4])', 'orth([1 2; 3 4])', 'orth([])', 'orth(zeros(2))', 'orth(zeros(2, 0))', 'orth([1 1; 1 1.0001], 0.01)', 'orth([1; 1i])', 'orth(5)', 'orth(NaN)',
   'lu = 3', 'null = 1', "f = @(A) A ^ 2; f([1 2; 3 4])", 'inv([1 2; 3 4]) - [1 2; 3 4] ^ -1'];
 for (const text of FACTORS) record('evaluate', [text, null], value(text, null));
+// Cell arrays and structs (more in cell.test.js).
+session(['c = {sin(1), [1 2; 3 4]}', 'c{2} * 2', 'c{2}(:, 1)', 's.x = linspace(0, 1, 5)', 's.y = s.x .^ 2', 'plot(s.x, s.y)', 'plot(c{:})', 'polyval([1 0], s.x)', 'cellfun(@sum, c, \'UniformOutput\', false)', 's.f = @(t) t * 2', 'fzero(s.f, 1)', 'title(s.x)', 'p = {s.x, s.y}; ', 'plot(p{:})', 'plot(p{:}, \'r--\')', 'rng(c{1})']);
 session(['A = [4 1 2; 1 5 3; 2 3 6]', '[L, U, P] = lu(A)', 'P * A - L * U', '[Q, R] = qr(A)', 'Q * R', "Q' * Q", 'R = chol(A)', "R' * R", 'B = A ^ 0.5', 'B * B', 'A ^ -1 * A',
   "[L, U, p] = lu(A, 'vector');", 'A(p, :) - L * U', '[R, p] = chol(A - 5 * eye(3))', 'Z = null(A(1:2, :))', 'A(1:2, :) * Z', 'cond(A)', 'orth(A(:, 1))', "[~, R] = qr([A; A], 'econ');", 'size(R)']);
 for (let k = 0; k < 500; k++) {

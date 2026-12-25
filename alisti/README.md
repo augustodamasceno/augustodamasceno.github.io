@@ -1,7 +1,7 @@
 # Alisti
 
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
-`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, logic, loops, numerical methods, variables, 168 functions and 9 commands. The side
+`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, variables, 177 functions and 9 commands. The side
 panel has tabs. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
 and so on, unless `hold on` or `subplot` puts it in the current one. Plots can be lines, steps, stems, bars, filled polygons, arrows, contours, 3-D lines and
 surfaces, and matrices as colored cells. An axes takes up to 9 lines. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
@@ -23,10 +23,13 @@ Functions and arrays have the same interface as MATLAB's, so code written in Ali
 forms are MATLAB's: `nthroot(x, n)`, `round(x, n)`, `atan2(y, x)`, `pi`, `Inf`, `NaN`, `clc`, `clear a`, `close
 all`, `[1 2; 3 4]`, `1:0.5:3`, `A(2, :)`, `A(end)`, `A(:)`, `A(2, 3) = 5`, `A(:, 1) = []`, `A'`, `A * B`, `.*`,
 `size`, `zeros(2, 3)`, `eye(3)`, `rand`, `rng(1)`, `reshape`, `repmat`, `linspace(a, b, n)`, `sum(A)`, `sum(A, 2)`,
-`max(A, [], 2)`, `var(x, 1)`, `trapz(x, y)`, `cumtrapz(x, y)`, `[m, f] = mode(x)`,
+`max(A, [], 2)`, `var(x, 1)`, `trapz(x, y)`, `cumtrapz(x, y)`, `[m, f, c] = mode(x)`,
 `[c, ia, ic] = unique(x, 'stable')`, `unique(A, 'rows', 'last')`, `cov(x, y)`, `corrcoef(A)`, `find(X, n)`, `[m, i] = max(x)`, `[~, i] = sort(x)`, `sort(x, 'descend')`, `[r, c] =
 size(A)`, `'it''s'`, `"say ""hi"""`, `['ab' 'cd']`, `"a" + 1`, `["a" "bc"]`, `sprintf('%5.2f\n', x)`,
 `fprintf`, `disp`, `num2str(pi, 8)`, `num2str(A)`, `double('Hi')`, `str2double('1.5')`, `char(72)`, `string(pi)`, `strlength`,
+`{1, 'a'; [1 2], "s"}`, `c{2}`, `c(2)`, `c{:}`, `c{end+1} = 5`, `c(2) = []`, `s.a = 1`, `s.a.b`, `s.(name)`, `s(2).a = 5`,
+`[s.a]`, `struct('a', 1, 'b', 'x')`, `cell(2, 3)`, `cellfun(@numel, c)`, `cellfun(f, c, 'UniformOutput', false)`, `num2cell`,
+`fieldnames(s)`, `isfield(s, 'a')`, `rmfield(s, 'a')`, `iscell`, `isstruct`,
 `format short`, `plot(x, y, '--o')`, `plot(x, Y)` (a line for each column), `bar(Y)` (groups), `semilogy`, `semilogx`, `loglog`, `stairs`, `stem(x, y)`, `fill(x, y, 'g')`,
 `quiver(X, Y, U, V)`, `contour(X, Y, Z, n)`, `contourf`, `axis equal`, `axis square`, `scatter`, `bar`, `histogram(x, n)`, `title`, `xlabel`, `ylabel`,
 `legend('a', 'b')`, `hold on`, `grid on`, `axis([0 1 -1 1])`, `axis tight`, `subplot(2, 1, 1)`, `figure`,
@@ -88,8 +91,18 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   a tie, as MATLAB. With `'last'`, `ia` points at the last place of each value, and of `0` and `-0` `unique` keeps
   that one. With `'stable'` and `'last'` together, `c` is in the order each value first comes: the MATLAB docs do not
   say which order. `unique` of complex values goes by `abs`, then angle, as `sort`, and takes `0` and `-0` in either
-  part as equal. Of strings it goes by the UTF-16 codes, and keeps each `<missing>` apart, last. Not yet: the third
-  output of `mode`, which needs cell arrays.
+  part as equal. Of strings it goes by the UTF-16 codes, and keeps each `<missing>` apart, last. The third output of
+  `mode` is a cell array with every value that ties, in a column, for each lane. A lane with no values gives a 0×1
+  column there, which is not checked against MATLAB.
+- A cell array or a struct goes only to the functions of `src/cell.js` and to `size`, `numel`, `length`, `isempty`,
+  `islogical`, `reshape`, `repmat`, `fliplr`, `flipud`, `circshift`, `horzcat`, `vertcat` and `disp`. The others give an
+  error. Not yet: `sort`, `unique`, `string` and `char` of a cell array of text, `arrayfun`, `structfun`, `switch` and
+  `[a, b(2)] = f(x)`.
+- `cellfun` takes a function handle, not a name in text such as `'isempty'`, and no `'ErrorHandler'`.
+- `c{:}` alone on a line shows each value as `ans`, and `ans` keeps the last. A list such as `c{:}` or `s.a` of a struct
+  array works in a call, in `[ ]`, in `{ }` and in an index. Anywhere else it must have one value.
+- A cell array or a struct holds up to 1000000 values in all, those inside it too, and goes up to 100 levels deep.
+- `cell` and `struct` are functions, so they cannot name a variable. MATLAB lets a variable hide a function.
 - `diag(A, k)` of a matrix is always a column, as MATLAB; `numpy.diag` gives a 1-D array. `diag([])` is `[]`.
 - `any` takes `NaN` as not 0, as `numpy.any`: `any(NaN)` is `1`. MATLAB's `any` leaves `NaN` out. `max` and `min`
   leave it out in both.
@@ -207,7 +220,8 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   tables. A handle is saved as its text, without the values it kept. `load` works on the command line only, since
   it opens a file.
 - `whos` shows the bytes NumPy keeps (4 a letter for text, 1 for logical, 0 for a handle). MATLAB counts 2 bytes a
-  letter for char and more for a string.
+  letter for char and more for a string. A cell array counts 8 bytes a place and a struct 8 bytes a field, plus the
+  bytes of every value inside. MATLAB counts about 104 bytes more for each place.
 
 A new function takes its MATLAB name and the result of its NumPy twin. When NumPy has no twin (`nthroot`), the test
 uses the exact value. [`ROADMAP.md`](ROADMAP.md) has the plan for what comes next.
@@ -227,8 +241,9 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `src/data.js`                 | `sum`, `var`, `max`, `sort`, `trapz`, `mode`, `unique`, `cov`...       |
 | `src/text.js`                 | `sprintf` with MATLAB's rules, `num2str`, `str2double`, `short`    |
 | `src/random.js`               | Mersenne Twister, as `numpy.random.RandomState`, and `randperm`    |
-| `src/syntax.js`               | Text to tokens to tree, with `[ ; ]`, `:`, `'`, `end` and `x(i) =` |
+| `src/syntax.js`               | Text to tokens to tree, with `[ ; ]`, `{ }`, `s.a`, `:`, `end`, `x(i) =` |
 | `src/workspace.js`            | Variables in one `ArrayBuffer`: 8 bytes a number, 4 a letter       |
+| `src/cell.js`                | `cell`, `cellfun`, `num2cell`, `struct`, `fieldnames`, `rmfield`...   |
 | `src/engine.js`               | Runs one statement: indexes, handles, `plot`, `dot`, `kron`...     |
 | `src/program.js`              | Runs a script: `if`, `for`, `while`, and functions at its end      |
 | `src/complex.js`              | Complex arithmetic and functions, as NumPy's `complex128`          |
@@ -365,7 +380,13 @@ with `float()` for `str2double`. JavaScript's `toFixed` rounds ties up and stops
 `text.js` takes the exact decimal value of each double from `BigInt` and rounds it once, ties to even, as C does.
 Text and strings sit in Memory as NumPy keeps them: a char array as `numpy.array(text, dtype='<U1')`, 4 bytes a
 letter, and a string array as `dtype='<Uk'`, k the longest string. A logical value takes 1 byte, as `numpy.bool_`.
-`test_workspace.py` compares every byte.
+`test_workspace.py` compares every byte. A cell array sits as a NumPy `object` array, 8 bytes a place, and a struct as a
+NumPy structured array with an `object` in each field. Each 8 bytes are the address of the value, which has a block of
+its own. The test follows each address and compares the bytes it finds.
+
+`cell.test.js` runs sessions with cell arrays and structs, by hand and at random. `oracle.py` runs them again with
+`object` arrays and Python dicts. `test_cell.py` checks that each line gives the same value or the same error, and
+that the code `save` writes gives each variable back.
 
 `program.test.js` runs whole scripts with `if`, `for`, `while`, `break`, handles and functions, by hand and at
 random. `oracle.py` runs each one again with a program runner of its own. `test_program.py` checks that the same

@@ -12,12 +12,16 @@
  * A Float64Array goes out as a list of those texts, a matrix as { rows, cols, data } with the values row by row, and
  * char: true when it is text (data then holds the codes of its letters), logical: true for a logical array (data
  * then holds 0 and 1), imag: [...] for a complex array (the imaginary parts, row by row). A string array goes out as
- * { rows, cols, strings }, row by row, null for <missing>. A function handle goes out as { fn: its text }. */
+ * { rows, cols, strings }, row by row, null for <missing>. A function handle goes out as { fn: its text }. A cell array
+ * goes out as { rows, cols, cells }, its values row by row, and a struct array as { rows, cols, fields, records }, for
+ * each struct the values of its fields. */
 const cases = [];
 const enc = (x) => {
   if (x instanceof Float64Array) return Array.from(x, enc);
   if (Alisti.matrix && x instanceof Alisti.matrix.Str) return { rows: x.rows, cols: x.cols, strings: x.list };
   if (Alisti.matrix && x instanceof Alisti.matrix.Fn) return { fn: x.text };
+  if (Alisti.matrix && x instanceof Alisti.matrix.Cell) return { rows: x.rows, cols: x.cols, cells: x.list.map(enc) };
+  if (Alisti.matrix && x instanceof Alisti.matrix.Struct) return { rows: x.rows, cols: x.cols, fields: x.fields, records: x.list.map((rec) => rec.map(enc)) };
   if (Alisti.matrix && x instanceof Alisti.matrix.Mat) {
     const out = { rows: x.rows, cols: x.cols, data: Array.from(x.data, enc) };
     if (x.imag) return { ...out, imag: Array.from(x.imag, enc) };
@@ -97,7 +101,7 @@ const encodeStatement = (text, r) => {
     const series = r.draw.series.map((s) => Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v instanceof Float64Array ? enc(v) : v])));
     out = { draw: { kind: r.draw.kind, series } };
   } else if (r.figure) out = { figure: r.figure };
-  else out = r.name === 'ans' && !/^\s*ans\s*(\([^=]*\))?\s*=(?!=)/.test(text) ? enc(r.value) : { set: r.name, value: enc(r.value) };
+  else out = r.name === 'ans' && !/^\s*ans\s*([({.][^=]*[)}\w])?\s*=(?!=)/.test(text) ? enc(r.value) : { set: r.name, value: enc(r.value) };
   return r.quiet ? { quiet: true, out } : out;
 };
 

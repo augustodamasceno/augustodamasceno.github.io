@@ -10,9 +10,10 @@
 const { create, BYTES } = Alisti.workspace;
 record('BYTES', null, BYTES);
 
+const line = (v) => ({ name: v.name, address: v.address, rows: v.rows, cols: v.cols, length: v.length, char: Boolean(v.char), logical: v.logical, string: v.string, cell: v.cell, struct: v.struct, value: enc(v.value), bytes: v.bytes });
 // Each case: a list of steps, the state after each step, and every byte of memory at the end.
 const state = (ws) => ({
-  list: ws.list().map((v) => ({ name: v.name, address: v.address, rows: v.rows, cols: v.cols, length: v.length, char: v.char, logical: v.logical, string: v.string, value: enc(v.value), bytes: v.bytes })),
+  list: ws.list().map((v) => ({ ...line(v), ...(v.parts && { parts: v.parts.map(line), more: v.more }) })),
   used: ws.used(),
   size: ws.size(),
 });
@@ -90,6 +91,24 @@ const randomBools = () => {
   return bools(rows, cols, ...Array.from({ length: rows * cols }, () => int(0, 1)));
 };
 
+// Cell arrays and structs: a block of addresses, 8 bytes each, and a block for each value.
+const cell = (rows, cols, ...list) => new Alisti.matrix.Cell(rows, cols, list);
+const struct = (rows, cols, fields, ...list) => new Alisti.matrix.Struct(rows, cols, fields, list);
+const handle = new Alisti.matrix.Fn({ params: ['x'], text: '@(x) x' });
+steps([['set', 'c', cell(1, 3, 1, txt('abc'), vec(1, 2))], ['set', 'x', 5], ['get', 'c'], ['set', 'c', cell(1, 3, 1, txt('abc'), vec(1, 2, 3))],
+  ['set', 'd', cell(2, 2, 1, cell(1, 2, 2, vec()), handle, bools(1, 1, 1))], ['get', 'd'], ['set', 'c', 7], ['set', 'x', cell(1, 1, 8)], ['remove', 'd'], ['set', 'e', cell(0, 0)], ['get', 'e'],
+  ['set', 'e', cell(0, 3)], ['set', 's', struct(1, 1, ['a', 'bc'], [1, txt('hi')])], ['get', 's'], ['set', 't', struct(1, 2, ['a'], [cell(1, 2, 3, 4)], [struct(1, 1, ['k'], [cmat(1, 1, [1], [2])])])],
+  ['get', 't'], ['remove', 's'], ['set', 'u', struct(1, 1, [], [])], ['set', 'v', struct(0, 0, ['a'])], ['get', 'u'], ['set', 'f', handle], ['set', 'f', cell(1, 1, strs(1, 2, 'a', 'bcd'))], ['set', 'f', handle], ['clear'], ['set', 'z', cell(1, 1, cell(1, 1, 1))]]);
+steps([['set', 'big', cell(6, 10, ...Array.from({ length: 60 }, (_, i) => i))], ['set', 'big', cell(1, 1, 1)], ['set', 'v', vec(1, 2, 3)]]);
+const randomLeaf = () => pick([() => Number(decimal()), anyDouble, randomMat, randomText, randomStrs, randomBools, randomComplex, () => handle])();
+const randomBox = (depth) => {
+  const inner = () => (depth > 0 && random() < 0.35 ? randomBox(depth - 1) : randomLeaf());
+  const [rows, cols] = pick([[1, 1], [1, 1], [1, 2], [2, 1], [2, 2], [1, 3], [0, 0], [0, 2]]);
+  const many = (n, f) => Array.from({ length: n }, f);
+  if (random() < 0.6) return cell(rows, cols, ...many(rows * cols, inner));
+  const fields = pick([['a'], ['a', 'b'], ['x', 'y_1', 'z'], []]);
+  return struct(rows, cols, fields, ...many(rows * cols, () => fields.map(inner)));
+};
 const NAMES = ['a', 'b', 'c', 'x', 'y', 'z', 'ans', 'v1', 'v2', 'long_name_1'];
 for (let n = 0; n < 80; n++) {
   const list = Array.from({ length: int(1, 20) }, () => {
@@ -100,6 +119,7 @@ for (let n = 0; n < 80; n++) {
     if (r < 0.6) return ['set', pick(NAMES), randomStrs()];
     if (r < 0.65) return ['set', pick(NAMES), randomBools()];
     if (r < 0.7) return ['set', pick(NAMES), randomComplex()];
+    if (n % 2 && r < 0.78) return ['set', pick(NAMES), randomBox(2)];
     if (r < 0.8) return ['remove', pick(NAMES)];
     if (r < 0.83) return ['clear'];
     return ['has', pick(NAMES)];
@@ -111,11 +131,11 @@ for (let n = 0; n < 80; n++) {
 for (let n = 0; n < 120; n++) {
   const r = random();
   const x = r < 0.25 ? randomMat() : r < 0.4 ? randomText() : r < 0.55 ? randomStrs() : r < 0.7 ? randomBools() : r < 0.8 ? randomComplex()
-    : r < 0.9 ? anyDouble() : mat(0, int(0, 3));
+    : r < 0.9 ? anyDouble() : n % 3 ? randomBox(2) : mat(0, int(0, 3));
   const ws = create();
   ws.set('v', x);
   record('whos', enc(x), Alisti.workspace.whos(ws.list()[0]));
 }
 const ws1 = create();
-ws1.set('f', new Alisti.matrix.Fn(['x'], null, new Map(), '@(x) x', null));
+ws1.set('f', new Alisti.matrix.Fn({ params: ['x'], text: '@(x) x' }));
 record('whos_fn', null, Alisti.workspace.whos(ws1.list()[0]));

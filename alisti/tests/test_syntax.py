@@ -48,6 +48,8 @@ ERRORS = {
     "[a 'b]": ("quote", 3), "'a' 'b'": ("unexpected", 4), "'a'b": ("unexpected", 3), "1:": ("end", 2), ":": ("unexpected", 0), "1:2:3:4": ("unexpected", 5),
     "x(1) = ": ("end", 7), "x(:) = :": ("unexpected", 7), "2(1) = 3": ("unexpected", 1), "(x)(1) = 2": ("unexpected", 3),
     "x.'.": ("char", 3), "[1 2; 3": ("bracket", 0), "f(:": ("unexpected", 2), "x(1)(2)": ("unexpected", 4),
+    "{1": ("brace", 0), "{": ("brace", 0), "}": ("unexpected", 0), "{1}}": ("unexpected", 3), "c{}": ("unexpected", 2), "c{1": ("brace", 1),
+    "c(1){2}": ("unexpected", 4), "s.": ("char", 1), "s .a": ("char", 2), "s.()": ("unexpected", 3), "{1]": ("unexpected", 2),
 }
 
 
@@ -108,7 +110,7 @@ class Syntax(unittest.TestCase):
         report(self, "comments", bad, len(rows))
 
     def test_statements(self):
-        """A line splits at ; and , outside ( ), [ ] and text. The ; stays with its statement, the , goes."""
+        """A line splits at ; and , outside ( ), [ ], { } and text. The ; stays with its statement, the , goes."""
         def split(line):
             text, out, depth, start = oracle.uncomment(line), [], 0, 0
             inside = {k for a, b in oracle.texts(text) for k in range(a, b)}
@@ -120,9 +122,9 @@ class Syntax(unittest.TestCase):
             for i, c in enumerate(text):
                 if i in inside:
                     continue
-                if c in "([":
+                if c in "([{":
                     depth += 1
-                elif c in ")]" and depth > 0:
+                elif c in ")]}" and depth > 0:
                     depth -= 1
                 elif depth == 0 and c == ";":
                     start = cut(i + 1, i + 1)
@@ -148,6 +150,7 @@ class Syntax(unittest.TestCase):
                 "quote": at.startswith(("'", '"')),
                 "paren": at.startswith("("),
                 "bracket": at.startswith("["),
+                "brace": at.startswith("{"),
                 "unexpected": bool(e["text"]) and at.startswith(e["text"]),
                 "char": bool(e["text"]) and at.startswith(e["text"]),
             }.get(e["error"], False)

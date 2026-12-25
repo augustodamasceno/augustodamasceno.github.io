@@ -411,7 +411,9 @@
   // text, NaN, Inf and -0 as words and signs; text in quotes, or char([codes]) when it holds a line break or a code
   // a file cannot keep; a string array with string(NaN) for <missing>; empty values by their size. A complex value as
   // complex(re, im), which keeps it complex even where im is 0. A handle as it was written: the values it kept are not
-  // written.
+  // written. A cell array as { }, an empty one by its size. A struct as struct('a', 1, 'b', 'x'), with a value that is a
+  // cell inside { }, since struct makes one struct for each place of a cell; a struct array with a cell for each field;
+  // structs with no fields by repmat.
   const source = (v) => {
     const mm = A.matrix;
     const num = (x) => (Number.isNaN(x) ? 'NaN' : x === Infinity ? 'Inf' : x === -Infinity ? '-Inf' : Object.is(x, -0) ? '-0' : String(x));
@@ -422,6 +424,23 @@
     };
     if (typeof v === 'number') return num(v);
     if (mm.isFn(v)) return v.text;
+    // Inside { }, the ( ) around @(x) body keeps the spaces of the body from splitting it.
+    const cells = (rows, cols, at) => {
+      if (!rows && !cols) return '{}';
+      if (!rows || !cols) return `cell(${rows}, ${cols})`;
+      const one = (x) => (mm.isFn(x) && x.name === null ? `(${x.text})` : source(x));
+      return `{${Array.from({ length: rows }, (_, i) => Array.from({ length: cols }, (_, j) => one(at(i, j))).join(', ')).join('; ')}}`;
+    };
+    if (mm.isCell(v)) return cells(v.rows, v.cols, (i, j) => v.list[i * v.cols + j]);
+    if (mm.isStruct(v)) {
+      const single = v.rows === 1 && v.cols === 1;
+      if (!v.fields.length) return single ? 'struct()' : `repmat(struct(), ${v.rows}, ${v.cols})`;
+      const args = v.fields.map((name, f) => {
+        const x = single ? v.list[0][f] : null;
+        return `'${name}', ${single && !mm.isCell(x) ? source(x) : cells(v.rows, v.cols, (i, j) => v.list[i * v.cols + j][f])}`;
+      });
+      return `struct(${args.join(', ')})`;
+    }
     if (mm.isStr(v)) {
       if (!v.list.length) return v.rows || v.cols ? `reshape(string([]), ${v.rows}, ${v.cols})` : 'string([])';
       const one = (s) => {

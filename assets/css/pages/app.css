@@ -473,6 +473,8 @@ div.bit { display: grid; place-items: center; }
 .alisti__var--new { border-color: var(--color-purple); }
 @media (prefers-reduced-motion: no-preference) { .alisti__var--new { animation: alisti-new 1.2s ease-out; } }
 @keyframes alisti-new { from { background: rgb(176 105 255 / .25); } }
+/* A value inside a cell array or a struct, under its variable. */
+.alisti__var--part { margin-left: var(--space-4); border-style: dashed; }
 .alisti__name { color: var(--color-pink); }
 .alisti__value { color: var(--color-text); text-align: right; }
 .alisti__addr, .alisti__bytes { color: var(--color-text-muted); font-size: .8rem; }

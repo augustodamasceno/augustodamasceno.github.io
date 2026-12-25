@@ -483,7 +483,7 @@ Done with 6 new functions (168 in all) and `^` on matrices. Also there: `lu(A, '
 tol of `null` and `orth`, and complex values in all of them. Left out: `qr` with column pivoting. `AUDIT.md` compares
 `A^p`, `qr`, `chol` and `cond` with NumPy. Decisions 49 and 50 are new.
 
-## Phase 29: cell arrays and structs (planned)
+## Phase 29: cell arrays and structs (done)
 
 - Syntax: `{1, 'a'; [1 2], "s"}`, `{}`, `c{k}`, `c(k)`, `c{k} = v`, `c(k) = []`, `s.a = 1`, `s.a.b` and
   `struct('a', 1, 'b', 'x')`.
@@ -495,6 +495,12 @@ tol of `null` and `orth`, and complex values in all of them. Left out: `qr` with
 - The third output of `[m, f, c] = mode(A)`.
 - Files: `src/cell.js` (new), `syntax.js`, `program.js`, `workspace.js` and the reference parser in `oracle.py`. New
   `cell` battery, and lines in the `engine` battery.
+
+Done with 9 new functions (177 in all). Also there: struct arrays (`s(2).a = 1`, `[s.a]`, `s(3) = []`), `s.(name)`,
+`c{:}` as a list in calls, joins, cells and indexes, `[a, b] = c{:}`, a handle called from a field (`s.f(3)`), `for` over
+the columns of a cell array, and `reshape`, `repmat`, `fliplr`, `flipud`, `circshift` and joins of both kinds. `x(@sin)`
+and `x(1) = @sin` now give the error `fnop`. Left for Phase 36: `switch`, `arrayfun`, `structfun` and `[a, b(2)] = f(x)`.
+Decisions 51 to 54 are new.
 
 ## Phase 30: text functions (planned)
 
@@ -579,6 +585,7 @@ New folder `examples/ai/fuzzy`. Each script draws its membership functions with 
 - A recursion limit near MATLAB's 500, measured against the stack of the Worker.
 - The `sprintf` and `plot` details left in Phases 3 and 4.
 - A matrix in brackets over several lines, each line a row, and `...` to go on with a statement on the next line.
+- `switch`, `arrayfun` and `structfun`, and `sort`, `unique`, `string` and `char` of a cell array of text.
 - `[]` for one size in `reshape(A, 1, [])`, and an indexed output such as `[a, b(k)] = f(x)`.
 - `NaN(m, n)` and `Inf(m, n)`, matrices filled with one value.
 - The line style and color of `quiver`, such as `quiver(x, y, u, v, 0, 'w')`, and `conv(u, v, 'valid')`.
@@ -727,3 +734,18 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
     Making the diagonal positive would be neater, but code that reads the signs would then change between Alisti and
     MATLAB. `s^A` is `expm(log(s) * A)`, which also holds for a matrix without enough eigenvectors. Chosen without the
     owner.
+
+51. Memory keeps a cell array as NumPy keeps an `object` array: 8 bytes a place, row by row, each the address of its
+    value, and every value in a block of its own. A struct is 8 bytes a field, in the order of the fields, as a NumPy
+    structured array with an `object` in each field; a struct array has one such row for each struct. A value with no
+    bytes (`[]` or a handle) has the address 2^64 - 1, since 0 is a real address here. The Memory tab lists the first
+    40 values inside, each under its name, such as `c{2}` or `s.a`. Setting a place writes the whole variable again.
+
+52. `c{:}` alone on a line shows each value as `ans` and keeps the last, as MATLAB. Where one value fits,
+    any other count is the error `list`.
+
+53. `[c, 5]` with a cell array puts the other value in a place of its own and leaves `[]` out, as MATLAB. A field name
+    that is a keyword, such as `s.end`, is an error, since the code `save` writes must run. Chosen without the owner.
+
+54. The third output of `mode` for a lane with no numbers is a 0×1 column. Chosen without the owner; to check against
+    MATLAB.

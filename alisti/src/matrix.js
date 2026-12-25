@@ -22,11 +22,17 @@
  * numbered() gives each place its number, the numbers move, and gather() takes the values back.
  * As in MATLAB, a result whose imaginary parts are all 0 becomes real (narrow), but an index or a join keeps it
  * complex. complex(a, b) makes a complex value even when b is 0.
+ * A cell array, as MATLAB's, is a Cell of rows×cols values of any kind, row by row in list, as a NumPy object array.
+ * A struct array is a Struct: fields, the names in order, and list, one array for each struct, row by row, with its
+ * value of each field, as a NumPy structured array whose fields are objects. A single struct is 1×1. Both move through
+ * index, join and shape code as strings do, by places() and fromPlaces(). A place with no value yet holds [].
  * Tests: alisti/tests/matrix.test.js and test_matrix.py. */
 (function (A) {
   'use strict';
   // Most values one matrix may hold: 8 MB of memory.
   const MAX = 1000000;
+  // Most levels of cells and structs one inside the other.
+  const DEEP = 100;
   // Most multiply-adds in one matrix product.
   const WORK = 50000000;
 
@@ -47,6 +53,21 @@
       this.list = list;
     }
   }
+  class Cell {
+    constructor(rows, cols, list) {
+      this.rows = rows;
+      this.cols = cols;
+      this.list = list;
+    }
+  }
+  class Struct {
+    constructor(rows, cols, fields, list) {
+      this.rows = rows;
+      this.cols = cols;
+      this.fields = fields;
+      this.list = list;
+    }
+  }
   // A function handle, as MATLAB's: @(x) body with the variables it uses, kept when it was made, or @name.
   class Fn {
     constructor({ params = [], body = null, captured = new Map(), text, name = null }) {
@@ -58,11 +79,17 @@
     }
   }
   const isFn = (v) => v instanceof Fn;
+  const isCell = (v) => v instanceof Cell;
+  const isStruct = (v) => v instanceof Struct;
+  // The values kept in a list, one for each place: strings, cells and structs.
+  const isBox = (v) => v instanceof Str || v instanceof Cell || v instanceof Struct;
   // A value as plain data, to post to a Web Worker or back: classes do not cross, so unpack builds them again. A
   // number stays a number. The data of a matrix is copied as it is, every bit.
   const pack = (v) => {
     if (v instanceof Mat) return { mat: [v.rows, v.cols, v.data, v.char, v.logical, v.imag] };
     if (v instanceof Str) return { str: [v.rows, v.cols, v.list] };
+    if (v instanceof Cell) return { cell: [v.rows, v.cols, v.list.map(pack)] };
+    if (v instanceof Struct) return { struct: [v.rows, v.cols, v.fields, v.list.map((rec) => rec.map(pack))] };
     if (v instanceof Fn) return { fn: { ...v, captured: [...v.captured].map(([k, x]) => [k, pack(x)]) } };
     return v;
   };
@@ -70,6 +97,8 @@
     if (!o || typeof o !== 'object') return o;
     if (o.mat) return new Mat(...o.mat);
     if (o.str) return new Str(...o.str);
+    if (o.cell) return new Cell(o.cell[0], o.cell[1], o.cell[2].map(unpack));
+    if (o.struct) return new Struct(o.struct[0], o.struct[1], o.struct[2], o.struct[3].map((rec) => rec.map(unpack)));
     return new Fn({ ...o.fn, captured: new Map(o.fn.captured.map(([k, x]) => [k, unpack(x)])) });
   };
   const isMat = (v) => v instanceof Mat;
@@ -117,10 +146,49 @@
   const str = (s) => new Str(1, 1, [s]);
   // The strings of v as numbers from first + 1, in the same shape: a 1×1 one is a number, as any 1×1 matrix.
   const places = (v, first = 0) => tidy(new Mat(v.rows, v.cols, Float64Array.from(v.list, (_, i) => first + i + 1)));
-  // Numbers from places() back to strings of list; 0, a place filled in by growing, is <missing> (null).
-  const fromPlaces = (v, list) => {
-    if (!isMat(v)) return new Str(1, 1, [v ? list[v - 1] : null]);
-    return new Str(v.rows, v.cols, Array.from(v.data, (k) => (k ? list[k - 1] : null)));
+  // A value of the kind of like (strings when there is none), rows×cols, with these items.
+  const boxed = (like, rows, cols, items) => {
+    if (isCell(like)) return new Cell(rows, cols, items);
+    return isStruct(like) ? new Struct(rows, cols, like.fields, items) : new Str(rows, cols, items);
+  };
+  // Numbers from places() back to the items of list, in a value of the kind of like: strings, cells or structs. 0, a
+  // place filled in by growing, is <missing> (null) for strings, [] for a cell and [] in every field for a struct.
+  const fromPlaces = (v, list, like = null) => {
+    const none = () => (isCell(like) ? empty() : isStruct(like) ? like.fields.map(empty) : null);
+    if (!isMat(v)) return boxed(like, 1, 1, [v ? list[v - 1] : none()]);
+    return boxed(like, v.rows, v.cols, Array.from(v.data, (k) => (k ? list[k - 1] : none())));
+  };
+  // The items of a box counting down the columns, as MATLAB lists them: c{:}.
+  const listF = (v) => Array.from({ length: v.list.length }, (_, p) => v.list[(p % v.rows) * v.cols + Math.floor(p / v.rows)]);
+  // s with one more field, or with a new value in it, for a 1×1 struct.
+  const setField = (s, name, value) => {
+    const at = s.fields.indexOf(name);
+    if (at < 0) return new Struct(1, 1, [...s.fields, name], [[...s.list[0], value]]);
+    return new Struct(1, 1, s.fields, [s.list[0].map((x, k) => (k === at ? value : x))]);
+  };
+  // s with the fields of names too, after its own, [] in each. With only: the fields in the order of names; null when
+  // s has others, as MATLAB's structs of one array all have the same fields.
+  const withFields = (s, names, only = false) => {
+    if (only && (names.length !== s.fields.length || !names.every((n) => s.fields.includes(n)))) return null;
+    const fields = only ? names : [...s.fields, ...names.filter((n) => !s.fields.includes(n))];
+    const at = fields.map((n) => s.fields.indexOf(n));
+    return new Struct(s.rows, s.cols, fields, s.list.map((rec) => at.map((k) => (k < 0 ? empty() : rec[k]))));
+  };
+  // How many values v holds, those inside its cells and structs too, and how deep they go: { n, deep }. It stops
+  // counting past MAX, since c = {c, c} doubles a cell each time it runs.
+  const weigh = (v) => {
+    const total = { n: 0, deep: 0 };
+    const go = (x, depth) => {
+      if (total.n > MAX) return;
+      total.n += 1;
+      total.deep = Math.max(total.deep, depth);
+      if (depth > DEEP) return;
+      if (isCell(x)) x.list.forEach((y) => go(y, depth + 1));
+      else if (isStruct(x)) x.list.forEach((rec) => rec.forEach((y) => go(y, depth + 1)));
+      else total.n += numel(x);
+    };
+    go(v, 0);
+    return total;
   };
   const isChar = (v) => v instanceof Mat && v.char;
   // v as a char array: a number becomes 1×1.
@@ -150,8 +218,8 @@
     for (let i = 0; i < d.length; i += 8192) s += String.fromCharCode(...d.subarray(i, i + 8192));
     return s;
   };
-  const shape = (v) => (isMat(v) || isStr(v) ? [v.rows, v.cols] : [1, 1]);
-  const numel = (v) => (isMat(v) ? v.data.length : isStr(v) ? v.list.length : 1);
+  const shape = (v) => (isMat(v) || isBox(v) ? [v.rows, v.cols] : [1, 1]);
+  const numel = (v) => (isMat(v) ? v.data.length : isBox(v) ? v.list.length : 1);
   // A row, a column, or a number. [] is not a vector.
   const isVector = (v) => !isMat(v) || v.rows === 1 || v.cols === 1;
   // The values row by row.
@@ -513,7 +581,7 @@
   };
 
   A.matrix = {
-    MAX, WORK, Mat, Str, Fn, isFn, pack, unpack, dot2, steps, isMat, isStr, str, places, fromPlaces, isChar, toChar, toDouble, isLogical, toLogical, like, codes, text, string, shape, numel, isVector, values, tidy, row, empty, get, getF, valuesF, fromF,
+    MAX, WORK, DEEP, Mat, Str, Cell, Struct, Fn, isFn, isCell, isStruct, isBox, boxed, listF, setField, withFields, weigh, pack, unpack, dot2, steps, isMat, isStr, str, places, fromPlaces, isChar, toChar, toDouble, isLogical, toLogical, like, codes, text, string, shape, numel, isVector, values, tidy, row, empty, get, getF, valuesF, fromF,
     hcat, vcat, concat, map1, map2, transpose, matmul, colon, linspace, clinspace, filled, eye, reshape, repmat,
     isComplex, cplx, imagOf, realOf, toComplex, narrow, numbered, gather, viaPlaces, ctranspose, cmap1, cmap2,
   };

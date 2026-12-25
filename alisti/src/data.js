@@ -639,7 +639,8 @@
   };
 
   // ----- mode, unique, cov and corrcoef -----
-  // [M, F] = mode(A, dim): the value that comes most often in each lane, and how often. NaN is left out, as MATLAB.
+  // [M, F, C] = mode(A, dim): the value that comes most often in each lane, how often, and a cell array with, for each
+  // lane, the column of every value that comes as often as M, in order. NaN is left out, as MATLAB.
   // On a tie the smallest value wins. 0 and -0 are one value, and M is the first of them in the lane. A lane with no
   // number gives NaN, with F = 0. NumPy has no mode: the reference is numpy.unique(lane, return_counts=True) with
   // numpy.argmax of the counts, which takes the first, so the smallest.
@@ -648,6 +649,7 @@
     const { len, at, count } = lanes(v, dim);
     const best = new Float64Array(count);
     const freq = new Float64Array(count);
+    const ties = Array.from({ length: count }, () => []);
     for (let l = 0; l < count; l++) {
       const ks = [];
       for (let k = 0; k < len; k++) if (!Number.isNaN(d[at(l, k)])) ks.push(k);
@@ -664,11 +666,14 @@
         if (j - i > freq[l]) {
           freq[l] = j - i;
           best[l] = d[at(l, ks[i])];
+          ties[l] = [];
         }
+        if (j - i === freq[l]) ties[l].push(d[at(l, ks[i])]);
         i = j;
       }
     }
-    return [reduce(v, dim, (l) => best[l]), reduce(v, dim, (l) => freq[l])];
+    const each = ties.map((t) => M().tidy(new (M().Mat)(t.length, 1, Float64Array.from(t))));
+    return [reduce(v, dim, (l) => best[l]), reduce(v, dim, (l) => freq[l]), new (M().Cell)(dim === 1 ? 1 : count, dim === 1 ? count : 1, each)];
   };
 
   // [C, ia, ic] = unique(A, ...): the values of A once each, so that C = A(ia) and A(:) = C(ic). With rows, the rows

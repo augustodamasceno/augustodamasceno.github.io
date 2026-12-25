@@ -35,7 +35,8 @@ const packResult = (r) => {
   return out;
 };
 const memory = () => ({
-  vars: ws.list().map((v) => ({ ...v, value: pack(v.value) })),
+  // A cell or a struct also has parts, the values inside it.
+  vars: ws.list().map((v) => ({ ...v, value: pack(v.value), ...(v.parts && { parts: v.parts.map((p) => ({ ...p, value: pack(p.value) })) }) })),
   used: ws.used(),
   size: ws.size(),
 });

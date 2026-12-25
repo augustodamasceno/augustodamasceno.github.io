@@ -19,7 +19,9 @@ __license__ = "BSD-2-Clause"
 # 8n bytes in a row for a matrix of n values, row by row (C order, as NumPy keeps a 2-D array). Text sits as the bytes
 # of numpy.array(text, dtype='<U1').tobytes(): 4 bytes a letter, in a block rounded up to 8 bytes. A string array
 # sits as numpy.array(strings, dtype='<Uk').tobytes(), k the longest string (at least 1), <missing> as zeros, also
-# rounded up to 8 bytes. The memory dump,
+# rounded up to 8 bytes. A cell array sits as a NumPy object array, 8 bytes a place, and a struct array as a NumPy
+# structured array with an object in each field: each 8 bytes are the address of the value, which has a block of its
+# own, or 2^64 - 1 for a value with no bytes. The memory dump,
 # read by NumPy, must give every value at its address. A small Python model of the workspace replays each step: same
 # names, values, addresses, sizes, results.
 
@@ -27,10 +29,12 @@ import unittest
 
 import numpy as np
 
-from common import load, report, value, vulps
+from common import Cell, Handle, Struct, load, report, value, vulps
 
 CASES = load("workspace")
 BYTES = 8
+NOWHERE = 2 ** 64 - 1  # the address of a value with no bytes, inside a cell or a struct
+PARTS = 40  # most values inside a cell or a struct that list() tells
 
 
 class Model:
@@ -38,15 +42,13 @@ class Model:
     ever used, with a buffer that doubles until the value fits. An empty matrix has no address (None)."""
 
     def __init__(self):
-        self.values, self.address, self.free, self.top, self.size = {}, {}, [], 0, 8 * BYTES
+        self.values, self.address, self.kids, self.free, self.top, self.size = {}, {}, {}, [], 0, 8 * BYTES
 
     def length(self, name):
-        x = self.values[name]
-        return x.size if isinstance(x, np.ndarray) else 1
+        return count(self.values[name])
 
     def width(self, name):
-        """Bytes of the block: 8 a value, 4 a letter, rounded up to 8."""
-        return -(-self.length(name) * itemsize(self.values[name]) // BYTES) * BYTES
+        return width(self.values[name])
 
     def alloc(self, n):
         for i, (at, size) in enumerate(self.free):
@@ -62,25 +64,37 @@ class Model:
         return at
 
     def release(self, name):
-        at, n = self.address.pop(name), self.width(name)
-        del self.values[name]
-        if at is None:
-            return
+        """Frees the block of a variable and those of every value inside it, all at once."""
+        gone = [(at, width(x)) for x, at in self.tree(name) if at is not None]
+        del self.address[name], self.values[name], self.kids[name]
         joined = []
-        for block in sorted(self.free + [(at, n)]):
+        for block in sorted(self.free + gone):
             if joined and joined[-1][0] + joined[-1][1] == block[0]:
                 joined[-1] = (joined[-1][0], joined[-1][1] + block[1])
             else:
                 joined.append(block)
         self.free = joined
 
+    def tree(self, name):
+        """(value, address) of a variable, then of every value inside it, each before those inside it."""
+        def walk(x, at, kids):
+            yield x, at
+            for y, (where, more) in zip(inside(x), kids):
+                yield from walk(y, where, more)
+        yield from walk(self.values[name], self.address[name], self.kids[name])
+
+    def store(self, x):
+        """A new block for x, then for the values inside it in turn: (address, [the same for each value inside])."""
+        at = self.alloc(width(x)) if width(x) else None
+        return at, [self.store(y) for y in inside(x)]
+
     def set(self, name, x):
-        n = x.size if isinstance(x, np.ndarray) else 1
-        width = -(-n * itemsize(x) // BYTES) * BYTES
-        if name in self.values and self.width(name) != width:
+        old = self.values.get(name)
+        if name in self.values and (isinstance(x, (Cell, Struct, Handle)) or isinstance(old, (Cell, Struct))
+                                    or width(old) != width(x)):
             self.release(name)
         if name not in self.address:
-            self.address[name] = self.alloc(width) if n else None
+            self.address[name], self.kids[name] = self.store(x)
         self.values[name] = x
         return self.address[name]
 
@@ -96,6 +110,43 @@ class Model:
     def order(self):
         """Names by address, empty vectors last, by name."""
         return sorted(self.address, key=lambda n: (self.address[n] is None, self.address[n] or 0, n))
+
+
+def count(x):
+    return x.v.size if isinstance(x, (Cell, Struct)) else x.size if isinstance(x, np.ndarray) else 1
+
+
+def inside(x):
+    """The values inside a cell array, row by row, or inside a struct array, field by field of each struct."""
+    if isinstance(x, Cell):
+        return list(x.v.flat)
+    return [rec[f] for rec in x.v.flat for f in x.fields] if isinstance(x, Struct) else []
+
+
+def width(x):
+    """Bytes of the block: 8 a value, 4 a letter, rounded up to 8."""
+    return -(-count(x) * itemsize(x) // BYTES) * BYTES
+
+
+def nbytes(x):
+    """The bytes NumPy keeps for x and for every value inside it."""
+    return count(x) * itemsize(x) + sum(nbytes(y) for y in inside(x))
+
+
+def part_names(name, x):
+    """The names list() gives to the values inside x: c{1}, s.a, s(2).a, and so on inside them."""
+    r, c = x.v.shape if isinstance(x, (Cell, Struct)) else (0, 0)
+    for i in range(r):
+        for j in range(c):
+            place = str(i * c + j + 1) if 1 in (r, c) else f"{i + 1}, {j + 1}"
+            if isinstance(x, Cell):
+                here = [(f"{name}{{{place}}}", x.v[i, j])]
+            else:
+                at = name if r * c == 1 else f"{name}({place})"
+                here = [(f"{at}.{f}", x.v[i, j][f]) for f in x.fields]
+            for label, y in here:
+                yield label
+                yield from part_names(label, y)
 
 
 def is_strings(x):
@@ -128,6 +179,12 @@ def is_complex(x):
 
 
 def itemsize(x):
+    if isinstance(x, Cell):
+        return x.v.itemsize
+    if isinstance(x, Struct):
+        return np.dtype([(f, object) for f in x.fields]).itemsize
+    if isinstance(x, Handle):
+        return 0
     if is_complex(x):
         return np.dtype("<c16").itemsize
     if is_bool(x):
@@ -150,6 +207,14 @@ def le_bytes(x):
     return list(np.atleast_1d(np.asarray(x, dtype="<f8")).tobytes())
 
 
+def value_at(block, x):
+    """The numbers or complex values in a block, in the shape of x: a NaN may have other bits."""
+    if is_strings(x) or is_text(x) or is_bool(x):
+        return None
+    got = np.frombuffer(block, dtype="<c16" if is_complex(x) else "<f8")
+    return got.reshape(x.shape) if isinstance(x, np.ndarray) else got[0]
+
+
 class Workspace(unittest.TestCase):
     def test_bytes_per_variable(self):
         (row,) = [c for c in CASES if c["fn"] == "BYTES"]
@@ -161,6 +226,12 @@ class Workspace(unittest.TestCase):
         bad = []
         for c in rows:
             x = value(c["in"])
+            if isinstance(x, (Cell, Struct)):
+                want = {"name": "v", "size": f"{x.v.shape[0]}x{x.v.shape[1]}", "bytes": nbytes(x),
+                        "kind": "cell" if isinstance(x, Cell) else "struct", "attr": ""}
+                if c["out"] != want:
+                    bad.append(f"whos({c['in']}) = {c['out']}, NumPy {want}")
+                continue
             keep = is_text(x) or is_bool(x) or is_complex(x)
             arr = as_numpy(x) if is_strings(x) else np.asarray(x, dtype=None if keep else "<f8")
             arr = np.atleast_2d(arr) if arr.ndim < 2 else arr
@@ -205,6 +276,21 @@ class Workspace(unittest.TestCase):
                     break
                 for v in st["list"]:
                     x = model.values[v["name"]]
+                    if isinstance(x, (Cell, Struct, Handle)):
+                        shape = list(x.v.shape) if isinstance(x, (Cell, Struct)) else [1, 1]
+                        rows_ = [v] + v.get("parts", [])
+                        tree = list(model.tree(v["name"]))
+                        if v.get("more", 0) != max(0, len(tree) - 1 - PARTS):
+                            bad.append(f"{where}: {v['name']} leaves {v.get('more')} values out, model holds {len(tree) - 1}")
+                        tree = tree[:PARTS + 1]
+                        names = [v["name"], *part_names(v["name"], x)][:PARTS + 1]
+                        if [v["rows"], v["cols"]] != shape or v["cell"] != isinstance(x, Cell) or v["struct"] != isinstance(x, Struct):
+                            bad.append(f"{where}: {v['name']} is {v}, model {x!r}")
+                        if [(p["name"], p["address"], p["length"]) for p in rows_] != [(n, at, count(y)) for n, (y, at) in zip(names, tree)]:
+                            bad.append(f"{where}: {v['name']} holds {[(p['name'], p['address']) for p in rows_]}, model {names} {tree}")
+                        elif any(vulps(value(p["value"]), y) for p, (y, _) in zip(rows_, tree)):
+                            bad.append(f"{where}: {v['name']} = {v['value']}, model {x!r}")
+                        continue
                     if [v["rows"], v["cols"]] != list(np.shape(np.atleast_2d(x))):
                         bad.append(f"{where}: {v['name']} is {v['rows']}x{v['cols']}, model {np.shape(x)}")
                     if v["address"] != model.address[v["name"]] or v["length"] != model.length(v["name"]):
@@ -234,7 +320,7 @@ class Workspace(unittest.TestCase):
                             bad.append(f"{where}: {v['name']} bytes {v['bytes']} are not NaN")
                     elif v["bytes"] != le_bytes(first):
                         bad.append(f"{where}: {v['name']} bytes {v['bytes']}, numpy {le_bytes(first)}")
-                used = sum(model.width(k) for k in model.values)
+                used = sum(width(x) for k in model.values for x, _ in model.tree(k))
                 if st["used"] != used or st["size"] != model.size:
                     bad.append(f"{where}: used {st['used']} size {st['size']}, model {used} {model.size}")
             # The whole memory, read by NumPy.
@@ -248,6 +334,22 @@ class Workspace(unittest.TestCase):
                     continue
                 k = model.length(name)
                 x = model.values[name]
+                if isinstance(x, (Cell, Struct)):
+                    # Follow the addresses from the table to each value, as NumPy follows an object array.
+                    def follow(y, where, kids):
+                        if where is None:
+                            return width(y) == 0
+                        block = bytes(dump[where:where + width(y)])
+                        if not kids:
+                            raw = bytes(le_bytes(y))
+                            same = block[:len(raw)] == raw or not vulps(value_at(block, y), y)
+                            return same and not any(block[len(raw):])
+                        table = np.frombuffer(block, dtype="<u8").tolist()
+                        return (table == [NOWHERE if at_ is None else at_ for at_, _ in kids]
+                                and all(follow(z, *kid) for z, kid in zip(inside(y), kids)))
+                    if not follow(x, at, model.kids[name]):
+                        bad.append(f"case {n}: memory of {name} at {at} does not give {x!r}")
+                    continue
                 if is_strings(x):
                     size = model.length(name) * itemsize(x)
                     got = list(dump[at: at + size])

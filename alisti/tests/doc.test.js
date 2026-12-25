@@ -37,7 +37,7 @@ const shownOf = (node, r) => {
   }
   if (r.outputs) return r.outputs.map((o) => `${o.name} = ${docValue(o.value)}`);
   if (r.draw) return ['% draws a plot'];
-  const bare = r.name === 'ans' && !/^\s*ans\s*(\([^=]*\))?\s*=/.test(node.text);
+  const bare = r.name === 'ans' && !/^\s*ans\s*([({.][^=]*[)}\w])?\s*=(?!=)/.test(node.text);
   return [`${bare ? 'ans' : r.name} = ${docValue(r.value)}`];
 };
 
@@ -57,7 +57,7 @@ for (const section of DOC.sections) {
 const E = Alisti.engine;
 const F = Alisti.functions;
 record('names', null, {
-  functions: [...[F.functions, F.constants, E.SPECIAL, E.DATA, E.TEXT, E.FIGURE, E.LOGIC, E.NUMERIC, E.COMPLEX].flatMap(Object.keys), ...E.UNITS],
+  functions: [...[F.functions, F.constants, E.SPECIAL, E.DATA, E.TEXT, E.FIGURE, E.LOGIC, E.NUMERIC, E.COMPLEX, E.ARRAY, E.BITS, E.CELLS].flatMap(Object.keys), ...E.UNITS],
   keywords: [...E.KEYWORDS],
   commands: ['clc', 'clear', 'format', 'who', 'whos', 'save', 'load', 'figure', 'close', 'help'],
 });

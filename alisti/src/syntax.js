@@ -10,7 +10,7 @@
  * Tests: alisti/tests/syntax.test.js and test_syntax.py.
  *
  * Grammar of MATLAB, from the lowest to the highest precedence:
- *   line    = (target "=" logic | outputs "=" logic | logic) [";"]    target = name | name "(" args ")"
+ *   line    = (target "=" logic | outputs "=" logic | logic) [";"]    target = name | name "(" args ")" | reach
  *   outputs = "[" (name | "~") ("," (name | "~"))* "]"                [m, i] = max(x); ~ skips an output
  *   logic   = and ("||" and)*                        || and && look at one value each, and stop early
  *   and     = or ("&&" or)*
@@ -23,16 +23,20 @@
  *   unary   = ("+" | "-" | "~") unary | power         ~ is not: ~x is 1 where x is 0
  *   power   = primary ("'" | ".'" | ("^" | "**" | ".^") operand)*    left to right: 2^3^2 = 8^2, a^b' = (a^b)'
  *   operand = ("+" | "-" | "~") operand | primary    2^-1 = 0.5; -2^2 = -4
- *   primary = number | text | name "(" [arg ("," arg)*] ")" | name | "(" logic ")" | "[" rows "]" | handle
+ *   primary = number | text | name "(" [arg ("," arg)*] ")" | name | reach | "(" logic ")" | "[" rows "]" | "{" rows "}" | handle
+ *   reach   = name step step*                        c{2}, s.a, s.b{3}(1), s(2).name, s.(expr)
+ *   step    = "(" args ")" | "{" args "}" | "." name | ".(" logic ")"       only a . may follow a ( ), as MATLAB
  *   number  = digits with a point and an exponent, as 2, .5, 1e-3; with i or j right after, imaginary: 2i, 1.5e3j
  *   handle  = "@" "(" [name ("," name)*] ")" logic | "@" name           f = @(x) x.^2 + 1; g = @sin
  *   arg     = ":" | logic                            x(:, 1); end inside an index is its last place
- *   rows    = row (";" row)*,  row = [logic ("," logic)*]           [1 2; 3 4]
+ *   rows    = row (";" row)*,  row = [logic ("," logic)*]           [1 2; 3 4] and {1, 'a'; [1 2], "s"}
  *
+ * A { after a name, ), } or a field is an index, as c{2}; any other { starts a cell array, where spaces separate
+ * values as inside [ ]. A . right after one of those, with a letter or ( next, is a field.
  * Inside [ ], a space also separates values, as in MATLAB: [1 2] is [1, 2] and [1 -2] is [1, -2], but [1 - 2] is
  * [-1]. A space becomes a comma when the token before it ends a value (number, name, ")", "]" or "'") and what
- * follows starts one: a digit, a name, "(", "[", "." and a digit, "~" not followed by "=", or "+" or "-" with no
- * space after it. Inside ( )
+ * follows starts one: a digit, a name, "(", "[", "{", "@", "." and a digit, "~" not followed by "=", or "+" or "-" with no
+ * space after it. The ) that closes the inputs of a handle does not end a value: {@(x) x + 1, 2} has two. Inside ( )
  * within [ ], spaces are only spaces. The comma it makes has the text " ". Empty rows, as in [1; ; 2], are left out.
  * ' right after a value, with no space, is the transpose; on complex numbers it also negates the imaginary parts, as
  * MATLAB's ctranspose. .' is the transpose alone.
@@ -42,14 +46,14 @@
  * A " always starts one. Inside [ ], a text starts a value, so [a 'b'] is [a, 'b'].
  * A % starts a comment, up to the end of the line, as in MATLAB, unless it is inside a text: sprintf('%d', 2).
  * A line with only a comment or spaces is blank.
- * One line may hold several statements, split by ; or , outside ( ) and [ ], as in MATLAB: a = 1; b = 2, c = 3.
+ * One line may hold several statements, split by ; or , outside ( ), [ ] and { }, as in MATLAB: a = 1; b = 2, c = 3.
  * A line that starts with [ and has = right after the matching ] gives several outputs: [m, i] = max(x), [r c] = size(A).
  */
 (function (A) {
   'use strict';
 
   class AlistiError extends Error {
-    // code: char, unexpected, end, paren, bracket, quote (syntax); name, fn, notfn, arity, integer, count, big, readonly,
+    // code: char, unexpected, end, paren, bracket, brace, quote (syntax); name, fn, notfn, arity, integer, count, big, readonly,
     // size, matrix, index, index2, scalar, noval, concat, inner, range, colon, endidx, dims, sizes, assign, grow, delete,
     // reshape, plotvec (engine). pos: column, from 0. text: what was found.
     // count: for arity, the values a function takes ('0_2', '1', '2', '1_2', '2_3', 'plot'); for size and index, numbers.
@@ -66,26 +70,28 @@
   const NAME = /[A-Za-z_][A-Za-z0-9_]*/y;
   const SYMBOLS = {
     '+': '+', '-': '-', '−': '-', '*': '*', '×': '*', '/': '/', '÷': '/', '\\': '\\', '^': '^', '(': '(', ')': ')', ',': ',', '=': '=',
-    '[': '[', ']': ']', ';': ';', ':': ':', '~': '~', '<': '<', '>': '>', '&': '&', '|': '|', '@': '@',
+    '[': '[', ']': ']', ';': ';', ':': ':', '~': '~', '<': '<', '>': '>', '&': '&', '|': '|', '@': '@', '{': '{', '}': '}',
   };
   // Symbols of two characters, read before the one-character ones.
   const TWO = ['==', '~=', '<=', '>=', '&&', '||'];
   // The logic operators, from the lowest precedence to the highest, as in MATLAB. Comparisons share one level.
   const LEVELS = [['||'], ['&&'], ['|'], ['&'], ['==', '~=', '<', '<=', '>', '>=']];
   // ~ only skips an output, as in [~, i] = max(x), but it ends and starts a value for the space inside [ ].
-  const ENDS_VALUE = new Set(['num', 'name', ')', ']', "'", '~', 'str']);
+  const ENDS_VALUE = new Set(['num', 'name', ')', ']', '}', "'", '~', 'str', 'field']);
+  // What a { for an index, or a . for a field, may follow.
+  const REACHES = new Set(['name', ')', '}', 'field']);
   // Does a value start at text[i]? Used for the space inside [ ].
   const startsValue = (text, i) => {
     const c = text[i];
     if (c === '~') return text[i + 1] !== '=';
-    if (/[0-9A-Za-z_(['"]/.test(c)) return true;
+    if (/[0-9A-Za-z_([{@'"]/.test(c)) return true;
     if (c === '.') return /[0-9]/.test(text[i + 1] || '');
     if (c === '+' || c === '-' || c === '−') return i + 1 < text.length && !/\s/.test(text[i + 1]);
     return false;
   };
 
   // Which characters of a line are inside a text, quotes included: 1 inside, 0 outside. A ' is the transpose when the
-  // character just before it ends a value: a letter, a digit, _, ), ], ., a quote that closed a text, or a transpose.
+  // character just before it ends a value: a letter, a digit, _, ), ], }, ., a quote that closed a text, or a transpose.
   // A text with no closing quote runs to the end of the line.
   const quoted = (text) => {
     const inside = new Uint8Array(text.length);
@@ -93,7 +99,7 @@
     let i = 0;
     while (i < text.length) {
       const c = text[i];
-      if (c === '"' || (c === "'" && !/[A-Za-z0-9_)\]."']/.test(before))) {
+      if (c === '"' || (c === "'" && !/[A-Za-z0-9_)\]}."']/.test(before))) {
         let j = i + 1;
         while (j < text.length && (text[j] !== c || text[j + 1] === c)) j += text[j] === c ? 2 : 1;
         inside.fill(1, i, Math.min(j + 1, text.length));
@@ -129,8 +135,8 @@
     for (let i = 0; i < text.length; i++) {
       const c = text[i];
       if (inside[i]) continue;
-      if (c === '(' || c === '[') depth++;
-      else if ((c === ')' || c === ']') && depth > 0) depth--;
+      if (c === '(' || c === '[' || c === '{') depth++;
+      else if ((c === ')' || c === ']' || c === '}') && depth > 0) depth--;
       else if (depth === 0 && c === ';') cut(i + 1, i + 1);
       else if (depth === 0 && c === ',') cut(i, i + 1);
     }
@@ -139,19 +145,22 @@
   };
 
   // Tokens: { type, text, pos }. type is num, name, end, str or the symbol: + - * / ^ .* ./ .^ ( ) [ ] , = ; : ~
-  // == ~= < <= > >= & | && || and ' for the transpose (text ' or .'). A str also has value, the text without its
+  // { } == ~= < <= > >= & | && || and ' for the transpose (text ' or .'), field for .name, and . before the ( of .(name).
+  // A str also has value, the text without its
   // quotes, and quote: ' or ".
   const tokenize = (line) => {
     const text = uncomment(line);
     const tokens = [];
-    const open = []; // the brackets and parentheses open at this point
+    // The ( [ { open at this point. An index { is '{(', since spaces inside it are only spaces, and the ( of the
+    // inputs of a handle is '@('.
+    const open = [];
     let i = 0;
     while (i < text.length) {
       if (/\s/.test(text[i])) {
         const at = i;
         while (i < text.length && /\s/.test(text[i])) i++;
         const last = tokens[tokens.length - 1];
-        if (open[open.length - 1] === '[' && last && ENDS_VALUE.has(last.type) && i < text.length && startsValue(text, i)) {
+        if ((open[open.length - 1] === '[' || open[open.length - 1] === '{') && last && ENDS_VALUE.has(last.type) && !last.inputs && i < text.length && startsValue(text, i)) {
           tokens.push({ type: ',', text: ' ', pos: at });
         }
         continue;
@@ -160,6 +169,13 @@
       const last = tokens[tokens.length - 1];
       // ~ ends a value only for the space inside [ ]: ~'a' is not of 'a'.
       const after = last && ENDS_VALUE.has(last.type) && last.type !== '~' && last.pos + last.text.length === i;
+      if (after && !last.inputs && REACHES.has(last.type) && text[i] === '.' && /[A-Za-z(]/.test(text[i + 1] || '')) {
+        NAME.lastIndex = i + 1;
+        const f = text[i + 1] === '(' ? null : NAME.exec(text)[0];
+        tokens.push(f ? { type: 'field', text: `.${f}`, pos: i } : { type: '.', text: '.', pos: i });
+        i += f ? f.length + 1 : 1;
+        continue;
+      }
       let n = A.literal.match(text, i);
       if (n && n.endsWith('.') && /[*/^']/.test(text[i + n.length] || '')) n = n.slice(0, -1) || null;
       // 2i and 2j are imaginary, as in MATLAB, unless a name goes on: 2if is 2 then if.
@@ -196,9 +212,11 @@
       }
       const c = text[i];
       if (SYMBOLS[c]) {
-        if (c === '(' || c === '[') open.push(c);
-        if ((c === ')' || c === ']') && open.length) open.pop();
-        tokens.push({ type: SYMBOLS[c], text: c, pos: i });
+        const token = { type: SYMBOLS[c], text: c, pos: i };
+        if (c === '(' || c === '[') open.push(c === '(' && last && last.type === '@' ? '@(' : c);
+        if (c === '{') open.push(last && REACHES.has(last.type) && !last.inputs ? '{(' : '{');
+        if ((c === ')' || c === ']' || c === '}') && open.length && open.pop() === '@(') token.inputs = true;
+        tokens.push(token);
         i++;
         continue;
       }
@@ -212,8 +230,10 @@
   // type: 'call', name, args } | { type: 'all' } (a lone : in an index) | { type: 'matrix', rows } (rows of nodes) |
   // { type: 'range', start, step, stop } (step may be absent) | { type: 'neg' | 'pos' | 'not' | "'" | ".'", arg } | {
   // type: op, left, right }, op one of + - * / ^ .* ./ .^ == ~= < <= > >= & | && || | { type: 'lambda', params,
-  // body, text } for @(x) body | { type: 'handle', name, text } for @name. A line with = gives { type: 'set', name,
-  // value }, or { type: 'setindex', name, args, value } for x(i) = value, or { type: 'multi', targets, value } for
+  // body, text } for @(x) body | { type: 'handle', name, text } for @name | { type: 'cell', rows } for { } | { type:
+  // 'get', name, steps } for c{k}, s.a and longer, each step { kind: '()' | '{}', args }, { kind: '.', field } or { kind:
+  // '.()', expr }. A line with = gives { type: 'set', name,
+  // value }, or { type: 'setindex', name, args, value } for x(i) = value, or { type: 'setget', name, steps, value } for s.a = value, or { type: 'multi', targets, value } for
   // [a, ~] = value, each target { name, pos } or null for ~. Every node has pos, its column. The root has quiet: true
   // when the line ends with ;.
   const parse = (text) => {
@@ -223,8 +243,8 @@
     const fail = (t) => { throw t.type === 'end' ? new AlistiError('end', t.pos) : new AlistiError('unexpected', t.pos, t.text); };
     // The closing ) or ] of open. At the end of the line, the error points to open.
     const close = (open) => {
-      const want = open.type === '(' ? ')' : ']';
-      if (peek().type === 'end') throw new AlistiError(want === ')' ? 'paren' : 'bracket', open.pos);
+      const [want, code] = { '(': [')', 'paren'], '[': [']', 'bracket'], '{': ['}', 'brace'] }[open.type];
+      if (peek().type === 'end') throw new AlistiError(code, open.pos);
       if (peek().type !== want) fail(peek());
       k++;
     };
@@ -234,16 +254,39 @@
       if (t.type === 'num' && t.imag) return { type: 'num', text: t.text, value: A.literal.read(t.text.slice(0, -1)), imag: true, pos: t.pos };
       if (t.type === 'num') return { type: 'num', text: t.text, value: A.literal.read(t.text), pos: t.pos };
       if (t.type === 'str') return { type: t.quote === "'" ? 'char' : 'string', text: t.text, value: t.value, pos: t.pos };
-      if (t.type === 'name' && peek().type === '(') return call(t);
-      if (t.type === 'name') return { type: 'name', name: t.text, pos: t.pos };
+      if (t.type === 'name') return reach(peek().type === '(' ? call(t) : { type: 'name', name: t.text, pos: t.pos });
       if (t.type === '(') {
         const inside = logic();
         close(t);
         return { ...inside, paren: true };
       }
-      if (t.type === '[') return matrix(t);
+      if (t.type === '[' || t.type === '{') return matrix(t);
       if (t.type === '@') return handle(t);
       return fail(t);
+    };
+    // The steps after a name or a call: {args}, .field, .(expr) and (args). A ( ) must be the last step or have a .
+    // after it, as MATLAB: x(1)(2) and x(1){2} are errors.
+    const reach = (base) => {
+      const steps = base.type === 'call' ? [{ kind: '()', args: base.args, pos: base.pos }] : [];
+      for (;;) {
+        const t = peek();
+        const round = steps.length > 0 && steps[steps.length - 1].kind === '()';
+        if (t.type === 'field') {
+          k++;
+          steps.push({ kind: '.', field: t.text.slice(1), pos: t.pos });
+        } else if (t.type === '.') {
+          k++;
+          const open = tokens[k++];
+          const expr = logic();
+          close(open);
+          steps.push({ kind: '.()', expr, pos: t.pos });
+        } else if ((t.type === '(' || t.type === '{') && !round) {
+          k++;
+          steps.push({ kind: t.type === '(' ? '()' : '{}', args: args(t), pos: t.pos });
+        } else break;
+      }
+      if (!steps.length || (steps.length === 1 && base.type === 'call')) return base;
+      return { type: 'get', name: base.name, steps, pos: base.pos };
     };
     // @name, or @(a, b) body: the body runs when the handle is called. text: the source, to show it as written.
     const handle = (at) => {
@@ -268,13 +311,14 @@
       const last = tokens[k - 1];
       return { type: 'lambda', params, body, text: text.slice(at.pos, last.pos + last.text.length), pos: at.pos };
     };
-    // [ rows ], with the [ already read. A , must be followed by a value. Empty rows are left out.
+    // [ rows ] or { rows }, with the [ or { already read. A , must be followed by a value. Empty rows are left out.
     const matrix = (open) => {
+      const shut = open.type === '[' ? ']' : '}';
       const rows = [];
       let items = [];
       for (;;) {
         const t = peek();
-        if (t.type === ']' || t.type === 'end') break;
+        if (t.type === shut || t.type === 'end') break;
         if (t.type === ';') {
           k++;
           if (items.length) rows.push(items);
@@ -284,35 +328,38 @@
         items.push(logic());
         if (peek().type === ',') {
           k++;
-          if ([',', ';', ']', 'end'].includes(peek().type)) fail(peek());
-        } else if (peek().type !== ';' && peek().type !== ']') {
+          if ([',', ';', shut, 'end'].includes(peek().type)) fail(peek());
+        } else if (peek().type !== ';' && peek().type !== shut) {
           if (peek().type === 'end') break;
           fail(peek());
         }
       }
       if (items.length) rows.push(items);
       close(open);
-      return { type: 'matrix', rows, pos: open.pos };
+      return { type: shut === ']' ? 'matrix' : 'cell', rows, pos: open.pos };
     };
-    // name ( args ), with the name already read. An argument may be a lone :.
-    const call = (name) => {
-      const open = tokens[k++];
-      const args = [];
-      if (peek().type !== ')') {
+    // name ( args ), with the name already read.
+    const call = (name) => ({ type: 'call', name: name.text, args: args(tokens[k++]), pos: name.pos });
+    // The values up to the ) or } that closes open, already read. A value may be a lone :. An index { } has one value
+    // at least.
+    const args = (open) => {
+      const shut = open.type === '(' ? ')' : '}';
+      const list = [];
+      if (peek().type !== shut || shut === '}') {
         for (;;) {
           const t = peek();
-          if (t.type === ':' && (tokens[k + 1].type === ',' || tokens[k + 1].type === ')')) {
+          if (t.type === ':' && (tokens[k + 1].type === ',' || tokens[k + 1].type === shut)) {
             k++;
-            args.push({ type: 'all', pos: t.pos });
+            list.push({ type: 'all', pos: t.pos });
           } else {
-            args.push(logic());
+            list.push(logic());
           }
           if (peek().type !== ',') break;
           k++;
         }
       }
       close(open);
-      return { type: 'call', name: name.text, args, pos: name.pos };
+      return list;
     };
     // The right side of ^: signs, then a primary.
     const UNARY = { '-': 'neg', '+': 'pos', '~': 'not' };
@@ -387,8 +434,8 @@
       let j = 0;
       for (; j < tokens.length && tokens[j].type !== 'end'; j++) {
         const type = tokens[j].type;
-        if (type === '[' || type === '(') depth++;
-        if ((type === ']' || type === ')') && --depth === 0) break;
+        if (type === '[' || type === '(' || type === '{') depth++;
+        if ((type === ']' || type === ')' || type === '}') && --depth === 0) break;
       }
       if (depth !== 0 || tokens[j + 1].type !== '=') return null;
       k = 1;
@@ -410,11 +457,12 @@
     let tree = outputs() || logic();
     if (tree.type !== 'multi' && peek().type === '=') {
       const eq = tokens[k++];
-      if (tree.paren || (tree.type !== 'name' && tree.type !== 'call')) fail(eq);
+      if (tree.paren || !['name', 'call', 'get'].includes(tree.type)) fail(eq);
       const value = logic();
       tree = tree.type === 'name'
         ? { type: 'set', name: tree.name, value, pos: tree.pos }
-        : { type: 'setindex', name: tree.name, args: tree.args, value, pos: tree.pos };
+        : tree.type === 'get' ? { type: 'setget', name: tree.name, steps: tree.steps, value, pos: tree.pos }
+          : { type: 'setindex', name: tree.name, args: tree.args, value, pos: tree.pos };
     }
     if (peek().type === ';') {
       k++;
@@ -426,6 +474,7 @@
 
   // The tree in one line, with the numbers as written. Example: show(parse('a = 1+2*sin(x)')) is '(= a (+ 1 (* 2 (sin x))))'.
   // [1 2] is (vec 1 2), [1 2; 3 4] is (rows (vec 1 2) (vec 3 4)), a:b is (: a b), x' is (' x), x.' is (.' x), a lone : is :.
+  // {1 2; 3} is (cell (vec 1 2) (vec 3)), s.a{2} is (get s .a {2}), s.(n) is (get s .(n)).
   // x(1) = 2 is (= (x 1) 2). [m, ~] = max(x) is (= [m ~] (max x)). A line that ends with ; is (; tree).
   const show = (node, root = true) => {
     const sub = (n) => show(n, false);
@@ -439,6 +488,12 @@
       const vec = (items) => `(${['vec', ...items.map(sub)].join(' ')})`;
       return node.rows.length <= 1 ? vec(node.rows[0] || []) : `(rows ${node.rows.map(vec).join(' ')})`;
     }
+    if (node.type === 'cell') return `(${['cell', ...node.rows.map((items) => `(${['vec', ...items.map(sub)].join(' ')})`)].join(' ')})`;
+    if (node.type === 'get') {
+      const step = (t) => (t.kind === '.' ? `.${t.field}` : t.kind === '.()' ? `.(${sub(t.expr)})` : `${t.kind[0]}${t.args.map(sub).join(' ')}${t.kind[1]}`);
+      return `(get ${[node.name, ...node.steps.map(step)].join(' ')})`;
+    }
+    if (node.type === 'setget') return `(= ${show({ type: 'get', name: node.name, steps: node.steps }, false)} ${sub(node.value)})`;
     if (node.type === 'call') return `(${[node.name, ...node.args.map(sub)].join(' ')})`;
     if (node.type === 'range') return `(: ${[node.start, node.step, node.stop].filter(Boolean).map(sub).join(' ')})`;
     if (node.type === 'set') return `(= ${node.name} ${sub(node.value)})`;

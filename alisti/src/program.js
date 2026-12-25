@@ -64,7 +64,7 @@
       const rest = ' '.repeat(start) + text.slice(start);
       if (!rest.replace(/;\s*$/, '').trim()) throw fail('end', text.length);
       const tree = A.syntax.parse(rest);
-      if (tree.type === 'set' || tree.type === 'setindex' || tree.type === 'multi') throw fail('unexpected', rest.indexOf('='), '=');
+      if (tree.type === 'set' || tree.type === 'setindex' || tree.type === 'setget' || tree.type === 'multi') throw fail('unexpected', rest.indexOf('='), '=');
       return tree;
     }
     function statement(text, line, offset) {

@@ -32,7 +32,7 @@ import warnings
 
 import numpy as np
 
-from common import load, report, tidy, value
+from common import Cell, load, report, tidy, value
 from oracle import corrcoef_ref, cov_ref, cumtrapz_ref, mode_ref, unique_ref
 
 CASES = load("data")
@@ -54,7 +54,11 @@ def matrix(ref):
 
 
 def same(a, b):
-    """True when a and b have the same shape and the same doubles, bit for bit (any NaN is the same as any NaN)."""
+    """True when a and b have the same shape and the same doubles, bit for bit (any NaN is the same as any NaN). Two
+    cell arrays, as the third output of mode, need the same shape and the same doubles in each place."""
+    if isinstance(a, Cell) or isinstance(b, Cell):
+        return (isinstance(a, Cell) and isinstance(b, Cell) and a.v.shape == b.v.shape
+                and all(same(x, y) for x, y in zip(a.v.flat, b.v.flat)))
     a, b = (np.asarray(x, dtype=np.float64) for x in (a, b))
     if a.shape != b.shape:
         return False

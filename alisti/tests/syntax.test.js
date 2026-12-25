@@ -62,6 +62,14 @@ const HAND = [
   // A \\ b solves, at the level of * and /, left to right.
   'A \\ b', 'a \\ b \\ c', 'a * b \\ c', 'a \\ b * c', '-a \\ b', "A' \\ b'", '\\', 'a \\', '\\ a', 'x = A \\ [1; 2]', 'a \\ b ^ 2',
 ];
+// Cell arrays and structs: { } holds values, c{k} and s.a read them, and steps go on in a row.
+HAND.push('{}', '{ }', '{1, 2}', '{1 2; 3 4}', '{1; 2}', '{1 -2}', '{1 - 2}', "{1 'a'}", "{'a' 'b'}", '{[1 2] {3}}', '{{}}', '{{} {}}', '{1', '{', '}', '{1}}', '{1]', '[1}', '(1}',
+  '{1)', '{,1}', '{1,}', '{;}', '{1;;2}', 'c{1}', 'c{1, 2}', 'c{:}', 'c{:, 1}', 'c{end}', 'c{}', 'c{1', 'c{', 'c {1}', '[c {1}]', '[c{1} {2}]', '{c {1}}', '{c{1 + 1}}', '{c{1 +1}}', 'c{1}{2}', 'c{1}(2)', 'c(1){2}',
+  'c(1)(2)', 'c{1}(2){3}', 'c{1}.a', 'c(1).a', 'c(1).a(2)', 'c(1).a(2)(3)', 's.a', 's.a.b', 's.a.b.c', 's.a{1}.b(2)', 's .a', 's. a', 's . a', 's.1', 's.a1_', 's._a', 's.', 's..a', "s.('a')", 's.(n)', "s.([n 'x'])",
+  's.(n).b', 's.()', 's.(', 's.(1', 's.(1){2}', 's.a = 1', 's.a.b = 1', 's(2).a = 1', 'c{1} = 2', 'c{1}{2} = 3', 'c{end+1} = 4;', 's.(n) = 1', '[a, b] = c{:}', '[a, b] = s.a', '[a.b, c] = f(x)', '[c{1}, b] = f(x)',
+  "s.a'", "s.a.'", "c{1}'", "c{1}.'", 's.a.*2', 's.a.^2', 's.a./2', '2.a', '(s).a', '(s){1}', '[s].a', "x'.a", 's.a + s.b', '-s.a', '~s.a', 's.a:s.b', '[s.a s.b]', '[s.a .b]', '[s .a]', '[s.a -1]', '{s.a (1)}', '{s.a(1)}', '{s.a {1}}',
+  '{@sin}', '{@sin @cos}', '{@(x) x, 1}', '{@(x) x + 1, 2}', '{@(x) x +1}', '{@(x) x 1}', '{@() 1}', '{@(x)x}', '[@(x) x, 1]', '{1 @sin}', '@(x) {x, 1}', '@(s) s.a', '@(c) c{1}', '@(x){x}', '@(x).5', 'f(c{:})', 'f(s.a, c{1:2})',
+  'c{1}, d', "c{'a'}", "{'%', 1} % c", '{1, 2};', 's.end', 's.a.end', 'c{1}.5', 'c{1}.', 'f{1}(2).a{3}.(n)(4)', 'f().a', 'f(1).a.b = 2', '(c{1}) = 2', 'c{1} == c{2}', 'end.a', 'end{1}', 'x.i', '2i.a');
 // Imaginary numbers: a number followed by i or j, unless a name goes on.
 HAND.push('2i', '3j', '1.5i', '.5j', '1e3i', '2E-2j', '3.i', '2ix', '2i2', '2i_', '2jj', '2 i', '1 + 2i', '[1 2i]', '[1 -2i]',
   '[1 - 2i]', "3i'", "2i.'", '2i^2', 'x(2i)', 'i', 'j', '1i*1i', '0xi', '2I', '4.5e-3j + 1');
@@ -71,16 +79,16 @@ for (const text of [...HAND, 'a % b % c', '%%', '   ', '\t% x', 'x = 1 %']) {
   record('uncomment', text, Alisti.syntax.uncomment(text));
   record('blank', text, Alisti.syntax.blank(text));
 }
-// Statements: split by ; or , outside ( ) and [ ].
+// Statements: split by ; or , outside ( ), [ ] and { }.
 const STATEMENTS = ['a = 1; b = 2', 'clear; close all', 'a = 1, b = 2', 'plot(x, y); z = [1, 2; 3]', '1;;2', ';', ',,',
   'f(a, (b, c)), d', '[1, 2], 3;', 'x = 1;  % a; b', ' ; a ; ', '((1, 2', '1))), 2', 'a = 1;', '', 'a, b; c, d;',
-  "a = 'x;y', b = 2", "disp('a, b'); c = 3", "s = \"%;\"; t = 1", "x = 'it''s; ok', y = 1", "f(')'), g", "'a"];
+  "a = 'x;y', b = 2", "disp('a, b'); c = 3", "s = \"%;\"; t = 1", 'c = {1, 2; 3, 4}; d = c{1, 2}, e', '{1, {2; 3}}, 4', '}, a', '{1, 2', "x = 'it''s; ok', y = 1", "f(')'), g", "'a"];
 for (const text of [...STATEMENTS, ...HAND]) record('statements', text, Alisti.syntax.statements(text));
 
 // Random token soup: mostly wrong lines, to check every error.
 const SOUP = ['1', '25', '0.5', '.5', '3.', '1e3', '2E-2', '2i', '3j', '1e2i', 'i', 'ans', 'x', 'sin', 'atan2', '+', '-', '*', '/', '^', '**', '(', ')', ',', '=', ' ',
   '[', ']', ';', '.*', './', '.^', ' ', '[', ']', '%', ':', "'", ".'", 'end', '(:)', '(1)', 'x(', '; ', '~', '[a, b] =',
-  '[~ x]=', "'a'", "'b c'", '"d"', "'%'", "''", '==', '~=', '<', '<=', '>', '>=', '&', '|', '&&', '||', '~', '@', '@(x)', '@('];
+  '[~ x]=', "'a'", "'b c'", '"d"', "'%'", "''", '==', '~=', '<', '<=', '>', '>=', '&', '|', '&&', '||', '~', '@', '@(x)', '@(', '{', '}', '{', '}', '{1}', 'x{', '.a', '.b', '.(', 's.a'];
 for (let n = 0; n < 1500; n++) {
   const text = Array.from({ length: int(1, 12) }, () => pick(SOUP)).join(pick(['', '', ' ']));
   record('tokenize', text, tokens(text));
@@ -90,7 +98,13 @@ for (let n = 0; n < 1500; n++) {
 // Random valid lines, with deep trees.
 const expr = (depth) => {
   if (depth <= 0 || random() < 0.25) return pick([decimal(), decimal(), 'ans', 'x']);
-  switch (int(0, 8)) {
+  switch (int(0, 11)) {
+    case 9: {
+      const row = () => Array.from({ length: int(1, 3) }, () => expr(depth - 1)).join(pick([' ', ',', ', ']));
+      return `{${Array.from({ length: int(0, 2) }, row).join('; ')}}`;
+    }
+    case 10: return `${pick(['x', 'c'])}{${pick([':', 'end', expr(depth - 1)])}}${pick(['', '.a', '(1)', '{2}'])}`;
+    case 11: return `s${pick(['', '(2)', '{1}'])}.${pick(['a', 'b1', `(${expr(depth - 1)})`])}${pick(['', '.k', '(1, end)', `{${expr(depth - 1)}}`])}`;
     case 4: return random() < 0.7 ? `${pick(['sin', 'sqrt', 'log'])}(${expr(depth - 1)})` : `atan2(${expr(depth - 1)},${pick([' ', ''])}${expr(depth - 1)})`;
     case 5: {
       const row = () => Array.from({ length: int(0, 3) }, () => expr(depth - 1)).join(pick([' ', ',', ', ', '  ']));
@@ -109,7 +123,7 @@ const expr = (depth) => {
   }
 };
 for (let n = 0; n < 1500; n++) {
-  const target = pick(['a', 'b', 'x1', 'ans', 'x(1)', 'x(:, 2)', 'x(end+1)', '[a, b]', '[~ x1]', '[a,~,b]']);
+  const target = pick(['a', 'b', 'x1', 'ans', 'x(1)', 'x(:, 2)', 'x(end+1)', '[a, b]', '[~ x1]', '[a,~,b]', 's.a', 'c{2}', 's.b{end}(3)', 's.(n)']);
   const text = (random() < 0.25 ? `${target}${pick([' = ', '='])}` : '') + expr(int(1, 6)) + (random() < 0.1 ? ';' : '');
   record('tokenize', text, tokens(text));
   record('parse', text, tree(text));

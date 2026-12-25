@@ -19,7 +19,12 @@
  * A new variable takes the lowest free block that fits (first fit). Freed blocks are zeroed and joined with free
  * neighbors. When nothing fits, the variable goes after the last address ever used, and the buffer doubles until it
  * fits. An empty matrix, such as [], takes no bytes and has no address (null). A function handle has no bytes either:
- * NumPy has no such value, so it stays beside the memory. */
+ * NumPy has no such value, so it stays beside the memory.
+ * A cell array takes 8 bytes a place, as a NumPy object array: each is the address of its value, a whole number of 64
+ * bits, and each value sits in a block of its own. A struct array takes 8 bytes for each field of each struct, struct by
+ * struct, as a NumPy structured array whose fields are objects. A value with no bytes, [] or a handle, has the address
+ * 2^64 - 1 there (all ones), which no block has. The table takes its block first, then the values in order, each with
+ * those inside it. A variable that is or was one of these is freed whole and written again. */
 (function (A) {
   'use strict';
   const BYTES = 8;
@@ -29,6 +34,8 @@
   const BOOL = 1;
   // A complex value: two float64, as NumPy's complex128.
   const CPLX = 16;
+  // Most values inside a cell or a struct that list() tells one by one.
+  const PARTS = 40;
 
   const create = () => {
     let buffer, view, top; // top: first address never used
@@ -64,9 +71,12 @@
       top += bytes;
       return at;
     };
-    const release = (at, bytes) => {
-      new Uint8Array(buffer, at, bytes).fill(0);
-      free.push([at, bytes]);
+    // Frees blocks, [address, bytes] each.
+    const release = (blocks) => {
+      for (const [at, bytes] of blocks) {
+        new Uint8Array(buffer, at, bytes).fill(0);
+        free.push([at, bytes]);
+      }
       free.sort((a, b) => a[0] - b[0]);
       const joined = [];
       for (const block of free) {
@@ -78,8 +88,13 @@
     };
 
     const has = (name) => slots.has(name);
-    const read = ({ address, rows, cols, matrix, char, logical, complex, k, lengths, fn }) => {
+    const read = ({ address, rows, cols, matrix, char, logical, complex, k, lengths, fn, fields, kids }) => {
       if (fn) return fn;
+      if (kids && !fields) return new A.matrix.Cell(rows, cols, kids.map(read));
+      if (kids) {
+        const n = fields.length;
+        return new A.matrix.Struct(rows, cols, fields, Array.from({ length: rows * cols }, (_, i) => kids.slice(i * n, (i + 1) * n).map(read)));
+      }
       if (lengths) {
         return new A.matrix.Str(rows, cols, lengths.map((n, i) => {
           if (n === null) return null;
@@ -108,44 +123,72 @@
     };
     // The bytes of a block: its values, and for text the zeros up to a multiple of 8, so every number stays at an
     // address that is a multiple of 8, as NumPy aligns its arrays.
-    const item = (slot) => (slot.fn ? 0 : slot.lengths ? slot.k * CHAR : slot.char ? CHAR : slot.logical ? BOOL : slot.complex ? CPLX : BYTES);
+    const item = (slot) => (slot.fn ? 0 : slot.fields ? BYTES * slot.fields.length : slot.kids ? BYTES : slot.lengths ? slot.k * CHAR : slot.char ? CHAR : slot.logical ? BOOL : slot.complex ? CPLX : BYTES);
     const width = (slot) => Math.ceil((slot.rows * slot.cols * item(slot)) / BYTES) * BYTES;
     const get = (name) => read(slots.get(name));
+    // The slot of a value and of every value inside it, the outer one first.
+    const inside = (slot) => [slot, ...(slot.kids || []).flatMap(inside)];
+    // Puts a value in a new block, and for a cell or a struct the values inside it in theirs. Returns its slot.
+    const store = (value) => {
+      const mm = A.matrix;
+      if (!mm.isCell(value) && !mm.isStruct(value)) return fill({ ...form(value), address: null }, value);
+      const fields = mm.isStruct(value) ? value.fields : null;
+      const slot = { address: null, rows: value.rows, cols: value.cols, matrix: true, fn: null, fields, kids: [] };
+      const bytes = width(slot);
+      if (bytes) slot.address = alloc(bytes);
+      slot.kids = (fields ? value.list.flat() : value.list).map(store);
+      slot.kids.forEach((kid, i) => {
+        view.setUint32(slot.address + i * BYTES, kid.address === null ? 0xffffffff : kid.address, true);
+        view.setUint32(slot.address + i * BYTES + 4, kid.address === null ? 0xffffffff : 0, true);
+      });
+      return slot;
+    };
     // Writes the value (a number, a matrix or a char array) and returns its address. Same number of bytes: in place.
     const set = (name, value) => {
-      if (A.matrix.isFn(value)) {
+      const old = slots.get(name);
+      if (A.matrix.isFn(value) || A.matrix.isCell(value) || A.matrix.isStruct(value) || (old && old.kids)) {
         remove(name);
-        slots.set(name, { address: null, rows: 1, cols: 1, matrix: false, fn: value });
-        return null;
+        const slot = store(value);
+        slots.set(name, slot);
+        return slot.address;
       }
+      const next = form(value);
+      let slot = old;
+      if (slot && width(slot) !== width(next)) {
+        remove(name);
+        slot = null;
+      }
+      slot = fill({ ...next, address: slot ? slot.address : null }, value);
+      slots.set(name, slot);
+      return slot.address;
+    };
+    // What a slot says of a number, a matrix, text, strings or a handle, with no address yet.
+    const form = (value) => {
+      if (A.matrix.isFn(value)) return { rows: 1, cols: 1, matrix: false, fn: value };
       const strs = A.matrix.isStr(value) ? value.list : null;
       const matrix = A.matrix.isMat(value) || Boolean(strs);
       const char = A.matrix.isChar(value);
       const logical = A.matrix.isLogical(value);
       const complex = A.matrix.isComplex(value);
       const [rows, cols] = A.matrix.shape(value);
-      const length = rows * cols;
       const lengths = strs && strs.map((s) => (s === null ? null : s.length));
       const k = strs ? lengths.reduce((most, n) => Math.max(most, n ?? 0), 1) : 0;
-      const next = { rows, cols, matrix, char, logical, complex, k, lengths, fn: null };
-      let slot = slots.get(name);
-      if (slot && width(slot) !== width(next)) {
-        if (slot.address !== null) release(slot.address, width(slot));
-        slot = null;
-      }
-      if (!slot) {
-        slot = { address: length ? alloc(width(next)) : null };
-        slots.set(name, slot);
-      }
-      Object.assign(slot, next);
-      const data = A.matrix.values(value);
+      return { rows, cols, matrix, char, logical, complex, k, lengths, fn: null };
+    };
+    // Writes the bytes of value at the address of its slot, in a new block when it has none yet. Returns the slot.
+    const fill = (slot, value) => {
+      if (slot.fn) return slot;
+      const { char, logical, complex, k } = slot;
+      const length = slot.rows * slot.cols;
+      if (length && slot.address === null) slot.address = alloc(width(slot));
+      const data = slot.lengths ? null : A.matrix.values(value);
       // In place, the padding of text must be zero again: 'a' may take the block of a number.
-      if (length) new Uint8Array(buffer, slot.address, width(next)).fill(0);
-      if (strs) {
-        strs.forEach((s, i) => {
+      if (length) new Uint8Array(buffer, slot.address, width(slot)).fill(0);
+      if (slot.lengths) {
+        value.list.forEach((s, i) => {
           for (let j = 0; s !== null && j < s.length; j++) view.setUint32(slot.address + (i * k + j) * CHAR, s.charCodeAt(j), true);
         });
-        return slot.address;
+        return slot;
       }
       for (let i = 0; i < length; i++) {
         if (complex) {
@@ -155,33 +198,51 @@
         else if (char) view.setUint32(slot.address + i * CHAR, data[i], true);
         else view.setFloat64(slot.address + i * BYTES, data[i], true);
       }
-      return slot.address;
+      return slot;
     };
     // Deletes a variable and zeroes its bytes. False if there is no such variable.
     const remove = (name) => {
       const slot = slots.get(name);
       if (!slot) return false;
       slots.delete(name);
-      if (slot.address !== null) release(slot.address, width(slot));
+      release(inside(slot).filter((s) => s.address !== null).map((s) => [s.address, width(s)]));
       return true;
     };
     const bytes = (at, n) => (at === null ? [] : Array.from(new Uint8Array(buffer, at, n)));
     // The variables by address, empty matrices last: [{ name, address, rows, cols, length, matrix, char, logical,
-    // complex, string, value, bytes }]. bytes: the bytes of the first value, 8 for a number, 4 for a letter and for the
-    // first letter of a string, 1 for a logical value, 16 for a complex one.
+    // complex, string, fn, cell, struct, value, bytes }]. bytes: the bytes of the first value, 8 for a number, 4 for a letter and for the
+    // first letter of a string, 1 for a logical value, 16 for a complex one, 8 for a cell or a struct. A cell or a struct
+    // also has parts: the first PARTS values inside it, each as a variable is here, named c{2} or s.a. more is how many
+    // values are left out.
+    const row = (name, s) => {
+      const length = s.rows * s.cols;
+      const first = length ? (s.lengths ? CHAR : s.fields ? Math.min(BYTES, item(s)) : item(s)) : 0;
+      return {
+        name, address: s.address, rows: s.rows, cols: s.cols, length, matrix: s.matrix, char: Boolean(s.char),
+        logical: Boolean(s.logical), complex: Boolean(s.complex), string: Boolean(s.lengths), fn: Boolean(s.fn),
+        cell: Boolean(s.kids && !s.fields), struct: Boolean(s.fields), value: read(s), bytes: bytes(s.address, first),
+      };
+    };
+    const parts = (name, s, out = []) => {
+      const wide = s.fields ? s.fields.length : 1;
+      for (let i = 0; i < (s.kids || []).length && out.length < PARTS; i++) {
+        const at = Math.floor(i / wide);
+        const place = s.rows === 1 || s.cols === 1 ? `${at + 1}` : `${Math.floor(at / s.cols) + 1}, ${(at % s.cols) + 1}`;
+        const label = !s.fields ? `${name}{${place}}` : `${name}${s.rows * s.cols === 1 ? '' : `(${place})`}.${s.fields[i % wide]}`;
+        out.push(row(label, s.kids[i]));
+        parts(label, s.kids[i], out);
+      }
+      return out;
+    };
     const list = () => [...slots]
       .map(([name, s]) => {
-        const length = s.rows * s.cols;
-        const first = length ? (s.lengths ? CHAR : item(s)) : 0;
-        return {
-          name, address: s.address, rows: s.rows, cols: s.cols, length, matrix: s.matrix, char: s.char,
-          logical: Boolean(s.logical), complex: Boolean(s.complex), string: Boolean(s.lengths), fn: Boolean(s.fn), value: read(s),
-          bytes: bytes(s.address, first),
-        };
+        if (!s.kids) return row(name, s);
+        const some = parts(name, s);
+        return { ...row(name, s), parts: some, more: inside(s).length - 1 - some.length };
       })
       .sort((a, b) => (a.address ?? Infinity) - (b.address ?? Infinity) || (a.name < b.name ? -1 : 1));
     // Bytes in use by variables, and bytes of the buffer.
-    const used = () => [...slots.values()].reduce((sum, s) => sum + width(s), 0);
+    const used = () => [...slots.values()].flatMap(inside).reduce((sum, s) => sum + width(s), 0);
     const size = () => buffer.byteLength;
     // Every byte from address 0 to the last one ever used.
     const dump = () => Array.from(new Uint8Array(buffer, 0, top));
@@ -191,12 +252,20 @@
 
   // A row of whos for a variable of list(): its size, MATLAB's class, and its bytes as NumPy counts them
   // (numpy.array(v).nbytes), with no rounding up: 8 a number, 4 a letter, 4k a string (k the longest one, at least 1),
-  // 1 a logical value, 16 a complex one, 0 for a handle. attr is MATLAB's Attributes column: complex, or empty.
+  // 1 a logical value, 16 a complex one, 0 for a handle. A cell takes 8 a place and a struct 8 a field, plus the bytes of
+  // every value inside. attr is MATLAB's Attributes column: complex, or empty.
+  const sizeOf = (x) => {
+    const mm = A.matrix;
+    const n = mm.numel(x);
+    if (mm.isFn(x)) return 0;
+    if (mm.isCell(x)) return x.list.reduce((sum, y) => sum + sizeOf(y), BYTES * n);
+    if (mm.isStruct(x)) return x.list.flat().reduce((sum, y) => sum + sizeOf(y), BYTES * n * x.fields.length);
+    if (mm.isStr(x)) return CHAR * n * x.list.reduce((most, s) => Math.max(most, s === null ? 0 : s.length), 1);
+    return n * (mm.isChar(x) ? CHAR : mm.isLogical(x) ? BOOL : mm.isComplex(x) ? CPLX : BYTES);
+  };
   const whos = (v) => {
-    const n = v.rows * v.cols;
-    const k = v.string ? Math.max(1, ...v.value.list.map((s) => (s === null ? 0 : s.length))) : 1;
-    const bytes = v.fn ? 0 : v.string ? CHAR * k * n : v.char ? CHAR * n : v.logical ? BOOL * n : v.complex ? CPLX * n : BYTES * n;
-    const kind = v.fn ? 'function_handle' : v.string ? 'string' : v.char ? 'char' : v.logical ? 'logical' : 'double';
+    const bytes = sizeOf(v.value);
+    const kind = v.fn ? 'function_handle' : v.cell ? 'cell' : v.struct ? 'struct' : v.string ? 'string' : v.char ? 'char' : v.logical ? 'logical' : 'double';
     return { name: v.name, size: `${v.rows}x${v.cols}`, bytes, kind, attr: v.complex ? 'complex' : '' };
   };
 

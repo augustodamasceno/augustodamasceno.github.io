@@ -1,0 +1,147 @@
+/*
+  Alisti Cell
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
+/* The functions of cell arrays and structs: cell, iscell, cellfun, num2cell, struct, isstruct, fieldnames, isfield and
+ * rmfield, with MATLAB's call forms. Needs matrix.js. engine.js checks the number of values and calls these.
+ * NumPy keeps such values in an object array. test_cell.py checks these functions against dicts and object arrays.
+ * Tests: alisti/tests/cell.test.js and test_cell.py. */
+(function (A) {
+  'use strict';
+  const M = () => A.matrix;
+  // [fewest, most] values of each function.
+  const FUNCTIONS = {
+    cell: [1, 2], iscell: [1, 1], cellfun: [2, Infinity], num2cell: [1, 1], struct: [0, Infinity], isstruct: [1, 1],
+    fieldnames: [1, 1], isfield: [2, 2], rmfield: [2, 2],
+  };
+  // A field name has letters, digits and _, starts with a letter and is not a keyword, as MATLAB.
+  const KEYWORDS = new Set(['if', 'elseif', 'else', 'end', 'for', 'while', 'break', 'continue', 'function', 'return',
+    'switch', 'case', 'otherwise', 'try', 'catch', 'global', 'persistent', 'parfor', 'spmd', 'classdef']);
+  const isName = (s) => typeof s === 'string' && /^[A-Za-z][A-Za-z0-9_]*$/.test(s) && !KEYWORDS.has(s);
+  // The text of one row of char or of one string, or null.
+  const wordOf = (v) => {
+    const mm = M();
+    if (mm.isStr(v)) return v.list.length === 1 ? v.list[0] : null;
+    return mm.isChar(v) && v.rows <= 1 ? mm.string(v) : null;
+  };
+  // The texts of a name, a string array or a cell array of names: null for each that is not text.
+  const wordsOf = (v) => (M().isStr(v) ? v.list : M().isCell(v) ? v.list.map(wordOf) : [wordOf(v)]);
+  const flag = (yes) => new (M().Mat)(1, 1, Float64Array.of(yes ? 1 : 0), false, true);
+
+  // struct(), struct('a', 1, 'b', 'x'). A value that is a cell array gives one struct for each of its places, and a 1×1
+  // cell gives what it holds, as MATLAB. The other values are the same in every struct. bad(code, text) stops.
+  const struct = (args, bad) => {
+    const mm = M();
+    if (args.length % 2) bad('structargs');
+    const fields = [];
+    const values = [];
+    let size = null;
+    for (let i = 0; i < args.length; i += 2) {
+      const name = wordOf(args[i]);
+      if (!isName(name) || fields.includes(name)) bad('fieldname', name === null ? 'struct' : name);
+      const v = args[i + 1];
+      fields.push(name);
+      values.push(v);
+      if (mm.isCell(v) && v.list.length !== 1) {
+        if (size && (size[0] !== v.rows || size[1] !== v.cols)) bad('structsize');
+        size = [v.rows, v.cols];
+      }
+    }
+    const [r, c] = size || [1, 1];
+    const at = (v, k) => (!mm.isCell(v) ? v : v.list.length === 1 ? v.list[0] : v.list[k]);
+    return new mm.Struct(r, c, fields, Array.from({ length: r * c }, (_, k) => values.map((v) => at(v, k))));
+  };
+
+  // cellfun(f, C1, C2, ...) and cellfun(f, C1, ..., 'UniformOutput', false): f on the values at each place, counting
+  // down the columns. Each output is an array of the size of C1, whose values must be single and of one kind (numbers,
+  // logical or text), as MATLAB; with false, a cell array. call(f, values, n) gives the first n outputs of f.
+  const cellfun = (args, n, bad, call) => {
+    const mm = M();
+    const [f] = args;
+    let cells = args.slice(1);
+    if (!mm.isFn(f)) bad('fnarg');
+    let uniform = true;
+    const option = cells.length > 2 ? wordOf(cells[cells.length - 2]) : null;
+    if (option !== null) {
+      const v = cells[cells.length - 1];
+      const one = !mm.isBox(v) && !mm.isFn(v) && !mm.isChar(v) && !mm.isComplex(v) && mm.numel(v) === 1 ? mm.values(v)[0] : NaN;
+      if (option.toLowerCase() !== 'uniformoutput' || (one !== 0 && one !== 1)) bad('cellfunopt');
+      uniform = one === 1;
+      cells = cells.slice(0, -2);
+    }
+    if (!cells.every(mm.isCell)) bad('cellarg');
+    const { rows, cols } = cells[0];
+    if (cells.some((c) => c.rows !== rows || c.cols !== cols)) bad('cellsize');
+    const count = Math.max(n, 1);
+    const kindOf = (v) => (mm.isChar(v) ? 'char' : mm.isLogical(v) ? 'logical' : 'double');
+    const outs = Array.from({ length: count }, () => new Array(rows * cols));
+    const kinds = new Array(count).fill(null);
+    for (let p = 0; p < rows * cols; p++) {
+      const k = (p % rows) * cols + Math.floor(p / rows);
+      const got = call(f, cells.map((c) => c.list[k]), count);
+      for (let j = 0; j < count; j++) {
+        const v = got[j];
+        if (uniform) {
+          if (mm.isBox(v) || mm.isFn(v) || mm.numel(v) !== 1) bad('uniform');
+          if (kinds[j] !== null && kinds[j] !== kindOf(v)) bad('uniform');
+          kinds[j] = kindOf(v);
+        }
+        outs[j][k] = v;
+      }
+    }
+    if (!uniform) return outs.map((list) => new mm.Cell(rows, cols, list));
+    return outs.map((list, j) => {
+      const re = Float64Array.from(list, (v) => mm.values(v)[0]);
+      if (list.some(mm.isComplex)) return mm.narrow(mm.cplx(rows, cols, re, Float64Array.from(list, (v) => mm.imagOf(v)[0])));
+      return mm.tidy(new mm.Mat(rows, cols, re, kinds[j] === 'char', kinds[j] === 'logical'));
+    });
+  };
+
+  // The outputs of a call. ctx: { bad(code, text), call(f, values, n), one(v, k): the value of v at place k, row by row,
+  // of the kind of v, sizes(args): the rows and columns that cell(...) asks for }.
+  const run = (name, args, n, ctx) => {
+    const mm = M();
+    const { bad } = ctx;
+    const [a, b] = args;
+    switch (name) {
+      case 'iscell': return [flag(mm.isCell(a))];
+      case 'isstruct': return [flag(mm.isStruct(a))];
+      case 'cell': {
+        const [r, c] = ctx.sizes(args);
+        return [new mm.Cell(r, c, Array.from({ length: r * c }, mm.empty))];
+      }
+      case 'cellfun': return cellfun(args, n, bad, ctx.call);
+      case 'num2cell': {
+        if (mm.isFn(a)) bad('fnop');
+        const [r, c] = mm.shape(a);
+        return [new mm.Cell(r, c, Array.from({ length: r * c }, (_, k) => ctx.one(a, k)))];
+      }
+      case 'struct': return [struct(args, bad)];
+      case 'fieldnames':
+        if (!mm.isStruct(a)) bad('structarg');
+        return [new mm.Cell(a.fields.length, 1, a.fields.map(mm.text))];
+      case 'isfield': {
+        // One logical value, or one for each name of a cell or string array. What is not a struct has no fields.
+        if (!mm.isStruct(a)) return [flag(false)];
+        const found = Float64Array.from(wordsOf(b), (w) => (w !== null && a.fields.includes(w) ? 1 : 0));
+        const [r, c] = mm.isCell(b) || mm.isStr(b) ? mm.shape(b) : [1, 1];
+        return [new mm.Mat(r, c, found, false, true)];
+      }
+      default: {
+        // rmfield(s, name), or several names in a cell or string array.
+        if (!mm.isStruct(a)) bad('structarg');
+        const gone = wordsOf(b);
+        if (gone.includes(null)) bad('needtext');
+        for (const w of gone) if (!a.fields.includes(w)) bad('nofield', w);
+        const keep = a.fields.map((_, k) => k).filter((k) => !gone.includes(a.fields[k]));
+        return [new mm.Struct(a.rows, a.cols, keep.map((k) => a.fields[k]), a.list.map((rec) => keep.map((k) => rec[k])))];
+      }
+    }
+  };
+
+  A.cell = { FUNCTIONS, isName, wordOf, run };
+})(globalThis.Alisti = globalThis.Alisti || {});

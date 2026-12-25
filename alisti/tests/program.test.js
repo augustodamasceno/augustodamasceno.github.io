@@ -10,6 +10,26 @@
 const { create } = Alisti.workspace;
 const runProgram = (source) => runScript(source);
 const PROGRAMS = [
+  // Cell arrays and structs in blocks and functions (more in cell.test.js).
+  "c = {1, 'ab'; [1 2 3], {4}};\nfor k = 1:numel(c)\n  n(k) = numel(c{k});\nend\nn",
+  "for x = {1, 'a'; 2, 'b'}\n  x\n  x{2}\nend",
+  "s = struct('v', {3, 1, 2});\nt = 0;\nfor e = s\n  t = t + e.v;\nend\nt\ne",
+  "for x = {}, a = 1; end\nx",
+  "for f = fieldnames(struct('a', 1, 'b', 2))'\n  f{1}\nend",
+  "names = {'iron', 'gold'}; z = [26 79];\nfor k = 1:2\n  e(k).name = names{k};\n  e(k).z = z(k);\nend\ne\n[e.z]",
+  "q = {};\nwhile numel(q) < 4\n  q{end+1} = numel(q)^2;\nend\nq",
+  "s.n = 0;\nwhile s.n < 3, s.n = s.n + 1; end\ns",
+  'c = {1, 2}; if c, a = 1; end',
+  's.a = 1; while s, a = 1; end',
+  'for k = 1:{3}, k, end',
+  'if iscell({}), a = 1, end',
+  "p = {2, 5};\nadd(p{:})\n[a, b] = both(p{:})\nr = make(3)\nr.f(4)\nfunction y = add(a, b)\n  y = a + b;\nend\nfunction [x, y] = both(a, b)\n  x = {a, b};\n  y.sum = add(a, b);\nend\nfunction s = make(k)\n  s.k = k;\n  s.f = @(x) x * k;\nend",
+  'v = cellfun(@(x) twice(x), {1, 2, 3})\nw = cellfun(@twice, {1, 2, 3})\n[p, q] = cellfun(@two, {1, 2})\nfunction y = twice(x)\n  y = 2 * x;\nend\nfunction [a, b] = two(x)\n  a = x; b = -x;\nend',
+  'c = {1, 2};\nadd(c{:}, 3)\nfunction y = add(a, b)\n  y = a + b;\nend',
+  's = grow(struct(), 3)\nfunction s = grow(s, n)\n  if n == 0, return, end\n  s.next = grow(struct(), n - 1);\nend',
+  "c = {1, 2; 3, 4}; c{2, 1}, d = {c{:}}; s.a = {1, 2}; s.a{2}, {5, ...\n6}",
+  "c = {1, 2\n3}",
+  "c = {1, 2};\nc{3}{2}.a(4) = 7;\nc{3}{2}.a\nc{1}.b = 2",
   'x = 3;\nif x > 2\n  y = 1\nelse\n  y = 2\nend',
   'x = -1;\nif x > 0\n  s = 1;\nelseif x < 0\n  s = -1;\nelse\n  s = 0;\nend\ns',
   'x = 0; if x > 0, s = 1; elseif x < 0, s = -1; else s = 0; end',

@@ -39,11 +39,47 @@ def dec(text):
     return np.float64(float(text))
 
 
+class Handle:
+    """A function handle: text is how it was written."""
+
+    def __init__(self, text):
+        self.text = text
+
+
+class Cell:
+    """A cell array: v is a 2-D NumPy object array of values of any kind."""
+
+    def __init__(self, v):
+        self.v = v
+
+
+class Struct:
+    """A struct array: fields, the names in order, and v, a 2-D NumPy object array of dicts with those keys."""
+
+    def __init__(self, fields, v):
+        self.fields, self.v = list(fields), v
+
+
+def objects(rows, cols, items):
+    """A rows×cols object array with these items row by row, each kept whole, also when it is an array."""
+    out = np.empty(rows * cols, dtype=object)
+    for k, x in enumerate(items):
+        out[k] = x
+    return out.reshape(rows, cols)
+
+
 def value(out):
     """A value written by harness.js: a number; a list of numbers (a 1-D float64 array); a matrix as
     {rows, cols, data}, a 2-D float64 array; a complex array, {rows, cols, data, imag}, a 2-D complex128 array;
     text, a 2-D <U1 array with one letter in each place; a logical array, a 2-D bool array; or a string array, a 2-D
-    object array of str, None for <missing>."""
+    object array of str, None for <missing>. A cell array is a Cell, a struct array a Struct and a handle a Handle."""
+    if isinstance(out, dict) and "cells" in out:
+        return Cell(objects(out["rows"], out["cols"], [value(x) for x in out["cells"]]))
+    if isinstance(out, dict) and "records" in out:
+        recs = [dict(zip(out["fields"], [value(x) for x in rec], strict=True)) for rec in out["records"]]
+        return Struct(out["fields"], objects(out["rows"], out["cols"], recs))
+    if isinstance(out, dict) and "fn" in out:
+        return Handle(out["fn"])
     if isinstance(out, dict) and "strings" in out:
         return np.array(out["strings"], dtype=object).reshape(out["rows"], out["cols"])
     if isinstance(out, dict) and out.get("char"):
@@ -100,7 +136,16 @@ def ulps(a, b):
 
 def vulps(a, b):
     """ulps for numbers or vectors: the largest over the values. Infinity when one is a vector and the other is not,
-    or the lengths differ. Text must be the same letters, else infinity."""
+    or the lengths differ. Text must be the same letters, else infinity. Cells and structs need the same shape and the
+    same fields in the same order; then the largest over what they hold. Handles need the same text."""
+    if isinstance(a, (Cell, Struct, Handle)) or isinstance(b, (Cell, Struct, Handle)):
+        if isinstance(a, Handle) and isinstance(b, Handle):
+            return 0 if a.text == b.text else float("inf")
+        if isinstance(a, Cell) and isinstance(b, Cell) and a.v.shape == b.v.shape:
+            return max((vulps(x, y) for x, y in zip(a.v.flat, b.v.flat)), default=0)
+        if isinstance(a, Struct) and isinstance(b, Struct) and a.v.shape == b.v.shape and a.fields == b.fields:
+            return max((vulps(x[f], y[f]) for x, y in zip(a.v.flat, b.v.flat) for f in a.fields), default=0)
+        return float("inf")
     av, bv = isinstance(a, np.ndarray), isinstance(b, np.ndarray)
     if av != bv:
         return float("inf")

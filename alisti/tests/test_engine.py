@@ -32,7 +32,7 @@ from common import dec, load, report, value, vulps
 
 CASES = load("engine")
 INEXACT_ULPS = 2
-SYNTAX = {"char", "unexpected", "end", "paren", "bracket", "quote"}
+SYNTAX = {"char", "unexpected", "end", "paren", "bracket", "brace", "quote"}
 
 
 def expected(node, names):
@@ -97,13 +97,13 @@ def check(text, js, want, node):
     if name == "figure":
         got = js.get("figure") if isinstance(js, dict) else None
         return None if got == x else f"js {js!r}, numpy {x!r}"
-    if node[0] in ("set", "setindex") or name != "ans":
+    if node[0] in ("set", "setindex", "setget") or name != "ans":
         if not (isinstance(js, dict) and js.get("set") == name):
             return f"js {js!r}, expected {name} = {x!r}"
         js = js["value"]
     if isinstance(x, oracle.Fn):
         return None if js == {"fn": x.text} else f"js {js!r}, numpy handle {x.text}"
-    elif isinstance(js, dict) and "data" not in js and "strings" not in js:
+    elif isinstance(js, dict) and not {"data", "strings", "cells", "records"} & set(js):
         return f"js {js!r}, numpy {x!r}"
     d = vulps(value(js), x)
     return None if d <= limit else f"js {js}, numpy {x!r} ({d} ULP)"

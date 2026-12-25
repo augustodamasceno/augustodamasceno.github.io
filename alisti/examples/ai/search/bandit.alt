@@ -41,10 +41,10 @@ function [regret, share] = gamble(chance, players, steps, epsilon, ucb)
     any_arm = floor(arms * rand(players, 1)) + 1;
     explore = rand(players, 1) < epsilon;
     arm(explore) = any_arm(explore);
-    cell = (arm - 1) * players + (1:players)';
+    slot = (arm - 1) * players + (1:players)';
     p = chance(arm)';
-    won(cell) = won(cell) + (rand(players, 1) < p);
-    plays(cell) = plays(cell) + 1;
+    won(slot) = won(slot) + (rand(players, 1) < p);
+    plays(slot) = plays(slot) + 1;
     lost(t) = max(chance) - mean(p);
   end
   regret = cumsum(lost);

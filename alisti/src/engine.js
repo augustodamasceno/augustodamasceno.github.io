@@ -6,8 +6,8 @@
 
   SPDX-License-Identifier: BSD-2-Clause
 */
-/* Evaluates one line. Needs literal.js, arithmetic.js, functions.js, matrix.js, data.js, text.js, random.js,
- * syntax.js and figure.js.
+/*Evaluates one line. Needs literal.js, arithmetic.js, functions.js, matrix.js, data.js, text.js, random.js,
+ * syntax.js, cell.js and figure.js.
  * Tests: alisti/tests/engine.test.js and test_engine.py.
  *
  * A value is a number or a matrix (matrix.js). Math functions and + - .* ./ .^ work value by value, as NumPy ufuncs,
@@ -30,7 +30,12 @@
  * that is not whole, give complex results, as MATLAB (NumPy's numpy.emath). A result whose imaginary parts are all 0
  * becomes real, as MATLAB; indexes, joins and shapes keep the value complex. < > <= >= compare the real parts, as
  * MATLAB; == and ~= compare both. A function that does not take a complex value there gives the error complex, or
- * realonly where MATLAB takes real numbers only. */
+ * realonly where MATLAB takes real numbers only.
+ * Cell arrays and structs, as MATLAB's (matrix.js, cell.js): {1, 'a'}, c{k} for what a place holds, c(k) for a cell array
+ * of some places, s.a for a field, s(k) for a struct of a struct array, and steps in a row, as s.list{2}(3). c{:} and
+ * s.a of a struct array give a list of values: each is a value of its own in a call, in [ ], in { } and in an index,
+ * and [a, b] = c{:} takes them in order. Anywhere else a list must have one value. s.a.b{3} = v makes what is not there
+ * yet. A function that does not take a cell array or a struct gives the error cellop or structop. */
 (function (A) {
   'use strict';
   const ARITH = { '+': 'add', '-': 'sub', '*': 'mul', '/': 'div', '^': 'pow', '.*': 'mul', './': 'div', '.^': 'pow' };
@@ -67,7 +72,7 @@
   const outputsOf = (name, count) => {
     if (name === 'max' || name === 'min') return count === 2 ? 1 : 2;
     if (name === 'size') return count === 1 ? 2 : 1;
-    return { sort: 2, find: 3, fzero: 2, ode45: 2, eig: 2, svd: 3, meshgrid: 2, mode: 2, unique: 3,
+    return { sort: 2, find: 3, fzero: 2, ode45: 2, eig: 2, svd: 3, meshgrid: 2, mode: 3, unique: 3, cellfun: Infinity,
       lu: 3, qr: 2, chol: 2 }[name] || 1;
   };
   // Numerical methods of numeric.js: [fewest, most] values. fzero and ode45 take a function handle first; interp1
@@ -104,6 +109,10 @@
   const TEXT_ANY = new Set(['sprintf', 'fprintf', 'horzcat', 'vertcat']);
   // Called with no parentheses as well, as in MATLAB: rand is rand().
   const BARE = new Set(['zeros', 'ones', 'eye', 'rand', 'randn', 'true', 'false']);
+  // Functions whose first value may be a cell array or a struct, and those where any value may be, beside cell.js.
+  const BOX_FIRST = new Set(['size', 'numel', 'length', 'isempty', 'islogical', 'reshape', 'repmat', 'fliplr', 'flipud', 'circshift',
+    'disp', 'horzcat', 'vertcat']);
+  const BOX_ANY = new Set(['horzcat', 'vertcat']);
   // These give no value: they are written alone on a line.
   const STATEMENTS = new Set(['rng', 'disp', 'fprintf', 'plot', 'semilogy', 'loglog', 'scatter', 'bar', 'histogram',
     'title', 'xlabel', 'ylabel', 'legend', 'grid', 'hold', 'axis', 'subplot', 'plot3', 'surf', 'mesh', 'imagesc', 'text',
@@ -141,6 +150,12 @@
   const whole = (x, lo, hi) => Number.isInteger(x) && x >= lo && x <= hi;
   const M = () => A.matrix;
   const dims = (v) => M().shape(v).join('×');
+  // Stops when a value is a handle, a cell array or a struct, which what does not take.
+  const refuse = (node, what, ...vals) => {
+    if (vals.some(M().isFn)) throw fail('fnop', node, what);
+    if (vals.some(M().isCell)) throw fail('cellop', node, what);
+    if (vals.some(M().isStruct)) throw fail('structop', node, what);
+  };
 
   // The scope of a workspace: { root, functions, invoke, depth }. A function call or a handle runs in a new workspace
   // that shares the scope of the one that called it. root: the workspace of the command line or script.
@@ -182,17 +197,25 @@
   const subscript = (arg, ws, end) => {
     if (arg.type === 'all') return null;
     const k = run(arg, ws, end);
+    refuse(arg, '()', k);
     if (M().isStr(k)) throw fail('strop', arg, '()');
     if (M().isComplex(k)) throw fail('complexindex', arg);
     // A logical index picks the places where it is 1, as MATLAB's x(find(L)).
     return M().isLogical(k) ? A.data.find(M().toDouble(k), Infinity)[0] : k;
   };
 
-  // x(k) or x(i, j), for a variable x. Text stays text.
-  const index = (node, ws) => {
+  // The values of the nodes, one after the other. c{:} and s.a of a struct array give a list, each a value of its own.
+  const listAll = (args, ws, end) => args.flatMap((arg) => (arg.type === 'get' ? reach(arg, ws, 1) : [run(arg, ws, end)]));
+  // An index node with c{:} in it written out: one value for each it gives.
+  const spread = (node, ws) => {
+    if (!node.args.some((arg) => arg.type === 'get')) return node;
+    return { ...node, args: node.args.flatMap((arg) => (arg.type === 'get' ? reach(arg, ws, 1).map((value) => ({ type: 'value', value, pos: arg.pos })) : [arg])) };
+  };
+  // x(k) or x(i, j) of a value v. Text stays text, and a cell array or a struct array stays one.
+  const index = (at, ws, v) => {
     const mm = M();
-    const v = ws.get(node.name);
-    if (mm.isStr(v)) return mm.fromPlaces(pick(node, ws, mm.places(v)), v.list);
+    const node = spread(at, ws);
+    if (mm.isBox(v)) return mm.fromPlaces(pick(node, ws, mm.places(v)), v.list, v);
     if (mm.isComplex(v)) return mm.gather(pick(node, ws, mm.numbered(v)), v);
     return mm.like(v, pick(node, ws, v));
   };
@@ -224,9 +247,11 @@
 
   // x(k) = v and x(i, j) = v. Returns the new value of x. Text stays text, and numbers put in it must be codes, as
   // MATLAB: s(1) = 66 makes the letter B. A new x takes the kind of v.
-  const assign = (node, ws, rhs) => {
+  const assign = (at, ws, rhs, old) => {
     const mm = M();
-    const old = ws.has(node.name) ? ws.get(node.name) : null;
+    const node = spread(at, ws);
+    if (mm.isFn(rhs) || mm.isFn(old)) throw fail('fnop', node, '()');
+    if ([rhs, old].some((v) => mm.isCell(v) || mm.isStruct(v))) return assignBox(node, ws, rhs, old);
     // Strings: x(k) = "b", 'b' or 5 puts one string; [] deletes. A new place left between is <missing>.
     if (old === null ? mm.isStr(rhs) : mm.isStr(old)) {
       const base = old === null ? new mm.Str(0, 0, []) : old;
@@ -255,6 +280,121 @@
     const out = place(node, ws, old === null ? mm.empty() : mm.toDouble(old), mm.toDouble(rhs));
     if (char) return mm.toChar(out);
     return logical ? truth(node, out) : out;
+  };
+  // [], which deletes places and which any kind of value may grow from.
+  const isNone = (v) => M().isMat(v) && !v.char && !v.logical && v.rows === 0 && v.cols === 0;
+  // x(k) = v of a cell array, with a cell array v, or of a struct array, with a struct v of the same fields. [] deletes.
+  // A new x, or [], takes the kind of v. A place made by growing holds [].
+  const assignBox = (node, ws, rhs, old) => {
+    const mm = M();
+    const fresh = old === null || isNone(old);
+    const base = fresh ? mm.boxed(rhs, 0, 0, []) : old;
+    const remove = isNone(rhs);
+    if (!mm.isCell(base) && !mm.isStruct(base)) refuse(node, '()', rhs);
+    let value = rhs;
+    if (!remove && mm.isCell(base) && (!mm.isCell(rhs) || !rhs.list.length)) throw fail('cellassign', node, node.name);
+    if (!remove && mm.isStruct(base)) {
+      if (!mm.isStruct(rhs) || !rhs.list.length) throw fail('structassign', node, node.name);
+      value = mm.withFields(rhs, base.fields, true);
+      if (!value) throw fail('fields', node, node.name);
+    }
+    const n = base.list.length;
+    const out = place(node, ws, n ? mm.places(base) : mm.empty(), remove ? rhs : mm.places(value, n));
+    return mm.fromPlaces(out, remove ? base.list : [...base.list, ...value.list], base);
+  };
+  // The field a step names: .name, or .(expr) with an expression that gives its name.
+  const fieldOf = (step, ws) => {
+    if (step.kind === '.') {
+      if (!A.cell.isName(step.field)) throw fail('fieldname', step, step.field);
+      return step.field;
+    }
+    const name = A.cell.wordOf(run(step.expr, ws));
+    if (!A.cell.isName(name)) throw fail('fieldname', step, name === null ? '.( )' : name);
+    return name;
+  };
+  // The values of name step step..., as c{2}, s.a and s.list{end}(1): a list, which has more than one value for c{:} or
+  // for a field of a struct array. A handle in a field or a cell is called by the ( ) after it. n: how many outputs a
+  // call at the last step gives.
+  const reach = (node, ws, n) => {
+    const mm = M();
+    let { steps } = node;
+    let list;
+    let label = node.name;
+    if (ws.has(node.name)) list = [ws.get(node.name)];
+    else if (steps[0].kind === '()') {
+      list = [results({ type: 'call', name: node.name, args: steps[0].args, pos: node.pos }, ws, 1)[0]];
+      steps = steps.slice(1);
+    } else list = [run({ type: 'name', name: node.name, pos: node.pos }, ws)];
+    steps.forEach((step, i) => {
+      if (list.length !== 1) throw fail('list', node, label, list.length);
+      const [v] = list;
+      const at = { name: label, args: step.args, pos: node.pos };
+      if (step.kind === '()') {
+        list = mm.isFn(v) ? callFn(v, at, ws, i === steps.length - 1 ? n : 1) : [index(at, ws, v)];
+        label += '()';
+      } else if (step.kind === '{}') {
+        if (!mm.isCell(v)) throw fail('notcell', node, label);
+        list = mm.listF(index(at, ws, v));
+        label += '{}';
+      } else {
+        const field = fieldOf(step, ws);
+        if (!mm.isStruct(v)) throw fail('notstruct', node, label);
+        const k = v.fields.indexOf(field);
+        if (k < 0) throw fail('nofield', node, field);
+        list = mm.listF(v).map((rec) => rec[k]);
+        label += `.${field}`;
+      }
+    });
+    return list;
+  };
+  // The new value of old after old step step... = rhs, as s.a.b{3} = rhs. old is null when there is none yet: then, and
+  // for [], the first step makes it, a struct for a field and a cell array for { }. Each index is worked out once.
+  const put = (node, old, steps, ws, rhs, label) => {
+    const mm = M();
+    const [step, ...rest] = steps;
+    const fresh = old === null || isNone(old);
+    if (step.kind[0] === '.') {
+      const field = fieldOf(step, ws);
+      const s = fresh ? new mm.Struct(1, 1, [], [[]]) : old;
+      if (!mm.isStruct(s)) throw fail('notstruct', node, label);
+      if (s.list.length !== 1) throw fail('structarray', node, label, s.list.length);
+      const k = s.fields.indexOf(field);
+      return mm.setField(s, field, rest.length ? put(node, k < 0 ? null : s.list[0][k], rest, ws, rhs, `${label}.${field}`) : rhs);
+    }
+    const at = spread({ name: label, args: step.args, pos: node.pos }, ws);
+    if (step.kind === '()' && !rest.length) return assign(at, ws, rhs, old);
+    const cell = step.kind === '{}';
+    if (!fresh && !(cell ? mm.isCell(old) : mm.isStruct(old))) throw fail(cell ? 'notcell' : 'notstruct', node, label);
+    const base = !fresh ? old : cell ? new mm.Cell(0, 0, []) : new mm.Struct(0, 0, [], []);
+    if (at.args.length > 2) throw fail('dims', node, label);
+    const [r, c] = mm.shape(base);
+    const sizes = at.args.length === 1 ? [r * c] : [r, c];
+    const ks = at.args.map((arg, i) => subscript(arg, ws, sizes[i]));
+    const fixed = { ...at, args: ks.map((k, i) => (k === null ? { type: 'all' } : { type: 'value', value: k, pos: at.args[i].pos })) };
+    // One place at a time, as MATLAB: c{:} = 5 and s(1:2).a = 5 are errors.
+    const count = ks.reduce((all, k, i) => all * (k === null ? sizes[i] : mm.numel(k)), 1);
+    if (count !== 1) throw fail(cell ? 'cellone' : 'structarray', node, label, count);
+    let value = rhs;
+    if (rest.length || !cell) {
+      const past = ks.some((k, i) => k !== null && mm.values(k)[0] > sizes[i] && whole(mm.values(k)[0], 1, Infinity));
+      const now = past ? null : index(fixed, ws, base);
+      if (cell) value = put(node, now && now.list[0], rest, ws, rhs, `${label}{}`);
+      else {
+        value = put(node, now || new mm.Struct(1, 1, base.fields, [base.fields.map(mm.empty)]), rest, ws, rhs, `${label}()`);
+        return assignBox(fixed, ws, value, mm.withFields(base, value.fields));
+      }
+    }
+    return assignBox(fixed, ws, new mm.Cell(1, 1, [value]), base);
+  };
+  // Puts a value in a variable. Cells and structs have a limit: as many values as a matrix may have, and 100 levels.
+  const keep = (node, ws, name, value) => {
+    const mm = M();
+    if (mm.isCell(value) || mm.isStruct(value)) {
+      const { n, deep } = mm.weigh(value);
+      if (deep > mm.DEEP) throw fail('deep', node, '', mm.DEEP);
+      if (n > mm.MAX) throw fail('big', node, '', mm.MAX);
+    }
+    ws.set(name, value);
   };
   const place = (node, ws, old, rhs) => {
     const mm = M();
@@ -553,6 +693,17 @@
   };
 
   // The first n outputs of a call. A variable can be indexed, but gives one output.
+  const CELLS = A.cell.FUNCTIONS;
+  // A call of cell.js. Its errors point to the call.
+  const cellCall = (node, ws, args, n) => A.cell.run(node.name, args, n, {
+    bad: (code, text = node.name) => { throw fail(code, node, text); },
+    call: (f, vals, count) => {
+      const at = { name: node.name, pos: node.pos, args: vals.map((value) => ({ type: 'value', value, pos: node.pos })) };
+      return callFn(f, at, ws, count);
+    },
+    one: (v, k) => moved(v, 1, 1, () => k),
+    sizes: (list) => sizeArgs(node, list),
+  });
   const results = (node, ws, n) => {
     const mm = M();
     const { functions: F } = A.functions;
@@ -560,10 +711,10 @@
     if (ws.has(name)) {
       if (mm.isFn(ws.get(name))) return callFn(ws.get(name), node, ws, n);
       if (n > 1) throw fail('outputs', node, name, 1);
-      return [index(node, ws)];
+      return [index(node, ws, ws.get(name))];
     }
     if (userFn(ws, name)) {
-      const outs = scopeOf(ws).invoke(name, node.args.map((arg) => run(arg, ws)), n, node, ws);
+      const outs = scopeOf(ws).invoke(name, listAll(node.args, ws), n, node, ws);
       if (!outs.length) throw fail('noval', node, name);
       return outs;
     }
@@ -579,6 +730,7 @@
     if (own(NUMERIC, name)) return numericCall(node, ws, args, n);
     if (own(ARRAY, name)) return arrayCall(node, args).slice(0, n);
     if (own(BITS, name)) return [bitsCall(node, args)];
+    if (own(CELLS, name)) return cellCall(node, ws, args, n);
     if (own(DATA, name)) {
       const out = data(node, args);
       // find gives k alone, or rows, columns and values.
@@ -606,11 +758,12 @@
     return new mm.Str(v.rows, v.cols, Array.from(v.data, one));
   };
   // [a b; c d] with a string in it: every piece becomes strings, joined as numbers would be.
-  const joinStr = (node, parts) => {
+  const joinStr = (node, parts) => joinBox(node, parts.map((items) => items.map((v) => toStr(v, node))));
+  // [a b; c d] of strings, of cells or of structs with the same fields.
+  const joinBox = (node, parts) => {
     const mm = M();
     const list = [];
-    const where = parts.map((items) => items.map((v) => {
-      const s = toStr(v, node);
+    const where = parts.map((items) => items.map((s) => {
       const at = s.list.length ? mm.places(s, list.length) : mm.empty();
       list.push(...s.list);
       return at;
@@ -618,7 +771,7 @@
     const v = mm.concat(where);
     if (v === 'concat') throw fail('concat', node);
     if (v === 'big') throw fail('big', node, '', mm.MAX);
-    return mm.fromPlaces(v, list);
+    return mm.fromPlaces(v, list, parts.flat()[0]);
   };
   // a + b with a string: each pair joined, with NumPy broadcasting. <missing> with anything is <missing>.
   const plusStr = (node, a, b) => {
@@ -641,18 +794,30 @@
   };
 
   const known = (name) => own(A.functions.functions, name) || own(SPECIAL, name) || own(DATA, name) || own(TEXT, name)
-    || own(FIGURE, name) || own(LOGIC, name) || own(NUMERIC, name) || own(COMPLEX, name) || own(ARRAY, name) || own(BITS, name);
+    || own(FIGURE, name) || own(LOGIC, name) || own(NUMERIC, name) || own(COMPLEX, name) || own(ARRAY, name) || own(BITS, name)
+    || own(CELLS, name);
   // The values of a call, after its count is checked. Text only goes where the function takes it.
   const values = (node, ws) => {
     const name = node.name;
     const table = own(SPECIAL, name) ? SPECIAL : own(DATA, name) ? DATA : own(TEXT, name) ? TEXT : own(LOGIC, name) ? LOGIC
-      : own(NUMERIC, name) ? NUMERIC : own(COMPLEX, name) ? COMPLEX : own(ARRAY, name) ? ARRAY : own(BITS, name) ? BITS : null;
+      : own(NUMERIC, name) ? NUMERIC : own(COMPLEX, name) ? COMPLEX : own(ARRAY, name) ? ARRAY : own(BITS, name) ? BITS
+        : own(CELLS, name) ? CELLS : null;
     const [fewest, most] = table ? table[name] : A.functions.arity(name);
-    if (node.args.length < fewest || node.args.length > most) {
-      throw fail('arity', node, name, most === Infinity ? `${fewest}+` : fewest === most ? `${fewest}` : `${fewest}_${most}`);
-    }
-    const args = node.args.map((arg) => run(arg, ws)).map((v) => (KEEP_LOGICAL.has(name) ? v : plain(v)));
+    const check = (count) => {
+      if (count < fewest || count > most) {
+        throw fail('arity', node, name, most === Infinity ? `${fewest}+` : fewest === most ? `${fewest}` : `${fewest}_${most}`);
+      }
+    };
+    // c{:} may give any number of values, so with a list the count is known only after them.
+    const lists = node.args.some((arg) => arg.type === 'get');
+    if (!lists) check(node.args.length);
+    const given = listAll(node.args, ws);
+    if (lists) check(given.length);
+    // cell.js takes any kind of value, and checks its own.
+    if (own(CELLS, name) && name !== 'cell') return given;
+    const args = given.map((v) => (KEEP_LOGICAL.has(name) ? v : plain(v)));
     if (args.some((v, i) => M().isFn(v) && !(i === 0 && FN_FIRST.has(name)))) throw fail('fnop', node, name);
+    refuse(node, name, ...args.filter((v, i) => !M().isFn(v) && !(i === 0 ? BOX_FIRST : BOX_ANY).has(name)));
     if (!COMPLEX_OK.has(name) && args.some(M().isComplex)) {
       throw fail(REAL_ONLY.has(name) ? 'realonly' : own(LOGIC, name) ? 'complexlogic' : 'complex', node, name);
     }
@@ -785,7 +950,7 @@
   const scalarTruth = (node, v) => {
     const mm = M();
     if (mm.isStr(v)) throw fail('strop', node, node.type);
-    if (mm.isFn(v)) throw fail('fnop', node, node.type);
+    refuse(node, node.type, v);
     if (mm.numel(v) !== 1) throw fail('scalarlogic', node, node.type);
     return truth(node, mm.toDouble(v)).data[0] === 1;
   };
@@ -847,7 +1012,7 @@
   // f(x) for a handle f. @name calls that function; @(a, b) body runs the body in a new workspace with the variables
   // the handle kept and the values given, as MATLAB. A handle gives one output.
   const callFn = (fn, node, ws, n) => {
-    const args = node.args.map((arg) => run(arg, ws));
+    const args = listAll(node.args, ws);
     const w = child(ws, node);
     if (fn.name !== null) {
       args.forEach((v, i) => w.set(`#${i}`, v));
@@ -870,8 +1035,9 @@
   // The names a tree reads, for the variables a handle keeps.
   const namesIn = (node, out = new Set()) => {
     if (!node || typeof node !== 'object') return out;
-    if (node.type === 'name' || node.type === 'call' || node.type === 'setindex') out.add(node.name);
+    if (['name', 'call', 'get', 'setindex', 'setget'].includes(node.type)) out.add(node.name);
     for (const v of Object.values(node)) {
+      // A row of a matrix is a list of nodes, and a step of c{k}.a has its nodes in args or expr.
       if (Array.isArray(v)) v.forEach((x) => (Array.isArray(x) ? x.forEach((y) => namesIn(y, out)) : namesIn(x, out)));
       else if (v && typeof v === 'object' && v.type) namesIn(v, out);
     }
@@ -881,7 +1047,7 @@
   const condition = (tree, ws) => {
     const mm = M();
     const v = run(tree, ws);
-    if (mm.isStr(v) || mm.isFn(v)) throw fail('condition', tree);
+    if (mm.isBox(v) || mm.isFn(v)) throw fail('condition', tree);
     if (mm.isComplex(v)) throw fail('complexlogic', tree);
     const d = mm.values(mm.toDouble(v));
     if (d.some(Number.isNaN)) throw fail('nanlogic', tree);
@@ -903,14 +1069,8 @@
     }
     const v = run(tree, ws);
     if (mm.isFn(v)) throw fail('fnop', tree, 'for');
-    if (!mm.isMat(v) && !mm.isStr(v)) return { n: 1, at: () => v };
-    const take = (j) => {
-      if (mm.isStr(v)) return mm.fromPlaces(pick({ args: [{ type: 'all' }, { type: 'value', value: j + 1 }], name: '' }, ws, mm.places(v)), v.list);
-      const column = { args: [{ type: 'all' }, { type: 'value', value: j + 1 }], name: '' };
-      if (mm.isComplex(v)) return mm.gather(pick(column, ws, mm.numbered(v)), v);
-      return mm.like(v, pick(column, ws, v));
-    };
-    return { n: v.cols, at: take };
+    if (!mm.isMat(v) && !mm.isBox(v)) return { n: 1, at: () => v };
+    return { n: v.cols, at: (j) => index({ args: [{ type: 'all' }, { type: 'value', value: j + 1 }], name: '' }, ws, v) };
   };
 
   // A call of numeric.js. Its errors point to the call. fzero and ode45 call the handle through callFn.
@@ -924,6 +1084,7 @@
       if (!mm.isFn(fn)) bad('fnarg');
       return (...vals) => {
         const out = callFn(fn, { name: node.name, pos: node.pos, args: vals.map((value) => ({ type: 'value', value, pos: node.pos })) }, ws, 1)[0];
+        refuse(node, node.name, out);
         if (real && mm.isComplex(out)) bad('realonly');
         return out;
       };
@@ -951,7 +1112,7 @@
       case 'norm': return [N.norm(a, args.length > 1 ? word(b) : undefined, bad)];
       case 'fzero': return N.fzero(handle(a), b, bad).slice(0, Math.max(n, 1));
       default:
-        // [t, y] = ode45(f, tspan, y0). MATLAB gives a struct to one output; Alisti has no structs yet.
+        // [t, y] = ode45(f, tspan, y0). MATLAB gives a struct with the solution to one output; Alisti asks for two.
         if (n < 2) bad('ode45out');
         if (mm.isComplex(b)) bad('complex');
         return N.ode45(handle(a, false), b, c, bad);
@@ -959,8 +1120,22 @@
   };
 
   // [a b; c d] of values: side by side, then one under the other, as numpy.block. With a string, all are strings.
+  // With a cell array, every other value goes in a cell of its own, and [] is left out, as MATLAB: [{1} 5] is {1, 5}.
+  // Structs join into a struct array when they have the same fields, in the order of the first.
   const joined = (node, parts) => {
     const mm = M();
+    const all = parts.flat();
+    if (all.some(mm.isCell)) return joinBox(node, parts.map((items) => items.map((v) => (mm.isCell(v) ? v : isNone(v) ? new mm.Cell(0, 0, []) : new mm.Cell(1, 1, [v])))));
+    if (all.some(mm.isStruct)) {
+      const structs = all.filter((v) => !isNone(v));
+      if (!structs.every(mm.isStruct)) throw fail('structop', node, '[]');
+      const same = (v) => {
+        const w = mm.withFields(v, structs[0].fields, true);
+        if (!w) throw fail('fields', node, '[]');
+        return w;
+      };
+      return joinBox(node, parts.map((items) => items.filter((v) => !isNone(v)).map(same)));
+    }
     if (parts.some((items) => items.some(mm.isStr))) return joinStr(node, parts);
     const v = mm.concat(parts);
     if (v === 'concat') throw fail('concat', node);
@@ -971,11 +1146,11 @@
   };
 
   // v rows × cols, the value at (i, j) taken from place from(i, j) of v, counted row by row. It keeps text, logical,
-  // complex and strings.
+  // complex, strings, cells and structs.
   const moved = (v, rows, cols, from) => {
     const mm = M();
     const n = rows * cols;
-    if (mm.isStr(v)) return new mm.Str(rows, cols, Array.from({ length: n }, (_, k) => v.list[from(Math.floor(k / cols), k % cols)]));
+    if (mm.isBox(v)) return mm.boxed(v, rows, cols, Array.from({ length: n }, (_, k) => v.list[from(Math.floor(k / cols), k % cols)]));
     const w = mm.isMat(v) ? v : new mm.Mat(1, 1, Float64Array.of(v));
     const data = new Float64Array(n);
     const imag = w.imag && n ? new Float64Array(n) : null;
@@ -1244,8 +1419,8 @@
   const apply = (node, ws, args) => {
     const mm = M();
     const { functions: F } = A.functions;
-    if ((node.name === 'reshape' || node.name === 'repmat') && mm.isStr(args[0])) {
-      return mm.fromPlaces(special(node, ws, [mm.places(args[0]), ...args.slice(1)]), args[0].list);
+    if ((node.name === 'reshape' || node.name === 'repmat') && mm.isBox(args[0])) {
+      return mm.fromPlaces(special(node, ws, [mm.places(args[0]), ...args.slice(1)]), args[0].list, args[0]);
     }
     if (own(SPECIAL, node.name)) return special(node, ws, args);
     const f = F[node.name];
@@ -1314,17 +1489,31 @@
         if (own(C, node.name)) return C[node.name];
         if (UNITS.has(node.name)) return mm.cplx(1, 1, Float64Array.of(0), Float64Array.of(1));
         if (BARE.has(node.name)) return special(node, ws, []);
+        if (node.name === 'struct') return cellCall({ ...node, args: [] }, ws, [], 1)[0];
         if (missing(ws, node.name)) throw fail('fewargs', node, node.name);
         throw fail(known(node.name) ? 'fn' : 'name', node, node.name);
       case 'all': throw fail('colon', node, ':');
       case 'matrix': {
-        const parts = node.rows.map((items) => items.map((item) => run(item, ws, end)));
+        const parts = node.rows.map((items) => listAll(items, ws, end));
         if (parts.some((items) => items.some(mm.isFn))) throw fail('fnop', node, '[]');
         return joined(node, parts);
       }
+      // { }: each value in a place of its own, a cell array or [] too. Rows need the same number of values; one that
+      // gives none, as {c{:}} of an empty c, is left out.
+      case 'cell': {
+        const rows = node.rows.map((items) => listAll(items, ws, end)).filter((items) => items.length);
+        const cols = rows.length ? rows[0].length : 0;
+        if (rows.some((items) => items.length !== cols)) throw fail('concat', node);
+        return new mm.Cell(rows.length, cols, rows.flat());
+      }
+      case 'get': {
+        const list = reach(node, ws, 1);
+        if (list.length !== 1) throw fail('list', node, node.name, list.length);
+        return list[0];
+      }
       case 'range': {
         const parts = [node.start, node.step, node.stop].filter(Boolean).map((n) => run(n, ws, end));
-        if (parts.some(mm.isFn)) throw fail('fnop', node, ':');
+        refuse(node, ':', ...parts);
         if (parts.some(mm.isStr)) throw fail('strop', node, ':');
         if (parts.some(mm.isChar)) throw fail('text', node, ':');
         if (parts.some(mm.isComplex)) throw fail('complex', node, ':');
@@ -1339,7 +1528,7 @@
       case 'call': return call(node, ws);
       case 'neg': case 'pos': {
         const v = run(node.arg, ws, end);
-        if (mm.isFn(v)) throw fail('fnop', node, node.type === 'neg' ? '-' : '+');
+        refuse(node, node.type === 'neg' ? '-' : '+', v);
         if (mm.isStr(v)) throw fail('strop', node, node.type === 'neg' ? '-' : '+');
         if (mm.isComplex(v)) return node.type === 'neg' ? mm.cplx(v.rows, v.cols, v.data.map((x) => -x), v.imag.map((x) => -x)) : v;
         return mm.map1(A.arithmetic[node.type], mm.toDouble(v));
@@ -1347,7 +1536,7 @@
       case 'not': {
         const v = run(node.arg, ws, end);
         if (mm.isStr(v)) throw fail('strop', node, '~');
-        if (mm.isFn(v)) throw fail('fnop', node, '~');
+        refuse(node, '~', v);
         const L = truth(node, mm.toDouble(v));
         return new mm.Mat(L.rows, L.cols, L.data.map((x) => 1 - x), false, true);
       }
@@ -1360,13 +1549,13 @@
       case "'": case ".'": {
         const v = run(node.arg, ws, end);
         if (mm.isFn(v)) throw fail('fnop', node, node.type);
-        if (mm.isStr(v)) return mm.fromPlaces(mm.transpose(mm.places(v)), v.list);
+        if (mm.isBox(v)) return mm.fromPlaces(mm.transpose(mm.places(v)), v.list, v);
         return node.type === "'" ? mm.ctranspose(v) : mm.transpose(v);
       }
       default: {
         const left = run(node.left, ws, end);
         const right = run(node.right, ws, end);
-        if (mm.isFn(left) || mm.isFn(right)) throw fail('fnop', node, node.type);
+        refuse(node, node.type, left, right);
         if (own(COMPARE, node.type)) return compare(node, left, right);
         if (node.type === '&' || node.type === '|') return both(node, node.type, left, right);
         if (mm.isStr(left) || mm.isStr(right)) {
@@ -1692,13 +1881,16 @@
     const mm = M();
     const name = node.name;
     const [fewest, most] = FIGURE[name];
-    const n = node.args.length;
+    // c{:} may give any number of values, so with a list the count is known only after them.
+    const given = node.args.some((arg) => arg.type === 'get') ? listAll(node.args, ws) : null;
+    const n = given ? given.length : node.args.length;
     const forms = name === 'surf' || name === 'mesh' ? n !== 2 : true;
     if (n < fewest || n > most || !forms) {
       const count = FORMS[name] || (most === Infinity ? `${fewest}+` : fewest === most ? `${fewest}` : `${fewest}_${most}`);
       throw fail('arity', node, name, count);
     }
-    const args = node.args.map((arg) => run(arg, ws));
+    const args = given || node.args.map((arg) => run(arg, ws));
+    refuse(node, name, ...args);
     const isText = (v) => mm.isChar(v) || mm.isStr(v);
     if (PLOTS.has(name)) return { draw: { kind: name, series: linesOf(node, name, args) } };
     // bar(Y) and bar(x, Y) of a matrix: a group of bars for each row, one bar for each column, as MATLAB.
@@ -1824,6 +2016,7 @@
   const rng = (node, ws) => {
     if (node.args.length !== 1) throw fail('arity', node, 'rng', '1');
     const s = run(node.args[0], ws);
+    refuse(node, 'rng', s);
     if (M().isMat(s) || !whole(s, 0, 2 ** 32 - 1)) throw fail('integer', node, 'rng');
     generator(ws).seed(s);
   };
@@ -1853,9 +2046,9 @@
     }
     // A function of the script, alone on its line: its first output goes to ans; with none, nothing is shown.
     if ((tree.type === 'call' || tree.type === 'name') && userFn(ws, tree.name) && !ws.has(tree.name)) {
-      const outs = scopeOf(ws).invoke(tree.name, (tree.args || []).map((arg) => run(arg, ws)), 0, tree, ws);
+      const outs = scopeOf(ws).invoke(tree.name, listAll(tree.args || [], ws), 0, tree, ws);
       if (!outs.length) return { none: true, quiet };
-      ws.set('ans', outs[0]);
+      keep(tree, ws, 'ans', outs[0]);
       return { name: 'ans', value: outs[0], quiet };
     }
     if (tree.type === 'call' && tree.name === 'rng') {
@@ -1864,33 +2057,45 @@
     }
     if (tree.type === 'multi') {
       for (const t of tree.targets) if (t && readonly(t.name)) throw fail('readonly', t, t.name);
-      if (tree.value.type !== 'call' || tree.value.paren) throw fail('multi', tree.value);
-      const values = results(tree.value, ws, tree.targets.length);
+      const from = tree.value;
+      if ((from.type !== 'call' && from.type !== 'get') || from.paren) throw fail('multi', from);
+      const values = from.type === 'call' ? results(from, ws, tree.targets.length) : reach(from, ws, tree.targets.length);
+      if (from.type === 'get' && values.length < tree.targets.length) throw fail('outputs', from, from.name, values.length);
       const outputs = [];
       tree.targets.forEach((t, i) => {
         if (!t) return;
-        ws.set(t.name, values[i]);
+        keep(t, ws, t.name, values[i]);
         outputs.push({ name: t.name, value: values[i] });
       });
       return { outputs, quiet };
     }
-    if (tree.type === 'set' || tree.type === 'setindex') {
+    // c{:} and s.a of a struct array, alone on a line: each value goes to ans in turn, as MATLAB.
+    if (tree.type === 'get') {
+      const list = reach(tree, ws, 1);
+      if (!list.length) return { none: true, quiet };
+      keep(tree, ws, 'ans', list[list.length - 1]);
+      if (list.length === 1) return { name: 'ans', value: list[0], quiet };
+      return { outputs: list.map((value) => ({ name: 'ans', value })), quiet };
+    }
+    if (tree.type === 'set' || tree.type === 'setindex' || tree.type === 'setget') {
       if (readonly(tree.name)) throw fail('readonly', tree, tree.name);
       const rhs = run(tree.value, ws);
-      const value = tree.type === 'set' ? rhs : assign(tree, ws, rhs);
-      ws.set(tree.name, value);
+      const old = tree.type !== 'set' && ws.has(tree.name) ? ws.get(tree.name) : null;
+      const value = tree.type === 'set' ? rhs : tree.type === 'setindex' ? assign(tree, ws, rhs, old)
+        : put(tree, old, tree.steps, ws, rhs, tree.name);
+      keep(tree, ws, tree.name, value);
       return { name: tree.name, value, quiet };
     }
     // A variable alone shows with its name and leaves ans as it is, as in MATLAB.
     if (tree.type === 'name' && ws.has(tree.name)) return { name: tree.name, value: ws.get(tree.name), quiet };
     const value = run(tree, ws);
-    ws.set('ans', value);
+    keep(tree, ws, 'ans', value);
     return { name: 'ans', value, quiet };
   };
 
   A.engine = {
     evaluate, parseLine, execute, condition, loop, bind, child, value: (tree, ws) => run(tree, ws), SPECIAL, DATA, TEXT,
     readonly: (name) => known(name) || own(A.functions.constants, name) || KEYWORDS.has(name),
-    FIGURE, LOGIC, NUMERIC, COMPLEX, UNITS: [...UNITS], BARE, leftOut, KEYWORDS: ['if', 'elseif', 'else', 'end', 'for', 'while', 'break', 'continue', 'function', 'return'],
+    FIGURE, LOGIC, NUMERIC, COMPLEX, ARRAY, BITS, CELLS, UNITS: [...UNITS], BARE, leftOut, KEYWORDS: ['if', 'elseif', 'else', 'end', 'for', 'while', 'break', 'continue', 'function', 'return'],
   };
 })(globalThis.Alisti = globalThis.Alisti || {});

@@ -7,13 +7,13 @@ free = find(board == 0)';
 
 value = NaN * ones(3);                       % what each move of O leads to: 1 X wins, 0 draw, -1 O wins
 nodes = [0 0];
-for cell = free
+for spot = free
   next = board;
-  next(cell) = -1;
+  next(spot) = -1;
   [v, plain] = play(next, 1, -2, 2, false);
   [w, pruned] = play(next, 1, -2, 2, true);
-  value(cell) = v;
-  same(cell) = v == w;
+  value(spot) = v;
+  same(spot) = v == w;
   nodes = nodes + [plain pruned];
 end
 value                                        % a corner loses, a side draws
@@ -58,9 +58,9 @@ function [best, count] = play(b, side, alpha, beta, prune)
     return
   end
   best = -2 * side;
-  for cell = free
+  for spot = free
     next = b;
-    next(cell) = side;
+    next(spot) = side;
     [v, more] = play(next, -side, alpha, beta, prune);
     count = count + more;
     if side * v > side * best
