@@ -1732,9 +1732,10 @@
   };
 
   // A new figure tab with an m×n grid of axes. As in MATLAB, it takes the lowest number not in use.
-  const addFigure = (m = 1, k = 1) => {
+  // at: the number of a figure that a session brings back.
+  const addFigure = (m = 1, k = 1, at = 1) => {
     const used = new Set(figs.keys());
-    let n = 1;
+    let n = at;
     while (used.has(n)) n += 1;
     const name = fill(s.plot, { n });
     const id = `alisti-plot-${n}`;
@@ -2163,7 +2164,7 @@
       for (const ev of data.events) {
         if (ev.e === 'stmt') display(ev.r, ev.text);
         else if (ev.e === 'cmd') pageCommand(ev.text);
-        else if (ev.e === 'clear') cleared(ev);
+        else if (ev.e === 'clear') { if (!job || !job.quiet) cleared(ev); }
         else if (ev.e === 'who') { if (ev.vars.length) say(`${s.who}\n${ev.vars.map((v) => v.name).join('  ')}`, 'alisti__print'); }
         else if (ev.e === 'whos') whos(ev.vars);
         else if (ev.e === 'save') savedFile(ev);
@@ -2180,7 +2181,10 @@
     } else if (data.type === 'done') {
       if (job && job.script && data.ok) say(fill(s.run_done, { n: job.ran, name: job.script }), 'alisti__note');
       log.scrollTop = log.scrollHeight;
+      // then: what a session does once its variables are back.
+      const then = job && job.then;
       next();
+      if (then) then(data.ok);
     }
   };
   // Stop ends the worker and starts a new one with the variables it had at its last message, at most 100 ms old.
@@ -2188,6 +2192,7 @@
   const stop = () => {
     if (!job) return;
     worker.terminate();
+    const waiting = [job, ...queue].filter((j) => j.then);
     queue.length = 0;
     job = null;
     busy(false);
@@ -2195,6 +2200,7 @@
     say(s.stopped, 'alisti__error');
     start();
     if (mem.vars.length) worker.postMessage({ type: 'restore', vars: mem.vars.map((v) => [v.name, v.value]) });
+    for (const j of waiting) j.then(false);
     log.scrollTop = log.scrollHeight;
     input.focus({ preventScroll: true });
   };
@@ -2583,6 +2589,77 @@
   }
   numbers();
   highlight();
+
+  // ----- sessions: what a profile or a session file keeps, and how it comes back (alisti/src/session.js) -----
+  const SN = Alisti.session;
+  const takeSession = (parts) => {
+    const out = { app: SN.APP, v: SN.VERSION, saved: new Date().toISOString() };
+    if (parts.layout) out.layout = screen.state();
+    // The variables as the code that save writes, a line each, which gives every value back bit for bit.
+    if (parts.memory) out.memory = mem.vars.map((v) => `${v.name} = ${Alisti.text.source(v.live)};\n`).join('');
+    if (parts.plots) {
+      out.plots = {
+        current,
+        hold: holdOn,
+        list: [...figs.values()].sort((a, b) => a.n - b.n).map((f) => ({
+          n: f.n, rows: f.rows, cols: f.cols, place: f.place, chart: Boolean(f.chart), sgtitle: f.sgtitle, sgtitleStyle: SN.encode(f.sgtitleStyle),
+          cmap: SN.encode(f.cmap), map: SN.encode(f.map), axes: [...f.axes].map(([p, a]) => [p, SN.encode(a)]),
+        })),
+      };
+    }
+    if (parts.files) {
+      files[active].text = code.value;
+      out.files = { active, list: files.map((f) => ({ name: f.name, text: f.text })) };
+    }
+    return out;
+  };
+  // Opens a session that Alisti.session.check read. Each part it has takes the place of what is open: the files of
+  // the Editor, then the variables, which the interpreter runs after clear, then the plots and the layout. done
+  // gets the numbers of the plots that could not be drawn.
+  const putSession = (session, done) => {
+    if (session.files) {
+      files.splice(0, files.length, ...session.files.list.map((f) => ({ name: f.name, text: f.text, clean: f.text, top: 0 })));
+      active = session.files.active;
+      code.value = files[active].text;
+      showFile(active);
+    }
+    const rest = () => {
+      const lost = [];
+      if (session.plots) {
+        for (const n of [...figs.keys()]) closePlot(n);
+        for (const p of session.plots.list) {
+          try {
+            const f = addFigure(p.rows, p.cols, p.n);
+            Object.assign(f, { place: p.place, chart: p.chart, sgtitle: p.sgtitle, sgtitleStyle: SN.decode(p.sgtitleStyle), cmap: SN.decode(p.cmap), map: SN.decode(p.map) });
+            for (const [k, a] of p.axes) f.axes.set(k, SN.decode(a));
+            redraw(f);
+          } catch {
+            closePlot(p.n);
+            lost.push(p.n);
+          }
+        }
+        current = figs.has(session.plots.current) ? session.plots.current : figs.size ? Math.max(...figs.keys()) : null;
+        holdOn = session.plots.hold;
+      }
+      if (session.layout) screen.load(session.layout);
+      done(lost);
+    };
+    if (session.memory === undefined) rest();
+    else submit({ echo: null, source: `clear\n${session.memory}`, script: null, quiet: true, then: rest });
+  };
+  AlistiProfiles.create({
+    texts: s,
+    fill,
+    session: SN,
+    take: takeSession,
+    put: putSession,
+    open: () => ({ memory: mem.vars.length > 0, plots: figs.size > 0, files: files.some((f, i) => (i === active ? code.value : f.text).trim() !== '') }),
+    reset: () => screen.arrange('default'),
+    note: (text, bad) => {
+      say(text, bad ? 'alisti__error' : 'alisti__note');
+      log.scrollTop = log.scrollHeight;
+    },
+  });
 
   if (shared) screen.show('editor');
   showMemory();

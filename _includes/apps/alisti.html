@@ -106,10 +106,36 @@
   <p><a href="https://github.com/{{ site.github_user }}/{{ site.github_user }}.github.io/tree/main/alisti" rel="noopener">{{ a.code }}</a> · <a href="https://github.com/{{ site.github_user }}/{{ site.github_user }}.github.io/blob/main/alisti/INSTALL.md" rel="noopener">{{ a.offline }}</a></p>
   <form method="dialog"><button class="btn btn--primary btn--sm" type="submit">{{ a.close_dialog }}</button></form>
 </dialog>
-{%- assign files = "literal,arithmetic,functions,special,complex,matrix,data,text,random,syntax,workspace,cell,strings,pattern,fuzzy,numbers,solve,interp,sets,language,stats,signal,control,optim,types,plots,engine,program,numeric,fourier,eigen,linalg,bits,figure,layout" | split: "," %}
+{%- comment %} Profiles, opened from the menu: sessions kept in this browser under a name, and the session file (alisti-profiles.js). {% endcomment %}
+<dialog class="alisti-about alisti-profiles" id="alisti-profiles" aria-labelledby="alisti-profiles-title">
+  <h2 id="alisti-profiles-title">{{ a.profiles }}</h2>
+  <p>{{ a.profiles_note }}</p>
+  <fieldset class="alisti-profiles__parts">
+    <legend>{{ a.profiles_parts }}</legend>
+    <label><input type="checkbox" id="alisti-part-layout" checked> {{ a.part_layout }}</label>
+    <label><input type="checkbox" id="alisti-part-memory" checked> {{ a.part_memory }}</label>
+    <label><input type="checkbox" id="alisti-part-plots" checked> {{ a.part_plots }}</label>
+    <label><input type="checkbox" id="alisti-part-files" checked> {{ a.part_files }}</label>
+  </fieldset>
+  <form class="alisti-profiles__new" id="alisti-profile-form">
+    <input class="input" id="alisti-profile-name" type="text" maxlength="40" placeholder="{{ a.profile_name }}" aria-label="{{ a.profile_name }}" autocomplete="off" spellcheck="false">
+    <button class="btn btn--primary btn--sm" type="submit">{{ a.profile_save }}</button>
+  </form>
+  <ul class="alisti-profiles__list" id="alisti-profile-list" aria-label="{{ a.profiles }}"></ul>
+  <p class="alisti-profiles__status" id="alisti-profile-status" role="status"></p>
+  <div class="alisti-profiles__file">
+    <button class="btn btn--ghost btn--sm" id="alisti-session-save" type="button">{{ a.session_save }}</button>
+    <button class="btn btn--ghost btn--sm" id="alisti-session-open" type="button">{{ a.session_open }}</button>
+    <button class="btn btn--ghost btn--sm" id="alisti-profile-default" type="button">{{ a.profile_default }}</button>
+    <input id="alisti-session-file" type="file" accept=".json,application/json" hidden>
+  </div>
+  <form method="dialog"><button class="btn btn--primary btn--sm" type="submit">{{ a.close_dialog }}</button></form>
+</dialog>
+{%- assign files = "literal,arithmetic,functions,special,complex,matrix,data,text,random,syntax,workspace,cell,strings,pattern,fuzzy,numbers,solve,interp,sets,language,stats,signal,control,optim,types,plots,engine,program,numeric,fourier,eigen,linalg,bits,figure,layout,session" | split: "," %}
 {%- for f in files %}
 {%- capture path %}/alisti/src/{{ f }}.js{% endcapture %}
 <script src="{% include asset.html path=path %}" defer></script>
 {%- endfor %}
 <script src="{% include asset.html path="/assets/js/pages/alisti-pdf.js" %}" defer></script>
 <script src="{% include asset.html path="/assets/js/pages/alisti-screen.js" %}" defer></script>
+<script src="{% include asset.html path="/assets/js/pages/alisti-profiles.js" %}" defer></script>

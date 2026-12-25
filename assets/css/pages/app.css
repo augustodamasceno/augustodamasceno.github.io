@@ -262,6 +262,26 @@ div.bit { display: grid; place-items: center; }
 .alisti-about h2 { margin: 0 0 var(--space-3); font-size: 1.15rem; }
 .alisti-about p { margin: 0 0 var(--space-3); color: var(--color-text-muted); }
 .alisti-about form { display: flex; justify-content: flex-end; margin-top: var(--space-4); }
+/* The Profiles window: what to save, the name of a new profile, the profiles kept, and the session file. */
+.alisti-profiles { width: min(36rem, calc(100vw - 2rem)); }
+.alisti-profiles__parts { display: flex; flex-wrap: wrap; gap: 0 var(--space-4); margin: 0 0 var(--space-3); padding: var(--space-1) var(--space-3) var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+.alisti-profiles__parts legend { padding: 0 var(--space-1); color: var(--color-text-muted); font-size: .8rem; }
+.alisti-profiles__parts label { display: inline-flex; align-items: center; gap: var(--space-2); min-height: 32px; cursor: pointer; }
+.alisti-profiles__parts input { accent-color: var(--color-purple); }
+.alisti-about .alisti-profiles__new { justify-content: flex-start; gap: var(--space-2); margin: 0 0 var(--space-3); }
+.alisti-profiles__new .input { flex: 1 1 auto; min-width: 0; }
+.alisti-profiles__new .btn { white-space: nowrap; }
+.alisti-profiles__list { max-height: 13rem; margin: 0 0 var(--space-2); padding: 0; overflow-y: auto; border: 1px solid var(--color-border); border-radius: var(--radius-sm); list-style: none; }
+.alisti-profiles__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-border); }
+.alisti-profiles__row:last-child { border-bottom: 0; }
+.alisti-profiles__text { flex: 1 1 10rem; min-width: 0; }
+.alisti-profiles__name { overflow-wrap: anywhere; font-family: var(--font-heading); }
+.alisti-profiles__info { color: var(--color-text-muted); font-family: var(--font-mono); font-size: .75rem; }
+.alisti-profiles__acts { display: flex; gap: var(--space-1); }
+.alisti-profiles__none { padding: var(--space-3); color: var(--color-text-muted); }
+.alisti-about .alisti-profiles__status { min-height: 1.5em; margin: 0 0 var(--space-2); font-size: .875rem; }
+.alisti-about .alisti-profiles__status--bad { color: var(--color-warning); }
+.alisti-profiles__file { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 /* Focus mode: only the menu and the panels. */
 .alisti-focus .site-header, .alisti-focus .site-footer, .alisti-focus .app__back, .alisti-focus .app h1, .alisti-focus .app .lead { display: none; }
 .alisti-focus.page--wide .section.app { padding-block: var(--space-1) var(--space-2); }

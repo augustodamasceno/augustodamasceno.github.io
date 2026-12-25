@@ -769,12 +769,14 @@ Each of Phases 40 to 49 also brought 3 to 6 examples that use its functions.
 - Tests: the `layout` battery has 2,912 cases now.
 - Decisions 132 to 134.
 
-## Phase 53: profiles and sessions in JSON
+## Phase 53: profiles and sessions in JSON (done)
 
-- The layout is saved by itself, as today. The page opens with it, with no variables and no plots.
-- A Profiles menu saves the layout, the memory, the plots and the files of the Editor under a name, and loads them back.
-- Save session writes `alisti-session.json`, and Open session reads it. The memory goes as the Alisti code that gives each value back, as `save` writes it.
-- A file that is opened is checked: its version, its form and its size, up to 5 MB.
+- The layout is saved by itself, as before. The page opens with it, with no variables and no plots.
+- Profiles, in the menu, saves the layout, the variables, the plots and the files of the Editor under a name, in this browser, and opens them again. A profile can be renamed and deleted. Boxes choose which parts go in.
+- Save to a file writes `alisti-session.json`, and Open a file reads it. The variables go as the Alisti code that gives each value back, as `save` writes it. A plot goes as its data, not as a picture, so it is drawn again and still answers to `hold on`.
+- A file that is opened is checked: its version, its form, its size, up to 5 MB, and every text of its plots.
+- `src/session.js`, with `tests/session_ref.py` as its reference. Tests: 3,013 cases, and the 211 example scripts saved and opened again on the page.
+- Decisions 135 to 140.
 
 ## Phase 54: demo GIF
 
@@ -1166,3 +1168,21 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
     other tabs, the plots go below them, with two thirds of the room. A grid has rows of the same length, as close to a square as it can. Chosen without the owner.
 
 134. A plot in a small group goes down to 96 px of height, where 200 was the least, and the buttons that save a plot are smaller. Chosen without the owner.
+
+135. A profile is opened from the Profiles window, by its name, as the owner asked. It is a window and not a command, since MATLAB's `profile` is its profiler.
+
+136. The variables of a session come back through the interpreter: `clear`, then the code of `save`. A file never puts a value in the memory by itself. So the
+    addresses are new, the sign bit of a NaN is not kept, and a function handle comes back as its text, without the values it had kept, as with `save`. Chosen
+    without the owner.
+
+137. A session that is opened replaces only the parts it has. Alisti asks first when variables, plots or files of the Editor with text would go. Chosen without the
+    owner.
+
+138. Limits: 20 profiles, names of up to 40 characters, a session of up to 5 MB, 40 plots, 12 files of 1 MB. A session that `check` would not take is not saved,
+    so what is saved opens again. Chosen without the owner.
+
+139. In a session, a text of a plot outside its titles, labels and legends must be a word: letters, digits and the signs of a color, a line or a marker. Titles,
+    labels and legends may be any text, since the page shows them as text. Chosen without the owner.
+
+140. The card on the home page stays as it was. Its numbers did not change, and a sentence on the screen and the profiles would make it long again. Chosen without
+    the owner.

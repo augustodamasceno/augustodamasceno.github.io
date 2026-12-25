@@ -18,7 +18,7 @@ gives each value back, bit for bit, and runs in MATLAB too; `load` opens such a 
 panel, has four ready arrangements (the usual one, Editor and plots, plots only, three columns) and swaps the two
 sides. A tab dragged to another group joins it, and a tab dropped on an edge of a group, or of the whole layout, opens
 a new group there. The ⋮ of each group, or a right click on a tab, lists the same moves for the keyboard and for
-touch. The menu also shares the open plots among groups of their own: side by side, stacked or in a grid. Focus hides the header of the site and the title, and Esc brings them back. The page keeps the layout and the
+touch. The menu also shares the open plots among groups of their own: side by side, stacked or in a grid. Profiles saves the layout, the variables, the plots and the Editor files under a name, in this browser, and opens them again. It also writes them to `alisti-session.json` and reads them from it. Focus hides the header of the site and the title, and Esc brings them back. The page keeps the layout and the
 open files in the browser (`localStorage`).
 
 Functions and arrays have the same interface as MATLAB's, so code written in Alisti runs in MATLAB. Names and call
@@ -452,6 +452,7 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `src/bits.js`                 | `bitand`, `bitshift`, `dec2bin`, `hex2dec`: whole numbers as 64 bits |
 | `src/figure.js`               | Ticks, log axes, line styles, histogram bins, colors, 3-D view, contours |
 | `src/layout.js`               | Where each panel of the page is: groups of tabs, splits, hidden panels |
+| `src/session.js`              | A session as JSON: layout, variables, plots and Editor files, and the check of a file that is opened |
 | `tests/<name>.test.js`        | Battery of cases for `src/<name>.js`                               |
 | `tests/<name>.json`           | Output of the battery, made by `run_js.py`                         |
 | `tests/test_<name>.py`        | Computes each case of `<name>.json` with NumPy and compares        |
@@ -460,6 +461,7 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `tests/printf.py`             | MATLAB's `sprintf` and `num2str` over Python's `%` operator        |
 | `tests/numeric_ref.py`        | The steps of `numeric.js` again, in Python doubles                 |
 | `tests/layout_ref.py`         | `layout.js` again in Python, with exact fractions for the sizes     |
+| `tests/session_ref.py`        | `session.js` again in Python, written from its rules               |
 | `tests/fourier_ref.py`        | The steps of `fourier.js` again, in Python doubles                 |
 | `tests/eigen_ref.py`          | The steps of `eigen.js` again, in Python doubles                   |
 | `tests/linalg_ref.py`         | The steps of `linalg.js` again, in Python doubles                  |
@@ -720,6 +722,21 @@ rules of a layout: a panel is in one place only, no group is empty but the one f
 Plots shared one way and then another must end as if shared the second way at once, so they keep their room.
 `assets/js/pages/alisti-screen.js` draws the layout and has the Screen menu. It has no battery: the preview board
 shows it.
+
+A session of the page is JSON (`src/session.js`): the layout, the variables as the code that `save` writes, the
+plots and the Editor files. `encode` writes each value of a plot so that it comes back bit for bit, NaN, Inf, -0
+and arrays of one type too. `check` reads a session that came from a file, which may hold anything. Outside titles,
+labels and legends, every text of a plot must be a word with no quote, slash or semicolon, so a file cannot carry CSS
+or a link into the page. The variables are code, which only the interpreter reads. `session_ref.py` is a second
+implementation in Python. `session.test.js` has 3,013 cases: values through JSON and back, sessions as the page
+writes them, sessions with parts changed and data that is no session. `test_session.py` also checks that every
+session `check` takes holds only such words, and that `check` takes its own result as it is.
+`assets/js/pages/alisti-profiles.js` has the Profiles window, which keeps up to 20 sessions by name in the
+browser. On the page, each of the 211 example scripts was run, saved in a profile, cleared and opened again. 210 gave
+the same variables, the same SVG of every plot and the same layout, and saved again as the same JSON.
+`numerical/single_sum` passes the limit of 5 MB: Alisti says so and does not save it. Two things do not come back.
+The addresses in the Memory tab are new, since the variables are made again. The sign bit of a NaN is not kept, since
+`save` writes NaN.
 
 The PDF of a plot comes from `assets/js/pages/alisti-pdf.js`. It reads the plot's SVG in the page and writes PDF
 paths and text in the standard PDF fonts, Helvetica and Courier, so the letters differ a little from the page's.

@@ -432,6 +432,13 @@ window.AlistiScreen = (() => {
       changed();
     };
 
+    // A layout that came from a profile or from a file, which may hold anything.
+    const load = (raw) => {
+      if (!raw || raw.v !== 2) return;
+      state = L.clean(raw, known());
+      draw();
+      changed();
+    };
     const arrange = (name) => {
       state = L.preset(name, plots());
       draw();
@@ -477,7 +484,7 @@ window.AlistiScreen = (() => {
     draw();
 
     return {
-      show, hide, add, remove, arrange, swap, tile, fit,
+      show, hide, add, remove, arrange, swap, tile, load, fit,
       // The panels in the order of the menu, each with whether it shows now.
       list: () => [...L.FIXED, ...plots().sort((a, b) => L.plotN(a) - L.plotN(b))].filter((k) => panels.has(k))
         .map((key) => ({ key, title: panels.get(key).title, shown: L.where(state, key) === 'tree' })),
@@ -574,7 +581,7 @@ window.AlistiScreen = (() => {
     };
     focusButton.addEventListener('click', () => focusMode(!document.body.classList.contains('alisti-focus')));
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !e.defaultPrevented && list.hidden && !about.open && document.body.classList.contains('alisti-focus')) focusMode(false);
+      if (e.key === 'Escape' && !e.defaultPrevented && list.hidden && !document.querySelector('dialog[open]') && document.body.classList.contains('alisti-focus')) focusMode(false);
     });
     $('alisti-about-open').addEventListener('click', () => about.showModal());
     // A click on the dark part around the window closes it.

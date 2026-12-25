@@ -1214,6 +1214,18 @@ en:
       about: "About"
       about_title: "About Alisti"
       close_dialog: "Close"
+      profiles: "Profiles"
+      profiles_note: "A profile keeps the layout, the variables, the plots and the Editor files. It stays in this browser. A session file holds the same and opens in any browser."
+      profiles_parts: "What to save"
+      part_layout: "Layout"
+      part_memory: "Variables"
+      part_plots: "Plots"
+      part_files: "Editor files"
+      profile_name: "Profile name"
+      profile_save: "Save profile"
+      session_save: "Save to a file"
+      session_open: "Open a file"
+      profile_default: "Default layout"
       memory_note: "Each number is a float64 of 8 bytes. A single takes 4, and int8 to uint64 take 1 to 8. A matrix of n values takes 8n bytes in a row, row by row, as NumPy keeps it. Text takes 4 bytes a letter, as NumPy's <U. A cell array or a struct keeps the address of each value, 8 bytes an address. Bytes go in memory order, little-endian."
       memory_empty: "No variables yet. Type a = 2 to make one."
       js:
@@ -1369,6 +1381,7 @@ en:
           - { name: "Editor", text: "Tab to write a script and run every line at once. It opens and saves .alt files" }
           - { name: "Doc", text: "Tab with the syntax and every function, each with examples you can run" }
           - { name: "Screen", text: "Menu that shows and hides each panel, puts the plots side by side, stacked or in a grid, and has four ready arrangements. Drag a tab to another group, or to an edge to open a new group. The ⋮ of a group does the same. Drag the bar between two groups to resize them. Focus hides the header of the site" }
+          - { name: "Profiles", text: "Window that saves the layout, the variables, the plots and the Editor files under a name, in this browser, and opens them again. It also saves them to a JSON file and opens one" }
           - { name: "sin cos tan", text: "Trigonometry, in radians. Also asin acos atan atan2(y, x). sind, cosd and tand take degrees" }
           - { name: "sinh cosh tanh", text: "Hyperbolic functions. Also asinh acosh atanh" }
           - { name: "exp log", text: "e^x and the natural log. Also log10 log2 expm1 log1p" }
@@ -1443,6 +1456,29 @@ en:
         move_with: "With {name}"
         move_plots: "Where plots open"
         hide: "Hide {name}"
+        profile_open: "Open"
+        profile_rename: "Rename"
+        profile_delete: "Delete"
+        profile_none: "No profile saved yet."
+        profile_kb: "{n} KB"
+        profile_saved: "Saved {name}."
+        profile_opened: "Opened {name}."
+        profile_deleted: "Deleted {name}."
+        profile_name_need: "Type a name for the profile."
+        profile_replace: "Replace the profile {name}?"
+        profile_delete_ask: "Delete the profile {name}?"
+        profile_rename_ask: "New name for {name}"
+        profile_taken: "There is already a profile named {name}."
+        profile_max: "Alisti keeps up to {n} profiles. Delete one first."
+        profile_full: "This browser has no room for the profile. Delete a profile or save to a file."
+        session_big: "The session passes 5 MB. Close plots or clear variables, then save again."
+        session_fail: "Could not save this session. Close the plots and save again."
+        session_large: "{name} passes 5 MB. Alisti does not open it."
+        session_bad: "{name} is not an Alisti session."
+        session_newer: "{name} came from a newer Alisti. Reload the page and open it again."
+        session_part: "{name} has a part Alisti cannot read ({part})."
+        session_ask: "Opening {name} replaces what is open now ({parts}). Open it?"
+        plot_lost: "Plot {n} could not be opened."
         line: "Line {n}"
         data: "Data"
         no_points: "No finite point to draw."
@@ -3079,6 +3115,18 @@ pt:
       about: "Sobre"
       about_title: "Sobre o Alisti"
       close_dialog: "Fechar"
+      profiles: "Perfis"
+      profiles_note: "Um perfil guarda o layout, as variáveis, os gráficos e os arquivos do Editor. Ele fica neste navegador. Um arquivo de sessão guarda o mesmo e abre em qualquer navegador."
+      profiles_parts: "O que salvar"
+      part_layout: "Layout"
+      part_memory: "Variáveis"
+      part_plots: "Gráficos"
+      part_files: "Arquivos do Editor"
+      profile_name: "Nome do perfil"
+      profile_save: "Salvar perfil"
+      session_save: "Salvar em arquivo"
+      session_open: "Abrir arquivo"
+      profile_default: "Layout padrão"
       memory_note: "Cada número é um float64 de 8 bytes. Um single ocupa 4, e de int8 a uint64 são de 1 a 8. Uma matriz de n valores ocupa 8n bytes seguidos, linha por linha, como no NumPy. Um texto ocupa 4 bytes por letra, como o <U do NumPy. Um cell array ou uma struct guarda o endereço de cada valor, 8 bytes por endereço. Os bytes estão na ordem da memória, little-endian."
       memory_empty: "Nenhuma variável ainda. Digite a = 2 para criar uma."
       js:
@@ -3234,6 +3282,7 @@ pt:
           - { name: "Editor", text: "Aba para escrever um script e rodar todas as linhas de uma vez. Abre e salva arquivos .alt" }
           - { name: "Doc", text: "Aba com a sintaxe e todas as funções, cada uma com exemplos para rodar. O texto está em inglês" }
           - { name: "Tela", text: "Menu que mostra e esconde cada painel, põe os gráficos lado a lado, em pilha ou em grade, e tem quatro arranjos prontos. Arraste uma aba para outro grupo, ou para uma borda para abrir um grupo novo. O ⋮ de cada grupo faz o mesmo. Arraste a barra entre dois grupos para mudar o tamanho. Foco esconde o cabeçalho do site" }
+          - { name: "Perfis", text: "Janela que salva o layout, as variáveis, os gráficos e os arquivos do Editor com um nome, neste navegador, e abre de novo. Também salva tudo em um arquivo JSON e abre um" }
           - { name: "sin cos tan", text: "Trigonometria, em radianos. Também asin acos atan atan2(y, x). sind, cosd e tand usam graus" }
           - { name: "sinh cosh tanh", text: "Funções hiperbólicas. Também asinh acosh atanh" }
           - { name: "exp log", text: "e^x e o logaritmo natural. Também log10 log2 expm1 log1p" }
@@ -3308,6 +3357,29 @@ pt:
         move_with: "Com {name}"
         move_plots: "Onde os gráficos abrem"
         hide: "Esconder {name}"
+        profile_open: "Abrir"
+        profile_rename: "Renomear"
+        profile_delete: "Apagar"
+        profile_none: "Nenhum perfil salvo ainda."
+        profile_kb: "{n} KB"
+        profile_saved: "{name} salvo."
+        profile_opened: "{name} aberto."
+        profile_deleted: "{name} apagado."
+        profile_name_need: "Digite um nome para o perfil."
+        profile_replace: "Substituir o perfil {name}?"
+        profile_delete_ask: "Apagar o perfil {name}?"
+        profile_rename_ask: "Novo nome para {name}"
+        profile_taken: "Já existe um perfil chamado {name}."
+        profile_max: "O Alisti guarda até {n} perfis. Apague um antes."
+        profile_full: "Este navegador não tem espaço para o perfil. Apague um perfil ou salve em arquivo."
+        session_big: "A sessão passa de 5 MB. Feche gráficos ou limpe variáveis e salve de novo."
+        session_fail: "Não foi possível salvar esta sessão. Feche os gráficos e salve de novo."
+        session_large: "{name} passa de 5 MB. O Alisti não abre."
+        session_bad: "{name} não é uma sessão do Alisti."
+        session_newer: "{name} veio de um Alisti mais novo. Recarregue a página e abra de novo."
+        session_part: "{name} tem uma parte que o Alisti não lê ({part})."
+        session_ask: "Abrir {name} substitui o que está aberto agora ({parts}). Abrir?"
+        plot_lost: "Não foi possível abrir o Plot {n}."
         line: "Linha {n}"
         data: "Dados"
         no_points: "Nenhum ponto finito para desenhar."

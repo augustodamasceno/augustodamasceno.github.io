@@ -1,5 +1,5 @@
 {%- assign a = site.data.i18n[page.lang].app.alisti -%}
-{%- comment %} The menu of the Alisti page, beside its title: Screen shows, hides and arranges the panels (alisti-screen.js fills the checks). {% endcomment %}
+{%- comment %} The menu of the Alisti page, beside its title: Screen shows, hides and arranges the panels (alisti-screen.js fills the checks). Profiles opens the window of alisti-profiles.js. {% endcomment %}
 <div class="alisti-menu" id="alisti-menu">
   <div class="alisti-menu__wrap">
     <button class="btn btn--ghost btn--sm" id="alisti-screen" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="alisti-screen-list">{{ a.screen }}</button>
@@ -24,5 +24,6 @@
     </div>
   </div>
   <button class="btn btn--ghost btn--sm" id="alisti-focus" type="button" aria-pressed="false" title="{{ a.focus_title }}">{{ a.focus }}</button>
+  <button class="btn btn--ghost btn--sm" id="alisti-profiles-open" type="button" aria-haspopup="dialog">{{ a.profiles }}</button>
   <button class="btn btn--ghost btn--sm" id="alisti-about-open" type="button" aria-haspopup="dialog">{{ a.about }}</button>
 </div>
