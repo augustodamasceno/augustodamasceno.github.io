@@ -6,8 +6,8 @@
 
   SPDX-License-Identifier: BSD-2-Clause
 */
-/* The functions of cell arrays and structs: cell, iscell, cellfun, num2cell, struct, isstruct, fieldnames, isfield and
- * rmfield, with MATLAB's call forms. Needs matrix.js. engine.js checks the number of values and calls these.
+/* The functions of cell arrays and structs: cell, iscell, cellfun, arrayfun, structfun, num2cell, struct, isstruct,
+ * fieldnames, isfield and rmfield, with MATLAB's call forms. Needs matrix.js. engine.js checks the number of values and calls these.
  * NumPy keeps such values in an object array. test_cell.py checks these functions against dicts and object arrays.
  * Tests: alisti/tests/cell.test.js and test_cell.py. */
 (function (A) {
@@ -15,7 +15,7 @@
   const M = () => A.matrix;
   // [fewest, most] values of each function.
   const FUNCTIONS = {
-    cell: [1, 2], iscell: [1, 1], cellfun: [2, Infinity], num2cell: [1, 1], struct: [0, Infinity], isstruct: [1, 1],
+    cell: [1, 2], iscell: [1, 1], cellfun: [2, Infinity], arrayfun: [2, Infinity], structfun: [2, 4], num2cell: [1, 1], struct: [0, Infinity], isstruct: [1, 1],
     fieldnames: [1, 1], isfield: [2, 2], rmfield: [2, 2],
   };
   // A field name has letters, digits and _, starts with a letter and is not a keyword, as MATLAB.
@@ -59,7 +59,9 @@
   // cellfun(f, C1, C2, ...) and cellfun(f, C1, ..., 'UniformOutput', false): f on the values at each place, counting
   // down the columns. Each output is an array of the size of C1, whose values must be single and of one kind (numbers,
   // logical or text), as MATLAB; with false, a cell array. call(f, values, n) gives the first n outputs of f.
-  const cellfun = (args, n, bad, call) => {
+  // arrayfun(f, A1, A2, ...) is the same over the values of arrays of any kind, each as a 1×1 array. structfun(f, s) goes over
+  // the fields of one struct and gives a column, or with false a struct with the same fields.
+  const mapped = (name, args, n, { bad, call, one: at }) => {
     const mm = M();
     const [f] = args;
     let cells = args.slice(1);
@@ -73,16 +75,21 @@
       uniform = one === 1;
       cells = cells.slice(0, -2);
     }
-    if (!cells.every(mm.isCell)) bad('cellarg');
-    const { rows, cols } = cells[0];
-    if (cells.some((c) => c.rows !== rows || c.cols !== cols)) bad('cellsize');
+    if (name === 'structfun' && cells.length !== 1) bad('cellfunopt');
+    if (name === 'cellfun' && !cells.every(mm.isCell)) bad('cellarg');
+    if (name === 'arrayfun' && cells.some(mm.isFn)) bad('fnop');
+    if (name === 'structfun' && !(mm.isStruct(cells[0]) && cells[0].list.length === 1)) bad('structone');
+    const fields = name === 'structfun' ? cells[0].fields : null;
+    const [rows, cols] = fields ? [fields.length, 1] : mm.shape(cells[0]);
+    if (cells.some((c) => !fields && mm.shape(c).join() !== [rows, cols].join())) bad('cellsize');
+    const take = (c, k) => (fields ? c.list[0][k] : name === 'cellfun' ? c.list[k] : at(c, k));
     const count = Math.max(n, 1);
     const kindOf = (v) => (mm.isChar(v) ? 'char' : mm.isLogical(v) ? 'logical' : 'double');
     const outs = Array.from({ length: count }, () => new Array(rows * cols));
     const kinds = new Array(count).fill(null);
     for (let p = 0; p < rows * cols; p++) {
       const k = (p % rows) * cols + Math.floor(p / rows);
-      const got = call(f, cells.map((c) => c.list[k]), count);
+      const got = call(f, cells.map((c) => take(c, k)), count);
       for (let j = 0; j < count; j++) {
         const v = got[j];
         if (uniform) {
@@ -93,7 +100,7 @@
         outs[j][k] = v;
       }
     }
-    if (!uniform) return outs.map((list) => new mm.Cell(rows, cols, list));
+    if (!uniform) return outs.map((list) => (fields ? new mm.Struct(1, 1, fields, [list]) : new mm.Cell(rows, cols, list)));
     return outs.map((list, j) => {
       const re = Float64Array.from(list, (v) => mm.values(v)[0]);
       if (list.some(mm.isComplex)) return mm.narrow(mm.cplx(rows, cols, re, Float64Array.from(list, (v) => mm.imagOf(v)[0])));
@@ -114,7 +121,7 @@
         const [r, c] = ctx.sizes(args);
         return [new mm.Cell(r, c, Array.from({ length: r * c }, mm.empty))];
       }
-      case 'cellfun': return cellfun(args, n, bad, ctx.call);
+      case 'cellfun': case 'arrayfun': case 'structfun': return mapped(name, args, n, ctx);
       case 'num2cell': {
         if (mm.isFn(a)) bad('fnop');
         const [r, c] = mm.shape(a);

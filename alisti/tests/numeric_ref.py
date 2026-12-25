@@ -165,10 +165,20 @@ def interp1(x, v, xq, method=None):
         return np.interp(np.asarray(xq, dtype=np.float64), np.array(xs), np.array(fs), left=np.nan, right=np.nan)
 
 
-def conv(u, v):
+def conv(u, v, shape="full"):
+    if shape not in ("full", "same", "valid"):
+        raise NumericError("convshape")
     if not is_vec(u) or not is_vec(v):
         raise NumericError("vector")
     a, b = ccol_values(u), ccol_values(v)
+    if shape != "full":
+        # The part of the whole convolution that numpy.convolve gives for 'valid', and conv2 for 'same', along u.
+        if not a or not b:
+            raise NumericError("convempty")
+        full = np.asarray(conv(u, v)).reshape(-1)
+        start = len(b) // 2 if shape == "same" else len(b) - 1
+        part = full[start:start + (len(a) if shape == "same" else max(len(a) - len(b) + 1, 0))]
+        return part.reshape(-1, 1) if is_col(u) else part.reshape(1, -1)
     both = is_col(u) and is_col(v)
     if not a or not b:
         return np.zeros((0, 0) if both else (1, 0))

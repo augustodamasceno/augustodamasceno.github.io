@@ -212,3 +212,29 @@ def nthroot(x, n):
         if x == 0:
             return np.float64(sign * 0.0 if n > 0 else sign * np.inf)
         return np.float64(sign * np.inf if n > 0 else sign * 0.0)
+
+
+def degrees(name, x):
+    """sind, cosd or tand: the exact value at x degrees, rounded once. The angle is reduced with no error by numpy.fmod.
+    mpmath and MPFR work with 400 bits or more and must agree."""
+    x = np.float64(x)
+    if not np.isfinite(x):
+        return np.float64(np.nan)
+    if x == 0:
+        return np.float64(1) if name == "cosd" else x
+    a = float(np.fmod(x, 360.0))
+    if name == "tand" and a % 180 == 90:
+        return np.float64(np.inf if a in (90, -270) else -np.inf)
+    if a % 180 == (90 if name == "cosd" else 0):
+        return np.float64(0)
+    with mp.workprec(1400):
+        v = {"sind": mp.sin, "cosd": mp.cos, "tand": mp.tan}[name](mp.mpf(a) * mp.pi / 180)
+    out = to_double(v)
+    with gmpy2.context(precision=1400):
+        r = {"sind": gmpy2.sin, "cosd": gmpy2.cos, "tand": gmpy2.tan}[name](gmpy2.mpfr(a) * gmpy2.const_pi() / 180)
+    with gmpy2.context(IEEE):
+        other = np.float64(float(gmpy2.mpfr(r)))
+    # At 45 and 30 degrees the exact value is 1 or 1/2, and 1400 bits of pi leave it a hair off, which rounds back.
+    if ulps(out, other):
+        raise AssertionError(f"{name}({float(x)}): mpmath gives {out!r}, MPFR {other!r}")
+    return out

@@ -46,9 +46,10 @@ const DOMAIN = {
   fix: () => pick([halves(), uniform(-1e6, 1e6), wide(), anyDouble(), 2 ** 52 + pick([0.5, 1.5, -0.5]) ]),
 };
 
-// round(x, n) and nthroot(x, n) have batteries of their own, below.
+// round(x, n), nthroot(x, n) and the functions of degrees have batteries of their own, below.
+const DEGREES = ['sind', 'cosd', 'tand', 'deg2rad', 'rad2deg'];
 for (const [name, f] of Object.entries(F)) {
-  if (name === 'nthroot' || name === 'gcd' || name === 'lcm') continue;
+  if (name === 'nthroot' || name === 'gcd' || name === 'lcm' || DEGREES.includes(name)) continue;
   if (arity(name)[1] === 1 || name === 'round') {
     for (const x of SPECIAL) record(name, [enc(x)], enc(f(x)));
     for (let n = 0; n < 300; n++) { const x = DOMAIN[name](); record(name, [enc(x)], enc(f(x))); }
@@ -147,4 +148,18 @@ for (let k = 0; k < 3000; k++) {
 }
 for (const [x, y] of [[0, 0], [0, 5], [-5, 0], [-0, 3], [2 ** 53, 6], [2 ** 1023, 3 * 2 ** 1000], [1, 1]]) {
   record('gcd', [enc(x), enc(y)], enc(F.gcd(x, y)));
+}
+
+// Degrees: at every multiple of 15, four turns each way, and at random. They come last, so the cases above stay the same.
+const ANGLE = {
+  deg2rad: () => pick([uniform(-720, 720), wide(), anyDouble()]),
+  rad2deg: () => pick([uniform(-10, 10), wide(), anyDouble()]),
+  sind: () => pick([uniform(-360, 360), uniform(-1e5, 1e5), 10 ** uniform(-300, 300), 90 * int(-9, 9) + 10 ** uniform(-12, 0)]),
+  cosd: () => pick([uniform(-360, 360), uniform(-1e5, 1e5), 10 ** uniform(-300, 300), 90 * int(-9, 9) + 10 ** uniform(-12, 0)]),
+  tand: () => pick([uniform(-360, 360), uniform(-1e5, 1e5), 10 ** uniform(-300, 300), 90 * int(-9, 9) + 10 ** uniform(-12, 0)]),
+};
+for (const name of DEGREES) {
+  for (const x of SPECIAL) record(name, [enc(x)], enc(F[name](x)));
+  for (let a = -1440; a <= 1440; a += 15) record(name, [enc(a)], enc(F[name](a)));
+  for (let n = 0; n < 300; n++) { const x = ANGLE[name](); record(name, [enc(x)], enc(F[name](x))); }
 }

@@ -1,14 +1,14 @@
 # Alisti
 
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
-`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, 250 functions and 9 commands. The side
+`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, 263 functions and 9 commands. The side
 panel has tabs. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
 and so on, unless `hold on` or `subplot` puts it in the current one. Plots can be lines, steps, stems, bars, filled polygons, stacked areas, error bars, arrows, contours, polar plots, 3-D lines and
 surfaces, and matrices as colored cells. An axes takes up to 9 lines. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
 runs it and stops at the first error. Lines and scripts run in a Web Worker, so the page stays free. Stop (or Ctrl+C
 in the command line) ends a run that takes too long, and the variables keep the values of the last update, at most
 100 ms old. The Editor
-opens and saves `.alt` files, which are plain text, and loads the 162 example scripts in `examples/`, one folder per area (math, geometry, combinatorics, numerical methods, computer engineering, machine learning, neural networks, language models, search and games, fuzzy logic, FPGA design,
+opens and saves `.alt` files, which are plain text, and loads the 164 example scripts in `examples/`, one folder per area (math, geometry, combinatorics, numerical methods, computer engineering, machine learning, neural networks, language models, search and games, fuzzy logic, FPGA design,
 signals, circuits, mechanics, electromagnetism, waves, quantum physics, materials, statistics, optimization, control), from a sine wave to PID control with anti-windup, an RC filter on log axes,
 a resistor network, the heat of a plate in 3-D, Gaussian elimination, Runge-Kutta, the simplex method, a Hamming code, CRC-8, RSA, a cache simulation, the orbit of a planet, the field of two charges, a plucked string, the levels of a finite well, a measured X-ray pattern, the Platonic solids, the birthday problem, k-means, a decision tree, a network that learns XOR, the attention of a language model, Q-learning, a CORDIC and a UART receiver. It holds up to 12
 files in tabs, colors keywords, text and comments, and marks a file with changes not saved. Share copies a link with
@@ -28,7 +28,7 @@ all`, `[1 2; 3 4]`, `1:0.5:3`, `A(2, :)`, `A(end)`, `A(:)`, `A(2, 3) = 5`, `A(:,
 size(A)`, `'it''s'`, `"say ""hi"""`, `['ab' 'cd']`, `"a" + 1`, `["a" "bc"]`, `sprintf('%5.2f\n', x)`,
 `fprintf`, `disp`, `num2str(pi, 8)`, `num2str(A)`, `double('Hi')`, `str2double('1.5')`, `char(72)`, `string(pi)`, `strlength`,
 `{1, 'a'; [1 2], "s"}`, `c{2}`, `c(2)`, `c{:}`, `c{end+1} = 5`, `c(2) = []`, `s.a = 1`, `s.a.b`, `s.(name)`, `s(2).a = 5`,
-`[s.a]`, `struct('a', 1, 'b', 'x')`, `cell(2, 3)`, `cellfun(@numel, c)`, `cellfun(f, c, 'UniformOutput', false)`, `num2cell`,
+`[s.a]`, `struct('a', 1, 'b', 'x')`, `cell(2, 3)`, `cellfun(@numel, c)`, `cellfun(f, c, 'UniformOutput', false)`, `arrayfun(f, A)`, `structfun(f, s)`, `num2cell`,
 `fieldnames(s)`, `isfield(s, 'a')`, `rmfield(s, 'a')`, `iscell`, `isstruct`,
 `upper(t)`, `lower`, `strtrim`, `strcat(a, b)`, `strrep(t, old, new)`, `replace`, `[c, m] = strsplit(t, ',')`, `strjoin(c, ', ')`,
 `strcmp(a, b)`, `strcmpi`, `strncmp(a, b, n)`, `strfind(t, part)`, `contains(t, part, 'IgnoreCase', true)`, `startsWith`, `endsWith`,
@@ -41,7 +41,7 @@ size(A)`, `'it''s'`, `"say ""hi"""`, `['ab' 'cd']`, `"a" + 1`, `["a" "bc"]`, `sp
 `area(x, Y)`, `polarplot(theta, rho)`, `text(x, y, 'peak')`, `==`,
 `~=`, `<=`, `&`, `|`, `~`, `&&`, `||`, `true`, `x(x > 0)`, `xor`, `isnan`, `if`/`elseif`/`else`/`end`, `switch`/`case`/`otherwise`,
 `for k = 1:10`, `while`, `break`, `continue`, `return`, `f = @(x) x.^2`, `@sin`, `function [s, p] = f(a, b) ... end`
-at the end of a script, `A \ b`, `b / A`, `polyval(p, x)`, `polyfit(x, y, n)`, `interp1(x, v, xq)`, `conv`,
+at the end of a script, `A \ b`, `b / A`, `polyval(p, x)`, `polyfit(x, y, n)`, `interp1(x, v, xq, 'spline')`, `spline(x, y, xq)`, `pchip`, `interp2(X, Y, V, Xq, Yq)`, `conv(u, v, 'same')`, `[n, edges] = histcounts(x, edges)`, `cummax`, `cummin`, `sind`, `cosd`, `tand`, `deg2rad`, `rad2deg`,
 `filter(b, a, x)`, `det`, `inv`, `norm(x, 1)`, `norm(A)`, `fzero(f, x0)`, `[t, y] = ode45(f, tspan, y0)`, `ode23`,
 `odeset('RelTol', 1e-6)`, `integral(f, a, b)`, `[x, fx] = fminbnd(f, a, b)`, `fminsearch(f, x0)`, `optimset('TolX', 1e-8)`, `1 + 2i`, `i`,
 `abs(z)`, `angle`, `real`, `imag`, `conj`, `complex(a, b)`, `isreal`, `z'` (conjugate transpose), `z.'`, `fft(x, n)`,
@@ -114,7 +114,9 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   MATLAB in the last digit. `factor(0)` is 0 and `factor(1)` is 1. `primes(n)` takes n up to 15485866, the most primes a
   matrix holds, and `isprime` and `factor` up to 2^53. A k larger than n in `nchoosek(n, k)` and text in `gamma('a')` are
   errors.
-- `cellfun` takes a function handle, not a name in text such as `'isempty'`, and no `'ErrorHandler'`.
+- `cellfun`, `arrayfun` and `structfun` take a function handle, not a name in text such as `'isempty'`, and no `'ErrorHandler'`.
+- `sort` of a cell array of text takes a row or a column and only sorts up. The cells of `sort`, `unique` and `char` must hold
+  text, one row each. `string` takes cells with one number too.
 - `c{:}` alone on a line shows each value as `ans`, and `ans` keeps the last. A list such as `c{:}` or `s.a` of a struct
   array works in a call, in `[ ]`, in `{ }` and in an index. Anywhere else it must have one value.
 - A cell array or a struct holds up to 1000000 values in all, those inside it too, and goes up to 100 levels deep.
@@ -170,6 +172,8 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   colors. `plot(x, Y)` of a matrix draws a line for each column, or for each row when only its rows match `x`, as
   MATLAB. `bar(Y)` of a matrix draws a group of bars for each row. Both stop at 3 columns.
 - `histogram(x)` uses 10 bins of the same width, as `numpy.histogram`. MATLAB picks the bin count from the data.
+  `histcounts` counts the same way, and `histcounts(x, n)` has the edges of `numpy.histogram`, where MATLAB rounds them. Its
+  options, such as `'BinWidth'`, are errors. `histcounts(x, edges)` counts as MATLAB does.
 - `hold`, `grid`, `axis`, `legend`, `colorbar`, `colormap` and `shading` take MATLAB's command form (`hold on`) with one word. MATLAB takes
   more words.
 - `surf`, `mesh` and `plot3` start in MATLAB's default view, az = -37.5 and el = 30, and `view` turns them, by
@@ -204,7 +208,11 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - Stop starts the random generator over at seed 0. MATLAB's Ctrl+C keeps its state.
 - `A \ b` with a singular `A` gives Inf or NaN, without MATLAB's warning. An `A` with fewer rows than columns is
   an error. MATLAB gives one of the many answers.
-- `interp1` takes only `'linear'`, and `v` must be a vector.
+- `interp1` has the methods `'linear'`, `'nearest'`, `'next'`, `'previous'`, `'pchip'` and `'spline'`. `v` must be a vector, and may be
+  complex only with `'linear'` and three or four values. `'cubic'` and `'makima'` are errors.
+- `spline(x, y)` and `pchip(x, y)` without `xq`, which give a struct in MATLAB, are errors. NaN in `y` is an error too.
+- `interp2` has `'linear'` and `'nearest'`, and gives NaN outside the table. A last value for the outside is an error.
+- `cummax` and `cummin` take real values. Of 0 and -0, which are equal, the first one stays. NumPy keeps either.
 - `fzero` takes no options. When it finds no sign change it gives NaN, without MATLAB's message.
 - `ode45` and `ode23` use MATLAB's default tolerances (RelTol 1e-3, AbsTol 1e-6) and need two outputs, `[t, y]`. MATLAB
   gives a struct to one output and plots with none. Their roots come from Newton steps, so a step size can
@@ -302,6 +310,7 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `src/complex.js`              | Complex arithmetic and functions, as NumPy's `complex128`          |
 | `src/numeric.js`              | `polyfit`, `interp1`, `conv`, `conv2`, `filter`, LU, QR, `fzero`   |
 | `src/solve.js`                | `integral`, `fminbnd`, `fminsearch`, `ode45`, `ode23`, `odeset`, `optimset` |
+| `src/interp.js`               | `spline`, `pchip`, `interp2`, `histcounts`, the methods of `interp1` |
 | `src/fourier.js`              | `fft` and `ifft`: mixed radix and Bluestein                        |
 | `src/eigen.js`                | `eig`, `roots`, `svd`, `norm(A)`: Jacobi, Francis QR, `hqr2`       |
 | `src/linalg.js`               | `rank`, `pinv`, `expm`, `A^p`, `lu`, `qr`, `chol`, `cond`, `null`, `orth` |
@@ -320,6 +329,7 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `tests/fuzzy_ref.py`          | Fuzzy logic on NumPy arrays, a whole vector at a time              |
 | `tests/numbers_ref.py`        | Exact special functions, and whole numbers by Python and GMP       |
 | `tests/solve_ref.py`          | The steps of `solve.js` again, in Python doubles                   |
+| `tests/interp_ref.py`         | The steps of `interp.js` again, in Python doubles or in fractions  |
 | `tests/audit.py`              | Writes `AUDIT.md`                                                  |
 | `AUDIT.md`                    | Every case where Alisti and NumPy differ, against the exact value  |
 | `examples/<area>/*.alt`       | Example scripts for the Editor tab, one folder per area            |
@@ -478,6 +488,12 @@ against the exact solution in fractions, the 2-norm within 1 ULP, and `fzero` wi
 in Python and must give the same bits, or a value within 1e-7 after `exp`, `sin` or a power. `test_solve.py` also checks each
 result against the exact answer, and against the numbers printed in MATLAB's documentation: the values, the steps of
 `ode45` and `ode23`, and the iterations of `fminbnd` and `fminsearch`.
+
+`interp.test.js` runs 2559 sessions with `spline`, `pchip`, `interp1`, `interp2`, `histcounts`, `conv` with a shape, `cummax`, `arrayfun`,
+`structfun` and cell arrays of text. `interp_ref.py` takes the same steps in Python and must give the same bits. It then runs with
+`Fraction` in place of doubles, so `test_interp.py` has the exact curve, and SciPy's `CubicSpline`, `PchipInterpolator` and
+`RegularGridInterpolator` must agree as well. `histcounts` must be `numpy.histogram`. `sind`, `cosd` and `tand` are checked
+against the exact value in `test_functions.py`, within 1 ULP, or 2 for `tand`.
 
 Why each result differs from NumPy, with the source code and the standards behind it, is written as comments
 in `src/arithmetic.js` (`pow`) and `src/functions.js` (`round`, `tanh`, `nthroot`) and `src/complex.js` (`hypot`).

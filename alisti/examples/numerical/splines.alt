@@ -1,0 +1,40 @@
+% Three curves through the same points: straight lines, a spline and pchip.
+% The spline is smooth, but it can swing past the data. pchip never goes past two neighboring points.
+% Change y, then press Run.
+
+x = 0:8;
+y = [0 0 0 1 5 8 8 8 8];        % a step, as a valve that opens
+q = linspace(0, 8, 321);
+
+lines = interp1(x, y, q);
+smooth = spline(x, y, q);
+shape = pchip(x, y, q);
+
+highest = [max(lines), max(smooth), max(shape)]   % the data stops at 8
+lowest = [min(lines), min(smooth), min(shape)]    % and starts at 0
+
+subplot(2, 1, 1)
+plot(q, smooth, q, shape, '--', x, y, 'o')
+title('A step through 9 points')
+legend('spline', 'pchip', 'points')
+grid on
+
+% On a smooth function the spline wins. Its error falls by 16 when the points double, and that of the lines by 4.
+f = @(t) sin(t) .* exp(-t / 5);
+counts = [5 9 17 33 65 129];
+t = linspace(0, 8, 1001);
+e = zeros(3, numel(counts));
+for k = 1:numel(counts)
+  p = linspace(0, 8, counts(k));
+  e(1, k) = max(abs(interp1(p, f(p), t) - f(t)));
+  e(2, k) = max(abs(pchip(p, f(p), t) - f(t)));
+  e(3, k) = max(abs(spline(p, f(p), t) - f(t)));
+end
+falls = e(:, end-1) ./ e(:, end)
+
+subplot(2, 1, 2)
+loglog(counts, e(1, :), '-o', counts, e(2, :), '-s', counts, e(3, :), '-^')
+title('Largest error on sin(t) exp(-t/5)')
+xlabel('points')
+legend('lines', 'pchip', 'spline')
+grid on

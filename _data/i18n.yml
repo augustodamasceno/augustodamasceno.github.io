@@ -45,7 +45,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. Its 250 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, lu, qr, chol, inv, pinv, rank, expm), signal and image processing (fft, filter, conv, conv2), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, mode, cov, corrcoef, histogram), differential equations (ode45, ode23), roots and curve fitting (fzero, roots, polyfit, interp1), minimization (fminbnd, fminsearch), numerical integration (integral, trapz, cumtrapz), special functions (gamma, beta, erf), number theory (primes, isprime, factor), counting (factorial, nchoosek, perms) and fuzzy logic (trimf, mamfis, evalfis). It works with matrices, complex numbers, text (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, fieldnames), loops, switch and scripts. It draws 2-D and 3-D plots (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc) that you can save as SVG, PDF or PNG. The Editor loads 162 example scripts, such as Gaussian elimination, the simplex method, RSA, k-means, a neural network that learns XOR, the attention of a language model, Q-learning, a fuzzy controller, a CORDIC and a UART receiver for FPGAs, the orbit of a planet and the energy levels of an electron. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
+    alisti_text: "Math, science and engineering lab that runs in the browser. Its 263 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, lu, qr, chol, inv, pinv, rank, expm), signal and image processing (fft, filter, conv, conv2), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, mode, cov, corrcoef, histogram, histcounts), differential equations (ode45, ode23), roots and curve fitting (fzero, roots, polyfit), interpolation (interp1, interp2, spline, pchip), minimization (fminbnd, fminsearch), numerical integration (integral, trapz, cumtrapz), special functions (gamma, beta, erf), number theory (primes, isprime, factor), counting (factorial, nchoosek, perms) and fuzzy logic (trimf, mamfis, evalfis). It works with matrices, complex numbers, text (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), loops, switch and scripts. It draws 2-D and 3-D plots (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc) that you can save as SVG, PDF or PNG. The Editor loads 164 example scripts, such as Gaussian elimination, the simplex method, RSA, k-means, a neural network that learns XOR, the attention of a language model, Q-learning, a fuzzy controller, a CORDIC and a UART receiver for FPGAs, the orbit of a planet and the energy levels of an electron. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     alisti_refs: Sources and licenses
@@ -963,6 +963,8 @@ en:
             - { file: "integration", name: "Trapezoid and Simpson rules, the error against n" }
             - { file: "ode_methods", name: "Euler, Heun, midpoint and Runge-Kutta 4" }
             - { file: "ode_system", name: "Predator and prey by Runge-Kutta 4 and ode45" }
+            - { file: "splines", name: "Lines, a spline and pchip through the same points" }
+            - { file: "terrain", name: "Heights of a terrain read between the measured points" }
         - area: "Computer engineering"
           dir: "computing"
           list:
@@ -1186,6 +1188,7 @@ en:
           - { name: "trapz cumtrapz", text: "Area under y by the trapezoid rule. trapz(x, y) uses the points of x. cumtrapz gives the area so far at each point" }
           - { name: "mode unique", text: "mode(x) is the value that comes most often. unique(x) gives each value once, in order, or as they first come with 'stable'. unique(A, 'rows') gives each row once" }
           - { name: "cov corrcoef", text: "Covariance and correlation. Each column of A is a variable. cov(x, y) and corrcoef(x, y) give the 2×2 matrix of x and y" }
+          - { name: "cummax cummin histcounts", text: "cummax(x) is the largest value so far. histcounts(x, edges) counts the values between each two edges, and histcounts(x, n) uses n bins" }
           - { name: "[a, b] = f(x)", text: "Saves each output of f. ~ skips one, as in [~, i] = max(x). An output can go to a place, as in [m, k(2)] = max(x)" }
           - { name: "'text'", text: "Text, a row of letters. ['ab' 'cd'] joins texts. 'a' + 1 is 98, the code of b plus one" }
           - { name: "disp fprintf", text: "disp(x) shows x without its name. fprintf('%d\\n', x) writes x with a format" }
@@ -1204,11 +1207,13 @@ en:
           - { name: "for end", text: "Repeats for each column of a value. for k = 1:10, s = s + k; end" }
           - { name: "while end", text: "Repeats while a value is true. break leaves the loop, continue goes to its next turn" }
           - { name: "f = @(x) x.^2", text: "A function handle. f(3) calls it. It keeps the variables it uses with the values they had when it was made. g = @sin also works" }
+          - { name: "arrayfun cellfun", text: "arrayfun(f, A) calls f with each value of A. cellfun(f, c) does it with each cell of c. 'UniformOutput', false gives a cell array" }
           - { name: "function y = f(x)", text: "A function in a script, after its other lines and closed by end. Its variables are its own. return leaves it" }
           - { name: "A \\ b", text: "Solves A x = b. With more rows than columns, it gives the least squares fit. b / A solves x A = b" }
           - { name: "polyval polyfit", text: "polyval(p, x) gives the polynomial p at x. polyfit(x, y, n) fits one of degree n" }
-          - { name: "interp1", text: "interp1(x, v, xq) reads v at xq along straight lines. Outside x it gives NaN" }
-          - { name: "conv filter", text: "conv(u, v) multiplies polynomials. filter(b, a, x) runs a digital filter" }
+          - { name: "interp1", text: "interp1(x, v, xq) reads v at xq along straight lines, and gives NaN outside x. interp1(x, v, xq, 'nearest') takes the nearest point" }
+          - { name: "spline pchip interp2", text: "spline(x, y, xq) draws a smooth curve through the points. pchip never goes past two neighboring points. interp2(X, Y, V, Xq, Yq) reads a table between its points" }
+          - { name: "conv filter", text: "conv(u, v) multiplies polynomials. conv(u, v, 'same') keeps the size of u. filter(b, a, x) runs a digital filter" }
           - { name: "conv2", text: "conv2(A, B) is the 2-D convolution, used to blur an image or find its edges. 'same' keeps the size of A, 'valid' keeps only where B fits" }
           - { name: "bitand bitor bitxor bitshift", text: "Bit operations on whole numbers from 0 to 2^53 - 1. bitand(12, 10) gives 8. bitshift(1, 3) gives 8" }
           - { name: "dec2bin bin2dec dec2hex hex2dec", text: "dec2bin(10) gives '1010' and bin2dec('1010') gives 10. dec2hex and hex2dec use base 16" }
@@ -1248,7 +1253,7 @@ en:
           - { name: "...", text: "Goes on with the statement on the next line of a script" }
           - { name: "Editor", text: "Tab to write a script and run every line at once. It opens and saves .alt files" }
           - { name: "Doc", text: "Tab with the syntax and every function, each with examples you can run" }
-          - { name: "sin cos tan", text: "Trigonometry, in radians. Also asin acos atan atan2(y, x)" }
+          - { name: "sin cos tan", text: "Trigonometry, in radians. Also asin acos atan atan2(y, x). sind, cosd and tand take degrees" }
           - { name: "sinh cosh tanh", text: "Hyperbolic functions. Also asinh acosh atanh" }
           - { name: "exp log", text: "e^x and the natural log. Also log10 log2 expm1 log1p" }
           - { name: "sqrt nthroot", text: "Square root and real n-th root. nthroot(-27, 3) is -3. Also hypot(x, y)" }
@@ -1346,10 +1351,10 @@ en:
           clim: "The color limits are [cmin cmax], two finite numbers with cmin below cmax."
           view: "view takes view(az, el) in degrees, view([az el]), view(2) or view(3)."
           vector: "{text} takes vectors here, a row or a column."
-          method: "interp1 has no method {text} yet. Use 'linear'."
+          method: "interp1 takes 'linear', 'nearest', 'next', 'previous', 'pchip' or 'spline', and not {text}."
           interplen: "The two vectors of {text} need the same number of values."
-          interpfew: "interp1 needs at least two points."
-          interpx: "The points x of interp1 must be different numbers, with no NaN."
+          interpfew: "{text} needs at least two points."
+          interpx: "The points of {text} must be different numbers, with no NaN or Inf. In interp2 they must also go up."
           filterab: "filter needs at least one value in b and in a."
           filtera0: "The first value of a in filter cannot be 0."
           square: "{text} needs a square matrix, with as many rows as columns."
@@ -1379,7 +1384,7 @@ en:
           fnarg: "{text} takes a function handle first, such as @(x) x.^2 - 2."
           linespec: "{text} is not a line style. Use a line (- -- : -.), a marker (o + * . x s d ^ v < > p h) and a color (r g b c m y k w), such as '--o'."
           barx: "bar needs x in order, each value larger than the one before, with no NaN or Inf."
-          bins: "histogram takes a whole number of bins from 1 to 1000."
+          bins: "{text} takes a whole number of bins from 1 to 1000."
           histrange: "The values are too far apart, or too close together, for this many bins."
           axis: "axis takes [xmin xmax ymin ymax], each min below its max, or tight, auto, equal, square or normal."
           onoff: "{text} takes on or off, such as {text} on."
@@ -1418,7 +1423,7 @@ en:
           bitint: "{text} takes whole numbers from 0 to 2^53 - 1, such as {text}(12, 10)."
           bindigits: "bin2dec takes text of 1 to 64 binary digits, 0 or 1, such as bin2dec('1010')."
           hexdigits: "hex2dec takes text of 1 to 16 hex digits, 0 to 9 and A to F, such as hex2dec('FF')."
-          convshape: "conv2 takes 'full', 'same' or 'valid' as its third value."
+          convshape: "{text} takes 'full', 'same' or 'valid' as its third value."
           realonly: "{text} takes real numbers only, as in MATLAB. Use real(z), imag(z) or abs(z) first."
           complexlogic: "A complex number is neither true nor false. Test real(z) or abs(z) instead."
           complexindex: "An index must be real. Use real(k) when its imaginary part is 0."
@@ -1494,8 +1499,19 @@ en:
           casemix: "This case compares a text with a number. Use the same kind in switch and case."
           multiindex: "An index here uses {text}, which the same line also sets. Split it into two lines."
           cellarg: "cellfun takes cell arrays after the function, such as cellfun(@numel, {1, [2 3]})."
-          cellsize: "The cell arrays given to cellfun need the same size."
-          cellfunopt: "cellfun takes one option, 'UniformOutput', with true or false."
+          cellsize: "The arrays given to {text} need the same size."
+          cellfunopt: "{text} takes one option, 'UniformOutput', with true or false."
+          interpnan: "The values of {text} must be numbers, with no NaN or Inf."
+          extrap: "The last value of interp1 is 'extrap' or one number. 'next' and 'previous' take a number only."
+          interp2args: "interp2 takes (V, Xq, Yq) or (X, Y, V, Xq, Yq), and then 'linear' or 'nearest'."
+          interp2method: "interp2 takes 'linear' or 'nearest', and not {text}."
+          interp2size: "interp2 needs a V of 2×2 or more, one x for each column of V and one y for each row."
+          interp2query: "In interp2, Xq and Yq have the same size, or one is a row and the other a column."
+          edges: "The edges of {text} must be two or more numbers going up."
+          convempty: "conv with 'same' or 'valid' needs two vectors with values."
+          structone: "structfun takes one struct after the function, such as structfun(@numel, s)."
+          celltext: "In {text}, each cell must hold one row of text."
+          cellsort: "sort of a cell array of text takes one row or column, and sorts up only."
           uniform: "The function must give one number, one letter or one logical value each time, all of one kind. Add 'UniformOutput', false to get a cell array."
           deep: "Cell arrays and structs go at most {count} levels deep."
           count: "The number of values in {text} must be a whole number from 0 to {count}."
@@ -1586,7 +1602,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 250 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, lu, qr, chol, inv, pinv, rank, expm), processamento de sinais e imagens (fft, filter, conv, conv2), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, mode, cov, corrcoef, histogram), equações diferenciais (ode45, ode23), raízes e ajuste de curvas (fzero, roots, polyfit, interp1), minimização (fminbnd, fminsearch), integração numérica (integral, trapz, cumtrapz), funções especiais (gamma, beta, erf), teoria dos números (primes, isprime, factor), contagem (factorial, nchoosek, perms) e lógica fuzzy (trimf, mamfis, evalfis). Trabalha com matrizes, números complexos, texto (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, fieldnames), laços, switch e scripts. Desenha gráficos 2-D e 3-D (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc) que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 162 scripts de exemplo, como a eliminação de Gauss, o método simplex, o RSA, o k-means, uma rede neural que aprende o XOR, a atenção de um modelo de linguagem, o Q-learning, um controlador fuzzy, um CORDIC e um receptor UART para FPGA, a órbita de um planeta e os níveis de energia de um elétron. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 263 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, lu, qr, chol, inv, pinv, rank, expm), processamento de sinais e imagens (fft, filter, conv, conv2), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, mode, cov, corrcoef, histogram, histcounts), equações diferenciais (ode45, ode23), raízes e ajuste de curvas (fzero, roots, polyfit), interpolação (interp1, interp2, spline, pchip), minimização (fminbnd, fminsearch), integração numérica (integral, trapz, cumtrapz), funções especiais (gamma, beta, erf), teoria dos números (primes, isprime, factor), contagem (factorial, nchoosek, perms) e lógica fuzzy (trimf, mamfis, evalfis). Trabalha com matrizes, números complexos, texto (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), laços, switch e scripts. Desenha gráficos 2-D e 3-D (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc) que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 164 scripts de exemplo, como a eliminação de Gauss, o método simplex, o RSA, o k-means, uma rede neural que aprende o XOR, a atenção de um modelo de linguagem, o Q-learning, um controlador fuzzy, um CORDIC e um receptor UART para FPGA, a órbita de um planeta e os níveis de energia de um elétron. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     alisti_refs: Fontes e licenças
@@ -2504,6 +2520,8 @@ pt:
             - { file: "integration", name: "Regras do trapézio e de Simpson, o erro contra n" }
             - { file: "ode_methods", name: "Euler, Heun, ponto médio e Runge-Kutta 4" }
             - { file: "ode_system", name: "Predador e presa por Runge-Kutta 4 e ode45" }
+            - { file: "splines", name: "Retas, spline e pchip pelos mesmos pontos" }
+            - { file: "terrain", name: "Alturas de um terreno lidas entre os pontos medidos" }
         - area: "Engenharia de computação"
           dir: "computing"
           list:
@@ -2727,6 +2745,7 @@ pt:
           - { name: "trapz cumtrapz", text: "Área sob y pela regra do trapézio. trapz(x, y) usa os pontos de x. cumtrapz dá a área acumulada em cada ponto" }
           - { name: "mode unique", text: "mode(x) é o valor que mais aparece. unique(x) dá cada valor uma vez, em ordem, ou na ordem em que aparecem com 'stable'. unique(A, 'rows') dá cada linha uma vez" }
           - { name: "cov corrcoef", text: "Covariância e correlação. Cada coluna de A é uma variável. cov(x, y) e corrcoef(x, y) dão a matriz 2×2 de x e y" }
+          - { name: "cummax cummin histcounts", text: "cummax(x) é o maior valor até ali. histcounts(x, edges) conta os valores entre cada duas bordas, e histcounts(x, n) usa n faixas" }
           - { name: "[a, b] = f(x)", text: "Guarda cada saída de f. O ~ pula uma, como em [~, i] = max(x). Uma saída pode ir para uma posição, como em [m, k(2)] = max(x)" }
           - { name: "'texto'", text: "Texto, uma linha de letras. ['ab' 'cd'] junta textos. 'a' + 1 dá 98, o código do a mais um" }
           - { name: "disp fprintf", text: "disp(x) mostra x sem o nome. fprintf('%d\\n', x) escreve x com um formato" }
@@ -2745,11 +2764,13 @@ pt:
           - { name: "for end", text: "Repete para cada coluna de um valor. for k = 1:10, s = s + k; end" }
           - { name: "while end", text: "Repete enquanto um valor é verdadeiro. break sai do laço, continue pula para a próxima volta" }
           - { name: "f = @(x) x.^2", text: "Um handle de função. f(3) chama a função. Ela guarda as variáveis que usa com os valores da hora em que foi criada. g = @sin também funciona" }
+          - { name: "arrayfun cellfun", text: "arrayfun(f, A) chama f com cada valor de A. cellfun(f, c) faz o mesmo com cada célula de c. 'UniformOutput', false devolve um cell array" }
           - { name: "function y = f(x)", text: "Uma função no script, depois das outras linhas e fechada com end. As variáveis dela são só dela. return sai da função" }
           - { name: "A \\ b", text: "Resolve A x = b. Com mais linhas que colunas, dá o ajuste por mínimos quadrados. b / A resolve x A = b" }
           - { name: "polyval polyfit", text: "polyval(p, x) dá o polinômio p em x. polyfit(x, y, n) ajusta um de grau n" }
-          - { name: "interp1", text: "interp1(x, v, xq) lê v em xq ao longo de retas. Fora de x dá NaN" }
-          - { name: "conv filter", text: "conv(u, v) multiplica polinômios. filter(b, a, x) aplica um filtro digital" }
+          - { name: "interp1", text: "interp1(x, v, xq) lê v em xq por linhas retas, e dá NaN fora de x. interp1(x, v, xq, 'nearest') pega o ponto mais próximo" }
+          - { name: "spline pchip interp2", text: "spline(x, y, xq) traça uma curva suave pelos pontos. pchip nunca passa de dois pontos vizinhos. interp2(X, Y, V, Xq, Yq) lê uma tabela entre os seus pontos" }
+          - { name: "conv filter", text: "conv(u, v) multiplica polinômios. conv(u, v, 'same') mantém o tamanho de u. filter(b, a, x) roda um filtro digital" }
           - { name: "conv2", text: "conv2(A, B) é a convolução 2-D, usada para borrar uma imagem ou achar as bordas dela. 'same' mantém o tamanho de A, 'valid' fica só onde B cabe" }
           - { name: "bitand bitor bitxor bitshift", text: "Operações com bits em inteiros de 0 a 2^53 - 1. bitand(12, 10) dá 8. bitshift(1, 3) dá 8" }
           - { name: "dec2bin bin2dec dec2hex hex2dec", text: "dec2bin(10) dá '1010' e bin2dec('1010') dá 10. dec2hex e hex2dec usam a base 16" }
@@ -2789,7 +2810,7 @@ pt:
           - { name: "...", text: "Continua o comando na linha seguinte do script" }
           - { name: "Editor", text: "Aba para escrever um script e rodar todas as linhas de uma vez. Abre e salva arquivos .alt" }
           - { name: "Doc", text: "Aba com a sintaxe e todas as funções, cada uma com exemplos para rodar. O texto está em inglês" }
-          - { name: "sin cos tan", text: "Trigonometria, em radianos. Também asin acos atan atan2(y, x)" }
+          - { name: "sin cos tan", text: "Trigonometria, em radianos. Também asin acos atan atan2(y, x). sind, cosd e tand usam graus" }
           - { name: "sinh cosh tanh", text: "Funções hiperbólicas. Também asinh acosh atanh" }
           - { name: "exp log", text: "e^x e o logaritmo natural. Também log10 log2 expm1 log1p" }
           - { name: "sqrt nthroot", text: "Raiz quadrada e raiz n-ésima real. nthroot(-27, 3) dá -3. Também hypot(x, y)" }
@@ -2887,10 +2908,10 @@ pt:
           clim: "Os limites de cor são [cmin cmax], dois números finitos com cmin menor que cmax."
           view: "O view recebe view(az, el) em graus, view([az el]), view(2) ou view(3)."
           vector: "{text} recebe vetores aqui, uma linha ou uma coluna."
-          method: "O interp1 ainda não tem o método {text}. Use 'linear'."
+          method: "O interp1 recebe 'linear', 'nearest', 'next', 'previous', 'pchip' ou 'spline', e não {text}."
           interplen: "Os dois vetores de {text} precisam ter o mesmo número de valores."
-          interpfew: "O interp1 precisa de pelo menos dois pontos."
-          interpx: "Os pontos x do interp1 precisam ser números diferentes, sem NaN."
+          interpfew: "{text} precisa de pelo menos dois pontos."
+          interpx: "Os pontos de {text} precisam ser números diferentes, sem NaN nem Inf. No interp2 eles também precisam estar em ordem crescente."
           filterab: "O filter precisa de pelo menos um valor em b e em a."
           filtera0: "O primeiro valor de a no filter não pode ser 0."
           square: "{text} precisa de uma matriz quadrada, com tantas linhas quanto colunas."
@@ -2920,7 +2941,7 @@ pt:
           fnarg: "{text} recebe primeiro um handle de função, como @(x) x.^2 - 2."
           linespec: "{text} não é um estilo de linha. Use uma linha (- -- : -.), um marcador (o + * . x s d ^ v < > p h) e uma cor (r g b c m y k w), como '--o'."
           barx: "O bar precisa de x em ordem, cada valor maior que o anterior, sem NaN nem Inf."
-          bins: "O histogram recebe um número inteiro de faixas, de 1 a 1000."
+          bins: "{text} recebe um número inteiro de faixas, de 1 a 1000."
           histrange: "Os valores estão longe demais, ou perto demais, para tantas faixas."
           axis: "O axis recebe [xmin xmax ymin ymax], cada mínimo abaixo do máximo, ou tight, auto, equal, square ou normal."
           onoff: "{text} recebe on ou off, como em {text} on."
@@ -2959,7 +2980,7 @@ pt:
           bitint: "{text} recebe números inteiros de 0 a 2^53 - 1, como em {text}(12, 10)."
           bindigits: "O bin2dec recebe um texto de 1 a 64 dígitos binários, 0 ou 1, como em bin2dec('1010')."
           hexdigits: "O hex2dec recebe um texto de 1 a 16 dígitos hexadecimais, de 0 a 9 e de A a F, como em hex2dec('FF')."
-          convshape: "O conv2 recebe 'full', 'same' ou 'valid' como terceiro valor."
+          convshape: "{text} recebe 'full', 'same' ou 'valid' como terceiro valor."
           realonly: "{text} só recebe números reais, como no MATLAB. Use real(z), imag(z) ou abs(z) antes."
           complexlogic: "Um número complexo não é verdadeiro nem falso. Teste real(z) ou abs(z)."
           complexindex: "Um índice precisa ser real. Use real(k) quando a parte imaginária for 0."
@@ -3035,8 +3056,19 @@ pt:
           casemix: "Este case compara um texto com um número. Use o mesmo tipo no switch e no case."
           multiindex: "Um índice aqui usa {text}, que a mesma linha também define. Separe em duas linhas."
           cellarg: "O cellfun recebe cell arrays depois da função, como em cellfun(@numel, {1, [2 3]})."
-          cellsize: "Os cell arrays dados ao cellfun precisam ter o mesmo tamanho."
-          cellfunopt: "O cellfun recebe uma opção, 'UniformOutput', com true ou false."
+          cellsize: "Os arrays dados a {text} precisam ter o mesmo tamanho."
+          cellfunopt: "{text} recebe uma opção, 'UniformOutput', com true ou false."
+          interpnan: "Os valores de {text} precisam ser números, sem NaN nem Inf."
+          extrap: "O último valor do interp1 é 'extrap' ou um número. 'next' e 'previous' só recebem um número."
+          interp2args: "O interp2 recebe (V, Xq, Yq) ou (X, Y, V, Xq, Yq), e depois 'linear' ou 'nearest'."
+          interp2method: "O interp2 recebe 'linear' ou 'nearest', e não {text}."
+          interp2size: "O interp2 precisa de um V de 2×2 ou maior, um x para cada coluna de V e um y para cada linha."
+          interp2query: "No interp2, Xq e Yq têm o mesmo tamanho, ou um é linha e o outro é coluna."
+          edges: "As bordas de {text} precisam ser dois ou mais números em ordem crescente."
+          convempty: "O conv com 'same' ou 'valid' precisa de dois vetores com valores."
+          structone: "O structfun recebe um struct depois da função, como em structfun(@numel, s)."
+          celltext: "Em {text}, cada célula precisa ter uma linha de texto."
+          cellsort: "O sort de um cell array de texto recebe uma linha ou coluna, e só ordena para cima."
           uniform: "A função precisa dar um número, uma letra ou um valor lógico a cada vez, todos do mesmo tipo. Ponha 'UniformOutput', false para receber um cell array."
           deep: "Cell arrays e structs vão até {count} níveis de profundidade."
           count: "O número de valores do {text} precisa ser um inteiro de 0 a {count}."

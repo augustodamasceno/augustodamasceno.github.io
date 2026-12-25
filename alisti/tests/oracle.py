@@ -72,6 +72,9 @@ FUNCTIONS = {
     "atan2": np.arctan2, "hypot": np.hypot,
     # mod as numpy.mod, but mod(x, 0) is x, as MATLAB defines it (NumPy gives NaN). rem is numpy.fmod, fix numpy.trunc.
     "mod": lambda x, y: _mod(x, y), "rem": np.fmod, "sign": np.sign, "fix": np.trunc,
+    "deg2rad": np.deg2rad, "rad2deg": np.rad2deg,
+    # sind, cosd and tand: the exact value, rounded once.
+    **{name: np.vectorize(functools.partial(exact.degrees, name), otypes=[np.float64]) for name in ("sind", "cosd", "tand")},
     # gcd and lcm of whole numbers, exact with Python integers, then rounded once to a double.
     "gcd": np.vectorize(lambda x, y: float(math.gcd(int(x), int(y))), otypes=[np.float64]),
     "lcm": np.vectorize(lambda x, y: float(math.lcm(int(x), int(y))), otypes=[np.float64]),
@@ -86,10 +89,11 @@ ARRAY = {"fliplr": (1, 1), "flipud": (1, 1), "circshift": (2, 3), "horzcat": (1,
          "meshgrid": (1, 2), "logspace": (2, 3), "dot": (2, 3), "cross": (2, 3), "kron": (2, 2), "trace": (1, 1),
          "diag": (1, 2), "triu": (1, 2), "tril": (1, 2), "gray": (0, 1), "hot": (0, 1), "jet": (0, 1), "cool": (0, 1)}
 # The names that a script may use for its own variables and functions.
-FREE = {"area", "colormap", "cool", "errorbar", "gray", "hot", "jet", "polarplot", "shading"}
+FREE = {"area", "colormap", "cool", "errorbar", "gray", "hot", "jet", "polarplot", "shading", "cummax", "cummin", "histcounts",
+        "interp2", "spline", "pchip", "arrayfun", "structfun", "sind", "cosd", "tand", "deg2rad", "rad2deg"}
 # Data functions (data.js), as (fewest, most) values.
 DATA = {"sum": (1, 2), "prod": (1, 2), "mean": (1, 2), "median": (1, 2), "cumsum": (1, 2), "cumprod": (1, 2),
-        "var": (1, 3), "std": (1, 3), "max": (1, 3), "min": (1, 3), "sort": (1, 3), "find": (1, 2), "any": (1, 2),
+        "cummax": (1, 2), "cummin": (1, 2), "var": (1, 3), "std": (1, 3), "max": (1, 3), "min": (1, 3), "sort": (1, 3), "find": (1, 2), "any": (1, 2),
         "all": (1, 2), "diff": (1, 3), "trapz": (1, 3), "cumtrapz": (1, 3), "mode": (1, 2), "unique": (1, 4),
         "cov": (1, 3), "corrcoef": (1, 2)}
 # MATLAB takes these over all the values of [] when no dim is given: numpy with axis=None.
@@ -123,7 +127,7 @@ COMPARE = {"==": np.equal, "~=": np.not_equal, "<": np.less, "<=": np.less_equal
 TEXT_ANY = {"sprintf", "fprintf", "horzcat", "vertcat"}
 # Functions of cell arrays and structs (cell.js), as (fewest, most) values, and the others that take one: as the first
 # value, or as any value.
-CELLS = {"cell": (1, 2), "iscell": (1, 1), "cellfun": (2, np.inf), "num2cell": (1, 1), "struct": (0, np.inf),
+CELLS = {"cell": (1, 2), "iscell": (1, 1), "cellfun": (2, np.inf), "arrayfun": (2, np.inf), "structfun": (2, 4), "num2cell": (1, 1), "struct": (0, np.inf),
          "isstruct": (1, 1), "fieldnames": (1, 1), "isfield": (2, 2), "rmfield": (2, 2)}
 # Functions on text and on the kind of a value (strings.js), as (fewest, most) values.
 STRINGS = {"upper": (1, 1), "lower": (1, 1), "strtrim": (1, 1), "strcat": (2, np.inf), "strrep": (3, 3), "strsplit": (1, 4),
@@ -143,9 +147,13 @@ NUMBERS = {"gamma": (1, 1), "gammaln": (1, 1), "beta": (2, 2), "erf": (1, 1), "e
 # integral, fminbnd, ode45 and the like (solve.js, solve_ref.py), as (fewest, most) values.
 SOLVE = {"integral": (3, float("inf")), "fminbnd": (3, 4), "fminsearch": (2, 3), "ode45": (3, 4), "ode23": (3, 4),
          "odeset": (0, float("inf")), "optimset": (0, float("inf"))}
+# spline, interp2 and the like (interp.js, interp_ref.py), as (fewest, most) values.
+INTERP = {"spline": (3, 3), "pchip": (3, 3), "interp2": (3, 6), "histcounts": (1, 2)}
 BOX_FIRST = {"size", "numel", "length", "isempty", "islogical", "reshape", "repmat", "fliplr", "flipud", "circshift", "disp",
              "horzcat", "vertcat"}
 BOX_ANY = {"horzcat", "vertcat"}
+# These take a cell array of text as their first value.
+CELL_TEXT = {"sort", "unique", "string", "char"}
 # Words MATLAB does not take as a field name.
 RESERVED = {"if", "elseif", "else", "end", "for", "while", "break", "continue", "function", "return", "switch", "case",
             "otherwise", "try", "catch", "global", "persistent", "parfor", "spmd", "classdef"}
@@ -188,7 +196,7 @@ OUTSIDE = {"sqrt": lambda x: x < 0, "log": lambda x: x < 0, "log10": lambda x: x
 # its imaginary part is +0.
 ZERO_SIDE = {"asin": lambda x: x > 1, "acos": lambda x: x >= -1}
 # Functions whose value has one right answer: IEEE 754, NumPy's round, or rounded correctly in both Alisti and NumPy.
-EXACT = ({"sqrt", "abs", "floor", "ceil", "round", "hypot", "nthroot", "linspace"} | (set(SPECIAL) - {"randn"}) | set(DATA)
+EXACT = ({"deg2rad", "rad2deg", "sqrt", "abs", "floor", "ceil", "round", "hypot", "nthroot", "linspace"} | (set(SPECIAL) - {"randn"}) | set(DATA)
          | set(TEXT_FNS) | set(CELLS) | set(STRINGS)
          | (set(FUZZY) - {"gaussmf", "gauss2mf", "gbellmf", "sigmf", "dsigmf", "psigmf"})
          | {"factorial", "nchoosek", "primes", "isprime", "factor", "perms"})
@@ -1488,7 +1496,7 @@ def cell_call(name, values, names, n):
         r, c = size or (1, 1)
         at = lambda v, k: v if not is_cell(v) else _items(v)[0 if v.v.size == 1 else k]  # noqa: E731
         return [Struct(fields, objects(r, c, [{f: at(v, k) for f, v in fields.items()} for k in range(r * c)]))]
-    if name == "cellfun":
+    if name in ("cellfun", "arrayfun", "structfun"):
         f, cells, uniform = a, values[1:], True
         if not is_fn(f):
             raise EngineError("fnarg", name)
@@ -1500,8 +1508,22 @@ def cell_call(name, values, names, n):
                 raise EngineError("cellfunopt", name)
             uniform = bool(as2d(v)[0, 0])
             cells = cells[:-2]
-        if not all(is_cell(v) for v in cells):
+        if name == "structfun" and len(cells) != 1:
+            raise EngineError("cellfunopt", name)
+        if name == "cellfun" and not all(is_cell(v) for v in cells):
             raise EngineError("cellarg", name)
+        if name == "arrayfun" and any(is_fn(v) for v in cells):
+            raise EngineError("fnop", name)
+        fields = None
+        if name == "structfun":
+            if not is_struct(cells[0]) or cells[0].v.size != 1:
+                raise EngineError("structone", name)
+            fields = list(cells[0].fields)
+            rec = _items(cells[0])[0]
+            cells = [Cell(objects(len(fields), 1, [rec[w] for w in fields]))]
+        elif name == "arrayfun":
+            # Each array as a cell array of its values.
+            cells = [cell_call("num2cell", [v], names, 1)[0] for v in cells]
         size = cells[0].v.shape
         if any(v.v.shape != size for v in cells):
             raise EngineError("cellsize", name)
@@ -1521,6 +1543,8 @@ def cell_call(name, values, names, n):
                             raise EngineError("uniform", name)
                     outs[q][i, j] = v
         if not uniform:
+            if fields is not None:
+                return [Struct(fields, objects(1, 1, [dict(zip(fields, v.reshape(-1)))])) for v in outs]
             return [Cell(v) for v in outs]
 
         def flat(v, kind):
@@ -2264,9 +2288,54 @@ def _find(a, limit):
     return [form(v) for v in parts]
 
 
+def _running(v, axis, up):
+    """numpy.fmax.accumulate, or fmin. On a tie of 0 and -0 NumPy keeps either sign, by the length of the lane; here the
+    first one stays, as in max."""
+    v = np.asarray(v, dtype=np.float64)
+    want = (np.fmax if up else np.fmin).accumulate(v, axis=axis)
+    out = np.moveaxis(want.copy(), axis, 0)
+    lanes = np.moveaxis(v, axis, 0)
+    for k in range(1, lanes.shape[0]):
+        zero = (out[k] == 0) & (out[k - 1] == 0)
+        out[k][zero] = out[k - 1][zero]
+        # A zero that takes the place of another value is the one of this row.
+        new = (out[k] == 0) & ~zero
+        out[k][new] = lanes[k][new]
+    return np.moveaxis(out, 0, axis)
+
+
+def texts_of(name, c):
+    """The texts of a cell array for sort, unique, string and char, as a string array."""
+    out = []
+    for v in _items(c):
+        ok = is_char(v) or is_str(v) or (name == "string" and not is_fn(v) and not is_box(v) and numel(v) == 1)
+        if not ok or (is_char(v) and v.shape[0] > 1) or (is_str(v) and (name != "string" or v.size != 1)):
+            raise EngineError("celltext", name)
+        out.append(to_str(v).reshape(-1)[0])
+    return strings(*c.v.shape, out)
+
+
+def cell_text(name, values):
+    """sort(C) and unique(C, ...) of a cell array of text: the places from the string array, the cells as they are."""
+    c, rest = values[0], values[1:]
+    s = texts_of(name, c)
+    flat = list(c.v.ravel(order="F"))
+    if name == "sort":
+        if rest or (1 not in c.v.shape and c.v.size):
+            raise EngineError("cellsort", name)
+        k = data(name, [s])[1]
+        return [Cell(objects(*c.v.shape, [flat[int(i) - 1] for i in as2d(k).reshape(-1)])), k]
+    u, ia, ic = data(name, [s, *rest])
+    if any(word(name, v) == "rows" for v in rest):
+        raise EngineError("uniqueopt", name)
+    return [Cell(objects(*u.shape, [flat[int(i) - 1] for i in as2d(ia).reshape(-1)])), ia, ic]
+
+
 def data(name, values):
     """Every output of a data function, with NumPy, in the same order of checks as engine.js."""
     a = values[0]
+    if is_cell(a):
+        return cell_text(name, values)
     A = as2d(a)
 
     def along(v, d):
@@ -2407,6 +2476,8 @@ def data(name, values):
         v, axis = along(to_double(a), arg(1))
         if name in ("cumsum", "cumprod"):
             return [tidy((np.cumsum if name == "cumsum" else np.cumprod)(v, axis=axis))]
+        if name in ("cummax", "cummin"):
+            return [tidy(_running(v, axis, name == "cummax"))]
         f = {"sum": np.sum, "prod": np.prod, "mean": np.mean, "median": np.median, "any": np.any, "all": np.all}[name]
         out = f(v, axis=axis, keepdims=axis is not None)
         out = keep(np.asarray(out, dtype=np.float64), axis)
@@ -2583,7 +2654,7 @@ def outputs_of(name, count):
     if name == "size":
         return 2 if count == 1 else 1
     return {"sort": 2, "find": 3, "fzero": 2, "eig": 2, "svd": 3, "meshgrid": 2, "mode": 3,
-            "unique": 3, "cellfun": np.inf, "strsplit": 2, "evalfis": 5, "plotmf": 2, "gensurf": 3, "lu": 3, "qr": 2, "chol": 2,
+            "unique": 3, "cellfun": np.inf, "arrayfun": np.inf, "structfun": np.inf, "histcounts": 2, "strsplit": 2, "evalfis": 5, "plotmf": 2, "gensurf": 3, "lu": 3, "qr": 2, "chol": 2,
             "fminbnd": 4, "fminsearch": 4, "ode45": 2, "ode23": 2}.get(name, 1)
 
 
@@ -2632,6 +2703,9 @@ def results(node, names, n):
     if name in SOLVE:
         import solve_ref
         return solve_ref.run(name, [plain(v) for v in values], n, lambda f, vals: call_fn(f, vals, names, 1)[0])[:n]
+    if name in INTERP:
+        import interp_ref
+        return interp_ref.run(name, values)[:n]
     if name in COMPLEX_FNS:
         return [complex_call(name, values)]
     if name in DATA:
@@ -2927,22 +3001,23 @@ def _numeric_out(out):
 def known(name):
     return (name in FUNCTIONS or name in SPECIAL or name in DATA or name in TEXT_FNS or name in FIGURE or name in LOGIC_FNS
             or name in NUMERIC or name in COMPLEX_FNS or name in ARRAY or name in BITS
-            or name in CELLS or name in STRINGS or name in FUZZY or name in NUMBERS or name in SOLVE)
+            or name in CELLS or name in STRINGS or name in FUZZY or name in NUMBERS or name in SOLVE or name in INTERP)
 
 
 # Numerical methods (numeric_ref.py), as (fewest, most) values. fzero takes a handle first; interp1 and norm
 # take a word at the place in WORD_AT.
-NUMERIC = {"polyval": (2, 2), "polyfit": (3, 3), "interp1": (3, 4), "conv": (2, 2), "filter": (3, 3), "det": (1, 1),
+NUMERIC = {"polyval": (2, 2), "polyfit": (3, 3), "interp1": (3, 5), "conv": (2, 3), "filter": (3, 3), "det": (1, 1),
            "inv": (1, 1), "norm": (1, 2), "fzero": (2, 2), "fft": (1, 3), "ifft": (1, 3),
            "eig": (1, 1), "roots": (1, 1), "svd": (1, 2), "rank": (1, 2), "pinv": (1, 2), "expm": (1, 1),
            "conv2": (2, 3), "lu": (1, 2), "qr": (1, 2), "chol": (1, 2), "cond": (1, 2), "null": (1, 2), "orth": (1, 2)}
 FN_FIRST = {"fzero"}
-WORD_AT = {"interp1": 3, "norm": 1, "svd": 1, "conv2": 2, "lu": 1, "qr": 1, "chol": 1, "cond": 1}
+WORD_AT = {"interp1": 3, "norm": 1, "svd": 1, "conv": 2, "conv2": 2, "lu": 1, "qr": 1, "chol": 1, "cond": 1}
 
 
 def word_at(name, i):
     """May a word stand at place i of the call? WORD_AT, or after the first value of sort ('descend') and unique."""
-    return WORD_AT.get(name) == i or (name in ("sort", "unique") and i > 0)
+    return (WORD_AT.get(name) == i or (name in ("sort", "unique") and i > 0) or (name == "interp1" and i == 4)
+            or (name == "interp2" and i > 2))
 
 
 def numeric_call(name, values, names, n):
@@ -3013,9 +3088,11 @@ def numeric_call(name, values, names, n):
         elif name == "polyfit":
             out = numeric_ref.polyfit(v[0], v[1], v[2])
         elif name == "interp1":
-            out = numeric_ref.interp1(v[0], v[1], v[2], word(v[3]) if len(values) > 3 else None)
+            import interp_ref
+            out = interp_ref.interp1(v[0], v[1], v[2], word(v[3]) if len(values) > 3 else "linear",
+                                     word(values[4]) if len(values) > 4 else None, lambda code: EngineError(code, name))
         elif name == "conv":
-            out = numeric_ref.conv(v[0], v[1])
+            out = numeric_ref.conv(v[0], v[1], word(v[2]) if len(values) > 2 else "full")
         elif name == "conv2":
             out = numeric_ref.conv2(v[0], v[1], word(v[2]) if len(values) > 2 else "full")
         elif name == "filter":
@@ -3037,7 +3114,7 @@ def arguments(node, names):
     name, args = node[1], node[2:]
     fewest, most = (SPECIAL.get(name) or DATA.get(name) or TEXT_FNS.get(name) or LOGIC_FNS.get(name) or NUMERIC.get(name)
                     or COMPLEX_FNS.get(name) or ARRAY.get(name) or BITS.get(name) or CELLS.get(name) or STRINGS.get(name) or FUZZY.get(name)
-                    or NUMBERS.get(name) or SOLVE.get(name) or ARITY[name])
+                    or NUMBERS.get(name) or SOLVE.get(name) or INTERP.get(name) or ARITY[name])
     # c{:} may give any number of values: with one, the count is checked after the values.
     late = any(a[0] == "get" for a in args)
     if not late and not fewest <= len(args) <= most:
@@ -3051,7 +3128,8 @@ def arguments(node, names):
         values = [plain(v) for v in values]
     if any(is_fn(v) and not (i == 0 and name in FN_FIRST) for i, v in enumerate(values)):
         raise EngineError("fnop", name)
-    refuse(name, *(v for i, v in enumerate(values) if not is_fn(v) and name not in (BOX_ANY if i else BOX_FIRST)))
+    refuse(name, *(v for i, v in enumerate(values) if not is_fn(v) and name not in (BOX_ANY if i else BOX_FIRST)
+                   and not (i == 0 and is_cell(v) and name in CELL_TEXT)))
     if name not in COMPLEX_OK and any(is_complex(v) for v in values):
         raise EngineError("realonly" if name in ("atan2", "nthroot", "fzero", "complex", "mod", "rem", "gcd", "lcm") else "complexlogic" if name in LOGIC_FNS else "complex",
                           name)
@@ -3121,6 +3199,9 @@ def text(name, values):
         if a.shape[0] > 1:
             raise EngineError("textrow", name)
         return read([text_of(a)], (1, 1))
+    if is_cell(a):
+        s = texts_of(name, a)
+        return s if name == "string" else text(name, [s])
     if name == "string":
         return to_str(a)
     if name == "strlength":
@@ -3477,7 +3558,7 @@ FIGURE = {"plot": (1, 27), "semilogy": (1, 27), "loglog": (1, 27), "scatter": (2
 PLOTS = {"plot", "semilogy", "loglog", "semilogx", "polarplot"}
 MAX_LINES, MAX_LEVELS = 9, 100
 MAX_CELLS, MAX_FACES = 40000, 10000
-EXACT |= set(FIGURE) | set(LOGIC_FNS) | (set(NUMERIC) - {"norm", "expm"}) | set(SOLVE) | set(MAPS)
+EXACT |= set(FIGURE) | set(LOGIC_FNS) | (set(NUMERIC) - {"norm", "expm"}) | set(SOLVE) | set(MAPS) | set(INTERP)
 # A MATLAB line spec: a line, a marker and a color, each at most once, in any order.
 SPEC_PART = re.compile(r"(--|-\.|-|:)|([o+*.xsd^v<>ph])|([rgbcmykw])")
 COMMAND = re.compile(r"^(\s*)(hold|grid|axis|legend|colorbar|colormap|shading)(\s+)([A-Za-z]+)(\s*;?\s*(?:%.*)?)$")

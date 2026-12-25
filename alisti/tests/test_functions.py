@@ -35,7 +35,7 @@ from common import dec, load, report, ulps
 CASES = load("functions")
 ULPS = 1
 NTHROOT_ULPS = 1
-EXACT = {"sqrt", "abs", "floor", "ceil", "round", "hypot", "mod", "rem", "sign", "fix"}
+EXACT = {"deg2rad", "rad2deg", "sqrt", "abs", "floor", "ceil", "round", "hypot", "mod", "rem", "sign", "fix"}
 NUMPY = {
     "sin": np.sin, "cos": np.cos, "tan": np.tan, "asin": np.arcsin, "acos": np.arccos, "atan": np.arctan,
     "sinh": np.sinh, "cosh": np.cosh, "tanh": np.tanh, "asinh": np.arcsinh, "acosh": np.arccosh, "atanh": np.arctanh,
@@ -45,6 +45,7 @@ NUMPY = {
     "atan2": np.arctan2, "hypot": np.hypot,
     # mod(x, 0) is x, as MATLAB defines it; NumPy gives NaN there. Every other value is numpy.mod's.
     "mod": lambda x, y: x if y == 0 else np.mod(x, y), "rem": np.fmod, "sign": np.sign, "fix": np.trunc,
+    "deg2rad": np.deg2rad, "rad2deg": np.rad2deg,
 }
 # How many values each function takes in MATLAB, as (fewest, most). Every other function takes one.
 ARITY = {"round": (1, 2), "atan2": (2, 2), "hypot": (2, 2), "nthroot": (2, 2), "mod": (2, 2), "rem": (2, 2),
@@ -57,7 +58,7 @@ INT_MAX = 2 ** 31 - 1  # numpy.round takes decimals as a C int
 class Functions(unittest.TestCase):
     def test_every_function_has_cases(self):
         names = {c["fn"] for c in CASES} - {"constant", "arity", "check"}
-        self.assertEqual(names, set(NUMPY) | {"nthroot", "gcd", "lcm"})
+        self.assertEqual(names, set(NUMPY) | {"nthroot", "gcd", "lcm", "sind", "cosd", "tand"})
 
     def test_constants(self):
         rows = [c for c in CASES if c["fn"] == "constant"]
@@ -127,6 +128,22 @@ class Functions(unittest.TestCase):
                             bad.append(f"{name}{tuple(c['in'])}: js {c['out']}, numpy {want!r} ({d} ULP)")
                 extra = ", all bit for bit" if same == len(rows) else f", {same} bit for bit, the rest within {limit} ULP"
                 report(self, name, bad, len(rows), extra)
+
+    def test_degrees(self):
+        """sind, cosd and tand against the exact value, rounded once (exact.py), within 1 ULP, and 2 for tand. Where the
+        exact value is a double, such as 0.5 at 30 degrees, it must be that double."""
+        for name, limit in (("sind", 1), ("cosd", 1), ("tand", 2)):
+            with self.subTest(name):
+                rows = [c for c in CASES if c["fn"] == name]
+                bad, same = [], 0
+                for c in rows:
+                    x, js = dec(c["in"][0]), dec(c["out"])
+                    want = exact.degrees(name, x)
+                    d = ulps(js, want)
+                    same += d == 0
+                    if d > (0 if want in (0, 0.5, -0.5, 1, -1) or not np.isfinite(want) else limit):
+                        bad.append(f"{name}({x!r}): js {c['out']}, exact {want!r} ({d} ULP)")
+                report(self, name, bad, len(rows), f", {same} rounded correctly, the rest within {limit} ULP")
 
     def test_nthroot(self):
         rows = [c for c in CASES if c["fn"] == "nthroot"]

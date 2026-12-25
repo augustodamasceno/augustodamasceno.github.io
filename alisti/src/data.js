@@ -204,6 +204,10 @@
   };
   const cumsum = cumulative((a, b) => a + b);
   const cumprod = cumulative((a, b) => a * b);
+  // cummax and cummin, as numpy.fmax.accumulate and numpy.fmin.accumulate: a NaN gives way to a number, as in max. Of 0 and
+  // -0, which are equal, the first one stays, as in max. NumPy keeps either: the sign depends on the length of the lane.
+  const cummax = cumulative((a, b) => fmax(a, b));
+  const cummin = cumulative((a, b) => fmin(a, b));
 
   // numpy.fmax and numpy.fmin (numpy/_core/src/umath/loops_minmax.dispatch.c.src, scalar_maxp/scalar_minp): a NaN
   // gives way to a number, and on a tie the first value stays. MATLAB's max and min leave NaN out the same way.
@@ -797,7 +801,7 @@
   };
 
   A.data = {
-    firstDim, pairwise, sums, sum, prod, mean, variance, std, median, sort, ssort, cumsum, cumprod, fmax, fmin, max, min, any,
+    firstDim, pairwise, sums, sum, prod, mean, variance, std, median, sort, ssort, cumsum, cumprod, cummax, cummin, fmax, fmin, max, min, any,
     all, diff, trapz, find, cpairwise, complexOf, csort, cmax: cextreme(1), cmin: cextreme(-1), cfmax: cpick(1),
     cfmin: cpick(-1), cvariance, cmedian, nonzero, cfind, ctrapz, cumtrapz, ccumtrapz, mode, unique, cov, corrcoef,
   };

@@ -1049,6 +1049,93 @@
      ]
     },
     {
+     "name": "sind",
+     "forms": [
+      "sind(x)"
+     ],
+     "text": "Sine of an angle in degrees. It is exact where the value is 0, 0.5 or 1, so sind(180) is 0.",
+     "examples": [
+      {
+       "code": "sind(30)",
+       "out": [
+        "ans = 0.5"
+       ]
+      },
+      {
+       "code": "sind([0 90 180])",
+       "out": [
+        "ans = [0 1 0]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "cosd",
+     "forms": [
+      "cosd(x)"
+     ],
+     "text": "Cosine of an angle in degrees, exact where the value is 0, 0.5 or 1.",
+     "examples": [
+      {
+       "code": "cosd(60)",
+       "out": [
+        "ans = 0.5"
+       ]
+      },
+      {
+       "code": "cosd([0 90 180])",
+       "out": [
+        "ans = [1 0 -1]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "tand",
+     "forms": [
+      "tand(x)"
+     ],
+     "text": "Tangent of an angle in degrees. tand(45) is 1, and tand(90) is Inf.",
+     "examples": [
+      {
+       "code": "tand([0 45 90])",
+       "out": [
+        "ans = [0 1 Inf]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "deg2rad",
+     "forms": [
+      "deg2rad(x)"
+     ],
+     "text": "Degrees to radians.",
+     "examples": [
+      {
+       "code": "deg2rad(180)",
+       "out": [
+        "ans = 3.141592653589793"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "rad2deg",
+     "forms": [
+      "rad2deg(x)"
+     ],
+     "text": "Radians to degrees.",
+     "examples": [
+      {
+       "code": "rad2deg(pi/2)",
+       "out": [
+        "ans = 90"
+       ]
+      }
+     ]
+    },
+    {
      "name": "asin",
      "forms": [
       "asin(x)"
@@ -2885,6 +2972,44 @@
      ]
     },
     {
+     "name": "cummax",
+     "forms": [
+      "cummax(x)",
+      "cummax(A, dim)"
+     ],
+     "text": "The largest value so far. NaN is left out, as in max.",
+     "examples": [
+      {
+       "code": "cummax([1 3 2 5 4])",
+       "out": [
+        "ans = [1 3 3 5 5]"
+       ]
+      },
+      {
+       "code": "cummax([1 4; 3 2])",
+       "out": [
+        "ans = [1 4; 3 4]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "cummin",
+     "forms": [
+      "cummin(x)",
+      "cummin(A, dim)"
+     ],
+     "text": "The smallest value so far. NaN is left out, as in min.",
+     "examples": [
+      {
+       "code": "cummin([5 3 4 1 2])",
+       "out": [
+        "ans = [5 3 3 1 1]"
+       ]
+      }
+     ]
+    },
+    {
      "name": "var",
      "forms": [
       "var(x)",
@@ -3035,9 +3160,10 @@
       "sort(A, dim)",
       "sort(x, 'descend')",
       "sort(A, dim, 'descend')",
-      "[y, i] = sort(x)"
+      "[y, i] = sort(x)",
+      "sort(c)"
      ],
-     "text": "Values in increasing order, each column by default, or from the largest with 'descend'. [y, i] = sort(x) also gives where each one came from. NaN goes last, or first with 'descend'. Equal values keep their order. Complex values go by abs, then by angle, as MATLAB. Strings go by the codes of their letters, with <missing> last.",
+     "text": "Values in increasing order, each column by default, or from the largest with 'descend'. [y, i] = sort(x) also gives where each one came from. NaN goes last, or first with 'descend'. Equal values keep their order. Complex values go by abs, then by angle, as MATLAB. Strings go by the codes of their letters, with <missing> last. A cell array of text, as a row or a column, sorts the same way, up only.",
      "examples": [
       {
        "code": "sort([3 1 2])",
@@ -3080,6 +3206,12 @@
        "code": "sort([\"pear\" \"apple\" \"fig\"])",
        "out": [
         "ans = [\"apple\" \"fig\" \"pear\"]"
+       ]
+      },
+      {
+       "code": "sort({'pear', 'apple', 'fig'})",
+       "out": [
+        "ans = {'apple', 'fig', 'pear'}"
        ]
       }
      ]
@@ -3298,9 +3430,10 @@
       "unique(x, 'stable')",
       "unique(x, 'last')",
       "unique(A, 'rows')",
-      "[c, ia, ic] = unique(x)"
+      "[c, ia, ic] = unique(x)",
+      "unique(c)"
      ],
-     "text": "Each value once, in increasing order, or in the order they first come with 'stable'. [c, ia, ic] = unique(x) also gives where each value first is, so c = x(ia), and where each value of x went, so x(:) = c(ic). With 'last', ia points at the last place of each value. With 'rows', each row of A once, so c = A(ia, :). Complex values go by abs, then angle, as in sort. Strings go by their letter codes. Each NaN and each <missing> stays, as in MATLAB. A row gives a row, anything else a column. The options may come in any order.",
+     "text": "Each value once, in increasing order, or in the order they first come with 'stable'. [c, ia, ic] = unique(x) also gives where each value first is, so c = x(ia), and where each value of x went, so x(:) = c(ic). With 'last', ia points at the last place of each value. With 'rows', each row of A once, so c = A(ia, :). Complex values go by abs, then angle, as in sort. Strings go by their letter codes. Each NaN and each <missing> stays, as in MATLAB. A row gives a row, anything else a column. The options may come in any order. A cell array of text works too.",
      "examples": [
       {
        "code": "unique([3 1 2 1 3])",
@@ -3345,6 +3478,12 @@
        "code": "unique('hello')",
        "out": [
         "ans = 'ehlo'"
+       ]
+      },
+      {
+       "code": "unique({'b', 'a', 'b'})",
+       "out": [
+        "ans = {'a', 'b'}"
        ]
       }
      ]
@@ -3400,6 +3539,31 @@
        ]
       }
      ]
+    },
+    {
+     "name": "histcounts",
+     "forms": [
+      "histcounts(x)",
+      "histcounts(x, n)",
+      "histcounts(x, edges)",
+      "[n, edges] = histcounts(x, ...)"
+     ],
+     "text": "How many values fall in each bin. Without n there are 10 bins of the same width between the smallest and the largest value, as numpy.histogram. MATLAB rounds those edges. With edges, a bin takes its left edge, and the last bin its right edge too. NaN and values outside the edges are left out.",
+     "examples": [
+      {
+       "code": "histcounts([1 2 2 3 5], 0:2:6)",
+       "out": [
+        "ans = [1 3 1]"
+       ]
+      },
+      {
+       "code": "[n, edges] = histcounts([1 2 2 3 5], 4)",
+       "out": [
+        "n = [1 2 1 1]",
+        "edges = [1 2 3 4 5]"
+       ]
+      }
+     ]
     }
    ]
   },
@@ -3440,9 +3604,10 @@
      "name": "char",
      "forms": [
       "char(codes)",
-      "char(s)"
+      "char(s)",
+      "char(c)"
      ],
-     "text": "The letters of the codes, or the text of a string.",
+     "text": "The letters of the codes, or the text of a string. A cell array of text gives a row for each cell, with spaces at the end of the short ones.",
      "examples": [
       {
        "code": "char([72 105])",
@@ -3454,6 +3619,12 @@
        "code": "char(\"abc\")",
        "out": [
         "ans = 'abc'"
+       ]
+      },
+      {
+       "code": "char({'a', 'bcd'})",
+       "out": [
+        "ans = ['a  '; 'bcd']"
        ]
       }
      ]
@@ -3585,9 +3756,10 @@
      "name": "string",
      "forms": [
       "string(x)",
-      "string(A)"
+      "string(A)",
+      "string(c)"
      ],
-     "text": "A string from a number or from a char array. A number gets 5 significant digits at most, as MATLAB. Each value of a matrix gives its own string, and NaN gives <missing>. A complex number gives a+bi, as num2str.",
+     "text": "A string from a number or from a char array. A number gets 5 significant digits at most, as MATLAB. Each value of a matrix gives its own string, and NaN gives <missing>. A complex number gives a+bi, as num2str. A cell array gives a string for each cell, which must hold one text or one number.",
      "examples": [
       {
        "code": "string(pi)",
@@ -3617,6 +3789,12 @@
        "code": "string([1 2.5 NaN])",
        "out": [
         "ans = [\"1\" \"2.5\" string(NaN)]"
+       ]
+      },
+      {
+       "code": "string({'a', 'bcd'})",
+       "out": [
+        "ans = [\"a\" \"bcd\"]"
        ]
       }
      ]
@@ -4197,6 +4375,52 @@
        "code": "cellfun(@(x, y) x + y, {1, 2}, {10, 20})",
        "out": [
         "ans = [11 22]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "arrayfun",
+     "forms": [
+      "arrayfun(f, A)",
+      "arrayfun(f, A, B)",
+      "arrayfun(f, A, 'UniformOutput', false)",
+      "[a, b] = arrayfun(f, A)"
+     ],
+     "text": "Calls f with each value of A, as cellfun does with cells. A can hold numbers, letters, strings or structs. The results must be single values of one kind, or anything with 'UniformOutput', false, which gives a cell array.",
+     "examples": [
+      {
+       "code": "arrayfun(@(n) sum(1:n), 1:5)",
+       "out": [
+        "ans = [1 3 6 10 15]"
+       ]
+      },
+      {
+       "code": "arrayfun(@(n) 1:n, 1:3, 'UniformOutput', false)",
+       "out": [
+        "ans = {1, [1 2], [1 2 3]}"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "structfun",
+     "forms": [
+      "structfun(f, s)",
+      "structfun(f, s, 'UniformOutput', false)"
+     ],
+     "text": "Calls f with the value of each field of one struct, and gives a column. With 'UniformOutput', false it gives a struct with the same fields.",
+     "examples": [
+      {
+       "code": "structfun(@numel, struct('a', 5, 'b', [1 2 3]))",
+       "out": [
+        "ans = [1; 3]"
+       ]
+      },
+      {
+       "code": "structfun(@(v) v * 2, struct('a', 5, 'b', [1 2 3]), 'UniformOutput', false)",
+       "out": [
+        "ans = struct('a', 10, 'b', [2 4 6])"
        ]
       }
      ]
@@ -4850,9 +5074,11 @@
      "name": "interp1",
      "forms": [
       "interp1(x, v, xq)",
-      "interp1(x, v, xq, 'linear')"
+      "interp1(x, v, xq, method)",
+      "interp1(x, v, xq, method, 'extrap')",
+      "interp1(x, v, xq, method, value)"
      ],
-     "text": "Reads v at xq along straight lines between the points. Outside x it gives NaN. The points of x are sorted first. v can be complex; x and xq are real.",
+     "text": "Reads v at xq between the points. The method is 'linear' (straight lines, the default), 'nearest', 'next', 'previous', 'pchip' or 'spline'. Outside x, 'spline' and 'pchip' go on and the others give NaN. 'extrap' makes 'linear' and 'nearest' go on too, and a number is the value to give there. The points of x are sorted first. v can be complex with 'linear'; x and xq are real.",
      "examples": [
       {
        "code": "interp1([1 2 3], [10 20 30], 2.5)",
@@ -4871,15 +5097,94 @@
        "out": [
         "ans = 0.5 + 0.5i"
        ]
+      },
+      {
+       "code": "interp1([1 2 3], [10 20 40], 2.5, 'nearest')",
+       "out": [
+        "ans = 40"
+       ]
+      },
+      {
+       "code": "interp1([1 2 3], [10 20 40], 4, 'linear', 'extrap')",
+       "out": [
+        "ans = 60"
+       ]
+      },
+      {
+       "code": "interp1([1 2 3], [10 20 40], [0 2.5], 'linear', 0)",
+       "out": [
+        "ans = [0 30]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "spline",
+     "forms": [
+      "spline(x, y, xq)"
+     ],
+     "text": "The smooth curve through the points, a cubic between each two of them, read at xq. The ends are not-a-knot. With two values more in y than in x, the first and the last are the slopes at the ends. Outside x the first and the last cubic go on. Only the form with xq works.",
+     "examples": [
+      {
+       "code": "spline(0:4, (0:4).^3, 2.5)",
+       "out": [
+        "ans = 15.625000000000002"
+       ]
+      },
+      {
+       "code": "spline([0 1], [0 0 1 0], 0.5)",
+       "out": [
+        "ans = 0.5"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "pchip",
+     "forms": [
+      "pchip(x, y, xq)"
+     ],
+     "text": "A curve through the points that keeps the shape of the data, so it never goes past two neighboring values. It is less smooth than spline.",
+     "examples": [
+      {
+       "code": "pchip([0 1 2 3], [0 0 1 1], [0.5 1.5 2.5])",
+       "out": [
+        "ans = [0 0.5 1]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "interp2",
+     "forms": [
+      "interp2(X, Y, V, Xq, Yq)",
+      "interp2(V, Xq, Yq)",
+      "interp2(X, Y, V, Xq, Yq, 'nearest')"
+     ],
+     "text": "Reads a table V at any place between its points, along straight lines, or at the nearest point with 'nearest'. V has a column for each x and a row for each y. X and Y are vectors, or matrices from meshgrid. Without them they are 1, 2, 3 and so on. A row Xq and a column Yq make a grid. Outside the table it gives NaN.",
+     "examples": [
+      {
+       "code": "interp2([1 2; 3 4], 1.5, 1.5)",
+       "out": [
+        "ans = 2.5"
+       ]
+      },
+      {
+       "code": "interp2([0 10], [0 20], [1 2; 3 4], [0 5 10], [0; 10; 20])",
+       "out": [
+        "ans = [1 1.5 2; 2 2.5 3; 3 3.5 4]"
+       ]
       }
      ]
     },
     {
      "name": "conv",
      "forms": [
-      "conv(u, v)"
+      "conv(u, v)",
+      "conv(u, v, 'same')",
+      "conv(u, v, 'valid')"
      ],
-     "text": "Convolution, which also multiplies polynomials. It gives a row unless both inputs are columns. u and v can be complex.",
+     "text": "Convolution, which also multiplies polynomials. It gives a row unless both inputs are columns. 'same' keeps the middle part, with the size of u, and 'valid' only the values where v fits whole inside u. u and v can be complex.",
      "examples": [
       {
        "code": "conv([1 1], [1 -1])",
@@ -4897,6 +5202,18 @@
        "code": "conv([1 1i], [1 -1i])",
        "out": [
         "ans = [1 0 1]"
+       ]
+      },
+      {
+       "code": "conv([1 2 3 4], [1 1 1], 'same')",
+       "out": [
+        "ans = [3 6 9 7]"
+       ]
+      },
+      {
+       "code": "conv([1 2 3 4], [1 1 1], 'valid')",
+       "out": [
+        "ans = [6 9]"
        ]
       }
      ]

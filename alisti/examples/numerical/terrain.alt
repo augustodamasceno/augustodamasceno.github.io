@@ -1,0 +1,46 @@
+% Heights measured on a coarse grid, read at any place with interp2.
+% A path crosses the terrain, and histcounts tells how much of it is at each height.
+
+[X, Y] = meshgrid(0:10, 0:8);                % a measure every 1 km
+H = 300 * exp(-((X - 3).^2 + (Y - 5).^2) / 6) + 180 * exp(-((X - 8).^2 + (Y - 2).^2) / 4);
+
+[Xq, Yq] = meshgrid(0:0.25:10, 0:0.25:8);    % 4 times finer each way
+Hq = interp2(X, Y, H, Xq, Yq);
+
+% The path: a straight line from (0, 6) to (10, 1).
+s = linspace(0, 1, 201);
+px = 10 * s;
+py = 6 - 5 * s;
+h = interp2(X, Y, H, px, py);
+km = s * hypot(10, 5);
+
+top = max(h)                                 % the highest point of the path, in m
+so_far = cummax(h);                          % the highest point up to each km
+climb = sum(max(diff(h), 0))                 % meters going up
+[n, edges] = histcounts(h, 0:50:300);
+share = n / sum(n)                           % share of the path in each band of 50 m
+
+subplot(2, 2, 1)
+contourf(Xq, Yq, Hq, 10)
+hold on
+plot(px, py, 'w')
+hold off
+title('Terrain and path')
+colorbar
+
+subplot(2, 2, 2)
+surf(Xq, Yq, Hq)
+shading interp
+title('The same in 3-D')
+
+subplot(2, 2, 3)
+plot(km, h, km, so_far, '--')
+title('Height along the path')
+xlabel('km')
+legend('height', 'highest so far')
+grid on
+
+subplot(2, 2, 4)
+bar(edges(1:end-1) + 25, 100 * share)
+title('Path in each band of height, in %')
+xlabel('height in m')

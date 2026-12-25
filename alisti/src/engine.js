@@ -62,7 +62,8 @@
   };
   // The data functions of data.js: [fewest, most] values.
   const DATA = {
-    sum: [1, 2], prod: [1, 2], mean: [1, 2], median: [1, 2], cumsum: [1, 2], cumprod: [1, 2], var: [1, 3], std: [1, 3],
+    sum: [1, 2], prod: [1, 2], mean: [1, 2], median: [1, 2], cumsum: [1, 2], cumprod: [1, 2], cummax: [1, 2], cummin: [1, 2],
+    var: [1, 3], std: [1, 3],
     max: [1, 3], min: [1, 3], sort: [1, 3], find: [1, 2], any: [1, 2], all: [1, 2], diff: [1, 3], trapz: [1, 3],
     cumtrapz: [1, 3], mode: [1, 2], unique: [1, 4], cov: [1, 3], corrcoef: [1, 2],
   };
@@ -75,13 +76,15 @@
     if (name === 'size') return count === 1 ? 2 : 1;
     if (own(A.fuzzy.OUTPUTS, name)) return A.fuzzy.OUTPUTS[name];
     if (own(A.solve.OUTPUTS, name)) return A.solve.OUTPUTS[name];
-    return { sort: 2, find: 3, fzero: 2, eig: 2, svd: 3, meshgrid: 2, mode: 3, unique: 3, cellfun: Infinity, strsplit: 2,
+    if (own(A.interp.OUTPUTS, name)) return A.interp.OUTPUTS[name];
+    return { sort: 2, find: 3, fzero: 2, eig: 2, svd: 3, meshgrid: 2, mode: 3, unique: 3, cellfun: Infinity, arrayfun: Infinity,
+      structfun: Infinity, strsplit: 2,
       lu: 3, qr: 2, chol: 2 }[name] || 1;
   };
   // Numerical methods of numeric.js: [fewest, most] values. fzero takes a function handle first; interp1
   // and norm take a word such as 'linear' or 'fro' at the place given here.
   const NUMERIC = {
-    polyval: [2, 2], polyfit: [3, 3], interp1: [3, 4], conv: [2, 2], filter: [3, 3], det: [1, 1], inv: [1, 1],
+    polyval: [2, 2], polyfit: [3, 3], interp1: [3, 5], conv: [2, 3], filter: [3, 3], det: [1, 1], inv: [1, 1],
     norm: [1, 2], fzero: [2, 2], fft: [1, 3], ifft: [1, 3], eig: [1, 1], roots: [1, 1], svd: [1, 2],
     rank: [1, 2], pinv: [1, 2], expm: [1, 1], conv2: [2, 3],
     lu: [1, 2], qr: [1, 2], chol: [1, 2], cond: [1, 2], null: [1, 2], orth: [1, 2],
@@ -92,8 +95,9 @@
     meshgrid: [1, 2], logspace: [2, 3], dot: [2, 3], cross: [2, 3], kron: [2, 2], trace: [1, 1], diag: [1, 2], triu: [1, 2],
     tril: [1, 2], gray: [0, 1], hot: [0, 1], jet: [0, 1], cool: [0, 1] };
   // Names that a script may use for its own variables and functions, as MATLAB: these came after scripts that use them.
-  const FREE = new Set(['area', 'colormap', 'cool', 'errorbar', 'gray', 'hot', 'jet', 'polarplot', 'shading']);
-  const WORD_AT = { interp1: 3, norm: 1, svd: 1, conv2: 2, lu: 1, qr: 1, chol: 1, cond: 1 };
+  const FREE = new Set(['area', 'colormap', 'cool', 'errorbar', 'gray', 'hot', 'jet', 'polarplot', 'shading', 'cummax', 'cummin',
+    'histcounts', 'interp2', 'spline', 'pchip', 'arrayfun', 'structfun', 'sind', 'cosd', 'tand', 'deg2rad', 'rad2deg']);
+  const WORD_AT = { interp1: 3, norm: 1, svd: 1, conv: 2, conv2: 2, lu: 1, qr: 1, chol: 1, cond: 1 };
   // Bits and bases of whole numbers (bits.js): [fewest, most] values.
   const BITS = { bitand: [2, 2], bitor: [2, 2], bitxor: [2, 2], bitshift: [2, 2], dec2bin: [1, 2], dec2hex: [1, 2],
     bin2dec: [1, 1], hex2dec: [1, 1] };
@@ -109,8 +113,10 @@
   // Functions whose first value may be a string array.
   const STR_FIRST = new Set(['size', 'numel', 'length', 'reshape', 'repmat', 'char', 'disp', 'string', 'strlength', 'isempty',
     'islogical', 'sort', 'double', 'str2double', 'fliplr', 'flipud', 'circshift', 'unique', 'bin2dec', 'hex2dec']);
-  // A word such as 'descend' may stand at this place of the call: WORD_AT, or after the first value of sort and unique.
-  const wordAt = (name, i) => WORD_AT[name] === i || ((name === 'sort' || name === 'unique') && i > 0);
+  // A word such as 'descend' may stand at this place of the call: WORD_AT, or after the first value of sort and unique, or
+  // last in interp1(x, v, xq, method, 'extrap') and interp2.
+  const wordAt = (name, i) => WORD_AT[name] === i || ((name === 'sort' || name === 'unique') && i > 0)
+    || (name === 'interp1' && i === 4) || (name === 'interp2' && i > 2);
   const TEXT_ANY = new Set(['sprintf', 'fprintf', 'horzcat', 'vertcat']);
   // Called with no parentheses as well, as in MATLAB: rand is rand().
   const BARE = new Set(['zeros', 'ones', 'eye', 'rand', 'randn', 'true', 'false']);
@@ -118,6 +124,8 @@
   const BOX_FIRST = new Set(['size', 'numel', 'length', 'isempty', 'islogical', 'reshape', 'repmat', 'fliplr', 'flipud', 'circshift',
     'disp', 'horzcat', 'vertcat']);
   const BOX_ANY = new Set(['horzcat', 'vertcat']);
+  // These take a cell array of text as their first value.
+  const CELL_TEXT = new Set(['sort', 'unique', 'string', 'char']);
   // These give no value: they are written alone on a line.
   const STATEMENTS = new Set(['rng', 'disp', 'fprintf', 'plot', 'semilogy', 'loglog', 'scatter', 'bar', 'histogram',
     'title', 'xlabel', 'ylabel', 'legend', 'grid', 'hold', 'axis', 'subplot', 'plot3', 'surf', 'mesh', 'imagesc', 'text',
@@ -577,6 +585,33 @@
     return d;
   };
 
+  // The texts of a cell array for sort, unique, string and char: each cell holds one row of text, or for string one number too.
+  const textsOf = (node, name, c) => {
+    const mm = M();
+    return new mm.Str(c.rows, c.cols, c.list.map((v) => {
+      const one = mm.isBox(v) && !mm.isStr(v) ? null : mm.isFn(v) ? null : mm.isChar(v) || mm.isStr(v) ? v : name === 'string' && mm.numel(v) === 1 ? v : null;
+      if (one === null || (mm.isChar(one) && one.rows > 1) || (mm.isStr(one) && (name !== 'string' || one.list.length !== 1))) throw fail('celltext', node, name);
+      return toStr(one, node).list[0];
+    }));
+  };
+  // sort(C) of a row or column, and unique(C) with its words, but no 'rows'. MATLAB sorts text up only.
+  const cellText = (node, name, args) => {
+    const mm = M();
+    const D = A.data;
+    const c = args[0];
+    const s = textsOf(node, name, c);
+    if (name === 'sort') {
+      if (args.length > 1 || (c.rows !== 1 && c.cols !== 1 && c.list.length)) throw fail('cellsort', node, name);
+      const [, k] = D.ssort(s, D.firstDim(s), false);
+      return [new mm.Cell(c.rows, c.cols, Array.from(mm.values(k), (i) => c.list[i - 1])), k];
+    }
+    const rest = data(node, [s, ...args.slice(1)]);
+    if (args.slice(1).some((v) => wordOf(node, name, v) === 'rows')) throw fail('uniqueopt', node, name);
+    const [r, cols] = mm.shape(rest[0]);
+    const from = Array.from(mm.values(rest[1]), (i) => c.list[((i - 1) % c.rows) * c.cols + Math.floor((i - 1) / c.rows)]);
+    return [new mm.Cell(r, cols, from), rest[1], rest[2]];
+  };
+
   // Every output of a data function, in MATLAB's call forms. Each check runs in this order in oracle.py too.
   const data = (node, args) => {
     const mm = M();
@@ -664,6 +699,8 @@
       }
       return [name === 'cov' ? D.cov(X, w) : D.corrcoef(X)];
     }
+    // A cell array of text is sorted as the strings it holds. Its cells keep their values.
+    if (mm.isCell(a)) return cellText(node, name, args);
     if (name === 'unique') {
       // unique(A, ...) with up to three words in any order, as MATLAB: 'sorted' or 'stable', 'first' or 'last', and
       // 'rows'. Each kind of word once. Text stays text, strings stay strings and logical values stay logical.
@@ -722,6 +759,8 @@
   const FUZZY = A.fuzzy.FUNCTIONS;
   // integral, fminbnd, ode45 and the like are in solve.js.
   const SOLVE = A.solve.FUNCTIONS;
+  // spline, pchip, interp2 and histcounts are in interp.js.
+  const INTERP = A.interp.FUNCTIONS;
   const badOf = (node) => (code, text = node.name, count = 0) => { throw fail(code, node, text, count); };
   // A call of cell.js. Its errors point to the call.
   const cellCall = (node, ws, args, n) => A.cell.run(node.name, args, n, {
@@ -764,6 +803,7 @@
     if (own(FUZZY, name)) return A.fuzzy.run(name, args, n, badOf(node)).slice(0, n);
     if (own(NUMBERS, name)) return [A.numbers.run(name, args, badOf(node))];
     if (own(SOLVE, name)) return A.solve.run(name, args.map(plain), n, badOf(node), caller(node, ws)).slice(0, n);
+    if (own(INTERP, name)) return A.interp.run(name, args, n, badOf(node)).slice(0, n);
     if (own(DATA, name)) {
       const out = data(node, args);
       // find gives k alone, or rows, columns and values.
@@ -828,7 +868,7 @@
 
   const known = (name) => own(A.functions.functions, name) || own(SPECIAL, name) || own(DATA, name) || own(TEXT, name)
     || own(FIGURE, name) || own(LOGIC, name) || own(NUMERIC, name) || own(COMPLEX, name) || own(ARRAY, name) || own(BITS, name)
-    || own(CELLS, name) || own(STRINGS, name) || own(FUZZY, name) || own(NUMBERS, name) || own(SOLVE, name);
+    || own(CELLS, name) || own(STRINGS, name) || own(FUZZY, name) || own(NUMBERS, name) || own(SOLVE, name) || own(INTERP, name);
   const reserved = (name) => (known(name) && !FREE.has(name)) || KEYWORDS.has(name);
   // The values of a call, after its count is checked. Text only goes where the function takes it.
   const values = (node, ws) => {
@@ -836,7 +876,7 @@
     const table = own(SPECIAL, name) ? SPECIAL : own(DATA, name) ? DATA : own(TEXT, name) ? TEXT : own(LOGIC, name) ? LOGIC
       : own(NUMERIC, name) ? NUMERIC : own(COMPLEX, name) ? COMPLEX : own(ARRAY, name) ? ARRAY : own(BITS, name) ? BITS
         : own(CELLS, name) ? CELLS : own(STRINGS, name) ? STRINGS : own(FUZZY, name) ? FUZZY : own(NUMBERS, name) ? NUMBERS
-          : own(SOLVE, name) ? SOLVE : null;
+          : own(SOLVE, name) ? SOLVE : own(INTERP, name) ? INTERP : null;
     const [fewest, most] = table ? table[name] : A.functions.arity(name);
     const check = (count) => {
       if (count < fewest || count > most) {
@@ -852,7 +892,8 @@
     if ((own(CELLS, name) && name !== 'cell') || own(STRINGS, name) || own(FUZZY, name) || own(NUMBERS, name) || own(SOLVE, name)) return given;
     const args = given.map((v) => (KEEP_LOGICAL.has(name) ? v : plain(v)));
     if (args.some((v, i) => M().isFn(v) && !(i === 0 && FN_FIRST.has(name)))) throw fail('fnop', node, name);
-    refuse(node, name, ...args.filter((v, i) => !M().isFn(v) && !(i === 0 ? BOX_FIRST : BOX_ANY).has(name)));
+    refuse(node, name, ...args.filter((v, i) => !M().isFn(v) && !(i === 0 ? BOX_FIRST : BOX_ANY).has(name)
+      && !(i === 0 && M().isCell(v) && CELL_TEXT.has(name))));
     if (!COMPLEX_OK.has(name) && args.some(M().isComplex)) {
       throw fail(REAL_ONLY.has(name) ? 'realonly' : own(LOGIC, name) ? 'complexlogic' : 'complex', node, name);
     }
@@ -909,6 +950,7 @@
       if (a.rows > 1) throw fail('textrow', node, name);
       return mm.narrow(mm.cplx(1, 1, ...read([mm.string(a)])));
     }
+    if (mm.isCell(a)) return name === 'string' ? textsOf(node, name, a) : textCall(node, [textsOf(node, name, a)]);
     if (name === 'string') return toStr(a, node);
     if (name === 'strlength') {
       if (mm.isStr(a)) return mm.tidy(new mm.Mat(a.rows, a.cols, Float64Array.from(a.list, (s) => (s === null ? NaN : s.length))));
@@ -1153,8 +1195,8 @@
     switch (node.name) {
       case 'polyval': return [N.polyval(a, b, bad)];
       case 'polyfit': return [N.polyfit(a, b, c, bad)];
-      case 'interp1': return [N.interp1(a, b, c, args.length > 3 ? word(d) : undefined, bad)];
-      case 'conv': return [N.conv(a, b, bad)];
+      case 'interp1': return [A.interp.interp1(a, b, c, args.length > 3 ? word(d) : 'linear', args.length > 4 ? word(args[4]) : undefined, bad)];
+      case 'conv': return [N.conv(a, b, bad, args.length > 2 ? word(c) : 'full')];
       case 'conv2': return [N.conv2(a, b, args.length > 2 ? word(c) : 'full', bad)];
       case 'filter': return [N.filter(a, b, c, bad)];
       case 'fft': case 'ifft': return [A.fourier.fourier(node.name, args, bad)];
@@ -2307,6 +2349,6 @@
   A.engine = {
     evaluate, parseLine, execute, condition, chosen, matches, loop, bind, child, value: (tree, ws) => run(tree, ws), SPECIAL, DATA, TEXT,
     readonly: (name) => reserved(name) || own(A.functions.constants, name),
-    FIGURE, LOGIC, NUMERIC, COMPLEX, ARRAY, BITS, CELLS, STRINGS, FUZZY, NUMBERS, SOLVE, UNITS: [...UNITS], BARE, leftOut, KEYWORDS: ['if', 'elseif', 'else', 'end', 'for', 'while', 'break', 'continue', 'function', 'return', 'switch', 'case', 'otherwise'],
+    FIGURE, LOGIC, NUMERIC, COMPLEX, ARRAY, BITS, CELLS, STRINGS, FUZZY, NUMBERS, SOLVE, INTERP, UNITS: [...UNITS], BARE, leftOut, KEYWORDS: ['if', 'elseif', 'else', 'end', 'for', 'while', 'break', 'continue', 'function', 'return', 'switch', 'case', 'otherwise'],
   };
 })(globalThis.Alisti = globalThis.Alisti || {});

@@ -194,6 +194,46 @@
   };
   const lcm = (x, y) => (x === 0 || y === 0 ? 0 : (Math.abs(x) / gcd(x, y)) * Math.abs(y));
 
+  // sin, cos and tan of an angle in degrees, as MATLAB. The angle is first brought to 0 to 45, with no error, so the result is
+  // exact at every multiple of 30 or 45 where the value is 0, 0.5, 1 or Inf.
+  const RAD = Math.PI / 180;
+  // a degrees as radians p + e: the product with pi / 180 in two doubles, so its error does not reach the result.
+  const radians = (a) => {
+    const [p, e] = twoProduct(a, RAD);
+    return [p, e + a * 2.9486522708701687e-19];
+  };
+  const sinOf = (a) => { const [p, e] = radians(a); return Math.sin(p) + e * Math.cos(p); };
+  const cosOf = (a) => { const [p, e] = radians(a); return Math.cos(p) - e * Math.sin(p); };
+  const tanOf = (a) => { const [p, e] = radians(a); const t = Math.tan(p); return t + e * (1 + t * t); };
+  const small = (a) => (a === 30 ? 0.5 : a <= 45 ? sinOf(a) : cosOf(90 - a)); // the sine, 0 <= a <= 90
+  const sind = (x) => {
+    if (x === 0) return x;
+    let a = Math.abs(x) % 360;
+    let s = Math.sign(x);
+    if (a >= 180) { a -= 180; s = -s; }
+    if (a > 90) a = 180 - a;
+    return a === 0 ? 0 : s * small(a);
+  };
+  const cosd = (x) => {
+    let a = Math.abs(x) % 360;
+    if (a > 180) a = 360 - a;
+    const s = a > 90 ? -1 : 1;
+    if (a > 90) a = 180 - a;
+    if (a === 90) return 0;
+    return s * (a < 45 ? cosOf(a) : small(90 - a));
+  };
+  const tand = (x) => {
+    if (x === 0) return x;
+    let a = Math.abs(x) % 180;
+    let s = Math.sign(x);
+    // tand is sind / cosd, so at 270 it is -Inf and at 90 Inf.
+    if (a === 90) return (s * (Math.abs(x) % 360 === 90 ? 1 : -1)) / 0;
+    if (a > 90) { a = 180 - a; s = -s; }
+    if (a === 0) return 0;
+    if (a === 45) return s;
+    return s * (a < 45 ? tanOf(a) : 1 / tanOf(90 - a));
+  };
+
   const functions = {
     sin: (x) => Math.sin(x),
     cos: (x) => Math.cos(x),
@@ -235,6 +275,12 @@
     fix: (x) => Math.trunc(x),
     gcd,
     lcm,
+    sind,
+    cosd,
+    tand,
+    // As numpy.deg2rad and numpy.rad2deg.
+    deg2rad: (x) => x * RAD,
+    rad2deg: (x) => x * (180 / Math.PI),
   };
 
   // As in MATLAB: no e (it is exp(1)), and Inf and NaN in both spellings.

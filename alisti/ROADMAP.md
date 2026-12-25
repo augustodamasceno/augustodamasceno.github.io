@@ -613,15 +613,19 @@ with four names could run past the edge of its plot, now fixed.
 `syntax.lines` joins the lines before a script is parsed, and `oracle.logical_lines` does it again in Python. The `syntax` battery
 compares them on 1500 random scripts of brackets, quotes, line breaks, `...` and `%{`. Decisions 69 to 71 are new.
 
-## Phase 37: functions of data and of cell arrays (planned)
+## Phase 37: functions of data and of cell arrays (done)
 
 - `cummax`, `cummin`, `histcounts`, `interp2`, `interp1` with `'spline'` and `'pchip'`, and `conv(u, v, 'same')` and `'valid'`.
 - `arrayfun` and `structfun`, and `sort`, `unique`, `string` and `char` of a cell array of text.
 - `sind`, `cosd`, `tand`, `deg2rad` and `rad2deg`.
-- Complex `cov` and `corrcoef`, and the `'Rows'` option of `corrcoef`.
+- New examples: `numerical/splines.alt` and `numerical/terrain.alt`, 164 in all.
+
+`interp.js` holds the curves. `interp_ref.py` runs its steps in doubles, for the bits, and in fractions, for the exact curve, and
+SciPy must agree too. Decisions 72 to 75 are new.
 
 ## Phase 38: the rest (planned)
 
+- Complex `cov` and `corrcoef`, and the `'Rows'` option of `corrcoef`, left from Phase 37.
 - `integral` with `'ArrayValued'` and `'Waypoints'`, `fzero` with options, and `sol = ode45(...)` with `deval`.
 - A recursion limit near MATLAB's 500, measured against the stack of the Worker.
 - The `sprintf` and `plot` details left in Phases 3 and 4.
@@ -843,3 +847,15 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
 
 71. A `,` may end a line inside brackets, and the next line is still a new row. A line of comments after `...` ends the statement.
     To check against MATLAB. Chosen without the owner.
+
+72. `histcounts(x)` and `histcounts(x, n)` have the edges of `numpy.histogram`, as `histogram` does (decision 10). MATLAB rounds the
+    edges, so its counts can differ. With `edges` the counts are the same. Chosen without the owner.
+
+73. On a tie of 0 and -0 `cummax` and `cummin` keep the first one, as `max`. `numpy.fmax.accumulate` keeps either, by the length of
+    the lane. Chosen without the owner.
+
+74. `sort` of a cell array of text takes no direction and no dim, and only a row or a column. `string` of a cell array takes text and
+    single numbers. To check against MATLAB. Chosen without the owner.
+
+75. The middle parts of `conv(u, v, 'same')` and `'valid'` are a column when `u` is a column, and a row otherwise. `interp1` with
+    `'nearest'` takes the point after when `xq` is halfway. To check against MATLAB. Chosen without the owner.

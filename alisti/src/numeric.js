@@ -154,9 +154,22 @@
   };
 
   // ----- conv: each value a Dot2 dot product -----
-  const conv = (u, v, fail) => {
+  // shape: 'full', or 'same' and 'valid', the parts of conv2, with the direction of u.
+  const conv = (u, v, fail, shape = 'full') => {
     const mm = M();
+    if (shape !== 'full' && shape !== 'same' && shape !== 'valid') fail('convshape', 'conv');
     if (!isVec(u) || !isVec(v)) fail('vector', 'conv');
+    if (shape !== 'full') {
+      const [a, b] = [ccolValues(u), ccolValues(v)];
+      if (!a.length || !b.length) fail('convempty', 'conv');
+      const whole = conv(u, v, fail);
+      const all = ccolValues(whole);
+      const from = shape === 'same' ? Math.floor(b.length / 2) : b.length - 1;
+      const part = all.slice(from, from + (shape === 'same' ? a.length : Math.max(a.length - b.length + 1, 0)));
+      const [r, c] = isCol(u) ? [part.length, 1] : [1, part.length];
+      const re = Float64Array.from(part, (z) => z[0]);
+      return mm.isComplex(whole) ? mm.narrow(mm.cplx(r, c, re, Float64Array.from(part, (z) => z[1]))) : mm.tidy(new mm.Mat(r, c, re));
+    }
     const a = colValues(u);
     const b = colValues(v);
     if (!a.length || !b.length) return new mm.Mat(isCol(u) && isCol(v) ? 0 : 1, 0);
