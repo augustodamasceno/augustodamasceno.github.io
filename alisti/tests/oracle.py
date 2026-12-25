@@ -134,6 +134,9 @@ FUZZY = {**{name: (2, 2) for name in ("trimf", "trapmf", "gaussmf", "gauss2mf", 
          "sugfis": (0, np.inf), "addInput": (1, 4), "addOutput": (1, 4), "addMF": (2, 8), "addRule": (2, 2), "evalfis": (2, 2),
          "showrule": (1, 3), "plotmf": (3, 4), "gensurf": (1, 1)}
 FUZZY_PLOTS = ("plotmf", "gensurf")
+# gamma, erf, primes and the like (numbers.js, numbers_ref.py), as (fewest, most) values.
+NUMBERS = {"gamma": (1, 1), "gammaln": (1, 1), "beta": (2, 2), "erf": (1, 1), "erfc": (1, 1), "erfinv": (1, 1),
+           "factorial": (1, 1), "nchoosek": (2, 2), "primes": (1, 1), "isprime": (1, 1), "factor": (1, 1), "perms": (1, 1)}
 BOX_FIRST = {"size", "numel", "length", "isempty", "islogical", "reshape", "repmat", "fliplr", "flipud", "circshift", "disp",
              "horzcat", "vertcat"}
 BOX_ANY = {"horzcat", "vertcat"}
@@ -180,7 +183,8 @@ ZERO_SIDE = {"asin": lambda x: x > 1, "acos": lambda x: x >= -1}
 # Functions whose value has one right answer: IEEE 754, NumPy's round, or rounded correctly in both Alisti and NumPy.
 EXACT = ({"sqrt", "abs", "floor", "ceil", "round", "hypot", "nthroot", "linspace"} | (set(SPECIAL) - {"randn"}) | set(DATA)
          | set(TEXT_FNS) | set(CELLS) | set(STRINGS)
-         | (set(FUZZY) - {"gaussmf", "gauss2mf", "gbellmf", "sigmf", "dsigmf", "psigmf"}))
+         | (set(FUZZY) - {"gaussmf", "gauss2mf", "gbellmf", "sigmf", "dsigmf", "psigmf"})
+         | {"factorial", "nchoosek", "primes", "isprime", "factor", "perms"})
 # Workspace keys that are not variables: the random generator.
 RNG = "#rng"
 
@@ -2506,6 +2510,9 @@ def results(node, names, n):
         return string_call(name, values)[:n]
     if name in FUZZY:
         return fuzzy_ref().run(name, values, n)[:n]
+    if name in NUMBERS:
+        import numbers_ref
+        return [numbers_ref.run(name, values)]
     if name in COMPLEX_FNS:
         return [complex_call(name, values)]
     if name in DATA:
@@ -2759,7 +2766,7 @@ def _numeric_out(out):
 def known(name):
     return (name in FUNCTIONS or name in SPECIAL or name in DATA or name in TEXT_FNS or name in FIGURE or name in LOGIC_FNS
             or name in NUMERIC or name in COMPLEX_FNS or name in ARRAY or name in BITS
-            or name in CELLS or name in STRINGS or name in FUZZY)
+            or name in CELLS or name in STRINGS or name in FUZZY or name in NUMBERS)
 
 
 # Numerical methods (numeric_ref.py), as (fewest, most) values. fzero and ode45 take a handle first; interp1 and norm
@@ -2901,7 +2908,7 @@ def arguments(node, names):
     name, args = node[1], node[2:]
     fewest, most = (SPECIAL.get(name) or DATA.get(name) or TEXT_FNS.get(name) or LOGIC_FNS.get(name) or NUMERIC.get(name)
                     or COMPLEX_FNS.get(name) or ARRAY.get(name) or BITS.get(name) or CELLS.get(name) or STRINGS.get(name) or FUZZY.get(name)
-                    or ARITY[name])
+                    or NUMBERS.get(name) or ARITY[name])
     # c{:} may give any number of values: with one, the count is checked after the values.
     late = any(a[0] == "get" for a in args)
     if not late and not fewest <= len(args) <= most:
@@ -2909,7 +2916,7 @@ def arguments(node, names):
     values = evaluate_all(args, names)
     if late and not fewest <= len(values) <= most:
         raise EngineError("arity", name)
-    if (name in CELLS and name != "cell") or name in STRINGS or name in FUZZY:
+    if (name in CELLS and name != "cell") or name in STRINGS or name in FUZZY or name in NUMBERS:
         return values
     if name not in KEEP_LOGICAL:
         values = [plain(v) for v in values]

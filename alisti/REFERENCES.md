@@ -7,11 +7,14 @@ in `src/` say which function follows which source.
 
 These functions take the same steps as another project's code, so they give the same doubles. Each file keeps an
 open source license that the source allows for a derived work. So `src/complex.js`, which holds every function that
-follows glibc, is LGPL-2.1-or-later (text in `LICENSE.LGPL-2.1`). The rest of Alisti is BSD-2-Clause.
+follows glibc, is LGPL-2.1-or-later (text in `LICENSE.LGPL-2.1`). `src/special.js` keeps the notices of fdlibm and FreeBSD.
+The rest of Alisti is BSD-2-Clause.
 
 | Source | License | Used in Alisti |
 |--------|---------|----------------|
 | fdlibm, Sun Microsystems, 1993: `k_sin.c`, `k_cos.c` | Sun's notice, kept in `src/fourier.js` | Sine and cosine polynomials for the twiddle factors of `fft` (`src/fourier.js`) |
+| fdlibm, Sun Microsystems, 1993, as in FreeBSD's `lib/msun`: `s_erf.c`, `e_lgamma_r.c` | Sun's notice, kept in `src/special.js` | `erf`, `erfc` and `gammaln` (`src/special.js`) |
+| FreeBSD `lib/msun/bsdsrc/b_tgamma.c`, by P. McIlroy, The Regents of the University of California, 1992 and 1993 | BSD-3-Clause, kept in `src/special.js` | The rational function of `gamma` between 1.066 and 2.066, for `gamma` and `beta` (`src/special.js`) |
 | GNU C Library (glibc) 2.41: `math/s_csqrt_template.c`, `s_cexp`, `s_clog`, `s_csinh`, `s_ccosh`, `s_csin`, `s_ccos`, `s_ctanh`, `s_ctan`, `s_casinh_template.c`, `k_casinh_template.c`, `s_casin`, `s_cacos`, `s_cacosh`, `s_catan`, `s_catanh`, `__x2y2m1` | LGPL-2.1-or-later | Complex `sqrt`, `exp`, `log`, `sin`, `cos`, `tan`, `sinh`, `cosh`, `tanh`, `asin`, `acos`, `atan`, `asinh`, `acosh` and `atanh` (`src/complex.js`) |
 | glibc 2.41: `sysdeps/ieee754/dbl-64/e_hypot.c` | LGPL-2.1-or-later | `hypot` (`src/complex.js`) |
 | NumPy 2.5.5: `loops_utils.h.src` (`DOUBLE_pairwise_sum`, `CDOUBLE_pairwise_sum`) | BSD-3-Clause | `sum` and every sum under `mean`, `var`, `std` (`src/data.js`, `src/numeric.js`) |
@@ -79,6 +82,8 @@ follows glibc, is LGPL-2.1-or-later (text in `LICENSE.LGPL-2.1`). The rest of Al
 | C. J. C. H. Watkins and P. Dayan, "Q-learning", Machine Learning 8, 279–292, 1992 | The example `examples/ai/search/qlearning.alt` |
 | S. Kirkpatrick, C. D. Gelatt and M. P. Vecchi, "Optimization by Simulated Annealing", Science 220(4598), 671–680, 1983 | The example `examples/ai/search/annealing.alt` |
 | J. Kennedy and R. Eberhart, "Particle Swarm Optimization", Proceedings of ICNN'95, International Conference on Neural Networks, 1942–1948, 1995 | The example `examples/ai/search/swarm.alt` |
+| M. J. Wichura, "Algorithm AS 241: The Percentage Points of the Normal Distribution", Applied Statistics 37(3), 477–484, 1988 (the coefficients) | The first value of `erfinv`, before a Newton step (`src/special.js`) |
+| J. Sorenson and J. Webster, "Strong pseudoprimes to twelve prime bases", Mathematics of Computation 86, 985–1003, 2017 | `isprime` and `factor`: Miller-Rabin with 12 bases is a proof up to 2^53 (`src/numbers.js`) |
 | L. A. Zadeh, "Fuzzy sets", Information and Control 8(3), 338–353, 1965 | Degrees, and `and`, `or` and `not` of them (`src/fuzzy.js`) |
 | E. H. Mamdani and S. Assilian, "An experiment in linguistic synthesis with a fuzzy logic controller", International Journal of Man-Machine Studies 7(1), 1–13, 1975 | `mamfis` and `evalfis` (`src/fuzzy.js`) |
 | T. Takagi and M. Sugeno, "Fuzzy identification of systems and its applications to modeling and control", IEEE Transactions on Systems, Man, and Cybernetics SMC-15(1), 116–132, 1985 | `sugfis` and `evalfis` (`src/fuzzy.js`) |

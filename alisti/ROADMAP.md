@@ -336,10 +336,10 @@ Done with 27 new scripts, 78 in all, and the folder `examples/physics` gone: its
 - `examples/combinatorics` (new): `counting.alt` (permutations, arrangements and combinations), `pascal.alt`
   (Pascal's triangle, and mod 2 as `imagesc`), `birthday.alt` (the exact chance against a simulation),
   `derangements.alt` (D(n) / n! against 1/e, the recursion and random permutations), `catalan.alt` (Catalan numbers
-  and lattice paths). They use `prod` until Phase 33 adds `nchoosek` and `factorial`, then switch to them.
+  and lattice paths). Since Phase 33 they use `nchoosek` and `factorial`.
 
 Done with the 12 scripts, 90 in all. Each one checks its result against a formula or a second way to count.
-`counting.alt` has its own `choose` function until Phase 33. `NaN(1, n)`, as MATLAB allows, is not there yet, so
+`NaN(1, n)`, as MATLAB allows, is not there yet, so
 `platonic.alt` writes `NaN * ones(1, n)` (Phase 36).
 
 ## Phase 23: examples of AI, part 1: machine learning (done)
@@ -564,15 +564,17 @@ Done with the 8 scripts, 155 in all. `membership.alt` has its functions on three
 the valve once the level rises: without that the level went 0.16 m past the goal. These scripts showed that a legend
 with four names could run past the edge of its plot, now fixed.
 
-## Phase 33: special functions and whole numbers (planned)
+## Phase 33: special functions and whole numbers (done)
 
-- `gamma`, `gammaln`, `factorial`, `beta`, `erf`, `erfc`, `erfinv`, `nchoosek(n, k)` (the count, and the
-  combinations of a vector), `primes`, `isprime`, `factor` and `perms`.
-- NumPy has no `gamma` or `erf`. Alisti follows a published algorithm (glibc or fdlibm) and is checked against the
-  exact value (mpmath, then MPFR) within the ULPs set in `test_functions.py`. Code taken step by step from glibc goes
-  in an LGPL file, as `complex.js`, and in `REFERENCES.md`.
-- `primes`, `isprime`, `factor`, `nchoosek` and `perms` are exact, checked against Python (`math.comb` and a sieve in
-  `exact.py`).
+- `gamma`, `gammaln`, `beta`, `erf`, `erfc` and `erfinv`, in `src/special.js`. NumPy has none of them, so they are checked
+  against the exact value (mpmath, then MPFR). `erf`, `erfc` and `gammaln` take fdlibm's steps. `gamma` is a product in two
+  doubles times the rational function of FreeBSD's `b_tgamma.c`, and `beta` is made of three of them. The file keeps the
+  notices of both sources.
+- `factorial`, `nchoosek(n, k)`, `nchoosek(v, k)`, `primes`, `isprime`, `factor` and `perms`, in `src/numbers.js`. They are
+  exact, checked against Python's `math` and `itertools`, a sieve and GMP.
+- `gamma`, `beta`, `erf` and `erfinv` stay within 1 ULP, `gammaln` and `erfc` within 2.
+- `counting.alt`, `derangements.alt` and `taylor.alt` use `factorial` and `nchoosek` now. `beta` is a function, so
+  `minimax.alt` and `convergence.alt` have another name for that variable.
 
 ## Phase 34: integrals, minimums and ODEs (planned)
 
@@ -787,3 +789,10 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
 61. The documentation read does not say how `linear` orders its numbers: Alisti takes one for each input, then the constant. Also
     chosen without it: `bisector` gives the first point where the area reaches half, and a new input of a Sugeno system
     adds a 0 to each `linear`. To check against MATLAB.
+
+62. `gamma` of a negative whole number is `Inf`, as MATLAB's documentation gives no value there. `gamma(-0)` is `-Inf` and
+    `gamma(-Inf)` is `NaN`. `beta(0, 0)` is `NaN`. To check against MATLAB. Chosen without the owner.
+
+63. `factor(0)` is 0 and `factor(1)` is 1. `primes` and `isprime` take whole numbers from 0 up, and a negative one is an
+    error. `nchoosek(n, k)` with k above n is an error, and `nchoosek(v, k)` with k above the length gives a 0×k matrix.
+    `perms([])` is 1×0. Chosen without the owner.

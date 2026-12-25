@@ -23,13 +23,13 @@ ylabel('norm(x - A \ b)')
 legend('Jacobi on A1', 'Jacobi on A2', 'Gauss-Seidel on A2')
 grid on
 
-function [rows, beta, rj, rg] = criteria(A)
+function [rows, betas, rj, rg] = criteria(A)
   n = size(A, 1);
   d = abs(diag(A));
   rows = max((sum(abs(A), 2) - d) ./ d);
-  beta = zeros(n, 1);
+  betas = zeros(n, 1);
   for i = 1:n
-    beta(i) = (abs(A(i, 1:i-1)) * beta(1:i-1) + sum(abs(A(i, i+1:n)))) / d(i);
+    betas(i) = (abs(A(i, 1:i-1)) * betas(1:i-1) + sum(abs(A(i, i+1:n)))) / d(i);
   end
   D = diag(diag(A));
   L = tril(A, -1);

@@ -250,5 +250,5 @@
   const checkArgs = (name, args) => (INT[name] || []).find((i) => i < args.length
     && !(Number.isInteger(args[i]) && Math.abs(args[i]) <= 2147483647)) ?? -1;
 
-  A.functions = { functions, constants, arity, checkArgs };
+  A.functions = { functions, constants, arity, checkArgs, dd: { frexp, twoSum, twoProduct, ddMul } };
 })(globalThis.Alisti = globalThis.Alisti || {});

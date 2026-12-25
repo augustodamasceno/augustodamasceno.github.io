@@ -1695,6 +1695,265 @@
    ]
   },
   {
+   "id": "special",
+   "title": "Special functions and whole numbers",
+   "entries": [
+    {
+     "name": "gamma",
+     "forms": [
+      "gamma(x)"
+     ],
+     "text": "The gamma function, value by value. gamma(n + 1) is n! for a whole n. It is Inf at 0 and at the negative whole numbers.",
+     "examples": [
+      {
+       "code": "gamma(0.5)^2",
+       "out": [
+        "ans = 3.1415926535897936"
+       ]
+      },
+      {
+       "code": "gamma([1 2 3 4 5])",
+       "out": [
+        "ans = [1 1 2 6 24]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "gammaln",
+     "forms": [
+      "gammaln(x)"
+     ],
+     "text": "The natural logarithm of gamma(x), for x from 0 up. It works where gamma(x) is too large for a double.",
+     "examples": [
+      {
+       "code": "gammaln(10)",
+       "out": [
+        "ans = 12.80182748008147"
+       ]
+      },
+      {
+       "code": "gammaln(1000)",
+       "out": [
+        "ans = 5905.220423209181"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "beta",
+     "forms": [
+      "beta(z, w)"
+     ],
+     "text": "The beta function, gamma(z) gamma(w) / gamma(z + w), for values from 0 up. Both have the same size, or one is a single number.",
+     "examples": [
+      {
+       "code": "beta(2, 3)",
+       "out": [
+        "ans = 0.08333333333333333"
+       ]
+      },
+      {
+       "code": "beta([1 2 4], 3)",
+       "out": [
+        "ans = [0.3333333333333333 0.08333333333333333 0.016666666666666666]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "erf",
+     "forms": [
+      "erf(x)"
+     ],
+     "text": "The error function: the chance that a normal value with mean 0 and variance 1/2 falls between -x and x.",
+     "examples": [
+      {
+       "code": "erf(1)",
+       "out": [
+        "ans = 0.8427007929497149"
+       ]
+      },
+      {
+       "code": "erf([-0.5 0 0.5])",
+       "out": [
+        "ans = [-0.5204998778130465 0 0.5204998778130465]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "erfc",
+     "forms": [
+      "erfc(x)"
+     ],
+     "text": "1 - erf(x). It keeps its digits for a large x, where 1 - erf(x) gives 0.",
+     "examples": [
+      {
+       "code": "erfc(1)",
+       "out": [
+        "ans = 0.15729920705028513"
+       ]
+      },
+      {
+       "code": "erfc(10)",
+       "out": [
+        "ans = 2.0884875837625446e-45"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "erfinv",
+     "forms": [
+      "erfinv(y)"
+     ],
+     "text": "The x with erf(x) = y, for y from -1 to 1. Any other y gives NaN.",
+     "examples": [
+      {
+       "code": "erfinv(0.5)",
+       "out": [
+        "ans = 0.4769362762044699"
+       ]
+      },
+      {
+       "code": "erfinv([-1 0 1])",
+       "out": [
+        "ans = [-Inf 0 Inf]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "factorial",
+     "forms": [
+      "factorial(n)"
+     ],
+     "text": "n!, the product of the whole numbers from 1 to n, value by value. Past 170 it is Inf.",
+     "examples": [
+      {
+       "code": "factorial(5)",
+       "out": [
+        "ans = 120"
+       ]
+      },
+      {
+       "code": "factorial([0 1 2; 3 4 5])",
+       "out": [
+        "ans = [1 1 2; 6 24 120]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "nchoosek",
+     "forms": [
+      "nchoosek(n, k)",
+      "nchoosek(v, k)"
+     ],
+     "text": "How many ways there are to pick k of n things. With a vector v, it lists them: each row is one way to pick k values of v.",
+     "examples": [
+      {
+       "code": "nchoosek(5, 2)",
+       "out": [
+        "ans = 10"
+       ]
+      },
+      {
+       "code": "nchoosek([10 20 30], 2)",
+       "out": [
+        "ans = [10 20; 10 30; 20 30]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "primes",
+     "forms": [
+      "primes(n)"
+     ],
+     "text": "The prime numbers up to n, in a row.",
+     "examples": [
+      {
+       "code": "primes(30)",
+       "out": [
+        "ans = [2 3 5 7 11 13 17 19 23 29]"
+       ]
+      },
+      {
+       "code": "numel(primes(1000))",
+       "out": [
+        "ans = 168"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "isprime",
+     "forms": [
+      "isprime(x)"
+     ],
+     "text": "true where x is a prime number, value by value.",
+     "examples": [
+      {
+       "code": "isprime(97)",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "isprime([1 2 3 4 5])",
+       "out": [
+        "ans = [0 1 1 0 1]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "factor",
+     "forms": [
+      "factor(n)"
+     ],
+     "text": "The prime factors of n, in a row, the smallest first.",
+     "examples": [
+      {
+       "code": "factor(360)",
+       "out": [
+        "ans = [2 2 2 3 3 5]"
+       ]
+      },
+      {
+       "code": "prod(factor(360))",
+       "out": [
+        "ans = 360"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "perms",
+     "forms": [
+      "perms(v)"
+     ],
+     "text": "Every order of the values of v, one in each row. The last order comes first.",
+     "examples": [
+      {
+       "code": "perms([1 2 3])",
+       "out": [
+        "ans = [3 2 1; 3 1 2; 2 3 1; 2 1 3; 1 3 2; 1 2 3]"
+       ]
+      },
+      {
+       "code": "perms('ab')",
+       "out": [
+        "ans = ['ba'; 'ab']"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
    "id": "complex",
    "title": "Complex numbers",
    "text": "Parts of complex numbers. The Math functions sqrt, exp, log, log10, log2, sin, cos, tan, sinh, cosh, tanh, asin, acos, atan, asinh, acosh, atanh, expm1, log1p, abs, round, floor and ceil take complex values too, and so do max, min, sort, det, inv, A \\ b and b / A.",

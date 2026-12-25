@@ -45,7 +45,7 @@ title('Positions looked at: minimax, and with alpha-beta')
 ylabel('positions')
 
 % The value of a board when side plays next, and how many positions were looked at.
-function [best, count] = play(b, side, alpha, beta, prune)
+function [best, count] = play(b, side, alpha, bound, prune)
   count = 1;
   lines = [sum(b, 1), sum(b, 2)', b(1) + b(5) + b(9), b(3) + b(5) + b(7)];
   if any(abs(lines) == 3)
@@ -61,7 +61,7 @@ function [best, count] = play(b, side, alpha, beta, prune)
   for spot = free
     next = b;
     next(spot) = side;
-    [v, more] = play(next, -side, alpha, beta, prune);
+    [v, more] = play(next, -side, alpha, bound, prune);
     count = count + more;
     if side * v > side * best
       best = v;
@@ -69,9 +69,9 @@ function [best, count] = play(b, side, alpha, beta, prune)
     if side == 1
       alpha = max(alpha, best);
     else
-      beta = min(beta, best);
+      bound = min(bound, best);
     end
-    if prune && alpha >= beta
+    if prune && alpha >= bound
       break
     end
   end

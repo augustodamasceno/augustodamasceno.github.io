@@ -16,6 +16,6 @@ function y = taylor(x, n)
   y = zeros(size(x));
   for k = 1:n
     p = 2*k - 1;
-    y = y + (-1)^(k - 1) * x.^p / prod(1:p);
+    y = y + (-1)^(k - 1) * x.^p / factorial(p);
   end
 end

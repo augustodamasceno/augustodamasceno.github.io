@@ -50,6 +50,24 @@ def _nthroot(x, n):
     return mp.power(x, 1 / n)
 
 
+def _beta(z, w):
+    with mp.workprec(1400):
+        return mp.exp(mp.loggamma(z) + mp.loggamma(w) - mp.loggamma(z + w))
+
+
+def _erfinv(y):
+    """Newton steps on erf: each one doubles the digits."""
+    with mp.workprec(1400):
+        a = abs(y)
+        x = a * mp.sqrt(mp.pi) / 2 if a < 0.9 else mp.sqrt(-mp.log(1 - a))
+        for _ in range(60):
+            step = (a - mp.erf(x)) * mp.sqrt(mp.pi) / 2 * mp.exp(x * x)
+            x += step
+            if abs(step) < abs(x) * mp.mpf(2) ** -450:
+                break
+        return -x if y < 0 else x
+
+
 IEEE = gmpy2.ieee(64)
 WIDE = gmpy2.context(precision=400)
 
@@ -59,6 +77,7 @@ MPFR = {
     "acosh": gmpy2.acosh, "atanh": gmpy2.atanh, "exp": gmpy2.exp, "expm1": gmpy2.expm1, "log": gmpy2.log,
     "log10": gmpy2.log10, "log2": gmpy2.log2, "log1p": gmpy2.log1p, "sqrt": gmpy2.sqrt, "abs": abs,
     "floor": gmpy2.floor, "ceil": gmpy2.ceil, "round": gmpy2.rint, "atan2": gmpy2.atan2, "hypot": gmpy2.hypot,
+    "gamma": gmpy2.gamma, "gammaln": gmpy2.lngamma, "erf": gmpy2.erf, "erfc": gmpy2.erfc,
 }
 
 
@@ -74,6 +93,22 @@ def mpfr_double(name, args):
             r = -r if x < 0 else r
         with gmpy2.context(IEEE):
             return np.float64(float(gmpy2.mpfr(r)))
+    if name == "beta":
+        z, w = (float(a) for a in args)
+        # The logs of gamma are far larger than their difference, so they take more bits than the result.
+        with gmpy2.context(precision=1400):
+            z, w = gmpy2.mpfr(z), gmpy2.mpfr(w)
+            r = gmpy2.exp(gmpy2.lngamma(z) + gmpy2.lngamma(w) - gmpy2.lngamma(z + w))
+        with gmpy2.context(IEEE):
+            return np.float64(float(gmpy2.mpfr(r)))
+    if name == "erfinv":
+        # MPFR has no erfinv. The middle points beside a double must lie on each side of y by MPFR's erf.
+        y = mp.mpf(float(args[0]))
+        x = to_double(MP[name](y))
+        with gmpy2.context(precision=1400):
+            t = gmpy2.mpfr(float(args[0]))
+            low, high = ((gmpy2.mpfr(float(x)) + gmpy2.mpfr(float(np.nextafter(x, side)))) / 2 for side in (-np.inf, np.inf))
+            return x if gmpy2.erf(low) <= t <= gmpy2.erf(high) else np.float64(np.nan)
     with gmpy2.context(IEEE):
         return np.float64(float(MPFR[name](*(gmpy2.mpfr(float(a)) for a in args))))
 
@@ -84,6 +119,7 @@ MP = {
     "exp": mp.exp, "expm1": mp.expm1, "log": mp.log, "log10": mp.log10, "log2": lambda x: mp.log(x, 2),
     "log1p": mp.log1p, "sqrt": mp.sqrt, "abs": mp.fabs, "floor": mp.floor, "ceil": mp.ceil,
     "round": _round_half_even, "atan2": mp.atan2, "hypot": mp.hypot, "nthroot": _nthroot,
+    "gamma": mp.gamma, "gammaln": mp.loggamma, "erf": mp.erf, "erfc": mp.erfc, "beta": _beta, "erfinv": _erfinv,
 }
 
 

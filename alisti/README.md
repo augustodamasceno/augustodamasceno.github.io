@@ -1,7 +1,7 @@
 # Alisti
 
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
-`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, variables, 223 functions and 9 commands. The side
+`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, 235 functions and 9 commands. The side
 panel has tabs. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
 and so on, unless `hold on` or `subplot` puts it in the current one. Plots can be lines, steps, stems, bars, filled polygons, arrows, contours, 3-D lines and
 surfaces, and matrices as colored cells. An axes takes up to 9 lines. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
@@ -49,7 +49,8 @@ at the end of a script, `A \ b`, `b / A`, `polyval(p, x)`, `polyfit(x, y, n)`, `
 `rank(A, tol)`, `pinv(A)`, `pinv(A, tol)`, `expm(A)`, `A ^ 2`, `2 ^ A`, `[L, U, P] = lu(A)`,
 `[Q, R] = qr(A, 'econ')`, `R = chol(A)`, `[R, p] = chol(A)`, `cond(A, p)`, `null(A)`, `orth(A)`, `diag(v, k)`, `diag(A)`, `triu(A, k)`, `tril(A, k)`,
 `randperm(n, k)`, `conv2(A, B, 'same')`, `bitand`, `bitor`, `bitxor`, `bitshift(a, k)`, `dec2bin(d, n)`, `bin2dec`,
-`dec2hex`, `hex2dec`,
+`dec2hex`, `hex2dec`, `gamma(x)`, `gammaln`, `beta(z, w)`, `erf`, `erfc`, `erfinv`, `factorial(n)`, `nchoosek(n, k)`,
+`nchoosek(v, k)`, `primes(n)`, `isprime`, `factor(n)`, `perms(v)`,
 `;` at the end of a
 statement, `%` for a comment, several statements on a line (`a = 1; b =
 2, c = 3`). Results are NumPy's, because NumPy is easy to test and compare. Values are 2-D, as in MATLAB: a number
@@ -106,6 +107,12 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   function checks the whole system first, since a script can set any field. Parameters out of order, such as `trimf(x, [3 2 1])`, are an error.
   Not yet: `plotfis`, `genfis`, `anfis`, type 2 sets, `evalfisOptions`, `gensurfOptions`, `'NumInputs'` and
   `'NumMFs'`, and membership functions written by the user.
+- `gamma`, `gammaln`, `beta`, `erf`, `erfc` and `erfinv` are not in NumPy, so they are checked against the exact value.
+  `gamma` is `Inf` at the negative whole numbers, and `beta(0, 0)` is `NaN`: the documentation does not say what MATLAB
+  gives there. `nchoosek` and `factorial` past 2^53 are the exact number rounded once, so `factorial(22)` may differ from
+  MATLAB in the last digit. `factor(0)` is 0 and `factor(1)` is 1. `primes(n)` takes n up to 15485866, the most primes a
+  matrix holds, and `isprime` and `factor` up to 2^53. A k larger than n in `nchoosek(n, k)` and text in `gamma('a')` are
+  errors.
 - `cellfun` takes a function handle, not a name in text such as `'isempty'`, and no `'ErrorHandler'`.
 - `c{:}` alone on a line shows each value as `ans`, and `ans` keeps the last. A list such as `c{:}` or `s.a` of a struct
   array works in a call, in `[ ]`, in `{ }` and in an index. Anywhere else it must have one value.
@@ -267,6 +274,8 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `src/cell.js`                | `cell`, `cellfun`, `num2cell`, `struct`, `fieldnames`, `rmfield`...   |
 | `src/strings.js`              | `strsplit`, `strrep`, `strcmp`, `contains`, `mat2str`, `isequal`, `class`... |
 | `src/fuzzy.js`                | `trimf`, `gaussmf`, `defuzz`, `mamfis`, `addRule`, `evalfis`, `gensurf`... |
+| `src/special.js`              | `gamma`, `gammaln`, `beta`, `erf`, `erfc`, `erfinv` of one number   |
+| `src/numbers.js`              | Their calls, and `factorial`, `nchoosek`, `primes`, `factor`, `perms` |
 | `src/engine.js`               | Runs one statement: indexes, handles, `plot`, `dot`, `kron`...     |
 | `src/program.js`              | Runs a script: `if`, `for`, `while`, and functions at its end      |
 | `src/complex.js`              | Complex arithmetic and functions, as NumPy's `complex128`          |
@@ -287,6 +296,7 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `tests/eigen_ref.py`          | The steps of `eigen.js` again, in Python doubles                   |
 | `tests/linalg_ref.py`         | The steps of `linalg.js` again, in Python doubles                  |
 | `tests/fuzzy_ref.py`          | Fuzzy logic on NumPy arrays, a whole vector at a time              |
+| `tests/numbers_ref.py`        | Exact special functions, and whole numbers by Python and GMP       |
 | `tests/audit.py`              | Writes `AUDIT.md`                                                  |
 | `AUDIT.md`                    | Every case where Alisti and NumPy differ, against the exact value  |
 | `examples/<area>/*.alt`       | Example scripts for the Editor tab, one folder per area            |
@@ -422,6 +432,11 @@ with `exp` or a power may differ by 1e-12, since the browser and NumPy use diffe
 straight sets are also checked against exact fractions, and the tipper of MATLAB's documentation against the results
 printed there.
 
+`numbers.test.js` runs the special functions on 10000 numbers over their whole range, and every function with every kind of
+value. `test_numbers.py` compares them with the exact value: `gamma`, `beta`, `erf` and `erfinv` within 1 ULP, or 2 for
+`gammaln` and `erfc`. `beta` with z + w above 1000 has a wider bound, which grows with the exponent. Whole numbers must be
+exact. It also checks 29 results printed in MATLAB's documentation.
+
 `program.test.js` runs whole scripts with `if`, `for`, `while`, `break`, handles and functions, by hand and at
 random. `oracle.py` runs each one again with a program runner of its own. `test_program.py` checks that the same
 statements ran, each gave the same value as NumPy, the same error stopped the script on the same line, and the
@@ -473,8 +488,10 @@ in `_includes/apps/alisti.html`.
 
 ## License
 
-BSD-2-Clause, as the rest of the site code: [`assets/LICENSE`](../assets/LICENSE), except `src/complex.js`. That
-file follows the GNU C Library step by step, so it is LGPL-2.1-or-later, as glibc: [`LICENSE.LGPL-2.1`](LICENSE.LGPL-2.1).
+BSD-2-Clause, as the rest of the site code: [`assets/LICENSE`](../assets/LICENSE), except two files.
+`src/complex.js` follows the GNU C Library step by step, so it is LGPL-2.1-or-later, as glibc: [`LICENSE.LGPL-2.1`](LICENSE.LGPL-2.1).
+`src/special.js` follows fdlibm and FreeBSD's `b_tgamma.c`, so it is under Sun's notice and BSD-3-Clause. Both notices are in
+the file.
 
 The sine and cosine kernels in `src/fourier.js` come from fdlibm and keep its notice there. See
 [`REFERENCES.md`](REFERENCES.md) for the license of each source.

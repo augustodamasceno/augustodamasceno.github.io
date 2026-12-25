@@ -7,7 +7,7 @@ for n = 3:12
   D(n) = (n - 1) * (D(n-1) + D(n-2));
 end
 D
-factorials = cumprod(1:12);
+factorials = factorial(1:12);
 chance = D ./ factorials
 limit = exp(-1)
 rounded = round(factorials / exp(1));     % D(n) is n!/e rounded to a whole number

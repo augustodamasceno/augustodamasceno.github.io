@@ -4,9 +4,9 @@
 
 n = 5;
 k = 3;
-permutations = prod(1:n)
-arrangements = prod(n-k+1:n)
-combinations = choose(n, k)
+permutations = factorial(n)
+arrangements = factorial(n) / factorial(n - k)
+combinations = nchoosek(n, k)
 
 % Every way to pick 3 of 5 in order, then the ones that go up, which are the combinations.
 list = [];
@@ -22,15 +22,16 @@ end
 listed = size(list, 1)
 up = list(list(:, 1) < list(:, 2) & list(:, 2) < list(:, 3), :)
 listed_up = size(up, 1)
+same = isequal(up, nchoosek(1:n, k))   % nchoosek of a vector lists them too
 
 % Poker: the chance of a full house, 3 cards of one rank and 2 of another.
-hands = choose(52, 5)
-full_house = 13 * choose(4, 3) * 12 * choose(4, 2)
+hands = nchoosek(52, 5)
+full_house = 13 * nchoosek(4, 3) * 12 * nchoosek(4, 2)
 one_in = hands / full_house
 
 % How many ways to pick k of 10, and how fast n! grows against Stirling's formula.
 for j = 0:10
-  row(j + 1) = choose(10, j);
+  row(j + 1) = nchoosek(10, j);
 end
 total = sum(row)                 % 2^10: each thing is in or out
 subplot(2, 1, 1)
@@ -39,7 +40,7 @@ title('Ways to pick k of 10')
 xlabel('k')
 ylabel('combinations')
 m = 1:20;
-factorials = cumprod(m);
+factorials = factorial(m);
 stirling = sqrt(2 * pi * m) .* (m / exp(1)).^m;
 subplot(2, 1, 2)
 semilogy(m, factorials, 'o', m, stirling, '--')
@@ -48,11 +49,3 @@ xlabel('n')
 ylabel('n!')
 legend('n!', 'sqrt(2 pi n) (n / e)^n')
 grid on
-
-% Ways to pick k of n. Multiplying and dividing in turn keeps every step a whole number.
-function c = choose(n, k)
-  c = 1;
-  for j = 1:k
-    c = c * (n - k + j) / j;
-  end
-end

@@ -17,7 +17,9 @@ __license__ = "BSD-2-Clause"
 #
 # Each script runs again in oracle.run_program, with its own parser for blocks and functions and NumPy for every
 # value. The same statements must run, in the same order, each with the result test_engine.check wants; the same
-# error must stop the script on the same line; and the variables at the end must be the same, bit for bit.
+# error must stop the script on the same line; and the variables at the end must be the same, bit for bit. A script that
+# calls gamma, erf or another function of special.js is checked against the exact value, so its variables may differ from
+# it by the ULPs test_engine.py allows.
 
 import unittest
 from pathlib import Path
@@ -31,10 +33,11 @@ except ImportError:
 
 import oracle
 from common import load, report, value, vulps
-from test_engine import SYNTAX, check
+from test_engine import INEXACT_ULPS, SYNTAX, check
 
 CASES = load("program")
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
+SPECIAL = {"gamma", "gammaln", "beta", "erf", "erfc", "erfinv"}
 
 
 def compare(source, js):
@@ -71,10 +74,11 @@ def compare(source, js):
     if why is None:
         want = {n: v for n, v in names.items() if not n.startswith("#")}
         got = dict(js["vars"])
+        limit = INEXACT_ULPS if any(node and oracle.functions_in(node) & SPECIAL for _, node, _ in log) else 0
         if set(got) != set(want):
             why = f"variables {sorted(got)}, numpy {sorted(want)}"
         for n, v in want.items():
-            if why is None and (got[n] != {"fn": v.text} if isinstance(v, oracle.Fn) else vulps(value(got[n]), v)):
+            if why is None and (got[n] != {"fn": v.text} if isinstance(v, oracle.Fn) else vulps(value(got[n]), v) > limit):
                 why = f"{n} = {got[n]}, numpy {v!r}"
     return why, statements
 

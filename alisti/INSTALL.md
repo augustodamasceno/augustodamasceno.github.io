@@ -72,4 +72,4 @@ See [Tests in the README](README.md#tests).
 ## License
 
 Alisti is BSD-2-Clause, except `src/complex.js`, which is LGPL-2.1-or-later because it follows the GNU C Library
-step by step. [`REFERENCES.md`](REFERENCES.md) lists every source.
+step by step, and `src/special.js`, which keeps the notices of fdlibm and FreeBSD (Sun's notice and BSD-3-Clause). [`REFERENCES.md`](REFERENCES.md) lists every source.
