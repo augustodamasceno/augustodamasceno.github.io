@@ -105,7 +105,8 @@ JS and CSS:
 
 ## Pages
 - Front matter: `title`, `description`, `ref`.
-- App pages: JSON-LD `WebApplication`, listed on the apps page with a unique icon color.
+- App pages: JSON-LD `WebApplication`, listed on the apps page with a unique icon color. `wide: true` gives the page the
+  whole window, and `tools: apps/<file>.html` puts that include on the line of the title, as the menu of Alisti.
 - `title` and `description` (up to 160 characters) say what the page does, for search results.
 - `sitemap.xml` lists every page with a `ref`, except `noindex` ones. It needs no edits.
 - Share images (`assets/img/og-<lang>.png`) come from `tools/make-images.py`.

@@ -12,6 +12,9 @@ layout: default
       <a class="app__back" href="{{ home | append: 'apps/' | relative_url }}">{{ t.app.common.back }}</a>
       <h1>{{ item.title }}</h1>
       <p class="lead">{{ item.text }}</p>
+      {%- if page.tools %}
+      {% include {{ page.tools }} %}
+      {%- endif %}
     </header>
     {{ content }}
     <noscript><p>{{ t.app.common.noscript }}</p></noscript>

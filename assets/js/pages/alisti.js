@@ -8,7 +8,8 @@
 */
 /* Alisti command line, workspace memory, plots and script editor. Lines and scripts run in a Web Worker
    (alisti-worker.js), with alisti/src/program.js and engine.js, so Stop can end a long loop. Memory,
-   the editor and each plot are tabs on the side panel. The side panel can move to the other side and the split between them can move. */
+   the editor, the doc and each plot are panels: tabs in groups that alisti-screen.js draws from the layout
+   (alisti/src/layout.js). The Screen menu shows, hides and arranges them. */
 (() => {
   const { $, s, fill } = App;
   const { literal, figure, syntax, matrix } = Alisti;
@@ -16,12 +17,11 @@
   let formatShort = false;
   const num = (x) => (formatShort ? Alisti.text.short(x) : literal.format(x));
   const root = $('alisti');
-  const consoleBox = document.querySelector('.alisti__console');
+  const consoleBox = $('alisti-cmd');
   const log = $('alisti-log');
   const form = $('alisti-form');
   const input = $('alisti-input');
-  const tablist = $('alisti-tabs');
-  const panels = $('alisti-panels');
+  const L = Alisti.layout;
   // The memory the worker sent last: the variables in address order, each value packed (to put it back after Stop)
   // and unpacked (to show it).
   let mem = { vars: [], used: 0, size: 0 };
@@ -173,43 +173,29 @@
     if (x.rows > GRID_ROWS || x.cols > GRID_COLS) say(fill(s.values_dims, { rows: x.rows, cols: x.cols, n: x.rows * x.cols }), 'alisti__note');
   };
 
-  // ----- tabs: Memory, then Plot 1, Plot 2... -----
+  // ----- panels: the command line, Memory, Editor, Doc, then Plot 1, Plot 2... -----
   // The open figures by number, the current one, and hold, as MATLAB's gcf and hold.
   const figs = new Map();
   let current = null;
   let holdOn = false;
-  const tabs = () => [...tablist.querySelectorAll('[role="tab"]')];
-  const select = (tab, focus = false) => {
-    for (const t of tabs()) {
-      const on = t === tab;
-      t.setAttribute('aria-selected', String(on));
-      t.tabIndex = on ? 0 : -1;
-      $(t.getAttribute('aria-controls')).hidden = !on;
-    }
+  // Where each panel is stays in this browser.
+  const LAYOUT_KEY = 'alisti-layout';
+  const screen = AlistiScreen.create({
+    root,
+    dock: $('alisti-dock'),
+    pool: $('alisti-pool'),
+    texts: s,
+    saved: (() => { try { return JSON.parse(localStorage.getItem(LAYOUT_KEY)); } catch { return null; } })(),
     // A figure tab chosen by hand becomes the current figure, as in MATLAB.
-    if (tab.dataset.plot) current = Number(tab.dataset.plot);
-    if (focus) tab.focus();
-  };
-  tablist.addEventListener('click', (e) => {
-    const close = e.target.closest('.alisti__close');
-    if (close) { closePlot(close.dataset.plot); return; }
-    const tab = e.target.closest('[role="tab"]');
-    if (tab) select(tab);
+    onSelect: (key) => { if (L.isPlot(key)) current = L.plotN(key); },
+    onClose: (key, focus) => closePlot(L.plotN(key), focus),
+    onChange: (state) => { try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(state)); } catch { /* private mode */ } },
   });
-  // Arrow keys move between tabs, Home and End go to the ends, Delete closes a plot.
-  tablist.addEventListener('keydown', (e) => {
-    const list = tabs();
-    const i = list.indexOf(document.activeElement);
-    if (i < 0) return;
-    const to = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: list.length - 1 }[e.key];
-    if (to !== undefined) {
-      e.preventDefault();
-      select(list[(to + list.length) % list.length], true);
-    } else if (e.key === 'Delete' && list[i].dataset.plot) {
-      e.preventDefault();
-      closePlot(list[i].dataset.plot, true);
-    }
-  });
+  AlistiScreen.menu(screen);
+  const showPlot = (f) => screen.show(L.plotKey(f.n));
+  // What a run writes goes to the command line, so it comes to the front, unless it shares its tabs with the panel
+  // the run came from. A command line that the user hid stays hidden, until an error has to be read (failed).
+  const showLog = (from) => { if (screen.has('cmd') && !screen.inFront('cmd') && !screen.together('cmd', from)) screen.show('cmd'); };
 
   // ----- memory tab -----
   const hex = (n, width) => n.toString(16).padStart(width, '0');
@@ -1747,30 +1733,14 @@
 
   // A new figure tab with an m×n grid of axes. As in MATLAB, it takes the lowest number not in use.
   const addFigure = (m = 1, k = 1) => {
-    const used = new Set(tabs().map((t) => Number(t.dataset.plot)));
+    const used = new Set(figs.keys());
     let n = 1;
     while (used.has(n)) n += 1;
     const name = fill(s.plot, { n });
     const id = `alisti-plot-${n}`;
-    const tab = el('button', 'alisti__tab alisti__tab--plot');
-    tab.type = 'button';
-    tab.setAttribute('role', 'tab');
-    tab.id = `${id}-tab`;
-    tab.dataset.plot = String(n);
-    tab.setAttribute('aria-controls', id);
-    tab.append(el('span', '', name));
-    const close = el('span', 'alisti__close', '×');
-    close.dataset.plot = String(n);
-    close.setAttribute('aria-hidden', 'true');
-    close.title = fill(s.close, { name });
-    tab.append(close);
-    // Tabs stay in number order.
-    const after = tabs().find((t) => Number(t.dataset.plot) > n);
-    tablist.insertBefore(tab, after || null);
     const panel = el('div', 'alisti__panel alisti__panel--plot');
     panel.id = id;
     panel.setAttribute('role', 'tabpanel');
-    panel.setAttribute('aria-labelledby', tab.id);
     const box = el('div', 'alisti__chart');
     const tools = el('div', 'alisti__plot-tools');
     const grid = el('div', 'alisti__figure');
@@ -1784,7 +1754,6 @@
     head.style.display = 'none';
     box.append(tools, head, grid, details);
     panel.append(box);
-    panels.append(panel);
     const f = { n, name, rows: m, cols: k, place: 1, axes: new Map(), cells: new Map(), cmap: null, map: null, sgtitle: '', sgtitleStyle: undefined, head, panel, box, grid, details, tables, W: 0, room: 0 };
     for (const kind of ['svg', 'pdf', 'png', 'jpg']) {
       const b = el('button', 'btn btn--ghost btn--sm', kind.toUpperCase());
@@ -1800,8 +1769,8 @@
     details.addEventListener('toggle', () => fit(f));
     figs.set(n, f);
     current = n;
-    select(tab);
-    tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    // The layout puts the tab among the plots, in number order.
+    screen.add(L.plotKey(n), name, panel, fill(s.close, { name }));
     return f;
   };
   // The cell of axes p, made on first use. Places count along the rows, as in MATLAB.
@@ -1873,7 +1842,7 @@
       const { f, a } = currentAxes();
       if (a.polar || a.view || a.pie) say(s.cross_flat, 'alisti__error');
       else a.crosses.push({ d: kind[0], ...all[0], ...(a.yy && { side: a.side }) });
-      select($(`alisti-plot-${f.n}-tab`));
+      showPlot(f);
       redraw(f);
       return { f, fresh };
     }
@@ -1881,7 +1850,7 @@
       const fresh = !figs.get(current);
       const { f, a } = currentAxes();
       a.texts.push({ ...all[0], ...(a.yy && { side: a.side }) });
-      select($(`alisti-plot-${f.n}-tab`));
+      showPlot(f);
       redraw(f);
       return { f, fresh };
     }
@@ -1948,7 +1917,7 @@
       a.series.push(add);
     }
     // A plot after title(...) on an empty axes, with hold off, starts it over, as in MATLAB.
-    select($(`alisti-plot-${f.n}-tab`));
+    showPlot(f);
     redraw(f);
     return { f, fresh };
   };
@@ -1962,7 +1931,7 @@
       if (fresh) f = addFigure(m, k);
       if (c.chart) f.chart = true;
       f.place = p;
-      select($(`alisti-plot-${f.n}-tab`));
+      showPlot(f);
       redraw(f);
       return fresh ? f : null;
     }
@@ -2012,32 +1981,27 @@
       Object.assign(to, { [`${word}Style`]: undefined }, c);
       if (word === 'sgtitle' && !c.sgtitle) f.head.style.display = 'none';
     } else Object.assign(a, c);
-    select($(`alisti-plot-${f.n}-tab`));
+    showPlot(f);
     redraw(f);
     return fresh ? f : null;
   };
   const closePlot = (n, focus = false) => {
-    const tab = $(`alisti-plot-${n}-tab`);
-    if (!tab) return null;
-    const list = tabs();
-    const i = list.indexOf(tab);
-    const name = tab.firstChild.textContent;
-    const wasOn = tab.getAttribute('aria-selected') === 'true';
-    tab.remove();
-    $(`alisti-plot-${n}`).remove();
+    const f = figs.get(Number(n));
+    if (!f) return null;
+    // The tab that comes to the front in its place, when it is a plot, becomes the current figure (onSelect).
+    screen.remove(L.plotKey(n), focus);
     figs.delete(Number(n));
     // As in MATLAB, another open figure becomes the current one.
     if (current === Number(n)) current = figs.size ? Math.max(...figs.keys()) : null;
-    if (wasOn) select(list[i - 1], focus);
-    return name;
+    return f.name;
   };
 
   // MATLAB's close: close closes the last plot, close all closes every plot.
   const closeCommand = (all) => {
-    const open = tabs().filter((t) => t.dataset.plot);
+    const open = [...figs.keys()].sort((a, b) => a - b);
     // As in MATLAB, close all with no plot open does nothing.
     if (!open.length) { if (!all) say(s.close_none, 'alisti__note'); return; }
-    const names = (all ? open : open.slice(-1)).map((t) => closePlot(t.dataset.plot));
+    const names = (all ? open : open.slice(-1)).map((n) => closePlot(n));
     say(fill(s.close_done, { text: names.join(', ') }), 'alisti__note');
   };
 
@@ -2153,6 +2117,8 @@
   };
   // An error, with its line in a script. The column counts from the start of the line.
   const failed = (e, job) => {
+    // An error has to be read: the command line shows, also when it was hidden.
+    if (!screen.inFront('cmd')) screen.show('cmd');
     const message = Alisti.language.message(e, s.errors);
     say(job && job.script && e.line ? fill(s.run_error, { n: e.line, text: message }) : message, 'alisti__error');
   };
@@ -2310,66 +2276,6 @@
   // A click on the console goes to the input, unless it selects text.
   consoleBox.addEventListener('click', () => { if (!String(window.getSelection())) input.focus({ preventScroll: true }); });
 
-  // ----- layout: swap sides and move the split. Saved in this browser. -----
-  const KEY = 'alisti-layout';
-  const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
-  const layout = { swap: Boolean(saved.swap), side: Number(saved.side) || 0 };
-  const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(layout)); } catch { /* private mode */ } };
-  const swapButton = $('alisti-swap');
-  const split = $('alisti-split');
-  const wide = window.matchMedia('(min-width: 900px)');
-  const MIN = 280;
-  const apply = () => {
-    root.classList.toggle('alisti--swap', layout.swap);
-    swapButton.setAttribute('aria-pressed', String(layout.swap));
-    const total = root.clientWidth;
-    const max = Math.max(MIN, total - MIN - 16);
-    if (layout.side) layout.side = Math.max(MIN, Math.min(max, layout.side));
-    root.style.setProperty('--alisti-side', layout.side ? `${layout.side}px` : '');
-    split.hidden = !wide.matches;
-    const now = layout.side || $('alisti-side').getBoundingClientRect().width;
-    split.setAttribute('aria-valuemin', String(MIN));
-    split.setAttribute('aria-valuemax', String(Math.round(max)));
-    split.setAttribute('aria-valuenow', String(Math.round(now)));
-  };
-  swapButton.addEventListener('click', () => { layout.swap = !layout.swap; apply(); keep(); });
-  // Drag the split. With the side panel on the right, moving left makes it wider.
-  split.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    split.setPointerCapture(e.pointerId);
-    root.classList.add('alisti--drag');
-    const r = root.getBoundingClientRect();
-    const move = (m) => {
-      layout.side = layout.swap ? m.clientX - r.left : r.right - m.clientX;
-      apply();
-    };
-    const up = () => {
-      split.removeEventListener('pointermove', move);
-      root.classList.remove('alisti--drag');
-      keep();
-    };
-    split.addEventListener('pointermove', move);
-    split.addEventListener('pointerup', up, { once: true });
-    split.addEventListener('pointercancel', up, { once: true });
-  });
-  // Keyboard: arrows move the split by 24 px, Home and End go to the limits, Enter goes back to the default.
-  split.addEventListener('keydown', (e) => {
-    const now = layout.side || $('alisti-side').getBoundingClientRect().width;
-    const sign = layout.swap ? 1 : -1;
-    const step = { ArrowLeft: -24 * sign, ArrowRight: 24 * sign }[e.key];
-    if (step) layout.side = now + step;
-    else if (e.key === 'Home') layout.side = MIN;
-    else if (e.key === 'End') layout.side = 10000;
-    else if (e.key === 'Enter') layout.side = 0;
-    else return;
-    e.preventDefault();
-    apply();
-    keep();
-  });
-  wide.addEventListener('change', apply);
-  window.addEventListener('resize', apply);
-  apply();
-
   // ----- doc tab: the syntax and every function, each example with a Run button -----
   const docSearch = $('alisti-doc-search');
   const docPanel = $('alisti-doc');
@@ -2402,6 +2308,7 @@
     const button = e.target.closest('.alisti__doc-run');
     if (!button) return;
     const text = button.dataset.code;
+    showLog('doc');
     if (!text.includes('\n')) {
       input.value = text;
       form.requestSubmit();
@@ -2529,6 +2436,7 @@
     const ran = codeLines(code.value);
     if (!ran && !syntax.lines(code.value).open) { say(s.run_empty, 'alisti__note'); return; }
     const fileName = files[active].name;
+    showLog('editor');
     submit({ echo: `› ${fill(s.run_line, { name: fileName })}`, source: code.value, script: fileName, ran });
   };
   $('alisti-run').addEventListener('click', runScript);
@@ -2675,6 +2583,6 @@
   numbers();
   highlight();
 
-  select(shared ? $('alisti-tab-editor') : tabs()[0]);
+  if (shared) screen.show('editor');
   showMemory();
 })();

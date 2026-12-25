@@ -1,8 +1,7 @@
 # Alisti
 
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
-`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, errors, 406 functions and 9 commands. The side
-panel has tabs. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
+`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, errors, 406 functions and 9 commands. The command line, Memory, Editor, Doc and each plot are panels: tabs in groups, with a split to drag between two groups. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
 and so on, unless `hold on` or `subplot` puts it in the current one. Plots can be lines, steps, stems, bars, filled polygons, stacked areas, error bars, box plots, pies, arrows, contours, polar plots, 3-D points, lines and
 surfaces, and matrices as colored cells. An axes takes up to 9 lines. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
 runs it and stops at the first error. Lines and scripts run in a Web Worker, so the page stays free. Stop (or Ctrl+C
@@ -15,9 +14,10 @@ files in tabs, colors keywords, text and comments, and marks a file with changes
 the script in its address, after `#code=`, so no server keeps it; the link opens the script in a new tab. The
 command line keeps its last 200 lines in the browser (arrow up brings them back), and Tab completes the name of a
 variable, a function or a command. `who` and `whos` list the variables. `save` writes them to a `.alt` script that
-gives each value back, bit for bit, and runs in MATLAB too; `load` opens such a file and runs it. The side panel can
-swap sides with the command line, and the split between them can move. The page keeps that layout and the open
-files in the browser.
+gives each value back, bit for bit, and runs in MATLAB too; `load` opens such a file and runs it. The Screen menu shows and hides each
+panel, has four ready arrangements (the usual one, Editor and plots, plots only, three columns) and swaps the two
+sides. Focus hides the header of the site and the title, and Esc brings them back. The page keeps the layout and the
+open files in the browser (`localStorage`).
 
 Functions and arrays have the same interface as MATLAB's, so code written in Alisti runs in MATLAB. Names and call
 forms are MATLAB's: `nthroot(x, n)`, `round(x, n)`, `atan2(y, x)`, `pi`, `Inf`, `NaN`, `clc`, `clear a`, `close
@@ -449,6 +449,7 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `src/linalg.js`               | `rank`, `pinv`, `expm`, `A^p`, `lu`, `qr`, `chol`, `cond`, `null`, `orth` |
 | `src/bits.js`                 | `bitand`, `bitshift`, `dec2bin`, `hex2dec`: whole numbers as 64 bits |
 | `src/figure.js`               | Ticks, log axes, line styles, histogram bins, colors, 3-D view, contours |
+| `src/layout.js`               | Where each panel of the page is: groups of tabs, splits, hidden panels |
 | `tests/<name>.test.js`        | Battery of cases for `src/<name>.js`                               |
 | `tests/<name>.json`           | Output of the battery, made by `run_js.py`                         |
 | `tests/test_<name>.py`        | Computes each case of `<name>.json` with NumPy and compares        |
@@ -456,6 +457,7 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `tests/exact.py`              | Exact value of each function, from mpmath and checked by MPFR      |
 | `tests/printf.py`             | MATLAB's `sprintf` and `num2str` over Python's `%` operator        |
 | `tests/numeric_ref.py`        | The steps of `numeric.js` again, in Python doubles                 |
+| `tests/layout_ref.py`         | `layout.js` again in Python, with exact fractions for the sizes     |
 | `tests/fourier_ref.py`        | The steps of `fourier.js` again, in Python doubles                 |
 | `tests/eigen_ref.py`          | The steps of `eigen.js` again, in Python doubles                   |
 | `tests/linalg_ref.py`         | The steps of `linalg.js` again, in Python doubles                  |
@@ -706,6 +708,15 @@ The Doc tab comes from `_data/alisti_doc.json`, in English. `doc.test.js` runs e
 `test_doc.py` checks it against NumPy as it checks a program. It also checks that every function, constant, keyword
 and command has an entry, and that the result shown under each example is the one its run gives. After changing an
 example or the engine, run `run_js.py doc` and then `doc.py`, which writes the new results into the JSON.
+
+The layout of the page is plain data: a tree of splits with a group of tabs in each leaf, and the list of hidden
+panels (`src/layout.js`). Its sizes are whole numbers, so every result is exact. NumPy has nothing like it, so
+`layout_ref.py` is a second implementation in Python, with exact fractions for the sizes. `layout.test.js` runs 700
+random runs of moves, hides, shows, new sizes and ready arrangements, and cleans 909 trees that hold anything, as a
+file could. `test_layout.py` checks every state against the reference, and that no state breaks the rules of a
+layout: a panel is in one place only, no group is empty but the one for plots, and no step loses a panel.
+`assets/js/pages/alisti-screen.js` draws the layout and has the Screen menu. It has no battery: the preview board
+shows it.
 
 The PDF of a plot comes from `assets/js/pages/alisti-pdf.js`. It reads the plot's SVG in the page and writes PDF
 paths and text in the standard PDF fonts, Helvetica and Courier, so the letters differ a little from the page's.

@@ -749,12 +749,16 @@ Each of Phases 40 to 49 also brought 3 to 6 examples that use its functions.
 - It names the areas and no longer lists functions. The Doc tab and `README.md` list them.
 - Decision 124.
 
-## Phase 51: hide panels and ready arrangements
+## Phase 51: hide panels and ready arrangements (done)
 
-- A Screen menu shows and hides the command line, Memory, Editor, Doc and each plot.
+- `src/layout.js` (new) keeps the layout as data: a tree of splits with a group of tabs in each leaf, and the hidden panels. `assets/js/pages/alisti-screen.js` (new) draws it.
+- The command line is a panel as the others. Every split can be dragged, or moved with the arrow keys.
+- A Screen menu shows and hides the command line, Memory, Editor, Doc and each plot. A panel shown again goes back beside the tabs it had.
 - Focus mode hides the header of the site and the title. Esc brings them back.
-- Four ready arrangements: the usual one, Editor and plots, plots only, and three columns.
-- The back link, the title and the lead of the page become one line with the menu. The note below the lab becomes the About item.
+- Four ready arrangements: the usual one, Editor and plots, plots only, and three columns. Swap sides is in the menu too.
+- The menu is on the line of the title. The note below the lab became the About window.
+- Tests: the `layout` battery, 2,032 cases against `layout_ref.py`.
+- Decisions 127 to 131.
 
 ## Phase 52: move panels and tile plots
 
@@ -1140,3 +1144,15 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
 125. The layout and the profiles stay in `localStorage`, not in a cookie: a cookie holds 4 KB and goes to the server with every request. Owner's decision, 2026-12-25.
 
 126. Variables and plots do not come back by themselves when the page opens. The user loads a saved profile or a session file. Owner's decision, 2026-12-25.
+
+127. The layout is data with sizes in whole numbers, so two implementations give the same result bit for bit. NumPy has nothing like a layout, so the reference
+    is a second implementation in Python (`layout_ref.py`). Chosen without the owner.
+
+128. Every group shows its tabs, also a group with the command line alone: the tab is what the user will drag in Phase 52. Chosen without the owner.
+
+129. A run from the Editor or from the Doc tab brings the command line to the front, unless it shares its group with the panel the run came from. A command line
+    that the user hid stays hidden, until a run ends in an error, which brings it back. Chosen without the owner.
+
+130. Focus mode is not kept: the page always opens with the header of the site. Chosen without the owner.
+
+131. Plots only hides the other four panels. With no plot open, the group says that plots open there. A layout has up to 9 groups. Chosen without the owner.

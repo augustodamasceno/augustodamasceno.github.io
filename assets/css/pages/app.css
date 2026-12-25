@@ -126,31 +126,48 @@ div.bit { display: grid; place-items: center; }
 }
 .page--wide .app__back { margin: 0; }
 .page--wide .app h1 { margin: 0; font-size: 1.35rem; }
-.page--wide .app .lead { margin: 0; max-width: none; font-size: .85rem; }
+/* The lead takes the room between the title and the menu, on one line. What does not fit is cut. */
+.page--wide .app .lead { flex: 1 1 0; min-width: 12rem; margin: 0; max-width: none; overflow: hidden; font-size: .85rem; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 599.98px) { .page--wide .app .lead { display: none; } }
 
-/* Alisti: command line, then Memory and plot tabs on the side. The side can swap places; the split can move. */
+/* Alisti: its panels are tabs in groups, with splits between the groups (alisti-screen.js draws them from the layout
+   of alisti/src/layout.js). On a phone the groups stack, each with most of the screen. From 900px they share the
+   window below the header and the title, and a split between two of them can be dragged. */
 .alisti {
   /* Line colors, checked for color vision deficiency on the dark surface, in this order. */
   --chart-1: #b069ff;
   --chart-2: #02b902;
   --chart-3: #d26dc5;
-  --alisti-side: 45%;
-  display: grid;
-  gap: var(--space-4);
-  grid-template-columns: minmax(0, 1fr);
 }
-.alisti--swap .alisti__side { order: -1; }
+.alisti__dock { display: flex; flex-direction: column; gap: var(--space-4); }
+.alisti__box { display: contents; }
+.alisti__split { display: none; }
+.alisti__group {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: max(24rem, 85dvh);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  font-family: var(--font-mono);
+}
+.alisti__group--cmd { height: max(20rem, 60dvh); }
+.alisti__group--cmd:focus-within { border-color: var(--color-purple); }
+.alisti__dock > .alisti__vacant { padding: var(--space-5); }
+.alisti__panels > .alisti__vacant { margin: auto; padding: var(--space-5); text-align: center; }
 @media (min-width: 900px) {
-  .alisti { gap: 0; grid-template-columns: minmax(280px, 1fr) var(--space-4) minmax(280px, var(--alisti-side)); }
-  .alisti--swap { grid-template-columns: minmax(280px, var(--alisti-side)) var(--space-4) minmax(280px, 1fr); }
-  .alisti--swap .alisti__console { order: 3; }
-  .alisti--swap .alisti__split { order: 2; }
-}
-.alisti__split {
-  position: relative;
-  cursor: col-resize;
-  touch-action: none;
+  .alisti__dock { flex-direction: row; gap: 0; height: var(--alisti-h, max(26rem, calc(100dvh - var(--header-h) - 5rem))); }
+  .alisti__dock > * { flex: 1 1 0; }
+  .alisti__box { display: flex; min-width: 0; min-height: 0; }
+  .alisti__box--col { flex-direction: column; }
+  /* --size: the share of a group or of a split inside another (layout.js sizes). */
+  .alisti__box > * { flex: var(--size, 1) 1 0; }
+  .alisti__group { height: auto; }
+  .alisti__box > .alisti__split { display: block; position: relative; flex: none; touch-action: none; }
+  .alisti__box--row > .alisti__split { width: var(--space-4); cursor: col-resize; }
+  .alisti__box--col > .alisti__split { height: var(--space-4); cursor: row-resize; }
 }
 .alisti__split::after {
   content: "";
@@ -159,27 +176,16 @@ div.bit { display: grid; place-items: center; }
   border-radius: 2px;
   background: var(--color-border-strong);
 }
+.alisti__box--col > .alisti__split::after { inset: calc(50% - 2px) 25%; }
 .alisti__split:hover::after, .alisti__split:focus-visible::after, .alisti--drag .alisti__split::after { background: var(--color-purple); }
 .alisti__split:focus-visible { outline: none; }
-.alisti--drag { cursor: col-resize; user-select: none; }
-.alisti__console, .alisti__side {
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  font-family: var(--font-mono);
-}
-.alisti__console { cursor: text; }
-/* On a phone the two stack, each with most of the screen. From 900px they sit side by side and fill the window
-   below the header and the title. */
-.alisti__console { height: max(20rem, 60dvh); }
-.alisti__side { height: max(24rem, 85dvh); }
-@media (min-width: 900px) {
-  .alisti__console, .alisti__side { height: max(26rem, calc(100dvh - var(--header-h) - 5rem)); }
-}
+.alisti--drag { user-select: none; }
+.alisti--drag-row { cursor: col-resize; }
+.alisti--drag-col { cursor: row-resize; }
 .alisti__panels { display: flex; flex: 1; flex-direction: column; min-height: 0; }
-.alisti__console:focus-within { border-color: var(--color-purple); }
+/* The command line: what was written, then the line to type on. */
+.alisti__panel--cmd { flex-direction: column; padding: 0; overflow: hidden; cursor: text; }
+.alisti__panel--cmd:not([hidden]) { display: flex; }
 .alisti__log, .alisti__panel {
   flex: 1;
   min-height: 0;
@@ -189,6 +195,76 @@ div.bit { display: grid; place-items: center; }
   scrollbar-width: thin;
   scrollbar-color: var(--color-border-strong) transparent;
 }
+.alisti__panel.alisti__panel--cmd { padding: 0; overflow: hidden; }
+/* The menu beside the title: Screen, Focus and About. */
+.alisti-menu { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); margin-left: auto; }
+.alisti-menu .btn { min-height: 32px; padding: 0 var(--space-3); }
+.alisti-menu .btn[aria-pressed="true"], .alisti-menu .btn[aria-expanded="true"] { background: var(--color-surface-2); color: var(--color-pink); }
+.alisti-menu__wrap { position: relative; }
+/* On a phone the list hangs from the right end of the menu, so it stays inside the screen. */
+@media (max-width: 599.98px) {
+  .alisti-menu { position: relative; }
+  .alisti-menu__wrap { position: static; }
+}
+.alisti-menu__list {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  right: 0;
+  z-index: 60;
+  min-width: 15rem;
+  max-height: min(70dvh, 32rem);
+  padding: var(--space-2);
+  overflow-y: auto;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius);
+  background: var(--color-surface-2);
+  box-shadow: 0 12px 32px rgb(0 0 0 / .45);
+}
+.alisti-menu__head { padding: var(--space-2) var(--space-3) var(--space-1); color: var(--color-text-muted); font: 500 .75rem var(--font-mono); text-transform: uppercase; letter-spacing: .06em; }
+.alisti-menu__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text);
+  font: .9rem var(--font-body);
+  text-align: left;
+  cursor: pointer;
+}
+.alisti-menu__item:hover, .alisti-menu__item:focus-visible { background: var(--color-surface); }
+.alisti-menu__item:focus-visible { outline-offset: -2px; }
+/* A check: a box that fills when the panel shows. */
+.alisti-menu__item[role="menuitemcheckbox"]::before {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: 4px;
+}
+.alisti-menu__item[aria-checked="true"]::before { border-color: var(--color-purple); background: var(--color-purple); box-shadow: inset 0 0 0 2px var(--color-surface-2); }
+.alisti-menu__item--rule { margin-top: var(--space-1); border-top: 1px solid var(--color-border); border-radius: 0 0 var(--radius-sm) var(--radius-sm); }
+@media (max-width: 899.98px) { .alisti-menu__item--rule { display: none; } }
+.alisti-about {
+  width: min(34rem, calc(100vw - 2rem));
+  padding: var(--space-5);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.alisti-about::backdrop { background: rgb(8 6 14 / .7); }
+.alisti-about h2 { margin: 0 0 var(--space-3); font-size: 1.15rem; }
+.alisti-about p { margin: 0 0 var(--space-3); color: var(--color-text-muted); }
+.alisti-about form { display: flex; justify-content: flex-end; margin-top: var(--space-4); }
+/* Focus mode: only the menu and the panels. */
+.alisti-focus .site-header, .alisti-focus .site-footer, .alisti-focus .app__back, .alisti-focus .app h1, .alisti-focus .app .lead { display: none; }
+.alisti-focus.page--wide .section.app { padding-block: var(--space-1) var(--space-2); }
 .alisti__log:focus-visible, .alisti__panel:focus-visible { outline-offset: -3px; border-radius: var(--radius-lg); }
 .alisti__log p, .alisti__panel p { margin: 0 0 var(--space-3); }
 .alisti__log .alisti__echo { margin-bottom: var(--space-1); color: var(--color-purple); white-space: pre-wrap; }
@@ -234,19 +310,6 @@ div.bit { display: grid; place-items: center; }
   scrollbar-width: thin;
   scrollbar-color: var(--color-border-strong) transparent;
 }
-.alisti__swap {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 44px;
-  border: 0;
-  border-left: 1px solid var(--color-border);
-  background: none;
-  color: var(--color-text-muted);
-  cursor: pointer;
-}
-.alisti__swap:hover, .alisti__swap:focus-visible { color: var(--color-text); }
-.alisti__swap:focus-visible { outline-offset: -3px; }
 .alisti__tab {
   flex: none;
   display: inline-flex;
@@ -490,4 +553,3 @@ div.bit { display: grid; place-items: center; }
 .alisti__vars { container-type: inline-size; }
 @container (max-width: 22rem) { .alisti__bytes { grid-column: 1 / -1; text-align: left; } }
 .alisti__size { color: var(--color-text-muted); }
-.app .alisti__tests { margin-top: var(--space-4); }

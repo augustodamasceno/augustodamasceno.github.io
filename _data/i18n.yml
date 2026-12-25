@@ -899,7 +899,6 @@ en:
       note_tests: "Functions and arrays have the same interface as MATLAB's, so code written here also runs in MATLAB. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
       code: "Code and tests"
       offline: "Run it offline"
-      tabs: "Workspace"
       memory: "Memory"
       swap: "Swap sides"
       editor: "Editor"
@@ -1197,7 +1196,19 @@ en:
       code_label: "Script, one command per line"
       code_placeholder: "% One command per line"
       editor_note: "Run, or Ctrl+Enter, runs the script and stops at the first error. Blocks such as if, for and while can span lines, and so can a matrix. ... goes on with a statement on the next line. Functions go at the end. % starts a comment. Open and Save use .alt files, which are plain text."
-      resize: "Resize the panels"
+      cmd: "Command line"
+      screen: "Screen"
+      screen_panels: "Panels"
+      screen_arrange: "Arrangements"
+      arr_default: "Default"
+      arr_editor: "Editor and plots"
+      arr_plots: "Plots only"
+      arr_three: "Three columns"
+      focus: "Focus"
+      focus_title: "Hides the header of the site and the title. Esc brings them back."
+      about: "About"
+      about_title: "About Alisti"
+      close_dialog: "Close"
       memory_note: "Each number is a float64 of 8 bytes. A single takes 4, and int8 to uint64 take 1 to 8. A matrix of n values takes 8n bytes in a row, row by row, as NumPy keeps it. Text takes 4 bytes a letter, as NumPy's <U. A cell array or a struct keeps the address of each value, 8 bytes an address. Bytes go in memory order, little-endian."
       memory_empty: "No variables yet. Type a = 2 to make one."
       js:
@@ -1352,6 +1363,7 @@ en:
           - { name: "...", text: "Goes on with the statement on the next line of a script" }
           - { name: "Editor", text: "Tab to write a script and run every line at once. It opens and saves .alt files" }
           - { name: "Doc", text: "Tab with the syntax and every function, each with examples you can run" }
+          - { name: "Screen", text: "Menu that shows and hides each panel, with four ready arrangements. Drag the bar between two panels to resize them. Focus hides the header of the site" }
           - { name: "sin cos tan", text: "Trigonometry, in radians. Also asin acos atan atan2(y, x). sind, cosd and tand take degrees" }
           - { name: "sinh cosh tanh", text: "Hyperbolic functions. Also asinh acosh atanh" }
           - { name: "exp log", text: "e^x and the natural log. Also log10 log2 expm1 log1p" }
@@ -1405,6 +1417,11 @@ en:
         close: "Close {name}"
         close_done: "Closed {text}."
         close_none: "There is no plot to close."
+        tabs: "Workspace"
+        group: "Panels {n}"
+        resize: "Resize the panels"
+        plots_here: "Plots open here."
+        no_panels: "Every panel is hidden. Open the Screen menu to show one."
         line: "Line {n}"
         data: "Data"
         no_points: "No finite point to draw."
@@ -2726,7 +2743,6 @@ pt:
       note_tests: "As funções e os arrays têm a mesma interface do MATLAB, então o código escrito aqui também roda no MATLAB. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
       code: "Código e testes"
       offline: "Rodar offline"
-      tabs: "Workspace"
       memory: "Memória"
       swap: "Trocar os lados"
       editor: "Editor"
@@ -3024,7 +3040,19 @@ pt:
       code_label: "Script, um comando por linha"
       code_placeholder: "% Um comando por linha"
       editor_note: "Rodar, ou Ctrl+Enter, roda o script e para no primeiro erro. Blocos como if, for e while podem ocupar várias linhas, e uma matriz também. O ... continua o comando na linha seguinte. As funções vão no fim. % começa um comentário. Abrir e Salvar usam arquivos .alt, que são texto simples."
-      resize: "Mudar o tamanho dos painéis"
+      cmd: "Linha de comando"
+      screen: "Tela"
+      screen_panels: "Painéis"
+      screen_arrange: "Arranjos"
+      arr_default: "Padrão"
+      arr_editor: "Editor e gráficos"
+      arr_plots: "Só gráficos"
+      arr_three: "Três colunas"
+      focus: "Foco"
+      focus_title: "Esconde o cabeçalho do site e o título. Esc traz de volta."
+      about: "Sobre"
+      about_title: "Sobre o Alisti"
+      close_dialog: "Fechar"
       memory_note: "Cada número é um float64 de 8 bytes. Um single ocupa 4, e de int8 a uint64 são de 1 a 8. Uma matriz de n valores ocupa 8n bytes seguidos, linha por linha, como no NumPy. Um texto ocupa 4 bytes por letra, como o <U do NumPy. Um cell array ou uma struct guarda o endereço de cada valor, 8 bytes por endereço. Os bytes estão na ordem da memória, little-endian."
       memory_empty: "Nenhuma variável ainda. Digite a = 2 para criar uma."
       js:
@@ -3179,6 +3207,7 @@ pt:
           - { name: "...", text: "Continua o comando na linha seguinte do script" }
           - { name: "Editor", text: "Aba para escrever um script e rodar todas as linhas de uma vez. Abre e salva arquivos .alt" }
           - { name: "Doc", text: "Aba com a sintaxe e todas as funções, cada uma com exemplos para rodar. O texto está em inglês" }
+          - { name: "Tela", text: "Menu que mostra e esconde cada painel, com quatro arranjos prontos. Arraste a barra entre dois painéis para mudar o tamanho. Foco esconde o cabeçalho do site" }
           - { name: "sin cos tan", text: "Trigonometria, em radianos. Também asin acos atan atan2(y, x). sind, cosd e tand usam graus" }
           - { name: "sinh cosh tanh", text: "Funções hiperbólicas. Também asinh acosh atanh" }
           - { name: "exp log", text: "e^x e o logaritmo natural. Também log10 log2 expm1 log1p" }
@@ -3232,6 +3261,11 @@ pt:
         close: "Fechar {name}"
         close_done: "Fechado: {text}."
         close_none: "Não há plot para fechar."
+        tabs: "Workspace"
+        group: "Painéis {n}"
+        resize: "Mudar o tamanho dos painéis"
+        plots_here: "Os gráficos abrem aqui."
+        no_panels: "Todos os painéis estão escondidos. Abra o menu Tela para mostrar um."
         line: "Linha {n}"
         data: "Dados"
         no_points: "Nenhum ponto finito para desenhar."

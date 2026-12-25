@@ -1,0 +1,21 @@
+{%- assign a = site.data.i18n[page.lang].app.alisti -%}
+{%- comment %} The menu of the Alisti page, beside its title: Screen shows, hides and arranges the panels (alisti-screen.js fills the checks). {% endcomment %}
+<div class="alisti-menu" id="alisti-menu">
+  <div class="alisti-menu__wrap">
+    <button class="btn btn--ghost btn--sm" id="alisti-screen" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="alisti-screen-list">{{ a.screen }}</button>
+    <div class="alisti-menu__list" id="alisti-screen-list" role="menu" aria-labelledby="alisti-screen" hidden>
+      <div class="alisti-menu__head" id="alisti-screen-h1" role="presentation">{{ a.screen_panels }}</div>
+      <div role="group" aria-labelledby="alisti-screen-h1" id="alisti-screen-panels"></div>
+      <div class="alisti-menu__head" id="alisti-screen-h2" role="presentation">{{ a.screen_arrange }}</div>
+      <div role="group" aria-labelledby="alisti-screen-h2">
+        <button class="alisti-menu__item" type="button" role="menuitem" tabindex="-1" data-preset="default">{{ a.arr_default }}</button>
+        <button class="alisti-menu__item" type="button" role="menuitem" tabindex="-1" data-preset="editor">{{ a.arr_editor }}</button>
+        <button class="alisti-menu__item" type="button" role="menuitem" tabindex="-1" data-preset="plots">{{ a.arr_plots }}</button>
+        <button class="alisti-menu__item" type="button" role="menuitem" tabindex="-1" data-preset="three">{{ a.arr_three }}</button>
+        <button class="alisti-menu__item alisti-menu__item--rule" type="button" role="menuitem" tabindex="-1" data-act="swap">{{ a.swap }}</button>
+      </div>
+    </div>
+  </div>
+  <button class="btn btn--ghost btn--sm" id="alisti-focus" type="button" aria-pressed="false" title="{{ a.focus_title }}">{{ a.focus }}</button>
+  <button class="btn btn--ghost btn--sm" id="alisti-about-open" type="button" aria-haspopup="dialog">{{ a.about }}</button>
+</div>
