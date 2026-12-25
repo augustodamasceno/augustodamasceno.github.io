@@ -42,6 +42,7 @@
   // Functions of the engine itself, beside the math functions of functions.js: [fewest, most] values.
   const SPECIAL = {
     linspace: [2, 3], size: [1, 2], numel: [1, 1], length: [1, 1], zeros: [0, 2], ones: [0, 2],
+    NaN: [0, 2], nan: [0, 2], Inf: [0, 2], inf: [0, 2],
     eye: [0, 2], rand: [0, 2], randn: [0, 2], rng: [1, 1], reshape: [2, 3], repmat: [2, 3], true: [0, 2], false: [0, 2],
     randperm: [1, 2],
   };
@@ -525,6 +526,8 @@
     if (name === 'numel') return mm.numel(args[0]);
     if (name === 'length') return mm.numel(args[0]) ? Math.max(...mm.shape(args[0])) : 0;
     if (name === 'zeros' || name === 'ones') return mm.filled(...sizeArgs(node, args), name === 'ones' ? 1 : 0);
+    // NaN(m, n) and Inf(m, n): a matrix filled with it.
+    if (own(A.functions.constants, name)) return mm.filled(...sizeArgs(node, args), A.functions.constants[name]);
     if (name === 'eye') return mm.eye(...sizeArgs(node, args));
     if (name === 'true' || name === 'false') return mm.toLogical(mm.filled(...sizeArgs(node, args), name === 'true' ? 1 : 0));
     if (name === 'randperm') {
@@ -546,8 +549,19 @@
       return mm.tidy(new mm.Mat(m, n, data));
     }
     // reshape(A, m, n) or reshape(A, [m n]); repmat(A, n), repmat(A, m, n) or repmat(A, [m n]).
-    const [m, n] = sizeArgs(node, args.slice(1), name === 'repmat');
     const [r, c] = mm.shape(args[0]);
+    // reshape(A, [], n) and reshape(A, m, []): the size left out is the one that takes every value.
+    if (name === 'reshape' && args.length === 3) {
+      const none = args.slice(1).map((v) => mm.isMat(v) && !mm.isChar(v) && !mm.isStr(v) && v.rows === 0 && v.cols === 0);
+      if (none[0] !== none[1]) {
+        const known_ = args[none[0] ? 2 : 1];
+        if (mm.isMat(known_) || !whole(known_, 1, mm.MAX)) throw fail('integer', node, name);
+        const other = (r * c) / known_;
+        if (!Number.isInteger(other)) throw fail('reshape', node, `${r}×${c}`, none[0] ? `[]×${known_}` : `${known_}×[]`);
+        return mm.reshape(args[0], none[0] ? other : known_, none[0] ? known_ : other);
+      }
+    }
+    const [m, n] = sizeArgs(node, args.slice(1), name === 'repmat');
     if (name === 'reshape') {
       if (m * n !== r * c) throw fail('reshape', node, `${r}×${c}`, `${m}×${n}`);
       return mm.reshape(args[0], m, n);
@@ -1073,6 +1087,33 @@
     const d = mm.values(mm.toDouble(v));
     if (d.some(Number.isNaN)) throw fail('nanlogic', tree);
     return d.length > 0 && d.every((x) => x !== 0);
+  };
+  // One value for switch and case: { text }, null for <missing>, or { re, im }. Text is a row of letters or one string.
+  const single = (v, node, code) => {
+    const mm = M();
+    if (mm.isStr(v) && v.list.length === 1) return { text: v.list[0], string: true };
+    if (mm.isChar(v) && (v.rows === 1 || mm.numel(v) === 0)) return { text: mm.string(v) };
+    if (mm.isBox(v) || mm.isFn(v) || mm.isStr(v) || mm.isChar(v) || mm.numel(v) !== 1) throw fail(code, node);
+    return { re: Number(mm.values(v)[0]), im: mm.isComplex(v) ? v.imag[0] : 0 };
+  };
+  // The value of switch, and whether the one of a case is the same, as MATLAB: == for numbers, strcmp for text, and any
+  // value of a cell array. A number is never a text, but MATLAB can take one letter or a string for a number, so those
+  // are errors.
+  const chosen = (tree, ws) => single(run(tree, ws), tree, 'switchvalue');
+  const matches = (a, tree, ws) => {
+    const v = run(tree, ws);
+    const same = (item) => {
+      const b = single(item, tree, 'casevalue');
+      if ('text' in a && 'text' in b) return a.text !== null && a.text === b.text;
+      if (!('text' in a) && !('text' in b)) return a.re === b.re && a.im === b.im;
+      const t = 'text' in a ? a : b;
+      if (t.string || t.text.length === 1) throw fail('casemix', tree);
+      return false;
+    };
+    if (!M().isCell(v)) return same(v);
+    // In the order of its places, down the columns.
+    for (let j = 0; j < v.cols; j++) for (let i = 0; i < v.rows; i++) if (same(v.list[i * v.cols + j])) return true;
+    return false;
   };
   // The values of a for loop: { n, at(i) }, one for each column, as MATLAB. a:s:b gives its values one at a time,
   // so a long loop does not hold them all.
@@ -2212,14 +2253,31 @@
       for (const t of tree.targets) if (t && readonly(t.name)) throw fail('readonly', t, t.name);
       const from = tree.value;
       if ((from.type !== 'call' && from.type !== 'get') || from.paren) throw fail('multi', from);
+      // An index that reads another output, as [k, x(k)] = f(a), could mean its old value or its new one.
+      const given = new Set();
+      for (const t of tree.targets) {
+        if (!t) continue;
+        if (t.type !== 'name') {
+          const reads = new Set();
+          for (const step of t.type === 'call' ? [t] : t.steps) for (const n of [...(step.args || []), step.expr]) namesIn(n, reads);
+          for (const n of reads) if (given.has(n === 'end' ? t.name : n)) throw fail('multiindex', t, n === 'end' ? t.name : n);
+        }
+        given.add(t.name);
+      }
       const values = from.type === 'call' ? results(from, ws, tree.targets.length) : reach(from, ws, tree.targets.length);
       if (from.type === 'get' && values.length < tree.targets.length) throw fail('outputs', from, from.name, values.length);
+      // Every new value first, then the variables, so an error leaves them as they were. A name given twice, as in
+      // [x(1), x(2)] = f(a), goes on from its last value.
       const outputs = [];
+      const now = new Map();
       tree.targets.forEach((t, i) => {
         if (!t) return;
-        keep(t, ws, t.name, values[i]);
-        outputs.push({ name: t.name, value: values[i] });
+        const old = now.has(t.name) ? now.get(t.name) : ws.has(t.name) ? ws.get(t.name) : null;
+        const value = t.type === 'name' ? values[i] : t.type === 'call' ? assign(t, ws, values[i], old) : put(t, old, t.steps, ws, values[i], t.name);
+        now.set(t.name, value);
+        outputs.push({ name: t.name, value });
       });
+      tree.targets.filter(Boolean).forEach((t, i) => keep(t, ws, t.name, outputs[i].value));
       return { outputs, quiet };
     }
     // c{:} and s.a of a struct array, alone on a line: each value goes to ans in turn, as MATLAB.
@@ -2247,8 +2305,8 @@
   };
 
   A.engine = {
-    evaluate, parseLine, execute, condition, loop, bind, child, value: (tree, ws) => run(tree, ws), SPECIAL, DATA, TEXT,
+    evaluate, parseLine, execute, condition, chosen, matches, loop, bind, child, value: (tree, ws) => run(tree, ws), SPECIAL, DATA, TEXT,
     readonly: (name) => reserved(name) || own(A.functions.constants, name),
-    FIGURE, LOGIC, NUMERIC, COMPLEX, ARRAY, BITS, CELLS, STRINGS, FUZZY, NUMBERS, SOLVE, UNITS: [...UNITS], BARE, leftOut, KEYWORDS: ['if', 'elseif', 'else', 'end', 'for', 'while', 'break', 'continue', 'function', 'return'],
+    FIGURE, LOGIC, NUMERIC, COMPLEX, ARRAY, BITS, CELLS, STRINGS, FUZZY, NUMBERS, SOLVE, UNITS: [...UNITS], BARE, leftOut, KEYWORDS: ['if', 'elseif', 'else', 'end', 'for', 'while', 'break', 'continue', 'function', 'return', 'switch', 'case', 'otherwise'],
   };
 })(globalThis.Alisti = globalThis.Alisti || {});

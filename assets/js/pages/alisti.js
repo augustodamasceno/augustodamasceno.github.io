@@ -1839,6 +1839,8 @@
     }
     run(text);
   });
+  // The lines of a script with something to run.
+  const codeLines = (text) => syntax.lines(text).list.reduce((n, l) => n + l.code, 0);
   const LOAD = /^\s*load(\s+\S+)?\s*;?\s*$/;
   const loadInput = Object.assign(document.createElement('input'), { type: 'file', accept: '.alt,text/plain', hidden: true });
   document.body.append(loadInput);
@@ -1848,8 +1850,7 @@
     const text = file && file.size <= 8 * 1024 * 1024 ? await file.text().catch(() => null) : null;
     if (!file) return;
     if (text === null || text.includes('\0')) { say(fill(s.open_error, { name: file.name }), 'alisti__error'); return; }
-    const lines = text.split(/\r?\n/);
-    submit({ echo: null, source: text, script: file.name, ran: lines.filter((l) => !syntax.blank(l)).length });
+    submit({ echo: null, source: text, script: file.name, ran: codeLines(text) });
   });
   // Tab completes a name: a variable, a function or a command. With several, it goes as far as they agree, then
   // lists them. With nothing to complete, Tab moves on, as usual.
@@ -2110,10 +2111,10 @@
 
   // The whole script goes to the worker, which parses it before it runs, as MATLAB.
   const runScript = () => {
-    const lines = code.value.split(/\r?\n/);
-    if (lines.every(syntax.blank)) { say(s.run_empty, 'alisti__note'); return; }
+    const ran = codeLines(code.value);
+    if (!ran && !syntax.lines(code.value).open) { say(s.run_empty, 'alisti__note'); return; }
     const fileName = files[active].name;
-    submit({ echo: `› ${fill(s.run_line, { name: fileName })}`, source: code.value, script: fileName, ran: lines.filter((l) => !syntax.blank(l)).length });
+    submit({ echo: `› ${fill(s.run_line, { name: fileName })}`, source: code.value, script: fileName, ran });
   };
   $('alisti-run').addEventListener('click', runScript);
   code.addEventListener('keydown', (e) => {
@@ -2121,11 +2122,11 @@
   });
   // Syntax colors: keywords, text in quotes and comments, on a copy of the text under the text area.
   const hl = $('alisti-hl');
-  const KEYWORD = /\b(if|elseif|else|end|for|while|break|continue|function|return)\b/g;
+  const KEYWORD = /\b(if|elseif|else|end|for|while|break|continue|function|return|switch|case|otherwise)\b/g;
   const esc = (x) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const span = (kind, x) => `<span class="alisti__hl-${kind}">${esc(x)}</span>`;
   const paint = (line) => {
-    const body = syntax.uncomment(line);
+    const body = line.slice(0, syntax.code(line).end);
     const inside = syntax.quoted(body);
     let html = '';
     let i = 0;
@@ -2139,7 +2140,16 @@
     return html + (body.length < line.length ? span('c', line.slice(body.length)) : '');
   };
   const highlight = () => {
-    hl.innerHTML = `${code.value.split('\n').map(paint).join('\n')}\n`;
+    // The lines from %{ to %} are comments; they can hold other such blocks.
+    let depth = 0;
+    const one = (line) => {
+      const mark = line.trim();
+      if (mark === '%{') depth++;
+      else if (!depth) return paint(line);
+      else if (mark === '%}') depth--;
+      return span('c', line);
+    };
+    hl.innerHTML = `${code.value.split('\n').map(one).join('\n')}\n`;
     hl.scrollTop = code.scrollTop;
     hl.scrollLeft = code.scrollLeft;
   };

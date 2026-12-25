@@ -6,28 +6,35 @@
 
   SPDX-License-Identifier: BSD-2-Clause
 */
-/* Runs a script or a line of the command line: statements, if/elseif/else/end, for/end, while/end, break, continue,
- * return, and functions at the end of a script, as MATLAB. Needs syntax.js, matrix.js, workspace.js and engine.js.
+/* Runs a script or a line of the command line: statements, if/elseif/else/end, switch/case/otherwise/end, for/end,
+ * while/end, break, continue, return, and functions at the end of a script, as MATLAB. Needs syntax.js, matrix.js,
+ * workspace.js and engine.js.
  * Tests: alisti/tests/engine.test.js (programs) and test_engine.py.
  *
  * The whole text is parsed before anything runs, as MATLAB does with a script: a syntax error on any line stops it
  * all. Statements are split by line, ; and , as on the command line, so if x > 0, y = 1; end fits on one line.
  * A for loop takes the columns of its value one at a time; a:b gives its values one at a time and need not fit in
- * memory. if and while take a value as true when all of it is not 0 and it is not empty, as MATLAB.
+ * memory. A statement can go on over several lines (syntax.lines). switch runs the first case whose value is the same
+ * number or the same text as its own; a case with a cell array takes any value in it. if and while take a value as true
+ * when all of it is not 0 and it is not empty, as MATLAB.
  * function y = f(x) ... end, function [a, b] = g(x, y) ... end and function h(x) ... end go after the other lines of a
  * script, as MATLAB requires. Each call runs in a new workspace with its own variables. */
 (function (A) {
   'use strict';
-  const KEYWORD = /^(\s*)(if|elseif|else|end|for|while|break|continue|function|return)(?![A-Za-z0-9_])/;
+  const KEYWORD = /^(\s*)(if|elseif|else|end|for|while|break|continue|function|return|switch|case|otherwise)(?![A-Za-z0-9_])/;
   const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
   // function, function name(a, b), function y = name(...), function [a, b] = name(...).
   const HEADER = /^\s*(?:(?:\[([^\]]*)\]|([A-Za-z_][A-Za-z0-9_]*))\s*=\s*)?([A-Za-z_][A-Za-z0-9_]*)\s*(?:\(([^)]*)\))?\s*;?\s*$/;
   const fail = (code, pos, text = '', count = 0) => new A.AlistiError(code, pos, text, count);
-  // An error with the line and the column where its statement starts, set by the innermost statement.
-  const where = (e, line, at) => {
+  // An error with its line, set by the innermost statement, and at, which added to pos gives the column. from is the line
+  // where the statement starts: the error may be on a later one. spot: { line, offset, parts } of the statement, with
+  // parts from syntax.lines when it was written over several lines.
+  const where = (e, { line, offset, parts }) => {
     if (e instanceof A.AlistiError && e.line === undefined) {
-      e.line = line;
-      e.at = at;
+      const p = parts && A.syntax.place(parts, offset + (e.pos || 0));
+      e.from = line;
+      e.line = p ? p.line : line;
+      e.at = p ? p.col - (e.pos || 0) : offset;
     }
     return e;
   };
@@ -48,17 +55,20 @@
       }
       return false;
     };
-    const lines = source.split(/\r\n|\n|\r/);
-    lines.forEach((line, i) => {
-      const n = i + 1;
-      for (const { text, offset } of A.syntax.statements(line)) {
+    const { list, open: left } = A.syntax.lines(source);
+    for (const joined of list) {
+      const { parts } = joined;
+      for (const { text, offset } of A.syntax.statements(joined.text)) {
+        const spot = parts.length > 1
+          ? { line: A.syntax.place(parts, offset + text.search(/\S/)).line, offset, parts } : { line: parts[0].line, offset };
         try {
-          statement(text, n, offset);
+          statement(text, spot);
         } catch (e) {
-          throw where(e, n, offset);
+          throw where(e, spot);
         }
       }
-    });
+    }
+    if (left) throw where(fail(left.code, 0), { line: left.line, offset: 0 });
     function expression(text, start, what) {
       // The keyword becomes spaces, so columns stay those of the statement.
       const rest = ' '.repeat(start) + text.slice(start);
@@ -67,13 +77,15 @@
       if (tree.type === 'set' || tree.type === 'setindex' || tree.type === 'setget' || tree.type === 'multi') throw fail('unexpected', rest.indexOf('='), '=');
       return tree;
     }
-    function statement(text, line, offset) {
+    function statement(text, spot) {
       const m = KEYWORD.exec(text);
       const frame = top();
+      // Between switch and its first case nothing can run.
+      if (frame.kind === 'switch' && !frame.body && !(m && ['case', 'otherwise'].includes(m[2]))) throw fail('switchbody', 0);
       if (!m) {
         if (ended && stack.length === 1) throw fail('fnend', 0);
-        const node = isCommand(text) ? { type: 'command', text, line, offset }
-          : { type: 'stmt', tree: A.engine.parseLine(text), text, line, offset };
+        const node = isCommand(text) ? { type: 'command', text, ...spot }
+          : { type: 'stmt', tree: A.engine.parseLine(text), text, ...spot };
         frame.body.push(node);
         return;
       }
@@ -84,28 +96,42 @@
       if (ended && stack.length === 1 && word !== 'function') throw fail('fnend', 0);
       if (word === 'if' || word === 'while') {
         const node = word === 'if'
-          ? { type: 'if', clauses: [{ cond: expression(text, start), body: [], line, offset }], otherwise: null, line, offset }
-          : { type: 'while', cond: expression(text, start), body: [], line, offset };
+          ? { type: 'if', clauses: [{ cond: expression(text, start), body: [], ...spot }], otherwise: null, ...spot }
+          : { type: 'while', cond: expression(text, start), body: [], ...spot };
         frame.body.push(node);
-        stack.push({ kind: word, node, body: word === 'if' ? node.clauses[0].body : node.body, line, offset });
+        stack.push({ kind: word, node, body: word === 'if' ? node.clauses[0].body : node.body, spot });
+      } else if (word === 'switch') {
+        const node = { type: 'switch', value: expression(text, start), cases: [], otherwise: null, ...spot };
+        frame.body.push(node);
+        stack.push({ kind: 'switch', node, body: null, spot });
+      } else if (word === 'case') {
+        if (frame.kind !== 'switch' || frame.node.otherwise) throw fail('block', m[1].length, word);
+        const one = { value: expression(text, start), body: [], ...spot };
+        frame.node.cases.push(one);
+        frame.body = one.body;
+      } else if (word === 'otherwise') {
+        if (frame.kind !== 'switch' || frame.node.otherwise) throw fail('block', m[1].length, word);
+        if (!blank) throw fail('unexpected', start + rest.search(/\S/), rest.trim()[0]);
+        frame.node.otherwise = [];
+        frame.body = frame.node.otherwise;
       } else if (word === 'elseif' || word === 'else') {
         if (frame.kind !== 'if' || frame.node.otherwise) throw fail('block', m[1].length, word);
         if (word === 'elseif') {
-          const clause = { cond: expression(text, start), body: [], line, offset };
+          const clause = { cond: expression(text, start), body: [], ...spot };
           frame.node.clauses.push(clause);
           frame.body = clause.body;
         } else {
           frame.node.otherwise = [];
           frame.body = frame.node.otherwise;
           // else x = 1: the statement after else, on the same line.
-          if (!blank) statement(' '.repeat(start) + rest, line, offset);
+          if (!blank) statement(' '.repeat(start) + rest, spot);
         }
       } else if (word === 'for') {
         const tree = A.syntax.parse(' '.repeat(start) + rest);
         if (tree.type !== 'set') throw fail('forvar', start);
-        const node = { type: 'for', name: tree.name, value: tree.value, body: [], line, offset, pos: tree.pos };
+        const node = { type: 'for', name: tree.name, value: tree.value, body: [], ...spot, pos: tree.pos };
         frame.body.push(node);
-        stack.push({ kind: 'for', node, body: node.body, line, offset });
+        stack.push({ kind: 'for', node, body: node.body, spot });
       } else if (word === 'end') {
         if (!blank) throw fail('unexpected', start + rest.search(/\S/), rest.trim()[0]);
         if (stack.length === 1) throw fail('block', m[1].length, 'end');
@@ -118,20 +144,20 @@
         const params = h[4] !== undefined ? h[4].split(',').map((s) => s.trim()).filter(Boolean) : [];
         if (![...outs, ...params].every((s) => NAME.test(s))) throw fail('header', start);
         if (functions.has(h[3])) throw fail('fndup', start, h[3]);
-        const def = { name: h[3], params, outs, body: [], line };
+        const def = { name: h[3], params, outs, body: [], line: spot.line };
         functions.set(def.name, def);
         ended = true;
-        stack.push({ kind: 'function', node: def, body: def.body, line, offset });
+        stack.push({ kind: 'function', node: def, body: def.body, spot });
       } else {
         // break, continue, return.
         if (!blank) throw fail('unexpected', start + rest.search(/\S/), rest.trim()[0]);
         if (word !== 'return' && !inLoop()) throw fail('loop', m[1].length, word);
-        frame.body.push({ type: word, line, offset });
+        frame.body.push({ type: word, ...spot });
       }
     }
     if (stack.length > 1) {
       const open = top();
-      throw where(fail('noend', 0, open.kind === 'function' ? 'function' : open.kind), open.line, open.offset);
+      throw where(fail('noend', 0, open.kind), open.spot);
     }
     return { body: root.body, functions };
   };
@@ -152,7 +178,7 @@
         try {
           step(node, w);
         } catch (e) {
-          throw where(e, node.line, node.offset);
+          throw where(e, node);
         }
       }
     };
@@ -166,7 +192,21 @@
             try {
               yes = E.condition(c.cond, w);
             } catch (e) {
-              throw where(e, c.line, c.offset);
+              throw where(e, c);
+            }
+            if (yes) { exec(c.body, w); return; }
+          }
+          if (node.otherwise) exec(node.otherwise, w);
+          return;
+        }
+        case 'switch': {
+          const value = E.chosen(node.value, w);
+          for (const c of node.cases) {
+            let yes;
+            try {
+              yes = E.matches(value, c.value, w);
+            } catch (e) {
+              throw where(e, c);
             }
             if (yes) { exec(c.body, w); return; }
           }

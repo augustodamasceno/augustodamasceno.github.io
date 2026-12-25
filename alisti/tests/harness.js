@@ -134,7 +134,8 @@ const runScript = (source, seen = () => {}) => {
     });
   } catch (e) {
     if (!(e instanceof Alisti.AlistiError)) throw e;
-    error = { error: e.code, line: e.line };
+    // line: where the statement starts. at: the line and column of the error, when the statement has several lines.
+    error = { error: e.code, line: e.from, ...(e.from !== e.line && { at: [e.line, e.at + e.pos] }) };
   }
   return { log, error, vars: ws.list().map((v) => [v.name, enc(v.value)]) };
 };

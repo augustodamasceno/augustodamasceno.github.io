@@ -96,6 +96,7 @@ DATA = {"sum": (1, 2), "prod": (1, 2), "mean": (1, 2), "median": (1, 2), "cumsum
 REDUCE = {"sum", "prod", "mean", "median", "var", "std", "any", "all", "mode"}
 # Functions of the engine itself.
 SPECIAL = {"linspace": (2, 3), "size": (1, 2), "numel": (1, 1), "length": (1, 1), "zeros": (0, 2),
+           "NaN": (0, 2), "nan": (0, 2), "Inf": (0, 2), "inf": (0, 2),
            "ones": (0, 2), "eye": (0, 2), "rand": (0, 2), "randn": (0, 2), "rng": (1, 1), "reshape": (2, 3),
            "repmat": (2, 3), "true": (0, 2), "false": (0, 2), "randperm": (1, 2)}
 # Functions on text (text.js and the engine), as (fewest, most) values.
@@ -235,6 +236,93 @@ def uncomment(text):
     return next((text[:k] for k, c in enumerate(text) if c == "%" and k not in inside), text)
 
 
+KEYWORD_START = re.compile(r"^\s*(?:if|elseif|else|end|for|while|break|continue|function|return|switch|case|otherwise)"
+                           r"(?![A-Za-z0-9_])")
+
+
+def code_end(text):
+    """(where the code of a line ends, does the statement go on): at its first % or ... outside a text."""
+    inside = {k for a, b in texts(text) for k in range(a, b)}
+    for k in range(len(text)):
+        if k not in inside and (text[k] == "%" or text[k:k + 3] == "..."):
+            return k, text[k] == "."
+    return len(text), False
+
+
+def logical_lines(source):
+    """The lines of a script with those that go on joined, as syntax.lines: ([(text, parts, code)], open). parts: (where
+    in text, line) for each line of the script. open: None, or (code, line)."""
+    # Lines from %{ to %} hold nothing, and may hold other such blocks.
+    blocks, clean = [], []
+    for n, line in enumerate(re.split(r"\r\n|\n|\r", source), 1):
+        mark = line.strip()
+        inner = bool(blocks)
+        if mark == "%{":
+            blocks.append(n)
+        elif blocks and mark == "%}":
+            blocks.pop()
+        clean.append("" if inner or mark == "%{" else line)
+    out, k, dots = [], 0, None
+    while k < len(clean):
+        text, parts, count = "", [], 0
+        while k < len(clean):
+            end, more = code_end(clean[k])
+            piece = clean[k][:end]
+            k += 1
+            parts.append((len(text), k))
+            text += piece
+            count += bool(piece.strip()) or more
+            if not all(TEXT[piece[a]].fullmatch(piece[a:b]) for a, b in texts(piece)):
+                break
+            if more:
+                dots = k if k == len(clean) else None
+                text += " "
+            elif _in_list(text):
+                text += "\n"
+            else:
+                break
+        text = text.rstrip("\n")
+        if text.strip():
+            out.append((text, parts, count))
+    return out, ("blockcomment", blocks[0]) if blocks else ("more", dots) if dots else None
+
+
+def _in_list(text):
+    """Is the last ( [ { still open in a text a [ or the { of a cell array? Read from the tokens of its last statement,
+    without its keyword."""
+    pieces = statements(text)
+    piece = KEYWORD_START.sub(" ", pieces[-1], count=1) if pieces else ""
+    toks = tokens(piece)
+    while isinstance(toks, dict):
+        # A character that is no token counts as a symbol.
+        at = len(piece.encode("utf-16-le", "surrogatepass")[:2 * toks["pos"]].decode("utf-16-le", "surrogatepass"))
+        piece = piece[:at] + "," + piece[at + 1:]
+        toks = tokens(piece)
+    stack, before, inputs = [], None, False
+    for kind, _, _ in toks:
+        if kind in ("(", "["):
+            stack.append("@" if kind == "(" and before == "@" else kind)
+        elif kind == "{":
+            stack.append("i" if before in REACHES and not inputs else kind)
+        inputs = False
+        if kind in (")", "]", "}") and stack:
+            inputs = stack.pop() == "@"
+        before = kind
+    return bool(stack) and stack[-1] in ("[", "{")
+
+
+def place(parts, at):
+    """The line of the script of the character at of a joined line."""
+    return next(line for start, line in reversed(parts) if start <= at)
+
+
+def one_line(text):
+    """A handle as one line, as syntax.js: a new row inside [ ] or { } is written with ;."""
+    def row(m):
+        return "" if text[m.start() - 1] in "[{;" or text[m.end():m.end() + 1] in ("]", "}", ";") else "; "
+    return re.sub(r"[\s,]*\n\s*", row, text)
+
+
 def tokens(text):
     """Reference tokenizer, written from the rules in syntax.js. [type, text, pos], pos in UTF-16 units as JavaScript,
     or {'error': 'char' | 'quote', 'pos', 'text'}."""
@@ -248,6 +336,9 @@ def tokens(text):
             at = i
             while i < len(text) and re.match(r"\s", text[i]):
                 i += 1
+            if open_ and open_[-1] in ("[", "{") and "\n" in text[at:i]:
+                out.append([";", "\n", utf16(text, text.index("\n", at))])
+                continue
             if (open_ and open_[-1] in ("[", "{") and out and out[-1][0] in ENDS_VALUE and inputs != len(out) - 1
                     and i < len(text) and _starts_value(text, i)):
                 out.append([",", " ", utf16(text, at)])
@@ -444,7 +535,7 @@ class _Parser:
             body = self.logic()
             # The source of the handle, to show it as written: from @ to the end of the last token of the body.
             last = self.toks[self.k - 1]
-            return ("lambda", tuple(params), body, self.source[at:last[2] + len(last[1])])
+            return ("lambda", tuple(params), body, one_line(self.source[at:last[2] + len(last[1])]))
         if kind in ("[", "{"):
             shut = "]" if kind == "[" else "}"
             rows, items = [], []
@@ -458,7 +549,8 @@ class _Parser:
                 items.append(self.logic())
                 if self.peek() == ",":
                     self.take()
-                    if self.peek() in (",", ";", shut, "end"):
+                    # A , may end a line: the next one is a new row.
+                    if self.peek() in (",", ";", shut, "end") and self.toks[self.k][1] != "\n":
                         raise _Fail()
                 elif self.peek() not in (";", shut):
                     raise _Fail()
@@ -496,7 +588,7 @@ def _unparen(node):
 
 
 def _outputs(p, toks):
-    """('multi', names, value, paren) for [a, ~, b] = value, None (~) for a skipped output, paren True when value is in
+    """('multi', targets, value, paren) for [a, ~, b(2)] = value, None (~) for a skipped output, paren True when value is in
     ( ). None when the line does not start with a [ whose matching ] is followed by =."""
     if toks[0][0] != "[":
         return None
@@ -514,10 +606,13 @@ def _outputs(p, toks):
     p.take("[")
     names = []
     while True:
-        kind, text, _ = p.take()
-        if kind not in ("name", "~"):
+        if p.peek() == "~":
+            p.take()
+            names.append(None)
+        elif p.peek() == "name":
+            names.append(p.primary())
+        else:
             raise _Fail()
-        names.append(text if kind == "name" else None)
         kind = p.take()[0]
         if kind == "]":
             break
@@ -672,7 +767,7 @@ def show(node):
             return t[0][0] + " ".join(show(n) for n in t[1:]) + t[0][1]
         return "(" + " ".join(["get", node[1], *(step(t) for t in node[2:])]) + ")"
     if kind == "multi":
-        return "(= [" + " ".join(n or "~" for n in node[1]) + f"] {show(node[2])})"
+        return "(= [" + " ".join(show(n) if n else "~" for n in node[1]) + f"] {show(node[2])})"
     if kind == "handle":
         return "@" + node[1]
     if kind == "lambda":
@@ -1970,6 +2065,8 @@ def special(name, values, names):
         return np.float64(max(shape(values[0])) if numel(values[0]) else 0)
     if name in ("zeros", "ones"):
         return tidy(np.full(size_args(name, values), 1.0 if name == "ones" else 0.0))
+    if name in CONSTANTS:
+        return tidy(np.full(size_args(name, values), CONSTANTS[name]))
     if name == "eye":
         return tidy(np.eye(*size_args(name, values)))
     if name in ("true", "false"):
@@ -1989,9 +2086,21 @@ def special(name, values, names):
         g = generator(names)
         draws = g.random_sample(m * n) if name == "rand" else g.standard_normal(m * n)
         return tidy(np.asarray(draws, dtype=np.float64).reshape(m, n))
-    m, n = size_args(name, values[1:], square=name == "repmat")
     A = as2d(values[0])
     r, c = A.shape
+    if name == "reshape" and len(values) == 3:
+        # One size may be []: numpy.reshape finds it with -1.
+        none = [is_mat(v) and v.shape == (0, 0) and not is_char(v) and not is_str(v) for v in values[1:]]
+        if none[0] != none[1]:
+            size = values[2 if none[0] else 1]
+            if is_mat(size) or not whole(size, 1, MAX):
+                raise EngineError("integer", name)
+            if A.size % int(size):
+                raise EngineError("reshape", name)
+            if not A.size:
+                return np.zeros((0, int(size)) if none[0] else (int(size), 0))
+            return tidy(np.reshape(A, (-1, int(size)) if none[0] else (int(size), -1), order="F"))
+    m, n = size_args(name, values[1:], square=name == "repmat")
     if name == "reshape":
         if m * n != r * c:
             raise EngineError("reshape", name)
@@ -3981,19 +4090,31 @@ def run(node, names):
             return "rng", None
         if node[0] == "multi":
             _, targets, value, paren = node
-            for name in targets:
-                if name is not None and readonly(name):
-                    raise EngineError("readonly", name)
+            for t in targets:
+                if t is not None and readonly(t[1]):
+                    raise EngineError("readonly", t[1])
             if value[0] not in ("call", "get") or paren:
                 raise EngineError("multi")
+            # An index that reads an output given before it.
+            given = set()
+            for t in targets:
+                if t is not None:
+                    nodes = t[2:] if t[0] == "call" else [n for step in t[2:] if step[0] != "." for n in step[1:]]
+                    if any((t[1] if n == "end" else n) in given for node_ in nodes for n in names_in(node_)):
+                        raise EngineError("multiindex", t[1])
+                    given.add(t[1])
             outs = (results if value[0] == "call" else reach)(value, names, len(targets))
             if value[0] == "get" and len(outs) < len(targets):
                 raise EngineError("outputs", value[1])
             done = []
-            for name, v in zip(targets, outs):
-                if name is not None:
-                    keep(names, name, v)
-                    done.append((name, v))
+            now = {}
+            for t, v in zip(targets, outs):
+                if t is not None:
+                    old = now.get(t[1], names.get(t[1]))
+                    now[t[1]] = v if t[0] == "name" else assign(t, v, names, old) if t[0] == "call" else put(old, t[2:], v, names)
+                    done.append((t[1], now[t[1]]))
+            for name, v in done:
+                keep(names, name, v)
             return "multi", done
         if node[0] == "get":
             # c{:} alone on a line: each value goes to ans in turn.
@@ -4020,7 +4141,7 @@ def run(node, names):
 
 
 # ---- Programs: if, for, while, break, continue, return and functions, as program.js.
-KEYWORD_LINE = re.compile(r"^(\s*)(if|elseif|else|end|for|while|break|continue|function|return)(?![A-Za-z0-9_])")
+KEYWORD_LINE = re.compile(r"^(\s*)(if|elseif|else|end|for|while|break|continue|function|return|switch|case|otherwise)(?![A-Za-z0-9_])")
 HEADER = re.compile(r"^\s*(?:(?:\[([^\]]*)\]|([A-Za-z_][A-Za-z0-9_]*))\s*=\s*)?([A-Za-z_][A-Za-z0-9_]*)\s*"
                     r"(?:\(([^)]*)\))?\s*;?\s*$")
 WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -4089,6 +4210,8 @@ def program(source):
         nonlocal ended
         m = KEYWORD_LINE.match(text)
         frame = stack[-1]
+        if frame["kind"] == "switch" and frame["body"] is None and not (m and m[2] in ("case", "otherwise")):
+            raise ProgramError("switchbody", line)
         if not m:
             if ended and len(stack) == 1:
                 raise ProgramError("fnend", line)
@@ -4123,6 +4246,20 @@ def program(source):
                 frame["body"] = frame["node"][2]
                 if not blank:
                     statement(rest, line)
+        elif word == "switch":
+            node = ["switch", expr(rest, line), [], None, line]
+            frame["body"].append(node)
+            stack.append({"kind": "switch", "node": node, "body": None, "line": line})
+        elif word in ("case", "otherwise"):
+            if frame["kind"] != "switch" or frame["node"][3] is not None:
+                raise ProgramError("block", line)
+            if word == "case":
+                frame["node"][2].append((expr(rest, line), [], line))
+                frame["body"] = frame["node"][2][-1][1]
+            else:
+                if not blank:
+                    raise ProgramError("syntax", line)
+                frame["body"] = frame["node"][3] = []
         elif word == "for":
             node = tree(rest)
             if node is None:
@@ -4162,9 +4299,15 @@ def program(source):
                 raise ProgramError("loop", line)
             frame["body"].append((word, line))
 
-    for n, line in enumerate(source.split("\n"), 1):
-        for text in statements(line):
-            statement(text, n)
+    joined, left = logical_lines(source)
+    for whole_line, parts, _ in joined:
+        at = 0
+        for text in statements(whole_line):
+            at = whole_line.index(text, at)
+            statement(text, place(parts, at + len(text) - len(text.lstrip())))
+            at += len(text)
+    if left:
+        raise ProgramError(*left)
     if len(stack) > 1:
         raise ProgramError("noend", stack[-1]["line"])
     return root["body"], functions
@@ -4187,6 +4330,32 @@ def condition(node, names):
     if np.isnan(d).any():
         raise EngineError("nanlogic")
     return d.size > 0 and bool(np.all(d != 0))
+
+
+def single(v, code):
+    """One value of switch or case: ('string', s), ('char', s) or ('number', z). s is None for <missing>."""
+    if is_str(v) and v.size == 1:
+        return "string", v.reshape(-1)[0]
+    if is_char(v) and (v.shape[0] == 1 or v.size == 0):
+        return "char", text_of(v)
+    if is_box(v) or is_fn(v) or is_str(v) or is_char(v) or numel(v) != 1:
+        raise EngineError(code)
+    return "number", complex(as2d(codes(v))[0, 0])
+
+
+def matches(a, v):
+    """Is the value of a case the one of the switch: the same text or the same number, or one in a cell array."""
+    def same(item):
+        b = single(item, "casevalue")
+        if a[0] != "number" and b[0] != "number":
+            return a[1] is not None and a[1] == b[1]
+        if a[0] == b[0]:
+            return a[1] == b[1]
+        kind, s = b if a[0] == "number" else a
+        if kind == "string" or len(s) == 1:
+            raise EngineError("casemix")
+        return False
+    return any(same(x) for x in v.v.reshape(-1, order="F")) if is_cell(v) else same(v)
 
 
 def loop_values(node, names):
@@ -4234,7 +4403,7 @@ def run_program(source, max_steps=100000):
             steps[0] += 1
             if steps[0] > max_steps:
                 raise RuntimeError("steps")
-            line = node[-1] if node[0] in ("break", "continue", "return") else node[2] if node[0] == "stmt" else node[-1] if node[0] in ("while", "for") else None
+            line = node[-1] if node[0] in ("break", "continue", "return") else node[2] if node[0] == "stmt" else node[-1] if node[0] in ("while", "for", "switch") else None
             try:
                 step(node, w)
             except EngineError as e:
@@ -4256,6 +4425,18 @@ def run_program(source, max_steps=100000):
                         return
                 if node[2] is not None:
                     exec_(node[2], w)
+            elif kind == "switch":
+                a = single(evaluate(node[1], w), "switchvalue")
+                for value, block, line in node[2]:
+                    try:
+                        yes = matches(a, evaluate(value, w))
+                    except EngineError as e:
+                        raise ProgramError(e.code, line) from None
+                    if yes:
+                        exec_(block, w)
+                        return
+                if node[3] is not None:
+                    exec_(node[3], w)
             elif kind == "for":
                 _, name, value, block, line = node
                 if (known(name) and name not in FREE) or name in CONSTANTS or name in KEYWORDS:

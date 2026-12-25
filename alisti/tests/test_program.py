@@ -97,6 +97,20 @@ class Program(unittest.TestCase):
                 bad.append(f"program {source!r}: {why}")
         report(self, "programs", bad, len(rows), f", {statements} statements as NumPy")
 
+    def test_places(self):
+        """An error on a later line of a statement points to its own line and column, from 0."""
+        programs = {c["in"]: c["out"]["error"] for c in CASES if c["fn"] == "program"}
+        want = {"x = 1;\ny = [1 2\n     3 zz];": [3, 7], "x = 1;\ny = [1 2\n     3 $];": [3, 7], "x = 1\ny = x + ...\n": [3, 0]}
+        for source, at in want.items():
+            self.assertEqual(programs[source].get("at"), at, source)
+        bad = []
+        for source, e in programs.items():
+            if e and "at" in e:
+                lines, (line, col) = source.split("\n"), e["at"]
+                if not (e["line"] < line <= len(lines) and 0 <= col <= len(lines[line - 1]) + 1):
+                    bad.append(f"{source!r}: {e}")
+        report(self, "places", bad, sum("at" in e for e in programs.values() if e))
+
     def test_examples(self):
         """Each script in alisti/examples/ and its area folders runs to its end with no error and draws a plot. Its values are checked by
         test_programs, as every program."""

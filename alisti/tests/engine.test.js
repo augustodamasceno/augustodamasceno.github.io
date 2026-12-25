@@ -1128,3 +1128,16 @@ for (let k = 0; k < 500; k++) {
       () => 'polarplot(' + pick([m(r, c), m(r, c) + ', ' + m(r, c), x + ', ' + m(r, c)]) + ')', () => pick(['gray', 'hot', 'jet', 'cool']) + '(' + int(0, 40) + ')'])());
   }
 }
+
+// Phase 36: NaN(m, n), Inf(m, n) and [] for one size of reshape.
+{
+  const line = (text) => record('evaluate', [text, null], value(text, null));
+  for (const f of ['NaN', 'Inf', 'nan', 'inf']) {
+    for (const a of ['', '3', '2, 3', '[2 3]', '0', '0, 3', '-1', '2, -1', '1.5', '[1 2 3]', '1, 2, 3', "'a'", '"a"', '{1}', '2i', '[]', '1e9', 'true', 'NaN', 'size([1 2; 3 4])', '@sin']) line(f + '(' + a + ')');
+    for (const t of [f, '-' + f + '(2)', f + '(2) + 1', 'isnan(' + f + '(1, 2))', f + ' = 3', '[a, b] = ' + f + '(2)', f + "'", f + '(1, 2)(1)', '[' + f + '(1, 2) 5]', 'x = ' + f + '(2, 1)', f + ' (2)', '[' + f + ' (2)]']) line(t);
+  }
+  for (const v of ['1:6', '[1 2 3; 4 5 6]', '[]', 'zeros(0, 3)', '5', "'abcdef'", '["a" "b"; "c" "d"]', '{1, 2, 3, 4}', '[true false]', '[1i 2; 3 4]', "struct('a', {1, 2})", '@sin']) {
+    for (const s of ['[], 1', '1, []', '[], 2', '2, []', '3, []', '[], 4', '[], []', '[], 0', '0, []', '[], -1', '[], 1.5', "'', 2", '[], [1 2]', "2, ''", '[], NaN', '[], Inf', 'zeros(1, 0), 2', '[], "a"', '{}, 2', '[], true', '[], 1i', '[]']) line('reshape(' + v + ', ' + s + ')');
+  }
+  session(['A = reshape(1:12, [], 3)', 'A(:, end+1) = NaN(4, 1)', '[A(1, 1), k] = max([3 8 1])', '[A(5, 5), A(:, 1)] = f(1)', '[A(1), A] = max([1 2])', '[A, A(1)] = max([1 2])', 'A', '[c{2}, s.x] = size(A)', 'c', 's', '[c{1:2}] = size(A)', '[c, d] = max([])', 'A = @(x) x', '[A(1), b] = max([1 2])', '[y, A(1)] = max([1 2])', 'y']);
+}

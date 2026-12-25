@@ -11,7 +11,7 @@
  *
  * Grammar of MATLAB, from the lowest to the highest precedence:
  *   line    = (target "=" logic | outputs "=" logic | logic) [";"]    target = name | name "(" args ")" | reach
- *   outputs = "[" (name | "~") ("," (name | "~"))* "]"                [m, i] = max(x); ~ skips an output
+ *   outputs = "[" (target | "~") ("," (target | "~"))* "]"            [m, i(k)] = max(x); ~ skips an output
  *   logic   = and ("||" and)*                        || and && look at one value each, and stop early
  *   and     = or ("&&" or)*
  *   or      = elem ("|" elem)*                       | and & work value by value
@@ -46,6 +46,9 @@
  * A " always starts one. Inside [ ], a text starts a value, so [a 'b'] is [a, 'b'].
  * A % starts a comment, up to the end of the line, as in MATLAB, unless it is inside a text: sprintf('%d', 2).
  * A line with only a comment or spaces is blank.
+ * ... outside a text goes on with the statement on the next line, and what follows it on its line is a comment. Inside
+ * [ ] and { }, a new line starts a new row, as ; does, and a , may end the line before it. Lines from one with only %{
+ * to one with only %} are comments; they can hold other such blocks. lines() joins the lines of a script by these rules.
  * One line may hold several statements, split by ; or , outside ( ), [ ] and { }, as in MATLAB: a = 1; b = 2, c = 3.
  * A line that starts with [ and has = right after the matching ] gives several outputs: [m, i] = max(x), [r c] = size(A).
  */
@@ -92,7 +95,7 @@
 
   // Which characters of a line are inside a text, quotes included: 1 inside, 0 outside. A ' is the transpose when the
   // character just before it ends a value: a letter, a digit, _, ), ], }, ., a quote that closed a text, or a transpose.
-  // A text with no closing quote runs to the end of the line.
+  // A text with no closing quote runs to the end of the line, and then open is true.
   const quoted = (text) => {
     const inside = new Uint8Array(text.length);
     let before = '';
@@ -103,6 +106,7 @@
         let j = i + 1;
         while (j < text.length && (text[j] !== c || text[j + 1] === c)) j += text[j] === c ? 2 : 1;
         inside.fill(1, i, Math.min(j + 1, text.length));
+        inside.open = j >= text.length;
         before = c;
         i = j + 1;
         continue;
@@ -120,6 +124,119 @@
   };
   // A line with nothing to run: only spaces, or a comment.
   const blank = (text) => !uncomment(text).trim();
+  // Where the code of a line ends: at the first % or ... outside a text. more: it ended at ..., so the statement goes on.
+  const code = (text) => {
+    const inside = quoted(text);
+    for (let i = 0; i < text.length; i++) {
+      if (inside[i]) continue;
+      if (text[i] === '%') return { end: i, more: false };
+      if (text.startsWith('...', i)) return { end: i, more: true };
+    }
+    return { end: text.length, more: false };
+  };
+  const WORD = /^\s*(if|elseif|else|end|for|while|break|continue|function|return|switch|case|otherwise)(?![A-Za-z0-9_])/;
+  // The lines of a script, with those that go on joined: { list, open }. Each of list is { text, parts, code }: text is
+  // the line without its comments, with a line break where a new row of a matrix starts; parts says where each line of
+  // the script starts in it, as { at, line, col }; code counts the lines with something to run. Blank lines are left
+  // out. open is null, or { code, line } when the script ends inside a %{ block ('blockcomment') or after ... ('more').
+  const lines = (source) => {
+    const list = [];
+    let open = null; // the first %{ not closed yet
+    let depth = 0;
+    let now = null; // the line being joined: { text, parts, code }
+    let more = 0; // the line of the ... it ended at, or 0
+    let stack = []; // the ( [ { open, as tokenize keeps them
+    let value = false; // the last token can take a { as an index
+    let start = true; // at the start of a statement, where a keyword may come
+    const flush = () => {
+      if (now.text.trim()) list.push(now);
+      now = null;
+      more = 0;
+    };
+    // Reads the code of one line, to know what is open at its end.
+    const scan = (text) => {
+      const inside = quoted(text);
+      let i = 0;
+      while (i < text.length) {
+        const c = text[i];
+        if (inside[i]) { value = false; start = false; i++; continue; }
+        if (/\s/.test(c)) {
+          const list_ = stack[stack.length - 1] === '[' || stack[stack.length - 1] === '{';
+          if (list_) value = false;
+          i++;
+          continue;
+        }
+        const key = start && WORD.exec(text.slice(i));
+        if (key) { i += key[0].length; start = false; value = false; continue; }
+        const at = i;
+        const n = A.literal.match(text, i);
+        NAME.lastIndex = i;
+        const w = n ? null : NAME.exec(text);
+        start = false;
+        if (n) {
+          value = false;
+          i += n.length;
+          if (/[ij]/.test(text[i] || '') && !/[A-Za-z0-9_]/.test(text[i + 1] || '')) i++; // 2i
+          continue;
+        }
+        if (w) { value = true; i += w[0].length; continue; }
+        i++;
+        if (c === '(' || c === '[' || c === '{') {
+          stack.push(c === '{' ? (value ? '{(' : '{') : c === '(' && text[at - 1] === '@' ? '@(' : c);
+          value = false;
+        } else if (c === ')' || c === ']' || c === '}') {
+          const was = stack.pop();
+          value = c !== ']' && was !== '@(';
+        } else {
+          value = false;
+          if ((c === ';' || c === ',') && !stack.length) start = true;
+        }
+      }
+    };
+    source.split(/\r\n|\n|\r/).forEach((line, k) => {
+      const mark = line.trim();
+      let text = line;
+      if (mark === '%{') { if (!depth) open = { code: 'blockcomment', line: k + 1 }; depth++; text = ''; }
+      else if (depth) { if (mark === '%}' && --depth === 0) open = null; text = ''; }
+      const cut = code(text);
+      const part = text.slice(0, cut.end);
+      if (!now) {
+        now = { text: '', parts: [], code: 0 };
+        stack = [];
+        value = false;
+        start = true;
+      }
+      now.parts.push({ at: now.text.length, line: k + 1, col: 0 });
+      now.text += part;
+      if (part.trim() || cut.more) now.code++;
+      scan(part);
+      more = cut.more ? k + 1 : 0;
+      const top = stack[stack.length - 1];
+      // A text that is still open ends the statement, for the error to point to it.
+      if (quoted(part).open) flush();
+      else if (cut.more) now.text += ' ';
+      else if (top === '[' || top === '{') { now.text += '\n'; value = false; }
+      else flush();
+    });
+    if (!open && more) open = { code: 'more', line: more };
+    if (now) {
+      now.text = now.text.replace(/\n+$/, '');
+      flush();
+    }
+    return { list, open };
+  };
+  // The place in the script of the character at of a joined line: { line, col }.
+  const place = (parts, at) => {
+    let k = parts.length - 1;
+    while (k > 0 && parts[k].at > at) k--;
+    return { line: parts[k].line, col: parts[k].col + at - parts[k].at };
+  };
+  // A handle as one line: a new row inside [ ] or { } is written with ;.
+  const oneLine = (text) => text.replace(/[\s,]*\n\s*/g, (m, at) => {
+    const before = text[at - 1];
+    const after = text[at + m.length];
+    return '[{;'.includes(before) || ']};'.includes(after) ? '' : '; ';
+  });
   // The statements of a line: [{ text, offset }], offset is where the text starts in the line. A ; stays at the end
   // of its statement, so it still hides the result. A , is dropped. Blank statements are left out.
   const statements = (line) => {
@@ -160,6 +277,11 @@
         const at = i;
         while (i < text.length && /\s/.test(text[i])) i++;
         const last = tokens[tokens.length - 1];
+        const row = text.slice(at, i).indexOf('\n');
+        if ((open[open.length - 1] === '[' || open[open.length - 1] === '{') && row >= 0) {
+          tokens.push({ type: ';', text: '\n', pos: at + row });
+          continue;
+        }
         if ((open[open.length - 1] === '[' || open[open.length - 1] === '{') && last && ENDS_VALUE.has(last.type) && !last.inputs && i < text.length && startsValue(text, i)) {
           tokens.push({ type: ',', text: ' ', pos: at });
         }
@@ -234,7 +356,7 @@
   // 'get', name, steps } for c{k}, s.a and longer, each step { kind: '()' | '{}', args }, { kind: '.', field } or { kind:
   // '.()', expr }. A line with = gives { type: 'set', name,
   // value }, or { type: 'setindex', name, args, value } for x(i) = value, or { type: 'setget', name, steps, value } for s.a = value, or { type: 'multi', targets, value } for
-  // [a, ~] = value, each target { name, pos } or null for ~. Every node has pos, its column. The root has quiet: true
+  // [a, ~] = value, each target a name, call or get node, or null for ~. Every node has pos, its column. The root has quiet: true
   // when the line ends with ;.
   const parse = (text) => {
     const tokens = tokenize(text);
@@ -309,7 +431,7 @@
       close(open);
       const body = logic();
       const last = tokens[k - 1];
-      return { type: 'lambda', params, body, text: text.slice(at.pos, last.pos + last.text.length), pos: at.pos };
+      return { type: 'lambda', params, body, text: oneLine(text.slice(at.pos, last.pos + last.text.length)), pos: at.pos };
     };
     // [ rows ] or { rows }, with the [ or { already read. A , must be followed by a value. Empty rows are left out.
     const matrix = (open) => {
@@ -328,9 +450,12 @@
         items.push(logic());
         if (peek().type === ',') {
           k++;
-          if ([',', ';', shut, 'end'].includes(peek().type)) fail(peek());
+          // A , may end a line, as in [1, 2, and then 3, 4] on the next one: two rows.
+          if ([',', ';', shut, 'end'].includes(peek().type) && peek().text !== '\n') fail(peek());
         } else if (peek().type !== ';' && peek().type !== shut) {
           if (peek().type === 'end') break;
+          // An = on a line after the [ : the ] was forgotten.
+          if (peek().type === '=' && text.slice(open.pos, peek().pos).includes('\n')) throw new AlistiError(open.type === '[' ? 'bracket' : 'brace', open.pos);
           fail(peek());
         }
       }
@@ -442,7 +567,7 @@
       const targets = [];
       for (;;) {
         const t = tokens[k++];
-        if (t.type === 'name') targets.push({ name: t.text, pos: t.pos });
+        if (t.type === 'name') targets.push(reach(peek().type === '(' ? call(t) : { type: 'name', name: t.text, pos: t.pos }));
         else if (t.type === '~') targets.push(null);
         else fail(t);
         const sep = tokens[k++];
@@ -497,7 +622,7 @@
     if (node.type === 'call') return `(${[node.name, ...node.args.map(sub)].join(' ')})`;
     if (node.type === 'range') return `(: ${[node.start, node.step, node.stop].filter(Boolean).map(sub).join(' ')})`;
     if (node.type === 'set') return `(= ${node.name} ${sub(node.value)})`;
-    if (node.type === 'multi') return `(= [${node.targets.map((t) => (t ? t.name : '~')).join(' ')}] ${sub(node.value)})`;
+    if (node.type === 'multi') return `(= [${node.targets.map((t) => (t ? sub(t) : '~')).join(' ')}] ${sub(node.value)})`;
     if (node.type === 'setindex') return `(= (${[node.name, ...node.args.map(sub)].join(' ')}) ${sub(node.value)})`;
     if (node.arg) return `(${node.type} ${sub(node.arg)})`;
     return `(${node.type} ${sub(node.left)} ${sub(node.right)})`;
@@ -512,5 +637,5 @@
     return m ? `${m[1]}${m[2]}('${m[4]}')${m[5]}` : text;
   };
 
-  A.syntax = { command, tokenize, parse, show, quoted, uncomment, blank, statements };
+  A.syntax = { command, tokenize, parse, show, quoted, uncomment, blank, statements, code, lines, place };
 })(globalThis.Alisti = globalThis.Alisti || {});

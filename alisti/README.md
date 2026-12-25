@@ -8,7 +8,7 @@ surfaces, and matrices as colored cells. An axes takes up to 9 lines. A plot tab
 runs it and stops at the first error. Lines and scripts run in a Web Worker, so the page stays free. Stop (or Ctrl+C
 in the command line) ends a run that takes too long, and the variables keep the values of the last update, at most
 100 ms old. The Editor
-opens and saves `.alt` files, which are plain text, and loads the 161 example scripts in `examples/`, one folder per area (math, geometry, combinatorics, numerical methods, computer engineering, machine learning, neural networks, language models, search and games, fuzzy logic, FPGA design,
+opens and saves `.alt` files, which are plain text, and loads the 162 example scripts in `examples/`, one folder per area (math, geometry, combinatorics, numerical methods, computer engineering, machine learning, neural networks, language models, search and games, fuzzy logic, FPGA design,
 signals, circuits, mechanics, electromagnetism, waves, quantum physics, materials, statistics, optimization, control), from a sine wave to PID control with anti-windup, an RC filter on log axes,
 a resistor network, the heat of a plate in 3-D, Gaussian elimination, Runge-Kutta, the simplex method, a Hamming code, CRC-8, RSA, a cache simulation, the orbit of a planet, the field of two charges, a plucked string, the levels of a finite well, a measured X-ray pattern, the Platonic solids, the birthday problem, k-means, a decision tree, a network that learns XOR, the attention of a language model, Q-learning, a CORDIC and a UART receiver. It holds up to 12
 files in tabs, colors keywords, text and comments, and marks a file with changes not saved. Share copies a link with
@@ -39,7 +39,7 @@ size(A)`, `'it''s'`, `"say ""hi"""`, `['ab' 'cd']`, `"a" + 1`, `["a" "bc"]`, `sp
 `plot3(x, y, z, 'r')`, `surf(X, Y, Z)`, `mesh(Z)`, `view(az, el)`, `view(2)`, `zlabel`, `imagesc(x, y, C)`,
 `imagesc(C, [0 1])`, `colorbar`, `colormap hot`, `colormap(map)`, `jet(64)`, `shading interp`, `errorbar(x, y, err, 'o')`,
 `area(x, Y)`, `polarplot(theta, rho)`, `text(x, y, 'peak')`, `==`,
-`~=`, `<=`, `&`, `|`, `~`, `&&`, `||`, `true`, `x(x > 0)`, `xor`, `isnan`, `if`/`elseif`/`else`/`end`,
+`~=`, `<=`, `&`, `|`, `~`, `&&`, `||`, `true`, `x(x > 0)`, `xor`, `isnan`, `if`/`elseif`/`else`/`end`, `switch`/`case`/`otherwise`,
 `for k = 1:10`, `while`, `break`, `continue`, `return`, `f = @(x) x.^2`, `@sin`, `function [s, p] = f(a, b) ... end`
 at the end of a script, `A \ b`, `b / A`, `polyval(p, x)`, `polyfit(x, y, n)`, `interp1(x, v, xq)`, `conv`,
 `filter(b, a, x)`, `det`, `inv`, `norm(x, 1)`, `norm(A)`, `fzero(f, x0)`, `[t, y] = ode45(f, tspan, y0)`, `ode23`,
@@ -102,8 +102,7 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   column there, which is not checked against MATLAB.
 - A cell array or a struct goes only to the functions of `src/cell.js`, `src/strings.js` and `src/fuzzy.js` and to `size`, `numel`, `length`, `isempty`,
   `islogical`, `reshape`, `repmat`, `fliplr`, `flipud`, `circshift`, `horzcat`, `vertcat` and `disp`. The others give an
-  error. Not yet: `sort`, `unique`, `string` and `char` of a cell array of text, `arrayfun`, `structfun`, `switch` and
-  `[a, b(2)] = f(x)`.
+  error. Not yet: `sort`, `unique`, `string` and `char` of a cell array of text, `arrayfun` and `structfun`.
 - A fuzzy system is a struct with the fields of MATLAB's `mamfis` or `sugfis` object, so `fis.Inputs(1).Range` runs in
   both. `class(fis)` is `struct` here, and calls through the object, such as `fis.addRule(...)`, are not taken. Each
   function checks the whole system first, since a script can set any field. Parameters out of order, such as `trimf(x, [3 2 1])`, are an error.
@@ -189,8 +188,14 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `text` takes no options such as `'FontSize'`.
 - Comparisons, `&`, `|`, `~`, `logical`, `reshape`, `repmat`, `'`, joins and indexes give logical values. Other
   functions give double, where MATLAB keeps logical in a few more, such as `sort`.
+- `switch` takes one number or one text, and `case` the same or a cell array of them. A string, or a single letter, against a
+  number is an error, since MATLAB can take one for the other. With no `case` or `otherwise` it is an error too.
+- In `[a, b(k)] = f(x)` an index cannot read an output that comes before it in the same brackets, as in `[k, x(k)] = f(x)`: it
+  could mean the old value or the new one.
+- A script that ends after `...` or inside `%{` is an error. In a matrix, a new line starts a new row, also after a `,`.
+- `reshape` takes one `[]` in place of a size, never two.
 - A function calls itself up to 100 levels deep. MATLAB's limit is 500.
-- The command line takes one line, so a block must fit on it: `for k = 1:3, disp(k), end`. Longer blocks go in the
+- The command line takes one line, so a block must fit on it: `for k = 1:3, disp(k), end`. Longer blocks, and statements over several lines, go in the
   Editor. MATLAB's command window waits for the `end`.
 - A handle shows as it was written, `f = @(x) x.^2`. MATLAB writes `f = function_handle with value:` and its own
   spacing. `disp` and the other functions do not take a handle.

@@ -45,7 +45,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. Its 250 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, lu, qr, chol, inv, pinv, rank, expm), signal and image processing (fft, filter, conv, conv2), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, mode, cov, corrcoef, histogram), differential equations (ode45, ode23), roots and curve fitting (fzero, roots, polyfit, interp1), minimization (fminbnd, fminsearch), numerical integration (integral, trapz, cumtrapz), special functions (gamma, beta, erf), number theory (primes, isprime, factor), counting (factorial, nchoosek, perms) and fuzzy logic (trimf, mamfis, evalfis). It works with matrices, complex numbers, text (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, fieldnames), loops and scripts. It draws 2-D and 3-D plots (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc) that you can save as SVG, PDF or PNG. The Editor loads 161 example scripts, such as Gaussian elimination, the simplex method, RSA, k-means, a neural network that learns XOR, the attention of a language model, Q-learning, a fuzzy controller, a CORDIC and a UART receiver for FPGAs, the orbit of a planet and the energy levels of an electron. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
+    alisti_text: "Math, science and engineering lab that runs in the browser. Its 250 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, lu, qr, chol, inv, pinv, rank, expm), signal and image processing (fft, filter, conv, conv2), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, mode, cov, corrcoef, histogram), differential equations (ode45, ode23), roots and curve fitting (fzero, roots, polyfit, interp1), minimization (fminbnd, fminsearch), numerical integration (integral, trapz, cumtrapz), special functions (gamma, beta, erf), number theory (primes, isprime, factor), counting (factorial, nchoosek, perms) and fuzzy logic (trimf, mamfis, evalfis). It works with matrices, complex numbers, text (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, fieldnames), loops, switch and scripts. It draws 2-D and 3-D plots (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc) that you can save as SVG, PDF or PNG. The Editor loads 162 example scripts, such as Gaussian elimination, the simplex method, RSA, k-means, a neural network that learns XOR, the attention of a language model, Q-learning, a fuzzy controller, a CORDIC and a UART receiver for FPGAs, the orbit of a planet and the energy levels of an electron. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     alisti_refs: Sources and licenses
@@ -939,6 +939,7 @@ en:
             - { file: "solids", name: "Sphere, cylinder, cone and torus, their volumes" }
             - { file: "platonic", name: "The five Platonic solids" }
             - { file: "revolution", name: "Volume of a solid of revolution by disks" }
+            - { file: "turtle", name: "Snowflake, dragon curve and plant drawn from strings" }
         - area: "Counting"
           dir: "combinatorics"
           list:
@@ -1146,7 +1147,7 @@ en:
             - { file: "rootlocus", name: "Root locus of a feedback loop" }
       code_label: "Script, one command per line"
       code_placeholder: "% One command per line"
-      editor_note: "Run, or Ctrl+Enter, runs the script and stops at the first error. Blocks such as if, for and while can span lines. Functions go at the end. % starts a comment. Open and Save use .alt files, which are plain text."
+      editor_note: "Run, or Ctrl+Enter, runs the script and stops at the first error. Blocks such as if, for and while can span lines, and so can a matrix. ... goes on with a statement on the next line. Functions go at the end. % starts a comment. Open and Save use .alt files, which are plain text."
       resize: "Resize the panels"
       memory_note: "Each number is a float64 of 8 bytes. A matrix of n values takes 8n bytes in a row, row by row, as NumPy keeps it. Text takes 4 bytes a letter, as NumPy's <U. A cell array or a struct keeps the address of each value, 8 bytes an address. Bytes go in memory order, little-endian."
       memory_empty: "No variables yet. Type a = 2 to make one."
@@ -1185,7 +1186,7 @@ en:
           - { name: "trapz cumtrapz", text: "Area under y by the trapezoid rule. trapz(x, y) uses the points of x. cumtrapz gives the area so far at each point" }
           - { name: "mode unique", text: "mode(x) is the value that comes most often. unique(x) gives each value once, in order, or as they first come with 'stable'. unique(A, 'rows') gives each row once" }
           - { name: "cov corrcoef", text: "Covariance and correlation. Each column of A is a variable. cov(x, y) and corrcoef(x, y) give the 2×2 matrix of x and y" }
-          - { name: "[a, b] = f(x)", text: "Saves each output of f. ~ skips one, as in [~, i] = max(x)" }
+          - { name: "[a, b] = f(x)", text: "Saves each output of f. ~ skips one, as in [~, i] = max(x). An output can go to a place, as in [m, k(2)] = max(x)" }
           - { name: "'text'", text: "Text, a row of letters. ['ab' 'cd'] joins texts. 'a' + 1 is 98, the code of b plus one" }
           - { name: "disp fprintf", text: "disp(x) shows x without its name. fprintf('%d\\n', x) writes x with a format" }
           - { name: "sprintf num2str", text: "sprintf('%.2f', pi) gives the text 3.14. num2str(pi) gives 3.1416" }
@@ -1199,6 +1200,7 @@ en:
           - { name: "x(x > 0)", text: "A logical index picks the values where it is 1. x(x < 0) = 0 changes them" }
           - { name: "true false", text: "Logical 1 and 0. Also logical(x), xor, isnan, isinf, isfinite, isempty" }
           - { name: "if elseif else end", text: "Runs lines when a value is true, which means not empty and no 0 in it. if x > 0, y = 1; end fits on one line" }
+          - { name: "switch case otherwise", text: "Runs the first case with the same number or text. case {1, 2} takes any of them. otherwise runs when none fits" }
           - { name: "for end", text: "Repeats for each column of a value. for k = 1:10, s = s + k; end" }
           - { name: "while end", text: "Repeats while a value is true. break leaves the loop, continue goes to its next turn" }
           - { name: "f = @(x) x.^2", text: "A function handle. f(3) calls it. It keeps the variables it uses with the values they had when it was made. g = @sin also works" }
@@ -1242,7 +1244,8 @@ en:
           - { name: "hold grid axis", text: "hold on draws the next plot over the last one. grid on shows grid lines. axis([0 1 -1 1]) sets the limits. axis equal makes circles round" }
           - { name: "subplot", text: "subplot(2, 1, 1) splits the plot into 2 rows and 1 column, and the next plot goes in place 1" }
           - { name: "figure close", text: "figure opens a new plot tab. close closes the last plot, close all closes every plot" }
-          - { name: "%", text: "Starts a comment, up to the end of the line" }
+          - { name: "%", text: "Starts a comment, up to the end of the line. In a script, lines from %{ to %} are a comment too" }
+          - { name: "...", text: "Goes on with the statement on the next line of a script" }
           - { name: "Editor", text: "Tab to write a script and run every line at once. It opens and saves .alt files" }
           - { name: "Doc", text: "Tab with the syntax and every function, each with examples you can run" }
           - { name: "sin cos tan", text: "Trigonometry, in radians. Also asin acos atan atan2(y, x)" }
@@ -1391,7 +1394,7 @@ en:
           fnnest: "A function cannot start inside a block or another function. Close the block with end first."
           header: "Write the function line as function y = name(a, b), or function [y, z] = name(a)."
           fndup: "Two functions are named {text}. Rename one."
-          block: "{text} is outside any block. Check the if, for or while above it."
+          block: "{text} is outside any block. Check the if, switch, for or while above it."
           noend: "This {text} has no end. Add end after its last line."
           loop: "{text} works only inside a for or while loop."
           forvar: "Write for name = values, such as for k = 1:10."
@@ -1483,6 +1486,13 @@ en:
           areax: "area needs x and the base with no NaN or Inf."
           colormap: "colormap takes gray, hot, jet, cool or default, or a matrix with 3 columns, up to {count} rows and values from 0 to 1."
           shading: "shading takes flat, interp or faceted."
+          more: "The statement goes on with ..., but there is no line after it."
+          blockcomment: "This %{ is not closed. Add a line with only %} after the comment."
+          switchbody: "After switch comes a case. Put this statement inside a case or above the switch."
+          switchvalue: "switch takes one number or one text."
+          casevalue: "case takes one number, one text, or a cell array of them, such as case {1, 2}."
+          casemix: "This case compares a text with a number. Use the same kind in switch and case."
+          multiindex: "An index here uses {text}, which the same line also sets. Split it into two lines."
           cellarg: "cellfun takes cell arrays after the function, such as cellfun(@numel, {1, [2 3]})."
           cellsize: "The cell arrays given to cellfun need the same size."
           cellfunopt: "cellfun takes one option, 'UniformOutput', with true or false."
@@ -1576,7 +1586,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 250 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, lu, qr, chol, inv, pinv, rank, expm), processamento de sinais e imagens (fft, filter, conv, conv2), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, mode, cov, corrcoef, histogram), equações diferenciais (ode45, ode23), raízes e ajuste de curvas (fzero, roots, polyfit, interp1), minimização (fminbnd, fminsearch), integração numérica (integral, trapz, cumtrapz), funções especiais (gamma, beta, erf), teoria dos números (primes, isprime, factor), contagem (factorial, nchoosek, perms) e lógica fuzzy (trimf, mamfis, evalfis). Trabalha com matrizes, números complexos, texto (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, fieldnames), laços e scripts. Desenha gráficos 2-D e 3-D (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc) que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 161 scripts de exemplo, como a eliminação de Gauss, o método simplex, o RSA, o k-means, uma rede neural que aprende o XOR, a atenção de um modelo de linguagem, o Q-learning, um controlador fuzzy, um CORDIC e um receptor UART para FPGA, a órbita de um planeta e os níveis de energia de um elétron. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 250 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, lu, qr, chol, inv, pinv, rank, expm), processamento de sinais e imagens (fft, filter, conv, conv2), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, mode, cov, corrcoef, histogram), equações diferenciais (ode45, ode23), raízes e ajuste de curvas (fzero, roots, polyfit, interp1), minimização (fminbnd, fminsearch), integração numérica (integral, trapz, cumtrapz), funções especiais (gamma, beta, erf), teoria dos números (primes, isprime, factor), contagem (factorial, nchoosek, perms) e lógica fuzzy (trimf, mamfis, evalfis). Trabalha com matrizes, números complexos, texto (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, fieldnames), laços, switch e scripts. Desenha gráficos 2-D e 3-D (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc) que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 162 scripts de exemplo, como a eliminação de Gauss, o método simplex, o RSA, o k-means, uma rede neural que aprende o XOR, a atenção de um modelo de linguagem, o Q-learning, um controlador fuzzy, um CORDIC e um receptor UART para FPGA, a órbita de um planeta e os níveis de energia de um elétron. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     alisti_refs: Fontes e licenças
@@ -2470,6 +2480,7 @@ pt:
             - { file: "solids", name: "Esfera, cilindro, cone e toro, seus volumes" }
             - { file: "platonic", name: "Os cinco sólidos de Platão" }
             - { file: "revolution", name: "Volume de um sólido de revolução por discos" }
+            - { file: "turtle", name: "Floco de neve, curva do dragão e planta desenhados a partir de textos" }
         - area: "Combinatória"
           dir: "combinatorics"
           list:
@@ -2677,7 +2688,7 @@ pt:
             - { file: "rootlocus", name: "Lugar das raízes de uma malha de realimentação" }
       code_label: "Script, um comando por linha"
       code_placeholder: "% Um comando por linha"
-      editor_note: "Rodar, ou Ctrl+Enter, roda o script e para no primeiro erro. Blocos como if, for e while podem ocupar várias linhas. As funções vão no fim. % começa um comentário. Abrir e Salvar usam arquivos .alt, que são texto simples."
+      editor_note: "Rodar, ou Ctrl+Enter, roda o script e para no primeiro erro. Blocos como if, for e while podem ocupar várias linhas, e uma matriz também. O ... continua o comando na linha seguinte. As funções vão no fim. % começa um comentário. Abrir e Salvar usam arquivos .alt, que são texto simples."
       resize: "Mudar o tamanho dos painéis"
       memory_note: "Cada número é um float64 de 8 bytes. Uma matriz de n valores ocupa 8n bytes seguidos, linha por linha, como no NumPy. Um texto ocupa 4 bytes por letra, como o <U do NumPy. Um cell array ou uma struct guarda o endereço de cada valor, 8 bytes por endereço. Os bytes estão na ordem da memória, little-endian."
       memory_empty: "Nenhuma variável ainda. Digite a = 2 para criar uma."
@@ -2716,7 +2727,7 @@ pt:
           - { name: "trapz cumtrapz", text: "Área sob y pela regra do trapézio. trapz(x, y) usa os pontos de x. cumtrapz dá a área acumulada em cada ponto" }
           - { name: "mode unique", text: "mode(x) é o valor que mais aparece. unique(x) dá cada valor uma vez, em ordem, ou na ordem em que aparecem com 'stable'. unique(A, 'rows') dá cada linha uma vez" }
           - { name: "cov corrcoef", text: "Covariância e correlação. Cada coluna de A é uma variável. cov(x, y) e corrcoef(x, y) dão a matriz 2×2 de x e y" }
-          - { name: "[a, b] = f(x)", text: "Guarda cada saída de f. O ~ pula uma, como em [~, i] = max(x)" }
+          - { name: "[a, b] = f(x)", text: "Guarda cada saída de f. O ~ pula uma, como em [~, i] = max(x). Uma saída pode ir para uma posição, como em [m, k(2)] = max(x)" }
           - { name: "'texto'", text: "Texto, uma linha de letras. ['ab' 'cd'] junta textos. 'a' + 1 dá 98, o código do a mais um" }
           - { name: "disp fprintf", text: "disp(x) mostra x sem o nome. fprintf('%d\\n', x) escreve x com um formato" }
           - { name: "sprintf num2str", text: "sprintf('%.2f', pi) dá o texto 3.14. num2str(pi) dá 3.1416" }
@@ -2730,6 +2741,7 @@ pt:
           - { name: "x(x > 0)", text: "Um índice lógico pega os valores onde ele é 1. x(x < 0) = 0 muda esses valores" }
           - { name: "true false", text: "1 e 0 lógicos. Também logical(x), xor, isnan, isinf, isfinite, isempty" }
           - { name: "if elseif else end", text: "Roda as linhas quando um valor é verdadeiro, ou seja, não é vazio e não tem 0. if x > 0, y = 1; end cabe numa linha" }
+          - { name: "switch case otherwise", text: "Roda o primeiro case com o mesmo número ou texto. case {1, 2} aceita qualquer um deles. otherwise roda quando nenhum serve" }
           - { name: "for end", text: "Repete para cada coluna de um valor. for k = 1:10, s = s + k; end" }
           - { name: "while end", text: "Repete enquanto um valor é verdadeiro. break sai do laço, continue pula para a próxima volta" }
           - { name: "f = @(x) x.^2", text: "Um handle de função. f(3) chama a função. Ela guarda as variáveis que usa com os valores da hora em que foi criada. g = @sin também funciona" }
@@ -2773,7 +2785,8 @@ pt:
           - { name: "hold grid axis", text: "hold on desenha o próximo plot sobre o último. grid on mostra a grade. axis([0 1 -1 1]) fixa os limites. axis equal deixa os círculos redondos" }
           - { name: "subplot", text: "subplot(2, 1, 1) divide o plot em 2 linhas e 1 coluna, e o próximo plot vai na posição 1" }
           - { name: "figure close", text: "figure abre uma aba de plot nova. close fecha o último plot, close all fecha todos" }
-          - { name: "%", text: "Começa um comentário, até o fim da linha" }
+          - { name: "%", text: "Começa um comentário, até o fim da linha. Num script, as linhas de %{ a %} também são comentário" }
+          - { name: "...", text: "Continua o comando na linha seguinte do script" }
           - { name: "Editor", text: "Aba para escrever um script e rodar todas as linhas de uma vez. Abre e salva arquivos .alt" }
           - { name: "Doc", text: "Aba com a sintaxe e todas as funções, cada uma com exemplos para rodar. O texto está em inglês" }
           - { name: "sin cos tan", text: "Trigonometria, em radianos. Também asin acos atan atan2(y, x)" }
@@ -2922,7 +2935,7 @@ pt:
           fnnest: "Uma função não pode começar dentro de um bloco ou de outra função. Feche o bloco com end antes."
           header: "Escreva a linha da função como function y = nome(a, b), ou function [y, z] = nome(a)."
           fndup: "Há duas funções chamadas {text}. Mude o nome de uma."
-          block: "{text} está fora de um bloco. Confira o if, for ou while acima dele."
+          block: "{text} está fora de um bloco. Confira o if, switch, for ou while acima dele."
           noend: "Este {text} não tem end. Ponha end depois da última linha dele."
           loop: "{text} só funciona dentro de um laço for ou while."
           forvar: "Escreva for nome = valores, como for k = 1:10."
@@ -3014,6 +3027,13 @@ pt:
           areax: "O area precisa de x e da base sem NaN nem Inf."
           colormap: "O colormap recebe gray, hot, jet, cool ou default, ou uma matriz com 3 colunas, até {count} linhas e valores de 0 a 1."
           shading: "O shading recebe flat, interp ou faceted."
+          more: "O comando continua com ..., mas não há linha depois dele."
+          blockcomment: "Este %{ não foi fechado. Ponha uma linha só com %} depois do comentário."
+          switchbody: "Depois do switch vem um case. Ponha este comando dentro de um case ou acima do switch."
+          switchvalue: "O switch aceita um número ou um texto."
+          casevalue: "O case aceita um número, um texto ou uma cell array com eles, como case {1, 2}."
+          casemix: "Este case compara um texto com um número. Use o mesmo tipo no switch e no case."
+          multiindex: "Um índice aqui usa {text}, que a mesma linha também define. Separe em duas linhas."
           cellarg: "O cellfun recebe cell arrays depois da função, como em cellfun(@numel, {1, [2 3]})."
           cellsize: "Os cell arrays dados ao cellfun precisam ter o mesmo tamanho."
           cellfunopt: "O cellfun recebe uma opção, 'UniformOutput', com true ou false."

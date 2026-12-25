@@ -104,6 +104,7 @@ The rest of Alisti is BSD-2-Clause.
 | C. Moler, "Origins of Colormaps", Cleve's Corner, MathWorks blog, 2015 (where the straight parts of `jet` begin and end) | `jet` (`src/figure.js`) |
 | W. O. Kermack and A. G. McKendrick, "A contribution to the mathematical theory of epidemics", Proceedings of the Royal Society A 115(772), 700–721, 1927 | The example `examples/math/epidemic.alt` |
 | C. A. Balanis, Antenna Theory: Analysis and Design, 4th ed., Wiley, 2016 (the array factor, chapter 6) | The example `examples/electromagnetism/antenna.alt` |
+| P. Prusinkiewicz and A. Lindenmayer, The Algorithmic Beauty of Plants, Springer, 1990 (turtle graphics; the plant is from figure 1.24) | The example `examples/geometry/turtle.alt` |
 
 ## Data
 

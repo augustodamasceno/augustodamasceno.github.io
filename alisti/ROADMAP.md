@@ -600,19 +600,33 @@ with four names could run past the edge of its plot, now fixed.
 - New examples: `electromagnetism/antenna.alt`, `statistics/errorbars.alt`, `math/epidemic.alt` and `math/colormaps.alt`, 161 in
   all.
 
-## Phase 36: the rest (planned)
+## Phase 36: statements over several lines, and switch (done)
 
-- Complex `cov` and `corrcoef`, the `'Rows'` option of `corrcoef`, `cummax`, `cummin`, `histcounts`, `interp2`, and
-  `interp1` with `'spline'` and `'pchip'`.
+- A matrix or a cell array in brackets over several lines, each line a row, and `...` to go on with a statement on the next line.
+- Comments over several lines, from `%{` to `%}`. Before this phase the lines between them ran.
+- `switch`, `case` and `otherwise`.
+- Outputs that go to a place: `[a, b(k)] = f(x)`, `[s.a, c{2}] = f(x)`.
+- `[]` for one size in `reshape(A, 1, [])`, and `NaN(m, n)` and `Inf(m, n)`.
+- An error on a later line of a statement tells that line and its column.
+- New example: `geometry/turtle.alt`, 162 in all.
+
+`syntax.lines` joins the lines before a script is parsed, and `oracle.logical_lines` does it again in Python. The `syntax` battery
+compares them on 1500 random scripts of brackets, quotes, line breaks, `...` and `%{`. Decisions 69 to 71 are new.
+
+## Phase 37: functions of data and of cell arrays (planned)
+
+- `cummax`, `cummin`, `histcounts`, `interp2`, `interp1` with `'spline'` and `'pchip'`, and `conv(u, v, 'same')` and `'valid'`.
+- `arrayfun` and `structfun`, and `sort`, `unique`, `string` and `char` of a cell array of text.
+- `sind`, `cosd`, `tand`, `deg2rad` and `rad2deg`.
+- Complex `cov` and `corrcoef`, and the `'Rows'` option of `corrcoef`.
+
+## Phase 38: the rest (planned)
+
 - `integral` with `'ArrayValued'` and `'Waypoints'`, `fzero` with options, and `sol = ode45(...)` with `deval`.
 - A recursion limit near MATLAB's 500, measured against the stack of the Worker.
 - The `sprintf` and `plot` details left in Phases 3 and 4.
-- A matrix in brackets over several lines, each line a row, and `...` to go on with a statement on the next line.
-- `switch`, `arrayfun` and `structfun`, and `sort`, `unique`, `string` and `char` of a cell array of text.
-- `[]` for one size in `reshape(A, 1, [])`, and an indexed output such as `[a, b(k)] = f(x)`.
-- `NaN(m, n)` and `Inf(m, n)`, matrices filled with one value.
 - `cmap = colormap`, `rlim`, `thetalim`, `clim` and lighting.
-- The line style and color of `quiver`, such as `quiver(x, y, u, v, 0, 'w')`, and `conv(u, v, 'valid')`.
+- The line style and color of `quiver`, such as `quiver(x, y, u, v, 0, 'w')`.
 
 Not planned: LAPACK's order of eigenvalues. It comes from its multishift QR with aggressive early deflation, whose
 steps depend on block sizes set for each machine, so Alisti keeps its own order (decision 22).
@@ -820,3 +834,12 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
 
 68. A gap (NaN) in one column of `area` is a gap in every column stacked on it. A plot that opens a new tab keeps the color map
     of the tab before, since MATLAB would draw on the same figure. Chosen without the owner.
+
+69. `switch` compares as `==` for numbers and `strcmp` for text. A string or a single letter against a number is an error, since
+    MATLAB could take `"5"` for 5 or `'a'` for 97. A `case` with a matrix is an error. Chosen without the owner.
+
+70. In `[k, x(k)] = f(a)` the index could read the old `k` or the new one, so it is an error. `[x(1), x(2)] = f(a)` fills `x` from left
+    to right. An error in any output leaves every variable as it was. Chosen without the owner.
+
+71. A `,` may end a line inside brackets, and the next line is still a new row. A line of comments after `...` ends the statement.
+    To check against MATLAB. Chosen without the owner.

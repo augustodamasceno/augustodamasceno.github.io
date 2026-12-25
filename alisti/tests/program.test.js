@@ -30,6 +30,28 @@ const PROGRAMS = [
   "c = {1, 2; 3, 4}; c{2, 1}, d = {c{:}}; s.a = {1, 2}; s.a{2}, {5, ...\n6}",
   "c = {1, 2\n3}",
   "c = {1, 2};\nc{3}{2}.a(4) = 7;\nc{3}{2}.a\nc{1}.b = 2",
+  // Statements over several lines, and comments from %{ to %}.
+  'x = [1 2 3\n     4 5 6]\ny = [1, 2,\n     3, 4]\nz = [ % rows\n  1 -2\n\n  3 - 4, 5\n]',
+  "c = {'iron', 26\n     'gold', 79};\nc{2, 1}\nnames = ['ab'\n         'cd']",
+  'x = 1 + ... the first\n    2 + ...\n    3\ny = max([1 5 ...\n         3])',
+  'if x_(1) > 0 && ...\n   x_(2) > 0\n  a = 1\nend\nfunction y = x_(k)\n  y = k;\nend',
+  '%{\nx = 1\n%{\nx = 2\n%}\nx = 3\n%}\nx = 4', '%{\nx = 1', 'x = 1\n%{\n', 'x = 1 ...', 'x = 1\ny = x + ...\n', '%{ x = 1\ny = 2',
+  'x = 1;\ny = [1 2\n     3 zz];', 'x = 1;\ny = [1 2\n     3 $];', 'x = [1 2\n     3];', 'x = [1 2\ny = 3\nz = 4', 'x = [1 2\n3 4\n', 'x = f(1,\n2)', 'a = 1; b = [1\n2]; c = zz', 'a = 1; b = [1\n2]; c = 3;\nd = [a\nb\nc]',
+  "f = @(x) [x\n 2 * x];\nf(3)\ng = @() {1, ...\n 'a'};\ng()", 's.a = [1\n2];\ns.b = {[1\n2]\n3}', 'function f(a, ...\n  b)\nend', 'y = f(1, ...\n  2)\nfunction y = f(a, ...\n  b)\n  y = a + b;\nend',
+  // switch, case and otherwise.
+  "x = 3;\nswitch x\n  case 1\n    y = 'one'\n  case {2, 3}\n    y = 'few'\n  otherwise\n    y = 'many'\nend",
+  "for x = {1, 'a', \"b\", 7, 'ab', true, 1i}\n  switch class(x{1})\n    case 'double', y = 1\n    case {'char', 'string'}, y = 2\n    otherwise, y = 3\n  end\nend",
+  "s = 'on'; switch s, case 'off', a = 0; case \"on\", a = 1; end, a", "switch \"on\", case {'x', 'on'}, a = 1, end", "switch '', case 'a', a = 1, case '', a = 2, end", "switch 'ab', case 5, a = 1, otherwise, a = 2, end",
+  "switch 5, case 'ab', a = 1, case '', a = 3, otherwise, a = 2, end", "switch 'a', case 97, a = 1, end", "switch 97, case 'a', a = 1, end", 'switch "97", case 97, a = 1, end', 'switch 97, case "97", a = 1, end', 'switch 1, case true, a = 1, end', 'switch 1i, case {1, 1i}, a = 1, end',
+  'switch nan, case nan, a = 1, otherwise, a = 2, end', 'switch 0, case -0, a = 1, end', 'switch [1 2], case 1, end', 'switch [], case 1, end', "switch ['a'; 'b'], case 1, end", 'switch {1}, case 1, end', 'switch struct(), case 1, end', 'switch @sin, case 1, end', 'switch ["a" "b"], case 1, end',
+  'switch 1, case [1 2], a = 1, end', 'switch 1, case [], a = 1, end', 'switch 1, case {1, {2}}, a = 1, end', 'switch 1, case {{1}}, a = 1, end', 'switch 1, case {}, a = 1, otherwise, a = 2, end', 'switch 1, case {3, 2; 1, [1 2]}, a = 1, end', "switch 1, case {'b', 1}, a = 1, end",
+  'switch 1, case 2, a = 1; end, 5', 'switch 1, otherwise, a = 3, end', 'switch 1\n  a = 1;\n  case 1\nend', 'switch 1\nend', 'switch 1\n  % only a comment\n\n  case 1\n    a = 1\nend', 'switch, case 1, end', 'switch 1, case, end', 'switch 1, otherwise 2, end', 'switch 1, otherwise, a = 1; case 1, a = 2; end',
+  'switch 1, otherwise, otherwise, end', 'case 1', 'otherwise', 'if 1, case 1, end', 'switch 1, case 1, else, end', 'switch 1, case 1, a = 1', 'switch x = 1, end', 'switch 1, case x = 1, end', 'switch 1, case zz, end', 'switch zz, case 1, end', 'x = 1;\nswitch x\n  case 2\n  case zz\nend',
+  'n = 0;\nfor k = 1:5\n  switch k\n    case 2, continue\n    case 4, break\n  end\n  n = n + k;\nend\nn', 'switch 1, case 1, break, end', 'y = f(2)\nfunction y = f(x)\n  switch x\n    case 2\n      y = 1;\n      return\n  end\n  y = 2;\nend',
+  'switch 1\n  case {1, ...\n        2}\n    a = 1\n  case {3\n        4}\n    a = 2\nend', 'switch 2, case 1, a = 1; case 2, switch 3, case 3, a = 9; end, end, a', 'k = 0; switch g(), case 1, case 2, k = 5; end, k\nfunction y = g()\n  y = 2;\nend', 'switch = 1', 'case = 1',
+  // Outputs that go to a place of a variable.
+  'x = zeros(1, 3);\n[x(2), k] = max([4 9 1])\n[a, x(end+1)] = min([3 2])', '[q(1), q(2)] = max([4 9 1])', '[s.top, s.at] = max([4 9 1])', '[c{1}, c{2}] = size(ones(2, 3))', '[~, k(3)] = max([1 5])', 'for k = 1:3, [m(k), i(k)] = max([k 2 1]); end, m, i',
+  '[k, x(k)] = max([1 5])', '[x(k_), k_] = max([1 5])', 'x = 1; [x(1), x(end+1)] = max([1 5])', '[x, x(2)] = max([1 5])', '[x(1, 2), y] = max([1 5; 7 2])', 'x = [1 2 3]; [y, x(2:3)] = max([1 5; 7 2])', '[pi(1), a] = max([1 2])', '[a, sin(1)] = max([1 2])', '[a, b(0)] = max([1 2]), a', '[a, b.c(2).d] = max([1 2])', 'n = 3; [a, b{n}] = max([1 2])',
   'x = 3;\nif x > 2\n  y = 1\nelse\n  y = 2\nend',
   'x = -1;\nif x > 0\n  s = 1;\nelseif x < 0\n  s = -1;\nelse\n  s = 0;\nend\ns',
   'x = 0; if x > 0, s = 1; elseif x < 0, s = -1; else s = 0; end',
@@ -147,8 +169,10 @@ for (let n = 0; n < 150; n++) {
   const b = int(0, 6);
   const over = pick([`1:${b}`, `${b}:-1:1`, `[${Array.from({ length: int(0, 4) }, () => decimal()).join(' ')}]`, `linspace(0, 1, ${b})`, `0:0.25:${b / 4}`]);
   const op = pick(['+', '-', '.*']);
+  const cond = pick(['if', 'if', 'switch']);
   const lines = [`x = ${decimal()};`, `s = ${pick(['0', '1', decimal()])};`, `for k = ${over}`, `  s = s ${op} k${pick(['', '.^2', ' * x', ' / 2'])};`];
   if (random() < 0.6) lines.push(`  if s ${pick(['>', '<', '==', '>=', '~='])} ${decimal()}${pick([', break', ', continue', ', x = -x;'])}${pick([', end', '\n  end'])}`);
+  if (cond === 'switch') lines.push(`  switch round(${pick(['k', 's', 'x'])}) + ${int(-1, 2)}`, `    case ${int(0, 3)}, s = s ${op} 1;`, `    case {${int(0, 5)}, ...\n ${int(0, 5)}}, ${pick(['break', 'continue', 'x = x + 1;'])}`, ...(random() < 0.5 ? ['    otherwise', '      x = [x', `           ${decimal()}];`, '      x = x(1);'] : []), '  end');
   lines.push('end');
   if (random() < 0.6) lines.push(`c = 0;\nwhile ${pick(['abs(s) > 1', 's ~= 0', 'x < 10'])} && c < ${int(1, 40)}\n  s = s / 2; x = x + 1; c = c + 1;\nend`);
   if (random() < 0.4) lines.push(`f = @(t) t ${op} ${decimal()};\ny = f(s)`);

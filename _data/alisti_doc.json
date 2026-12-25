@@ -143,9 +143,10 @@
     {
      "name": "Comments",
      "forms": [
-      "% text"
+      "% text",
+      "%{ ... %}"
      ],
-     "text": "% starts a comment, up to the end of the line. A % inside quotes is text.",
+     "text": "% starts a comment, up to the end of the line. A % inside quotes is text. In a script, the lines between %{ and %} are a comment too. Each of these two marks goes alone on its line.",
      "examples": [
       {
        "code": "x = 1 % the first value",
@@ -157,6 +158,12 @@
        "code": "s = '100%'",
        "out": [
         "s = '100%'"
+       ]
+      },
+      {
+       "code": "%{\nx = 1\nThese lines do not run.\n%}\nx = 2",
+       "out": [
+        "x = 2"
        ]
       }
      ]
@@ -178,14 +185,36 @@
      ]
     },
     {
+     "name": "Long statements",
+     "forms": [
+      "a = 1 + ...\n    2"
+     ],
+     "text": "... goes on with the statement on the next line of a script. The rest of its line is a comment.",
+     "examples": [
+      {
+       "code": "total = 1 + 2 + ... the first two\n        3 + 4",
+       "out": [
+        "total = 10"
+       ]
+      },
+      {
+       "code": "m = max([4 8 ...\n         6 2])",
+       "out": [
+        "m = 8"
+       ]
+      }
+     ]
+    },
+    {
      "name": "Matrices",
      "forms": [
       "[1 2 3]",
       "[1; 2; 3]",
       "[1 2; 3 4]",
+      "[1 2\n 3 4]",
       "[]"
      ],
-     "text": "Square brackets build a matrix. Spaces or commas split columns, and ; starts a new row. Every value is 2-D: a number is 1×1 and [] is 0×0. Matrices inside brackets join when their sizes fit.",
+     "text": "Square brackets build a matrix. Spaces or commas split columns, and ; starts a new row. So does a new line, in a script. Every value is 2-D: a number is 1×1 and [] is 0×0. Matrices inside brackets join when their sizes fit.",
      "examples": [
       {
        "code": "[1 2; 3 4]",
@@ -209,6 +238,12 @@
        "code": "A = [1 2];\n[A; 3 4]",
        "out": [
         "ans = [1 2; 3 4]"
+       ]
+      },
+      {
+       "code": "A = [1 2 3\n     4 5 6]",
+       "out": [
+        "A = [1 2 3; 4 5 6]"
        ]
       }
      ]
@@ -751,9 +786,11 @@
      "name": "Several outputs",
      "forms": [
       "[a, b] = f(x)",
-      "[~, b] = f(x)"
+      "[~, b] = f(x)",
+      "[a, x(k)] = f(x)",
+      "[s.a, c{2}] = f(x)"
      ],
-     "text": "Keeps each output of a function that gives more than one. ~ skips an output.",
+     "text": "Keeps each output of a function that gives more than one. ~ skips an output. An output can go to a place of a matrix, a cell array or a struct.",
      "examples": [
       {
        "code": "[m, i] = max([3 7 2])",
@@ -773,6 +810,13 @@
        "out": [
         "r = 2",
         "c = 5"
+       ]
+      },
+      {
+       "code": "[m(1), m(2)] = max([3 7 2])",
+       "out": [
+        "m = 7",
+        "m = [7 2]"
        ]
       }
      ]
@@ -802,6 +846,32 @@
       "elseif",
       "else",
       "end"
+     ]
+    },
+    {
+     "name": "switch",
+     "forms": [
+      "switch value ... case a ... case {b, c} ... otherwise ... end"
+     ],
+     "text": "Runs the lines of the first case that has the same value: the same number, or the same text. A case with a cell array takes any value in it. otherwise runs when no case fits, and is optional. Only one case runs, so it needs no break.",
+     "examples": [
+      {
+       "code": "day = 'sun';\nswitch day\n  case {'sat', 'sun'}\n    rest = true\n  otherwise\n    rest = false\nend",
+       "out": [
+        "rest = 1"
+       ]
+      },
+      {
+       "code": "n = 3;\nswitch mod(n, 2)\n  case 0\n    disp(\"even\")\n  case 1\n    disp(\"odd\")\nend",
+       "out": [
+        "odd"
+       ]
+      }
+     ],
+     "names": [
+      "switch",
+      "case",
+      "otherwise"
      ]
     },
     {
@@ -1632,9 +1702,10 @@
      "forms": [
       "Inf",
       "inf",
-      "-Inf"
+      "-Inf",
+      "Inf(m, n)"
      ],
-     "text": "Infinity. 1/0 gives it too.",
+     "text": "Infinity. 1/0 gives it too. Inf(m, n) is a matrix filled with it.",
      "examples": [
       {
        "code": "1/0",
@@ -1664,9 +1735,10 @@
      "name": "NaN",
      "forms": [
       "NaN",
-      "nan"
+      "nan",
+      "NaN(m, n)"
      ],
-     "text": "Not a number, the result of 0/0 or Inf - Inf. It is not equal to anything. isnan finds it.",
+     "text": "Not a number, the result of 0/0 or Inf - Inf. It is not equal to anything. isnan finds it. NaN(m, n) is a matrix filled with it.",
      "examples": [
       {
        "code": "0/0",
@@ -1684,6 +1756,12 @@
        "code": "isnan([1 NaN])",
        "out": [
         "ans = [0 1]"
+       ]
+      },
+      {
+       "code": "NaN(1, 3)",
+       "out": [
+        "ans = [NaN NaN NaN]"
        ]
       }
      ],
@@ -2368,9 +2446,11 @@
      "name": "reshape",
      "forms": [
       "reshape(A, m, n)",
-      "reshape(A, [m n])"
+      "reshape(A, [m n])",
+      "reshape(A, [], n)",
+      "reshape(A, m, [])"
      ],
-     "text": "The values of A in m rows and n columns. They go column by column, as MATLAB keeps them.",
+     "text": "The values of A in m rows and n columns. They go column by column, as MATLAB keeps them. With [] in place of a size, it is the one that takes every value.",
      "examples": [
       {
        "code": "reshape(1:6, 2, 3)",
@@ -2382,6 +2462,12 @@
        "code": "reshape([1 2; 3 4], 1, 4)",
        "out": [
         "ans = [1 3 2 4]"
+       ]
+      },
+      {
+       "code": "reshape(1:6, [], 2)",
+       "out": [
+        "ans = [1 4; 2 5; 3 6]"
        ]
       }
      ]

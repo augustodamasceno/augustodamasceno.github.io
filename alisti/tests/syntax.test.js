@@ -85,6 +85,23 @@ const STATEMENTS = ['a = 1; b = 2', 'clear; close all', 'a = 1, b = 2', 'plot(x,
   "a = 'x;y', b = 2", "disp('a, b'); c = 3", "s = \"%;\"; t = 1", 'c = {1, 2; 3, 4}; d = c{1, 2}, e', '{1, {2; 3}}, 4', '}, a', '{1, 2', "x = 'it''s; ok', y = 1", "f(')'), g", "'a"];
 for (const text of [...STATEMENTS, ...HAND]) record('statements', text, Alisti.syntax.statements(text));
 
+// The lines of a script, with those that go on joined: ... outside a text, a new row inside [ ] or { }, and the
+// comments from %{ to %}. A line break inside [ ] is a new row for the tokens and the tree too.
+const LINES = ['', '\n\n', 'a = 1\nb = 2', 'a = 1\r\nb = 2\rc', 'x = [1 2\n3 4]', 'x = [1 2;\n3 4];\ny', 'x = [\n1 2\n\n3 4 % c\n]', 'x = [1, 2,\n3, 4]', 'x = [1, 2, % c\n 3, 4]\'', 'x = {1, \'a\'\n[1 2\n3 4], 5}',
+  'x = [1 2 ...\n3 4]', 'x = 1 + ...\n2', 'x = 1 ... a comment, don\'t stop\n + 2', 'x = 1 ... % c\n+ 2; y = 3', 'x = 1 % ... c\ny', "x = 'a...b'", "x = 'a...b' ...\n;", 'f(1, ...\n2, ...\n3)', 'f(1,\n2)', 'f([1\n2], ...\n 3)', '[f(1\n2)]', '[(1\n2)]',
+  'x = 1 ...', 'x = 1 ...\n', 'x = 1 ...\n\n+ 2', 'x = 1 ...\n% c\n+ 2', '...\nx = 1', '1...\n+2', '1....\n+2', 'a...\nb', '[a...\nb]', '[a ...\n\'b\']', "[a\n'b']", "[a'\nb']", "x = 'abc\ny = 2'", "x = ['abc\n'def']", '[1 2\n', '[1 2\ny = 3\nz = 4', '{1 2\ny = 3', '[1 2\n[3 4]\n]',
+  'c{1\n2}', 'c{1, ...\n2}', '[c{1\n2}]', '[c {1\n2}]', 'if {1\n2}', 'case {1\n2}\n x', 'x = 2; case {1\n2}', 's.a{1\n}', 'case.a{1\n}', '{@(x) x\n@(y) y}', '{@(x) {x\nx}\n1}', '{@(x){1\n2}}', 'f = @() [1\n2]', 'f = @(x) [x,\n\n  2;\n3\n]', 'f = @(x) {\n\'a\'\n}', 'f = @(x) x + ...\n 1',
+  '%{\na = 1\n%}\nb = 2', '%{\n%{\na\n%}\nb\n%}\nc', '%{ a\nb', '  %{  \na\n\t%}\nb', '%{\na', 'a\n%{\nb\n%{\n%}\nc', '%}\na', '[1\n%{\n9\n%}\n2]', 'x = 1 + ...\n%{\n9\n%}\n2', 'a %{\nb', '%{\n%} x\n%}\ny',
+  'a = 1; b = [1\n2]; c = 3\nd', 'a, ...\nb', 'hold ...\non', '[1 -...\n2]', '[1 ...\n-2]', '[1\n-2]', '[1 +\n2]', '[1\n+ 2]', '[1;\n;\n2]', '[1\n,2]', '[,\n1]', '[1,,\n2]', '[1, ...\n2]', '[]\n1', '[1 2]\n[3]', '$\n1', '[$ {\n1', '😀 [1\n2]', '[a, b(1)] = ...\nf(x)', '[a, ...\nb] = f(x)', '[a\nb] = f(x)'];
+const lines = (text) => { const { list, open } = Alisti.syntax.lines(text); return { list: list.map((l) => [l.text, l.parts.map((p) => [p.at, p.line, p.col]), l.code]), open: open && [open.code, open.line] }; };
+for (const text of LINES) {
+  record('lines', text, lines(text));
+  for (const { text: one } of Alisti.syntax.lines(text).list) if (one.includes('\n')) { record('tokenize', one, tokens(one)); record('parse', one, tree(one)); }
+}
+for (const text of ['[a, b(2)] = f(x)', '[a(1), a(2)] = f(x)', '[a{1} s.b] = f(x)', '[a (1)] = f(x)', '[s.a(end+1), ~] = f(x)', '[a.(n), b] = f(x)', '[a + 1] = f(x)', '[(a)] = f(x)', '[1] = 2', '[a(1)(2)] = f(x)', "[a'] = 1", '[a(:, 1), b{:}] = c{:}', '[a(1) b(2)', '[a(1), b(2)]', '[a(1) == 2]']) {
+  record('tokenize', text, tokens(text)); record('parse', text, tree(text));
+}
+
 // Random token soup: mostly wrong lines, to check every error.
 const SOUP = ['1', '25', '0.5', '.5', '3.', '1e3', '2E-2', '2i', '3j', '1e2i', 'i', 'ans', 'x', 'sin', 'atan2', '+', '-', '*', '/', '^', '**', '(', ')', ',', '=', ' ',
   '[', ']', ';', '.*', './', '.^', ' ', '[', ']', '%', ':', "'", ".'", 'end', '(:)', '(1)', 'x(', '; ', '~', '[a, b] =',
@@ -93,6 +110,15 @@ for (let n = 0; n < 1500; n++) {
   const text = Array.from({ length: int(1, 12) }, () => pick(SOUP)).join(pick(['', '', ' ']));
   record('tokenize', text, tokens(text));
   record('parse', text, tree(text));
+}
+
+// Random scripts made of pieces, with line breaks, ... and block comments in any place. The field is .a1, since @ and
+// .a before a letter can look like an email to the commit check.
+const PIECES = ['1', 'x', "'a'", '"b"', "'", '[', ']', '{', '}', '(', ')', ',', ';', ' ', ' ', '...', '%', '%{', '%}', '\n', '\n', '\n', '\n%{\n', '\n%}\n', '=', '+', '-', '@(', '@', '.a1', 'c{', 'case', 'if ', "x'", '2i'];
+for (let n = 0; n < 1500; n++) {
+  const text = Array.from({ length: int(1, 24) }, () => pick(PIECES)).join('');
+  record('lines', text, lines(text));
+  for (const { text: one } of Alisti.syntax.lines(text).list) if (one.includes('\n')) { record('tokenize', one, tokens(one)); record('parse', one, tree(one)); }
 }
 
 // Random valid lines, with deep trees.

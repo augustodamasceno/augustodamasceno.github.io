@@ -1,0 +1,74 @@
+%{
+Turtle drawings from strings, the L-systems of A. Lindenmayer.
+A pen walks on the plane and reads one letter at a time:
+  F or G  go one step ahead and draw        +  turn left        -  turn right
+  [       keep the place                    ]  go back to the last place kept
+Each round replaces every letter by its rule. Change the rounds or the angles, then press Run.
+%}
+
+% The snowflake of Koch: every side gets a bump.
+snow = 'F--F--F';
+for k = 1:3
+  snow = strrep(snow, 'F', 'F+F--F+F');
+end
+
+% The dragon curve: a strip of paper folded in half 9 times, then opened at right angles.
+% Small letters keep the first rule apart from the second.
+dragon = 'F';
+for k = 1:9
+  dragon = strrep(dragon, 'F', 'f+g');
+  dragon = upper(strrep(dragon, 'G', 'F-G'));
+end
+
+% A plant: X marks where it grows.
+plant = 'X';
+for k = 1:4
+  plant = strrep(plant, 'F', 'FF');
+  plant = strrep(plant, 'X', 'F+[[X]-X]-F[-FX]+X');
+end
+
+letters = [numel(snow), numel(dragon), ...
+           numel(plant)]
+
+subplot(2, 2, 1)
+[x, y] = walk(snow, 60, 0);
+plot(x, y)
+axis equal
+title('Snowflake')
+subplot(2, 2, 2)
+[x, y] = walk(dragon, 90, 0);
+plot(x, y)
+axis equal
+title('Dragon')
+subplot(2, 2, 3)
+[x, y] = walk(plant, 25, 65);
+plot(x, y, 'g')
+axis equal
+title('Plant')
+
+function [x, y] = walk(path, angle, heading)
+  x = 0;
+  y = 0;
+  kept = zeros(3, 0);              % a column for each [ : x, y and heading
+  for c = path
+    switch c
+      case {'F', 'G'}
+        x(end+1) = x(end) + cos(heading * pi / 180);
+        y(end+1) = y(end) + sin(heading * pi / 180);
+      case '+'
+        heading = heading + angle;
+      case '-'
+        heading = heading - angle;
+      case '['
+        kept(:, end+1) = [x(end)
+                          y(end)
+                          heading];
+      case ']'
+        % NaN lifts the pen.
+        x = [x, NaN, kept(1, end)];
+        y = [y, NaN, kept(2, end)];
+        heading = kept(3, end);
+        kept(:, end) = [];
+    end
+  end
+end

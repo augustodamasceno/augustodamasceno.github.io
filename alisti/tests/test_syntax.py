@@ -136,6 +136,18 @@ class Syntax(unittest.TestCase):
         bad = [f"statements({c['in']!r}): js {c['out']}, expected {split(c['in'])}" for c in rows if c["out"] != split(c["in"])]
         report(self, "statements", bad, len(rows))
 
+    def test_lines(self):
+        """The lines of a script, with those that go on joined, and where each line of the script starts in them."""
+        rows = [c for c in CASES if c["fn"] == "lines"]
+        bad = []
+        for c in rows:
+            joined, left = oracle.logical_lines(c["in"])
+            want = {"list": [[t, [[oracle.utf16(t + "\n" * len(parts), at), line, 0] for at, line in parts], n] for t, parts, n in joined],
+                    "open": list(left) if left else None}
+            if c["out"] != want:
+                bad.append(f"lines({c['in']!r}): js {c['out']}, python {want}")
+        report(self, "lines", bad, len(rows))
+
     def test_errors(self):
         """Every error has a code that fits what is at its column. Hand cases have the exact code and column."""
         rows = [c for c in CASES if c["fn"] == "parse" and isinstance(c["out"], dict)]
