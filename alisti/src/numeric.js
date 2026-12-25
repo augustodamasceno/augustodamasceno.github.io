@@ -7,11 +7,11 @@
   SPDX-License-Identifier: BSD-2-Clause
 */
 /* Numerical methods, with MATLAB's names and call forms: polyval, polyfit, interp1, conv, conv2, filter, det, inv, A\b,
- * A/B, norm, fzero and ode45. Needs matrix.js and complex.js. Tests: alisti/tests/numeric.test.js and
+ * A/B, norm and fzero. Needs matrix.js and complex.js. Tests: alisti/tests/numeric.test.js and
  * test_numeric.py.
  *
  * polyval and interp1 give numpy.polyval's and numpy.interp's doubles, bit for bit. NumPy sends the others to BLAS
- * or LAPACK, whose last bits change from one machine to another, or has none (filter, fzero, ode45). For those Alisti
+ * or LAPACK, whose last bits change from one machine to another, or has none (filter, fzero). For those Alisti
  * runs one fixed algorithm, written step by step, so a run gives the same bits everywhere:
  * - conv and conv2: each value is a Dot2 dot product (matrix.js), within 1 ULP of the exact value.
  * - filter: direct form II transposed, the order of operations of scipy.signal.lfilter.
@@ -19,7 +19,6 @@
  *   columns: Householder QR, least squares. Complex matrices take the same steps on complex values, with plain
  *   products and Smith's quotients (complex.js).
  * - fzero: MATLAB's fzero, a search for a sign change, then Brent's method.
- * - ode45: MATLAB's ode45, Dormand-Prince 5(4) with its step control and 4 output points a step.
  * test_numeric.py runs the same steps in Python with NumPy doubles and checks each result against the exact value. */
 (function (A) {
   'use strict';
@@ -723,7 +722,7 @@
     return [b, fb];
   };
 
-  // ----- ode45: MATLAB's Dormand-Prince 5(4), RelTol 1e-3, AbsTol 1e-6, 4 output points a step -----
+  // ----- roots and gaps for the solvers of solve.js -----
   // t^(1/5) for t >= 0 with + - * / only, so Python gives the same bits: t is scaled by 32 to [1, 32), then 8 Newton
   // steps from 1.5. Within 1 ULP of the true root.
   const root5 = (t) => {
@@ -747,196 +746,8 @@
     while (p > x) { p /= 2; e -= 1; }
     return 2 ** (e - 52);
   };
-  const DP_A = [1 / 5, 3 / 10, 4 / 5, 8 / 9, 1, 1];
-  const DP_B = [
-    [1 / 5, 3 / 40, 44 / 45, 19372 / 6561, 9017 / 3168, 35 / 384],
-    [0, 9 / 40, -56 / 15, -25360 / 2187, -355 / 33, 0],
-    [0, 0, 32 / 9, 64448 / 6561, 46732 / 5247, 500 / 1113],
-    [0, 0, 0, -212 / 729, 49 / 176, 125 / 192],
-    [0, 0, 0, 0, -5103 / 18656, -2187 / 6784],
-    [0, 0, 0, 0, 0, 11 / 84],
-    [0, 0, 0, 0, 0, 0],
-  ];
-  const DP_E = [71 / 57600, 0, -71 / 16695, 71 / 1920, -17253 / 339200, 22 / 525, -1 / 40];
-  const DP_BI = [
-    [1, -183 / 64, 37 / 12, -145 / 128],
-    [0, 0, 0, 0],
-    [0, 1500 / 371, -1000 / 159, 1000 / 371],
-    [0, -125 / 32, 125 / 12, -375 / 64],
-    [0, 9477 / 3392, -729 / 106, 25515 / 6784],
-    [0, -11 / 7, 11 / 3, -55 / 28],
-    [0, 3 / 2, -4, 5 / 2],
-  ];
-  // f * w for f as 7 columns of neq values and w as 7 weights: each value summed in order of the columns.
-  const combine = (f, w) => f[0].map((_, i) => {
-    let s = 0;
-    for (let j = 0; j < 7; j++) s += f[j][i] * w[j];
-    return s;
-  });
-  const MAX_STEPS = 100000;
-  // y and f carry real and imaginary parts apart, so a complex y0 or a complex f works as in MATLAB. Each part goes
-  // through the real steps on its own; |y| and the error take NumPy's abs of the pair (complex.js abs), which is
-  // |re| when im is 0, so a real problem gives the same bits as before. y and t come out as columns, y narrowed to
-  // real when every imaginary part is 0.
-  const ode45 = (call, tspan, y0, fail) => {
-    const mm = M();
-    const C = A.complex;
-    const ts = colValues(tspan);
-    const y = colValues(y0);
-    if (ts.length < 2 || !ts.every(Number.isFinite)) fail('tspan', 'ode45');
-    if (!y.length) fail('y0', 'ode45');
-    const t0 = ts[0];
-    const tfinal = ts[ts.length - 1];
-    if (t0 === tfinal) fail('tspan', 'ode45');
-    const tdir = Math.sign(tfinal - t0);
-    for (let i = 1; i < ts.length; i++) if (tdir * (ts[i] - ts[i - 1]) <= 0) fail('tspan', 'ode45');
-    const neq = y.length;
-    const yim = ccolValues(y0).map((z) => z[1]);
-    // The handle gets y as a column, complex while some imaginary part is not 0. It gives [re, im] of its values.
-    const F = (t, vr, vi) => {
-      const arg = vi.some((x) => x !== 0) ? mm.narrow(mm.cplx(neq, 1, Float64Array.from(vr), Float64Array.from(vi))) : col(vr);
-      const out = call(t, arg);
-      if (typeof out !== 'number' && !mm.isMat(out)) fail('odeout', 'ode45');
-      const vals = ccolValues(out);
-      if (vals.length !== neq || (mm.isMat(out) && out.cols !== 1)) fail('odeout', 'ode45');
-      return [vals.map((z) => z[0]), vals.map((z) => z[1])];
-    };
-    const size = (re, im) => C.abs(re, im);
-    const rtol = 1e-3;
-    const atol = 1e-6;
-    const threshold = atol / rtol;
-    const pow5 = root5(rtol);
-    const hmax = 0.1 * Math.abs(tfinal - t0);
-    const htspan = Math.abs(ts[1] - ts[0]);
-    const refine = ts.length === 2;
-    let t = t0;
-    let yr = y.slice();
-    let yi = yim.slice();
-    const fr = Array.from({ length: 7 }, () => new Array(neq).fill(0));
-    const fi = Array.from({ length: 7 }, () => new Array(neq).fill(0));
-    [fr[0], fi[0]] = F(t, yr, yi);
-    const tout = [t];
-    const yout = [[yr.slice(), yi.slice()]];
-    let hmin = 16 * epsOf(t);
-    let absh = Math.min(hmax, htspan);
-    let rh = 0;
-    for (let i = 0; i < neq; i++) {
-      const w = Math.max(size(yr[i], yi[i]), threshold);
-      rh = Math.max(rh, size(fr[0][i] / w, fi[0][i] / w));
-    }
-    rh /= 0.8 * pow5;
-    if (absh * rh > 1) absh = 1 / rh;
-    absh = Math.max(absh, hmin);
-    let next = 1;
-    let done = false;
-    let steps = 0;
-    const ntrp = (tq, h) => {
-      const s = (tq - t) / h;
-      const hb = DP_BI.map((r) => r.map((c) => h * c));
-      const ss = [s, s * s, s * s * s, s * s * s * s];
-      const part = (f, yv) => {
-        const g = [0, 1, 2, 3].map((k) => combine(f, hb.map((r) => r[k])));
-        return yv.map((v, i) => {
-          let acc = 0;
-          for (let k = 0; k < 4; k++) acc += g[k][i] * ss[k];
-          return v + acc;
-        });
-      };
-      return [part(fr, yr), part(fi, yi)];
-    };
-    const step = (f, yv, w) => {
-      const add = combine(f, w);
-      return yv.map((v, i) => v + add[i]);
-    };
-    while (!done) {
-      if (++steps > MAX_STEPS) fail('odesteps', 'ode45');
-      hmin = 16 * epsOf(t);
-      absh = Math.min(hmax, Math.max(hmin, absh));
-      let h = tdir * absh;
-      if (1.1 * absh >= Math.abs(tfinal - t)) {
-        h = tfinal - t;
-        absh = Math.abs(h);
-        done = true;
-      }
-      let nofailed = true;
-      let tnew;
-      let nr;
-      let ni;
-      let err;
-      for (;;) {
-        const hA = DP_A.map((c) => h * c);
-        const hB = DP_B.map((r) => r.map((c) => h * c));
-        const col_ = (k) => hB.map((r) => r[k]);
-        for (let k = 0; k < 5; k++) {
-          [fr[k + 1], fi[k + 1]] = F(t + hA[k], step(fr, yr, col_(k)), step(fi, yi, col_(k)));
-        }
-        tnew = t + hA[5];
-        if (done) tnew = tfinal;
-        h = tnew - t;
-        nr = step(fr, yr, col_(5));
-        ni = step(fi, yi, col_(5));
-        [fr[6], fi[6]] = F(tnew, nr, ni);
-        const er = combine(fr, DP_E);
-        const ei = combine(fi, DP_E);
-        let worst = 0;
-        for (let i = 0; i < neq; i++) {
-          const w = Math.max(Math.max(size(yr[i], yi[i]), size(nr[i], ni[i])), threshold);
-          const q = size(er[i] / w, ei[i] / w);
-          worst = Number.isNaN(q) || Number.isNaN(worst) ? NaN : Math.max(worst, q);
-        }
-        err = absh * worst;
-        if (err > rtol) {
-          if (absh <= hmin) fail('odetol', 'ode45');
-          if (nofailed) {
-            nofailed = false;
-            absh = Math.max(hmin, absh * Math.max(0.1, 0.8 * root5(rtol / err)));
-          } else {
-            absh = Math.max(hmin, 0.5 * absh);
-          }
-          h = tdir * absh;
-          done = false;
-        } else {
-          if (Number.isNaN(err)) fail('odenan', 'ode45');
-          break;
-        }
-      }
-      if (refine) {
-        for (let k = 1; k < 4; k++) {
-          const tq = t + (tnew - t) * (k / 4);
-          tout.push(tq);
-          yout.push(ntrp(tq, h));
-        }
-        tout.push(tnew);
-        yout.push([nr, ni]);
-      } else {
-        while (next < ts.length && tdir * (tnew - ts[next]) >= 0) {
-          tout.push(ts[next]);
-          yout.push(ts[next] === tnew ? [nr, ni] : ntrp(ts[next], h));
-          next += 1;
-        }
-      }
-      if (done) break;
-      if (nofailed) {
-        const temp = 1.25 * root5(err / rtol);
-        if (temp > 0.2) absh /= temp;
-        else absh *= 5.0;
-      }
-      t = tnew;
-      yr = nr;
-      yi = ni;
-      fr[0] = fr[6];
-      fi[0] = fi[6];
-    }
-    const rows = yout.length;
-    const re = new Float64Array(rows * neq);
-    const im = new Float64Array(rows * neq);
-    yout.forEach(([r, i], k) => { re.set(r, k * neq); im.set(i, k * neq); });
-    const ys = im.some((x) => x !== 0) ? mm.narrow(mm.cplx(rows, neq, re, im)) : mm.tidy(new mm.Mat(rows, neq, re));
-    return [col(tout), ys];
-  };
-
   A.numeric = {
-    polyval, polyfit, interp1, conv, conv2, filter, det, inv, mldivide, mrdivide, norm, fzero, ode45, lu, lstsq, root5, epsOf,
+    polyval, polyfit, interp1, conv, conv2, filter, det, inv, mldivide, mrdivide, norm, fzero, lu, lstsq, root5, epsOf,
     clu, rowsOf, fromRows, crowsOf, fromCRows, norm2,
   };
 })(globalThis.Alisti = globalThis.Alisti || {});

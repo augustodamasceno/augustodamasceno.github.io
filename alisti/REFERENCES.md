@@ -53,9 +53,13 @@ The rest of Alisti is BSD-2-Clause.
 | B. T. Smith et al., Matrix Eigensystem Routines: EISPACK Guide, Lecture Notes in Computer Science 6, Springer, 1976 | The EISPACK steps above |
 | M. Ahues and F. Tisseur, "A new deflation criterion for the QR algorithm", LAPACK Working Note 122, 1997 | The test for a small subdiagonal value in `eig` (`src/eigen.js`) |
 | Euclid, Elements, Book VII, propositions 1 and 2 (Euclid's algorithm) | `gcd` and `lcm` (`src/functions.js`) |
-| R. P. Brent, Algorithms for Minimization without Derivatives, Prentice-Hall, 1973 | `fzero` (`src/numeric.js`) |
-| J. R. Dormand and P. J. Prince, "A family of embedded Runge-Kutta formulae", Journal of Computational and Applied Mathematics 6(1), 19–26, 1980 | `ode45` (`src/numeric.js`) |
-| L. F. Shampine and M. W. Reichelt, "The MATLAB ODE Suite", SIAM Journal on Scientific Computing 18(1), 1–22, 1997 | The step control and output points of `ode45` (`src/numeric.js`) |
+| R. P. Brent, Algorithms for Minimization without Derivatives, Prentice-Hall, 1973 | `fzero` (`src/numeric.js`) and `fminbnd` (`src/solve.js`) |
+| J. R. Dormand and P. J. Prince, "A family of embedded Runge-Kutta formulae", Journal of Computational and Applied Mathematics 6(1), 19–26, 1980 | `ode45` (`src/solve.js`) |
+| P. Bogacki and L. F. Shampine, "A 3(2) pair of Runge-Kutta formulas", Applied Mathematics Letters 2(4), 321–325, 1989 | `ode23` (`src/solve.js`) |
+| L. F. Shampine, "Vectorized adaptive quadrature in MATLAB", Journal of Computational and Applied Mathematics 211(2), 131–140, 2008 | `integral` (`src/solve.js`) |
+| A. S. Kronrod, Nodes and Weights of Quadrature Formulas, Consultants Bureau, 1965 (the rule of 7 and 15 points) | `integral` (`src/solve.js`) |
+| J. C. Lagarias, J. A. Reeds, M. H. Wright and P. E. Wright, "Convergence properties of the Nelder-Mead simplex method in low dimensions", SIAM Journal on Optimization 9(1), 112–147, 1998 | `fminsearch` (`src/solve.js`) |
+| L. F. Shampine and M. W. Reichelt, "The MATLAB ODE Suite", SIAM Journal on Scientific Computing 18(1), 1–22, 1997 | The step control and output points of `ode45` and `ode23` (`src/solve.js`) |
 | A. H. Al-Mohy and N. J. Higham, "A new scaling and squaring algorithm for the matrix exponential", SIAM Journal on Matrix Analysis and Applications 31(3), 970–989, 2009 | `expm`: Algorithm 5.1, the theta_m of Table 3.1 and ell(A, m) (`src/linalg.js`) |
 | N. J. Higham, "The scaling and squaring method for the matrix exponential revisited", SIAM Journal on Matrix Analysis and Applications 26(4), 1179–1193, 2005 | The evaluation of the Padé numerator and denominator in `expm` (`src/linalg.js`) |
 | R. Penrose, "A generalized inverse for matrices", Proceedings of the Cambridge Philosophical Society 51(3), 406–413, 1955 | `pinv` (`src/linalg.js`) |
@@ -116,7 +120,7 @@ The rest of Alisti is BSD-2-Clause.
 ## Interface
 
 Names, call forms, defaults and the layout of text follow MATLAB's documentation (mathworks.com/help/matlab), such as
-`sprintf`, `num2str`, `int2str`, `str2double`, `roots`, `fzero`, `ode45`, `imagesc` (the scaled color index),
+`sprintf`, `num2str`, `int2str`, `str2double`, `roots`, `fzero`, `ode45`, `fminsearch` (its first simplex and stopping rule), `imagesc` (the scaled color index),
 `viewmtx` (the 3-D view), `contour` (its levels), `quiver` (its scaling), `diag` (a column of the diagonal) and `unique` (its options `'rows'`, `'first'` and
 `'last'`, each `NaN` and `<missing>` apart). Those of `src/fuzzy.js`, with the formula of each membership function, follow
 the documentation of the Fuzzy Logic Toolbox (mathworks.com/help/fuzzy). Alisti has none of MATLAB's code. `unique` of complex values, strings and

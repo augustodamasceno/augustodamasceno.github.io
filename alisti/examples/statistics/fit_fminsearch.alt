@@ -1,0 +1,33 @@
+% Fit a curve that polyfit cannot: a hot cup cools as y = room + heat * exp(-t / tau).
+% fminsearch looks for the three numbers with the smallest sum of squared errors.
+% Change the start, the noise or the model, then press Run.
+
+rng(4)
+t = 0:3:60;                                  % minutes
+truth = [22 63 14];                          % room and heat in degrees C, tau in minutes
+curve = @(p, t) p(1) + p(2) * exp(-t / p(3));
+y = curve(truth, t) + 0.8 * randn(1, numel(t));
+
+cost = @(p) sum((y - curve(p, t)).^2);
+start = [15 50 30];
+opts = optimset('TolX', 1e-6, 'TolFun', 1e-6);
+[p, sse, flag, info] = fminsearch(cost, start, opts);
+fitted = p
+flag                                         % 1: it met the tolerance
+rounds = info.iterations
+noise = sqrt(sse / (numel(t) - 3))           % an estimate of the noise, 0.8 above
+ready = fminbnd(@(m) (curve(p, m) - 60)^2, 0, 60)   % minutes until the cup is at 60 degrees
+
+fine = linspace(0, 60, 200);
+subplot(2, 1, 1)
+plot(t, y, 'o', fine, curve(start, fine), '--', fine, curve(p, fine))
+title('A cup of coffee cools')
+ylabel('degrees C')
+legend('measured', 'start', 'fit')
+grid on
+subplot(2, 1, 2)
+stem(t, y - curve(p, t))
+title('What the fit leaves over')
+xlabel('minutes')
+ylabel('degrees C')
+grid on

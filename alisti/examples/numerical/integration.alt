@@ -26,6 +26,9 @@ slope
 x = linspace(a, b, 7);
 gap_to_trapz = trap(f, a, b, 6) - trapz(x, f(x))
 
+% integral picks its own points, 150 at first.
+error_of_integral = abs(integral(f, a, b) - exact)
+
 loglog(n, e(1, :), '-o', n, e(2, :), '-s', n, e(3, :), '-^')
 title('Error of the integral of e^x from 0 to 1')
 xlabel('n intervals')

@@ -73,18 +73,19 @@
     if (name === 'max' || name === 'min') return count === 2 ? 1 : 2;
     if (name === 'size') return count === 1 ? 2 : 1;
     if (own(A.fuzzy.OUTPUTS, name)) return A.fuzzy.OUTPUTS[name];
-    return { sort: 2, find: 3, fzero: 2, ode45: 2, eig: 2, svd: 3, meshgrid: 2, mode: 3, unique: 3, cellfun: Infinity, strsplit: 2,
+    if (own(A.solve.OUTPUTS, name)) return A.solve.OUTPUTS[name];
+    return { sort: 2, find: 3, fzero: 2, eig: 2, svd: 3, meshgrid: 2, mode: 3, unique: 3, cellfun: Infinity, strsplit: 2,
       lu: 3, qr: 2, chol: 2 }[name] || 1;
   };
-  // Numerical methods of numeric.js: [fewest, most] values. fzero and ode45 take a function handle first; interp1
+  // Numerical methods of numeric.js: [fewest, most] values. fzero takes a function handle first; interp1
   // and norm take a word such as 'linear' or 'fro' at the place given here.
   const NUMERIC = {
     polyval: [2, 2], polyfit: [3, 3], interp1: [3, 4], conv: [2, 2], filter: [3, 3], det: [1, 1], inv: [1, 1],
-    norm: [1, 2], fzero: [2, 2], ode45: [3, 3], fft: [1, 3], ifft: [1, 3], eig: [1, 1], roots: [1, 1], svd: [1, 2],
+    norm: [1, 2], fzero: [2, 2], fft: [1, 3], ifft: [1, 3], eig: [1, 1], roots: [1, 1], svd: [1, 2],
     rank: [1, 2], pinv: [1, 2], expm: [1, 1], conv2: [2, 3],
     lu: [1, 2], qr: [1, 2], chol: [1, 2], cond: [1, 2], null: [1, 2], orth: [1, 2],
   };
-  const FN_FIRST = new Set(['fzero', 'ode45']);
+  const FN_FIRST = new Set(['fzero']);
   // Functions that build or move arrays, and the products of vectors and matrices: [fewest, most] values.
   const ARRAY = { fliplr: [1, 1], flipud: [1, 1], circshift: [2, 3], horzcat: [1, Infinity], vertcat: [1, Infinity],
     meshgrid: [1, 2], logspace: [2, 3], dot: [2, 3], cross: [2, 3], kron: [2, 2], trace: [1, 1], diag: [1, 2], triu: [1, 2],
@@ -129,7 +130,7 @@
     'isreal', 'abs', 'sqrt', 'exp', 'log', 'log10', 'log2', 'sin', 'cos', 'tan', 'sinh', 'cosh', 'tanh', 'round',
     'floor', 'ceil', 'fft', 'ifft', 'asin', 'acos', 'atan', 'asinh', 'acosh', 'atanh', 'expm1', 'log1p', 'max', 'min',
     'sort', 'det', 'inv', 'median', 'var', 'std', 'find', 'any', 'all', 'trapz', 'hypot', 'polyval', 'polyfit',
-    'interp1', 'conv', 'filter', 'norm', 'eig', 'roots', 'svd', 'linspace', 'ode45', 'num2str', 'string', 'sprintf',
+    'interp1', 'conv', 'filter', 'norm', 'eig', 'roots', 'svd', 'linspace', 'num2str', 'string', 'sprintf',
     'fprintf', 'sign', 'fix', 'fliplr', 'flipud', 'circshift', 'horzcat', 'vertcat', 'meshgrid', 'dot', 'cross', 'kron',
     'trace', 'cumtrapz', 'rank', 'pinv', 'expm', 'unique', 'diag', 'triu', 'tril', 'lu', 'qr', 'chol', 'cond', 'null',
     'orth']);
@@ -702,6 +703,8 @@
   const NUMBERS = A.numbers.FUNCTIONS;
   // Fuzzy logic is in fuzzy.js.
   const FUZZY = A.fuzzy.FUNCTIONS;
+  // integral, fminbnd, ode45 and the like are in solve.js.
+  const SOLVE = A.solve.FUNCTIONS;
   const badOf = (node) => (code, text = node.name, count = 0) => { throw fail(code, node, text, count); };
   // A call of cell.js. Its errors point to the call.
   const cellCall = (node, ws, args, n) => A.cell.run(node.name, args, n, {
@@ -743,6 +746,7 @@
     if (own(STRINGS, name)) return stringCall(node, args).slice(0, n);
     if (own(FUZZY, name)) return A.fuzzy.run(name, args, n, badOf(node)).slice(0, n);
     if (own(NUMBERS, name)) return [A.numbers.run(name, args, badOf(node))];
+    if (own(SOLVE, name)) return A.solve.run(name, args.map(plain), n, badOf(node), caller(node, ws)).slice(0, n);
     if (own(DATA, name)) {
       const out = data(node, args);
       // find gives k alone, or rows, columns and values.
@@ -807,13 +811,14 @@
 
   const known = (name) => own(A.functions.functions, name) || own(SPECIAL, name) || own(DATA, name) || own(TEXT, name)
     || own(FIGURE, name) || own(LOGIC, name) || own(NUMERIC, name) || own(COMPLEX, name) || own(ARRAY, name) || own(BITS, name)
-    || own(CELLS, name) || own(STRINGS, name) || own(FUZZY, name) || own(NUMBERS, name);
+    || own(CELLS, name) || own(STRINGS, name) || own(FUZZY, name) || own(NUMBERS, name) || own(SOLVE, name);
   // The values of a call, after its count is checked. Text only goes where the function takes it.
   const values = (node, ws) => {
     const name = node.name;
     const table = own(SPECIAL, name) ? SPECIAL : own(DATA, name) ? DATA : own(TEXT, name) ? TEXT : own(LOGIC, name) ? LOGIC
       : own(NUMERIC, name) ? NUMERIC : own(COMPLEX, name) ? COMPLEX : own(ARRAY, name) ? ARRAY : own(BITS, name) ? BITS
-        : own(CELLS, name) ? CELLS : own(STRINGS, name) ? STRINGS : own(FUZZY, name) ? FUZZY : own(NUMBERS, name) ? NUMBERS : null;
+        : own(CELLS, name) ? CELLS : own(STRINGS, name) ? STRINGS : own(FUZZY, name) ? FUZZY : own(NUMBERS, name) ? NUMBERS
+          : own(SOLVE, name) ? SOLVE : null;
     const [fewest, most] = table ? table[name] : A.functions.arity(name);
     const check = (count) => {
       if (count < fewest || count > most) {
@@ -825,8 +830,8 @@
     if (!lists) check(node.args.length);
     const given = listAll(node.args, ws);
     if (lists) check(given.length);
-    // cell.js, strings.js, fuzzy.js and numbers.js take any kind of value, and check their own.
-    if ((own(CELLS, name) && name !== 'cell') || own(STRINGS, name) || own(FUZZY, name) || own(NUMBERS, name)) return given;
+    // cell.js, strings.js, fuzzy.js, numbers.js and solve.js take any kind of value, and check their own.
+    if ((own(CELLS, name) && name !== 'cell') || own(STRINGS, name) || own(FUZZY, name) || own(NUMBERS, name) || own(SOLVE, name)) return given;
     const args = given.map((v) => (KEEP_LOGICAL.has(name) ? v : plain(v)));
     if (args.some((v, i) => M().isFn(v) && !(i === 0 && FN_FIRST.has(name)))) throw fail('fnop', node, name);
     refuse(node, name, ...args.filter((v, i) => !M().isFn(v) && !(i === 0 ? BOX_FIRST : BOX_ANY).has(name)));
@@ -1085,22 +1090,20 @@
     return { n: v.cols, at: (j) => index({ args: [{ type: 'all' }, { type: 'value', value: j + 1 }], name: '' }, ws, v) };
   };
 
-  // A call of numeric.js. Its errors point to the call. fzero and ode45 call the handle through callFn.
+  // A handle as a function of values, for the functions that call one. Its result must be numbers, real ones when real
+  // is true.
+  const caller = (node, ws) => (fn, real) => (...vals) => {
+    const out = callFn(fn, { name: node.name, pos: node.pos, args: vals.map((value) => ({ type: 'value', value, pos: node.pos })) }, ws, 1)[0];
+    refuse(node, node.name, out);
+    if (real && M().isComplex(out)) throw fail('realonly', node, node.name);
+    return out;
+  };
+  // A call of numeric.js. Its errors point to the call.
   const numericCall = (node, ws, args, n) => {
     const mm = M();
     const N = A.numeric;
     const bad = (code, text = node.name, count = 0) => { throw fail(code, node, text, count); };
     const word = (v) => (mm.isStr(v) ? v.list[0] : mm.isChar(v) ? mm.string(v) : v);
-    // fzero takes real values only, as MATLAB; ode45 takes complex ones too.
-    const handle = (fn, real = true) => {
-      if (!mm.isFn(fn)) bad('fnarg');
-      return (...vals) => {
-        const out = callFn(fn, { name: node.name, pos: node.pos, args: vals.map((value) => ({ type: 'value', value, pos: node.pos })) }, ws, 1)[0];
-        refuse(node, node.name, out);
-        if (real && mm.isComplex(out)) bad('realonly');
-        return out;
-      };
-    };
     const [a, b, c, d] = args;
     switch (node.name) {
       case 'polyval': return [N.polyval(a, b, bad)];
@@ -1122,12 +1125,10 @@
       case 'det': return [N.det(a, bad)];
       case 'inv': return [N.inv(a, bad)];
       case 'norm': return [N.norm(a, args.length > 1 ? word(b) : undefined, bad)];
-      case 'fzero': return N.fzero(handle(a), b, bad).slice(0, Math.max(n, 1));
       default:
-        // [t, y] = ode45(f, tspan, y0). MATLAB gives a struct with the solution to one output; Alisti asks for two.
-        if (n < 2) bad('ode45out');
-        if (mm.isComplex(b)) bad('complex');
-        return N.ode45(handle(a, false), b, c, bad);
+        // fzero takes real values only, as MATLAB.
+        if (!mm.isFn(a)) bad('fnarg');
+        return N.fzero(caller(node, ws)(a, true), b, bad).slice(0, Math.max(n, 1));
     }
   };
 
@@ -2111,6 +2112,6 @@
   A.engine = {
     evaluate, parseLine, execute, condition, loop, bind, child, value: (tree, ws) => run(tree, ws), SPECIAL, DATA, TEXT,
     readonly: (name) => known(name) || own(A.functions.constants, name) || KEYWORDS.has(name),
-    FIGURE, LOGIC, NUMERIC, COMPLEX, ARRAY, BITS, CELLS, STRINGS, FUZZY, NUMBERS, UNITS: [...UNITS], BARE, leftOut, KEYWORDS: ['if', 'elseif', 'else', 'end', 'for', 'while', 'break', 'continue', 'function', 'return'],
+    FIGURE, LOGIC, NUMERIC, COMPLEX, ARRAY, BITS, CELLS, STRINGS, FUZZY, NUMBERS, SOLVE, UNITS: [...UNITS], BARE, leftOut, KEYWORDS: ['if', 'elseif', 'else', 'end', 'for', 'while', 'break', 'continue', 'function', 'return'],
   };
 })(globalThis.Alisti = globalThis.Alisti || {});

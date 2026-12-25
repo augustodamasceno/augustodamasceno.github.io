@@ -5456,10 +5456,99 @@
      ]
     },
     {
+     "name": "fminbnd",
+     "forms": [
+      "fminbnd(f, a, b)",
+      "fminbnd(f, a, b, options)",
+      "[x, fx, flag, info] = fminbnd(f, a, b)"
+     ],
+     "text": "The x between a and b where f(x) is smallest, by golden section search and parabolas. flag is 1 when it met the tolerance. info has the number of iterations. A curve with several low points may give any of them.",
+     "examples": [
+      {
+       "code": "fminbnd(@(x) (x - 2)^2, 0, 5)",
+       "out": [
+        "ans = 2"
+       ]
+      },
+      {
+       "code": "[x, fx] = fminbnd(@cos, 0, 6)",
+       "out": [
+        "x = 3.1415926891518526",
+        "fx = -0.9999999999999993"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "fminsearch",
+     "forms": [
+      "fminsearch(f, x0)",
+      "fminsearch(f, x0, options)",
+      "[x, fx, flag, info] = fminsearch(f, x0)"
+     ],
+     "text": "Looks for the lowest point of f near x0, for a function of one or more variables. x has the shape of x0. It uses the Nelder-Mead simplex, so it needs no derivatives.",
+     "examples": [
+      {
+       "code": "x = fminsearch(@(x) (x(1) - 1)^2 + (x(2) + 2)^2, [0 0])",
+       "out": [
+        "x = [1.0000233361840203 -1.999953801107818]"
+       ]
+      },
+      {
+       "code": "[x, fx, flag] = fminsearch(@(x) (x - 3)^2, 1)",
+       "out": [
+        "x = 3.0000000000000044",
+        "fx = 1.9721522630525295e-29",
+        "flag = 1"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "optimset",
+     "forms": [
+      "optimset(name, value, ...)",
+      "optimset(old, name, value, ...)",
+      "optimset(old, new)"
+     ],
+     "text": "The options of fminbnd and fminsearch, as a struct. The names are TolX, TolFun (fminsearch only), MaxIter, MaxFunEvals and Display, which can be off, none or notify.",
+     "examples": [
+      {
+       "code": "o = optimset('TolX', 1e-8);\nx = fminbnd(@(x) (x - 2)^2, 0, 5, o)",
+       "out": [
+        "x = 2"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "integral",
+     "forms": [
+      "integral(f, a, b)",
+      "integral(f, a, b, name, value, ...)"
+     ],
+     "text": "The integral of f from a to b. The ends may be -Inf and Inf. f gets a row of points and gives one value for each, so write .* and .^ in it. AbsTol (1e-10) and RelTol (1e-6) set how close it gets.",
+     "examples": [
+      {
+       "code": "integral(@(x) x.^2, 0, 3)",
+       "out": [
+        "ans = 9.000000000000002"
+       ]
+      },
+      {
+       "code": "integral(@(x) exp(-x.^2), -Inf, Inf, 'RelTol', 1e-10)",
+       "out": [
+        "ans = 1.7724538509055163"
+       ]
+      }
+     ]
+    },
+    {
      "name": "ode45",
      "forms": [
       "[t, y] = ode45(f, [t0 t1], y0)",
-      "[t, y] = ode45(f, [t0 t1 ... tn], y0)"
+      "[t, y] = ode45(f, [t0 t1 ... tn], y0)",
+      "[t, y] = ode45(f, tspan, y0, options)"
      ],
      "text": "Solves y' = f(t, y) from t0 with y(t0) = y0, with the Dormand-Prince method of MATLAB's ode45 and its default tolerances. Each row of y is the solution at the time in that row of t. A tspan with more than 2 values gives the solution at those times. y0 and f can be complex, as MATLAB; tspan is real.",
      "examples": [
@@ -5479,6 +5568,41 @@
        "code": "[t, y] = ode45(@(t, y) 1i*y, [0 pi], 1);\ny(end)",
        "out": [
         "ans = -0.9999978424379091 - 0.0000012678361080153966i"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "ode23",
+     "forms": [
+      "[t, y] = ode23(f, [t0 t1], y0)",
+      "[t, y] = ode23(f, tspan, y0, options)"
+     ],
+     "text": "Solves y' = f(t, y) as ode45 does, with a method of lower order. It can be faster when a rough answer is enough.",
+     "examples": [
+      {
+       "code": "[t, y] = ode23(@(t, y) -y, [0 1 2], 1)",
+       "out": [
+        "t = [0; 1; 2]",
+        "y = [1; 0.3677441810280593; 0.13523843983379316]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "odeset",
+     "forms": [
+      "odeset(name, value, ...)",
+      "odeset(old, name, value, ...)",
+      "odeset(old, new)"
+     ],
+     "text": "The options of ode45 and ode23, as a struct. The names are RelTol (1e-3), AbsTol (1e-6, or one for each value of y), MaxStep, InitialStep and Refine, the number of points to give for each step.",
+     "examples": [
+      {
+       "code": "o = odeset('RelTol', 1e-8, 'AbsTol', 1e-10);\n[t, y] = ode45(@(t, y) -y, [0 1 2], 1, o)",
+       "out": [
+        "t = [0; 1; 2]",
+        "y = [1; 0.3678794413854762; 0.13533528356646843]"
        ]
       }
      ]

@@ -45,7 +45,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. Its 235 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, lu, qr, chol, inv, pinv, rank, expm), signal and image processing (fft, filter, conv, conv2), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, mode, cov, corrcoef, histogram), differential equations (ode45), roots and curve fitting (fzero, roots, polyfit, interp1), numerical integration (trapz, cumtrapz), special functions (gamma, beta, erf), number theory (primes, isprime, factor), counting (factorial, nchoosek, perms) and fuzzy logic (trimf, mamfis, evalfis). It works with matrices, complex numbers, text (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, fieldnames), loops and scripts. It draws 2-D and 3-D plots (plot, bar, stem, contour, quiver, surf, imagesc) that you can save as SVG, PDF or PNG. The Editor loads 155 example scripts, such as Gaussian elimination, the simplex method, RSA, k-means, a neural network that learns XOR, the attention of a language model, Q-learning, a fuzzy controller, a CORDIC and a UART receiver for FPGAs, the orbit of a planet and the energy levels of an electron. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
+    alisti_text: "Math, science and engineering lab that runs in the browser. Its 241 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, lu, qr, chol, inv, pinv, rank, expm), signal and image processing (fft, filter, conv, conv2), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, mode, cov, corrcoef, histogram), differential equations (ode45, ode23), roots and curve fitting (fzero, roots, polyfit, interp1), minimization (fminbnd, fminsearch), numerical integration (integral, trapz, cumtrapz), special functions (gamma, beta, erf), number theory (primes, isprime, factor), counting (factorial, nchoosek, perms) and fuzzy logic (trimf, mamfis, evalfis). It works with matrices, complex numbers, text (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, fieldnames), loops and scripts. It draws 2-D and 3-D plots (plot, bar, stem, contour, quiver, surf, imagesc) that you can save as SVG, PDF or PNG. The Editor loads 157 example scripts, such as Gaussian elimination, the simplex method, RSA, k-means, a neural network that learns XOR, the attention of a language model, Q-learning, a fuzzy controller, a CORDIC and a UART receiver for FPGAs, the orbit of a planet and the energy levels of an electron. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     alisti_refs: Sources and licenses
@@ -926,6 +926,7 @@ en:
             - { file: "sine", name: "Sine wave with amplitude and phase" }
             - { file: "taylor", name: "Taylor series of sin(x), with a loop and a function" }
             - { file: "newton", name: "Newton's method against fzero" }
+            - { file: "integral", name: "Areas and lengths by integral, up to infinity" }
         - area: "Geometry"
           dir: "geometry"
           list:
@@ -1125,6 +1126,7 @@ en:
             - { file: "stats", name: "Statistics and histogram of random samples" }
             - { file: "montecarlo", name: "Monte Carlo estimate of pi" }
             - { file: "curvefit", name: "Curve fit with polyfit" }
+            - { file: "fit_fminsearch", name: "Curve fit with fminsearch, a cup that cools" }
             - { file: "ols", name: "Linear regression with two variables, t and R²" }
         - area: "Optimization"
           dir: "optimization"
@@ -1212,7 +1214,9 @@ en:
           - { name: "cond null orth", text: "cond(A) says how much A \\ b can grow an error. null(A) gives a basis of the x with A*x = 0, and orth(A) one of the columns of A" }
           - { name: "fft ifft", text: "Discrete Fourier transform and its inverse. fft(x, n) pads with zeros or cuts to n values" }
           - { name: "fzero", text: "fzero(f, x0) finds where f is 0 near x0. [a b] in place of x0 gives a range" }
-          - { name: "ode45", text: "[t, y] = ode45(f, [t0 t1], y0) solves y' = f(t, y)" }
+          - { name: "integral", text: "integral(f, a, b) is the area under f from a to b. The ends may be -Inf and Inf" }
+          - { name: "fminbnd fminsearch", text: "fminbnd(f, a, b) finds the lowest point of f between a and b. fminsearch(f, x0) looks near x0, with one or more variables. optimset sets their options" }
+          - { name: "ode45 ode23", text: "[t, y] = ode45(f, [t0 t1], y0) solves y' = f(t, y). ode23 is a lower order method. odeset sets their options, such as RelTol" }
           - { name: "who whos", text: "who lists the variables. whos adds their size, bytes and class" }
           - { name: "save load", text: "save writes the variables to a .alt script that gives them back. save data x y writes data.alt with x and y. load opens one and runs it" }
           - { name: "Tab", text: "Completes the name of a variable, a function or a command" }
@@ -1242,6 +1246,9 @@ en:
           - { name: "abs round", text: "Absolute value and rounding, half to even. round(x, 2) keeps 2 decimals. Also floor ceil" }
           - { name: "mod rem sign fix", text: "mod(7, 3) is 1, with the sign of the divisor. rem keeps the sign of x. sign gives -1, 0 or 1. fix rounds toward 0" }
           - { name: "gcd lcm", text: "Greatest common divisor and least common multiple of whole numbers. gcd(12, 18) is 6" }
+          - { name: "factorial nchoosek perms", text: "n!, the ways to pick k of n things, and every order of a vector. nchoosek(5, 2) is 10" }
+          - { name: "primes isprime factor", text: "The primes up to n, whether x is prime, and the prime factors of n. factor(12) is [2 2 3]" }
+          - { name: "gamma beta erf", text: "Special functions. Also gammaln erfc erfinv" }
           - { name: "pi Inf NaN", text: "Constants. inf and nan work too. For e, type exp(1)" }
           - { name: "1 + 2i", text: "Complex numbers. i and j are the imaginary unit, and sqrt(-1) is 0 + 1i. Also abs angle real imag conj, and z' is the conjugate transpose. eig, svd, roots, ode45, linspace, num2str and most other functions take them too" }
           - { name: "clear a", text: "Deletes the variable a. clear alone deletes all of them" }
@@ -1348,16 +1355,16 @@ en:
           posdef: "The matrix is not positive definite, so {text} has no factor. [R, p] = chol(A) shows where it stops."
           condp: "cond takes 1, 2, inf or 'fro' as its second value."
           tol: "{text} takes tol as one real number, such as {text}(A, 1e-10)."
-          fzeroval: "The function of fzero must give one number."
+          fzeroval: "The function of {text} must give one number."
           fzerox: "fzero needs a finite start x0, or a range [a b], where the function gives a number."
           fzerosign: "The function must change sign between the two ends of the range."
           tspan: "tspan must have two or more different times, all going the same way, such as [0 10]."
-          y0: "ode45 needs a start value y0."
-          odeout: "The function of ode45 must give a column with one value for each value of y0."
-          odesteps: "ode45 took more than 100000 steps. Try a shorter time span."
-          odetol: "ode45 could not meet its tolerance with a step this small. The solution may blow up there."
-          odenan: "The function of ode45 gave NaN."
-          ode45out: "Write [t, y] = ode45(f, tspan, y0), with two outputs."
+          y0: "{text} needs a start value y0."
+          odeout: "The function of {text} must give a column with one value for each value of y0."
+          odesteps: "{text} took more than 100000 steps. Try a shorter time span."
+          odetol: "{text} could not meet its tolerance with a step this small. The solution may blow up there."
+          odenan: "The function of {text} gave NaN."
+          ode45out: "Write [t, y] = {text}(f, tspan, y0), with two outputs."
           fnarg: "{text} takes a function handle first, such as @(x) x.^2 - 2."
           linespec: "{text} is not a line style. Use a line (- -- : -.), a marker (o + * . x s d ^ v < > p h) and a color (r g b c m y k w), such as '--o'."
           barx: "bar needs x in order, each value larger than the one before, with no NaN or Inf."
@@ -1453,6 +1460,17 @@ en:
           wholenum: "{text} takes whole numbers from 0 up, such as {text}(12)."
           wholebig: "{text} takes whole numbers up to {count} here."
           choose: "In nchoosek(n, k), k goes from 0 to n."
+          optname: "{text} is not an option here, or Alisti does not have it yet. The Doc tab lists the options."
+          optvalue: "The option {text} does not take that value."
+          optpairs: "Options come in pairs, a name and its value, such as 'TolX', 1e-6."
+          optstruct: "{text} takes its options from odeset or optimset."
+          optdisplay: "Display can be 'off', 'none' or 'notify'."
+          integraltol: "integral could not meet its tolerance. The area may be infinite, or f changes too fast at some point."
+          integralnan: "The function of integral gave NaN or Inf inside the interval."
+          integralsize: "The function of integral gets a row of points and must give one value for each. Use .* ./ and .^ in it."
+          integrallim: "integral needs two different ends. They may be -Inf and Inf."
+          fminrange: "fminbnd needs two finite ends, the lower first."
+          fminstart: "fminsearch needs a start with finite numbers."
           cellarg: "cellfun takes cell arrays after the function, such as cellfun(@numel, {1, [2 3]})."
           cellsize: "The cell arrays given to cellfun need the same size."
           cellfunopt: "cellfun takes one option, 'UniformOutput', with true or false."
@@ -1546,7 +1564,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 235 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, lu, qr, chol, inv, pinv, rank, expm), processamento de sinais e imagens (fft, filter, conv, conv2), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, mode, cov, corrcoef, histogram), equações diferenciais (ode45), raízes e ajuste de curvas (fzero, roots, polyfit, interp1), integração numérica (trapz, cumtrapz), funções especiais (gamma, beta, erf), teoria dos números (primes, isprime, factor), contagem (factorial, nchoosek, perms) e lógica fuzzy (trimf, mamfis, evalfis). Trabalha com matrizes, números complexos, texto (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, fieldnames), laços e scripts. Desenha gráficos 2-D e 3-D (plot, bar, stem, contour, quiver, surf, imagesc) que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 155 scripts de exemplo, como a eliminação de Gauss, o método simplex, o RSA, o k-means, uma rede neural que aprende o XOR, a atenção de um modelo de linguagem, o Q-learning, um controlador fuzzy, um CORDIC e um receptor UART para FPGA, a órbita de um planeta e os níveis de energia de um elétron. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 241 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, lu, qr, chol, inv, pinv, rank, expm), processamento de sinais e imagens (fft, filter, conv, conv2), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, mode, cov, corrcoef, histogram), equações diferenciais (ode45, ode23), raízes e ajuste de curvas (fzero, roots, polyfit, interp1), minimização (fminbnd, fminsearch), integração numérica (integral, trapz, cumtrapz), funções especiais (gamma, beta, erf), teoria dos números (primes, isprime, factor), contagem (factorial, nchoosek, perms) e lógica fuzzy (trimf, mamfis, evalfis). Trabalha com matrizes, números complexos, texto (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, fieldnames), laços e scripts. Desenha gráficos 2-D e 3-D (plot, bar, stem, contour, quiver, surf, imagesc) que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 157 scripts de exemplo, como a eliminação de Gauss, o método simplex, o RSA, o k-means, uma rede neural que aprende o XOR, a atenção de um modelo de linguagem, o Q-learning, um controlador fuzzy, um CORDIC e um receptor UART para FPGA, a órbita de um planeta e os níveis de energia de um elétron. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     alisti_refs: Fontes e licenças
@@ -2427,6 +2445,7 @@ pt:
             - { file: "sine", name: "Seno com amplitude e fase" }
             - { file: "taylor", name: "Série de Taylor de sen(x), com laço e função" }
             - { file: "newton", name: "Método de Newton comparado ao fzero" }
+            - { file: "integral", name: "Áreas e comprimentos por integral, até o infinito" }
         - area: "Geometria"
           dir: "geometry"
           list:
@@ -2626,6 +2645,7 @@ pt:
             - { file: "stats", name: "Estatística e histograma de amostras aleatórias" }
             - { file: "montecarlo", name: "Estimativa de pi por Monte Carlo" }
             - { file: "curvefit", name: "Ajuste de curva com polyfit" }
+            - { file: "fit_fminsearch", name: "Ajuste de curva com fminsearch, uma xícara que esfria" }
             - { file: "ols", name: "Regressão linear com duas variáveis, t e R²" }
         - area: "Otimização"
           dir: "optimization"
@@ -2713,7 +2733,9 @@ pt:
           - { name: "cond null orth", text: "cond(A) diz quanto A \\ b pode aumentar um erro. null(A) dá uma base dos x com A*x = 0, e orth(A) uma base das colunas de A" }
           - { name: "fft ifft", text: "Transformada discreta de Fourier e sua inversa. fft(x, n) completa com zeros ou corta em n valores" }
           - { name: "fzero", text: "fzero(f, x0) acha onde f vale 0 perto de x0. [a b] no lugar de x0 dá um intervalo" }
-          - { name: "ode45", text: "[t, y] = ode45(f, [t0 t1], y0) resolve y' = f(t, y)" }
+          - { name: "integral", text: "integral(f, a, b) é a área sob f de a até b. Os extremos podem ser -Inf e Inf" }
+          - { name: "fminbnd fminsearch", text: "fminbnd(f, a, b) acha o ponto mais baixo de f entre a e b. fminsearch(f, x0) procura perto de x0, com uma ou mais variáveis. optimset define as opções" }
+          - { name: "ode45 ode23", text: "[t, y] = ode45(f, [t0 t1], y0) resolve y' = f(t, y). ode23 é um método de ordem menor. odeset define as opções, como RelTol" }
           - { name: "who whos", text: "who lista as variáveis. whos mostra também tamanho, bytes e classe" }
           - { name: "save load", text: "save grava as variáveis num script .alt que as traz de volta. save dados x y grava dados.alt com x e y. load abre um desses e o roda" }
           - { name: "Tab", text: "Completa o nome de uma variável, função ou comando" }
@@ -2743,6 +2765,9 @@ pt:
           - { name: "abs round", text: "Valor absoluto e arredondamento, metade para o par. round(x, 2) deixa 2 casas. Também floor ceil" }
           - { name: "mod rem sign fix", text: "mod(7, 3) dá 1, com o sinal do divisor. rem mantém o sinal de x. sign dá -1, 0 ou 1. fix arredonda em direção ao 0" }
           - { name: "gcd lcm", text: "Máximo divisor comum e mínimo múltiplo comum de números inteiros. gcd(12, 18) dá 6" }
+          - { name: "factorial nchoosek perms", text: "n!, as formas de escolher k entre n coisas, e todas as ordens de um vetor. nchoosek(5, 2) é 10" }
+          - { name: "primes isprime factor", text: "Os primos até n, se x é primo, e os fatores primos de n. factor(12) é [2 2 3]" }
+          - { name: "gamma beta erf", text: "Funções especiais. Também gammaln erfc erfinv" }
           - { name: "pi Inf NaN", text: "Constantes. inf e nan também valem. Para o e, digite exp(1)" }
           - { name: "1 + 2i", text: "Números complexos. i e j são a unidade imaginária, e sqrt(-1) dá 0 + 1i. Também abs angle real imag conj, e z' é a transposta conjugada. eig, svd, roots, ode45, linspace, num2str e quase todas as outras funções também aceitam complexos" }
           - { name: "clear a", text: "Apaga a variável a. Só clear apaga todas" }
@@ -2849,16 +2874,16 @@ pt:
           posdef: "A matriz não é positiva definida, então o {text} não tem fator. [R, p] = chol(A) mostra onde ele para."
           condp: "O cond recebe 1, 2, inf ou 'fro' como segundo valor."
           tol: "{text} recebe tol como um único número real, como {text}(A, 1e-10)."
-          fzeroval: "A função do fzero precisa dar um número só."
+          fzeroval: "A função do {text} precisa dar um número só."
           fzerox: "O fzero precisa de um x0 finito, ou de um intervalo [a b], onde a função dê um número."
           fzerosign: "A função precisa mudar de sinal entre as duas pontas do intervalo."
           tspan: "O tspan precisa de dois ou mais tempos diferentes, todos no mesmo sentido, como [0 10]."
-          y0: "O ode45 precisa de um valor inicial y0."
-          odeout: "A função do ode45 precisa dar uma coluna com um valor para cada valor de y0."
-          odesteps: "O ode45 passou de 100000 passos. Tente um intervalo de tempo menor."
-          odetol: "O ode45 não atingiu a tolerância com um passo tão pequeno. A solução pode explodir ali."
-          odenan: "A função do ode45 deu NaN."
-          ode45out: "Escreva [t, y] = ode45(f, tspan, y0), com duas saídas."
+          y0: "O {text} precisa de um valor inicial y0."
+          odeout: "A função do {text} precisa dar uma coluna com um valor para cada valor de y0."
+          odesteps: "O {text} passou de 100000 passos. Tente um intervalo de tempo menor."
+          odetol: "O {text} não atingiu a tolerância com um passo tão pequeno. A solução pode explodir ali."
+          odenan: "A função do {text} deu NaN."
+          ode45out: "Escreva [t, y] = {text}(f, tspan, y0), com duas saídas."
           fnarg: "{text} recebe primeiro um handle de função, como @(x) x.^2 - 2."
           linespec: "{text} não é um estilo de linha. Use uma linha (- -- : -.), um marcador (o + * . x s d ^ v < > p h) e uma cor (r g b c m y k w), como '--o'."
           barx: "O bar precisa de x em ordem, cada valor maior que o anterior, sem NaN nem Inf."
@@ -2954,6 +2979,17 @@ pt:
           wholenum: "{text} recebe números inteiros a partir de 0, como {text}(12)."
           wholebig: "{text} recebe números inteiros até {count} aqui."
           choose: "Em nchoosek(n, k), k vai de 0 até n."
+          optname: "{text} não é uma opção daqui, ou o Alisti ainda não tem essa opção. A aba Doc lista as opções."
+          optvalue: "A opção {text} não aceita esse valor."
+          optpairs: "As opções vêm em pares, um nome e o valor dele, como 'TolX', 1e-6."
+          optstruct: "{text} recebe as opções do odeset ou do optimset."
+          optdisplay: "O Display pode ser 'off', 'none' ou 'notify'."
+          integraltol: "O integral não atingiu a tolerância. A área pode ser infinita, ou f muda rápido demais em algum ponto."
+          integralnan: "A função do integral deu NaN ou Inf dentro do intervalo."
+          integralsize: "A função do integral recebe uma linha de pontos e precisa dar um valor para cada um. Use .* ./ e .^ nela."
+          integrallim: "O integral precisa de dois extremos diferentes. Eles podem ser -Inf e Inf."
+          fminrange: "O fminbnd precisa de dois extremos finitos, o menor primeiro."
+          fminstart: "O fminsearch precisa de um ponto inicial com números finitos."
           cellarg: "O cellfun recebe cell arrays depois da função, como em cellfun(@numel, {1, [2 3]})."
           cellsize: "Os cell arrays dados ao cellfun precisam ter o mesmo tamanho."
           cellfunopt: "O cellfun recebe uma opção, 'UniformOutput', com true ou false."

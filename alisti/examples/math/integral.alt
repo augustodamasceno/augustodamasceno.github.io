@@ -1,0 +1,40 @@
+% Areas by integral. It picks its own points, and adds more where the curve is hard,
+% until the error is below the tolerance. The ends may be Inf. Change f, then press Run.
+
+bell = integral(@(x) exp(-x.^2), -Inf, Inf)
+root_of_pi = sqrt(pi)                        % the exact area under the bell
+spike = integral(@(x) 1 ./ sqrt(x), 0, 1)    % the curve is Inf at 0, and its area is 2
+
+% Length of one arch of the sine: by the formula, and by 2000 short lines.
+arch = integral(@(x) sqrt(1 + cos(x).^2), 0, pi)
+x = linspace(0, pi, 2001);
+by_lines = sum(hypot(diff(x), diff(sin(x))))
+
+% The share of the bell between -z and z is erf(z).
+z = linspace(0, 2.5, 11);
+for k = 1:numel(z)
+  share(k) = integral(@(x) exp(-x.^2), -z(k), z(k)) / sqrt(pi);
+end
+largest_gap = max(abs(share - erf(z)))
+
+% The error for smaller and smaller tolerances, on log(x) from 0 to 1. The exact area is -1.
+tol = 10.^-(2:2:12);
+for k = 1:numel(tol)
+  err(k) = abs(integral(@(x) log(x), 0, 1, 'AbsTol', tol(k), 'RelTol', 0) + 1);
+end
+err
+
+subplot(2, 1, 1)
+fine = linspace(0, 2.5, 200);
+plot(fine, erf(fine), z, share, 'o')
+title('Share of the bell between -z and z')
+xlabel('z')
+legend('erf(z)', 'integral')
+grid on
+subplot(2, 1, 2)
+loglog(tol, err, '-o', tol, tol, '--')
+title('Error of integral for log(x)')
+xlabel('tolerance asked')
+ylabel('error')
+legend('error', 'tolerance')
+grid on

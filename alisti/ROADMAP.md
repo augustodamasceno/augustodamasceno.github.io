@@ -576,16 +576,16 @@ with four names could run past the edge of its plot, now fixed.
 - `counting.alt`, `derangements.alt` and `taylor.alt` use `factorial` and `nchoosek` now. `beta` is a function, so
   `minimax.alt` and `convergence.alt` have another name for that variable.
 
-## Phase 34: integrals, minimums and ODEs (planned)
+## Phase 34: integrals, minimums and ODEs (done)
 
-- `integral(f, a, b)`: adaptive Gauss-Kronrod 7-15 with MATLAB's `AbsTol` and `RelTol`, and infinite limits by a
-  change of variable.
-- `fminbnd` (Brent's method), `fminsearch` (Nelder-Mead as Lagarias et al., 1998), `ode23` (Bogacki-Shampine) and
-  `odeset` for `RelTol` and `AbsTol`, which needs the structs of Phase 29.
-- Checked bit for bit against the same steps in `tests/numeric_ref.py`, and against the exact answer with a
-  tolerance, as `fzero` and `ode45`.
-- New examples: `math/integral.alt` and `statistics/fit_fminsearch.alt`. `numerical/integration.alt` and
-  `numerical/ode_methods.alt` add `integral` and `ode23` at their end.
+- `integral(f, a, b)`: adaptive Gauss-Kronrod 7-15 with `AbsTol` and `RelTol`, and infinite limits by a change of
+  variable. Its results match the 16 digits that MATLAB's documentation prints for `log(x)`.
+- `fminbnd` (Brent's method), `fminsearch` (Nelder-Mead), `ode23` (Bogacki-Shampine), and their options by `odeset` and
+  `optimset`. `ode45` takes options now. The number of steps and iterations is the one MATLAB's documentation prints.
+- All in `src/solve.js`, with `ode45` moved there from `numeric.js`. Checked bit for bit against the same steps in
+  `tests/solve_ref.py`, and against the exact answer.
+- New examples: `math/integral.alt` and `statistics/fit_fminsearch.alt`, 157 in all. `numerical/integration.alt` and
+  `numerical/ode_methods.alt` compare their rules with `integral`, `ode23` and `ode45`.
 
 ## Phase 35: plots (planned)
 
@@ -599,6 +599,7 @@ with four names could run past the edge of its plot, now fixed.
 
 - Complex `cov` and `corrcoef`, the `'Rows'` option of `corrcoef`, `cummax`, `cummin`, `histcounts`, `interp2`, and
   `interp1` with `'spline'` and `'pchip'`.
+- `integral` with `'ArrayValued'` and `'Waypoints'`, `fzero` with options, and `sol = ode45(...)` with `deval`.
 - A recursion limit near MATLAB's 500, measured against the stack of the Worker.
 - The `sprintf` and `plot` details left in Phases 3 and 4.
 - A matrix in brackets over several lines, each line a row, and `...` to go on with a statement on the next line.
@@ -796,3 +797,10 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
 63. `factor(0)` is 0 and `factor(1)` is 1. `primes` and `isprime` take whole numbers from 0 up, and a negative one is an
     error. `nchoosek(n, k)` with k above n is an error, and `nchoosek(v, k)` with k above the length gives a 0×k matrix.
     `perms([])` is 1×0. Chosen without the owner.
+
+64. `integral` stops with an error when it cannot meet its tolerance or `f` gives NaN or Inf, since Alisti has no warnings.
+    With the ends swapped it gives the negative of the integral. An option that Alisti does not have is an error in `odeset`
+    and `optimset`. The order of the fields of `optimset` is the one of the documentation page. Chosen without the owner.
+
+65. In `fminsearch` a point outside is taken when it is lower than the reflected one, as MATLAB's documentation says. The
+    paper of Lagarias also takes an equal one. Chosen without the owner.

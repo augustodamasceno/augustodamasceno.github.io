@@ -1,14 +1,14 @@
 # Alisti
 
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
-`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, 235 functions and 9 commands. The side
+`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, 241 functions and 9 commands. The side
 panel has tabs. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
 and so on, unless `hold on` or `subplot` puts it in the current one. Plots can be lines, steps, stems, bars, filled polygons, arrows, contours, 3-D lines and
 surfaces, and matrices as colored cells. An axes takes up to 9 lines. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
 runs it and stops at the first error. Lines and scripts run in a Web Worker, so the page stays free. Stop (or Ctrl+C
 in the command line) ends a run that takes too long, and the variables keep the values of the last update, at most
 100 ms old. The Editor
-opens and saves `.alt` files, which are plain text, and loads the 155 example scripts in `examples/`, one folder per area (math, geometry, combinatorics, numerical methods, computer engineering, machine learning, neural networks, language models, search and games, fuzzy logic, FPGA design,
+opens and saves `.alt` files, which are plain text, and loads the 157 example scripts in `examples/`, one folder per area (math, geometry, combinatorics, numerical methods, computer engineering, machine learning, neural networks, language models, search and games, fuzzy logic, FPGA design,
 signals, circuits, mechanics, electromagnetism, waves, quantum physics, materials, statistics, optimization, control), from a sine wave to PID control with anti-windup, an RC filter on log axes,
 a resistor network, the heat of a plate in 3-D, Gaussian elimination, Runge-Kutta, the simplex method, a Hamming code, CRC-8, RSA, a cache simulation, the orbit of a planet, the field of two charges, a plucked string, the levels of a finite well, a measured X-ray pattern, the Platonic solids, the birthday problem, k-means, a decision tree, a network that learns XOR, the attention of a language model, Q-learning, a CORDIC and a UART receiver. It holds up to 12
 files in tabs, colors keywords, text and comments, and marks a file with changes not saved. Share copies a link with
@@ -41,7 +41,8 @@ size(A)`, `'it''s'`, `"say ""hi"""`, `['ab' 'cd']`, `"a" + 1`, `["a" "bc"]`, `sp
 `~=`, `<=`, `&`, `|`, `~`, `&&`, `||`, `true`, `x(x > 0)`, `xor`, `isnan`, `if`/`elseif`/`else`/`end`,
 `for k = 1:10`, `while`, `break`, `continue`, `return`, `f = @(x) x.^2`, `@sin`, `function [s, p] = f(a, b) ... end`
 at the end of a script, `A \ b`, `b / A`, `polyval(p, x)`, `polyfit(x, y, n)`, `interp1(x, v, xq)`, `conv`,
-`filter(b, a, x)`, `det`, `inv`, `norm(x, 1)`, `norm(A)`, `fzero(f, x0)`, `[t, y] = ode45(f, tspan, y0)`, `1 + 2i`, `i`,
+`filter(b, a, x)`, `det`, `inv`, `norm(x, 1)`, `norm(A)`, `fzero(f, x0)`, `[t, y] = ode45(f, tspan, y0)`, `ode23`,
+`odeset('RelTol', 1e-6)`, `integral(f, a, b)`, `[x, fx] = fminbnd(f, a, b)`, `fminsearch(f, x0)`, `optimset('TolX', 1e-8)`, `1 + 2i`, `i`,
 `abs(z)`, `angle`, `real`, `imag`, `conj`, `complex(a, b)`, `isreal`, `z'` (conjugate transpose), `z.'`, `fft(x, n)`,
 `ifft`, `roots(p)`, `eig(A)`, `[V, D] = eig(A)`, `svd(A)`, `[U, S, V] = svd(A, 'econ')`, `asin(2)`, `sort(z)`,
 `mod(x, y)`, `rem`, `sign`, `fix`, `gcd`, `lcm`, `fliplr`, `flipud`, `circshift(A, k)`, `horzcat`, `vertcat`,
@@ -191,10 +192,17 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `A \ b` with a singular `A` gives Inf or NaN, without MATLAB's warning. An `A` with fewer rows than columns is
   an error. MATLAB gives one of the many answers.
 - `interp1` takes only `'linear'`, and `v` must be a vector.
-- `fzero` and `ode45` take no options. When `fzero` finds no sign change it gives NaN, without MATLAB's message.
-  `ode45` uses MATLAB's default tolerances (RelTol 1e-3, AbsTol 1e-6) and needs two outputs, `[t, y]`. MATLAB
-  gives a struct to one output and plots with none. Its fifth roots come from Newton steps, so a step size can
+- `fzero` takes no options. When it finds no sign change it gives NaN, without MATLAB's message.
+- `ode45` and `ode23` use MATLAB's default tolerances (RelTol 1e-3, AbsTol 1e-6) and need two outputs, `[t, y]`. MATLAB
+  gives a struct to one output and plots with none. Their roots come from Newton steps, so a step size can
   differ from MATLAB's in the last bit.
+- `odeset` and `optimset` give a struct with every field in MATLAB's documentation. Working options are `RelTol`, `AbsTol`,
+  `MaxStep`, `InitialStep` and `Refine`, and `TolX`, `TolFun`, `MaxIter`, `MaxFunEvals` and `Display` (`'off'`, `'none'` or
+  `'notify'`, which all write nothing). Any other option is an error. The `message` of the fourth output of `fminbnd` and
+  `fminsearch` has Alisti's own words.
+- `integral` takes real ends and real values. It gives an error when it cannot meet its tolerance, where MATLAB warns. Not
+  yet: `'ArrayValued'`, `'Waypoints'`, `'Vectorized'` and complex paths. `fminbnd` with the lower end above the upper one is
+  an error, where MATLAB gives the flag -2.
 - Complex numbers are NumPy's complex128. A result whose imaginary parts are all 0 becomes real after arithmetic and
   after any function, as MATLAB does after arithmetic. MATLAB keeps the result of `fft` complex; Alisti makes
   `fft([1 1])` real. `complex(a, b)` stays complex, as MATLAB. Indexes, joins and `reshape` keep a value complex.
@@ -279,7 +287,8 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `src/engine.js`               | Runs one statement: indexes, handles, `plot`, `dot`, `kron`...     |
 | `src/program.js`              | Runs a script: `if`, `for`, `while`, and functions at its end      |
 | `src/complex.js`              | Complex arithmetic and functions, as NumPy's `complex128`          |
-| `src/numeric.js`              | `polyfit`, `interp1`, `conv`, `conv2`, `filter`, LU, QR, `fzero`, `ode45` |
+| `src/numeric.js`              | `polyfit`, `interp1`, `conv`, `conv2`, `filter`, LU, QR, `fzero`   |
+| `src/solve.js`                | `integral`, `fminbnd`, `fminsearch`, `ode45`, `ode23`, `odeset`, `optimset` |
 | `src/fourier.js`              | `fft` and `ifft`: mixed radix and Bluestein                        |
 | `src/eigen.js`                | `eig`, `roots`, `svd`, `norm(A)`: Jacobi, Francis QR, `hqr2`       |
 | `src/linalg.js`               | `rank`, `pinv`, `expm`, `A^p`, `lu`, `qr`, `chol`, `cond`, `null`, `orth` |
@@ -297,6 +306,7 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `tests/linalg_ref.py`         | The steps of `linalg.js` again, in Python doubles                  |
 | `tests/fuzzy_ref.py`          | Fuzzy logic on NumPy arrays, a whole vector at a time              |
 | `tests/numbers_ref.py`        | Exact special functions, and whole numbers by Python and GMP       |
+| `tests/solve_ref.py`          | The steps of `solve.js` again, in Python doubles                   |
 | `tests/audit.py`              | Writes `AUDIT.md`                                                  |
 | `AUDIT.md`                    | Every case where Alisti and NumPy differ, against the exact value  |
 | `examples/<area>/*.alt`       | Example scripts for the Editor tab, one folder per area            |
@@ -444,11 +454,15 @@ variables at the end are the same. A value sent to the worker and back must be t
 
 `src/numeric.js` has two checks in `test_numeric.py`. `polyval` and `interp1` must give the doubles of
 `numpy.polyval` and `numpy.interp`. The others have no repeatable NumPy value (BLAS and LAPACK), or no NumPy
-function at all (`filter`, `fzero`, `ode45`). Alisti runs one fixed algorithm for each, and `numeric_ref.py` runs
+function at all (`filter`, `fzero`). Alisti runs one fixed algorithm for each, and `numeric_ref.py` runs
 the same steps in Python, which must give the same bits. Then each result is checked against the exact value:
 `conv` and `conv2` within 1 ULP, `det`, `inv` and `A \ b` within a bound set by the condition number of `A`, least squares
-against the exact solution in fractions, the 2-norm within 1 ULP, `fzero` within 4 eps of the true root and `ode45`
-within 1% of the true solution. `AUDIT.md` compares the error of each side for `det`, `inv`, `A \ b` and `conv`.
+against the exact solution in fractions, the 2-norm within 1 ULP, and `fzero` within 4 eps of the true root. `AUDIT.md` compares the error of each side for `det`, `inv`, `A \ b` and `conv`.
+
+`solve.test.js` runs `integral`, `fminbnd`, `fminsearch`, `ode45` and `ode23` line by line. `solve_ref.py` takes the same steps
+in Python and must give the same bits, or a value within 1e-7 after `exp`, `sin` or a power. `test_solve.py` also checks each
+result against the exact answer, and against the numbers printed in MATLAB's documentation: the values, the steps of
+`ode45` and `ode23`, and the iterations of `fminbnd` and `fminsearch`.
 
 Why each result differs from NumPy, with the source code and the standards behind it, is written as comments
 in `src/arithmetic.js` (`pow`) and `src/functions.js` (`round`, `tanh`, `nthroot`) and `src/complex.js` (`hypot`).

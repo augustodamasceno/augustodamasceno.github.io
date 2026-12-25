@@ -20,6 +20,13 @@ for m = 1:4
 end
 order                               % near 1, 2, 2 and 4
 
+% ode23 and ode45 choose their steps. A smaller RelTol gives more steps and a smaller error.
+opts = odeset('RelTol', 1e-6, 'AbsTol', 1e-9);
+[t2, y2] = ode23(f, [0 T], 0.5, opts);
+[t4, y4] = ode45(f, [0 T], 0.5, opts);
+steps = [numel(t2) - 1, (numel(t4) - 1) / 4]     % ode45 gives 4 points for each step
+errors = abs([y2(end) y4(end)] - exact(T))
+
 subplot(2, 1, 1)
 loglog(h, e(1, :), '-o', h, e(2, :), '-s', h, e(4, :), '-^')
 title('Error at t = 2')

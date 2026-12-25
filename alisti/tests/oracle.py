@@ -137,6 +137,9 @@ FUZZY_PLOTS = ("plotmf", "gensurf")
 # gamma, erf, primes and the like (numbers.js, numbers_ref.py), as (fewest, most) values.
 NUMBERS = {"gamma": (1, 1), "gammaln": (1, 1), "beta": (2, 2), "erf": (1, 1), "erfc": (1, 1), "erfinv": (1, 1),
            "factorial": (1, 1), "nchoosek": (2, 2), "primes": (1, 1), "isprime": (1, 1), "factor": (1, 1), "perms": (1, 1)}
+# integral, fminbnd, ode45 and the like (solve.js, solve_ref.py), as (fewest, most) values.
+SOLVE = {"integral": (3, float("inf")), "fminbnd": (3, 4), "fminsearch": (2, 3), "ode45": (3, 4), "ode23": (3, 4),
+         "odeset": (0, float("inf")), "optimset": (0, float("inf"))}
 BOX_FIRST = {"size", "numel", "length", "isempty", "islogical", "reshape", "repmat", "fliplr", "flipud", "circshift", "disp",
              "horzcat", "vertcat"}
 BOX_ANY = {"horzcat", "vertcat"}
@@ -164,7 +167,7 @@ COMPLEX_OK = {"size", "numel", "length", "reshape", "repmat", "isempty", "islogi
               "round", "floor", "ceil", "fft", "ifft", "asin", "acos", "atan", "asinh", "acosh", "atanh", "expm1",
               "log1p", "max", "min", "sort", "det", "inv", "median", "var", "std", "find", "any", "all", "trapz",
               "hypot", "polyval", "polyfit", "interp1", "conv", "filter", "norm", "eig", "roots", "svd", "linspace",
-              "ode45", "num2str", "string", "sprintf", "fprintf", "sign", "fix", "fliplr", "flipud", "circshift", "horzcat",
+              "num2str", "string", "sprintf", "fprintf", "sign", "fix", "fliplr", "flipud", "circshift", "horzcat",
               "vertcat", "meshgrid", "dot", "cross", "kron", "trace", "cumtrapz", "rank", "pinv", "expm",
               "lu", "qr", "chol", "cond", "null", "orth",
               "unique", "diag", "triu", "tril"}
@@ -2467,8 +2470,9 @@ def outputs_of(name, count):
         return 1 if count == 2 else 2
     if name == "size":
         return 2 if count == 1 else 1
-    return {"sort": 2, "find": 3, "fzero": 2, "ode45": 2, "eig": 2, "svd": 3, "meshgrid": 2, "mode": 3,
-            "unique": 3, "cellfun": np.inf, "strsplit": 2, "evalfis": 5, "plotmf": 2, "gensurf": 3, "lu": 3, "qr": 2, "chol": 2}.get(name, 1)
+    return {"sort": 2, "find": 3, "fzero": 2, "eig": 2, "svd": 3, "meshgrid": 2, "mode": 3,
+            "unique": 3, "cellfun": np.inf, "strsplit": 2, "evalfis": 5, "plotmf": 2, "gensurf": 3, "lu": 3, "qr": 2, "chol": 2,
+            "fminbnd": 4, "fminsearch": 4, "ode45": 2, "ode23": 2}.get(name, 1)
 
 
 def results(node, names, n):
@@ -2513,6 +2517,9 @@ def results(node, names, n):
     if name in NUMBERS:
         import numbers_ref
         return [numbers_ref.run(name, values)]
+    if name in SOLVE:
+        import solve_ref
+        return solve_ref.run(name, [plain(v) for v in values], n, lambda f, vals: call_fn(f, vals, names, 1)[0])[:n]
     if name in COMPLEX_FNS:
         return [complex_call(name, values)]
     if name in DATA:
@@ -2766,16 +2773,16 @@ def _numeric_out(out):
 def known(name):
     return (name in FUNCTIONS or name in SPECIAL or name in DATA or name in TEXT_FNS or name in FIGURE or name in LOGIC_FNS
             or name in NUMERIC or name in COMPLEX_FNS or name in ARRAY or name in BITS
-            or name in CELLS or name in STRINGS or name in FUZZY or name in NUMBERS)
+            or name in CELLS or name in STRINGS or name in FUZZY or name in NUMBERS or name in SOLVE)
 
 
-# Numerical methods (numeric_ref.py), as (fewest, most) values. fzero and ode45 take a handle first; interp1 and norm
+# Numerical methods (numeric_ref.py), as (fewest, most) values. fzero takes a handle first; interp1 and norm
 # take a word at the place in WORD_AT.
 NUMERIC = {"polyval": (2, 2), "polyfit": (3, 3), "interp1": (3, 4), "conv": (2, 2), "filter": (3, 3), "det": (1, 1),
-           "inv": (1, 1), "norm": (1, 2), "fzero": (2, 2), "ode45": (3, 3), "fft": (1, 3), "ifft": (1, 3),
+           "inv": (1, 1), "norm": (1, 2), "fzero": (2, 2), "fft": (1, 3), "ifft": (1, 3),
            "eig": (1, 1), "roots": (1, 1), "svd": (1, 2), "rank": (1, 2), "pinv": (1, 2), "expm": (1, 1),
            "conv2": (2, 3), "lu": (1, 2), "qr": (1, 2), "chol": (1, 2), "cond": (1, 2), "null": (1, 2), "orth": (1, 2)}
-FN_FIRST = {"fzero", "ode45"}
+FN_FIRST = {"fzero"}
 WORD_AT = {"interp1": 3, "norm": 1, "svd": 1, "conv2": 2, "lu": 1, "qr": 1, "chol": 1, "cond": 1}
 
 
@@ -2791,7 +2798,7 @@ def numeric_call(name, values, names, n):
             return v.reshape(-1)[0]
         return text_of(v) if is_char(v) else v
 
-    # fzero takes real values only, as MATLAB; ode45 takes complex ones too.
+    # fzero takes real values only, as MATLAB.
     def handle(fn, real=True):
         if not is_fn(fn):
             raise EngineError("fnarg", name)
@@ -2847,38 +2854,6 @@ def numeric_call(name, values, names, n):
                 return float(out)
             x, fx = numeric_ref.fzero(real, v[1])
             return [np.float64(x), np.float64(fx)][:max(n, 1)]
-        if name == "ode45":
-            if n < 2:
-                raise EngineError("ode45out", name)
-            if is_complex(v[1]):
-                raise EngineError("complex", name)
-            f = handle(v[0], False)
-            neq = len(numeric_ref.ccol_values(v[2]))
-
-            def fun(t, yr, yi):
-                if any(x != 0 for x in yi):
-                    col = np.empty((neq, 1), dtype=np.complex128)
-                    col.real[:, 0], col.imag[:, 0] = yr, yi
-                    col = narrow(col)
-                else:
-                    col = tidy(np.array([[x] for x in yr], dtype=np.float64))
-                out = f(np.float64(t), col)
-                if is_str(out) or is_fn(out):
-                    raise EngineError("odeout", name)
-                vals = [(x, 0.0) for x in numeric_ref.col_values(codes(out))] if is_char(out) \
-                    else numeric_ref.ccol_values(out)
-                if len(vals) != neq or (is_mat(out) and out.shape[1] != 1):
-                    raise EngineError("odeout", name)
-                return [z[0] for z in vals], [z[1] for z in vals]
-            ts, ys = numeric_ref.ode45(fun, v[1], v[2])
-            re = np.array([r for r, _ in ys]).reshape(len(ys), neq)
-            im = np.array([i for _, i in ys]).reshape(len(ys), neq)
-            if np.any(im != 0):
-                z = np.empty(re.shape, dtype=np.complex128)
-                z.real, z.imag = re, im
-                return [tidy(np.array([[x] for x in ts])), narrow(z)]
-            y = tidy(re)
-            return [tidy(np.array([[x] for x in ts])), y]
         if name == "polyval":
             out = numeric_ref.polyval(v[0], v[1])
         elif name == "polyfit":
@@ -2908,7 +2883,7 @@ def arguments(node, names):
     name, args = node[1], node[2:]
     fewest, most = (SPECIAL.get(name) or DATA.get(name) or TEXT_FNS.get(name) or LOGIC_FNS.get(name) or NUMERIC.get(name)
                     or COMPLEX_FNS.get(name) or ARRAY.get(name) or BITS.get(name) or CELLS.get(name) or STRINGS.get(name) or FUZZY.get(name)
-                    or NUMBERS.get(name) or ARITY[name])
+                    or NUMBERS.get(name) or SOLVE.get(name) or ARITY[name])
     # c{:} may give any number of values: with one, the count is checked after the values.
     late = any(a[0] == "get" for a in args)
     if not late and not fewest <= len(args) <= most:
@@ -2916,7 +2891,7 @@ def arguments(node, names):
     values = evaluate_all(args, names)
     if late and not fewest <= len(values) <= most:
         raise EngineError("arity", name)
-    if (name in CELLS and name != "cell") or name in STRINGS or name in FUZZY or name in NUMBERS:
+    if (name in CELLS and name != "cell") or name in STRINGS or name in FUZZY or name in NUMBERS or name in SOLVE:
         return values
     if name not in KEEP_LOGICAL:
         values = [plain(v) for v in values]
@@ -3345,7 +3320,7 @@ FIGURE = {"plot": (1, 27), "semilogy": (1, 27), "loglog": (1, 27), "scatter": (2
 PLOTS = {"plot", "semilogy", "loglog", "semilogx"}
 MAX_LINES, MAX_LEVELS = 9, 100
 MAX_CELLS, MAX_FACES = 40000, 10000
-EXACT |= set(FIGURE) | set(LOGIC_FNS) | (set(NUMERIC) - {"norm", "expm"})
+EXACT |= set(FIGURE) | set(LOGIC_FNS) | (set(NUMERIC) - {"norm", "expm"}) | set(SOLVE)
 # A MATLAB line spec: a line, a marker and a color, each at most once, in any order.
 SPEC_PART = re.compile(r"(--|-\.|-|:)|([o+*.xsd^v<>ph])|([rgbcmykw])")
 COMMAND = re.compile(r"^(\s*)(hold|grid|axis|legend|colorbar)(\s+)([A-Za-z]+)(\s*;?\s*(?:%.*)?)$")
