@@ -1816,7 +1816,8 @@
     for (const [p, cell] of f.cells) {
       const W = Math.round(cell.div.clientWidth);
       const each = (room - gap * (f.rows - 1)) / f.rows;
-      const H = Math.round(Math.max(f.rows > 1 ? 160 : 200, Math.min(W * 0.8, each)));
+      // A plot in a small group, as when the plots are shared, goes down to 96 px, so it fits with no scroll.
+      const H = Math.round(Math.max(f.rows > 1 ? 160 : 96, Math.min(W * 0.8, each)));
       if (cell.hide) cell.hide();
       drawAxes(f.axes.get(p), cell, W, H, f.name);
     }

@@ -9,7 +9,10 @@
 /* The screen of Alisti: the panels (command line, Memory, Editor, Doc and each plot) drawn as groups of tabs with
    splits between them, and the Screen menu that shows, hides and arranges them. Where each panel goes is plain data,
    worked out by alisti/src/layout.js; this file draws that data and tells it what the user did.
-   A panel that is in no group waits in the pool, which is hidden. On a phone the groups stack and the splits are off. */
+   A tab moves when it is dragged to another group, to an edge of a group or to an edge of the whole layout. The menu
+   of each group does the same from the keyboard, and so does a right click on a tab.
+   A panel that is in no group waits in the pool, which is hidden. On a phone the groups stack, and the splits and the
+   drag are off. */
 window.AlistiScreen = (() => {
   const L = Alisti.layout;
   const MIN = { row: 280, col: 160 };
@@ -22,8 +25,67 @@ window.AlistiScreen = (() => {
   };
   const fill = (text, values) => text.replace(/\{(\w+)\}/g, (all, k) => (k in values ? String(values[k]) : all));
   const tabId = (key) => `alisti-tab-${key.replace(':', '-')}`;
+  const SIDES = ['left', 'right', 'top', 'bottom'];
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-  // texts: { tabs, group, resize, plots_here, no_panels }. saved: what onChange gave the last time, or anything else.
+  // A menu that opens beside a button or a tab. parts: [{ head, items: [{ text, run }] }]. Arrow keys move in it,
+  // Esc closes it, and a click outside closes it too.
+  const float = (() => {
+    let box = null;
+    let back = null;
+    const away = (e) => { if (box && !box.contains(e.target)) close(false); };
+    const close = (focus) => {
+      if (!box) return;
+      box.remove();
+      box = null;
+      document.removeEventListener('pointerdown', away, true);
+      if (focus && back && back.isConnected) back.focus();
+    };
+    const open = (anchor, label, parts) => {
+      close(false);
+      back = anchor;
+      box = el('div', 'alisti-menu__list alisti-menu__list--float');
+      box.setAttribute('role', 'menu');
+      box.setAttribute('aria-label', label);
+      for (const part of parts) {
+        if (part.head) box.append(el('div', 'alisti-menu__head', part.head));
+        for (const it of part.items) {
+          // A part with no head starts after a line.
+          const item = el('button', `alisti-menu__item${!part.head && box.childElementCount && it === part.items[0] ? ' alisti-menu__item--line' : ''}`, it.text);
+          item.type = 'button';
+          item.tabIndex = -1;
+          item.setAttribute('role', 'menuitem');
+          item.addEventListener('click', () => { close(false); it.run(); });
+          box.append(item);
+        }
+      }
+      document.body.append(box);
+      const r = anchor.getBoundingClientRect();
+      const left = Math.max(8, Math.min(window.innerWidth - box.offsetWidth - 8, r.right - box.offsetWidth));
+      const below = r.bottom + 4;
+      const top = below + box.offsetHeight > window.innerHeight - 8 ? Math.max(8, r.top - box.offsetHeight - 4) : below;
+      box.style.left = `${Math.round(left)}px`;
+      box.style.top = `${Math.round(top)}px`;
+      box.addEventListener('keydown', (e) => {
+        const all = [...box.querySelectorAll('[role="menuitem"]')];
+        const i = all.indexOf(document.activeElement);
+        const to = { ArrowUp: i - 1, ArrowDown: i + 1, Home: 0, End: all.length - 1 }[e.key];
+        if (to !== undefined) {
+          e.preventDefault();
+          all[(to + all.length) % all.length].focus();
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          close(true);
+        } else if (e.key === 'Tab') close(false);
+      });
+      document.addEventListener('pointerdown', away, true);
+      box.querySelector('[role="menuitem"]').focus();
+    };
+    return { open, close };
+  })();
+
+  // texts: the js strings of the page (tabs, group, resize, plots_here, no_panels, more, move_title and the others). saved: what onChange gave the last time, or anything else.
   // onSelect(key): a tab came to the front. onClose(key, focus): the user closed a tab. onChange(state): to keep.
   const create = ({ root, dock, pool, texts, saved, onSelect, onClose, onChange }) => {
     // key to { key, title, panel, closeTitle }: closeTitle is set for a panel that can be closed.
@@ -84,6 +146,14 @@ window.AlistiScreen = (() => {
       }
       if (!leaf.tabs.length) body.append(el('p', 'alisti__note alisti__vacant', texts.plots_here));
       bar.append(list);
+      if (leaf.tabs.length) {
+        const more = el('button', 'alisti__more', '⋮');
+        more.type = 'button';
+        more.title = texts.more;
+        more.setAttribute('aria-label', texts.more);
+        more.setAttribute('aria-haspopup', 'menu');
+        bar.append(more);
+      }
       box.append(bar, body);
       return box;
     };
@@ -241,6 +311,127 @@ window.AlistiScreen = (() => {
       }
       changed();
     };
+    // ----- moving a tab -----
+    const moved = (key, next) => {
+      state = next;
+      draw();
+      onSelect(key);
+      changed();
+    };
+    // The menu of a tab: every place it can go, and Hide. A move that would change nothing is left out.
+    const openMoves = (key, anchor) => {
+      const groups = L.leaves(state.tree);
+      const g = groups.findIndex((l) => l.tabs.includes(key));
+      const title = panels.get(key).title;
+      const item = (text, where) => {
+        const next = L.place(state, key, where);
+        return same(next, state) ? null : { text, run: () => { moved(key, next); tabNode(key).focus(); } };
+      };
+      const sides = (name, where) => SIDES.map((edge) => item(texts[`${name}_${edge}`], where(edge))).filter(Boolean);
+      const parts = [
+        { head: texts.move_split, items: sides('split', (edge) => ({ group: g, edge })) },
+        { head: texts.move_edge, items: sides('edge', (edge) => ({ edge })) },
+        { head: texts.move_join, items: groups.map((l, j) => (j === g ? null : item(l.on ? fill(texts.move_with, { name: panels.get(l.on).title }) : texts.move_plots, { group: j }))).filter(Boolean) },
+        { head: null, items: [{ text: fill(texts.hide, { name: title }), run: () => hide(key) }] },
+      ].filter((p) => p.items.length);
+      float.open(anchor, fill(texts.move_title, { name: title }), parts);
+    };
+    dock.addEventListener('contextmenu', (e) => {
+      const tab = e.target.closest('[role="tab"][data-key]');
+      if (!tab) return;
+      e.preventDefault();
+      show(tab.dataset.key);
+      openMoves(tab.dataset.key, tabNode(tab.dataset.key));
+    });
+
+    // Where a tab that is dragged would go if dropped at (x, y), and the part of the screen that shows it: the
+    // edges of the whole layout first (from 24 px outside it to 8 px inside), then a place among the tabs of a group,
+    // then an edge of a group (a quarter of it on each side), then the group itself.
+    const EDGE = 8;
+    const OUT = 24;
+    const aim = (x, y) => {
+      const d = dock.getBoundingClientRect();
+      if (x < d.left - OUT || x > d.right + OUT || y < d.top - OUT || y > d.bottom + OUT) return null;
+      const band = { left: [d.left, d.top, d.width / 4, d.height], right: [d.right - d.width / 4, d.top, d.width / 4, d.height], top: [d.left, d.top, d.width, d.height / 4], bottom: [d.left, d.bottom - d.height / 4, d.width, d.height / 4] };
+      const near = { left: x - d.left, right: d.right - x, top: y - d.top, bottom: d.bottom - y };
+      const outer = SIDES.find((s) => near[s] < EDGE);
+      if (outer) return { where: { edge: outer }, box: band[outer] };
+      const groups = [...dock.querySelectorAll('.alisti__group')];
+      const g = groups.findIndex((n) => { const r = n.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; });
+      if (g < 0) return null;
+      const r = groups[g].getBoundingClientRect();
+      const bar = groups[g].querySelector('.alisti__bar').getBoundingClientRect();
+      const tabs = [...groups[g].querySelectorAll('.alisti__bar [role="tab"]')];
+      if (y <= bar.bottom) {
+        const at = tabs.filter((t) => { const b = t.getBoundingClientRect(); return b.left + b.width / 2 < x; }).length;
+        const edge = tabs.length ? (at < tabs.length ? tabs[at].getBoundingClientRect().left : tabs[tabs.length - 1].getBoundingClientRect().right) : bar.left + 12;
+        return { where: { group: g, at }, box: [edge - 2, bar.top + 6, 4, bar.height - 12] };
+      }
+      const part = { left: (x - r.left) / r.width, right: (r.right - x) / r.width, top: (y - bar.bottom) / (r.bottom - bar.bottom), bottom: (r.bottom - y) / (r.bottom - bar.bottom) };
+      const side = SIDES.reduce((a, b) => (part[b] < part[a] ? b : a));
+      if (tabs.length && part[side] < 0.25) {
+        const half = { left: [r.left, r.top, r.width / 2, r.height], right: [r.left + r.width / 2, r.top, r.width / 2, r.height], top: [r.left, r.top, r.width, r.height / 2], bottom: [r.left, r.top + r.height / 2, r.width, r.height / 2] };
+        return { where: { group: g, edge: side }, box: half[side] };
+      }
+      return { where: { group: g }, box: [r.left, r.top, r.width, r.height] };
+    };
+    // A tab is dragged with a mouse or a pen, on a wide screen. A touch scrolls the tabs, so it uses the menu.
+    let drag = null;
+    let dragged = false;
+    const endDrag = () => {
+      if (!drag) return;
+      if (drag.mark) drag.mark.remove();
+      root.classList.remove('alisti--moving');
+      document.removeEventListener('pointermove', onDrag);
+      document.removeEventListener('pointerup', onDrop);
+      document.removeEventListener('keydown', onDragKey, true);
+      drag = null;
+    };
+    const onDrag = (e) => {
+      if (!drag.on) {
+        if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+        drag.on = true;
+        drag.mark = el('div', 'alisti__drop');
+        document.body.append(drag.mark);
+        root.classList.add('alisti--moving');
+      }
+      const to = aim(e.clientX, e.clientY);
+      drag.next = to && !same(L.place(state, drag.key, to.where), state) ? L.place(state, drag.key, to.where) : null;
+      drag.mark.hidden = !drag.next;
+      if (drag.next) Object.assign(drag.mark.style, { left: `${to.box[0]}px`, top: `${to.box[1]}px`, width: `${to.box[2]}px`, height: `${to.box[3]}px` });
+    };
+    const onDrop = () => {
+      const { key, next, on } = drag;
+      endDrag();
+      if (!on) return;
+      // The click that ends a drag does not choose a tab.
+      dragged = true;
+      setTimeout(() => { dragged = false; }, 0);
+      if (next) moved(key, next);
+    };
+    const onDragKey = (e) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      endDrag();
+    };
+    dock.addEventListener('pointerdown', (e) => {
+      const tab = e.target.closest('[role="tab"][data-key]');
+      if (!tab || e.button > 0 || e.pointerType === 'touch' || !wide.matches || e.target.closest('.alisti__close')) return;
+      drag = { key: tab.dataset.key, x: e.clientX, y: e.clientY, on: false, mark: null, next: null };
+      document.addEventListener('pointermove', onDrag);
+      document.addEventListener('pointerup', onDrop);
+      document.addEventListener('keydown', onDragKey, true);
+    });
+    // The open plots in groups of their own, or back in one group (layout.js tile).
+    const tile = (mode) => {
+      const next = L.tile(state, mode);
+      if (same(next, state)) return;
+      state = next;
+      draw();
+      changed();
+    };
+
     const arrange = (name) => {
       state = L.preset(name, plots());
       draw();
@@ -253,8 +444,14 @@ window.AlistiScreen = (() => {
     };
 
     dock.addEventListener('click', (e) => {
+      const more = e.target.closest('.alisti__more');
+      if (more) {
+        const on = more.parentElement.querySelector('[role="tab"][aria-selected="true"]');
+        if (on) openMoves(on.dataset.key, more);
+        return;
+      }
       const tab = e.target.closest('[role="tab"][data-key]');
-      if (!tab) return;
+      if (!tab || dragged) return;
       if (e.target.closest('.alisti__close')) onClose(tab.dataset.key, false);
       else show(tab.dataset.key);
     });
@@ -280,7 +477,7 @@ window.AlistiScreen = (() => {
     draw();
 
     return {
-      show, hide, add, remove, arrange, swap, fit,
+      show, hide, add, remove, arrange, swap, tile, fit,
       // The panels in the order of the menu, each with whether it shows now.
       list: () => [...L.FIXED, ...plots().sort((a, b) => L.plotN(a) - L.plotN(b))].filter((k) => panels.has(k))
         .map((key) => ({ key, title: panels.get(key).title, shown: L.where(state, key) === 'tree' })),
@@ -295,15 +492,16 @@ window.AlistiScreen = (() => {
     };
   };
 
-  // The Screen menu: a check for each panel, the ready arrangements, and the two sides swapped. Then focus mode and
-  // the About window. ids: alisti-screen (button), alisti-screen-list, alisti-screen-panels, alisti-focus,
-  // alisti-about-open and alisti-about.
+  // The Screen menu: a check for each panel, the ways to share the plots, the ready arrangements, and the two sides swapped. Then focus mode and
+  // the About window. ids: alisti-screen (button), alisti-screen-list, alisti-screen-panels, alisti-screen-tiles,
+  // alisti-focus, alisti-about-open and alisti-about.
   const menu = (screen) => {
     const $ = (id) => document.getElementById(id);
     const button = $('alisti-screen');
     const list = $('alisti-screen-list');
     const checks = $('alisti-screen-panels');
-    const items = () => [...list.querySelectorAll('[role^="menuitem"]')];
+    const tiles = $('alisti-screen-tiles');
+    const items = () => [...list.querySelectorAll('[role^="menuitem"]')].filter((i) => !i.closest('[hidden]'));
     const fillChecks = () => {
       const at = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : undefined;
       checks.replaceChildren(...screen.list().map((p) => {
@@ -317,6 +515,10 @@ window.AlistiScreen = (() => {
       }));
       const back = at && checks.querySelector(`[data-key="${at}"]`);
       if (back) back.focus();
+      // The ways to share the plots show when a plot does.
+      const none = !screen.list().some((p) => L.isPlot(p.key) && p.shown);
+      tiles.hidden = none;
+      tiles.previousElementSibling.hidden = none;
     };
     const open = (on, focus = true) => {
       if (on) fillChecks();
@@ -340,6 +542,7 @@ window.AlistiScreen = (() => {
         return;
       }
       if (item.dataset.preset) screen.arrange(item.dataset.preset);
+      else if (item.dataset.tile) screen.tile(item.dataset.tile);
       else if (item.dataset.act === 'swap') screen.swap();
       open(false);
     });

@@ -16,7 +16,9 @@ command line keeps its last 200 lines in the browser (arrow up brings them back)
 variable, a function or a command. `who` and `whos` list the variables. `save` writes them to a `.alt` script that
 gives each value back, bit for bit, and runs in MATLAB too; `load` opens such a file and runs it. The Screen menu shows and hides each
 panel, has four ready arrangements (the usual one, Editor and plots, plots only, three columns) and swaps the two
-sides. Focus hides the header of the site and the title, and Esc brings them back. The page keeps the layout and the
+sides. A tab dragged to another group joins it, and a tab dropped on an edge of a group, or of the whole layout, opens
+a new group there. The ⋮ of each group, or a right click on a tab, lists the same moves for the keyboard and for
+touch. The menu also shares the open plots among groups of their own: side by side, stacked or in a grid. Focus hides the header of the site and the title, and Esc brings them back. The page keeps the layout and the
 open files in the browser (`localStorage`).
 
 Functions and arrays have the same interface as MATLAB's, so code written in Alisti runs in MATLAB. Names and call
@@ -711,10 +713,11 @@ example or the engine, run `run_js.py doc` and then `doc.py`, which writes the n
 
 The layout of the page is plain data: a tree of splits with a group of tabs in each leaf, and the list of hidden
 panels (`src/layout.js`). Its sizes are whole numbers, so every result is exact. NumPy has nothing like it, so
-`layout_ref.py` is a second implementation in Python, with exact fractions for the sizes. `layout.test.js` runs 700
-random runs of moves, hides, shows, new sizes and ready arrangements, and cleans 909 trees that hold anything, as a
-file could. `test_layout.py` checks every state against the reference, and that no state breaks the rules of a
-layout: a panel is in one place only, no group is empty but the one for plots, and no step loses a panel.
+`layout_ref.py` is a second implementation in Python, with exact fractions for the sizes. `layout.test.js` runs 1,100
+random runs of moves, hides, shows, new sizes, shared plots and ready arrangements, and cleans 909 trees that hold
+anything, as a file could. `test_layout.py` checks every state against the reference, and that no state breaks the
+rules of a layout: a panel is in one place only, no group is empty but the one for plots, and no step loses a panel.
+Plots shared one way and then another must end as if shared the second way at once, so they keep their room.
 `assets/js/pages/alisti-screen.js` draws the layout and has the Screen menu. It has no battery: the preview board
 shows it.
 

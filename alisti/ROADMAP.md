@@ -760,12 +760,14 @@ Each of Phases 40 to 49 also brought 3 to 6 examples that use its functions.
 - Tests: the `layout` battery, 2,032 cases against `layout_ref.py`.
 - Decisions 127 to 131.
 
-## Phase 52: move panels and tile plots
+## Phase 52: move panels and tile plots (done)
 
-- The layout becomes a tree of splits, side by side or stacked, with a group of tabs in each leaf. The command line is a panel as the others.
-- A tab dragged to another group joins it. A tab dropped on the edge of a group splits it. By keyboard, each tab has Move to.
-- Tile plots puts the open plots in a grid: side by side, stacked, 2×2 or automatic.
+- A tab dragged to another group joins it, at the place among its tabs where it is dropped. A tab dropped on an edge of a group opens a new group there, with half of the room. The edges of the whole layout take a tab too.
+- The ⋮ of each group, and a right click on a tab, list every place the tab can go, and Hide. This is the way for the keyboard and for touch.
+- The Screen menu shares the open plots among groups of their own: side by side, stacked, in a grid, or back in tabs.
 - `figure`, `close` and `subplot` stay as they are. The language gets no new command, since MATLAB has none for this.
+- Tests: the `layout` battery has 2,912 cases now.
+- Decisions 132 to 134.
 
 ## Phase 53: profiles and sessions in JSON
 
@@ -1156,3 +1158,11 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
 130. Focus mode is not kept: the page always opens with the header of the site. Chosen without the owner.
 
 131. Plots only hides the other four panels. With no plot open, the group says that plots open there. A layout has up to 9 groups. Chosen without the owner.
+
+132. A tab is dragged with a mouse or a pen, on a wide screen. A touch scrolls the tabs, so touch and the keyboard use the menu of the group. Chosen without the
+    owner.
+
+133. Shared plots take the room the plots had: the group of the first plot and the groups beside it that hold only plots. When the first plot shares its group with
+    other tabs, the plots go below them, with two thirds of the room. A grid has rows of the same length, as close to a square as it can. Chosen without the owner.
+
+134. A plot in a small group goes down to 96 px of height, where 200 was the least, and the buttons that save a plot are smaller. Chosen without the owner.

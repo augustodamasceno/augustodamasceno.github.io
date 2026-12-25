@@ -6,6 +6,13 @@
     <div class="alisti-menu__list" id="alisti-screen-list" role="menu" aria-labelledby="alisti-screen" hidden>
       <div class="alisti-menu__head" id="alisti-screen-h1" role="presentation">{{ a.screen_panels }}</div>
       <div role="group" aria-labelledby="alisti-screen-h1" id="alisti-screen-panels"></div>
+      <div class="alisti-menu__head" id="alisti-screen-h3" role="presentation">{{ a.screen_plots }}</div>
+      <div role="group" aria-labelledby="alisti-screen-h3" id="alisti-screen-tiles">
+        <button class="alisti-menu__item" type="button" role="menuitem" tabindex="-1" data-tile="row">{{ a.tile_row }}</button>
+        <button class="alisti-menu__item" type="button" role="menuitem" tabindex="-1" data-tile="col">{{ a.tile_col }}</button>
+        <button class="alisti-menu__item" type="button" role="menuitem" tabindex="-1" data-tile="grid">{{ a.tile_grid }}</button>
+        <button class="alisti-menu__item" type="button" role="menuitem" tabindex="-1" data-tile="tabs">{{ a.tile_tabs }}</button>
+      </div>
       <div class="alisti-menu__head" id="alisti-screen-h2" role="presentation">{{ a.screen_arrange }}</div>
       <div role="group" aria-labelledby="alisti-screen-h2">
         <button class="alisti-menu__item" type="button" role="menuitem" tabindex="-1" data-preset="default">{{ a.arr_default }}</button>

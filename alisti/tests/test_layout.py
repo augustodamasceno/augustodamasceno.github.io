@@ -20,6 +20,7 @@ __license__ = "BSD-2-Clause"
 # 3. Every state that came out holds the rules of a layout: a key is in one place only, no group is empty but the one
 #    for plots, no split has one kid or a kid split of its own direction, and the sizes are whole numbers.
 # 4. No step loses a panel it was not asked to drop, and a state goes through clean as it is.
+# 5. tile leaves each plot in a group of its own, up to the limit of groups, and 'tabs' brings them back to one group.
 
 import unittest
 
@@ -74,7 +75,8 @@ def places(state):
 class Layout(unittest.TestCase):
     def test_values(self):
         for fn, want in (("tidy", lambda c: ref.tidy(c["in"])), ("preset", lambda c: ref.preset(*c["in"])),
-                         ("clean", lambda c: ref.clean(c["in"]["raw"], c["in"]["known"]))):
+                         ("clean", lambda c: ref.clean(c["in"]["raw"], c["in"]["known"])),
+                         ("tile", lambda c: ref.tile(c["in"]["start"], c["in"]["mode"]))):
             rows, bad = [c for c in CASES if c["fn"] == fn], []
             for c in rows:
                 if c["out"] != want(c):
@@ -104,6 +106,36 @@ class Layout(unittest.TestCase):
                     bad.append(f"clean changed {state}: {c['out']['again']}")
         report(self, "runs", bad, len(rows), f", {steps} steps, {same} of them leave the state as it was")
 
+    def test_again(self):
+        rows, bad = [c for c in CASES if c["fn"] == "retile"], []
+        for c in rows:
+            start, a, b = c["in"]["start"], c["in"]["a"], c["in"]["b"]
+            if c["out"]["twice"] != ref.tile(ref.tile(start, a), b):
+                bad.append(f"{a} then {b} on {start}: {c['out']['twice']}")
+            # From a ready arrangement, 'tabs' first may leave the plots in a group of their own, below the other tabs.
+            elif a != "tabs" and b != "tabs" and c["out"]["twice"] != c["out"]["once"]:
+                bad.append(f"{a} then {b} is not {b} on {start}: {c['out']['twice']} != {c['out']['once']}")
+        report(self, "plots shared twice", bad, len(rows))
+
+    def test_tiles(self):
+        rows, bad = [c for c in CASES if c["fn"] == "tile" and c["in"]["mode"] in ("row", "col", "grid", "tabs")], []
+        for c in rows:
+            start, out = c["in"]["start"], c["out"]
+            plots = [k for k in ref.keys(start["tree"]) if ref.is_plot(k)]
+            with_plots = [g for g in ref.leaves(out["tree"]) if any(ref.is_plot(k) for k in g["tabs"])]
+            if not plots:
+                why = None if out == start else "changed a layout with no plot"
+            elif c["in"]["mode"] == "tabs":
+                why = None if len(with_plots) == 1 else "plots in more than one group"
+            else:
+                others = sum(1 for g in ref.leaves(start["tree"]) if any(not ref.is_plot(k) for k in g["tabs"]))
+                want = min(len(plots), ref.MAX_GROUPS - others)
+                alone = all(all(ref.is_plot(k) for k in g["tabs"]) for g in with_plots)
+                why = None if len(with_plots) == want and alone else f"{len(with_plots)} groups of plots, not {want}"
+            if why:
+                bad.append(f"{c['in']['mode']} on {start}: {why}")
+        report(self, "tiles", bad, len(rows))
+
     @staticmethod
     def kept(op, before, after):
         """What a step must not do: lose a panel, or leave its own panel in the wrong place."""
@@ -116,7 +148,7 @@ class Layout(unittest.TestCase):
         lost = (tree0 | hidden0) - (tree1 | hidden1) - ({key} if name == "drop" and isinstance(key, str) else set())
         if lost:
             return f"lost {sorted(lost)}"
-        if name in ("swap", "resize") and (tree0, hidden0) != (tree1, hidden1):
+        if name in ("swap", "resize", "tile") and (tree0, hidden0) != (tree1, hidden1):
             return "moved a panel"
         if name == "show" and ref.is_key(key) and key not in tree1:
             return "did not show"

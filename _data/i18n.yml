@@ -1200,6 +1200,11 @@ en:
       screen: "Screen"
       screen_panels: "Panels"
       screen_arrange: "Arrangements"
+      screen_plots: "Plots"
+      tile_row: "Side by side"
+      tile_col: "Stacked"
+      tile_grid: "In a grid"
+      tile_tabs: "In tabs"
       arr_default: "Default"
       arr_editor: "Editor and plots"
       arr_plots: "Plots only"
@@ -1363,7 +1368,7 @@ en:
           - { name: "...", text: "Goes on with the statement on the next line of a script" }
           - { name: "Editor", text: "Tab to write a script and run every line at once. It opens and saves .alt files" }
           - { name: "Doc", text: "Tab with the syntax and every function, each with examples you can run" }
-          - { name: "Screen", text: "Menu that shows and hides each panel, with four ready arrangements. Drag the bar between two panels to resize them. Focus hides the header of the site" }
+          - { name: "Screen", text: "Menu that shows and hides each panel, puts the plots side by side, stacked or in a grid, and has four ready arrangements. Drag a tab to another group, or to an edge to open a new group. The ⋮ of a group does the same. Drag the bar between two groups to resize them. Focus hides the header of the site" }
           - { name: "sin cos tan", text: "Trigonometry, in radians. Also asin acos atan atan2(y, x). sind, cosd and tand take degrees" }
           - { name: "sinh cosh tanh", text: "Hyperbolic functions. Also asinh acosh atanh" }
           - { name: "exp log", text: "e^x and the natural log. Also log10 log2 expm1 log1p" }
@@ -1422,6 +1427,22 @@ en:
         resize: "Resize the panels"
         plots_here: "Plots open here."
         no_panels: "Every panel is hidden. Open the Screen menu to show one."
+        more: "Move or hide the tab in front"
+        move_title: "Move {name}"
+        move_split: "New group beside"
+        split_left: "To the left"
+        split_right: "To the right"
+        split_top: "Above"
+        split_bottom: "Below"
+        move_edge: "Edge of the screen"
+        edge_left: "Left"
+        edge_right: "Right"
+        edge_top: "Top"
+        edge_bottom: "Bottom"
+        move_join: "Join a group"
+        move_with: "With {name}"
+        move_plots: "Where plots open"
+        hide: "Hide {name}"
         line: "Line {n}"
         data: "Data"
         no_points: "No finite point to draw."
@@ -3044,6 +3065,11 @@ pt:
       screen: "Tela"
       screen_panels: "Painéis"
       screen_arrange: "Arranjos"
+      screen_plots: "Gráficos"
+      tile_row: "Lado a lado"
+      tile_col: "Em pilha"
+      tile_grid: "Em grade"
+      tile_tabs: "Em abas"
       arr_default: "Padrão"
       arr_editor: "Editor e gráficos"
       arr_plots: "Só gráficos"
@@ -3207,7 +3233,7 @@ pt:
           - { name: "...", text: "Continua o comando na linha seguinte do script" }
           - { name: "Editor", text: "Aba para escrever um script e rodar todas as linhas de uma vez. Abre e salva arquivos .alt" }
           - { name: "Doc", text: "Aba com a sintaxe e todas as funções, cada uma com exemplos para rodar. O texto está em inglês" }
-          - { name: "Tela", text: "Menu que mostra e esconde cada painel, com quatro arranjos prontos. Arraste a barra entre dois painéis para mudar o tamanho. Foco esconde o cabeçalho do site" }
+          - { name: "Tela", text: "Menu que mostra e esconde cada painel, põe os gráficos lado a lado, em pilha ou em grade, e tem quatro arranjos prontos. Arraste uma aba para outro grupo, ou para uma borda para abrir um grupo novo. O ⋮ de cada grupo faz o mesmo. Arraste a barra entre dois grupos para mudar o tamanho. Foco esconde o cabeçalho do site" }
           - { name: "sin cos tan", text: "Trigonometria, em radianos. Também asin acos atan atan2(y, x). sind, cosd e tand usam graus" }
           - { name: "sinh cosh tanh", text: "Funções hiperbólicas. Também asinh acosh atanh" }
           - { name: "exp log", text: "e^x e o logaritmo natural. Também log10 log2 expm1 log1p" }
@@ -3266,6 +3292,22 @@ pt:
         resize: "Mudar o tamanho dos painéis"
         plots_here: "Os gráficos abrem aqui."
         no_panels: "Todos os painéis estão escondidos. Abra o menu Tela para mostrar um."
+        more: "Mover ou esconder a aba da frente"
+        move_title: "Mover {name}"
+        move_split: "Novo grupo ao lado"
+        split_left: "À esquerda"
+        split_right: "À direita"
+        split_top: "Acima"
+        split_bottom: "Abaixo"
+        move_edge: "Borda da tela"
+        edge_left: "Esquerda"
+        edge_right: "Direita"
+        edge_top: "Em cima"
+        edge_bottom: "Embaixo"
+        move_join: "Juntar a um grupo"
+        move_with: "Com {name}"
+        move_plots: "Onde os gráficos abrem"
+        hide: "Esconder {name}"
         line: "Linha {n}"
         data: "Dados"
         no_points: "Nenhum ponto finito para desenhar."

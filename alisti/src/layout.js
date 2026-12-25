@@ -275,6 +275,85 @@
     return settle({ dir: 'row', sizes: [11, 9], kids: [one('cmd'), group(['memory', 'editor', 'doc'])] }, []);
   };
 
+  // Shares the open plots among groups of their own, one plot each. mode: 'row' side by side, 'col' stacked, 'grid'
+  // in rows of the same length, 'tabs' back in one group.
+  // The tiles take the room that the plots had: the group of the first plot, with the groups around it that hold
+  // only plots. So the plots can be shared again, in another way, and keep their room. When the first plot shares
+  // its group with other tabs, those tabs stay and the tiles go below them, with two thirds of the room ('tabs' then
+  // brings every plot to that group). When the groups would pass the limit, the last tile takes the plots that are
+  // left, as tabs. New plots open in the last tile.
+  const TILES = ['row', 'col', 'grid', 'tabs'];
+  const tile = (state, mode) => {
+    if (!TILES.includes(mode)) return state;
+    const tree = copy(state.tree);
+    const all = leaves(tree);
+    const open = all.flatMap((l) => l.tabs.filter(isPlot)).sort((a, b) => plotN(a) - plotN(b));
+    if (!open.length) return state;
+    const home = all.find((l) => l.tabs.includes(open[0]));
+    const was = home.on;
+    // Whether every group under a node is for plots alone.
+    const only = (node) => leaves(node).every((l) => l.tabs.every(isPlot) && (l.tabs.length > 0 || l.plots === true));
+    // The room of the plots: the largest part of the tree around the first plot that holds plots alone, then the
+    // kids beside it that do too. { parent, from, to }, { parent: null } for the whole tree, or null.
+    let room = null;
+    if (only(home)) {
+      let node = home;
+      let up = parentOf(tree, node);
+      while (up && only(up.parent)) { node = up.parent; up = parentOf(tree, node); }
+      room = { parent: null };
+      if (up) {
+        const kids = up.parent.kids;
+        let from = up.i;
+        let to = up.i;
+        while (from > 0 && only(kids[from - 1])) from -= 1;
+        while (to < kids.length - 1 && only(kids[to + 1])) to += 1;
+        room = { parent: up.parent, from, to };
+      }
+    }
+    for (const l of all) {
+      l.tabs = l.tabs.filter((k) => !isPlot(k));
+      delete l.plots;
+    }
+    const front = open.includes(was) ? was : open[open.length - 1];
+    let box = null;
+    if (mode === 'tabs') {
+      if (!room) {
+        home.tabs.push(...open);
+        home.on = front;
+        home.plots = true;
+        return settle(tree, state.hidden);
+      }
+      box = leaf([...open], front, true);
+    } else {
+      const free = MAX_GROUPS - all.filter((l) => l.tabs.length).length;
+      if (free < 1) return state;
+      const count = Math.min(open.length, free);
+      const tiles = open.slice(0, count).map((k) => leaf([k], k, false));
+      tiles[count - 1].tabs.push(...open.slice(count));
+      tiles[count - 1].plots = true;
+      const line = (dir, kids) => (kids.length === 1 ? kids[0] : { dir, sizes: kids.map(() => 1), kids });
+      if (mode === 'grid') {
+        let cols = 1;
+        while (cols * cols < count) cols += 1;
+        const rows = [];
+        for (let i = 0; i < count; i += cols) rows.push(line('row', tiles.slice(i, i + cols)));
+        box = line('col', rows);
+      } else box = line(mode, tiles);
+    }
+    if (!room) {
+      const fresh = { dir: 'col', sizes: [1, 2], kids: [home, box] };
+      const up = parentOf(tree, home);
+      if (up) up.parent.kids[up.i] = fresh;
+      return settle(up ? tree : fresh, state.hidden);
+    }
+    if (!room.parent) return settle(box, state.hidden);
+    const n = room.to - room.from + 1;
+    const size = room.parent.sizes.slice(room.from, room.to + 1).reduce(add, 0);
+    room.parent.kids.splice(room.from, n, box);
+    room.parent.sizes.splice(room.from, n, size);
+    return settle(tree, state.hidden);
+  };
+
   // A state from data that came from a file or from the browser, which may hold anything. known: the keys of the
   // panels that exist. Keys that are not known go, a key stays once, and every known key ends in a group or hidden.
   const clean = (raw, known) => {
@@ -321,5 +400,5 @@
   // 'tree' for a panel in a group, 'hidden' for a hidden one, null for one the state does not know.
   const where = (state, key) => (holder(state.tree, key) ? 'tree' : state.hidden.some((h) => h.key === key) ? 'hidden' : null);
 
-  A.layout = { FIXED, MAX_GROUPS, EDGES, PRESETS, isPlot, plotKey, plotN, isKey, isLeaf, leaves, keys, tidy, norm, place, hide, show, drop, swap, resize, preset, clean, where };
+  A.layout = { FIXED, MAX_GROUPS, EDGES, PRESETS, TILES, tile, isPlot, plotKey, plotN, isKey, isLeaf, leaves, keys, tidy, norm, place, hide, show, drop, swap, resize, preset, clean, where };
 })(globalThis.Alisti = globalThis.Alisti || {});

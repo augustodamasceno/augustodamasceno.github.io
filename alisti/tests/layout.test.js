@@ -115,3 +115,38 @@ for (let k = 0; k < 900; k++) {
     }
   }
 }
+
+// tile: the plots in groups of their own, from every arrangement, and inside runs of other steps.
+const PLOTS9 = Array.from({ length: 9 }, (_, i) => `plot:${i + 1}`);
+for (const name of L.PRESETS) {
+  for (const n of [0, 1, 2, 3, 4, 5, 7, 9]) {
+    for (const mode of [...L.TILES, 'other']) {
+      const start = L.preset(name, PLOTS9.slice(0, n));
+      record('tile', { start, mode }, L.tile(start, mode));
+    }
+  }
+}
+// The plots shared one way and then another keep their room: the same as shared the second way at once.
+for (const name of L.PRESETS) {
+  for (const n of [1, 2, 4, 6, 9]) {
+    for (const a of L.TILES) {
+      for (const b of L.TILES) {
+        const start = L.preset(name, PLOTS9.slice(0, n));
+        record('retile', { start, a, b }, { twice: L.tile(L.tile(start, a), b), once: L.tile(start, b) });
+      }
+    }
+  }
+}
+for (let k = 0; k < 400; k++) {
+  const ops = [];
+  const states = [];
+  let state = int(0, 5) ? L.preset(pick(L.PRESETS), PLOTS9.filter(() => int(0, 2))) : { v: 2, tree: null, hidden: [] };
+  const start = state;
+  for (let n = int(3, 10); n > 0; n--) {
+    const op = int(0, 2) ? anyOp(state) : ['tile', int(0, 19) ? pick(L.TILES) : pick(['x', null, 3])];
+    ops.push(op);
+    state = step(state, op);
+    states.push(state);
+  }
+  record('run', { start, ops }, { states, again: L.clean(JSON.parse(JSON.stringify(state)), everyKey(state)) });
+}

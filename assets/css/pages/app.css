@@ -248,7 +248,7 @@ div.bit { display: grid; place-items: center; }
   border-radius: 4px;
 }
 .alisti-menu__item[aria-checked="true"]::before { border-color: var(--color-purple); background: var(--color-purple); box-shadow: inset 0 0 0 2px var(--color-surface-2); }
-.alisti-menu__item--rule { margin-top: var(--space-1); border-top: 1px solid var(--color-border); border-radius: 0 0 var(--radius-sm) var(--radius-sm); }
+.alisti-menu__item--rule, .alisti-menu__item--line { margin-top: var(--space-1); border-top: 1px solid var(--color-border); border-radius: 0 0 var(--radius-sm) var(--radius-sm); }
 @media (max-width: 899.98px) { .alisti-menu__item--rule { display: none; } }
 .alisti-about {
   width: min(34rem, calc(100vw - 2rem));
@@ -310,6 +310,30 @@ div.bit { display: grid; place-items: center; }
   scrollbar-width: thin;
   scrollbar-color: var(--color-border-strong) transparent;
 }
+/* The menu of a group: where its front tab can go. */
+.alisti__more {
+  flex: none;
+  width: 36px;
+  border: 0;
+  border-left: 1px solid var(--color-border);
+  background: none;
+  color: var(--color-text-muted);
+  font: 1.1rem/1 var(--font-body);
+  cursor: pointer;
+}
+.alisti__more:hover, .alisti__more:focus-visible { color: var(--color-text); }
+.alisti__more:focus-visible { outline-offset: -3px; }
+/* Where a dragged tab would go. */
+.alisti__drop {
+  position: fixed;
+  z-index: 70;
+  border: 2px solid var(--color-purple);
+  border-radius: var(--radius);
+  background: rgb(176 105 255 / .18);
+  pointer-events: none;
+}
+.alisti--moving, .alisti--moving * { cursor: grabbing !important; user-select: none; }
+.alisti-menu__list--float { position: fixed; top: 0; right: auto; left: 0; }
 .alisti__tab {
   flex: none;
   display: inline-flex;
@@ -473,7 +497,8 @@ div.bit { display: grid; place-items: center; }
 .alisti__doc-out:empty { display: none; }
 .alisti__doc-run { min-height: 32px; }
 @media (max-width: 599.98px) { .alisti__panel--plot { padding: var(--space-3) var(--space-2); } }
-.alisti__plot-tools { display: flex; justify-content: flex-end; gap: var(--space-2); margin-bottom: var(--space-2); }
+.alisti__plot-tools { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-1); margin-bottom: var(--space-2); }
+.alisti__plot-tools .btn { min-height: 28px; padding: 0 var(--space-2); font-size: .75rem; white-space: nowrap; }
 .alisti__figure { display: grid; gap: 16px; }
 .alisti__axes { position: relative; min-width: 0; }
 .alisti__svg { display: block; overflow: visible; touch-action: pan-y; }

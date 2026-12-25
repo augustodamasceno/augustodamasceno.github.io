@@ -341,6 +341,78 @@ def preset(name, plots):
     return settle({"dir": "row", "sizes": [11, 9], "kids": [one("cmd"), side(["memory", "editor", "doc"])]}, [])
 
 
+def only_plots(node):
+    """Every group under the node is for plots alone."""
+    return all(all(is_plot(k) for k in g["tabs"]) and (g["tabs"] or g.get("plots") is True) for g in leaves(node))
+
+
+def tile(state, mode):
+    if mode not in ("row", "col", "grid", "tabs"):
+        return state
+    tree = copy.deepcopy(state["tree"])
+    groups = leaves(tree)
+    plots = sorted((k for g in groups for k in g["tabs"] if is_plot(k)), key=plot_n)
+    if not plots:
+        return state
+    first = next(g for g in groups if plots[0] in g["tabs"])
+    front = first["on"] if first["on"] in plots else plots[-1]
+    # The room of the plots: None when the first plot shares its group, else (parent, from, to), parent None for
+    # the whole tree.
+    room = None
+    if only_plots(first):
+        node, up = first, parent_of(tree, first)
+        while up and only_plots(up[0]):
+            node, up = up[0], parent_of(tree, up[0])
+        room = (None, 0, 0)
+        if up:
+            kids, lo, hi = up[0]["kids"], up[1], up[1]
+            while lo > 0 and only_plots(kids[lo - 1]):
+                lo -= 1
+            while hi < len(kids) - 1 and only_plots(kids[hi + 1]):
+                hi += 1
+            room = (up[0], lo, hi)
+    for g in groups:
+        g["tabs"] = [k for k in g["tabs"] if not is_plot(k)]
+        g.pop("plots", None)
+    if mode == "tabs":
+        if room is None:
+            first["tabs"] += plots
+            first["on"] = front
+            first["plots"] = True
+            return settle(tree, state["hidden"])
+        box = group(plots, front, True)
+    else:
+        free = MAX_GROUPS - sum(1 for g in groups if g["tabs"])
+        if free < 1:
+            return state
+        count = min(len(plots), free)
+        tiles = [group([k], k) for k in plots[:count]]
+        tiles[-1]["tabs"] += plots[count:]
+        tiles[-1]["plots"] = True
+
+        def line(direction, kids):
+            return kids[0] if len(kids) == 1 else {"dir": direction, "sizes": [1] * len(kids), "kids": kids}
+
+        if mode == "grid":
+            cols = next(c for c in range(1, count + 1) if c * c >= count)
+            box = line("col", [line("row", tiles[i:i + cols]) for i in range(0, count, cols)])
+        else:
+            box = line(mode, tiles)
+    if room is None:
+        fresh = {"dir": "col", "sizes": [1, 2], "kids": [first, box]}
+        up = parent_of(tree, first)
+        if up:
+            up[0]["kids"][up[1]] = fresh
+        return settle(tree if up else fresh, state["hidden"])
+    parent, lo, hi = room
+    if parent is None:
+        return settle(box, state["hidden"])
+    size = sum(parent["sizes"][lo:hi + 1])
+    parent["kids"][lo:hi + 1] = [box]
+    parent["sizes"][lo:hi + 1] = [size]
+    return settle(tree, state["hidden"])
+
+
 def clean(raw, known):
     ok = []
     for k in known:
@@ -400,4 +472,4 @@ def run(op, state):
         return preset(*args)
     if name == "clean":
         return clean(state, *args)
-    return {"place": place, "hide": hide, "show": show, "drop": drop, "swap": swap, "resize": resize}[name](state, *args)
+    return {"place": place, "hide": hide, "show": show, "drop": drop, "swap": swap, "resize": resize, "tile": tile}[name](state, *args)
