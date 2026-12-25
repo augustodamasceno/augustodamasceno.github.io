@@ -102,7 +102,8 @@ FREE = {"area", "colormap", "cool", "errorbar", "gray", "hot", "jet", "polarplot
         "butter", "freqz", "filtfilt", "detrend", "unwrap",
         "tf", "ss", "feedback", "series", "parallel", "pole", "zero", "dcgain", "evalfr", "c2d", "step", "impulse", "lsim", "bode", "nyquist", "rlocus", "margin",
         "integral2", "ode15s", "fsolve", "lsqcurvefit", "linprog", "quadprog",
-        "regexp", "regexpi", "regexprep", "sscanf", "split", "join", "extractBetween", "extractBefore", "extractAfter", "pad", "strip", "erase"}
+        "regexp", "regexpi", "regexprep", "sscanf", "split", "join", "extractBetween", "extractBefore", "extractAfter", "pad", "strip", "erase",
+        "barh", "pie", "scatter3", "fplot", "boxplot", "patch", "xticks", "yticks", "xticklabels", "yticklabels", "xscale", "yscale", "zscale", "sgtitle", "yyaxis"}
 # Data functions (data.js), as (fewest, most) values.
 DATA = {"sum": (1, 2), "prod": (1, 2), "mean": (1, 2), "median": (1, 2), "cumsum": (1, 2), "cumprod": (1, 2),
         "cummax": (1, 2), "cummin": (1, 2), "var": (1, 3), "std": (1, 3), "max": (1, 3), "min": (1, 3), "sort": (1, 3), "find": (1, 2), "any": (1, 2),
@@ -210,7 +211,8 @@ STATEMENTS = {"rng", "disp", "fprintf", "plot", "semilogy", "loglog", "scatter",
               "xlabel", "ylabel", "legend", "grid", "hold", "axis", "subplot", "plot3", "surf", "mesh", "imagesc", "text",
               "colorbar", "view", "zlabel", "semilogx", "stairs", "stem", "fill", "quiver", "contour", "contourf",
               "errorbar", "area", "polarplot", "colormap", "shading", "xlim", "ylim", "zlim", "clim", "rlim", "thetalim", "xline",
-              "yline", "error", "warning", "throw", "rethrow", "assert", "narginchk"}
+              "barh", "pie", "scatter3", "fplot", "boxplot", "patch", "xticks", "yticks", "xticklabels", "yticklabels", "xscale", "yscale", "zscale",
+              "sgtitle", "yyaxis", "yline", "error", "warning", "throw", "rethrow", "assert", "narginchk"}
 KEYWORDS = {"end"}
 INT_MAX = 2 ** 31 - 1
 MAX = 1000000  # most values in one matrix
@@ -3757,10 +3759,17 @@ FIGURE = {"plot": (1, 27), "semilogy": (1, 27), "loglog": (1, 27), "scatter": (2
           "text": (3, 4), "colorbar": (0, 1), "view": (1, 2), "zlabel": (1, 1), "semilogx": (1, 27), "stairs": (1, 3),
           "stem": (1, 3), "fill": (3, 3), "quiver": (2, 6), "contour": (1, 4), "contourf": (1, 4), "errorbar": (2, 6),
           "area": (1, 3), "polarplot": (1, 27), "colormap": (1, 1), "shading": (1, 1), "xlim": (1, 1), "ylim": (1, 1), "zlim": (1, 1),
-          "clim": (1, 1), "rlim": (1, 1), "thetalim": (1, 1), "xline": (1, 3), "yline": (1, 3)}
+          "clim": (1, 1), "rlim": (1, 1), "thetalim": (1, 1), "xline": (1, 3), "yline": (1, 3), "barh": (1, 2), "pie": (1, 3), "scatter3": (3, 5), "fplot": (1, 4),
+          "boxplot": (1, 2), "patch": (3, 4), "xticks": (1, 1), "yticks": (1, 1), "xticklabels": (1, 1), "yticklabels": (1, 1), "xscale": (1, 1),
+          "yscale": (1, 1), "zscale": (1, 1), "sgtitle": (1, 1), "yyaxis": (1, 1)}
+# The statements of plots.js (plots_ref.py). Text with a size, a weight and a color, and plots with a face color.
+NEW_PLOTS = {"pie", "fplot", "boxplot", "patch", "xticks", "yticks", "xticklabels", "yticklabels", "xscale", "yscale", "zscale", "yyaxis"}
+WRITTEN = {"title", "xlabel", "ylabel", "zlabel", "text", "sgtitle"}
+FILLED = {"bar", "barh", "area", "histogram"}
+EXTRA = {**dict.fromkeys(WRITTEN, 10), **dict.fromkeys(FILLED, 6), "boxplot": 4}
 LIMITS = {"xlim": "x", "ylim": "y", "zlim": "z", "clim": "c", "rlim": "r", "thetalim": "theta"}
 # The plots that take options after their values, up to 5 pairs over the counts above.
-LINED = {"plot", "semilogy", "loglog", "semilogx", "polarplot", "plot3", "stairs", "stem", "errorbar", "quiver", "xline", "yline"}
+LINED = {"plot", "semilogy", "loglog", "semilogx", "polarplot", "plot3", "stairs", "stem", "errorbar", "quiver", "xline", "yline", "fplot"}
 LINE_NAMES = {"linewidth", "color", "linestyle", "marker", "displayname"}
 COLOR_WORDS = {"red": "r", "green": "g", "blue": "b", "cyan": "c", "magenta": "m", "yellow": "y", "black": "k", "white": "w"}
 MARKER_WORDS = {"square": "s", "diamond": "d", "pentagram": "p", "hexagram": "h"}
@@ -3772,7 +3781,7 @@ MAX_CELLS, MAX_FACES = 40000, 10000
 EXACT |= set(FIGURE) | set(LOGIC_FNS) | (set(NUMERIC) - {"norm", "expm"}) | set(SOLVE) | set(MAPS) | set(INTERP) | set(SETS) | set(LANGUAGE) | (set(STATS) - DISTRIBUTIONS) | set(SIGNAL) | set(CONTROL) | set(OPTIM) | set(PATTERN)
 # A MATLAB line spec: a line, a marker and a color, each at most once, in any order.
 SPEC_PART = re.compile(r"(--|-\.|-|:)|([o+*.xsd^v<>ph])|([rgbcmykw])")
-COMMAND = re.compile(r"^(\s*)(hold|grid|axis|legend|colorbar|colormap|shading|xlim|ylim|zlim|clim|rlim|thetalim|warning)(\s+)([A-Za-z]+)(\s*;?\s*(?:%.*)?)$")
+COMMAND = re.compile(r"^(\s*)(hold|grid|axis|legend|colorbar|colormap|shading|xlim|ylim|zlim|clim|rlim|thetalim|warning|yyaxis|xscale|yscale|zscale|xticks|yticks|xticklabels|yticklabels)(\s+)([A-Za-z]+)(\s*;?\s*(?:%.*)?)$")
 
 
 def command(text):
@@ -3922,6 +3931,110 @@ def lower_of(v):
     return text_of(v).lower() if is_char(v) and v.shape[0] == 1 else None
 
 
+def color_of(v):
+    """A color as a letter of rgbcmykw or a code #rrggbb, from a letter, a name, a code or [r g b]. None for anything else."""
+    if is_char(v) or is_str(v):
+        w = v[0, 0] if is_str(v) and v.size == 1 else text_of(v) if is_char(v) and v.shape[0] == 1 else None
+        if w is None:
+            return None
+        if w.lower() in COLOR_WORDS or w in list("rgbcmykw"):
+            return COLOR_WORDS.get(w.lower(), w)
+        if not re.fullmatch("#([0-9a-fA-F]{3}){1,2}", w):
+            return None
+        code = (w if len(w) == 7 else "#" + "".join(c * 2 for c in w[1:])).lower()
+    else:
+        if is_fn(v) or is_box(v) or is_complex(v) or as2d(v).shape != (1, 3):
+            return None
+        rgb = as2d(to_double(v))[0].astype(np.float64)
+        if not np.all((rgb >= 0) & (rgb <= 1)):
+            return None
+        code = "#%02x%02x%02x" % tuple(int(math.floor(t * 255 + 0.5)) for t in rgb)
+    return {"#000000": "k", "#ffffff": "w"}.get(code, code)
+
+
+def text_options(name, values):
+    """The values of title, text and the like without their options, and the style, or None."""
+    k = 1
+    if name == "text":
+        k = next((i + 1 for i, v in enumerate(values) if i >= 2 and (is_char(v) or is_str(v))), len(values))
+    pairs, style = values[k:], {}
+    if not pairs:
+        return values, None
+    if len(pairs) % 2:
+        raise EngineError("fontopt", name)
+    for key, v in zip(map(lower_of, pairs[::2]), pairs[1::2]):
+        if key == "fontsize":
+            ok = not (is_char(v) or is_str(v) or is_box(v) or is_fn(v) or is_complex(v)) and as2d(v).size == 1
+            style["size"] = float(as2d(v)[0, 0]) if ok else math.nan
+            if not 0 < style["size"] <= 72:
+                raise EngineError("fontopt", name)
+            continue
+        part, good = {"fontweight": ("weight", ("normal", "bold")), "color": ("color", None),
+                      "horizontalalignment": ("align", ("left", "center", "right") if name == "text" else ())}.get(key, (None, ()))
+        style[part] = color_of(v) if good is None else lower_of(v)
+        if style[part] is None or (good is not None and style[part] not in good):
+            raise EngineError("fontopt", name)
+    return values[:k], style
+
+
+def fill_options(name, values):
+    """The values of bar, barh, area and histogram without their options, and (stacked, color, more), or None."""
+    said = lambda v: is_char(v) or is_str(v)  # noqa: E731
+    k = next((i for i, v in enumerate(values) if said(v)), None)
+    if k is None:
+        return values, None
+    if k == 0:
+        raise EngineError("text", name)
+    rest, stacked, color, more = list(values[k:]), None, None, {}
+    while rest and name in ("bar", "barh") and said(rest[0]):
+        w, c = lower_of(rest[0]), color_of(rest[0])
+        if w in ("stacked", "grouped") and stacked is None:
+            stacked = w == "stacked"
+        elif c and not color:
+            color = c
+        else:
+            break
+        rest.pop(0)
+    if len(rest) % 2:
+        raise EngineError("baropt", name)
+    for key, v in zip(map(lower_of, rest[::2]), rest[1::2]):
+        if key == "facecolor":
+            color = color_of(v)
+        if key not in ("facecolor", "displayname") or (color is None if key == "facecolor" else not said(v)):
+            raise EngineError("baropt", name)
+        if key == "displayname":
+            more["name"] = word(name, v)
+    return values[:k], (bool(stacked), color, more)
+
+
+def bars_of(name, values, stacked):
+    """bar and barh: one series for each column. Stacked, each goes from y0 to y."""
+    y = as2d(drawable(name, values[-1])).astype(np.float64)
+    if is_vector(values[-1]):
+        y = y.reshape(-1, 1)
+    x = vector(name, values[0]) if len(values) == 2 else np.arange(1, y.shape[0] + 1, dtype=np.float64)
+    if x.size != y.shape[0]:
+        raise EngineError("size", name)
+    if not (np.all(np.isfinite(x)) and np.all(np.diff(x) > 0)):
+        raise EngineError("barx", name)
+    if y.shape[1] > 3:
+        raise EngineError("lines3", name)
+    spec = {"line": "none", "marker": "none", "color": None}
+    if is_vector(values[-1]):
+        return [{"x": x, "y": y[:, 0], "spec": spec}]
+    if not stacked:
+        return [{"x": x, "y": y[:, j], "spec": spec, "group": [j, y.shape[1]]} for j in range(y.shape[1])]
+    # The bars above 0 add up, and so do those below.
+    out = []
+    for j in range(y.shape[1]):
+        v, before = y[:, j], np.where(np.isfinite(y[:, :j]), y[:, :j], 0.0)
+        low = np.zeros(x.size)
+        for t in before.T:
+            low = np.where(np.where(v < 0, t < 0, t >= 0), low + t, low)
+        out.append({"x": x, "y": low + v, "y0": low, "v": v, "spec": spec})
+    return out
+
+
 def line_options(name, values):
     """(values, None), or the values before the options with the changes to the spec and the other keys of each series."""
     k = next((i for i, v in enumerate(values) if lower_of(v) in LINE_NAMES), None)
@@ -3932,10 +4045,15 @@ def line_options(name, values):
         raise EngineError("lineopt", name)
     for key, v in zip(map(lower_of, pairs[::2]), pairs[1::2]):
         said = is_char(v) or is_str(v)
+        if key == "color":
+            spec["color"] = color_of(v)
+            if spec["color"] is None:
+                raise EngineError("lineopt", name)
+            continue
         if key not in LINE_NAMES or said == (key == "linewidth"):
             raise EngineError("lineopt", name)
         if key == "linewidth":
-            w = math.nan if is_complex(v) or as2d(v).size != 1 else float(as2d(v)[0, 0])
+            w = math.nan if is_box(v) or is_fn(v) or is_complex(v) or as2d(v).size != 1 else float(as2d(v)[0, 0])
             if not 0 < w <= 50:
                 raise EngineError("lineopt", name)
             more["width"] = w
@@ -3943,10 +4061,6 @@ def line_options(name, values):
         t = word(name, v)
         if key == "displayname":
             more["name"] = t
-        elif key == "color":
-            spec["color"] = COLOR_WORDS.get(t.lower(), t)
-            if spec["color"] not in list("rgbcmykw"):
-                raise EngineError("lineopt", name)
         elif key == "linestyle":
             spec["line"] = t
             if t not in ("-", "--", ":", "-.", "none"):
@@ -4156,20 +4270,49 @@ def areas_of(name, values):
     return [{"x": x, "y": top[:, j], "y0": low[:, j], "v": y[:, j], "spec": line_spec("")} for j in range(y.shape[1])]
 
 
+def real_call(name, f, v, names):
+    """One real value of a handle, as engine.js caller."""
+    out = call_fn(f, [v], names, 1)[0]
+    refuse(name, out)
+    if is_complex(out):
+        raise EngineError("realonly", name)
+    return out
+
+
 def figure_call(node, names):
     """What engine.js gives for a figure statement: ('draw', {kind, series}) or ('figure', {key: value})."""
     name, args = node[1], node[2:]
     fewest, most = FIGURE[name]
     values = evaluate_all(args, names) if any(a[0] == "get" for a in args) else None
     n = len(args) if values is None else len(values)
-    if not fewest <= n <= most + 10 * (name in LINED) or (name in ("surf", "mesh") and n == 2):
+    if not fewest <= n <= most + 10 * (name in LINED) + EXTRA.get(name, 0) or (name in ("surf", "mesh") and n == 2):
         raise EngineError("arity", name)
     if values is None:
         values = [evaluate(a, names) for a in args]
     if name == "legend":
         return "figure", {"legend": legend_of(name, values)}
-    refuse(name, *values)
-    text = lambda v: is_char(v) or is_str(v)  # noqa: E731
+    if name not in NEW_PLOTS:
+        refuse(name, *values)
+    if name in WRITTEN:
+        values, style = text_options(name, values)
+        if not fewest <= len(values) <= most:
+            raise EngineError("arity", name)
+        if name == "text":
+            label = word(name, values[-1])
+            at = [vector(name, v) for v in values[:-1]]
+            if any(v.size != at[0].size for v in at):
+                raise EngineError("size", name)
+            return "draw", {"kind": name, "series": [{**dict(zip("xyz", at)), "label": label, **({"style": style} if style else {})}]}
+        return "figure", {name: word(name, values[0]), **({name + "Style": style} if style else {})}
+    if name in FILLED:
+        values, look = fill_options(name, values)
+        if not fewest <= len(values) <= most:
+            raise EngineError("arity", name)
+        series = (areas_of(name, values) if name == "area" else figure_draw(name, values, names)[1]["series"] if name == "histogram"
+                  else bars_of(name, values, look is not None and look[0]))
+        if look:
+            series = [{**sr, "spec": {**sr["spec"], "color": look[1]}, **look[2]} for sr in series]
+        return "draw", {"kind": name, "series": series}
     if name in LINED:
         values, options = line_options(name, values)
         if not fewest <= len(values) <= most:
@@ -4185,6 +4328,9 @@ def figure_draw(name, values, names):
     """figure_call with the values of the call, without options."""
     n = len(values)
     text = lambda v: is_char(v) or is_str(v)  # noqa: E731
+    if name in NEW_PLOTS:
+        import plots_ref
+        return plots_ref.run(name, values, lambda f, v: real_call(name, f, v, names))
     if name in LIMITS:
         return "figure", {"limits": [LIMITS[name], limits_of(name, values[0])]}
     if name in ("xline", "yline"):
@@ -4195,12 +4341,13 @@ def figure_draw(name, values, names):
         if spec is None or spec["marker"] != "none":
             raise EngineError("linespec2", name)
         return "draw", {"kind": name, "series": [{"at": at, "spec": spec, "label": word(name, values[2]) if n > 2 else ""}]}
-    if name == "scatter":
-        x, y = vector(name, values[0]), vector(name, values[1])
-        if x.size != y.size:
+    if name in ("scatter", "scatter3"):
+        k = 2 if name == "scatter" else 3
+        at = [vector(name, v) for v in values[:k]]
+        if any(v.size != at[0].size for v in at):
             raise EngineError("size", name)
         mark, filled = None, {}
-        for v in values[2:]:
+        for v in values[k:]:
             if not text(v):
                 raise EngineError("scatteropt", name)
             w = word(name, v)
@@ -4213,7 +4360,7 @@ def figure_draw(name, values, names):
             mark = spec
         mark = mark or {"marker": "none", "color": None}
         spec = {"line": "none", "marker": mark["marker"] if mark["marker"] != "none" else "o", "color": mark["color"]}
-        return "draw", {"kind": name, "series": [{"x": x, "y": y, "spec": spec, **filled}]}
+        return "draw", {"kind": name, "series": [{**dict(zip("xyz", at)), "spec": spec, **filled}]}
     if name in PLOTS or name in ("stairs", "stem"):
         series, i = [], 0
         while i < n:
@@ -4251,28 +4398,6 @@ def figure_draw(name, values, names):
         if name == "stem":
             series = [{**sr, "spec": {**sr["spec"], "marker": "o"}} if sr["spec"]["marker"] == "none" else sr for sr in series]
         return "draw", {"kind": name, "series": series}
-    # bar(Y) of a matrix: a group for each row, a bar for each column.
-    if name == "bar" and not is_vector(drawable(name, values[-1])):
-        m = as2d(values[-1]).astype(np.float64)
-        x = vector(name, values[0]) if n == 2 else np.arange(1, m.shape[0] + 1, dtype=np.float64)
-        if x.size != m.shape[0]:
-            raise EngineError("size", name)
-        if not (np.all(np.isfinite(x)) and np.all(np.diff(x) > 0)):
-            raise EngineError("barx", name)
-        if m.shape[1] > 3:
-            raise EngineError("lines3", name)
-        spec = {"line": "none", "marker": "none", "color": None}
-        return "draw", {"kind": name, "series": [{"x": x, "y": m[:, j], "spec": spec, "group": [j, m.shape[1]]}
-                                                 for j in range(m.shape[1])]}
-    if name == "bar":
-        y = vector(name, values[-1])
-        x = vector(name, values[0]) if n == 2 else np.arange(1, y.size + 1, dtype=np.float64)
-        if x.size != y.size:
-            raise EngineError("size", name)
-        if not (np.all(np.isfinite(x)) and np.all(np.diff(x) > 0)):
-            raise EngineError("barx", name)
-        spec = {"line": "none", "marker": "none", "color": None}
-        return "draw", {"kind": name, "series": [{"x": x, "y": y, "spec": spec}]}
     if name == "histogram":
         if text(values[0]):
             raise EngineError("text", name)
@@ -4281,7 +4406,7 @@ def figure_draw(name, values, names):
         bins = values[1] if n > 1 else np.float64(10)
         if is_mat(bins) or not whole(bins, 1, 1000):
             raise EngineError("bins", name)
-        v = as2d(values[0]).reshape(-1)
+        v = as2d(to_double(values[0])).reshape(-1)
         v = v[np.isfinite(v)]
         lo, hi = (v.min(), v.max()) if v.size else (0.0, 1.0)
         if not np.isfinite(hi - lo):
@@ -4297,8 +4422,8 @@ def figure_draw(name, values, names):
         x, y = vector(name, values[0]), vector(name, values[1])
         if x.size != y.size:
             raise EngineError("size", name)
-        c = word(name, values[2]) if text(values[2]) else ""
-        if len(c) != 1 or c not in "rgbcmykw":
+        c = color_of(values[2])
+        if c is None:
             raise EngineError("fillcolor", name)
         return "draw", {"kind": name, "series": [{"x": x, "y": y, "spec": {"line": "-", "marker": "none", "color": c}}]}
     if name == "plot3":
@@ -4379,8 +4504,6 @@ def figure_draw(name, values, names):
         return "draw", {"kind": name, "series": [quiver_of(name, values, grid)]}
     if name == "errorbar":
         return "draw", {"kind": name, "series": errorbars_of(name, values)}
-    if name == "area":
-        return "draw", {"kind": name, "series": areas_of(name, values)}
     if name == "colormap":
         v = values[0]
         if text(v):
@@ -4428,13 +4551,6 @@ def figure_draw(name, values, names):
             clim = t
         return "draw", {"kind": name, "series": [{"c": C.reshape(-1), "rows": C.shape[0], "cols": C.shape[1], "x": x, "y": y,
                                                   "clim": clim}]}
-    if name == "text":
-        label = word(name, values[-1])
-        at = [vector(name, v) for v in values[:-1]]
-        if any(v.size != at[0].size for v in at):
-            raise EngineError("size", name)
-        keys = ("x", "y", "z")
-        return "draw", {"kind": name, "series": [{**{keys[k]: v for k, v in enumerate(at)}, "label": label}]}
     if name == "colorbar":
         if not n:
             return "figure", {"colorbar": True}
@@ -4455,8 +4571,6 @@ def figure_draw(name, values, names):
         if ae is None or not all(np.isfinite(t) for t in ae):
             raise EngineError("view", name)
         return "figure", {"view": [float(t) for t in ae]}
-    if name in ("title", "xlabel", "ylabel", "zlabel"):
-        return "figure", {name: word(name, values[0])}
     if name in ("grid", "hold"):
         if not n:
             return "figure", {name: "toggle"}

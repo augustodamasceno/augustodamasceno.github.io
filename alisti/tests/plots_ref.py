@@ -1,0 +1,264 @@
+#!/usr/bin/env python3
+"""
+  Alisti Plots Reference
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+"""
+
+__author__ = "Augusto Damasceno"
+__version__ = "0.1"
+__copyright__ = "Copyright (c) 2026, Augusto Damasceno."
+__license__ = "BSD-2-Clause"
+
+# The reference of alisti/src/plots.js: what each plot statement gives to the page, with NumPy. fplot takes the same steps in Python.
+
+import math
+
+import numpy as np
+
+import oracle as o
+import printf
+
+NO_LINE = {"line": "none", "marker": "none", "color": None}
+LINE = {"line": "-", "marker": "none", "color": None}
+
+
+def flat(v):
+    return o.as2d(o.to_double(v)).astype(np.float64).reshape(-1)
+
+
+def text(v):
+    return o.is_char(v) or o.is_str(v)
+
+
+def run(name, args, call):
+    def bad(code):
+        return o.EngineError(code, name)
+
+    def real(v):
+        o.refuse(name, v)
+        return o.drawable(name, v)
+
+    def texts(v):
+        """The texts of a cell array or string array, down the columns, or of one row of char."""
+        if o.is_char(v):
+            return [o.word(name, v)]
+        if not o.is_cell(v) and not o.is_str(v):
+            raise bad("needtext")
+        s = o.texts_of(name, v) if o.is_cell(v) else v
+        if any(t is None for t in s.reshape(-1)):
+            raise bad("missing")
+        return list(s.reshape(-1, order="F"))
+
+    def one_of(words, code):
+        w = o.lower_of(args[0])
+        if w not in words:
+            raise bad(code)
+        return w
+
+    def draw(series):
+        return "draw", {"kind": name, "series": series}
+
+    if name == "pie":
+        x = flat(real(args[0]))
+        if not 1 <= x.size <= 100 or not np.all(np.isfinite(x) & (x >= 0)):
+            raise bad("pievalues")
+        total = float(np.add.accumulate(x)[-1])
+        if not 0 < total < math.inf:
+            raise bad("pievalues")
+        rest, push, labels = list(args[1:]), np.zeros(x.size), None
+        if rest and not text(rest[0]) and not o.is_cell(rest[0]):
+            push = (flat(real(rest.pop(0))) != 0).astype(int)
+            if push.size != x.size:
+                raise bad("pieparts")
+        if rest:
+            labels = texts(rest[0])
+            if len(labels) != x.size or len(rest) > 1:
+                raise bad("pieparts")
+        parts = x / total if total > 1 else x
+        ends = np.concatenate([[0.0], np.add.accumulate(parts)])
+        percent = [math.floor(p * 100 + 0.5) for p in parts]
+        return draw([{"x": np.array([k + 1.0]), "y": x[k:k + 1], "from": float(ends[k]), "to": float(ends[k + 1]), "push": int(push[k]),
+                      "label": labels[k] if labels else "< 1%" if percent[k] < 1 else f"{percent[k]}%", "spec": NO_LINE} for k in range(x.size)])
+    if name == "fplot":
+        return draw(fplot(args, bad, name, call))
+    if name == "boxplot":
+        return draw([boxes(args, bad, name, real, texts)])
+    if name == "patch":
+        grids = []
+        for v in args[:-1]:
+            a = o.as2d(o.to_double(real(v))).astype(np.float64)
+            grids.append(a.reshape(-1, 1) if 1 in a.shape else a)
+        rows, faces = grids[0].shape
+        if any(g.shape != (rows, faces) for g in grids) or rows < 1 or rows * faces > 40000:
+            raise bad("patchsize")
+        out = {**{k: g.reshape(-1, order="F") for k, g in zip("xyz", grids)}, "rows": rows, "faces": faces}
+        color = o.color_of(args[-1])
+        out["spec"] = {**LINE, "color": color}
+        if color is None:
+            c = args[-1]
+            v = np.zeros(0) if text(c) or o.is_box(c) or o.is_fn(c) or o.is_complex(c) else flat(c)
+            if v.size not in (1, faces):
+                raise bad("patchcolor")
+            out["c"] = np.repeat(v, faces) if v.size == 1 else v
+        return draw([out])
+    if name in ("xticks", "yticks"):
+        v = args[0]
+        if text(v):
+            if o.word(name, v) != "auto":
+                raise bad("ticks")
+            return "figure", {"ticks": [name[0], "auto"]}
+        if o.is_box(v) or o.is_fn(v) or o.is_complex(v):
+            raise bad("ticks")
+        at = flat(v)
+        if at.size > 100 or not np.all(np.isfinite(at)) or np.any(np.diff(at) <= 0):
+            raise bad("ticks")
+        return "figure", {"ticks": [name[0], at.tolist()]}
+    if name in ("xticklabels", "yticklabels"):
+        v = args[0]
+        if o.is_char(v) or (o.is_str(v) and v.size == 1 and v[0, 0] == "auto"):
+            if o.word(name, v) != "auto":
+                raise bad("ticklabels")
+            names = "auto"
+        elif o.is_str(v) or o.is_cell(v):
+            names = texts(v)
+        elif o.is_box(v) or o.is_fn(v) or o.is_complex(v):
+            raise bad("ticklabels")
+        else:
+            names = [printf.num2str(t) for t in flat(v)]
+        return "figure", {"ticklabels": [name[0], names]}
+    if name.endswith("scale"):
+        return "figure", {"scale": [name[0], one_of(("linear", "log"), "scale")]}
+    return "figure", {"yyaxis": one_of(("left", "right"), "yyaxis")}
+
+
+def fplot(args, bad, name, call):
+    args, fns = list(args), []
+    while args and o.is_fn(args[0]) and len(fns) < 2:
+        fns.append(args.pop(0))
+    if not fns:
+        raise bad("fplotform")
+    a, b = -5.0, 5.0
+    if args and not text(args[0]):
+        v = args.pop(0)
+        v = [] if o.is_fn(v) or o.is_box(v) or o.is_complex(v) else flat(v)
+        if len(v) != 2 or not np.all(np.isfinite(v)) or not v[0] < v[1]:
+            raise bad("fplotform")
+        a, b = v
+    spec = o.line_spec("")
+    if args and text(args[0]):
+        spec = o.line_spec(o.word(name, args.pop(0)))
+        if spec is None:
+            raise bad("linespec")
+    if args:
+        raise bad("fplotform")
+
+    def value(f, at):
+        got = call(f, o.tidy(at.copy()))
+        if text(got) or o.is_box(got):
+            raise bad("fplotvalue")
+        if o.as2d(got).shape == (1, at.size):
+            return flat(got)
+        out = []
+        for t in at:
+            one = call(f, np.float64(t))
+            if text(one) or o.is_box(one) or o.numel(one) != 1:
+                raise bad("fplotvalue")
+            out.append(flat(one)[0])
+        return np.array(out)
+
+    # Each point is [t, f1(t)] or [t, f1(t), f2(t)], kept by its t.
+    def points(at):
+        cols = [value(f, at) for f in fns]
+        return {float(t): np.array([c[k] for c in cols]) for k, t in enumerate(at)}
+
+    table = points(np.linspace(a, b, 101))
+    first = [np.sort(np.array([v[d] for v in table.values() if math.isfinite(v[d])]), kind="stable") for d in range(len(fns))]
+    span = np.array([v[-1] - v[0] if v.size else 0.0 for v in first])
+    ts = sorted(table)
+    parts = [(p, q) for p, q in zip(ts, ts[1:])]
+    for _ in range(5):
+        if not parts:
+            break
+        mids = [p / 2 + q / 2 for p, q in parts]
+        new = points(np.array(mids))
+        after = []
+        for (p, q), m in zip(parts, mids):
+            u, v, w = table[p], table[q], new[m]
+            finite = [np.isfinite(s) for s in (u, v, w)]
+            bent = not (np.array_equal(finite[0], finite[2]) and np.array_equal(finite[1], finite[2]))
+            bent = bent or bool(np.any(np.abs(w - (u / 2 + v / 2)) > 0.002 * span))
+            if bent:
+                after += [(p, m), (m, q)]
+        table.update(new)
+        parts = after
+    broken = {p for p, q in parts if np.any(np.abs(table[q] - table[p]) > 0.1 * span)}
+    xs, ys = [], []
+    for t in sorted(table):
+        v = table[t]
+        xs.append(v[0] if len(fns) == 2 else t)
+        ys.append(v[-1])
+        if t in broken:
+            xs.append(math.nan)
+            ys.append(math.nan)
+    out = {"x": np.array(xs), "y": np.array(ys), "spec": spec}
+    if broken and len(fns) == 1:
+        v = first[0]
+        lo, hi = v[math.floor(0.05 * (v.size - 1))], v[math.ceil(0.95 * (v.size - 1))]
+        if v[-1] > hi + (hi - lo) or v[0] < lo - (hi - lo):
+            out["room"] = [float(lo), float(hi)]
+    return [out]
+
+
+def boxes(args, bad, name, real, texts):
+    k = next((i for i, v in enumerate(args) if i and o.lower_of(v) in ("whisker", "labels")), len(args))
+    data, pairs = args[:k], args[k:]
+    if len(data) > 2 or len(pairs) % 2:
+        raise bad("boxform")
+    w, labels = 1.5, None
+    for key, v in zip(map(o.lower_of, pairs[::2]), pairs[1::2]):
+        if key == "whisker":
+            w = math.nan if text(v) or o.is_box(v) or o.is_fn(v) or o.is_complex(v) or o.numel(v) != 1 else float(flat(v)[0])
+            if not 0 <= w < math.inf:
+                raise bad("boxform")
+        elif key == "labels":
+            labels = texts(v)
+        else:
+            raise bad("boxform")
+    X = o.as2d(o.to_double(real(data[0]))).astype(np.float64)
+    samples = [X.reshape(-1)] if 1 in X.shape or X.size == 0 and o.is_vector(X) else [X[:, j] for j in range(X.shape[1])]
+    names = [str(j + 1) for j in range(len(samples))]
+    if len(data) == 2:
+        if len(samples) != 1:
+            raise bad("boxform")
+        g = data[1]
+        said = text(g) or o.is_cell(g)
+        keys = texts(g) if said else flat(real(g)).tolist()
+        if len(keys) != samples[0].size:
+            raise bad("boxform")
+        kinds = list(dict.fromkeys(keys)) if said else sorted({t + 0.0 for t in keys if t == t})
+        samples = [samples[0][[t == kind for t in keys]] for kind in kinds]
+        names = [kind if said else printf.num2str(kind) for kind in kinds]
+    if not 1 <= len(samples) <= 100:
+        raise bad("boxes")
+    if labels is not None and len(labels) != len(samples):
+        raise bad("boxform")
+    rows, outx, outy = [], [], []
+    for i, s in enumerate(samples):
+        v = np.sort(s[~np.isnan(s)], kind="stable")
+        if not v.size:
+            rows.append([math.nan] * 5)
+            continue
+        q1, q2, q3 = np.quantile(v, [0.25, 0.5, 0.75], method="hazen")
+        lo, hi = q1 - w * (q3 - q1), q3 + w * (q3 - q1)
+        far = (v < lo) | (v > hi)
+        inside = v[~far]
+        rows.append([q2, q1, q3, np.minimum(inside[0], q1), np.maximum(inside[-1], q3)])
+        outx += [i + 1.0] * int(far.sum())
+        outy += v[far].tolist()
+    q2, q1, q3, low, high = np.array(rows, dtype=np.float64).T
+    return {"x": np.arange(1.0, len(samples) + 1), "y": q2, "q1": q1, "q3": q3, "low": low, "high": high, "outx": np.array(outx, dtype=np.float64),
+            "outy": np.array(outy, dtype=np.float64), "labels": labels or names, "spec": LINE}

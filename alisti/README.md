@@ -1,14 +1,14 @@
 # Alisti
 
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
-`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, errors, 373 functions and 9 commands. The side
+`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, errors, 388 functions and 9 commands. The side
 panel has tabs. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
-and so on, unless `hold on` or `subplot` puts it in the current one. Plots can be lines, steps, stems, bars, filled polygons, stacked areas, error bars, arrows, contours, polar plots, 3-D lines and
+and so on, unless `hold on` or `subplot` puts it in the current one. Plots can be lines, steps, stems, bars, filled polygons, stacked areas, error bars, box plots, pies, arrows, contours, polar plots, 3-D points, lines and
 surfaces, and matrices as colored cells. An axes takes up to 9 lines. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
 runs it and stops at the first error. Lines and scripts run in a Web Worker, so the page stays free. Stop (or Ctrl+C
 in the command line) ends a run that takes too long, and the variables keep the values of the last update, at most
 100 ms old. The Editor
-opens and saves `.alt` files, which are plain text, and loads the 201 example scripts in `examples/`, one folder per area (math, geometry, combinatorics, numerical methods, computer engineering, machine learning, neural networks, language models, search and games, fuzzy logic, FPGA design,
+opens and saves `.alt` files, which are plain text, and loads the 207 example scripts in `examples/`, one folder per area (math, geometry, combinatorics, numerical methods, computer engineering, machine learning, neural networks, language models, search and games, fuzzy logic, FPGA design,
 signals, circuits, mechanics, electromagnetism, waves, quantum physics, materials, statistics, optimization, control), from a sine wave to PID control with anti-windup, an RC filter on log axes,
 a resistor network, the heat of a plate in 3-D, Gaussian elimination, Runge-Kutta, the simplex method, a Hamming code, CRC-8, RSA, a cache simulation, the orbit of a planet, the field of two charges, a plucked string, the levels of a finite well, a measured X-ray pattern, the Platonic solids, the birthday problem, k-means, a decision tree, a network that learns XOR, the attention of a language model, Q-learning, a CORDIC and a UART receiver. It holds up to 12
 files in tabs, colors keywords, text and comments, and marks a file with changes not saved. Share copies a link with
@@ -43,7 +43,9 @@ size(A)`, `'it''s'`, `"say ""hi"""`, `['ab' 'cd']`, `"a" + 1`, `["a" "bc"]`, `sp
 `sprintf('%*d', 5, x)`, `sprintf('%2$s %1$s', a, b)`, `hold on`, `grid on`, `axis([0 1 -1 1])`, `axis tight`, `axis off`, `subplot(2, 1, 1)`, `figure`,
 `plot3(x, y, z, 'r')`, `surf(X, Y, Z)`, `mesh(Z)`, `view(az, el)`, `view(2)`, `zlabel`, `imagesc(x, y, C)`,
 `imagesc(C, [0 1])`, `colorbar`, `colormap hot`, `colormap(map)`, `jet(64)`, `shading interp`, `errorbar(x, y, err, 'o')`,
-`area(x, Y)`, `polarplot(theta, rho)`, `text(x, y, 'peak')`, `==`,
+`area(x, Y)`, `polarplot(theta, rho)`, `text(x, y, 'peak', 'FontSize', 12)`, `barh(x, Y, 'stacked')`, `bar(y, 'FaceColor', [0.2 0.6 1])`, `pie(x, explode, labels)`,
+`boxplot(x, g, 'Whisker', 1)`, `scatter3(x, y, z, 'filled')`, `fplot(@(x) sin(x), [0 5])`, `fplot(fx, fy, [0 1])`, `patch(X, Y, c)`, `xticks(0:5)`, `xticklabels({'a', 'b'})`,
+`xscale log`, `yyaxis right`, `sgtitle('text', 'FontSize', 14)`, `==`,
 `~=`, `<=`, `&`, `|`, `~`, `&&`, `||`, `true`, `x(x > 0)`, `xor`, `isnan`, `if`/`elseif`/`else`/`end`, `switch`/`case`/`otherwise`, `try`/`catch err`,
 `error('shop:price', 'No price for %s', name)`, `warning('Low: %d', x)`, `warning('off', id)`, `assert(cond, msg)`, `rethrow(err)`, `throw(err)`, `MException(id, msg)`,
 `nargin`, `nargout`, `narginchk(1, 3)`, `varargin`, `varargout`, `feval(f, x)`, `func2str(f)`, `str2func('sin')`, `tic`, `toc`, `t = tic`, `toc(t)`,
@@ -173,8 +175,7 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   letters, with `<missing>` last (first with `'descend'`), as MATLAB.
 - With no dim, a reduction of `[]` (0×0) goes over its 0 values, as MATLAB: `sum([])` is `0`, `prod([])` is `1`,
   `mean([])` is `NaN`.
-- Text `'abc'` is a char array of UTF-16 codes, as MATLAB. Arithmetic takes the codes: `'a' + 1` is `98`. Functions
-  that MATLAB allows on text but Alisti does not yet (`sin('a')`, `max('abc')`) give an error. `sum` and `sort` work.
+- Text `'abc'` is a char array of UTF-16 codes, as MATLAB. Arithmetic takes the codes: `'a' + 1` is `98`.
 - `sprintf` writes each value as Python's `%` operator, which follows C's `printf` with correctly rounded digits.
   MATLAB's rules sit on top: the format starts over while values are left, `%d` of `1.5` is `1.500000e+00`, Inf
   and NaN are words. Where C and Python differ, Python wins (`%+x` takes a sign, `%#x` of 0 is `0x0`), except `%#o`,
@@ -203,8 +204,19 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   markers. With `hold on`, a 10th line is left out with a note, and the script goes on. Color letters such as `'r'` pick from those
   colors. `plot(x, Y)` of a matrix draws a line for each column, or for each row when only its rows match `x`, as
   MATLAB. `bar(Y)` of a matrix draws a group of bars for each row, with up to 3 columns.
-- The plots made of lines take `'LineWidth'`, `'LineStyle'`, `'Marker'`, `'Color'` and `'DisplayName'` after their data. Other options, and a color
-  as `[r g b]`, are errors. A line of width 0.5, MATLAB's default, is 2 pixels wide.
+- The plots made of lines take `'LineWidth'`, `'LineStyle'`, `'Marker'`, `'Color'` and `'DisplayName'` after their data. Other options are errors. A
+  color as `[r g b]` or `'#rrggbb'` is drawn as it is, while a letter or a name picks from the colors of the page. A line of width 0.5, MATLAB's default, is 2 pixels wide.
+- `bar`, `barh`, `area` and `histogram` take `'FaceColor'` and `'DisplayName'`, and `bar` and `barh` also `'stacked'`, `'grouped'` and a color. They take no
+  width such as `bar(y, 0.5)`. A bar chart has up to 3 columns.
+- `title`, `xlabel`, `ylabel`, `zlabel`, `sgtitle` and `text` take `'FontSize'` up to 72, `'FontWeight'` and `'Color'`, and `text` also
+  `'HorizontalAlignment'`. Other options are errors.
+- `pie` takes the colors of its slices from the color map. A pie has an axes of its own, and `hold on` puts nothing over it.
+- `boxplot` takes `'Labels'` and `'Whisker'`. Its quartiles are those of `quantile`. Groups that are numbers go up, and texts go in the order they first come.
+- `fplot` starts with 101 points and halves the parts where the curve bends, up to 5 times. MATLAB picks its points in another way. A jump of a tenth of the
+  height that stays after that is a gap, and near a pole the y axis shows the middle 90% of the values. The function gives one number for each x.
+- `patch` takes one color or a number for each polygon. A number for each corner and options such as `'EdgeColor'` are errors.
+- `xticks`, `xticklabels`, `xscale` and the others give no value, so `t = xticks` is an error. There is no `zticks`.
+- `yyaxis` takes lines and upright bars. A plot with `hold off` clears the side in use only, as MATLAB.
 - `legend` takes `'Location'` and `'Orientation'`, but the names always stay above the plot. `scatter` takes no size.
 - `xlim` and the other limits give no value, so `lim = xlim` is an error. `xlim` and `ylim` take no `'manual'`.
 - `histogram(x)` uses 10 bins of the same width, as `numpy.histogram`. MATLAB picks the bin count from the data.
@@ -215,7 +227,7 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `surf`, `mesh` and `plot3` start in MATLAB's default view, az = -37.5 and el = 30, and `view` turns them, by
   MATLAB's `viewmtx`. Faces are drawn from the back to the front, each in the color of its first corner, as
   MATLAB's faceted shading. Lines and markers go over every face, where MATLAB hides the parts behind one. The box is
-  a cube. There is no lighting, so the color of a face always says its height. Not yet: log axes in 3-D.
+  a cube. There is no lighting, so the color of a face always says its height.
 - `imagesc`, `surf`, `mesh` and `colorbar` start with one color map, purple from dark (low) to light (high), with 256
   colors. MATLAB's default is `parula`. `colormap` takes `gray`, `hot`, `jet`, `cool`, `default` or a matrix of up to 1024 colors, for the
   whole figure. `cmap = colormap` gives the map in use, and `cmap = colormap(hot)` is an error. `gray` without a size has 256 rows; MATLAB takes the size of
@@ -225,7 +237,6 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `errorbar` takes each length with the size of `y`, or `[]` for no bar on that side. `area` takes one vector `x`.
 - The color of a value is MATLAB's scaled index. NaN cells of `imagesc` are left empty. `imagesc` draws up to 40000 cells and
   `surf` and `mesh` up to 10000 faces; MATLAB has no such limit.
-- `text` takes no options such as `'FontSize'`.
 - Comparisons, `&`, `|`, `~`, `logical`, `reshape`, `repmat`, `'`, joins and indexes give logical values. Other
   functions give double, where MATLAB keeps logical in a few more, such as `sort`.
 - `switch` takes one number or one text, and `case` the same or a cell array of them. A string, or a single letter, against a
@@ -411,6 +422,7 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `src/signal.js`               | `polyder`, `deconv`, `residue`, `gradient`, `fft2`, `xcorr`, `butter`, `freqz`, `filtfilt`... |
 | `src/control.js`              | `tf`, `ss`, `feedback`, `step`, `lsim`, `bode`, `nyquist`, `rlocus`, `margin`, `c2d`... |
 | `src/pattern.js`              | `regexp`, `regexprep`, `sscanf`, `split`, `join`, `extractBetween`, `pad`... |
+| `src/plots.js`                | `pie`, `fplot`, `boxplot`, `patch`, `xticks`, `yyaxis`...             |
 | `src/optim.js`                | `integral2`, `ode15s`, `fsolve`, `lsqcurvefit`, `linprog`, `quadprog` |
 | `src/language.js`             | `error`, `warning`, `assert`, `nargin`, `feval`, `func2str`, `tic`, `toc`... |
 | `src/fourier.js`              | `fft` and `ifft`: mixed radix and Bluestein                        |
@@ -437,6 +449,7 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `tests/signal_ref.py`         | Polynomials, filters and spectra, with NumPy or step by step       |
 | `tests/control_ref.py`        | The steps of `control.js` again, in Python doubles                 |
 | `tests/pattern_ref.py`        | Regular expressions through a parser of its own and Python's `re`  |
+| `tests/plots_ref.py`          | What each statement of `plots.js` gives to the page, with NumPy    |
 | `tests/optim_ref.py`          | The steps of `optim.js` again, in Python doubles                   |
 | `tests/language_ref.py`       | The functions of `language.js` in Python                           |
 | `tests/audit.py`              | Writes `AUDIT.md`                                                  |
@@ -623,6 +636,9 @@ show no smaller margin. Every point of `rlocus` must be a root of its polynomial
 500 random linear programs must have the outcome and the least value of its HiGHS solver. At the answers of 500 quadratic programs, the constraints must hold and
 the active ones must balance the slope, which only happens at the minimum. `integral2` must be within its tolerance of the exact value. `ode15s` must be within 40 times
 its tolerance of the true solution, and is 8 times at most. Two stiff problems are compared with `Radau`. 750 fits are compared with `numpy.linalg.lstsq`, `lsq_linear` and `least_squares`.
+
+`plots.test.js` runs 10091 lines, and `plots_ref.py` gives what each one draws. The slices of a pie are checked again with exact fractions, the quartiles of a
+box with `numpy.interp`, stacked bars with sums, and the points of `fplot` against NumPy's functions. How the page draws them is checked by eye.
 
 `pattern.test.js` runs 19819 lines, 7500 of them with random expressions. `pattern_ref.py` reads each expression with its own parser and gives it to Python's
 `re`, which is another engine than the browser's. The random ones that mean the same in both languages also go to `re` as they are written. `sscanf` is

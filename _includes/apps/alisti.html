@@ -111,7 +111,7 @@
   </section>
 </div>
 <p class="note alisti__tests">{{ a.note_tests }} <a href="https://github.com/{{ site.github_user }}/{{ site.github_user }}.github.io/tree/main/alisti" rel="noopener">{{ a.code }}</a> · <a href="https://github.com/{{ site.github_user }}/{{ site.github_user }}.github.io/blob/main/alisti/INSTALL.md" rel="noopener">{{ a.offline }}</a></p>
-{%- assign files = "literal,arithmetic,functions,special,complex,matrix,data,text,random,syntax,workspace,cell,strings,pattern,fuzzy,numbers,solve,interp,sets,language,stats,signal,control,optim,engine,program,numeric,fourier,eigen,linalg,bits,figure" | split: "," %}
+{%- assign files = "literal,arithmetic,functions,special,complex,matrix,data,text,random,syntax,workspace,cell,strings,pattern,fuzzy,numbers,solve,interp,sets,language,stats,signal,control,optim,plots,engine,program,numeric,fourier,eigen,linalg,bits,figure" | split: "," %}
 {%- for f in files %}
 {%- capture path %}/alisti/src/{{ f }}.js{% endcapture %}
 <script src="{% include asset.html path=path %}" defer></script>

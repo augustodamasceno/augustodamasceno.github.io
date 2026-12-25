@@ -8940,7 +8940,7 @@
       "plot(x1, y1, x2, y2, ...)",
       "plot(..., 'LineWidth', 2)"
      ],
-     "text": "Draws y against x in a new Plot tab. spec sets the line and the marker, such as '--', ':', 'o', 's' or '-o'. A matrix Y gives a line for each column, as MATLAB (for each row when only its rows match x). A plot holds up to 9 lines. After the data go options in pairs: 'LineWidth', 'LineStyle', 'Marker', 'Color' (a letter or a name such as 'red') and 'DisplayName', the name in the legend. They work in every plot made of lines. plot(z) of a complex z draws imag(z) against real(z), as MATLAB. In plot(x, y), x and y must be real.",
+     "text": "Draws y against x in a new Plot tab. spec sets the line and the marker, such as '--', ':', 'o', 's' or '-o'. A matrix Y gives a line for each column, as MATLAB (for each row when only its rows match x). A plot holds up to 9 lines. After the data go options in pairs: 'LineWidth', 'LineStyle', 'Marker', 'Color' (a letter, a name such as 'red', a code such as '#ff8800', or [r g b] with numbers from 0 to 1) and 'DisplayName', the name in the legend. They work in every plot made of lines. plot(z) of a complex z draws imag(z) against real(z), as MATLAB. In plot(x, y), x and y must be real.",
      "examples": [
       {
        "code": "x = linspace(0, 2*pi, 50);\nplot(x, sin(x))",
@@ -9020,6 +9020,37 @@
      ]
     },
     {
+     "name": "fplot",
+     "forms": [
+      "fplot(f)",
+      "fplot(f, [a b])",
+      "fplot(fx, fy)",
+      "fplot(fx, fy, [a b])",
+      "fplot(..., spec)"
+     ],
+     "text": "Draws the function f from -5 to 5, or from a to b. It takes more points where the curve bends and leaves a gap where it jumps. Two functions of t draw a curve. It takes the options of plot.",
+     "examples": [
+      {
+       "code": "fplot(@(x) sin(x) ./ x, [-20 20])",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "fplot(@(x) tan(x))",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "fplot(@(t) cos(3*t), @(t) sin(2*t), [0 2*pi])\naxis equal",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
      "name": "scatter",
      "forms": [
       "scatter(x, y)",
@@ -9048,9 +9079,11 @@
       "bar(y)",
       "bar(x, y)",
       "bar(Y)",
-      "bar(x, Y)"
+      "bar(x, Y)",
+      "bar(Y, 'stacked')",
+      "bar(..., 'FaceColor', c)"
      ],
-     "text": "Draws bars. A matrix Y gives a group of bars for each row, with a bar for each column, up to 3 columns, as MATLAB.",
+     "text": "Draws bars. A matrix Y gives a group of bars for each row, with a bar for each column, up to 3 columns, as MATLAB. 'stacked' puts the bars of a group on top of each other, those below 0 going down. 'FaceColor' sets the color, and 'DisplayName' the name in the legend.",
      "examples": [
       {
        "code": "bar([3 5 2])",
@@ -9066,6 +9099,36 @@
       },
       {
        "code": "bar([3 5; 2 4; 6 1])",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "bar([3 5; 2 4; 6 1], 'stacked')\nlegend('a', 'b')",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "bar([3 5 2], 'FaceColor', [0.2 0.7 0.9])\nxticklabels({'Ann', 'Bob', 'Eve'})",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "barh",
+     "forms": [
+      "barh(y)",
+      "barh(x, y)",
+      "barh(Y, 'stacked')",
+      "barh(..., 'FaceColor', c)"
+     ],
+     "text": "Draws lying bars, with x going up and y to the right. It takes what bar takes.",
+     "examples": [
+      {
+       "code": "barh([4 7 5])\nyticklabels({'Oslo', 'Rio', 'Tokyo'})",
        "out": [
         "% draws a plot"
        ]
@@ -9109,12 +9172,34 @@
     {
      "name": "fill",
      "forms": [
-      "fill(x, y, 'r')"
+      "fill(x, y, c)"
      ],
-     "text": "Draws the polygon with corners x and y, filled with a color letter: r g b c m y k or w.",
+     "text": "Draws the polygon with corners x and y, filled with the color c, such as 'g', 'red' or [1 0.5 0].",
      "examples": [
       {
        "code": "t = linspace(0, 2*pi, 7);\nfill(cos(t), sin(t), 'g')\naxis equal",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "patch",
+     "forms": [
+      "patch(X, Y, c)",
+      "patch(X, Y, Z, c)"
+     ],
+     "text": "Draws a polygon for each column of X and Y. c is one color, or a number for each polygon, which takes its color from the map. It adds to the axes even with hold off, as MATLAB. With Z, view(3) shows it in 3-D.",
+     "examples": [
+      {
+       "code": "patch([0 1 1 0], [0 0 1 1], 'r')",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "X = [0 1; 1 2; 0.5 1.5];\nY = [0 0; 0 0; 1 1];\npatch(X, Y, [1 5])\ncolorbar",
        "out": [
         "% draws a plot"
        ]
@@ -9126,7 +9211,8 @@
      "forms": [
       "area(y)",
       "area(x, y)",
-      "area(x, y, base)"
+      "area(x, y, base)",
+      "area(..., 'FaceColor', c)"
      ],
      "text": "Fills the space from 0, or from base, up to y. The columns of a matrix are stacked, each one on top of the last. You can still name a variable area.",
      "examples": [
@@ -9210,7 +9296,8 @@
      "name": "histogram",
      "forms": [
       "histogram(x)",
-      "histogram(x, n)"
+      "histogram(x, n)",
+      "histogram(..., 'FaceColor', c)"
      ],
      "text": "Counts the values of x in bins of the same width, 10 unless n is given.",
      "examples": [
@@ -9222,6 +9309,55 @@
       },
       {
        "code": "histogram([1 2 2 3 3 3], 3)",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "boxplot",
+     "forms": [
+      "boxplot(x)",
+      "boxplot(X)",
+      "boxplot(x, g)",
+      "boxplot(..., 'Labels', c)",
+      "boxplot(..., 'Whisker', w)"
+     ],
+     "text": "Draws a box from the first to the third quartile, with a line at the median. Whiskers reach the last values within w times the height of the box, 1.5 unless given, and each value past them is a +. A matrix gives a box for each column. g names the group of each value.",
+     "examples": [
+      {
+       "code": "rng(0);\nboxplot(randn(50, 3))",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "boxplot([5 6 7 9 1 2 2 9], {'a', 'a', 'a', 'a', 'b', 'b', 'b', 'b'})",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "pie",
+     "forms": [
+      "pie(x)",
+      "pie(x, explode)",
+      "pie(x, labels)",
+      "pie(x, explode, labels)"
+     ],
+     "text": "Draws a slice for each value, from the top and against the clock. When the sum is below 1, the values are the parts of the circle, and the rest stays empty. A slice moves out where explode is not 0.",
+     "examples": [
+      {
+       "code": "pie([3 5 2], [0 1 0], {'rent', 'food', 'other'})",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "pie([0.2 0.3])",
        "out": [
         "% draws a plot"
        ]
@@ -9244,6 +9380,23 @@
       },
       {
        "code": "plot3([0 1 1 0], [0 0 1 1], [0 1 2 3], '--o')",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "scatter3",
+     "forms": [
+      "scatter3(x, y, z)",
+      "scatter3(x, y, z, spec)",
+      "scatter3(x, y, z, 'filled')"
+     ],
+     "text": "Draws points in 3-D. It takes the options of scatter.",
+     "examples": [
+      {
+       "code": "rng(0);\nscatter3(rand(1, 50), rand(1, 50), rand(1, 50), 'filled')",
        "out": [
         "% draws a plot"
        ]
@@ -9483,12 +9636,19 @@
      "name": "text",
      "forms": [
       "text(x, y, txt)",
-      "text(x, y, z, txt)"
+      "text(x, y, z, txt)",
+      "text(..., 'HorizontalAlignment', 'center')"
      ],
-     "text": "Writes txt on the current plot, starting at the point (x, y). Vectors x and y write it at each point. It does not change the limits.",
+     "text": "Writes txt on the current plot, starting at the point (x, y). Vectors x and y write it at each point. It does not change the limits. It takes the options of title too, and 'HorizontalAlignment', which is 'left', 'center' or 'right'.",
      "examples": [
       {
        "code": "plot(1:5, [1 4 2 5 3])\ntext(4, 5, 'top')",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "plot(1:3, [2 5 3])\ntext(2, 5.2, 'peak', 'HorizontalAlignment', 'center', 'FontSize', 12)\nylim([0 6])",
        "out": [
         "% draws a plot"
        ]
@@ -9498,12 +9658,19 @@
     {
      "name": "title",
      "forms": [
-      "title(text)"
+      "title(text)",
+      "title(text, 'FontSize', 14)"
      ],
-     "text": "Names the current plot.",
+     "text": "Names the current plot. 'FontSize' sets the size in points, 'FontWeight' is 'normal' or 'bold', and 'Color' takes a color.",
      "examples": [
       {
        "code": "plot([1 4 9])\ntitle('Squares')",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "plot([1 4 9])\ntitle('Squares', 'FontSize', 16, 'Color', [1 0.6 0])",
        "out": [
         "% draws a plot"
        ]
@@ -9513,9 +9680,10 @@
     {
      "name": "xlabel",
      "forms": [
-      "xlabel(text)"
+      "xlabel(text)",
+      "xlabel(text, 'FontSize', 14)"
      ],
-     "text": "Names the x axis.",
+     "text": "Names the x axis. It takes the options of title.",
      "examples": [
       {
        "code": "plot([1 4 9])\nxlabel('n')",
@@ -9528,9 +9696,10 @@
     {
      "name": "ylabel",
      "forms": [
-      "ylabel(text)"
+      "ylabel(text)",
+      "ylabel(text, 'FontSize', 14)"
      ],
-     "text": "Names the y axis.",
+     "text": "Names the y axis. It takes the options of title.",
      "examples": [
       {
        "code": "plot([1 4 9])\nylabel('n^2')",
@@ -9543,12 +9712,29 @@
     {
      "name": "zlabel",
      "forms": [
-      "zlabel(text)"
+      "zlabel(text)",
+      "zlabel(text, 'FontSize', 14)"
      ],
-     "text": "Names the z axis of a 3-D plot.",
+     "text": "Names the z axis of a 3-D plot. It takes the options of title.",
      "examples": [
       {
        "code": "surf([1 2; 3 4])\nzlabel('height')",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "sgtitle",
+     "forms": [
+      "sgtitle(text)",
+      "sgtitle(text, 'FontSize', 14)"
+     ],
+     "text": "Puts a title over all the axes of a subplot grid. It takes the options of title.",
+     "examples": [
+      {
+       "code": "subplot(1, 2, 1)\nplot([1 2 3])\nsubplot(1, 2, 2)\nplot([3 2 1])\nsgtitle('Up and down')",
        "out": [
         "% draws a plot"
        ]
@@ -9735,6 +9921,136 @@
      "examples": [
       {
        "code": "t = linspace(0, pi/2, 50);\npolarplot(t, sin(2*t))\nthetalim([0 90])",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "xticks",
+     "forms": [
+      "xticks(v)",
+      "xticks([])",
+      "xticks auto"
+     ],
+     "text": "Puts the ticks of the x axis at the values of v, which go up. [] takes them away.",
+     "examples": [
+      {
+       "code": "x = linspace(0, 2*pi);\nplot(x, sin(x))\nxticks([0 pi 2*pi])\nxticklabels({'0', 'pi', '2 pi'})",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "yticks",
+     "forms": [
+      "yticks(v)",
+      "yticks([])",
+      "yticks auto"
+     ],
+     "text": "The same for the y axis.",
+     "examples": [
+      {
+       "code": "plot([1 4 9])\nyticks([1 4 9])",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "xticklabels",
+     "forms": [
+      "xticklabels(c)",
+      "xticklabels auto"
+     ],
+     "text": "Writes the texts of the cell array c at the ticks of the x axis, in order. Ticks past the last text have none.",
+     "examples": [
+      {
+       "code": "bar([12 9 15])\nxticklabels({'Jan', 'Feb', 'Mar'})",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "yticklabels",
+     "forms": [
+      "yticklabels(c)",
+      "yticklabels auto"
+     ],
+     "text": "The same for the y axis.",
+     "examples": [
+      {
+       "code": "barh([12 9 15])\nyticklabels({'Jan', 'Feb', 'Mar'})",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "xscale",
+     "forms": [
+      "xscale log",
+      "xscale linear"
+     ],
+     "text": "Makes the x axis logarithmic or linear, in 2-D and 3-D.",
+     "examples": [
+      {
+       "code": "plot([1 10 100 1000], [1 2 3 4])\nxscale log",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "yscale",
+     "forms": [
+      "yscale log",
+      "yscale linear"
+     ],
+     "text": "The same for the y axis.",
+     "examples": [
+      {
+       "code": "plot(1:5, 10.^(1:5))\nyscale log",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "zscale",
+     "forms": [
+      "zscale log",
+      "zscale linear"
+     ],
+     "text": "The same for the z axis of a 3-D plot.",
+     "examples": [
+      {
+       "code": "scatter3(1:5, 1:5, 10.^(1:5), 'filled')\nzscale log",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "yyaxis",
+     "forms": [
+      "yyaxis left",
+      "yyaxis right"
+     ],
+     "text": "Adds a y axis on the right and picks the side for what comes next: plots, ylabel, ylim, yticks and yscale. Each side has its color. It takes lines and upright bars.",
+     "examples": [
+      {
+       "code": "x = 0:0.1:5;\nyyaxis left\nplot(x, sin(x))\nylabel('sin')\nyyaxis right\nplot(x, exp(x))\nylabel('exp')",
        "out": [
         "% draws a plot"
        ]

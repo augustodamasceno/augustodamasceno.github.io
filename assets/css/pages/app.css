@@ -422,6 +422,8 @@ div.bit { display: grid; place-items: center; }
 .alisti__grid .alisti__spoke { shape-rendering: auto; }
 .alisti__tick { fill: var(--color-text-muted); font: 12px var(--font-mono); }
 .alisti__title { fill: var(--color-text); font: 600 14px var(--font-heading); }
+.alisti__title--all { font-size: 16px; }
+.alisti__sgtitle { display: block; margin-bottom: 4px; }
 .alisti__label { fill: var(--color-text-muted); font: 12px var(--font-body); }
 .alisti__legend-text { fill: var(--color-text); font: 12px var(--font-body); }
 .alisti__mark { stroke-width: 2; stroke-linejoin: round; }
@@ -437,6 +439,7 @@ div.bit { display: grid; place-items: center; }
 .alisti__contour { fill: none; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
 .alisti__contour--edge { stroke: var(--color-bg); stroke-width: 0.75; }
 .alisti__fill { stroke-width: 1.5; stroke-linejoin: round; }
+.alisti__slice { stroke: var(--color-surface); stroke-width: 2; stroke-linejoin: round; }
 .alisti__face { stroke: var(--color-bg); stroke-width: 0.5; stroke-linejoin: round; }
 .alisti__mesh { fill: var(--color-surface); stroke-width: 1; stroke-linejoin: round; }
 .alisti__cbar { fill: none; stroke: var(--color-border-strong); stroke-width: 1; shape-rendering: crispEdges; }

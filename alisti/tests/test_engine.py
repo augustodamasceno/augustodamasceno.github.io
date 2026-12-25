@@ -108,7 +108,7 @@ def check(text, js, want, node, slack=0):
                 if isinstance(want, np.ndarray):
                     if loose and g[k] is not None and near(value(g[k]), want):
                         continue
-                    if g[k] is None or vulps(value(g[k]), want) > (INEXACT_ULPS if x["kind"] == "polarplot" and k in "xy" else limit if k in ("y", "z", "c") else 0):
+                    if g[k] is None or vulps(value(g[k]), want) > (INEXACT_ULPS if x["kind"] in ("polarplot", "fplot") and k in "xy" else limit if k in ("y", "z", "c") else 0):
                         return f"js {js!r}, numpy {x!r}"
                 elif g[k] != want:
                     return f"js {js!r}, numpy {x!r}"

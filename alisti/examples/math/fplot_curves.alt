@@ -1,0 +1,24 @@
+% fplot takes a function and picks the points by itself: more of them where the curve bends,
+% and a gap where it jumps.
+subplot(2, 2, 1)
+fplot(@(x) tan(x), [-pi pi])
+xticks([-pi -pi/2 0 pi/2 pi])
+xticklabels({'-pi', '-pi/2', '0', 'pi/2', 'pi'})
+title('tan(x)')
+
+subplot(2, 2, 2)
+fplot(@(x) exp(-x/3) .* cos(5*x), [0 10], 'g')
+title('Damped wave')
+
+% Two functions of t draw a curve.
+subplot(2, 2, 3)
+fplot(@(t) sin(3*t), @(t) sin(2*t), [0 2*pi], 'r')
+axis equal
+title('Lissajous curve')
+
+subplot(2, 2, 4)
+r = @(t) exp(cos(t)) - 2*cos(4*t) + sin(t/12).^5;
+fplot(@(t) sin(t) .* r(t), @(t) cos(t) .* r(t), [0 12*pi], 'Color', [1 0.6 0.2])
+axis equal
+title('Butterfly curve')
+sgtitle('Curves from functions', 'FontSize', 14)

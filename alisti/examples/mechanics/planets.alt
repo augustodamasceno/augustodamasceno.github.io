@@ -1,0 +1,26 @@
+% The 8 planets in 3-D, each axis on a log scale. Kepler's third law: the square of the year
+% goes with the cube of the distance, so distance and year stay on a line. The mass follows no law.
+name = {'Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune'};
+a = [0.387 0.723 1 1.524 5.203 9.537 19.19 30.07];      % distance to the Sun, Earth = 1
+T = [0.2408 0.6152 1 1.881 11.86 29.45 84.02 164.8];    % year, Earth = 1
+m = [0.0553 0.815 1 0.107 317.8 95.2 14.5 17.1];        % mass, Earth = 1
+
+for k = 1:8
+  fprintf('%-8s T^2 / a^3 = %.3f\n', name{k}, T(k)^2 / a(k)^3)
+end
+
+scatter3(a, T, m, 'filled')
+hold on
+plot3(a, a.^1.5, 0.01*ones(1, 8), '--')
+xscale log
+yscale log
+zscale log
+for k = 1:8
+  text(1.3*a(k), T(k), m(k), name{k}, 'FontSize', 10)
+end
+xlabel('Distance')
+ylabel('Year')
+zlabel('Mass')
+title('Planets, with Earth = 1')
+legend('planets', 'T^2 = a^3')
+view(25, 20)

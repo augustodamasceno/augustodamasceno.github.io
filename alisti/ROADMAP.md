@@ -723,10 +723,14 @@ The owner approved Phases 40 to 49 and their order on 2026-12-25.
 - 4 examples: the log of a web server, molar masses, GPS sentences and Zipf's law.
 - Decisions 108 to 111.
 
-## Phase 48: plots (planned)
+## Phase 48: plots (done)
 
-- `pie`, `barh`, `scatter3`, `fplot`, `xticks`, `yticks`, `sgtitle`, `yyaxis`, `boxplot`, `patch`, `'FontSize'`, colors as `[r g b]`
-  and log axes in 3-D.
+- `src/plots.js` (new), 15 functions: `pie`, `barh`, `scatter3`, `fplot`, `boxplot`, `patch`, `xticks`, `yticks`, `xticklabels`, `yticklabels`,
+  `xscale`, `yscale`, `zscale`, `sgtitle` and `yyaxis`.
+- `'FontSize'`, `'FontWeight'` and `'Color'` in texts, `'FaceColor'` and `'stacked'` in bars, colors as `[r g b]` and log axes in 3-D.
+- 6 examples: Michelson's speed of light, the elements of the body and of the crust, the power of a load, curves from functions, the planets and the
+  Sierpinski triangle.
+- Decisions 112 to 116.
 
 ## Phase 49: number types (planned)
 
@@ -1063,3 +1067,15 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
 
 111. Text is taken as codes by `sin` to `atanh`, `exp`, `log`, `sqrt`, `abs`, `floor`, `ceil`, `round`, `fix`, `sign`, `max`, `min`, `mod`, `rem`, `any`, `all` and
     `diff`. The other functions of numbers still give an error for it. Chosen without the owner.
+
+112. A color as `[r g b]` or `'#rrggbb'` is drawn as given. Letters and names such as `'r'` and `'red'` still pick from the colors of the page, which are checked for
+    color vision deficiency. Chosen without the owner.
+
+113. `boxplot` uses the quartiles of `quantile` and whiskers of 1.5 times the box. The order of the groups follows MATLAB's grouping functions; the page of `boxplot` was not
+    found to say it. Chosen without the owner.
+
+114. `fplot` picks its own points, so they differ from MATLAB's. It gives one line, with gaps at the jumps. Chosen without the owner.
+
+115. `pie` colors its slices from the color map, and a slice below 1% shows `< 1%`. That text is not checked against MATLAB. Chosen without the owner.
+
+116. `bar` keeps its limit of 3 columns, also when stacked, since the page has 3 colors. `yyaxis` is only for lines and upright bars. Chosen without the owner.

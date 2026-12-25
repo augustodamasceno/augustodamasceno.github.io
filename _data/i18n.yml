@@ -45,7 +45,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. Its 373 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, lu, qr, chol, inv, pinv, rank, expm), signal and image processing (fft, fft2, filter, butter, freqz, filtfilt, xcorr, conv2), control systems (tf, ss, feedback, step, bode, margin, c2d), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, quantile, movmean, zscore, corrcoef, histogram), probability (normcdf, norminv, tcdf, binopdf, poisspdf), differential equations (ode45, ode23, ode15s, deval), polynomials (roots, polyfit, polyder, deconv, residue), interpolation (interp1, interp2, spline, pchip), zeros and minima of functions (fzero, fsolve, fminbnd, fminsearch), optimization (linprog, quadprog), curve fitting (lsqcurvefit), numerical integration (integral, integral2, trapz, cumtrapz), special functions (gamma, beta, erf), number theory (primes, isprime, factor), sets and groups (union, intersect, ismember, accumarray, sortrows), counting (factorial, nchoosek, perms) and fuzzy logic (trimf, mamfis, evalfis). It works with matrices, complex numbers, text (regexp, sscanf, split, strrep, contains), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), loops, switch, scripts and errors (try, error, warning), and times code with tic and toc. It draws 2-D and 3-D plots (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc), with axis limits and reference lines (xlim, clim, xline, yline), that you can save as SVG, PDF or PNG. The Editor loads 201 example scripts, such as Gaussian elimination, the simplex method, RSA, the Game of Life, k-means, a neural network that learns XOR, the attention of a language model, Q-learning, a fuzzy controller, a CORDIC and a UART receiver for FPGAs, the orbit of a planet and the energy levels of an electron. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
+    alisti_text: "Math, science and engineering lab that runs in the browser. Its 388 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, lu, qr, chol, inv, pinv, rank, expm), signal and image processing (fft, fft2, filter, butter, freqz, filtfilt, xcorr, conv2), control systems (tf, ss, feedback, step, bode, margin, c2d), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, quantile, movmean, zscore, corrcoef, histogram), probability (normcdf, norminv, tcdf, binopdf, poisspdf), differential equations (ode45, ode23, ode15s, deval), polynomials (roots, polyfit, polyder, deconv, residue), interpolation (interp1, interp2, spline, pchip), zeros and minima of functions (fzero, fsolve, fminbnd, fminsearch), optimization (linprog, quadprog), curve fitting (lsqcurvefit), numerical integration (integral, integral2, trapz, cumtrapz), special functions (gamma, beta, erf), number theory (primes, isprime, factor), sets and groups (union, intersect, ismember, accumarray, sortrows), counting (factorial, nchoosek, perms) and fuzzy logic (trimf, mamfis, evalfis). It works with matrices, complex numbers, text (regexp, sscanf, split, strrep, contains), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), loops, switch, scripts and errors (try, error, warning), and times code with tic and toc. It draws 2-D and 3-D plots (plot, fplot, bar, barh, pie, boxplot, errorbar, area, polarplot, contour, quiver, scatter3, surf, imagesc), with two y axes (yyaxis), log axes, axis limits, ticks and reference lines (xscale, xlim, xticks, xline), that you can save as SVG, PDF or PNG. The Editor loads 207 example scripts, such as Gaussian elimination, the simplex method, RSA, the Game of Life, k-means, a neural network that learns XOR, the attention of a language model, Q-learning, a fuzzy controller, a CORDIC and a UART receiver for FPGAs, the orbit of a planet and the energy levels of an electron. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     alisti_refs: Sources and licenses
@@ -925,6 +925,7 @@ en:
           list:
             - { file: "sine", name: "Sine wave with amplitude and phase" }
             - { file: "taylor", name: "Taylor series of sin(x), with a loop and a function" }
+            - { file: "fplot_curves", name: "Curves from functions: tangent, Lissajous, butterfly" }
             - { file: "newton", name: "Newton's method against fzero" }
             - { file: "integral", name: "Areas and lengths by integral, up to infinity" }
             - { file: "epidemic", name: "An epidemic by the SIR model, as stacked areas" }
@@ -941,6 +942,7 @@ en:
             - { file: "platonic", name: "The five Platonic solids" }
             - { file: "revolution", name: "Volume of a solid of revolution by disks" }
             - { file: "turtle", name: "Snowflake, dragon curve and plant drawn from strings" }
+            - { file: "sierpinski", name: "Sierpinski triangle" }
         - area: "Counting"
           dir: "combinatorics"
           list:
@@ -1099,6 +1101,7 @@ en:
             - { file: "circuit", name: "Currents in a resistor network with A \\ b" }
             - { file: "bode", name: "Frequency response of an RC filter" }
             - { file: "rlc", name: "Step response of an RLC circuit" }
+            - { file: "power_transfer", name: "Power and efficiency of a load, on two y axes" }
             - { file: "fractions", name: "RLC response by partial fractions" }
         - area: "Mechanics"
           dir: "mechanics"
@@ -1114,6 +1117,7 @@ en:
             - { file: "robot_arm", name: "Angles of a two-link robot arm with fsolve" }
             - { file: "coupled", name: "Two masses and three springs, normal modes by eig" }
             - { file: "orbit", name: "Orbit of a planet and Kepler's third law" }
+            - { file: "planets", name: "The planets and Kepler's third law on 3-D log axes" }
         - area: "Electromagnetism"
           dir: "electromagnetism"
           list:
@@ -1147,6 +1151,7 @@ en:
           list:
             - { file: "xrd", name: "X-ray diffraction of an Fe-C sample" }
             - { file: "molar_mass", name: "Molar mass of a chemical formula with regexp" }
+            - { file: "elements", name: "What the body and the crust of the Earth are made of" }
             - { file: "heat", name: "Heat on a plate, drawn with imagesc and surf" }
         - area: "Statistics and data"
           dir: "statistics"
@@ -1157,6 +1162,7 @@ en:
             - { file: "fit_fminsearch", name: "Curve fit with fminsearch, a cup that cools" }
             - { file: "oscillation", name: "Damped oscillation fitted with lsqcurvefit" }
             - { file: "errorbars", name: "Means with 95% error bars" }
+            - { file: "michelson", name: "Box plots of the speed of light, Michelson 1879" }
             - { file: "control_chart", name: "Control chart of a filling machine" }
             - { file: "dice", name: "Sum of two dice, thrown and exact" }
             - { file: "league", name: "League table from random games" }
@@ -1316,6 +1322,8 @@ en:
           - { name: "stairs stem", text: "stairs(x, y) draws steps, as a digital signal. stem(x, y) draws a line from 0 to each value" }
           - { name: "fill quiver", text: "fill(x, y, 'g') draws a filled polygon. quiver(X, Y, U, V) draws arrows, as for a field, and quiver(X, Y, U, V, 'w') sets their color" }
           - { name: "errorbar area polarplot", text: "errorbar(x, y, err) draws a bar at each point. area(x, y) fills down to 0 and stacks the columns of a matrix. polarplot(theta, rho) draws around a circle, with angles in radians" }
+          - { name: "barh pie boxplot", text: "barh(y) draws lying bars. pie(x) draws a slice for each value. boxplot(X) draws a box for each column, with the median, the quartiles and the values far from them" }
+          - { name: "fplot patch scatter3", text: "fplot(@(x) sin(x), [0 5]) draws a function and picks the points. patch(X, Y, c) draws a polygon for each column. scatter3(x, y, z) draws points in 3-D" }
           - { name: "histogram", text: "histogram(x) counts the values of x in 10 bins of the same width. histogram(x, n) uses n bins" }
           - { name: "plot3 surf mesh", text: "3-D plots. plot3(x, y, z) draws a line through the points. surf(X, Y, Z) draws a surface colored by height, mesh(X, Y, Z) its grid. Use meshgrid for X and Y" }
           - { name: "imagesc colorbar", text: "imagesc(C) draws a matrix as a grid of colored cells, dark for low values and light for high ones. colorbar shows which value each color is" }
@@ -1328,6 +1336,8 @@ en:
           - { name: "xlim ylim zlim clim", text: "xlim([0 5]) sets the ends of the x axis, and xlim auto undoes it. clim sets the values of the first and the last color" }
           - { name: "rlim thetalim", text: "Limits of a polar plot. rlim([1 3]) sets the radius, and thetalim([0 90]) shows one sector, in degrees" }
           - { name: "xline yline", text: "xline(2, '--r', 'limit') draws a vertical line at x = 2 with a label. yline draws a horizontal one" }
+          - { name: "xticks yticks xticklabels yticklabels", text: "xticks([0 5 10]) puts the ticks there. xticklabels({'a', 'b', 'c'}) writes a text at each one" }
+          - { name: "yyaxis xscale yscale zscale sgtitle", text: "yyaxis right adds a y axis on the right. xscale log makes the x axis logarithmic. sgtitle('text') puts a title over all the axes" }
           - { name: "subplot", text: "subplot(2, 1, 1) splits the plot into 2 rows and 1 column, and the next plot goes in place 1" }
           - { name: "figure close", text: "figure opens a new plot tab. close closes the last plot, close all closes every plot" }
           - { name: "%", text: "Starts a comment, up to the end of the line. In a script, lines from %{ to %} are a comment too" }
@@ -1394,9 +1404,12 @@ en:
         value: "value"
         chart_3d: "{name}. 3-D plot. Point at it to read x, y and z. Data has every value."
         chart_polar: "{name}. Polar plot with radius up to {r}. Point at it to read theta and rho. Data has every value."
-        polar_mix: "A polar plot and an x-y plot cannot share the same axes. Use hold off or subplot."
+        polar_mix: "These two plots cannot share the same axes. Use hold off or subplot."
         limits_polar: "rlim and thetalim go with polarplot."
         cross_flat: "xline and yline go on a 2-D plot with x and y."
+        yy_flat: "yyaxis goes on a 2-D plot of lines or upright bars."
+        chart_pie: "{name}. Pie chart with {n} slices. Point at a slice to read it. Data has every value."
+        slice: "slice"
         chart_image: "{name}. Image of {rows} by {cols} values. Point at a cell to read it. Data has every value."
         save_plot: "Save {name} as {kind}"
         bin: "{a} to {b}"
@@ -1476,15 +1489,15 @@ en:
           arity2_4: "{text} takes two to four values, separated by commas."
           fnarg: "{text} takes a function handle first, such as @(x) x.^2 - 2."
           linespec: "{text} is not a line style. Use a line (- -- : -.), a marker (o + * . x s d ^ v < > p h) and a color (r g b c m y k w), such as '--o'."
-          barx: "bar needs x in order, each value larger than the one before, with no NaN or Inf."
+          barx: "{text} needs x in order, each value larger than the one before, with no NaN or Inf."
           bins: "{text} takes a whole number of bins from 1 to 1000."
           histrange: "The values are too far apart, or too close together, for this many bins."
           axis: "axis takes [xmin xmax ymin ymax], with zmin and zmax too in 3-D, each min below its max, or tight, auto, equal, square, normal, on or off."
           limits: "{text} takes two numbers, the first below the second, such as {text}([0 5]), or auto."
-          lineopt: "After the data of {text} go pairs of a name and a value. 'LineWidth' takes a number up to 50, 'LineStyle' takes - -- : -. or none, 'Marker' takes a marker or none, 'Color' takes a letter or a name such as 'red', and 'DisplayName' takes a text."
+          lineopt: "After the data of {text} go pairs of a name and a value. 'LineWidth' takes a number up to 50, 'LineStyle' takes - -- : -. or none, 'Marker' takes a marker or none, 'Color' takes a letter, a name such as 'red' or three numbers from 0 to 1 such as [1 0.5 0], and 'DisplayName' takes a text."
           linespec2: "The style of {text} is a line (- -- : -.) and a color (r g b c m y k w), such as '--r', with no marker."
           crossat: "{text} takes finite numbers, one for each line."
-          scatteropt: "After x and y, scatter takes a marker with a color, such as 'xr', and 'filled'."
+          scatteropt: "After its coordinates, {text} takes a marker with a color, such as 'xr', and 'filled'."
           legendopt: "legend takes names, show or off, and at the end 'Location' with a place such as 'northwest', or 'Orientation' with 'vertical' or 'horizontal'."
           formatid: "With %1$d every conversion needs its number, and each value must be one number or one text."
           formatstar: "The * of a format takes a whole number from -1000 to 1000 before the value."
@@ -1518,7 +1531,7 @@ en:
           posint: "{text} takes whole numbers from 1 up, such as {text}(4, 6)."
           lines3: "An axes takes up to 3 bars in a group, and {text} draws {count} here. Pick 3 columns, such as Y(:, 1:3), or use subplot."
           lines9: "An axes takes up to 9 lines, and {text} draws {count} here. Pick 9 columns, such as Y(:, 1:9), or use subplot."
-          fillcolor: "fill takes a color letter as its third value, one of r g b c m y k w, such as fill(x, y, 'r')."
+          fillcolor: "fill takes a color as its third value, such as 'r', 'red' or [1 0.5 0]."
           quiverscale: "The scale of quiver is a number from 0 up. 0 draws the arrows as they are."
           levels: "The levels of {text} are a whole number from 1 to {count}, or a vector of finite values."
           bitint: "{text} takes whole numbers from 0 to 2^53 - 1, such as {text}(12, 10)."
@@ -1587,6 +1600,20 @@ en:
           integralsize: "The function of integral gets a row of points and must give one value for each. Use .* ./ and .^ in it."
           integrallim: "{text} needs two different ends. They may be -Inf and Inf."
           fminrange: "fminbnd needs two finite ends, the lower first."
+          pievalues: "pie takes 1 to {count} finite values, none below 0, with a sum above 0."
+          pieparts: "After its values, pie takes which slices to pull out, one number each, then a cell array with one text for each slice, such as pie([1 2], [0 1], {'a', 'b'})."
+          fplotform: "fplot takes a function of x, or two functions of t, then an interval with the lower end first and a line style, such as fplot(@(x) sin(x), [0 5], 'r')."
+          fplotvalue: "The function of fplot gives one number for each x."
+          boxform: "boxplot takes a matrix, or values and a group for each one. After them go 'Whisker' with a number from 0 and 'Labels' with one text for each box."
+          boxes: "boxplot draws 1 to {count} boxes."
+          patchsize: "The coordinates of patch have the same size, with a column for each polygon and up to 40000 values."
+          patchcolor: "The last value of patch is a color, such as 'r' or [1 0.5 0], or a number for each polygon."
+          ticks: "{text} takes up to {count} finite numbers in order, such as {text}(0:5), or auto."
+          ticklabels: "{text} takes a cell array of texts, such as {text}({'a', 'b'}), numbers, or auto."
+          scale: "{text} takes linear or log."
+          yyaxis: "yyaxis takes left or right."
+          baropt: "After the data of {text} go pairs, 'FaceColor' with a color or 'DisplayName' with a text. bar and barh also take 'stacked', 'grouped' or a color first."
+          fontopt: "After the text of {text} go pairs of a name and a value. 'FontSize' takes points up to {count}, 'FontWeight' takes normal or bold, and 'Color' takes a color. text also takes 'HorizontalAlignment' with left, center or right."
           regexbad: "The expression is not valid near \"{text}\"."
           regexnew: "Alisti does not have {text} in expressions yet."
           regexnest: "A token with a name cannot be inside other parentheses with a token. Write (?: ) for the outer ones."
@@ -1824,7 +1851,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 373 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, lu, qr, chol, inv, pinv, rank, expm), processamento de sinais e imagens (fft, fft2, filter, butter, freqz, filtfilt, xcorr, conv2), sistemas de controle (tf, ss, feedback, step, bode, margin, c2d), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, quantile, movmean, zscore, corrcoef, histogram), probabilidade (normcdf, norminv, tcdf, binopdf, poisspdf), equações diferenciais (ode45, ode23, ode15s, deval), polinômios (roots, polyfit, polyder, deconv, residue), interpolação (interp1, interp2, spline, pchip), zeros e mínimos de funções (fzero, fsolve, fminbnd, fminsearch), otimização (linprog, quadprog), ajuste de curvas (lsqcurvefit), integração numérica (integral, integral2, trapz, cumtrapz), funções especiais (gamma, beta, erf), teoria dos números (primes, isprime, factor), conjuntos e grupos (union, intersect, ismember, accumarray, sortrows), contagem (factorial, nchoosek, perms) e lógica fuzzy (trimf, mamfis, evalfis). Trabalha com matrizes, números complexos, texto (regexp, sscanf, split, strrep, contains), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), laços, switch, scripts e erros (try, error, warning), e mede o tempo do código com tic e toc. Desenha gráficos 2-D e 3-D (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc), com limites dos eixos e linhas de referência (xlim, clim, xline, yline), que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 201 scripts de exemplo, como a eliminação de Gauss, o método simplex, o RSA, o Jogo da Vida, o k-means, uma rede neural que aprende o XOR, a atenção de um modelo de linguagem, o Q-learning, um controlador fuzzy, um CORDIC e um receptor UART para FPGA, a órbita de um planeta e os níveis de energia de um elétron. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 388 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, lu, qr, chol, inv, pinv, rank, expm), processamento de sinais e imagens (fft, fft2, filter, butter, freqz, filtfilt, xcorr, conv2), sistemas de controle (tf, ss, feedback, step, bode, margin, c2d), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, quantile, movmean, zscore, corrcoef, histogram), probabilidade (normcdf, norminv, tcdf, binopdf, poisspdf), equações diferenciais (ode45, ode23, ode15s, deval), polinômios (roots, polyfit, polyder, deconv, residue), interpolação (interp1, interp2, spline, pchip), zeros e mínimos de funções (fzero, fsolve, fminbnd, fminsearch), otimização (linprog, quadprog), ajuste de curvas (lsqcurvefit), integração numérica (integral, integral2, trapz, cumtrapz), funções especiais (gamma, beta, erf), teoria dos números (primes, isprime, factor), conjuntos e grupos (union, intersect, ismember, accumarray, sortrows), contagem (factorial, nchoosek, perms) e lógica fuzzy (trimf, mamfis, evalfis). Trabalha com matrizes, números complexos, texto (regexp, sscanf, split, strrep, contains), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), laços, switch, scripts e erros (try, error, warning), e mede o tempo do código com tic e toc. Desenha gráficos 2-D e 3-D (plot, fplot, bar, barh, pie, boxplot, errorbar, area, polarplot, contour, quiver, scatter3, surf, imagesc), com dois eixos y (yyaxis), eixos log, limites, marcas e linhas de referência (xscale, xlim, xticks, xline), que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 207 scripts de exemplo, como a eliminação de Gauss, o método simplex, o RSA, o Jogo da Vida, o k-means, uma rede neural que aprende o XOR, a atenção de um modelo de linguagem, o Q-learning, um controlador fuzzy, um CORDIC e um receptor UART para FPGA, a órbita de um planeta e os níveis de energia de um elétron. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     alisti_refs: Fontes e licenças
@@ -2704,6 +2731,7 @@ pt:
           list:
             - { file: "sine", name: "Seno com amplitude e fase" }
             - { file: "taylor", name: "Série de Taylor de sen(x), com laço e função" }
+            - { file: "fplot_curves", name: "Curvas a partir de funções: tangente, Lissajous, borboleta" }
             - { file: "newton", name: "Método de Newton comparado ao fzero" }
             - { file: "integral", name: "Áreas e comprimentos por integral, até o infinito" }
             - { file: "epidemic", name: "Uma epidemia pelo modelo SIR, em áreas empilhadas" }
@@ -2720,6 +2748,7 @@ pt:
             - { file: "platonic", name: "Os cinco sólidos de Platão" }
             - { file: "revolution", name: "Volume de um sólido de revolução por discos" }
             - { file: "turtle", name: "Floco de neve, curva do dragão e planta desenhados a partir de textos" }
+            - { file: "sierpinski", name: "Triângulo de Sierpinski" }
         - area: "Combinatória"
           dir: "combinatorics"
           list:
@@ -2878,6 +2907,7 @@ pt:
             - { file: "circuit", name: "Correntes numa rede de resistores com A \\ b" }
             - { file: "bode", name: "Resposta em frequência de um filtro RC" }
             - { file: "rlc", name: "Resposta ao degrau de um circuito RLC" }
+            - { file: "power_transfer", name: "Potência e eficiência de uma carga, em dois eixos y" }
             - { file: "fractions", name: "Resposta de um RLC por frações parciais" }
         - area: "Mecânica"
           dir: "mechanics"
@@ -2893,6 +2923,7 @@ pt:
             - { file: "robot_arm", name: "Ângulos de um braço robótico de dois elos com fsolve" }
             - { file: "coupled", name: "Duas massas e três molas, modos normais por eig" }
             - { file: "orbit", name: "Órbita de um planeta e a terceira lei de Kepler" }
+            - { file: "planets", name: "Os planetas e a terceira lei de Kepler em eixos log 3-D" }
         - area: "Eletromagnetismo"
           dir: "electromagnetism"
           list:
@@ -2926,6 +2957,7 @@ pt:
           list:
             - { file: "xrd", name: "Difração de raios X de uma amostra de Fe-C" }
             - { file: "molar_mass", name: "Massa molar de uma fórmula química com regexp" }
+            - { file: "elements", name: "Do que são feitos o corpo e a crosta da Terra" }
             - { file: "heat", name: "Calor numa placa, desenhado com imagesc e surf" }
         - area: "Estatística e dados"
           dir: "statistics"
@@ -2936,6 +2968,7 @@ pt:
             - { file: "fit_fminsearch", name: "Ajuste de curva com fminsearch, uma xícara que esfria" }
             - { file: "oscillation", name: "Oscilação amortecida ajustada com lsqcurvefit" }
             - { file: "errorbars", name: "Médias com barras de erro de 95%" }
+            - { file: "michelson", name: "Diagramas de caixa da velocidade da luz, Michelson 1879" }
             - { file: "control_chart", name: "Carta de controle de uma máquina de envase" }
             - { file: "dice", name: "Soma de dois dados, sorteada e exata" }
             - { file: "league", name: "Tabela de um campeonato com jogos sorteados" }
@@ -3095,6 +3128,8 @@ pt:
           - { name: "stairs stem", text: "stairs(x, y) desenha degraus, como um sinal digital. stem(x, y) desenha uma linha do 0 até cada valor" }
           - { name: "fill quiver", text: "fill(x, y, 'g') desenha um polígono preenchido. quiver(X, Y, U, V) desenha setas, como as de um campo, e quiver(X, Y, U, V, 'w') escolhe a cor" }
           - { name: "errorbar area polarplot", text: "errorbar(x, y, err) desenha uma barra em cada ponto. area(x, y) preenche até o 0 e empilha as colunas de uma matriz. polarplot(theta, rho) desenha em volta de um círculo, com ângulos em radianos" }
+          - { name: "barh pie boxplot", text: "barh(y) desenha barras deitadas. pie(x) desenha uma fatia para cada valor. boxplot(X) desenha uma caixa para cada coluna, com a mediana, os quartis e os valores longe deles" }
+          - { name: "fplot patch scatter3", text: "fplot(@(x) sin(x), [0 5]) desenha uma função e escolhe os pontos. patch(X, Y, c) desenha um polígono para cada coluna. scatter3(x, y, z) desenha pontos em 3-D" }
           - { name: "histogram", text: "histogram(x) conta os valores de x em 10 faixas da mesma largura. histogram(x, n) usa n faixas" }
           - { name: "plot3 surf mesh", text: "Gráficos 3-D. plot3(x, y, z) desenha uma linha pelos pontos. surf(X, Y, Z) desenha uma superfície colorida pela altura, mesh(X, Y, Z) só a malha. Use meshgrid para X e Y" }
           - { name: "imagesc colorbar", text: "imagesc(C) desenha uma matriz como uma grade de células coloridas, escuras para valores baixos e claras para os altos. colorbar mostra o valor de cada cor" }
@@ -3107,6 +3142,8 @@ pt:
           - { name: "xlim ylim zlim clim", text: "xlim([0 5]) fixa os extremos do eixo x, e xlim auto desfaz. clim fixa os valores da primeira e da última cor" }
           - { name: "rlim thetalim", text: "Limites de um gráfico polar. rlim([1 3]) fixa o raio, e thetalim([0 90]) mostra um setor, em graus" }
           - { name: "xline yline", text: "xline(2, '--r', 'limite') desenha uma linha vertical em x = 2 com um rótulo. yline desenha uma horizontal" }
+          - { name: "xticks yticks xticklabels yticklabels", text: "xticks([0 5 10]) põe as marcas nesses pontos. xticklabels({'a', 'b', 'c'}) escreve um texto em cada uma" }
+          - { name: "yyaxis xscale yscale zscale sgtitle", text: "yyaxis right cria um eixo y à direita. xscale log deixa o eixo x logarítmico. sgtitle('texto') põe um título sobre todos os eixos" }
           - { name: "subplot", text: "subplot(2, 1, 1) divide o plot em 2 linhas e 1 coluna, e o próximo plot vai na posição 1" }
           - { name: "figure close", text: "figure abre uma aba de plot nova. close fecha o último plot, close all fecha todos" }
           - { name: "%", text: "Começa um comentário, até o fim da linha. Num script, as linhas de %{ a %} também são comentário" }
@@ -3173,9 +3210,12 @@ pt:
         value: "valor"
         chart_3d: "{name}. Gráfico 3-D. Aponte para ler x, y e z. Todos os valores estão em Dados."
         chart_polar: "{name}. Gráfico polar com raio até {r}. Aponte para ler theta e rho. Todos os valores estão em Dados."
-        polar_mix: "Um gráfico polar e um gráfico x-y não cabem no mesmo eixo. Use hold off ou subplot."
+        polar_mix: "Esses dois gráficos não cabem no mesmo eixo. Use hold off ou subplot."
         limits_polar: "rlim e thetalim são para o polarplot."
         cross_flat: "xline e yline são para um gráfico 2-D com x e y."
+        yy_flat: "yyaxis é para um gráfico 2-D de linhas ou barras em pé."
+        chart_pie: "{name}. Gráfico de pizza com {n} fatias. Aponte para uma fatia para ler o valor. Todos os valores estão em Dados."
+        slice: "fatia"
         chart_image: "{name}. Imagem de {rows} por {cols} valores. Aponte para uma célula para ler o valor. Todos estão em Dados."
         save_plot: "Salvar o {name} como {kind}"
         bin: "De {a} a {b}"
@@ -3255,15 +3295,15 @@ pt:
           arity2_4: "{text} recebe de dois a quatro valores, separados por vírgulas."
           fnarg: "{text} recebe primeiro um handle de função, como @(x) x.^2 - 2."
           linespec: "{text} não é um estilo de linha. Use uma linha (- -- : -.), um marcador (o + * . x s d ^ v < > p h) e uma cor (r g b c m y k w), como '--o'."
-          barx: "O bar precisa de x em ordem, cada valor maior que o anterior, sem NaN nem Inf."
+          barx: "{text} precisa de x em ordem, cada valor maior que o anterior, sem NaN nem Inf."
           bins: "{text} recebe um número inteiro de faixas, de 1 a 1000."
           histrange: "Os valores estão longe demais, ou perto demais, para tantas faixas."
           axis: "O axis recebe [xmin xmax ymin ymax], também com zmin e zmax em 3-D, cada mínimo abaixo do máximo, ou tight, auto, equal, square, normal, on ou off."
           limits: "{text} recebe dois números, o primeiro menor que o segundo, como {text}([0 5]), ou auto."
-          lineopt: "Depois dos dados de {text} vão pares de nome e valor. 'LineWidth' recebe um número até 50, 'LineStyle' recebe - -- : -. ou none, 'Marker' recebe um marcador ou none, 'Color' recebe uma letra ou um nome como 'red', e 'DisplayName' recebe um texto."
+          lineopt: "Depois dos dados de {text} vão pares de nome e valor. 'LineWidth' recebe um número até 50, 'LineStyle' recebe - -- : -. ou none, 'Marker' recebe um marcador ou none, 'Color' recebe uma letra, um nome como 'red' ou três números de 0 a 1 como [1 0.5 0], e 'DisplayName' recebe um texto."
           linespec2: "O estilo de {text} é uma linha (- -- : -.) e uma cor (r g b c m y k w), como '--r', sem marcador."
           crossat: "{text} recebe números finitos, um para cada linha."
-          scatteropt: "Depois de x e y, o scatter recebe um marcador com uma cor, como 'xr', e 'filled'."
+          scatteropt: "Depois das coordenadas, o {text} recebe um marcador com uma cor, como 'xr', e 'filled'."
           legendopt: "O legend recebe nomes, show ou off, e no fim 'Location' com um lugar como 'northwest', ou 'Orientation' com 'vertical' ou 'horizontal'."
           formatid: "Com %1$d toda conversão precisa do seu número, e cada valor precisa ser um número ou um texto."
           formatstar: "O * de um formato recebe um número inteiro de -1000 a 1000 antes do valor."
@@ -3297,7 +3337,7 @@ pt:
           posint: "{text} recebe números inteiros a partir de 1, como {text}(4, 6)."
           lines3: "Um eixo comporta até 3 barras por grupo, e {text} desenha {count} aqui. Escolha 3 colunas, como Y(:, 1:3), ou use subplot."
           lines9: "Um eixo comporta até 9 linhas, e {text} desenha {count} aqui. Escolha 9 colunas, como Y(:, 1:9), ou use subplot."
-          fillcolor: "O fill recebe uma letra de cor como terceiro valor, uma de r g b c m y k w, como em fill(x, y, 'r')."
+          fillcolor: "O fill recebe uma cor como terceiro valor, como 'r', 'red' ou [1 0.5 0]."
           quiverscale: "A escala do quiver é um número a partir de 0. Com 0 as setas ficam do tamanho que têm."
           levels: "Os níveis do {text} são um número inteiro de 1 a {count}, ou um vetor de valores finitos."
           bitint: "{text} recebe números inteiros de 0 a 2^53 - 1, como em {text}(12, 10)."
@@ -3366,6 +3406,20 @@ pt:
           integralsize: "A função do integral recebe uma linha de pontos e precisa dar um valor para cada um. Use .* ./ e .^ nela."
           integrallim: "O {text} precisa de dois extremos diferentes. Eles podem ser -Inf e Inf."
           fminrange: "O fminbnd precisa de dois extremos finitos, o menor primeiro."
+          pievalues: "O pie recebe de 1 a {count} valores finitos, nenhum menor que 0, com soma maior que 0."
+          pieparts: "Depois dos valores, o pie recebe quais fatias puxar para fora, um número para cada, e então um cell array com um texto por fatia, como em pie([1 2], [0 1], {'a', 'b'})."
+          fplotform: "O fplot recebe uma função de x, ou duas funções de t, depois um intervalo com o extremo menor primeiro e um estilo de linha, como em fplot(@(x) sin(x), [0 5], 'r')."
+          fplotvalue: "A função do fplot dá um número para cada x."
+          boxform: "O boxplot recebe uma matriz, ou valores e o grupo de cada um. Depois vêm 'Whisker' com um número a partir de 0 e 'Labels' com um texto por caixa."
+          boxes: "O boxplot desenha de 1 a {count} caixas."
+          patchsize: "As coordenadas do patch têm o mesmo tamanho, com uma coluna por polígono e até 40000 valores."
+          patchcolor: "O último valor do patch é uma cor, como 'r' ou [1 0.5 0], ou um número por polígono."
+          ticks: "{text} recebe até {count} números finitos em ordem, como {text}(0:5), ou auto."
+          ticklabels: "{text} recebe um cell array de textos, como {text}({'a', 'b'}), números, ou auto."
+          scale: "{text} recebe linear ou log."
+          yyaxis: "O yyaxis recebe left ou right."
+          baropt: "Depois dos dados de {text} vão pares, 'FaceColor' com uma cor ou 'DisplayName' com um texto. bar e barh também recebem antes 'stacked', 'grouped' ou uma cor."
+          fontopt: "Depois do texto de {text} vão pares de nome e valor. 'FontSize' recebe pontos até {count}, 'FontWeight' recebe normal ou bold, e 'Color' recebe uma cor. O text também recebe 'HorizontalAlignment' com left, center ou right."
           regexbad: "A expressão não é válida perto de \"{text}\"."
           regexnew: "O Alisti ainda não tem {text} em expressões."
           regexnest: "Um token com nome não pode ficar dentro de outros parênteses com token. Escreva (?: ) nos de fora."

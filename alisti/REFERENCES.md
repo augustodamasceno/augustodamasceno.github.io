@@ -70,6 +70,10 @@ The rest of Alisti is BSD-2-Clause.
 | H. Markowitz, "Portfolio Selection", The Journal of Finance 7(1), 77–91, 1952 | `examples/optimization/portfolio.alt` |
 | G. K. Zipf, Human Behavior and the Principle of Least Effort, Addison-Wesley, 1949 | `examples/ai/language/zipf.alt` |
 | Commission on Isotopic Abundances and Atomic Weights, "Standard Atomic Weights", IUPAC (abridged values) | `examples/materials/molar_mass.alt` |
+| J. W. Tukey, Exploratory Data Analysis, Addison-Wesley, 1977 (the box plot) | `boxplot` in `src/plots.js` |
+| A. A. Michelson, "Experimental Determination of the Velocity of Light", Astronomical Papers 1, 109–145, 1880 (the 100 measures) | `examples/statistics/michelson.alt` |
+| T. H. Fay, "The Butterfly Curve", The American Mathematical Monthly 96(5), 442–443, 1989 | `examples/math/fplot_curves.alt` |
+| W. Sierpinski, "Sur une courbe dont tout point est un point de ramification", Comptes Rendus 160, 302–305, 1915 | `examples/geometry/sierpinski.alt` |
 | A. H. Al-Mohy and N. J. Higham, "A new scaling and squaring algorithm for the matrix exponential", SIAM Journal on Matrix Analysis and Applications 31(3), 970–989, 2009 | `expm`: Algorithm 5.1, the theta_m of Table 3.1 and ell(A, m) (`src/linalg.js`) |
 | N. J. Higham, "The scaling and squaring method for the matrix exponential revisited", SIAM Journal on Matrix Analysis and Applications 26(4), 1179–1193, 2005 | The evaluation of the Padé numerator and denominator in `expm` (`src/linalg.js`) |
 | R. Penrose, "A generalized inverse for matrices", Proceedings of the Cambridge Philosophical Society 51(3), 406–413, 1955 | `pinv` (`src/linalg.js`) |
@@ -147,7 +151,7 @@ The rest of Alisti is BSD-2-Clause.
 
 Names, call forms, defaults and the layout of text follow MATLAB's documentation (mathworks.com/help/matlab), such as
 `sprintf`, `num2str`, `int2str`, `str2double`, `roots`, `fzero`, `ode45`, `fminsearch` (its first simplex and stopping rule), `imagesc` (the scaled color index),
-`viewmtx` (the 3-D view), `contour` (its levels), `quiver` (its scaling), `errorbar`, `area`, `polarplot`, `colormap`, `shading`, `diag` (a column of the diagonal) and `unique` (its options `'rows'`, `'first'` and
+`viewmtx` (the 3-D view), `contour` (its levels), `quiver` (its scaling), `errorbar`, `area`, `polarplot`, `colormap`, `shading`, `pie`, `boxplot`, `fplot`, `patch`, `yyaxis`, `diag` (a column of the diagonal) and `unique` (its options `'rows'`, `'first'` and
 `'last'`, each `NaN` and `<missing>` apart). Those of `src/fuzzy.js`, with the formula of each membership function, follow
 the documentation of the Fuzzy Logic Toolbox (mathworks.com/help/fuzzy). Alisti has none of MATLAB's code. `unique` of complex values, strings and
 rows is Alisti's own stable sort; the tests compare it with `numpy.lexsort` and `numpy.unique(A, axis=0)`.

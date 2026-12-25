@@ -1,0 +1,25 @@
+% A source of 12 V with 50 ohm inside feeds a load R. The load takes the most power when R is
+% 50 ohm too, but then half of the energy is lost inside the source.
+V = 12;
+Rs = 50;
+R = logspace(0, 4, 200);
+I = V ./ (Rs + R);
+P = 1000 * I.^2 .* R;
+eff = 100 * R ./ (Rs + R);
+[top, k] = max(P);
+fprintf('Most power: %.0f mW near R = %.0f ohm\n', top, R(k))
+fprintf('Efficiency there: %.0f%%\n', eff(k))
+
+yyaxis left
+plot(R, P, 'LineWidth', 2)
+ylabel('Power in the load (mW)')
+yyaxis right
+plot(R, eff, 'LineWidth', 2)
+ylabel('Efficiency (%)')
+ylim([0 100])
+xscale log
+xticks([1 10 50 100 1000 10000])
+xline(Rs, ':', 'R = 50')
+xlabel('Load R (ohm)')
+title('Most power is not most efficiency')
+legend('power', 'efficiency')

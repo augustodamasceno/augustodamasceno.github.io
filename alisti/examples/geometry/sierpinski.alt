@@ -1,0 +1,18 @@
+% The Sierpinski triangle. Each step puts three half-size copies of the figure in its corners.
+% patch draws a triangle for each column, with a color from the map.
+X = [0; 1; 0.5];
+Y = [0; 0; sqrt(3)/2];
+for k = 1:5
+  X = [X, X + 1, X + 0.5] / 2;
+  Y = [Y, Y, Y + sqrt(3)/2] / 2;
+end
+n = size(X, 2);
+dim = log(3) / log(2);
+fprintf('%d triangles\n', n)
+fprintf('Area left: %.1f%%\n', 100 * (3/4)^5)
+fprintf('Dimension: %.4f\n', dim)
+
+patch(X, Y, 1:n)
+axis equal
+axis off
+title('Sierpinski triangle, 5 steps')
