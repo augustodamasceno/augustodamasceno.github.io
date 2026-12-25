@@ -58,9 +58,10 @@ follow NumPy (`round(2.5)` is 2). A function NumPy lacks is checked against the 
 `alisti/AUDIT.md`, written by `tests/audit.py`, lists every case where Alisti and NumPy differ. Alisti docs are
 English only. See `alisti/README.md`.
 Every commit that changes Alisti also updates its card on the home page (`alisti_text` in `_data/i18n.yml`, EN and
-PT) and the count at the top of `alisti/README.md`. The card says what Alisti does now, the areas of science and
-engineering its functions cover (with example functions), and its number of functions: the entries of the Doc tab
-(`_data/alisti_doc.json`) outside Syntax and Commands, less the constants pi, Inf and NaN.
+PT) and the count at the top of `alisti/README.md`. The card is short, about 460 characters. It says what Alisti does
+now, names the areas of science and engineering its functions cover, and gives its number of example scripts and of
+functions: the entries of the Doc tab (`_data/alisti_doc.json`) outside Syntax and Commands, less the constants pi,
+Inf and NaN. The functions of each area are listed in the Doc tab and in `alisti/README.md`, not in the card.
 Alisti uses no libraries. Every algorithm, paper or open source code it follows goes in `alisti/REFERENCES.md`,
 with its license, in the same commit. Code taken step by step from another project is a derived work: it keeps that
 project's notice and goes in a file under an open source license that the source allows for derived works (glibc

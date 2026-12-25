@@ -741,7 +741,39 @@ The owner approved Phases 40 to 49 and their order on 2026-12-25.
 - 4 examples: the bits of a single, sums in single, the brightness of an image and the year 2038.
 - Decisions 117 to 123.
 
-Each phase also brings 3 to 6 examples that use its functions.
+Each of Phases 40 to 49 also brought 3 to 6 examples that use its functions.
+
+## Phase 50: short card (done)
+
+- The card of Alisti on the home page went from 2,229 to 436 characters in English, and from 2,295 to 469 in Portuguese.
+- It names the areas and no longer lists functions. The Doc tab and `README.md` list them.
+- Decision 124.
+
+## Phase 51: hide panels and ready arrangements
+
+- A Screen menu shows and hides the command line, Memory, Editor, Doc and each plot.
+- Focus mode hides the header of the site and the title. Esc brings them back.
+- Four ready arrangements: the usual one, Editor and plots, plots only, and three columns.
+- The back link, the title and the lead of the page become one line with the menu. The note below the lab becomes the About item.
+
+## Phase 52: move panels and tile plots
+
+- The layout becomes a tree of splits, side by side or stacked, with a group of tabs in each leaf. The command line is a panel as the others.
+- A tab dragged to another group joins it. A tab dropped on the edge of a group splits it. By keyboard, each tab has Move to.
+- Tile plots puts the open plots in a grid: side by side, stacked, 2×2 or automatic.
+- `figure`, `close` and `subplot` stay as they are. The language gets no new command, since MATLAB has none for this.
+
+## Phase 53: profiles and sessions in JSON
+
+- The layout is saved by itself, as today. The page opens with it, with no variables and no plots.
+- A Profiles menu saves the layout, the memory, the plots and the files of the Editor under a name, and loads them back.
+- Save session writes `alisti-session.json`, and Open session reads it. The memory goes as the Alisti code that gives each value back, as `save` writes it.
+- A file that is opened is checked: its version, its form and its size, up to 5 MB.
+
+## Phase 54: demo GIF
+
+- `tools/make-demo.py` records a script of about 20 seconds in Chromium, and ffmpeg makes a GIF and an MP4 of it, in English and Portuguese.
+- The GIF goes in `assets/img/` and shows in the two READMEs.
 
 Not planned: lighting. A light changes the color of a face, and here the color says the height (decision 84).
 
@@ -1102,3 +1134,9 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
 
 123. Doubles that are written in the code past 2^53 keep a double's digits, also inside `int64(...)`, as in MATLAB before the number is converted. `save` writes a
     large `int64` as a sum of two parts, so it comes back exact. Chosen without the owner.
+
+124. The card on the home page names the areas only. The owner found it too long, and it grew with every phase. Owner's decision, 2026-12-25.
+
+125. The layout and the profiles stay in `localStorage`, not in a cookie: a cookie holds 4 KB and goes to the server with every request. Owner's decision, 2026-12-25.
+
+126. Variables and plots do not come back by themselves when the page opens. The user loads a saved profile or a session file. Owner's decision, 2026-12-25.
