@@ -1,0 +1,37 @@
+% Molar mass of a formula. regexp finds each element and its count: ([A-Z][a-z]?)(\d*) reads Fe2O3 as Fe 2, O 3.
+% Formulas with parentheses are written open: Ca(OH)2 is CaO2H2. Change the formulas, then press Run.
+
+symbols = {'H', 'C', 'N', 'O', 'Na', 'Al', 'Si', 'S', 'Cl', 'Ca', 'Ti', 'Fe', 'Cu'};
+masses = [1.008 12.011 14.007 15.999 22.990 26.982 28.085 32.06 35.45 40.078 47.867 55.845 63.546];     % g/mol
+
+formulas = {'H2O', 'NaCl', 'Fe2O3', 'C6H12O6', 'CaO2H2', 'TiO2', 'CuSO4H10O5'};
+total = zeros(1, numel(formulas));
+oxygen = zeros(1, numel(formulas));
+for k = 1:numel(formulas)
+  parts = regexp(formulas{k}, '([A-Z][a-z]?)(\d*)', 'tokens');
+  for j = 1:numel(parts)
+    [known, at] = ismember(parts{j}{1}, symbols);
+    assert(known, 'The table has no %s', parts{j}{1});
+    count = 1;
+    if ~isempty(parts{j}{2})
+      count = str2double(parts{j}{2});
+    end
+    total(k) = total(k) + count * masses(at);
+    if strcmp(parts{j}{1}, 'O')
+      oxygen(k) = oxygen(k) + count * masses(at);
+    end
+  end
+  fprintf('%-12s %8.3f g/mol, %4.1f %% oxygen\n', formulas{k}, total(k), 100 * oxygen(k) / total(k));
+end
+
+bar([total - oxygen; oxygen]')
+hold on
+for k = 1:numel(formulas)
+  text(k - 0.35, max(total(k) - oxygen(k), oxygen(k)) + 5, formulas{k})
+end
+hold off
+axis([0 numel(formulas) + 1 0 170])
+title('Mass of one mole')
+xlabel('formula')
+ylabel('g')
+legend('other elements', 'oxygen')

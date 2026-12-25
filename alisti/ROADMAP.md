@@ -715,9 +715,13 @@ The owner approved Phases 40 to 49 and their order on 2026-12-25.
 - Each has its own check against SciPy or the exact value (`tests/test_optim.py`).
 - 6 examples: shipping, portfolios, a stiff reaction, the volume of a solid, a robot arm and the fit of an oscillation.
 
-## Phase 47: text (planned)
+## Phase 47: text (done)
 
-- `regexp`, `regexprep`, `sscanf`, `split`, `join`, `extractBetween`, `pad`. Functions of numbers take text: `sin('a')`, `max('abc')`.
+- `src/pattern.js` (new), 12 functions: `regexp`, `regexpi`, `regexprep`, `sscanf`, `split`, `join`, `extractBetween`, `extractBefore`,
+  `extractAfter`, `pad`, `strip` and `erase`.
+- Functions of numbers take text: `sin('a')`, `max('abc')`. `str2double` takes a cell array.
+- 4 examples: the log of a web server, molar masses, GPS sentences and Zipf's law.
+- Decisions 108 to 111.
 
 ## Phase 48: plots (planned)
 
@@ -1048,3 +1052,14 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
     `Refine` is 1. Chosen without the owner.
 
 107. The multipliers (`lambda`) of `linprog`, `quadprog` and `lsqcurvefit` are not given yet, so asking for them is an error. Chosen without the owner.
+
+108. Regular expressions are translated to the browser's. Where MATLAB's documentation does not say what an expression gives, and engines differ, Alisti gives
+    an error. Chosen without the owner.
+
+109. `regexp` with no match gives 0×0 arrays, and with `'once'` it gives `''` or `<missing>`. `extractBefore` and `extractAfter` do the same when the text is
+    not there. Not checked against MATLAB. Chosen without the owner.
+
+110. `sscanf` gives an error for `%d` on `2.5`, for whole numbers over 32 bits, and for a size together with text fields. Chosen without the owner.
+
+111. Text is taken as codes by `sin` to `atanh`, `exp`, `log`, `sqrt`, `abs`, `floor`, `ceil`, `round`, `fix`, `sign`, `max`, `min`, `mod`, `rem`, `any`, `all` and
+    `diff`. The other functions of numbers still give an error for it. Chosen without the owner.

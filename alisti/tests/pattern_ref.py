@@ -1,0 +1,651 @@
+#!/usr/bin/env python3
+"""
+  Alisti Text Patterns Reference
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+"""
+
+__author__ = "Augusto Damasceno"
+__version__ = "0.1"
+__copyright__ = "Copyright (c) 2026, Augusto Damasceno."
+__license__ = "BSD-2-Clause"
+
+# The reference of alisti/src/pattern.js. Regular expressions go through a parser of their own to Python's re, another engine
+# than the browser's RegExp. The other functions use Python's str methods, int and float.
+
+import math
+import re
+
+import numpy as np
+
+import oracle as o
+from common import Cell, Struct, objects
+
+WORD = "A-Za-z0-9_"
+SETS = {"w": WORD, "d": "0-9", "s": r" \f\n\r\t\v"}
+LETTERS = {"a": 7, "b": 8, "f": 12, "n": 10, "r": 13, "t": 9, "v": 11}
+SPACE = " \t\n\v\f\r"
+
+
+class Parser:
+    """MATLAB's expression as one of re, by recursive descent. Every method reads from self.at on and returns text for re."""
+
+    def __init__(self, text, options, bad, shift=0):
+        self.text, self.o, self.bad, self.shift, self.at = text, options, bad, shift, 0
+        self.names, self.maybe, self.blank = [], [], []
+
+    def peek(self, n=1):
+        return self.text[self.at:self.at + n]
+
+    def whole(self):
+        out, _, _ = self.either(())
+        if self.at < len(self.text):
+            raise self.bad("regexbad")
+        return out
+
+    def either(self, within):
+        """a|b|c, up to a parenthesis or the end. Returns the text, the tokens inside and whether it may match
+        nothing."""
+        parts, tokens, empty = [], [], False
+        while True:
+            text, more, nothing = self.sequence(within)
+            empty = empty or nothing
+            parts.append(text)
+            tokens += more
+            if self.peek() != "|":
+                break
+            self.at += 1
+            for k in tokens:
+                self.maybe[k] = True
+        if len(parts) > 1:
+            for k in tokens:
+                self.maybe[k] = True
+        return "|".join(parts), tokens, empty
+
+    def sequence(self, within):
+        out, tokens, empty = [], [], True
+        while self.at < len(self.text) and self.peek() not in ("|", ")"):
+            if self.o.get("free") and self.peek().isspace():
+                self.at += 1
+                continue
+            if self.o.get("free") and self.peek() == "#":
+                end = self.text.find("\n", self.at)
+                self.at = len(self.text) if end < 0 else end
+                continue
+            if self.peek(3) == "(?#":
+                end = self.text.find(")", self.at)
+                if end < 0:
+                    raise self.bad("regexbad")
+                self.at = end + 1
+                continue
+            item, inner, own, can, nothing = self.atom(within)
+            count = self.count(can, inner, nothing)
+            empty = empty and (nothing or bool(count) and count[1] == 0)
+            if count and count[1] == 0:
+                for k in inner + own:
+                    self.maybe[k] = True
+            out.append(item + (count[0] if count else ""))
+            tokens += inner + own
+        return "".join(out), tokens, empty
+
+    def count(self, can, inner, nothing):
+        """A quantifier after an item, as (its text, the fewest turns), or None."""
+        while True:
+            if self.o.get("free") and self.peek().isspace():
+                self.at += 1
+            elif self.o.get("free") and self.peek() == "#":
+                end = self.text.find("\n", self.at)
+                self.at = len(self.text) if end < 0 else end
+            elif self.peek(3) == "(?#" and self.text.find(")", self.at) >= 0:
+                self.at = self.text.find(")", self.at) + 1
+            else:
+                break
+        if self.peek() not in ("*", "+", "?", "{"):
+            return None
+        m = re.compile(r"[*+?]|\{([0-9]{1,4})(?:(,)([0-9]{0,4}))?\}").match(self.text, self.at)
+        if not m or not can:
+            raise self.bad("regexbad")
+        self.at = m.end()
+        low, high = {"*": (0, math.inf), "+": (1, math.inf), "?": (0, 1)}.get(m.group(), (None, None))
+        if low is None:
+            low = int(m.group(1))
+            high = low if not m.group(2) else int(m.group(3)) if m.group(3) else math.inf
+        if low > high:
+            raise self.bad("regexbad")
+        if high > 1 and (nothing or any(self.maybe[k] for k in inner)):
+            raise self.bad("regexrepeat")
+        lazy = ""
+        if self.peek() == "?":
+            self.at, lazy = self.at + 1, "?"
+        elif self.peek() == "+":
+            raise self.bad("regexnew")
+        if self.peek() in ("*", "+", "?", "{") and self.peek():
+            raise self.bad("regexbad")
+        return m.group() + lazy, low
+
+    def atom(self, within):
+        """One item: (its text, the tokens inside it, [its own token], whether it can repeat, whether it may match nothing)."""
+        c = self.peek()
+        self.at += 1
+        if c in ("*", "+", "?", "{"):
+            raise self.bad("regexbad")
+        if c == "(":
+            return self.group(within)
+        if c == ".":
+            return ("[^\\n]" if self.o.get("dotline") else "[\\s\\S]"), [], [], True, False
+        if c == "^":
+            return ("(?<![^\\n])" if self.o.get("lines") else "\\A"), [], [], False, True
+        if c == "$":
+            return ("(?![^\\n])" if self.o.get("lines") else "\\Z"), [], [], False, True
+        if c == "[":
+            return self.letters(), [], [], True, False
+        if c != "\\":
+            return re.escape(c), [], [], True, False
+        k = self.peek()
+        if k and k.lower() in SETS:
+            self.at += 1
+            return f"[{'^' if k.isupper() else ''}{SETS[k.lower()]}]", [], [], True, False
+        if k and k in "<>":
+            self.at += 1
+            return (rf"(?<![{WORD}])(?=[{WORD}])" if k == "<" else rf"(?<=[{WORD}])(?![{WORD}])"), [], [], False, True
+        if k and k in "123456789":
+            token = int(k) - 1
+            if self.text[self.at + 1:self.at + 2].isdigit() or token >= len(self.names) or token in within or self.maybe[token]:
+                raise self.bad("regexback")
+            self.at += 1
+            return f"(?:\\{token + 1 + self.shift})", [], [], True, self.blank[token]
+        return re.escape(chr(self.code())), [], [], True, False
+
+    def code(self):
+        """The character after a backslash."""
+        m = re.compile(r"x\{([0-9A-Fa-f]{1,4})\}|x([0-9A-Fa-f]{2})|o\{([0-7]{1,6})\}|o([0-7]{3})").match(self.text, self.at)
+        if m:
+            self.at = m.end()
+            code = int(m.group(1) or m.group(2), 16) if m.group(1) or m.group(2) else int(m.group(3) or m.group(4), 8)
+        else:
+            c = self.peek()
+            self.at += 1
+            if not c or (re.fullmatch("[A-Za-z0-9]", c) and c not in LETTERS):
+                raise self.bad("regexbad")
+            code = LETTERS.get(c, ord(c))
+        if code > 65535:
+            raise self.bad("regexbad")
+        return code
+
+    def letters(self):
+        """A set in brackets, as the ranges of its codes."""
+        no = self.peek() == "^"
+        self.at += no
+        if self.peek() == "]":
+            raise self.bad("regexbad")
+        out, last = "", None
+        wide = lambda: self.peek() == "\\" and self.text[self.at + 1:self.at + 2] in tuple("wdsWDS")  # noqa: E731
+        while True:
+            c = self.peek()
+            if not c or (c == "[" and self.text[self.at + 1:self.at + 2] in (":", ".", "=")):
+                raise self.bad("regexbad")
+            if c == "]":
+                self.at += 1
+                return "[" + ("^" if no else "") + out + "]"
+            if c == "-" and last is not None and self.text[self.at + 1:self.at + 2] != "]":
+                self.at += 1
+                if not self.peek() or wide():
+                    raise self.bad("regexbad")
+                slash = self.peek() == "\\"
+                self.at += 1
+                end = self.code() if slash else ord(self.text[self.at - 1])
+                if end < last or end == 91:
+                    raise self.bad("regexbad")
+                out += "-" + re.escape(chr(end))
+                last = None
+                continue
+            if wide():
+                k = self.text[self.at + 1]
+                self.at += 2
+                if k.isupper() or (self.peek() == "-" and self.text[self.at + 1:self.at + 2] != "]"):
+                    raise self.bad("regexbad")
+                out += SETS[k]
+                last = None
+                continue
+            self.at += 1
+            last = self.code() if c == "\\" else ord(c)
+            out += re.escape(chr(last))
+
+    def group(self, within):
+        kind = next((k for k in ("?:", "?=", "?!", "?<=", "?<!") if self.text.startswith(k, self.at)), None)
+        number = None
+        look = kind is not None and kind != "?:"
+        if kind:
+            self.at += len(kind)
+            head = "(" + kind
+        else:
+            name = re.compile(r"\?<([A-Za-z][A-Za-z0-9_]*)>").match(self.text, self.at)
+            if (self.peek() == "?" and not name) or "look" in within:
+                raise self.bad("regexnew")
+            nested = any(isinstance(k, int) for k in within)
+            if nested and name:
+                raise self.bad("regexnest")
+            if name and name.group(1) in self.names:
+                raise self.bad("regexbad")
+            self.at = name.end() if name else self.at
+            head = "(?:" if nested else "("
+            if not nested:
+                number = len(self.names)
+                self.names.append(name.group(1) if name else None)
+                self.maybe.append(False)
+                self.blank.append(True)
+        inner, tokens, empty = self.either((*within, "look" if look else number if number is not None else "plain"))
+        if self.peek() != ")":
+            raise self.bad("regexbad")
+        self.at += 1
+        if number is not None:
+            self.blank[number] = empty
+        return head + inner + ")", tokens, [] if number is None else [number], not look, look or empty
+
+
+WORDS = {"once": ("once", True), "ignorecase": ("fold", True), "matchcase": ("fold", False), "emptymatch": ("empty", True), "noemptymatch": ("empty", False),
+         "dotall": ("dotline", False), "dotexceptnewline": ("dotline", True), "stringanchors": ("lines", False), "lineanchors": ("lines", True),
+         "literalspacing": ("free", False), "freespacing": ("free", True)}
+
+
+class Finder:
+    def __init__(self, text, options, bad):
+        self.o, self.bad = options, bad
+        parser = Parser(text, options, bad)
+        flags = re.IGNORECASE if options.get("fold") else 0
+        self.rule, self.names = re.compile(parser.whole(), flags), parser.names
+        # The same expression, held to matches with at least one letter.
+        self.longer = re.compile(r"(?=([\s\S]*))(?:" + Parser(text, options, bad, 1).whole() + r")(?!\1\Z)", flags)
+
+    def find(self, s):
+        out, at = [], 0
+        while at <= len(s):
+            m = self.rule.search(s, at)
+            if not m:
+                break
+            at = m.end()
+            if m.end() == m.start():
+                at += 1
+                if not self.o.get("empty"):
+                    if self.longer.match(s, m.start()):
+                        raise self.bad("regexempty")
+                    continue
+                if out and out[-1].end() == m.start() > out[-1].start():
+                    raise self.bad("regexempty")
+            out.append(m)
+            if self.o.get("once"):
+                break
+        return out
+
+
+def regexp(name, args, n, bad):
+    v, pattern = args[0], o._single(name, args[1])
+    options, wanted = {"fold": name == "regexpi"}, []
+    keys = ["start", "end", "tokenextents", "match", "tokens", "names", "split"]
+    for w in args[2:]:
+        w = (o.word_of(w) or "").lower()
+        if w in keys:
+            wanted.append(w)
+        elif w in WORDS:
+            options[WORDS[w][0]] = WORDS[w][1]
+        else:
+            raise bad("textopt")
+    if wanted and n > len(wanted):
+        raise bad("regexouts")
+    keys = (wanted or keys)[:max(n, 1)]
+    finder = Finder(pattern, options, bad)
+    names, once = finder.names, options.get("once")
+    empty = np.zeros((0, 0))
+
+    def outputs(s, is_string):
+        found = finder.find(s)
+        size = lambda items: (1, len(items)) if items else (0, 0)  # noqa: E731
+        texts = lambda items: o._back("string" if is_string else "cell", size(items), items)  # noqa: E731
+        cell = lambda items: Cell(objects(*size(items), items))  # noqa: E731
+        word = lambda x: o.strings(1, 1, [x]) if is_string else o._one_text(x)  # noqa: E731
+        tokens = lambda m: texts([g or "" for g in m.groups()] if names else [m.group()])  # noqa: E731
+
+        def extents(m):
+            spans = [m.span(k + 1) for k in range(len(names))] if names else [m.span()]
+            if (-1, -1) in spans:
+                raise bad("regexext")
+            return np.array([[a + 1, b] for a, b in spans], dtype=np.float64)
+
+        def get(key):
+            if key in ("start", "end"):
+                return o.tidy(np.array([[m.start() + 1 if key == "start" else m.end() for m in found]], dtype=np.float64)) if found else empty
+            if key == "match":
+                if once:
+                    return word(found[0].group()) if found else word(None if is_string else "")
+                return texts([m.group() for m in found])
+            if key == "tokens":
+                return (tokens(found[0]) if found else texts([])) if once else cell([tokens(m) for m in found])
+            if key == "tokenextents":
+                return (extents(found[0]) if found else empty) if once else cell([extents(m) for m in found])
+            if key == "names":
+                fields = [x for x in names if x]
+                if not fields:
+                    return Struct([], objects(1, 1, [{}]))
+                return Struct(fields, objects(*size(found), [{f: word(m.group(names.index(f) + 1) or "") for f in fields} for m in found]))
+            edges = [0, *(k for m in found for k in m.span()), len(s)]
+            return texts([s[a:b] for a, b in zip(edges[::2], edges[1::2])])
+        return [get(key) for key in keys]
+    if not o.is_cell(v):
+        return outputs(o._single(name, v), o.is_str(v))
+    items = o._items(v)
+    if not all(o.is_char(x) for x in items):
+        raise bad("celltext")
+    each = [outputs(o._single(name, x), False) for x in items]
+    return [Cell(objects(*v.v.shape, [e[k] for e in each])) for k in range(len(keys))]
+
+
+def replacement(text, names, bad):
+    """What replaces a match, as a function of the match."""
+    parts, at = [], 0
+    rule = re.compile(r"(?P<plain>[^\\$]+)|\\(?P<letter>[abfnrtv])|\\(?P<sign>[^A-Za-z0-9])|\$(?P<all>[&0])|\$(?P<before>`)|\$(?P<after>')"
+                      r"|\$(?P<token>[1-9])(?![0-9])|\$<(?P<name>[A-Za-z][A-Za-z0-9_]*)>", re.DOTALL)
+    while at < len(text):
+        m = rule.match(text, at)
+        if not m:
+            raise bad("regexrep")
+        at, kind, got = m.end(), m.lastgroup, m.group(m.lastgroup)
+        if kind == "token" and int(got) > len(names) or kind == "name" and got not in names:
+            raise bad("regexrep")
+        parts.append({"plain": lambda m, g=got: g, "letter": lambda m, g=got: chr(LETTERS.get(g, 0)), "sign": lambda m, g=got: g, "all": lambda m: m.group(),
+                      "before": lambda m: m.string[:m.start()], "after": lambda m: m.string[m.end():], "token": lambda m, g=got: m.group(int(g)) or "",
+                      "name": lambda m, g=got: m.group(names.index(g) + 1) or ""}[kind])
+    return lambda m: "".join(f(m) for f in parts)
+
+
+def regexprep(name, args, bad):
+    kind, size, items = o._texts(name, args[0])
+    olds, news = o._texts(name, args[1])[2], o._texts(name, args[2])[2]
+    if None in olds or None in news:
+        raise bad("missing")
+    if len(news) not in (1, len(olds)):
+        raise bad("cmpsize")
+    options = {}
+    for w in args[3:]:
+        w = (o.word_of(w) or "").lower()
+        if w not in WORDS:
+            raise bad("textopt")
+        options[WORDS[w][0]] = WORDS[w][1]
+    steps = []
+    for k, old in enumerate(olds):
+        finder = Finder(old, options, bad)
+        steps.append((finder, replacement(news[0 if len(news) == 1 else k], finder.names, bad)))
+
+    def change(s):
+        for finder, new in steps:
+            found = finder.find(s)
+            edges = [0, *(k for m in found for k in m.span()), len(s)]
+            keep = [s[a:b] for a, b in zip(edges[::2], edges[1::2])]
+            s = keep[0] + "".join(new(m) + rest for m, rest in zip(found, keep[1:]))
+        return s
+    return [o._back(kind, size, [None if s is None else change(s) for s in items])]
+
+
+# ----- sscanf -----
+FIELD = re.compile(r"%(?P<skip>\*)?(?P<width>[0-9]{1,5})?[lh]?(?:(?P<type>[diuoxfegsc])|\[(?P<no>\^)?(?P<set>\]?[^\]]*)\])")
+INTEGER = {"d": r"[+-]?[0-9]+", "u": r"\+?[0-9]+", "i": r"[+-]?(?:0[xX][0-9A-Fa-f]+|[0-9]+)", "o": r"[+-]?[0-7]+", "x": r"[+-]?(?:0[xX])?[0-9A-Fa-f]+"}
+REAL = re.compile(r"[+-]?(?:(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?|[iI][nN][fF]|[nN][aA][nN])")
+
+
+def fields_of(fmt, bad):
+    out, at = [], 0
+    while at < len(fmt):
+        if fmt[at].isspace():
+            while at < len(fmt) and fmt[at].isspace():
+                at += 1
+            out.append(("space",))
+        elif fmt.startswith("%%", at) or fmt[at] != "%":
+            out.append(("text", fmt[at]))
+            at += 2 if fmt[at] == "%" else 1
+        else:
+            m = FIELD.match(fmt, at)
+            if not m or m["width"] == "0" or (m["type"] is None and not m["set"]):
+                raise bad("scanformat")
+            at = m.end()
+            has = None
+            if m["type"] is None:
+                body = re.sub(r"(.)-(.)", lambda r: "".join(map(chr, range(ord(r[1]), ord(r[2]) + 1))), m["set"], flags=re.DOTALL)
+                has = (lambda c, b=body: c not in b) if m["no"] else (lambda c, b=body: c in b)
+            kind = m["type"] or "["
+            out.append(("field", "f" if kind in "eg" else kind, int(m["width"] or 0), bool(m["skip"]), has))
+    return out
+
+
+def sscanf(name, args, n, bad):
+    s, fields = o._single(name, args[0]), None
+    fmt = o._unescape(o._single(name, args[1]))
+    fields = fields_of(fmt, bad)
+    kinds = [f[1] for f in fields if f[0] == "field"]
+    if not kinds:
+        raise bad("scanformat")
+    words = [k in "sc[" for k in kinds]
+    size, most = None, math.inf
+    if len(args) > 2:
+        v = args[2]
+        if o.is_box(v) or o.is_fn(v) or o.is_char(v) or o.is_str(v) or o.is_complex(v):
+            raise bad("scansize")
+        size = [float(x) for x in o.as2d(v).reshape(-1)]
+        good = lambda x: x >= 1 and x == math.floor(x) if math.isfinite(x) else x == math.inf  # noqa: E731
+        if len(size) not in (1, 2) or not all(map(good, size)) or (len(size) == 2 and math.isinf(size[0])):
+            raise bad("scansize")
+        most = math.prod(size)
+        if any(words) and math.isfinite(most):
+            raise bad("scantext")
+    if n > 1 and any(words):
+        raise bad("scantext")
+    got, at, state = [], 0, "go"
+
+    def step(k):
+        """Reads one part of the format. Returns 'go', 'end' or 'fail'."""
+        nonlocal at
+        part = fields[k]
+        if part[0] == "space" or (part[0] == "field" and part[1] not in "c["):
+            at = len(s) - len(s[at:].lstrip(SPACE))
+        if part[0] == "space":
+            return "go"
+        if at >= len(s):
+            return "end"
+        if part[0] == "text":
+            at += s[at] == part[1]
+            return "go" if s[at - 1:at] == part[1] and at else "fail"
+        _, kind, width, skip, has = part
+        rest = s[at:at + (width or (1 if kind == "c" else len(s)))]
+        if kind in "sc[":
+            stop = next((i for i, c in enumerate(rest) if (c in SPACE if kind == "s" else kind == "[" and not has(c))), len(rest))
+            text, values = rest[:stop], [float(ord(c)) for c in rest[:stop]]
+        else:
+            m = REAL.match(rest) if kind == "f" else re.compile(INTEGER[kind]).match(rest)
+            text = m.group() if m else ""
+            after = rest[len(text):]
+            values = []
+            if m and kind == "f":
+                if re.match(r"[eE](?:[+-]?\Z|[+-]?[^0-9])", after, re.DOTALL) and text[-1] not in "nNfF":
+                    raise bad("scancut")
+                values = [float(text)]
+            elif m:
+                then = fields[(k + 1) % len(fields)]
+                if kind in "diu" and re.match(r"\.[0-9]", after) and then != ("text", "."):
+                    raise bad("scandot")
+                digits = text.lstrip("+-").lower()
+                base = 16 if kind == "x" or digits.startswith("0x") else 8 if kind == "o" or (kind == "i" and digits[0] == "0") else 10
+                if base == 8 and re.search("[89]", digits):
+                    raise bad("scancut")
+                x = int(digits, base)
+                if x >= 2 ** 31:
+                    raise bad("scanbig")
+                values = [-float(x) if text[0] == "-" else float(x)]
+        if not text:
+            return "fail"
+        got.extend([] if skip else values)
+        at += len(text)
+        return "go"
+    while state == "go" and at < len(s) and len(got) < most:
+        before = at
+        for k in range(len(fields)):
+            if len(got) >= most:
+                break
+            state = step(k)
+            if state != "go":
+                break
+        if at == before:
+            break
+    if all(words):
+        value = o._one_text("".join(chr(int(x)) for x in got))
+    elif not got:
+        value = np.zeros((0, 0))
+    else:
+        rows = len(got) if size is None or len(size) == 1 else int(size[0])
+        cols = math.ceil(len(got) / rows)
+        value = o.tidy(np.array(got + [0.0] * (rows * cols - len(got))).reshape(cols, rows).T.copy())
+    return [value, np.float64(len(got)), o._one_text("Matching failure in format." if state == "fail" else ""), np.float64(at + 1)]
+
+
+# ----- split, join, extractBetween, pad and the like -----
+def number(v):
+    """The value of one real number, or None."""
+    if o.is_fn(v) or o.is_box(v) or o.is_char(v) or o.is_str(v) or o.is_complex(v) or np.size(v) != 1 or np.ndim(v) == 2:
+        return None
+    return float(v)
+
+
+def whole(x):
+    return x is not None and math.isfinite(x) and x == math.floor(x)
+
+
+def grid(kind, lists, dim):
+    """The lists as rows (dim 2) or as columns (dim 1)."""
+    rows = lists if dim == 2 else [list(r) for r in zip(*lists)]
+    size = (len(lists), len(lists[0]) if lists else 0)
+    return o._back("string" if kind == "string" else "cell", size if dim == 2 else size[::-1], [x for r in rows for x in r])
+
+
+def run(name, args, n):
+    def bad(code):
+        return o.EngineError(code, name)
+    if name in ("regexp", "regexpi"):
+        return regexp(name, args, n, bad)
+    if name == "regexprep":
+        return regexprep(name, args, bad)
+    if name == "sscanf":
+        return sscanf(name, args, n, bad)
+    kind, size, items = o._texts(name, args[0])
+    rest = args[1:]
+
+    def each(f):
+        return [o._back(kind, size, [None if s is None else f(s) for s in items])]
+
+    def dim_of(v):
+        if number(v) not in (1.0, 2.0):
+            raise bad("textdim")
+        return int(number(v))
+    if name == "split":
+        if None in items:
+            raise bad("missing")
+        if min(size) > 1:
+            raise bad("splitshape")
+        marks = o._texts(name, rest[0])[2] if rest else [c for c in o.TRIM if c != "\0"]
+        if None in marks:
+            raise bad("missing")
+        if not marks or "" in marks:
+            raise bad("emptytext")
+        dim = dim_of(rest[1]) if len(rest) > 1 else 1 if len(items) == 1 else 2
+        if len(items) != 1 and size[1] > 1 and dim == 2:
+            raise bad("splitshape")
+        cuts = [re.split("(" + "|".join(map(re.escape, marks)) + ")", s) for s in items]
+        if len({len(c) for c in cuts}) > 1:
+            raise bad("splitcount")
+        if not cuts:
+            size0 = (0, 0)
+            return [o._back("string" if kind == "string" else "cell", size0, [])] * 2
+        return [grid(kind, [c[k::2] for c in cuts], dim) if len(cuts[0][k::2]) else
+                o._back("string" if kind == "string" else "cell", (0, len(cuts)) if dim == 1 else (len(cuts), 0), []) for k in (0, 1)]
+    if name == "join":
+        dim = 2 if size[1] > 1 else 1
+        if rest and number(rest[-1]) is not None:
+            dim, rest = dim_of(rest[-1]), rest[:-1]
+        if len(rest) > 1:
+            raise bad("onetext")
+        mark = o._single(name, rest[0]) if rest else " "
+        if kind == "char":
+            return [args[0]]
+        if not items:
+            raise bad("emptytext")
+        table = [items[i * size[1]:(i + 1) * size[1]] for i in range(size[0])]
+        lines = table if dim == 2 else [list(c) for c in zip(*table)]
+        return [o._back(kind, (len(lines), 1) if dim == 2 else (1, len(lines)), [None if None in x else mark.join(x) for x in lines])]
+    if name == "extractBetween":
+        edge = None
+        if len(args) == 4:
+            raise bad("textopt")
+        if len(args) == 5:
+            key, edge = ((o.word_of(v) or "").lower() for v in args[3:])
+            if key != "boundaries" or edge not in ("inclusive", "exclusive"):
+                raise bad("textopt")
+        if None in items:
+            raise bad("missing")
+        a, b = map(number, args[1:3])
+        if a is not None or b is not None:
+            if not whole(a) or not whole(b):
+                raise bad("extractpos")
+            if any(a < 1 or b > len(s) or a > b for s in items):
+                raise bad("extractpos")
+            a, b = int(a), int(b)
+            found = [[s[a - 1:b] if edge != "exclusive" else s[a:b - 1] if b - 1 > a else ""] for s in items]
+        else:
+            first, last = o._single(name, args[1]), o._single(name, args[2])
+            if not first or not last:
+                raise bad("emptytext")
+            rule = re.compile(re.escape(first) + r"([\s\S]*?)" + re.escape(last))
+            found = [[m.group(0 if edge == "inclusive" else 1) for m in rule.finditer(s)] for s in items]
+        counts = {len(f) for f in found}
+        if len(counts) > 1:
+            raise bad("splitcount")
+        if len(items) != 1 and size[1] > 1 and counts != {1}:
+            raise bad("splitshape")
+        count = counts.pop() if counts else 0
+        shape = (0, 0) if not count else (count, 1) if len(items) == 1 else size if count == 1 else (size[0], count)
+        return [o._back("string" if kind == "string" else "cell", shape, [x for f in found for x in f])]
+    if name in ("extractBefore", "extractAfter"):
+        at = number(args[1])
+        if at is not None:
+            if any(s is not None and (not whole(at) or not 1 <= at <= len(s)) for s in items):
+                raise bad("extractpos")
+            return each(lambda s: s[:int(at) - 1] if name == "extractBefore" else s[int(at):])
+        part = o._single(name, args[1])
+        if not part:
+            raise bad("emptytext")
+        side = 0 if name == "extractBefore" else 2
+        return each(lambda s: s.partition(part)[side] if part in s else None if kind == "string" else "")
+    if name in ("pad", "strip"):
+        width = None
+        if name == "pad" and rest and not o.is_char(rest[0]) and not o.is_str(rest[0]):
+            width = number(rest[0])
+            if not whole(width) or not 0 <= width <= 100000:
+                raise bad("padcount")
+            rest = rest[1:]
+        if len(rest) > 2:
+            raise bad("textopt")
+        words = [o._single(name, v) for v in rest]
+        side = "right" if name == "pad" else "both"
+        if words and words[0].lower() in ("left", "right", "both"):
+            side = words.pop(0).lower()
+        if len(words) > 1 or (words and len(words[0]) != 1):
+            raise bad("padside")
+        if name == "strip":
+            gone = words[0] if words else o.TRIM
+            return each({"left": lambda s: s.lstrip(gone), "right": lambda s: s.rstrip(gone), "both": lambda s: s.strip(gone)}[side])
+        fill = words[0] if words else " "
+        width = max((len(s) for s in items if s is not None), default=0) if width is None else int(width)
+        return each({"left": lambda s: s.rjust(width, fill), "right": lambda s: s.ljust(width, fill),
+                     "both": lambda s: s.rjust(len(s) + max(width - len(s), 0) // 2, fill).ljust(width, fill)}[side])
+    part = o._single(name, args[1])  # erase
+    if not part:
+        raise bad("emptytext")
+    return each(lambda s: s.replace(part, ""))

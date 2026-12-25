@@ -415,5 +415,5 @@
     }
   };
 
-  A.strings = { FUNCTIONS, run };
+  A.strings = { FUNCTIONS, run, texts, back, single, trim, unescape, SPACES };
 })(globalThis.Alisti = globalThis.Alisti || {});

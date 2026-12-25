@@ -1,0 +1,51 @@
+% Sentences of a GPS receiver (NMEA 0183): $GPGGA,time,latitude,N or S,longitude,E or W,...,height,M*checksum.
+% The checksum is the xor of the letters between $ and *, in hexadecimal. A sentence with a wrong one is thrown away.
+% The receiver here is simulated: a boat sails an 8 on a lake, and noise on the line damages some letters.
+
+rng(4)
+n = 80;
+a = linspace(0, 2*pi, n);
+lat0 = 46.45 + 0.010 * sin(2*a);
+lon0 = 6.55 + 0.020 * sin(a);
+sent = cell(1, n);
+for k = 1:n
+  body = sprintf('GPGGA,%06d,%02d%07.4f,N,%03d%07.4f,E,1,08,0.9,%.1f,M', 120000 + k, ...
+    floor(lat0(k)), 60 * mod(lat0(k), 1), floor(lon0(k)), 60 * mod(lon0(k), 1), 372 + randn);
+  sent{k} = sprintf('$%s*%02X', body, xor_of(body));
+  if rand < 0.15
+    at = randi(numel(body));
+    sent{k}(at) = char(randi([48 57]));
+  end
+end
+disp(sent{1})
+
+lat = NaN(1, n);
+lon = NaN(1, n);
+for k = 1:n
+  parts = regexp(sent{k}, '^\$(.*)\*([0-9A-F]{2})$', 'tokens', 'once');
+  if isempty(parts) || xor_of(parts{1}) ~= hex2dec(parts{2})
+    continue
+  end
+  field = split(parts{1}, ',');
+  p = sscanf(field{3}, '%2d%f');          % 4627.0000 is 46 degrees and 27 minutes
+  q = sscanf(field{5}, '%3d%f');
+  lat(k) = p(1) + p(2) / 60;
+  lon(k) = q(1) + q(2) / 60;
+end
+good = ~isnan(lat);
+fprintf('%d of %d sentences are good\n', sum(good), n);
+largest_error = max(abs(lat(good) - lat0(good))) * 111200       % in meters
+
+plot(lon0, lat0, '-', lon(good), lat(good), 'o', lon0(~good), lat0(~good), 'x')
+title('Path of the boat')
+xlabel('longitude (degrees)')
+ylabel('latitude (degrees)')
+legend('path', 'good sentences', 'thrown away')
+grid on
+
+function x = xor_of(t)
+  x = 0;
+  for c = double(t)
+    x = bitxor(x, c);
+  end
+end

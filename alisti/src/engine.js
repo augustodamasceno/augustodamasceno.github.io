@@ -82,6 +82,7 @@
     if (own(A.signal.FUNCTIONS, name)) return A.signal.outputs(name, count);
     if (own(A.control.OUTPUTS, name)) return A.control.OUTPUTS[name];
     if (own(A.optim.OUTPUTS, name)) return A.optim.OUTPUTS[name];
+    if (own(A.pattern.OUTPUTS, name)) return A.pattern.OUTPUTS[name];
     if (name === 'feval') return Infinity;
     return { sort: 2, find: 3, eig: 2, svd: 3, meshgrid: 2, mode: 3, unique: 3, cellfun: Infinity, arrayfun: Infinity,
       structfun: Infinity, strsplit: 2,
@@ -109,7 +110,8 @@
     'quantile', 'prctile', 'iqr', 'skewness', 'kurtosis', 'movmean', 'zscore', 'normpdf', 'normcdf', 'norminv', 'tcdf', 'binopdf', 'poisspdf',
     'polyder', 'polyint', 'deconv', 'residue', 'gradient', 'fftshift', 'ifftshift', 'fft2', 'ifft2', 'xcorr', 'hann', 'hamming', 'butter', 'freqz', 'filtfilt', 'detrend', 'unwrap',
     'tf', 'ss', 'feedback', 'series', 'parallel', 'pole', 'zero', 'dcgain', 'evalfr', 'c2d', 'step', 'impulse', 'lsim', 'bode', 'nyquist', 'rlocus', 'margin',
-    'integral2', 'ode15s', 'fsolve', 'lsqcurvefit', 'linprog', 'quadprog']);
+    'integral2', 'ode15s', 'fsolve', 'lsqcurvefit', 'linprog', 'quadprog',
+    'regexp', 'regexpi', 'regexprep', 'sscanf', 'split', 'join', 'extractBetween', 'extractBefore', 'extractAfter', 'pad', 'strip', 'erase']);
   const WORD_AT = { interp1: 3, norm: 1, svd: 1, conv: 2, conv2: 2, lu: 1, qr: 1, chol: 1, cond: 1 };
   // Bits and bases of whole numbers (bits.js): [fewest, most] values.
   const BITS = { bitand: [2, 2], bitor: [2, 2], bitxor: [2, 2], bitshift: [2, 2], dec2bin: [1, 2], dec2hex: [1, 2],
@@ -130,6 +132,11 @@
   // last in interp1(x, v, xq, method, 'extrap') and interp2.
   const wordAt = (name, i) => WORD_AT[name] === i || ((name === 'sort' || name === 'unique') && i > 0)
     || ((name === 'cov' || name === 'corrcoef') && i > 0) || (name === 'interp1' && i === 4) || (name === 'interp2' && i > 2);
+  // Functions of numbers that take text as the codes of its letters, as MATLAB: sin('a') is sin(97). In those of the second set
+  // the second value may be text too.
+  const TEXT_CODES = new Set(['sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'sinh', 'cosh', 'tanh', 'asinh', 'acosh', 'atanh', 'exp', 'expm1',
+    'log', 'log1p', 'log2', 'log10', 'sqrt', 'abs', 'floor', 'ceil', 'round', 'fix', 'sign', 'max', 'min', 'mod', 'rem', 'any', 'all', 'diff']);
+  const TEXT_PAIR = new Set(['max', 'min', 'mod', 'rem']);
   const TEXT_ANY = new Set(['sprintf', 'fprintf', 'horzcat', 'vertcat']);
   // Called with no parentheses as well, as in MATLAB: rand is rand().
   const BARE = new Set(['zeros', 'ones', 'eye', 'rand', 'randn', 'true', 'false']);
@@ -138,7 +145,7 @@
     'disp', 'horzcat', 'vertcat']);
   const BOX_ANY = new Set(['horzcat', 'vertcat']);
   // These take a cell array of text as their first value.
-  const CELL_TEXT = new Set(['sort', 'unique', 'string', 'char']);
+  const CELL_TEXT = new Set(['sort', 'unique', 'string', 'char', 'str2double']);
   // These give no value: they are written alone on a line.
   const STATEMENTS = new Set(['rng', 'disp', 'fprintf', 'plot', 'semilogy', 'loglog', 'scatter', 'bar', 'histogram',
     'title', 'xlabel', 'ylabel', 'legend', 'grid', 'hold', 'axis', 'subplot', 'plot3', 'surf', 'mesh', 'imagesc', 'text',
@@ -821,6 +828,8 @@
   const SIGNAL = A.signal.FUNCTIONS;
   const CONTROL = A.control.FUNCTIONS;
   const OPTIM = A.optim.FUNCTIONS;
+  // regexp, sscanf, split and the like are in pattern.js.
+  const PATTERN = A.pattern.FUNCTIONS;
   // What language.js needs from a call.
   const languageCall = (node, ws) => ({
     bad: badOf(node),
@@ -880,6 +889,7 @@
     if (own(FUZZY, name)) return A.fuzzy.run(name, args, n, badOf(node)).slice(0, n);
     if (own(NUMBERS, name)) return [A.numbers.run(name, args, badOf(node))];
     if (own(SOLVE, name)) return A.solve.run(name, args.map(plain), n, badOf(node), caller(node, ws)).slice(0, n);
+    if (own(PATTERN, name)) return A.pattern.run(name, args.map(plain), n, badOf(node)).slice(0, n);
     if (own(INTERP, name)) return A.interp.run(name, args, n, badOf(node)).slice(0, n);
     if (own(STATS, name)) return A.stats.run(name, args, badOf(node)).slice(0, n);
     if (own(SIGNAL, name)) return A.signal.run(name, args, n, badOf(node), moved).slice(0, n);
@@ -954,7 +964,8 @@
   const known = (name) => own(A.functions.functions, name) || own(SPECIAL, name) || own(DATA, name) || own(TEXT, name)
     || own(FIGURE, name) || own(LOGIC, name) || own(NUMERIC, name) || own(COMPLEX, name) || own(ARRAY, name) || own(BITS, name)
     || own(CELLS, name) || own(STRINGS, name) || own(FUZZY, name) || own(NUMBERS, name) || own(SOLVE, name) || own(INTERP, name)
-    || own(SETS, name) || own(LANGUAGE, name) || own(STATS, name) || own(SIGNAL, name) || own(CONTROL, name) || own(OPTIM, name);
+    || own(SETS, name) || own(LANGUAGE, name) || own(STATS, name) || own(SIGNAL, name) || own(CONTROL, name) || own(OPTIM, name)
+    || own(PATTERN, name);
   const reserved = (name) => (known(name) && !FREE.has(name)) || KEYWORDS.has(name);
   // The values of a call, after its count is checked. Text only goes where the function takes it.
   const values = (node, ws) => {
@@ -963,7 +974,7 @@
       : own(NUMERIC, name) ? NUMERIC : own(COMPLEX, name) ? COMPLEX : own(ARRAY, name) ? ARRAY : own(BITS, name) ? BITS
         : own(CELLS, name) ? CELLS : own(STRINGS, name) ? STRINGS : own(FUZZY, name) ? FUZZY : own(NUMBERS, name) ? NUMBERS
           : own(SOLVE, name) ? SOLVE : own(INTERP, name) ? INTERP : own(SETS, name) ? SETS : own(LANGUAGE, name) ? LANGUAGE : own(STATS, name) ? STATS
-            : own(SIGNAL, name) ? SIGNAL : own(CONTROL, name) ? CONTROL : own(OPTIM, name) ? OPTIM : null;
+            : own(SIGNAL, name) ? SIGNAL : own(CONTROL, name) ? CONTROL : own(OPTIM, name) ? OPTIM : own(PATTERN, name) ? PATTERN : null;
     const [fewest, most] = table ? table[name] : A.functions.arity(name);
     const check = (count) => {
       if (count < fewest || count > most) {
@@ -975,10 +986,11 @@
     if (!lists) check(node.args.length);
     const given = listAll(node.args, ws);
     if (lists) check(given.length);
-    // cell.js, strings.js, fuzzy.js, numbers.js, solve.js, sets.js, language.js, stats.js, signal.js, control.js and optim.js take any kind of value, and check their own.
+    // cell.js, strings.js, fuzzy.js, numbers.js, solve.js, sets.js, language.js, stats.js, signal.js, control.js, optim.js and pattern.js take any kind of value, and check their own.
     if ((own(CELLS, name) && name !== 'cell') || own(STRINGS, name) || own(FUZZY, name) || own(NUMBERS, name) || own(SOLVE, name) || own(SETS, name)
-      || own(LANGUAGE, name) || own(STATS, name) || own(SIGNAL, name) || own(CONTROL, name) || own(OPTIM, name)) return given;
-    const args = given.map((v) => (KEEP_LOGICAL.has(name) ? v : plain(v)));
+      || own(LANGUAGE, name) || own(STATS, name) || own(SIGNAL, name) || own(CONTROL, name) || own(OPTIM, name) || own(PATTERN, name)) return given;
+    const codes = (v, i) => (M().isChar(v) && TEXT_CODES.has(name) && (i === 0 || (i === 1 && TEXT_PAIR.has(name))) ? M().toDouble(v) : v);
+    const args = given.map((v) => (KEEP_LOGICAL.has(name) ? v : plain(v))).map(codes);
     if (args.some(M().isFn)) throw fail('fnop', node, name);
     refuse(node, name, ...args.filter((v, i) => !M().isFn(v) && !(i === 0 ? BOX_FIRST : BOX_ANY).has(name)
       && !(i === 0 && M().isCell(v) && CELL_TEXT.has(name))));
@@ -1032,6 +1044,7 @@
         const pairs = texts.map((t) => (t === null ? [NaN, 0] : T.str2double(t)));
         return [Float64Array.from(pairs, (p) => p[0]), Float64Array.from(pairs, (p) => p[1])];
       };
+      if (mm.isCell(a)) return textCall(node, [textsOf(node, name, a)]);
       if (mm.isStr(a)) return mm.narrow(mm.cplx(a.rows, a.cols, ...read(a.list)));
       if (name === 'double') return mm.toDouble(a);
       if (!mm.isChar(a)) throw fail('needtext', node, name);
@@ -2591,6 +2604,6 @@
   A.engine = {
     evaluate, parseLine, execute, setMap, condition, chosen, matches, loop, bind, child, value: (tree, ws) => run(tree, ws), SPECIAL, DATA, TEXT,
     readonly: (name) => reserved(name) || own(A.functions.constants, name),
-    FIGURE, LOGIC, NUMERIC, COMPLEX, ARRAY, BITS, CELLS, STRINGS, FUZZY, NUMBERS, SOLVE, INTERP, SETS, LANGUAGE, STATS, SIGNAL, CONTROL, OPTIM, UNITS: [...UNITS], BARE, enter, counted, variadic, KEYWORDS: ['try', 'catch', 'if', 'elseif', 'else', 'end', 'for', 'while', 'break', 'continue', 'function', 'return', 'switch', 'case', 'otherwise'],
+    FIGURE, LOGIC, NUMERIC, COMPLEX, ARRAY, BITS, CELLS, STRINGS, FUZZY, NUMBERS, SOLVE, INTERP, SETS, LANGUAGE, STATS, SIGNAL, CONTROL, OPTIM, PATTERN, UNITS: [...UNITS], BARE, enter, counted, variadic, KEYWORDS: ['try', 'catch', 'if', 'elseif', 'else', 'end', 'for', 'while', 'break', 'continue', 'function', 'return', 'switch', 'case', 'otherwise'],
   };
 })(globalThis.Alisti = globalThis.Alisti || {});

@@ -1,0 +1,43 @@
+% The log of a web server, read with regexp. Each line has an address, an hour, a request, a status and a time in ms.
+% Tokens with names, such as (?<status>\d+), give a struct array with one field for each. Add lines, then press Run.
+
+lines = {'192.0.2.7 [08:14:02] "GET /index.html" 200 31ms'
+         '192.0.2.9 [08:47:51] "GET /logo.png" 200 12ms'
+         '192.0.2.7 [09:02:13] "POST /login" 403 45ms'
+         '192.0.2.7 [09:02:40] "POST /login" 200 52ms'
+         '192.0.2.3 [09:31:08] "GET /report.pdf" 200 310ms'
+         '192.0.2.9 [09:55:27] "GET /old.html" 404 9ms'
+         '192.0.2.4 [10:05:33] "GET /index.html" 200 28ms'
+         '192.0.2.4 [10:06:01] "GET /data.csv" 500 820ms'
+         'this line is broken'
+         '192.0.2.4 [10:06:30] "GET /data.csv" 200 640ms'
+         '192.0.2.3 [11:20:44] "GET /index.html" 200 25ms'};
+
+rule = '(?<from>\S+) \[(?<hour>\d+):\d+:\d+\] "(?<verb>[A-Z]+) (?<page>\S+)" (?<status>\d+) (?<ms>\d+)ms';
+hits = regexp(strjoin(lines', sprintf('\n')), rule, 'names');
+fprintf('%d of %d lines read\n', numel(hits), numel(lines));
+
+hour = str2double({hits.hour});
+status = str2double({hits.status});
+ms = str2double({hits.ms});
+for k = find(status >= 400)
+  fprintf('%d  %-5s %s, from %s\n', status(k), hits(k).verb, hits(k).page, hits(k).from);
+end
+
+% Requests in each hour, good and failed, and the time of each request.
+hours = min(hour):max(hour);
+good = sum((hour' == hours) & (status' < 400), 1);
+failed = sum((hour' == hours) & (status' >= 400), 1);
+
+subplot(2, 1, 1)
+bar(hours, [good; failed]')
+title('Requests in each hour')
+xlabel('hour')
+ylabel('requests')
+legend('good', 'failed')
+subplot(2, 1, 2)
+semilogy(1:numel(ms), ms, 'o-')
+title('Time of each request')
+xlabel('request')
+ylabel('ms')
+grid on

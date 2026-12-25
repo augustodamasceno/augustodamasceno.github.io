@@ -45,7 +45,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. Its 361 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, lu, qr, chol, inv, pinv, rank, expm), signal and image processing (fft, fft2, filter, butter, freqz, filtfilt, xcorr, conv2), control systems (tf, ss, feedback, step, bode, margin, c2d), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, quantile, movmean, zscore, corrcoef, histogram), probability (normcdf, norminv, tcdf, binopdf, poisspdf), differential equations (ode45, ode23, ode15s, deval), polynomials (roots, polyfit, polyder, deconv, residue), interpolation (interp1, interp2, spline, pchip), zeros and minima of functions (fzero, fsolve, fminbnd, fminsearch), optimization (linprog, quadprog), curve fitting (lsqcurvefit), numerical integration (integral, integral2, trapz, cumtrapz), special functions (gamma, beta, erf), number theory (primes, isprime, factor), sets and groups (union, intersect, ismember, accumarray, sortrows), counting (factorial, nchoosek, perms) and fuzzy logic (trimf, mamfis, evalfis). It works with matrices, complex numbers, text (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), loops, switch, scripts and errors (try, error, warning), and times code with tic and toc. It draws 2-D and 3-D plots (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc), with axis limits and reference lines (xlim, clim, xline, yline), that you can save as SVG, PDF or PNG. The Editor loads 197 example scripts, such as Gaussian elimination, the simplex method, RSA, the Game of Life, k-means, a neural network that learns XOR, the attention of a language model, Q-learning, a fuzzy controller, a CORDIC and a UART receiver for FPGAs, the orbit of a planet and the energy levels of an electron. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
+    alisti_text: "Math, science and engineering lab that runs in the browser. Its 373 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, lu, qr, chol, inv, pinv, rank, expm), signal and image processing (fft, fft2, filter, butter, freqz, filtfilt, xcorr, conv2), control systems (tf, ss, feedback, step, bode, margin, c2d), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, quantile, movmean, zscore, corrcoef, histogram), probability (normcdf, norminv, tcdf, binopdf, poisspdf), differential equations (ode45, ode23, ode15s, deval), polynomials (roots, polyfit, polyder, deconv, residue), interpolation (interp1, interp2, spline, pchip), zeros and minima of functions (fzero, fsolve, fminbnd, fminsearch), optimization (linprog, quadprog), curve fitting (lsqcurvefit), numerical integration (integral, integral2, trapz, cumtrapz), special functions (gamma, beta, erf), number theory (primes, isprime, factor), sets and groups (union, intersect, ismember, accumarray, sortrows), counting (factorial, nchoosek, perms) and fuzzy logic (trimf, mamfis, evalfis). It works with matrices, complex numbers, text (regexp, sscanf, split, strrep, contains), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), loops, switch, scripts and errors (try, error, warning), and times code with tic and toc. It draws 2-D and 3-D plots (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc), with axis limits and reference lines (xlim, clim, xline, yline), that you can save as SVG, PDF or PNG. The Editor loads 201 example scripts, such as Gaussian elimination, the simplex method, RSA, the Game of Life, k-means, a neural network that learns XOR, the attention of a language model, Q-learning, a fuzzy controller, a CORDIC and a UART receiver for FPGAs, the orbit of a planet and the energy levels of an electron. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     alisti_refs: Sources and licenses
@@ -995,6 +995,7 @@ en:
             - { file: "queue", name: "M/M/1 queue simulated, against 1 / (mu - lambda)" }
             - { file: "rsa", name: "RSA with small keys" }
             - { file: "entropy", name: "Shannon entropy of a text" }
+            - { file: "weblog", name: "Log of a web server read with regexp" }
             - { file: "sobel", name: "Image edges by conv2 with Sobel kernels" }
         - area: "AI: machine learning"
           dir: "ai/learning"
@@ -1028,6 +1029,7 @@ en:
             - { file: "bigram", name: "A table of pairs writes text, and its perplexity" }
             - { file: "softmax", name: "Softmax, temperature, top-k and top-p" }
             - { file: "embedding", name: "Word vectors from counts by svd" }
+            - { file: "zipf", name: "Word counts of a text and Zipf's law" }
             - { file: "positions", name: "Sine positions and RoPE" }
             - { file: "attention", name: "Attention and the causal mask" }
             - { file: "multihead", name: "Four attention heads written by hand" }
@@ -1088,6 +1090,7 @@ en:
             - { file: "moving_average", name: "Moving mean of the visits to a site" }
             - { file: "lowpass", name: "Butterworth filter that cleans a noisy signal" }
             - { file: "echo", name: "Distance of a wall by the echo, with xcorr" }
+            - { file: "gps", name: "GPS sentences read with split and sscanf" }
             - { file: "leakage", name: "A weak tone found with a Hann window" }
             - { file: "image_filter", name: "Image cleaned with fft2" }
         - area: "Circuits"
@@ -1143,6 +1146,7 @@ en:
           dir: "materials"
           list:
             - { file: "xrd", name: "X-ray diffraction of an Fe-C sample" }
+            - { file: "molar_mass", name: "Molar mass of a chemical formula with regexp" }
             - { file: "heat", name: "Heat on a plate, drawn with imagesc and surf" }
         - area: "Statistics and data"
           dir: "statistics"
@@ -1240,6 +1244,11 @@ en:
           - { name: "str2double", text: "str2double('1.5e3') gives the number 1500. double(\"12\") gives 12" }
           - { name: "\"string\"", text: "A string. \"a\" + \"b\" is \"ab\", \"x\" + 1 is \"x1\". [\"a\" \"b\"] is an array of 2 strings" }
           - { name: "string strlength", text: "string(pi) gives \"3.1416\". strlength(\"abc\") gives 3" }
+          - { name: "regexp regexprep", text: "regexp(t, '(\\w+)=(\\d+)', 'tokens') finds each match and the parts in ( ). 'match', 'names', 'split' and 'once' also work. regexprep(t, old, new) changes what it finds, with $1 for a part" }
+          - { name: "sscanf", text: "sscanf('3 4.5', '%f') reads numbers from a text into a column. sscanf(t, '%d,', [2 Inf]) fills 2 rows" }
+          - { name: "split join", text: "split(\"a,b\", \",\") cuts a text into a column. join([\"a\" \"b\"], \"-\") gives \"a-b\"" }
+          - { name: "extractBetween extractBefore extractAfter", text: "extractBetween(\"<a>\", \"<\", \">\") gives \"a\". extractBefore(t, \".\") and extractAfter(t, \".\") cut at the first \".\"" }
+          - { name: "pad strip erase", text: "pad(\"7\", 3, 'left', '0') gives \"007\". strip takes letters off the ends, and erase(t, part) takes out each part" }
           - { name: "format short", text: "Shows numbers with 4 decimals, as MATLAB. format long goes back to the exact value" }
           - { name: "== ~= < <= > >=", text: "Compare value by value and give 1 or 0, a logical array. ~= means not equal" }
           - { name: "& | ~", text: "And, or, not, value by value. && and || take one value on each side and stop early" }
@@ -1578,6 +1587,27 @@ en:
           integralsize: "The function of integral gets a row of points and must give one value for each. Use .* ./ and .^ in it."
           integrallim: "{text} needs two different ends. They may be -Inf and Inf."
           fminrange: "fminbnd needs two finite ends, the lower first."
+          regexbad: "The expression is not valid near \"{text}\"."
+          regexnew: "Alisti does not have {text} in expressions yet."
+          regexnest: "A token with a name cannot be inside other parentheses with a token. Write (?: ) for the outer ones."
+          regexrepeat: "This group repeats, but a part of it may match nothing. MATLAB does not say what its tokens hold then. Write the group in another way."
+          regexback: "{text} needs a token that ended before it and always takes part in the match."
+          regexempty: "The expression matches nothing at a place where it could match more. MATLAB does not say which one counts. Use + in place of *, or a longer expression."
+          regexext: "A token took no part in the match, so it has no place in the text."
+          regexouts: "{text} gives one output for each word such as 'match' or 'tokens'. There are more outputs than words."
+          regexrep: "regexprep does not have {text} in the new text. Use $0 to $9 for tokens that exist, and \\$ for the sign itself."
+          scanformat: "sscanf needs a format with a field it knows, such as '%d', '%f' or '%s'."
+          scansize: "The size of sscanf is n, Inf, [m n] or [m Inf], with whole numbers."
+          scantext: "With %s, %c or %[ ] in the format, sscanf gives one output here and takes no size."
+          scancut: "sscanf cannot read \"{text}\" as a whole number or a number with an exponent."
+          scandot: "\"{text}\" is not a whole number, so %d would stop inside it. Use %f."
+          scanbig: "{text} does not fit in the 32 bits of %d, %i, %u, %o or %x. Use %f."
+          textdim: "The dimension of {text} is 1 or 2."
+          splitshape: "The result of {text} would need three dimensions. Give it one text or a column of them."
+          splitcount: "Every text given to {text} must give the same number of parts."
+          extractpos: "The positions of {text} are whole numbers inside the text, the lower first."
+          padcount: "The length for pad is a whole number from 0 to 100000."
+          padside: "{text} takes 'left', 'right' or 'both', and then one letter."
           stiffout: "Write [t, y] = ode15s(f, tspan, y0). Alisti does not have sol = ode15s(...)."
           integral2size: "The function of integral2 gets x and y of the same size and must give one value for each pair. Use .* ./ and .^ in it."
           integral2side: "A limit of integral2 gets a row of x and must give one value for each."
@@ -1794,7 +1824,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 361 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, lu, qr, chol, inv, pinv, rank, expm), processamento de sinais e imagens (fft, fft2, filter, butter, freqz, filtfilt, xcorr, conv2), sistemas de controle (tf, ss, feedback, step, bode, margin, c2d), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, quantile, movmean, zscore, corrcoef, histogram), probabilidade (normcdf, norminv, tcdf, binopdf, poisspdf), equações diferenciais (ode45, ode23, ode15s, deval), polinômios (roots, polyfit, polyder, deconv, residue), interpolação (interp1, interp2, spline, pchip), zeros e mínimos de funções (fzero, fsolve, fminbnd, fminsearch), otimização (linprog, quadprog), ajuste de curvas (lsqcurvefit), integração numérica (integral, integral2, trapz, cumtrapz), funções especiais (gamma, beta, erf), teoria dos números (primes, isprime, factor), conjuntos e grupos (union, intersect, ismember, accumarray, sortrows), contagem (factorial, nchoosek, perms) e lógica fuzzy (trimf, mamfis, evalfis). Trabalha com matrizes, números complexos, texto (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), laços, switch, scripts e erros (try, error, warning), e mede o tempo do código com tic e toc. Desenha gráficos 2-D e 3-D (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc), com limites dos eixos e linhas de referência (xlim, clim, xline, yline), que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 197 scripts de exemplo, como a eliminação de Gauss, o método simplex, o RSA, o Jogo da Vida, o k-means, uma rede neural que aprende o XOR, a atenção de um modelo de linguagem, o Q-learning, um controlador fuzzy, um CORDIC e um receptor UART para FPGA, a órbita de um planeta e os níveis de energia de um elétron. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 373 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, lu, qr, chol, inv, pinv, rank, expm), processamento de sinais e imagens (fft, fft2, filter, butter, freqz, filtfilt, xcorr, conv2), sistemas de controle (tf, ss, feedback, step, bode, margin, c2d), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, quantile, movmean, zscore, corrcoef, histogram), probabilidade (normcdf, norminv, tcdf, binopdf, poisspdf), equações diferenciais (ode45, ode23, ode15s, deval), polinômios (roots, polyfit, polyder, deconv, residue), interpolação (interp1, interp2, spline, pchip), zeros e mínimos de funções (fzero, fsolve, fminbnd, fminsearch), otimização (linprog, quadprog), ajuste de curvas (lsqcurvefit), integração numérica (integral, integral2, trapz, cumtrapz), funções especiais (gamma, beta, erf), teoria dos números (primes, isprime, factor), conjuntos e grupos (union, intersect, ismember, accumarray, sortrows), contagem (factorial, nchoosek, perms) e lógica fuzzy (trimf, mamfis, evalfis). Trabalha com matrizes, números complexos, texto (regexp, sscanf, split, strrep, contains), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), laços, switch, scripts e erros (try, error, warning), e mede o tempo do código com tic e toc. Desenha gráficos 2-D e 3-D (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc), com limites dos eixos e linhas de referência (xlim, clim, xline, yline), que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 201 scripts de exemplo, como a eliminação de Gauss, o método simplex, o RSA, o Jogo da Vida, o k-means, uma rede neural que aprende o XOR, a atenção de um modelo de linguagem, o Q-learning, um controlador fuzzy, um CORDIC e um receptor UART para FPGA, a órbita de um planeta e os níveis de energia de um elétron. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     alisti_refs: Fontes e licenças
@@ -2744,6 +2774,7 @@ pt:
             - { file: "queue", name: "Fila M/M/1 simulada, contra 1 / (mu - lambda)" }
             - { file: "rsa", name: "RSA com chaves pequenas" }
             - { file: "entropy", name: "Entropia de Shannon de um texto" }
+            - { file: "weblog", name: "Log de um servidor web lido com regexp" }
             - { file: "sobel", name: "Bordas de uma imagem por conv2 com os filtros de Sobel" }
         - area: "IA: aprendizado de máquina"
           dir: "ai/learning"
@@ -2777,6 +2808,7 @@ pt:
             - { file: "bigram", name: "Uma tabela de pares escreve texto, e sua perplexidade" }
             - { file: "softmax", name: "Softmax, temperatura, top-k e top-p" }
             - { file: "embedding", name: "Vetores de palavras a partir de contagens, por svd" }
+            - { file: "zipf", name: "Contagem das palavras de um texto e a lei de Zipf" }
             - { file: "positions", name: "Posições por senos e RoPE" }
             - { file: "attention", name: "Atenção e a máscara causal" }
             - { file: "multihead", name: "Quatro cabeças de atenção escritas à mão" }
@@ -2837,6 +2869,7 @@ pt:
             - { file: "moving_average", name: "Média móvel das visitas a um site" }
             - { file: "lowpass", name: "Filtro de Butterworth que limpa um sinal com ruído" }
             - { file: "echo", name: "Distância de uma parede pelo eco, com xcorr" }
+            - { file: "gps", name: "Mensagens de GPS lidas com split e sscanf" }
             - { file: "leakage", name: "Um tom fraco achado com uma janela de Hann" }
             - { file: "image_filter", name: "Imagem limpa com fft2" }
         - area: "Circuitos"
@@ -2892,6 +2925,7 @@ pt:
           dir: "materials"
           list:
             - { file: "xrd", name: "Difração de raios X de uma amostra de Fe-C" }
+            - { file: "molar_mass", name: "Massa molar de uma fórmula química com regexp" }
             - { file: "heat", name: "Calor numa placa, desenhado com imagesc e surf" }
         - area: "Estatística e dados"
           dir: "statistics"
@@ -2989,6 +3023,11 @@ pt:
           - { name: "str2double", text: "str2double('1.5e3') dá o número 1500. double(\"12\") dá 12" }
           - { name: "\"string\"", text: "Uma string. \"a\" + \"b\" dá \"ab\", \"x\" + 1 dá \"x1\". [\"a\" \"b\"] é um array de 2 strings" }
           - { name: "string strlength", text: "string(pi) dá \"3.1416\". strlength(\"abc\") dá 3" }
+          - { name: "regexp regexprep", text: "regexp(t, '(\\w+)=(\\d+)', 'tokens') acha cada trecho e as partes entre ( ). 'match', 'names', 'split' e 'once' também funcionam. regexprep(t, old, new) troca o que acha, com $1 para uma parte" }
+          - { name: "sscanf", text: "sscanf('3 4.5', '%f') lê os números de um texto em uma coluna. sscanf(t, '%d,', [2 Inf]) preenche 2 linhas" }
+          - { name: "split join", text: "split(\"a,b\", \",\") corta um texto em uma coluna. join([\"a\" \"b\"], \"-\") dá \"a-b\"" }
+          - { name: "extractBetween extractBefore extractAfter", text: "extractBetween(\"<a>\", \"<\", \">\") dá \"a\". extractBefore(t, \".\") e extractAfter(t, \".\") cortam no primeiro \".\"" }
+          - { name: "pad strip erase", text: "pad(\"7\", 3, 'left', '0') dá \"007\". strip tira letras das pontas, e erase(t, part) tira cada parte" }
           - { name: "format short", text: "Mostra os números com 4 casas decimais, como o MATLAB. format long volta ao valor exato" }
           - { name: "== ~= < <= > >=", text: "Comparam valor a valor e dão 1 ou 0, um array lógico. ~= quer dizer diferente" }
           - { name: "& | ~", text: "E, ou, não, valor a valor. && e || recebem um valor de cada lado e param cedo" }
@@ -3327,6 +3366,27 @@ pt:
           integralsize: "A função do integral recebe uma linha de pontos e precisa dar um valor para cada um. Use .* ./ e .^ nela."
           integrallim: "O {text} precisa de dois extremos diferentes. Eles podem ser -Inf e Inf."
           fminrange: "O fminbnd precisa de dois extremos finitos, o menor primeiro."
+          regexbad: "A expressão não é válida perto de \"{text}\"."
+          regexnew: "O Alisti ainda não tem {text} em expressões."
+          regexnest: "Um token com nome não pode ficar dentro de outros parênteses com token. Escreva (?: ) nos de fora."
+          regexrepeat: "Este grupo se repete, mas uma parte dele pode não casar com nada. O MATLAB não diz o que os tokens guardam nesse caso. Escreva o grupo de outro jeito."
+          regexback: "{text} precisa de um token que terminou antes dele e que sempre participa do trecho encontrado."
+          regexempty: "A expressão casa com nada em um lugar onde poderia casar com mais. O MATLAB não diz qual dos dois vale. Use + no lugar de *, ou uma expressão maior."
+          regexext: "Um token não participou do trecho encontrado, então ele não tem lugar no texto."
+          regexouts: "{text} dá uma saída para cada palavra como 'match' ou 'tokens'. Há mais saídas do que palavras."
+          regexrep: "O regexprep não tem {text} no texto novo. Use $0 a $9 para tokens que existem, e \\$ para o próprio sinal."
+          scanformat: "O sscanf precisa de um formato com um campo que ele conhece, como '%d', '%f' ou '%s'."
+          scansize: "O tamanho no sscanf é n, Inf, [m n] ou [m Inf], com números inteiros."
+          scantext: "Com %s, %c ou %[ ] no formato, o sscanf dá uma só saída aqui e não recebe tamanho."
+          scancut: "O sscanf não consegue ler \"{text}\" como número inteiro ou número com expoente."
+          scandot: "\"{text}\" não é inteiro, então o %d pararia no meio dele. Use %f."
+          scanbig: "{text} não cabe nos 32 bits de %d, %i, %u, %o ou %x. Use %f."
+          textdim: "A dimensão em {text} é 1 ou 2."
+          splitshape: "O resultado de {text} precisaria de três dimensões. Dê um texto ou uma coluna deles."
+          splitcount: "Todos os textos dados a {text} precisam dar o mesmo número de partes."
+          extractpos: "As posições em {text} são números inteiros dentro do texto, a menor primeiro."
+          padcount: "O comprimento no pad é um número inteiro de 0 a 100000."
+          padside: "{text} recebe 'left', 'right' ou 'both', e depois uma letra."
           stiffout: "Escreva [t, y] = ode15s(f, tspan, y0). O Alisti não tem sol = ode15s(...)."
           integral2size: "A função do integral2 recebe x e y do mesmo tamanho e precisa dar um valor para cada par. Use .* ./ e .^ nela."
           integral2side: "Um limite do integral2 recebe uma linha de x e precisa dar um valor para cada um."

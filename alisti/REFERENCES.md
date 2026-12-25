@@ -68,6 +68,8 @@ The rest of Alisti is BSD-2-Clause.
 | J. Nocedal and S. J. Wright, Numerical Optimization, 2nd edition, Springer, 2006 (chapters 13 and 16) | The simplex method of `linprog` and the active set method of `quadprog` (`src/optim.js`) |
 | H. H. Robertson, "The solution of a set of reaction rate equations", in Numerical Analysis: An Introduction, Academic Press, 178–182, 1966 | `examples/numerical/stiff.alt`, and a test of `ode15s` |
 | H. Markowitz, "Portfolio Selection", The Journal of Finance 7(1), 77–91, 1952 | `examples/optimization/portfolio.alt` |
+| G. K. Zipf, Human Behavior and the Principle of Least Effort, Addison-Wesley, 1949 | `examples/ai/language/zipf.alt` |
+| Commission on Isotopic Abundances and Atomic Weights, "Standard Atomic Weights", IUPAC (abridged values) | `examples/materials/molar_mass.alt` |
 | A. H. Al-Mohy and N. J. Higham, "A new scaling and squaring algorithm for the matrix exponential", SIAM Journal on Matrix Analysis and Applications 31(3), 970–989, 2009 | `expm`: Algorithm 5.1, the theta_m of Table 3.1 and ell(A, m) (`src/linalg.js`) |
 | N. J. Higham, "The scaling and squaring method for the matrix exponential revisited", SIAM Journal on Matrix Analysis and Applications 26(4), 1179–1193, 2005 | The evaluation of the Padé numerator and denominator in `expm` (`src/linalg.js`) |
 | R. Penrose, "A generalized inverse for matrices", Proceedings of the Cambridge Philosophical Society 51(3), 406–413, 1955 | `pinv` (`src/linalg.js`) |

@@ -1,0 +1,34 @@
+% Word counts of a text, and Zipf's law: the count of a word falls about as 1 / its place in the list.
+% regexp takes the words out of the text. A small language model starts from counts such as these.
+% The text is made here: words with chances 1/k. Put your own text in its place, then press Run.
+
+rng(2)
+vocabulary = {'the', 'of', 'and', 'to', 'in', 'a', 'is', 'that', 'it', 'was', 'for', 'on', 'with', 'as', 'be', 'at', 'by', 'this', 'had', 'not', ...
+  'are', 'but', 'from', 'or', 'have', 'an', 'they', 'which', 'one', 'you', 'were', 'her', 'all', 'she', 'there', 'would', 'their', 'we', 'him', 'been'};
+chance = 1 ./ (1:numel(vocabulary));
+edges = cumsum(chance) / sum(chance);
+words = vocabulary(arrayfun(@(u) find(u <= edges, 1), rand(1, 3000)));
+passage = join(words, ' ');
+passage = regexprep(passage{1}, '(\w+ \w+ \w+ \w+ \w+) ', '$1, ');      % a comma after each 5 words
+disp(extractBefore(passage, 60))
+
+% From the text to counts.
+found = regexp(lower(passage), '[a-z]+', 'match');
+[kinds, ~, group] = unique(found);
+counts = accumarray(group(:), 1);
+[counts, order] = sort(counts, 'descend');
+kinds = kinds(order);
+for k = 1:5
+  fprintf('%s %d\n', pad(kinds{k}, 6), counts(k));
+end
+
+place = (1:numel(counts))';
+p = polyfit(log(place), log(counts), 1);
+slope = p(1)
+
+loglog(place, counts, 'o', place, exp(polyval(p, log(place))), '-')
+title(sprintf('Count of each word, slope %.2f', slope))
+xlabel('place in the list')
+ylabel('count')
+legend('words', 'fitted line')
+grid on

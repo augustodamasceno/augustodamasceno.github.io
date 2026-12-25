@@ -1,14 +1,14 @@
 # Alisti
 
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
-`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, errors, 361 functions and 9 commands. The side
+`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, errors, 373 functions and 9 commands. The side
 panel has tabs. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
 and so on, unless `hold on` or `subplot` puts it in the current one. Plots can be lines, steps, stems, bars, filled polygons, stacked areas, error bars, arrows, contours, polar plots, 3-D lines and
 surfaces, and matrices as colored cells. An axes takes up to 9 lines. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
 runs it and stops at the first error. Lines and scripts run in a Web Worker, so the page stays free. Stop (or Ctrl+C
 in the command line) ends a run that takes too long, and the variables keep the values of the last update, at most
 100 ms old. The Editor
-opens and saves `.alt` files, which are plain text, and loads the 197 example scripts in `examples/`, one folder per area (math, geometry, combinatorics, numerical methods, computer engineering, machine learning, neural networks, language models, search and games, fuzzy logic, FPGA design,
+opens and saves `.alt` files, which are plain text, and loads the 201 example scripts in `examples/`, one folder per area (math, geometry, combinatorics, numerical methods, computer engineering, machine learning, neural networks, language models, search and games, fuzzy logic, FPGA design,
 signals, circuits, mechanics, electromagnetism, waves, quantum physics, materials, statistics, optimization, control), from a sine wave to PID control with anti-windup, an RC filter on log axes,
 a resistor network, the heat of a plate in 3-D, Gaussian elimination, Runge-Kutta, the simplex method, a Hamming code, CRC-8, RSA, a cache simulation, the orbit of a planet, the field of two charges, a plucked string, the levels of a finite well, a measured X-ray pattern, the Platonic solids, the birthday problem, k-means, a decision tree, a network that learns XOR, the attention of a language model, Q-learning, a CORDIC and a UART receiver. It holds up to 12
 files in tabs, colors keywords, text and comments, and marks a file with changes not saved. Share copies a link with
@@ -31,6 +31,9 @@ size(A)`, `'it''s'`, `"say ""hi"""`, `['ab' 'cd']`, `"a" + 1`, `["a" "bc"]`, `sp
 `[s.a]`, `struct('a', 1, 'b', 'x')`, `cell(2, 3)`, `cellfun(@numel, c)`, `cellfun(f, c, 'UniformOutput', false)`, `arrayfun(f, A)`, `structfun(f, s)`, `num2cell`,
 `fieldnames(s)`, `isfield(s, 'a')`, `rmfield(s, 'a')`, `iscell`, `isstruct`,
 `upper(t)`, `lower`, `strtrim`, `strcat(a, b)`, `strrep(t, old, new)`, `replace`, `[c, m] = strsplit(t, ',')`, `strjoin(c, ', ')`,
+`[tok, m] = regexp(t, '(\w+)=(\d+)', 'tokens', 'match')`, `regexp(t, '(?<day>\d+)', 'names')`, `regexpi`, `regexprep(t, '(\w+) (\w+)', '$2 $1')`,
+`sscanf(t, '%d,', [2 Inf])`, `[p, m] = split(t, ["," ";"])`, `join(s, ', ', 1)`, `extractBetween(t, '<', '>', 'Boundaries', 'inclusive')`, `extractBefore(t, '.')`, `extractAfter`,
+`pad(t, 8, 'left', '0')`, `strip(t, 'right', '0')`, `erase(t, ',')`, `sin('a')`, `max('abc')`, `str2double({'1', '2'})`,
 `strcmp(a, b)`, `strcmpi`, `strncmp(a, b, n)`, `strfind(t, part)`, `contains(t, part, 'IgnoreCase', true)`, `startsWith`, `endsWith`,
 `int2str(x)`, `mat2str(A, 17)`, `class(x)`, `isequal(a, b)`, `ischar`, `isstring`, `isnumeric`, `iscellstr`,
 `format short`, `plot(x, y, '--o')`, `plot(x, Y)` (a line for each column), `bar(Y)` (groups), `semilogy`, `semilogx`, `loglog`, `stairs`, `stem(x, y)`, `fill(x, y, 'g')`,
@@ -146,6 +149,16 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `upper` and `lower` change one letter into one letter, so `ß` stays. They follow the Unicode version of the browser.
 - `replace` with several old texts takes the first of the list that matches at each place. MATLAB's documentation does not say
   which one wins. `replace` and `strsplit` do not take an empty text to look for.
+- `regexp`, `regexpi` and `regexprep` go through the browser's own regular expressions, after a translation. An expression that MATLAB's documentation leaves
+  open is an error: a group that repeats and may match nothing or holds an optional token, an empty match where a longer one exists, and an empty match that
+  touches the one before it. `(?>...)`, `a++`, `(?(...)...)`, `(?@...)`, `(?i)`, `${...}` in the new text and tokens inside a lookaround are errors too.
+  As in MATLAB, only the outer one of two sets of parentheses gives a token, and a dot is any letter, a new line too.
+- With no match, `regexp` gives an array of size 0×0, `''` with `'once'` for a row of char and `<missing>` for a string. Those sizes are not checked against MATLAB.
+- `sscanf` gives an error where `%d` would stop inside a number such as `2.5`, and for whole numbers that do not fit in 32 bits. With `%s`, `%c` or `%[ ]` it
+  takes no size and gives one output.
+- `split` with no delimiter cuts at each white space, so two in a row give an empty text between them. A result of three dimensions is an error.
+- `extractBefore` and `extractAfter` of a text that is not there give `<missing>` for a string and `''` for a row of char. `erase` takes one text to look for.
+- Functions of numbers such as `sin`, `sqrt`, `round`, `max`, `min`, `mod`, `any` and `diff` take a row of char as the codes of its letters. A string is an error.
 - `strcat` takes two texts or more, each a single row of char. With a string array or a cell array in the call, a row of
   char keeps the white space at its end, which is not checked against MATLAB.
 - `isequal` gives an error for two handles made with `@(x)`, and for a string against a number or a cell array: MATLAB's
@@ -397,6 +410,7 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `src/stats.js`                | `quantile`, `skewness`, `movmean`, `zscore`, `normcdf`, `norminv`, `tcdf`, `binopdf`... |
 | `src/signal.js`               | `polyder`, `deconv`, `residue`, `gradient`, `fft2`, `xcorr`, `butter`, `freqz`, `filtfilt`... |
 | `src/control.js`              | `tf`, `ss`, `feedback`, `step`, `lsim`, `bode`, `nyquist`, `rlocus`, `margin`, `c2d`... |
+| `src/pattern.js`              | `regexp`, `regexprep`, `sscanf`, `split`, `join`, `extractBetween`, `pad`... |
 | `src/optim.js`                | `integral2`, `ode15s`, `fsolve`, `lsqcurvefit`, `linprog`, `quadprog` |
 | `src/language.js`             | `error`, `warning`, `assert`, `nargin`, `feval`, `func2str`, `tic`, `toc`... |
 | `src/fourier.js`              | `fft` and `ifft`: mixed radix and Bluestein                        |
@@ -422,6 +436,7 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `tests/stats_ref.py`          | Quantiles and moments with NumPy, and exact distributions          |
 | `tests/signal_ref.py`         | Polynomials, filters and spectra, with NumPy or step by step       |
 | `tests/control_ref.py`        | The steps of `control.js` again, in Python doubles                 |
+| `tests/pattern_ref.py`        | Regular expressions through a parser of its own and Python's `re`  |
 | `tests/optim_ref.py`          | The steps of `optim.js` again, in Python doubles                   |
 | `tests/language_ref.py`       | The functions of `language.js` in Python                           |
 | `tests/audit.py`              | Writes `AUDIT.md`                                                  |
@@ -608,6 +623,10 @@ show no smaller margin. Every point of `rlocus` must be a root of its polynomial
 500 random linear programs must have the outcome and the least value of its HiGHS solver. At the answers of 500 quadratic programs, the constraints must hold and
 the active ones must balance the slope, which only happens at the minimum. `integral2` must be within its tolerance of the exact value. `ode15s` must be within 40 times
 its tolerance of the true solution, and is 8 times at most. Two stiff problems are compared with `Radau`. 750 fits are compared with `numpy.linalg.lstsq`, `lsq_linear` and `least_squares`.
+
+`pattern.test.js` runs 19819 lines, 7500 of them with random expressions. `pattern_ref.py` reads each expression with its own parser and gives it to Python's
+`re`, which is another engine than the browser's. The random ones that mean the same in both languages also go to `re` as they are written. `sscanf` is
+checked with `int` and `float`, and the other functions with Python's text methods. 22 results are those that MATLAB's documentation prints.
 
 `language.test.js` runs lines and 498 scripts with `try`, `error`, `varargin` and the rest, 400 of them random blocks inside blocks. `language_ref.py`
 and `oracle.py` run them with Python's own exceptions: the same statements, the same errors with the same texts, and the same variables at

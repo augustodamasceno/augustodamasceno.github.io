@@ -101,7 +101,8 @@ FREE = {"area", "colormap", "cool", "errorbar", "gray", "hot", "jet", "polarplot
         "polyder", "polyint", "deconv", "residue", "gradient", "fftshift", "ifftshift", "fft2", "ifft2", "xcorr", "hann", "hamming",
         "butter", "freqz", "filtfilt", "detrend", "unwrap",
         "tf", "ss", "feedback", "series", "parallel", "pole", "zero", "dcgain", "evalfr", "c2d", "step", "impulse", "lsim", "bode", "nyquist", "rlocus", "margin",
-        "integral2", "ode15s", "fsolve", "lsqcurvefit", "linprog", "quadprog"}
+        "integral2", "ode15s", "fsolve", "lsqcurvefit", "linprog", "quadprog",
+        "regexp", "regexpi", "regexprep", "sscanf", "split", "join", "extractBetween", "extractBefore", "extractAfter", "pad", "strip", "erase"}
 # Data functions (data.js), as (fewest, most) values.
 DATA = {"sum": (1, 2), "prod": (1, 2), "mean": (1, 2), "median": (1, 2), "cumsum": (1, 2), "cumprod": (1, 2),
         "cummax": (1, 2), "cummin": (1, 2), "var": (1, 3), "std": (1, 3), "max": (1, 3), "min": (1, 3), "sort": (1, 3), "find": (1, 2), "any": (1, 2),
@@ -135,6 +136,10 @@ KEEP_LOGICAL = {"size", "numel", "length", "reshape", "repmat", "logical", "not"
                 "islogical", "string", "any", "all", "fliplr", "flipud", "circshift", "horzcat", "vertcat", "unique", "diag",
                 "triu", "tril"}
 COMPARE = {"==": np.equal, "~=": np.not_equal, "<": np.less, "<=": np.less_equal, ">": np.greater, ">=": np.greater_equal}
+# Functions of numbers that take text as the codes of its letters, and those where the second value may be text too.
+TEXT_CODES = set("sin cos tan asin acos atan sinh cosh tanh asinh acosh atanh exp expm1 log log1p log2 log10 sqrt abs floor ceil round fix sign "
+                 "max min mod rem any all diff".split())
+TEXT_PAIR = {"max", "min", "mod", "rem"}
 TEXT_ANY = {"sprintf", "fprintf", "horzcat", "vertcat"}
 # Functions of cell arrays and structs (cell.js), as (fewest, most) values, and the others that take one: as the first
 # value, or as any value.
@@ -182,6 +187,9 @@ CONTROL = {"tf": (1, 3), "ss": (1, 5), "feedback": (2, 3), "series": (2, 2), "pa
            "rlocus": (1, 2), "margin": (1, 1)}
 # integral2, ode15s, linprog and the like (optim.js, optim_ref.py), as (fewest, most) values.
 OPTIM = {"integral2": (5, 11), "ode15s": (3, 4), "fsolve": (2, 3), "lsqcurvefit": (4, 7), "linprog": (3, 8), "quadprog": (2, 10)}
+# regexp, sscanf, split and the like (pattern.js, pattern_ref.py), as (fewest, most) values.
+PATTERN = {"regexp": (2, np.inf), "regexpi": (2, np.inf), "regexprep": (3, np.inf), "sscanf": (2, 3), "split": (1, 3), "join": (1, 3),
+           "extractBetween": (3, 5), "extractBefore": (2, 2), "extractAfter": (2, 2), "pad": (1, 4), "strip": (1, 3), "erase": (2, 2)}
 CONTROL_PLOTS = {"step", "impulse", "lsim", "bode", "nyquist", "rlocus", "margin", "freqz"}
 # These use atan2 and log10, so their angles and sizes in dB may differ by a tiny part: see near in test_engine.py.
 ANGLES = {"bode", "margin", "freqz"}
@@ -192,7 +200,7 @@ BOX_FIRST = {"size", "numel", "length", "isempty", "islogical", "reshape", "repm
              "horzcat", "vertcat"}
 BOX_ANY = {"horzcat", "vertcat"}
 # These take a cell array of text as their first value.
-CELL_TEXT = {"sort", "unique", "string", "char"}
+CELL_TEXT = {"sort", "unique", "string", "char", "str2double"}
 # Words MATLAB does not take as a field name.
 RESERVED = {"if", "elseif", "else", "end", "for", "while", "break", "continue", "function", "return", "switch", "case",
             "otherwise", "try", "catch", "global", "persistent", "parfor", "spmd", "classdef"}
@@ -2831,7 +2839,8 @@ def outputs_of(name, count):
             "fminbnd": 4, "fminsearch": 4, "ode45": 2, "ode23": 2, "fzero": 4, "deval": 2,
             "ind2sub": 2, "ismember": 2, "union": 3, "intersect": 3, "setdiff": 2, "setxor": 3, "sortrows": 2,
             "step": 2, "impulse": 2, "lsim": 2, "rlocus": 2, "margin": 4, "deconv": 2, "gradient": 2, "xcorr": 2, "freqz": 2, "butter": 3,
-            "ode15s": 2, "fsolve": 5, "lsqcurvefit": 5, "linprog": 4, "quadprog": 4}.get(name, 1)
+            "ode15s": 2, "fsolve": 5, "lsqcurvefit": 5, "linprog": 4, "quadprog": 4,
+            "regexp": 7, "regexpi": 7, "sscanf": 4, "split": 2}.get(name, 1)
 
 
 def results(node, names, n):
@@ -2881,6 +2890,9 @@ def results(node, names, n):
     if name in SOLVE:
         import solve_ref
         return solve_ref.run(name, [plain(v) for v in values], n, lambda f, vals: call_fn(f, vals, names, 1)[0])[:n]
+    if name in PATTERN:
+        import pattern_ref
+        return pattern_ref.run(name, [plain(v) for v in values], n)[:n]
     if name in OPTIM:
         import optim_ref
         return optim_ref.run(name, [plain(v) for v in values], n, lambda f, vals: call_fn(f, vals, names, 1)[0])[:n]
@@ -3196,7 +3208,7 @@ def known(name):
     return (name in FUNCTIONS or name in SPECIAL or name in DATA or name in TEXT_FNS or name in FIGURE or name in LOGIC_FNS
             or name in NUMERIC or name in COMPLEX_FNS or name in ARRAY or name in BITS
             or name in CELLS or name in STRINGS or name in FUZZY or name in NUMBERS or name in SOLVE or name in INTERP
-            or name in SETS or name in LANGUAGE or name in STATS or name in SIGNAL or name in CONTROL or name in OPTIM)
+            or name in SETS or name in LANGUAGE or name in STATS or name in SIGNAL or name in CONTROL or name in OPTIM or name in PATTERN)
 
 
 # Numerical methods (numeric_ref.py), as (fewest, most) values. interp1 and norm
@@ -3286,7 +3298,7 @@ def arguments(node, names):
     name, args = node[1], node[2:]
     fewest, most = (SPECIAL.get(name) or DATA.get(name) or TEXT_FNS.get(name) or LOGIC_FNS.get(name) or NUMERIC.get(name)
                     or COMPLEX_FNS.get(name) or ARRAY.get(name) or BITS.get(name) or CELLS.get(name) or STRINGS.get(name) or FUZZY.get(name)
-                    or NUMBERS.get(name) or SOLVE.get(name) or INTERP.get(name) or SETS.get(name) or LANGUAGE.get(name) or STATS.get(name) or SIGNAL.get(name) or CONTROL.get(name) or OPTIM.get(name) or ARITY[name])
+                    or NUMBERS.get(name) or SOLVE.get(name) or INTERP.get(name) or SETS.get(name) or LANGUAGE.get(name) or STATS.get(name) or SIGNAL.get(name) or CONTROL.get(name) or OPTIM.get(name) or PATTERN.get(name) or ARITY[name])
     # c{:} may give any number of values: with one, the count is checked after the values.
     late = any(a[0] == "get" for a in args)
     if not late and not fewest <= len(args) <= most:
@@ -3294,10 +3306,12 @@ def arguments(node, names):
     values = evaluate_all(args, names)
     if late and not fewest <= len(values) <= most:
         raise EngineError("arity", name)
-    if (name in CELLS and name != "cell") or name in STRINGS or name in FUZZY or name in NUMBERS or name in SOLVE or name in SETS or name in LANGUAGE or name in STATS or name in SIGNAL or name in CONTROL or name in OPTIM:
+    if (name in CELLS and name != "cell") or name in STRINGS or name in FUZZY or name in NUMBERS or name in SOLVE or name in SETS or name in LANGUAGE or name in STATS or name in SIGNAL or name in CONTROL or name in OPTIM or name in PATTERN:
         return values
     if name not in KEEP_LOGICAL:
         values = [plain(v) for v in values]
+    if name in TEXT_CODES:
+        values = [tidy(codes(v)) if is_char(v) and i <= (name in TEXT_PAIR) else v for i, v in enumerate(values)]
     if any(is_fn(v) for v in values):
         raise EngineError("fnop", name)
     refuse(name, *(v for i, v in enumerate(values) if not is_fn(v) and name not in (BOX_ANY if i else BOX_FIRST)
@@ -3362,6 +3376,8 @@ def text(name, values):
             z.real = np.array([p[0] for p in pairs], dtype=np.float64).reshape(shape)
             z.imag = np.array([p[1] for p in pairs], dtype=np.float64).reshape(shape)
             return narrow(z)
+        if is_cell(a):
+            a = texts_of(name, a)
         if is_str(a):
             return read(list(a.reshape(-1)), a.shape)
         if name == "double":
@@ -3753,7 +3769,7 @@ LOCATIONS = {*PLACES, *(p + "outside" for p in PLACES), "layout", "none"}
 PLOTS = {"plot", "semilogy", "loglog", "semilogx", "polarplot"}
 MAX_LINES, MAX_LEVELS = 9, 100
 MAX_CELLS, MAX_FACES = 40000, 10000
-EXACT |= set(FIGURE) | set(LOGIC_FNS) | (set(NUMERIC) - {"norm", "expm"}) | set(SOLVE) | set(MAPS) | set(INTERP) | set(SETS) | set(LANGUAGE) | (set(STATS) - DISTRIBUTIONS) | set(SIGNAL) | set(CONTROL) | set(OPTIM)
+EXACT |= set(FIGURE) | set(LOGIC_FNS) | (set(NUMERIC) - {"norm", "expm"}) | set(SOLVE) | set(MAPS) | set(INTERP) | set(SETS) | set(LANGUAGE) | (set(STATS) - DISTRIBUTIONS) | set(SIGNAL) | set(CONTROL) | set(OPTIM) | set(PATTERN)
 # A MATLAB line spec: a line, a marker and a color, each at most once, in any order.
 SPEC_PART = re.compile(r"(--|-\.|-|:)|([o+*.xsd^v<>ph])|([rgbcmykw])")
 COMMAND = re.compile(r"^(\s*)(hold|grid|axis|legend|colorbar|colormap|shading|xlim|ylim|zlim|clim|rlim|thetalim|warning)(\s+)([A-Za-z]+)(\s*;?\s*(?:%.*)?)$")
