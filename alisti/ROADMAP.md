@@ -778,10 +778,13 @@ Each of Phases 40 to 49 also brought 3 to 6 examples that use its functions.
 - `src/session.js`, with `tests/session_ref.py` as its reference. Tests: 3,013 cases, and the 211 example scripts saved and opened again on the page.
 - Decisions 135 to 140.
 
-## Phase 54: demo GIF
+## Phase 54: demo GIF (done)
 
-- `tools/make-demo.py` records a script of about 20 seconds in Chromium, and ffmpeg makes a GIF and an MP4 of it, in English and Portuguese.
-- The GIF goes in `assets/img/` and shows in the two READMEs.
+- `tools/make-demo.py` records a session of 34 seconds on the page, in headless Chromium, and ffmpeg makes a GIF and an MP4 of it, in English and Portuguese, at 1200×675 and 1080×1080.
+- The session: a matrix and its eigenvalues, the variables in the Memory tab, two examples loaded and run in the Editor (a fuzzy system that brakes a car, and four solids in 3-D), the two plots side by side from the Screen menu, and a profile saved.
+- The 1200×675 GIFs are `assets/img/alisti-demo-en.gif` and `alisti-demo-pt.gif`, about 0.65 MB each. The two READMEs show the English one. The other files go to `.preview/demo/`, which git does not keep.
+- `figure` followed by `subplot` now draws on the plot that `figure` opened.
+- Decisions 141 to 145.
 
 Not planned: lighting. A light changes the color of a face, and here the color says the height (decision 84).
 
@@ -1186,3 +1189,23 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
 
 140. The card on the home page stays as it was. Its numbers did not change, and a sentence on the screen and the profiles would make it long again. Chosen without
     the owner.
+
+141. The demo is the real page, typed and clicked by a script, and not a drawing of it. Chromium is driven by its DevTools protocol over a pipe, so the tool needs no
+    library. A dot stands for the mouse, since a headless browser shows none. Chosen without the owner.
+
+142. Each frame is a PNG of the page with the time it stays, so the GIF does not depend on how fast the machine is. The GIF has a palette of its own and writes only
+    the part of a frame that changed, which keeps 34 seconds at 1200×675 near 0.65 MB. Chosen without the owner.
+
+143. Only the 1200×675 GIFs go in the repository. The square GIF and the MP4 files are for posts elsewhere. Guides give 5 MB as the most for a GIF in a LinkedIn
+    post, ten times what these weigh. Chosen without the owner.
+
+144. The owner saw the first demo and asked for the Memory tab, the Editor and the examples in it, then chose the example `ai/fuzzy/braking` and asked for a
+    second one with 3-D plots. That one is `geometry/solids`, four surfaces in the colors of the site, chosen without the owner. The surface typed on the
+    command line left the demo, since three plots do not fit side by side. The list of a select is drawn by the system, outside the page, so no frame can
+    show it: the demo shows the dot on the select and then the choice. The plots go side by side in the wide frame and stacked in the square one, where they
+    get the whole width.
+
+145. `subplot` with another grid used to open a new plot even when nothing was drawn on the current one, so `figure` followed by a script that starts with
+    `subplot(2, 2, 1)` left an empty plot behind. Now a plot with nothing drawn takes the grid asked, as in MATLAB. A plot with something drawn is still
+    kept, and the new grid goes to a new plot. `bode` and the other plots of several parts follow the same rule. Found while recording the demo. Chosen
+    without the owner.

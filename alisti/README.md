@@ -1,5 +1,7 @@
 # Alisti
 
+![Alisti in use: a matrix and its eigenvalues on the command line, the variables in the Memory tab, two example scripts run in the Editor (a fuzzy system that brakes a car, and four solids in 3-D), their plots side by side and a profile saved](../assets/img/alisti-demo-en.gif)
+
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
 `pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, errors, 406 functions and 9 commands. The command line, Memory, Editor, Doc and each plot are panels: tabs in groups, with a split to drag between two groups. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
 and so on, unless `hold on` or `subplot` puts it in the current one. Plots can be lines, steps, stems, bars, filled polygons, stacked areas, error bars, box plots, pies, arrows, contours, polar plots, 3-D points, lines and
@@ -732,7 +734,8 @@ implementation in Python. `session.test.js` has 3,013 cases: values through JSON
 writes them, sessions with parts changed and data that is no session. `test_session.py` also checks that every
 session `check` takes holds only such words, and that `check` takes its own result as it is.
 `assets/js/pages/alisti-profiles.js` has the Profiles window, which keeps up to 20 sessions by name in the
-browser. On the page, each of the 211 example scripts was run, saved in a profile, cleared and opened again. 210 gave
+browser. `tools/make-demo.py` records the GIF at the top of this file: it types a session on the page in headless
+Chromium (command line, Memory, two examples in the Editor, the Screen menu, a profile), takes each frame, and ffmpeg makes the GIF and an MP4, in English and in Portuguese. On the page, each of the 211 example scripts was run, saved in a profile, cleared and opened again. 210 gave
 the same variables, the same SVG of every plot and the same layout, and saved again as the same JSON.
 `numerical/single_sum` passes the limit of 5 MB: Alisti says so and does not save it. Two things do not come back.
 The addresses in the Memory tab are new, since the variables are made again. The sign bit of a NaN is not kept, since

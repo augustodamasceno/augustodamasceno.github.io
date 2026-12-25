@@ -110,4 +110,5 @@ JS and CSS:
 - `title` and `description` (up to 160 characters) say what the page does, for search results.
 - `sitemap.xml` lists every page with a `ref`, except `noindex` ones. It needs no edits.
 - Share images (`assets/img/og-<lang>.png`) come from `tools/make-images.py`.
+- The demo of Alisti (`assets/img/alisti-demo-<lang>.gif`) comes from `tools/make-demo.py`. Run it again when the page of Alisti changes how it looks.
 - CSS and JS go through `_includes/asset.html`, which adds the version of the build to the address. Browsers keep these files for hours.

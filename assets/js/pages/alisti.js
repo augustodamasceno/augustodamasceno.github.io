@@ -228,7 +228,8 @@
   // A figure holds a grid of axes, 1×1 unless subplot made more. Each axes keeps its series, scales, title, labels,
   // legend, grid and limits, and draws itself as SVG at the width of its cell, 1 SVG unit per pixel, so the text keeps
   // its size. As MATLAB: plot with hold off starts the axes over, hold on adds to it. A plot outside a subplot grid
-  // opens a new tab, unless the current one is empty.
+  // opens a new tab, unless the current one is empty. subplot with another grid opens a new tab too, unless nothing
+  // is drawn on the current one, which then takes the new grid.
   // Series colors were checked for color vision deficiency on the dark surface, in this order. An axes takes 9 lines:
   // the 3 colors, then the 3 colors dashed, then dashed with circles (decision 47). MATLAB's color letters pick from
   // them; k and w take the text colors.
@@ -1929,8 +1930,18 @@
     if ('subplot' in c) {
       const [m, k, p] = c.subplot;
       let f = figs.get(current);
-      const fresh = !f || f.rows !== m || f.cols !== k || (c.chart ? c.chart === 'new' && !(f.chart && holdOn) : f.chart);
+      // A figure with nothing drawn, as the one that figure opens, takes the grid asked, as in MATLAB.
+      const blank = f && !f.chart && !f.sgtitle && [...f.axes.values()].every((a) => !a.series.length);
+      const other = f && (f.rows !== m || f.cols !== k);
+      const fresh = !f || (!blank && (other || (c.chart ? c.chart === 'new' && !(f.chart && holdOn) : f.chart)));
       if (fresh) f = addFigure(m, k);
+      else if (other) {
+        for (const cell of f.cells.values()) cell.div.remove();
+        f.cells.clear();
+        f.axes.clear();
+        Object.assign(f, { rows: m, cols: k, W: 0 });
+        f.grid.style.gridTemplateColumns = `repeat(${k}, minmax(0, 1fr))`;
+      }
       if (c.chart) f.chart = true;
       f.place = p;
       showPlot(f);
