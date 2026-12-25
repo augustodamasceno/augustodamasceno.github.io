@@ -438,7 +438,7 @@ Done with the 7 scripts, 129 in all. `genetic.alt` compares its knapsack with th
 programming. `minimax.alt` starts from a board with three moves played: the whole game has too many positions for the
 step limit.
 
-## Phase 27: examples of FPGA design (planned)
+## Phase 27: examples of FPGA design (done)
 
 New folder `examples/fpga`. MATLAB's Fixed-Point Designer and HDL Coder are toolboxes, so the scripts model the
 hardware with whole numbers, `round`, `floor`, `mod` and the bit functions of Phase 19. Each `for` step is one clock
@@ -461,6 +461,11 @@ cycle, where the design is a circuit.
   `stairs`), `pwm.alt` (a PWM counter and the RC filter after it), `debounce.alt` (a button's bounces and a counter
   that filters them), `vga.alt` (the timing of 640×480 at 60 Hz, sync pulses and porches from the pixel clock).
 - Each script states the bit widths and the cycle count it models, so the numbers match a real design.
+
+Done with the 18 scripts, 147 in all. `cic.alt` shows that its integrators may overflow: the output equals the same
+filter as one FIR, value by value. `fifo_depth.alt` counts the 2 clocks of each synchronizer, so it needs 74 words
+where the usual rule gives 72. The delays in `timing.alt` and `metastability.alt` are example values, and the scripts
+say so. `fft_butterfly.alt` does the 32 butterflies of a stage at once, and counts 192 clocks for the 6 stages.
 
 ## Phase 28: matrix power and factorizations (planned)
 

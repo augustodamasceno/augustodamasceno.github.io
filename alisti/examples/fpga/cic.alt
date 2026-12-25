@@ -1,0 +1,71 @@
+% A CIC filter lowers the sample rate by 16 with no multiplier: 3 integrators at the fast clock,
+% then 3 differences at the slow one. The integrators overflow all the time, and the result is still
+% exact if every register has 8 + 3 log2(16) = 20 bits. Radios use it before the FIR filters.
+% Change the rate or the tones, then press Run.
+
+R = 16;                                      % one output for each 16 clocks
+stages = 3;
+bits_in = 8;
+bits = bits_in + stages * log2(R)
+wrap = 2^bits;
+
+clocks = 800;
+t = 0:clocks-1;
+x = floor(80 * sin(2 * pi * t / 400) + 40 * sin(2 * pi * t / 5.3) + 0.5);   % 8 bits with sign
+
+a = 0; b = 0; c = 0;                         % integrators
+d1 = 0; d2 = 0; d3 = 0;                      % last values of the differences
+for k = 1:clocks
+  a = mod(a + x(k), wrap);
+  b = mod(b + a, wrap);
+  c = mod(c + b, wrap);
+  first(k) = a;
+  third(k) = c;
+  if mod(k, R) == 0                          % the slow clock
+    e1 = mod(c - d1, wrap);
+    d1 = c;
+    e2 = mod(e1 - d2, wrap);
+    d2 = e1;
+    e3 = mod(e2 - d3, wrap);
+    d3 = e2;
+    y(k / R) = e3 - wrap * (e3 >= wrap / 2);  % the top bit is the sign
+  end
+end
+overflows = sum(abs(diff(third)) > wrap / 2)
+
+% The same filter as one FIR: 3 moving sums of 16, one after the other
+box = ones(1, R);
+h = conv(conv(box, box), box);
+whole = conv(x, h);
+same = isequal_to(y, whole(R:R:clocks))
+gain = R^stages
+
+f = linspace(0.0005, 0.25, 400);
+response = 20 * log10(max(abs(sin(pi * f * R) ./ (R * sin(pi * f))).^stages, 1e-7));
+edge = 0.25 / R;                             % half of the new band
+droop_db = 60 * log10(sin(pi * edge * R) / (R * sin(pi * edge)))
+
+subplot(2, 2, 1)
+plot(t, x)
+title('In: 8 bits, a slow tone and a fast one')
+xlabel('fast clock')
+subplot(2, 2, 2)
+stairs(t, third)
+title('Third integrator, 20 bits, wraps around')
+xlabel('fast clock')
+subplot(2, 2, 3)
+stairs(R * (1:numel(y)), y / gain)
+title('Out: 1 sample for each 16')
+xlabel('fast clock')
+grid on
+subplot(2, 2, 4)
+plot(f, response, [edge edge], [-100 0], '--')
+title('Response, dB, and the droop at the edge')
+xlabel('frequency / fast clock')
+legend('CIC', 'edge of the band')
+axis([0 0.25 -100 5])
+grid on
+
+function s = isequal_to(a, b)
+  s = all(a == b);
+end

@@ -77,6 +77,16 @@ follows glibc, is LGPL-2.1-or-later (text in `LICENSE.LGPL-2.1`). The rest of Al
 | C. J. C. H. Watkins and P. Dayan, "Q-learning", Machine Learning 8, 279–292, 1992 | The example `examples/ai/search/qlearning.alt` |
 | S. Kirkpatrick, C. D. Gelatt and M. P. Vecchi, "Optimization by Simulated Annealing", Science 220(4598), 671–680, 1983 | The example `examples/ai/search/annealing.alt` |
 | J. Kennedy and R. Eberhart, "Particle Swarm Optimization", Proceedings of ICNN'95, International Conference on Neural Networks, 1942–1948, 1995 | The example `examples/ai/search/swarm.alt` |
+| A. D. Booth, "A Signed Binary Multiplication Technique", Quarterly Journal of Mechanics and Applied Mathematics 4(2), 236–240, 1951 (the script uses the later form with 2 bits per step) | The example `examples/fpga/multiplier.alt` |
+| Y. Li and W. Chu, "A New Non-Restoring Square Root Algorithm and Its VLSI Implementations", IEEE International Conference on Computer Design (ICCD), 1996 | The example `examples/fpga/divide_sqrt.alt` |
+| J. E. Volder, "The CORDIC Trigonometric Computing Technique", IRE Transactions on Electronic Computers EC-8(3), 330–334, 1959 | The example `examples/fpga/cordic.alt` |
+| F. Gray, "Pulse Code Communication", US patent 2,632,058, 1953 (expired) | The example `examples/fpga/gray.alt` |
+| E. B. Hogenauer, "An economical class of digital filters for decimation and interpolation", IEEE Transactions on Acoustics, Speech, and Signal Processing 29(2), 155–162, 1981 | The example `examples/fpga/cic.alt` |
+| J. Tierney, C. M. Rader and B. Gold, "A digital frequency synthesizer", IEEE Transactions on Audio and Electroacoustics 19(1), 48–57, 1971 | The example `examples/fpga/dds.alt` |
+| R. Ginosar, "Metastability and Synchronizers: A Tutorial", IEEE Design & Test of Computers 28(5), 23–35, 2011 | The example `examples/fpga/metastability.alt` |
+| C. E. Cummings, "Simulation and Synthesis Techniques for Asynchronous FIFO Design", Synopsys Users Group (SNUG), San Jose, 2002 (the pointers in Gray code) | The example `examples/fpga/fifo_depth.alt` |
+| AMD, 7 Series FPGAs Clocking Resources (UG472) and Artix-7 data sheet (DS181): the ranges of M, D, O and of the VCO | The example `examples/fpga/pll.alt` |
+| VESA, Display Monitor Timing standard (DMT): the clocks and lines of each screen | The example `examples/fpga/vga.alt` |
 
 ## Data
 

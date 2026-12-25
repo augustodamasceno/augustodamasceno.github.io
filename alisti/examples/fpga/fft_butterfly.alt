@@ -1,0 +1,83 @@
+% A 64-point FFT in whole numbers. Each butterfly takes two values, multiplies one by a twiddle
+% factor, then adds and subtracts. The values can double at each of the 6 stages, so each stage
+% halves them. One butterfly per clock: 32 * 6 = 192 clocks.
+% Change the bits or the tones, then press Run.
+
+n = 64;
+stages = log2(n);
+clocks = n / 2 * stages
+t = 0:n-1;
+x = 0.6 * cos(2 * pi * 5 * t / n) + 0.3 * cos(2 * pi * 12 * t / n) + 0.004 * cos(2 * pi * 21 * t / n);
+
+bits = [8 12 16];
+exact = fft(x) / n;
+for b = 1:3
+  one = 2^(bits(b) - 1);
+  [X, peak, over] = fixed_fft(floor(x * one + 0.5), bits(b), true);
+  X = X / one;
+  shown(b, :) = 20 * log10(max(abs(X(1:n/2)), 1e-6));
+  e = abs(X - exact);
+  noise_db(b) = 10 * log10(sum(e .* e) / sum(abs(exact) .* abs(exact)));
+end
+noise_db
+peaks_with_scale = peak
+[~, peaks_no_scale, overflows] = fixed_fft(floor(x * 2^15 + 0.5), 16, false);
+peaks_no_scale                               % more than 16 bits: a real circuit would wrap here
+overflows
+
+f = 0:n/2-1;
+subplot(2, 2, 1)
+stem(f, max(shown(1, :), -100) + 100)
+title('8 bits: 100 + dB')
+xlabel('bin')
+subplot(2, 2, 2)
+stem(f, max(shown(3, :), -100) + 100)
+title('16 bits: the small tone shows')
+xlabel('bin')
+subplot(2, 2, 3)
+semilogy(0:stages, peaks_with_scale, 'o-', 0:stages, peaks_no_scale, 'o-', 0:stages, 2^15 * ones(1, stages + 1), '--')
+title('Largest value after each stage')
+xlabel('stage')
+legend('halved', 'not halved', 'limit of 16 bits')
+grid on
+subplot(2, 2, 4)
+bar(bits, noise_db)
+title('Noise against the signal, dB')
+xlabel('bits')
+
+% Each turn of the loop is one stage: n / 2 butterflies, done here all at once
+function [X, peak, over] = fixed_fft(x, bits, halve)
+  n = numel(x);
+  one = 2^(bits - 1);
+  order = 0;
+  while numel(order) < n
+    order = [2 * order, 2 * order + 1];      % the address with its bits reversed
+  end
+  X = x(order + 1);
+  peak = largest(X);
+  over = 0;
+  half = 1;
+  while half < n
+    top = find(mod(floor((0:n-1) / half), 2) == 0);
+    k = mod(top - 1, half);
+    wr = floor(cos(pi * k / half) * (one - 1) + 0.5);  % twiddle factors, from a table
+    wi = floor(-sin(pi * k / half) * (one - 1) + 0.5);
+    a = X(top);
+    b = X(top + half);
+    pr = floor((real(b) .* wr - imag(b) .* wi) / one + 0.5);
+    pi_ = floor((real(b) .* wi + imag(b) .* wr) / one + 0.5);
+    p = complex(pr, pi_);
+    X(top) = a + p;
+    X(top + half) = a - p;
+    if halve
+      X = complex(floor(real(X) / 2 + 0.5), floor(imag(X) / 2 + 0.5));
+    end
+    peak(end + 1) = largest(X);
+    over = over + sum(abs(real(X)) >= one | abs(imag(X)) >= one);
+    half = 2 * half;
+  end
+end
+
+function m = largest(X)
+  m = max(max(abs(real(X))), max(abs(imag(X))));
+end

@@ -1,0 +1,65 @@
+% A PLL makes a new clock from the one on the board: out = in * M / (D * O). The oscillator inside
+% (VCO) runs at in * M / D and only works from 600 to 1200 MHz. The script tries every D and M, picks
+% the best O, and keeps the smallest error.
+% The limits are those of a common FPGA family. Change the clocks, then press Run.
+
+in_mhz = 100;
+vco_low = 600;
+vco_high = 1200;
+D = 1:10;                                    % the phase detector needs at least 10 MHz
+M = 2:64;
+O_max = 128;
+wanted = [25.175 27 65 74.25 122.88 148.5];
+
+[MM, DD] = meshgrid(M, D);
+vco = in_mhz * MM ./ DD;
+ok = vco >= vco_low & vco <= vco_high;
+settings_to_try = sum(ok(:))
+
+fprintf('  wanted    M   D    O   VCO MHz    made MHz      ppm\n')
+for k = 1:numel(wanted)
+  O = min(max(floor(vco / wanted(k) + 0.5), 1), O_max);
+  made = vco ./ O;
+  ppm = (made / wanted(k) - 1) * 1e6;
+  score = abs(ppm);
+  score(~ok) = Inf;
+  best_ppm = min(score(:));
+  at = find(score(:) < best_ppm + 1e-6);
+  [~, m] = max(vco(at));                     % a tie goes to the fastest VCO: less jitter
+  at = at(m);
+  fprintf('%8.3f  %3d %3d  %3d  %8.2f  %10.5f %8.1f\n', wanted(k), MM(at), DD(at), O(at), vco(at), made(at), ppm(at))
+  best(k) = best_ppm;
+  if k == 1
+    vga_vco = vco(ok);
+    vga_ppm = ppm(ok);
+    vga_best = [vco(at) ppm(at)];
+  end
+end
+
+% How the error falls when D can grow
+for d = 1:10
+  v = in_mhz * M / d;
+  v = v(v >= vco_low & v <= vco_high);
+  e = abs(v ./ floor(v / wanted(1) + 0.5) / wanted(1) - 1) * 1e6;
+  by_d(d) = min(e);
+end
+
+subplot(3, 1, 1)
+scatter(vga_vco, vga_ppm)
+hold on
+plot(vga_best(1), vga_best(2), 'ro')
+hold off
+title('Every setting for 25.175 MHz (VGA)')
+xlabel('VCO, MHz')
+ylabel('error, ppm')
+legend('settings', 'best')
+grid on
+subplot(3, 1, 2)
+semilogy(D, by_d, 'o-')
+title('Best error for each D, 25.175 MHz')
+xlabel('D')
+ylabel('ppm')
+grid on
+subplot(3, 1, 3)
+bar(best)
+title('Smallest error, ppm: 25.175, 27, 65, 74.25, 122.88, 148.5 MHz')

@@ -1,0 +1,79 @@
+% CORDIC turns a vector with shifts and adds, no multiplier. Step k turns it by atan(2^-k), to the
+% side that brings the angle left closer to zero. The numbers have 16 bits, 14 of them of fraction.
+% One step per clock: 16 clocks for a sine and a cosine. Jack Volder described it in 1959, for a navigation computer.
+% Change the number of steps, then press Run.
+
+steps = 16;
+one = 2^14;
+turns = floor(atan(2.^-(0:steps-1)) * one + 0.5);      % the only table: 16 small numbers
+turns(1:8)
+
+angle_deg = -90:2:90;
+z = floor(angle_deg * pi / 180 * one + 0.5);
+[c, s] = rotate(z, steps, turns, one);
+error_sin = s - sin(angle_deg * pi / 180) * one;       % in units of the last bit
+error_cos = c - cos(angle_deg * pi / 180) * one;
+largest_error = [max(abs(error_sin)) max(abs(error_cos))]
+
+for n = 1:steps
+  [~, sn] = rotate(z, n, turns, one);
+  worst(n) = max(abs(sn / one - sin(angle_deg * pi / 180)));
+end
+
+% The other way round: turn (x, y) until y is zero, and the turns add up to atan(y / x)
+x = floor(0.4 * one);
+y = floor(0.7 * one);
+wanted = atan2(y, x) * 180 / pi
+total = 0;
+xs = x;
+ys = y;
+for k = 1:steps
+  side = 1 - 2 * (y < 0);
+  xn = x + side * floor(y / 2^(k-1));
+  y = y - side * floor(x / 2^(k-1));
+  x = xn;
+  total = total + side * turns(k);
+  xs(k + 1) = x;
+  ys(k + 1) = y;
+  so_far(k) = total / one * 180 / pi;
+end
+found = so_far(end)
+
+subplot(2, 2, 1)
+plot(angle_deg, c / one, angle_deg, s / one)
+title('Cosine and sine from shifts and adds')
+xlabel('degrees')
+legend('cos', 'sin')
+grid on
+subplot(2, 2, 2)
+semilogy(1:steps, worst, 'o-', 1:steps, 2.^-(0:steps-1), '--')
+title('Largest error of the sine')
+xlabel('steps')
+legend('error', 'half at each step')
+grid on
+subplot(2, 2, 3)
+stairs(angle_deg, [error_sin; error_cos]')
+title('Error with all steps')
+xlabel('degrees')
+ylabel('units of the last bit')
+legend('sin', 'cos')
+grid on
+subplot(2, 2, 4)
+plot(xs / one, ys / one, 'o-')
+title('atan(y / x): y goes to zero')
+xlabel('x')
+ylabel('y')
+grid on
+
+function [x, y] = rotate(z, n, turns, one)
+  gain = prod(sqrt(1 + 4.^-(0:n-1)));        % each turn also stretches the vector
+  x = floor(one / gain + 0.5) * ones(1, numel(z));
+  y = zeros(1, numel(z));
+  for k = 1:n
+    side = 1 - 2 * (z < 0);
+    xn = x - side .* floor(y / 2^(k-1));
+    y = y + side .* floor(x / 2^(k-1));
+    x = xn;
+    z = z - side * turns(k);
+  end
+end

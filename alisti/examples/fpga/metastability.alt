@@ -1,0 +1,49 @@
+% A flip-flop that samples a signal while it changes can stop halfway between 0 and 1. It leaves that
+% state by chance: the odds of still being there fall by e every tau. A second flip-flop gives it one
+% more clock to settle. MTBF is the mean time between failures.
+% tau and window are example values, the real ones come from the FPGA maker. Change them, then press Run.
+
+rng(1)
+tau = 0.08;                                  % ns
+window = 0.05;                               % ns, the risky time around the edge
+data_mhz = 10;                               % changes of the input signal
+used = 0.6;                                  % ns, clock to output plus setup
+year = 365.25 * 24 * 3600;
+
+% 4000 metastable events: how many are not settled after a time t?
+settle = -tau * log(rand(1, 4000));
+t = 0:0.02:0.5;
+for k = 1:numel(t)
+  left(k) = sum(settle > t(k));
+end
+few = left > 20;
+p = polyfit(t(few), log(left(few)), 1);
+tau_measured = -1 / p(1)
+
+clock_mhz = 100:10:600;
+period = 1000 ./ clock_mhz;
+rate = window * 1e-9 * clock_mhz * 1e6 * data_mhz * 1e6;         % risky samples per second
+room = period - used;                        % ns to settle before the next flip-flop
+logic = 0.7 * period;                        % with one flip-flop, logic uses most of the clock
+one_ff = exp(max(room - logic, 0) / tau) ./ rate;
+two_ff = exp(room / tau) ./ rate;
+three_ff = exp(2 * room / tau) ./ rate;
+
+at = find(clock_mhz == 300);
+risky_samples_per_second = rate(at)
+seconds_one = one_ff(at)
+years_two = two_ff(at) / year
+years_three = three_ff(at) / year
+
+subplot(2, 1, 1)
+semilogy(t, max(left, 1), 'o', t, 4000 * exp(-t / tau))
+title('Flip-flops that have not settled, of 4000')
+xlabel('ns')
+legend('drawn at random', 'exp(-t / tau)')
+grid on
+subplot(2, 1, 2)
+semilogy(clock_mhz, one_ff, clock_mhz, two_ff, clock_mhz, three_ff, clock_mhz, year * ones(1, numel(clock_mhz)), '--')
+title('Seconds between failures')
+xlabel('clock, MHz')
+legend('1 flip-flop and logic', '2 flip-flops', '3 flip-flops', 'one year')
+grid on

@@ -1,0 +1,58 @@
+% The slowest path between two flip-flops sets the clock. The data leaves the first one, crosses the
+% LUTs and the wires, and must arrive a setup time before the next edge.
+% Pipelining puts flip-flops in the middle: a faster clock, for more clocks until the answer.
+% The delays are typical of a mid-range FPGA. Change them, then press Run.
+
+clock_to_q = 0.45;                           % ns
+lut = 0.12;
+wire = 0.55;
+setup = 0.08;
+levels = 12;                                 % LUTs in a row
+wanted_mhz = 250;
+
+stages = 1:levels;
+per_stage = ceil(levels ./ stages);          % the longest piece rules
+period = clock_to_q + per_stage * (lut + wire) + setup;
+clock_mhz = 1000 ./ period;
+latency_ns = stages .* period;
+slack = 1000 / wanted_mhz - period;          % time to spare at the clock we want
+first_that_works = find(slack >= 0, 1)
+clock_mhz(1:6)
+latency_ns(1:6)
+slack(1:6)
+
+% 1000 results: the first takes all the stages, then one comes out per clock
+total_us = (stages + 999) .* period / 1000;
+speedup = total_us(1) ./ total_us(1:6)
+
+% The path as a staircase in time, before and after the pipeline
+s = first_that_works;
+pieces = [clock_to_q lut wire];
+one_path = [0 clock_to_q clock_to_q + (1:levels) * (lut + wire)];
+half_path = [0 clock_to_q clock_to_q + (1:per_stage(s)) * (lut + wire)];
+
+subplot(2, 2, 1)
+stairs(one_path, 0:levels+1)
+hold on
+stairs(half_path, 0:per_stage(s)+1)
+plot(1000 / wanted_mhz * [1 1], [0 levels + 1], '--')
+hold off
+title('Where the signal is')
+xlabel('ns after the edge')
+ylabel('LUTs crossed + 1')
+legend('no pipeline', 'pipeline', 'next edge')
+grid on
+subplot(2, 2, 2)
+plot(stages, clock_mhz, 'o-', stages, wanted_mhz * ones(1, levels), '--')
+title('Highest clock, MHz')
+xlabel('stages')
+legend('possible', 'wanted')
+grid on
+subplot(2, 2, 3)
+bar(stages, latency_ns)
+title('Time until the first answer, ns')
+xlabel('stages')
+subplot(2, 2, 4)
+bar(stages, total_us)
+title('Time for 1000 answers, us')
+xlabel('stages')

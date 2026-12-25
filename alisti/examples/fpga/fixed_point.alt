@@ -1,0 +1,60 @@
+% Fixed point: a whole number of 8 bits stands for x * 2^6. One bit is the sign, one is the integer
+% part and six are the fraction (Q1.6). Rounding makes a small error, and a value out of range makes
+% a large one. All of this is logic between two registers, so it takes 1 clock.
+% Change the bits, then press Run.
+
+bits = 8;
+frac = 6;
+low = -2^(bits - 1);
+high = 2^(bits - 1) - 1;
+step = 2^-frac
+range_of_values = [low high] * step
+
+% A product with 10 bits of fraction goes back to 6: four ways to drop the last 4 bits
+fine = -1000:1000;                           % whole numbers, 1 unit is 2^-10
+q = fine / 16;                               % in steps of the 8-bit number
+down = floor(q);                             % just drops the bits, no logic
+to_zero = fix(q);
+half_up = floor(q + 0.5);                    % one adder
+half_even = half_up - (half_up - q == 0.5 & mod(half_up, 2) == 1);
+mean_error = [mean(down - q) mean(to_zero - q) mean(half_up - q) mean(half_even - q)]
+largest_error = [max(abs(down - q)) max(abs(to_zero - q)) max(abs(half_up - q)) max(abs(half_even - q))]
+
+% A sine that does not fit
+t = linspace(0, 1, 201);
+whole = floor(2.6 * sin(2 * pi * t) / step + 0.5);
+wrapped = mod(whole - low, 2^bits) + low;    % what the bits do alone
+saturated = min(max(whole, low), high);      % two comparisons and a multiplexer
+
+% Each bit is worth about 6 dB
+tone = 0.999 * sin(2 * pi * 0.1234567 * (1:400));
+sizes = 4:2:16;
+for k = 1:numel(sizes)
+  s = 2^(sizes(k) - 1);
+  e = min(floor(tone * s + 0.5), s - 1) / s - tone;
+  snr(k) = 10 * log10(sum(tone .* tone) / sum(e .* e));
+end
+snr
+
+subplot(2, 2, 1)
+stairs(fine(985:1049), [down(985:1049); half_up(985:1049)]')
+title('Rounding down and to nearest')
+xlabel('value, in 1/1024')
+ylabel('8-bit number')
+legend('floor', 'nearest')
+grid on
+subplot(2, 2, 2)
+bar(mean_error)
+title('Mean error: floor, fix, half up, half even')
+ylabel('steps')
+subplot(2, 2, 3)
+plot(t, whole * step, '--', t, wrapped * step, t, saturated * step)
+title('Out of range')
+legend('wanted', 'wrap', 'saturate')
+grid on
+subplot(2, 2, 4)
+plot(sizes, snr, 'o', sizes, 6.02 * sizes + 1.76)
+title('Signal to noise, dB')
+xlabel('bits')
+legend('measured', '6.02 bits + 1.76')
+grid on

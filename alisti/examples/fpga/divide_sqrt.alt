@@ -1,0 +1,77 @@
+% A divider without a divider. Newton-Raphson finds 1/d with products only, and the number of right
+% bits doubles each time. The numbers have 24 bits of fraction, and each product drops the rest.
+% The square root is non-restoring: one bit of the root per clock, with one adder.
+% Change the numbers, then press Run.
+
+one = 2^24;                                  % 1.0, with 24 bits of fraction
+n = 355;
+d = 113;
+
+% Shift d until it lies between 0.5 and 1, then 1/d by 3 steps of 2 products (6 clocks)
+shift = floor(log2(d)) + 1;
+x = reciprocal(d * 2^(24 - shift), 3, one);
+quotient = floor(n * x / 2^shift) / one
+error_of_quotient = quotient - n / d
+
+% The error over the whole range of d, for 0 to 4 steps
+ds = floor(linspace(0.5, 1, 101) * one);
+for steps = 0:4
+  r = reciprocal(ds, steps, one);
+  worst(steps + 1) = max(abs(r / one - one ./ ds));
+  errors(steps + 1, :) = abs(r / one - one ./ ds);
+end
+right_bits = floor(-log2(worst))
+
+% Square root of a 32-bit number: a root of 16 bits, so 16 clocks
+radicand = 2000000000;
+root = 0;
+rest = 0;
+for k = 15:-1:0
+  pair = mod(floor(radicand / 4^k), 4);      % the next 2 bits
+  if rest >= 0
+    rest = 4 * rest + pair - (4 * root + 1);
+  else
+    rest = 4 * rest + pair + (4 * root + 3);  % does not undo the last subtraction, corrects it
+  end
+  root = 2 * root + (rest >= 0);
+  estimate(16 - k) = root * 2^k;
+  rests(16 - k) = rest;
+end
+if rest < 0
+  rest = rest + 2 * root + 1;
+end
+root
+check = root * root + rest - radicand        % zero: nothing was lost
+
+subplot(2, 2, 1)
+semilogy(ds / one, max(errors(1:4, :), 1e-9)')
+title('Error of 1/d')
+xlabel('d')
+legend('start', '1 step', '2 steps', '3 steps')
+grid on
+subplot(2, 2, 2)
+bar(0:4, right_bits)
+title('Right bits, limit near 24')
+xlabel('steps')
+subplot(2, 2, 3)
+stairs(1:16, estimate)
+hold on
+plot([1 16], sqrt(radicand) * [1 1], '--')
+hold off
+title('Square root, one bit per clock')
+xlabel('clock')
+legend('root so far', 'sqrt')
+grid on
+subplot(2, 2, 4)
+stem(1:16, rests)
+title('What is left after each clock')
+xlabel('clock')
+grid on
+
+function x = reciprocal(d, steps, one)
+  x = floor(48 / 17 * one) - floor(floor(32 / 17 * one) * d / one);
+  for k = 1:steps
+    e = 2 * one - floor(d .* x / one);
+    x = floor(x .* e / one);
+  end
+end

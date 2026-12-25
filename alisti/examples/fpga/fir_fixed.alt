@@ -1,0 +1,64 @@
+% A low-pass FIR filter of 63 taps whose coefficients become whole numbers of 8, 12 and 16 bits.
+% Fewer bits raise the floor of the stop band. The filter is symmetric, so 32 multipliers give one
+% output per clock. With one multiplier it takes 32 clocks per output.
+% Change the cutoff or the bits, then press Run.
+
+taps = 63;
+cutoff = 0.1;                                % of the sample rate
+n = -(taps-1)/2:(taps-1)/2;
+ideal = 2 * cutoff * ones(1, taps);
+k = n ~= 0;
+ideal(k) = sin(2 * pi * cutoff * n(k)) ./ (pi * n(k));
+window = 0.42 + 0.5 * cos(2 * pi * n / (taps + 1)) + 0.08 * cos(4 * pi * n / (taps + 1));
+h = ideal .* window;                         % Blackman window
+
+points = 512;
+f = (0:points/2-1) / points;
+stop = f > 0.16;
+H = decibels(h / sum(h), points);
+bits = [8 12 16];
+for b = 1:3
+  scale = floor((2^(bits(b)-1) - 1) / max(h));
+  c = floor(h * scale + 0.5);                % what goes in the FPGA
+  D = decibels(c / sum(c), points);
+  response(b, :) = D(1:points/2);
+  floor_db(b) = max(D(stop));
+  sum_bits(b) = 12 + ceil(log2(sum(abs(c))));          % for 12-bit samples, no overflow
+  zeros_found(b) = sum(c == 0);
+  if b == 1
+    c8 = c;
+  end
+end
+stop_band_db = [floor_db max(H(stop))]
+accumulator_bits = sum_bits
+coefficients_that_are_zero = zeros_found
+
+% 12-bit samples through the 8-bit filter, all in whole numbers
+t = 0:199;
+x = floor(1000 * sin(2 * pi * 0.02 * t) + 800 * sin(2 * pi * 0.23 * t) + 0.5);
+y = filter(c8, 1, x);                        % one output per clock
+y = floor(y / sum(c8) + 0.5);
+
+subplot(2, 2, 1)
+stem(n, c8)
+title('Coefficients of 8 bits')
+xlabel('tap')
+subplot(2, 2, 2)
+plot(f, response', f, H(1:points/2), '--')
+title('Response, dB')
+xlabel('frequency / sample rate')
+legend('8 bits', '12 bits', '16 bits', 'exact')
+axis([0 0.5 -110 5])
+grid on
+subplot(2, 2, 3)
+bar(stop_band_db)
+title('Stop band, dB: 8, 12, 16 bits, exact')
+subplot(2, 2, 4)
+plot(t, x, t, y)
+title('12-bit samples, before and after')
+xlabel('clock')
+legend('in', 'out')
+
+function D = decibels(h, points)
+  D = 20 * log10(max(abs(fft(h, points)), 1e-7));
+end

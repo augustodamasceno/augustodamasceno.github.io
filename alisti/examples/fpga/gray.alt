@@ -1,0 +1,67 @@
+% Gray code changes one bit per count. A counter that crosses to another clock may be read while its
+% bits change. In binary, 15 to 16 changes 5 bits, and the reader can get any number. In Gray code it
+% gets the old value or the new one. FIFOs between two clocks send their pointers this way.
+% Change the bits or the seed, then press Run.
+
+rng(1)
+bits = 5;
+n = 2^bits;
+count = 0:n-1;
+gray = bitxor(count, bitshift(count, -1));   % one XOR per bit
+
+back = gray;
+for k = 1:bits-1                             % each bit is the XOR of the ones above it
+  back = bitxor(back, bitshift(gray, -k));
+end
+errors_of_the_way_back = sum(back ~= count)
+
+B = mod(floor(count' ./ 2.^(bits-1:-1:0)), 2);
+G = mod(floor(gray' ./ 2.^(bits-1:-1:0)), 2);
+B_next = circshift(B, -1);                   % the count after, and the last goes back to 0
+G_next = circshift(G, -1);
+changes_binary = sum(B ~= B_next, 2)';
+changes_gray = sum(G ~= G_next, 2)';
+bits_that_change = [sum(changes_binary) sum(changes_gray)] / n
+
+% The other clock reads at each change, 20 times. Each bit that moves may still be old.
+weights = 2.^(bits-1:-1:0)';
+worst_binary = zeros(1, n);
+worst_gray = zeros(1, n);
+for k = 1:20
+  old = rand(n, bits) < 0.5;
+  read = (B .* old + B_next .* ~old) * weights;
+  worst_binary = max(worst_binary, off_by(read', count, n));
+  read = (G .* old + G_next .* ~old) * weights;
+  value = read;
+  for m = 1:bits-1
+    value = bitxor(value, bitshift(read, -m));
+  end
+  worst_gray = max(worst_gray, off_by(value', count, n));
+end
+largest_misread = [max(worst_binary) max(worst_gray)]
+
+subplot(2, 2, 1)
+imagesc(B', [0 1.6])
+title('Binary, one column per count')
+ylabel('bit 4 to bit 0')
+subplot(2, 2, 2)
+imagesc(G', [0 1.6])
+title('Gray')
+ylabel('bit 4 to bit 0')
+subplot(2, 2, 3)
+stairs(count, [changes_binary; changes_gray]')
+title('Bits that change')
+xlabel('count')
+legend('binary', 'Gray')
+subplot(2, 2, 4)
+stairs(count, [worst_binary; worst_gray]')
+title('Worst reading during the change')
+xlabel('count')
+ylabel('counts away')
+legend('binary', 'Gray')
+
+% How far the value read is from the nearer of the two right ones, around the circle of n counts
+function d = off_by(value, count, n)
+  after = mod(value - count, n);
+  d = min(min(after, n - after), abs(after - 1));
+end

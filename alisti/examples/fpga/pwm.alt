@@ -1,0 +1,60 @@
+% PWM makes a voltage with a pin that is only 0 or 3.3 V. A 6-bit counter runs from 0 to 63, and the
+% pin is high while the counter is below the duty. An RC filter keeps the mean.
+% Clock of 10 MHz: 64 clocks are one period of 6.4 us (156 kHz). Slower filters have less ripple.
+% Change the duty, R or C, then press Run.
+
+clock_hz = 10e6;
+top = 2^6;
+volts = 3.3;
+R = 1000;                                    % ohm
+C = 22e-9;                                   % farad
+tau = R * C;
+a = exp(-1 / (clock_hz * tau));              % what the capacitor keeps in one clock
+
+clocks = 24 * top;
+t = (0:clocks-1) / clock_hz * 1e6;           % us
+counter = mod(0:clocks-1, top);
+duty = [16 32 56];
+for k = 1:3
+  pin = volts * (counter < duty(k));
+  v(k, :) = filter(1 - a, [1 -a], pin);
+  last = v(k, end-top+1:end);
+  level(k) = mean(last);
+  ripple_mv(k) = 1000 * (max(last) - min(last));
+end
+level
+expected = volts * duty / top
+ripple_mv
+share = duty / top;
+rule_mv = 1000 * volts * share .* (1 - share) * top / clock_hz / tau
+
+% The duty can change at each period: a sine of 6.5 kHz from a digital pin
+steps = floor(top / 2 + 0.4 * top * sin(2 * pi * (0:23) / 24) + 0.5);
+pin = volts * (counter < steps(floor((0:clocks-1) / top) + 1));
+wave = filter(1 - a, [1 -a], pin);
+
+subplot(2, 2, 1)
+stairs(t(1:193), [counter(1:193); duty(1) * ones(1, 193)]')
+title('Counter and duty')
+xlabel('us')
+legend('counter', 'duty 16')
+subplot(2, 2, 2)
+stairs(t(1:193), volts * (counter(1:193) < duty(1)))
+title('Pin, V')
+xlabel('us')
+axis([0 19.2 -0.3 3.6])
+subplot(2, 2, 3)
+plot(t, v')
+title('After the filter, V')
+xlabel('us')
+legend('16 of 64', '32 of 64', '56 of 64')
+grid on
+subplot(2, 2, 4)
+plot(t, wave)
+hold on
+stairs(t(1:top:end), volts * steps / top)
+hold off
+title('A sine from PWM, V')
+xlabel('us')
+legend('filtered', 'duty')
+grid on

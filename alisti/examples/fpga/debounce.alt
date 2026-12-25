@@ -1,0 +1,78 @@
+% A button bounces: its contact opens and closes for some milliseconds, and a fast circuit counts many
+% presses. The filter waits until the input stays different for 5 ms before it believes it.
+% A 50 MHz clock divided by 5000 (13 bits) gives a tick of 0.1 ms, and a 6-bit counter counts 50 ticks.
+% Change the wait or the seed, then press Run.
+
+rng(4)
+wait = 50;                                   % ticks of 0.1 ms
+ticks = 1000;
+t = (0:ticks-1) / 10;                        % ms
+
+% The button: pressed from 20 to 60 ms, 4 ms of bounces each time, and a spike of noise at 80 ms
+pressed = double(t >= 20 & t < 60);
+bouncing = (t >= 20 & t < 24) | (t >= 60 & t < 64);
+pressed(bouncing) = rand(1, sum(bouncing)) < 0.5;
+pressed(t >= 80 & t < 80.5) = 1;
+
+s1 = 0; s2 = 0;                              % two flip-flops bring the button to our clock
+count = 0;
+state = 0;
+for k = 1:ticks                              % one tick each
+  if s2 == state
+    count = 0;                               % back to the known state: start again
+  else
+    count = count + 1;
+    if count == wait
+      state = s2;
+      count = 0;
+    end
+  end
+  s2 = s1;
+  s1 = pressed(k);
+  counter(k) = count;
+  clean(k) = state;
+end
+
+presses_raw = sum(diff(pressed) == 1)
+presses_clean = sum(diff(clean) == 1)
+delay_ms = t(find(clean == 1, 1)) - 20
+clocks_of_delay = delay_ms * 1e-3 * 50e6
+
+% The number of presses counted for each wait
+waits = [1 2 4 8 16 32 64];
+for m = 1:numel(waits)
+  state = 0;
+  same = 0;
+  found = 0;
+  for k = 1:2:ticks                          % every 0.2 ms, enough to compare
+    same = (same + 1) * (pressed(k) ~= state);
+    if 2 * same >= waits(m)
+      state = pressed(k);
+      found = found + state;
+      same = 0;
+    end
+  end
+  presses(m) = found;
+end
+presses
+
+subplot(2, 2, 1)
+stairs(t, pressed)
+title('Button')
+xlabel('ms')
+axis([0 100 -0.2 1.2])
+subplot(2, 2, 2)
+stairs(t, counter)
+title('Counter')
+xlabel('ms')
+ylabel('ticks')
+subplot(2, 2, 3)
+stairs(t, clean)
+title('After the filter')
+xlabel('ms')
+axis([0 100 -0.2 1.2])
+subplot(2, 2, 4)
+semilogx(waits / 10, presses, 'o-')
+title('Presses counted')
+xlabel('wait, ms')
+grid on

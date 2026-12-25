@@ -1,0 +1,79 @@
+% Two ways to multiply 8-bit signed numbers with adders only.
+% Shift-and-add looks at 1 bit of b per clock: 8 clocks. Radix-4 Booth looks at 2 bits (and the one
+% before them), and adds -2a, -a, 0, a or 2a: 4 clocks. The product has 16 bits.
+% Change a and b (from -128 to 127), then press Run.
+
+a = 93;
+b = -58;
+
+[p1, parts1, sum1] = shift_add(a, b);
+[p2, parts2, sum2] = booth(a, b);
+products = [p1 p2 a * b]
+partial_shift_add = parts1
+partial_booth = parts2
+
+% Every value of b, to see how many additions are not by zero
+all_b = -128:127;
+for k = 1:256
+  [p, parts] = shift_add(a, all_b(k));
+  [r, digits] = booth(a, all_b(k));
+  wrong(k) = p ~= a * all_b(k) || r ~= a * all_b(k);
+  used1(k) = sum(parts ~= 0);
+  used2(k) = sum(digits ~= 0);
+end
+wrong_products = sum(wrong)
+mean_additions = [mean(used1) mean(used2)]
+
+subplot(2, 2, 1)
+imagesc(bits_of(parts1), [0 1.6])
+title('Shift-and-add: bits of the 8 parts')
+xlabel('bit, from 15 to 0')
+ylabel('clock')
+subplot(2, 2, 2)
+imagesc(bits_of(parts2), [0 1.6])
+title('Booth: bits of the 4 parts')
+xlabel('bit, from 15 to 0')
+ylabel('clock')
+subplot(2, 2, 3)
+plot(0:8, [0 sum1], 'o-', 0:4, [0 sum2], 'o-')
+title('The sum after each clock')
+xlabel('clock')
+legend('shift-and-add', 'Booth')
+grid on
+subplot(2, 2, 4)
+stairs(all_b, [used1; used2]')
+title('Additions that are not zero')
+xlabel('b')
+legend('shift-and-add', 'Booth')
+
+function [p, parts, sums] = shift_add(a, b)
+  u = mod(b, 256);                           % the 8 bits of b, two's complement
+  p = 0;
+  for k = 0:7                                % one clock per bit
+    part = bitand(bitshift(u, -k), 1) * a * 2^k;
+    if k == 7
+      part = -part;                          % the sign bit is worth -128
+    end
+    p = p + part;
+    parts(k + 1) = part;
+    sums(k + 1) = p;
+  end
+end
+
+function [p, parts, sums] = booth(a, b)
+  u = 2 * mod(b, 256);                       % a zero to the right of the last bit
+  value = [0 1 1 2 -2 -1 -1 0];              % digit for each group of 3 bits
+  p = 0;
+  for k = 0:3                                % one clock per 2 bits
+    digit = value(bitand(bitshift(u, -2 * k), 7) + 1);
+    part = digit * a * 4^k;                  % 2a is a shift, -a is an inversion plus 1
+    p = p + part;
+    parts(k + 1) = part;
+    sums(k + 1) = p;
+  end
+end
+
+function M = bits_of(parts)
+  u = mod(parts, 2^16)';
+  M = mod(floor(u ./ 2.^(15:-1:0)), 2);
+end

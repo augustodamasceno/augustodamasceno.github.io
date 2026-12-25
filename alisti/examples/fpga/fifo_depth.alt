@@ -1,0 +1,72 @@
+% A FIFO joins two clocks. Here 120 words come in a row at 100 MHz and leave at 40 MHz. While one word
+% leaves, 2.5 arrive, so the rest must wait inside. Each side sees the other's pointer 2 of its own
+% clocks late, because of the synchronizer.
+% Change the burst or the clocks (ticks of 5 ns), then press Run.
+
+burst = 120;
+write_every = 2;                             % ticks of 5 ns: 100 MHz
+read_every = 5;                              % 40 MHz
+ticks = 660;
+
+[level, lost, got] = run_fifo(256, burst, write_every, read_every, ticks);
+simple_rule = burst - floor(burst * write_every / read_every)
+depth_needed = max(level)
+depth_to_build = 2^ceil(log2(depth_needed))  % a power of 2, so the pointer can be in Gray code
+
+[level_small, lost_small, got_small] = run_fifo(64, burst, write_every, read_every, ticks);
+words_out = [got got_small]
+words_lost = [lost lost_small]
+
+% The depth for other read clocks
+read_ticks = 2:12;
+for k = 1:numel(read_ticks)
+  other = run_fifo(256, burst, write_every, read_ticks(k), 300);
+  depth(k) = max(other);
+end
+read_mhz = 200 ./ read_ticks;
+
+t = (1:ticks) * 5 / 1000;
+subplot(2, 1, 1)
+stairs(t, level)
+hold on
+stairs(t, level_small)
+plot([0 t(end)], [64 64], '--')
+hold off
+title('Words in the FIFO')
+xlabel('us')
+legend('256 deep', '64 deep', 'limit of 64')
+grid on
+subplot(2, 1, 2)
+plot(read_mhz, depth, 'o-', read_mhz, burst * (1 - read_mhz / 100), '--')
+title('Depth needed for 120 words at 100 MHz')
+xlabel('read clock, MHz')
+legend('simulated', 'burst (1 - read / write)')
+grid on
+
+function [level, lost, got] = run_fifo(depth, burst, write_every, read_every, ticks)
+  wrote = 0; got = 0; lost = 0;              % the two pointers and the words with no place
+  w1 = 0; w2 = 0;                            % write pointer, on its way to the read clock
+  r1 = 0; r2 = 0;                            % read pointer, on its way to the write clock
+  for t = 1:ticks
+    before = got;
+    if mod(t, read_every) == 0
+      if w2 > got                            % not empty, as far as the reader knows
+        got = got + 1;
+      end
+      w2 = w1;
+      w1 = wrote;
+    end
+    if mod(t, write_every) == 0
+      if wrote + lost < burst
+        if wrote - r2 < depth                % not full, as far as the writer knows
+          wrote = wrote + 1;
+        else
+          lost = lost + 1;
+        end
+      end
+      r2 = r1;
+      r1 = before;
+    end
+    level(t) = wrote - got;
+  end
+end
