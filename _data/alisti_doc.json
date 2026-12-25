@@ -3061,7 +3061,7 @@
   {
    "id": "text",
    "title": "Text",
-   "text": "Char arrays, strings and formatted output.",
+   "text": "Char arrays, strings and formatted output. From upper to replace, text can be a row of char, a string array or a cell array of rows of char, and the result keeps that kind.",
    "entries": [
     {
      "name": "double",
@@ -3329,6 +3329,444 @@
        ]
       }
      ]
+    },
+    {
+     "name": "upper",
+     "forms": [
+      "upper(t)"
+     ],
+     "text": "Every letter in upper case. A letter that would become two, such as ß, stays.",
+     "examples": [
+      {
+       "code": "upper('abc')",
+       "out": [
+        "ans = 'ABC'"
+       ]
+      },
+      {
+       "code": "upper([\"ana\" \"bia\"])",
+       "out": [
+        "ans = [\"ANA\" \"BIA\"]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "lower",
+     "forms": [
+      "lower(t)"
+     ],
+     "text": "Every letter in lower case.",
+     "examples": [
+      {
+       "code": "lower('ABC')",
+       "out": [
+        "ans = 'abc'"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "strtrim",
+     "forms": [
+      "strtrim(t)"
+     ],
+     "text": "Takes the white space off both ends. A char matrix loses only the columns that are blank in every row.",
+     "examples": [
+      {
+       "code": "strtrim('  a b  ')",
+       "out": [
+        "ans = 'a b'"
+       ]
+      },
+      {
+       "code": "strtrim({' x', 'y '})",
+       "out": [
+        "ans = {'x', 'y'}"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "strcat",
+     "forms": [
+      "strcat(a, b, ...)"
+     ],
+     "text": "Joins texts place by place. Rows of char lose the white space at their end first. Strings and cell arrays keep it.",
+     "examples": [
+      {
+       "code": "strcat('a ', 'b')",
+       "out": [
+        "ans = 'ab'"
+       ]
+      },
+      {
+       "code": "strcat({'a '}, 'b')",
+       "out": [
+        "ans = {'a b'}"
+       ]
+      },
+      {
+       "code": "strcat(\"x\", [\"1\" \"2\"])",
+       "out": [
+        "ans = [\"x1\" \"x2\"]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "strrep",
+     "forms": [
+      "strrep(t, old, new)"
+     ],
+     "text": "Puts new in place of every old. Matches that share letters each count, as MATLAB.",
+     "examples": [
+      {
+       "code": "strrep('one two', 'two', '2')",
+       "out": [
+        "ans = 'one 2'"
+       ]
+      },
+      {
+       "code": "strrep('222', '22', '*')",
+       "out": [
+        "ans = '**'"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "replace",
+     "forms": [
+      "replace(t, old, new)"
+     ],
+     "text": "Puts new in place of old, from left to right. old can be several texts, with one new for all or one for each. When two match at the same place, the first in the list goes.",
+     "examples": [
+      {
+       "code": "replace('222', '22', '*')",
+       "out": [
+        "ans = '*2'"
+       ]
+      },
+      {
+       "code": "replace('abc', {'a', 'c'}, {'1', '3'})",
+       "out": [
+        "ans = '1b3'"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "strsplit",
+     "forms": [
+      "strsplit(t)",
+      "strsplit(t, delimiter)",
+      "strsplit(t, delimiter, 'CollapseDelimiters', false)",
+      "[c, m] = strsplit(...)"
+     ],
+     "text": "Cuts a text at each delimiter, or at white space when none is given, and gives a cell array. delimiter can be several texts. Delimiters in a row count as one, unless CollapseDelimiters is false. m holds the delimiters found.",
+     "examples": [
+      {
+       "code": "strsplit('a b  c')",
+       "out": [
+        "ans = {'a', 'b', 'c'}"
+       ]
+      },
+      {
+       "code": "strsplit('1,2,,3', ',')",
+       "out": [
+        "ans = {'1', '2', '3'}"
+       ]
+      },
+      {
+       "code": "strsplit('1,2,,3', ',', 'CollapseDelimiters', false)",
+       "out": [
+        "ans = {'1', '2', '', '3'}"
+       ]
+      },
+      {
+       "code": "[c, m] = strsplit('1+2-3', {'+', '-'})",
+       "out": [
+        "c = {'1', '2', '3'}",
+        "m = {'+', '-'}"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "strjoin",
+     "forms": [
+      "strjoin(c)",
+      "strjoin(c, delimiter)",
+      "strjoin(c, delimiters)"
+     ],
+     "text": "Joins the texts of a cell array, or a row of strings, with a space or the delimiter between them. A cell array of delimiters has one for each gap.",
+     "examples": [
+      {
+       "code": "strjoin({'a', 'b', 'c'})",
+       "out": [
+        "ans = 'a b c'"
+       ]
+      },
+      {
+       "code": "strjoin({'a', 'b', 'c'}, ', ')",
+       "out": [
+        "ans = 'a, b, c'"
+       ]
+      },
+      {
+       "code": "strjoin({'a', 'b', 'c'}, {' + ', ' = '})",
+       "out": [
+        "ans = 'a + b = c'"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "strcmp",
+     "forms": [
+      "strcmp(a, b)"
+     ],
+     "text": "1 when two texts are the same, with the same size. With arrays, one value for each place. What is not text gives 0.",
+     "examples": [
+      {
+       "code": "strcmp('abc', 'abc')",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "strcmp('b', {'a', 'b'})",
+       "out": [
+        "ans = [0 1]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "strcmpi",
+     "forms": [
+      "strcmpi(a, b)"
+     ],
+     "text": "strcmp that takes upper and lower case as the same.",
+     "examples": [
+      {
+       "code": "strcmpi('ABC', 'abc')",
+       "out": [
+        "ans = 1"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "strncmp",
+     "forms": [
+      "strncmp(a, b, n)"
+     ],
+     "text": "strcmp of the first n letters only.",
+     "examples": [
+      {
+       "code": "strncmp('Kansas City', 'Kansas', 6)",
+       "out": [
+        "ans = 1"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "strfind",
+     "forms": [
+      "strfind(t, part)"
+     ],
+     "text": "The places where part starts, also inside another match. Gives [] when there is none, and a cell array for several texts.",
+     "examples": [
+      {
+       "code": "strfind('abcabc', 'bc')",
+       "out": [
+        "ans = [2 5]"
+       ]
+      },
+      {
+       "code": "strfind({'aa', 'b'}, 'a')",
+       "out": [
+        "ans = {[1 2], []}"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "contains",
+     "forms": [
+      "contains(t, part)",
+      "contains(t, part, 'IgnoreCase', true)"
+     ],
+     "text": "1 when the text has the part in it. With several parts, any of them will do.",
+     "examples": [
+      {
+       "code": "contains('banana', 'nan')",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "contains({'Ana', 'Bia'}, 'a', 'IgnoreCase', true)",
+       "out": [
+        "ans = [1 1]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "startsWith",
+     "forms": [
+      "startsWith(t, part)",
+      "startsWith(t, part, 'IgnoreCase', true)"
+     ],
+     "text": "1 when the text starts with the part, or with any of several parts.",
+     "examples": [
+      {
+       "code": "startsWith({'a.txt', 'b.txt'}, 'a')",
+       "out": [
+        "ans = [1 0]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "endsWith",
+     "forms": [
+      "endsWith(t, part)",
+      "endsWith(t, part, 'IgnoreCase', true)"
+     ],
+     "text": "1 when the text ends with the part, or with any of several parts.",
+     "examples": [
+      {
+       "code": "endsWith({'a.txt', 'b.png'}, {'.png', '.jpg'})",
+       "out": [
+        "ans = [0 1]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "int2str",
+     "forms": [
+      "int2str(x)",
+      "int2str(A)"
+     ],
+     "text": "A number as text, rounded first with round, so ties go to the even number. A matrix gives a char matrix.",
+     "examples": [
+      {
+       "code": "int2str(3.7)",
+       "out": [
+        "ans = '4'"
+       ]
+      },
+      {
+       "code": "int2str(2.5)",
+       "out": [
+        "ans = '2'"
+       ]
+      },
+      {
+       "code": "int2str([5 10; 100 200])",
+       "out": [
+        "ans = ['  5   10'; '100  200']"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "mat2str",
+     "forms": [
+      "mat2str(A)",
+      "mat2str(A, n)",
+      "mat2str(A, 'class')"
+     ],
+     "text": "The code that makes A, as text, with 15 digits or n. 17 digits give every number back bit for bit.",
+     "examples": [
+      {
+       "code": "mat2str([1 2; 3 4])",
+       "out": [
+        "ans = '[1 2;3 4]'"
+       ]
+      },
+      {
+       "code": "mat2str(pi, 4)",
+       "out": [
+        "ans = '3.142'"
+       ]
+      },
+      {
+       "code": "mat2str([true false])",
+       "out": [
+        "ans = '[true false]'"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "ischar",
+     "forms": [
+      "ischar(x)"
+     ],
+     "text": "1 when x is a char array.",
+     "examples": [
+      {
+       "code": "ischar('a')",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "ischar(\"a\")",
+       "out": [
+        "ans = 0"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "isstring",
+     "forms": [
+      "isstring(x)"
+     ],
+     "text": "1 when x is a string array.",
+     "examples": [
+      {
+       "code": "isstring(\"a\")",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "isstring('a')",
+       "out": [
+        "ans = 0"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "iscellstr",
+     "forms": [
+      "iscellstr(x)"
+     ],
+     "text": "1 when x is a cell array with a char array in every place, or an empty one.",
+     "examples": [
+      {
+       "code": "iscellstr({'a', 'b'})",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "iscellstr({'a', 1})",
+       "out": [
+        "ans = 0"
+       ]
+      }
+     ]
     }
    ]
   },
@@ -3546,7 +3984,7 @@
   {
    "id": "logic",
    "title": "Logic",
-   "text": "Functions that give or test logical arrays.",
+   "text": "Functions that give or test logical arrays, and tell the kind of a value.",
    "entries": [
     {
      "name": "logical",
@@ -3712,6 +4150,88 @@
        "code": "islogical(1)",
        "out": [
         "ans = 0"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "isequal",
+     "forms": [
+      "isequal(a, b)",
+      "isequal(a, b, c, ...)"
+     ],
+     "text": "1 when all values have the same size and hold the same. A letter equals its code, NaN equals nothing, and the fields of a struct can be in any order.",
+     "examples": [
+      {
+       "code": "isequal([1 2], [1 2])",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "isequal('A', 65)",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "isequal(NaN, NaN)",
+       "out": [
+        "ans = 0"
+       ]
+      },
+      {
+       "code": "isequal({1, 'a'}, {1, 'a'})",
+       "out": [
+        "ans = 1"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "isnumeric",
+     "forms": [
+      "isnumeric(x)"
+     ],
+     "text": "1 when x holds numbers. Logical values and text do not count.",
+     "examples": [
+      {
+       "code": "isnumeric(5)",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "isnumeric(true)",
+       "out": [
+        "ans = 0"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "class",
+     "forms": [
+      "class(x)"
+     ],
+     "text": "The kind of x as text: double, logical, char, string, cell, struct or function_handle.",
+     "examples": [
+      {
+       "code": "class(5)",
+       "out": [
+        "ans = 'double'"
+       ]
+      },
+      {
+       "code": "class({1})",
+       "out": [
+        "ans = 'cell'"
+       ]
+      },
+      {
+       "code": "class(@sin)",
+       "out": [
+        "ans = 'function_handle'"
        ]
       }
      ]

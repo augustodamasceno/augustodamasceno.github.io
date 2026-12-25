@@ -1637,7 +1637,7 @@
   const COMMANDS = ['clc', 'clear', 'close', 'figure', 'format', 'help', 'load', 'save', 'who', 'whos'];
   const allNames = () => {
     const E = Alisti.engine;
-    const tables = [Alisti.functions.functions, Alisti.functions.constants, E.SPECIAL, E.DATA, E.TEXT, E.FIGURE, E.LOGIC, E.NUMERIC, E.COMPLEX, E.ARRAY, E.BITS, E.CELLS];
+    const tables = [Alisti.functions.functions, Alisti.functions.constants, E.SPECIAL, E.DATA, E.TEXT, E.FIGURE, E.LOGIC, E.NUMERIC, E.COMPLEX, E.ARRAY, E.BITS, E.CELLS, E.STRINGS];
     return [...new Set([...mem.vars.map((v) => v.name), ...tables.flatMap(Object.keys), ...E.KEYWORDS, ...COMMANDS])].sort();
   };
   const complete = (e) => {

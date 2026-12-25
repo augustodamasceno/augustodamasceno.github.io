@@ -502,14 +502,19 @@ the columns of a cell array, and `reshape`, `repmat`, `fliplr`, `flipud`, `circs
 and `x(1) = @sin` now give the error `fnop`. Left for Phase 36: `switch`, `arrayfun`, `structfun` and `[a, b(2)] = f(x)`.
 Decisions 51 to 54 are new.
 
-## Phase 30: text functions (planned)
+## Phase 30: text functions (done)
 
 - `upper`, `lower`, `strtrim`, `strcat`, `strrep`, `strsplit`, `strjoin`, `strcmp`, `strcmpi`, `strncmp`,
   `strfind`, `contains`, `startsWith`, `endsWith`, `replace`, `int2str` and `mat2str`.
 - Types: `ischar`, `isstring`, `isnumeric`, `iscellstr`, `isequal` and `class`.
-- Checked against Python's `str` methods and `numpy.strings`, by UTF-16 code unit (decision 8). The text of
+- Checked against Python's `str` methods and `re`, by UTF-16 code unit (decision 8). The text of
   `mat2str` must give its value back, bit for bit, through the parser of `oracle.py`.
-- Files: `src/text.js`, `tests/text.test.js`, `tests/test_text.py`.
+- Files: `src/strings.js` (new), with a `strings` battery. `src/text.js` keeps numbers as text.
+
+Done with 23 new functions (200 in all). They take a row of char, a string array or a cell array of text, and the result keeps
+that kind. The battery runs 14439 lines and checks 37 results printed in MATLAB's documentation. The example
+`quantum/hydrogen` had variables named `lower` and `upper`, now functions, so they are `low` and `high`. Left out:
+`'ForceCellOutput'` of `strfind` and regular expressions in `strsplit`. Decisions 55 to 57 are new.
 
 ## Phase 31: fuzzy logic (planned)
 
@@ -749,3 +754,13 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
 
 54. The third output of `mode` for a lane with no numbers is a 0×1 column. Chosen without the owner; to check against
     MATLAB.
+
+55. The functions of Phase 30 follow MATLAB's documentation, and Python's `str` and `re` check them. Where the documentation does
+    not say what a call gives, it is an error: `isequal` of two handles made with `@(x)`, or of a string and a number or a cell
+    array. Chosen without the owner.
+
+56. `int2str` rounds with Alisti's `round`, ties to even, so `int2str(2.5)` is `'2'` where MATLAB gives `'3'`. One rule for
+    rounding is easier to trust than two. Chosen without the owner.
+
+57. `replace` with several old texts takes the first of the list that matches at each place. `strcat` keeps the white space at the
+    end of a row of char when a string or a cell array is in the call. Chosen without the owner; to check against MATLAB.

@@ -45,7 +45,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. Its 177 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, lu, qr, chol, inv, pinv, rank, expm), signal and image processing (fft, filter, conv, conv2), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, mode, cov, corrcoef, histogram), differential equations (ode45), roots and curve fitting (fzero, roots, polyfit, interp1) and numerical integration (trapz, cumtrapz). It works with matrices, complex numbers, text, cell arrays, structs (struct, cellfun, fieldnames), loops and scripts. It draws 2-D and 3-D plots (plot, bar, stem, contour, quiver, surf, imagesc) that you can save as SVG, PDF or PNG. The Editor loads 147 example scripts, such as Gaussian elimination, the simplex method, RSA, k-means, a neural network that learns XOR, the attention of a language model, Q-learning, a CORDIC and a UART receiver for FPGAs, the orbit of a planet and the energy levels of an electron. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
+    alisti_text: "Math, science and engineering lab that runs in the browser. Its 200 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, lu, qr, chol, inv, pinv, rank, expm), signal and image processing (fft, filter, conv, conv2), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, mode, cov, corrcoef, histogram), differential equations (ode45), roots and curve fitting (fzero, roots, polyfit, interp1) and numerical integration (trapz, cumtrapz). It works with matrices, complex numbers, text (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, fieldnames), loops and scripts. It draws 2-D and 3-D plots (plot, bar, stem, contour, quiver, surf, imagesc) that you can save as SVG, PDF or PNG. The Editor loads 147 example scripts, such as Gaussian elimination, the simplex method, RSA, k-means, a neural network that learns XOR, the attention of a language model, Q-learning, a CORDIC and a UART receiver for FPGAs, the orbit of a planet and the energy levels of an electron. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     alisti_refs: Sources and licenses
@@ -1413,6 +1413,15 @@ en:
           structsize: "The cell arrays given to struct need the same size, or a single place."
           structargs: "struct takes names and values in pairs, such as struct('a', 1, 'b', 2)."
           structarg: "{text} takes a struct as its first value."
+          onetext: "{text} takes one text here: a row of char or a single string."
+          celltext: "{text} takes a cell array only when every value in it is one row of char, such as {'a', 'bc'}."
+          textopt: "That is not an option of {text}, or its value is not true or false. The Doc tab lists the options."
+          emptytext: "The text {text} looks for needs at least one letter."
+          cmpsize: "{text} takes arrays of text of the same size, or a single text."
+          joinrow: "strjoin takes a row of strings. Use s.' to turn a column into a row."
+          joincount: "strjoin needs one delimiter fewer than the texts, or a single one for every gap."
+          fnequal: "isequal does not compare two functions made with @(x). It compares named ones, such as @sin."
+          strequal: "isequal does not compare a string with a number or a cell array. Use strcmp for text."
           cellarg: "cellfun takes cell arrays after the function, such as cellfun(@numel, {1, [2 3]})."
           cellsize: "The cell arrays given to cellfun need the same size."
           cellfunopt: "cellfun takes one option, 'UniformOutput', with true or false."
@@ -1458,7 +1467,7 @@ en:
           strop: "{text} does not take a string. Use char(s) for its letters or strlength(s) for its length. + joins strings."
           strnum: "{text} writes numbers, not strings. Use %s for a string."
           missing: "A <missing> string has no text. Give it one first, such as s(2) = \"b\"."
-          needtext: "{text} takes text, such as {text}(\"abc\") or {text}('abc')."
+          needtext: "{text} takes text there, such as 'abc' or \"abc\"."
           textrow: "{text} takes one row of text. Use string(x) to get one string a row."
 
 pt:
@@ -1506,7 +1515,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 177 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, lu, qr, chol, inv, pinv, rank, expm), processamento de sinais e imagens (fft, filter, conv, conv2), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, mode, cov, corrcoef, histogram), equações diferenciais (ode45), raízes e ajuste de curvas (fzero, roots, polyfit, interp1) e integração numérica (trapz, cumtrapz). Trabalha com matrizes, números complexos, texto, cell arrays, structs (struct, cellfun, fieldnames), laços e scripts. Desenha gráficos 2-D e 3-D (plot, bar, stem, contour, quiver, surf, imagesc) que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 147 scripts de exemplo, como a eliminação de Gauss, o método simplex, o RSA, o k-means, uma rede neural que aprende o XOR, a atenção de um modelo de linguagem, o Q-learning, um CORDIC e um receptor UART para FPGA, a órbita de um planeta e os níveis de energia de um elétron. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 200 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, lu, qr, chol, inv, pinv, rank, expm), processamento de sinais e imagens (fft, filter, conv, conv2), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, mode, cov, corrcoef, histogram), equações diferenciais (ode45), raízes e ajuste de curvas (fzero, roots, polyfit, interp1) e integração numérica (trapz, cumtrapz). Trabalha com matrizes, números complexos, texto (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, fieldnames), laços e scripts. Desenha gráficos 2-D e 3-D (plot, bar, stem, contour, quiver, surf, imagesc) que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 147 scripts de exemplo, como a eliminação de Gauss, o método simplex, o RSA, o k-means, uma rede neural que aprende o XOR, a atenção de um modelo de linguagem, o Q-learning, um CORDIC e um receptor UART para FPGA, a órbita de um planeta e os níveis de energia de um elétron. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     alisti_refs: Fontes e licenças
@@ -2874,6 +2883,15 @@ pt:
           structsize: "Os cell arrays dados à struct precisam ter o mesmo tamanho, ou um lugar só."
           structargs: "struct recebe pares de nome e valor, como em struct('a', 1, 'b', 2)."
           structarg: "{text} recebe uma struct como primeiro valor."
+          onetext: "{text} recebe um texto só aqui: uma linha de char ou uma única string."
+          celltext: "{text} só recebe um cell array se cada valor dele for uma linha de char, como {'a', 'bc'}."
+          textopt: "Isso não é uma opção de {text}, ou o valor dela não é true nem false. A aba Doc lista as opções."
+          emptytext: "O texto que {text} procura precisa ter pelo menos uma letra."
+          cmpsize: "{text} recebe arrays de texto do mesmo tamanho, ou um texto só."
+          joinrow: "strjoin recebe uma linha de strings. Use s.' para virar uma coluna em linha."
+          joincount: "strjoin precisa de um delimitador a menos que os textos, ou de um só para todos os espaços."
+          fnequal: "isequal não compara duas funções feitas com @(x). Ele compara as que têm nome, como @sin."
+          strequal: "isequal não compara uma string com um número nem com um cell array. Use strcmp para texto."
           cellarg: "O cellfun recebe cell arrays depois da função, como em cellfun(@numel, {1, [2 3]})."
           cellsize: "Os cell arrays dados ao cellfun precisam ter o mesmo tamanho."
           cellfunopt: "O cellfun recebe uma opção, 'UniformOutput', com true ou false."
@@ -2919,5 +2937,5 @@ pt:
           strop: "{text} não recebe uma string. Use char(s) para as letras ou strlength(s) para o tamanho. O + junta strings."
           strnum: "{text} escreve números, não strings. Use %s para uma string."
           missing: "Uma string <missing> não tem texto. Dê um texto a ela antes, como em s(2) = \"b\"."
-          needtext: "{text} recebe texto, como em {text}(\"abc\") ou {text}('abc')."
+          needtext: "{text} recebe texto ali, como 'abc' ou \"abc\"."
           textrow: "{text} recebe uma linha de texto. Use string(x) para ter uma string por linha."

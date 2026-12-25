@@ -1,7 +1,7 @@
 # Alisti
 
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
-`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, variables, 177 functions and 9 commands. The side
+`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, variables, 200 functions and 9 commands. The side
 panel has tabs. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
 and so on, unless `hold on` or `subplot` puts it in the current one. Plots can be lines, steps, stems, bars, filled polygons, arrows, contours, 3-D lines and
 surfaces, and matrices as colored cells. An axes takes up to 9 lines. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
@@ -30,6 +30,9 @@ size(A)`, `'it''s'`, `"say ""hi"""`, `['ab' 'cd']`, `"a" + 1`, `["a" "bc"]`, `sp
 `{1, 'a'; [1 2], "s"}`, `c{2}`, `c(2)`, `c{:}`, `c{end+1} = 5`, `c(2) = []`, `s.a = 1`, `s.a.b`, `s.(name)`, `s(2).a = 5`,
 `[s.a]`, `struct('a', 1, 'b', 'x')`, `cell(2, 3)`, `cellfun(@numel, c)`, `cellfun(f, c, 'UniformOutput', false)`, `num2cell`,
 `fieldnames(s)`, `isfield(s, 'a')`, `rmfield(s, 'a')`, `iscell`, `isstruct`,
+`upper(t)`, `lower`, `strtrim`, `strcat(a, b)`, `strrep(t, old, new)`, `replace`, `[c, m] = strsplit(t, ',')`, `strjoin(c, ', ')`,
+`strcmp(a, b)`, `strcmpi`, `strncmp(a, b, n)`, `strfind(t, part)`, `contains(t, part, 'IgnoreCase', true)`, `startsWith`, `endsWith`,
+`int2str(x)`, `mat2str(A, 17)`, `class(x)`, `isequal(a, b)`, `ischar`, `isstring`, `isnumeric`, `iscellstr`,
 `format short`, `plot(x, y, '--o')`, `plot(x, Y)` (a line for each column), `bar(Y)` (groups), `semilogy`, `semilogx`, `loglog`, `stairs`, `stem(x, y)`, `fill(x, y, 'g')`,
 `quiver(X, Y, U, V)`, `contour(X, Y, Z, n)`, `contourf`, `axis equal`, `axis square`, `scatter`, `bar`, `histogram(x, n)`, `title`, `xlabel`, `ylabel`,
 `legend('a', 'b')`, `hold on`, `grid on`, `axis([0 1 -1 1])`, `axis tight`, `subplot(2, 1, 1)`, `figure`,
@@ -94,7 +97,7 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   part as equal. Of strings it goes by the UTF-16 codes, and keeps each `<missing>` apart, last. The third output of
   `mode` is a cell array with every value that ties, in a column, for each lane. A lane with no values gives a 0×1
   column there, which is not checked against MATLAB.
-- A cell array or a struct goes only to the functions of `src/cell.js` and to `size`, `numel`, `length`, `isempty`,
+- A cell array or a struct goes only to the functions of `src/cell.js` and `src/strings.js` and to `size`, `numel`, `length`, `isempty`,
   `islogical`, `reshape`, `repmat`, `fliplr`, `flipud`, `circshift`, `horzcat`, `vertcat` and `disp`. The others give an
   error. Not yet: `sort`, `unique`, `string` and `char` of a cell array of text, `arrayfun`, `structfun`, `switch` and
   `[a, b(2)] = f(x)`.
@@ -102,7 +105,20 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `c{:}` alone on a line shows each value as `ans`, and `ans` keeps the last. A list such as `c{:}` or `s.a` of a struct
   array works in a call, in `[ ]`, in `{ }` and in an index. Anywhere else it must have one value.
 - A cell array or a struct holds up to 1000000 values in all, those inside it too, and goes up to 100 levels deep.
-- `cell` and `struct` are functions, so they cannot name a variable. MATLAB lets a variable hide a function.
+- A function cannot name a variable, so names such as `cell`, `struct`, `class`, `upper`, `lower` and `replace` are out.
+  MATLAB lets a variable hide a function.
+- `strcmp('', sprintf(''))` is `0`: the sizes are 0×0 and 1×0, and MATLAB's documentation asks for the same size. `strcmp` of
+  two arrays of different sizes is an error, unless one has a single text.
+- `int2str(2.5)` is `'2'`, by the `round` of Alisti and NumPy. MATLAB gives `'3'`.
+- `upper` and `lower` change one letter into one letter, so `ß` stays. They follow the Unicode version of the browser.
+- `replace` with several old texts takes the first of the list that matches at each place. MATLAB's documentation does not say
+  which one wins. `replace` and `strsplit` do not take an empty text to look for.
+- `strcat` takes two texts or more, each a single row of char. With a string array or a cell array in the call, a row of
+  char keeps the white space at its end, which is not checked against MATLAB.
+- `isequal` gives an error for two handles made with `@(x)`, and for a string against a number or a cell array: MATLAB's
+  documentation does not say what they give.
+- `mat2str(A)` writes 15 digits, as MATLAB. Only `mat2str(A, 17)` gives every number back bit for bit. A complex number with
+  `Inf` or `NaN` is written as `complex(a,b)`, and an empty logical array as `false(0,0)`, not checked against MATLAB.
 - `diag(A, k)` of a matrix is always a column, as MATLAB; `numpy.diag` gives a 1-D array. `diag([])` is `[]`.
 - `any` takes `NaN` as not 0, as `numpy.any`: `any(NaN)` is `1`. MATLAB's `any` leaves `NaN` out. `max` and `min`
   leave it out in both.
@@ -244,6 +260,7 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `src/syntax.js`               | Text to tokens to tree, with `[ ; ]`, `{ }`, `s.a`, `:`, `end`, `x(i) =` |
 | `src/workspace.js`            | Variables in one `ArrayBuffer`: 8 bytes a number, 4 a letter       |
 | `src/cell.js`                | `cell`, `cellfun`, `num2cell`, `struct`, `fieldnames`, `rmfield`...   |
+| `src/strings.js`              | `strsplit`, `strrep`, `strcmp`, `contains`, `mat2str`, `isequal`, `class`... |
 | `src/engine.js`               | Runs one statement: indexes, handles, `plot`, `dot`, `kron`...     |
 | `src/program.js`              | Runs a script: `if`, `for`, `while`, and functions at its end      |
 | `src/complex.js`              | Complex arithmetic and functions, as NumPy's `complex128`          |
@@ -387,6 +404,10 @@ its own. The test follows each address and compares the bytes it finds.
 `cell.test.js` runs sessions with cell arrays and structs, by hand and at random. `oracle.py` runs them again with
 `object` arrays and Python dicts. `test_cell.py` checks that each line gives the same value or the same error, and
 that the code `save` writes gives each variable back.
+
+`strings.test.js` calls each text function with every kind of value in each place, and 6000 times with random text.
+`test_strings.py` checks each result, or error, against Python's `str` methods and `re`. It also checks 37 results printed in
+MATLAB's documentation, all 65536 letters of `upper` and `lower`, and that the text of `mat2str(A, 17)` gives A back.
 
 `program.test.js` runs whole scripts with `if`, `for`, `while`, `break`, handles and functions, by hand and at
 random. `oracle.py` runs each one again with a program runner of its own. `test_program.py` checks that the same

@@ -72,7 +72,7 @@
   const outputsOf = (name, count) => {
     if (name === 'max' || name === 'min') return count === 2 ? 1 : 2;
     if (name === 'size') return count === 1 ? 2 : 1;
-    return { sort: 2, find: 3, fzero: 2, ode45: 2, eig: 2, svd: 3, meshgrid: 2, mode: 3, unique: 3, cellfun: Infinity,
+    return { sort: 2, find: 3, fzero: 2, ode45: 2, eig: 2, svd: 3, meshgrid: 2, mode: 3, unique: 3, cellfun: Infinity, strsplit: 2,
       lu: 3, qr: 2, chol: 2 }[name] || 1;
   };
   // Numerical methods of numeric.js: [fewest, most] values. fzero and ode45 take a function handle first; interp1
@@ -694,6 +694,9 @@
 
   // The first n outputs of a call. A variable can be indexed, but gives one output.
   const CELLS = A.cell.FUNCTIONS;
+  // The functions on text, and those that tell the kind of a value, are in strings.js. Errors point to the call.
+  const STRINGS = A.strings.FUNCTIONS;
+  const stringCall = (node, args) => A.strings.run(node.name, args, (code) => { throw fail(code, node, node.name); });
   // A call of cell.js. Its errors point to the call.
   const cellCall = (node, ws, args, n) => A.cell.run(node.name, args, n, {
     bad: (code, text = node.name) => { throw fail(code, node, text); },
@@ -731,6 +734,7 @@
     if (own(ARRAY, name)) return arrayCall(node, args).slice(0, n);
     if (own(BITS, name)) return [bitsCall(node, args)];
     if (own(CELLS, name)) return cellCall(node, ws, args, n);
+    if (own(STRINGS, name)) return stringCall(node, args).slice(0, n);
     if (own(DATA, name)) {
       const out = data(node, args);
       // find gives k alone, or rows, columns and values.
@@ -795,13 +799,13 @@
 
   const known = (name) => own(A.functions.functions, name) || own(SPECIAL, name) || own(DATA, name) || own(TEXT, name)
     || own(FIGURE, name) || own(LOGIC, name) || own(NUMERIC, name) || own(COMPLEX, name) || own(ARRAY, name) || own(BITS, name)
-    || own(CELLS, name);
+    || own(CELLS, name) || own(STRINGS, name);
   // The values of a call, after its count is checked. Text only goes where the function takes it.
   const values = (node, ws) => {
     const name = node.name;
     const table = own(SPECIAL, name) ? SPECIAL : own(DATA, name) ? DATA : own(TEXT, name) ? TEXT : own(LOGIC, name) ? LOGIC
       : own(NUMERIC, name) ? NUMERIC : own(COMPLEX, name) ? COMPLEX : own(ARRAY, name) ? ARRAY : own(BITS, name) ? BITS
-        : own(CELLS, name) ? CELLS : null;
+        : own(CELLS, name) ? CELLS : own(STRINGS, name) ? STRINGS : null;
     const [fewest, most] = table ? table[name] : A.functions.arity(name);
     const check = (count) => {
       if (count < fewest || count > most) {
@@ -813,8 +817,8 @@
     if (!lists) check(node.args.length);
     const given = listAll(node.args, ws);
     if (lists) check(given.length);
-    // cell.js takes any kind of value, and checks its own.
-    if (own(CELLS, name) && name !== 'cell') return given;
+    // cell.js and strings.js take any kind of value, and check their own.
+    if ((own(CELLS, name) && name !== 'cell') || own(STRINGS, name)) return given;
     const args = given.map((v) => (KEEP_LOGICAL.has(name) ? v : plain(v)));
     if (args.some((v, i) => M().isFn(v) && !(i === 0 && FN_FIRST.has(name)))) throw fail('fnop', node, name);
     refuse(node, name, ...args.filter((v, i) => !M().isFn(v) && !(i === 0 ? BOX_FIRST : BOX_ANY).has(name)));
@@ -2096,6 +2100,6 @@
   A.engine = {
     evaluate, parseLine, execute, condition, loop, bind, child, value: (tree, ws) => run(tree, ws), SPECIAL, DATA, TEXT,
     readonly: (name) => known(name) || own(A.functions.constants, name) || KEYWORDS.has(name),
-    FIGURE, LOGIC, NUMERIC, COMPLEX, ARRAY, BITS, CELLS, UNITS: [...UNITS], BARE, leftOut, KEYWORDS: ['if', 'elseif', 'else', 'end', 'for', 'while', 'break', 'continue', 'function', 'return'],
+    FIGURE, LOGIC, NUMERIC, COMPLEX, ARRAY, BITS, CELLS, STRINGS, UNITS: [...UNITS], BARE, leftOut, KEYWORDS: ['if', 'elseif', 'else', 'end', 'for', 'while', 'break', 'continue', 'function', 'return'],
   };
 })(globalThis.Alisti = globalThis.Alisti || {});

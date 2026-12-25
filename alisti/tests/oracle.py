@@ -122,6 +122,12 @@ TEXT_ANY = {"sprintf", "fprintf", "horzcat", "vertcat"}
 # value, or as any value.
 CELLS = {"cell": (1, 2), "iscell": (1, 1), "cellfun": (2, np.inf), "num2cell": (1, 1), "struct": (0, np.inf),
          "isstruct": (1, 1), "fieldnames": (1, 1), "isfield": (2, 2), "rmfield": (2, 2)}
+# Functions on text and on the kind of a value (strings.js), as (fewest, most) values.
+STRINGS = {"upper": (1, 1), "lower": (1, 1), "strtrim": (1, 1), "strcat": (2, np.inf), "strrep": (3, 3), "strsplit": (1, 4),
+           "strjoin": (1, 2), "strcmp": (2, 2), "strcmpi": (2, 2), "strncmp": (3, 3), "strfind": (2, 2), "contains": (2, 4),
+           "startsWith": (2, 4), "endsWith": (2, 4), "replace": (3, 3), "int2str": (1, 1), "mat2str": (1, 3),
+           "ischar": (1, 1), "isstring": (1, 1), "isnumeric": (1, 1), "iscellstr": (1, 1), "isequal": (2, np.inf),
+           "class": (1, 1)}
 BOX_FIRST = {"size", "numel", "length", "isempty", "islogical", "reshape", "repmat", "fliplr", "flipud", "circshift", "disp",
              "horzcat", "vertcat"}
 BOX_ANY = {"horzcat", "vertcat"}
@@ -167,7 +173,7 @@ OUTSIDE = {"sqrt": lambda x: x < 0, "log": lambda x: x < 0, "log10": lambda x: x
 ZERO_SIDE = {"asin": lambda x: x > 1, "acos": lambda x: x >= -1}
 # Functions whose value has one right answer: IEEE 754, NumPy's round, or rounded correctly in both Alisti and NumPy.
 EXACT = ({"sqrt", "abs", "floor", "ceil", "round", "hypot", "nthroot", "linspace"} | (set(SPECIAL) - {"randn"}) | set(DATA)
-         | set(TEXT_FNS) | set(CELLS))
+         | set(TEXT_FNS) | set(CELLS) | set(STRINGS))
 # Workspace keys that are not variables: the random generator.
 RNG = "#rng"
 
@@ -1433,6 +1439,312 @@ def cell_call(name, values, names, n):
     return [Struct(kept, objects(*a.v.shape, [{f: rec[f] for f in kept} for rec in _items(a)]))]
 
 
+# White space for strtrim: NUL and Unicode's White_Space, less the four MATLAB keeps: 133, 160, 8199 and 8239.
+TRIM = "\0" + "".join(chr(k) for k in range(0x10000) if (9 <= k <= 13 or (k > 31 and chr(k).isspace()))
+                      and k not in (133, 160, 8199, 8239))
+
+
+def _one_text(s):
+    return text_rows([s], len(s)) if s else np.zeros((0, 0), dtype="<U1")
+
+
+def _texts(name, v):
+    """(kind, shape, texts row by row) of a row of char, a string array or a cell array of rows of char."""
+    if is_str(v):
+        return "string", v.shape, list(v.reshape(-1))
+    if not is_char(v) and not is_cell(v):
+        raise EngineError("needtext", name)
+    items = [v] if is_char(v) else _items(v)
+    if not all(is_char(x) for x in items):
+        raise EngineError("celltext", name)
+    if any(x.shape[0] > 1 for x in items):
+        raise EngineError("textrow", name)
+    return ("char", (1, 1), [text_of(v)]) if is_char(v) else ("cell", v.v.shape, [text_of(x) for x in items])
+
+
+def _back(kind, size, items):
+    if kind == "char":
+        return _one_text(items[0])
+    return strings(*size, items) if kind == "string" else Cell(objects(*size, [_one_text(s) for s in items]))
+
+
+def _single(name, v):
+    if not (is_char(v) and v.shape[0] <= 1) and not (is_str(v) and v.size == 1):
+        raise EngineError("onetext", name)
+    s = word_of(v)
+    if s is None:
+        raise EngineError("missing", name)
+    return s
+
+
+def _on_off(name, v):
+    plain_one = not (is_box(v) or is_fn(v) or is_char(v) or is_str(v) or is_complex(v)) and numel(v) == 1
+    if not plain_one or float(as2d(v)[0, 0]) not in (0.0, 1.0):
+        raise EngineError("textopt", name)
+    return bool(as2d(v)[0, 0])
+
+
+def _unescape(s):
+    return re.sub(r"\\([\\0abfnrtv])", lambda m: dict(zip("\\0abfnrtv", "\\\0\a\b\f\n\r\t\v"))[m.group(1)], s)
+
+
+def _upper(s):
+    return "".join(c.upper() if len(c.upper()) == 1 else c for c in s)
+
+
+def _lower(s):
+    return "".join(c.lower() if len(c.lower()) == 1 else c for c in s)
+
+
+def overlapping(s, part):
+    """Every place where part starts in s, from 0: a regular expression that takes no letters."""
+    return [m.start() for m in re.finditer("(?=" + re.escape(part) + ")", s)] if part else []
+
+
+def strrep_ref(s, old, new):
+    """Each match writes new where it starts; the letters inside any match go."""
+    at = set(overlapping(s, old))
+    gone = {i + k for i in at for k in range(len(old))}
+    return "".join((new if i in at else "") + ("" if i in gone else c) for i, c in enumerate(s))
+
+
+def same_value(a, b):
+    """MATLAB's isequal of two values, with numpy.array_equal for numbers, logical values and letters."""
+    if is_fn(a) or is_fn(b):
+        if not (is_fn(a) and is_fn(b)):
+            return False
+        if a.name is None and b.name is None:
+            raise EngineError("fnequal", "isequal")
+        return a.name == b.name
+    if is_struct(a) or is_struct(b):
+        if not (is_struct(a) and is_struct(b)) or a.v.shape != b.v.shape or set(a.fields) != set(b.fields):
+            return False
+        return all(same_value(x[f], y[f]) for x, y in zip(_items(a), _items(b)) for f in a.fields)
+    if is_cell(a) or is_cell(b):
+        if is_str(a) or is_str(b):
+            raise EngineError("strequal", "isequal")
+        return is_cell(a) and is_cell(b) and a.v.shape == b.v.shape and all(map(same_value, _items(a), _items(b)))
+    if is_str(a) and is_str(b):
+        return a.shape == b.shape and None not in a.reshape(-1) and a.tolist() == b.tolist()
+    if is_str(a) or is_str(b):
+        if not (is_char(a) or is_char(b)):
+            raise EngineError("strequal", "isequal")
+        return word_of(a) is not None and word_of(a) == word_of(b)
+    return bool(np.array_equal(as2d(codes(a)), as2d(codes(b))))
+
+
+def mat2str_ref(v, digits):
+    """The code of a matrix, each number with Python's %.{n}g."""
+    rows, cols = shape(v)
+    num = lambda x: printf.convert(x, "", None, str(digits), "g")  # noqa: E731
+    if is_str(v):
+        items = ['"' + s.replace('"', '""') + '"' for s in v.reshape(-1)]
+    elif is_char(v):
+        quoted = ["'" + text_of(v[i:i + 1]).replace("'", "''") + "'" for i in range(rows)] or ["''"]
+        return quoted[0] if len(quoted) == 1 else "[" + ";".join(quoted) + "]"
+    elif rows * cols == 0:
+        return ("false" if is_logical(v) else "zeros") + f"({rows},{cols})"
+    elif is_logical(v):
+        items = [str(bool(x)).lower() for x in v.reshape(-1)]
+    elif is_complex(v):
+        items = [num(z.real) + ("-" if np.signbit(z.imag) and not np.isnan(z.imag) else "+") + num(abs(z.imag)) + "i"
+                 if np.isfinite(z) else f"complex({num(z.real)},{num(z.imag)})" for z in v.reshape(-1)]
+    else:
+        items = [num(x) for x in as2d(v).reshape(-1)]
+    if len(items) == 1:
+        return items[0]
+    return "[" + ";".join(" ".join(items[i * cols:(i + 1) * cols]) for i in range(rows)) + "]"
+
+
+def class_of(v):
+    return ("function_handle" if is_fn(v) else "cell" if is_cell(v) else "struct" if is_struct(v) else "string" if is_str(v)
+            else "char" if is_char(v) else "logical" if is_logical(v) else "double")
+
+
+def string_call(name, values):
+    """The functions of strings.js, with Python's str and re, in the order of their checks."""
+    a = values[0]
+    flag = lambda yes: np.array([[bool(yes)]])  # noqa: E731
+    fail = lambda code: EngineError(code, name)  # noqa: E731
+    if name in ("ischar", "isstring", "isnumeric"):
+        return [flag(class_of(a) == {"ischar": "char", "isstring": "string", "isnumeric": "double"}[name])]
+    if name == "iscellstr":
+        return [flag(is_cell(a) and all(is_char(x) for x in _items(a)))]
+    if name == "class":
+        return [_one_text(class_of(a))]
+    if name == "isequal":
+        return [flag(all(same_value(a, v) for v in values[1:]))]
+    if name in ("upper", "lower"):
+        case = _upper if name == "upper" else _lower
+        letters = lambda x: text_rows([case(text_of(x[i:i + 1])) for i in range(x.shape[0])], x.shape[1])  # noqa: E731
+        if is_char(a):
+            return [letters(a)]
+        if is_str(a):
+            return [strings(*a.shape, [None if s is None else case(s) for s in a.reshape(-1)])]
+        if not is_cell(a):
+            raise fail("needtext")
+        if not all(is_char(x) for x in _items(a)):
+            raise fail("celltext")
+        return [Cell(objects(*a.v.shape, [letters(x) if x.shape[0] else x for x in _items(a)]))]
+    if name == "strtrim":
+        if is_char(a) and a.shape[0] > 1:
+            lines = [text_of(a[i:i + 1]) for i in range(a.shape[0])]
+            left = min(len(s) - len(s.lstrip(TRIM)) for s in lines)
+            right = max(len(s.rstrip(TRIM)) for s in lines)
+            return [text_rows([s[left:right] for s in lines], right - left) if right > left else _one_text("")]
+        kind, size, items = _texts(name, a)
+        return [_back(kind, size, [None if s is None else s.strip(TRIM) for s in items])]
+    if name == "strcat":
+        sides = [_texts(name, v) for v in values]
+        kinds = {k for k, _, _ in sides}
+        if kinds == {"char"}:
+            return [_one_text("".join(t[0].rstrip(" \t\n\v\f\r") for _, _, t in sides))]
+        sizes = {s for _, s, t in sides if len(t) != 1}
+        if len(sizes) > 1:
+            raise fail("cmpsize")
+        size = sizes.pop() if sizes else (1, 1)
+        rows = [t * (size[0] * size[1]) if len(t) == 1 else t for _, _, t in sides]
+        return [_back("string" if "string" in kinds else "cell", size,
+                      [None if None in parts else "".join(parts) for parts in zip(*rows)])]
+    if name == "strrep":
+        kind, size, items = _texts(name, a)
+        old, new = _single(name, values[1]), _single(name, values[2])
+        return [_back(kind, size, [None if s is None else strrep_ref(s, old, new) for s in items])]
+    if name == "replace":
+        (kind, size, items), (_, osize, olds), (_, nsize, news) = [_texts(name, v) for v in values]
+        if None in olds or None in news:
+            raise fail("missing")
+        if "" in olds:
+            raise fail("emptytext")
+        if len(news) != 1 and osize != nsize:
+            raise fail("cmpsize")
+        if not olds:
+            return [_back(kind, size, items)]
+        rule = re.compile("|".join(f"({re.escape(o)})" for o in olds))
+        put_new = lambda m: news[0 if len(news) == 1 else m.lastindex - 1]  # noqa: E731
+        return [_back(kind, size, [None if s is None else rule.sub(put_new, s) for s in items])]
+    if name == "strsplit":
+        s, rest, collapse = _single(name, a), values[1:], True
+        if len(rest) > 1:
+            if (word_of(rest[-2]) or "").lower() != "collapsedelimiters":
+                raise fail("textopt")
+            collapse, rest = _on_off(name, rest[-1]), rest[:-2]
+        marks = list(" \f\n\r\t\v")
+        if rest:
+            marks = _texts(name, rest[0])[2]
+            if None in marks:
+                raise fail("missing")
+            marks = [_unescape(m) for m in marks]
+            if not marks or "" in marks:
+                raise fail("emptytext")
+        parts = re.split("((?:" + "|".join(map(re.escape, marks)) + ")" + ("+" if collapse else "") + ")", s)
+        kind = "string" if is_str(a) else "cell"
+        return [_back(kind, (1, len(p)), p) for p in (parts[::2], parts[1::2])]
+    if name == "strjoin":
+        if is_char(a):
+            raise fail("celltext")
+        kind, size, items = _texts(name, a)
+        if kind == "string" and size[0] != 1 and items:
+            raise fail("joinrow")
+        down = lambda size, t: list(objects(*size, t).reshape(-1, order="F"))  # noqa: E731
+        items, gaps = down(size, items), " "
+        if len(values) > 1:
+            d = values[1]
+            if is_cell(d) or (is_str(d) and d.size != 1):
+                _, gsize, gaps = _texts(name, d)
+                if None in gaps:
+                    raise fail("missing")
+                if len(gaps) != max(len(items) - 1, 0):
+                    raise fail("joincount")
+                gaps = down(gsize, gaps)
+            else:
+                gaps = _unescape(_single(name, d))
+        if None in items:
+            out = None
+        elif isinstance(gaps, str):
+            out = gaps.join(items)
+        else:
+            out = "".join(s + g for s, g in zip(items, [*gaps, ""]))
+        return [strings(1, 1, [out]) if kind == "string" else _one_text(out)]
+    if name in ("strcmp", "strcmpi", "strncmp"):
+        n = None
+        if name == "strncmp":
+            n = values[2]
+            if is_box(n) or is_fn(n) or is_mat(n) or not integer(float(n)):
+                raise fail("integer")
+            n = max(int(n), 0)
+        x, y = values[:2]
+        if not all(is_char(v) or is_str(v) or is_cell(v) for v in (x, y)):
+            return [flag(False)]
+        if is_char(x) != is_char(y) and any(is_char(v) and v.shape[0] > 1 for v in (x, y)):
+            raise fail("textrow")
+        grid = lambda v: objects(1, 1, [v]) if is_char(v) else v if is_str(v) else v.v  # noqa: E731
+        x, y = grid(x), grid(y)
+        if x.size != 1 and y.size != 1 and x.shape != y.shape:
+            raise fail("cmpsize")
+
+        def equal(p, q):
+            if not all(isinstance(v, str) or is_char(v) for v in (p, q)):
+                return False
+            rows = max(1 if isinstance(v, str) else v.shape[0] for v in (p, q))
+            s, t = (v if isinstance(v, str) else text_of(v) for v in (p, q))
+            if n is not None:
+                if rows > 1:
+                    raise fail("textrow")
+                return s[:n] == t[:n]
+            if isinstance(p, str) or isinstance(q, str):
+                if rows > 1:
+                    return False
+            elif p.shape != q.shape:
+                return False
+            return _lower(s) == _lower(t) if name == "strcmpi" else s == t
+        size = y.shape if x.size == 1 else x.shape
+        count = size[0] * size[1]
+        wide = lambda v: list(v.reshape(-1)) * (count if v.size == 1 else 1)  # noqa: E731
+        return [np.array([equal(p, q) for p, q in zip(wide(x), wide(y))], dtype=bool).reshape(size)]
+    if name == "strfind":
+        kind, size, items = _texts(name, a)
+        part = _single(name, values[1])
+        found = [np.array([overlapping(s or "", part)], dtype=np.float64) + 1 for s in items]
+        found = [tidy(f) if f.size else np.zeros((0, 0)) for f in found]
+        return [found[0] if kind == "char" or (kind == "string" and len(found) == 1) else Cell(objects(*size, found))]
+    if name in ("contains", "startsWith", "endsWith"):
+        _, size, items = _texts(name, a)
+        parts = [p for p in _texts(name, values[1])[2] if p is not None]
+        if len(values) > 2:
+            if len(values) != 4 or (word_of(values[2]) or "").lower() != "ignorecase":
+                raise fail("textopt")
+            if _on_off(name, values[3]):
+                items, parts = [None if s is None else _lower(s) for s in items], [_lower(p) for p in parts]
+        has = {"contains": lambda s: any(p in s for p in parts), "startsWith": lambda s: s.startswith(tuple(parts)),
+               "endsWith": lambda s: s.endswith(tuple(parts))}[name]
+        return [np.array([s is not None and has(s) for s in items], dtype=bool).reshape(size)]
+    # int2str and mat2str write numbers: other kinds stop with the codes of the engine.
+    refuse(name, a)
+    if name == "int2str":
+        if is_complex(a) or is_str(a) or is_char(a):
+            raise fail("complex" if is_complex(a) else "strop" if is_str(a) else "text")
+        x = np.round(as2d(a).astype(np.float64))
+        if not x.size:
+            return [_one_text("")]
+        if x.size == 1:
+            return [_one_text(printf.num2str(x[0, 0]))]
+        lines = printf.num2str_rows(x)
+        return [text_rows(lines, len(lines[0]))]
+    rest, digits = values[1:], 15
+    if rest and (len(rest) == 2 or is_char(rest[-1]) or is_str(rest[-1])):
+        if (word_of(rest[-1]) or "").lower() != "class":
+            raise fail("textopt")
+        rest = rest[:-1]
+    if rest:
+        digits = rest[0]
+        if is_box(digits) or is_fn(digits) or is_mat(digits) or not whole(digits, 1, 100):
+            raise fail("integer")
+    if is_str(a) and None in a.reshape(-1):
+        raise fail("missing")
+    return [_one_text(mat2str_ref(a, int(digits)))]
+
+
 def picks(k, most, code, name):
     """Places from 0, row by row through k. Each must be a whole number from 1 to most."""
     values = as2d(k).reshape(-1)
@@ -2139,7 +2451,7 @@ def outputs_of(name, count):
     if name == "size":
         return 2 if count == 1 else 1
     return {"sort": 2, "find": 3, "fzero": 2, "ode45": 2, "eig": 2, "svd": 3, "meshgrid": 2, "mode": 3,
-            "unique": 3, "cellfun": np.inf, "lu": 3, "qr": 2, "chol": 2}.get(name, 1)
+            "unique": 3, "cellfun": np.inf, "strsplit": 2, "lu": 3, "qr": 2, "chol": 2}.get(name, 1)
 
 
 def results(node, names, n):
@@ -2177,6 +2489,8 @@ def results(node, names, n):
         return [bits_call(name, values)]
     if name in CELLS:
         return cell_call(name, values, names, n)
+    if name in STRINGS:
+        return string_call(name, values)[:n]
     if name in COMPLEX_FNS:
         return [complex_call(name, values)]
     if name in DATA:
@@ -2430,7 +2744,7 @@ def _numeric_out(out):
 def known(name):
     return (name in FUNCTIONS or name in SPECIAL or name in DATA or name in TEXT_FNS or name in FIGURE or name in LOGIC_FNS
             or name in NUMERIC or name in COMPLEX_FNS or name in ARRAY or name in BITS
-            or name in CELLS)
+            or name in CELLS or name in STRINGS)
 
 
 # Numerical methods (numeric_ref.py), as (fewest, most) values. fzero and ode45 take a handle first; interp1 and norm
@@ -2571,7 +2885,7 @@ def arguments(node, names):
     """The values of a call, after its count is checked. Text only goes where the function takes it."""
     name, args = node[1], node[2:]
     fewest, most = (SPECIAL.get(name) or DATA.get(name) or TEXT_FNS.get(name) or LOGIC_FNS.get(name) or NUMERIC.get(name)
-                    or COMPLEX_FNS.get(name) or ARRAY.get(name) or BITS.get(name) or CELLS.get(name) or ARITY[name])
+                    or COMPLEX_FNS.get(name) or ARRAY.get(name) or BITS.get(name) or CELLS.get(name) or STRINGS.get(name) or ARITY[name])
     # c{:} may give any number of values: with one, the count is checked after the values.
     late = any(a[0] == "get" for a in args)
     if not late and not fewest <= len(args) <= most:
@@ -2579,7 +2893,7 @@ def arguments(node, names):
     values = evaluate_all(args, names)
     if late and not fewest <= len(values) <= most:
         raise EngineError("arity", name)
-    if name in CELLS and name != "cell":
+    if (name in CELLS and name != "cell") or name in STRINGS:
         return values
     if name not in KEEP_LOGICAL:
         values = [plain(v) for v in values]
