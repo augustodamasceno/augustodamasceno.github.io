@@ -722,7 +722,14 @@ def norm(v, p=None):
     raise NumericError("normp")
 
 
-def fzero(f, x0):
+def fzero(func, x0, tol=EPS):
+    """[x, fx, flag, passes of the search, steps, calls of f], as numeric.js."""
+    calls = passes = steps = 0
+
+    def f(t):
+        nonlocal calls
+        calls += 1
+        return func(t)
     x0s = col_values(x0)
     if not x0s or len(x0s) > 2 or not all(math.isfinite(t) for t in x0s):
         raise NumericError("fzerox")
@@ -730,33 +737,35 @@ def fzero(f, x0):
         a, b = x0s
         fa, fb = f(a), f(b)
         if fa == 0:
-            return a, fa
+            return a, fa, 1, 0, 0, calls
         if fb == 0:
-            return b, fb
+            return b, fb, 1, 0, 0, calls
         if (fa > 0) == (fb > 0):
             raise NumericError("fzerosign")
     else:
         x = x0s[0]
         fx = f(x)
         if fx == 0:
-            return x, fx
+            return x, fx, 1, 0, 0, calls
         if not math.isfinite(fx):
             raise NumericError("fzerox")
         dx = div(x, 50) if x != 0 else div(1, 50)
         twosqrt = math.sqrt(2)
         a, fa, b, fb = x, fx, x, fx
         while (fa > 0) == (fb > 0):
+            passes += 1
             dx *= twosqrt
             a = x - dx
             fa = f(a)
             if not math.isfinite(fa) or not math.isfinite(a):
-                return math.nan, math.nan
+                return math.nan, math.nan, -6 if math.isfinite(fa) else -3, passes, 0, calls
             if (fa > 0) != (fb > 0):
                 break
             b = x + dx
             fb = f(b)
             if not math.isfinite(fb) or not math.isfinite(b):
-                return math.nan, math.nan
+                return math.nan, math.nan, -6 if math.isfinite(fb) else -3, passes, 0, calls
+    most = max(abs(fa), abs(fb))
     fc = fb
     c = d = e = 0.0
     while fb != 0 and a != b:
@@ -768,7 +777,7 @@ def fzero(f, x0):
             a, b, c = b, c, b
             fa, fb, fc = fb, fc, fb
         m = 0.5 * (c - b)
-        toler = 2.0 * EPS * max(abs(b), 1.0)
+        toler = 2.0 * tol * max(abs(b), 1.0)
         if abs(m) <= toler or fb == 0.0:
             break
         if abs(e) < toler or abs(fa) <= abs(fb):
@@ -800,7 +809,8 @@ def fzero(f, x0):
         else:
             b += toler
         fb = f(b)
-    return b, fb
+        steps += 1
+    return b, fb, 1 if abs(fb) <= most else -5, passes, steps, calls
 
 
 def root5(t):

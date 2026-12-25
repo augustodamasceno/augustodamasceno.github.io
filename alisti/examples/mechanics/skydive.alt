@@ -1,0 +1,50 @@
+% A jump from 3000 m: free fall, then a parachute that takes 4 seconds to open.
+% ode45 gives one struct for each part. deval reads the height and the speed at any time from it.
+% Change the height where the parachute opens, then press Run.
+
+g = 9.81;             % m/s^2
+free = 55;            % top speed in free fall, in m/s
+slow = 5;             % top speed under the parachute
+opens = 1000;         % height where it opens, in m
+
+% y(1) is the height and y(2) the speed down. The drag k*v*abs(v) goes against the motion, and at the top speed it is as
+% strong as the weight.
+o = odeset('RelTol', 1e-8, 'AbsTol', 1e-8);
+k1 = g / free^2;
+fall = ode45(@(t, y) [-y(2); g - k1 * y(2) * abs(y(2))], [0 60], [3000 0], o);
+t1 = fzero(@(t) deval(fall, t, 1) - opens, [0 60])
+
+% The first part has an exact answer: v = free * tanh(g*t / free).
+t = linspace(0, t1, 200);
+y = deval(fall, t);
+largest_error = max(abs(y(2, :) - free * tanh(g * t / free)))
+
+% The area under the speed is the distance, 2000 m. The other line is the mean height and the mean speed.
+distance = integral(@(t) deval(fall, t, 2), 0, t1)
+means = integral(@(t) deval(fall, t), 0, t1, 'ArrayValued', true) / t1
+
+% The drag grows from that of the body to that of the parachute.
+k2 = g / slow^2;
+k = @(t) k1 + (k2 - k1) * min((t - t1) / 4, 1);
+glide = ode45(@(t, y) [-y(2); g - k(t) * y(2) * abs(y(2))], [t1 t1 + 300], deval(fall, t1), o);
+t2 = fzero(@(t) deval(glide, t, 1), [t1, t1 + 300])
+
+% The second output of deval is the derivative: the speed down, and the acceleration.
+s = linspace(t1, t2, 2000);
+[z, dz] = deval(glide, s);
+strongest_pull = max(-dz(2, :)) / g      % in g
+
+subplot(2, 1, 1)
+plot(t, y(1, :), s, z(1, :), t1, opens, 'o')
+title('Height')
+ylabel('height (m)')
+legend('free fall', 'parachute', 'opens')
+grid on
+
+subplot(2, 1, 2)
+plot(t, y(2, :), s, z(2, :))
+title('Speed')
+xlabel('time (s)')
+ylabel('speed (m/s)')
+legend('free fall', 'parachute')
+grid on

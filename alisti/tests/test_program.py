@@ -21,6 +21,7 @@ __license__ = "BSD-2-Clause"
 # calls gamma, erf or another function of special.js is checked against the exact value, so its variables may differ from
 # it by the ULPs test_engine.py allows.
 
+import sys
 import unittest
 from pathlib import Path
 
@@ -36,6 +37,7 @@ from common import load, report, value, vulps
 from test_engine import INEXACT_ULPS, SYNTAX, check
 
 CASES = load("program")
+sys.setrecursionlimit(20000)  # 100 calls of a script, each many calls deep in oracle.py
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
 SPECIAL = {"gamma", "gammaln", "beta", "erf", "erfc", "erfinv"}
 
@@ -96,6 +98,23 @@ class Program(unittest.TestCase):
             if why:
                 bad.append(f"program {source!r}: {why}")
         report(self, "programs", bad, len(rows), f", {statements} statements as NumPy")
+
+    def test_stack(self):
+        """Calls that use up the stack of the browser give the error stack or recursion, on a line of the function, and the
+        variables from before stay. At 60 levels there may be room, and then the result is right."""
+        rows, bad, seen = [c for c in CASES if c["fn"] == "stack"], [], 0
+        for c in rows:
+            n, source = c["in"]
+            error, names = c["out"]["error"], dict(c["out"]["vars"])
+            if error is None:
+                ok = n < 100 and names == {"z": "5", "x": str(n)}
+            else:
+                ok = error["error"] in ("stack", "recursion") and 4 <= error["line"] <= source.count("\n") + 1 and names == {"z": "5"}
+                seen += error["error"] == "stack"
+            if not ok or (n == 300 and error is None):
+                bad.append(f"{n}: {c['out']}")
+        self.assertTrue(seen, "no case reached the end of the stack")
+        report(self, "stack", bad, len(rows), f", {seen} ended the stack")
 
     def test_places(self):
         """An error on a later line of a statement points to its own line and column, from 0."""

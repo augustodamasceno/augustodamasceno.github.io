@@ -45,7 +45,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. Its 263 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, lu, qr, chol, inv, pinv, rank, expm), signal and image processing (fft, filter, conv, conv2), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, mode, cov, corrcoef, histogram, histcounts), differential equations (ode45, ode23), roots and curve fitting (fzero, roots, polyfit), interpolation (interp1, interp2, spline, pchip), minimization (fminbnd, fminsearch), numerical integration (integral, trapz, cumtrapz), special functions (gamma, beta, erf), number theory (primes, isprime, factor), counting (factorial, nchoosek, perms) and fuzzy logic (trimf, mamfis, evalfis). It works with matrices, complex numbers, text (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), loops, switch and scripts. It draws 2-D and 3-D plots (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc) that you can save as SVG, PDF or PNG. The Editor loads 164 example scripts, such as Gaussian elimination, the simplex method, RSA, k-means, a neural network that learns XOR, the attention of a language model, Q-learning, a fuzzy controller, a CORDIC and a UART receiver for FPGAs, the orbit of a planet and the energy levels of an electron. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
+    alisti_text: "Math, science and engineering lab that runs in the browser. Its 264 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, lu, qr, chol, inv, pinv, rank, expm), signal and image processing (fft, filter, conv, conv2), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, mode, cov, corrcoef, histogram, histcounts), differential equations (ode45, ode23, deval), roots and curve fitting (fzero, roots, polyfit), interpolation (interp1, interp2, spline, pchip), minimization (fminbnd, fminsearch), numerical integration (integral, trapz, cumtrapz), special functions (gamma, beta, erf), number theory (primes, isprime, factor), counting (factorial, nchoosek, perms) and fuzzy logic (trimf, mamfis, evalfis). It works with matrices, complex numbers, text (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), loops, switch and scripts. It draws 2-D and 3-D plots (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc) that you can save as SVG, PDF or PNG. The Editor loads 165 example scripts, such as Gaussian elimination, the simplex method, RSA, k-means, a neural network that learns XOR, the attention of a language model, Q-learning, a fuzzy controller, a CORDIC and a UART receiver for FPGAs, the orbit of a planet and the energy levels of an electron. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     alisti_refs: Sources and licenses
@@ -1085,6 +1085,7 @@ en:
           dir: "mechanics"
           list:
             - { file: "projectile", name: "Thrown ball with and without air drag" }
+            - { file: "skydive", name: "Free fall and parachute with ode45 and deval" }
             - { file: "incline", name: "Block on a slope with friction" }
             - { file: "collisions", name: "Elastic and inelastic collisions" }
             - { file: "freefall", name: "Energy of a ball that falls and bounces" }
@@ -1187,7 +1188,7 @@ en:
           - { name: "any all diff", text: "any(x) is 1 if some value is not 0. all(x) is 1 if no value is 0. diff(x) gives each value minus the one before" }
           - { name: "trapz cumtrapz", text: "Area under y by the trapezoid rule. trapz(x, y) uses the points of x. cumtrapz gives the area so far at each point" }
           - { name: "mode unique", text: "mode(x) is the value that comes most often. unique(x) gives each value once, in order, or as they first come with 'stable'. unique(A, 'rows') gives each row once" }
-          - { name: "cov corrcoef", text: "Covariance and correlation. Each column of A is a variable. cov(x, y) and corrcoef(x, y) give the 2×2 matrix of x and y" }
+          - { name: "cov corrcoef", text: "Covariance and correlation. Each column of A is a variable. cov(x, y) and corrcoef(x, y) give the 2×2 matrix of x and y. cov(A, 'omitrows') and corrcoef(A, 'Rows', 'complete') leave out rows with NaN" }
           - { name: "cummax cummin histcounts", text: "cummax(x) is the largest value so far. histcounts(x, edges) counts the values between each two edges, and histcounts(x, n) uses n bins" }
           - { name: "[a, b] = f(x)", text: "Saves each output of f. ~ skips one, as in [~, i] = max(x). An output can go to a place, as in [m, k(2)] = max(x)" }
           - { name: "'text'", text: "Text, a row of letters. ['ab' 'cd'] joins texts. 'a' + 1 is 98, the code of b plus one" }
@@ -1225,9 +1226,10 @@ en:
           - { name: "cond null orth", text: "cond(A) says how much A \\ b can grow an error. null(A) gives a basis of the x with A*x = 0, and orth(A) one of the columns of A" }
           - { name: "fft ifft", text: "Discrete Fourier transform and its inverse. fft(x, n) pads with zeros or cuts to n values" }
           - { name: "fzero", text: "fzero(f, x0) finds where f is 0 near x0. [a b] in place of x0 gives a range" }
-          - { name: "integral", text: "integral(f, a, b) is the area under f from a to b. The ends may be -Inf and Inf" }
+          - { name: "integral", text: "integral(f, a, b) is the area under f from a to b. The ends may be -Inf and Inf. With 'ArrayValued', true, f gives an array" }
           - { name: "fminbnd fminsearch", text: "fminbnd(f, a, b) finds the lowest point of f between a and b. fminsearch(f, x0) looks near x0, with one or more variables. optimset sets their options" }
           - { name: "ode45 ode23", text: "[t, y] = ode45(f, [t0 t1], y0) solves y' = f(t, y). ode23 is a lower order method. odeset sets their options, such as RelTol" }
+          - { name: "deval", text: "deval(sol, t) reads the solution of sol = ode45(f, tspan, y0) at any t" }
           - { name: "who whos", text: "who lists the variables. whos adds their size, bytes and class" }
           - { name: "save load", text: "save writes the variables to a .alt script that gives them back. save data x y writes data.alt with x and y. load opens one and runs it" }
           - { name: "Tab", text: "Completes the name of a variable, a function or a command" }
@@ -1380,7 +1382,16 @@ en:
           odesteps: "{text} took more than 100000 steps. Try a shorter time span."
           odetol: "{text} could not meet its tolerance with a step this small. The solution may blow up there."
           odenan: "The function of {text} gave NaN."
-          ode45out: "Write [t, y] = {text}(f, tspan, y0), with two outputs."
+          ode45out: "Write [t, y] = {text}(f, tspan, y0), or sol = {text}(f, tspan, y0) to use deval after it."
+          stack: "The calls inside calls went too deep for the browser. Alisti stops there. Check the case that ends the calls, or use a loop."
+          integralways: "'Waypoints' takes finite numbers between the two ends of integral, at most 600."
+          integralarray: "With 'ArrayValued' the function of integral gets one x and must give an array of numbers, always of the same size."
+          devalsol: "deval takes the struct of sol = ode45(f, tspan, y0) or sol = ode23(f, tspan, y0)."
+          devalx: "deval takes points inside the interval that was solved."
+          devalidx: "The third value of deval gives the rows of the solution, from 1."
+          covrows: "The words of cov are 'includenan', 'omitrows' and 'partialrows', at the end."
+          corrrows: "corrcoef takes 'Rows' at the end, with 'all', 'complete' or 'pairwise'."
+          arity1_4: "{text} takes one to four values, separated by commas."
           fnarg: "{text} takes a function handle first, such as @(x) x.^2 - 2."
           linespec: "{text} is not a line style. Use a line (- -- : -.), a marker (o + * . x s d ^ v < > p h) and a color (r g b c m y k w), such as '--o'."
           barx: "bar needs x in order, each value larger than the one before, with no NaN or Inf."
@@ -1602,7 +1613,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 263 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, lu, qr, chol, inv, pinv, rank, expm), processamento de sinais e imagens (fft, filter, conv, conv2), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, mode, cov, corrcoef, histogram, histcounts), equações diferenciais (ode45, ode23), raízes e ajuste de curvas (fzero, roots, polyfit), interpolação (interp1, interp2, spline, pchip), minimização (fminbnd, fminsearch), integração numérica (integral, trapz, cumtrapz), funções especiais (gamma, beta, erf), teoria dos números (primes, isprime, factor), contagem (factorial, nchoosek, perms) e lógica fuzzy (trimf, mamfis, evalfis). Trabalha com matrizes, números complexos, texto (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), laços, switch e scripts. Desenha gráficos 2-D e 3-D (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc) que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 164 scripts de exemplo, como a eliminação de Gauss, o método simplex, o RSA, o k-means, uma rede neural que aprende o XOR, a atenção de um modelo de linguagem, o Q-learning, um controlador fuzzy, um CORDIC e um receptor UART para FPGA, a órbita de um planeta e os níveis de energia de um elétron. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 264 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, lu, qr, chol, inv, pinv, rank, expm), processamento de sinais e imagens (fft, filter, conv, conv2), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, mode, cov, corrcoef, histogram, histcounts), equações diferenciais (ode45, ode23, deval), raízes e ajuste de curvas (fzero, roots, polyfit), interpolação (interp1, interp2, spline, pchip), minimização (fminbnd, fminsearch), integração numérica (integral, trapz, cumtrapz), funções especiais (gamma, beta, erf), teoria dos números (primes, isprime, factor), contagem (factorial, nchoosek, perms) e lógica fuzzy (trimf, mamfis, evalfis). Trabalha com matrizes, números complexos, texto (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), laços, switch e scripts. Desenha gráficos 2-D e 3-D (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc) que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 165 scripts de exemplo, como a eliminação de Gauss, o método simplex, o RSA, o k-means, uma rede neural que aprende o XOR, a atenção de um modelo de linguagem, o Q-learning, um controlador fuzzy, um CORDIC e um receptor UART para FPGA, a órbita de um planeta e os níveis de energia de um elétron. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     alisti_refs: Fontes e licenças
@@ -2642,6 +2653,7 @@ pt:
           dir: "mechanics"
           list:
             - { file: "projectile", name: "Lançamento de uma bola com e sem resistência do ar" }
+            - { file: "skydive", name: "Queda livre e paraquedas com ode45 e deval" }
             - { file: "incline", name: "Bloco numa rampa com atrito" }
             - { file: "collisions", name: "Colisões elásticas e inelásticas" }
             - { file: "freefall", name: "Energia de uma bola que cai e quica" }
@@ -2744,7 +2756,7 @@ pt:
           - { name: "any all diff", text: "any(x) dá 1 se algum valor não é 0. all(x) dá 1 se nenhum valor é 0. diff(x) dá cada valor menos o anterior" }
           - { name: "trapz cumtrapz", text: "Área sob y pela regra do trapézio. trapz(x, y) usa os pontos de x. cumtrapz dá a área acumulada em cada ponto" }
           - { name: "mode unique", text: "mode(x) é o valor que mais aparece. unique(x) dá cada valor uma vez, em ordem, ou na ordem em que aparecem com 'stable'. unique(A, 'rows') dá cada linha uma vez" }
-          - { name: "cov corrcoef", text: "Covariância e correlação. Cada coluna de A é uma variável. cov(x, y) e corrcoef(x, y) dão a matriz 2×2 de x e y" }
+          - { name: "cov corrcoef", text: "Covariância e correlação. Cada coluna de A é uma variável. cov(x, y) e corrcoef(x, y) dão a matriz 2×2 de x e y. cov(A, 'omitrows') e corrcoef(A, 'Rows', 'complete') deixam de fora as linhas com NaN" }
           - { name: "cummax cummin histcounts", text: "cummax(x) é o maior valor até ali. histcounts(x, edges) conta os valores entre cada duas bordas, e histcounts(x, n) usa n faixas" }
           - { name: "[a, b] = f(x)", text: "Guarda cada saída de f. O ~ pula uma, como em [~, i] = max(x). Uma saída pode ir para uma posição, como em [m, k(2)] = max(x)" }
           - { name: "'texto'", text: "Texto, uma linha de letras. ['ab' 'cd'] junta textos. 'a' + 1 dá 98, o código do a mais um" }
@@ -2782,9 +2794,10 @@ pt:
           - { name: "cond null orth", text: "cond(A) diz quanto A \\ b pode aumentar um erro. null(A) dá uma base dos x com A*x = 0, e orth(A) uma base das colunas de A" }
           - { name: "fft ifft", text: "Transformada discreta de Fourier e sua inversa. fft(x, n) completa com zeros ou corta em n valores" }
           - { name: "fzero", text: "fzero(f, x0) acha onde f vale 0 perto de x0. [a b] no lugar de x0 dá um intervalo" }
-          - { name: "integral", text: "integral(f, a, b) é a área sob f de a até b. Os extremos podem ser -Inf e Inf" }
+          - { name: "integral", text: "integral(f, a, b) é a área sob f de a até b. Os extremos podem ser -Inf e Inf. Com 'ArrayValued', true, f dá uma matriz" }
           - { name: "fminbnd fminsearch", text: "fminbnd(f, a, b) acha o ponto mais baixo de f entre a e b. fminsearch(f, x0) procura perto de x0, com uma ou mais variáveis. optimset define as opções" }
           - { name: "ode45 ode23", text: "[t, y] = ode45(f, [t0 t1], y0) resolve y' = f(t, y). ode23 é um método de ordem menor. odeset define as opções, como RelTol" }
+          - { name: "deval", text: "deval(sol, t) lê a solução de sol = ode45(f, tspan, y0) em qualquer t" }
           - { name: "who whos", text: "who lista as variáveis. whos mostra também tamanho, bytes e classe" }
           - { name: "save load", text: "save grava as variáveis num script .alt que as traz de volta. save dados x y grava dados.alt com x e y. load abre um desses e o roda" }
           - { name: "Tab", text: "Completa o nome de uma variável, função ou comando" }
@@ -2937,7 +2950,16 @@ pt:
           odesteps: "O {text} passou de 100000 passos. Tente um intervalo de tempo menor."
           odetol: "O {text} não atingiu a tolerância com um passo tão pequeno. A solução pode explodir ali."
           odenan: "A função do {text} deu NaN."
-          ode45out: "Escreva [t, y] = {text}(f, tspan, y0), com duas saídas."
+          ode45out: "Escreva [t, y] = {text}(f, tspan, y0), ou sol = {text}(f, tspan, y0) para usar deval depois."
+          stack: "As chamadas dentro de chamadas foram fundo demais para o navegador. O Alisti para aí. Confira o caso que encerra as chamadas, ou use um laço."
+          integralways: "'Waypoints' recebe números finitos entre os dois extremos do integral, no máximo 600."
+          integralarray: "Com 'ArrayValued' a função do integral recebe um x e precisa dar uma matriz de números, sempre do mesmo tamanho."
+          devalsol: "O deval recebe a struct de sol = ode45(f, tspan, y0) ou sol = ode23(f, tspan, y0)."
+          devalx: "O deval recebe pontos dentro do intervalo que foi resolvido."
+          devalidx: "O terceiro valor do deval diz as linhas da solução, a partir de 1."
+          covrows: "As palavras do cov são 'includenan', 'omitrows' e 'partialrows', no fim."
+          corrrows: "O corrcoef recebe 'Rows' no fim, com 'all', 'complete' ou 'pairwise'."
+          arity1_4: "{text} recebe de um a quatro valores, separados por vírgulas."
           fnarg: "{text} recebe primeiro um handle de função, como @(x) x.^2 - 2."
           linespec: "{text} não é um estilo de linha. Use uma linha (- -- : -.), um marcador (o + * . x s d ^ v < > p h) e uma cor (r g b c m y k w), como '--o'."
           barx: "O bar precisa de x em ordem, cada valor maior que o anterior, sem NaN nem Inf."

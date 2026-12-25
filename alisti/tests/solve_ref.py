@@ -125,13 +125,14 @@ WG = WG + [0.417959183673469387755102040816327] + WG[::-1]
 WE = [k - g for k, g in zip(WK, WG)]
 
 
-def integral(f, a, b, abstol, reltol, bad):
+def integral(f, a, b, abstol, reltol, ways, bad):
+    """f(xs) gives a row of values for each x, as a 2-D array. The integral of each column."""
     if math.isnan(a) or math.isnan(b) or (a == b and math.isinf(a)):
         raise bad("integrallim")
     if a == b:
-        return 0.0
+        return [0.0] * f([a]).shape[1]
     if a > b:
-        return -integral(f, b, a, abstol, reltol, bad)
+        return [-q for q in integral(f, b, a, abstol, reltol, ways, bad)]
     if math.isinf(a) and math.isinf(b):
         lo, hi = -1.0, 1.0
 
@@ -159,38 +160,56 @@ def integral(f, a, b, abstol, reltol, bad):
             c = (b - a) / 4
             return c * t * (3 - t * t) + (b + a) / 2, c * 3 * (1 - t * t)
     width = hi - lo
-    parts = [(lo + (width * k) / 10, lo + (width * (k + 1)) / 10) for k in range(10)]
-    sum_ok = err_ok = 0.0
+
+    def place(x):
+        p, q = lo, hi
+        for _ in range(60):
+            mid = (p + q) / 2
+            if change(mid)[0] < x:
+                p = mid
+            else:
+                q = mid
+        return (p + q) / 2
+    stops = [lo, *(place(x) for k, x in enumerate(ways) if a < x < b and not (k and x == ways[k - 1])), hi]
+    each = math.ceil(10 / (len(stops) - 1))
+    parts = [(p + ((r - p) * k) / each, p + ((r - p) * (k + 1)) / each) for p, r in zip(stops, stops[1:]) for k in range(each)]
+    if len(parts) > 650:
+        raise bad("integralways")
+    sum_ok = err_ok = None
     while True:
         points = [[change(x * ((q - p) / 2) + (q + p) / 2) for x in XK] for p, q in parts]
         for row in points:
             if any(abs(y[0] - x[0]) <= 100 * EPS * max(abs(x[0]), abs(y[0])) for x, y in zip(row, row[1:])):
                 raise bad("integraltol")
-        xs = np.array([[x for row in points for x, _ in row]])
-        ys = f(xs)
-        if not isinstance(ys, np.ndarray) or ys.dtype.kind not in "bf" or ys.shape != xs.shape:
-            raise bad("integralsize")
-        ys = [float(y) for y in ys[0]]
-        q, left, err_left, good = sum_ok, [], 0.0, []
+        ys = f([x for row in points for x, _ in row])
+        size = range(ys.shape[1])
+        if sum_ok is None:
+            sum_ok, err_ok = [0.0 for _ in size], [0.0 for _ in size]
+        ys = ys.tolist()
+        q, left, err_left, good = sum_ok[:], [], [0.0 for _ in size], []
         for k, (p, r) in enumerate(parts):
-            half, s, e = (r - p) / 2, 0.0, 0.0
-            for j in range(15):
-                y = ys[15 * k + j] * points[k][j][1]
-                s += WK[j] * y
-                e += WE[j] * y
-            good.append((s * half, e * half, half))
-            q += s * half
-        if not math.isfinite(q):
+            half, ss, es = (r - p) / 2, [], []
+            for i in size:
+                s = e = 0.0
+                for j in range(15):
+                    y = ys[15 * k + j][i] * points[k][j][1]
+                    s += WK[j] * y
+                    e += WE[j] * y
+                ss.append(s * half)
+                es.append(e * half)
+                q[i] += s * half
+            good.append((ss, es, half))
+        if not all(math.isfinite(x) for x in q):
             raise bad("integralnan")
-        tol = max(abstol, reltol * abs(q))
+        tol = max(abstol, reltol * max(abs(x) for x in q))
         for part, (s, e, half) in zip(parts, good):
-            if abs(e) <= 2 / width * half * tol:
-                err_ok += e
-                sum_ok += s
+            if max(abs(x) for x in e) <= 2 / width * half * tol:
+                err_ok = [x + y for x, y in zip(err_ok, e)]
+                sum_ok = [x + y for x, y in zip(sum_ok, s)]
             else:
-                err_left += abs(e)
+                err_left = [x + abs(y) for x, y in zip(err_left, e)]
                 left.append(part)
-        if not left or abs(err_ok) + err_left <= tol:
+        if not left or all(abs(x) + y <= tol for x, y in zip(err_ok, err_left)):
             return q
         if 2 * len(left) > 650:
             raise bad("integraltol")
@@ -358,9 +377,9 @@ def combine(f, w):
     return out
 
 
-def ode(name, fun, tspan, y0, opts, bad, max_steps=100000):
+def ode(name, fun, tspan, y0, opts, bad, max_steps=100000, mesh=None):
     """fun(t, yr, yi) gives the real and imaginary parts of the derivatives. Returns (t list, rows of (re, im)
-    lists). Each part goes through the real steps on its own; |y| and the error take NumPy's abs of the pair
+    lists). mesh, when given, gets the steps, their stages and the counts of the solver. Each part goes through the real steps on its own; |y| and the error take NumPy's abs of the pair
     (cabs), which is |re| when im is 0."""
     times, weights, errors, dense, root, refine, shrink = PAIRS[name]
     stages = len(weights)
@@ -383,6 +402,15 @@ def ode(name, fun, tspan, y0, opts, bad, max_steps=100000):
     first = opts.get("InitialStep", None, positive)
     refine = int(opts.get("Refine", refine, lambda x: count(x) and x <= 1000))
     t, yr, yi = t0, [z[0] for z in start], [z[1] for z in start]
+    calls = failed = 0
+    plain_fun = fun
+
+    def fun(*vals):
+        nonlocal calls
+        calls += 1
+        return plain_fun(*vals)
+    if mesh is not None:
+        mesh.update(t=[t0], y=[(yr[:], yi[:])], f=[])
     fr = [[0.0] * neq for _ in range(stages)]
     fi = [[0.0] * neq for _ in range(stages)]
     fr[0], fi[0] = fun(t, yr, yi)
@@ -454,6 +482,7 @@ def ode(name, fun, tspan, y0, opts, bad, max_steps=100000):
                 if math.isnan(err):
                     raise bad("odenan")
                 break
+            failed += 1
             if absh <= hmin:
                 raise bad("odetol")
             absh = jmax(hmin, absh * jmax(shrink, 0.8 * root(div(rtol, err))) if nofailed else 0.5 * absh)
@@ -472,12 +501,102 @@ def ode(name, fun, tspan, y0, opts, bad, max_steps=100000):
                 nxt += 1
         if len(yout) * neq > o.MAX:
             raise bad("big")
+        if mesh is not None:
+            mesh["t"].append(tnew)
+            mesh["y"].append((new_r, new_i))
+            mesh["f"] += [(fr[k][:], fi[k][:]) for k in range(stages)]
+            if len(mesh["f"]) * neq > o.MAX:
+                raise bad("big")
         if nofailed:
             shorter = 1.25 * root(div(err, rtol))
             absh = div(absh, shorter) if shorter > 0.2 else absh * 5.0
         t, yr, yi = tnew, new_r, new_i
         fr[0], fi[0] = fr[-1], fi[-1]
+    if mesh is not None:
+        mesh.update(failed=failed, calls=calls)
     return tout, yout
+
+
+def matrix(columns, rows):
+    """A rows×n matrix from its columns, each a pair of lists, real and imaginary."""
+    z = np.empty((rows, len(columns)), dtype=np.complex128)
+    for k, (re, im) in enumerate(columns):
+        z.real[:, k], z.imag[:, k] = re, im
+    return o.narrow(z) if np.any(z.imag != 0) else o.tidy(z.real.copy())
+
+
+def one(**fields):
+    return Struct(list(fields), objects(1, 1, [fields]))
+
+
+def text(s):
+    return np.array([list(s)])
+
+
+def solution(name, f, opts, mesh):
+    """The struct of sol = ode45(...)."""
+    neq = len(mesh["y"][0][0])
+    empty_ = np.zeros((0, 0))
+    return one(solver=text(name), extdata=one(odefun=f, options=empty_ if opts is None else opts, varargin=o.Cell(objects(0, 0, []))),
+               x=o.tidy(np.array([mesh["t"]])), y=matrix(mesh["y"], neq),
+               stats=one(nsteps=np.float64(len(mesh["t"]) - 1), nfailed=np.float64(mesh["failed"]), nfevals=np.float64(mesh["calls"])),
+               idata=one(f3d=matrix(mesh["f"], neq)))
+
+
+def deval(args, bad):
+    """deval(sol, x, idx): the polynomial of each step, one value at a time."""
+    s, xs = args[:2] if o.is_struct(args[0]) else (args[1], args[0])
+    numeric = lambda v: v is not None and not o.is_fn(v) and not o.is_box(v) and not o.is_char(v) and not o.is_str(v)  # noqa: E731
+    real = lambda v: numeric(v) and not o.is_complex(v)  # noqa: E731
+
+    def get(v, field):
+        return v.v[0, 0].get(field) if o.is_struct(v) and v.v.size == 1 and field in v.fields else None
+    if not o.is_struct(s) or s.v.size != 1:
+        raise bad("devalsol")
+    solver, x, y, f3d = get(s, "solver"), get(s, "x"), get(s, "y"), get(get(s, "idata"), "f3d")
+    if solver is None or word(solver) not in PAIRS or not real(x) or not numeric(y) or not numeric(f3d):
+        raise bad("devalsol")
+    dense = PAIRS[word(solver)][3]
+    mesh, (neq, cols), shape = nr.col_values(x), o.as2d(y).shape, o.as2d(f3d).shape
+    m, stages = len(mesh), len(dense)
+    way = sign(mesh[-1] - mesh[0]) if m else 0
+    if m < 2 or cols != m or shape != (neq, stages * (m - 1)) or not all(way * (q - p) > 0 for p, q in zip(mesh, mesh[1:])):
+        raise bad("devalsol")
+    want = nr.col_values(np.asarray(o.plain(xs), dtype=np.float64)) if real(xs) else None
+    if want is None or not all(way * (t - mesh[0]) >= 0 and way * (mesh[-1] - t) >= 0 for t in want):
+        raise bad("devalx")
+    rows = list(range(neq))
+    if len(args) > 2:
+        if not real(args[2]):
+            raise bad("devalidx")
+        rows = [i - 1 for i in nr.col_values(np.asarray(o.plain(args[2]), dtype=np.float64))]
+        if not all(math.isfinite(i) and i == math.floor(i) and 0 <= i < neq for i in rows):
+            raise bad("devalidx")
+        rows = [int(i) for i in rows]
+    Y, F = (np.asarray(o.as2d(v), dtype=np.complex128) for v in (y, f3d))
+    values, slopes = [], []
+    for t in want:
+        k = 0
+        while k < m - 2 and way * (t - mesh[k + 1]) >= 0:
+            k += 1
+        h = mesh[k + 1] - mesh[k]
+        u = (t - mesh[k]) / h
+        val, der = ([], []), ([], [])
+        for i in rows:
+            for q, part in enumerate((np.real, np.imag)):
+                acc, slope, p = 0.0, 0.0, 1.0
+                for j in range(len(dense[0])):
+                    g = 0.0
+                    for r in range(stages):
+                        g += float(part(F[i, k * stages + r])) * dense[r][j]
+                    slope += (j + 1) * g * p
+                    p *= u
+                    acc += h * g * p
+                val[q].append(float(part(Y[i, k + 1])) if t == mesh[k + 1] else float(part(Y[i, k])) + acc)
+                der[q].append(slope)
+        values.append(val)
+        slopes.append(der)
+    return [matrix(values, len(rows)), matrix(slopes, len(rows))]
 
 
 def run(name, args, n, call):
@@ -486,8 +605,10 @@ def run(name, args, n, call):
         return o.EngineError(code, name)
     if name in FIELDS:
         return [option_set(name, args, bad)]
+    if name == "deval":
+        return deval(args, bad)
     is_ode = name.startswith("ode")
-    main = args[:2 if name == "fminsearch" else 3]
+    main = args[:2 if name in ("fminsearch", "fzero") else 3]
     if any(o.is_fn(v) for v in main[1:]):
         raise bad("fnop")
     o.refuse(name, *(v for v in main if not o.is_fn(v)))
@@ -497,11 +618,8 @@ def run(name, args, n, call):
         raise bad("strop")
     if any(o.is_char(v) for v in main):
         raise bad("text")
-    if is_ode:
-        if n < 2:
-            raise bad("ode45out")
-        if o.is_complex(main[1]):
-            raise bad("complex")
+    if is_ode and o.is_complex(main[1]):
+        raise bad("complex")
     if not o.is_fn(main[0]):
         raise bad("fnarg")
 
@@ -512,7 +630,10 @@ def run(name, args, n, call):
             raise bad("realonly")
         return out
     if is_ode:
-        return run_ode(name, f, main[1], main[2], Options("odeset", args[3] if len(args) > 3 else None, bad), bad)
+        opts = args[3] if len(args) > 3 else None
+        mesh = {} if n < 2 else None
+        out = run_ode(name, f, main[1], main[2], Options("odeset", opts, bad), bad, mesh)
+        return out if mesh is None else [solution(name, main[0], opts, mesh)]
 
     def scalar(v):
         d = numbers(v)
@@ -530,20 +651,65 @@ def run(name, args, n, call):
         if len(args) % 2 == 0:
             raise bad("optpairs")
         tol = {"Abs": 1e-10, "Rel": 1e-6}
+        ways, arrays = [], False
         for key, v in zip(args[3::2], args[4::2]):
             key = word(key)
             if key is None:
                 raise bad("optpairs")
+            d = numbers(v)
+            if key == "Waypoints":
+                if d is None or not all(math.isfinite(x) and min(a, b) <= x <= max(a, b) for x in d):
+                    raise bad("integralways")
+                ways = sorted(d)
+                continue
+            if key == "ArrayValued":
+                if d is None or len(d) != 1 or d[0] not in (0, 1):
+                    raise bad("optvalue")
+                arrays = d[0] == 1
+                continue
             if key not in ("AbsTol", "RelTol", "AbsoluteTolerance", "RelativeTolerance"):
                 raise bad("optname")
-            d = numbers(v)
             if d is None or len(d) != 1 or not 0 <= d[0] < math.inf:
                 raise bad("optvalue")
             tol[key[:3]] = d[0]
-        return [np.float64(integral(f, a, b, tol["Abs"], tol["Rel"], bad))]
+        shape = None
+
+        def values(xs):
+            nonlocal shape
+            if not arrays:
+                if a == b:
+                    return np.zeros((1, 1))
+                ys = f(np.array([xs]))
+                if not isinstance(ys, np.ndarray) or ys.dtype.kind not in "bf" or ys.shape != (1, len(xs)):
+                    raise bad("integralsize")
+                return ys.astype(np.float64).reshape(-1, 1)
+            rows = []
+            for x in xs:
+                y = f(np.float64(x))
+                if o.is_str(y) or o.is_char(y) or not o.as2d(y).size:
+                    raise bad("integralarray")
+                y = o.as2d(y)
+                shape = shape or y.shape
+                if y.shape != shape:
+                    raise bad("integralarray")
+                rows.append(y.astype(np.float64).reshape(-1))
+            return np.array(rows)
+        q = integral(values, a, b, tol["Abs"], tol["Rel"], ways, bad)
+        return [o.tidy(np.array(q).reshape(shape)) if arrays else np.float64(q[0])]
     opts = Options("optimset", args[len(main)] if len(args) > len(main) else None, bad)
     if "Display" in opts.got and word(opts.got["Display"]) not in ("off", "none", "notify"):
         raise bad("optdisplay")
+    if name == "fzero":
+        tol = opts.get("TolX", EPS, positive)
+        try:
+            x, fx, flag, passes, steps, calls = nr.fzero(number, main[1], tol)
+        except nr.NumericError as e:
+            raise bad(e.code) from None
+        message = {1: "Found a root within the tolerance.", -3: "The search met a value of the function that is not finite.",
+                   -5: "The point may be a pole, not a root.", -6: "The search found no change of sign."}[flag]
+        out = one(intervaliterations=np.float64(passes), iterations=np.float64(steps), funcCount=np.float64(calls),
+                  algorithm=text("bisection, interpolation"), message=text(message))
+        return [np.float64(x), np.float64(fx), np.float64(flag), out][:n]
     if name == "fminbnd":
         a, b = scalar(main[1]), scalar(main[2])
         if not (math.isfinite(a) and math.isfinite(b)) or a > b:
@@ -566,7 +732,7 @@ def run(name, args, n, call):
     return [x, np.float64(out[1]), np.float64(out[2]), Struct(list(fields), objects(1, 1, [fields]))][:n]
 
 
-def run_ode(name, f, tspan, y0, opts, bad):
+def run_ode(name, f, tspan, y0, opts, bad, mesh=None):
     neq = len(nr.ccol_values(y0))
 
     def fun(t, yr, yi):
@@ -583,7 +749,7 @@ def run_ode(name, f, tspan, y0, opts, bad):
         if len(vals) != neq or (o.is_mat(out) and out.shape[1] != 1):
             raise bad("odeout")
         return [z[0] for z in vals], [z[1] for z in vals]
-    ts, ys = ode(name, fun, tspan, y0, opts, bad)
+    ts, ys = ode(name, fun, tspan, y0, opts, bad, mesh=mesh)
     re, im = (np.array([row[k] for row in ys]).reshape(len(ys), neq) for k in (0, 1))
     if np.any(im != 0):
         z = np.empty(re.shape, dtype=np.complex128)

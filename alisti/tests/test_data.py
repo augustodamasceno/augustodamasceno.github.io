@@ -33,7 +33,7 @@ import warnings
 import numpy as np
 
 from common import Cell, load, report, tidy, value
-from oracle import corrcoef_ref, cov_ref, cumtrapz_ref, mode_ref, unique_ref
+from oracle import ccorrcoef_ref, ccov_ref, corrcoef_ref, cov_ref, cumtrapz_ref, mode_ref, unique_ref
 
 CASES = load("data")
 INPUTS = {c["in"][0]: c["out"] for c in CASES if c["fn"] == "input"}
@@ -302,6 +302,17 @@ class Data(unittest.TestCase):
                 bad.append(f"unique({show(v)}, stable={stable}, last={last}, rows={by_rows}): js {[show(a) for a in js]}, "
                            f"python {[show(b) for b in want]}")
         report(self, "unique_opts", bad, len(cases), f", {rows_np} rows also as numpy.unique(axis=0)")
+
+    def test_complex_cov(self):
+        """The reference for complex cov and corrcoef is the conjugate of numpy.cov and numpy.corrcoef, but for rounding."""
+        rng, bad = np.random.default_rng(1), []
+        for n in range(200):
+            X = rng.normal(size=(int(rng.integers(3, 9)), int(rng.integers(2, 5))), scale=3) + 1j * rng.normal(size=1)
+            X = X + 1j * rng.normal(size=X.shape)
+            for got, want in ((ccov_ref(X, 0), np.cov(X, rowvar=False)), (ccov_ref(X, 1), np.cov(X, rowvar=False, ddof=0)), (ccorrcoef_ref(X), np.corrcoef(X, rowvar=False))):
+                if not np.allclose(got, np.conj(want), rtol=1e-12, atol=1e-12):
+                    bad.append(f"case {n}: {got}, numpy {want}")
+        report(self, "complex cov and corrcoef against numpy", bad, 600)
 
     def test_cov_corrcoef(self):
         """cov and corrcoef: the steps of numpy.cov and numpy.corrcoef with rowvar=False, each sum of products by

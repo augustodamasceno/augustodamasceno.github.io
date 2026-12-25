@@ -90,12 +90,12 @@ ARRAY = {"fliplr": (1, 1), "flipud": (1, 1), "circshift": (2, 3), "horzcat": (1,
          "diag": (1, 2), "triu": (1, 2), "tril": (1, 2), "gray": (0, 1), "hot": (0, 1), "jet": (0, 1), "cool": (0, 1)}
 # The names that a script may use for its own variables and functions.
 FREE = {"area", "colormap", "cool", "errorbar", "gray", "hot", "jet", "polarplot", "shading", "cummax", "cummin", "histcounts",
-        "interp2", "spline", "pchip", "arrayfun", "structfun", "sind", "cosd", "tand", "deg2rad", "rad2deg"}
+        "interp2", "spline", "pchip", "arrayfun", "structfun", "sind", "cosd", "tand", "deg2rad", "rad2deg", "deval"}
 # Data functions (data.js), as (fewest, most) values.
 DATA = {"sum": (1, 2), "prod": (1, 2), "mean": (1, 2), "median": (1, 2), "cumsum": (1, 2), "cumprod": (1, 2),
         "cummax": (1, 2), "cummin": (1, 2), "var": (1, 3), "std": (1, 3), "max": (1, 3), "min": (1, 3), "sort": (1, 3), "find": (1, 2), "any": (1, 2),
         "all": (1, 2), "diff": (1, 3), "trapz": (1, 3), "cumtrapz": (1, 3), "mode": (1, 2), "unique": (1, 4),
-        "cov": (1, 3), "corrcoef": (1, 2)}
+        "cov": (1, 4), "corrcoef": (1, 4)}
 # MATLAB takes these over all the values of [] when no dim is given: numpy with axis=None.
 REDUCE = {"sum", "prod", "mean", "median", "var", "std", "any", "all", "mode"}
 # Functions of the engine itself.
@@ -145,7 +145,7 @@ FUZZY_PLOTS = ("plotmf", "gensurf")
 NUMBERS = {"gamma": (1, 1), "gammaln": (1, 1), "beta": (2, 2), "erf": (1, 1), "erfc": (1, 1), "erfinv": (1, 1),
            "factorial": (1, 1), "nchoosek": (2, 2), "primes": (1, 1), "isprime": (1, 1), "factor": (1, 1), "perms": (1, 1)}
 # integral, fminbnd, ode45 and the like (solve.js, solve_ref.py), as (fewest, most) values.
-SOLVE = {"integral": (3, float("inf")), "fminbnd": (3, 4), "fminsearch": (2, 3), "ode45": (3, 4), "ode23": (3, 4),
+SOLVE = {"integral": (3, float("inf")), "fminbnd": (3, 4), "fminsearch": (2, 3), "fzero": (2, 3), "deval": (2, 3), "ode45": (3, 4), "ode23": (3, 4),
          "odeset": (0, float("inf")), "optimset": (0, float("inf"))}
 # spline, interp2 and the like (interp.js, interp_ref.py), as (fewest, most) values.
 INTERP = {"spline": (3, 3), "pchip": (3, 3), "interp2": (3, 6), "histcounts": (1, 2)}
@@ -173,7 +173,7 @@ CONSTANTS = {"pi": np.float64(np.pi), "Inf": INF, "inf": INF, "NaN": NAN, "nan":
 UNITS = {"i", "j"}
 # Functions on complex numbers, as (fewest, most) values, and the functions that take complex values at all.
 COMPLEX_FNS = {"real": (1, 1), "imag": (1, 1), "conj": (1, 1), "angle": (1, 1), "complex": (1, 2), "isreal": (1, 1)}
-COMPLEX_OK = {"size", "numel", "length", "reshape", "repmat", "isempty", "islogical", "isnan", "isinf", "isfinite",
+COMPLEX_OK = {"cov", "corrcoef", "size", "numel", "length", "reshape", "repmat", "isempty", "islogical", "isnan", "isinf", "isfinite",
               "double", "disp", "sum", "prod", "mean", "cumsum", "cumprod", "diff", "real", "imag", "conj", "angle",
               "isreal", "abs", "sqrt", "exp", "log", "log10", "log2", "sin", "cos", "tan", "sinh", "cosh", "tanh",
               "round", "floor", "ceil", "fft", "ifft", "asin", "acos", "atan", "asinh", "acosh", "atanh", "expm1",
@@ -2407,24 +2407,40 @@ def data(name, values):
             return [narrow(t) if np.iscomplexobj(t) else tidy(t)]
         if name in ("cov", "corrcoef"):
             # A second value that is the single number 0 or 1 is w; a vector is one variable; [] is one variable with
-            # no values. As engine.js.
-            if any(is_complex(x) for x in values):
-                raise EngineError("complex", name)
+            # no values. The words come last. As engine.js.
+            is_word = lambda x: is_char(x) or is_str(x)  # noqa: E731
+            how = "all"
+            if name == "cov" and len(values) > 1 and is_word(values[-1]):
+                how = {"includenan": "all", "omitrows": "complete", "partialrows": "pairwise"}.get(word(name, values[-1]))
+                if how is None:
+                    raise EngineError("covrows", name)
+                values = values[:-1]
+            elif name == "corrcoef" and any(is_word(x) for x in values[1:]):
+                if len(values) < 3 or not is_word(values[-2]) or word(name, values[-2]).lower() != "rows" or not is_word(values[-1]):
+                    raise EngineError("corrrows", name)
+                how = word(name, values[-1])
+                if how not in ("all", "complete", "pairwise"):
+                    raise EngineError("corrrows", name)
+                values = values[:-2]
+            if any(is_word(x) for x in values[1:]):
+                raise EngineError("covrows" if name == "cov" else "corrrows", name)
+            if len(values) > (3 if name == "cov" else 2):
+                raise EngineError("arity", name)
             lone = lambda v: not is_mat(v) and v in (0, 1)  # noqa: E731
             two = (len(values) == 3 or (len(values) == 2 and not lone(values[1]))) if name == "cov" \
                 else len(values) == 2
             w = values[-1] if name == "cov" and len(values) == (3 if two else 2) else 0
-            if is_mat(w) or w not in (0, 1):
+            if is_mat(w) or is_complex(w) or w not in (0, 1):
                 raise EngineError("weight", name)
             if two:
                 x, y = (to_double(v) for v in values[:2])
                 if numel(x) != numel(y):
                     raise EngineError("samesize", name)
-                X = np.column_stack([as2d(x).ravel(order="F"), as2d(y).ravel(order="F")]).astype(np.float64)
+                X = np.column_stack([as2d(x).ravel(order="F"), as2d(y).ravel(order="F")])
             else:
                 a0 = to_double(a)
                 X = as2d(a0).ravel(order="F").reshape(-1, 1) if is_vector(a0) or empty(a0) else as2d(a0)
-            return [cov_ref(X, int(w)) if name == "cov" else corrcoef_ref(X)]
+            return [related_ref(name, X, int(w), how)]
         if name == "unique":
             group = {"sorted": "order", "stable": "order", "first": "place", "last": "place", "rows": "rows"}
             seen = {}
@@ -2647,15 +2663,71 @@ def corrcoef_ref(X):
         return tidy(c)
 
 
+def ccov_ref(X, w):
+    """cov of a complex X: the conjugate of numpy.cov(X, rowvar=False), as MATLAB defines it, each part of a sum by dot2."""
+    X = np.ascontiguousarray(X, dtype=np.complex128)
+    n, p = X.shape
+    with warnings.catch_warnings(), np.errstate(all="ignore"):
+        warnings.simplefilter("ignore", RuntimeWarning)
+        m = np.mean(X, axis=0)
+        re, im = X.real - m.real, X.imag - m.imag
+        fact = n - (1 - w)
+        scale = np.true_divide(1, fact if fact > 0 else 0.0)
+        out = np.empty((p, p), dtype=np.complex128)
+        for i in range(p):
+            a = np.column_stack([re[:, i], im[:, i]]).reshape(-1)
+            for j in range(p):
+                out.real[i, j] = dot2(a, np.column_stack([re[:, j], im[:, j]]).reshape(-1)) * scale
+                out.imag[i, j] = dot2(a, np.column_stack([im[:, j], -re[:, j]]).reshape(-1)) * scale
+    return narrow(out)
+
+
+def ccorrcoef_ref(X):
+    """corrcoef of a complex X, with the steps of numpy.corrcoef on each part."""
+    c = ccov_ref(X, 0)
+    with np.errstate(all="ignore"):
+        if X.shape[1] == 1:
+            c = as2d(c)[0, 0].real
+            return np.float64(c / c)
+        c = as2d(c)
+        sd = np.sqrt(np.diag(c).real)
+        re = np.clip(c.real / sd[:, None] / sd[None, :], -1, 1)
+        im = np.clip(np.imag(c) / sd[:, None] / sd[None, :], -1, 1)
+        np.fill_diagonal(re, np.sign(np.diag(re)))
+        np.fill_diagonal(im, 0.0)
+        return narrow(pack_complex(re, im))
+
+
+def related_ref(name, X, w, how):
+    """cov or corrcoef after the rows with NaN are left out: 'complete' for all columns, 'pairwise' for each pair."""
+    def f(Y):
+        if name == "cov":
+            return ccov_ref(Y, w) if np.iscomplexobj(X) else cov_ref(Y, w)
+        return ccorrcoef_ref(Y) if np.iscomplexobj(X) else corrcoef_ref(Y)
+    if how == "all":
+        return f(X)
+    if how == "complete":
+        return f(X[~np.isnan(X).any(axis=1)])
+    p = X.shape[1]
+    out = np.zeros((p, p), dtype=np.complex128)
+    for i in range(p):
+        out[i, i] = as2d(f(X[~np.isnan(X[:, i])][:, [i]]))[0, 0]
+        for j in range(i + 1, p):
+            c = as2d(f(X[~np.isnan(X[:, [i, j]]).any(axis=1)][:, [i, j]]))
+            for at, v in (((i, j), c[0, 1]), ((j, i), c[1, 0])):
+                out.real[at], out.imag[at] = np.real(v), np.imag(v)
+    return narrow(out) if np.any(out.imag != 0) else tidy(out.real.copy())
+
+
 def outputs_of(name, count):
     """How many outputs a call can give, as in MATLAB."""
     if name in ("max", "min"):
         return 1 if count == 2 else 2
     if name == "size":
         return 2 if count == 1 else 1
-    return {"sort": 2, "find": 3, "fzero": 2, "eig": 2, "svd": 3, "meshgrid": 2, "mode": 3,
+    return {"sort": 2, "find": 3, "eig": 2, "svd": 3, "meshgrid": 2, "mode": 3,
             "unique": 3, "cellfun": np.inf, "arrayfun": np.inf, "structfun": np.inf, "histcounts": 2, "strsplit": 2, "evalfis": 5, "plotmf": 2, "gensurf": 3, "lu": 3, "qr": 2, "chol": 2,
-            "fminbnd": 4, "fminsearch": 4, "ode45": 2, "ode23": 2}.get(name, 1)
+            "fminbnd": 4, "fminsearch": 4, "ode45": 2, "ode23": 2, "fzero": 4, "deval": 2}.get(name, 1)
 
 
 def results(node, names, n):
@@ -3004,19 +3076,19 @@ def known(name):
             or name in CELLS or name in STRINGS or name in FUZZY or name in NUMBERS or name in SOLVE or name in INTERP)
 
 
-# Numerical methods (numeric_ref.py), as (fewest, most) values. fzero takes a handle first; interp1 and norm
+# Numerical methods (numeric_ref.py), as (fewest, most) values. interp1 and norm
 # take a word at the place in WORD_AT.
 NUMERIC = {"polyval": (2, 2), "polyfit": (3, 3), "interp1": (3, 5), "conv": (2, 3), "filter": (3, 3), "det": (1, 1),
-           "inv": (1, 1), "norm": (1, 2), "fzero": (2, 2), "fft": (1, 3), "ifft": (1, 3),
+           "inv": (1, 1), "norm": (1, 2), "fft": (1, 3), "ifft": (1, 3),
            "eig": (1, 1), "roots": (1, 1), "svd": (1, 2), "rank": (1, 2), "pinv": (1, 2), "expm": (1, 1),
            "conv2": (2, 3), "lu": (1, 2), "qr": (1, 2), "chol": (1, 2), "cond": (1, 2), "null": (1, 2), "orth": (1, 2)}
-FN_FIRST = {"fzero"}
 WORD_AT = {"interp1": 3, "norm": 1, "svd": 1, "conv": 2, "conv2": 2, "lu": 1, "qr": 1, "chol": 1, "cond": 1}
 
 
 def word_at(name, i):
     """May a word stand at place i of the call? WORD_AT, or after the first value of sort ('descend') and unique."""
     return (WORD_AT.get(name) == i or (name in ("sort", "unique") and i > 0) or (name == "interp1" and i == 4)
+            or (name in ("cov", "corrcoef") and i > 0)
             or (name == "interp2" and i > 2))
 
 
@@ -3027,17 +3099,6 @@ def numeric_call(name, values, names, n):
             return v.reshape(-1)[0]
         return text_of(v) if is_char(v) else v
 
-    # fzero takes real values only, as MATLAB.
-    def handle(fn, real=True):
-        if not is_fn(fn):
-            raise EngineError("fnarg", name)
-        def run(*vals):
-            out = call_fn(fn, list(vals), names, 1)[0]
-            refuse(name, out)
-            if real and is_complex(out):
-                raise EngineError("realonly", name)
-            return out
-        return run
     v = values + [None] * (4 - len(values))
     if name in ("eig", "roots", "svd"):
         try:
@@ -3071,18 +3132,6 @@ def numeric_call(name, values, names, n):
             raise EngineError(e.code, name) from None
         return [tidy(out) if isinstance(out, np.ndarray) else np.float64(out)]
     try:
-        if name == "fzero":
-            f = handle(v[0])
-
-            def real(t):
-                out = f(np.float64(t))
-                if is_mat(out) and out.size == 1 and not is_str(out):
-                    return float(out.reshape(-1)[0])
-                if is_mat(out) or is_fn(out):
-                    raise EngineError("fzeroval", name)
-                return float(out)
-            x, fx = numeric_ref.fzero(real, v[1])
-            return [np.float64(x), np.float64(fx)][:max(n, 1)]
         if name == "polyval":
             out = numeric_ref.polyval(v[0], v[1])
         elif name == "polyfit":
@@ -3126,12 +3175,12 @@ def arguments(node, names):
         return values
     if name not in KEEP_LOGICAL:
         values = [plain(v) for v in values]
-    if any(is_fn(v) and not (i == 0 and name in FN_FIRST) for i, v in enumerate(values)):
+    if any(is_fn(v) for v in values):
         raise EngineError("fnop", name)
     refuse(name, *(v for i, v in enumerate(values) if not is_fn(v) and name not in (BOX_ANY if i else BOX_FIRST)
                    and not (i == 0 and is_cell(v) and name in CELL_TEXT)))
     if name not in COMPLEX_OK and any(is_complex(v) for v in values):
-        raise EngineError("realonly" if name in ("atan2", "nthroot", "fzero", "complex", "mod", "rem", "gcd", "lcm") else "complexlogic" if name in LOGIC_FNS else "complex",
+        raise EngineError("realonly" if name in ("atan2", "nthroot", "complex", "mod", "rem", "gcd", "lcm") else "complexlogic" if name in LOGIC_FNS else "complex",
                           name)
     for i, v in enumerate(values):
         if is_str(v) and name not in TEXT_ANY and not (i == 0 and name in STR_FIRST) and not word_at(name, i):
@@ -4143,6 +4192,8 @@ def run(node, names):
         node = node[1]
     readonly = lambda name: (known(name) and name not in FREE) or name in CONSTANTS or name in KEYWORDS  # noqa: E731
     with np.errstate(all="ignore"):
+        if node[0] == "call" and node[1] in ("ode45", "ode23") and node[1] not in names and not user_fn(names, node[1]):
+            raise EngineError("ode45out", node[1])
         alone = node[0] == "name" and node[1] in ("hold", "grid", "colorbar")
         if (node[0] == "call" or alone) and node[1] in FIGURE and node[1] not in names and not user_fn(names, node[1]):
             return figure_call(("call", node[1]) if alone else node, names)

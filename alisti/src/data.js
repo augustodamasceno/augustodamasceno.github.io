@@ -800,9 +800,72 @@
     return mm.tidy(out);
   };
 
+  // cov of a complex X, as MATLAB defines it: c(i, j) is the sum of conj(x_i) .* x_j over n - 1 + w, with x_i the column i
+  // minus its mean. numpy.cov gives the conjugate of it. Each part of a sum is one Dot2, so the diagonal is real.
+  const ccov = (X, w) => {
+    const mm = M();
+    const [n, p] = mm.shape(X);
+    const mean = complexOf('mean', X, 1);
+    const [re, im, mr, mi] = [mm.values(X), mm.imagOf(X), mm.values(mean), mm.imagOf(mean)];
+    const cols = Array.from({ length: p }, (_, j) => Array.from({ length: n }, (_, i) => [re[i * p + j] - mr[j], im[i * p + j] - mi[j]]));
+    const scale = 1 / Math.max(n - (1 - w), 0);
+    const [outR, outI] = [new Float64Array(p * p), new Float64Array(p * p)];
+    for (let i = 0; i < p; i++) {
+      const flat = cols[i].flat();
+      for (let j = 0; j < p; j++) {
+        outR[i * p + j] = mm.dot2(flat, cols[j].flat()) * scale;
+        outI[i * p + j] = mm.dot2(flat, cols[j].flatMap(([x, y]) => [y, -x])) * scale;
+      }
+    }
+    return mm.narrow(mm.cplx(p, p, outR, outI));
+  };
+  // corrcoef of a complex X, with the steps of numpy.corrcoef: each part goes over both deviations and stays in [-1, 1].
+  const ccorrcoef = (X) => {
+    const mm = M();
+    const c = ccov(X, 0);
+    const p = mm.shape(X)[1];
+    const [re, im] = [mm.values(c), mm.imagOf(c)];
+    if (p === 1) return re[0] / re[0];
+    const sd = Array.from({ length: p }, (_, i) => Math.sqrt(re[i * p + i]));
+    const part = (d, diagonal) => Float64Array.from(d, (x, k) => {
+      const [i, j] = [Math.floor(k / p), k % p];
+      const v = Math.min(Math.max(x / sd[i] / sd[j], -1), 1);
+      return i !== j ? v : diagonal && !Number.isNaN(v) ? Math.sign(v) : diagonal ? v : 0;
+    });
+    return mm.narrow(mm.cplx(p, p, part(re, true), part(im, false)));
+  };
+  // cov or corrcoef with rows left out when they hold NaN: 'all' keeps every row, 'complete' drops a row with any NaN, and
+  // 'pairwise' drops, for each pair of columns, the rows with a NaN in one of the two.
+  const related = (name, X, w, how) => {
+    const mm = M();
+    // Y may lose its complex values with the rows left out: X says which way to go.
+    const cx = mm.isComplex(X);
+    const f = (Y) => (name === 'cov' ? (cx ? ccov : cov)(Y, w) : (cx ? ccorrcoef : corrcoef)(Y));
+    if (how === 'all') return f(X);
+    const [n, p] = mm.shape(X);
+    const [re, im] = [mm.values(X), mm.imagOf(X)];
+    const without = (cols) => {
+      const rows = Array.from({ length: n }, (_, i) => i).filter((i) => cols.every((j) => !Number.isNaN(re[i * p + j]) && !Number.isNaN(im[i * p + j])));
+      const pick = (d) => Float64Array.from(rows.flatMap((i) => cols.map((j) => d[i * p + j])));
+      return f(cx ? mm.cplx(rows.length, cols.length, pick(re), pick(im)) : new mm.Mat(rows.length, cols.length, pick(re)));
+    };
+    if (how === 'complete') return without(Array.from({ length: p }, (_, j) => j));
+    const [outR, outI] = [new Float64Array(p * p), new Float64Array(p * p)];
+    for (let i = 0; i < p; i++) {
+      const own = without([i]);
+      outR[i * p + i] = mm.values(own)[0];
+      outI[i * p + i] = mm.imagOf(own)[0];
+      for (let j = i + 1; j < p; j++) {
+        const c = without([i, j]);
+        for (const [k, q] of [[i * p + j, 1], [j * p + i, 2]]) { outR[k] = mm.values(c)[q]; outI[k] = mm.imagOf(c)[q]; }
+      }
+    }
+    return outI.some((x) => x !== 0) ? mm.narrow(mm.cplx(p, p, outR, outI)) : mm.tidy(new mm.Mat(p, p, outR));
+  };
+
   A.data = {
     firstDim, pairwise, sums, sum, prod, mean, variance, std, median, sort, ssort, cumsum, cumprod, cummax, cummin, fmax, fmin, max, min, any,
     all, diff, trapz, find, cpairwise, complexOf, csort, cmax: cextreme(1), cmin: cextreme(-1), cfmax: cpick(1),
-    cfmin: cpick(-1), cvariance, cmedian, nonzero, cfind, ctrapz, cumtrapz, ccumtrapz, mode, unique, cov, corrcoef,
+    cfmin: cpick(-1), cvariance, cmedian, nonzero, cfind, ctrapz, cumtrapz, ccumtrapz, mode, unique, cov, corrcoef, related,
   };
 })(globalThis.Alisti = globalThis.Alisti || {});

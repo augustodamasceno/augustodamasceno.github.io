@@ -651,9 +651,14 @@
     return 0;
   };
 
-  // ----- fzero: MATLAB's search for a sign change, then Brent's method, to TolX = eps -----
+  // ----- fzero: MATLAB's search for a sign change, then Brent's method, to TolX = tol (eps) -----
+  // It gives [x, fx, flag, passes of the search, steps, calls of f]. The flag is 1 for a root, -3 when the search meets a value
+  // of f that is not finite, -6 when it finds no change of sign, and -5 when |f| grew: a pole, not a root.
   const EPS = 2 ** -52;
-  const fzero = (call, x0, fail) => {
+  const fzero = (call, x0, fail, tol = EPS) => {
+    let calls = 0;
+    let passes = 0;
+    let steps = 0;
     // The handle must give one number.
     const real = (v) => {
       const mm = M();
@@ -661,7 +666,7 @@
       if (typeof v !== 'number') fail('fzeroval', 'fzero');
       return v;
     };
-    const f = (t) => real(call(t));
+    const f = (t) => { calls += 1; return real(call(t)); };
     const x0s = colValues(x0);
     if (!x0s.length || x0s.length > 2 || !x0s.every(Number.isFinite)) fail('fzerox', 'fzero');
     let a;
@@ -672,29 +677,31 @@
       [a, b] = x0s;
       fa = f(a);
       fb = f(b);
-      if (fa === 0) return [a, fa];
-      if (fb === 0) return [b, fb];
+      if (fa === 0) return [a, fa, 1, 0, 0, calls];
+      if (fb === 0) return [b, fb, 1, 0, 0, calls];
       if ((fa > 0) === (fb > 0)) fail('fzerosign', 'fzero');
     } else {
       const x = x0s[0];
       const fx = f(x);
-      if (fx === 0) return [x, fx];
+      if (fx === 0) return [x, fx, 1, 0, 0, calls];
       if (!Number.isFinite(fx)) fail('fzerox', 'fzero');
       let dx = x !== 0 ? x / 50 : 1 / 50;
       const twosqrt = Math.sqrt(2);
       a = x; fa = fx; b = x; fb = fx;
       // As MATLAB, the search stops at a NaN or Inf and gives NaN.
       while ((fa > 0) === (fb > 0)) {
+        passes += 1;
         dx *= twosqrt;
         a = x - dx;
         fa = f(a);
-        if (!Number.isFinite(fa) || !Number.isFinite(a)) return [NaN, NaN];
+        if (!Number.isFinite(fa) || !Number.isFinite(a)) return [NaN, NaN, Number.isFinite(fa) ? -6 : -3, passes, 0, calls];
         if ((fa > 0) !== (fb > 0)) break;
         b = x + dx;
         fb = f(b);
-        if (!Number.isFinite(fb) || !Number.isFinite(b)) return [NaN, NaN];
+        if (!Number.isFinite(fb) || !Number.isFinite(b)) return [NaN, NaN, Number.isFinite(fb) ? -6 : -3, passes, 0, calls];
       }
     }
+    const most = Math.max(Math.abs(fa), Math.abs(fb));
     let fc = fb;
     let c = 0;
     let d = 0;
@@ -703,7 +710,7 @@
       if ((fb > 0) === (fc > 0)) { c = a; fc = fa; d = b - a; e = d; }
       if (Math.abs(fc) < Math.abs(fb)) { a = b; b = c; c = a; fa = fb; fb = fc; fc = fa; }
       const m = 0.5 * (c - b);
-      const toler = 2.0 * EPS * Math.max(Math.abs(b), 1.0);
+      const toler = 2.0 * tol * Math.max(Math.abs(b), 1.0);
       if (Math.abs(m) <= toler || fb === 0.0) break;
       if (Math.abs(e) < toler || Math.abs(fa) <= Math.abs(fb)) {
         d = m; e = m;
@@ -731,8 +738,9 @@
       else if (b > c) b -= toler;
       else b += toler;
       fb = f(b);
+      steps += 1;
     }
-    return [b, fb];
+    return [b, fb, Math.abs(fb) <= most ? 1 : -5, passes, steps, calls];
   };
 
   // ----- roots and gaps for the solvers of solve.js -----

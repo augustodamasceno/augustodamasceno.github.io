@@ -623,11 +623,22 @@ compares them on 1500 random scripts of brackets, quotes, line breaks, `...` and
 `interp.js` holds the curves. `interp_ref.py` runs its steps in doubles, for the bits, and in fractions, for the exact curve, and
 SciPy must agree too. Decisions 72 to 75 are new.
 
-## Phase 38: the rest (planned)
+## Phase 38: options of the solvers (done)
 
-- Complex `cov` and `corrcoef`, and the `'Rows'` option of `corrcoef`, left from Phase 37.
-- `integral` with `'ArrayValued'` and `'Waypoints'`, `fzero` with options, and `sol = ode45(...)` with `deval`.
-- A recursion limit near MATLAB's 500, measured against the stack of the Worker.
+- `integral` with `'ArrayValued'` and `'Waypoints'`.
+- `fzero` with `optimset`, and its flag and info. It takes TolX and Display.
+- `sol = ode45(...)` and `sol = ode23(...)`, with `deval` for the solution and its derivative at any point.
+- Complex `cov` and `corrcoef`, `cov(A, 'omitrows')` and `'partialrows'`, and `corrcoef(A, 'Rows', 'complete')` and `'pairwise'`.
+- Calls inside calls that use up the stack of the browser give a clear error. Before, the page called it a fault of
+  Alisti and asked people to report it.
+- New example: `mechanics/skydive.alt`, 165 in all.
+
+The Worker's stack ends at about 160 levels for a plain function, and at about 75 with many nested blocks. So 500 levels, MATLAB's limit,
+would need an engine that keeps its own stack, and the limit stays at 100. `deval` is checked against the exact
+solution of 12 equations and its derivative, with both solvers and two tolerances. Decisions 76 to 79 are new.
+
+## Phase 39: details of plots and text (planned)
+
 - The `sprintf` and `plot` details left in Phases 3 and 4.
 - `cmap = colormap`, `rlim`, `thetalim`, `clim` and lighting.
 - The line style and color of `quiver`, such as `quiver(x, y, u, v, 0, 'w')`.
@@ -859,3 +870,14 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
 
 75. The middle parts of `conv(u, v, 'same')` and `'valid'` are a column when `u` is a column, and a row otherwise. `interp1` with
     `'nearest'` takes the point after when `xq` is halfway. To check against MATLAB. Chosen without the owner.
+
+76. `integral` with `'ArrayValued'` stops when its worst value is within the tolerance, with the same nodes as the plain form.
+    MATLAB may stop by another rule, so the last digits can differ. To check against MATLAB. Chosen without the owner.
+
+77. `fzero` gives the flags 1, -3, -5 and -6 of MATLAB's documentation. -5 means that `|f|` at the end is larger than at both ends of
+    the range where the sign changed. To check against MATLAB. Chosen without the owner.
+
+78. `cov` of complex values is `conj(x_i) .* x_j` over n - 1, as MATLAB. `numpy.cov` gives the conjugate of it. With `'partialrows'`
+    and `'pairwise'` each value of the diagonal uses every row of its own column. Chosen without the owner.
+
+79. A stack that ends before 100 levels gives the error `stack`, on the line where it ended. Chosen without the owner.

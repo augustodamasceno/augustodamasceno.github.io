@@ -29,7 +29,7 @@ import mpmath as mp
 import numpy as np
 
 import oracle
-from common import Struct, load, report, ulps, value
+from common import Cell, Handle, Struct, load, report, ulps, value
 from test_engine import check, expected
 
 CASES = load("solve")
@@ -50,6 +50,8 @@ def outputs(js):
 
 
 def near(a, b):
+    if isinstance(a, (Handle, Cell)):
+        return isinstance(b, Handle if isinstance(a, Handle) else Cell)
     if isinstance(a, Struct):
         return isinstance(b, Struct) and a.fields == b.fields and all(near(a.v.reshape(-1)[0][k], b.v.reshape(-1)[0][k]) for k in a.fields)
     a, b = np.asarray(a), np.asarray(b)
@@ -114,6 +116,31 @@ class Solve(unittest.TestCase):
                 bad.append(f"{c['in']}: {got}, exact {float(exact)}")
         report(self, "integrals against the exact value", bad, len(rows) + len(polys))
 
+    def test_options(self):
+        """integral with 'ArrayValued' and 'Waypoints', and the roots of fzero, against the exact values."""
+        e = mp.e
+        want = [[(1 - mp.cos(k)) / k for k in range(1, 6)], [2, mp.mpf(8) / 3, 2, e ** 2 - 1], [2, mp.mpf(2) / 3], [1, 0.5], [-4, -2],
+                [0.29], [1.1], [2 * mp.sqrt(2)], [2], [-2.5]]
+        rows, bad = self.lines_of("exact_options"), []
+        self.assertEqual(len(rows), len(want))
+        for (text, js), q in zip(rows, want):
+            got = np.asarray(outputs(js)["ans"]).reshape(-1)
+            top = max(abs(x) for x in q)
+            if len(got) != len(q) or any(abs(float(g) - x) > max(1e-10, 1e-6 * top) for g, x in zip(got, q)):
+                bad.append(f"{text}: {got}, exact {[float(x) for x in q]}")
+        zeros = [c for c in CASES if c["fn"] == "zeros"]
+        for c in zeros:
+            out = {} if "error" in c["out"][1] else outputs(c["out"][1])
+            if out.get("e") != 1:
+                continue
+            p = np.atleast_1d(outputs(c["out"][0])["p"]).reshape(-1)
+            x = mp.mpf(float(out["x"]))
+            tol = 2 * (1e-6 if "TolX" in c["in"][1] else 2.0 ** -52) * max(abs(float(x)), 1) * 2
+            sides = [mp.sign(mp.fsum(mp.mpf(float(t)) * (x + d) ** (len(p) - 1 - k) for k, t in enumerate(p))) for d in (-tol, 0, tol)]
+            if 0 not in sides and sides[0] == sides[2] and abs(float(out["f"])) > 1e-13:
+                bad.append(f"{c['in']}: {out}")
+        report(self, "options of integral, and fzero", bad, len(rows) + len(zeros))
+
     def test_minimums(self):
         """fminbnd stops within 2 (TolX + 3 |x| sqrt(eps)) of a minimum. fminsearch, with no such promise, within 0.001."""
         bad, stray = [], []
@@ -162,6 +189,20 @@ class Solve(unittest.TestCase):
             if err > 40 * tol:
                 bad.append(f"{text}: error {err:.3g}")
         report(self, "ode45 and ode23 against the true solution", bad, checked, "".join(f", at most {v:.3g} * {k}" for k, v in sorted(worst.items())))
+        bad, rows = [], [c for c in CASES if c["fn"] == "exact_deval"]
+        for c in rows:
+            key = next(k for k in sols if f"(@(t, y) {k}" in c["in"][0])
+            x, out = np.asarray(outputs(c["out"][1])["x"]).reshape(-1), outputs(c["out"][2])
+            tol = 1e-8 if "1e-8" in c["in"][0] else 1e-3
+            for name, order, room in (("y", 0, 40), ("yp", 1, 2000)):
+                got = np.atleast_2d(out[name])
+                for i, u in enumerate(x):
+                    for j in range(got.shape[0]):
+                        f = lambda s: sols[key](s)[j]  # noqa: E731, B023
+                        want = mp.diff(f, mp.mpf(float(u)), order) if order else f(mp.mpf(float(u)))
+                        if abs(mp.mpmathify(complex(got[j, i])) - want) > room * tol * (50 if "-50" in key and order else 1):
+                            bad.append(f"{c['in'][0]} {name} at {u}: {got[j, i]}, exact {complex(want)}")
+        report(self, "deval against the true solution and its derivative", bad, len(rows))
 
     def test_matlab(self):
         """The numbers MATLAB's documentation prints, to their last digit."""

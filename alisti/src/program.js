@@ -26,10 +26,16 @@
   // function, function name(a, b), function y = name(...), function [a, b] = name(...).
   const HEADER = /^\s*(?:(?:\[([^\]]*)\]|([A-Za-z_][A-Za-z0-9_]*))\s*=\s*)?([A-Za-z_][A-Za-z0-9_]*)\s*(?:\(([^)]*)\))?\s*;?\s*$/;
   const fail = (code, pos, text = '', count = 0) => new A.AlistiError(code, pos, text, count);
+  // Calls inside calls may use up the stack of the browser before 100 levels: Chromium tells it with a RangeError, or with a
+  // SyntaxError from a regular expression, and Firefox with an InternalError. run gives the error stack for them.
+  const overflow = (e) => e instanceof Error && (e.name === 'InternalError' || e.message.includes('call stack') || e.message.includes('Stack overflow'));
   // An error with its line, set by the innermost statement, and at, which added to pos gives the column. from is the line
   // where the statement starts: the error may be on a later one. spot: { line, offset, parts } of the statement, with
   // parts from syntax.lines when it was written over several lines.
-  const where = (e, { line, offset, parts }) => {
+  // An error of JavaScript only keeps its spot, since the stack may have no room left for more.
+  const where = (e, spot) => {
+    if (e instanceof Error && !(e instanceof A.AlistiError) && !e.spot) e.spot = spot;
+    const { line, offset, parts } = spot;
     if (e instanceof A.AlistiError && e.line === undefined) {
       const p = parts && A.syntax.place(parts, offset + (e.pos || 0));
       e.from = line;
@@ -268,6 +274,7 @@
     try {
       exec(program.body, ws);
     } catch (s) {
+      if (overflow(s)) throw s.spot ? where(fail('stack', 0), s.spot) : fail('stack', 0);
       // return ends a script, as MATLAB.
       if (s !== RETURN) throw s;
     } finally {

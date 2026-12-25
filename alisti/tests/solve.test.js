@@ -78,3 +78,31 @@ for (let n = 0; n < 250; n++) {
   session(['c = ' + coefs(k), 'w = [' + Array.from({ length: k }, () => int(1, 9)).join(' ') + ']', '[x, f, e, o] = fminsearch(@(x) sum(w .* (x - c).^2), ' + coefs(k) + pick([')', ", optimset('TolX', 1e-8, 'TolFun', 1e-8))", ", optimset('MaxIter', 30))"])], 'bowl');
   session(['A = [' + Array.from({ length: 2 }, () => coefs(2, 3).slice(1, -1)).join('; ') + ']', '[t, y] = ' + pick(['ode45', 'ode23']) + '(@(t, y) A * y + [t; 1], [0 ' + int(1, 12) / 4 + '], ' + coefs(2) + pick([')', ", odeset('RelTol', 1e-5))", ", odeset('AbsTol', [1e-3 1e-5], 'MaxStep', 0.1))"])]);
 }
+
+// The options of integral, fzero with its flag and record, and the struct of ode45 and ode23 with deval.
+session(["integral(@(x) sin((1:5)*x), 0, 1, 'ArrayValued', true)", "integral(@(x) [x x^2; 1 exp(x)], 0, 2, 'ArrayValued', true)", "integral(@(x) [1; x]./sqrt(x), 0, 1, 'ArrayValued', 1)", "integral(@(x) exp(-[1 2]*x), 0, Inf, 'ArrayValued', true)",
+  "integral(@(x) [x 1], 3, 1, 'ArrayValued', true)", "integral(@(x) abs(x - 0.3), 0, 1, 'Waypoints', 0.3)", "integral(@(x) (x > 0.2) + (x > 0.7), 0, 1, 'Waypoints', [0.7 0.2])", "integral(@(x) 1./sqrt(abs(x - 0.5)), 0, 1, 'Waypoints', 0.5)",
+  "integral(@(x) exp(-abs(x)), -Inf, Inf, 'Waypoints', [0 1])", "integral(@(x) abs(x - 1), 3, 0, 'Waypoints', 1)"], 'exact_options');
+session(KINDS.flatMap((v) => ["integral(@(x) x, 0, 1, 'ArrayValued', " + v + ')', "integral(@(x) x, 0, 1, 'Waypoints', " + v + ')', "integral(@(x) " + (v.startsWith('@') ? '{' + v + '}' : v) + ", 0, 1, 'ArrayValued', true)",
+  '[x, f, e, o] = fzero(@(x) x^2 - 2, ' + v + ')', 'fzero(' + v + ', 1)', 'fzero(@(x) x - 1, 0, ' + v + ')', "fzero(@(x) x - 1, 0, optimset('TolX', " + v + '))', 'fzero(@(x) ' + (v.startsWith('@') ? '{' + v + '}' : v) + ', 1)',
+  'deval(' + v + ', 1)', 'deval(ode45(@(t, y) -y, [0 1], 1), ' + v + ')', 'deval(ode23(@(t, y) [y(2); -y(1)], [0 1], [1 0]), 0.5, ' + v + ')']));
+session(["integral(@(x) x, 0, 1, 'ArrayValued', false)", "integral(@(x) x.^2, 0, 1, 'ArrayValued', true, 'RelTol', 1e-10, 'Waypoints', 0.5)", "integral(@(x) ones(1, 1 + (x > 0.5)), 0, 1, 'ArrayValued', true)", "integral(@(x) x, 2, 2, 'ArrayValued', true)",
+  "integral(@(x) [x x], 2, 2, 'ArrayValued', true)", "integral(@(x) x, 0, 1, 'Waypoints', 2)", "integral(@(x) x, 0, 1, 'Waypoints', [0 1])", "integral(@(x) x, 0, 1, 'Waypoints', linspace(0, 1, 700))", "integral(@(x) x, 0, 1, 'Waypoints', linspace(0, 1, 100))",
+  "integral(@(x) x, 0, 1, 'Waypoints', [0.5 0.5])", "integral(@(x) [x 1/x], 0, 1, 'ArrayValued', true)", "integral(@(x) [x nan], 0, 1, 'ArrayValued', true)", "integral(@(x) x, 0, 1, 'arrayvalued', true)",
+  '[x, f, e, o] = fzero(@(x) x^3 - 2, 1)', '[x, f, e, o] = fzero(@(x) x^2 - 2, [0 2])', "[x, f, e, o] = fzero(@(x) x^2 - 2, [0 2], optimset('TolX', 1e-3))", "[x, f, e, o] = fzero(@(x) x^2 - 2, 1, optimset('Display', 'off'))", "fzero(@(x) x, 1, optimset('Display', 'iter'))",
+  '[x, f, e, o] = fzero(@(x) x^2 + 1, 1)', '[x, f, e, o] = fzero(@(x) 1/(x - 1), [0 3])', '[x, f, e, o] = fzero(@(x) x, 0)', '[x, f, e, o] = fzero(@(x) x - 1, [1 3])', '[x, f, e, o] = fzero(@(x) x - 1, [0 1])', '[x, f, e, o] = fzero(@(x) sqrt(x) + 1, 1)',
+  '[x, f, e, o] = fzero(@(x) 1/x, 1)', '[a, b, c, d, e] = fzero(@(x) x, 1)', 'fzero(@(x) x)', 'fzero(@(x) x, 1, [], 2)', 'fzero(@(x) x - 2, 1, [])', 'fzero = 3',
+  'sol = ode45(@(t, y) -y, [0 1], 1)', 'sol.x', 'sol.stats.nsteps', 'sol.idata.f3d', 'deval(sol, 0.3)', 'deval(0.3, sol)', '[y, yp] = deval(sol, [0 0.25 1; 0.5 0.75 0.1])', 'deval(sol, sol.x) - sol.y', 'deval(sol, 1.1)', 'deval(sol, -1)', 'deval(sol, [])', 'deval(sol, 0.5, 2)', 'deval(sol, true)',
+  'sol.y = 1', 'deval(sol, 0.5)', 'sol = ode23(@(t, y) [y(2); -y(1)], [3 0], [1 1i])', 'deval(sol, linspace(3, 0, 5), 2)', '[y, d] = deval(sol, 1:3, [2 1 2])', "sol = ode45(@(t, y) -y, [0 0.5 1 2], [1 2], odeset('RelTol', 1e-6));", 'sol.x', 'sol.extdata.options', 'deval(sol, [0 2])',
+  '[y, d, z] = deval(sol, 1)', 'deval(sol)', 'deval(1, 2)', "deval(struct('solver', 'ode99'), 1)", "deval(struct('solver', 'ode45'), 1)", 'deval([sol sol], 1)', 'deval(sol, sol)', 'sol.x(2) = 0', 'deval(sol, 1)', 'deval = 2', 'numel(fieldnames(ode45(@(t, y) -y, [0 1], 1)))', 'ode23(@(t, y) -y, [0 1], 1);']);
+for (const solver of ['ode45', 'ode23']) for (const [f, span, y0] of ODES) for (const opts of ['', ", odeset('RelTol', 1e-8, 'AbsTol', 1e-10)"]) {
+  const [a, b] = [span.slice(1, -1).split(' ')[0], span.slice(1, -1).split(' ').pop()];
+  session(['sol = ' + solver + '(@(t, y) ' + f + ', ' + span + ', ' + y0 + opts + ');', 'x = linspace(' + a + ', ' + b + ', 23);', '[y, yp] = deval(sol, x)'], 'exact_deval');
+}
+for (let n = 0; n < 200; n++) {
+  const a = int(-20, 20) / 4;
+  const b = a + int(1, 16) / 4;
+  session(['P = [' + Array.from({ length: 3 }, () => coefs(4, 3).slice(1, -1)).join('; ') + ']', 'q = integral(@(x) P * [x*x*x; x*x; x; 1], ' + a + ', ' + b + ", 'ArrayValued', true" + pick([')', ", 'Waypoints', " + (a + b) / 2 + ')', ", 'RelTol', 1e-12)"])], 'array');
+  session(['p = ' + coefs(int(2, 5)), '[x, f, e, o] = fzero(@(x) polyval(p, x), ' + pick([String(a), '[' + a + ' ' + b + ']']) + pick([')', ", optimset('TolX', 1e-6))"])], 'zeros');
+  session(['A = [' + Array.from({ length: 2 }, () => coefs(2, 3).slice(1, -1)).join('; ') + ']', 'sol = ' + pick(['ode45', 'ode23']) + '(@(t, y) A * y + [t; 1], [0 ' + int(1, 12) / 4 + '], ' + coefs(2) + ')', '[y, d] = deval(sol, sol.x(end) * [0 0.1 0.37 0.5 0.99 1])'], 'dense');
+}

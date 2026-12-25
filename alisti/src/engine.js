@@ -65,7 +65,7 @@
     sum: [1, 2], prod: [1, 2], mean: [1, 2], median: [1, 2], cumsum: [1, 2], cumprod: [1, 2], cummax: [1, 2], cummin: [1, 2],
     var: [1, 3], std: [1, 3],
     max: [1, 3], min: [1, 3], sort: [1, 3], find: [1, 2], any: [1, 2], all: [1, 2], diff: [1, 3], trapz: [1, 3],
-    cumtrapz: [1, 3], mode: [1, 2], unique: [1, 4], cov: [1, 3], corrcoef: [1, 2],
+    cumtrapz: [1, 3], mode: [1, 2], unique: [1, 4], cov: [1, 4], corrcoef: [1, 4],
   };
   // Reductions that MATLAB takes over all values of [] when no dim is given: sum([]) is 0, mean([]) is NaN.
   const REDUCE = new Set(['sum', 'prod', 'mean', 'median', 'var', 'std', 'any', 'all', 'mode']);
@@ -77,26 +77,26 @@
     if (own(A.fuzzy.OUTPUTS, name)) return A.fuzzy.OUTPUTS[name];
     if (own(A.solve.OUTPUTS, name)) return A.solve.OUTPUTS[name];
     if (own(A.interp.OUTPUTS, name)) return A.interp.OUTPUTS[name];
-    return { sort: 2, find: 3, fzero: 2, eig: 2, svd: 3, meshgrid: 2, mode: 3, unique: 3, cellfun: Infinity, arrayfun: Infinity,
+    return { sort: 2, find: 3, eig: 2, svd: 3, meshgrid: 2, mode: 3, unique: 3, cellfun: Infinity, arrayfun: Infinity,
       structfun: Infinity, strsplit: 2,
       lu: 3, qr: 2, chol: 2 }[name] || 1;
   };
-  // Numerical methods of numeric.js: [fewest, most] values. fzero takes a function handle first; interp1
+  // Numerical methods of numeric.js: [fewest, most] values. interp1
   // and norm take a word such as 'linear' or 'fro' at the place given here.
   const NUMERIC = {
     polyval: [2, 2], polyfit: [3, 3], interp1: [3, 5], conv: [2, 3], filter: [3, 3], det: [1, 1], inv: [1, 1],
-    norm: [1, 2], fzero: [2, 2], fft: [1, 3], ifft: [1, 3], eig: [1, 1], roots: [1, 1], svd: [1, 2],
+    norm: [1, 2], fft: [1, 3], ifft: [1, 3], eig: [1, 1], roots: [1, 1], svd: [1, 2],
     rank: [1, 2], pinv: [1, 2], expm: [1, 1], conv2: [2, 3],
     lu: [1, 2], qr: [1, 2], chol: [1, 2], cond: [1, 2], null: [1, 2], orth: [1, 2],
   };
-  const FN_FIRST = new Set(['fzero']);
   // Functions that build or move arrays, and the products of vectors and matrices: [fewest, most] values.
   const ARRAY = { fliplr: [1, 1], flipud: [1, 1], circshift: [2, 3], horzcat: [1, Infinity], vertcat: [1, Infinity],
     meshgrid: [1, 2], logspace: [2, 3], dot: [2, 3], cross: [2, 3], kron: [2, 2], trace: [1, 1], diag: [1, 2], triu: [1, 2],
     tril: [1, 2], gray: [0, 1], hot: [0, 1], jet: [0, 1], cool: [0, 1] };
   // Names that a script may use for its own variables and functions, as MATLAB: these came after scripts that use them.
   const FREE = new Set(['area', 'colormap', 'cool', 'errorbar', 'gray', 'hot', 'jet', 'polarplot', 'shading', 'cummax', 'cummin',
-    'histcounts', 'interp2', 'spline', 'pchip', 'arrayfun', 'structfun', 'sind', 'cosd', 'tand', 'deg2rad', 'rad2deg']);
+    'histcounts', 'interp2', 'spline', 'pchip', 'arrayfun', 'structfun', 'sind', 'cosd', 'tand', 'deg2rad', 'rad2deg',
+    'deval']);
   const WORD_AT = { interp1: 3, norm: 1, svd: 1, conv: 2, conv2: 2, lu: 1, qr: 1, chol: 1, cond: 1 };
   // Bits and bases of whole numbers (bits.js): [fewest, most] values.
   const BITS = { bitand: [2, 2], bitor: [2, 2], bitxor: [2, 2], bitshift: [2, 2], dec2bin: [1, 2], dec2hex: [1, 2],
@@ -116,7 +116,7 @@
   // A word such as 'descend' may stand at this place of the call: WORD_AT, or after the first value of sort and unique, or
   // last in interp1(x, v, xq, method, 'extrap') and interp2.
   const wordAt = (name, i) => WORD_AT[name] === i || ((name === 'sort' || name === 'unique') && i > 0)
-    || (name === 'interp1' && i === 4) || (name === 'interp2' && i > 2);
+    || ((name === 'cov' || name === 'corrcoef') && i > 0) || (name === 'interp1' && i === 4) || (name === 'interp2' && i > 2);
   const TEXT_ANY = new Set(['sprintf', 'fprintf', 'horzcat', 'vertcat']);
   // Called with no parentheses as well, as in MATLAB: rand is rand().
   const BARE = new Set(['zeros', 'ones', 'eye', 'rand', 'randn', 'true', 'false']);
@@ -145,9 +145,9 @@
     'interp1', 'conv', 'filter', 'norm', 'eig', 'roots', 'svd', 'linspace', 'num2str', 'string', 'sprintf',
     'fprintf', 'sign', 'fix', 'fliplr', 'flipud', 'circshift', 'horzcat', 'vertcat', 'meshgrid', 'dot', 'cross', 'kron',
     'trace', 'cumtrapz', 'rank', 'pinv', 'expm', 'unique', 'diag', 'triu', 'tril', 'lu', 'qr', 'chol', 'cond', 'null',
-    'orth']);
+    'orth', 'cov', 'corrcoef']);
   // Functions that take real numbers only, in MATLAB too.
-  const REAL_ONLY = new Set(['atan2', 'nthroot', 'fzero', 'complex', 'mod', 'rem', 'gcd', 'lcm']);
+  const REAL_ONLY = new Set(['atan2', 'nthroot', 'complex', 'mod', 'rem', 'gcd', 'lcm']);
   // The math functions with a complex version, and those that MATLAB makes complex for a negative real value.
   const CFN = { sqrt: 'sqrt', exp: 'exp', log: 'log', log10: 'log10', log2: 'log2', sin: 'sin', cos: 'cos', tan: 'tan',
     sinh: 'sinh', cosh: 'cosh', tanh: 'tanh', asin: 'asin', acos: 'acos', atan: 'atan', asinh: 'asinh', acosh: 'acosh',
@@ -680,24 +680,46 @@
       // cov(A), cov(A, w), cov(x, y), cov(x, y, w); corrcoef(A), corrcoef(x, y). A second value that is the single
       // number 0 or 1 is w. A vector is one variable; x and y are two, with as many values. [] is one variable with
       // no values, so cov([]) is NaN, as MATLAB.
-      if (args.some(mm.isComplex)) throw fail('complex', node, name);
+      // The words come last: cov(..., 'omitrows') or 'partialrows', and corrcoef(..., 'Rows', 'complete') or 'pairwise'.
+      const isWord = (v) => mm.isChar(v) || mm.isStr(v);
+      let how = 'all';
+      if (name === 'cov' && args.length > 1 && isWord(args[args.length - 1])) {
+        how = { includenan: 'all', omitrows: 'complete', partialrows: 'pairwise' }[wordOf(node, name, args[args.length - 1])];
+        if (!how) throw fail('covrows', node, name);
+        args = args.slice(0, -1);
+      } else if (name === 'corrcoef' && args.slice(1).some(isWord)) {
+        const [key, v] = args.slice(-2);
+        if (args.length < 3 || !isWord(key) || wordOf(node, name, key).toLowerCase() !== 'rows' || !isWord(v)) throw fail('corrrows', node, name);
+        how = wordOf(node, name, v);
+        if (!['all', 'complete', 'pairwise'].includes(how)) throw fail('corrrows', node, name);
+        args = args.slice(0, -2);
+      }
+      if (args.slice(1).some(isWord)) throw fail(name === 'cov' ? 'covrows' : 'corrrows', node, name);
+      if (args.length > (name === 'cov' ? 3 : 2)) throw fail('arity', node, name, '1_4');
       const lone = (v) => !mm.isMat(v) && (v === 0 || v === 1);
       const two = name === 'cov' ? args.length === 3 || (args.length === 2 && !lone(args[1])) : args.length === 2;
       const w = name === 'cov' && args.length === (two ? 3 : 2) ? args[args.length - 1] : 0;
       if (mm.isMat(w) || (w !== 0 && w !== 1)) throw fail('weight', node, name);
-      const column = (v) => mm.fromF(mm.numel(v), 1, mm.valuesF(v));
+      const made = (r, c, re, im) => (im.some((x) => x !== 0) ? mm.cplx(r, c, Float64Array.from(re), Float64Array.from(im)) : new mm.Mat(r, c, Float64Array.from(re)));
+      const flat = (v) => {
+        const [r, c] = mm.shape(v);
+        const [re, im] = [mm.values(v), mm.imagOf(v)];
+        const at = Array.from({ length: r * c }, (_, k) => (k % r) * c + Math.floor(k / r));
+        return [at.map((k) => re[k]), at.map((k) => im[k])];
+      };
+      const column = (v) => made(mm.numel(v), 1, ...flat(v));
       let X;
       if (two) {
         const [x, y] = args.map(mm.toDouble);
         if (mm.numel(x) !== mm.numel(y)) throw fail('samesize', node, name);
-        const fx = mm.valuesF(x);
-        const fy = mm.valuesF(y);
-        X = new mm.Mat(fx.length, 2, Float64Array.from({ length: 2 * fx.length }, (_, k) => (k % 2 ? fy : fx)[k >> 1]));
+        const [fx, fy] = [flat(x), flat(y)];
+        const both = (q) => fx[q].flatMap((v, k) => [v, fy[q][k]]);
+        X = made(fx[0].length, 2, both(0), both(1));
       } else {
         const a0 = mm.toDouble(a);
         X = mm.isVector(a0) || !mm.isMat(a0) || isEmpty(a0) ? column(a0) : a0;
       }
-      return [name === 'cov' ? D.cov(X, w) : D.corrcoef(X)];
+      return [D.related(name, X, w, how)];
     }
     // A cell array of text is sorted as the strings it holds. Its cells keep their values.
     if (mm.isCell(a)) return cellText(node, name, args);
@@ -891,7 +913,7 @@
     // cell.js, strings.js, fuzzy.js, numbers.js and solve.js take any kind of value, and check their own.
     if ((own(CELLS, name) && name !== 'cell') || own(STRINGS, name) || own(FUZZY, name) || own(NUMBERS, name) || own(SOLVE, name)) return given;
     const args = given.map((v) => (KEEP_LOGICAL.has(name) ? v : plain(v)));
-    if (args.some((v, i) => M().isFn(v) && !(i === 0 && FN_FIRST.has(name)))) throw fail('fnop', node, name);
+    if (args.some(M().isFn)) throw fail('fnop', node, name);
     refuse(node, name, ...args.filter((v, i) => !M().isFn(v) && !(i === 0 ? BOX_FIRST : BOX_ANY).has(name)
       && !(i === 0 && M().isCell(v) && CELL_TEXT.has(name))));
     if (!COMPLEX_OK.has(name) && args.some(M().isComplex)) {
@@ -1211,11 +1233,7 @@
       case 'null': case 'orth': return [A.linalg[node.name](a, b, bad)];
       case 'det': return [N.det(a, bad)];
       case 'inv': return [N.inv(a, bad)];
-      case 'norm': return [N.norm(a, args.length > 1 ? word(b) : undefined, bad)];
-      default:
-        // fzero takes real values only, as MATLAB.
-        if (!mm.isFn(a)) bad('fnarg');
-        return N.fzero(caller(node, ws)(a, true), b, bad).slice(0, Math.max(n, 1));
+      default: return [N.norm(a, args.length > 1 ? word(b) : undefined, bad)];
     }
   };
 
@@ -2265,6 +2283,8 @@
   const evaluate = (text, ws) => execute(parseLine(text), ws);
   // Runs the tree of one statement, as evaluate does with its text.
   const execute = (tree, ws) => {
+    // Alone on a line, or with no output, ode45 plots in MATLAB. Alisti asks for an output.
+    if (tree.type === 'call' && (tree.name === 'ode45' || tree.name === 'ode23') && !ws.has(tree.name) && !userFn(ws, tree.name)) throw fail('ode45out', tree, tree.name);
     const quiet = Boolean(tree.quiet);
     const { functions: F, constants: C } = A.functions;
     const readonly = (name) => reserved(name) || own(C, name);

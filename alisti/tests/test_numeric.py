@@ -526,7 +526,7 @@ class Numeric(unittest.TestCase):
             else:
                 key = text.split("@(t, y) ", 1)[1].rsplit(")", 1)[0]
                 f = sols.get(key)
-                if f is None:
+                if f is None or "t" not in outs:  # sol = ode45(...) is checked in test_solve.py
                     continue
                 ts, ys = np.asarray(value(outs["t"])).reshape(-1), np.asarray(value(outs["y"]))
                 ys = ys.reshape(len(ts), -1)

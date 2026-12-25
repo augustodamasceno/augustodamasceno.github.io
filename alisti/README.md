@@ -1,14 +1,14 @@
 # Alisti
 
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
-`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, 263 functions and 9 commands. The side
+`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, 264 functions and 9 commands. The side
 panel has tabs. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
 and so on, unless `hold on` or `subplot` puts it in the current one. Plots can be lines, steps, stems, bars, filled polygons, stacked areas, error bars, arrows, contours, polar plots, 3-D lines and
 surfaces, and matrices as colored cells. An axes takes up to 9 lines. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
 runs it and stops at the first error. Lines and scripts run in a Web Worker, so the page stays free. Stop (or Ctrl+C
 in the command line) ends a run that takes too long, and the variables keep the values of the last update, at most
 100 ms old. The Editor
-opens and saves `.alt` files, which are plain text, and loads the 164 example scripts in `examples/`, one folder per area (math, geometry, combinatorics, numerical methods, computer engineering, machine learning, neural networks, language models, search and games, fuzzy logic, FPGA design,
+opens and saves `.alt` files, which are plain text, and loads the 165 example scripts in `examples/`, one folder per area (math, geometry, combinatorics, numerical methods, computer engineering, machine learning, neural networks, language models, search and games, fuzzy logic, FPGA design,
 signals, circuits, mechanics, electromagnetism, waves, quantum physics, materials, statistics, optimization, control), from a sine wave to PID control with anti-windup, an RC filter on log axes,
 a resistor network, the heat of a plate in 3-D, Gaussian elimination, Runge-Kutta, the simplex method, a Hamming code, CRC-8, RSA, a cache simulation, the orbit of a planet, the field of two charges, a plucked string, the levels of a finite well, a measured X-ray pattern, the Platonic solids, the birthday problem, k-means, a decision tree, a network that learns XOR, the attention of a language model, Q-learning, a CORDIC and a UART receiver. It holds up to 12
 files in tabs, colors keywords, text and comments, and marks a file with changes not saved. Share copies a link with
@@ -42,7 +42,7 @@ size(A)`, `'it''s'`, `"say ""hi"""`, `['ab' 'cd']`, `"a" + 1`, `["a" "bc"]`, `sp
 `~=`, `<=`, `&`, `|`, `~`, `&&`, `||`, `true`, `x(x > 0)`, `xor`, `isnan`, `if`/`elseif`/`else`/`end`, `switch`/`case`/`otherwise`,
 `for k = 1:10`, `while`, `break`, `continue`, `return`, `f = @(x) x.^2`, `@sin`, `function [s, p] = f(a, b) ... end`
 at the end of a script, `A \ b`, `b / A`, `polyval(p, x)`, `polyfit(x, y, n)`, `interp1(x, v, xq, 'spline')`, `spline(x, y, xq)`, `pchip`, `interp2(X, Y, V, Xq, Yq)`, `conv(u, v, 'same')`, `[n, edges] = histcounts(x, edges)`, `cummax`, `cummin`, `sind`, `cosd`, `tand`, `deg2rad`, `rad2deg`,
-`filter(b, a, x)`, `det`, `inv`, `norm(x, 1)`, `norm(A)`, `fzero(f, x0)`, `[t, y] = ode45(f, tspan, y0)`, `ode23`,
+`filter(b, a, x)`, `det`, `inv`, `norm(x, 1)`, `norm(A)`, `[x, fx, flag] = fzero(f, x0)`, `[t, y] = ode45(f, tspan, y0)`, `ode23`, `deval(sol, t)`,
 `odeset('RelTol', 1e-6)`, `integral(f, a, b)`, `[x, fx] = fminbnd(f, a, b)`, `fminsearch(f, x0)`, `optimset('TolX', 1e-8)`, `1 + 2i`, `i`,
 `abs(z)`, `angle`, `real`, `imag`, `conj`, `complex(a, b)`, `isreal`, `z'` (conjugate transpose), `z.'`, `fft(x, n)`,
 `ifft`, `roots(p)`, `eig(A)`, `[V, D] = eig(A)`, `svd(A)`, `[U, S, V] = svd(A, 'econ')`, `asin(2)`, `sort(z)`,
@@ -91,6 +91,7 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `var` and `std` of a single value give `NaN`, as `numpy.var(x, ddof=1)`. MATLAB gives `0`.
 - `cov` of a single observation gives `NaN` too, as `numpy.cov`, which multiplies by `1 / 0`. MATLAB gives `0`.
   `cov` sums its products by Dot2, as `A * B`. `cov(A, B)` of two matrices takes them as `A(:)` and `B(:)`.
+- `cov` of complex values is `conj(x) .* y`, as MATLAB. `numpy.cov` gives the conjugate of it.
 - `corrcoef` puts an exact `1` on its diagonal, as MATLAB. `numpy.corrcoef` can leave `0.9999999999999998` there.
 - `unique` keeps each `NaN` apart, as MATLAB, and is checked against `numpy.unique(..., equal_nan=False)`. Of `0` and
   `-0` it keeps the one that comes first, and so does `mode`. `mode` leaves `NaN` out and takes the smallest value on
@@ -198,7 +199,8 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   could mean the old value or the new one.
 - A script that ends after `...` or inside `%{` is an error. In a matrix, a new line starts a new row, also after a `,`.
 - `reshape` takes one `[]` in place of a size, never two.
-- A function calls itself up to 100 levels deep. MATLAB's limit is 500.
+- A function calls itself up to 100 levels deep. A handle is a level too. MATLAB's limit is 500. Calls inside
+  many nested blocks and parentheses may use up the browser's stack near 75 levels, with an error of their own. The variables stay.
 - The command line takes one line, so a block must fit on it: `for k = 1:3, disp(k), end`. Longer blocks, and statements over several lines, go in the
   Editor. MATLAB's command window waits for the `end`.
 - A handle shows as it was written, `f = @(x) x.^2`. MATLAB writes `f = function_handle with value:` and its own
@@ -213,16 +215,20 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `spline(x, y)` and `pchip(x, y)` without `xq`, which give a struct in MATLAB, are errors. NaN in `y` is an error too.
 - `interp2` has `'linear'` and `'nearest'`, and gives NaN outside the table. A last value for the outside is an error.
 - `cummax` and `cummin` take real values. Of 0 and -0, which are equal, the first one stays. NumPy keeps either.
-- `fzero` takes no options. When it finds no sign change it gives NaN, without MATLAB's message.
-- `ode45` and `ode23` use MATLAB's default tolerances (RelTol 1e-3, AbsTol 1e-6) and need two outputs, `[t, y]`. MATLAB
-  gives a struct to one output and plots with none. Their roots come from Newton steps, so a step size can
+- `fzero` takes `TolX` and `Display` from `optimset`. When it finds no sign change it gives NaN, without MATLAB's message. Its flag
+  is 1, -3, -5 or -6.
+- `ode45` and `ode23` use MATLAB's default tolerances (RelTol 1e-3, AbsTol 1e-6) and give `[t, y]`, or a struct for
+  `deval` to one output. MATLAB plots with none, and Alisti asks for an output. Their roots come from Newton steps, so a step size can
   differ from MATLAB's in the last bit.
+- The struct of `sol = ode45(...)` has MATLAB's fields. Alisti has no arrays of three dimensions, so `sol.idata.f3d` holds the stages
+  of each step side by side. `deval` reads this struct only, and gives an error for a point outside the interval, as MATLAB.
 - `odeset` and `optimset` give a struct with every field in MATLAB's documentation. Working options are `RelTol`, `AbsTol`,
   `MaxStep`, `InitialStep` and `Refine`, and `TolX`, `TolFun`, `MaxIter`, `MaxFunEvals` and `Display` (`'off'`, `'none'` or
   `'notify'`, which all write nothing). Any other option is an error. The `message` of the fourth output of `fminbnd` and
   `fminsearch` has Alisti's own words.
-- `integral` takes real ends and real values. It gives an error when it cannot meet its tolerance, where MATLAB warns. Not
-  yet: `'ArrayValued'`, `'Waypoints'`, `'Vectorized'` and complex paths. `fminbnd` with the lower end above the upper one is
+- `integral` takes real ends and real values. It gives an error when it cannot meet its tolerance, where MATLAB warns. With
+  `'ArrayValued'` it stops when the worst value is within the tolerance. `'Waypoints'` must be real and between the ends. Not yet:
+  complex values and complex paths. `fminbnd` with the lower end above the upper one is
   an error, where MATLAB gives the flag -2.
 - Complex numbers are NumPy's complex128. A result whose imaginary parts are all 0 becomes real after arithmetic and
   after any function, as MATLAB does after arithmetic. MATLAB keeps the result of `fft` complex; Alisti makes
@@ -309,7 +315,7 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `src/program.js`              | Runs a script: `if`, `for`, `while`, and functions at its end      |
 | `src/complex.js`              | Complex arithmetic and functions, as NumPy's `complex128`          |
 | `src/numeric.js`              | `polyfit`, `interp1`, `conv`, `conv2`, `filter`, LU, QR, `fzero`   |
-| `src/solve.js`                | `integral`, `fminbnd`, `fminsearch`, `ode45`, `ode23`, `odeset`, `optimset` |
+| `src/solve.js`                | `integral`, `fminbnd`, `fminsearch`, `ode45`, `ode23`, `deval`, `odeset`, `optimset`, the options of `fzero` |
 | `src/interp.js`               | `spline`, `pchip`, `interp2`, `histcounts`, the methods of `interp1` |
 | `src/fourier.js`              | `fft` and `ifft`: mixed radix and Bluestein                        |
 | `src/eigen.js`                | `eig`, `roots`, `svd`, `norm(A)`: Jacobi, Francis QR, `hqr2`       |
@@ -484,7 +490,7 @@ the same steps in Python, which must give the same bits. Then each result is che
 `conv` and `conv2` within 1 ULP, `det`, `inv` and `A \ b` within a bound set by the condition number of `A`, least squares
 against the exact solution in fractions, the 2-norm within 1 ULP, and `fzero` within 4 eps of the true root. `AUDIT.md` compares the error of each side for `det`, `inv`, `A \ b` and `conv`.
 
-`solve.test.js` runs `integral`, `fminbnd`, `fminsearch`, `ode45` and `ode23` line by line. `solve_ref.py` takes the same steps
+`solve.test.js` runs `integral`, `fzero`, `fminbnd`, `fminsearch`, `ode45`, `ode23` and `deval` line by line. `solve_ref.py` takes the same steps
 in Python and must give the same bits, or a value within 1e-7 after `exp`, `sin` or a power. `test_solve.py` also checks each
 result against the exact answer, and against the numbers printed in MATLAB's documentation: the values, the steps of
 `ode45` and `ode23`, and the iterations of `fminbnd` and `fminsearch`.

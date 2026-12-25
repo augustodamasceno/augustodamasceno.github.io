@@ -6,8 +6,8 @@
 
   SPDX-License-Identifier: BSD-2-Clause
 */
-/* Integrals, minimums and differential equations, with MATLAB's call forms: integral, fminbnd, fminsearch, ode45, ode23,
- * and the options of odeset and optimset. Needs matrix.js, numeric.js and complex.js.
+/* Integrals, roots, minimums and differential equations, with MATLAB's call forms: integral, fzero, fminbnd, fminsearch, ode45,
+ * ode23, deval, and the options of odeset and optimset. Needs matrix.js, numeric.js and complex.js.
  * Tests: alisti/tests/solve.test.js and test_solve.py. NumPy has none of these, so solve_ref.py takes the same steps in
  * Python doubles, and the results are checked against the exact answer and the numbers MATLAB's documentation prints.
  *
@@ -21,8 +21,9 @@
   'use strict';
   const M = () => A.matrix;
   // [fewest, most] values, and the most outputs.
-  const FUNCTIONS = { integral: [3, Infinity], fminbnd: [3, 4], fminsearch: [2, 3], ode45: [3, 4], ode23: [3, 4], odeset: [0, Infinity], optimset: [0, Infinity] };
-  const OUTPUTS = { integral: 1, fminbnd: 4, fminsearch: 4, ode45: 2, ode23: 2, odeset: 1, optimset: 1 };
+  const FUNCTIONS = { integral: [3, Infinity], fminbnd: [3, 4], fminsearch: [2, 3], ode45: [3, 4], ode23: [3, 4],
+    fzero: [2, 3], deval: [2, 3], odeset: [0, Infinity], optimset: [0, Infinity] };
+  const OUTPUTS = { integral: 1, fminbnd: 4, fminsearch: 4, ode45: 2, ode23: 2, fzero: 4, deval: 2, odeset: 1, optimset: 1 };
   const EPS = 2 ** -52;
 
   // [re, im] of each value of v, down the columns.
@@ -120,20 +121,34 @@
   const NODES = [];
   for (let k = -7; k <= 7; k++) NODES.push([k < 0 ? -X[-k] : X[k], W[Math.abs(k)], W[Math.abs(k)] - G[Math.abs(k)]]);
   const MAX_INTERVALS = 650;
-  const integral = (f, a, b, abstol, reltol, bad) => {
-    const mm = M();
+  // f gives, for a list of x, the values one x after the other: { size, data }, size values for each x. An integral of an array
+  // (size above 1) stops when its worst value is within the tolerance. The result is a list of size values.
+  // ways: points inside [a, b], in order, where the first intervals end.
+  const integral = (f, a, b, abstol, reltol, ways, bad) => {
     if (Number.isNaN(a) || Number.isNaN(b) || (a === b && !Number.isFinite(a))) bad('integrallim');
-    if (a === b) return 0;
-    if (a > b) return -integral(f, b, a, abstol, reltol, bad);
+    if (a === b) return new Array(f([a]).size).fill(0);
+    if (a > b) return integral(f, b, a, abstol, reltol, ways, bad).map((q) => -q);
     // x(t) and dx/dt on the interval of t. They bunch the points at the ends, where f may go to infinity.
     const [from, to, change] = a === -Infinity && b === Infinity ? [-1, 1, (t) => { const u = 1 - t * t; return [t / u, (1 + t * t) / (u * u)]; }]
       : b === Infinity ? [0, 1, (t) => { const u = 1 - t; const s = t / u; return [a + s * s, (2 * s) / (u * u)]; }]
         : a === -Infinity ? [-1, 0, (t) => { const u = 1 + t; const s = t / u; return [b - s * s, (-2 * s) / (u * u)]; }]
           : [-1, 1, (t) => [((b - a) / 4) * t * (3 - t * t) + (b + a) / 2, ((b - a) / 4) * 3 * (1 - t * t)]];
     const width = to - from;
-    let parts = Array.from({ length: 10 }, (_, k) => [from + (width * k) / 10, from + (width * (k + 1)) / 10]);
-    let sumOk = 0;
-    let errOk = 0;
+    // The t of a waypoint, by bisection, since x(t) goes up.
+    const place = (x) => {
+      let [lo, hi] = [from, to];
+      for (let k = 0; k < 60; k++) { const mid = (lo + hi) / 2; if (change(mid)[0] < x) lo = mid; else hi = mid; }
+      return (lo + hi) / 2;
+    };
+    const stops = [from, ...ways.filter((x, k) => x > a && x < b && x !== ways[k - 1]).map(place), to];
+    const each = Math.ceil(10 / (stops.length - 1));
+    let parts = stops.slice(1).flatMap((hi, i) => {
+      const [lo, w] = [stops[i], hi - stops[i]];
+      return Array.from({ length: each }, (_, k) => [lo + (w * k) / each, lo + (w * (k + 1)) / each]);
+    });
+    if (parts.length > MAX_INTERVALS) bad('integralways');
+    let sumOk = null;
+    let errOk = null;
     for (;;) {
       const xs = [];
       const ws = [];
@@ -150,31 +165,37 @@
           if (Math.abs(xs[k] - xs[k - 1]) <= 100 * EPS * Math.max(Math.abs(xs[k]), Math.abs(xs[k - 1]))) bad('integraltol');
         }
       }
-      const out = f(new mm.Mat(1, xs.length, Float64Array.from(xs)));
-      if (!mm.isMat(out) || mm.isChar(out) || out.rows !== 1 || out.cols !== xs.length) bad('integralsize');
+      const { size, data } = f(xs);
+      if (!sumOk) { sumOk = new Array(size).fill(0); errOk = new Array(size).fill(0); }
       const sums = [];
-      let q = sumOk;
+      const q = sumOk.slice();
       parts.forEach(([lo, hi], p) => {
         const half = (hi - lo) / 2;
-        let s = 0;
-        let e = 0;
-        for (let k = 0; k < 15; k++) {
-          const y = out.data[15 * p + k] * ws[15 * p + k];
-          s += NODES[k][1] * y;
-          e += NODES[k][2] * y;
+        const [ss, es] = [[], []];
+        for (let j = 0; j < size; j++) {
+          let s = 0;
+          let e = 0;
+          for (let k = 0; k < 15; k++) {
+            const y = data[(15 * p + k) * size + j] * ws[15 * p + k];
+            s += NODES[k][1] * y;
+            e += NODES[k][2] * y;
+          }
+          ss.push(s * half);
+          es.push(e * half);
+          q[j] += s * half;
         }
-        sums.push([s * half, e * half, half]);
-        q += s * half;
+        sums.push([ss, es, half]);
       });
-      if (!Number.isFinite(q)) bad('integralnan');
-      const tol = Math.max(abstol, reltol * Math.abs(q));
-      let errLeft = 0;
+      if (!q.every(Number.isFinite)) bad('integralnan');
+      const worst = (list) => list.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
+      const tol = Math.max(abstol, reltol * worst(q));
+      const errLeft = new Array(size).fill(0);
       const left = [];
-      sums.forEach(([s, e, half], p) => {
-        if (Math.abs(e) <= (2 / width) * half * tol) { errOk += e; sumOk += s; }
-        else { errLeft += Math.abs(e); left.push(parts[p]); }
+      sums.forEach(([ss, es, half], p) => {
+        if (worst(es) <= (2 / width) * half * tol) ss.forEach((s, j) => { errOk[j] += es[j]; sumOk[j] += s; });
+        else { es.forEach((e, j) => { errLeft[j] += Math.abs(e); }); left.push(parts[p]); }
       });
-      if (!left.length || Math.abs(errOk) + errLeft <= tol) return q;
+      if (!left.length || errLeft.every((e, j) => Math.abs(errOk[j]) + e <= tol)) return q;
       if (2 * left.length > MAX_INTERVALS) bad('integraltol');
       parts = left.flatMap(([lo, hi]) => [[lo, (lo + hi) / 2], [(lo + hi) / 2, hi]]);
     }
@@ -355,7 +376,8 @@
   // y and f carry real and imaginary parts apart, so a complex y0 or a complex f works as in MATLAB. Each part goes
   // through the real steps on its own; |y| and the error take NumPy's abs of the pair (complex.js abs), which is
   // |re| when im is 0. y and t come out as columns, y narrowed to real when every imaginary part is 0.
-  const ode = (name, call, tspan, y0, opts, bad) => {
+  // mesh, when given, gets the steps for deval: their t and y, the stages of each one, and the counts of the solver.
+  const ode = (name, call, tspan, y0, opts, bad, mesh = null) => {
     const mm = M();
     const C = A.complex;
     const { epsOf } = A.numeric;
@@ -379,7 +401,10 @@
     const first = opts.get('InitialStep', 0, positive);
     const parts = opts.get('Refine', P.refine, (x) => count(x) && x <= MAX_REFINE);
     // The handle gets y as a column, complex while some imaginary part is not 0. It gives [re, im] of its values.
+    let calls = 0;
+    let failed = 0;
     const F = (t, vr, vi) => {
+      calls += 1;
       const arg = vi.some((x) => x !== 0) ? mm.narrow(mm.cplx(neq, 1, Float64Array.from(vr), Float64Array.from(vi))) : column(vr);
       const out = call(t, arg);
       if (typeof out !== 'number' && !mm.isMat(out)) bad('odeout');
@@ -392,6 +417,7 @@
     let t = t0;
     let yr = start.map((z) => z[0]);
     let yi = start.map((z) => z[1]);
+    if (mesh) Object.assign(mesh, { t: [t0], y: [[yr, yi]], f: [] });
     const fr = Array.from({ length: stages }, () => new Array(neq).fill(0));
     const fi = Array.from({ length: stages }, () => new Array(neq).fill(0));
     [fr[0], fi[0]] = F(t, yr, yi);
@@ -469,6 +495,7 @@
         }
         err = absh * worst;
         if (err > rtol) {
+          failed += 1;
           if (absh <= hmin) bad('odetol');
           if (nofailed) {
             nofailed = false;
@@ -499,6 +526,12 @@
         }
       }
       if (yout.length * neq > mm.MAX) bad('big', '', mm.MAX);
+      if (mesh) {
+        mesh.t.push(tnew);
+        mesh.y.push([nr, ni]);
+        for (let k = 0; k < stages; k++) mesh.f.push([fr[k].slice(), fi[k].slice()]);
+        if (mesh.f.length * neq > mm.MAX) bad('big', '', mm.MAX);
+      }
       if (done) break;
       if (nofailed) {
         const temp = 1.25 * P.root(err / rtol);
@@ -511,6 +544,7 @@
       fr[0] = fr[stages - 1];
       fi[0] = fi[stages - 1];
     }
+    if (mesh) Object.assign(mesh, { steps: mesh.t.length - 1, failed, calls });
     const rows = yout.length;
     const re = new Float64Array(rows * neq);
     const im = new Float64Array(rows * neq);
@@ -519,25 +553,103 @@
     return [column(tout), ys];
   };
 
+  // The matrix whose columns are the [re, im] lists of list.
+  const fromColumns = (list, rows) => {
+    const mm = M();
+    const cols = list.length;
+    const part = (q) => Float64Array.from({ length: rows * cols }, (_, k) => list[k % cols][q][Math.floor(k / cols)]);
+    return list.some((z) => z[1].some((x) => x !== 0)) ? mm.narrow(mm.cplx(rows, cols, part(0), part(1))) : mm.tidy(new mm.Mat(rows, cols, part(0)));
+  };
+  // The struct of sol = ode45(...): MATLAB's fields. idata.f3d holds the stages of each step side by side, since Alisti has
+  // no arrays of three dimensions. deval reads it.
+  const solution = (name, f, opts, mesh) => {
+    const mm = M();
+    const one = (fields, values) => new mm.Struct(1, 1, fields, [values]);
+    const neq = mesh.y[0][0].length;
+    return one(['solver', 'extdata', 'x', 'y', 'stats', 'idata'], [mm.text(name),
+      one(['odefun', 'options', 'varargin'], [f, opts === undefined ? mm.empty() : opts, new mm.Cell(0, 0, [])]),
+      mm.tidy(new mm.Mat(1, mesh.t.length, Float64Array.from(mesh.t))), fromColumns(mesh.y, neq),
+      one(['nsteps', 'nfailed', 'nfevals'], [mesh.steps, mesh.failed, mesh.calls]), one(['f3d'], [fromColumns(mesh.f, neq)])]);
+  };
+  // deval(sol, x), deval(x, sol) and deval(sol, x, idx): the solution at each x, a column for each one, by the polynomial the
+  // solver uses inside a step. The second output is its derivative.
+  const deval = (args, bad) => {
+    const mm = M();
+    const [s, xs] = mm.isStruct(args[0]) ? args : [args[1], args[0]];
+    const numeric = (v) => v !== undefined && !mm.isFn(v) && !mm.isBox(v) && !mm.isChar(v);
+    const real = (v) => numeric(v) && !mm.isComplex(v);
+    if (!mm.isStruct(s) || s.list.length !== 1) bad('devalsol');
+    const get = (v, field) => (mm.isStruct(v) && v.list.length === 1 && v.fields.includes(field) ? v.list[0][v.fields.indexOf(field)] : undefined);
+    const solver = get(s, 'solver');
+    const P = solver !== undefined && isText(solver) ? PAIRS[textOf(solver)] : undefined;
+    const [x, y, f3d] = [get(s, 'x'), get(s, 'y'), get(get(s, 'idata'), 'f3d')];
+    if (!P || !real(x) || !numeric(y) || !numeric(f3d)) bad('devalsol');
+    const mesh = reals(x);
+    const m = mesh.length;
+    const stages = P.B.length;
+    const [neq, cols] = mm.shape(y);
+    const [fr, fc] = mm.shape(f3d);
+    const dir = Math.sign(mesh[m - 1] - mesh[0]);
+    if (m < 2 || cols !== m || fr !== neq || fc !== stages * (m - 1) || !mesh.every((t, i) => !i || dir * (t - mesh[i - 1]) > 0)) bad('devalsol');
+    if (!real(xs)) bad('devalx');
+    const want = reals(xs);
+    if (!want.every((t) => dir * (t - mesh[0]) >= 0 && dir * (mesh[m - 1] - t) >= 0)) bad('devalx');
+    let rows = Array.from({ length: neq }, (_, i) => i);
+    if (args.length > 2) {
+      if (!real(args[2])) bad('devalidx');
+      rows = reals(args[2]).map((i) => i - 1);
+      if (!rows.every((i) => Number.isInteger(i) && i >= 0 && i < neq)) bad('devalidx');
+    }
+    const [ys, fs] = [pairs(y), pairs(f3d)];
+    const out = [];
+    const slopes = [];
+    for (const t of want) {
+      let k = 0;
+      while (k < m - 2 && dir * (t - mesh[k + 1]) >= 0) k++;
+      const h = mesh[k + 1] - mesh[k];
+      const u = (t - mesh[k]) / h;
+      const val = [[], []];
+      const der = [[], []];
+      for (const i of rows) for (const q of [0, 1]) {
+        let [acc, slope] = [0, 0];
+        let p = 1;
+        for (let j = 0; j < P.BI[0].length; j++) {
+          let g = 0;
+          for (let r = 0; r < stages; r++) g += fs[(k * stages + r) * neq + i][q] * P.BI[r][j];
+          slope += (j + 1) * g * p;
+          p *= u;
+          acc += h * g * p;
+        }
+        const end = t === mesh[k + 1];
+        val[q].push(end ? ys[(k + 1) * neq + i][q] : ys[k * neq + i][q] + acc);
+        der[q].push(slope);
+      }
+      out.push(val);
+      slopes.push(der);
+    }
+    return [fromColumns(out, rows.length), fromColumns(slopes, rows.length)];
+  };
+
   // The outputs of a call. bad(code, text, count) stops with that error. caller(f, real) is a handle as a function of
   // values, which must give real ones when real is true.
   const run = (name, args, n, bad, caller) => {
     const mm = M();
+    if (name === 'deval') return deval(args, bad);
     if (name === 'odeset' || name === 'optimset') return [optionSet(name, args, bad)];
-    const main = args.slice(0, name === 'fminsearch' ? 2 : 3);
+    const main = args.slice(0, name === 'fminsearch' || name === 'fzero' ? 2 : 3);
     if (main.some((v, i) => i && mm.isFn(v))) bad('fnop');
     if (main.some(mm.isCell)) bad('cellop');
     if (main.some(mm.isStruct)) bad('structop');
     if (!name.startsWith('ode') && main.some(mm.isComplex)) bad('realonly');
     if (main.some(mm.isStr)) bad('strop');
     if (main.some(mm.isChar)) bad('text');
-    if (name.startsWith('ode')) {
-      // MATLAB gives a struct with the solution to one output. Alisti asks for two.
-      if (n < 2) bad('ode45out');
-      if (mm.isComplex(main[1])) bad('complex');
-    }
+    if (name.startsWith('ode') && mm.isComplex(main[1])) bad('complex');
     if (!mm.isFn(main[0])) bad('fnarg');
-    if (name.startsWith('ode')) return ode(name, caller(main[0], false), main[1], main[2], optionsOf('odeset', args[3], bad), bad);
+    if (name.startsWith('ode')) {
+      const mesh = n < 2 ? {} : null;
+      const out = ode(name, caller(main[0], false), main[1], main[2], optionsOf('odeset', args[3], bad), bad, mesh);
+      return mesh ? [solution(name, main[0], args[3], mesh)] : out;
+    }
     const call = caller(main[0], true);
     const number = (v) => {
       if (mm.numel(v) !== 1) bad('scalar');
@@ -546,17 +658,51 @@
     if (name === 'integral') {
       const [a, b] = [number(main[1]), number(main[2])];
       const tol = { AbsTol: 1e-10, RelTol: 1e-6 };
+      let ways = [];
+      let arrays = false;
       const NAMES = { AbsTol: 'AbsTol', RelTol: 'RelTol', AbsoluteTolerance: 'AbsTol', RelativeTolerance: 'RelTol' };
       if (args.length % 2 === 0) bad('optpairs');
       for (let k = 3; k < args.length; k += 2) {
         if (!isText(args[k])) bad('optpairs');
         const given = textOf(args[k]);
         const v = args[k + 1];
+        if (given === 'Waypoints') {
+          if (mm.isFn(v) || mm.isBox(v) || mm.isChar(v) || mm.isComplex(v)) bad('integralways');
+          ways = reals(v).sort((x, y) => x - y);
+          if (!ways.every((x) => Number.isFinite(x) && x >= Math.min(a, b) && x <= Math.max(a, b))) bad('integralways');
+          continue;
+        }
+        if (given === 'ArrayValued') {
+          if (mm.isFn(v) || mm.isBox(v) || mm.isChar(v) || mm.isComplex(v) || mm.numel(v) !== 1 || ![0, 1].includes(mm.values(v)[0])) bad('optvalue', given);
+          arrays = mm.values(v)[0] === 1;
+          continue;
+        }
         if (!Object.prototype.hasOwnProperty.call(NAMES, given)) bad('optname', given);
         if (mm.isFn(v) || mm.isBox(v) || mm.isChar(v) || mm.isComplex(v) || mm.numel(v) !== 1 || !(mm.values(v)[0] >= 0 && mm.values(v)[0] < Infinity)) bad('optvalue', given);
         tol[NAMES[given]] = mm.values(v)[0];
       }
-      return [integral((x) => { const y = call(x); return mm.isLogical(y) ? mm.toDouble(y) : y; }, a, b, tol.AbsTol, tol.RelTol, bad)];
+      // With 'ArrayValued' f takes one x and gives an array, of the same size each time. Without it f takes a row of x.
+      let shape = null;
+      const values = arrays ? (xs) => {
+        const all = xs.map((x) => {
+          const y = call(x);
+          if (mm.isStr(y) || mm.isChar(y) || !mm.numel(y)) bad('integralarray');
+          if (!shape) shape = mm.shape(y);
+          if (mm.shape(y).join() !== shape.join()) bad('integralarray');
+          return mm.values(y);
+        });
+        const size = shape[0] * shape[1];
+        const data = new Float64Array(size * xs.length);
+        all.forEach((y, k) => data.set(y, k * size));
+        return { size, data };
+      } : (xs) => {
+        if (a === b) return { size: 1 };
+        const y = call(new mm.Mat(1, xs.length, Float64Array.from(xs)));
+        if (!mm.isMat(y) || mm.isChar(y) || y.rows !== 1 || y.cols !== xs.length) bad('integralsize');
+        return { size: 1, data: y.data };
+      };
+      const q = integral(values, a, b, tol.AbsTol, tol.RelTol, ways, bad);
+      return [arrays ? mm.tidy(new mm.Mat(shape[0], shape[1], Float64Array.from(q))) : q[0]];
     }
     const f = (x) => {
       const y = call(x);
@@ -564,8 +710,14 @@
       if (typeof y !== 'number') bad('fzeroval');
       return y;
     };
-    const opts = optionsOf('optimset', args[name === 'fminsearch' ? 2 : 3], bad);
+    const opts = optionsOf('optimset', args[main.length], bad);
     if (opts.got.has('Display') && !(isText(opts.got.get('Display')) && ['off', 'none', 'notify'].includes(textOf(opts.got.get('Display'))))) bad('optdisplay');
+    if (name === 'fzero') {
+      const [x, fx, flag, passes, steps, calls] = A.numeric.fzero(call, main[1], bad, opts.get('TolX', EPS, positive));
+      const message = { 1: 'Found a root within the tolerance.', [-3]: 'The search met a value of the function that is not finite.', [-5]: 'The point may be a pole, not a root.', [-6]: 'The search found no change of sign.' }[flag];
+      return [x, fx, flag, new mm.Struct(1, 1, ['intervaliterations', 'iterations', 'funcCount', 'algorithm', 'message'],
+        [[passes, steps, calls, mm.text('bisection, interpolation'), mm.text(message)]])].slice(0, n);
+    }
     if (name === 'fminbnd') {
       const [a, b] = [number(main[1]), number(main[2])];
       if (!Number.isFinite(a) || !Number.isFinite(b) || a > b) bad('fminrange');

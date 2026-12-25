@@ -1141,3 +1141,20 @@ for (let k = 0; k < 500; k++) {
   }
   session(['A = reshape(1:12, [], 3)', 'A(:, end+1) = NaN(4, 1)', '[A(1, 1), k] = max([3 8 1])', '[A(5, 5), A(:, 1)] = f(1)', '[A(1), A] = max([1 2])', '[A, A(1)] = max([1 2])', 'A', '[c{2}, s.x] = size(A)', 'c', 's', '[c{1:2}] = size(A)', '[c, d] = max([])', 'A = @(x) x', '[A(1), b] = max([1 2])', '[y, A(1)] = max([1 2])', 'y']);
 }
+
+// Phase 38: cov and corrcoef of complex values, and the words that leave out rows with NaN.
+{
+  const line = (text) => record('evaluate', [text, null], value(text, null));
+  const WORDS = ["'includenan'", "'omitrows'", "'partialrows'", "'all'", "'complete'", "'pairwise'", "'Rows'", "'x'", '"omitrows"', '"complete"', '0', '1', '2', '[]', '1i', '{1}', '@sin', "['ab'; 'cd']"];
+  for (const v of ['[1 2; NaN 5; 4 4; 7 1]', '[1 NaN 3 5]', '[1i 2; 3 4-1i; NaN 1; 2 2i]', '[1+2i 3 4i]', '[]', '5', 'NaN', '2i', 'nan(3, 2)', "'abc'", '[true false]']) {
+    for (const w of WORDS) for (const f of ['cov', 'corrcoef']) { line(f + '(' + v + ', ' + w + ')'); line(f + '(' + v + ", 'Rows', " + w + ')'); line(f + '(' + v + ', ' + v + ', ' + w + ')'); line(f + '(' + v + ', 1, ' + w + ')'); line(f + '(' + v + ', ' + v + ", 'rows', " + w + ')'); }
+    for (const t of ['cov(' + v + ', ' + v + ", 1, 'omitrows')", 'cov(' + v + ', ' + v + ", 1, 'partialrows')", 'cov(' + v + ', ' + v + ', 1, 1)', 'corrcoef(' + v + ', ' + v + ", 'Rows')", 'corrcoef(' + v + ')', 'cov(' + v + ')', 'cov(' + v + ', 1)']) line(t);
+  }
+  for (const t of ['cov([1i 2 3], [1 2i 3])', 'cov([1 2 3], [1i 2 3], 1)', 'corrcoef([1i 2 3], [1 2i 3])', 'cov([1i 2], [1 2 3])', 'cov([1+1i 2; 3 4], [5 6; 7 8i])', 'cov([1i; 1i])', 'corrcoef([1i 2; 1i 3])', 'cov(zeros(0, 2) * 1i)', 'cov([Inf 1i 2])', 'x = cov([1 2i 3])']) line(t);
+  for (let k = 0; k < 400; k++) {
+    const [r, c] = [int(1, 9), int(1, 4)];
+    const cx = random() < 0.6;
+    const m = () => '[' + Array.from({ length: r }, () => Array.from({ length: c }, () => (random() < 0.12 ? 'NaN' : decimal() + (cx ? pick(['+', '-']) + decimal().replace('-', '') + 'i' : ''))).join(', ')).join('; ') + ']';
+    line(pick(['cov', 'cov', 'corrcoef']) === 'cov' ? 'cov(' + m() + pick(['', ', 1', ", 'omitrows'", ", 1, 'partialrows'", ", 'partialrows'", ', ' + m()]) + ')' : 'corrcoef(' + m() + pick(['', ", 'Rows', 'complete'", ", 'Rows', 'pairwise'", ', ' + m()]) + ')');
+  }
+}
