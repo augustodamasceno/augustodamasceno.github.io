@@ -1,0 +1,41 @@
+% Means with error bars: how sure the mean of a few measures is.
+% A bar of 95% should hold the true value 95 times in 100. Change truth or sigma, then press Run.
+
+rng(7)
+truth = [20 24 31 38 42 45];     % the true value at each dose
+sigma = 5;                       % spread of one measure
+n = 8;                           % measures at each dose (t95 below goes with 8)
+dose = 0:5;
+
+data = truth + sigma * randn(n, 6);
+m = mean(data)
+s = std(data) / sqrt(n);         % standard error of each mean
+t95 = 2.365;                     % Student's t for n - 1 = 7, two sides, 95%
+bar95 = t95 * s
+
+subplot(2, 1, 1)
+errorbar(dose, m, bar95, 'o-')
+hold on
+plot(dose, truth, '--')
+hold off
+title('Mean of 8 measures, with 95% bars')
+xlabel('dose')
+legend('measured', 'true')
+grid on
+
+% Do it again 1000 times and count how many bars hold the true value.
+runs = 1000;
+held = 0;
+for k = 1:runs
+  x = truth(1) + sigma * randn(n, 1);
+  held = held + (abs(mean(x) - truth(1)) <= t95 * std(x) / sqrt(n));
+end
+share_held = held / runs         % near 0.95
+
+% More measures make shorter bars, by 1 / sqrt(n).
+counts = [2 4 8 16 32 64];
+subplot(2, 1, 2)
+errorbar(counts, zeros(1, 6), sigma ./ sqrt(counts), '.')
+title('Standard error of the mean for more measures')
+xlabel('measures')
+grid on

@@ -1,0 +1,40 @@
+% An epidemic in a town, by the SIR model: people are susceptible, then infected, then recovered.
+% The three parts always add up to everyone, so area stacks them. Change R0 or days_sick, then press Run.
+
+R0 = 2.5;                 % people that one case infects when nobody is immune
+days_sick = 7;
+gamma_rate = 1 / days_sick;
+contact = R0 * gamma_rate;
+
+sir = @(t, y) [-contact * y(1) * y(2); contact * y(1) * y(2) - gamma_rate * y(2); gamma_rate * y(2)];
+start = [0.999; 0.001; 0];
+[t, y] = ode45(sir, 0:1:150, start, odeset('RelTol', 1e-8, 'AbsTol', 1e-10));
+
+[top, k] = max(y(:, 2));
+peak_percent = 100 * top
+peak_day = t(k)
+never_ill = 100 * y(end, 1)       % percent
+% The end by theory: s = s0 * exp(-R0 * (1 - s)).
+by_theory = 100 * fzero(@(s) s - start(1) * exp(-R0 * (1 - s)), [0 0.9])
+total = max(abs(sum(y, 2) - 1))   % the parts add up to 1
+
+subplot(2, 1, 1)
+area(t, 100 * y(:, [2 1 3]))
+title('Everyone in the town, percent')
+xlabel('day')
+legend('infected', 'susceptible', 'recovered')
+axis([0 150 0 100])
+
+% The peak for slower spread.
+subplot(2, 1, 2)
+hold on
+for r = [2.5 2 1.5]
+  slow = @(t, y) [-r * gamma_rate * y(1) * y(2); r * gamma_rate * y(1) * y(2) - gamma_rate * y(2)];
+  [t, z] = ode45(slow, 0:1:150, start(1:2));
+  plot(t, 100 * z(:, 2))
+end
+hold off
+title('Infected at the same time, percent')
+xlabel('day')
+legend('R0 = 2.5', 'R0 = 2', 'R0 = 1.5')
+grid on

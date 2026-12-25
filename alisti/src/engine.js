@@ -89,7 +89,9 @@
   // Functions that build or move arrays, and the products of vectors and matrices: [fewest, most] values.
   const ARRAY = { fliplr: [1, 1], flipud: [1, 1], circshift: [2, 3], horzcat: [1, Infinity], vertcat: [1, Infinity],
     meshgrid: [1, 2], logspace: [2, 3], dot: [2, 3], cross: [2, 3], kron: [2, 2], trace: [1, 1], diag: [1, 2], triu: [1, 2],
-    tril: [1, 2] };
+    tril: [1, 2], gray: [0, 1], hot: [0, 1], jet: [0, 1], cool: [0, 1] };
+  // Names that a script may use for its own variables and functions, as MATLAB: these came after scripts that use them.
+  const FREE = new Set(['area', 'colormap', 'cool', 'errorbar', 'gray', 'hot', 'jet', 'polarplot', 'shading']);
   const WORD_AT = { interp1: 3, norm: 1, svd: 1, conv2: 2, lu: 1, qr: 1, chol: 1, cond: 1 };
   // Bits and bases of whole numbers (bits.js): [fewest, most] values.
   const BITS = { bitand: [2, 2], bitor: [2, 2], bitxor: [2, 2], bitshift: [2, 2], dec2bin: [1, 2], dec2hex: [1, 2],
@@ -118,7 +120,8 @@
   // These give no value: they are written alone on a line.
   const STATEMENTS = new Set(['rng', 'disp', 'fprintf', 'plot', 'semilogy', 'loglog', 'scatter', 'bar', 'histogram',
     'title', 'xlabel', 'ylabel', 'legend', 'grid', 'hold', 'axis', 'subplot', 'plot3', 'surf', 'mesh', 'imagesc', 'text',
-    'colorbar', 'view', 'zlabel', 'semilogx', 'stairs', 'stem', 'fill', 'quiver', 'contour', 'contourf']);
+    'colorbar', 'view', 'zlabel', 'semilogx', 'stairs', 'stem', 'fill', 'quiver', 'contour', 'contourf',
+    'errorbar', 'area', 'polarplot', 'colormap', 'shading']);
   const KEYWORDS = new Set(['end']);
   // i and j are the imaginary unit, as in MATLAB. Unlike pi, a variable may take their name: for i = 1:3 works.
   const UNITS = new Set(['i', 'j']);
@@ -812,6 +815,7 @@
   const known = (name) => own(A.functions.functions, name) || own(SPECIAL, name) || own(DATA, name) || own(TEXT, name)
     || own(FIGURE, name) || own(LOGIC, name) || own(NUMERIC, name) || own(COMPLEX, name) || own(ARRAY, name) || own(BITS, name)
     || own(CELLS, name) || own(STRINGS, name) || own(FUZZY, name) || own(NUMBERS, name) || own(SOLVE, name);
+  const reserved = (name) => (known(name) && !FREE.has(name)) || KEYWORDS.has(name);
   // The values of a call, after its count is checked. Text only goes where the function takes it.
   const values = (node, ws) => {
     const name = node.name;
@@ -1200,6 +1204,12 @@
     const C = A.complex;
     const name = node.name;
     const [a, b] = args;
+    // gray(m), hot(m), jet(m) and cool(m): a color map of m rows, 256 without m.
+    if (own(A.figure.maps, name)) {
+      const m = args.length ? a : A.figure.MAP_SIZE;
+      if (mm.isMat(m) || !whole(m, 0, 100000)) throw fail('integer', node, name);
+      return [mm.tidy(new mm.Mat(m, 3, Float64Array.from(A.figure.maps[name](m).flat())))];
+    }
     const [r, c] = mm.shape(a);
     const same = () => {
       if (mm.shape(a).join() !== mm.shape(b).join()) throw fail('samesize', node, name);
@@ -1502,6 +1512,7 @@
         if (own(C, node.name)) return C[node.name];
         if (UNITS.has(node.name)) return mm.cplx(1, 1, Float64Array.of(0), Float64Array.of(1));
         if (BARE.has(node.name)) return special(node, ws, []);
+        if (own(A.figure.maps, node.name)) return arrayCall(node, [])[0];
         if (node.name === 'struct') return cellCall({ ...node, args: [] }, ws, [], 1)[0];
         if (node.name === 'mamfis' || node.name === 'sugfis') return A.fuzzy.run(node.name, [], 1, badOf(node))[0];
         if (missing(ws, node.name)) throw fail('fewargs', node, node.name);
@@ -1620,15 +1631,19 @@
     xlabel: [1, 1], ylabel: [1, 1], legend: [1, Infinity], grid: [0, 1], hold: [0, 1], axis: [1, 1], subplot: [3, 3],
     plot3: [3, 36], surf: [1, 3], mesh: [1, 3], imagesc: [1, 4], text: [3, 4], colorbar: [0, 1], view: [1, 2], zlabel: [1, 1],
     semilogx: [1, 27], stairs: [1, 3], stem: [1, 3], fill: [3, 3], quiver: [2, 5], contour: [1, 4], contourf: [1, 4],
+    errorbar: [2, 6], area: [1, 3], polarplot: [1, 27], colormap: [1, 1], shading: [1, 1],
   };
-  const PLOTS = new Set(['plot', 'semilogy', 'loglog', 'semilogx']);
+  const PLOTS = new Set(['plot', 'semilogy', 'loglog', 'semilogx', 'polarplot']);
   // An axes holds up to 9 lines: the 3 checked colors, then dashed, then dashed with markers (decision 47). Bars keep 3.
   const MAX_LINES = 9;
   // The most cells of contour and contourf, and the most levels.
   const MAX_LEVELS = 100;
   // The arity message of the figure statements whose call forms are not a plain range.
   const FORMS = { plot: 'plot', semilogy: 'plot', loglog: 'plot', semilogx: 'plot', plot3: 'plot3', surf: 'surf', mesh: 'surf',
-    imagesc: 'imagesc', text: 'text', quiver: 'quiver', contour: 'contour', contourf: 'contour' };
+    imagesc: 'imagesc', text: 'text', quiver: 'quiver', contour: 'contour', contourf: 'contour',
+    errorbar: 'errorbar', polarplot: 'plot' };
+  // The most colors of a map given to colormap.
+  const MAX_COLORS = 1024;
   // The most cells imagesc draws, and the most faces of surf and mesh.
   const MAX_CELLS = 40000;
   const MAX_FACES = 10000;
@@ -1705,8 +1720,14 @@
       } else {
         if (i > 0) throw fail('arity', node, name, 'plot');
         const v = args[i];
-        const at = (n) => Float64Array.from({ length: n }, (_, k) => k + 1);
-        if (mm.isComplex(v)) {
+        // polarplot(rho) spreads the values from 0 to 2 pi, both ends included.
+        const at = (n) => (name === 'polarplot' ? Float64Array.from(mm.values(mm.linspace(0, 2 * Math.PI, n)))
+          : Float64Array.from({ length: n }, (_, k) => k + 1));
+        if (mm.isComplex(v) && name === 'polarplot') {
+          // polarplot(z) draws each value of z at its angle and size.
+          const [t, r] = [A.complex.angle, A.complex.abs].map((f) => new mm.Mat(v.rows, v.cols, Float64Array.from(v.data, (re, k) => f(re, v.imag[k]))));
+          lines = mm.isVector(v) ? [[t.data, r.data]] : columns(t).map((x, k) => [x, columns(r)[k]]);
+        } else if (mm.isComplex(v)) {
           // plot(z) of complex z draws its imaginary parts against its real parts, as MATLAB; a matrix, column by column.
           const re = new mm.Mat(v.rows, v.cols, v.data);
           const im = new mm.Mat(v.rows, v.cols, v.imag);
@@ -1891,6 +1912,113 @@
     const v = factor === 1 ? V.data : V.data.map((t) => t * factor);
     return { x, y, u, v, spec: A.figure.lineSpec('') };
   };
+  // errorbar(y, err), errorbar(x, y, err), errorbar(x, y, neg, pos) and errorbar(x, y, yneg, ypos, xneg, xpos), then the
+  // direction of the bars ('vertical', 'horizontal' or 'both') and a line spec, as MATLAB. A matrix y gives a line for
+  // each column. The bar goes from y - neg to y + pos. An empty length leaves that side out.
+  const errorbarsOf = (node, name, args) => {
+    const mm = M();
+    const isText = (v) => mm.isChar(v) || mm.isStr(v);
+    let n = args.length;
+    while (n > 0 && isText(args[n - 1])) n -= 1;
+    const words = args.slice(n);
+    if (![2, 3, 4, 6].includes(n) || words.length > 2) throw fail('arity', node, name, 'errorbar');
+    let way = 'vertical';
+    let spec = A.figure.lineSpec('');
+    let at = 0;
+    if (words.length && ['vertical', 'horizontal', 'both'].includes(wordOf(node, name, words[0]))) {
+      if (n === 6) throw fail('arity', node, name, 'errorbar');
+      way = wordOf(node, name, words[0]);
+      at = 1;
+    }
+    if (at < words.length) {
+      const text = wordOf(node, name, words[at]);
+      spec = words.length - at > 1 ? null : A.figure.lineSpec(text);
+      if (!spec) throw fail('linespec', node, text);
+    }
+    const nums = args.slice(0, n).map((v, k) => {
+      // A length may be [].
+      if (k >= (n === 2 ? 1 : 2) && mm.isMat(v) && !isText(v) && !mm.isComplex(v) && !mm.numel(v)) return null;
+      return drawable(node, name, v);
+    });
+    const y = n === 2 ? nums[0] : nums[1];
+    const x = n === 2 ? null : nums[0];
+    const one = isVec(y);
+    const [rows, cols] = one ? [mm.numel(y), 1] : [y.rows, y.cols];
+    // The columns of a value that goes with y: a vector as long as y, or a matrix of its size.
+    const split = (v) => {
+      if (one ? !isVec(v) || mm.numel(v) !== rows : isVec(v) || v.rows !== rows || v.cols !== cols) throw fail('size', node, dims(v), dims(y));
+      return one ? [mm.values(v).slice()] : columns(v);
+    };
+    let xs;
+    if (x === null) xs = Array.from({ length: cols }, () => Float64Array.from({ length: rows }, (_, k) => k + 1));
+    else if (!one && isVec(x)) {
+      if (mm.numel(x) !== rows) throw fail('size', node, dims(x), dims(y));
+      xs = Array.from({ length: cols }, () => mm.values(x).slice());
+    } else xs = split(x);
+    const ys = split(y);
+    const lens = nums.slice(n === 2 ? 1 : 2).map((v) => (v === null ? null : split(v)));
+    const pair = lens.length === 1 ? [lens[0], lens[0]] : lens.slice(0, 2);
+    const up = way === 'horizontal' ? [null, null] : pair;
+    const side = lens.length === 4 ? lens.slice(2) : way === 'vertical' ? [null, null] : pair;
+    if (cols > MAX_LINES) throw fail('lines9', node, name, cols);
+    const col = (v, k) => (v ? v[k] : null);
+    return ys.map((v, k) => ({ x: xs[k], y: v, yneg: col(up[0], k), ypos: col(up[1], k), xneg: col(side[0], k), xpos: col(side[1], k), spec }));
+  };
+  // area(y), area(x, y) and either with a base value at the end, as MATLAB. The columns of a matrix are stacked: series k
+  // fills from y0 to y, where y adds the first k columns and y0 is the y of the series before, or the base for the first.
+  // v has the values of the column. x that does not go up is sorted, and its rows with it.
+  const areasOf = (node, name, args) => {
+    const mm = M();
+    const nums = args.map((v) => drawable(node, name, v));
+    const single = (v) => !mm.isMat(v) || mm.numel(v) === 1;
+    const based = nums.length === 3 || (nums.length === 2 && single(nums[1]) && !single(nums[0]));
+    let base = 0;
+    if (based) {
+      base = nums.pop();
+      if (!single(base)) throw fail('scalar', node, name);
+      base = mm.values(base)[0];
+      if (!Number.isFinite(base)) throw fail('areax', node, name);
+    }
+    const y = nums[nums.length - 1];
+    let cols = isVec(y) ? [mm.values(y).slice()] : columns(y);
+    const rows = isVec(y) ? mm.numel(y) : y.rows;
+    if (cols.length > MAX_LINES) throw fail('lines9', node, name, cols.length);
+    let x = Float64Array.from({ length: rows }, (_, k) => k + 1);
+    if (nums.length === 2) {
+      x = vectorOf(node, name, nums[0]);
+      if (x.length !== rows) throw fail('size', node, dims(nums[0]), dims(y));
+      if (!x.every(Number.isFinite)) throw fail('areax', node, name);
+      if (x.some((v, k) => k > 0 && v < x[k - 1])) {
+        const order = Array.from(x.keys()).sort((p, q) => x[p] - x[q] || p - q);
+        const sorted = (v) => Float64Array.from(order, (p) => v[p]);
+        cols = cols.map(sorted);
+        x = sorted(x);
+      }
+    }
+    let low = new Float64Array(rows).fill(base);
+    const spec = A.figure.lineSpec('');
+    return cols.map((v, k) => {
+      const y0 = low;
+      low = k ? v.map((t, i) => y0[i] + t) : v.slice();
+      return { x, y: low, y0, v, spec };
+    });
+  };
+  // colormap(name) and colormap(map), as MATLAB: rows of whole numbers [r, g, b] from 0 to 255, or null for the map the page
+  // starts with.
+  const mapOf = (node, name, v) => {
+    const mm = M();
+    let rows = null;
+    if (mm.isChar(v) || mm.isStr(v)) {
+      const word = wordOf(node, name, v);
+      if (word === 'default') return null;
+      if (own(A.figure.maps, word)) rows = A.figure.maps[word](A.figure.MAP_SIZE);
+    } else if (mm.isMat(v) && !mm.isComplex(v) && v.cols === 3 && v.rows >= 1 && v.rows <= MAX_COLORS) {
+      const all = Array.from(mm.values(mm.toDouble(v)));
+      if (all.every((t) => t >= 0 && t <= 1)) rows = Array.from({ length: v.rows }, (_, i) => all.slice(3 * i, 3 * i + 3));
+    }
+    if (!rows) throw fail('colormap', node, name, MAX_COLORS);
+    return rows.map((r) => r.map(A.figure.channel));
+  };
   const figureCall = (node, ws) => {
     const mm = M();
     const name = node.name;
@@ -1955,6 +2083,15 @@
       return { draw: { kind: name, series: [{ x, y, spec: { line: '-', marker: 'none', color: c } }] } };
     }
     if (name === 'quiver') return { draw: { kind: name, series: [quiverOf(node, name, args)] } };
+    if (name === 'errorbar') return { draw: { kind: name, series: errorbarsOf(node, name, args) } };
+    if (name === 'area') return { draw: { kind: name, series: areasOf(node, name, args) } };
+    if (name === 'colormap') return { figure: { colormap: mapOf(node, name, args[0]) } };
+    // shading flat, interp or faceted: how the surfaces of the axes are colored.
+    if (name === 'shading') {
+      const w = wordOf(node, name, args[0]);
+      if (!['flat', 'interp', 'faceted'].includes(w)) throw fail('shading', node, name);
+      return { figure: { shading: w } };
+    }
     if (name === 'contour' || name === 'contourf') {
       // contour(Z), contour(Z, levels), contour(X, Y, Z) and contour(X, Y, Z, levels).
       const grid = surfaceOf(node, name, n >= 3 ? args.slice(0, 3) : args.slice(0, 1));
@@ -2047,10 +2184,10 @@
   const execute = (tree, ws) => {
     const quiet = Boolean(tree.quiet);
     const { functions: F, constants: C } = A.functions;
-    const readonly = (name) => known(name) || own(C, name) || KEYWORDS.has(name);
+    const readonly = (name) => reserved(name) || own(C, name);
     // hold and grid alone switch, as MATLAB.
     const alone = tree.type === 'name' && (tree.name === 'hold' || tree.name === 'grid' || tree.name === 'colorbar');
-    if ((tree.type === 'call' || alone) && own(FIGURE, tree.name)) return { ...figureCall(alone ? { ...tree, args: [] } : tree, ws), quiet };
+    if ((tree.type === 'call' || alone) && own(FIGURE, tree.name) && !ws.has(tree.name) && !userFn(ws, tree.name)) return { ...figureCall(alone ? { ...tree, args: [] } : tree, ws), quiet };
     // plotmf and gensurf alone on a line draw. With outputs they give the points.
     if (tree.type === 'call' && A.fuzzy.PLOTS.has(tree.name) && !ws.has(tree.name)) return { ...A.fuzzy.plot(tree.name, values(tree, ws), badOf(tree)), quiet };
     // disp(x) shows x without its name; fprintf(fmt, ...) writes text. Neither gives a value.
@@ -2111,7 +2248,7 @@
 
   A.engine = {
     evaluate, parseLine, execute, condition, loop, bind, child, value: (tree, ws) => run(tree, ws), SPECIAL, DATA, TEXT,
-    readonly: (name) => known(name) || own(A.functions.constants, name) || KEYWORDS.has(name),
+    readonly: (name) => reserved(name) || own(A.functions.constants, name),
     FIGURE, LOGIC, NUMERIC, COMPLEX, ARRAY, BITS, CELLS, STRINGS, FUZZY, NUMBERS, SOLVE, UNITS: [...UNITS], BARE, leftOut, KEYWORDS: ['if', 'elseif', 'else', 'end', 'for', 'while', 'break', 'continue', 'function', 'return'],
   };
 })(globalThis.Alisti = globalThis.Alisti || {});

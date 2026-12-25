@@ -587,13 +587,18 @@ with four names could run past the edge of its plot, now fixed.
 - New examples: `math/integral.alt` and `statistics/fit_fminsearch.alt`, 157 in all. `numerical/integration.alt` and
   `numerical/ode_methods.alt` compare their rules with `integral`, `ode23` and `ode45`.
 
-## Phase 35: plots (planned)
+## Phase 35: plots (done)
 
-- `colormap` with maps given by a formula (`gray`, `hot`, `jet`, `cool`). The purple map of decision 42 stays the
-  default. `parula` stays out, since its data has a license. `shading flat` and `shading interp`.
-- A long `ylabel` in a small cell of `subplot` on a phone can touch the legend. Shorten it or leave it out there.
-- `errorbar`, `area` and `polarplot` (`contour`, `fill`, `stairs` and `stem` come in Phase 19).
-- Tests: the `figure` battery for each new kind. The page is checked live for each kind and each export.
+- `colormap` with `gray`, `hot`, `jet`, `cool`, `default` or a matrix of colors, for the whole figure, and the functions
+  `gray(m)`, `hot(m)`, `jet(m)` and `cool(m)`. The purple map of decision 42 stays the default. `parula` stays out, since its
+  data has a license.
+- `shading flat`, `shading interp` and `shading faceted` for `surf`.
+- `errorbar`, `area` (stacked columns, with a base) and `polarplot`.
+- A title or an axis label longer than its cell moves to fit, and then is cut with an ellipsis, so a long `ylabel` on a phone
+  no longer touches the legend.
+- The new names can be variables of a script (decision 66).
+- New examples: `electromagnetism/antenna.alt`, `statistics/errorbars.alt`, `math/epidemic.alt` and `math/colormaps.alt`, 161 in
+  all.
 
 ## Phase 36: the rest (planned)
 
@@ -606,6 +611,7 @@ with four names could run past the edge of its plot, now fixed.
 - `switch`, `arrayfun` and `structfun`, and `sort`, `unique`, `string` and `char` of a cell array of text.
 - `[]` for one size in `reshape(A, 1, [])`, and an indexed output such as `[a, b(k)] = f(x)`.
 - `NaN(m, n)` and `Inf(m, n)`, matrices filled with one value.
+- `cmap = colormap`, `rlim`, `thetalim`, `clim` and lighting.
 - The line style and color of `quiver`, such as `quiver(x, y, u, v, 0, 'w')`, and `conv(u, v, 'valid')`.
 
 Not planned: LAPACK's order of eigenvalues. It comes from its multishift QR with aggressive early deflation, whose
@@ -804,3 +810,13 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
 
 65. In `fminsearch` a point outside is taken when it is lower than the reflected one, as MATLAB's documentation says. The
     paper of Lagarias also takes an equal one. Chosen without the owner.
+
+66. `area`, `colormap`, `cool`, `errorbar`, `gray`, `hot`, `jet`, `polarplot` and `shading` may name a variable or a function of a
+    script, which then hides the function, as in MATLAB. Six examples used such names, and so may scripts that people saved.
+    The names of earlier phases stay reserved. Chosen without the owner.
+
+67. `polarplot(rho)` spreads the values from 0 to 2 pi with both ends included. To check against MATLAB. A polar plot and an x-y
+    plot do not share an axes: with `hold on` the second one is left out, with a message. Chosen without the owner.
+
+68. A gap (NaN) in one column of `area` is a gap in every column stacked on it. A plot that opens a new tab keeps the color map
+    of the tab before, since MATLAB would draw on the same figure. Chosen without the owner.

@@ -1,14 +1,14 @@
 # Alisti
 
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
-`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, 241 functions and 9 commands. The side
+`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, 250 functions and 9 commands. The side
 panel has tabs. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
-and so on, unless `hold on` or `subplot` puts it in the current one. Plots can be lines, steps, stems, bars, filled polygons, arrows, contours, 3-D lines and
+and so on, unless `hold on` or `subplot` puts it in the current one. Plots can be lines, steps, stems, bars, filled polygons, stacked areas, error bars, arrows, contours, polar plots, 3-D lines and
 surfaces, and matrices as colored cells. An axes takes up to 9 lines. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
 runs it and stops at the first error. Lines and scripts run in a Web Worker, so the page stays free. Stop (or Ctrl+C
 in the command line) ends a run that takes too long, and the variables keep the values of the last update, at most
 100 ms old. The Editor
-opens and saves `.alt` files, which are plain text, and loads the 157 example scripts in `examples/`, one folder per area (math, geometry, combinatorics, numerical methods, computer engineering, machine learning, neural networks, language models, search and games, fuzzy logic, FPGA design,
+opens and saves `.alt` files, which are plain text, and loads the 161 example scripts in `examples/`, one folder per area (math, geometry, combinatorics, numerical methods, computer engineering, machine learning, neural networks, language models, search and games, fuzzy logic, FPGA design,
 signals, circuits, mechanics, electromagnetism, waves, quantum physics, materials, statistics, optimization, control), from a sine wave to PID control with anti-windup, an RC filter on log axes,
 a resistor network, the heat of a plate in 3-D, Gaussian elimination, Runge-Kutta, the simplex method, a Hamming code, CRC-8, RSA, a cache simulation, the orbit of a planet, the field of two charges, a plucked string, the levels of a finite well, a measured X-ray pattern, the Platonic solids, the birthday problem, k-means, a decision tree, a network that learns XOR, the attention of a language model, Q-learning, a CORDIC and a UART receiver. It holds up to 12
 files in tabs, colors keywords, text and comments, and marks a file with changes not saved. Share copies a link with
@@ -37,7 +37,8 @@ size(A)`, `'it''s'`, `"say ""hi"""`, `['ab' 'cd']`, `"a" + 1`, `["a" "bc"]`, `sp
 `quiver(X, Y, U, V)`, `contour(X, Y, Z, n)`, `contourf`, `axis equal`, `axis square`, `scatter`, `bar`, `histogram(x, n)`, `title`, `xlabel`, `ylabel`,
 `legend('a', 'b')`, `hold on`, `grid on`, `axis([0 1 -1 1])`, `axis tight`, `subplot(2, 1, 1)`, `figure`,
 `plot3(x, y, z, 'r')`, `surf(X, Y, Z)`, `mesh(Z)`, `view(az, el)`, `view(2)`, `zlabel`, `imagesc(x, y, C)`,
-`imagesc(C, [0 1])`, `colorbar`, `text(x, y, 'peak')`, `==`,
+`imagesc(C, [0 1])`, `colorbar`, `colormap hot`, `colormap(map)`, `jet(64)`, `shading interp`, `errorbar(x, y, err, 'o')`,
+`area(x, Y)`, `polarplot(theta, rho)`, `text(x, y, 'peak')`, `==`,
 `~=`, `<=`, `&`, `|`, `~`, `&&`, `||`, `true`, `x(x > 0)`, `xor`, `isnan`, `if`/`elseif`/`else`/`end`,
 `for k = 1:10`, `while`, `break`, `continue`, `return`, `f = @(x) x.^2`, `@sin`, `function [s, p] = f(a, b) ... end`
 at the end of a script, `A \ b`, `b / A`, `polyval(p, x)`, `polyfit(x, y, n)`, `interp1(x, v, xq)`, `conv`,
@@ -118,7 +119,8 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `c{:}` alone on a line shows each value as `ans`, and `ans` keeps the last. A list such as `c{:}` or `s.a` of a struct
   array works in a call, in `[ ]`, in `{ }` and in an index. Anywhere else it must have one value.
 - A cell array or a struct holds up to 1000000 values in all, those inside it too, and goes up to 100 levels deep.
-- A function cannot name a variable, so names such as `cell`, `struct`, `class`, `upper`, `lower` and `replace` are out.
+- A function cannot name a variable, so names such as `cell`, `struct`, `class`, `upper`, `lower` and `replace` are out. `area`,
+  `colormap`, `cool`, `errorbar`, `gray`, `hot`, `jet`, `polarplot` and `shading` can, as in MATLAB.
   MATLAB lets a variable hide a function.
 - `strcmp('', sprintf(''))` is `0`: the sizes are 0×0 and 1×0, and MATLAB's documentation asks for the same size. `strcmp` of
   two arrays of different sizes is an error, unless one has a single text.
@@ -169,15 +171,21 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   colors. `plot(x, Y)` of a matrix draws a line for each column, or for each row when only its rows match `x`, as
   MATLAB. `bar(Y)` of a matrix draws a group of bars for each row. Both stop at 3 columns.
 - `histogram(x)` uses 10 bins of the same width, as `numpy.histogram`. MATLAB picks the bin count from the data.
-- `hold`, `grid`, `axis`, `legend` and `colorbar` take MATLAB's command form (`hold on`) with one word. MATLAB takes
+- `hold`, `grid`, `axis`, `legend`, `colorbar`, `colormap` and `shading` take MATLAB's command form (`hold on`) with one word. MATLAB takes
   more words.
 - `surf`, `mesh` and `plot3` start in MATLAB's default view, az = -37.5 and el = 30, and `view` turns them, by
   MATLAB's `viewmtx`. Faces are drawn from the back to the front, each in the color of its first corner, as
   MATLAB's faceted shading. Lines and markers go over every face, where MATLAB hides the parts behind one. The box is
-  a cube. Not yet: `contour`, `colormap`, `shading interp`, lighting and log axes in 3-D.
-- `imagesc`, `surf`, `mesh` and `colorbar` share one color map, purple from dark (low) to light (high), with 256
-  colors. MATLAB's default is `parula`. The color of a value is MATLAB's scaled index. NaN cells of `imagesc` are left
-  empty. `imagesc` draws up to 40000 cells and `surf` and `mesh` up to 10000 faces; MATLAB has no such limit.
+  a cube. Not yet: lighting and log axes in 3-D.
+- `imagesc`, `surf`, `mesh` and `colorbar` start with one color map, purple from dark (low) to light (high), with 256
+  colors. MATLAB's default is `parula`. `colormap` takes `gray`, `hot`, `jet`, `cool`, `default` or a matrix of up to 1024 colors, for the
+  whole figure. It gives no value, so `cmap = colormap` is an error. `gray` without a size has 256 rows; MATLAB takes the size of
+  the current map. `shading interp` is drawn as up to 64 flat parts in each face, and `shading` leaves `mesh` as it is.
+- A polar plot and an x-y plot cannot share an axes. `polarplot(rho)` puts the first value at 0 and the last at 2 pi. `axis` does
+  nothing on a polar axes, and there is no `rlim` or `thetalim`.
+- `errorbar` takes each length with the size of `y`, or `[]` for no bar on that side. `area` takes one vector `x`.
+- The color of a value is MATLAB's scaled index. NaN cells of `imagesc` are left empty. `imagesc` draws up to 40000 cells and
+  `surf` and `mesh` up to 10000 faces; MATLAB has no such limit.
 - `text` takes no options such as `'FontSize'`.
 - Comparisons, `&`, `|`, `~`, `logical`, `reshape`, `repmat`, `'`, joins and indexes give logical values. Other
   functions give double, where MATLAB keeps logical in a few more, such as `sort`.
@@ -341,7 +349,9 @@ index of a value and the color limits must match the same steps in NumPy, bit fo
 exact at multiples of 90 degrees and within the ULPs of `test_functions.py` of `np.sin` and `np.cos` elsewhere, and
 `viewmtx` must be made from them bit for bit. The lines and filled regions of `contour` and `contourf` come from
 marching squares; `test_figure.py` runs the same steps in Python and checks every point, bit for bit. Their levels
-are checked by `test_engine.py`, against the ticks of the axis.
+are checked by `test_engine.py`, against the ticks of the axis. The maps `gray`, `hot`, `jet` and `cool` and the colors of
+`shading interp` must match the same maps built with NumPy, bit for bit. `test_engine.py` checks what `errorbar`, `area` (against
+`numpy.cumsum`) and `polarplot` draw.
 
 The bit functions (`bitand`, `bitor`, `bitxor`, `bitshift`) must give NumPy's `uint64` operators, and `dec2bin`,
 `dec2hex`, `bin2dec` and `hex2dec` must give `numpy.binary_repr`, `numpy.base_repr` and Python's `int(text, base)`.

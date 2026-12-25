@@ -6202,6 +6202,29 @@
      ]
     },
     {
+     "name": "area",
+     "forms": [
+      "area(y)",
+      "area(x, y)",
+      "area(x, y, base)"
+     ],
+     "text": "Fills the space from 0, or from base, up to y. The columns of a matrix are stacked, each one on top of the last. You can still name a variable area.",
+     "examples": [
+      {
+       "code": "area([1 2; 3 1; 2 2])",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "x = linspace(0, 3, 50);\narea(x, exp(-x))",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
      "name": "quiver",
      "forms": [
       "quiver(U, V)",
@@ -6212,6 +6235,43 @@
      "examples": [
       {
        "code": "[X, Y] = meshgrid(-2:0.5:2);\nquiver(X, Y, -Y, X)",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "errorbar",
+     "forms": [
+      "errorbar(y, err)",
+      "errorbar(x, y, err)",
+      "errorbar(x, y, neg, pos)",
+      "errorbar(x, y, yneg, ypos, xneg, xpos)",
+      "errorbar(x, y, err, 'both', 'o')"
+     ],
+     "text": "A line with a bar at each point, from y - err to y + err, or from y - neg to y + pos. 'horizontal' and 'both' turn the bars. A line style may come last.",
+     "examples": [
+      {
+       "code": "x = 1:5;\nerrorbar(x, x.^2, [1 1 2 2 3], 'o-')",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "polarplot",
+     "forms": [
+      "polarplot(theta, rho)",
+      "polarplot(rho)",
+      "polarplot(z)",
+      "polarplot(theta, rho, 'r--')"
+     ],
+     "text": "Draws rho at the angle theta, in radians. A negative rho goes to the opposite side. polarplot(rho) spreads the values around the circle, and polarplot(z) takes complex values.",
+     "examples": [
+      {
+       "code": "t = linspace(0, 2*pi, 200);\npolarplot(t, sin(3*t))",
        "out": [
         "% draws a plot"
        ]
@@ -6307,7 +6367,7 @@
       "imagesc(x, y, C)",
       "imagesc(C, [cmin cmax])"
      ],
-     "text": "Draws matrix C as a grid of colored cells, row 1 at the top: dark for the lowest value, light for the highest. x and y give the centers of the first and last columns and rows. [cmin cmax] fixes the values of the first and last colors. NaN cells are left empty.",
+     "text": "Draws matrix C as a grid of colored cells, row 1 at the top: dark for the lowest value, light for the highest. colormap changes the colors. x and y give the centers of the first and last columns and rows. [cmin cmax] fixes the values of the first and last colors. NaN cells are left empty.",
      "examples": [
       {
        "code": "imagesc([1 2 3; 4 5 6; 7 8 9])\ncolorbar",
@@ -6373,6 +6433,110 @@
      "examples": [
       {
        "code": "imagesc([1 2; 3 4])\ncolorbar",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "colormap",
+     "forms": [
+      "colormap(name)",
+      "colormap name",
+      "colormap(map)"
+     ],
+     "text": "The colors of the current figure. The names are gray, hot, jet, cool and default. A map of your own is a matrix with a row for each color, red, green and blue from 0 to 1.",
+     "examples": [
+      {
+       "code": "imagesc([1 2 3; 4 5 6])\ncolormap hot",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "imagesc([1 2 3; 4 5 6])\ncolormap([0 0 0.5; 1 1 1; 0.8 0 0])",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "gray",
+     "forms": [
+      "gray(m)",
+      "gray"
+     ],
+     "text": "A color map from black to white, as a matrix of m rows. Without m it has 256.",
+     "examples": [
+      {
+       "code": "gray(3)",
+       "out": [
+        "ans = [0 0 0; 0.5 0.5 0.5; 1 1 1]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "hot",
+     "forms": [
+      "hot(m)",
+      "hot"
+     ],
+     "text": "A color map from black through red and yellow to white.",
+     "examples": [
+      {
+       "code": "hot(8)",
+       "out": [
+        "ans = [0.3333333333333333 0 0; 0.6666666666666666 0 0; 1 0 0; 1 0.3333333333333333 0; 1 0.6666666666666666 0; 1 1 0; 1 1 0.5; 1 1 1]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "jet",
+     "forms": [
+      "jet(m)",
+      "jet"
+     ],
+     "text": "A color map from blue through cyan and yellow to red. Its brightness goes up and then down, so it can hide the order of the values.",
+     "examples": [
+      {
+       "code": "jet(8)",
+       "out": [
+        "ans = [0 0 1; 0 0.5 1; 0 1 1; 0.5 1 0.5; 1 1 0; 1 0.5 0; 1 0 0; 0.5 0 0]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "cool",
+     "forms": [
+      "cool(m)",
+      "cool"
+     ],
+     "text": "A color map from cyan to magenta.",
+     "examples": [
+      {
+       "code": "cool(3)",
+       "out": [
+        "ans = [0 1 1; 0.5 0.5 1; 1 0 1]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "shading",
+     "forms": [
+      "shading flat",
+      "shading interp",
+      "shading faceted"
+     ],
+     "text": "How surf colors its faces. flat hides the lines between them, interp blends the colors inside each face, and faceted brings the lines back.",
+     "examples": [
+      {
+       "code": "[X, Y] = meshgrid(-2:0.25:2);\nsurf(X, Y, X .* exp(-X.^2 - Y.^2))\nshading interp",
        "out": [
         "% draws a plot"
        ]

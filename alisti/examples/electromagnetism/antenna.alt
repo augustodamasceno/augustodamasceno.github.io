@@ -1,0 +1,37 @@
+% Antennas in a row: where the power goes when each one sends the same wave a little later than the one before.
+% theta is the angle from the line of the antennas. Change n, d or aim, then press Run.
+
+n = 8;           % antennas
+d = 0.5;         % distance between them, in wavelengths
+aim = 60;        % where to send the power, in degrees
+
+theta = linspace(0, 2*pi, 721);
+pattern = @(theta, n, d, aim) abs(sum(exp(1i * (0:n-1)' * (2*pi*d * (cos(theta) - cos(aim*pi/180)))), 1)) / n;
+
+subplot(2, 2, 1)
+polarplot(theta, pattern(theta, 2, d, 90), theta, pattern(theta, n, d, 90), '--')
+title('2 antennas and n, all in step')
+legend('2', 'n')
+subplot(2, 2, 2)
+polarplot(theta, pattern(theta, n, d, aim))
+title(sprintf('Aimed at %g degrees', aim))
+subplot(2, 2, 3)
+polarplot(theta, pattern(theta, n, 1, 90))
+title('One wavelength apart: more beams')
+subplot(2, 2, 4)
+deg = linspace(0, 180, 721);
+p = pattern(deg * pi / 180, n, d, aim);
+plot(deg, max(20 * log10(p), -40))
+title('The aimed beam, in dB')
+xlabel('degrees')
+grid on
+
+% The width of the beam: the angles around the peak with at least half the power.
+[peak, at] = max(p);
+points_at = deg(at)
+half = p.^2 >= 0.5;
+beam_width = sum(half) * (deg(2) - deg(1))   % in degrees
+% The strongest side beam, in dB below the peak: the largest local top other than the peak.
+top = [false, p(2:end-1) > p(1:end-2) & p(2:end-1) > p(3:end), false];
+top(at) = false;
+side_beam = 20 * log10(max(p(top)))

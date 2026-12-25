@@ -417,6 +417,9 @@ div.bit { display: grid; place-items: center; }
 .alisti__svg:focus-visible { outline-offset: 2px; border-radius: var(--radius-sm); }
 .alisti__grid line { stroke: var(--color-border); stroke-width: 1; shape-rendering: crispEdges; }
 .alisti__grid .alisti__base { stroke: var(--color-border-strong); }
+.alisti__ring { fill: none; stroke: var(--color-border); stroke-width: 1; }
+.alisti__ring--edge { stroke: var(--color-border-strong); }
+.alisti__grid .alisti__spoke { shape-rendering: auto; }
 .alisti__tick { fill: var(--color-text-muted); font: 12px var(--font-mono); }
 .alisti__title { fill: var(--color-text); font: 600 14px var(--font-heading); }
 .alisti__label { fill: var(--color-text-muted); font: 12px var(--font-body); }
@@ -424,6 +427,7 @@ div.bit { display: grid; place-items: center; }
 .alisti__mark { stroke-width: 2; stroke-linejoin: round; }
 .alisti__mark--fill { stroke: var(--color-surface); stroke-width: 1.5; }
 .alisti__line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.alisti__error { stroke-width: 1.5; stroke-linecap: butt; }
 .alisti__cross { stroke: var(--color-text-muted); stroke-width: 1; stroke-dasharray: 3 3; }
 .alisti__dot { stroke: var(--color-surface); stroke-width: 2; }
 /* imagesc cells and color bar bands touch, with no seam; surf faces have thin edges in the background color; mesh

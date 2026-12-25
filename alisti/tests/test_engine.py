@@ -89,7 +89,7 @@ def check(text, js, want, node):
                 return f"js {js!r}, numpy {x!r}"
             for k, want in w.items():
                 if isinstance(want, np.ndarray):
-                    if g[k] is None or vulps(value(g[k]), want) > (limit if k in ("y", "z", "c") else 0):
+                    if g[k] is None or vulps(value(g[k]), want) > (INEXACT_ULPS if x["kind"] == "polarplot" and k in "xy" else limit if k in ("y", "z", "c") else 0):
                         return f"js {js!r}, numpy {x!r}"
                 elif g[k] != want:
                     return f"js {js!r}, numpy {x!r}"

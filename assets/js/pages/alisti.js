@@ -255,7 +255,10 @@
     return `rgb(${a.map((v, i) => Math.round(v * share + b[i] * (1 - share))).join(',')})`;
   };
   const SOLID = new Set(['plot3', 'surf', 'mesh']);
-  const CMAP = figure.colormap().map(([r, g, b]) => `rgb(${r},${g},${b})`);
+  // Shapes with a face, drawn under the lines.
+  const FACED = new Set(['fill', 'area']);
+  const cssMap = (rows) => rows.map(([r, g, b]) => `rgb(${r},${g},${b})`);
+  const CMAP = cssMap(figure.colormap());
   const SVG = 'http://www.w3.org/2000/svg';
   const svg = (tag, attrs = {}) => {
     const node = document.createElementNS(SVG, tag);
@@ -333,6 +336,22 @@
       }
       return r.x[0] <= r.x[1] ? r : null;
     }
+    // Error bars reach past their points, and an area goes down to its base.
+    if (sr.kind === 'errorbar' || sr.kind === 'area') {
+      const r = { x: [Infinity, -Infinity], y: [Infinity, -Infinity] };
+      const take = (d, v) => { if (Number.isFinite(v)) r[d] = [Math.min(r[d][0], v), Math.max(r[d][1], v)]; };
+      for (let i = 0; i < sr.x.length; i++) {
+        if (!ok(sr, i)) continue;
+        take('x', sr.x[i]);
+        take('y', sr.y[i]);
+        if (sr.y0) take('y', sr.y0[i]);
+        if (sr.yneg) take('y', sr.y[i] - sr.yneg[i]);
+        if (sr.ypos) take('y', sr.y[i] + sr.ypos[i]);
+        if (sr.xneg) take('x', sr.x[i] - sr.xneg[i]);
+        if (sr.xpos) take('x', sr.x[i] + sr.xpos[i]);
+      }
+      return r.x[0] <= r.x[1] ? r : null;
+    }
     if (sr.kind !== 'bar') return null;
     const xs = sr.x;
     let gap = Infinity;
@@ -344,9 +363,10 @@
     return { x: [xs[0] - sr.width / 2, xs[xs.length - 1] + sr.width / 2] };
   };
 
-  const newAxes = () => ({
+  const newAxes = (cmap = null) => ({
     series: [], logx: false, logy: false, title: '', xlabel: '', ylabel: '', zlabel: '', legend: undefined, grid: 'default',
     limits: 'auto', texts: [], view: null, colorbar: false, reverse: false, aspect: 'normal',
+    polar: false, cmap,
   });
   const nameOf = (sr, k, a) => (Array.isArray(a.legend) && k < a.legend.length ? a.legend[k] : fill(s.line, { n: k + 1 }));
   // The name of a series in the tooltip and the table: its legend name, or the function that drew a colored one.
@@ -354,8 +374,10 @@
   // The step from one cell center to the next of imagesc, along x (columns) or y (rows). One cell is 1 wide.
   const cellStep = (ends, count) => (count > 1 && ends[1] !== ends[0] ? (ends[1] - ends[0]) / (count - 1) : 1);
   // The color limits of an axes: the last ones imagesc was given, else the smallest and largest finite values of its
-  // colored series, as MATLAB's CLim. A single value v spans v - 1 to v + 1; no value, 0 to 1.
+  // colored series, as MATLAB's CLim. A single value v spans v - 1 to v + 1; no value, 0 to 1. The third value is the
+  // color map of the axes.
   const climOf = (a) => {
+    const map = a.cmap || CMAP;
     let lo = Infinity;
     let hi = -Infinity;
     let set = null;
@@ -364,14 +386,14 @@
       const c = sr.kind === 'imagesc' ? figure.climOf(sr.c) : sr.kind === 'surf' || sr.kind === 'mesh' || FLAT.has(sr.kind) ? figure.climOf(sr.z) : null;
       if (c) { lo = Math.min(lo, c[0]); hi = Math.max(hi, c[1]); }
     }
-    if (set) return [set[0], set[1]];
-    if (!(lo <= hi)) return [0, 1];
-    return lo < hi ? [lo, hi] : [lo - 1, hi + 1];
+    if (set) return [set[0], set[1], map];
+    if (!(lo <= hi)) return [0, 1, map];
+    return lo < hi ? [lo, hi, map] : [lo - 1, hi + 1, map];
   };
   // The color of value v within limits [lo, hi], or null for NaN.
-  const colorAt = (v, [lo, hi]) => {
-    const k = figure.colorIndex(v, lo, hi);
-    return k < 0 ? null : CMAP[k];
+  const colorAt = (v, [lo, hi, map]) => {
+    const k = figure.colorIndex(v, lo, hi, map.length);
+    return k < 0 ? null : map[k];
   };
   // Measures text in the SVG itself, so the room for labels fits their width.
   const measurer = (root) => (text, cls) => {
@@ -407,7 +429,7 @@
       const y = (a.title ? 38 : 12) + r * 20 + 4;
       for (const { sr, name, w } of row) {
         if (sr.kind === 'bar' || sr.kind === 'histogram') legend.append(svg('path', { d: barPath(x + 4, x + 20, y + 5, y - 5), class: 'alisti__bar', fill: sr.color }));
-        else if (sr.kind === 'fill') legend.append(svg('rect', { x: x + 2, y: y - 6, width: 20, height: 12, class: 'alisti__fill', fill: sr.face, stroke: sr.color }));
+        else if (FACED.has(sr.kind) && sr.face) legend.append(svg('rect', { x: x + 2, y: y - 6, width: 20, height: 12, class: 'alisti__fill', fill: sr.face, stroke: sr.color }));
         else {
           if (sr.spec.line !== 'none') legend.append(svg('line', { x1: x, x2: x + 24, y1: y, y2: y, class: 'alisti__line', stroke: sr.color, 'stroke-dasharray': DASH[sr.spec.line] }));
           if (sr.spec.marker !== 'none') {
@@ -428,17 +450,17 @@
   const BAR_W = 14;
   const colorbarRoom = (a, measure, count) => {
     if (!a.colorbar) return { w: 0 };
-    const [lo, hi] = climOf(a);
+    const [lo, hi, map] = climOf(a);
     const ax = figure.axis(lo, hi, count);
     const ticks = ax.ticks.filter((t) => t >= lo && t <= hi).map((t) => ({ t, text: figure.label(t, ax.step) }));
-    return { w: 16 + BAR_W + 6 + Math.ceil(Math.max(0, ...ticks.map((v) => measure(v.text, 'alisti__tick')))), lo, hi, ticks };
+    return { w: 16 + BAR_W + 6 + Math.ceil(Math.max(0, ...ticks.map((v) => measure(v.text, 'alisti__tick')))), lo, hi, ticks, map };
   };
   const drawColorbar = (bar, frame, x, top, bottom) => {
     if (!bar.w) return;
     const g = svg('g', { 'aria-hidden': 'true' });
-    const m = CMAP.length;
+    const m = bar.map.length;
     const h = (bottom - top) / m;
-    CMAP.forEach((c, k) => {
+    bar.map.forEach((c, k) => {
       const y1 = bottom - k * h;
       g.append(svg('rect', { x: x.toFixed(1), y: (y1 - h - 0.5).toFixed(2), width: BAR_W, height: (h + 0.5).toFixed(2), fill: c, class: 'alisti__cells' }));
     });
@@ -467,6 +489,20 @@
     to.append(g);
   };
 
+  // Text centered at mid that stays between lo and hi: it moves when it would pass an end, and is cut with ... when it is
+  // longer than the room.
+  const fitted = (measure, value, cls, mid, lo, hi) => {
+    const room = hi - lo;
+    let w = measure(value, cls);
+    if (w > room) {
+      let n = Math.max(1, Math.floor((value.length * room) / w));
+      const cut = () => `${value.slice(0, n).trimEnd()}…`;
+      while (n > 1 && measure(cut(), cls) > room) n -= 1;
+      value = cut();
+      w = measure(value, cls);
+    }
+    return { text: value, at: Math.max(lo + w / 2, Math.min(hi - w / 2, mid)) };
+  };
   // Draws axes a in its cell, at width W and height H. Sets a.hit for the crosshair.
   const drawAxes = (a, cell, W, H, figName) => {
     const root = cell.svg;
@@ -476,8 +512,9 @@
     root.replaceChildren();
     cell.tip.hidden = true;
     // An axes with plot3, surf or mesh, or one turned by view, is drawn in 3-D.
+    if (a.polar) { drawPolar(a, cell, W, H, figName); return; }
     if (a.view || a.series.some((sr) => sr.z && !FLAT.has(sr.kind))) { drawAxes3(a, cell, W, H, figName); return; }
-    for (const sr of a.series) if (sr.kind === 'fill') sr.face = mixed(root, sr.color, 0.35);
+    for (const sr of a.series) if (FACED.has(sr.kind)) sr.face = mixed(root, sr.color, 0.35);
     const measure = measurer(root);
     // The legend starts at the y axis, after its labels, which are not known yet: 4 digits is the usual size. It starts
     // at the edge of the cell when that takes fewer rows.
@@ -498,8 +535,10 @@
     let b = figure.bounds(a.series, a.logx, a.logy);
     for (const { sr, ext } of all) {
       if (!ext || !b) continue;
-      b.x = [Math.min(b.x[0], ext.x[0]), Math.max(b.x[1], ext.x[1])];
-      if (ext.y) b.y = [Math.min(b.y[0], ext.y[0]), Math.max(b.y[1], ext.y[1])];
+      // A log axis has no room for 0 and below.
+      const lowest = (now, v, log) => (log && !(v > 0) ? now : Math.min(now, v));
+      b.x = [lowest(b.x[0], ext.x[0], a.logx), Math.max(b.x[1], ext.x[1])];
+      if (ext.y) b.y = [lowest(b.y[0], ext.y[0], a.logy), Math.max(b.y[1], ext.y[1])];
       if (!a.logy && (sr.kind === 'bar' || sr.kind === 'histogram')) b.y = [Math.min(b.y[0], 0), Math.max(b.y[1], 0)];
     }
     // stem stands on y = 0.
@@ -564,7 +603,8 @@
       frame.append(t);
       return t;
     };
-    if (a.title) text(a.title, { class: 'alisti__title', x: pad.left + plotW / 2, y: 20, 'text-anchor': 'middle' });
+    const inRow = (value, cls, y) => { const p = fitted(measure, value, cls, pad.left + plotW / 2, 4, W - 4); text(p.text, { class: cls, x: p.at, y, 'text-anchor': 'middle' }); };
+    if (a.title) inRow(a.title, 'alisti__title', 20);
     const gx = a.grid === true;
     const gy = a.grid !== false;
     for (const { t, text: label } of xTicks.filter((v) => v.t >= rx.lo && v.t <= rx.hi)) {
@@ -579,10 +619,11 @@
       text(label, { class: 'alisti__tick', x: pad.left - 8, y, 'text-anchor': 'end', 'dominant-baseline': 'middle' });
     }
     frame.append(svg('line', { class: 'alisti__base', x1: pad.left, x2: W - pad.right, y1: H - pad.bottom, y2: H - pad.bottom }));
-    if (a.xlabel) text(a.xlabel, { class: 'alisti__label', x: pad.left + plotW / 2, y: H - 8, 'text-anchor': 'middle' });
+    if (a.xlabel) inRow(a.xlabel, 'alisti__label', H - 8);
     if (a.ylabel) {
-      const y = pad.top + plotH / 2;
-      text(a.ylabel, { class: 'alisti__label', x: 14, y, 'text-anchor': 'middle', transform: `rotate(-90 14 ${y})` });
+      // From below the legend to the foot of the axes.
+      const { text: name, at: y } = fitted(measure, a.ylabel, 'alisti__label', pad.top + plotH / 2, pad.top - 4, H - (a.xlabel ? 22 : 0) - 2);
+      text(name, { class: 'alisti__label', x: 14, y, 'text-anchor': 'middle', transform: `rotate(-90 14 ${y})` });
     }
     if (none) text(s.no_points, { class: 'alisti__label', x: pad.left + plotW / 2, y: pad.top + plotH / 2, 'text-anchor': 'middle' });
     drawColorbar(bar, frame, W - pad.right + 16, pad.top, H - pad.bottom);
@@ -640,8 +681,8 @@
       }
     }
     const isBar = (sr) => sr.kind === 'bar' || sr.kind === 'histogram';
-    const order = [...a.series.filter(isBar), ...a.series.filter((v) => v.kind === 'fill'),
-      ...a.series.filter((v) => !isBar(v) && v.kind !== 'fill' && v.kind !== 'imagesc' && !FLAT.has(v.kind))];
+    const order = [...a.series.filter(isBar), ...a.series.filter((v) => FACED.has(v.kind)),
+      ...a.series.filter((v) => !isBar(v) && !FACED.has(v.kind) && v.kind !== 'imagesc' && !FLAT.has(v.kind))];
     for (const sr of order) {
       const { x, y } = sr;
       if (sr.kind === 'fill') {
@@ -652,6 +693,52 @@
         }
         if (d) marks.append(svg('path', { d: `${d}Z`, class: 'alisti__fill', fill: sr.face, stroke: sr.color }));
         continue;
+      }
+      if (sr.kind === 'area') {
+        // One shape for each run of points without a gap: along the top, then back along the base. The line on top has the
+        // full color.
+        const foot = (i) => { const Y = py(sr.y0[i]); return Number.isFinite(Y) ? Y : H - pad.bottom; };
+        let shape = '';
+        let top = '';
+        let run = [];
+        const close = () => {
+          if (run.length) {
+            const along = run.map((i, k) => `${k ? 'L' : 'M'}${px(x[i]).toFixed(1)} ${py(y[i]).toFixed(1)}`).join('');
+            top += along;
+            shape += `${along}${run.reverse().map((i) => `L${px(x[i]).toFixed(1)} ${foot(i).toFixed(1)}`).join('')}Z`;
+          }
+          run = [];
+        };
+        for (let i = 0; i < x.length; i++) {
+          if (ok(sr, i) && Number.isFinite(px(x[i])) && Number.isFinite(py(y[i]))) run.push(i);
+          else close();
+        }
+        close();
+        if (shape) marks.append(svg('path', { d: shape, class: 'alisti__fill', fill: sr.face, stroke: 'none' }), svg('path', { d: top, class: 'alisti__line', stroke: sr.color, 'stroke-dasharray': DASH[sr.spec.line] }));
+        continue;
+      }
+      if (sr.kind === 'errorbar') {
+        // A bar from y - neg to y + pos, with a cap at each end, and the same along x. On a log axis a bar that passes 0
+        // goes to the edge.
+        const f = (v) => v.toFixed(1);
+        let d = '';
+        for (let i = 0; i < x.length; i++) {
+          const [X, Y] = [px(x[i]), py(y[i])];
+          if (!ok(sr, i) || !Number.isFinite(X) || !Number.isFinite(Y)) continue;
+          for (const [len, sign] of [[sr.yneg, -1], [sr.ypos, 1]]) {
+            if (!len || !Number.isFinite(len[i])) continue;
+            const v = y[i] + sign * len[i];
+            const E = a.logy && !(v > 0) ? H - pad.bottom : py(v);
+            d += `M${f(X)} ${f(Y)}V${f(E)}M${f(X - 4)} ${f(E)}h8`;
+          }
+          for (const [len, sign] of [[sr.xneg, -1], [sr.xpos, 1]]) {
+            if (!len || !Number.isFinite(len[i])) continue;
+            const v = x[i] + sign * len[i];
+            const E = a.logx && !(v > 0) ? pad.left : px(v);
+            d += `M${f(X)} ${f(Y)}H${f(E)}M${f(E)} ${f(Y - 4)}v8`;
+          }
+        }
+        if (d) marks.append(svg('path', { d, class: 'alisti__line alisti__error', stroke: sr.color }));
       }
       if (sr.kind === 'quiver') {
         // Each arrow from its tail to its head, with two short strokes at the head, 30% of its length, at most 10 px.
@@ -764,6 +851,89 @@
     cell.hit = { px, py, back: sx.back, pad, W, cross, dots, pin, pick };
   };
 
+  // Draws a polar axes: circles at round radii, a line each 30 degrees, and 0 degrees at the right, as MATLAB. x of a series
+  // is the angle in radians and y the radius.
+  const drawPolar = (a, cell, W, H, figName) => {
+    const root = cell.svg;
+    const measure = measurer(root);
+    const rows = legendRows(a, measure, W - 8);
+    const top = 12 + (a.title ? 26 : 0) + rows.length * 20;
+    let far = 0;
+    let any = false;
+    for (const sr of a.series) for (let i = 0; i < sr.x.length; i++) if (ok(sr, i)) { any = true; far = Math.max(far, Math.abs(sr.y[i])); }
+    const size = Math.max(20, Math.min(W / 2 - 36, (H - top - 48) / 2));
+    const ax = figure.axis(0, far || 1, Math.max(2, Math.round(size / 40)));
+    const R = ax.hi;
+    const cx = W / 2;
+    const cy = top + 24 + size + Math.max(0, (H - top - 48 - 2 * size) / 2);
+    const place = (theta, rho) => { const [u, v] = figure.polar(theta, rho); return [cx + (u / R) * size, cy - (v / R) * size]; };
+    const frame = svg('g', { class: 'alisti__grid', 'aria-hidden': 'true' });
+    const text = (value, attrs) => { const t = svg('text', attrs); t.textContent = value; frame.append(t); };
+    if (a.title) { const p = fitted(measure, a.title, 'alisti__title', cx, 4, W - 4); text(p.text, { class: 'alisti__title', x: p.at, y: 20, 'text-anchor': 'middle' }); }
+    const f1 = (v) => v.toFixed(1);
+    const rings = ax.ticks.filter((t) => t > 0);
+    if (a.grid !== false) {
+      for (const t of rings.filter((v) => v < R)) frame.append(svg('circle', { cx: f1(cx), cy: f1(cy), r: f1((t / R) * size), class: 'alisti__ring' }));
+      for (let d = 0; d < 360; d += 30) frame.append(svg('line', { x1: f1(cx), y1: f1(cy), x2: f1(cx + size * figure.cosd(d)), y2: f1(cy - size * figure.sind(d)), class: 'alisti__spoke' }));
+    }
+    frame.append(svg('circle', { cx: f1(cx), cy: f1(cy), r: f1(size), class: 'alisti__ring alisti__ring--edge' }));
+    for (let d = 0; d < 360; d += 30) {
+      const [c, v] = [figure.cosd(d), figure.sind(d)];
+      text(`${d}°`, { class: 'alisti__tick', x: f1(cx + (size + 8) * c), y: f1(cy - (size + 11) * v), 'text-anchor': c > 0.1 ? 'start' : c < -0.1 ? 'end' : 'middle', 'dominant-baseline': 'middle' });
+    }
+    const marks = svg('g', { 'aria-hidden': 'true' });
+    const spots = [];
+    for (const sr of a.series) {
+      const pts = Array.from(sr.x, (t, i) => (ok(sr, i) ? place(t, sr.y[i]) : null));
+      pts.forEach((p, i) => { if (p) spots.push({ p, sr, i }); });
+      if (sr.spec.line !== 'none') {
+        let d = '';
+        let pen = false;
+        for (const p of pts) {
+          if (!p) { pen = false; continue; }
+          d += `${pen ? 'L' : 'M'}${f1(p[0])} ${f1(p[1])}`;
+          pen = true;
+        }
+        marks.append(svg('path', { d, class: 'alisti__line', stroke: sr.color, 'stroke-dasharray': DASH[sr.spec.line] }));
+      }
+      if (sr.spec.marker !== 'none') {
+        let d = '';
+        for (const p of pts) if (p) d += MARKS[sr.spec.marker](Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10);
+        const filled = sr.spec.marker === '.';
+        marks.append(svg('path', {
+          d, class: filled ? 'alisti__mark alisti__mark--fill' : 'alisti__mark',
+          stroke: filled ? null : sr.color, fill: filled ? sr.color : OPEN.has(sr.spec.marker) ? 'none' : 'var(--color-surface)',
+        }));
+      }
+    }
+    // The radius labels go over the lines, along 80 degrees, as MATLAB.
+    const labels = svg('g', { 'aria-hidden': 'true' });
+    for (const t of rings) {
+      const n = svg('text', { class: 'alisti__tick', x: f1(cx + (t / R) * size * figure.cosd(80) + 3), y: f1(cy - (t / R) * size * figure.sind(80) + 8), 'dominant-baseline': 'middle' });
+      n.textContent = figure.label(t, ax.step);
+      labels.append(n);
+    }
+    if (a.series.length && !any) text(s.no_points, { class: 'alisti__label', x: cx, y: cy, 'text-anchor': 'middle' });
+    drawTexts(a, marks, place);
+    const pin = svg('circle', { r: 4, class: 'alisti__dot', visibility: 'hidden' });
+    root.append(frame, marks, labels, drawLegend(rows, a, 8), pin);
+    root.setAttribute('aria-label', fill(s.chart_polar, { name: a.title || figName, r: short(R, 4) }));
+    // The point nearest the pointer, within 24 px.
+    const pick = (mx, my) => {
+      let best = null;
+      let gap = 24;
+      for (const v of spots) {
+        const d = Math.hypot(v.p[0] - mx, v.p[1] - my);
+        if (d < gap) { gap = d; best = v; }
+      }
+      if (!best) return null;
+      const { p, sr, i } = best;
+      const many = a.series.length > 1 ? `${tagOf(sr, a)}: ` : '';
+      return { X: p[0], Y: p[1], color: sr.color, head: `${many}theta = ${short(sr.x[i], 6)}`, rows: [`rho = ${short(sr.y[i], 6)}`] };
+    };
+    cell.hit = { pad: { left: 0, right: 0 }, W, cross: null, dots: [], pin, pick };
+  };
+
   // Draws a 3-D axes: a box scaled to a cube, turned by MATLAB's view (az, el) and seen from far away (viewmtx).
   // Grid lines go on the three walls at the back, ticks on the front edges of the floor and on the left edge.
   // Faces are drawn from the back to the front (painter's order); lines and markers go over them.
@@ -832,7 +1002,7 @@
       frame.append(t);
       return t;
     };
-    if (a.title) text(a.title, { class: 'alisti__title', x: (W - bar.w) / 2, y: 20, 'text-anchor': 'middle' });
+    if (a.title) { const p = fitted(measure, a.title, 'alisti__title', (W - bar.w) / 2, 4, W - 4); text(p.text, { class: 'alisti__title', x: p.at, y: 20, 'text-anchor': 'middle' }); }
     const line = (p, q, cls) => frame.append(svg('line', { x1: p[0].toFixed(1), y1: p[1].toFixed(1), x2: q[0].toFixed(1), y2: q[1].toFixed(1), class: cls }));
     // The back wall of each axis d is the side of the cube that faces away from the viewer. A wall seen edge on, as
     // the side walls of view(2), is not drawn; its side is then the low one, so view(0, 0) has its floor at the bottom.
@@ -923,6 +1093,9 @@
     // Faces of surf and mesh, and the cells of an image at z = 0, from the back to the front.
     const clim = climOf(a);
     const faces = [];
+    // shading interp cuts each face in parts by parts, fewer when there are many faces, so there are 40000 at most.
+    const many = a.series.reduce((n, sr) => n + (sr.kind === 'surf' && sr.shading === 'interp' ? (sr.rows - 1) * (sr.cols - 1) : 0), 0);
+    const parts = Math.max(1, Math.min(8, Math.floor(Math.sqrt(40000 / Math.max(many, 1)))));
     const f1 = (v) => v.toFixed(1);
     const quad = (p) => `M${f1(p[0][0])} ${f1(p[0][1])}L${f1(p[1][0])} ${f1(p[1][1])}L${f1(p[2][0])} ${f1(p[2][1])}L${f1(p[3][0])} ${f1(p[3][1])}Z`;
     for (const sr of a.series) {
@@ -946,6 +1119,20 @@
         // The color of a face is that of its first corner, as MATLAB's flat and faceted shading.
         const c = colorAt(sr.z[ids[0]], clim);
         const depth = (p[0][2] + p[1][2] + p[2][2] + p[3][2]) / 4;
+        if (sr.kind === 'surf' && sr.shading === 'interp') {
+          // The color follows the value inside the face, as MATLAB's interp. Parts of one color make one path.
+          const at2 = (u, v) => [0, 1].map((q) => (p[0][q] * (1 - u) + p[1][q] * u) * (1 - v) + (p[3][q] * (1 - u) + p[2][q] * u) * v);
+          const byColor = new Map();
+          figure.shade(ids.map((v) => sr.z[v]), parts).forEach((z, q) => {
+            const [u, v] = [(q % parts) / parts, Math.floor(q / parts) / parts];
+            const e = 1 / parts;
+            const t = colorAt(z, clim);
+            byColor.set(t, (byColor.get(t) || '') + quad([at2(u, v), at2(u + e, v), at2(u + e, v + e), at2(u, v + e)]));
+          });
+          for (const [t, d] of byColor) faces.push({ d, depth, fill: t, stroke: t, cls: 'alisti__band' });
+          continue;
+        }
+        if (sr.kind === 'surf' && sr.shading === 'flat') { faces.push({ d: quad(p), depth, fill: c, stroke: c, cls: 'alisti__band' }); continue; }
         faces.push(sr.kind === 'surf' ? { d: quad(p), depth, fill: c, cls: 'alisti__face' } : { d: quad(p), depth, stroke: c, cls: 'alisti__mesh' });
       }
     }
@@ -1009,6 +1196,16 @@
     cell.hit = { pad, W, cross: null, dots: [], pin, pick };
   };
 
+  // The error bar of point j in the tooltip: ± 0.5, or - 0.5 + 0.7 when the sides differ. x bars come after.
+  const spread = (sr, j) => {
+    const side = (lo, hi, tag) => {
+      const [p, q] = [lo && Number.isFinite(lo[j]) ? lo[j] : null, hi && Number.isFinite(hi[j]) ? hi[j] : null];
+      if (p === null && q === null) return '';
+      if (p === q) return `${tag} ± ${short(p, 6)}`;
+      return `${tag}${p === null ? '' : ` - ${short(p, 6)}`}${q === null ? '' : ` + ${short(q, 6)}`}`;
+    };
+    return sr.kind === 'errorbar' ? side(sr.yneg, sr.ypos, '') + side(sr.xneg, sr.xpos, ', x') : '';
+  };
   // The hover layer of one axes: the point of the first series nearest the pointer, and every series' value there.
   const hover = (a, cell) => {
     let at = -1;
@@ -1044,7 +1241,7 @@
         key.style.background = sr.color;
         // A series with no point at this x shows its nearest one, with its own x.
         const own = j >= 0 && sr.x[j] !== xv && !first.edges ? ` (x = ${short(sr.x[j], 6)})` : '';
-        row.append(key, el('span', '', `${a.series.length > 1 ? `${tagOf(sr, a)}: ` : ''}y = ${j >= 0 ? short(sr.y[j], 6) : '-'}${own}`));
+        row.append(key, el('span', '', `${a.series.length > 1 ? `${tagOf(sr, a)}: ` : ''}y = ${j >= 0 ? short((sr.v || sr.y)[j], 6) : '-'}${j >= 0 ? spread(sr, j) : ''}${own}`));
         cell.tip.append(row);
       });
       cell.tip.hidden = false;
@@ -1106,7 +1303,9 @@
         cols: [['x', (i) => sr.x[0] + (i % cols) * sr.dx], ['y', (i) => sr.y[0] + Math.floor(i / cols) * sr.dy], [s.value, (i) => sr.c[i]]],
       };
     }
-    const out = [['x', (i) => sr.x[i]], ['y', (i) => sr.y[i]]];
+    const names = sr.kind === 'polarplot' ? ['theta', 'rho'] : ['x', 'y'];
+    const out = [[names[0], (i) => sr.x[i]], [names[1], (i) => (sr.v || sr.y)[i]]];
+    for (const name of ['yneg', 'ypos', 'xneg', 'xpos']) if (sr[name]) out.push([name, (i) => sr[name][i]]);
     if (sr.z) out.push(['z', (i) => sr.z[i]]);
     if (sr.u) out.push(['u', (i) => sr.u[i]], ['v', (i) => sr.v[i]]);
     return { n: sr.x.length, cols: out };
@@ -1256,7 +1455,7 @@
     box.append(tools, grid, details);
     panel.append(box);
     panels.append(panel);
-    const f = { n, name, rows: m, cols: k, place: 1, axes: new Map(), cells: new Map(), panel, box, grid, details, tables, W: 0, room: 0 };
+    const f = { n, name, rows: m, cols: k, place: 1, axes: new Map(), cells: new Map(), cmap: null, panel, box, grid, details, tables, W: 0, room: 0 };
     for (const kind of ['svg', 'pdf', 'png', 'jpg']) {
       const b = el('button', 'btn btn--ghost btn--sm', kind.toUpperCase());
       b.type = 'button';
@@ -1288,7 +1487,7 @@
     f.grid.append(div);
     const cell = { div, svg: root, tip };
     f.cells.set(p, cell);
-    if (!f.axes.has(p)) f.axes.set(p, newAxes());
+    if (!f.axes.has(p)) f.axes.set(p, newAxes(f.cmap));
     hover({ get series() { return f.axes.get(p).series; }, get legend() { return f.axes.get(p).legend; } }, cell);
     return cell;
   };
@@ -1339,9 +1538,15 @@
     let f = figs.get(current);
     let a = f && f.axes.get(f.place);
     const fresh = !f || (!holdOn && f.rows * f.cols === 1 && a && a.series.length > 0);
-    if (fresh) { f = addFigure(); a = undefined; }
+    // A new tab takes the place of the figure that MATLAB would draw over, so it keeps its color map.
+    if (fresh) { const cmap = f ? f.cmap : null; f = addFigure(); f.cmap = cmap; a = undefined; }
+    const polar = kind === 'polarplot';
+    if (a && holdOn && a.series.length && a.polar !== polar) {
+      say(s.polar_mix, 'alisti__error');
+      return { f, fresh: false };
+    }
     if (!a || !holdOn) {
-      a = newAxes();
+      a = newAxes(f.cmap);
       a.logx = kind === 'loglog' || kind === 'semilogx';
       a.logy = kind === 'loglog' || kind === 'semilogy';
       // plot3, surf and mesh turn to MATLAB's 3-D view; imagesc puts row 1 at the top.
@@ -1349,6 +1554,7 @@
       a.reverse = kind === 'imagesc';
       f.axes.set(f.place, a);
     }
+    a.polar = polar;
     // An axes takes 9 lines (styled); the others are left out, with a note. imagesc, surf, mesh, contour and contourf
     // take their colors from the map, so they do not count.
     const lines = a.series.filter((v) => v.k >= 0).length;
@@ -1369,7 +1575,7 @@
     redraw(f);
     return { f, fresh };
   };
-  // title, labels, legend, grid, hold, axis, subplot, colorbar and view.
+  // title, labels, legend, grid, hold, axis, subplot, colorbar, colormap, shading and view.
   const change = (c) => {
     if ('hold' in c) { holdOn = c.hold === 'toggle' ? !holdOn : c.hold; return null; }
     if ('subplot' in c) {
@@ -1391,6 +1597,11 @@
       if (['equal', 'square', 'normal'].includes(c.axis)) a.aspect = c.axis;
       else a.limits = c.axis;
     }
+    else if ('colormap' in c) {
+      // One map for every axes of the figure, as MATLAB.
+      f.cmap = c.colormap && cssMap(c.colormap);
+      for (const v of f.axes.values()) v.cmap = f.cmap;
+    } else if ('shading' in c) for (const sr of a.series) sr.shading = c.shading;
     else Object.assign(a, c);
     select($(`alisti-plot-${f.n}-tab`));
     redraw(f);

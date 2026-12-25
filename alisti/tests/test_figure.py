@@ -32,6 +32,7 @@ import unittest
 
 import numpy as np
 
+import oracle
 from common import dec, load, report, value, vulps
 from test_functions import ULPS
 
@@ -350,6 +351,44 @@ class Figure(unittest.TestCase):
             if not np.array_equal(got, want) or not np.array_equal(np.signbit(got), np.signbit(want)):
                 bad.append(f"viewMatrix({c['in']}): js {got.tolist()}, numpy {want.tolist()}")
         report(self, "viewMatrix", bad, len(rows), ", MATLAB's viewmtx rows from sind and cosd")
+
+
+    def test_maps(self):
+        """gray, hot, jet and cool as the arrays built in oracle.py, and what MATLAB's documentation says of them."""
+        rows = [c for c in CASES if c["fn"] == "maps"]
+        bad = []
+        for c in rows:
+            name, m = c["in"]
+            got = np.array([[dec(x) for x in r] for r in c["out"]], dtype=np.float64).reshape(-1, 3)
+            if not np.array_equal(got, oracle.MAPS[name](m)):
+                bad.append(f"{name}({m}): {got.tolist()}")
+        self.assertEqual(oracle.MAPS["hot"](8)[0].tolist(), [1 / 3, 0, 0])
+        # jet(8): from the middle of the ramp of blue to the middle of the ramp of red.
+        self.assertEqual(oracle.MAPS["jet"](8).tolist(), [[0, 0, 1], [0, 0.5, 1], [0, 1, 1], [0.5, 1, 0.5], [1, 1, 0], [1, 0.5, 0], [1, 0, 0], [0.5, 0, 0]])
+        whole = [c for c in CASES if c["fn"] == "channel"]
+        bad += [f"channel({c['in']}) = {c['out']}" for c in whole if c["out"] != int(np.floor(dec(c["in"]) * 255 + 0.5))]
+        report(self, "maps", bad, len(rows) + len(whole))
+
+    def test_shade(self):
+        rows = [c for c in CASES if c["fn"] == "shade"]
+        bad = []
+        for c in rows:
+            (a, b, cc, d), n = [np.float64(dec(x)) for x in c["in"][0]], c["in"][1]
+            t = (np.arange(n) + 0.5) / n
+            u, v = np.meshgrid(t, t)
+            want = (a * (1 - u) + b * u) * (1 - v) + (d * (1 - u) + cc * u) * v
+            if not np.array_equal(np.atleast_1d(value(c["out"])).reshape(-1), want.reshape(-1)):
+                bad.append(f"shade({c['in']})")
+        report(self, "shade", bad, len(rows))
+
+    def test_polar(self):
+        rows = [c for c in CASES if c["fn"] == "polar"]
+        bad = []
+        for c in rows:
+            t, r = (np.float64(dec(x)) for x in c["in"])
+            if max(vulps(np.float64(dec(g)), w) for g, w in zip(c["out"], (r * np.cos(t), r * np.sin(t)))) > ULPS + 1:
+                bad.append(f"polar({c['in']}) = {c['out']}")
+        report(self, "polar", bad, len(rows))
 
 
 if __name__ == "__main__":

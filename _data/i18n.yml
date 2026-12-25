@@ -45,7 +45,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. Its 241 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, lu, qr, chol, inv, pinv, rank, expm), signal and image processing (fft, filter, conv, conv2), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, mode, cov, corrcoef, histogram), differential equations (ode45, ode23), roots and curve fitting (fzero, roots, polyfit, interp1), minimization (fminbnd, fminsearch), numerical integration (integral, trapz, cumtrapz), special functions (gamma, beta, erf), number theory (primes, isprime, factor), counting (factorial, nchoosek, perms) and fuzzy logic (trimf, mamfis, evalfis). It works with matrices, complex numbers, text (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, fieldnames), loops and scripts. It draws 2-D and 3-D plots (plot, bar, stem, contour, quiver, surf, imagesc) that you can save as SVG, PDF or PNG. The Editor loads 157 example scripts, such as Gaussian elimination, the simplex method, RSA, k-means, a neural network that learns XOR, the attention of a language model, Q-learning, a fuzzy controller, a CORDIC and a UART receiver for FPGAs, the orbit of a planet and the energy levels of an electron. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
+    alisti_text: "Math, science and engineering lab that runs in the browser. Its 250 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, lu, qr, chol, inv, pinv, rank, expm), signal and image processing (fft, filter, conv, conv2), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, mode, cov, corrcoef, histogram), differential equations (ode45, ode23), roots and curve fitting (fzero, roots, polyfit, interp1), minimization (fminbnd, fminsearch), numerical integration (integral, trapz, cumtrapz), special functions (gamma, beta, erf), number theory (primes, isprime, factor), counting (factorial, nchoosek, perms) and fuzzy logic (trimf, mamfis, evalfis). It works with matrices, complex numbers, text (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, fieldnames), loops and scripts. It draws 2-D and 3-D plots (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc) that you can save as SVG, PDF or PNG. The Editor loads 161 example scripts, such as Gaussian elimination, the simplex method, RSA, k-means, a neural network that learns XOR, the attention of a language model, Q-learning, a fuzzy controller, a CORDIC and a UART receiver for FPGAs, the orbit of a planet and the energy levels of an electron. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     alisti_refs: Sources and licenses
@@ -927,6 +927,8 @@ en:
             - { file: "taylor", name: "Taylor series of sin(x), with a loop and a function" }
             - { file: "newton", name: "Newton's method against fzero" }
             - { file: "integral", name: "Areas and lengths by integral, up to infinity" }
+            - { file: "epidemic", name: "An epidemic by the SIR model, as stacked areas" }
+            - { file: "colormaps", name: "Color maps and the shading of a surface" }
         - area: "Geometry"
           dir: "geometry"
           list:
@@ -1096,6 +1098,7 @@ en:
             - { file: "wire", name: "Magnetic field of a wire and of a loop, Biot-Savart" }
             - { file: "cyclotron", name: "Proton in a magnetic field, a helix in 3-D" }
             - { file: "induction", name: "Voltage of a coil that turns in a field" }
+            - { file: "antenna", name: "Antennas in a row and where their beam goes" }
         - area: "Waves"
           dir: "waves"
           list:
@@ -1127,6 +1130,7 @@ en:
             - { file: "montecarlo", name: "Monte Carlo estimate of pi" }
             - { file: "curvefit", name: "Curve fit with polyfit" }
             - { file: "fit_fminsearch", name: "Curve fit with fminsearch, a cup that cools" }
+            - { file: "errorbars", name: "Means with 95% error bars" }
             - { file: "ols", name: "Linear regression with two variables, t and R²" }
         - area: "Optimization"
           dir: "optimization"
@@ -1226,9 +1230,11 @@ en:
           - { name: "scatter bar", text: "scatter(x, y) draws points. bar(y) and bar(x, y) draw bars. A matrix gives a group of bars for each row" }
           - { name: "stairs stem", text: "stairs(x, y) draws steps, as a digital signal. stem(x, y) draws a line from 0 to each value" }
           - { name: "fill quiver", text: "fill(x, y, 'g') draws a filled polygon. quiver(X, Y, U, V) draws arrows, as for a field" }
+          - { name: "errorbar area polarplot", text: "errorbar(x, y, err) draws a bar at each point. area(x, y) fills down to 0 and stacks the columns of a matrix. polarplot(theta, rho) draws around a circle, with angles in radians" }
           - { name: "histogram", text: "histogram(x) counts the values of x in 10 bins of the same width. histogram(x, n) uses n bins" }
           - { name: "plot3 surf mesh", text: "3-D plots. plot3(x, y, z) draws a line through the points. surf(X, Y, Z) draws a surface colored by height, mesh(X, Y, Z) its grid. Use meshgrid for X and Y" }
           - { name: "imagesc colorbar", text: "imagesc(C) draws a matrix as a grid of colored cells, dark for low values and light for high ones. colorbar shows which value each color is" }
+          - { name: "colormap shading", text: "colormap hot changes the colors. Also gray, jet, cool and default, or a matrix of colors. shading interp blends the colors of surf, and shading flat hides its lines" }
           - { name: "contour contourf", text: "contour(X, Y, Z) draws lines of the same height. contourf fills the bands between them. contour(Z, n) uses n levels" }
           - { name: "view text", text: "view(az, el) turns a 3-D plot, in degrees. view(2) looks from above. text(x, y, 'peak') writes on the plot" }
           - { name: "title xlabel ylabel", text: "Names the plot and its axes, as in title('Speed'). zlabel names the z axis of a 3-D plot" }
@@ -1298,6 +1304,8 @@ en:
         table_more: "First {shown} of {n} points."
         value: "value"
         chart_3d: "{name}. 3-D plot. Point at it to read x, y and z. Data has every value."
+        chart_polar: "{name}. Polar plot with radius up to {r}. Point at it to read theta and rho. Data has every value."
+        polar_mix: "A polar plot and an x-y plot cannot share the same axes. Use hold off or subplot."
         chart_image: "{name}. Image of {rows} by {cols} values. Point at a cell to read it. Data has every value."
         save_plot: "Save {name} as {kind}"
         bin: "{a} to {b}"
@@ -1471,6 +1479,10 @@ en:
           integrallim: "integral needs two different ends. They may be -Inf and Inf."
           fminrange: "fminbnd needs two finite ends, the lower first."
           fminstart: "fminsearch needs a start with finite numbers."
+          arityerrorbar: "errorbar takes y and err, x, y and err, x, y, neg and pos, or x, y and the four lengths. The direction and a line style may come last, such as errorbar(x, y, err, 'both', 'o')."
+          areax: "area needs x and the base with no NaN or Inf."
+          colormap: "colormap takes gray, hot, jet, cool or default, or a matrix with 3 columns, up to {count} rows and values from 0 to 1."
+          shading: "shading takes flat, interp or faceted."
           cellarg: "cellfun takes cell arrays after the function, such as cellfun(@numel, {1, [2 3]})."
           cellsize: "The cell arrays given to cellfun need the same size."
           cellfunopt: "cellfun takes one option, 'UniformOutput', with true or false."
@@ -1564,7 +1576,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 241 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, lu, qr, chol, inv, pinv, rank, expm), processamento de sinais e imagens (fft, filter, conv, conv2), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, mode, cov, corrcoef, histogram), equações diferenciais (ode45, ode23), raízes e ajuste de curvas (fzero, roots, polyfit, interp1), minimização (fminbnd, fminsearch), integração numérica (integral, trapz, cumtrapz), funções especiais (gamma, beta, erf), teoria dos números (primes, isprime, factor), contagem (factorial, nchoosek, perms) e lógica fuzzy (trimf, mamfis, evalfis). Trabalha com matrizes, números complexos, texto (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, fieldnames), laços e scripts. Desenha gráficos 2-D e 3-D (plot, bar, stem, contour, quiver, surf, imagesc) que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 157 scripts de exemplo, como a eliminação de Gauss, o método simplex, o RSA, o k-means, uma rede neural que aprende o XOR, a atenção de um modelo de linguagem, o Q-learning, um controlador fuzzy, um CORDIC e um receptor UART para FPGA, a órbita de um planeta e os níveis de energia de um elétron. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 250 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, lu, qr, chol, inv, pinv, rank, expm), processamento de sinais e imagens (fft, filter, conv, conv2), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, mode, cov, corrcoef, histogram), equações diferenciais (ode45, ode23), raízes e ajuste de curvas (fzero, roots, polyfit, interp1), minimização (fminbnd, fminsearch), integração numérica (integral, trapz, cumtrapz), funções especiais (gamma, beta, erf), teoria dos números (primes, isprime, factor), contagem (factorial, nchoosek, perms) e lógica fuzzy (trimf, mamfis, evalfis). Trabalha com matrizes, números complexos, texto (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, fieldnames), laços e scripts. Desenha gráficos 2-D e 3-D (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc) que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 161 scripts de exemplo, como a eliminação de Gauss, o método simplex, o RSA, o k-means, uma rede neural que aprende o XOR, a atenção de um modelo de linguagem, o Q-learning, um controlador fuzzy, um CORDIC e um receptor UART para FPGA, a órbita de um planeta e os níveis de energia de um elétron. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     alisti_refs: Fontes e licenças
@@ -2446,6 +2458,8 @@ pt:
             - { file: "taylor", name: "Série de Taylor de sen(x), com laço e função" }
             - { file: "newton", name: "Método de Newton comparado ao fzero" }
             - { file: "integral", name: "Áreas e comprimentos por integral, até o infinito" }
+            - { file: "epidemic", name: "Uma epidemia pelo modelo SIR, em áreas empilhadas" }
+            - { file: "colormaps", name: "Mapas de cores e o sombreado de uma superfície" }
         - area: "Geometria"
           dir: "geometry"
           list:
@@ -2615,6 +2629,7 @@ pt:
             - { file: "wire", name: "Campo magnético de um fio e de uma espira, Biot-Savart" }
             - { file: "cyclotron", name: "Próton num campo magnético, uma hélice em 3-D" }
             - { file: "induction", name: "Tensão de uma bobina que gira num campo" }
+            - { file: "antenna", name: "Antenas em fila e para onde vai o feixe" }
         - area: "Ondas"
           dir: "waves"
           list:
@@ -2646,6 +2661,7 @@ pt:
             - { file: "montecarlo", name: "Estimativa de pi por Monte Carlo" }
             - { file: "curvefit", name: "Ajuste de curva com polyfit" }
             - { file: "fit_fminsearch", name: "Ajuste de curva com fminsearch, uma xícara que esfria" }
+            - { file: "errorbars", name: "Médias com barras de erro de 95%" }
             - { file: "ols", name: "Regressão linear com duas variáveis, t e R²" }
         - area: "Otimização"
           dir: "optimization"
@@ -2745,9 +2761,11 @@ pt:
           - { name: "scatter bar", text: "scatter(x, y) desenha pontos. bar(y) e bar(x, y) desenham barras. Uma matriz dá um grupo de barras por linha" }
           - { name: "stairs stem", text: "stairs(x, y) desenha degraus, como um sinal digital. stem(x, y) desenha uma linha do 0 até cada valor" }
           - { name: "fill quiver", text: "fill(x, y, 'g') desenha um polígono preenchido. quiver(X, Y, U, V) desenha setas, como as de um campo" }
+          - { name: "errorbar area polarplot", text: "errorbar(x, y, err) desenha uma barra em cada ponto. area(x, y) preenche até o 0 e empilha as colunas de uma matriz. polarplot(theta, rho) desenha em volta de um círculo, com ângulos em radianos" }
           - { name: "histogram", text: "histogram(x) conta os valores de x em 10 faixas da mesma largura. histogram(x, n) usa n faixas" }
           - { name: "plot3 surf mesh", text: "Gráficos 3-D. plot3(x, y, z) desenha uma linha pelos pontos. surf(X, Y, Z) desenha uma superfície colorida pela altura, mesh(X, Y, Z) só a malha. Use meshgrid para X e Y" }
           - { name: "imagesc colorbar", text: "imagesc(C) desenha uma matriz como uma grade de células coloridas, escuras para valores baixos e claras para os altos. colorbar mostra o valor de cada cor" }
+          - { name: "colormap shading", text: "colormap hot troca as cores. Também gray, jet, cool e default, ou uma matriz de cores. shading interp mistura as cores do surf, e shading flat esconde as linhas dele" }
           - { name: "contour contourf", text: "contour(X, Y, Z) desenha as linhas de mesma altura. contourf preenche as faixas entre elas. contour(Z, n) usa n níveis" }
           - { name: "view text", text: "view(az, el) gira um gráfico 3-D, em graus. view(2) olha de cima. text(x, y, 'pico') escreve no gráfico" }
           - { name: "title xlabel ylabel", text: "Dá nome ao gráfico e aos eixos, como em title('Velocidade'). zlabel dá nome ao eixo z de um gráfico 3-D" }
@@ -2817,6 +2835,8 @@ pt:
         table_more: "Primeiros {shown} de {n} pontos."
         value: "valor"
         chart_3d: "{name}. Gráfico 3-D. Aponte para ler x, y e z. Todos os valores estão em Dados."
+        chart_polar: "{name}. Gráfico polar com raio até {r}. Aponte para ler theta e rho. Todos os valores estão em Dados."
+        polar_mix: "Um gráfico polar e um gráfico x-y não cabem no mesmo eixo. Use hold off ou subplot."
         chart_image: "{name}. Imagem de {rows} por {cols} valores. Aponte para uma célula para ler o valor. Todos estão em Dados."
         save_plot: "Salvar o {name} como {kind}"
         bin: "De {a} a {b}"
@@ -2990,6 +3010,10 @@ pt:
           integrallim: "O integral precisa de dois extremos diferentes. Eles podem ser -Inf e Inf."
           fminrange: "O fminbnd precisa de dois extremos finitos, o menor primeiro."
           fminstart: "O fminsearch precisa de um ponto inicial com números finitos."
+          arityerrorbar: "O errorbar recebe y e err, x, y e err, x, y, neg e pos, ou x, y e os quatro comprimentos. A direção e um estilo de linha podem vir no fim, como em errorbar(x, y, err, 'both', 'o')."
+          areax: "O area precisa de x e da base sem NaN nem Inf."
+          colormap: "O colormap recebe gray, hot, jet, cool ou default, ou uma matriz com 3 colunas, até {count} linhas e valores de 0 a 1."
+          shading: "O shading recebe flat, interp ou faceted."
           cellarg: "O cellfun recebe cell arrays depois da função, como em cellfun(@numel, {1, [2 3]})."
           cellsize: "Os cell arrays dados ao cellfun precisam ter o mesmo tamanho."
           cellfunopt: "O cellfun recebe uma opção, 'UniformOutput', com true ou false."

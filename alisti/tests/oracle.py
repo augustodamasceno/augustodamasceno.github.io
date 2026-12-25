@@ -84,7 +84,9 @@ ARITY = {name: (1, 1) for name in FUNCTIONS} | {"round": (1, 2), "atan2": (2, 2)
 # Functions that build or move arrays, and products of vectors and matrices, as (fewest, most) values.
 ARRAY = {"fliplr": (1, 1), "flipud": (1, 1), "circshift": (2, 3), "horzcat": (1, np.inf), "vertcat": (1, np.inf),
          "meshgrid": (1, 2), "logspace": (2, 3), "dot": (2, 3), "cross": (2, 3), "kron": (2, 2), "trace": (1, 1),
-         "diag": (1, 2), "triu": (1, 2), "tril": (1, 2)}
+         "diag": (1, 2), "triu": (1, 2), "tril": (1, 2), "gray": (0, 1), "hot": (0, 1), "jet": (0, 1), "cool": (0, 1)}
+# The names that a script may use for its own variables and functions.
+FREE = {"area", "colormap", "cool", "errorbar", "gray", "hot", "jet", "polarplot", "shading"}
 # Data functions (data.js), as (fewest, most) values.
 DATA = {"sum": (1, 2), "prod": (1, 2), "mean": (1, 2), "median": (1, 2), "cumsum": (1, 2), "cumprod": (1, 2),
         "var": (1, 3), "std": (1, 3), "max": (1, 3), "min": (1, 3), "sort": (1, 3), "find": (1, 2), "any": (1, 2),
@@ -150,7 +152,8 @@ DEEP = 100  # most levels of cells and structs
 BARE = {"zeros", "ones", "eye", "rand", "randn", "true", "false"}
 STATEMENTS = {"rng", "disp", "fprintf", "plot", "semilogy", "loglog", "scatter", "bar", "histogram", "title",
               "xlabel", "ylabel", "legend", "grid", "hold", "axis", "subplot", "plot3", "surf", "mesh", "imagesc", "text",
-              "colorbar", "view", "zlabel", "semilogx", "stairs", "stem", "fill", "quiver", "contour", "contourf"}
+              "colorbar", "view", "zlabel", "semilogx", "stairs", "stem", "fill", "quiver", "contour", "contourf",
+              "errorbar", "area", "polarplot", "colormap", "shading"}
 KEYWORDS = {"end"}
 INT_MAX = 2 ** 31 - 1
 MAX = 1000000  # most values in one matrix
@@ -2542,9 +2545,51 @@ def _lane_dot(x, y):
     return dot2(x, y)
 
 
+def _ramp(j, n):
+    """min(j / n, 1) from 0, or 1 when n is 0."""
+    return np.clip(j / n, 0, 1) if n else np.ones(j.size)
+
+
+def _gray(m):
+    return np.repeat((np.arange(m) / max(m - 1, 1))[:, None], 3, axis=1)
+
+
+def _hot(m):
+    """Red goes up over the first floor(3 m / 8) rows, green over the next ones, and blue over the rest."""
+    n, j = 3 * m // 8, np.arange(1, m + 1, dtype=np.float64)
+    return np.stack([_ramp(j, n), _ramp(j - n, n), _ramp(j - 2 * n, m - 2 * n)], axis=1)
+
+
+def _cool(m):
+    red = np.arange(m) / max(m - 1, 1)
+    return np.stack([red, 1 - red, np.ones(m)], axis=1)
+
+
+def _jet(m):
+    """The same trapezoid in each channel, built as an array and put at three places: up over n rows, n - 1 rows at 1, and
+    down over n rows. Parts past the ends are cut."""
+    n = -(-m // 4)
+    shape_ = np.concatenate([np.arange(1, n + 1) / max(n, 1), np.ones(max(n - 1, 0)), np.arange(n, 0, -1) / max(n, 1)])
+    green = -(-n // 2) - (m % 4 == 1)
+    out = np.zeros((m, 3))
+    for k, first in enumerate((green + n, green, green - n)):
+        for i, v in enumerate(shape_, first):
+            if 0 <= i < m:
+                out[i, k] = v
+    return out
+
+
+MAPS = {"gray": _gray, "hot": _hot, "jet": _jet, "cool": _cool}
+
+
 def array_call(name, values):
     """fliplr, flipud, circshift, horzcat, vertcat, meshgrid, logspace, dot, cross, kron and trace, with NumPy, in the
     order of the checks of engine.js."""
+    if name in MAPS:
+        m = values[0] if values else np.float64(256)
+        if is_mat(m) or not whole(m, 0, 100000):
+            raise EngineError("integer", name)
+        return [tidy(MAPS[name](int(m)))]
     a = values[0]
     b = values[1] if len(values) > 1 else None
     r, c = shape(a)
@@ -3184,6 +3229,8 @@ def evaluate(node, names, end=None):
             return pack_complex([[0.0]], [[1.0]])
         if name in BARE:
             return special(name, [], names)
+        if name in MAPS:
+            return array_call(name, [])[0]
         if name in ("mamfis", "sugfis"):
             return fuzzy_ref().run(name, [], 1)[0]
         if name == "struct":
@@ -3316,14 +3363,15 @@ FIGURE = {"plot": (1, 27), "semilogy": (1, 27), "loglog": (1, 27), "scatter": (2
           "title": (1, 1), "xlabel": (1, 1), "ylabel": (1, 1), "legend": (1, np.inf), "grid": (0, 1), "hold": (0, 1),
           "axis": (1, 1), "subplot": (3, 3), "plot3": (3, 36), "surf": (1, 3), "mesh": (1, 3), "imagesc": (1, 4),
           "text": (3, 4), "colorbar": (0, 1), "view": (1, 2), "zlabel": (1, 1), "semilogx": (1, 27), "stairs": (1, 3),
-          "stem": (1, 3), "fill": (3, 3), "quiver": (2, 5), "contour": (1, 4), "contourf": (1, 4)}
-PLOTS = {"plot", "semilogy", "loglog", "semilogx"}
+          "stem": (1, 3), "fill": (3, 3), "quiver": (2, 5), "contour": (1, 4), "contourf": (1, 4), "errorbar": (2, 6),
+          "area": (1, 3), "polarplot": (1, 27), "colormap": (1, 1), "shading": (1, 1)}
+PLOTS = {"plot", "semilogy", "loglog", "semilogx", "polarplot"}
 MAX_LINES, MAX_LEVELS = 9, 100
 MAX_CELLS, MAX_FACES = 40000, 10000
-EXACT |= set(FIGURE) | set(LOGIC_FNS) | (set(NUMERIC) - {"norm", "expm"}) | set(SOLVE)
+EXACT |= set(FIGURE) | set(LOGIC_FNS) | (set(NUMERIC) - {"norm", "expm"}) | set(SOLVE) | set(MAPS)
 # A MATLAB line spec: a line, a marker and a color, each at most once, in any order.
 SPEC_PART = re.compile(r"(--|-\.|-|:)|([o+*.xsd^v<>ph])|([rgbcmykw])")
-COMMAND = re.compile(r"^(\s*)(hold|grid|axis|legend|colorbar)(\s+)([A-Za-z]+)(\s*;?\s*(?:%.*)?)$")
+COMMAND = re.compile(r"^(\s*)(hold|grid|axis|legend|colorbar|colormap|shading)(\s+)([A-Za-z]+)(\s*;?\s*(?:%.*)?)$")
 
 
 def command(text):
@@ -3364,7 +3412,7 @@ def vector(name, v):
     if is_char(v) or is_str(v):
         raise EngineError("text", name)
     if is_complex(v):
-        raise EngineError("complexplot" if name in ("plot", "semilogy", "loglog") else "complex", name)
+        raise EngineError("complexplot" if name in PLOTS else "complex", name)
     if not is_vector(v):
         raise EngineError("plotvec", name)
     return as2d(v).reshape(-1).astype(np.float64)
@@ -3375,7 +3423,7 @@ def drawable(name, v):
     if is_char(v) or is_str(v):
         raise EngineError("text", name)
     if is_complex(v):
-        raise EngineError("complexplot" if name in ("plot", "semilogy", "loglog") else "complex", name)
+        raise EngineError("complexplot" if name in PLOTS else "complex", name)
     if is_mat(v) and v.size == 0 and not is_vector(v):
         raise EngineError("plotvec", name)
     return v
@@ -3520,6 +3568,93 @@ def quiver_of(name, values, grid):
     return {"x": x, "y": y, "u": u.astype(np.float64), "v": v.astype(np.float64), "spec": line_spec("")}
 
 
+def errorbars_of(name, values):
+    """errorbar as engine.js errorbarsOf: the points of each line and how far its bars go on each side, or None."""
+    text = lambda v: is_char(v) or is_str(v)  # noqa: E731
+    n = len(values)
+    while n and text(values[n - 1]):
+        n -= 1
+    words = values[n:]
+    if n not in (2, 3, 4, 6) or len(words) > 2:
+        raise EngineError("arity", name)
+    way, spec = "vertical", line_spec("")
+    if words and word(name, words[0]) in ("vertical", "horizontal", "both"):
+        if n == 6:
+            raise EngineError("arity", name)
+        way, words = word(name, words[0]), words[1:]
+    if words:
+        spec = line_spec(word(name, words[0])) if len(words) == 1 else None
+        if spec is None:
+            raise EngineError("linespec", name)
+    first = 1 if n == 2 else 2
+    nums = [None if k >= first and is_mat(v) and not text(v) and not is_complex(v) and v.size == 0 else drawable(name, v)
+            for k, v in enumerate(values[:n])]
+    # Everything as columns: a vector y is one column.
+    y = as2d(nums[first - 1]).astype(np.float64)
+    vec = is_vector(nums[first - 1])
+
+    def column(v):
+        a = as2d(v).astype(np.float64)
+        if vec:
+            if not is_vector(v) or a.size != y.size:
+                raise EngineError("size", name)
+            return a.reshape(-1, 1)
+        if is_vector(v) or a.shape != y.shape:
+            raise EngineError("size", name)
+        return a
+    size = (y.size, 1) if vec else y.shape
+    if n == 2:
+        x = np.tile(np.arange(1, size[0] + 1, dtype=np.float64)[:, None], (1, size[1]))
+    elif not vec and is_vector(nums[0]):
+        t = as2d(nums[0]).astype(np.float64).reshape(-1, 1)
+        if t.size != size[0]:
+            raise EngineError("size", name)
+        x = np.tile(t, (1, size[1]))
+    else:
+        x = column(nums[0])
+    y = y.reshape(size)
+    lens = [None if v is None else column(v) for v in nums[first:]]
+    if size[1] > MAX_LINES:
+        raise EngineError("lines9", name)
+    pair, none = (lens * 2)[:2], [None, None]
+    if len(lens) == 4:
+        bars = lens
+    else:
+        bars = (none if way == "horizontal" else pair) + (none if way == "vertical" else pair)
+    return [{"x": x[:, j], "y": y[:, j], "spec": spec,
+             **{k: None if b is None else b[:, j] for k, b in zip(("yneg", "ypos", "xneg", "xpos"), bars)}} for j in range(size[1])]
+
+
+def areas_of(name, values):
+    """area as engine.js areasOf: the columns stacked by np.cumsum, with the rows in the order of x."""
+    nums = [drawable(name, v) for v in values]
+    base = 0.0
+    if len(nums) == 3 or (len(nums) == 2 and numel(nums[1]) == 1 and numel(nums[0]) != 1):
+        b = nums.pop()
+        if numel(b) != 1:
+            raise EngineError("scalar", name)
+        base = float(as2d(b).astype(np.float64)[0, 0])
+        if not math.isfinite(base):
+            raise EngineError("areax", name)
+    y = as2d(nums[-1]).astype(np.float64)
+    if is_vector(nums[-1]):
+        y = y.reshape(-1, 1)
+    if y.shape[1] > MAX_LINES:
+        raise EngineError("lines9", name)
+    x = np.arange(1, y.shape[0] + 1, dtype=np.float64)
+    if len(nums) == 2:
+        x = vector(name, nums[0])
+        if x.size != y.shape[0]:
+            raise EngineError("size", name)
+        if not np.all(np.isfinite(x)):
+            raise EngineError("areax", name)
+        order = np.argsort(x, kind="stable")
+        x, y = x[order], y[order]
+    top = np.cumsum(y, axis=1)
+    low = np.concatenate([np.full((y.shape[0], 1), base), top[:, :-1]], axis=1)
+    return [{"x": x, "y": top[:, j], "y0": low[:, j], "v": y[:, j], "spec": line_spec("")} for j in range(y.shape[1])]
+
+
 def figure_call(node, names):
     """What engine.js gives for a figure statement: ('draw', {kind, series}) or ('figure', {key: value})."""
     name, args = node[1], node[2:]
@@ -3543,14 +3678,18 @@ def figure_call(node, names):
                     raise EngineError("arity", name)
                 v = values[i]
                 # plot(z) of complex z draws its imaginary parts against its real parts, as MATLAB; a matrix, by columns.
-                if is_complex(v):
+                if is_complex(v) and name == "polarplot":
+                    t, r = np.angle(v), np.abs(v)
+                    lines = ([(t.reshape(-1), r.reshape(-1))] if is_vector(v) else [(t[:, j], r[:, j]) for j in range(v.shape[1])])
+                elif is_complex(v):
                     lines = ([(v.real.reshape(-1).copy(), v.imag.reshape(-1).copy())] if is_vector(v)
                              else [(v[:, j].real.copy(), v[:, j].imag.copy()) for j in range(v.shape[1])])
                 else:
                     drawable(name, v)
                     a = as2d(v).astype(np.float64)
-                    lines = ([(np.arange(1, a.size + 1, dtype=np.float64), a.reshape(-1))] if is_vector(v)
-                             else [(np.arange(1, a.shape[0] + 1, dtype=np.float64), a[:, j]) for j in range(a.shape[1])])
+                    at = ((lambda k: np.linspace(0, 2 * np.pi, k)) if name == "polarplot"
+                          else (lambda k: np.arange(1, k + 1, dtype=np.float64)))
+                    lines = [(at(a.size), a.reshape(-1))] if is_vector(v) else [(at(a.shape[0]), a[:, j]) for j in range(a.shape[1])]
                 i += 1
             spec = line_spec("")
             if i < n and text(values[i]):
@@ -3691,6 +3830,31 @@ def figure_call(node, names):
                                                   "levels": levels}]}
     if name == "quiver":
         return "draw", {"kind": name, "series": [quiver_of(name, values, grid)]}
+    if name == "errorbar":
+        return "draw", {"kind": name, "series": errorbars_of(name, values)}
+    if name == "area":
+        return "draw", {"kind": name, "series": areas_of(name, values)}
+    if name == "colormap":
+        v = values[0]
+        if text(v):
+            w = word(name, v)
+            if w == "default":
+                return "figure", {"colormap": None}
+            if w not in MAPS:
+                raise EngineError("colormap", name)
+            rgb = MAPS[w](256)
+        else:
+            if is_fn(v) or is_complex(v) or not is_mat(v) or v.shape[1] != 3 or not 1 <= v.shape[0] <= 1024:
+                raise EngineError("colormap", name)
+            rgb = to_double(v)
+            if not np.all((rgb >= 0) & (rgb <= 1)):
+                raise EngineError("colormap", name)
+        return "figure", {"colormap": np.floor(rgb * 255 + 0.5).astype(int).tolist()}
+    if name == "shading":
+        w = word(name, values[0])
+        if w not in ("flat", "interp", "faceted"):
+            raise EngineError("shading", name)
+        return "figure", {"shading": w}
     if name == "imagesc":
         C = grid(values[2 if n >= 3 else 0])
         if C.size > MAX_CELLS:
@@ -3787,10 +3951,10 @@ def run(node, names):
     ('print', text) for fprintf(...)."""
     if node[0] == "quiet":
         node = node[1]
-    readonly = lambda name: known(name) or name in CONSTANTS or name in KEYWORDS  # noqa: E731
+    readonly = lambda name: (known(name) and name not in FREE) or name in CONSTANTS or name in KEYWORDS  # noqa: E731
     with np.errstate(all="ignore"):
         alone = node[0] == "name" and node[1] in ("hold", "grid", "colorbar")
-        if (node[0] == "call" or alone) and node[1] in FIGURE:
+        if (node[0] == "call" or alone) and node[1] in FIGURE and node[1] not in names and not user_fn(names, node[1]):
             return figure_call(("call", node[1]) if alone else node, names)
         if node[0] == "call" and node[1] in FUZZY_PLOTS and node[1] not in names:
             return fuzzy_ref().draw(node[1], arguments(node, names))
@@ -4094,7 +4258,7 @@ def run_program(source, max_steps=100000):
                     exec_(node[2], w)
             elif kind == "for":
                 _, name, value, block, line = node
-                if known(name) or name in CONSTANTS or name in KEYWORDS:
+                if (known(name) and name not in FREE) or name in CONSTANTS or name in KEYWORDS:
                     raise EngineError("readonly", name)
                 count, at = loop_values(value, w)
                 if not count:

@@ -1,0 +1,34 @@
+% Color maps: how a value becomes a color, and what shading does to a surface.
+% Change the last colormap to gray, hot, jet, cool or default, then press Run.
+
+[X, Y] = meshgrid(linspace(-3, 3, 31));
+Z = 7 * exp(-(X - 1).^2 - Y.^2) - 6 * exp(-(X + 1).^2 - (Y + 0.5).^2) + 4 * exp(-X.^2 - (Y - 1.8).^2);   % two hills and a hole
+
+% A map is a matrix: one row for each color, with red, green and blue from 0 to 1.
+first = hot(8)
+k = 1:64;
+map = jet(64);
+
+subplot(2, 2, 1)
+plot(k, map(:, 1), 'r', k, map(:, 2), 'g', k, map(:, 3), 'b')
+title('Channels of jet')
+xlabel('row')
+legend('red', 'green', 'blue')
+subplot(2, 2, 2)
+surf(X, Y, Z)
+title('faceted')
+subplot(2, 2, 3)
+surf(X, Y, Z)
+shading flat
+title('flat')
+subplot(2, 2, 4)
+surf(X, Y, Z)
+shading interp
+colorbar
+title('interp')
+colormap jet
+
+% How bright each row looks. gray goes up all the way. jet goes up and then down, so two values look alike in print.
+bright = @(m) m * [0.2126; 0.7152; 0.0722];
+gray_goes_up = all(diff(bright(gray(64))) > 0)
+jet_goes_up = all(diff(bright(map)) > 0)

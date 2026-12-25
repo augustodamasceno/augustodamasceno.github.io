@@ -1095,3 +1095,36 @@ for (let k = 0; k < 500; k++) {
   }
   record('evaluate', [text, null], value(text, null));
 }
+// Phase 35: errorbar, area, polarplot, colormap, shading and the maps gray, hot, jet and cool. Every kind of value goes in
+// every place.
+{
+  const line = (text) => record('evaluate', [text, null], value(text, null));
+  const KINDS = ['3', '0', '-1', '2.5', 'NaN', 'Inf', '[]', 'zeros(1, 0)', '[1 2; 3 4]', '[3 1 2]', '[3; 1; 2]', 'true', '2i', "'a'", "'hot'", "'interp'", "'horizontal'", "'--o'", '"hot"', '["a" "b"]', '{1}', "struct('a', 1)", '@sin'];
+  for (const v of KINDS) {
+    for (const f of ['gray', 'hot', 'jet', 'cool', 'colormap', 'shading', 'area', 'polarplot', 'errorbar']) line(f + '(' + v + ')');
+    for (const f of ['errorbar', 'area', 'polarplot', 'colormap']) for (const w of ['1:3', '[1 2; 3 4]', '5']) { line(f + '(' + v + ', ' + w + ')'); line(f + '(' + w + ', ' + v + ')'); }
+    for (const w of ['1:3', '[1 2; 3 4]']) for (const f of ['errorbar', 'area', 'polarplot']) { line(f + '(' + [w, w, v] + ')'); line(f + '(' + [w, v, w] + ')'); line(f + '(' + [v, w, w] + ')'); }
+    line('errorbar(1:3, 1:3, 1:3, ' + v + ')');
+    line('errorbar(1:3, 1:3, 1:3, 1:3, 1:3, ' + v + ')');
+    line("errorbar(1:3, 1:3, 1:3, 'both', " + v + ')');
+  }
+  for (const text of ['gray', 'hot', 'jet', 'cool', 'gray(1)', 'hot(1)', 'jet(1)', 'cool(1)', 'hot(8)', 'jet(8)', 'jet(5)', 'hot(2)', 'gray(2, 3)', 'size(jet)', 'gray(4)(1)', 'jet(64) * 2', '[a, b] = hot(3)', 'x = gray', 'jet + 1',
+    'colormap hot', 'colormap default', 'colormap parula', 'colormap(hot)', 'colormap(hot(8))', 'colormap(jet(1024))', 'colormap(jet(1025))', 'colormap([0 0 0; 1 1 1])', 'colormap([0 0 0])', 'colormap([0 0 2])', 'colormap([0 0 NaN])', 'colormap([0 0])',
+    'colormap(zeros(0, 3))', 'colormap(true(2, 3))', 'colormap', 'x = colormap', 'colormap("jet");', "colormap(1 - gray)", 'shading flat', 'shading interp;', 'shading faceted', 'shading', 'shading x', 'shading("flat")',
+    'errorbar(1:3)', 'errorbar', "errorbar(1:3, [1 1 1], 'o')", "errorbar(1:3, [1 1 1], 'vertical')", "errorbar(1:3, [1 1 1], 'horizontal', 'r--')", "errorbar(1:3, [1 1 1], 'o', 'both')", "errorbar(1:3, 1:3, [1 1 1], [2 2 2], 'both', 's')",
+    "errorbar(1:3, 1:3, [1 1 1], [2 2 2], [1 2 3], [3 2 1], 'o')", "errorbar(1:3, 1:3, [1 1 1], [2 2 2], [1 2 3], [3 2 1], 'both')", 'errorbar(1:3, 1:3, [], [2 2 2], [1 2 3], [])', 'errorbar(1:3, 1:3, [])', 'errorbar(1:3, 1:3, 1:3, 1:3, 1:3)',
+    'errorbar([1 2; 3 4], [1 1; 2 2])', 'errorbar([10 20], [1 2; 3 4], [1 1; 2 2])', 'errorbar([10 20; 30 40], [1 2; 3 4], [1 1; 2 2])', 'errorbar([1 2; 3 4], [1 1])', 'errorbar(ones(2, 10), ones(2, 10))', 'errorbar(5, 1)', "errorbar(1:2, 1:2, 'o', 1:2)",
+    'area([1 2; 3 4; 5 6])', 'area([10 20 30], [1 2; 3 4; 5 6])', 'area([30 10 20], [1 2; 3 4; 5 6])', 'area([3 1 3 1], [1 2 3 4])', 'area([1 2; 3 4], -1)', 'area(1:3, 1:3, -1)', 'area(1:3, 1:3, [1 2])', 'area(1:3, 1:3, inf)', 'area(1, 2)', 'area([1 2], [1 2 3])',
+    'area([1 NaN 2], 1:3)', 'area([1 NaN 2])', 'area(ones(2, 10))', "area(1:3, 'r')", 'area([0.1 0.2 0.3; 0.4 0.5 0.6])', 'area([-0 -0])', 'area',
+    'polarplot(0:3, 1:4)', "polarplot(0:3, 1:4, 'r--')", "polarplot(0:3, 1:4, 0:3, 4:-1:1, 'o')", 'polarplot(1:5)', "polarplot(1:5, ':')", 'polarplot([1 2; 3 4; 5 6])', 'polarplot([1+1i 2-1i -3])', "polarplot([1+1i 2-1i -3], '*')", 'polarplot([1i 2; 3 4i])',
+    'polarplot(1:2, [1i 2])', 'polarplot(0:1, 1:3)', "polarplot(0:1, 1:2, 'q')", 'polarplot(1)', 'polarplot(ones(3, 10))']) line(text);
+  // The new names may be variables and functions of a script, as MATLAB.
+  session(['area = 5', 'area * 2', 'area(1)', 'area(2) = 7', 'area(3)', 'clear area', 'area(1:3)', 'hot = hot(2)', 'hot(1, 1)', 'hot', 'gray.a = 1', 'gray.a', 'colormap hot', 'colormap = 3', 'colormap hot', 'shading = @(x) x + 1', 'shading(2)', '[jet, k] = max([1 5 2])', 'jet', 'cool = {1, 2}', 'cool{2}', 'polarplot = 1;', 'errorbar = 2;', 'errorbar(1:3, 1:3)', 'plot = 3']);
+  for (let k = 0; k < 400; k++) {
+    const [r, c] = [int(1, 5), int(1, 4)];
+    const m = (a, b) => '[' + Array.from({ length: a }, () => Array.from({ length: b }, () => pick([String(int(-9, 9)), decimal(), 'NaN'])).join(' ')).join('; ') + ']';
+    const x = '[' + Array.from({ length: r }, () => int(-5, 9)).join(' ') + ']';
+    line(pick([() => 'area(' + pick([m(r, c), x + ', ' + m(r, c)]) + pick([')', ', ' + int(-3, 3) + ')']), () => 'errorbar(' + pick(['', x + ', ', m(r, c) + ', ']) + m(r, c) + ', ' + m(r, c) + pick([')', ', ' + m(r, c) + ')', ", 'both')", ", 'horizontal', 'x')"]),
+      () => 'polarplot(' + pick([m(r, c), m(r, c) + ', ' + m(r, c), x + ', ' + m(r, c)]) + ')', () => pick(['gray', 'hot', 'jet', 'cool']) + '(' + int(0, 40) + ')'])());
+  }
+}

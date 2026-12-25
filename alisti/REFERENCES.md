@@ -101,6 +101,9 @@ The rest of Alisti is BSD-2-Clause.
 | C. E. Cummings, "Simulation and Synthesis Techniques for Asynchronous FIFO Design", Synopsys Users Group (SNUG), San Jose, 2002 (the pointers in Gray code) | The example `examples/fpga/fifo_depth.alt` |
 | AMD, 7 Series FPGAs Clocking Resources (UG472) and Artix-7 data sheet (DS181): the ranges of M, D, O and of the VCO | The example `examples/fpga/pll.alt` |
 | VESA, Display Monitor Timing standard (DMT): the clocks and lines of each screen | The example `examples/fpga/vga.alt` |
+| C. Moler, "Origins of Colormaps", Cleve's Corner, MathWorks blog, 2015 (where the straight parts of `jet` begin and end) | `jet` (`src/figure.js`) |
+| W. O. Kermack and A. G. McKendrick, "A contribution to the mathematical theory of epidemics", Proceedings of the Royal Society A 115(772), 700–721, 1927 | The example `examples/math/epidemic.alt` |
+| C. A. Balanis, Antenna Theory: Analysis and Design, 4th ed., Wiley, 2016 (the array factor, chapter 6) | The example `examples/electromagnetism/antenna.alt` |
 
 ## Data
 
@@ -121,7 +124,7 @@ The rest of Alisti is BSD-2-Clause.
 
 Names, call forms, defaults and the layout of text follow MATLAB's documentation (mathworks.com/help/matlab), such as
 `sprintf`, `num2str`, `int2str`, `str2double`, `roots`, `fzero`, `ode45`, `fminsearch` (its first simplex and stopping rule), `imagesc` (the scaled color index),
-`viewmtx` (the 3-D view), `contour` (its levels), `quiver` (its scaling), `diag` (a column of the diagonal) and `unique` (its options `'rows'`, `'first'` and
+`viewmtx` (the 3-D view), `contour` (its levels), `quiver` (its scaling), `errorbar`, `area`, `polarplot`, `colormap`, `shading`, `diag` (a column of the diagonal) and `unique` (its options `'rows'`, `'first'` and
 `'last'`, each `NaN` and `<missing>` apart). Those of `src/fuzzy.js`, with the formula of each membership function, follow
 the documentation of the Fuzzy Logic Toolbox (mathworks.com/help/fuzzy). Alisti has none of MATLAB's code. `unique` of complex values, strings and
 rows is Alisti's own stable sort; the tests compare it with `numpy.lexsort` and `numpy.unique(A, axis=0)`.

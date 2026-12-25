@@ -135,3 +135,19 @@ for (let k = 0; k < 600; k++) {
   const el = pick(ANGLES);
   if (Number.isFinite(az) && Number.isFinite(el)) record('viewMatrix', [enc(az), enc(el)], viewMatrix(az, el).map((r) => r.map(enc)));
 }
+
+// maps: gray, hot, jet and cool with m rows. shade: the values inside a face. polar: the point of an angle and a radius.
+{
+  const { maps, channel, shade, polar } = Alisti.figure;
+  for (const name of Object.keys(maps)) for (const m of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 16, 64, 100, 255, 256, 257]) record('maps', [name, m], maps[name](m).map((r) => r.map(enc)));
+  for (let k = 0; k <= 1000; k++) record('channel', enc(k / 1000), channel(k / 1000));
+  for (let k = 0; k < 400; k++) {
+    const z = Array.from({ length: 4 }, () => pick([Number(decimal()), random() * 10, int(-5, 5)]));
+    const n = int(1, 8);
+    record('shade', [z.map(enc), n], enc(shade(z, n)));
+  }
+  for (let k = 0; k < 600; k++) {
+    const [t, r] = [pick([random() * 7, random() * 100 - 50, int(-8, 8) * Math.PI / 4]), pick([random() * 10, -random(), int(-3, 3), Number(decimal())])];
+    record('polar', [enc(t), enc(r)], polar(t, r).map(enc));
+  }
+}

@@ -8,8 +8,9 @@
 */
 /* The math of a figure: the range of the data, axes with round ticks, and the text of each tick; log axes with a
  * tick at each power of ten; MATLAB's line specs such as '--o'; the bins of a histogram, as numpy.histogram; the
- * color map of imagesc, surf and mesh, with MATLAB's scaled color index; MATLAB's 3-D view (viewmtx); and the lines
- * and filled regions of contour and contourf, by marching squares.
+ * color map of imagesc, surf and mesh, with MATLAB's scaled color index, and the maps gray, hot, jet and cool; the
+ * values inside a face for shading interp; the points of a polar plot; MATLAB's 3-D view (viewmtx); and the lines and
+ * filled regions of contour and contourf, by marching squares.
  * The page draws it (assets/js/pages/alisti.js). Tests: alisti/tests/figure.test.js and test_figure.py. */
 (function (A) {
   'use strict';
@@ -188,6 +189,40 @@
     const [a, b] = [ANCHORS[part], ANCHORS[part + 1]];
     return a.map((v, i) => Math.floor(v + (b[i] - v) * u + 0.5));
   });
+  // MATLAB's maps that a formula gives: maps.hot(m) has m rows [r, g, b] with values from 0 to 1. Each channel is made of
+  // straight ramps along the rows.
+  const clip = (v) => Math.min(1, Math.max(0, v));
+  const mapRows = (m, row) => Array.from({ length: m }, (_, k) => row(k));
+  const maps = {
+    // From black to white.
+    gray: (m) => mapRows(m, (k) => { const v = k / Math.max(m - 1, 1); return [v, v, v]; }),
+    // Black, red, yellow, white: red goes up over the first n rows, green over the next n and blue over the rest.
+    hot: (m) => {
+      const n = Math.floor((3 * m) / 8);
+      return mapRows(m, (k) => [n ? clip((k + 1) / n) : 1, n ? clip((k + 1 - n) / n) : 1, clip((k + 1 - 2 * n) / (m - 2 * n))]);
+    },
+    // From cyan to magenta.
+    cool: (m) => mapRows(m, (k) => { const v = k / Math.max(m - 1, 1); return [v, 1 - v, 1]; }),
+    // Blue, cyan, yellow, red: each channel is the same trapezoid, up over n rows, flat, and down over n rows. The one of
+    // red starts n rows after the one of green, and the one of blue n rows before.
+    jet: (m) => {
+      const n = Math.ceil(m / 4);
+      const start = Math.ceil(n / 2) - (m % 4 === 1 ? 1 : 0);
+      const up = (j) => clip(Math.min(j, 3 * n - j) / n);
+      return mapRows(m, (k) => [up(k + 1 - start - n), up(k + 1 - start), up(k + 1 - start + n)]);
+    },
+  };
+  // A channel from 0 to 1 as a whole number from 0 to 255.
+  const channel = (v) => Math.floor(v * 255 + 0.5);
+  // shading interp: the values at the centers of the n × n parts of a face, row by row, from its corners z[0] at (i, j),
+  // z[1] at (i, j + 1), z[2] at (i + 1, j + 1) and z[3] at (i + 1, j), linear along each side.
+  const shade = (z, n) => Float64Array.from({ length: n * n }, (_, q) => {
+    const u = ((q % n) + 0.5) / n;
+    const v = (Math.floor(q / n) + 0.5) / n;
+    return (z[0] * (1 - u) + z[1] * u) * (1 - v) + (z[3] * (1 - u) + z[2] * u) * v;
+  });
+  // The point at angle theta, in radians, and radius rho. A negative radius goes to the opposite side.
+  const polar = (theta, rho) => [rho * Math.cos(theta), rho * Math.sin(theta)];
   // The color limits of some values: the smallest and largest finite ones, or null when none is finite.
   const climOf = (values) => {
     let lo = Infinity;
@@ -321,6 +356,6 @@
     return out;
   };
 
-  A.figure = { bounds, axis, label, roundStep, logAxis, lineSpec, histogram, colormap, climOf, colorIndex, MAP_SIZE,
+  A.figure = { bounds, axis, label, roundStep, logAxis, lineSpec, histogram, colormap, maps, channel, shade, polar, climOf, colorIndex, MAP_SIZE,
     sind, cosd, viewMatrix, VIEW3, VIEW2, contourLines, contourFill };
 })(globalThis.Alisti = globalThis.Alisti || {});
