@@ -1,0 +1,27 @@
+% Many systems count time in seconds since 1970, in 32 bits with a sign.
+% The count reaches its limit in January 2038.
+
+one_year = 365.2425 * 24 * 3600;
+last = intmax('int32')
+ends = 1970 + double(last) / one_year
+
+% Alisti stops at the limit. A processor goes on to the lowest value: the same bits, read with a sign.
+next = last + 1
+wrapped = typecast(uint32(last) + 1, 'int32')
+back_to = 1970 + double(wrapped) / one_year
+
+% With 64 bits the count lasts longer than the Sun.
+billions_of_years = double(intmax('int64')) / one_year / 1e9
+
+% The year that each count shows, from 2020 to 2060.
+years = 2020:0.25:2060;
+seconds = uint32((years - 1970) * one_year);
+shown = 1970 + double(typecast(seconds, 'int32')) / one_year;
+stopped = 1970 + double(int32((years - 1970) * one_year)) / one_year;
+
+plot(years, years, '--', years, shown, years, stopped)
+title('The year shown by a 32-bit clock')
+xlabel('real year')
+ylabel('year shown')
+legend('64 bits', '32 bits in a processor', '32 bits that stop at the limit', 'Location', 'southwest')
+grid on

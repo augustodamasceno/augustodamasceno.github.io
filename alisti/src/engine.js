@@ -112,7 +112,8 @@
     'tf', 'ss', 'feedback', 'series', 'parallel', 'pole', 'zero', 'dcgain', 'evalfr', 'c2d', 'step', 'impulse', 'lsim', 'bode', 'nyquist', 'rlocus', 'margin',
     'integral2', 'ode15s', 'fsolve', 'lsqcurvefit', 'linprog', 'quadprog',
     'regexp', 'regexpi', 'regexprep', 'sscanf', 'split', 'join', 'extractBetween', 'extractBefore', 'extractAfter', 'pad', 'strip', 'erase',
-    'barh', 'pie', 'scatter3', 'fplot', 'boxplot', 'patch', 'xticks', 'yticks', 'xticklabels', 'yticklabels', 'xscale', 'yscale', 'zscale', 'sgtitle', 'yyaxis']);
+    'barh', 'pie', 'scatter3', 'fplot', 'boxplot', 'patch', 'xticks', 'yticks', 'xticklabels', 'yticklabels', 'xscale', 'yscale', 'zscale', 'sgtitle', 'yyaxis',
+    ...Object.keys(A.types.FUNCTIONS)]);
   const WORD_AT = { interp1: 3, norm: 1, svd: 1, conv: 2, conv2: 2, lu: 1, qr: 1, chol: 1, cond: 1 };
   // Bits and bases of whole numbers (bits.js): [fewest, most] values.
   const BITS = { bitand: [2, 2], bitor: [2, 2], bitxor: [2, 2], bitshift: [2, 2], dec2bin: [1, 2], dec2hex: [1, 2],
@@ -239,6 +240,8 @@
   };
 
   const all = (n) => Array.from({ length: n }, (_, i) => i);
+  // A single or integer value as double, for the places where only the number counts.
+  const plainTyped = (v) => (M().isTyped(v) ? M().toDouble(v) : v);
   // The places a subscript picks, from 0, in the order of its values row by row. null for a lone :.
   // Every value must be a whole number from 1 to most.
   const places = (k, most, bad) => (k === null ? null : Array.from(M().values(k), (i) => {
@@ -248,7 +251,7 @@
   // A subscript: : (null) or a value, with end set to the size it counts.
   const subscript = (arg, ws, end) => {
     if (arg.type === 'all') return null;
-    const k = run(arg, ws, end);
+    const k = plainTyped(run(arg, ws, end));
     refuse(arg, '()', k);
     if (M().isStr(k)) throw fail('strop', arg, '()');
     if (M().isComplex(k)) throw fail('complexindex', arg);
@@ -310,17 +313,27 @@
       const remove = mm.isMat(rhs) && !mm.isChar(rhs) && rhs.rows === 0 && rhs.cols === 0;
       const s = remove ? null : toStr(rhs, node);
       const n = base.list.length;
-      const out = place(node, ws, n ? mm.places(base) : mm.empty(), remove ? rhs : s.list.length ? mm.places(s, n) : mm.empty());
+      const out = place(node, ws, n ? mm.places(base) : mm.empty(), remove ? rhs : s.list.length ? mm.places(s, n) : new mm.Mat(s.rows, s.cols, new Float64Array(0)));
       return mm.fromPlaces(out, remove ? base.list : [...base.list, ...s.list]);
     }
     if (mm.isStr(rhs)) throw fail('strop', node, '()');
+    // Single and integer values: x keeps its class, and the new values are put in it (types.js). [] deletes.
+    if (mm.isTyped(rhs) || mm.isTyped(old)) {
+      const remove = mm.isTyped(old) && isNone(rhs);
+      const [base, value] = remove ? [old, rhs] : A.types.forAssign(old, rhs, badOf({ ...node, name: node.name }));
+      if (!mm.isTyped(base)) return place(node, ws, base, value);
+      const n = base.list.length;
+      const out = place(node, ws, n ? mm.places(base) : mm.empty(), remove ? rhs : value.list.length ? mm.places(value, n) : new mm.Mat(value.rows || 1, value.cols, new Float64Array(0)));
+      const from = mm.LISTS[base.kind].from({ length: n + (remove ? 0 : value.list.length) }, (_, i) => (i < n ? base.list[i] : value.list[i - n]));
+      return mm.fromPlaces(out, from, base);
+    }
     // Complex values move as numbered places, as strings do; the result stays complex.
     if (mm.isComplex(rhs) || (old !== null && mm.isComplex(old))) {
       if (old !== null && (mm.isChar(old) || mm.isLogical(old))) throw fail('complex', node, mm.isChar(old) ? 'char' : 'logical');
       const base = old === null ? mm.empty() : old;
       const remove = mm.isMat(rhs) && !mm.isChar(rhs) && rhs.rows === 0 && rhs.cols === 0;
       const n = mm.numel(base);
-      const out = place(node, ws, n ? mm.numbered(base) : mm.empty(), remove ? rhs : mm.numel(rhs) ? mm.numbered(rhs, n) : mm.empty());
+      const out = place(node, ws, n ? mm.numbered(base) : mm.empty(), remove ? rhs : mm.numel(rhs) ? mm.numbered(rhs, n) : new mm.Mat(rhs.rows, rhs.cols, new Float64Array(0)));
       return mm.gather(out, base, mm.toDouble(rhs));
     }
     const char = old === null ? mm.isChar(rhs) : mm.isChar(old);
@@ -831,6 +844,8 @@
   const OPTIM = A.optim.FUNCTIONS;
   // regexp, sscanf, split and the like are in pattern.js.
   const PATTERN = A.pattern.FUNCTIONS;
+  // single, int8, idivide and the like are in types.js, with what the other functions do with such values.
+  const TYPES = A.types.FUNCTIONS;
   // What language.js needs from a call.
   const languageCall = (node, ws) => ({
     bad: badOf(node),
@@ -876,7 +891,8 @@
     if (!known(name)) throw fail('notfn', node, name);
     if (name === 'colormap' && !node.args.length && n < 2) return [mapNow(ws)];
     if (STATEMENTS.has(name)) throw fail('noval', node, name);
-    const args = values(node, ws);
+    const { args, outs } = valuesOf(node, ws, n);
+    if (outs) return outs.slice(0, n);
     const most2 = outputsOf(name, args.length);
     if (n > most2) throw fail('outputs', node, name, most2);
     if (own(TEXT, name)) return [textCall(node, args)];
@@ -914,6 +930,7 @@
   const toStr = (v, node) => {
     const mm = M();
     if (mm.isStr(v)) return v;
+    if (mm.isTyped(v)) return new mm.Str(v.rows, v.cols, Array.from(v.list, (x) => A.types.textOf(x, v.kind)));
     if (mm.isComplex(v)) return new mm.Str(v.rows, v.cols, Array.from(v.data, (re, k) => A.text.cnum2str(re, v.imag[k])));
     // A logical array gives "true" and "false", as MATLAB.
     if (mm.isLogical(v)) return new mm.Str(v.rows, v.cols, Array.from(v.data, (x) => (x ? 'true' : 'false')));
@@ -934,7 +951,7 @@
     const list = [];
     const where = parts.map((items) => items.map((s) => {
       const at = s.list.length ? mm.places(s, list.length) : mm.empty();
-      list.push(...s.list);
+      for (const x of s.list) list.push(x);
       return at;
     }));
     const v = mm.concat(where);
@@ -966,30 +983,45 @@
     || own(FIGURE, name) || own(LOGIC, name) || own(NUMERIC, name) || own(COMPLEX, name) || own(ARRAY, name) || own(BITS, name)
     || own(CELLS, name) || own(STRINGS, name) || own(FUZZY, name) || own(NUMBERS, name) || own(SOLVE, name) || own(INTERP, name)
     || own(SETS, name) || own(LANGUAGE, name) || own(STATS, name) || own(SIGNAL, name) || own(CONTROL, name) || own(OPTIM, name)
-    || own(PATTERN, name);
+    || own(PATTERN, name) || own(TYPES, name);
   const reserved = (name) => (known(name) && !FREE.has(name)) || KEYWORDS.has(name);
-  // The values of a call, after its count is checked. Text only goes where the function takes it.
-  const values = (node, ws) => {
+  // The values of a call, after its count is checked, as { args }, or { outs }, the outputs, when types.js has them: for single
+  // and integer values. Text only goes where the function takes it.
+  const values = (node, ws) => valuesOf(node, ws, 1).args;
+  const valuesOf = (node, ws, n) => {
     const name = node.name;
     const table = own(SPECIAL, name) ? SPECIAL : own(DATA, name) ? DATA : own(TEXT, name) ? TEXT : own(LOGIC, name) ? LOGIC
       : own(NUMERIC, name) ? NUMERIC : own(COMPLEX, name) ? COMPLEX : own(ARRAY, name) ? ARRAY : own(BITS, name) ? BITS
         : own(CELLS, name) ? CELLS : own(STRINGS, name) ? STRINGS : own(FUZZY, name) ? FUZZY : own(NUMBERS, name) ? NUMBERS
           : own(SOLVE, name) ? SOLVE : own(INTERP, name) ? INTERP : own(SETS, name) ? SETS : own(LANGUAGE, name) ? LANGUAGE : own(STATS, name) ? STATS
-            : own(SIGNAL, name) ? SIGNAL : own(CONTROL, name) ? CONTROL : own(OPTIM, name) ? OPTIM : own(PATTERN, name) ? PATTERN : null;
+            : own(SIGNAL, name) ? SIGNAL : own(CONTROL, name) ? CONTROL : own(OPTIM, name) ? OPTIM : own(PATTERN, name) ? PATTERN : own(TYPES, name) ? TYPES : null;
     const [fewest, most] = table ? table[name] : A.functions.arity(name);
-    const check = (count) => {
-      if (count < fewest || count > most) {
+    // zeros, sum and the like take the name of a class too.
+    const extra = own(A.types.EXTRA, name) ? A.types.EXTRA[name] : 0;
+    const check = (count, end = most + extra) => {
+      if (count < fewest || count > end) {
         throw fail('arity', node, name, most === Infinity ? `${fewest}+` : fewest === most ? `${fewest}` : `${fewest}_${most}`);
       }
     };
     // c{:} may give any number of values, so with a list the count is known only after them.
     const lists = node.args.some((arg) => arg.type === 'get');
     if (!lists) check(node.args.length);
-    const given = listAll(node.args, ws);
+    let given = listAll(node.args, ws);
     if (lists) check(given.length);
+    if (A.types.asks(name, given)) {
+      const most2 = outputsOf(name, given.length);
+      if (n > most2) throw fail('outputs', node, name, most2);
+      const got = A.types.run(name, given, n, {
+        bad: badOf(node),
+        arity: () => { throw fail('arity', node, name, fewest === most ? `${fewest}` : `${fewest}_${most}`); },
+        call: (f, vals, count) => results({ type: 'call', name: f, args: vals.map((value) => ({ type: 'value', value, pos: node.pos })), pos: node.pos }, A.workspace.create(), count),
+      });
+      if (got.outs) return got;
+      given = got.args;
+    } else if (extra) check(given.length, most);
     // cell.js, strings.js, fuzzy.js, numbers.js, solve.js, sets.js, language.js, stats.js, signal.js, control.js, optim.js and pattern.js take any kind of value, and check their own.
     if ((own(CELLS, name) && name !== 'cell') || own(STRINGS, name) || own(FUZZY, name) || own(NUMBERS, name) || own(SOLVE, name) || own(SETS, name)
-      || own(LANGUAGE, name) || own(STATS, name) || own(SIGNAL, name) || own(CONTROL, name) || own(OPTIM, name) || own(PATTERN, name)) return given;
+      || own(LANGUAGE, name) || own(STATS, name) || own(SIGNAL, name) || own(CONTROL, name) || own(OPTIM, name) || own(PATTERN, name)) return { args: given };
     const codes = (v, i) => (M().isChar(v) && TEXT_CODES.has(name) && (i === 0 || (i === 1 && TEXT_PAIR.has(name))) ? M().toDouble(v) : v);
     const args = given.map((v) => (KEEP_LOGICAL.has(name) ? v : plain(v))).map(codes);
     if (args.some(M().isFn)) throw fail('fnop', node, name);
@@ -1004,7 +1036,7 @@
     const ok = (v, i) => !M().isChar(v) || TEXT_ANY.has(name) || (i === 0 && TEXT_FIRST.has(name)) || (name === 'num2str' && i === 1)
       || wordAt(name, i);
     if (!args.every(ok)) throw fail('text', node, name);
-    return args;
+    return { args };
   };
 
   // real, imag, conj, angle, complex and isreal. real(x) and conj(x) of a real x give x; imag(x) gives zeros; angle
@@ -1148,6 +1180,8 @@
         return (node.type === '==') === eq ? 1 : 0;
       };
       out = mm.map2(same, sa.list.length ? mm.places(sa) : mm.empty(), sb.list.length ? mm.places(sb) : mm.empty());
+    } else if (mm.isTyped(a) || mm.isTyped(b)) {
+      return A.types.compare(node.type, a, b, badOf({ ...node, name: node.type }));
     } else if (mm.isComplex(a) || mm.isComplex(b)) {
       // == and ~= compare both parts, as numpy.equal; the order compares the real parts, as MATLAB.
       const f = COMPARE[node.type];
@@ -1224,7 +1258,7 @@
   // if and while, as MATLAB: true when every value is not 0 and there is at least one. NaN gives nanlogic.
   const condition = (tree, ws) => {
     const mm = M();
-    const v = run(tree, ws);
+    const v = plainTyped(run(tree, ws));
     if (mm.isBox(v) || mm.isFn(v)) throw fail('condition', tree);
     if (mm.isComplex(v)) throw fail('complexlogic', tree);
     const d = mm.values(mm.toDouble(v));
@@ -1234,6 +1268,12 @@
   // One value for switch and case: { text }, null for <missing>, or { re, im }. Text is a row of letters or one string.
   const single = (v, node, code) => {
     const mm = M();
+    // An integer is its number here. A single, or an integer that a double does not hold, could match in two ways.
+    if (mm.isTyped(v) && v.list.length === 1) {
+      const x = Number(v.list[0]);
+      if (v.kind === 'single' ? !Number.isInteger(x) : Math.abs(x) > 2 ** 53) throw fail('typed', node, code === 'casevalue' ? 'case' : 'switch');
+      return { re: x, im: 0 };
+    }
     if (mm.isStr(v) && v.list.length === 1) return { text: v.list[0], string: true };
     if (mm.isChar(v) && (v.rows === 1 || mm.numel(v) === 0)) return { text: mm.string(v) };
     if (mm.isBox(v) || mm.isFn(v) || mm.isStr(v) || mm.isChar(v) || mm.numel(v) !== 1) throw fail(code, node);
@@ -1335,6 +1375,13 @@
       return joinBox(node, parts.map((items) => items.filter((v) => !isNone(v)).map(same)));
     }
     if (parts.some((items) => items.some(mm.isStr))) return joinStr(node, parts);
+    // Single and integer values: the first integer class, or single (types.js). With letters, text.
+    if (all.some(mm.isTyped)) {
+      if (all.some(mm.isChar)) return joined(node, parts.map((items) => items.map(plainTyped)));
+      const kind = A.types.joinKind(all);
+      const bad = badOf({ ...node, name: '[]' });
+      return joinBox(node, parts.map((items) => items.map((v) => A.types.convert(A.types.numbers(v, bad), kind))));
+    }
     const v = mm.concat(parts);
     if (v === 'concat') throw fail('concat', node);
     if (v === 'charcode') throw fail('charcode', node);
@@ -1695,7 +1742,7 @@
         if (BARE.has(node.name)) return special(node, ws, []);
         if (own(A.figure.maps, node.name)) return arrayCall(node, [])[0];
         if (node.name === 'colormap') return mapNow(ws);
-        if (A.sets.BARE.has(node.name) || A.language.BARE.has(node.name)) return results({ ...node, type: 'call', args: [] }, ws, 1)[0];
+        if (A.sets.BARE.has(node.name) || A.language.BARE.has(node.name) || A.types.BARE.has(node.name)) return results({ ...node, type: 'call', args: [] }, ws, 1)[0];
         if (node.name === 'struct') return cellCall({ ...node, args: [] }, ws, [], 1)[0];
         if (node.name === 'mamfis' || node.name === 'sugfis') return A.fuzzy.run(node.name, [], 1, badOf(node))[0];
         if (missing(ws, node.name)) throw fail('fewargs', node, node.name);
@@ -1723,6 +1770,7 @@
         const parts = [node.start, node.step, node.stop].filter(Boolean).map((n) => run(n, ws, end));
         refuse(node, ':', ...parts);
         if (parts.some(mm.isStr)) throw fail('strop', node, ':');
+        if (parts.some(mm.isTyped)) return A.types.colon(parts, badOf({ ...node, name: ':' }));
         if (parts.some(mm.isChar)) throw fail('text', node, ':');
         if (parts.some(mm.isComplex)) throw fail('complex', node, ':');
         const nums = parts.map(plain);
@@ -1739,6 +1787,7 @@
         if (mm.isSystem(v)) return A.control.operate(node.type, v, null, badOf({ ...node, name: node.type === 'neg' ? '-' : '+' }));
         refuse(node, node.type === 'neg' ? '-' : '+', v);
         if (mm.isStr(v)) throw fail('strop', node, node.type === 'neg' ? '-' : '+');
+        if (mm.isTyped(v)) return node.type === 'neg' ? A.types.negate(v) : v;
         if (mm.isComplex(v)) return node.type === 'neg' ? mm.cplx(v.rows, v.cols, v.data.map((x) => -x), v.imag.map((x) => -x)) : v;
         return mm.map1(A.arithmetic[node.type], mm.toDouble(v));
       }
@@ -1773,6 +1822,7 @@
           if (node.type !== '+') throw fail('strop', node, node.type);
           return plusStr(node, left, right);
         }
+        if (mm.isTyped(left) || mm.isTyped(right)) return A.types.operate(node.type, left, right, badOf({ ...node, name: node.type }));
         const a = mm.toDouble(left);
         const b = mm.toDouble(right);
         // A complex number is a 1×1 matrix: with it, * / and \\ go value by value, as with any single number.
@@ -2478,7 +2528,8 @@
       const count = FORMS[name] || (most === Infinity ? `${fewest}+` : fewest === most ? `${fewest}` : `${fewest}_${most}`);
       throw fail('arity', node, name, count);
     }
-    const every = given || node.args.map((arg) => run(arg, ws));
+    // Plots take the numbers of single and integer values.
+    const every = (given || node.args.map((arg) => run(arg, ws))).map(plainTyped);
     if (name === 'legend') return { figure: { legend: legendOf(node, name, every) } };
     const isText = (v) => mm.isChar(v) || mm.isStr(v);
     // plots.js takes handles, cell arrays and options, and checks them.
@@ -2731,6 +2782,6 @@
   A.engine = {
     evaluate, parseLine, execute, setMap, condition, chosen, matches, loop, bind, child, value: (tree, ws) => run(tree, ws), SPECIAL, DATA, TEXT,
     readonly: (name) => reserved(name) || own(A.functions.constants, name),
-    FIGURE, LOGIC, NUMERIC, COMPLEX, ARRAY, BITS, CELLS, STRINGS, FUZZY, NUMBERS, SOLVE, INTERP, SETS, LANGUAGE, STATS, SIGNAL, CONTROL, OPTIM, PATTERN, UNITS: [...UNITS], BARE, enter, counted, variadic, KEYWORDS: ['try', 'catch', 'if', 'elseif', 'else', 'end', 'for', 'while', 'break', 'continue', 'function', 'return', 'switch', 'case', 'otherwise'],
+    FIGURE, LOGIC, NUMERIC, COMPLEX, ARRAY, BITS, CELLS, STRINGS, FUZZY, NUMBERS, SOLVE, INTERP, SETS, LANGUAGE, STATS, SIGNAL, CONTROL, OPTIM, PATTERN, TYPES, UNITS: [...UNITS], BARE, enter, counted, variadic, KEYWORDS: ['try', 'catch', 'if', 'elseif', 'else', 'end', 'for', 'while', 'break', 'continue', 'function', 'return', 'switch', 'case', 'otherwise'],
   };
 })(globalThis.Alisti = globalThis.Alisti || {});

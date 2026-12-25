@@ -1,14 +1,14 @@
 # Alisti
 
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
-`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, errors, 388 functions and 9 commands. The side
+`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, errors, 406 functions and 9 commands. The side
 panel has tabs. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
 and so on, unless `hold on` or `subplot` puts it in the current one. Plots can be lines, steps, stems, bars, filled polygons, stacked areas, error bars, box plots, pies, arrows, contours, polar plots, 3-D points, lines and
 surfaces, and matrices as colored cells. An axes takes up to 9 lines. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
 runs it and stops at the first error. Lines and scripts run in a Web Worker, so the page stays free. Stop (or Ctrl+C
 in the command line) ends a run that takes too long, and the variables keep the values of the last update, at most
 100 ms old. The Editor
-opens and saves `.alt` files, which are plain text, and loads the 207 example scripts in `examples/`, one folder per area (math, geometry, combinatorics, numerical methods, computer engineering, machine learning, neural networks, language models, search and games, fuzzy logic, FPGA design,
+opens and saves `.alt` files, which are plain text, and loads the 211 example scripts in `examples/`, one folder per area (math, geometry, combinatorics, numerical methods, computer engineering, machine learning, neural networks, language models, search and games, fuzzy logic, FPGA design,
 signals, circuits, mechanics, electromagnetism, waves, quantum physics, materials, statistics, optimization, control), from a sine wave to PID control with anti-windup, an RC filter on log axes,
 a resistor network, the heat of a plate in 3-D, Gaussian elimination, Runge-Kutta, the simplex method, a Hamming code, CRC-8, RSA, a cache simulation, the orbit of a planet, the field of two charges, a plucked string, the levels of a finite well, a measured X-ray pattern, the Platonic solids, the birthday problem, k-means, a decision tree, a network that learns XOR, the attention of a language model, Q-learning, a CORDIC and a UART receiver. It holds up to 12
 files in tabs, colors keywords, text and comments, and marks a file with changes not saved. Share copies a link with
@@ -74,6 +74,8 @@ at the end of a script, `A \ b`, `b / A`, `polyval(p, x)`, `polyfit(x, y, n)`, `
 `randperm(n, k)`, `conv2(A, B, 'same')`, `bitand`, `bitor`, `bitxor`, `bitshift(a, k)`, `dec2bin(d, n)`, `bin2dec`,
 `dec2hex`, `hex2dec`, `gamma(x)`, `gammaln`, `beta(z, w)`, `erf`, `erfc`, `erfinv`, `factorial(n)`, `nchoosek(n, k)`,
 `nchoosek(v, k)`, `primes(n)`, `isprime`, `factor(n)`, `perms(v)`,
+`single(x)`, `int8(x)` to `int64(x)`, `uint8(x)` to `uint64(x)`, `cast(x, 'like', y)`, `typecast(x, 'uint32')`, `idivide(a, b, 'floor')`, `intmax('int8')`, `intmin`, `flintmax('single')`,
+`isinteger`, `isfloat`, `isa(x, 'numeric')`, `zeros(2, 3, 'int8')`, `ones(2, 3, 'like', x)`, `eps('single')`, `sum(x, 'native')`, `int8(1):int8(5)`,
 `;` at the end of a
 statement, `%` for a comment, several statements on a line (`a = 1; b =
 2, c = 3`). Results are NumPy's, because NumPy is easy to test and compare. Values are 2-D, as in MATLAB: a number
@@ -385,6 +387,22 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `whos` shows the bytes NumPy keeps (4 a letter for text, 1 for logical, 0 for a handle). MATLAB counts 2 bytes a
   letter for char and more for a string. A cell array counts 8 bytes a place and a struct 8 bytes a field, plus the
   bytes of every value inside. MATLAB counts about 104 bytes more for each place.
+- Integers are rounded with halves away from 0 (`int8(2.5)` is `3`) and stop at the ends of their class, as MATLAB. NumPy cuts the fraction and wraps
+  around. `round(single(2.5))` is `2`, as `round(2.5)`.
+- An integer goes with integers of its own class, or with one double number. Any other pair is an error, also logical values, letters and arrays of doubles.
+  MATLAB may take some of them.
+- `int64` and `uint64` are exact: the exact result is rounded once. MATLAB says it uses 80 bits, so a division may differ in rare cases.
+- A single and a double give a single: the double is rounded to single first, as NumPy does with a Python number. A comparison that depends on that is an error.
+- A single or integer value cannot be complex. The product of matrices takes single and not integers, and `A \ B` and `A ^ p` of matrices take doubles only.
+- `sum` and `prod` of integers give a double, and `'native'` keeps the class. `cumsum` and `cumprod` keep it. A total that passes the end of the class stops
+  there at each step. `sum` and `mean` of single are `numpy.sum` and `numpy.mean` of float32, so the last bits can differ from MATLAB's.
+- `x(k) = v` keeps the class of `x`. An error comes where that rule was not found in the documentation: integers in `[]`, letters or logical values, and single in a
+  double array.
+- These functions take single and integers: the operators, `abs`, `sign`, `round`, `floor`, `ceil`, `fix`, `max`, `min`, `sort`, `unique`, `diff`, `sum`, `prod`, `cumsum`,
+  `cumprod`, `cummax`, `cummin`, `mean`, `mod`, `rem`, the ones on bits, on shapes, on text and on logic, and the plots. `sqrt`, `exp`, `log`, `sin` and the like take single. The
+  others give an error that asks for `double(x)`.
+- `rem(x, 0)` of integers, and a `bitshift` that takes a signed value out of its class, are errors.
+- `num2str` and `string` write a single by the rule of a double, which is not checked against MATLAB. A single shows the shortest text that gives it back.
 
 A new function takes its MATLAB name and the result of its NumPy twin. When NumPy has no twin (`nthroot`), the test
 uses the exact value. [`ROADMAP.md`](ROADMAP.md) has the plan for what comes next.
@@ -422,6 +440,7 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `src/signal.js`               | `polyder`, `deconv`, `residue`, `gradient`, `fft2`, `xcorr`, `butter`, `freqz`, `filtfilt`... |
 | `src/control.js`              | `tf`, `ss`, `feedback`, `step`, `lsim`, `bode`, `nyquist`, `rlocus`, `margin`, `c2d`... |
 | `src/pattern.js`              | `regexp`, `regexprep`, `sscanf`, `split`, `join`, `extractBetween`, `pad`... |
+| `src/types.js`                | `single`, `int8` to `uint64`, `cast`, `typecast`, `idivide`, `intmax`, and their arithmetic |
 | `src/plots.js`                | `pie`, `fplot`, `boxplot`, `patch`, `xticks`, `yyaxis`...             |
 | `src/optim.js`                | `integral2`, `ode15s`, `fsolve`, `lsqcurvefit`, `linprog`, `quadprog` |
 | `src/language.js`             | `error`, `warning`, `assert`, `nargin`, `feval`, `func2str`, `tic`, `toc`... |
@@ -451,6 +470,7 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `tests/pattern_ref.py`        | Regular expressions through a parser of its own and Python's `re`  |
 | `tests/plots_ref.py`          | What each statement of `plots.js` gives to the page, with NumPy    |
 | `tests/optim_ref.py`          | The steps of `optim.js` again, in Python doubles                   |
+| `tests/types_ref.py`          | Integers with Python's whole numbers and fractions, single with NumPy's float32 |
 | `tests/language_ref.py`       | The functions of `language.js` in Python                           |
 | `tests/audit.py`              | Writes `AUDIT.md`                                                  |
 | `AUDIT.md`                    | Every case where Alisti and NumPy differ, against the exact value  |
@@ -639,6 +659,11 @@ its tolerance of the true solution, and is 8 times at most. Two stiff problems a
 
 `plots.test.js` runs 10091 lines, and `plots_ref.py` gives what each one draws. The slices of a pie are checked again with exact fractions, the quartiles of a
 box with `numpy.interp`, stacked bars with sums, and the points of `fplot` against NumPy's functions. How the page draws them is checked by eye.
+
+`types.test.js` runs 33874 lines and 17 scripts: each kind of value in each place of each function and operator, and random values close to the ends of each class.
+`types_ref.py` works out integers with Python's whole numbers and fractions, and single with NumPy's float32. The results and the errors must be the same. Conversions
+and arithmetic are checked again with NumPy's own integers, and the functions of single must be within 4 ULP of single from NumPy's. The largest distance is 1.
+12 results are those that MATLAB's documentation prints.
 
 `pattern.test.js` runs 19819 lines, 7500 of them with random expressions. `pattern_ref.py` reads each expression with its own parser and gives it to Python's
 `re`, which is another engine than the browser's. The random ones that mean the same in both languages also go to `re` as they are written. `sscanf` is

@@ -1,0 +1,36 @@
+% 0.1 added 100000 times, in single and in double.
+% Each sum is rounded, and in single the lost part soon shows.
+
+n = 100000;
+x = 0.1 * ones(1, n);
+k = 1:n;
+one_by_one = cumsum(single(x));
+fprintf('single, one by one: %.4f\n', one_by_one(n))
+in_double = cumsum(x);
+fprintf('double, one by one: %.12f\n', in_double(n))
+
+% The gap between singles near the sum. A term of 0.1 is rounded to a multiple of it.
+gaps = eps(single([1 100 10000]))
+
+% Kahan's sum keeps what each step loses and gives it back in the next one.
+total = single(0);
+lost = single(0);
+for i = 1:5000
+  y = single(0.1) - lost;
+  t = total + y;
+  lost = (t - total) - y;
+  total = t;
+end
+plain = one_by_one(5000)
+kahan = total
+
+% The error of each sum against k / 10.
+e1 = abs(double(one_by_one) - k / 10);
+e2 = abs(in_double - k / 10);
+p = round(logspace(1, 5, 200));
+loglog(p, max(e1(p), 1e-16), p, max(e2(p), 1e-16))
+title('Error of adding 0.1 one by one')
+xlabel('number of terms')
+ylabel('error')
+legend('single', 'double')
+grid on

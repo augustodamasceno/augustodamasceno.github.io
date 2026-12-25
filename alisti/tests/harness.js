@@ -13,7 +13,7 @@
  * char: true when it is text (data then holds the codes of its letters), logical: true for a logical array (data
  * then holds 0 and 1), imag: [...] for a complex array (the imaginary parts, row by row). A string array goes out as
  * { rows, cols, strings }, row by row, null for <missing>. A function handle goes out as { fn: its text }. A cell array
- * goes out as { rows, cols, cells }, its values row by row, and a struct array as { rows, cols, fields, records }, for
+ * goes out as { rows, cols, cells }, its values row by row, a single or integer array as { rows, cols, typed: its class, data }, and a struct array as { rows, cols, fields, records }, for
  * each struct the values of its fields, with exception: true for the value of catch err and system for the class of a system. program.json packs its lists (packer). */
 const cases = [];
 // Lists of numbers, packed, for scripts with large arrays: { packed: text }. The text is the shorter of the decimal texts
@@ -41,6 +41,7 @@ const listOf = (x) => (pack ? pack(x) : Array.from(x, enc));
 const enc = (x) => {
   if (x instanceof Float64Array) return listOf(x);
   if (Alisti.matrix && x instanceof Alisti.matrix.Str) return { rows: x.rows, cols: x.cols, strings: x.list };
+  if (Alisti.matrix && x instanceof Alisti.matrix.Typed) return { rows: x.rows, cols: x.cols, typed: x.kind, data: Array.from(x.list, (v) => (typeof v === 'bigint' ? String(v) : enc(v))) };
   if (Alisti.matrix && x instanceof Alisti.matrix.Fn) return { fn: x.text };
   if (Alisti.matrix && x instanceof Alisti.matrix.Cell) return { rows: x.rows, cols: x.cols, cells: x.list.map(enc) };
   if (Alisti.matrix && x instanceof Alisti.matrix.Struct) return { rows: x.rows, cols: x.cols, fields: x.fields, records: x.list.map((rec) => rec.map(enc)), ...(Alisti.matrix.isException(x) && { exception: true }), ...(Alisti.matrix.isSystem(x) && { system: Alisti.matrix.objectOf(x) }) };

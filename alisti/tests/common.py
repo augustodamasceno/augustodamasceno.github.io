@@ -76,6 +76,17 @@ class Cell:
         self.v = v
 
 
+class Typed:
+    """A single or integer array: v is a 2-D NumPy array of float32 or int8 to uint64, and kind its class in MATLAB."""
+
+    def __init__(self, v):
+        self.v = v
+
+    @property
+    def kind(self):
+        return "single" if self.v.dtype == np.float32 else self.v.dtype.name
+
+
 class ExceptionFields(list):
     """The fields of the value of catch err. A struct with this list is of MATLAB's class MException."""
 
@@ -116,6 +127,11 @@ def value(out):
     if isinstance(out, dict) and "records" in out:
         recs = [dict(zip(out["fields"], [value(x) for x in rec], strict=True)) for rec in out["records"]]
         return Struct(ExceptionFields() if out.get("exception") else SystemFields(out["fields"]) if "system" in out else out["fields"], objects(out["rows"], out["cols"], recs))
+    if isinstance(out, dict) and "typed" in out:
+        kind = out["typed"]
+        # The digits of an integer as they are: a double would lose those past 2^53.
+        items = np.array([float(t) for t in out["data"]], dtype=np.float32) if kind == "single" else np.array([int(t) for t in out["data"]], dtype=kind)
+        return Typed(items.reshape(out["rows"], out["cols"]))
     if isinstance(out, dict) and "fn" in out:
         return Handle(out["fn"])
     if isinstance(out, dict) and "strings" in out:
@@ -172,10 +188,27 @@ def ulps(a, b):
     return abs(key(a) - key(b))
 
 
+def ulps32(a, b):
+    """ulps for two singles: the distance in ULP of float32."""
+    if np.isnan(a) or np.isnan(b):
+        return 0 if np.isnan(a) and np.isnan(b) else float("inf")
+    if a == b:
+        return 0 if np.signbit(a) == np.signbit(b) else float("inf")
+    i, j = (int(np.float32(x).view(np.int32)) for x in (a, b))
+    return abs((i if i >= 0 else -(i & 0x7FFFFFFF)) - (j if j >= 0 else -(j & 0x7FFFFFFF)))
+
+
 def vulps(a, b):
     """ulps for numbers or vectors: the largest over the values. Infinity when one is a vector and the other is not,
     or the lengths differ. Text must be the same letters, else infinity. Cells and structs need the same shape and the
-    same fields in the same order; then the largest over what they hold. Handles need the same text."""
+    same fields in the same order; then the largest over what they hold. Handles need the same text. Integer arrays need the same
+    class and the same values; for single the distance is in ULP of single."""
+    if isinstance(a, Typed) or isinstance(b, Typed):
+        if not (isinstance(a, Typed) and isinstance(b, Typed)) or a.v.dtype != b.v.dtype or a.v.shape != b.v.shape:
+            return float("inf")
+        if a.kind != "single":
+            return 0 if np.array_equal(a.v, b.v) else float("inf")
+        return max((ulps32(x, y) for x, y in zip(a.v.flat, b.v.flat)), default=0)
     if isinstance(a, (Cell, Struct, Handle)) or isinstance(b, (Cell, Struct, Handle)):
         if isinstance(a, Handle) and isinstance(b, Handle):
             return 0 if a.text == b.text else float("inf")

@@ -36,7 +36,7 @@ SRC = TESTS.parent / "src"
 # Load order: each file may use the ones before it.
 EXAMPLES = TESTS.parent / "examples"
 DOC = TESTS.parent.parent / "_data" / "alisti_doc.json"
-SOURCES = ["literal.js", "arithmetic.js", "functions.js", "special.js", "complex.js", "matrix.js", "data.js", "text.js", "random.js", "syntax.js", "workspace.js", "cell.js", "strings.js", "pattern.js", "fuzzy.js", "numbers.js", "solve.js", "interp.js", "sets.js", "language.js", "stats.js", "signal.js", "control.js", "optim.js", "plots.js", "engine.js", "program.js", "numeric.js", "fourier.js", "eigen.js", "linalg.js", "bits.js", "figure.js"]
+SOURCES = ["literal.js", "arithmetic.js", "functions.js", "special.js", "complex.js", "matrix.js", "data.js", "text.js", "random.js", "syntax.js", "workspace.js", "cell.js", "strings.js", "pattern.js", "fuzzy.js", "numbers.js", "solve.js", "interp.js", "sets.js", "language.js", "stats.js", "signal.js", "control.js", "optim.js", "types.js", "plots.js", "engine.js", "program.js", "numeric.js", "fourier.js", "eigen.js", "linalg.js", "bits.js", "figure.js"]
 
 # Size of the parts a battery is run in (see run), so no step holds a whole large battery in memory.
 PART_BYTES = 4_000_000

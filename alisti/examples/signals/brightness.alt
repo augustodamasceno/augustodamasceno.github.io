@@ -1,0 +1,31 @@
+% Pixels are uint8: whole numbers from 0 to 255.
+% Making an image brighter stops at 255, and what passes it is lost for good.
+
+[x, y] = meshgrid(linspace(-1, 1, 60));
+r = sqrt(x.^2 + y.^2);
+photo = uint8(140 * exp(-2 * r.^2) + 60 + 40 * sin(9 * x));
+
+brighter = photo + 90;
+back = brighter - 90;
+lost = 100 * nnz(back ~= photo) / numel(photo);
+fprintf('%.1f %% of the pixels do not come back\n', lost)
+
+% A gamma curve lifts the dark parts and keeps both ends.
+curve = uint8(255 * (double(photo) / 255).^0.6);
+ends = [min(curve(:)) max(curve(:))]
+
+subplot(2, 2, 1)
+imagesc(photo, [0 255])
+colormap gray
+title('image')
+subplot(2, 2, 2)
+imagesc(brighter, [0 255])
+title('image + 90')
+subplot(2, 2, 3)
+imagesc(curve, [0 255])
+title('gamma 0.6')
+subplot(2, 2, 4)
+histogram(double(brighter(:)), 20)
+title('levels of image + 90')
+xlabel('level')
+ylabel('pixels')

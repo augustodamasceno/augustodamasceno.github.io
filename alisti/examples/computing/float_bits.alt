@@ -1,0 +1,33 @@
+% The 32 bits of a single: 1 for the sign, 8 for the exponent and 23 for the fraction.
+% typecast reads the same bytes as a whole number.
+
+x = single([1 -2 0.1 100]);
+bits = typecast(x, 'uint32');
+for k = 1:4
+  b = dec2bin(double(bits(k)), 32);
+  fprintf('%6g  %s %s %s\n', x(k), b(1), b(2:9), b(10:32));
+end
+
+% The value again, from its three parts.
+s = 1 - 2 * double(bitshift(bits, -31));
+power = double(bitand(bitshift(bits, -23), uint32(255))) - 127;
+fraction = double(bitand(bits, uint32(2^23 - 1))) / 2^23;
+again = s .* (1 + fraction) .* 2.^power
+same = all(again == double(x))
+
+% The bits, read as a number, grow almost as log2(x). So a shift and a subtraction give a first
+% guess of 1 / sqrt(x), a trick from old 3-D games. One step of Newton makes it much better.
+x = single(logspace(-1, 1, 200));
+guess = typecast(uint32(1597463007) - bitshift(typecast(x, 'uint32'), -1), 'single');
+better = guess .* (1.5 - 0.5 * x .* guess .* guess);
+exact = 1 ./ sqrt(double(x));
+e1 = 100 * abs(double(guess) ./ exact - 1);
+e2 = 100 * abs(double(better) ./ exact - 1);
+fprintf('largest error: %.2f %% for the guess, %.2f %% after one step\n', max(e1), max(e2))
+
+loglog(double(x), max(e1, 1e-4), double(x), max(e2, 1e-4))
+title('1 / sqrt(x) from the bits of a single')
+xlabel('x')
+ylabel('error in %')
+legend('first guess', 'after one Newton step')
+grid on

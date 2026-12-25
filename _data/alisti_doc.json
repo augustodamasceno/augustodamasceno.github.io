@@ -14,7 +14,7 @@
       "Inf",
       "NaN"
      ],
-     "text": "Every number is a double, as in MATLAB and NumPy's float64. 1.5e3 means 1.5 times 10 to the 3rd. Results show the shortest text that gives the same double back.",
+     "text": "A number you write is a double, as in MATLAB and NumPy's float64. 1.5e3 means 1.5 times 10 to the 3rd. Results show the shortest text that gives the same double back.",
      "examples": [
       {
        "code": "1.5e3",
@@ -1918,7 +1918,8 @@
      "name": "eps",
      "forms": [
       "eps",
-      "eps(x)"
+      "eps(x)",
+      "eps('single')"
      ],
      "text": "The distance from 1 to the next number, 2^-52. eps(x) is the distance from abs(x) to the next number, so it tells how fine the numbers are near x. A script may use the name for its own variable.",
      "examples": [
@@ -1951,13 +1952,20 @@
        "out": [
         "ans = 1"
        ]
+      },
+      {
+       "code": "eps('single')",
+       "out": [
+        "ans = 1.1920929e-7 (single)"
+       ]
       }
      ]
     },
     {
      "name": "realmax",
      "forms": [
-      "realmax"
+      "realmax",
+      "realmax('single')"
      ],
      "text": "The largest finite number. Past it comes Inf.",
      "examples": [
@@ -1978,7 +1986,8 @@
     {
      "name": "realmin",
      "forms": [
-      "realmin"
+      "realmin",
+      "realmin('single')"
      ],
      "text": "The smallest number above 0 that keeps all its 53 bits. Smaller ones exist, with fewer bits.",
      "examples": [
@@ -2413,9 +2422,11 @@
      "forms": [
       "zeros",
       "zeros(n)",
-      "zeros(m, n)"
+      "zeros(m, n)",
+      "zeros(m, n, 'int8')",
+      "zeros(m, n, 'like', x)"
      ],
-     "text": "A matrix of zeros. zeros(n) is n×n.",
+     "text": "A matrix of zeros. zeros(n) is n×n. The name of a class at the end sets it.",
      "examples": [
       {
        "code": "zeros(2, 3)",
@@ -2428,6 +2439,12 @@
        "out": [
         "ans = [0 0; 0 0]"
        ]
+      },
+      {
+       "code": "class(zeros(2, 2, 'uint8'))",
+       "out": [
+        "ans = 'uint8'"
+       ]
       }
      ]
     },
@@ -2435,7 +2452,9 @@
      "name": "ones",
      "forms": [
       "ones(n)",
-      "ones(m, n)"
+      "ones(m, n)",
+      "ones(m, n, 'int8')",
+      "ones(m, n, 'like', x)"
      ],
      "text": "A matrix of ones.",
      "examples": [
@@ -2451,7 +2470,9 @@
      "name": "eye",
      "forms": [
       "eye(n)",
-      "eye(m, n)"
+      "eye(m, n)",
+      "eye(m, n, 'int8')",
+      "eye(m, n, 'like', x)"
      ],
      "text": "The identity matrix, 1 on the diagonal.",
      "examples": [
@@ -3232,9 +3253,11 @@
      "forms": [
       "sum(x)",
       "sum(A)",
-      "sum(A, dim)"
+      "sum(A, dim)",
+      "sum(x, 'native')",
+      "sum(x, dim, 'native')"
      ],
-     "text": "Sum of a vector, or of each column of a matrix. sum(A, 2) adds along each row. sum([]) is 0.",
+     "text": "Sum of a vector, or of each column of a matrix. sum(A, 2) adds along each row. sum([]) is 0. Integers give a double. With 'native' the result stays in their class, and stops at its ends.",
      "examples": [
       {
        "code": "sum([1 2 3])",
@@ -3253,6 +3276,18 @@
        "out": [
         "ans = [3; 7]"
        ]
+      },
+      {
+       "code": "sum(int8([100 100]))",
+       "out": [
+        "ans = 200"
+       ]
+      },
+      {
+       "code": "sum(int8([100 100]), 'native')",
+       "out": [
+        "ans = 127 (int8)"
+       ]
       }
      ]
     },
@@ -3260,7 +3295,9 @@
      "name": "prod",
      "forms": [
       "prod(x)",
-      "prod(A, dim)"
+      "prod(A, dim)",
+      "prod(x, 'native')",
+      "prod(x, dim, 'native')"
      ],
      "text": "Product of the values, of each column by default.",
      "examples": [
@@ -6350,12 +6387,18 @@
      "forms": [
       "class(x)"
      ],
-     "text": "The kind of x as text: double, logical, char, string, cell, struct or function_handle.",
+     "text": "The kind of x as text: double, single, an integer class such as int8, logical, char, string, cell, struct or function_handle.",
      "examples": [
       {
        "code": "class(5)",
        "out": [
         "ans = 'double'"
+       ]
+      },
+      {
+       "code": "class(int8(5))",
+       "out": [
+        "ans = 'int8'"
        ]
       },
       {
@@ -6375,16 +6418,421 @@
    ]
   },
   {
+   "id": "types",
+   "title": "Number types",
+   "text": "Single and integer classes, their limits and their bytes. Memory shows how each one is stored. A function that does not take them yet says so, and double(x) goes back.",
+   "entries": [
+    {
+     "name": "single",
+     "forms": [
+      "single(x)"
+     ],
+     "text": "Numbers in 4 bytes, with about 7 digits, as float32 of NumPy. A single and a double give a single.",
+     "examples": [
+      {
+       "code": "single(0.1)",
+       "out": [
+        "ans = 0.1 (single)"
+       ]
+      },
+      {
+       "code": "single(1) / 3",
+       "out": [
+        "ans = 0.33333334 (single)"
+       ]
+      },
+      {
+       "code": "double(single(0.1))",
+       "out": [
+        "ans = 0.10000000149011612"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "int8",
+     "forms": [
+      "int8(x)"
+     ],
+     "text": "Whole numbers from -128 to 127, in 1 byte. Values are rounded, halves away from 0, and stop at the ends. Work with one class of integers at a time, or with one double number.",
+     "examples": [
+      {
+       "code": "int8([2.5 -2.5 200])",
+       "out": [
+        "ans = [3 -3 127] (int8)"
+       ]
+      },
+      {
+       "code": "int8(100) + 100",
+       "out": [
+        "ans = 127 (int8)"
+       ]
+      },
+      {
+       "code": "int8(5) / 2",
+       "out": [
+        "ans = 3 (int8)"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "int16",
+     "forms": [
+      "int16(x)"
+     ],
+     "text": "Whole numbers from -32768 to 32767, in 2 bytes.",
+     "examples": [
+      {
+       "code": "int16(40000)",
+       "out": [
+        "ans = 32767 (int16)"
+       ]
+      },
+      {
+       "code": "int16([100 200]) * 200",
+       "out": [
+        "ans = [20000 32767] (int16)"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "int32",
+     "forms": [
+      "int32(x)"
+     ],
+     "text": "Whole numbers from -2147483648 to 2147483647, in 4 bytes. It is the class that intmax and intmin take when none is given.",
+     "examples": [
+      {
+       "code": "int32(7) / 2",
+       "out": [
+        "ans = 4 (int32)"
+       ]
+      },
+      {
+       "code": "int32(2)^31",
+       "out": [
+        "ans = 2147483647 (int32)"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "int64",
+     "forms": [
+      "int64(x)"
+     ],
+     "text": "Whole numbers from -9223372036854775808 to 9223372036854775807, in 8 bytes. Every digit is kept, also past 2^53, where a double starts to skip whole numbers. Write a number that long as a sum or a power, since the text of a number is read as a double.",
+     "examples": [
+      {
+       "code": "int64(9007199254740992) + 1",
+       "out": [
+        "ans = 9007199254740993 (int64)"
+       ]
+      },
+      {
+       "code": "int64(3)^39",
+       "out": [
+        "ans = 4052555153018976267 (int64)"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "uint8",
+     "forms": [
+      "uint8(x)"
+     ],
+     "text": "Whole numbers from 0 to 255, in 1 byte. It is the class of the bytes of a file and of the pixels of an image.",
+     "examples": [
+      {
+       "code": "uint8(200) + 100",
+       "out": [
+        "ans = 255 (uint8)"
+       ]
+      },
+      {
+       "code": "uint8(50) - 100",
+       "out": [
+        "ans = 0 (uint8)"
+       ]
+      },
+      {
+       "code": "uint8('A')",
+       "out": [
+        "ans = 65 (uint8)"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "uint16",
+     "forms": [
+      "uint16(x)"
+     ],
+     "text": "Whole numbers from 0 to 65535, in 2 bytes.",
+     "examples": [
+      {
+       "code": "uint16(65535) + 1",
+       "out": [
+        "ans = 65535 (uint16)"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "uint32",
+     "forms": [
+      "uint32(x)"
+     ],
+     "text": "Whole numbers from 0 to 4294967295, in 4 bytes.",
+     "examples": [
+      {
+       "code": "uint32(4e9) + 1e9",
+       "out": [
+        "ans = 4294967295 (uint32)"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "uint64",
+     "forms": [
+      "uint64(x)"
+     ],
+     "text": "Whole numbers from 0 to 18446744073709551615, in 8 bytes.",
+     "examples": [
+      {
+       "code": "uint64(2)^63",
+       "out": [
+        "ans = 9223372036854775808 (uint64)"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "cast",
+     "forms": [
+      "cast(x, 'int8')",
+      "cast(x, 'like', y)"
+     ],
+     "text": "x in the class of that name, or in the class of y.",
+     "examples": [
+      {
+       "code": "cast(3.7, 'int8')",
+       "out": [
+        "ans = 4 (int8)"
+       ]
+      },
+      {
+       "code": "cast(5, 'like', single(1))",
+       "out": [
+        "ans = 5 (single)"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "typecast",
+     "forms": [
+      "typecast(x, 'uint8')"
+     ],
+     "text": "The same bytes read as another class. x is a row or a column, and its lowest byte comes first.",
+     "examples": [
+      {
+       "code": "typecast(single(1), 'uint32')",
+       "out": [
+        "ans = 1065353216 (uint32)"
+       ]
+      },
+      {
+       "code": "typecast(uint8([0 0 128 63]), 'single')",
+       "out": [
+        "ans = 1 (single)"
+       ]
+      },
+      {
+       "code": "typecast(int8(-1), 'uint8')",
+       "out": [
+        "ans = 255 (uint8)"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "idivide",
+     "forms": [
+      "idivide(a, b)",
+      "idivide(a, b, 'floor')"
+     ],
+     "text": "Division of integers. It cuts the fraction, while a / b rounds it. The last value can be 'fix', 'round', 'floor' or 'ceil'.",
+     "examples": [
+      {
+       "code": "idivide(int32(7), int32(2))",
+       "out": [
+        "ans = 3 (int32)"
+       ]
+      },
+      {
+       "code": "idivide(int32(-7), int32(2), 'floor')",
+       "out": [
+        "ans = -4 (int32)"
+       ]
+      },
+      {
+       "code": "int32(7) / int32(2)",
+       "out": [
+        "ans = 4 (int32)"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "intmax",
+     "forms": [
+      "intmax",
+      "intmax('int8')",
+      "intmax('like', x)"
+     ],
+     "text": "The largest value of an integer class, int32 when none is given.",
+     "examples": [
+      {
+       "code": "intmax",
+       "out": [
+        "ans = 2147483647 (int32)"
+       ]
+      },
+      {
+       "code": "intmax('uint64')",
+       "out": [
+        "ans = 18446744073709551615 (uint64)"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "intmin",
+     "forms": [
+      "intmin",
+      "intmin('int8')",
+      "intmin('like', x)"
+     ],
+     "text": "The smallest value of an integer class, int32 when none is given.",
+     "examples": [
+      {
+       "code": "intmin('int8')",
+       "out": [
+        "ans = -128 (int8)"
+       ]
+      },
+      {
+       "code": "intmin('uint8')",
+       "out": [
+        "ans = 0 (uint8)"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "flintmax",
+     "forms": [
+      "flintmax",
+      "flintmax('single')"
+     ],
+     "text": "Up to this number every whole number has its own double, or single. After it they start to skip.",
+     "examples": [
+      {
+       "code": "flintmax",
+       "out": [
+        "ans = 9007199254740992"
+       ]
+      },
+      {
+       "code": "flintmax('single') + 1",
+       "out": [
+        "ans = 16777216 (single)"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "isinteger",
+     "forms": [
+      "isinteger(x)"
+     ],
+     "text": "1 when the class of x is an integer one. The number 5 is a double, so it gives 0.",
+     "examples": [
+      {
+       "code": "isinteger(int8(5))",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "isinteger(5)",
+       "out": [
+        "ans = 0"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "isfloat",
+     "forms": [
+      "isfloat(x)"
+     ],
+     "text": "1 when x is double or single.",
+     "examples": [
+      {
+       "code": "isfloat(2.5)",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "isfloat(uint8(2))",
+       "out": [
+        "ans = 0"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "isa",
+     "forms": [
+      "isa(x, 'int8')",
+      "isa(x, 'integer')"
+     ],
+     "text": "1 when x has that class. 'integer' takes every integer class, 'float' takes double and single, and 'numeric' takes all of them.",
+     "examples": [
+      {
+       "code": "isa(int8(5), 'integer')",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "isa(5, 'single')",
+       "out": [
+        "ans = 0"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
    "id": "bits",
    "title": "Bits and bases",
-   "text": "Bit operations and numbers written in base 2 or 16, on whole numbers from 0 to 2^53 - 1.",
+   "text": "Bit operations and numbers written in base 2 or 16. Doubles go from 0 to 2^53 - 1, and integers over their whole class.",
    "entries": [
     {
      "name": "bitand",
      "forms": [
       "bitand(a, b)"
      ],
-     "text": "The bits that are 1 in both a and b. a and b are whole numbers from 0 to 2^53 - 1, or arrays of them.",
+     "text": "The bits that are 1 in both a and b. a and b are whole numbers from 0 to 2^53 - 1, or values of one integer class, or arrays of them.",
      "examples": [
       {
        "code": "bitand(12, 10)",
@@ -6435,7 +6883,7 @@
      "forms": [
       "bitshift(a, k)"
      ],
-     "text": "Moves the bits of a by k places: to the left when k is positive, to the right when it is negative. The value is taken as 64 bits, so bits past the 64th are lost.",
+     "text": "Moves the bits of a by k places: to the left when k is positive, to the right when it is negative. A double is taken as 64 bits, and an integer keeps its class. Bits past the last one are lost.",
      "examples": [
       {
        "code": "bitshift(1, 10)",
@@ -6453,6 +6901,12 @@
        "code": "bitshift(5, [1 2 3])",
        "out": [
         "ans = [10 20 40]"
+       ]
+      },
+      {
+       "code": "bitshift(uint8(255), 1)",
+       "out": [
+        "ans = 254 (uint8)"
        ]
       }
      ]
@@ -8178,7 +8632,7 @@
   {
    "id": "control",
    "title": "Control systems",
-   "text": "Spectra, windows, filters and delays. In filters, frequency 1 is half the sample rate.",
+   "text": "Linear systems as transfer functions or matrices, their responses and their loops.",
    "entries": [
     {
      "name": "tf",

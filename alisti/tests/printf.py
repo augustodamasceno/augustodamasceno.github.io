@@ -107,7 +107,8 @@ def fits(x, kind):
 def convert(x, flags, width, precision, kind):
     """One value with Python's %, MATLAB's words for Inf and NaN, and C's %#o."""
     spec = f"%{flags}{width or ''}{'.' + precision if precision is not None else ''}"
-    x = float(x)
+    # A Python int is a value of an integer class, whole even past 2^53.
+    x = x if isinstance(x, int) else float(x)
     if not np.isfinite(x):
         text = ("%" + flags.replace("0", "").replace("#", "") + (width or "") + "f") % x
         return text.replace("inf", "Inf").replace("nan", "NaN")

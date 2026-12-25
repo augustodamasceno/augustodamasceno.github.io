@@ -34,7 +34,7 @@ import fourier_ref
 import linalg_ref
 import numeric_ref
 import printf
-from common import Cell, Handle, Struct, objects
+from common import Cell, Handle, Struct, Typed, objects
 from common import tidy as _tidy
 
 # Numbers as Alisti writes them. Python also reads 1_000, 0x10 and 1j, which Alisti does not.
@@ -104,6 +104,11 @@ FREE = {"area", "colormap", "cool", "errorbar", "gray", "hot", "jet", "polarplot
         "integral2", "ode15s", "fsolve", "lsqcurvefit", "linprog", "quadprog",
         "regexp", "regexpi", "regexprep", "sscanf", "split", "join", "extractBetween", "extractBefore", "extractAfter", "pad", "strip", "erase",
         "barh", "pie", "scatter3", "fplot", "boxplot", "patch", "xticks", "yticks", "xticklabels", "yticklabels", "xscale", "yscale", "zscale", "sgtitle", "yyaxis"}
+# The functions of types.js (types_ref.py), as (fewest, most) values, and how many more values some others take for a class.
+TYPES = {**dict.fromkeys(["single", "int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64"], (1, 1)), "cast": (2, 3), "typecast": (2, 2),
+         "idivide": (2, 3), "intmax": (0, 2), "intmin": (0, 2), "flintmax": (0, 2), "isinteger": (1, 1), "isfloat": (1, 1), "isa": (2, 2)}
+TYPES_EXTRA = {"zeros": 2, "ones": 2, "eye": 2, "eps": 0, "realmax": 2, "realmin": 2, "sum": 1, "prod": 1}
+FREE |= set(TYPES)
 # Data functions (data.js), as (fewest, most) values.
 DATA = {"sum": (1, 2), "prod": (1, 2), "mean": (1, 2), "median": (1, 2), "cumsum": (1, 2), "cumprod": (1, 2),
         "cummax": (1, 2), "cummin": (1, 2), "var": (1, 3), "std": (1, 3), "max": (1, 3), "min": (1, 3), "sort": (1, 3), "find": (1, 2), "any": (1, 2),
@@ -249,7 +254,7 @@ ZERO_SIDE = {"asin": lambda x: x > 1, "acos": lambda x: x >= -1}
 EXACT = ({"deg2rad", "rad2deg", "sqrt", "abs", "floor", "ceil", "round", "hypot", "nthroot", "linspace"} | (set(SPECIAL) - {"randn"}) | set(DATA)
          | set(TEXT_FNS) | set(CELLS) | set(STRINGS)
          | (set(FUZZY) - {"gaussmf", "gauss2mf", "gbellmf", "sigmf", "dsigmf", "psigmf"})
-         | {"factorial", "nchoosek", "primes", "isprime", "factor", "perms"})
+         | {"factorial", "nchoosek", "primes", "isprime", "factor", "perms"} | set(TYPES))
 # Workspace keys that are not variables: the random generator, and a list with the last color map given, or None.
 RNG = "#rng"
 MAP = "#map"
@@ -893,6 +898,11 @@ def control_ref():
     return module
 
 
+def types_ref():
+    import types_ref as module
+    return module
+
+
 def object_of(v):
     """The class of a struct that MATLAB has as an object, or None."""
     if control_ref().is_system(v):
@@ -963,8 +973,18 @@ def is_struct(v):
     return isinstance(v, Struct)
 
 
+def is_typed(v):
+    """A single or integer array (types_ref.py)."""
+    return isinstance(v, Typed)
+
+
 def is_box(v):
-    return isinstance(v, (Cell, Struct))
+    return isinstance(v, (Cell, Struct, Typed))
+
+
+def plain_typed(v):
+    """A single or integer array as double, for the places where only the number counts."""
+    return tidy(v.v.astype(np.float64)) if is_typed(v) else v
 
 
 def refuse(what, *vals):
@@ -999,6 +1019,8 @@ def to_logical(v):
     """numpy.array(v, dtype=bool) in two dimensions; NaN is the error nanlogic, as MATLAB."""
     if is_logical(v):
         return v
+    if is_typed(v):
+        return v.v != 0 if not np.isnan(v.v).any() else to_logical(np.array([[np.nan]]))
     if is_complex(v):
         raise EngineError("complexlogic")
     a = as2d(codes(v))
@@ -1053,6 +1075,8 @@ def to_str(v):
     <missing>, a complex one a+bi; logical values "true" and "false"."""
     if is_str(v):
         return v
+    if is_typed(v):
+        return strings(*v.v.shape, [types_ref().text_one(x) for x in v.v.reshape(-1)])
     if is_complex(v):
         return strings(v.shape[0], v.shape[1], [printf.cnum2str(z.real, z.imag) for z in v.reshape(-1)])
     if is_logical(v):
@@ -1091,6 +1115,8 @@ def codes(v):
 
 def to_double(v):
     """MATLAB's double: the codes of the letters, the 0 and 1 of a logical array."""
+    if is_typed(v):
+        return plain_typed(v)
     return tidy(codes(v)) if is_char(v) or is_logical(v) else v
 
 
@@ -1309,7 +1335,7 @@ def subscript(arg, names, end):
     """None for a lone :, else the value of the subscript with end set. Text gives its codes."""
     if arg[0] == "all":
         return None
-    k = evaluate(arg, names, end)
+    k = plain_typed(evaluate(arg, names, end))
     refuse("()", k)
     if is_str(k):
         raise EngineError("strop", "()")
@@ -1344,6 +1370,8 @@ def _items_f(v):
 
 def _box(like, rows, cols, items):
     """rows×cols items as a cell array, or as a struct array with the fields of like."""
+    if is_typed(like):
+        return Typed(np.array(items, dtype=like.v.dtype).reshape(rows, cols))
     v = objects(rows, cols, items)
     return Cell(v) if is_cell(like) else Struct(like.fields, v)
 
@@ -1351,7 +1379,7 @@ def _box(like, rows, cols, items):
 def _box_at(k, items, like):
     """Numbers from _numbered back to a cell or struct array. 0, a place made by growing, is [] or a struct of []."""
     k = as2d(k)
-    none = lambda: np.zeros((0, 0)) if is_cell(like) else {f: np.zeros((0, 0)) for f in like.fields}  # noqa: E731
+    none = lambda: 0 if is_typed(like) else np.zeros((0, 0)) if is_cell(like) else {f: np.zeros((0, 0)) for f in like.fields}  # noqa: E731
     return _box(like, k.shape[0], k.shape[1], [items[int(i) - 1] if i else none() for i in k.reshape(-1)])
 
 
@@ -1492,7 +1520,7 @@ def assign_box(args, rhs, names, old):
     """x(args) = rhs of a cell array or a struct array, as assignBox of engine.js."""
     base = _box(rhs, 0, 0, []) if old is None or is_none(old) else old
     remove = is_none(rhs)
-    if not is_box(base):
+    if not is_cell(base) and not is_struct(base):
         refuse("()", rhs)
     if not remove and is_cell(base) and not (is_cell(rhs) and rhs.v.size):
         raise EngineError("cellassign")
@@ -1512,7 +1540,7 @@ def assign_box(args, rhs, names, old):
 
 def keep(names, name, value):
     """Puts a value in a variable. A cell or a struct has a limit of values and of levels, as engine.js."""
-    if is_box(value):
+    if is_cell(value) or is_struct(value):
         total = [0, 0]
 
         def weigh(x, depth):
@@ -1522,7 +1550,7 @@ def keep(names, name, value):
             total[1] = max(total[1], depth)
             if depth > DEEP:
                 return
-            if is_box(x):
+            if is_cell(x) or is_struct(x):
                 for item in _items(x):
                     for y in item.values() if is_struct(x) else [item]:
                         weigh(y, depth + 1)
@@ -1639,9 +1667,9 @@ def cell_call(name, values, names, n):
                 for q in range(count):
                     v = got[q]
                     if uniform:
-                        if is_box(v) or is_fn(v) or is_str(v) or numel(v) != 1:
+                        if (is_box(v) and not is_typed(v)) or is_fn(v) or is_str(v) or numel(v) != 1:
                             raise EngineError("uniform", name)
-                        kinds[q].add("char" if is_char(v) else "logical" if is_logical(v) else "number")
+                        kinds[q].add(v.kind if is_typed(v) else "char" if is_char(v) else "logical" if is_logical(v) else "number")
                         if len(kinds[q]) > 1:
                             raise EngineError("uniform", name)
                     outs[q][i, j] = v
@@ -1651,6 +1679,8 @@ def cell_call(name, values, names, n):
             return [Cell(v) for v in outs]
 
         def flat(v, kind):
+            if v.size and is_typed(v[0, 0]):
+                return _box(v[0, 0], *size, [x.v[0, 0] for x in v.reshape(-1)])
             items = [as2d(x)[0, 0] for x in v.reshape(-1)]
             if kind == {"char"}:
                 return to_char(np.array([[float(x) for x in as2d(codes(y)).reshape(-1)] for y in v.reshape(-1)]).reshape(size))
@@ -1769,6 +1799,8 @@ def same_value(a, b):
         if not (is_char(a) or is_char(b)):
             raise EngineError("strequal", "isequal")
         return word_of(a) is not None and word_of(a) == word_of(b)
+    if is_typed(a) or is_typed(b):
+        return shape(a) == shape(b) and types_ref().same(a, b)
     return bool(np.array_equal(as2d(codes(a)), as2d(codes(b))))
 
 
@@ -1796,7 +1828,7 @@ def mat2str_ref(v, digits):
 
 
 def class_of(v):
-    return ("function_handle" if is_fn(v) else "cell" if is_cell(v) else object_of(v) or "struct" if is_struct(v) else "string" if is_str(v)
+    return (v.kind if is_typed(v) else "function_handle" if is_fn(v) else "cell" if is_cell(v) else object_of(v) or "struct" if is_struct(v) else "string" if is_str(v)
             else "char" if is_char(v) else "logical" if is_logical(v) else "double")
 
 
@@ -1806,6 +1838,8 @@ def string_call(name, values):
     flag = lambda yes: np.array([[bool(yes)]])  # noqa: E731
     fail = lambda code: EngineError(code, name)  # noqa: E731
     if name in ("ischar", "isstring", "isnumeric"):
+        if name == "isnumeric" and is_typed(a):
+            return [flag(True)]
         return [flag(class_of(a) == {"ischar": "char", "isstring": "string", "isnumeric": "double"}[name])]
     if name == "iscellstr":
         return [flag(is_cell(a) and all(is_char(x) for x in _items(a)))]
@@ -2044,18 +2078,20 @@ def assign(target, rhs, names, old):
     target = (*target[:2], *spread(target[2:], names))
     if is_fn(rhs) or is_fn(old):
         raise EngineError("fnop", "()")
-    if is_box(rhs) or is_box(old):
+    if any(is_cell(v) or is_struct(v) for v in (rhs, old)):
         return assign_box(target[2:], rhs, names, old)
     if is_str(rhs) if old is None else is_str(old):
         base = strings(0, 0, []) if old is None else old
         remove = is_mat(rhs) and not is_char(rhs) and not is_str(rhs) and rhs.shape == (0, 0)
         s = None if remove else to_str(rhs)
         n = base.size
-        out = _place(target, rhs if remove else (_numbered(s, n) if s.size else np.zeros((0, 0))), names,
+        out = _place(target, rhs if remove else (_numbered(s, n) if s.size else np.zeros(s.shape)), names,
                      _numbered(base) if n else np.zeros((0, 0)))
         return _strings_at(out, list(base.reshape(-1)) + ([] if remove else list(s.reshape(-1))))
     if is_str(rhs):
         raise EngineError("strop", "()")
+    if is_typed(rhs) or is_typed(old):
+        return types_ref().assign(target, rhs, names, old, name)
     # Complex values: the result stays complex (real when it is empty).
     if is_complex(rhs) or (old is not None and is_complex(old)):
         if old is not None and (is_char(old) or is_logical(old)):
@@ -2867,7 +2903,9 @@ def results(node, names, n):
         return [map_now(names)]
     if name in STATEMENTS:
         raise EngineError("noval", name)
-    values = arguments(node, names)
+    values, outs = arguments_of(node, names, n)
+    if outs is not None:
+        return outs[:n]
     if n > outputs_of(name, len(values)):
         raise EngineError("outputs", name)
     if name in TEXT_FNS:
@@ -3210,7 +3248,8 @@ def known(name):
     return (name in FUNCTIONS or name in SPECIAL or name in DATA or name in TEXT_FNS or name in FIGURE or name in LOGIC_FNS
             or name in NUMERIC or name in COMPLEX_FNS or name in ARRAY or name in BITS
             or name in CELLS or name in STRINGS or name in FUZZY or name in NUMBERS or name in SOLVE or name in INTERP
-            or name in SETS or name in LANGUAGE or name in STATS or name in SIGNAL or name in CONTROL or name in OPTIM or name in PATTERN)
+            or name in SETS or name in LANGUAGE or name in STATS or name in SIGNAL or name in CONTROL or name in OPTIM or name in PATTERN
+            or name in TYPES)
 
 
 # Numerical methods (numeric_ref.py), as (fewest, most) values. interp1 and norm
@@ -3296,20 +3335,38 @@ def numeric_call(name, values, names, n):
 
 
 def arguments(node, names):
-    """The values of a call, after its count is checked. Text only goes where the function takes it."""
+    return arguments_of(node, names, 1)[0]
+
+
+def arguments_of(node, names, n):
+    """(values, None) of a call, after its count is checked, or (None, outputs) when types_ref.py has them. Text only goes where
+    the function takes it."""
     name, args = node[1], node[2:]
     fewest, most = (SPECIAL.get(name) or DATA.get(name) or TEXT_FNS.get(name) or LOGIC_FNS.get(name) or NUMERIC.get(name)
                     or COMPLEX_FNS.get(name) or ARRAY.get(name) or BITS.get(name) or CELLS.get(name) or STRINGS.get(name) or FUZZY.get(name)
-                    or NUMBERS.get(name) or SOLVE.get(name) or INTERP.get(name) or SETS.get(name) or LANGUAGE.get(name) or STATS.get(name) or SIGNAL.get(name) or CONTROL.get(name) or OPTIM.get(name) or PATTERN.get(name) or ARITY[name])
+                    or NUMBERS.get(name) or SOLVE.get(name) or INTERP.get(name) or SETS.get(name) or LANGUAGE.get(name) or STATS.get(name) or SIGNAL.get(name) or CONTROL.get(name) or OPTIM.get(name) or PATTERN.get(name) or TYPES.get(name) or ARITY[name])
+    extra = TYPES_EXTRA.get(name, 0)
     # c{:} may give any number of values: with one, the count is checked after the values.
     late = any(a[0] == "get" for a in args)
-    if not late and not fewest <= len(args) <= most:
+    if not late and not fewest <= len(args) <= most + extra:
         raise EngineError("arity", name)
     values = evaluate_all(args, names)
-    if late and not fewest <= len(values) <= most:
+    if late and not fewest <= len(values) <= most + extra:
+        raise EngineError("arity", name)
+    if types_ref().asks(name, values):
+        if n > outputs_of(name, len(values)):
+            raise EngineError("outputs", name)
+
+        def arity():
+            raise EngineError("arity", name)
+        what, got = types_ref().run(name, values, n, arity)
+        if what == "outs":
+            return None, got
+        values = got
+    elif len(values) > most:
         raise EngineError("arity", name)
     if (name in CELLS and name != "cell") or name in STRINGS or name in FUZZY or name in NUMBERS or name in SOLVE or name in SETS or name in LANGUAGE or name in STATS or name in SIGNAL or name in CONTROL or name in OPTIM or name in PATTERN:
-        return values
+        return values, None
     if name not in KEEP_LOGICAL:
         values = [plain(v) for v in values]
     if name in TEXT_CODES:
@@ -3328,7 +3385,7 @@ def arguments(node, names):
                        or (name == "num2str" and i == 1) or word_at(name, i))
     if not all(ok(v, i) for i, v in enumerate(values)):
         raise EngineError("text", name)
-    return values
+    return values, None
 
 
 def scalar_truth(v, op):
@@ -3421,6 +3478,7 @@ def text(name, values):
         if not one and (not is_char(fmt) or (fmt.size and fmt.shape[0] != 1)):
             raise EngineError("fmtarg", name)
         items = [("strings", list(v.reshape(-1, order="F"))) if is_str(v) else ("text", text_of(v.T), v.shape[0])[:2 + (v.shape[0] > 1)] if is_char(v)
+                 else [float(x) if v.kind == "single" else int(x) for x in v.v.reshape(-1, order="F")] if is_typed(v)
                  else [float(x) for x in np.real(as2d(v)).reshape(-1, order="F")] for v in rest]
         try:
             return printf.sprintf(fmt[0, 0] if one else text_of(fmt), items)
@@ -3482,7 +3540,7 @@ def call(name, values, names):
         return _box_at(special(name, [_numbered(values[0].v), *values[1:]], names), _items(values[0]), values[0])
     if name in ("reshape", "repmat") and is_str(values[0]):
         v = values[0]
-        m, n = special(name, [np.zeros(v.shape), *values[1:]], names).shape if v.size else (0, 0)
+        m, n = shape(special(name, [np.zeros(v.shape), *values[1:]], names)) if v.size else (0, 0)
         if name == "reshape":
             return np.reshape(v, (m, n), order="F")
         return np.tile(v, (m // v.shape[0], n // v.shape[1])) if v.size else strings(m, n, [])
@@ -3533,8 +3591,13 @@ def call(name, values, names):
 def join_values(values):
     """[a b; c d] of values, as matrix.js: side by side, then one under the other. With any text the result is text,
     and each number must be a whole code from 0 to 65535."""
-    if any(is_box(v) for items in values for v in items):
+    if any(is_cell(v) or is_struct(v) for items in values for v in items):
         return _join_boxes(values)
+    # Single and integer values: with text the result is text, else one class (types_ref.py).
+    if any(is_typed(v) for items in values for v in items) and not any(is_str(v) for items in values for v in items):
+        if not any(is_char(v) for items in values for v in items):
+            return types_ref().join(values)
+        values = [[plain_typed(v) for v in items] for items in values]
     # With a string, every piece becomes strings first.
     string = any(is_str(v) for items in values for v in items)
     if string:
@@ -3617,7 +3680,7 @@ def evaluate(node, names, end=None):
             return array_call(name, [])[0]
         if name == "colormap":
             return map_now(names)
-        if name in ("eps", "realmax", "realmin", "nargin", "nargout", "tic", "toc"):
+        if name in ("eps", "realmax", "realmin", "nargin", "nargout", "tic", "toc", "intmax", "intmin", "flintmax"):
             return results(("call", name), names, 1)[0]
         if name in ("mamfis", "sugfis"):
             return fuzzy_ref().run(name, [], 1)[0]
@@ -3640,6 +3703,8 @@ def evaluate(node, names, end=None):
         refuse(":", *parts)
         if any(is_str(p) for p in parts):
             raise EngineError("strop", ":")
+        if any(is_typed(p) for p in parts):
+            return types_ref().colon(parts)
         if any(is_char(p) for p in parts):
             raise EngineError("text", ":")
         if any(is_complex(p) for p in parts):
@@ -3658,6 +3723,8 @@ def evaluate(node, names, end=None):
         refuse("-", v)
         if is_str(v):
             raise EngineError("strop", "-" if kind == "neg" else "+")
+        if is_typed(v):
+            return types_ref().negate(v) if kind == "neg" else v
         return tidy((np.negative if kind == "neg" else np.positive)(to_double(v)))
     if kind in ("'", ".'"):
         v = evaluate(node[1], names, end)
@@ -3696,6 +3763,8 @@ def evaluate(node, names, end=None):
             same = np.frompyfunc(lambda x, y: x is not None and y is not None and x == y, 2, 1)(sa, sb)
             out = np.asarray(same, dtype=bool).reshape(np.broadcast_shapes(sa.shape, sb.shape))
             return out if kind == "==" else ~out
+        if is_typed(a) or is_typed(b):
+            return types_ref().compare(kind, a, b)
         x, y = as2d(to_double(a)), as2d(to_double(b))
         broadcast(x, y)
         # Complex values: == and ~= compare both parts, as numpy.equal; the order compares the real parts, as MATLAB.
@@ -3717,6 +3786,8 @@ def evaluate(node, names, end=None):
         join = np.frompyfunc(lambda x, y: None if x is None or y is None else x + y, 2, 1)
         out = join(sa, sb)
         return out.reshape(np.broadcast_shapes(sa.shape, sb.shape)).astype(object)
+    if is_typed(a) or is_typed(b):
+        return types_ref().operate(kind, a, b)
     a, b = to_double(a), to_double(b)
     one = lambda v: numel(v) == 1  # noqa: E731
     if kind == "*" and is_mat(a) and is_mat(b) and not one(a) and not one(b):
@@ -4289,6 +4360,7 @@ def figure_call(node, names):
         raise EngineError("arity", name)
     if values is None:
         values = [evaluate(a, names) for a in args]
+    values = [plain_typed(v) for v in values]
     if name == "legend":
         return "figure", {"legend": legend_of(name, values)}
     if name not in NEW_PLOTS:
@@ -4895,7 +4967,7 @@ class _Signal(Exception):
 
 def condition(node, names):
     """if and while: true when every value is not 0 and there is one at least. NaN gives nanlogic."""
-    v = evaluate(node, names)
+    v = plain_typed(evaluate(node, names))
     if is_str(v) or is_fn(v) or is_box(v):
         raise EngineError("condition")
     if is_complex(v):
@@ -4908,6 +4980,11 @@ def condition(node, names):
 
 def single(v, code):
     """One value of switch or case: ('string', s), ('char', s) or ('number', z). s is None for <missing>."""
+    if is_typed(v) and v.v.size == 1:
+        x = v.v[0, 0]
+        if not float(x).is_integer() if v.kind == "single" else abs(int(x)) > 2 ** 53:
+            raise EngineError("typed")
+        return "number", complex(x)
     if is_str(v) and v.size == 1:
         return "string", v.reshape(-1)[0]
     if is_char(v) and (v.shape[0] == 1 or v.size == 0):

@@ -732,9 +732,14 @@ The owner approved Phases 40 to 49 and their order on 2026-12-25.
   Sierpinski triangle.
 - Decisions 112 to 116.
 
-## Phase 49: number types (planned)
+## Phase 49: number types (done)
 
-- `single`, `int8` to `uint64`, `cast`, `idivide`, `intmax`. It touches every function and the Memory tab.
+- `src/types.js` (new), 18 functions: `single`, `int8` to `int64`, `uint8` to `uint64`, `cast`, `typecast`, `idivide`, `intmax`, `intmin`, `flintmax`, `isinteger`,
+  `isfloat` and `isa`. The Doc tab has a new section, Number types.
+- Operators, indexes, joins, `for`, `sum`, `max`, `sort`, `sprintf` and most functions of values keep the class. Memory shows 1, 2, 4 or 8 bytes a value.
+- `zeros`, `ones`, `eye`, `eps`, `realmax` and `realmin` take the name of a class, and `sum` and `prod` take `'native'`.
+- 4 examples: the bits of a single, sums in single, the brightness of an image and the year 2038.
+- Decisions 117 to 123.
 
 Each phase also brings 3 to 6 examples that use its functions.
 
@@ -1079,3 +1084,21 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
 115. `pie` colors its slices from the color map, and a slice below 1% shows `< 1%`. That text is not checked against MATLAB. Chosen without the owner.
 
 116. `bar` keeps its limit of 3 columns, also when stacked, since the page has 3 colors. `yyaxis` is only for lines and upright bars. Chosen without the owner.
+
+117. A value has its class for good, and a 1×1 single or integer is not turned into a double. Functions that do not know the classes yet give an error that asks for
+    `double(x)`, instead of a double that MATLAB would not give. Chosen without the owner.
+
+118. Integers are rounded with halves away from 0 and stop at the ends, as MATLAB's documentation says, though `round(2.5)` is 2 as in NumPy. NumPy has no such
+    integers, so the reference uses Python's whole numbers and fractions. Chosen without the owner.
+
+119. `int64` and `uint64` with one double: the exact result is rounded once. MATLAB says it uses 80 bits. Chosen without the owner.
+
+120. A single with a double: the double becomes a single first. A comparison that would change with that is an error. Chosen without the owner.
+
+121. An assign that would change the class of a variable is an error, and so are `rem` by 0 of integers and a signed `bitshift` past the class: MATLAB's documentation
+    was not found to say what they give. Chosen without the owner.
+
+122. `sum` and `mean` of single follow the order of `numpy.sum` on float32. Chosen without the owner.
+
+123. Doubles that are written in the code past 2^53 keep a double's digits, also inside `int64(...)`, as in MATLAB before the number is converted. `save` writes a
+    large `int64` as a sum of two parts, so it comes back exact. Chosen without the owner.

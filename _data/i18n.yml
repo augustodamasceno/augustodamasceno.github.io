@@ -45,7 +45,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. Its 388 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, lu, qr, chol, inv, pinv, rank, expm), signal and image processing (fft, fft2, filter, butter, freqz, filtfilt, xcorr, conv2), control systems (tf, ss, feedback, step, bode, margin, c2d), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, quantile, movmean, zscore, corrcoef, histogram), probability (normcdf, norminv, tcdf, binopdf, poisspdf), differential equations (ode45, ode23, ode15s, deval), polynomials (roots, polyfit, polyder, deconv, residue), interpolation (interp1, interp2, spline, pchip), zeros and minima of functions (fzero, fsolve, fminbnd, fminsearch), optimization (linprog, quadprog), curve fitting (lsqcurvefit), numerical integration (integral, integral2, trapz, cumtrapz), special functions (gamma, beta, erf), number theory (primes, isprime, factor), sets and groups (union, intersect, ismember, accumarray, sortrows), counting (factorial, nchoosek, perms) and fuzzy logic (trimf, mamfis, evalfis). It works with matrices, complex numbers, text (regexp, sscanf, split, strrep, contains), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), loops, switch, scripts and errors (try, error, warning), and times code with tic and toc. It draws 2-D and 3-D plots (plot, fplot, bar, barh, pie, boxplot, errorbar, area, polarplot, contour, quiver, scatter3, surf, imagesc), with two y axes (yyaxis), log axes, axis limits, ticks and reference lines (xscale, xlim, xticks, xline), that you can save as SVG, PDF or PNG. The Editor loads 207 example scripts, such as Gaussian elimination, the simplex method, RSA, the Game of Life, k-means, a neural network that learns XOR, the attention of a language model, Q-learning, a fuzzy controller, a CORDIC and a UART receiver for FPGAs, the orbit of a planet and the energy levels of an electron. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
+    alisti_text: "Math, science and engineering lab that runs in the browser. Its 406 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, lu, qr, chol, inv, pinv, rank, expm), signal and image processing (fft, fft2, filter, butter, freqz, filtfilt, xcorr, conv2), control systems (tf, ss, feedback, step, bode, margin, c2d), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, quantile, movmean, zscore, corrcoef, histogram), probability (normcdf, norminv, tcdf, binopdf, poisspdf), differential equations (ode45, ode23, ode15s, deval), polynomials (roots, polyfit, polyder, deconv, residue), interpolation (interp1, interp2, spline, pchip), zeros and minima of functions (fzero, fsolve, fminbnd, fminsearch), optimization (linprog, quadprog), curve fitting (lsqcurvefit), numerical integration (integral, integral2, trapz, cumtrapz), special functions (gamma, beta, erf), number theory (primes, isprime, factor), sets and groups (union, intersect, ismember, accumarray, sortrows), counting (factorial, nchoosek, perms) and fuzzy logic (trimf, mamfis, evalfis). It works with matrices, complex numbers, single and integer types (single, int8, uint8, int64, typecast, intmax), text (regexp, sscanf, split, strrep, contains), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), loops, switch, scripts and errors (try, error, warning), and times code with tic and toc. It draws 2-D and 3-D plots (plot, fplot, bar, barh, pie, boxplot, errorbar, area, polarplot, contour, quiver, scatter3, surf, imagesc), with two y axes (yyaxis), log axes, axis limits, ticks and reference lines (xscale, xlim, xticks, xline), that you can save as SVG, PDF or PNG. The Editor loads 211 example scripts, such as Gaussian elimination, the simplex method, RSA, the Game of Life, k-means, a neural network that learns XOR, the attention of a language model, Q-learning, a fuzzy controller, a CORDIC and a UART receiver for FPGAs, the orbit of a planet and the energy levels of an electron. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     alisti_refs: Sources and licenses
@@ -959,6 +959,7 @@ en:
             - { file: "jacobi", name: "Jacobi and Gauss-Seidel, the residual of each step" }
             - { file: "convergence", name: "Convergence criteria and the spectral radius" }
             - { file: "best_step", name: "The best step for a derivative" }
+            - { file: "single_sum", name: "0.1 added 100000 times in single and double" }
             - { file: "bracket", name: "Roots by bisection, with the errors caught" }
             - { file: "root_race", name: "Bisection, secant and Newton in a race" }
             - { file: "lsq_line", name: "Least squares line from the normal equations" }
@@ -979,6 +980,8 @@ en:
           list:
             - { file: "bases", name: "Binary, hex and two's complement" }
             - { file: "float", name: "IEEE 754 doubles, their gaps and cancellation" }
+            - { file: "float_bits", name: "The 32 bits of a single, and 1 / sqrt(x) from them" }
+            - { file: "year2038", name: "The year 2038 and clocks of 32 bits" }
             - { file: "adder", name: "Logic gates, a full adder and a 4-bit adder" }
             - { file: "hamming", name: "Hamming (7,4) code, one flipped bit fixed" }
             - { file: "crc", name: "CRC-8 of a message by division mod 2" }
@@ -1090,6 +1093,7 @@ en:
             - { file: "spectrum", name: "Spectrum of two tones with fft" }
             - { file: "smoothing", name: "Moving average with filter" }
             - { file: "moving_average", name: "Moving mean of the visits to a site" }
+            - { file: "brightness", name: "Brightness of an image in uint8, and what is lost" }
             - { file: "lowpass", name: "Butterworth filter that cleans a noisy signal" }
             - { file: "echo", name: "Distance of a wall by the echo, with xcorr" }
             - { file: "gps", name: "GPS sentences read with split and sscanf" }
@@ -1194,7 +1198,7 @@ en:
       code_placeholder: "% One command per line"
       editor_note: "Run, or Ctrl+Enter, runs the script and stops at the first error. Blocks such as if, for and while can span lines, and so can a matrix. ... goes on with a statement on the next line. Functions go at the end. % starts a comment. Open and Save use .alt files, which are plain text."
       resize: "Resize the panels"
-      memory_note: "Each number is a float64 of 8 bytes. A matrix of n values takes 8n bytes in a row, row by row, as NumPy keeps it. Text takes 4 bytes a letter, as NumPy's <U. A cell array or a struct keeps the address of each value, 8 bytes an address. Bytes go in memory order, little-endian."
+      memory_note: "Each number is a float64 of 8 bytes. A single takes 4, and int8 to uint64 take 1 to 8. A matrix of n values takes 8n bytes in a row, row by row, as NumPy keeps it. Text takes 4 bytes a letter, as NumPy's <U. A cell array or a struct keeps the address of each value, 8 bytes an address. Bytes go in memory order, little-endian."
       memory_empty: "No variables yet. Type a = 2 to make one."
       js:
         help:
@@ -1284,6 +1288,10 @@ en:
           - { name: "gradient", text: "gradient(f, h) is the slope at each point. [FX, FY] = gradient(F) gives both directions of a matrix" }
           - { name: "conv2", text: "conv2(A, B) is the 2-D convolution, used to blur an image or find its edges. 'same' keeps the size of A, 'valid' keeps only where B fits" }
           - { name: "bitand bitor bitxor bitshift", text: "Bit operations on whole numbers from 0 to 2^53 - 1. bitand(12, 10) gives 8. bitshift(1, 3) gives 8" }
+          - { name: "single int8 uint8 int64", text: "int8(x) turns x into whole numbers from -128 to 127, and stops at the ends. Also int16, int32, uint16, uint32 and uint64. single(x) has about 7 digits. double(x) goes back" }
+          - { name: "intmax intmin flintmax", text: "intmax('int8') gives 127 and intmin('int8') gives -128. Up to flintmax every whole number has its own double" }
+          - { name: "cast typecast idivide", text: "cast(x, 'int8') is int8(x). typecast(x, 'uint32') reads the same bytes as another class. idivide(a, b) divides integers and cuts the fraction" }
+          - { name: "isinteger isfloat isa", text: "Tell the class of a value. isa(x, 'integer') takes every integer class" }
           - { name: "dec2bin bin2dec dec2hex hex2dec", text: "dec2bin(10) gives '1010' and bin2dec('1010') gives 10. dec2hex and hex2dec use base 16" }
           - { name: "det inv norm", text: "Determinant, inverse and length of a vector. norm(A) is the 2-norm of a matrix. norm(x, 1), norm(x, inf) and norm(A, 'fro') also work" }
           - { name: "dot cross kron trace", text: "Dot and cross products of vectors, the Kronecker product of two matrices, and the sum of the diagonal" }
@@ -1600,6 +1608,19 @@ en:
           integralsize: "The function of integral gets a row of points and must give one value for each. Use .* ./ and .^ in it."
           integrallim: "{text} needs two different ends. They may be -Inf and Inf."
           fminrange: "fminbnd needs two finite ends, the lower first."
+          typed: "{text} does not take single or integer values yet. Use double(x) first."
+          intmix: "{text} takes integers of one class only, or an integer and one double number. Convert one side first, such as int8(x)."
+          intrange: "{text} got a number that does not fit in the integer class. Use a wider class, such as int32."
+          intmatmul: "Integers have no matrix product. Use .* for each pair of values, or double(A) * double(B)."
+          typedcomplex: "A single or integer value cannot be complex here. Use double(x) first."
+          singlecmp: "The answer changes when this double is rounded to single. Write single(...) on both sides, or double(...)."
+          typedassign: "These values would change the class of {text}. Convert first, such as x = single(x) or v = double(v)."
+          typecast: "The bytes of x do not fill whole values of that class."
+          classname: "{text} takes the name of a class it knows there, such as 'single' or 'int8'."
+          remzero: "rem by 0 has no integer result. Check for 0 first, or use mod."
+          idivide: "idivide needs an integer value, such as int32(7), on at least one side."
+          idivideopt: "The last value of idivide is 'fix', 'round', 'floor' or 'ceil'."
+          outtype: "The last text of {text} is 'default', 'double' or 'native'."
           pievalues: "pie takes 1 to {count} finite values, none below 0, with a sum above 0."
           pieparts: "After its values, pie takes which slices to pull out, one number each, then a cell array with one text for each slice, such as pie([1 2], [0 1], {'a', 'b'})."
           fplotform: "fplot takes a function of x, or two functions of t, then an interval with the lower end first and a line style, such as fplot(@(x) sin(x), [0 5], 'r')."
@@ -1851,7 +1872,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 388 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, lu, qr, chol, inv, pinv, rank, expm), processamento de sinais e imagens (fft, fft2, filter, butter, freqz, filtfilt, xcorr, conv2), sistemas de controle (tf, ss, feedback, step, bode, margin, c2d), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, quantile, movmean, zscore, corrcoef, histogram), probabilidade (normcdf, norminv, tcdf, binopdf, poisspdf), equações diferenciais (ode45, ode23, ode15s, deval), polinômios (roots, polyfit, polyder, deconv, residue), interpolação (interp1, interp2, spline, pchip), zeros e mínimos de funções (fzero, fsolve, fminbnd, fminsearch), otimização (linprog, quadprog), ajuste de curvas (lsqcurvefit), integração numérica (integral, integral2, trapz, cumtrapz), funções especiais (gamma, beta, erf), teoria dos números (primes, isprime, factor), conjuntos e grupos (union, intersect, ismember, accumarray, sortrows), contagem (factorial, nchoosek, perms) e lógica fuzzy (trimf, mamfis, evalfis). Trabalha com matrizes, números complexos, texto (regexp, sscanf, split, strrep, contains), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), laços, switch, scripts e erros (try, error, warning), e mede o tempo do código com tic e toc. Desenha gráficos 2-D e 3-D (plot, fplot, bar, barh, pie, boxplot, errorbar, area, polarplot, contour, quiver, scatter3, surf, imagesc), com dois eixos y (yyaxis), eixos log, limites, marcas e linhas de referência (xscale, xlim, xticks, xline), que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 207 scripts de exemplo, como a eliminação de Gauss, o método simplex, o RSA, o Jogo da Vida, o k-means, uma rede neural que aprende o XOR, a atenção de um modelo de linguagem, o Q-learning, um controlador fuzzy, um CORDIC e um receptor UART para FPGA, a órbita de um planeta e os níveis de energia de um elétron. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 406 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, lu, qr, chol, inv, pinv, rank, expm), processamento de sinais e imagens (fft, fft2, filter, butter, freqz, filtfilt, xcorr, conv2), sistemas de controle (tf, ss, feedback, step, bode, margin, c2d), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, quantile, movmean, zscore, corrcoef, histogram), probabilidade (normcdf, norminv, tcdf, binopdf, poisspdf), equações diferenciais (ode45, ode23, ode15s, deval), polinômios (roots, polyfit, polyder, deconv, residue), interpolação (interp1, interp2, spline, pchip), zeros e mínimos de funções (fzero, fsolve, fminbnd, fminsearch), otimização (linprog, quadprog), ajuste de curvas (lsqcurvefit), integração numérica (integral, integral2, trapz, cumtrapz), funções especiais (gamma, beta, erf), teoria dos números (primes, isprime, factor), conjuntos e grupos (union, intersect, ismember, accumarray, sortrows), contagem (factorial, nchoosek, perms) e lógica fuzzy (trimf, mamfis, evalfis). Trabalha com matrizes, números complexos, tipos single e inteiros (single, int8, uint8, int64, typecast, intmax), texto (regexp, sscanf, split, strrep, contains), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), laços, switch, scripts e erros (try, error, warning), e mede o tempo do código com tic e toc. Desenha gráficos 2-D e 3-D (plot, fplot, bar, barh, pie, boxplot, errorbar, area, polarplot, contour, quiver, scatter3, surf, imagesc), com dois eixos y (yyaxis), eixos log, limites, marcas e linhas de referência (xscale, xlim, xticks, xline), que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 211 scripts de exemplo, como a eliminação de Gauss, o método simplex, o RSA, o Jogo da Vida, o k-means, uma rede neural que aprende o XOR, a atenção de um modelo de linguagem, o Q-learning, um controlador fuzzy, um CORDIC e um receptor UART para FPGA, a órbita de um planeta e os níveis de energia de um elétron. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     alisti_refs: Fontes e licenças
@@ -2765,6 +2786,7 @@ pt:
             - { file: "jacobi", name: "Jacobi e Gauss-Seidel, o resíduo de cada passo" }
             - { file: "convergence", name: "Critérios de convergência e o raio espectral" }
             - { file: "best_step", name: "O melhor passo para uma derivada" }
+            - { file: "single_sum", name: "0.1 somado 100000 vezes em single e double" }
             - { file: "bracket", name: "Raízes por bisseção, com os erros tratados" }
             - { file: "root_race", name: "Corrida entre bisseção, secante e Newton" }
             - { file: "lsq_line", name: "Reta de mínimos quadrados pelas equações normais" }
@@ -2785,6 +2807,8 @@ pt:
           list:
             - { file: "bases", name: "Binário, hexadecimal e complemento de dois" }
             - { file: "float", name: "Doubles IEEE 754, os intervalos entre eles e o cancelamento" }
+            - { file: "float_bits", name: "Os 32 bits de um single, e 1 / sqrt(x) a partir deles" }
+            - { file: "year2038", name: "O ano 2038 e os relógios de 32 bits" }
             - { file: "adder", name: "Portas lógicas, somador completo e somador de 4 bits" }
             - { file: "hamming", name: "Código de Hamming (7,4), um bit trocado e corrigido" }
             - { file: "crc", name: "CRC-8 de uma mensagem por divisão mod 2" }
@@ -2896,6 +2920,7 @@ pt:
             - { file: "spectrum", name: "Espectro de dois tons com fft" }
             - { file: "smoothing", name: "Média móvel com filter" }
             - { file: "moving_average", name: "Média móvel das visitas a um site" }
+            - { file: "brightness", name: "Brilho de uma imagem em uint8, e o que se perde" }
             - { file: "lowpass", name: "Filtro de Butterworth que limpa um sinal com ruído" }
             - { file: "echo", name: "Distância de uma parede pelo eco, com xcorr" }
             - { file: "gps", name: "Mensagens de GPS lidas com split e sscanf" }
@@ -3000,7 +3025,7 @@ pt:
       code_placeholder: "% Um comando por linha"
       editor_note: "Rodar, ou Ctrl+Enter, roda o script e para no primeiro erro. Blocos como if, for e while podem ocupar várias linhas, e uma matriz também. O ... continua o comando na linha seguinte. As funções vão no fim. % começa um comentário. Abrir e Salvar usam arquivos .alt, que são texto simples."
       resize: "Mudar o tamanho dos painéis"
-      memory_note: "Cada número é um float64 de 8 bytes. Uma matriz de n valores ocupa 8n bytes seguidos, linha por linha, como no NumPy. Um texto ocupa 4 bytes por letra, como o <U do NumPy. Um cell array ou uma struct guarda o endereço de cada valor, 8 bytes por endereço. Os bytes estão na ordem da memória, little-endian."
+      memory_note: "Cada número é um float64 de 8 bytes. Um single ocupa 4, e de int8 a uint64 são de 1 a 8. Uma matriz de n valores ocupa 8n bytes seguidos, linha por linha, como no NumPy. Um texto ocupa 4 bytes por letra, como o <U do NumPy. Um cell array ou uma struct guarda o endereço de cada valor, 8 bytes por endereço. Os bytes estão na ordem da memória, little-endian."
       memory_empty: "Nenhuma variável ainda. Digite a = 2 para criar uma."
       js:
         help:
@@ -3090,6 +3115,10 @@ pt:
           - { name: "gradient", text: "gradient(f, h) é a inclinação em cada ponto. [FX, FY] = gradient(F) dá as duas direções de uma matriz" }
           - { name: "conv2", text: "conv2(A, B) é a convolução 2-D, usada para borrar uma imagem ou achar as bordas dela. 'same' mantém o tamanho de A, 'valid' fica só onde B cabe" }
           - { name: "bitand bitor bitxor bitshift", text: "Operações com bits em inteiros de 0 a 2^53 - 1. bitand(12, 10) dá 8. bitshift(1, 3) dá 8" }
+          - { name: "single int8 uint8 int64", text: "int8(x) converte x em inteiros de -128 a 127, e para nos limites. Também há int16, int32, uint16, uint32 e uint64. single(x) tem cerca de 7 dígitos. double(x) volta" }
+          - { name: "intmax intmin flintmax", text: "intmax('int8') dá 127 e intmin('int8') dá -128. Até flintmax, cada número inteiro tem seu próprio double" }
+          - { name: "cast typecast idivide", text: "cast(x, 'int8') é int8(x). typecast(x, 'uint32') lê os mesmos bytes como outra classe. idivide(a, b) divide inteiros e corta a fração" }
+          - { name: "isinteger isfloat isa", text: "Dizem a classe de um valor. isa(x, 'integer') aceita todas as classes inteiras" }
           - { name: "dec2bin bin2dec dec2hex hex2dec", text: "dec2bin(10) dá '1010' e bin2dec('1010') dá 10. dec2hex e hex2dec usam a base 16" }
           - { name: "det inv norm", text: "Determinante, inversa e comprimento de um vetor. norm(A) é a norma 2 de uma matriz. norm(x, 1), norm(x, inf) e norm(A, 'fro') também funcionam" }
           - { name: "dot cross kron trace", text: "Produtos escalar e vetorial de vetores, produto de Kronecker de duas matrizes e soma da diagonal" }
@@ -3406,6 +3435,19 @@ pt:
           integralsize: "A função do integral recebe uma linha de pontos e precisa dar um valor para cada um. Use .* ./ e .^ nela."
           integrallim: "O {text} precisa de dois extremos diferentes. Eles podem ser -Inf e Inf."
           fminrange: "O fminbnd precisa de dois extremos finitos, o menor primeiro."
+          typed: "{text} ainda não recebe valores single ou inteiros. Use double(x) antes."
+          intmix: "{text} só recebe inteiros da mesma classe, ou um inteiro e um número double. Converta um dos lados antes, como em int8(x)."
+          intrange: "{text} recebeu um número que não cabe na classe inteira. Use uma classe maior, como int32."
+          intmatmul: "Inteiros não têm produto de matrizes. Use .* para cada par de valores, ou double(A) * double(B)."
+          typedcomplex: "Aqui um valor single ou inteiro não pode ser complexo. Use double(x) antes."
+          singlecmp: "A resposta muda quando este double é arredondado para single. Escreva single(...) nos dois lados, ou double(...)."
+          typedassign: "Estes valores mudariam a classe de {text}. Converta antes, como em x = single(x) ou v = double(v)."
+          typecast: "Os bytes de x não formam valores inteiros dessa classe."
+          classname: "{text} recebe ali o nome de uma classe que conhece, como 'single' ou 'int8'."
+          remzero: "rem por 0 não tem resultado inteiro. Teste se é 0 antes, ou use mod."
+          idivide: "O idivide precisa de um valor inteiro, como int32(7), em pelo menos um lado."
+          idivideopt: "O último valor do idivide é 'fix', 'round', 'floor' ou 'ceil'."
+          outtype: "O último texto de {text} é 'default', 'double' ou 'native'."
           pievalues: "O pie recebe de 1 a {count} valores finitos, nenhum menor que 0, com soma maior que 0."
           pieparts: "Depois dos valores, o pie recebe quais fatias puxar para fora, um número para cada, e então um cell array com um texto por fatia, como em pie([1 2], [0 1], {'a', 'b'})."
           fplotform: "O fplot recebe uma função de x, ou duas funções de t, depois um intervalo com o extremo menor primeiro e um estilo de linha, como em fplot(@(x) sin(x), [0 5], 'r')."

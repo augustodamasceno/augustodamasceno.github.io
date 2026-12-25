@@ -84,7 +84,7 @@
     if (cells.some((c) => !fields && mm.shape(c).join() !== [rows, cols].join())) bad('cellsize');
     const take = (c, k) => (fields ? c.list[0][k] : name === 'cellfun' ? c.list[k] : at(c, k));
     const count = Math.max(n, 1);
-    const kindOf = (v) => (mm.isChar(v) ? 'char' : mm.isLogical(v) ? 'logical' : 'double');
+    const kindOf = (v) => (mm.isTyped(v) ? v.kind : mm.isChar(v) ? 'char' : mm.isLogical(v) ? 'logical' : 'double');
     const outs = Array.from({ length: count }, () => new Array(rows * cols));
     const kinds = new Array(count).fill(null);
     for (let p = 0; p < rows * cols; p++) {
@@ -93,7 +93,7 @@
       for (let j = 0; j < count; j++) {
         const v = got[j];
         if (uniform) {
-          if (mm.isBox(v) || mm.isFn(v) || mm.numel(v) !== 1) bad('uniform');
+          if ((mm.isBox(v) && !mm.isTyped(v)) || mm.isFn(v) || mm.numel(v) !== 1) bad('uniform');
           if (kinds[j] !== null && kinds[j] !== kindOf(v)) bad('uniform');
           kinds[j] = kindOf(v);
         }
@@ -102,6 +102,7 @@
     }
     if (!uniform) return outs.map((list) => (fields ? new mm.Struct(1, 1, fields, [list]) : new mm.Cell(rows, cols, list)));
     return outs.map((list, j) => {
+      if (list.length && mm.isTyped(list[0])) return mm.boxed(list[0], rows, cols, list.map((v) => v.list[0]));
       const re = Float64Array.from(list, (v) => mm.values(v)[0]);
       if (list.some(mm.isComplex)) return mm.narrow(mm.cplx(rows, cols, re, Float64Array.from(list, (v) => mm.imagOf(v)[0])));
       return mm.tidy(new mm.Mat(rows, cols, re, kinds[j] === 'char', kinds[j] === 'logical'));

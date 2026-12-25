@@ -229,7 +229,7 @@
     {"fn": "session", "in": ["eps(realmin)"], "out": ["5e-324"]},
     {"fn": "session", "in": ["eps(1e-320)"], "out": ["5e-324"]},
     {"fn": "session", "in": ["eps(1i)"], "out": [{"error": "complex", "pos": 0, "text": "eps"}]},
-    {"fn": "session", "in": ["eps('a')"], "out": [{"error": "text", "pos": 0, "text": "eps"}]},
+    {"fn": "session", "in": ["eps('a')"], "out": [{"error": "classname", "pos": 0, "text": "eps"}]},
     {"fn": "session", "in": ["eps(1, 2)"], "out": [{"error": "arity", "pos": 0, "text": "eps"}]},
     {"fn": "session", "in": ["x = 2 * eps"], "out": [{"set": "x", "value": "4.440892098500626e-16"}]},
     {"fn": "session", "in": ["eps()"], "out": ["2.220446049250313e-16"]},

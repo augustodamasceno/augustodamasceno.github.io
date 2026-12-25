@@ -116,11 +116,13 @@
   const number = (x, spec) => {
     const { flags, precision, type } = spec;
     const neg = x < 0 || Object.is(x, -0);
-    if (!Number.isFinite(x)) {
+    // A BigInt, a value of int64 or uint64 past 2^53, comes only to the whole number conversions.
+    const big = typeof x === 'bigint';
+    if (!big && !Number.isFinite(x)) {
       const word = Number.isNaN(x) ? 'NaN' : 'Inf';
       return pad(word, signOf(x < 0, flags), spec, false);
     }
-    const a = Math.abs(x);
+    const a = big ? (x < 0n ? -x : x) : Math.abs(x);
     const p = precision === null ? 6 : precision;
     const alt = flags.includes('#');
     switch (type) {
@@ -235,6 +237,9 @@
         }
       } else if (mm.isChar(v)) {
         if (mm.numel(v)) items.push({ chars: Array.from(mm.valuesF(v)) });
+      } else if (mm.isTyped(v)) {
+        // 64 bits past 2^53 stay whole for %d and %x; %f and the like take the nearest double.
+        for (const x of mm.listF(v)) items.push({ x: typeof x === 'bigint' && BigInt.asIntN(54, x) === x ? Number(x) : x });
       } else {
         for (const x of mm.valuesF(v)) items.push({ x });
       }
@@ -293,7 +298,9 @@
         }
         const v = next(p.type === 's' && items[k].chars);
         if ('text' in v) { out += pad(precisionCut(v.text, p), '', p, false); continue; }
-        const x = v.x;
+        const whole = typeof v.x === 'bigint' && 'diuxXo'.includes(p.type) && ('di'.includes(p.type) || v.x >= 0n);
+        if (whole) { out += number(v.x, p); continue; }
+        const x = Number(v.x);
         if (!fits(x, p.type)) { out += number(x, { ...p, type: 'e' }); continue; }
         if (p.type === 'c' || p.type === 's') {
           out += pad(precisionCut(String.fromCharCode(x), p), '', p, false);
@@ -486,6 +493,16 @@
         return `'${name}', ${single && !mm.isCell(x) ? source(x) : cells(v.rows, v.cols, (i, j) => v.list[i * v.cols + j][f])}`;
       });
       return `struct(${args.join(', ')})`;
+    }
+    // int8([1 2 3]), or single([0.1 0.2]) with the shortest text of each value. 64 bits past 2^53 do not fit in a number of the
+    // code: the high and the low 32 bits go apart.
+    if (mm.isTyped(v)) {
+      const { kind } = v;
+      if (!v.list.length) return `${kind}(${v.rows || v.cols ? `zeros(${v.rows}, ${v.cols})` : '[]'})`;
+      const all = (f) => `${kind}(${grid(v.rows, v.cols, (i, j) => f(v.list[i * v.cols + j]))})`;
+      if (kind === 'single') return all((x) => num(A.types.shortest(x)));
+      if (v.list.every((x) => typeof x === 'number' || BigInt.asIntN(54, x) === x)) return all(String);
+      return `(${all((x) => String(x >> 32n))} * 4294967296 + ${all((x) => String(x & 0xffffffffn))})`;
     }
     if (mm.isStr(v)) {
       if (!v.list.length) return v.rows || v.cols ? `reshape(string([]), ${v.rows}, ${v.cols})` : 'string([])';

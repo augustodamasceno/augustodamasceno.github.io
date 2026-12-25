@@ -355,6 +355,7 @@
       return s.list.length === 1 && c.rows <= 1 && s.list[0] === mm.string(c);
     }
     if (!size()) return false;
+    if (either(mm.isTyped)) return A.types.same(a, b, bad);
     const [x, y] = [mm.values(a), mm.values(b)];
     const [p, q] = [mm.imagOf(a), mm.imagOf(b)];
     return x.every((_, k) => x[k] === y[k] && p[k] === q[k]);
@@ -366,6 +367,7 @@
     if (mm.isCell(v)) return 'cell';
     if (mm.isStruct(v)) return mm.objectOf(v) || 'struct';
     if (mm.isStr(v)) return 'string';
+    if (mm.isTyped(v)) return v.kind;
     return mm.isChar(v) ? 'char' : mm.isLogical(v) ? 'logical' : 'double';
   };
 
@@ -408,7 +410,7 @@
       case 'int2str': return [int2str(a, bad)];
       case 'mat2str': return [mat2str(args, bad)];
       case 'ischar': case 'isstring': return [flag(classOf(a) === (name === 'ischar' ? 'char' : 'string'))];
-      case 'isnumeric': return [flag(classOf(a) === 'double')];
+      case 'isnumeric': return [flag(classOf(a) === 'double' || mm.isTyped(a))];
       case 'iscellstr': return [flag(mm.isCell(a) && a.list.every(mm.isChar))];
       case 'isequal': return [flag(args.slice(1).every((v) => isequal(a, v, bad)))];
       default: return [mm.text(classOf(a))];

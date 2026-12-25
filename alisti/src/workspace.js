@@ -34,6 +34,8 @@
   const BOOL = 1;
   // A complex value: two float64, as NumPy's complex128.
   const CPLX = 16;
+  // A single or integer value: 1, 2, 4 or 8 bytes, as NumPy's float32 and int8 to uint64.
+  const wide = (kind) => A.matrix.LISTS[kind].BYTES_PER_ELEMENT;
   // Most values inside a cell or a struct that list() tells one by one.
   const PARTS = 40;
 
@@ -88,8 +90,13 @@
     };
 
     const has = (name) => slots.has(name);
-    const read = ({ address, rows, cols, matrix, char, logical, complex, k, lengths, fn, fields, kids }) => {
+    const read = ({ address, rows, cols, matrix, char, logical, complex, k, lengths, fn, fields, kids, kind }) => {
       if (fn) return fn;
+      if (kind) {
+        const n = rows * cols;
+        const List = A.matrix.LISTS[kind];
+        return new A.matrix.Typed(rows, cols, kind, n ? new List(buffer.slice(address, address + n * wide(kind))) : new List(0));
+      }
       if (kids && !fields) return new A.matrix.Cell(rows, cols, kids.map(read));
       if (kids) {
         const n = fields.length;
@@ -123,7 +130,7 @@
     };
     // The bytes of a block: its values, and for text the zeros up to a multiple of 8, so every number stays at an
     // address that is a multiple of 8, as NumPy aligns its arrays.
-    const item = (slot) => (slot.fn ? 0 : slot.fields ? BYTES * slot.fields.length : slot.kids ? BYTES : slot.lengths ? slot.k * CHAR : slot.char ? CHAR : slot.logical ? BOOL : slot.complex ? CPLX : BYTES);
+    const item = (slot) => (slot.fn ? 0 : slot.kind ? wide(slot.kind) : slot.fields ? BYTES * slot.fields.length : slot.kids ? BYTES : slot.lengths ? slot.k * CHAR : slot.char ? CHAR : slot.logical ? BOOL : slot.complex ? CPLX : BYTES);
     const width = (slot) => Math.ceil((slot.rows * slot.cols * item(slot)) / BYTES) * BYTES;
     const get = (name) => read(slots.get(name));
     // The slot of a value and of every value inside it, the outer one first.
@@ -166,14 +173,15 @@
     const form = (value) => {
       if (A.matrix.isFn(value)) return { rows: 1, cols: 1, matrix: false, fn: value };
       const strs = A.matrix.isStr(value) ? value.list : null;
-      const matrix = A.matrix.isMat(value) || Boolean(strs);
+      const kind = A.matrix.isTyped(value) ? value.kind : null;
+      const matrix = A.matrix.isMat(value) || Boolean(strs) || Boolean(kind);
       const char = A.matrix.isChar(value);
       const logical = A.matrix.isLogical(value);
       const complex = A.matrix.isComplex(value);
       const [rows, cols] = A.matrix.shape(value);
       const lengths = strs && strs.map((s) => (s === null ? null : s.length));
       const k = strs ? lengths.reduce((most, n) => Math.max(most, n ?? 0), 1) : 0;
-      return { rows, cols, matrix, char, logical, complex, k, lengths, fn: null };
+      return { rows, cols, matrix, char, logical, complex, k, lengths, fn: null, kind };
     };
     // Writes the bytes of value at the address of its slot, in a new block when it has none yet. Returns the slot.
     const fill = (slot, value) => {
@@ -181,9 +189,13 @@
       const { char, logical, complex, k } = slot;
       const length = slot.rows * slot.cols;
       if (length && slot.address === null) slot.address = alloc(width(slot));
-      const data = slot.lengths ? null : A.matrix.values(value);
+      const data = slot.lengths || slot.kind ? null : A.matrix.values(value);
       // In place, the padding of text must be zero again: 'a' may take the block of a number.
       if (length) new Uint8Array(buffer, slot.address, width(slot)).fill(0);
+      if (slot.kind) {
+        if (length) new A.matrix.LISTS[slot.kind](buffer, slot.address, length).set(value.list);
+        return slot;
+      }
       if (slot.lengths) {
         value.list.forEach((s, i) => {
           for (let j = 0; s !== null && j < s.length; j++) view.setUint32(slot.address + (i * k + j) * CHAR, s.charCodeAt(j), true);
@@ -210,7 +222,7 @@
     };
     const bytes = (at, n) => (at === null ? [] : Array.from(new Uint8Array(buffer, at, n)));
     // The variables by address, empty matrices last: [{ name, address, rows, cols, length, matrix, char, logical,
-    // complex, string, fn, cell, struct, value, bytes }]. bytes: the bytes of the first value, 8 for a number, 4 for a letter and for the
+    // complex, string, fn, kind, cell, struct, value, bytes }]. kind: the class of a single or integer value, or null. bytes: the bytes of the first value, 8 for a number, 4 for a letter and for the
     // first letter of a string, 1 for a logical value, 16 for a complex one, 8 for a cell or a struct. A cell or a struct
     // also has parts: the first PARTS values inside it, each as a variable is here, named c{2} or s.a. more is how many
     // values are left out.
@@ -220,7 +232,7 @@
       return {
         name, address: s.address, rows: s.rows, cols: s.cols, length, matrix: s.matrix, char: Boolean(s.char),
         logical: Boolean(s.logical), complex: Boolean(s.complex), string: Boolean(s.lengths), fn: Boolean(s.fn),
-        cell: Boolean(s.kids && !s.fields), struct: Boolean(s.fields), value: read(s), bytes: bytes(s.address, first),
+        kind: s.kind || null, cell: Boolean(s.kids && !s.fields), struct: Boolean(s.fields), value: read(s), bytes: bytes(s.address, first),
       };
     };
     const parts = (name, s, out = []) => {
@@ -260,12 +272,13 @@
     if (mm.isFn(x)) return 0;
     if (mm.isCell(x)) return x.list.reduce((sum, y) => sum + sizeOf(y), BYTES * n);
     if (mm.isStruct(x)) return x.list.flat().reduce((sum, y) => sum + sizeOf(y), BYTES * n * x.fields.length);
+    if (mm.isTyped(x)) return n * wide(x.kind);
     if (mm.isStr(x)) return CHAR * n * x.list.reduce((most, s) => Math.max(most, s === null ? 0 : s.length), 1);
     return n * (mm.isChar(x) ? CHAR : mm.isLogical(x) ? BOOL : mm.isComplex(x) ? CPLX : BYTES);
   };
   const whos = (v) => {
     const bytes = sizeOf(v.value);
-    const kind = v.fn ? 'function_handle' : v.cell ? 'cell' : v.struct ? (A.matrix.objectOf(v.value) || 'struct') : v.string ? 'string' : v.char ? 'char' : v.logical ? 'logical' : 'double';
+    const kind = v.fn ? 'function_handle' : v.kind ? v.kind : v.cell ? 'cell' : v.struct ? (A.matrix.objectOf(v.value) || 'struct') : v.string ? 'string' : v.char ? 'char' : v.logical ? 'logical' : 'double';
     return { name: v.name, size: `${v.rows}x${v.cols}`, bytes, kind, attr: v.complex ? 'complex' : '' };
   };
 

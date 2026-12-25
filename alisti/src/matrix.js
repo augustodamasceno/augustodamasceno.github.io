@@ -26,6 +26,10 @@
  * A struct array is a Struct: fields, the names in order, and list, one array for each struct, row by row, with its
  * value of each field, as a NumPy structured array whose fields are objects. A single struct is 1×1. Both move through
  * index, join and shape code as strings do, by places() and fromPlaces(). A place with no value yet holds [].
+ * An array of single or integer values, as MATLAB's single and int8 to uint64 and NumPy's float32 and int8 to uint64, is a
+ * Typed: kind, its class, and list, the values row by row in the typed array of that class (LISTS), each in its real
+ * width. It stays a Typed when it is 1×1, so int8(5) is not the number 5. It moves by places() and fromPlaces() too.
+ * Its arithmetic is in types.js.
  * Tests: alisti/tests/matrix.test.js and test_matrix.py. */
 (function (A) {
   'use strict';
@@ -68,6 +72,18 @@
       this.list = list;
     }
   }
+  // The list of each class of Typed.
+  const LISTS = { single: Float32Array, int8: Int8Array, int16: Int16Array, int32: Int32Array, int64: BigInt64Array,
+    uint8: Uint8Array, uint16: Uint16Array, uint32: Uint32Array, uint64: BigUint64Array };
+  class Typed {
+    constructor(rows, cols, kind, list) {
+      this.rows = rows;
+      this.cols = cols;
+      this.kind = kind;
+      this.list = list;
+    }
+  }
+  const isTyped = (v) => v instanceof Typed;
   // A function handle, as MATLAB's: @(x) body with the variables it uses, kept when it was made, or @name.
   class Fn {
     constructor({ params = [], body = null, captured = new Map(), text, name = null }) {
@@ -91,13 +107,14 @@
   const objectOf = (v) => (v instanceof Struct && OBJECTS.get(v.fields)) || null;
   const isException = (v) => objectOf(v) === 'MException';
   const isSystem = (v) => objectOf(v) === 'tf' || objectOf(v) === 'ss';
-  // The values kept in a list, one for each place: strings, cells and structs.
-  const isBox = (v) => v instanceof Str || v instanceof Cell || v instanceof Struct;
+  // The values kept in a list, one for each place: strings, cells, structs, and single and integer values.
+  const isBox = (v) => v instanceof Str || v instanceof Cell || v instanceof Struct || v instanceof Typed;
   // A value as plain data, to post to a Web Worker or back: classes do not cross, so unpack builds them again. A
   // number stays a number. The data of a matrix is copied as it is, every bit.
   const pack = (v) => {
     if (v instanceof Mat) return { mat: [v.rows, v.cols, v.data, v.char, v.logical, v.imag] };
     if (v instanceof Str) return { str: [v.rows, v.cols, v.list] };
+    if (v instanceof Typed) return { typed: [v.rows, v.cols, v.kind, v.list] };
     if (v instanceof Cell) return { cell: [v.rows, v.cols, v.list.map(pack)] };
     if (v instanceof Struct) return { struct: [v.rows, v.cols, v.fields, v.list.map((rec) => rec.map(pack))], object: objectOf(v) };
     if (v instanceof Fn) return { fn: { ...v, captured: [...v.captured].map(([k, x]) => [k, pack(x)]) } };
@@ -107,6 +124,7 @@
     if (!o || typeof o !== 'object') return o;
     if (o.mat) return new Mat(...o.mat);
     if (o.str) return new Str(...o.str);
+    if (o.typed) return new Typed(...o.typed);
     if (o.cell) return new Cell(o.cell[0], o.cell[1], o.cell[2].map(unpack));
     if (o.struct) return new Struct(o.struct[0], o.struct[1], [...OBJECTS.keys()].find((f) => OBJECTS.get(f) === o.object) || o.struct[2], o.struct[3].map((rec) => rec.map(unpack)));
     return new Fn({ ...o.fn, captured: new Map(o.fn.captured.map(([k, x]) => [k, unpack(x)])) });
@@ -158,13 +176,14 @@
   const places = (v, first = 0) => tidy(new Mat(v.rows, v.cols, Float64Array.from(v.list, (_, i) => first + i + 1)));
   // A value of the kind of like (strings when there is none), rows×cols, with these items.
   const boxed = (like, rows, cols, items) => {
+    if (isTyped(like)) return new Typed(rows, cols, like.kind, LISTS[like.kind].from(items));
     if (isCell(like)) return new Cell(rows, cols, items);
     return isStruct(like) ? new Struct(rows, cols, like.fields, items) : new Str(rows, cols, items);
   };
-  // Numbers from places() back to the items of list, in a value of the kind of like: strings, cells or structs. 0, a
-  // place filled in by growing, is <missing> (null) for strings, [] for a cell and [] in every field for a struct.
+  // Numbers from places() back to the items of list, in a value of the kind of like: strings, cells, structs or a Typed. 0, a
+  // place filled in by growing, is <missing> (null) for strings, [] for a cell, [] in every field for a struct and 0 for a Typed.
   const fromPlaces = (v, list, like = null) => {
-    const none = () => (isCell(like) ? empty() : isStruct(like) ? like.fields.map(empty) : null);
+    const none = () => (isTyped(like) ? new LISTS[like.kind](1)[0] : isCell(like) ? empty() : isStruct(like) ? like.fields.map(empty) : null);
     if (!isMat(v)) return boxed(like, 1, 1, [v ? list[v - 1] : none()]);
     return boxed(like, v.rows, v.cols, Array.from(v.data, (k) => (k ? list[k - 1] : none())));
   };
@@ -204,8 +223,9 @@
   // v as a char array: a number becomes 1×1.
   const toChar = (v) => (isMat(v) ? (v.char ? v : new Mat(v.rows, v.cols, v.data, true)) : new Mat(1, 1, Float64Array.of(v), true));
   const isLogical = (v) => v instanceof Mat && v.logical;
-  // v as numbers: a char array becomes its codes, as MATLAB's double, and a logical array its 0 and 1.
-  const toDouble = (v) => (isChar(v) || isLogical(v) ? tidy(new Mat(v.rows, v.cols, v.data)) : v);
+  // v as numbers: a char array becomes its codes, as MATLAB's double, and a logical array its 0 and 1. A Typed gives each
+  // value as a double: the nearest one for a value of int64 or uint64 past 2^53.
+  const toDouble = (v) => (isTyped(v) ? tidy(new Mat(v.rows, v.cols, Float64Array.from(v.list, Number))) : isChar(v) || isLogical(v) ? tidy(new Mat(v.rows, v.cols, v.data)) : v);
   // v as a logical array: 1 where v is not 0, as numpy.array(v, dtype=bool). 'nan' if v holds NaN, which MATLAB
   // cannot make logical.
   const toLogical = (v) => {
@@ -591,7 +611,7 @@
   };
 
   A.matrix = {
-    MAX, WORK, DEEP, Mat, Str, Cell, Struct, Fn, isFn, isCell, isStruct, EXCEPTION, TF, SS, objectOf, isException, isSystem, isBox, boxed, listF, setField, withFields, weigh, pack, unpack, dot2, steps, isMat, isStr, str, places, fromPlaces, isChar, toChar, toDouble, isLogical, toLogical, like, codes, text, string, shape, numel, isVector, values, tidy, row, empty, get, getF, valuesF, fromF,
+    MAX, WORK, DEEP, Mat, Str, Cell, Struct, Typed, LISTS, isTyped, Fn, isFn, isCell, isStruct, EXCEPTION, TF, SS, objectOf, isException, isSystem, isBox, boxed, listF, setField, withFields, weigh, pack, unpack, dot2, steps, isMat, isStr, str, places, fromPlaces, isChar, toChar, toDouble, isLogical, toLogical, like, codes, text, string, shape, numel, isVector, values, tidy, row, empty, get, getF, valuesF, fromF,
     hcat, vcat, concat, map1, map2, transpose, matmul, colon, linspace, clinspace, filled, eye, reshape, repmat,
     isComplex, cplx, imagOf, realOf, toComplex, narrow, numbered, gather, viaPlaces, ctranspose, cmap1, cmap2,
   };

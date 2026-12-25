@@ -74,6 +74,8 @@ The rest of Alisti is BSD-2-Clause.
 | A. A. Michelson, "Experimental Determination of the Velocity of Light", Astronomical Papers 1, 109–145, 1880 (the 100 measures) | `examples/statistics/michelson.alt` |
 | T. H. Fay, "The Butterfly Curve", The American Mathematical Monthly 96(5), 442–443, 1989 | `examples/math/fplot_curves.alt` |
 | W. Sierpinski, "Sur une courbe dont tout point est un point de ramification", Comptes Rendus 160, 302–305, 1915 | `examples/geometry/sierpinski.alt` |
+| W. Kahan, "Pracniques: further remarks on reducing truncation errors", Communications of the ACM 8(1), 40, 1965 | `examples/numerical/single_sum.alt` |
+| C. Lomont, "Fast inverse square root", Purdue University, 2003 (the method and its constant) | `examples/computing/float_bits.alt` |
 | A. H. Al-Mohy and N. J. Higham, "A new scaling and squaring algorithm for the matrix exponential", SIAM Journal on Matrix Analysis and Applications 31(3), 970–989, 2009 | `expm`: Algorithm 5.1, the theta_m of Table 3.1 and ell(A, m) (`src/linalg.js`) |
 | N. J. Higham, "The scaling and squaring method for the matrix exponential revisited", SIAM Journal on Matrix Analysis and Applications 26(4), 1179–1193, 2005 | The evaluation of the Padé numerator and denominator in `expm` (`src/linalg.js`) |
 | R. Penrose, "A generalized inverse for matrices", Proceedings of the Cambridge Philosophical Society 51(3), 406–413, 1955 | `pinv` (`src/linalg.js`) |

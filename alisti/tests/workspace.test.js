@@ -136,6 +136,28 @@ for (let n = 0; n < 120; n++) {
   ws.set('v', x);
   record('whos', enc(x), Alisti.workspace.whos(ws.list()[0]));
 }
+// Single and integer values: 1, 2, 4 or 8 bytes a value, as NumPy's float32 and int8 to uint64, in a block rounded up to 8 bytes.
+const randomTyped = () => {
+  const [rows, cols] = pick([[0, 0], [1, 1], [1, 1], [1, 2], [2, 1], [2, 3], [1, 8], [1, 9], [3, 3], [0, 2]]);
+  return Alisti.types.convert(mat(rows, cols, ...Array.from({ length: rows * cols }, () => pick([anyDouble(), Number(decimal()), int(-300, 300), random() * 2 ** 65 - 2 ** 64]))), pick(Alisti.types.KINDS));
+};
+for (let n = 0; n < 60; n++) {
+  steps(Array.from({ length: int(1, 16) }, () => {
+    const r = random();
+    if (r < 0.5) return ['set', pick(NAMES), randomTyped()];
+    if (r < 0.6) return ['set', pick(NAMES), cell(1, 2, randomTyped(), pick([randomTyped, randomLeaf])())];
+    if (r < 0.65) return ['set', pick(NAMES), struct(1, 1, ['a', 'b'], [randomTyped(), 1])];
+    if (r < 0.75) return ['set', pick(NAMES), pick([randomMat, randomText, randomBools])()];
+    return r < 0.9 ? ['remove', pick(NAMES)] : ['has', pick(NAMES)];
+  }));
+}
+for (let n = 0; n < 60; n++) {
+  const x = n % 4 ? randomTyped() : cell(1, 2, randomTyped(), randomLeaf());
+  const ws = create();
+  ws.set('v', x);
+  record('whos', enc(x), Alisti.workspace.whos(ws.list()[0]));
+  record('pack', enc(x), enc(Alisti.matrix.unpack(structuredClone(Alisti.matrix.pack(x)))));
+}
 const ws1 = create();
 ws1.set('f', new Alisti.matrix.Fn({ params: ['x'], text: '@(x) x' }));
 record('whos_fn', null, Alisti.workspace.whos(ws1.list()[0]));

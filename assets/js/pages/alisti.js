@@ -88,21 +88,33 @@
       if (small && rows.join('').length > 24) return `${rows[0].slice(0, 20)}…'`;
       return small ? rows.join(' ') : rows.length > 1 ? rows.map((row) => `\n  ${row}`).join('') : rows[0];
     }
+    // Single and integer values as other numbers: a single by the shortest text that gives it back, an integer whole.
+    if (matrix.isTyped(x)) return numbersText(x, x.list, typedText(x), small);
     if (!x.data.length) return x.rows || x.cols ? `[] (${x.rows}×${x.cols})` : '[]';
     // A single logical value shows as its 0 or 1, as a number does.
     if (x.logical && x.data.length === 1) return num(x.data[0]);
     // A complex number as a + bi, as MATLAB shows it. Values of a complex row are apart by commas.
     const complex = matrix.isComplex(x);
     const at = (k) => (complex ? Alisti.text.complexText(x.data[k], x.imag[k], num) : num(x.data[k]));
+    return numbersText(x, x.data, at, small, complex);
+  };
+  // The text of place k of a single or integer array: every digit of an integer, and of a single the few that give it back.
+  const typedText = (x) => {
+    const one = x.kind !== 'single' ? String : (v) => (formatShort ? Alisti.text.short(v) : literal.format(Alisti.types.shortest(v)));
+    return (k) => one(x.list[k]);
+  };
+  // The numbers of x, whose place k has the text at(k), on one line, or null for a matrix that needs a grid.
+  const numbersText = (x, data, at, small, complex = false) => {
+    if (!data.length) return x.rows || x.cols ? `[] (${x.rows}×${x.cols})` : '[]';
     const sep = complex ? ', ' : ' ';
-    if (x.data.length === 1) return at(0);
+    if (data.length === 1) return at(0);
     if (x.rows > 1) {
       if (!small) return null;
-      if (x.data.length > (complex ? 2 : 4)) return fill(s.dims, { rows: x.rows, cols: x.cols });
+      if (data.length > (complex ? 2 : 4)) return fill(s.dims, { rows: x.rows, cols: x.cols });
       const rows = Array.from({ length: x.rows }, (_, i) => Array.from({ length: x.cols }, (_, j) => at(i * x.cols + j)).join(sep));
       return `[${rows.join('; ')}]`;
     }
-    const all = Array.from(x.data, (_, k) => at(k));
+    const all = Array.from(data, (_, k) => at(k));
     const most = (small ? 4 : 10) / (complex ? 2 : 1);
     if (all.length <= most) return `[${all.join(sep)}]`;
     if (small) return `[${all[0]}${sep}… ${all[all.length - 1]}]`;
@@ -150,7 +162,7 @@
       const tr = el('tr');
       for (const j of picks(x.cols, GRID_COLS)) {
         const k = i * x.cols + j;
-        const value = () => (matrix.isComplex(x) ? Alisti.text.complexText(x.data[k], x.imag[k], num) : num(matrix.get(x, i, j)));
+        const value = () => (matrix.isTyped(x) ? typedText(x)(k) : matrix.isComplex(x) ? Alisti.text.complexText(x.data[k], x.imag[k], num) : num(matrix.get(x, i, j)));
         const text = i < 0 ? (j < 0 ? '⋱' : '⋮') : j < 0 ? '…' : value();
         tr.append(el('td', '', text));
       }
@@ -158,7 +170,7 @@
     }
     box.append(el('p', '', label), table);
     log.append(box);
-    if (x.rows > GRID_ROWS || x.cols > GRID_COLS) say(fill(s.values_dims, { rows: x.rows, cols: x.cols, n: x.data.length }), 'alisti__note');
+    if (x.rows > GRID_ROWS || x.cols > GRID_COLS) say(fill(s.values_dims, { rows: x.rows, cols: x.cols, n: x.rows * x.cols }), 'alisti__note');
   };
 
   // ----- tabs: Memory, then Plot 1, Plot 2... -----
@@ -207,7 +219,7 @@
     const isNew = (name) => (Array.isArray(changed) ? changed.includes(name) : name === changed);
     // What a cell or a struct holds comes under it, each value with its own address.
     const kindOf = (v) => (v.char ? ` ${s.char}` : v.string ? ` ${s.string}` : v.logical ? ` ${s.logical}` : v.complex ? ` ${s.complex}`
-      : v.cell ? ` ${s.cell}` : v.struct ? ` ${matrix.objectOf(v.live) || s.struct}` : '');
+      : v.kind ? ` ${v.kind}` : v.cell ? ` ${s.cell}` : v.struct ? ` ${matrix.objectOf(v.live) || s.struct}` : '');
     $('alisti-vars').replaceChildren(...vars.flatMap((v) => [v, ...(v.parts || []), ...(v.more ? [{ left: v.more }] : [])]).map((v) => {
       if (v.left) return el('li', 'alisti__note alisti__var--part', fill(s.more_values, { n: v.left }));
       const li = el('li', 'alisti__var' + (isNew(v.name) ? ' alisti__var--new' : '') + (/[.{]/.test(v.name) ? ' alisti__var--part' : ''));
@@ -2101,13 +2113,15 @@
       else if (matrix.isStr(v)) say(show(v).replace(/^\n/, ''), 'alisti__result');
       else if (v && v.char) for (let i = 0; i < v.rows; i++) say(String.fromCharCode(...v.data.subarray(i * v.cols, (i + 1) * v.cols)), 'alisti__print');
       else if (show(v) === null) grid('', v);
-      else if (!(v && v.data && !v.data.length)) say(show(v), 'alisti__result');
+      else if (!(v && (v.data || matrix.isTyped(v)) && !matrix.numel(v))) say(show(v), 'alisti__result');
       return;
     }
     const result = (label, value) => {
       const shown = show(value);
-      if (shown === null) grid(label, value);
-      else say(`${label} ${shown}`, 'alisti__result');
+      // The class of a single or integer value follows it: x = 5 (int8).
+      const kind = matrix.isTyped(value) ? ` (${value.kind})` : '';
+      if (shown === null) grid(`${label}${kind}`, value);
+      else say(`${label} ${shown}${kind}`, 'alisti__result');
     };
     // [m, i] = max(x): each output, in order.
     if (r.outputs) {
@@ -2258,7 +2272,7 @@
   const COMMANDS = ['clc', 'clear', 'close', 'figure', 'format', 'help', 'load', 'save', 'who', 'whos'];
   const allNames = () => {
     const E = Alisti.engine;
-    const tables = [Alisti.functions.functions, Alisti.functions.constants, E.SPECIAL, E.DATA, E.TEXT, E.FIGURE, E.LOGIC, E.NUMERIC, E.COMPLEX, E.ARRAY, E.BITS, E.CELLS, E.STRINGS, E.FUZZY, E.NUMBERS, E.SOLVE, E.INTERP, E.SETS, E.LANGUAGE, E.STATS, E.SIGNAL, E.CONTROL, E.OPTIM, E.PATTERN];
+    const tables = [Alisti.functions.functions, Alisti.functions.constants, E.SPECIAL, E.DATA, E.TEXT, E.FIGURE, E.LOGIC, E.NUMERIC, E.COMPLEX, E.ARRAY, E.BITS, E.CELLS, E.STRINGS, E.FUZZY, E.NUMBERS, E.SOLVE, E.INTERP, E.SETS, E.LANGUAGE, E.STATS, E.SIGNAL, E.CONTROL, E.OPTIM, E.PATTERN, E.TYPES];
     return [...new Set([...mem.vars.map((v) => v.name), ...tables.flatMap(Object.keys), ...E.KEYWORDS, ...COMMANDS])].sort();
   };
   const complete = (e) => {

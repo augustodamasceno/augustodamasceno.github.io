@@ -29,7 +29,7 @@ import unittest
 
 import numpy as np
 
-from common import Cell, Handle, Struct, load, report, value, vulps
+from common import Cell, Handle, Struct, Typed, load, report, value, vulps
 
 CASES = load("workspace")
 BYTES = 8
@@ -113,7 +113,7 @@ class Model:
 
 
 def count(x):
-    return x.v.size if isinstance(x, (Cell, Struct)) else x.size if isinstance(x, np.ndarray) else 1
+    return x.v.size if isinstance(x, (Cell, Struct, Typed)) else x.size if isinstance(x, np.ndarray) else 1
 
 
 def inside(x):
@@ -185,6 +185,8 @@ def itemsize(x):
         return np.dtype([(f, object) for f in x.fields]).itemsize
     if isinstance(x, Handle):
         return 0
+    if isinstance(x, Typed):
+        return x.v.itemsize
     if is_complex(x):
         return np.dtype("<c16").itemsize
     if is_bool(x):
@@ -195,7 +197,10 @@ def itemsize(x):
 
 
 def le_bytes(x):
-    """The bytes NumPy keeps for x: '<U1' for text, bool for logical, '<f8' for numbers, row by row."""
+    """The bytes NumPy keeps for x: '<U1' for text, bool for logical, '<f8' for numbers, float32 or the integers
+    for a single or integer array, row by row."""
+    if isinstance(x, Typed):
+        return list(np.ascontiguousarray(x.v, dtype=x.v.dtype.newbyteorder("<")).tobytes())
     if is_complex(x):
         return list(np.ascontiguousarray(x, dtype="<c16").tobytes())
     if is_bool(x):
@@ -211,6 +216,8 @@ def value_at(block, x):
     """The numbers or complex values in a block, in the shape of x: a NaN may have other bits."""
     if is_strings(x) or is_text(x) or is_bool(x):
         return None
+    if isinstance(x, Typed):
+        return Typed(np.frombuffer(block, dtype=x.v.dtype)[:x.v.size].reshape(x.v.shape))
     got = np.frombuffer(block, dtype="<c16" if is_complex(x) else "<f8")
     return got.reshape(x.shape) if isinstance(x, np.ndarray) else got[0]
 
@@ -232,6 +239,11 @@ class Workspace(unittest.TestCase):
                 if c["out"] != want:
                     bad.append(f"whos({c['in']}) = {c['out']}, NumPy {want}")
                 continue
+            if isinstance(x, Typed):
+                want = {"name": "v", "size": f"{x.v.shape[0]}x{x.v.shape[1]}", "bytes": x.v.nbytes, "kind": x.kind, "attr": ""}
+                if c["out"] != want:
+                    bad.append(f"whos({c['in']}) = {c['out']}, NumPy {want}")
+                continue
             keep = is_text(x) or is_bool(x) or is_complex(x)
             arr = as_numpy(x) if is_strings(x) else np.asarray(x, dtype=None if keep else "<f8")
             arr = np.atleast_2d(arr) if arr.ndim < 2 else arr
@@ -244,6 +256,11 @@ class Workspace(unittest.TestCase):
         if fn["out"] != {"name": "f", "size": "1x1", "bytes": 0, "kind": "function_handle", "attr": ""}:
             bad.append(f"whos of a handle = {fn['out']}")
         report(self, "whos", bad, len(rows) + 1)
+
+    def test_pack(self):
+        """A single or integer value sent to the worker and back is the same."""
+        rows = [c for c in CASES if c["fn"] == "pack"]
+        report(self, "pack", [f"{c['in']} came back as {c['out']}" for c in rows if c["in"] != c["out"]], len(rows))
 
     def test_steps(self):
         rows = [c for c in CASES if c["fn"] == "steps"]
@@ -290,6 +307,14 @@ class Workspace(unittest.TestCase):
                             bad.append(f"{where}: {v['name']} holds {[(p['name'], p['address']) for p in rows_]}, model {names} {tree}")
                         elif any(vulps(value(p["value"]), y) for p, (y, _) in zip(rows_, tree)):
                             bad.append(f"{where}: {v['name']} = {v['value']}, model {x!r}")
+                        continue
+                    if isinstance(x, Typed):
+                        # The class, the place, the value and the bytes of the first value. NaN may have other bits.
+                        if [v["rows"], v["cols"], v["length"], v["address"]] != [*x.v.shape, x.v.size, model.address[v["name"]]]:
+                            bad.append(f"{where}: {v['name']} is {v}, model {x.v!r}")
+                        got = np.frombuffer(bytes(v["bytes"]), dtype=x.v.dtype)
+                        if vulps(value(v["value"]), x) or not np.array_equal(got, x.v.reshape(-1)[:1], equal_nan=x.kind == "single"):
+                            bad.append(f"{where}: {v['name']} = {v['value']}, bytes {v['bytes']}, model {x.v!r}")
                         continue
                     if [v["rows"], v["cols"]] != list(np.shape(np.atleast_2d(x))):
                         bad.append(f"{where}: {v['name']} is {v['rows']}x{v['cols']}, model {np.shape(x)}")
@@ -349,6 +374,12 @@ class Workspace(unittest.TestCase):
                                 and all(follow(z, *kid) for z, kid in zip(inside(y), kids)))
                     if not follow(x, at, model.kids[name]):
                         bad.append(f"case {n}: memory of {name} at {at} does not give {x!r}")
+                    continue
+                if isinstance(x, Typed):
+                    # float32 or the integers, row by row, then zeros up to 8 bytes.
+                    pad = dump[at + x.v.nbytes: at + model.width(name)]
+                    if vulps(value_at(bytes(dump[at: at + x.v.nbytes]), x), x) or any(pad):
+                        bad.append(f"case {n}: memory of {name} at {at}, padded with {pad}, is not {x.v!r}")
                     continue
                 if is_strings(x):
                     size = model.length(name) * itemsize(x)
