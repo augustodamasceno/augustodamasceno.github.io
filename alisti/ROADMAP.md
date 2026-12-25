@@ -700,10 +700,14 @@ The owner approved Phases 40 to 49 and their order on 2026-12-25.
   `circuits/fractions.alt`.
 - Decisions 95 to 98.
 
-## Phase 45: control (planned)
+## Phase 45: control (done)
 
-- `tf`, `ss`, `feedback`, `step`, `impulse`, `lsim`, `bode`, `nyquist`, `rlocus`, `margin`, `c2d`. A system is a struct, as a
-  fuzzy one.
+- `src/control.js` (new), 17 functions: `tf`, `ss`, `feedback`, `series`, `parallel`, `pole`, `zero`, `dcgain`, `evalfr`, `c2d`, `step`, `impulse`,
+  `lsim`, `bode`, `nyquist`, `rlocus`, `margin`. The Doc tab has a new section, Control systems.
+- `+ - * / \ ^` work on systems. `step`, `bode` and the others draw when alone on a line, and so does `freqz` now. A statement can draw more than one plot.
+- New examples, 191 in all: `control/speed.alt`, `control/margins.alt`, `control/nyquist_plot.alt`, `control/state_feedback.alt` and
+  `control/sampling.alt`.
+- Decisions 99 to 103.
 
 ## Phase 46: solvers (planned)
 
@@ -1018,3 +1022,16 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
     owner.
 
 98. `ifftshift` came too, since `fftshift` cannot undo itself for an odd size. Chosen without the owner.
+
+99. A system is a struct with a fixed list of fields and the class `tf` or `ss`, with one input and one output. Its fields cannot change, and
+    systems do not go in an array. Both work in MATLAB, so an error here is safe. Chosen without the owner.
+
+100. `series`, `parallel`, `pole`, `zero`, `dcgain` and `evalfr` came too, since a loop cannot be read without them. Chosen without the owner.
+
+101. `bode` and `nyquist` with outputs are errors: MATLAB gives 3-D arrays, which Alisti does not have. `c2d` has `'zoh'` and `'tustin'`, and
+    other methods are errors. Chosen without the owner.
+
+102. Where MATLAB chooses by rules its documentation does not give (the times of `step`, the gains of `rlocus`, the hold of `lsim`, a gain of 1 at
+    frequency 0 in `margin`), Alisti has its own rule and the README says so. Chosen without the owner.
+
+103. `bode`, `margin` and `freqz` open a tab of their own, and the next plot does not draw over them. Chosen without the owner.

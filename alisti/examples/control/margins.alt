@@ -1,0 +1,13 @@
+% How far a loop is from oscillating: gain margin and phase margin.
+% G has three lags, one after the other. Change the gains, then press Run.
+G = tf(1, conv([1 1], conv([1 1], [0.5 1])));
+
+for k = [1 3 6 12]
+  [Gm, Pm] = margin(k * G);
+  y = step(feedback(k * G, 1), 30);
+  fprintf('gain %2d: takes %5.2f times more gain, %6.1f degrees left, highest value %.3g\n', k, Gm, Pm, max(y))
+end
+limit = margin(G)          % with this gain the loop swings and never stops
+
+% The two circles are where the margins of 3 G are read.
+margin(3 * G)

@@ -78,7 +78,7 @@
     if (name === 'structfun' && cells.length !== 1) bad('cellfunopt');
     if (name === 'cellfun' && !cells.every(mm.isCell)) bad('cellarg');
     if (name === 'arrayfun' && cells.some(mm.isFn)) bad('fnop');
-    if (name === 'structfun' && !(mm.isStruct(cells[0]) && !mm.isException(cells[0]) && cells[0].list.length === 1)) bad('structone');
+    if (name === 'structfun' && !(mm.isStruct(cells[0]) && !mm.objectOf(cells[0]) && cells[0].list.length === 1)) bad('structone');
     const fields = name === 'structfun' ? cells[0].fields : null;
     const [rows, cols] = fields ? [fields.length, 1] : mm.shape(cells[0]);
     if (cells.some((c) => !fields && mm.shape(c).join() !== [rows, cols].join())) bad('cellsize');
@@ -116,7 +116,7 @@
     const [a, b] = args;
     switch (name) {
       case 'iscell': return [flag(mm.isCell(a))];
-      case 'isstruct': return [flag(mm.isStruct(a) && !mm.isException(a))];
+      case 'isstruct': return [flag(mm.isStruct(a) && !mm.objectOf(a))];
       case 'cell': {
         const [r, c] = ctx.sizes(args);
         return [new mm.Cell(r, c, Array.from({ length: r * c }, mm.empty))];
@@ -129,18 +129,18 @@
       }
       case 'struct': return [struct(args, bad)];
       case 'fieldnames':
-        if (!mm.isStruct(a) || mm.isException(a)) bad('structarg');
+        if (!mm.isStruct(a) || mm.objectOf(a)) bad('structarg');
         return [new mm.Cell(a.fields.length, 1, a.fields.map(mm.text))];
       case 'isfield': {
         // One logical value, or one for each name of a cell or string array. What is not a struct has no fields.
-        if (!mm.isStruct(a) || mm.isException(a)) return [flag(false)];
+        if (!mm.isStruct(a) || mm.objectOf(a)) return [flag(false)];
         const found = Float64Array.from(wordsOf(b), (w) => (w !== null && a.fields.includes(w) ? 1 : 0));
         const [r, c] = mm.isCell(b) || mm.isStr(b) ? mm.shape(b) : [1, 1];
         return [new mm.Mat(r, c, found, false, true)];
       }
       default: {
         // rmfield(s, name), or several names in a cell or string array.
-        if (!mm.isStruct(a) || mm.isException(a)) bad('structarg');
+        if (!mm.isStruct(a) || mm.objectOf(a)) bad('structarg');
         const gone = wordsOf(b);
         if (gone.includes(null)) bad('needtext');
         for (const w of gone) if (!a.fields.includes(w)) bad('nofield', w);

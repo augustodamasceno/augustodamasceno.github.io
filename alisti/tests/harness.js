@@ -14,7 +14,7 @@
  * then holds 0 and 1), imag: [...] for a complex array (the imaginary parts, row by row). A string array goes out as
  * { rows, cols, strings }, row by row, null for <missing>. A function handle goes out as { fn: its text }. A cell array
  * goes out as { rows, cols, cells }, its values row by row, and a struct array as { rows, cols, fields, records }, for
- * each struct the values of its fields, with exception: true for the value of catch err. program.json packs its lists (packer). */
+ * each struct the values of its fields, with exception: true for the value of catch err and system for the class of a system. program.json packs its lists (packer). */
 const cases = [];
 // Lists of numbers, packed, for scripts with large arrays: { packed: text }. The text is the shorter of the decimal texts
 // with a space between them, and = with the 64 bits of each value in base64 (little endian). A list that came before in
@@ -43,7 +43,7 @@ const enc = (x) => {
   if (Alisti.matrix && x instanceof Alisti.matrix.Str) return { rows: x.rows, cols: x.cols, strings: x.list };
   if (Alisti.matrix && x instanceof Alisti.matrix.Fn) return { fn: x.text };
   if (Alisti.matrix && x instanceof Alisti.matrix.Cell) return { rows: x.rows, cols: x.cols, cells: x.list.map(enc) };
-  if (Alisti.matrix && x instanceof Alisti.matrix.Struct) return { rows: x.rows, cols: x.cols, fields: x.fields, records: x.list.map((rec) => rec.map(enc)), ...(Alisti.matrix.isException(x) && { exception: true }) };
+  if (Alisti.matrix && x instanceof Alisti.matrix.Struct) return { rows: x.rows, cols: x.cols, fields: x.fields, records: x.list.map((rec) => rec.map(enc)), ...(Alisti.matrix.isException(x) && { exception: true }), ...(Alisti.matrix.isSystem(x) && { system: Alisti.matrix.objectOf(x) }) };
   if (Alisti.matrix && x instanceof Alisti.matrix.Mat) {
     const out = { rows: x.rows, cols: x.cols, data: listOf(x.data) };
     if (x.imag) return { ...out, imag: listOf(x.imag) };
@@ -118,6 +118,7 @@ const SPECIAL = [0, -0, 1, -1, 0.5, 2, -3, 0.1, 1 / 3, 10, 2 ** 53, 1e300, 1e-30
 const encodeStatement = (text, r) => {
   let out;
   if (r.none) out = { none: true };
+  else if (r.parts) out = { parts: r.parts.map((p) => encodeStatement(text, p)) };
   else if (r.disp !== undefined) out = { disp: enc(r.disp) };
   else if (r.print !== undefined) out = { print: r.print };
   else if (r.outputs) out = { outputs: r.outputs.map((o) => [o.name, enc(o.value)]) };

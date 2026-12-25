@@ -108,8 +108,8 @@
     if (small) return `[${all[0]}${sep}… ${all[all.length - 1]}]`;
     return `[${all.slice(0, most - 2).join(sep)}${sep}… ${all.slice(-2).join(sep)}] (${fill(s.values, { n: all.length })})`;
   };
-  // struct, or MException for the value of catch err.
-  const kindOf = (x) => (matrix.isException(x) ? 'MException' : s.struct);
+  // struct, or the class of an object: MException for the value of catch err, tf and ss for systems.
+  const kindOf = (x) => (matrix.objectOf(x) || s.struct);
   // A value inside a cell or a struct on one line, cut after most letters.
   const brief = (x, most) => {
     let t;
@@ -125,6 +125,7 @@
   const boxText = (x) => {
     if (matrix.isStruct(x)) {
       if (x.list.length !== 1) return brief(x, 200);
+      if (matrix.objectOf(x) === 'tf') return `tf\n${Alisti.control.write(x, num).join('\n')}${x.list[0][2] ? `\n  Ts: ${num(x.list[0][2])}` : ''}`;
       const wide = Math.max(0, ...x.fields.map((f) => f.length));
       return x.fields.length ? `${kindOf(x)}${x.fields.map((f, k) => `\n  ${f.padStart(wide)}: ${brief(x.list[0][k], 60)}`).join('')}` : `${s.struct} ()`;
     }
@@ -206,7 +207,7 @@
     const isNew = (name) => (Array.isArray(changed) ? changed.includes(name) : name === changed);
     // What a cell or a struct holds comes under it, each value with its own address.
     const kindOf = (v) => (v.char ? ` ${s.char}` : v.string ? ` ${s.string}` : v.logical ? ` ${s.logical}` : v.complex ? ` ${s.complex}`
-      : v.cell ? ` ${s.cell}` : v.struct ? ` ${s.struct}` : '');
+      : v.cell ? ` ${s.cell}` : v.struct ? ` ${matrix.objectOf(v.live) || s.struct}` : '');
     $('alisti-vars').replaceChildren(...vars.flatMap((v) => [v, ...(v.parts || []), ...(v.more ? [{ left: v.more }] : [])]).map((v) => {
       if (v.left) return el('li', 'alisti__note alisti__var--part', fill(s.more_values, { n: v.left }));
       const li = el('li', 'alisti__var' + (isNew(v.name) ? ' alisti__var--new' : '') + (/[.{]/.test(v.name) ? ' alisti__var--part' : ''));
@@ -1584,7 +1585,8 @@
     return { f, a: f.axes.get(f.place) };
   };
   // A plot, bar or histogram from the engine. Returns the figure, and whether it is new.
-  const draw = ({ kind, series: all }) => {
+  // inner: one of the two plots of bode or margin. Their figure (chart) takes no other plot, unless hold is on.
+  const draw = ({ kind, series: all }, inner) => {
     // text writes on the current axes, with hold on or off, as MATLAB. It is not a series.
     if (kind === 'xline' || kind === 'yline') {
       const fresh = !figs.get(current);
@@ -1606,7 +1608,7 @@
     let series = all;
     let f = figs.get(current);
     let a = f && f.axes.get(f.place);
-    const fresh = !f || (!holdOn && f.rows * f.cols === 1 && a && a.series.length > 0);
+    const fresh = !f || (!holdOn && ((f.rows * f.cols === 1 && a && a.series.length > 0) || (f.chart && !inner)));
     // A new tab takes the place of the figure that MATLAB would draw over, so it keeps its color map.
     if (fresh) { const { cmap = null, map = null } = f || {}; f = addFigure(); Object.assign(f, { cmap, map }); a = undefined; }
     const polar = kind === 'polarplot';
@@ -1651,8 +1653,9 @@
     if ('subplot' in c) {
       const [m, k, p] = c.subplot;
       let f = figs.get(current);
-      const fresh = !f || f.rows !== m || f.cols !== k;
+      const fresh = !f || f.rows !== m || f.cols !== k || (c.chart ? c.chart === 'new' && !(f.chart && holdOn) : f.chart);
       if (fresh) f = addFigure(m, k);
+      if (c.chart) f.chart = true;
       f.place = p;
       select($(`alisti-plot-${f.n}-tab`));
       redraw(f);
@@ -1662,7 +1665,11 @@
     const { f, a } = currentAxes();
     // grid alone switches: a 2-D axes shows the y lines at first, so it turns all on; a 3-D one shows all, so it turns
     // them off.
-    if ('grid' in c) a.grid = c.grid === 'toggle' ? (a.view ? a.grid === false : a.grid !== true) : c.grid;
+    if ('grid' in c) {
+      const { grid, ...words } = c;
+      a.grid = grid === 'toggle' ? (a.view ? a.grid === false : a.grid !== true) : grid;
+      Object.assign(a, words);
+    }
     else if ('axis' in c) {
       const { x, y, z, ...kept } = a.limits;
       if (['equal', 'square', 'normal'].includes(c.axis)) a.aspect = c.axis;
@@ -1749,9 +1756,14 @@
   };
   // What one statement gave, from the worker. text: the statement, to tell ans = ... from a value.
   const display = (r, text) => {
+    // bode and margin draw two plots.
+    if (r.parts) {
+      r.parts.forEach((p, k) => display({ ...p, inner: true, quiet: r.quiet || k > 0 }, text));
+      return;
+    }
     // Plots go to the current axes; title, hold and the others change it. A new tab says where it is.
     if (r.draw || r.figure) {
-      const made = r.draw ? draw(r.draw) : { f: change(r.figure), fresh: true };
+      const made = r.draw ? draw(r.draw, r.inner) : { f: change(r.figure), fresh: true };
       if (r.figure && 'colormap' in r.figure) figs.get(current).map = r.map || null;
       // plotmf and gensurf give a plot with its labels.
       if (r.draw && r.figure) change(r.figure);
@@ -1935,7 +1947,7 @@
   const COMMANDS = ['clc', 'clear', 'close', 'figure', 'format', 'help', 'load', 'save', 'who', 'whos'];
   const allNames = () => {
     const E = Alisti.engine;
-    const tables = [Alisti.functions.functions, Alisti.functions.constants, E.SPECIAL, E.DATA, E.TEXT, E.FIGURE, E.LOGIC, E.NUMERIC, E.COMPLEX, E.ARRAY, E.BITS, E.CELLS, E.STRINGS, E.FUZZY, E.NUMBERS, E.SOLVE, E.INTERP, E.SETS, E.LANGUAGE, E.STATS, E.SIGNAL];
+    const tables = [Alisti.functions.functions, Alisti.functions.constants, E.SPECIAL, E.DATA, E.TEXT, E.FIGURE, E.LOGIC, E.NUMERIC, E.COMPLEX, E.ARRAY, E.BITS, E.CELLS, E.STRINGS, E.FUZZY, E.NUMBERS, E.SOLVE, E.INTERP, E.SETS, E.LANGUAGE, E.STATS, E.SIGNAL, E.CONTROL];
     return [...new Set([...mem.vars.map((v) => v.name), ...tables.flatMap(Object.keys), ...E.KEYWORDS, ...COMMANDS])].sort();
   };
   const complete = (e) => {

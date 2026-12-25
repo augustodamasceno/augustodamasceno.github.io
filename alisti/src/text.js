@@ -473,6 +473,11 @@
     };
     if (mm.isCell(v)) return cells(v.rows, v.cols, (i, j) => v.list[i * v.cols + j]);
     if (mm.isException(v) && v.list.length === 1) return `MException(${source(v.list[0][0])}, '%s', ${source(v.list[0][1])})`;
+    if (mm.isSystem(v) && v.list.length === 1) {
+      const rec = v.list[0].map((x) => source(mm.isCell(x) ? x.list[0] : x));
+      if (rec[rec.length - 1] === '0') rec.pop();
+      return `${mm.objectOf(v)}(${rec.join(', ')})`;
+    }
     if (mm.isStruct(v)) {
       const single = v.rows === 1 && v.cols === 1;
       if (!v.fields.length) return single ? 'struct()' : `repmat(struct(), ${v.rows}, ${v.cols})`;

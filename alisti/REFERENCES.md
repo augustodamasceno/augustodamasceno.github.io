@@ -97,6 +97,10 @@ The rest of Alisti is BSD-2-Clause.
 | F. Gustafsson, "Determining the initial states in forward-backward filtering", IEEE Transactions on Signal Processing 44(4), 988–992, 1996 | `filtfilt` (`src/signal.js`). Alisti uses the simpler steady state at each end, as `scipy.signal.filtfilt` does by default |
 | W. J. Cody and W. Waite, *Software Manual for the Elementary Functions*, 1980 | Angles less a whole number of quarter turns, in `freqz` (`src/signal.js`), with fdlibm's three parts of pi / 2 |
 | J. P. Gram's orthogonal polynomials on equally spaced points | `detrend` (`src/signal.js`) |
+| R. Rehman and I. C. F. Ipsen, "La Budde's Method for Computing Characteristic Polynomials", arXiv:1104.3769, 2011 | The denominator of `tf(S)` for an `ss` (`src/control.js`). Written from the formulas |
+| T. J. Dekker, "A floating-point technique for extending the available precision", Numerische Mathematik 18, 224–242, 1971 | Numbers with twice the digits, for `tf(S)` (`src/control.js`) |
+| C. F. Van Loan, "Computing integrals involving the matrix exponential", IEEE Transactions on Automatic Control 23(3), 395–404, 1978 | One matrix exponential for the step of the state and of the input, in `step`, `lsim` and `c2d` (`src/control.js`) |
+| K. Ogata, *Modern Control Engineering*, and G. F. Franklin, J. D. Powell and M. L. Workman, *Digital Control of Dynamic Systems* | `feedback`, `margin`, `rlocus`, `nyquist` and the rules of `c2d` (`src/control.js`). Only the formulas |
 | R. J. Hyndman and Y. Fan, "Sample Quantiles in Statistical Packages", The American Statistician 50(4), 361–365, 1996 | Definition 5, the one of `quantile`, `prctile` and `iqr` (`src/stats.js`) |
 | J. Sorenson and J. Webster, "Strong pseudoprimes to twelve prime bases", Mathematics of Computation 86, 985–1003, 2017 | `isprime` and `factor`: Miller-Rabin with 12 bases is a proof up to 2^53 (`src/numbers.js`) |
 | L. A. Zadeh, "Fuzzy sets", Information and Control 8(3), 338–353, 1965 | Degrees, and `and`, `or` and `not` of them (`src/fuzzy.js`) |

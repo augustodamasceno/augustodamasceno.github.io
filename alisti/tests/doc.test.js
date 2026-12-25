@@ -36,7 +36,7 @@ const shownOf = (node, r) => {
     return Array.from({ length: v.rows }, (_, i) => Array.from({ length: v.cols }, (_, j) => docValue(v.data[i * v.cols + j])).join('  '));
   }
   if (r.outputs) return r.outputs.map((o) => `${o.name} = ${docValue(o.value)}`);
-  if (r.draw) return ['% draws a plot'];
+  if (r.draw || r.parts) return ['% draws a plot'];
   const bare = r.name === 'ans' && !/^\s*ans\s*([({.][^=]*[)}\w])?\s*=(?!=)/.test(node.text);
   return [`${bare ? 'ans' : r.name} = ${docValue(r.value)}`];
 };
@@ -57,7 +57,7 @@ for (const section of DOC.sections) {
 const E = Alisti.engine;
 const F = Alisti.functions;
 record('names', null, {
-  functions: [...[F.functions, F.constants, E.SPECIAL, E.DATA, E.TEXT, E.FIGURE, E.LOGIC, E.NUMERIC, E.COMPLEX, E.ARRAY, E.BITS, E.CELLS, E.STRINGS, E.FUZZY, E.NUMBERS, E.SOLVE, E.INTERP, E.SETS, E.LANGUAGE, E.STATS, E.SIGNAL].flatMap(Object.keys), ...E.UNITS],
+  functions: [...[F.functions, F.constants, E.SPECIAL, E.DATA, E.TEXT, E.FIGURE, E.LOGIC, E.NUMERIC, E.COMPLEX, E.ARRAY, E.BITS, E.CELLS, E.STRINGS, E.FUZZY, E.NUMBERS, E.SOLVE, E.INTERP, E.SETS, E.LANGUAGE, E.STATS, E.SIGNAL, E.CONTROL].flatMap(Object.keys), ...E.UNITS],
   keywords: [...E.KEYWORDS],
   commands: ['clc', 'clear', 'format', 'who', 'whos', 'save', 'load', 'figure', 'close', 'help'],
 });

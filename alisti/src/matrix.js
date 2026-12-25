@@ -83,7 +83,14 @@
   const isStruct = (v) => v instanceof Struct;
   // The value of catch err is a struct whose fields are this very list. It is of the class MException.
   const EXCEPTION = Object.freeze(['identifier', 'message']);
-  const isException = (v) => v instanceof Struct && v.fields === EXCEPTION;
+  // Control systems (control.js) are structs with one of these lists, of the classes tf and ss.
+  const TF = Object.freeze(['Numerator', 'Denominator', 'Ts']);
+  const SS = Object.freeze(['A', 'B', 'C', 'D', 'Ts']);
+  const OBJECTS = new Map([[EXCEPTION, 'MException'], [TF, 'tf'], [SS, 'ss']]);
+  // The class of a struct whose list of fields is one of these, or null for any other value.
+  const objectOf = (v) => (v instanceof Struct && OBJECTS.get(v.fields)) || null;
+  const isException = (v) => objectOf(v) === 'MException';
+  const isSystem = (v) => objectOf(v) === 'tf' || objectOf(v) === 'ss';
   // The values kept in a list, one for each place: strings, cells and structs.
   const isBox = (v) => v instanceof Str || v instanceof Cell || v instanceof Struct;
   // A value as plain data, to post to a Web Worker or back: classes do not cross, so unpack builds them again. A
@@ -92,7 +99,7 @@
     if (v instanceof Mat) return { mat: [v.rows, v.cols, v.data, v.char, v.logical, v.imag] };
     if (v instanceof Str) return { str: [v.rows, v.cols, v.list] };
     if (v instanceof Cell) return { cell: [v.rows, v.cols, v.list.map(pack)] };
-    if (v instanceof Struct) return { struct: [v.rows, v.cols, v.fields, v.list.map((rec) => rec.map(pack))], exception: isException(v) };
+    if (v instanceof Struct) return { struct: [v.rows, v.cols, v.fields, v.list.map((rec) => rec.map(pack))], object: objectOf(v) };
     if (v instanceof Fn) return { fn: { ...v, captured: [...v.captured].map(([k, x]) => [k, pack(x)]) } };
     return v;
   };
@@ -101,7 +108,7 @@
     if (o.mat) return new Mat(...o.mat);
     if (o.str) return new Str(...o.str);
     if (o.cell) return new Cell(o.cell[0], o.cell[1], o.cell[2].map(unpack));
-    if (o.struct) return new Struct(o.struct[0], o.struct[1], o.exception ? EXCEPTION : o.struct[2], o.struct[3].map((rec) => rec.map(unpack)));
+    if (o.struct) return new Struct(o.struct[0], o.struct[1], [...OBJECTS.keys()].find((f) => OBJECTS.get(f) === o.object) || o.struct[2], o.struct[3].map((rec) => rec.map(unpack)));
     return new Fn({ ...o.fn, captured: new Map(o.fn.captured.map(([k, x]) => [k, unpack(x)])) });
   };
   const isMat = (v) => v instanceof Mat;
@@ -584,7 +591,7 @@
   };
 
   A.matrix = {
-    MAX, WORK, DEEP, Mat, Str, Cell, Struct, Fn, isFn, isCell, isStruct, EXCEPTION, isException, isBox, boxed, listF, setField, withFields, weigh, pack, unpack, dot2, steps, isMat, isStr, str, places, fromPlaces, isChar, toChar, toDouble, isLogical, toLogical, like, codes, text, string, shape, numel, isVector, values, tidy, row, empty, get, getF, valuesF, fromF,
+    MAX, WORK, DEEP, Mat, Str, Cell, Struct, Fn, isFn, isCell, isStruct, EXCEPTION, TF, SS, objectOf, isException, isSystem, isBox, boxed, listF, setField, withFields, weigh, pack, unpack, dot2, steps, isMat, isStr, str, places, fromPlaces, isChar, toChar, toDouble, isLogical, toLogical, like, codes, text, string, shape, numel, isVector, values, tidy, row, empty, get, getF, valuesF, fromF,
     hcat, vcat, concat, map1, map2, transpose, matmul, colon, linspace, clinspace, filled, eye, reshape, repmat,
     isComplex, cplx, imagOf, realOf, toComplex, narrow, numbered, gather, viaPlaces, ctranspose, cmap1, cmap2,
   };

@@ -1,0 +1,18 @@
+% Nyquist's test: the loop is stable when the curve does not go around the point -1.
+% The plant is stable, so no turn around -1 is allowed. Change the gains, then press Run.
+s = tf('s');
+G = 1 / ((s + 1) * (s + 2) * (s + 3));
+limit = margin(G)          % 60, by Routh too
+
+nyquist(30 * G, 90 * G)
+legend('gain 30', 'gain 90', 'the point -1')
+grid on
+
+for k = [30 90]
+  p = pole(feedback(k * G, 1));
+  if max(real(p)) < 0
+    fprintf('gain %d is stable\n', k)
+  else
+    fprintf('gain %d grows, with a pole at %.2f in the real part\n', k, max(real(p)))
+  end
+end

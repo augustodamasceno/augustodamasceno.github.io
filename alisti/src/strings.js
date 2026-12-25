@@ -364,7 +364,7 @@
     const mm = M();
     if (mm.isFn(v)) return 'function_handle';
     if (mm.isCell(v)) return 'cell';
-    if (mm.isStruct(v)) return mm.isException(v) ? 'MException' : 'struct';
+    if (mm.isStruct(v)) return mm.objectOf(v) || 'struct';
     if (mm.isStr(v)) return 'string';
     return mm.isChar(v) ? 'char' : mm.isLogical(v) ? 'logical' : 'double';
   };

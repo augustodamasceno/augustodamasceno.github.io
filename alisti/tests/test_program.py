@@ -142,7 +142,7 @@ class Program(unittest.TestCase):
             out = programs.get(path.read_text(encoding="utf-8"))
             self.assertIsNotNone(out, f"{path.name} is not in engine.json. Run run_js.py.")
             self.assertIsNone(out["error"], f"{path.name} stops with {out['error']}")
-            draws = [e[1] for e in out["log"] if isinstance(e, list) and isinstance(e[1], dict) and "draw" in e[1].get("out", e[1])]
+            draws = [e[1] for e in out["log"] if isinstance(e, list) and isinstance(e[1], dict) and {"draw", "parts"} & set(e[1].get("out", e[1]))]
             self.assertTrue(draws, f"{path.name} must draw a plot")
 
     @unittest.skipIf(find_peaks is None, "SciPy is not installed")

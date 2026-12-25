@@ -1,0 +1,27 @@
+% Speed of a DC motor in a feedback loop, with transfer functions.
+% The motor turns volts into speed. A P controller leaves an error, and a PI one takes it to 0.
+s = tf('s');
+motor = 2 / ((0.5*s + 1) * (0.05*s + 1))
+
+P = 4;
+PI = 4 + 8/s;
+with_p = feedback(P * motor, 1);
+with_pi = feedback(PI * motor, 1);
+fprintf('final speed: P %.3f, PI %.3f\n', dcgain(with_p), dcgain(with_pi))
+poles = pole(with_pi)
+
+t = linspace(0, 1.5, 300);
+[y1, ~] = step(with_p, t);
+[y2, ~] = step(with_pi, t);
+u = step(feedback(PI, motor), t);        % the volts that the PI asks for
+
+subplot(2, 1, 1)
+plot(t, y1, t, y2, [0 1.5], [1 1], '--')
+legend('P', 'PI', 'target')
+title('Speed after a step of the target')
+grid on
+subplot(2, 1, 2)
+plot(t, u)
+title('Volts from the PI controller')
+xlabel('time (s)')
+grid on

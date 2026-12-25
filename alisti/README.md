@@ -1,14 +1,14 @@
 # Alisti
 
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
-`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, errors, 338 functions and 9 commands. The side
+`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, errors, 355 functions and 9 commands. The side
 panel has tabs. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
 and so on, unless `hold on` or `subplot` puts it in the current one. Plots can be lines, steps, stems, bars, filled polygons, stacked areas, error bars, arrows, contours, polar plots, 3-D lines and
 surfaces, and matrices as colored cells. An axes takes up to 9 lines. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
 runs it and stops at the first error. Lines and scripts run in a Web Worker, so the page stays free. Stop (or Ctrl+C
 in the command line) ends a run that takes too long, and the variables keep the values of the last update, at most
 100 ms old. The Editor
-opens and saves `.alt` files, which are plain text, and loads the 186 example scripts in `examples/`, one folder per area (math, geometry, combinatorics, numerical methods, computer engineering, machine learning, neural networks, language models, search and games, fuzzy logic, FPGA design,
+opens and saves `.alt` files, which are plain text, and loads the 191 example scripts in `examples/`, one folder per area (math, geometry, combinatorics, numerical methods, computer engineering, machine learning, neural networks, language models, search and games, fuzzy logic, FPGA design,
 signals, circuits, mechanics, electromagnetism, waves, quantum physics, materials, statistics, optimization, control), from a sine wave to PID control with anti-windup, an RC filter on log axes,
 a resistor network, the heat of a plate in 3-D, Gaussian elimination, Runge-Kutta, the simplex method, a Hamming code, CRC-8, RSA, a cache simulation, the orbit of a planet, the field of two charges, a plucked string, the levels of a finite well, a measured X-ray pattern, the Platonic solids, the birthday problem, k-means, a decision tree, a network that learns XOR, the attention of a language model, Q-learning, a CORDIC and a UART receiver. It holds up to 12
 files in tabs, colors keywords, text and comments, and marks a file with changes not saved. Share copies a link with
@@ -53,6 +53,9 @@ at the end of a script, `A \ b`, `b / A`, `polyval(p, x)`, `polyfit(x, y, n)`, `
 `polyder(a, b)`, `polyint(p, k)`, `[x, r] = deconv(y, h)`, `[r, p, k] = residue(b, a)`, `[FX, FY] = gradient(F, hx, hy)`, `fft2`, `ifft2`, `fftshift`, `ifftshift`,
 `[r, lags] = xcorr(x, y, maxlag, 'normalized')`, `hann(n, 'periodic')`, `hamming(n)`, `[b, a] = butter(n, [w1 w2], 'stop')`, `[z, p, k] = butter(n, w)`,
 `[h, f] = freqz(b, a, n, rate)`, `filtfilt(b, a, x)`, `detrend(x, n)`, `unwrap(p)`,
+`G = tf(num, den, Ts)`, `s = tf('s')`, `S = ss(A, B, C, D)`, `10 / (s^2 + 2*s + 10)`, `feedback(G, H, 1)`, `series(G, H)`, `parallel(G, H)`, `pole(G)`, `zero(G)`,
+`dcgain(G)`, `evalfr(G, 2i)`, `c2d(G, Ts, 'tustin')`, `step(G, H, 5)`, `[y, t] = step(G)`, `impulse(G, t)`, `y = lsim(S, u, t, x0, 'zoh')`, `bode(G, H)`, `nyquist(G, w)`,
+`[r, k] = rlocus(G)`, `[Gm, Pm, Wcg, Wcp] = margin(G)`,
 `filter(b, a, x)`, `det`, `inv`, `norm(x, 1)`, `norm(A)`, `[x, fx, flag] = fzero(f, x0)`, `[t, y] = ode45(f, tspan, y0)`, `ode23`, `deval(sol, t)`,
 `odeset('RelTol', 1e-6)`, `integral(f, a, b)`, `[x, fx] = fminbnd(f, a, b)`, `fminsearch(f, x0)`, `optimset('TolX', 1e-8)`, `1 + 2i`, `i`,
 `abs(z)`, `angle`, `real`, `imag`, `conj`, `complex(a, b)`, `isreal`, `z'` (conjugate transpose), `z.'`, `fft(x, n)`,
@@ -228,7 +231,20 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   vectors, and `gradient` vectors and matrices.
 - `butter` gives `[b, a]` or `[z, p, k]`, and not the four matrices. The order of its zeros and poles is Alisti's own. `b` and `a` lose digits
   for high orders and narrow bands, in MATLAB too.
-- `freqz` always gives values. MATLAB draws a plot when there is no output, so write `h = freqz(b, a)`.
+- `freqz` alone on a line draws, as in MATLAB. In an expression or with an output it gives the values.
+- A control system (`tf`, `ss`) has one input and one output, no delay and order 50 at most. Its fields can be read (`G.Numerator{1}`, `G.Ts`) and
+  not changed. Systems do not go in an array: use a cell array. There is no `zpk`, `tfdata` or `minreal`.
+- Alisti does not cancel a pole with an equal zero: `G - G` has the poles of `G` twice. `minreal` does that in MATLAB.
+- `ss(G)` gives the companion form. MATLAB chooses and scales its states in another way, so `A`, `B` and `C` differ and the system is the same.
+  This goes for `c2d(S, Ts, 'tustin')` too.
+- `step`, `impulse` and `rlocus` choose their own times and gains when none is given, and MATLAB's are others. Give `t` or `k` to have the same values.
+  `t` starts at 0 and goes in equal steps. The rows of `r` in `rlocus` follow each branch, in Alisti's own order.
+- `lsim` takes the input as straight lines between the samples (`'foh'`). MATLAB picks `'zoh'` or `'foh'` by the shape of the input, so write the one
+  you want.
+- `margin` does not count a gain of exactly 1 at frequency 0 as a crossing: `margin(tf(1, [1 1]))` has the phase margin `Inf`. This was not found in MATLAB's
+  documentation, so MATLAB may give another value.
+- `bode` and `nyquist` only draw, since their values in MATLAB are 3-D arrays. `evalfr(G, 1i*w)` gives one value. `c2d` has `'zoh'` and `'tustin'`.
+- `bode`, `margin` and `freqz` always open a tab of their own, also inside a `subplot` grid. With `hold on`, a second `bode` goes in the same one.
 - `detrend` has no break points, and `filtfilt` takes `b` and `a` only.
 - `catch err` gives a value of the class `MException` with `identifier` and `message`, and no `stack`. Alisti's own errors have
   identifiers such as `Alisti:size` and the text of the page, in its language. MATLAB has others. `err` cannot change, and `isstruct(err)` is 0.
@@ -371,6 +387,7 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `src/sets.js`                 | `union`, `ismember`, `accumarray`, `sortrows`, `flip`, `randi`, `magic`, `eps`... |
 | `src/stats.js`                | `quantile`, `skewness`, `movmean`, `zscore`, `normcdf`, `norminv`, `tcdf`, `binopdf`... |
 | `src/signal.js`               | `polyder`, `deconv`, `residue`, `gradient`, `fft2`, `xcorr`, `butter`, `freqz`, `filtfilt`... |
+| `src/control.js`              | `tf`, `ss`, `feedback`, `step`, `lsim`, `bode`, `nyquist`, `rlocus`, `margin`, `c2d`... |
 | `src/language.js`             | `error`, `warning`, `assert`, `nargin`, `feval`, `func2str`, `tic`, `toc`... |
 | `src/fourier.js`              | `fft` and `ifft`: mixed radix and Bluestein                        |
 | `src/eigen.js`                | `eig`, `roots`, `svd`, `norm(A)`: Jacobi, Francis QR, `hqr2`       |
@@ -394,6 +411,7 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `tests/sets_ref.py`           | The functions of `sets.js` with NumPy                              |
 | `tests/stats_ref.py`          | Quantiles and moments with NumPy, and exact distributions          |
 | `tests/signal_ref.py`         | Polynomials, filters and spectra, with NumPy or step by step       |
+| `tests/control_ref.py`        | The steps of `control.js` again, in Python doubles                 |
 | `tests/language_ref.py`       | The functions of `language.js` in Python                           |
 | `tests/audit.py`              | Writes `AUDIT.md`                                                  |
 | `AUDIT.md`                    | Every case where Alisti and NumPy differ, against the exact value  |
@@ -568,6 +586,12 @@ of the exponent: up to 8 ULP and 3 more for each unit of `log(p)`, or 16 and 4 f
 the same steps in `signal_ref.py`, with the same bits, and these values are checked again: `fft2`, `xcorr` and the windows against NumPy, `butter`,
 `freqz`, `filtfilt` and `detrend` against SciPy, within 1e-11 of the largest value or less. The coefficients of `butter` must be within 1e-12 of the
 exact ones, from mpmath. The fractions of `residue` must give `b / a` back.
+
+`control.test.js` runs 5403 lines, most of them on 160 random systems. `control_ref.py` takes the same steps, with the same bits. Only the angles
+and the dB of `bode`, `margin` and `freqz` go through the browser's `atan2` and `log10`, and may differ by 1e-12 of the largest value. The same values are
+checked again: `step`, `impulse`, `c2d` and `feedback` against the exact value, from mpmath with 300 bits, and `lsim` against SciPy. 9 in 10 of them are
+within 1e-10 of the largest value, and 1e-8 for `c2d`. At the crossings of `margin` the gain must be 1 or the angle 180, and a grid of 20000 frequencies must
+show no smaller margin. Every point of `rlocus` must be a root of its polynomial.
 
 `language.test.js` runs lines and 498 scripts with `try`, `error`, `varargin` and the rest, 400 of them random blocks inside blocks. `language_ref.py`
 and `oracle.py` run them with Python's own exceptions: the same statements, the same errors with the same texts, and the same variables at

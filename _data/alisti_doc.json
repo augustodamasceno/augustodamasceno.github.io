@@ -7479,7 +7479,7 @@
       "[h, f] = freqz(b, a, n, rate)",
       "h = freqz(b, a, w)"
      ],
-     "text": "The frequency response of a digital filter at n points from 0 to pi, 512 when left out. 'whole' goes around to 2*pi. With the sample rate, the frequencies are in Hz. A vector in the place of n gives the frequencies to use.",
+     "text": "The frequency response of a digital filter at n points from 0 to pi, 512 when left out. 'whole' goes around to 2*pi. With the sample rate, the frequencies are in Hz. A vector in the place of n gives the frequencies to use. Alone on a line it draws the size in dB and the angle.",
      "examples": [
       {
        "code": "[h, w] = freqz([1 1] / 2, 1, 4)",
@@ -7680,6 +7680,345 @@
        "code": "unwrap([0 3 -3 0])",
        "out": [
         "ans = [0 3 3.2831853071795862 6.283185307179586]"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "control",
+   "title": "Control systems",
+   "text": "Spectra, windows, filters and delays. In filters, frequency 1 is half the sample rate.",
+   "entries": [
+    {
+     "name": "tf",
+     "forms": [
+      "tf(num, den)",
+      "tf(num, den, Ts)",
+      "tf('s')",
+      "tf('z', Ts)",
+      "tf(sys)"
+     ],
+     "text": "Transfer function num / den, with the highest power first. With s = tf('s') you write it as a formula. Ts is the sample time of a discrete system. + - * / ^ work on systems, and G.Numerator{1} gives the polynomial back.",
+     "examples": [
+      {
+       "code": "tf([1 3], [1 2 5])",
+       "out": [
+        "ans = tf([0 1 3], [1 2 5])"
+       ]
+      },
+      {
+       "code": "s = tf('s');\nG = 10 / (s^2 + 2*s + 10)",
+       "out": [
+        "G = tf([0 0 10], [1 2 10])"
+       ]
+      },
+      {
+       "code": "tf(1, [1 -0.5], 0.1)",
+       "out": [
+        "ans = tf([0 1], [1 -0.5], 0.1)"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "ss",
+     "forms": [
+      "ss(A, B, C, D)",
+      "ss(A, B, C, D, Ts)",
+      "ss(sys)"
+     ],
+     "text": "State space system x' = A x + B u, y = C x + D u, with one input and one output. ss(G) turns a tf into it, and tf(S) goes back.",
+     "examples": [
+      {
+       "code": "S = ss([0 1; -2 -3], [0; 1], [1 0], 0)\ntf(S)",
+       "out": [
+        "S = ss([0 1; -2 -3], [0; 1], [1 0], 0)",
+        "ans = tf([0 0 1], [1 3 2])"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "feedback",
+     "forms": [
+      "feedback(G, H)",
+      "feedback(G, H, sign)"
+     ],
+     "text": "The system with H in the way back: G / (1 + G H). sign 1 is positive feedback.",
+     "examples": [
+      {
+       "code": "feedback(tf(4, [1 1]), 1)",
+       "out": [
+        "ans = tf([0 4], [1 5])"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "series",
+     "forms": [
+      "series(G, H)"
+     ],
+     "text": "G and then H, the same as H * G.",
+     "examples": [
+      {
+       "code": "series(tf(1, [1 1]), tf(2, [1 3]))",
+       "out": [
+        "ans = tf([0 0 2], [1 4 3])"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "parallel",
+     "forms": [
+      "parallel(G, H)"
+     ],
+     "text": "The sum of the outputs of G and H, the same as G + H.",
+     "examples": [
+      {
+       "code": "parallel(tf(1, [1 1]), tf(2, [1 3]))",
+       "out": [
+        "ans = tf([0 3 5], [1 4 3])"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "pole",
+     "forms": [
+      "pole(sys)"
+     ],
+     "text": "Poles of a system, as a column. It is stable when they all have a real part below 0, or a size below 1 in discrete time.",
+     "examples": [
+      {
+       "code": "pole(tf([1 3], [1 2 5]))",
+       "out": [
+        "ans = [-1 + 2i; -1 - 2i]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "zero",
+     "forms": [
+      "zero(sys)"
+     ],
+     "text": "Zeros of a system, as a column.",
+     "examples": [
+      {
+       "code": "zero(tf([1 3], [1 2 5]))",
+       "out": [
+        "ans = -3"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "dcgain",
+     "forms": [
+      "dcgain(sys)"
+     ],
+     "text": "Where the output of a stable system ends after a step of 1.",
+     "examples": [
+      {
+       "code": "dcgain(tf([1 3], [1 2 5]))",
+       "out": [
+        "ans = 0.6"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "evalfr",
+     "forms": [
+      "evalfr(sys, x)"
+     ],
+     "text": "The value of the system at one number x. x = 1i*w gives the response at w rad/s.",
+     "examples": [
+      {
+       "code": "evalfr(tf([1 3], [1 2 5]), 2i)",
+       "out": [
+        "ans = 0.6470588235294118 - 0.5882352941176471i"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "c2d",
+     "forms": [
+      "c2d(sys, Ts)",
+      "c2d(sys, Ts, 'tustin')"
+     ],
+     "text": "The system seen by a computer that samples it every Ts seconds. It holds the input between samples ('zoh'). 'tustin' uses the bilinear rule.",
+     "examples": [
+      {
+       "code": "c2d(tf(1, [1 1]), 0.1)",
+       "out": [
+        "ans = tf([0 0.09516258196404043], [1 -0.9048374180359596], 0.1)"
+       ]
+      },
+      {
+       "code": "c2d(tf(1, [1 1]), 0.1, 'tustin')",
+       "out": [
+        "ans = tf([0.047619047619047616 0.047619047619047616], [1 -0.9047619047619048], 0.1)"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "step",
+     "forms": [
+      "step(sys)",
+      "step(sys, tFinal)",
+      "step(sys, t)",
+      "step(sys1, sys2, ...)",
+      "[y, t] = step(sys)"
+     ],
+     "text": "Response to a step of 1. Alone on a line it draws. With outputs it gives the values.",
+     "examples": [
+      {
+       "code": "step(tf(10, [1 2 10]))",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "[y, t] = step(tf(1, [1 1]), 0:0.5:2)",
+       "out": [
+        "y = [0; 0.3934693402873666; 0.6321205588285577; 0.7768698398515701; 0.8646647167633872]",
+        "t = [0; 0.5; 1; 1.5; 2]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "impulse",
+     "forms": [
+      "impulse(sys)",
+      "impulse(sys, t)",
+      "[y, t] = impulse(sys)"
+     ],
+     "text": "Response to a pulse of area 1. In discrete time the pulse lasts one sample and is 1 / Ts high.",
+     "examples": [
+      {
+       "code": "impulse(tf(10, [1 2 10]))",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "y = impulse(tf(1, [1 1]), 0:0.5:2)",
+       "out": [
+        "y = [1; 0.6065306597126334; 0.36787944117144233; 0.22313016014842985; 0.1353352832366127]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "lsim",
+     "forms": [
+      "lsim(sys, u, t)",
+      "lsim(sys, u, t, x0)",
+      "lsim(sys, u, t, x0, 'zoh')",
+      "y = lsim(sys, u, t)"
+     ],
+     "text": "Response to any input u at the times t. x0 is the first state of an ss. The input goes in straight lines between the samples, and 'zoh' holds it.",
+     "examples": [
+      {
+       "code": "t = 0:0.05:10;\nlsim(tf(1, [1 1]), sin(t), t)",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "y = lsim(tf(1, [1 1]), [0 1 1 1], 0:3)",
+       "out": [
+        "y = [0; 0.36787944117144233; 0.7674558420651704; 0.9144517851312512]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "bode",
+     "forms": [
+      "bode(sys)",
+      "bode(sys1, sys2, ...)",
+      "bode(sys, w)"
+     ],
+     "text": "Draws the size in dB and the angle in degrees against the frequency. w is a list of frequencies in rad/s.",
+     "examples": [
+      {
+       "code": "bode(tf(10, [1 2 10]))",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "margin",
+     "forms": [
+      "margin(sys)",
+      "[Gm, Pm, Wcg, Wcp] = margin(sys)"
+     ],
+     "text": "How far a loop is from oscillating. Gm is the gain it still takes, as a factor, and Pm the angle in degrees. Wcg and Wcp are the frequencies where they are read. Alone on a line it draws.",
+     "examples": [
+      {
+       "code": "[Gm, Pm, Wcg, Wcp] = margin(tf(4, [1 3 3 1]))",
+       "out": [
+        "Gm = 2",
+        "Pm = 27.141630595376228",
+        "Wcg = 1.7320508075688772",
+        "Wcp = 1.2328187619393802"
+       ]
+      },
+      {
+       "code": "margin(tf(4, [1 3 3 1]))",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "nyquist",
+     "forms": [
+      "nyquist(sys)",
+      "nyquist(sys1, sys2, ...)",
+      "nyquist(sys, w)"
+     ],
+     "text": "Draws the frequency response in the complex plane, with the point -1.",
+     "examples": [
+      {
+       "code": "nyquist(tf(4, [1 3 3 1]))",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "rlocus",
+     "forms": [
+      "rlocus(sys)",
+      "rlocus(sys, k)",
+      "[r, k] = rlocus(sys)"
+     ],
+     "text": "The poles of the loop as its gain k goes from 0 up. r has a row for each pole and a column for each gain.",
+     "examples": [
+      {
+       "code": "rlocus(tf(1, [1 4 3 0]))",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "r = rlocus(tf(1, [1 2 0]), [0 1 5])",
+       "out": [
+        "r = [0 + 0i, -1 + 0i, -1 + 2i; -2 + 0i, -1 + 0i, -1 - 2i]"
        ]
       }
      ]

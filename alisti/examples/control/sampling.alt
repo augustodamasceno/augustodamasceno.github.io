@@ -1,0 +1,20 @@
+% The same controller in a computer: a loop that holds its output between samples.
+% c2d gives the plant as the computer sees it. With slow samples the loop starts to swing.
+plant = tf(1, [1 1 0]);
+gain = 2;
+times = [0.1 0.5 1.0];
+
+[y, t] = step(feedback(gain * plant, 1), 12);
+plot(t, y)
+hold on
+for T = times
+  sampled = c2d(plant, T);
+  loop = feedback(gain * sampled, 1);
+  [y, t] = step(loop, 12);
+  stairs(t, y)
+  fprintf('T = %.1f s: largest pole %.3f\n', T, max(abs(pole(loop))))   % below 1 is stable
+end
+legend('continuous', 'T = 0.1 s', 'T = 0.5 s', 'T = 1 s')
+title('Step response for three sample times')
+xlabel('time (s)')
+grid on

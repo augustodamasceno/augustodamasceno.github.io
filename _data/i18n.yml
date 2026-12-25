@@ -45,7 +45,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. Its 338 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, lu, qr, chol, inv, pinv, rank, expm), signal and image processing (fft, fft2, filter, butter, freqz, filtfilt, xcorr, conv2), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, quantile, movmean, zscore, corrcoef, histogram), probability (normcdf, norminv, tcdf, binopdf, poisspdf), differential equations (ode45, ode23, deval), polynomials (roots, polyfit, polyder, deconv, residue), interpolation (interp1, interp2, spline, pchip), zeros and minima of functions (fzero, fminbnd, fminsearch), numerical integration (integral, trapz, cumtrapz), special functions (gamma, beta, erf), number theory (primes, isprime, factor), sets and groups (union, intersect, ismember, accumarray, sortrows), counting (factorial, nchoosek, perms) and fuzzy logic (trimf, mamfis, evalfis). It works with matrices, complex numbers, text (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), loops, switch, scripts and errors (try, error, warning), and times code with tic and toc. It draws 2-D and 3-D plots (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc), with axis limits and reference lines (xlim, clim, xline, yline), that you can save as SVG, PDF or PNG. The Editor loads 186 example scripts, such as Gaussian elimination, the simplex method, RSA, the Game of Life, k-means, a neural network that learns XOR, the attention of a language model, Q-learning, a fuzzy controller, a CORDIC and a UART receiver for FPGAs, the orbit of a planet and the energy levels of an electron. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
+    alisti_text: "Math, science and engineering lab that runs in the browser. Its 355 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, lu, qr, chol, inv, pinv, rank, expm), signal and image processing (fft, fft2, filter, butter, freqz, filtfilt, xcorr, conv2), control systems (tf, ss, feedback, step, bode, margin, c2d), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, quantile, movmean, zscore, corrcoef, histogram), probability (normcdf, norminv, tcdf, binopdf, poisspdf), differential equations (ode45, ode23, deval), polynomials (roots, polyfit, polyder, deconv, residue), interpolation (interp1, interp2, spline, pchip), zeros and minima of functions (fzero, fminbnd, fminsearch), numerical integration (integral, trapz, cumtrapz), special functions (gamma, beta, erf), number theory (primes, isprime, factor), sets and groups (union, intersect, ismember, accumarray, sortrows), counting (factorial, nchoosek, perms) and fuzzy logic (trimf, mamfis, evalfis). It works with matrices, complex numbers, text (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), loops, switch, scripts and errors (try, error, warning), and times code with tic and toc. It draws 2-D and 3-D plots (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc), with axis limits and reference lines (xlim, clim, xline, yline), that you can save as SVG, PDF or PNG. The Editor loads 191 example scripts, such as Gaussian elimination, the simplex method, RSA, the Game of Life, k-means, a neural network that learns XOR, the attention of a language model, Q-learning, a fuzzy controller, a CORDIC and a UART receiver for FPGAs, the orbit of a planet and the energy levels of an electron. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     alisti_refs: Sources and licenses
@@ -1169,6 +1169,11 @@ en:
             - { file: "pi_windup", name: "PI with a limited actuator, with and without anti-windup" }
             - { file: "pid_windup", name: "PID with a limited actuator, with and without anti-windup" }
             - { file: "rootlocus", name: "Root locus of a feedback loop" }
+            - { file: "speed", name: "Speed of a motor with P and PI control" }
+            - { file: "margins", name: "Gain and phase margins of a loop" }
+            - { file: "nyquist_plot", name: "Nyquist's test for two gains" }
+            - { file: "state_feedback", name: "Cart held in place by state feedback" }
+            - { file: "sampling", name: "The same loop with three sample times" }
       code_label: "Script, one command per line"
       code_placeholder: "% One command per line"
       editor_note: "Run, or Ctrl+Enter, runs the script and stops at the first error. Blocks such as if, for and while can span lines, and so can a matrix. ... goes on with a statement on the next line. Functions go at the end. % starts a comment. Open and Save use .alt files, which are plain text."
@@ -1270,6 +1275,12 @@ en:
           - { name: "butter freqz filtfilt", text: "[b, a] = butter(4, 0.2) makes a lowpass filter, with 1 as half the sample rate. freqz(b, a, n) is its frequency response. filtfilt(b, a, x) runs it both ways, with no delay" }
           - { name: "xcorr", text: "[r, lags] = xcorr(x, y) compares x with y moved by each lag. The largest r is where they match" }
           - { name: "hann hamming detrend unwrap", text: "hann(n) and hamming(n) are windows. detrend(x) takes out the straight line of x. unwrap(p) takes the jumps of 2*pi out of angles" }
+          - { name: "tf ss", text: "G = tf([1 3], [1 2 5]) is (s + 3) / (s^2 + 2s + 5). With s = tf('s') you can write 1 / (s + 1). A third value is the sample time. ss(A, B, C, D) takes the matrices. + - * / ^ work on both" }
+          - { name: "feedback series parallel", text: "feedback(G, H) closes a loop with negative feedback, and feedback(G, 1) has all of the output come back. series(G, H) is G and then H. parallel(G, H) adds them" }
+          - { name: "pole zero dcgain evalfr", text: "pole(G) and zero(G) give the poles and zeros. dcgain(G) is the final value after a step of 1. evalfr(G, 2i) is the value of G at 2i" }
+          - { name: "step impulse lsim", text: "step(G) draws the response to a step of 1 and [y, t] = step(G) gives it. impulse(G) does the same for a pulse. lsim(G, u, t) takes any input u" }
+          - { name: "bode nyquist rlocus margin", text: "Plots to design a loop. margin(G) draws the gain and phase margins, and [Gm, Pm] = margin(G) gives them" }
+          - { name: "c2d", text: "c2d(G, 0.1) turns G into a discrete system that holds its input for 0.1 s. c2d(G, 0.1, 'tustin') uses the bilinear rule" }
           - { name: "fzero", text: "fzero(f, x0) finds where f is 0 near x0. [a b] in place of x0 gives a range" }
           - { name: "integral", text: "integral(f, a, b) is the area under f from a to b. The ends may be -Inf and Inf. With 'ArrayValued', true, f gives an array" }
           - { name: "fminbnd fminsearch", text: "fminbnd(f, a, b) finds the lowest point of f between a and b. fminsearch(f, x0) looks near x0, with one or more variables. optimset sets their options" }
@@ -1632,7 +1643,36 @@ en:
           butteranalog: "The edges of an analog butter are above 0, in radians per second. Two edges go up: [low high]."
           buttertype: "butter takes 'low' or 'high' with one edge, 'bandpass' or 'stop' with two, and 's' at the end for an analog filter."
           freqopt: "freqz takes b, a and the number of points, then 'whole' and the sample rate if you want them. A list of frequencies goes in the place of the number."
-          freqrange: "These frequencies are too large for freqz."
+          freqrange: "These frequencies are too large for {text}."
+          notsystem: "{text} takes a control system, such as tf(1, [1 1]) or ss(A, B, C, D), and finite numbers."
+          improper: "{text} needs a system with at least as many poles as zeros."
+          sampletime: "The sample time is a positive number, and both systems need the same one. 0 is continuous time."
+          systemorder: "A system has order {count} at most."
+          algebraic: "This loop has no answer: 1 plus the gain around it is 0."
+          zerosystem: "This system is 0, so {text} has no answer."
+          noinverse: "An ss with D = 0 has no inverse. Use tf(G) first."
+          systempower: "A system goes to a whole power, up to 50, such as G^2."
+          systemop: "{text} does not work on control systems. Use + - * / ^ and feedback."
+          systemset: "The fields of a system cannot change. Make a new one with tf or ss."
+          systemjoin: "Systems do not go in an array. Use a cell array, such as {G, H}."
+          nopoles: "rlocus needs a system with a pole."
+          tustinpole: "This system has a pole at 2 / Ts, where 'tustin' has no answer. Use another sample time."
+          timegrid: "{text} takes an end time above 0, or times from 0 in equal steps, such as 0:0.1:5."
+          timestep: "The times of a discrete system go in steps of its sample time."
+          responseargs: "{text} takes systems and then the time or the frequencies. With outputs, it takes one system."
+          tfargs: "tf takes two polynomials, or 's', or 'z' with a sample time above 0."
+          zeroden: "The denominator cannot be 0."
+          ssargs: "ss takes the four matrices A, B, C and D."
+          sssizes: "ss has one input and one output here: A is n×n, B is n×1, C is 1×n and D is one number."
+          loopsign: "The sign of feedback is -1 or 1."
+          onepoint: "evalfr takes one number, such as 2i."
+          alreadydiscrete: "This system has a sample time already."
+          c2dway: "c2d takes 'zoh' or 'tustin'."
+          plotonly: "{text} only draws here. Use evalfr(G, 1i*w) for its values."
+          inputsize: "The input of lsim needs one value for each time."
+          startstate: "The initial state of lsim goes with an ss, with one value for each state."
+          holdway: "lsim takes 'zoh' or 'foh' at the end."
+          freqlist: "The frequencies are above 0 and go up."
           filtlen: "filtfilt needs more than {count} values with this filter."
           filtsum: "filtfilt cannot start this filter: the sum of a is 0."
           detrendn: "detrend takes 'constant', 'linear' or the degree of the polynomial, from 0 to 20."
@@ -1732,7 +1772,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 338 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, lu, qr, chol, inv, pinv, rank, expm), processamento de sinais e imagens (fft, fft2, filter, butter, freqz, filtfilt, xcorr, conv2), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, quantile, movmean, zscore, corrcoef, histogram), probabilidade (normcdf, norminv, tcdf, binopdf, poisspdf), equações diferenciais (ode45, ode23, deval), polinômios (roots, polyfit, polyder, deconv, residue), interpolação (interp1, interp2, spline, pchip), zeros e mínimos de funções (fzero, fminbnd, fminsearch), integração numérica (integral, trapz, cumtrapz), funções especiais (gamma, beta, erf), teoria dos números (primes, isprime, factor), conjuntos e grupos (union, intersect, ismember, accumarray, sortrows), contagem (factorial, nchoosek, perms) e lógica fuzzy (trimf, mamfis, evalfis). Trabalha com matrizes, números complexos, texto (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), laços, switch, scripts e erros (try, error, warning), e mede o tempo do código com tic e toc. Desenha gráficos 2-D e 3-D (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc), com limites dos eixos e linhas de referência (xlim, clim, xline, yline), que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 186 scripts de exemplo, como a eliminação de Gauss, o método simplex, o RSA, o Jogo da Vida, o k-means, uma rede neural que aprende o XOR, a atenção de um modelo de linguagem, o Q-learning, um controlador fuzzy, um CORDIC e um receptor UART para FPGA, a órbita de um planeta e os níveis de energia de um elétron. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 355 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, lu, qr, chol, inv, pinv, rank, expm), processamento de sinais e imagens (fft, fft2, filter, butter, freqz, filtfilt, xcorr, conv2), sistemas de controle (tf, ss, feedback, step, bode, margin, c2d), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, quantile, movmean, zscore, corrcoef, histogram), probabilidade (normcdf, norminv, tcdf, binopdf, poisspdf), equações diferenciais (ode45, ode23, deval), polinômios (roots, polyfit, polyder, deconv, residue), interpolação (interp1, interp2, spline, pchip), zeros e mínimos de funções (fzero, fminbnd, fminsearch), integração numérica (integral, trapz, cumtrapz), funções especiais (gamma, beta, erf), teoria dos números (primes, isprime, factor), conjuntos e grupos (union, intersect, ismember, accumarray, sortrows), contagem (factorial, nchoosek, perms) e lógica fuzzy (trimf, mamfis, evalfis). Trabalha com matrizes, números complexos, texto (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), laços, switch, scripts e erros (try, error, warning), e mede o tempo do código com tic e toc. Desenha gráficos 2-D e 3-D (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc), com limites dos eixos e linhas de referência (xlim, clim, xline, yline), que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 191 scripts de exemplo, como a eliminação de Gauss, o método simplex, o RSA, o Jogo da Vida, o k-means, uma rede neural que aprende o XOR, a atenção de um modelo de linguagem, o Q-learning, um controlador fuzzy, um CORDIC e um receptor UART para FPGA, a órbita de um planeta e os níveis de energia de um elétron. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     alisti_refs: Fontes e licenças
@@ -2856,6 +2896,11 @@ pt:
             - { file: "pi_windup", name: "PI com atuador limitado, com e sem anti-windup" }
             - { file: "pid_windup", name: "PID com atuador limitado, com e sem anti-windup" }
             - { file: "rootlocus", name: "Lugar das raízes de uma malha de realimentação" }
+            - { file: "speed", name: "Velocidade de um motor com controle P e PI" }
+            - { file: "margins", name: "Margens de ganho e de fase de uma malha" }
+            - { file: "nyquist_plot", name: "Critério de Nyquist para dois ganhos" }
+            - { file: "state_feedback", name: "Carrinho parado no lugar por realimentação de estados" }
+            - { file: "sampling", name: "A mesma malha com três tempos de amostragem" }
       code_label: "Script, um comando por linha"
       code_placeholder: "% Um comando por linha"
       editor_note: "Rodar, ou Ctrl+Enter, roda o script e para no primeiro erro. Blocos como if, for e while podem ocupar várias linhas, e uma matriz também. O ... continua o comando na linha seguinte. As funções vão no fim. % começa um comentário. Abrir e Salvar usam arquivos .alt, que são texto simples."
@@ -2957,6 +3002,12 @@ pt:
           - { name: "butter freqz filtfilt", text: "[b, a] = butter(4, 0.2) cria um filtro passa-baixas, e 1 é metade da taxa de amostragem. freqz(b, a, n) é a resposta em frequência. filtfilt(b, a, x) passa o filtro nos dois sentidos, sem atraso" }
           - { name: "xcorr", text: "[r, lags] = xcorr(x, y) compara x com y deslocado por cada atraso. O maior r é onde os dois coincidem" }
           - { name: "hann hamming detrend unwrap", text: "hann(n) e hamming(n) são janelas. detrend(x) tira a reta de x. unwrap(p) tira dos ângulos os saltos de 2*pi" }
+          - { name: "tf ss", text: "G = tf([1 3], [1 2 5]) é (s + 3) / (s^2 + 2s + 5). Com s = tf('s') você pode escrever 1 / (s + 1). O terceiro valor é o tempo de amostragem. ss(A, B, C, D) usa as matrizes. + - * / ^ funcionam nos dois" }
+          - { name: "feedback series parallel", text: "feedback(G, H) fecha uma malha com realimentação negativa, e feedback(G, 1) devolve toda a saída. series(G, H) é G e depois H. parallel(G, H) soma os dois" }
+          - { name: "pole zero dcgain evalfr", text: "pole(G) e zero(G) dão os polos e os zeros. dcgain(G) é o valor final depois de um degrau de 1. evalfr(G, 2i) é o valor de G em 2i" }
+          - { name: "step impulse lsim", text: "step(G) desenha a resposta a um degrau de 1 e [y, t] = step(G) dá os valores. impulse(G) faz o mesmo para um pulso. lsim(G, u, t) usa qualquer entrada u" }
+          - { name: "bode nyquist rlocus margin", text: "Gráficos para projetar uma malha. margin(G) desenha as margens de ganho e de fase, e [Gm, Pm] = margin(G) dá os valores" }
+          - { name: "c2d", text: "c2d(G, 0.1) transforma G em um sistema discreto que segura a entrada por 0.1 s. c2d(G, 0.1, 'tustin') usa a regra bilinear" }
           - { name: "fzero", text: "fzero(f, x0) acha onde f vale 0 perto de x0. [a b] no lugar de x0 dá um intervalo" }
           - { name: "integral", text: "integral(f, a, b) é a área sob f de a até b. Os extremos podem ser -Inf e Inf. Com 'ArrayValued', true, f dá uma matriz" }
           - { name: "fminbnd fminsearch", text: "fminbnd(f, a, b) acha o ponto mais baixo de f entre a e b. fminsearch(f, x0) procura perto de x0, com uma ou mais variáveis. optimset define as opções" }
@@ -3319,7 +3370,36 @@ pt:
           butteranalog: "As bordas de um butter analógico ficam acima de 0, em radianos por segundo. Duas bordas vão em ordem crescente: [baixa alta]."
           buttertype: "O butter recebe 'low' ou 'high' com uma borda, 'bandpass' ou 'stop' com duas, e 's' no fim para um filtro analógico."
           freqopt: "O freqz recebe b, a e o número de pontos, e depois, se quiser, 'whole' e a taxa de amostragem. Uma lista de frequências vai no lugar do número."
-          freqrange: "Essas frequências são grandes demais para o freqz."
+          freqrange: "Essas frequências são grandes demais para {text}."
+          notsystem: "{text} usa um sistema de controle, como tf(1, [1 1]) ou ss(A, B, C, D), e números finitos."
+          improper: "{text} precisa de um sistema com pelo menos tantos polos quanto zeros."
+          sampletime: "O tempo de amostragem é um número positivo, e os dois sistemas precisam ter o mesmo. 0 é tempo contínuo."
+          systemorder: "Um sistema tem ordem {count} no máximo."
+          algebraic: "Esta malha não tem resposta: 1 mais o ganho em volta dela é 0."
+          zerosystem: "Este sistema é 0, então {text} não tem resposta."
+          noinverse: "Um ss com D = 0 não tem inverso. Use tf(G) antes."
+          systempower: "Um sistema vai a uma potência inteira, até 50, como G^2."
+          systemop: "{text} não funciona com sistemas de controle. Use + - * / ^ e feedback."
+          systemset: "Os campos de um sistema não podem mudar. Crie outro com tf ou ss."
+          systemjoin: "Sistemas não entram em matrizes. Use uma cell array, como {G, H}."
+          nopoles: "rlocus precisa de um sistema com algum polo."
+          tustinpole: "Este sistema tem um polo em 2 / Ts, onde 'tustin' não tem resposta. Use outro tempo de amostragem."
+          timegrid: "{text} usa um tempo final acima de 0, ou tempos a partir de 0 em passos iguais, como 0:0.1:5."
+          timestep: "Os tempos de um sistema discreto vão em passos do seu tempo de amostragem."
+          responseargs: "{text} usa sistemas e depois o tempo ou as frequências. Com saídas, usa um só sistema."
+          tfargs: "tf usa dois polinômios, ou 's', ou 'z' com um tempo de amostragem acima de 0."
+          zeroden: "O denominador não pode ser 0."
+          ssargs: "ss usa as quatro matrizes A, B, C e D."
+          sssizes: "ss tem uma entrada e uma saída aqui: A é n×n, B é n×1, C é 1×n e D é um número."
+          loopsign: "O sinal de feedback é -1 ou 1."
+          onepoint: "evalfr usa um número, como 2i."
+          alreadydiscrete: "Este sistema já tem um tempo de amostragem."
+          c2dway: "c2d usa 'zoh' ou 'tustin'."
+          plotonly: "{text} só desenha aqui. Use evalfr(G, 1i*w) para os valores."
+          inputsize: "A entrada de lsim precisa de um valor para cada tempo."
+          startstate: "O estado inicial de lsim vai com um ss, com um valor para cada estado."
+          holdway: "lsim usa 'zoh' ou 'foh' no fim."
+          freqlist: "As frequências são acima de 0 e crescentes."
           filtlen: "O filtfilt precisa de mais de {count} valores com este filtro."
           filtsum: "O filtfilt não consegue iniciar este filtro: a soma de a é 0."
           detrendn: "O detrend recebe 'constant', 'linear' ou o grau do polinômio, de 0 a 20."

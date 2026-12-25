@@ -99,7 +99,8 @@ FREE = {"area", "colormap", "cool", "errorbar", "gray", "hot", "jet", "polarplot
         "quantile", "prctile", "iqr", "skewness", "kurtosis", "movmean", "zscore",
         "normpdf", "normcdf", "norminv", "tcdf", "binopdf", "poisspdf",
         "polyder", "polyint", "deconv", "residue", "gradient", "fftshift", "ifftshift", "fft2", "ifft2", "xcorr", "hann", "hamming",
-        "butter", "freqz", "filtfilt", "detrend", "unwrap"}
+        "butter", "freqz", "filtfilt", "detrend", "unwrap",
+        "tf", "ss", "feedback", "series", "parallel", "pole", "zero", "dcgain", "evalfr", "c2d", "step", "impulse", "lsim", "bode", "nyquist", "rlocus", "margin"}
 # Data functions (data.js), as (fewest, most) values.
 DATA = {"sum": (1, 2), "prod": (1, 2), "mean": (1, 2), "median": (1, 2), "cumsum": (1, 2), "cumprod": (1, 2),
         "cummax": (1, 2), "cummin": (1, 2), "var": (1, 3), "std": (1, 3), "max": (1, 3), "min": (1, 3), "sort": (1, 3), "find": (1, 2), "any": (1, 2),
@@ -174,6 +175,13 @@ STATS = {"quantile": (2, 3), "prctile": (2, 3), "iqr": (1, 2), "skewness": (1, 3
 SIGNAL = {"polyder": (1, 2), "polyint": (1, 2), "deconv": (2, 2), "residue": (2, 3), "gradient": (1, 3), "fftshift": (1, 2), "ifftshift": (1, 2),
           "fft2": (1, 3), "ifft2": (1, 3), "xcorr": (1, 4), "hann": (1, 2), "hamming": (1, 2), "butter": (2, 4), "freqz": (2, 5),
           "filtfilt": (3, 3), "detrend": (1, 2), "unwrap": (1, 3)}
+# Control systems (control.js, control_ref.py), as (fewest, most) values.
+CONTROL = {"tf": (1, 3), "ss": (1, 5), "feedback": (2, 3), "series": (2, 2), "parallel": (2, 2), "pole": (1, 1), "zero": (1, 1), "dcgain": (1, 1),
+           "evalfr": (2, 2), "c2d": (2, 3), "step": (1, 10), "impulse": (1, 10), "lsim": (2, 5), "bode": (1, 10), "nyquist": (1, 10),
+           "rlocus": (1, 2), "margin": (1, 1)}
+CONTROL_PLOTS = {"step", "impulse", "lsim", "bode", "nyquist", "rlocus", "margin", "freqz"}
+# These use atan2 and log10, so their angles and sizes in dB may differ by a tiny part: see near in test_engine.py.
+ANGLES = {"bode", "margin", "freqz"}
 # The reference of these is the exact value, so alisti may differ by a few ULPs: see test_stats.py.
 DISTRIBUTIONS = {"normpdf", "normcdf", "norminv", "tcdf", "binopdf", "poisspdf"}
 ACTIONS = {"error", "warning", "throw", "rethrow", "assert", "narginchk"}  # they give no value
@@ -867,6 +875,18 @@ def language_ref():
     return module
 
 
+def control_ref():
+    import control_ref as module
+    return module
+
+
+def object_of(v):
+    """The class of a struct that MATLAB has as an object, or None."""
+    if control_ref().is_system(v):
+        return "tf" if v.fields[0] == "Numerator" else "ss"
+    return "MException" if language_ref().is_exception(v) else None
+
+
 def variadic(names_, name):
     return bool(names_) and names_[-1] == name
 
@@ -1332,7 +1352,7 @@ def with_fields(s, fields, only=False):
     if only:
         if sorted(fields) != sorted(s.fields):
             return None
-        order = list(fields)
+        order = fields
     else:
         order = s.fields + [f for f in fields if f not in s.fields]
     recs = [{f: rec.get(f, np.zeros((0, 0))) for f in order} for rec in _items(s)]
@@ -1416,8 +1436,8 @@ def put(old, steps, rhs, names):
         s = Struct([], objects(1, 1, [{}])) if fresh else old
         if not is_struct(s):
             raise EngineError("notstruct")
-        if language_ref().is_exception(s):
-            raise EngineError("exceptionset")
+        if object_of(s):
+            raise EngineError("exceptionset" if language_ref().is_exception(s) else "systemset")
         if s.v.size != 1:
             raise EngineError("structarray")
         rec = s.v[0, 0]
@@ -1464,6 +1484,8 @@ def assign_box(args, rhs, names, old):
     if not remove and is_cell(base) and not (is_cell(rhs) and rhs.v.size):
         raise EngineError("cellassign")
     if not remove and is_struct(base):
+        if control_ref().is_system(base) or control_ref().is_system(rhs):
+            raise EngineError("systemjoin")
         if not (is_struct(rhs) and rhs.v.size):
             raise EngineError("structassign")
         rhs = with_fields(rhs, base.fields, only=True)
@@ -1509,6 +1531,8 @@ def _join_boxes(rows):
         like = Cell(objects(0, 0, []))
     else:
         every = [v for v in every if not is_none(v)]
+        if len(every) > 1 and any(control_ref().is_system(v) for v in every):
+            raise EngineError("systemjoin")
         if not all(is_struct(v) for v in every):
             raise EngineError("structop", "[]")
         like = every[0]
@@ -1533,7 +1557,7 @@ def cell_call(name, values, names, n):
     if name == "iscell":
         return [flag(is_cell(a))]
     if name == "isstruct":
-        return [flag(is_struct(a) and not language_ref().is_exception(a))]
+        return [flag(is_struct(a) and not object_of(a))]
     if name == "cell":
         r, c = size_args(name, values)
         return [Cell(objects(r, c, [np.zeros((0, 0)) for _ in range(r * c)]))]
@@ -1582,7 +1606,7 @@ def cell_call(name, values, names, n):
             raise EngineError("fnop", name)
         fields = None
         if name == "structfun":
-            if not is_struct(cells[0]) or language_ref().is_exception(cells[0]) or cells[0].v.size != 1:
+            if not is_struct(cells[0]) or object_of(cells[0]) or cells[0].v.size != 1:
                 raise EngineError("structone", name)
             fields = list(cells[0].fields)
             rec = _items(cells[0])[0]
@@ -1624,11 +1648,11 @@ def cell_call(name, values, names, n):
             return tidy(np.array(items, dtype=np.float64).reshape(size))
         return [flat(v, k) for v, k in zip(outs, kinds)]
     if name == "isfield":
-        if not is_struct(a) or language_ref().is_exception(a):
+        if not is_struct(a) or object_of(a):
             return [flag(False)]
         size = values[1].v.shape if is_cell(values[1]) else values[1].shape if is_str(values[1]) else (1, 1)
         return [np.array([w in a.fields for w in words(values[1])], dtype=bool).reshape(size)]
-    if not is_struct(a) or language_ref().is_exception(a):
+    if not is_struct(a) or object_of(a):
         raise EngineError("structarg", name)
     if name == "fieldnames":
         return [Cell(objects(len(a.fields), 1, [text_value(f) for f in a.fields]))]
@@ -1759,7 +1783,7 @@ def mat2str_ref(v, digits):
 
 
 def class_of(v):
-    return ("function_handle" if is_fn(v) else "cell" if is_cell(v) else "MException" if language_ref().is_exception(v) else "struct" if is_struct(v) else "string" if is_str(v)
+    return ("function_handle" if is_fn(v) else "cell" if is_cell(v) else object_of(v) or "struct" if is_struct(v) else "string" if is_str(v)
             else "char" if is_char(v) else "logical" if is_logical(v) else "double")
 
 
@@ -2803,7 +2827,7 @@ def outputs_of(name, count):
             "unique": 3, "cellfun": np.inf, "arrayfun": np.inf, "structfun": np.inf, "histcounts": 2, "strsplit": 2, "evalfis": 5, "plotmf": 2, "gensurf": 3, "lu": 3, "qr": 2, "chol": 2,
             "fminbnd": 4, "fminsearch": 4, "ode45": 2, "ode23": 2, "fzero": 4, "deval": 2,
             "ind2sub": 2, "ismember": 2, "union": 3, "intersect": 3, "setdiff": 2, "setxor": 3, "sortrows": 2,
-            "deconv": 2, "gradient": 2, "xcorr": 2, "freqz": 2, "butter": 3}.get(name, 1)
+            "step": 2, "impulse": 2, "lsim": 2, "rlocus": 2, "margin": 4, "deconv": 2, "gradient": 2, "xcorr": 2, "freqz": 2, "butter": 3}.get(name, 1)
 
 
 def results(node, names, n):
@@ -2862,6 +2886,8 @@ def results(node, names, n):
     if name in SIGNAL:
         import signal_ref
         return signal_ref.run(name, values, n)[:n]
+    if name in CONTROL:
+        return control_ref().run(name, values, n)[:n]
     if name in LANGUAGE:
         return language_ref().run(name, values, n, names)[:n]
     if name in SETS:
@@ -3163,7 +3189,7 @@ def known(name):
     return (name in FUNCTIONS or name in SPECIAL or name in DATA or name in TEXT_FNS or name in FIGURE or name in LOGIC_FNS
             or name in NUMERIC or name in COMPLEX_FNS or name in ARRAY or name in BITS
             or name in CELLS or name in STRINGS or name in FUZZY or name in NUMBERS or name in SOLVE or name in INTERP
-            or name in SETS or name in LANGUAGE or name in STATS or name in SIGNAL)
+            or name in SETS or name in LANGUAGE or name in STATS or name in SIGNAL or name in CONTROL)
 
 
 # Numerical methods (numeric_ref.py), as (fewest, most) values. interp1 and norm
@@ -3253,7 +3279,7 @@ def arguments(node, names):
     name, args = node[1], node[2:]
     fewest, most = (SPECIAL.get(name) or DATA.get(name) or TEXT_FNS.get(name) or LOGIC_FNS.get(name) or NUMERIC.get(name)
                     or COMPLEX_FNS.get(name) or ARRAY.get(name) or BITS.get(name) or CELLS.get(name) or STRINGS.get(name) or FUZZY.get(name)
-                    or NUMBERS.get(name) or SOLVE.get(name) or INTERP.get(name) or SETS.get(name) or LANGUAGE.get(name) or STATS.get(name) or SIGNAL.get(name) or ARITY[name])
+                    or NUMBERS.get(name) or SOLVE.get(name) or INTERP.get(name) or SETS.get(name) or LANGUAGE.get(name) or STATS.get(name) or SIGNAL.get(name) or CONTROL.get(name) or ARITY[name])
     # c{:} may give any number of values: with one, the count is checked after the values.
     late = any(a[0] == "get" for a in args)
     if not late and not fewest <= len(args) <= most:
@@ -3261,7 +3287,7 @@ def arguments(node, names):
     values = evaluate_all(args, names)
     if late and not fewest <= len(values) <= most:
         raise EngineError("arity", name)
-    if (name in CELLS and name != "cell") or name in STRINGS or name in FUZZY or name in NUMBERS or name in SOLVE or name in SETS or name in LANGUAGE or name in STATS or name in SIGNAL:
+    if (name in CELLS and name != "cell") or name in STRINGS or name in FUZZY or name in NUMBERS or name in SOLVE or name in SETS or name in LANGUAGE or name in STATS or name in SIGNAL or name in CONTROL:
         return values
     if name not in KEEP_LOGICAL:
         values = [plain(v) for v in values]
@@ -3602,6 +3628,8 @@ def evaluate(node, names, end=None):
         return results(node, names, 1)[0]
     if kind in ("neg", "pos"):
         v = evaluate(node[1], names, end)
+        if control_ref().is_system(v):
+            return control_ref().operate(kind, v)
         refuse("-", v)
         if is_str(v):
             raise EngineError("strop", "-" if kind == "neg" else "+")
@@ -3610,6 +3638,8 @@ def evaluate(node, names, end=None):
         v = evaluate(node[1], names, end)
         if is_fn(v):
             raise EngineError("fnop")
+        if control_ref().is_system(v):
+            raise EngineError("systemop")
         if is_box(v):
             return _box(v, *v.v.T.shape, list(v.v.T.reshape(-1)))
         # ' also negates the imaginary parts, as MATLAB's ctranspose and numpy.conj.
@@ -3629,6 +3659,8 @@ def evaluate(node, names, end=None):
             return np.array([[left]])
         return np.array([[scalar_truth(evaluate(node[2], names, end), kind)]])
     a, b = evaluate(node[1], names, end), evaluate(node[2], names, end)
+    if (control_ref().is_system(a) or control_ref().is_system(b)) and kind not in COMPARE:
+        return control_ref().operate(kind, a, b)
     refuse(kind, a, b)
     if kind in COMPARE:
         if is_str(a) or is_str(b):
@@ -3714,7 +3746,7 @@ LOCATIONS = {*PLACES, *(p + "outside" for p in PLACES), "layout", "none"}
 PLOTS = {"plot", "semilogy", "loglog", "semilogx", "polarplot"}
 MAX_LINES, MAX_LEVELS = 9, 100
 MAX_CELLS, MAX_FACES = 40000, 10000
-EXACT |= set(FIGURE) | set(LOGIC_FNS) | (set(NUMERIC) - {"norm", "expm"}) | set(SOLVE) | set(MAPS) | set(INTERP) | set(SETS) | set(LANGUAGE) | (set(STATS) - DISTRIBUTIONS) | set(SIGNAL)
+EXACT |= set(FIGURE) | set(LOGIC_FNS) | (set(NUMERIC) - {"norm", "expm"}) | set(SOLVE) | set(MAPS) | set(INTERP) | set(SETS) | set(LANGUAGE) | (set(STATS) - DISTRIBUTIONS) | set(SIGNAL) | set(CONTROL)
 # A MATLAB line spec: a line, a marker and a color, each at most once, in any order.
 SPEC_PART = re.compile(r"(--|-\.|-|:)|([o+*.xsd^v<>ph])|([rgbcmykw])")
 COMMAND = re.compile(r"^(\s*)(hold|grid|axis|legend|colorbar|colormap|shading|xlim|ylim|zlim|clim|rlim|thetalim|warning)(\s+)([A-Za-z]+)(\s*;?\s*(?:%.*)?)$")
@@ -4428,7 +4460,7 @@ def figure_draw(name, values, names):
 
 def run(node, names):
     """Runs one line in a workspace, as engine.evaluate. Returns (name, value), ('draw', what) for plot and the other
-    plots, ('figure', change) for title, hold and the other figure statements, ('rng', None),
+    plots, ('#parts', [(kind, what)]) for bode and margin, which draw two plots, ('figure', change) for title, hold and the other figure statements, ('rng', None),
     ('multi', [(name, value)]) for [a, b] = f(x), without the outputs skipped with ~, ('disp', value) for disp(x) or
     ('print', text) for fprintf(...)."""
     if node[0] == "quiet":
@@ -4443,6 +4475,8 @@ def run(node, names):
             return figure_call(("call", node[1]) if alone else node, names)
         if node[0] == "call" and node[1] in FUZZY_PLOTS and node[1] not in names:
             return fuzzy_ref().draw(node[1], arguments(node, names))
+        if node[0] == "call" and node[1] in CONTROL_PLOTS and node[1] not in names and not user_fn(names, node[1]):
+            return control_ref().plot(node[1], arguments(node, names))
         if node[0] == "call" and node[1] in ("disp", "fprintf") and node[1] not in names:
             values = arguments(node, names)
             if node[1] == "disp":

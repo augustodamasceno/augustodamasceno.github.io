@@ -1,0 +1,34 @@
+% A cart on a track, held in place by feedback of its position and speed.
+% u = -K x puts the poles of the loop where we want. For two states the gains come from the polynomial.
+A = [0 1; 0 -0.2];         % position and speed, with a little friction
+B = [0; 1];
+C = [1 0];
+cart = ss(A, B, C, 0);
+open_poles = pole(cart)
+
+wanted = [-1.5+1.5i; -1.5-1.5i];
+p = real(conv([1 -wanted(1)], [1 -wanted(2)]))   % s^2 + 3 s + 4.5
+K = [p(3), p(2) - 0.2]
+loop = ss(A - B*K, B, C, 0);
+closed_poles = pole(loop)
+
+% From 1 m away and standing still, with no other push.
+t = linspace(0, 5, 251);
+y = lsim(loop, 0*t, t, [1; 0]);
+free = lsim(cart, 0*t, t, [1; -0.5]);
+
+subplot(2, 1, 1)
+plot(t, y, t, free, '--')
+legend('with feedback', 'pushed and left alone')
+title('Position of the cart')
+xlabel('time (s)')
+ylabel('m')
+grid on
+subplot(2, 1, 2)
+plot(real(open_poles), imag(open_poles), 'x', real(closed_poles), imag(closed_poles), 'o')
+legend('open', 'closed')
+title('Poles')
+xlabel('real')
+ylabel('imaginary')
+axis([-3 1 -2 2])
+grid on

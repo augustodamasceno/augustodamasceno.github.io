@@ -769,6 +769,6 @@
   };
   A.numeric = {
     polyval, polyfit, interp1, conv, conv2, filter, det, inv, mldivide, mrdivide, norm, fzero, lu, lstsq, root5, epsOf,
-    clu, rowsOf, fromRows, crowsOf, fromCRows, norm2,
+    clu, cluSolve, rowsOf, fromRows, crowsOf, fromCRows, norm2,
   };
 })(globalThis.Alisti = globalThis.Alisti || {});

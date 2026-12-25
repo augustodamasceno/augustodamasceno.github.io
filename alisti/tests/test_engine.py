@@ -46,6 +46,15 @@ def expected(node, names):
         return ("error", e.code)
 
 
+def near(got, want):
+    """True when two arrays of numbers are the same but for a tiny part of the largest value, with NaN and Inf in the same places."""
+    a, b = (np.atleast_1d(np.asarray(v)) for v in (got, want))
+    if a.shape != b.shape or "O" in (a.dtype.kind, b.dtype.kind) or not (np.isnan(a) == np.isnan(b)).all() or not (np.isinf(a) == np.isinf(b)).all():
+        return False
+    fine = np.isfinite(b)
+    return bool((a[np.isinf(b)] == b[np.isinf(b)]).all()) and bool(np.max(np.abs(a[fine] - b[fine]), initial=0) <= 1e-12 * np.max(np.abs(b[fine]), initial=1))
+
+
 def check(text, js, want, node, slack=0):
     """None when js is what the reference wants, or the reason. slack: ULPs that a value may differ by, whatever the line has."""
     if want[0] == "syntax":
@@ -63,6 +72,12 @@ def check(text, js, want, node, slack=0):
         return f"js {js!r} is quiet, but the line has no ;"
     used = oracle.functions_in(node)
     limit = max(slack, 0 if used <= oracle.EXACT else DISTRIBUTION_ULPS if used & oracle.DISTRIBUTIONS else INEXACT_ULPS)
+    loose = used & oracle.ANGLES and all(isinstance(v, (float, np.ndarray)) for _, v in x) if name == "multi" else used & oracle.ANGLES
+    if name == "#parts":  # a name that no variable has
+        got = js.get("parts") if isinstance(js, dict) else None
+        if got is None or len(got) != len(x):
+            return f"js {js!r}, numpy {x!r}"
+        return next((why for g, w in zip(got, x) if (why := check(text, g, ("value", *w), node, slack))), None)
     if name == "rng":
         return None if js == {"none": True} else f"js {js!r}, rng gives no value"
     if name == "print":
@@ -77,7 +92,7 @@ def check(text, js, want, node, slack=0):
         if got is None or [n for n, _ in got] != [n for n, _ in x]:
             return f"js {js!r}, numpy {x!r}"
         for (_, v), (_, want) in zip(got, x):
-            if vulps(value(v), want) > limit:
+            if vulps(value(v), want) > limit and not (loose and near(value(v), want)):
                 return f"js {js!r}, numpy {x!r}"
         return None
     if name == "draw":
@@ -91,6 +106,8 @@ def check(text, js, want, node, slack=0):
                 return f"js {js!r}, numpy {x!r}"
             for k, want in w.items():
                 if isinstance(want, np.ndarray):
+                    if loose and g[k] is not None and near(value(g[k]), want):
+                        continue
                     if g[k] is None or vulps(value(g[k]), want) > (INEXACT_ULPS if x["kind"] == "polarplot" and k in "xy" else limit if k in ("y", "z", "c") else 0):
                         return f"js {js!r}, numpy {x!r}"
                 elif g[k] != want:
@@ -109,7 +126,7 @@ def check(text, js, want, node, slack=0):
     elif isinstance(js, dict) and not {"data", "strings", "cells", "records"} & set(js):
         return f"js {js!r}, numpy {x!r}"
     d = vulps(value(js), x)
-    return None if d <= limit else f"js {js}, numpy {x!r} ({d} ULP)"
+    return None if d <= limit or (loose and isinstance(x, (float, np.ndarray)) and near(value(js), x)) else f"js {js}, numpy {x!r} ({d} ULP)"
 
 
 class Engine(unittest.TestCase):

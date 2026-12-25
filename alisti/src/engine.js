@@ -80,6 +80,7 @@
     if (own(A.sets.OUTPUTS, name)) return A.sets.OUTPUTS[name];
     if (own(A.stats.OUTPUTS, name)) return A.stats.OUTPUTS[name];
     if (own(A.signal.FUNCTIONS, name)) return A.signal.outputs(name, count);
+    if (own(A.control.OUTPUTS, name)) return A.control.OUTPUTS[name];
     if (name === 'feval') return Infinity;
     return { sort: 2, find: 3, eig: 2, svd: 3, meshgrid: 2, mode: 3, unique: 3, cellfun: Infinity, arrayfun: Infinity,
       structfun: Infinity, strsplit: 2,
@@ -105,7 +106,8 @@
     'sortrows', 'randi', 'magic', 'isvector', 'isrow', 'iscolumn', 'isscalar', 'ismatrix', 'eps', 'realmax', 'realmin',
     'error', 'warning', 'MException', 'throw', 'rethrow', 'assert', 'nargin', 'nargout', 'narginchk', 'feval', 'func2str', 'str2func', 'tic', 'toc',
     'quantile', 'prctile', 'iqr', 'skewness', 'kurtosis', 'movmean', 'zscore', 'normpdf', 'normcdf', 'norminv', 'tcdf', 'binopdf', 'poisspdf',
-    'polyder', 'polyint', 'deconv', 'residue', 'gradient', 'fftshift', 'ifftshift', 'fft2', 'ifft2', 'xcorr', 'hann', 'hamming', 'butter', 'freqz', 'filtfilt', 'detrend', 'unwrap']);
+    'polyder', 'polyint', 'deconv', 'residue', 'gradient', 'fftshift', 'ifftshift', 'fft2', 'ifft2', 'xcorr', 'hann', 'hamming', 'butter', 'freqz', 'filtfilt', 'detrend', 'unwrap',
+    'tf', 'ss', 'feedback', 'series', 'parallel', 'pole', 'zero', 'dcgain', 'evalfr', 'c2d', 'step', 'impulse', 'lsim', 'bode', 'nyquist', 'rlocus', 'margin']);
   const WORD_AT = { interp1: 3, norm: 1, svd: 1, conv: 2, conv2: 2, lu: 1, qr: 1, chol: 1, cond: 1 };
   // Bits and bases of whole numbers (bits.js): [fewest, most] values.
   const BITS = { bitand: [2, 2], bitor: [2, 2], bitxor: [2, 2], bitshift: [2, 2], dec2bin: [1, 2], dec2hex: [1, 2],
@@ -334,6 +336,7 @@
     let value = rhs;
     if (!remove && mm.isCell(base) && (!mm.isCell(rhs) || !rhs.list.length)) throw fail('cellassign', node, node.name);
     if (!remove && mm.isStruct(base)) {
+      if (mm.isSystem(base) || mm.isSystem(rhs)) throw fail('systemjoin', node);
       if (!mm.isStruct(rhs) || !rhs.list.length) throw fail('structassign', node, node.name);
       value = mm.withFields(rhs, base.fields, true);
       if (!value) throw fail('fields', node, node.name);
@@ -397,7 +400,7 @@
       const field = fieldOf(step, ws);
       const s = fresh ? new mm.Struct(1, 1, [], [[]]) : old;
       if (!mm.isStruct(s)) throw fail('notstruct', node, label);
-      if (mm.isException(s)) throw fail('exceptionset', node, label);
+      if (mm.objectOf(s)) throw fail(mm.isException(s) ? 'exceptionset' : 'systemset', node, label);
       if (s.list.length !== 1) throw fail('structarray', node, label, s.list.length);
       const k = s.fields.indexOf(field);
       return mm.setField(s, field, rest.length ? put(node, k < 0 ? null : s.list[0][k], rest, ws, rhs, `${label}.${field}`) : rhs);
@@ -814,6 +817,7 @@
   const LANGUAGE = A.language.FUNCTIONS;
   const STATS = A.stats.FUNCTIONS;
   const SIGNAL = A.signal.FUNCTIONS;
+  const CONTROL = A.control.FUNCTIONS;
   // What language.js needs from a call.
   const languageCall = (node, ws) => ({
     bad: badOf(node),
@@ -876,6 +880,7 @@
     if (own(INTERP, name)) return A.interp.run(name, args, n, badOf(node)).slice(0, n);
     if (own(STATS, name)) return A.stats.run(name, args, badOf(node)).slice(0, n);
     if (own(SIGNAL, name)) return A.signal.run(name, args, n, badOf(node), moved).slice(0, n);
+    if (own(CONTROL, name)) return A.control.run(name, args, n, badOf(node)).slice(0, n);
     if (own(LANGUAGE, name)) return A.language.run(name, args, n, languageCall(node, ws)).slice(0, n);
     if (own(SETS, name)) {
       return A.sets.run(name, args, n, badOf(node), { moved, sizes: (list) => sizeArgs(node, list), rand: () => generator(ws).rand(), call: caller(node, ws) }).slice(0, n);
@@ -945,7 +950,7 @@
   const known = (name) => own(A.functions.functions, name) || own(SPECIAL, name) || own(DATA, name) || own(TEXT, name)
     || own(FIGURE, name) || own(LOGIC, name) || own(NUMERIC, name) || own(COMPLEX, name) || own(ARRAY, name) || own(BITS, name)
     || own(CELLS, name) || own(STRINGS, name) || own(FUZZY, name) || own(NUMBERS, name) || own(SOLVE, name) || own(INTERP, name)
-    || own(SETS, name) || own(LANGUAGE, name) || own(STATS, name) || own(SIGNAL, name);
+    || own(SETS, name) || own(LANGUAGE, name) || own(STATS, name) || own(SIGNAL, name) || own(CONTROL, name);
   const reserved = (name) => (known(name) && !FREE.has(name)) || KEYWORDS.has(name);
   // The values of a call, after its count is checked. Text only goes where the function takes it.
   const values = (node, ws) => {
@@ -954,7 +959,7 @@
       : own(NUMERIC, name) ? NUMERIC : own(COMPLEX, name) ? COMPLEX : own(ARRAY, name) ? ARRAY : own(BITS, name) ? BITS
         : own(CELLS, name) ? CELLS : own(STRINGS, name) ? STRINGS : own(FUZZY, name) ? FUZZY : own(NUMBERS, name) ? NUMBERS
           : own(SOLVE, name) ? SOLVE : own(INTERP, name) ? INTERP : own(SETS, name) ? SETS : own(LANGUAGE, name) ? LANGUAGE : own(STATS, name) ? STATS
-            : own(SIGNAL, name) ? SIGNAL : null;
+            : own(SIGNAL, name) ? SIGNAL : own(CONTROL, name) ? CONTROL : null;
     const [fewest, most] = table ? table[name] : A.functions.arity(name);
     const check = (count) => {
       if (count < fewest || count > most) {
@@ -966,9 +971,9 @@
     if (!lists) check(node.args.length);
     const given = listAll(node.args, ws);
     if (lists) check(given.length);
-    // cell.js, strings.js, fuzzy.js, numbers.js, solve.js, sets.js, language.js, stats.js and signal.js take any kind of value, and check their own.
+    // cell.js, strings.js, fuzzy.js, numbers.js, solve.js, sets.js, language.js, stats.js, signal.js and control.js take any kind of value, and check their own.
     if ((own(CELLS, name) && name !== 'cell') || own(STRINGS, name) || own(FUZZY, name) || own(NUMBERS, name) || own(SOLVE, name) || own(SETS, name)
-      || own(LANGUAGE, name) || own(STATS, name) || own(SIGNAL, name)) return given;
+      || own(LANGUAGE, name) || own(STATS, name) || own(SIGNAL, name) || own(CONTROL, name)) return given;
     const args = given.map((v) => (KEEP_LOGICAL.has(name) ? v : plain(v)));
     if (args.some(M().isFn)) throw fail('fnop', node, name);
     refuse(node, name, ...args.filter((v, i) => !M().isFn(v) && !(i === 0 ? BOX_FIRST : BOX_ANY).has(name)
@@ -1302,6 +1307,7 @@
     if (all.some(mm.isCell)) return joinBox(node, parts.map((items) => items.map((v) => (mm.isCell(v) ? v : isNone(v) ? new mm.Cell(0, 0, []) : new mm.Cell(1, 1, [v])))));
     if (all.some(mm.isStruct)) {
       const structs = all.filter((v) => !isNone(v));
+      if (structs.length > 1 && structs.some(mm.isSystem)) throw fail('systemjoin', node);
       if (!structs.every(mm.isStruct)) throw fail('structop', node, '[]');
       const same = (v) => {
         const w = mm.withFields(v, structs[0].fields, true);
@@ -1712,6 +1718,7 @@
       case 'call': return call(node, ws);
       case 'neg': case 'pos': {
         const v = run(node.arg, ws, end);
+        if (mm.isSystem(v)) return A.control.operate(node.type, v, null, badOf({ ...node, name: node.type === 'neg' ? '-' : '+' }));
         refuse(node, node.type === 'neg' ? '-' : '+', v);
         if (mm.isStr(v)) throw fail('strop', node, node.type === 'neg' ? '-' : '+');
         if (mm.isComplex(v)) return node.type === 'neg' ? mm.cplx(v.rows, v.cols, v.data.map((x) => -x), v.imag.map((x) => -x)) : v;
@@ -1733,12 +1740,14 @@
       case "'": case ".'": {
         const v = run(node.arg, ws, end);
         if (mm.isFn(v)) throw fail('fnop', node, node.type);
+        if (mm.isSystem(v)) throw fail('systemop', node, node.type);
         if (mm.isBox(v)) return mm.fromPlaces(mm.transpose(mm.places(v)), v.list, v);
         return node.type === "'" ? mm.ctranspose(v) : mm.transpose(v);
       }
       default: {
         const left = run(node.left, ws, end);
         const right = run(node.right, ws, end);
+        if ((mm.isSystem(left) || mm.isSystem(right)) && !own(COMPARE, node.type)) return A.control.operate(node.type, left, right, badOf({ ...node, name: node.type }));
         refuse(node, node.type, left, right);
         if (own(COMPARE, node.type)) return compare(node, left, right);
         if (node.type === '&' || node.type === '|') return both(node, node.type, left, right);
@@ -2475,7 +2484,7 @@
   };
 
   // Runs one line in a workspace (workspace.js). An expression goes to ans; name = expr goes to name.
-  // Returns { name, value, quiet }, { draw, quiet } for plot(...) and the other plots, { figure, quiet } for title,
+  // Returns { name, value, quiet }, { draw, quiet } for plot(...) and the other plots, { parts, quiet } for bode, a list of them, { figure, quiet } for title,
   // legend, hold and the other figure statements, { none: true, quiet } for rng(...),
   // { disp: value, quiet } for disp(x), { print: text, quiet } for fprintf(...), or
   // { outputs: [{ name, value }], quiet } for [a, b] = f(...), without the outputs skipped with ~.
@@ -2495,6 +2504,8 @@
     if ((tree.type === 'call' || alone) && !asks && own(FIGURE, tree.name) && !ws.has(tree.name) && !userFn(ws, tree.name)) return { ...figureCall(alone ? { ...tree, args: [] } : tree, ws), quiet };
     // plotmf and gensurf alone on a line draw. With outputs they give the points.
     if (tree.type === 'call' && A.fuzzy.PLOTS.has(tree.name) && !ws.has(tree.name)) return { ...A.fuzzy.plot(tree.name, values(tree, ws), badOf(tree)), quiet };
+    // step, bode and the like draw too. With outputs, step(G) gives the values.
+    if (tree.type === 'call' && A.control.PLOTS.has(tree.name) && !ws.has(tree.name) && !userFn(ws, tree.name)) return { ...A.control.plot(tree.name, values(tree, ws), badOf(tree)), quiet };
     // disp(x) shows x without its name; fprintf(fmt, ...) writes text. Neither gives a value.
     if (tree.type === 'call' && (tree.name === 'disp' || tree.name === 'fprintf') && !ws.has(tree.name)) {
       const args = values(tree, ws);
@@ -2576,6 +2587,6 @@
   A.engine = {
     evaluate, parseLine, execute, setMap, condition, chosen, matches, loop, bind, child, value: (tree, ws) => run(tree, ws), SPECIAL, DATA, TEXT,
     readonly: (name) => reserved(name) || own(A.functions.constants, name),
-    FIGURE, LOGIC, NUMERIC, COMPLEX, ARRAY, BITS, CELLS, STRINGS, FUZZY, NUMBERS, SOLVE, INTERP, SETS, LANGUAGE, STATS, SIGNAL, UNITS: [...UNITS], BARE, enter, counted, variadic, KEYWORDS: ['try', 'catch', 'if', 'elseif', 'else', 'end', 'for', 'while', 'break', 'continue', 'function', 'return', 'switch', 'case', 'otherwise'],
+    FIGURE, LOGIC, NUMERIC, COMPLEX, ARRAY, BITS, CELLS, STRINGS, FUZZY, NUMBERS, SOLVE, INTERP, SETS, LANGUAGE, STATS, SIGNAL, CONTROL, UNITS: [...UNITS], BARE, enter, counted, variadic, KEYWORDS: ['try', 'catch', 'if', 'elseif', 'else', 'end', 'for', 'while', 'break', 'continue', 'function', 'return', 'switch', 'case', 'otherwise'],
   };
 })(globalThis.Alisti = globalThis.Alisti || {});
