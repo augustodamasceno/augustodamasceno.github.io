@@ -1,0 +1,67 @@
+% The level of a water tank, held by a valve. Water leaves by a hole at the bottom, faster when the tank is full.
+% A fuzzy controller opens and closes the valve by five rules. A PI controller does the same job with a formula.
+% At 60 s the hole gets bigger. Change the rules or the gains, then press Run.
+
+fis = mamfis('Name', 'tank');
+fis = addInput(fis, [-1 1], 'Name', 'error');            % wanted level minus level, in m
+fis = addMF(fis, 'error', 'trapmf', [-1 -1 -0.3 0], 'Name', 'high');
+fis = addMF(fis, 'error', 'trimf', [-0.2 0 0.2], 'Name', 'right');
+fis = addMF(fis, 'error', 'trapmf', [0 0.3 1 1], 'Name', 'low');
+fis = addInput(fis, [-0.2 0.2], 'Name', 'rate');         % speed of the level, in m/s
+fis = addMF(fis, 'rate', 'trapmf', [-0.2 -0.2 -0.15 0], 'Name', 'falling');
+fis = addMF(fis, 'rate', 'trapmf', [0 0.15 0.2 0.2], 'Name', 'rising');
+fis = addOutput(fis, [-1 1], 'Name', 'turn');            % how fast the valve turns
+fis = addMF(fis, 'turn', 'trimf', [-1 -0.7 -0.4], 'Name', 'close');
+fis = addMF(fis, 'turn', 'trimf', [-0.1 0 0.1], 'Name', 'keep');
+fis = addMF(fis, 'turn', 'trimf', [0.4 0.7 1], 'Name', 'open');
+fis = addRule(fis, "error==low & rate~=rising => turn=open");       % enough once it rises
+fis = addRule(fis, "error==high & rate~=falling => turn=close");
+fis = addRule(fis, "error==right => turn=keep");
+fis = addRule(fis, "error==right & rate==rising => turn=close");
+fis = addRule(fis, "error==right & rate==falling => turn=open");
+
+dt = 0.25;
+t = 0:dt:120;
+wanted = 1 + (t > 5) * 0.5;
+hole = 0.1 + (t > 60) * 0.03;
+fuzzy = zeros(size(t));
+pi_level = zeros(size(t));
+h = 1;                                       % level with the fuzzy valve
+v = 0.1 / 0.3;                               % its opening, 0 to 1
+rate = 0;
+g = 1;                                       % level with the PI valve
+sum_e = 0.1 / 0.3 / 0.1;
+for k = 1:numel(t)
+  fuzzy(k) = h;
+  pi_level(k) = g;
+  turn = evalfis(fis, [wanted(k) - h, rate]);
+  v = min(max(v + dt * turn, 0), 1);
+  rate = 0.3 * v - hole(k) * sqrt(h);        % water in minus water out, for a tank of 1 m2
+  h = h + dt * rate;
+  e = wanted(k) - g;
+  w = min(max(1.5 * e + 0.1 * sum_e, 0), 1);
+  if w < 1 && w > 0
+    sum_e = sum_e + dt * e;                  % the sum waits while the valve is at its end
+  end
+  g = g + dt * (0.3 * w - hole(k) * sqrt(g));
+end
+last_level = [fuzzy(end), pi_level(end)]
+highest = [max(fuzzy), max(pi_level)]
+lowest_after_60_s = [min(fuzzy(t > 60)), min(pi_level(t > 60))]
+
+subplot(2, 2, 1)
+plotmf(fis, 'input', 1)
+title('Error of the level')
+subplot(2, 2, 2)
+plotmf(fis, 'output', 1)
+title('Turn of the valve')
+subplot(2, 2, 3)
+plot(t, fuzzy, t, pi_level, '--', t, wanted, ':')
+title('Level of the tank')
+xlabel('time (s)')
+ylabel('level (m)')
+legend('fuzzy', 'PI', 'wanted')
+grid on
+subplot(2, 2, 4)
+gensurf(fis)
+title('Rules as a surface')

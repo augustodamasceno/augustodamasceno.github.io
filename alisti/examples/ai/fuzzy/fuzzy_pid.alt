@@ -1,0 +1,71 @@
+% A fuzzy PD controller against the PID of control/pi_pd_pid, on the same plant G(s) = 1 / (s^2 + 3 s + 2).
+% The fuzzy rules read the error and its speed, as a PD does. Neither has an integral, so both stop short of 1.
+% The rules push hard far from the goal and gently near it. Change them, then press Run.
+
+fis = mamfis('Name', 'pd');
+fis = addInput(fis, [-1 1], 'Name', 'e');                % error
+fis = addMF(fis, 'e', 'trimf', [-2 -1 0], 'Name', 'neg');
+fis = addMF(fis, 'e', 'trimf', [-1 0 1], 'Name', 'zero');
+fis = addMF(fis, 'e', 'trimf', [0 1 2], 'Name', 'pos');
+fis = addInput(fis, [-3 3], 'Name', 'de');               % speed of the error
+fis = addMF(fis, 'de', 'trimf', [-6 -3 0], 'Name', 'neg');
+fis = addMF(fis, 'de', 'trimf', [-3 0 3], 'Name', 'zero');
+fis = addMF(fis, 'de', 'trimf', [0 3 6], 'Name', 'pos');
+fis = addOutput(fis, [-20 20], 'Name', 'u');
+fis = addMF(fis, 'u', 'trimf', [-30 -20 -10], 'Name', 'nb');
+fis = addMF(fis, 'u', 'trimf', [-20 -10 0], 'Name', 'ns');
+fis = addMF(fis, 'u', 'trimf', [-10 0 10], 'Name', 'zero');
+fis = addMF(fis, 'u', 'trimf', [0 10 20], 'Name', 'ps');
+fis = addMF(fis, 'u', 'trimf', [10 20 30], 'Name', 'pb');
+% Each row: the sets of e, de and u, the weight, and 1 for AND.
+fis = addRule(fis, [1 1 1 1 1; 1 2 2 1 1; 1 3 3 1 1]);
+fis = addRule(fis, [2 1 2 1 1; 2 2 3 1 1; 2 3 4 1 1]);
+fis = addRule(fis, [3 1 3 1 1; 3 2 4 1 1; 3 3 5 1 1]);
+
+dt = 0.02;
+t = 0:dt:6;
+y1 = zeros(size(t));
+y2 = zeros(size(t));
+y3 = zeros(size(t));
+u1 = zeros(size(t));
+u2 = zeros(size(t));
+a = [0; 0];                                  % output and its speed: fuzzy PD
+b = [0; 0];                                  % PD
+c = [0; 0];                                  % PID
+I = 0;
+for k = 1:numel(t)
+  y1(k) = a(1);
+  y2(k) = b(1);
+  y3(k) = c(1);
+  u1(k) = evalfis(fis, [1 - a(1), -a(2)]);
+  u2(k) = 10 * (1 - b(1)) - 2 * b(2);
+  e = 1 - c(1);
+  u3 = 10 * e + I - 2 * c(2);
+  I = I + 10 * e * dt;
+  a = a + dt * [a(2); -2*a(1) - 3*a(2) + u1(k)];
+  b = b + dt * [b(2); -2*b(1) - 3*b(2) + u2(k)];
+  c = c + dt * [c(2); -2*c(1) - 3*c(2) + u3];
+end
+final = [y1(end), y2(end), y3(end)]          % fuzzy PD, PD, PID
+highest = [max(y1), max(y2), max(y3)]
+
+subplot(2, 2, 1)
+plotmf(fis, 'input', 1)
+title('Error')
+subplot(2, 2, 2)
+gensurf(fis)
+title('Control from the rules')
+subplot(2, 2, 3)
+plot(t, y1, t, y2, '--', t, y3, ':')
+title('Step response')
+xlabel('time (s)')
+ylabel('output y')
+legend('fuzzy PD', 'PD', 'PID')
+grid on
+subplot(2, 2, 4)
+plot(t, u1, t, u2, '--')
+title('Control signal')
+xlabel('time (s)')
+ylabel('u')
+legend('fuzzy PD', 'PD')
+grid on

@@ -1,0 +1,32 @@
+% Membership functions: how much each value belongs to a fuzzy set, from 0 (not at all) to 1 (fully).
+% The last plot joins two sets: AND keeps the smaller degree, OR the larger, and NOT is 1 minus the degree.
+% Change the parameters, then press Run.
+
+x = 0:0.05:10;
+warm = trimf(x, [2 5 8]);
+hot = smf(x, [4 9]);
+
+at = 6;                                      % the degrees of one temperature
+degrees = [trimf(at, [2 5 8]), smf(at, [4 9])]
+both = min(degrees)
+either = max(degrees)
+not_hot = 1 - degrees(2)
+
+subplot(2, 2, 1)
+plot(x, trimf(x, [1 3 5]), x, trapmf(x, [4 6 8 9]))
+title('Straight sides')
+ylabel('degree')
+legend('trimf', 'trapmf')
+subplot(2, 2, 2)
+plot(x, gaussmf(x, [0.8 2]), x, gauss2mf(x, [0.5 4 1 5]), x, gbellmf(x, [1 4 8]))
+title('Bells')
+legend('gaussmf', 'gauss2mf', 'gbellmf')
+subplot(2, 2, 3)
+plot(x, zmf(x, [1 3]), x, pimf(x, [2 4 6 8]), x, smf(x, [7 9]), x, sigmf(x, [3 6]), '--', x, dsigmf(x, [5 1 5 4]), ':')
+title('S, Z and pi shapes')
+ylabel('degree')
+legend('zmf', 'pimf', 'smf', 'sigmf', 'dsigmf')
+subplot(2, 2, 4)
+plot(x, min(warm, hot), x, max(warm, hot), '--', x, 1 - hot, ':')
+title('Warm and hot joined')
+legend('AND', 'OR', 'NOT hot')

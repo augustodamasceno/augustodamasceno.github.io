@@ -1,0 +1,57 @@
+% How much to tip? Service and food get a grade from 0 to 10, and three rules decide the tip, in %.
+% The script does each step by hand: degrees, rules, cut sets, their union and its center. evalfis does the same.
+% Change the grades, then press Run.
+
+service = 3;
+food = 8;
+
+fis = mamfis('Name', 'tipper');
+fis = addInput(fis, [0 10], 'Name', 'service');
+fis = addMF(fis, 'service', 'trimf', [0 0 5], 'Name', 'poor');
+fis = addMF(fis, 'service', 'trimf', [1 5 9], 'Name', 'good');
+fis = addMF(fis, 'service', 'trimf', [5 10 10], 'Name', 'excellent');
+fis = addInput(fis, [0 10], 'Name', 'food');
+fis = addMF(fis, 'food', 'trapmf', [0 0 1 4], 'Name', 'bad');
+fis = addMF(fis, 'food', 'trapmf', [6 9 10 10], 'Name', 'delicious');
+fis = addOutput(fis, [0 30], 'Name', 'tip');
+fis = addMF(fis, 'tip', 'trimf', [0 5 10], 'Name', 'small');
+fis = addMF(fis, 'tip', 'trimf', [10 15 20], 'Name', 'average');
+fis = addMF(fis, 'tip', 'trimf', [20 25 30], 'Name', 'big');
+fis = addRule(fis, "service==poor | food==bad => tip=small");
+fis = addRule(fis, "service==good => tip=average");
+fis = addRule(fis, "service==excellent | food==delicious => tip=big");
+showrule(fis)
+
+% 1. Degrees of each grade.
+poor = trimf(service, [0 0 5])
+good = trimf(service, [1 5 9])
+excellent = trimf(service, [5 10 10])
+bad = trapmf(food, [0 0 1 4])
+delicious = trapmf(food, [6 9 10 10])
+% 2. How much each rule holds: OR is the larger degree.
+strength = [max(poor, bad), good, max(excellent, delicious)]
+% 3. Each rule cuts its set of the tip, and the union keeps the highest.
+tip = linspace(0, 30, 101);
+small_cut = min(strength(1), trimf(tip, [0 5 10]));
+average_cut = min(strength(2), trimf(tip, [10 15 20]));
+big_cut = min(strength(3), trimf(tip, [20 25 30]));
+total = max(max(small_cut, average_cut), big_cut);
+% 4. The tip is the center of the area.
+by_hand = defuzz(tip, total, 'centroid')
+by_evalfis = evalfis(fis, [service food])
+
+subplot(2, 2, 1)
+plotmf(fis, 'input', 1)
+title('Service')
+subplot(2, 2, 2)
+plotmf(fis, 'input', 2)
+title('Food')
+subplot(2, 2, 3)
+plot(tip, total, [by_hand by_hand], [0 1], '--')
+title('What the rules leave')
+xlabel('tip (%)')
+ylabel('degree')
+legend('union', 'tip')
+subplot(2, 2, 4)
+gensurf(fis)
+title('Every tip')

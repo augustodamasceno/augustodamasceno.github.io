@@ -1,0 +1,37 @@
+% Defuzzification turns a fuzzy set into one number. The five methods read the same set in different ways.
+% The set here is what two rules leave: a low triangle cut at 0.3 and a high trapezoid cut at 0.7.
+% Change the cuts, then press Run.
+
+x = 0:0.1:10;
+low = trimf(x, [0 2 5]);
+high = trapmf(x, [4 6 7 10]);
+total = max(min(0.3, low), min(0.7, high));
+
+centroid = defuzz(x, total, 'centroid')      % the center of the area
+bisector = defuzz(x, total, 'bisector')      % splits the area in half
+mom = defuzz(x, total, 'mom')                % the middle of the top
+som = defuzz(x, total, 'som')                % the first x of the top
+lom = defuzz(x, total, 'lom')                % the last x of the top
+
+% The high rule goes from 0 to 1 while the low one stays at 0.3.
+cuts = 0:0.05:1;
+for k = 1:numel(cuts)
+  set_k = max(min(0.3, low), min(cuts(k), high));
+  center(k) = defuzz(x, set_k, 'centroid');
+  middle(k) = defuzz(x, set_k, 'mom');
+end
+
+subplot(2, 1, 1)
+s = [0 0.8];
+plot(x, total, [1 1]*centroid, s, [1 1]*bisector, s, '--', [1 1]*mom, s, [1 1]*som, s, ':', [1 1]*lom, s, ':')
+title('One set, five answers')
+xlabel('x')
+ylabel('degree')
+legend('set', 'centroid', 'bisector', 'mom', 'som', 'lom')
+subplot(2, 1, 2)
+plot(cuts, center, cuts, middle, '--')
+title('The centroid moves smoothly, the middle of the top jumps')
+xlabel('strength of the high rule')
+ylabel('answer')
+legend('centroid', 'mom')
+grid on

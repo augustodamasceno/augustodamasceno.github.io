@@ -384,7 +384,8 @@
   };
   // Legend entries go in rows over the plot: a key with the line and marker of the series, then its name. Only lines,
   // markers and bars have entries. An explicit legend names as many of them as it has names, as MATLAB.
-  const legendRows = (a, measure, W) => {
+  // room is the width from where they start to the edge of the cell.
+  const legendRows = (a, measure, room) => {
     const lined = a.series.filter((sr) => sr.k >= 0);
     const shown = a.legend !== null && (Array.isArray(a.legend) || lined.length > 1);
     const named = Array.isArray(a.legend) ? lined.slice(0, a.legend.length) : lined;
@@ -392,7 +393,7 @@
     const rows = [];
     let used = Infinity;
     for (const e of entries) {
-      if (used + e.w + 16 > W - 16) { rows.push([]); used = 0; }
+      if (used + e.w + 4 > room) { rows.push([]); used = 0; }
       rows[rows.length - 1].push(e);
       used += e.w + 16;
     }
@@ -478,7 +479,12 @@
     if (a.view || a.series.some((sr) => sr.z && !FLAT.has(sr.kind))) { drawAxes3(a, cell, W, H, figName); return; }
     for (const sr of a.series) if (sr.kind === 'fill') sr.face = mixed(root, sr.color, 0.35);
     const measure = measurer(root);
-    const rows = legendRows(a, measure, W);
+    // The legend starts at the y axis, after its labels, which are not known yet: 4 digits is the usual size. It starts
+    // at the edge of the cell when that takes fewer rows.
+    let rows = legendRows(a, measure, W - 12 - measure('0.00', 'alisti__tick') - (a.ylabel ? 22 : 0));
+    const wideRows = legendRows(a, measure, W - 4);
+    const atEdge = wideRows.length < rows.length;
+    if (atEdge) rows = wideRows;
     const plotH0 = H - (12 + (a.title ? 26 : 0) + rows.length * 20) - (32 + (a.xlabel ? 22 : 0));
     const bar = colorbarRoom(a, measure, Math.max(3, Math.round(plotH0 / 60)));
     const pad = { top: 12 + (a.title ? 26 : 0) + rows.length * 20, right: 16 + bar.w, bottom: 32 + (a.xlabel ? 22 : 0), left: 0 };
@@ -714,7 +720,7 @@
         }));
       }
     }
-    const legend = drawLegend(rows, a, pad.left);
+    const legend = drawLegend(rows, a, atEdge ? 4 : pad.left);
     drawTexts(a, marks, (x, y) => [px(x), py(y)]);
     // Crosshair and a dot per series for the hover layer.
     const cross = svg('line', { class: 'alisti__cross', y1: pad.top, y2: H - pad.bottom, visibility: 'hidden' });
@@ -764,7 +770,7 @@
   const drawAxes3 = (a, cell, W, H, figName) => {
     const root = cell.svg;
     const measure = measurer(root);
-    const rows = legendRows(a, measure, W);
+    const rows = legendRows(a, measure, W - 16);
     const [az, el] = a.view || figure.VIEW2;
     const [r1, r2, r3] = figure.viewMatrix(az, el);
     // The data range of each axis. 2-D series lie at z = 0, and so does an image, with half a cell past its centers.
@@ -973,7 +979,7 @@
       }
     }
     drawTexts(a, marks, place);
-    const legend = drawLegend(rows, a, pad.left);
+    const legend = drawLegend(rows, a, 16);
     const pin = svg('circle', { r: 4, class: 'alisti__dot', visibility: 'hidden' });
     root.append(frame, marks, legend, pin);
     root.setAttribute('aria-label', fill(s.chart_3d, { name: a.title || figName }));

@@ -1,0 +1,55 @@
+% The same rules in two kinds of fuzzy system. In a Mamdani system each output is a set, and the answer is the
+% center of what the rules leave. In a Sugeno system each output is a number, and the answer is their average.
+% Sugeno needs less work and suits control. Change the rules, then press Run.
+
+m = mamfis('Name', 'mamdani');
+s = sugfis('Name', 'sugeno', 'AndMethod', 'min');
+m = inputs(m);
+s = inputs(s);
+m = addOutput(m, [0 100], 'Name', 'power');
+m = addMF(m, 'power', 'trimf', [-50 0 50], 'Name', 'low');
+m = addMF(m, 'power', 'trimf', [0 50 100], 'Name', 'half');
+m = addMF(m, 'power', 'trimf', [50 100 150], 'Name', 'high');
+s = addOutput(s, [0 100], 'Name', 'power');
+s = addMF(s, 'power', 'constant', 0, 'Name', 'low');
+s = addMF(s, 'power', 'constant', 50, 'Name', 'half');
+s = addMF(s, 'power', 'constant', 100, 'Name', 'high');
+rules = ["dirt==little & load==small => power=low"; "dirt==little & load==big => power=half"];
+rules = [rules; "dirt==much & load==small => power=half"; "dirt==much & load==big => power=high"];
+m = addRule(m, rules);
+s = addRule(s, rules);
+showrule(s)
+
+points = [0 0; 5 5; 10 10; 2 8];
+answers = [evalfis(m, points), evalfis(s, points)]       % Mamdani, Sugeno
+% The center of a set is inside it, so Mamdani never gets to 0 or 100 here. Sugeno does.
+
+dirt = (0:0.25:10)';
+line_m = evalfis(m, [dirt, 5 * ones(size(dirt))]);
+line_s = evalfis(s, [dirt, 5 * ones(size(dirt))]);
+
+subplot(2, 2, 1)
+gensurf(m)
+title('Mamdani')
+subplot(2, 2, 2)
+gensurf(s)
+title('Sugeno')
+subplot(2, 2, 3)
+plot(dirt, line_m, dirt, line_s, '--')
+title('Power for a load of 5')
+xlabel('dirt')
+ylabel('power (%)')
+legend('Mamdani', 'Sugeno')
+grid on
+subplot(2, 2, 4)
+plotmf(m, 'output', 1)
+title('Output sets of Mamdani')
+
+function fis = inputs(fis)
+  fis = addInput(fis, [0 10], 'Name', 'dirt');
+  fis = addMF(fis, 'dirt', 'trimf', [-10 0 10], 'Name', 'little');
+  fis = addMF(fis, 'dirt', 'trimf', [0 10 20], 'Name', 'much');
+  fis = addInput(fis, [0 10], 'Name', 'load');
+  fis = addMF(fis, 'load', 'trimf', [-10 0 10], 'Name', 'small');
+  fis = addMF(fis, 'load', 'trimf', [0 10 20], 'Name', 'big');
+end

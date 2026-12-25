@@ -1,0 +1,67 @@
+% A car brakes for an obstacle 80 m ahead. Rules on speed and distance choose how hard to brake.
+% A fast car brakes hard from the start. A slow one brakes gently. Full braking is 8 m/s2.
+% Change the speeds or the rules, then press Run.
+
+fis = mamfis('Name', 'brakes');
+fis = addInput(fis, [0 30], 'Name', 'speed');            % m/s
+fis = addMF(fis, 'speed', 'trimf', [0 0 12], 'Name', 'slow');
+fis = addMF(fis, 'speed', 'trimf', [4 14 24], 'Name', 'medium');
+fis = addMF(fis, 'speed', 'trapmf', [14 24 30 30], 'Name', 'fast');
+fis = addInput(fis, [0 80], 'Name', 'distance');         % m
+fis = addMF(fis, 'distance', 'trapmf', [0 0 4 20], 'Name', 'near');
+fis = addMF(fis, 'distance', 'trimf', [8 28 50], 'Name', 'middle');
+fis = addMF(fis, 'distance', 'trapmf', [30 60 80 80], 'Name', 'far');
+fis = addOutput(fis, [0 100], 'Name', 'brake');          % % of full braking
+fis = addMF(fis, 'brake', 'trimf', [0 0 15], 'Name', 'none');
+fis = addMF(fis, 'brake', 'trimf', [5 25 45], 'Name', 'light');
+fis = addMF(fis, 'brake', 'trimf', [35 60 85], 'Name', 'firm');
+fis = addMF(fis, 'brake', 'trimf', [75 100 100], 'Name', 'full');
+fis = addRule(fis, "speed==slow & distance==far => brake=none");
+fis = addRule(fis, "speed==slow & distance==middle => brake=none");
+fis = addRule(fis, "speed==slow & distance==near => brake=light");
+fis = addRule(fis, "speed==medium & distance==far => brake=light");
+fis = addRule(fis, "speed==medium & distance==middle => brake=firm");
+fis = addRule(fis, "speed==medium & distance==near => brake=full");
+fis = addRule(fis, "speed==fast & distance==far => brake=full");
+fis = addRule(fis, "speed==fast & distance==middle => brake=full");
+fis = addRule(fis, "speed==fast & distance==near => brake=full");
+
+speeds = [10 18 26];
+dt = 0.1;
+t = 0:dt:15;
+v = zeros(numel(speeds), numel(t));
+gap = zeros(numel(speeds), numel(t));
+for n = 1:numel(speeds)
+  s = speeds(n);
+  d = 80;
+  for k = 1:numel(t)
+    v(n, k) = s;
+    gap(n, k) = d;
+    brake = evalfis(fis, [s, max(d, 0)]);
+    d = d - dt * s;
+    s = max(s - dt * 8 * brake / 100, 0);
+  end
+end
+last_gap = gap(:, end)'                      % m left when time ends
+last_speed = v(:, end)'
+
+subplot(2, 2, 1)
+plotmf(fis, 'input', 2)
+title('Distance')
+subplot(2, 2, 2)
+gensurf(fis)
+title('Braking from the rules')
+subplot(2, 2, 3)
+plot(t, v)
+title('Speed')
+xlabel('time (s)')
+ylabel('m/s')
+legend('10 m/s', '18 m/s', '26 m/s')
+grid on
+subplot(2, 2, 4)
+plot(t, gap)
+title('Distance to the obstacle')
+xlabel('time (s)')
+ylabel('m')
+legend('10 m/s', '18 m/s', '26 m/s')
+grid on

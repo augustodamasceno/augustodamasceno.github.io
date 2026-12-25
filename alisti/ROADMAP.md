@@ -543,7 +543,7 @@ Done with 23 new functions (223 in all), Mamdani and Sugeno. The battery runs 13
 documentation gives the results printed there. Left out: `plotfis`, which needs boxes the figure does not draw yet.
 Decisions 58 to 61 are new.
 
-## Phase 32: examples of AI, part 5: fuzzy logic (planned)
+## Phase 32: examples of AI, part 5: fuzzy logic (done)
 
 New folder `examples/ai/fuzzy`. Each script draws its membership functions with `plotmf` and its output with
 `gensurf` or a time plot.
@@ -558,6 +558,11 @@ New folder `examples/ai/fuzzy`. Each script draws its membership functions with 
   responses.
 - `braking.alt`: brake force from speed and distance to an obstacle, the stop simulated for several speeds.
 - `mamdani_sugeno.alt`: the same rules in a Mamdani and a Sugeno system, their surfaces side by side.
+
+Done with the 8 scripts, 155 in all. `membership.alt` has its functions on three axes, since one takes up to 9 lines.
+`fuzzy_pid.alt` also draws the plain PD, which is the fair match for a fuzzy PD. The rules of `tank.alt` stop opening
+the valve once the level rises: without that the level went 0.16 m past the goal. These scripts showed that a legend
+with four names could run past the edge of its plot, now fixed.
 
 ## Phase 33: special functions and whole numbers (planned)
 
@@ -584,6 +589,7 @@ New folder `examples/ai/fuzzy`. Each script draws its membership functions with 
 
 - `colormap` with maps given by a formula (`gray`, `hot`, `jet`, `cool`). The purple map of decision 42 stays the
   default. `parula` stays out, since its data has a license. `shading flat` and `shading interp`.
+- A long `ylabel` in a small cell of `subplot` on a phone can touch the legend. Shorten it or leave it out there.
 - `errorbar`, `area` and `polarplot` (`contour`, `fill`, `stairs` and `stem` come in Phase 19).
 - Tests: the `figure` battery for each new kind. The page is checked live for each kind and each export.
 

@@ -1,0 +1,46 @@
+% A fan that follows heat and humidity. Seven rules in plain words replace a formula.
+% Damp air feels hotter, so the fan runs faster at the same temperature when it is humid.
+% Change the rules, then press Run.
+
+fis = mamfis('Name', 'fan');
+fis = addInput(fis, [15 40], 'Name', 'temperature');
+fis = addMF(fis, 'temperature', 'trapmf', [15 15 20 25], 'Name', 'cool');
+fis = addMF(fis, 'temperature', 'trimf', [20 26 32], 'Name', 'warm');
+fis = addMF(fis, 'temperature', 'trapmf', [28 34 40 40], 'Name', 'hot');
+fis = addInput(fis, [0 100], 'Name', 'humidity');
+fis = addMF(fis, 'humidity', 'trapmf', [0 0 30 60], 'Name', 'dry');
+fis = addMF(fis, 'humidity', 'trapmf', [40 70 100 100], 'Name', 'humid');
+fis = addOutput(fis, [0 100], 'Name', 'speed');
+fis = addMF(fis, 'speed', 'trimf', [0 0 30], 'Name', 'off');
+fis = addMF(fis, 'speed', 'trimf', [10 35 60], 'Name', 'slow');
+fis = addMF(fis, 'speed', 'trimf', [40 65 90], 'Name', 'medium');
+fis = addMF(fis, 'speed', 'trimf', [70 100 100], 'Name', 'fast');
+fis = addRule(fis, "If temperature is cool and humidity is dry then speed is off");
+fis = addRule(fis, "If temperature is cool and humidity is humid then speed is slow");
+fis = addRule(fis, "If temperature is warm and humidity is dry then speed is slow");
+fis = addRule(fis, "If temperature is warm and humidity is humid then speed is medium");
+fis = addRule(fis, "If temperature is hot and humidity is dry then speed is medium");
+fis = addRule(fis, "If temperature is hot and humidity is humid then speed is fast");
+fis = addRule(fis, "If temperature is not cool and humidity is humid then speed is fast (0.3)");
+
+t = (15:0.5:40)';
+dry_air = evalfis(fis, [t, 20 * ones(size(t))]);
+damp_air = evalfis(fis, [t, 80 * ones(size(t))]);
+speed_at_30 = [dry_air(t == 30), damp_air(t == 30)]     % dry, then humid
+
+subplot(2, 2, 1)
+plotmf(fis, 'input', 1)
+title('Temperature')
+subplot(2, 2, 2)
+plotmf(fis, 'output', 1)
+title('Speed of the fan')
+subplot(2, 2, 3)
+plot(t, dry_air, t, damp_air, '--')
+title('Speed against temperature')
+xlabel('temperature (C)')
+ylabel('speed (%)')
+legend('humidity 20%', 'humidity 80%')
+grid on
+subplot(2, 2, 4)
+gensurf(fis)
+title('Every speed')
