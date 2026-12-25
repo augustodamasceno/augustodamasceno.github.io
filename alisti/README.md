@@ -1,14 +1,14 @@
 # Alisti
 
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
-`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, 272 functions and 9 commands. The side
+`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, 294 functions and 9 commands. The side
 panel has tabs. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
 and so on, unless `hold on` or `subplot` puts it in the current one. Plots can be lines, steps, stems, bars, filled polygons, stacked areas, error bars, arrows, contours, polar plots, 3-D lines and
 surfaces, and matrices as colored cells. An axes takes up to 9 lines. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
 runs it and stops at the first error. Lines and scripts run in a Web Worker, so the page stays free. Stop (or Ctrl+C
 in the command line) ends a run that takes too long, and the variables keep the values of the last update, at most
 100 ms old. The Editor
-opens and saves `.alt` files, which are plain text, and loads the 166 example scripts in `examples/`, one folder per area (math, geometry, combinatorics, numerical methods, computer engineering, machine learning, neural networks, language models, search and games, fuzzy logic, FPGA design,
+opens and saves `.alt` files, which are plain text, and loads the 172 example scripts in `examples/`, one folder per area (math, geometry, combinatorics, numerical methods, computer engineering, machine learning, neural networks, language models, search and games, fuzzy logic, FPGA design,
 signals, circuits, mechanics, electromagnetism, waves, quantum physics, materials, statistics, optimization, control), from a sine wave to PID control with anti-windup, an RC filter on log axes,
 a resistor network, the heat of a plate in 3-D, Gaussian elimination, Runge-Kutta, the simplex method, a Hamming code, CRC-8, RSA, a cache simulation, the orbit of a planet, the field of two charges, a plucked string, the levels of a finite well, a measured X-ray pattern, the Platonic solids, the birthday problem, k-means, a decision tree, a network that learns XOR, the attention of a language model, Q-learning, a CORDIC and a UART receiver. It holds up to 12
 files in tabs, colors keywords, text and comments, and marks a file with changes not saved. Share copies a link with
@@ -43,7 +43,9 @@ size(A)`, `'it''s'`, `"say ""hi"""`, `['ab' 'cd']`, `"a" + 1`, `["a" "bc"]`, `sp
 `area(x, Y)`, `polarplot(theta, rho)`, `text(x, y, 'peak')`, `==`,
 `~=`, `<=`, `&`, `|`, `~`, `&&`, `||`, `true`, `x(x > 0)`, `xor`, `isnan`, `if`/`elseif`/`else`/`end`, `switch`/`case`/`otherwise`,
 `for k = 1:10`, `while`, `break`, `continue`, `return`, `f = @(x) x.^2`, `@sin`, `function [s, p] = f(a, b) ... end`
-at the end of a script, `A \ b`, `b / A`, `polyval(p, x)`, `polyfit(x, y, n)`, `interp1(x, v, xq, 'spline')`, `spline(x, y, xq)`, `pchip`, `interp2(X, Y, V, Xq, Yq)`, `conv(u, v, 'same')`, `[n, edges] = histcounts(x, edges)`, `cummax`, `cummin`, `sind`, `cosd`, `tand`, `deg2rad`, `rad2deg`,
+at the end of a script, `A \ b`, `b / A`, `polyval(p, x)`, `polyfit(x, y, n)`, `interp1(x, v, xq, 'spline')`, `spline(x, y, xq)`, `pchip`, `interp2(X, Y, V, Xq, Yq)`, `conv(u, v, 'same')`, `[n, edges] = histcounts(x, edges)`, `cummax`, `cummin`, `nnz(A)`, `accumarray(places, values, [], @max)`, `sortrows(A, [1 -2])`, `[tf, k] = ismember(A, B)`,
+`union(a, b)`, `intersect`, `setdiff`, `setxor(a, b, 'stable')`, `flip(A, 2)`, `rot90(A, k)`, `sub2ind(size(A), r, c)`, `[r, c] = ind2sub(size(A), k)`,
+`randi([1 6], m, n)`, `magic(n)`, `isvector`, `isrow`, `iscolumn`, `isscalar`, `ismatrix`, `eps(x)`, `realmax`, `realmin`, `sind`, `cosd`, `tand`, `deg2rad`, `rad2deg`,
 `filter(b, a, x)`, `det`, `inv`, `norm(x, 1)`, `norm(A)`, `[x, fx, flag] = fzero(f, x0)`, `[t, y] = ode45(f, tspan, y0)`, `ode23`, `deval(sol, t)`,
 `odeset('RelTol', 1e-6)`, `integral(f, a, b)`, `[x, fx] = fminbnd(f, a, b)`, `fminsearch(f, x0)`, `optimset('TolX', 1e-8)`, `1 + 2i`, `i`,
 `abs(z)`, `angle`, `real`, `imag`, `conj`, `complex(a, b)`, `isreal`, `z'` (conjugate transpose), `z.'`, `fft(x, n)`,
@@ -222,6 +224,13 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   complex only with `'linear'` and three or four values. `'cubic'` and `'makima'` are errors.
 - `spline(x, y)` and `pchip(x, y)` without `xq`, which give a struct in MATLAB, are errors. NaN in `y` is an error too.
 - `interp2` has `'linear'` and `'nearest'`, and gives NaN outside the table. A last value for the outside is an error.
+- `union`, `intersect`, `setdiff` and `setxor` take two values of one kind: MATLAB also mixes numbers with letters or logical
+  values. `ia` and `ib` are columns. An empty `[]` does not count for the shape, so `union([], [2 1])` is a row. The option
+  `'legacy'` is an error.
+- The size of `accumarray`, `sub2ind` and `ind2sub` has two numbers. `accumarray` takes the places as a matrix, not as a cell
+  array, and gives the values of a group to its function in the order they come.
+- `randi` gives `lo + floor((hi - lo + 1) * rand)`, one draw of the generator for each value. A matrix fills row by row, as `rand`.
+- `eps(realmax)` is 2^971, the distance to the number before it. `numpy.spacing` gives Inf there.
 - `cummax` and `cummin` take real values. Of 0 and -0, which are equal, the first one stays. NumPy keeps either.
 - `fzero` takes `TolX` and `Display` from `optimset`. When it finds no sign change it gives NaN, without MATLAB's message. Its flag
   is 1, -3, -5 or -6.
@@ -325,6 +334,7 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `src/numeric.js`              | `polyfit`, `interp1`, `conv`, `conv2`, `filter`, LU, QR, `fzero`   |
 | `src/solve.js`                | `integral`, `fminbnd`, `fminsearch`, `ode45`, `ode23`, `deval`, `odeset`, `optimset`, the options of `fzero` |
 | `src/interp.js`               | `spline`, `pchip`, `interp2`, `histcounts`, the methods of `interp1` |
+| `src/sets.js`                 | `union`, `ismember`, `accumarray`, `sortrows`, `flip`, `randi`, `magic`, `eps`... |
 | `src/fourier.js`              | `fft` and `ifft`: mixed radix and Bluestein                        |
 | `src/eigen.js`                | `eig`, `roots`, `svd`, `norm(A)`: Jacobi, Francis QR, `hqr2`       |
 | `src/linalg.js`               | `rank`, `pinv`, `expm`, `A^p`, `lu`, `qr`, `chol`, `cond`, `null`, `orth` |
@@ -344,6 +354,7 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `tests/numbers_ref.py`        | Exact special functions, and whole numbers by Python and GMP       |
 | `tests/solve_ref.py`          | The steps of `solve.js` again, in Python doubles                   |
 | `tests/interp_ref.py`         | The steps of `interp.js` again, in Python doubles or in fractions  |
+| `tests/sets_ref.py`           | The functions of `sets.js` with NumPy                              |
 | `tests/audit.py`              | Writes `AUDIT.md`                                                  |
 | `AUDIT.md`                    | Every case where Alisti and NumPy differ, against the exact value  |
 | `examples/<area>/*.alt`       | Example scripts for the Editor tab, one folder per area            |
@@ -502,6 +513,11 @@ against the exact solution in fractions, the 2-norm within 1 ULP, and `fzero` wi
 in Python and must give the same bits, or a value within 1e-7 after `exp`, `sin` or a power. `test_solve.py` also checks each
 result against the exact answer, and against the numbers printed in MATLAB's documentation: the values, the steps of
 `ode45` and `ode23`, and the iterations of `fminbnd` and `fminsearch`.
+
+`sets.test.js` runs 2226 sessions with sets of numbers, texts, complex values and rows, groups, indexes, turns and random whole
+numbers. `sets_ref.py` takes them to NumPy (`isin`, `unique`, `lexsort`, `bincount`, `ravel_multi_index`, `rot90`, `spacing`) and the results must
+be the same, bit for bit. `test_sets.py` also compares the sets with `numpy.union1d` and the like and with Python's own sets, takes each
+result back from its places, and checks the sums of 29 magic squares.
 
 `interp.test.js` runs 2559 sessions with `spline`, `pchip`, `interp1`, `interp2`, `histcounts`, `conv` with a shape, `cummax`, `arrayfun`,
 `structfun` and cell arrays of text. `interp_ref.py` takes the same steps in Python and must give the same bits. It then runs with

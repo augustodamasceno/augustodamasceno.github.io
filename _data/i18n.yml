@@ -45,7 +45,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. Its 272 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, lu, qr, chol, inv, pinv, rank, expm), signal and image processing (fft, filter, conv, conv2), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, mode, cov, corrcoef, histogram, histcounts), differential equations (ode45, ode23, deval), roots and curve fitting (fzero, roots, polyfit), interpolation (interp1, interp2, spline, pchip), minimization (fminbnd, fminsearch), numerical integration (integral, trapz, cumtrapz), special functions (gamma, beta, erf), number theory (primes, isprime, factor), counting (factorial, nchoosek, perms) and fuzzy logic (trimf, mamfis, evalfis). It works with matrices, complex numbers, text (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), loops, switch and scripts. It draws 2-D and 3-D plots (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc), with axis limits and reference lines (xlim, clim, xline, yline), that you can save as SVG, PDF or PNG. The Editor loads 166 example scripts, such as Gaussian elimination, the simplex method, RSA, k-means, a neural network that learns XOR, the attention of a language model, Q-learning, a fuzzy controller, a CORDIC and a UART receiver for FPGAs, the orbit of a planet and the energy levels of an electron. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
+    alisti_text: "Math, science and engineering lab that runs in the browser. Its 294 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, lu, qr, chol, inv, pinv, rank, expm), signal and image processing (fft, filter, conv, conv2), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, mode, cov, corrcoef, histogram, histcounts), differential equations (ode45, ode23, deval), roots and curve fitting (fzero, roots, polyfit), interpolation (interp1, interp2, spline, pchip), minimization (fminbnd, fminsearch), numerical integration (integral, trapz, cumtrapz), special functions (gamma, beta, erf), number theory (primes, isprime, factor), sets and groups (union, intersect, ismember, accumarray, sortrows), counting (factorial, nchoosek, perms) and fuzzy logic (trimf, mamfis, evalfis). It works with matrices, complex numbers, text (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), loops, switch and scripts. It draws 2-D and 3-D plots (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc), with axis limits and reference lines (xlim, clim, xline, yline), that you can save as SVG, PDF or PNG. The Editor loads 172 example scripts, such as Gaussian elimination, the simplex method, RSA, the Game of Life, k-means, a neural network that learns XOR, the attention of a language model, Q-learning, a fuzzy controller, a CORDIC and a UART receiver for FPGAs, the orbit of a planet and the energy levels of an electron. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     alisti_refs: Sources and licenses
@@ -929,6 +929,7 @@ en:
             - { file: "integral", name: "Areas and lengths by integral, up to infinity" }
             - { file: "epidemic", name: "An epidemic by the SIR model, as stacked areas" }
             - { file: "colormaps", name: "Color maps and the shading of a surface" }
+            - { file: "magic_squares", name: "Magic squares and their patterns" }
         - area: "Geometry"
           dir: "geometry"
           list:
@@ -946,6 +947,7 @@ en:
             - { file: "counting", name: "Permutations, arrangements and combinations" }
             - { file: "pascal", name: "Pascal's triangle and its odd numbers" }
             - { file: "birthday", name: "The birthday problem, exact and simulated" }
+            - { file: "stickers", name: "Stickers to fill an album, exact and simulated" }
             - { file: "derangements", name: "Derangements, nobody gets their own hat" }
             - { file: "catalan", name: "Catalan numbers and paths on a grid" }
         - area: "Numerical methods"
@@ -954,6 +956,7 @@ en:
             - { file: "gauss", name: "Gaussian elimination with pivoting, against A \\ b" }
             - { file: "jacobi", name: "Jacobi and Gauss-Seidel, the residual of each step" }
             - { file: "convergence", name: "Convergence criteria and the spectral radius" }
+            - { file: "best_step", name: "The best step for a derivative" }
             - { file: "lsq_line", name: "Least squares line from the normal equations" }
             - { file: "lsq_poly", name: "Least squares polynomials of degree 1 to 3" }
             - { file: "lsq_general", name: "Least squares with the basis 1, sin x and cos x" }
@@ -980,6 +983,7 @@ en:
             - { file: "amdahl", name: "Amdahl's and Gustafson's laws" }
             - { file: "cmos", name: "Dynamic power of CMOS against voltage and clock" }
             - { file: "sorting", name: "Comparisons of bubble sort and merge sort" }
+            - { file: "life", name: "The Game of Life by conv2" }
             - { file: "dijkstra", name: "Shortest paths in a graph by Dijkstra" }
             - { file: "pagerank", name: "PageRank by power iteration, against eig" }
             - { file: "queue", name: "M/M/1 queue simulated, against 1 / (mu - lambda)" }
@@ -1136,6 +1140,8 @@ en:
             - { file: "fit_fminsearch", name: "Curve fit with fminsearch, a cup that cools" }
             - { file: "errorbars", name: "Means with 95% error bars" }
             - { file: "control_chart", name: "Control chart of a filling machine" }
+            - { file: "dice", name: "Sum of two dice, thrown and exact" }
+            - { file: "league", name: "League table from random games" }
             - { file: "ols", name: "Linear regression with two variables, t and R²" }
         - area: "Optimization"
           dir: "optimization"
@@ -1191,6 +1197,11 @@ en:
           - { name: "mode unique", text: "mode(x) is the value that comes most often. unique(x) gives each value once, in order, or as they first come with 'stable'. unique(A, 'rows') gives each row once" }
           - { name: "cov corrcoef", text: "Covariance and correlation. Each column of A is a variable. cov(x, y) and corrcoef(x, y) give the 2×2 matrix of x and y. cov(A, 'omitrows') and corrcoef(A, 'Rows', 'complete') leave out rows with NaN" }
           - { name: "cummax cummin histcounts", text: "cummax(x) is the largest value so far. histcounts(x, edges) counts the values between each two edges, and histcounts(x, n) uses n bins" }
+          - { name: "nnz accumarray sortrows", text: "nnz(A) counts the values that are not 0. accumarray(places, values) adds the values that go to the same place. sortrows(A, 2) puts the rows in order by column 2, and sortrows(A, -2) from the largest" }
+          - { name: "ismember union intersect setdiff setxor", text: "Sets: ismember(a, B) says which values of a are in B. union, intersect, setdiff and setxor give their values once, in order, for numbers, text and rows" }
+          - { name: "flip rot90 magic sub2ind ind2sub", text: "flip(A) turns an array around and rot90(A) turns it 90 degrees. magic(n) is a magic square. sub2ind and ind2sub change between rows and columns and one index" }
+          - { name: "randi eps realmax realmin", text: "randi(6, 1, 10) gives 10 whole numbers from 1 to 6. eps is the distance from 1 to the next number, and realmax the largest number" }
+          - { name: "isvector isrow iscolumn isscalar ismatrix", text: "Tell the shape of a value: isrow([1 2 3]) is 1" }
           - { name: "[a, b] = f(x)", text: "Saves each output of f. ~ skips one, as in [~, i] = max(x). An output can go to a place, as in [m, k(2)] = max(x)" }
           - { name: "'text'", text: "Text, a row of letters. ['ab' 'cd'] joins texts. 'a' + 1 is 98, the code of b plus one" }
           - { name: "disp fprintf", text: "disp(x) shows x without its name. fprintf('%d\\n', x) writes x with a format" }
@@ -1344,7 +1355,7 @@ en:
           arity2_3: "{text} takes two or three values, separated by commas."
           arity0_2: "{text} takes up to two values, such as {text}(2, 3)."
           arityplot: "{text} takes y, or pairs of x and y such as {text}(x, y), each with an optional style such as '--o', up to 9 lines."
-          arity0_1: "{text} takes no value or one, such as {text} on."
+          arity0_1: "{text} takes no value or one."
           arity3: "{text} takes three values, separated by commas."
           arity3_4: "{text} takes three or four values, separated by commas."
           arityplot3: "{text} takes x, y and z, each with an optional style such as '--o', up to 9 lines."
@@ -1533,6 +1544,20 @@ en:
           interp2method: "interp2 takes 'linear' or 'nearest', and not {text}."
           interp2size: "interp2 needs a V of 2×2 or more, one x for each column of V and one y for each row."
           interp2query: "In interp2, Xq and Yq have the same size, or one is a row and the other a column."
+          arity0: "{text} takes no value. Write it alone."
+          arity2_5: "{text} takes two to five values, separated by commas."
+          arity3_5: "{text} takes three to five values, separated by commas."
+          subrange: "An index does not fit in {text}. Rows and columns are whole numbers from 1 up to each size."
+          accsubs: "The first value of accumarray has one row for each value, with one or two whole numbers from 1 up."
+          accvals: "accumarray needs as many values as rows of indexes, or a single value for all."
+          accsize: "The size given to accumarray is too small. The indexes need {text} or more. With one column of indexes, write it as [n 1]."
+          accfun: "The function of accumarray gets a column of values and must give one number, such as @max."
+          setkind: "{text} compares values of one kind: numbers with numbers, or text with text."
+          setopt: "The options here are 'rows', 'stable' and 'sorted', once each. ismember takes 'rows' only."
+          setrows: "With 'rows', {text} takes two matrices of numbers with the same number of columns."
+          rowcols: "The columns of sortrows are whole numbers from 1 to {count}. A negative one goes down, but not together with 'ascend' or 'descend'."
+          randrange: "randi takes the highest value, or [lowest highest], as whole numbers."
+          magicside: "magic takes the side of the square, a whole number from 0 to {count}."
           edges: "The edges of {text} must be two or more numbers going up."
           convempty: "conv with 'same' or 'valid' needs two vectors with values."
           structone: "structfun takes one struct after the function, such as structfun(@numel, s)."
@@ -1628,7 +1653,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 272 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, lu, qr, chol, inv, pinv, rank, expm), processamento de sinais e imagens (fft, filter, conv, conv2), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, mode, cov, corrcoef, histogram, histcounts), equações diferenciais (ode45, ode23, deval), raízes e ajuste de curvas (fzero, roots, polyfit), interpolação (interp1, interp2, spline, pchip), minimização (fminbnd, fminsearch), integração numérica (integral, trapz, cumtrapz), funções especiais (gamma, beta, erf), teoria dos números (primes, isprime, factor), contagem (factorial, nchoosek, perms) e lógica fuzzy (trimf, mamfis, evalfis). Trabalha com matrizes, números complexos, texto (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), laços, switch e scripts. Desenha gráficos 2-D e 3-D (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc), com limites dos eixos e linhas de referência (xlim, clim, xline, yline), que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 166 scripts de exemplo, como a eliminação de Gauss, o método simplex, o RSA, o k-means, uma rede neural que aprende o XOR, a atenção de um modelo de linguagem, o Q-learning, um controlador fuzzy, um CORDIC e um receptor UART para FPGA, a órbita de um planeta e os níveis de energia de um elétron. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 294 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, lu, qr, chol, inv, pinv, rank, expm), processamento de sinais e imagens (fft, filter, conv, conv2), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, mode, cov, corrcoef, histogram, histcounts), equações diferenciais (ode45, ode23, deval), raízes e ajuste de curvas (fzero, roots, polyfit), interpolação (interp1, interp2, spline, pchip), minimização (fminbnd, fminsearch), integração numérica (integral, trapz, cumtrapz), funções especiais (gamma, beta, erf), teoria dos números (primes, isprime, factor), conjuntos e grupos (union, intersect, ismember, accumarray, sortrows), contagem (factorial, nchoosek, perms) e lógica fuzzy (trimf, mamfis, evalfis). Trabalha com matrizes, números complexos, texto (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), laços, switch e scripts. Desenha gráficos 2-D e 3-D (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc), com limites dos eixos e linhas de referência (xlim, clim, xline, yline), que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 172 scripts de exemplo, como a eliminação de Gauss, o método simplex, o RSA, o Jogo da Vida, o k-means, uma rede neural que aprende o XOR, a atenção de um modelo de linguagem, o Q-learning, um controlador fuzzy, um CORDIC e um receptor UART para FPGA, a órbita de um planeta e os níveis de energia de um elétron. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     alisti_refs: Fontes e licenças
@@ -2512,6 +2537,7 @@ pt:
             - { file: "integral", name: "Áreas e comprimentos por integral, até o infinito" }
             - { file: "epidemic", name: "Uma epidemia pelo modelo SIR, em áreas empilhadas" }
             - { file: "colormaps", name: "Mapas de cores e o sombreado de uma superfície" }
+            - { file: "magic_squares", name: "Quadrados mágicos e seus padrões" }
         - area: "Geometria"
           dir: "geometry"
           list:
@@ -2529,6 +2555,7 @@ pt:
             - { file: "counting", name: "Permutações, arranjos e combinações" }
             - { file: "pascal", name: "Triângulo de Pascal e seus números ímpares" }
             - { file: "birthday", name: "Problema do aniversário, exato e simulado" }
+            - { file: "stickers", name: "Figurinhas para completar um álbum, exato e simulado" }
             - { file: "derangements", name: "Desarranjos, ninguém recebe o próprio chapéu" }
             - { file: "catalan", name: "Números de Catalan e caminhos numa grade" }
         - area: "Métodos numéricos"
@@ -2537,6 +2564,7 @@ pt:
             - { file: "gauss", name: "Eliminação de Gauss com pivoteamento, comparada a A \\ b" }
             - { file: "jacobi", name: "Jacobi e Gauss-Seidel, o resíduo de cada passo" }
             - { file: "convergence", name: "Critérios de convergência e o raio espectral" }
+            - { file: "best_step", name: "O melhor passo para uma derivada" }
             - { file: "lsq_line", name: "Reta de mínimos quadrados pelas equações normais" }
             - { file: "lsq_poly", name: "Polinômios de mínimos quadrados de grau 1 a 3" }
             - { file: "lsq_general", name: "Mínimos quadrados com a base 1, sen x e cos x" }
@@ -2563,6 +2591,7 @@ pt:
             - { file: "amdahl", name: "Leis de Amdahl e de Gustafson" }
             - { file: "cmos", name: "Potência dinâmica do CMOS contra tensão e clock" }
             - { file: "sorting", name: "Comparações do bubble sort e do merge sort" }
+            - { file: "life", name: "Jogo da Vida por conv2" }
             - { file: "dijkstra", name: "Caminhos mínimos num grafo por Dijkstra" }
             - { file: "pagerank", name: "PageRank por iteração de potência, contra o eig" }
             - { file: "queue", name: "Fila M/M/1 simulada, contra 1 / (mu - lambda)" }
@@ -2719,6 +2748,8 @@ pt:
             - { file: "fit_fminsearch", name: "Ajuste de curva com fminsearch, uma xícara que esfria" }
             - { file: "errorbars", name: "Médias com barras de erro de 95%" }
             - { file: "control_chart", name: "Carta de controle de uma máquina de envase" }
+            - { file: "dice", name: "Soma de dois dados, sorteada e exata" }
+            - { file: "league", name: "Tabela de um campeonato com jogos sorteados" }
             - { file: "ols", name: "Regressão linear com duas variáveis, t e R²" }
         - area: "Otimização"
           dir: "optimization"
@@ -2774,6 +2805,11 @@ pt:
           - { name: "mode unique", text: "mode(x) é o valor que mais aparece. unique(x) dá cada valor uma vez, em ordem, ou na ordem em que aparecem com 'stable'. unique(A, 'rows') dá cada linha uma vez" }
           - { name: "cov corrcoef", text: "Covariância e correlação. Cada coluna de A é uma variável. cov(x, y) e corrcoef(x, y) dão a matriz 2×2 de x e y. cov(A, 'omitrows') e corrcoef(A, 'Rows', 'complete') deixam de fora as linhas com NaN" }
           - { name: "cummax cummin histcounts", text: "cummax(x) é o maior valor até ali. histcounts(x, edges) conta os valores entre cada duas bordas, e histcounts(x, n) usa n faixas" }
+          - { name: "nnz accumarray sortrows", text: "nnz(A) conta os valores diferentes de 0. accumarray(lugares, valores) soma os valores que vão para o mesmo lugar. sortrows(A, 2) põe as linhas em ordem pela coluna 2, e sortrows(A, -2) do maior para o menor" }
+          - { name: "ismember union intersect setdiff setxor", text: "Conjuntos: ismember(a, B) diz quais valores de a estão em B. union, intersect, setdiff e setxor dão os valores uma vez, em ordem, para números, textos e linhas" }
+          - { name: "flip rot90 magic sub2ind ind2sub", text: "flip(A) inverte a ordem e rot90(A) gira 90 graus. magic(n) é um quadrado mágico. sub2ind e ind2sub trocam linha e coluna por um índice só, e o contrário" }
+          - { name: "randi eps realmax realmin", text: "randi(6, 1, 10) dá 10 inteiros de 1 a 6. eps é a distância de 1 até o próximo número, e realmax é o maior número" }
+          - { name: "isvector isrow iscolumn isscalar ismatrix", text: "Dizem o formato de um valor: isrow([1 2 3]) é 1" }
           - { name: "[a, b] = f(x)", text: "Guarda cada saída de f. O ~ pula uma, como em [~, i] = max(x). Uma saída pode ir para uma posição, como em [m, k(2)] = max(x)" }
           - { name: "'texto'", text: "Texto, uma linha de letras. ['ab' 'cd'] junta textos. 'a' + 1 dá 98, o código do a mais um" }
           - { name: "disp fprintf", text: "disp(x) mostra x sem o nome. fprintf('%d\\n', x) escreve x com um formato" }
@@ -2927,7 +2963,7 @@ pt:
           arity2_3: "{text} recebe dois ou três valores, separados por vírgulas."
           arity0_2: "{text} recebe até dois valores, como em {text}(2, 3)."
           arityplot: "{text} recebe y, ou pares de x e y como {text}(x, y), cada um com um estilo opcional como '--o', até 9 linhas."
-          arity0_1: "{text} recebe nenhum valor ou um, como em {text} on."
+          arity0_1: "{text} não recebe nada ou recebe um valor."
           arity3: "{text} recebe três valores, separados por vírgulas."
           arity3_4: "{text} recebe três ou quatro valores, separados por vírgulas."
           arityplot3: "{text} recebe x, y e z, cada trio com um estilo opcional como '--o', até 9 linhas."
@@ -3116,6 +3152,20 @@ pt:
           interp2method: "O interp2 recebe 'linear' ou 'nearest', e não {text}."
           interp2size: "O interp2 precisa de um V de 2×2 ou maior, um x para cada coluna de V e um y para cada linha."
           interp2query: "No interp2, Xq e Yq têm o mesmo tamanho, ou um é linha e o outro é coluna."
+          arity0: "{text} não recebe valores. Escreva só o nome."
+          arity2_5: "{text} recebe de dois a cinco valores, separados por vírgulas."
+          arity3_5: "{text} recebe de três a cinco valores, separados por vírgulas."
+          subrange: "Um índice não cabe em {text}. Linhas e colunas são inteiros de 1 até cada tamanho."
+          accsubs: "O primeiro valor do accumarray tem uma linha para cada valor, com um ou dois inteiros a partir de 1."
+          accvals: "O accumarray precisa de um valor para cada linha de índices, ou de um só para todas."
+          accsize: "O tamanho dado ao accumarray é pequeno. Os índices precisam de {text} ou mais. Com uma coluna de índices, escreva [n 1]."
+          accfun: "A função do accumarray recebe uma coluna de valores e precisa dar um número, como @max."
+          setkind: "{text} compara valores do mesmo tipo: números com números ou texto com texto."
+          setopt: "As opções aqui são 'rows', 'stable' e 'sorted', uma vez cada. O ismember só recebe 'rows'."
+          setrows: "Com 'rows', {text} recebe duas matrizes de números com o mesmo número de colunas."
+          rowcols: "As colunas do sortrows são inteiros de 1 a {count}. Uma negativa ordena do maior para o menor, mas não junto com 'ascend' ou 'descend'."
+          randrange: "O randi recebe o maior valor, ou [menor maior], como inteiros."
+          magicside: "O magic recebe o lado do quadrado, um inteiro de 0 a {count}."
           edges: "As bordas de {text} precisam ser dois ou mais números em ordem crescente."
           convempty: "O conv com 'same' ou 'valid' precisa de dois vetores com valores."
           structone: "O structfun recebe um struct depois da função, como em structfun(@numel, s)."

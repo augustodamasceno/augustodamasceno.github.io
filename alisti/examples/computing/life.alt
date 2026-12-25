@@ -1,0 +1,31 @@
+% The Game of Life. A cell with 3 living neighbors is born, and one with 2 or 3 goes on living.
+% conv2 counts the neighbors of all cells at once. Five cells go on for hundreds of generations.
+% Change start or generations, then press Run.
+
+start = [0 1 1; 1 1 0; 0 1 0];               % the R-pentomino. Try the glider [0 1 0; 0 0 1; 1 1 1]
+generations = 200;
+n = 80;
+
+board = zeros(n);
+board(39:41, 39:41) = start;
+around = [1 1 1; 1 0 1; 1 1 1];
+alive = nnz(board);
+for t = 1:generations
+  neighbors = conv2(board, around, 'same');
+  board = double(neighbors == 3 | (board == 1 & neighbors == 2));
+  alive(t + 1) = nnz(board);
+end
+born_with = alive(1)
+alive_now = alive(end)
+[most, when] = max(alive);
+fprintf('Most cells alive: %d, in generation %d\n', most, when - 1)
+
+subplot(1, 2, 1)
+imagesc(board)
+colormap gray
+title(sprintf('Generation %d', generations))
+subplot(1, 2, 2)
+plot(0:generations, alive)
+title('Cells alive')
+xlabel('generation')
+grid on

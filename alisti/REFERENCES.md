@@ -54,6 +54,7 @@ The rest of Alisti is BSD-2-Clause.
 | M. Ahues and F. Tisseur, "A new deflation criterion for the QR algorithm", LAPACK Working Note 122, 1997 | The test for a small subdiagonal value in `eig` (`src/eigen.js`) |
 | Euclid, Elements, Book VII, propositions 1 and 2 (Euclid's algorithm) | `gcd` and `lcm` (`src/functions.js`) |
 | R. P. Brent, Algorithms for Minimization without Derivatives, Prentice-Hall, 1973 | `fzero` (`src/numeric.js`) and `fminbnd` (`src/solve.js`) |
+| C. Moler, Experiments with MATLAB, MathWorks, 2011, chapter 10, "Magic Squares" | The three rules of `magic`: odd sides, sides divisible by 4 and the other even sides (`src/sets.js`) |
 | C. de Boor, A Practical Guide to Splines, Springer, 1978 | `spline` and its not-a-knot ends (`src/interp.js`) |
 | F. N. Fritsch and J. Butland, "A method for constructing local monotone piecewise cubic interpolants", SIAM Journal on Scientific and Statistical Computing 5(2), 300–304, 1984 | The slopes of `pchip` (`src/interp.js`) |
 | J. R. Dormand and P. J. Prince, "A family of embedded Runge-Kutta formulae", Journal of Computational and Applied Mathematics 6(1), 19–26, 1980 | `ode45` (`src/solve.js`) |

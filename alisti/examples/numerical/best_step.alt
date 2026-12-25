@@ -1,0 +1,32 @@
+% The best step for a derivative. A large step h misses the curve. A tiny one loses digits, since
+% f(x + h) and f(x) are almost equal. eps is the distance from 1 to the next number.
+% Change f, df and x, then press Run.
+
+f = @(x) sin(x);
+df = @(x) cos(x);
+x = 1;
+
+h = 10 .^ (0:-0.25:-15);
+forward = (f(x + h) - f(x)) ./ h;
+central = (f(x + h) - f(x - h)) ./ (2 * h);
+error_forward = max(abs(forward - df(x)), eps);
+error_central = max(abs(central - df(x)), eps);
+
+% The step where the two errors meet.
+best_forward = sqrt(eps)
+best_central = eps ^ (1/3)
+[~, k] = min(error_forward);
+[~, j] = min(error_central);
+found_forward = h(k)
+found_central = h(j)
+
+loglog(h, error_forward, 'o-', h, error_central, 's-')
+hold on
+xline(best_forward, '--', 'sqrt(eps)')
+xline(best_central, ':', 'cube root of eps')
+hold off
+title('Error of a derivative against its step')
+xlabel('h')
+ylabel('error')
+legend('(f(x+h) - f(x)) / h', '(f(x+h) - f(x-h)) / 2h', 'Location', 'northwest')
+grid on

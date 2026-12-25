@@ -1856,6 +1856,88 @@
       "NaN",
       "nan"
      ]
+    },
+    {
+     "name": "eps",
+     "forms": [
+      "eps",
+      "eps(x)"
+     ],
+     "text": "The distance from 1 to the next number, 2^-52. eps(x) is the distance from abs(x) to the next number, so it tells how fine the numbers are near x. A script may use the name for its own variable.",
+     "examples": [
+      {
+       "code": "eps",
+       "out": [
+        "ans = 2.220446049250313e-16"
+       ]
+      },
+      {
+       "code": "eps(1000)",
+       "out": [
+        "ans = 1.1368683772161603e-13"
+       ]
+      },
+      {
+       "code": "eps([0 1 1e16])",
+       "out": [
+        "ans = [5e-324 2.220446049250313e-16 2]"
+       ]
+      },
+      {
+       "code": "0.1 + 0.2 == 0.3",
+       "out": [
+        "ans = 0"
+       ]
+      },
+      {
+       "code": "abs(0.1 + 0.2 - 0.3) < eps",
+       "out": [
+        "ans = 1"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "realmax",
+     "forms": [
+      "realmax"
+     ],
+     "text": "The largest finite number. Past it comes Inf.",
+     "examples": [
+      {
+       "code": "realmax",
+       "out": [
+        "ans = 1.7976931348623157e+308"
+       ]
+      },
+      {
+       "code": "realmax * 2",
+       "out": [
+        "ans = Inf"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "realmin",
+     "forms": [
+      "realmin"
+     ],
+     "text": "The smallest number above 0 that keeps all its 53 bits. Smaller ones exist, with fewer bits.",
+     "examples": [
+      {
+       "code": "realmin",
+       "out": [
+        "ans = 2.2250738585072014e-308"
+       ]
+      },
+      {
+       "code": "realmin / 2",
+       "out": [
+        "ans = 1.1125369292536007e-308"
+       ]
+      }
+     ]
     }
    ]
   },
@@ -2408,6 +2490,36 @@
      ]
     },
     {
+     "name": "randi",
+     "forms": [
+      "randi(imax)",
+      "randi([lo hi])",
+      "randi(imax, m, n)",
+      "randi(imax, n)"
+     ],
+     "text": "Random whole numbers from 1 to imax, or from lo to hi, each as likely as the others. rng(seed) makes them repeat.",
+     "examples": [
+      {
+       "code": "rng(1); randi(6)",
+       "out": [
+        "ans = 3"
+       ]
+      },
+      {
+       "code": "rng(1); randi(6, 1, 8)",
+       "out": [
+        "ans = [3 5 1 2 1 1 2 3]"
+       ]
+      },
+      {
+       "code": "rng(1); randi([-1 1], 2, 3)",
+       "out": [
+        "ans = [0 1 -1; -1 -1 -1]"
+       ]
+      }
+     ]
+    },
+    {
      "name": "linspace",
      "forms": [
       "linspace(a, b)",
@@ -2618,6 +2730,68 @@
      ]
     },
     {
+     "name": "flip",
+     "forms": [
+      "flip(A)",
+      "flip(A, dim)"
+     ],
+     "text": "Turns a vector around. On a matrix it turns each column, or with dim 2 each row. Works on text, strings and cell arrays too.",
+     "examples": [
+      {
+       "code": "flip([1 2 3])",
+       "out": [
+        "ans = [3 2 1]"
+       ]
+      },
+      {
+       "code": "flip('abc')",
+       "out": [
+        "ans = 'cba'"
+       ]
+      },
+      {
+       "code": "flip([1 2; 3 4])",
+       "out": [
+        "ans = [3 4; 1 2]"
+       ]
+      },
+      {
+       "code": "flip([1 2; 3 4], 2)",
+       "out": [
+        "ans = [2 1; 4 3]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "rot90",
+     "forms": [
+      "rot90(A)",
+      "rot90(A, k)"
+     ],
+     "text": "Turns a matrix 90 degrees, against the clock. rot90(A, k) turns it k times, and a negative k goes with the clock.",
+     "examples": [
+      {
+       "code": "rot90([1 2; 3 4])",
+       "out": [
+        "ans = [2 4; 1 3]"
+       ]
+      },
+      {
+       "code": "rot90([1 2 3], -1)",
+       "out": [
+        "ans = [1; 2; 3]"
+       ]
+      },
+      {
+       "code": "rot90([1 2; 3 4], 2)",
+       "out": [
+        "ans = [4 3; 2 1]"
+       ]
+      }
+     ]
+    },
+    {
      "name": "circshift",
      "forms": [
       "circshift(A, k)",
@@ -2781,6 +2955,170 @@
        "code": "tril([1 2 3; 4 5 6; 7 8 9], -1)",
        "out": [
         "ans = [0 0 0; 4 0 0; 7 8 0]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "magic",
+     "forms": [
+      "magic(n)"
+     ],
+     "text": "A magic square with the numbers 1 to n^2. Every row, every column and both diagonals have the same sum.",
+     "examples": [
+      {
+       "code": "magic(3)",
+       "out": [
+        "ans = [8 1 6; 3 5 7; 4 9 2]"
+       ]
+      },
+      {
+       "code": "sum(magic(4))",
+       "out": [
+        "ans = [34 34 34 34]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "sub2ind",
+     "forms": [
+      "sub2ind(size, rows, columns)"
+     ],
+     "text": "The place of each row and column when the matrix is counted down its columns, so A(sub2ind(size(A), r, c)) takes several places at once.",
+     "examples": [
+      {
+       "code": "sub2ind([3 4], 2, 3)",
+       "out": [
+        "ans = 8"
+       ]
+      },
+      {
+       "code": "A = magic(3); A(sub2ind(size(A), [1 2], [3 1]))",
+       "out": [
+        "ans = [6 3]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "ind2sub",
+     "forms": [
+      "[r, c] = ind2sub(size, k)"
+     ],
+     "text": "The row and the column of each place k, counted down the columns.",
+     "examples": [
+      {
+       "code": "[r, c] = ind2sub([3 4], 8)",
+       "out": [
+        "r = 2",
+        "c = 3"
+       ]
+      },
+      {
+       "code": "A = magic(4); [~, k] = max(A(:)); [r, c] = ind2sub(size(A), k)",
+       "out": [
+        "r = 1",
+        "c = 1"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "isvector",
+     "forms": [
+      "isvector(A)"
+     ],
+     "text": "True for a single row or a single column. A single number counts too.",
+     "examples": [
+      {
+       "code": "isvector([1 2 3])",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "isvector([1 2; 3 4])",
+       "out": [
+        "ans = 0"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "isrow",
+     "forms": [
+      "isrow(A)"
+     ],
+     "text": "True when A has one row.",
+     "examples": [
+      {
+       "code": "isrow([1 2 3])",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "isrow([1; 2])",
+       "out": [
+        "ans = 0"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "iscolumn",
+     "forms": [
+      "iscolumn(A)"
+     ],
+     "text": "True when A has one column.",
+     "examples": [
+      {
+       "code": "iscolumn([1; 2])",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "iscolumn([1 2])",
+       "out": [
+        "ans = 0"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "isscalar",
+     "forms": [
+      "isscalar(A)"
+     ],
+     "text": "True when A has one row and one column.",
+     "examples": [
+      {
+       "code": "isscalar(5)",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "isscalar('ab')",
+       "out": [
+        "ans = 0"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "ismatrix",
+     "forms": [
+      "ismatrix(A)"
+     ],
+     "text": "True when A has two dimensions. Every value in Alisti has two.",
+     "examples": [
+      {
+       "code": "ismatrix([1 2; 3 4])",
+       "out": [
+        "ans = 1"
        ]
       }
      ]
@@ -3217,6 +3555,37 @@
      ]
     },
     {
+     "name": "sortrows",
+     "forms": [
+      "sortrows(A)",
+      "sortrows(A, columns)",
+      "sortrows(A, 'descend')",
+      "[B, k] = sortrows(A, columns)"
+     ],
+     "text": "Puts the rows in order: by the first column, then by the next one where they are equal. columns says which columns to use. A negative one goes from the largest to the smallest. k holds where each row was, so B = A(k, :).",
+     "examples": [
+      {
+       "code": "sortrows([3 1; 1 2; 1 1])",
+       "out": [
+        "ans = [1 1; 1 2; 3 1]"
+       ]
+      },
+      {
+       "code": "sortrows([3 1; 1 2; 1 1], [1 -2])",
+       "out": [
+        "ans = [1 2; 1 1; 3 1]"
+       ]
+      },
+      {
+       "code": "[B, k] = sortrows([3 1; 1 2; 2 0], -1)",
+       "out": [
+        "B = [3 1; 2 0; 1 2]",
+        "k = [1; 3; 2]"
+       ]
+      }
+     ]
+    },
+    {
      "name": "find",
      "forms": [
       "find(X)",
@@ -3249,6 +3618,27 @@
        "code": "find([0 1i 0 2])",
        "out": [
         "ans = [2 4]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "nnz",
+     "forms": [
+      "nnz(A)"
+     ],
+     "text": "How many values are not 0. On a comparison it counts how many are true.",
+     "examples": [
+      {
+       "code": "nnz([1 0 2 0])",
+       "out": [
+        "ans = 2"
+       ]
+      },
+      {
+       "code": "nnz([3 8 5] > 4)",
+       "out": [
+        "ans = 2"
        ]
       }
      ]
@@ -3577,6 +3967,188 @@
        "out": [
         "n = [1 2 1 1]",
         "edges = [1 2 3 4 5]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "accumarray",
+     "forms": [
+      "accumarray(places, values)",
+      "accumarray(places, values, size)",
+      "accumarray(places, values, size, f)",
+      "accumarray(places, values, size, f, fill)"
+     ],
+     "text": "Groups values by place and adds each group. places is a column of numbers, or two columns with a row and a column. One value, such as 1, counts. f gets each group as a column and gives one number, such as @max. A place with no values gets 0, or fill. [] stands for a size, f or fill left out.",
+     "examples": [
+      {
+       "code": "accumarray([1; 2; 1; 4], [10; 20; 30; 40])",
+       "out": [
+        "ans = [40; 20; 0; 40]"
+       ]
+      },
+      {
+       "code": "accumarray([1; 2; 1; 4], 1)",
+       "out": [
+        "ans = [2; 1; 0; 1]"
+       ]
+      },
+      {
+       "code": "accumarray([1 1; 2 3; 1 1], [5; 6; 7])",
+       "out": [
+        "ans = [12 0 0; 0 0 6]"
+       ]
+      },
+      {
+       "code": "accumarray([1; 2; 1], [10; 20; 30], [], @max)",
+       "out": [
+        "ans = [30; 20]"
+       ]
+      },
+      {
+       "code": "accumarray([1; 3], [10; 20], [4 1], @sum, NaN)",
+       "out": [
+        "ans = [10; NaN; 20; NaN]"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Sets",
+   "entries": [
+    {
+     "name": "ismember",
+     "forms": [
+      "ismember(A, B)",
+      "[tf, k] = ismember(A, B)",
+      "ismember(A, B, 'rows')",
+      "ismember(text, c)"
+     ],
+     "text": "True for each value of A that is also in B. k is its first place in B, or 0. With 'rows', whole rows. text can be looked up in a cell array of text. NaN is never equal to NaN.",
+     "examples": [
+      {
+       "code": "ismember([1 5 2], [2 1])",
+       "out": [
+        "ans = [1 0 1]"
+       ]
+      },
+      {
+       "code": "[tf, k] = ismember([1 5 2], [2 1])",
+       "out": [
+        "tf = [1 0 1]",
+        "k = [2 0 1]"
+       ]
+      },
+      {
+       "code": "ismember('b', {'a', 'b'})",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "ismember([1 2; 3 4], [3 4], 'rows')",
+       "out": [
+        "ans = [0; 1]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "union",
+     "forms": [
+      "union(A, B)",
+      "[c, ia, ib] = union(A, B)",
+      "union(A, B, 'stable')",
+      "union(A, B, 'rows')"
+     ],
+     "text": "The values that are in A or in B, once each and in order. With 'stable' they stay in the order they first come. With 'rows', whole rows. ia and ib say where they came from: c holds A(ia) and B(ib).",
+     "examples": [
+      {
+       "code": "union([3 1 2], [2 5])",
+       "out": [
+        "ans = [1 2 3 5]"
+       ]
+      },
+      {
+       "code": "union([3 1 2], [2 5], 'stable')",
+       "out": [
+        "ans = [3 1 2 5]"
+       ]
+      },
+      {
+       "code": "union({'b', 'a'}, {'c', 'a'})",
+       "out": [
+        "ans = {'a', 'b', 'c'}"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "intersect",
+     "forms": [
+      "intersect(A, B)",
+      "[c, ia, ib] = intersect(A, B)",
+      "intersect(A, B, 'stable')",
+      "intersect(A, B, 'rows')"
+     ],
+     "text": "The values that are in both A and B, once each and in order. c = A(ia) and c = B(ib).",
+     "examples": [
+      {
+       "code": "intersect([5 1 3 3], [3 5 7])",
+       "out": [
+        "ans = [3 5]"
+       ]
+      },
+      {
+       "code": "[c, ia, ib] = intersect([5 1 3], [3 5 7])",
+       "out": [
+        "c = [3 5]",
+        "ia = [3; 1]",
+        "ib = [1; 2]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "setdiff",
+     "forms": [
+      "setdiff(A, B)",
+      "[c, ia] = setdiff(A, B)",
+      "setdiff(A, B, 'stable')",
+      "setdiff(A, B, 'rows')"
+     ],
+     "text": "The values of A that are not in B, once each and in order. c = A(ia).",
+     "examples": [
+      {
+       "code": "setdiff([5 4 3 1], [4 1])",
+       "out": [
+        "ans = [3 5]"
+       ]
+      },
+      {
+       "code": "setdiff({'a', 'b', 'c'}, {'b'})",
+       "out": [
+        "ans = {'a', 'c'}"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "setxor",
+     "forms": [
+      "setxor(A, B)",
+      "[c, ia, ib] = setxor(A, B)",
+      "setxor(A, B, 'stable')",
+      "setxor(A, B, 'rows')"
+     ],
+     "text": "The values that are in only one of A and B, once each and in order.",
+     "examples": [
+      {
+       "code": "setxor([1 2 3], [3 4])",
+       "out": [
+        "ans = [1 2 4]"
        ]
       }
      ]

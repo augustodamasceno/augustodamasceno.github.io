@@ -315,9 +315,9 @@ function.
   the peaks on the plot. It adds the peaks that bcc iron (a = 2.866 Å) gives for the same λ.
 
 Done with 27 new scripts, 78 in all, and the folder `examples/physics` gone: its three scripts moved. Notes:
-- `xrd.alt` keeps the cobalt wavelength of the notebook, and also shows copper (1.5406 Å). With copper the three
+- `xrd.alt` kept the cobalt wavelength of the notebook until Phase 41, and also showed copper (1.5406 Å). With copper the three
   peaks give a cell of 2.864, 2.870 and 2.866 Å, the side of bcc iron. With cobalt they give 3.33 Å. So the pattern
-  looks like one taken with a copper tube. To confirm with the owner.
+  looks like one taken with a copper tube. The owner confirmed it later (Phase 41).
 - `photoelectric.alt` uses simulated data, and says so.
 - `orbit.alt` and `cyclotron.alt` show how much `ode45` drifts at its default tolerance, since it takes no options.
 - The `program` battery now runs each script only in the part that keeps it, 10 scripts a part. It fits in 1.1 GB,
@@ -659,11 +659,19 @@ Decisions 80 to 84 are new.
 
 The owner approved Phases 40 to 49 and their order on 2026-12-25.
 
-## Phase 41: everyday arrays (planned)
+## Phase 41: everyday arrays (done)
 
-- `nnz`, `flip`, `rot90`, `sub2ind`, `ind2sub`, `accumarray`, `ismember`, `union`, `intersect`, `setdiff`, `sortrows`, `randi`,
-  `magic`, `isvector`, `isrow`, `eps`, `realmax`.
-- `xrd.alt` takes the copper wavelength: the owner says the sample was measured with a copper tube.
+- `src/sets.js` (new), 22 functions: `nnz`, `flip`, `rot90`, `sub2ind`, `ind2sub`, `accumarray`, `ismember`, `union`, `intersect`,
+  `setdiff`, `setxor`, `sortrows`, `randi`, `magic`, `isvector`, `isrow`, `iscolumn`, `isscalar`, `ismatrix`, `eps`, `realmax`,
+  `realmin`. The Doc tab has a new section, Sets.
+- The sets take numbers, text, strings, cell arrays of text and complex values, with `'rows'`, `'stable'` and `'sorted'`.
+- `sets_ref.py` is their reference in NumPy. `test_sets.py` also checks them against `numpy.union1d` and the like, Python's sets, and
+  the sums of the magic squares.
+- `xrd.alt` takes the copper wavelength: the owner says the sample was measured with a copper tube. The three peaks give a cell of
+  2.864, 2.870 and 2.866 Å, and pure iron has 2.866 Å.
+- New examples, 172 in all: `statistics/dice.alt`, `statistics/league.alt`, `math/magic_squares.alt`, `computing/life.alt`,
+  `combinatorics/stickers.alt` and `numerical/best_step.alt`.
+- Decisions 85 to 87.
 
 ## Phase 42: language (planned)
 
@@ -957,3 +965,12 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
     many numbers is an error, since its order was not checked against MATLAB. Chosen without the owner.
 
 84. No lighting. The color of a surface says its height, and a light would change it. Chosen without the owner.
+
+85. `setxor`, `iscolumn`, `isscalar`, `ismatrix` and `realmin` came with the functions of the plan, since they share their code.
+    A script may use the names of all 22 for its own variables, as in decision 66. Chosen without the owner.
+
+86. The sets take two values of one kind. MATLAB mixes numbers with letters, and the kind of the result was not checked against it.
+    An empty `[]` does not count for the shape of the result. Chosen without the owner.
+
+87. `eps(realmax)` is 2^971, the distance to the number before it, as in MATLAB. `numpy.spacing` gives Inf there. Chosen
+    without the owner.

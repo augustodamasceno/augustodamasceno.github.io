@@ -1,0 +1,30 @@
+% The sum of two dice, thrown many times, against the exact chances.
+% accumarray counts: each total says which place gets one more.
+% Change rolls, then press Run.
+
+rng(1)
+rolls = 5000;
+a = randi(6, rolls, 1);
+b = randi(6, rolls, 1);
+total = a + b;
+
+counts = accumarray(total, 1, [12 1]);
+chance = counts(2:12)' / rolls;
+
+% The exact chances: the chances of one die, slid over themselves.
+die = ones(1, 6) / 6;
+exact = conv(die, die);
+largest_gap = max(abs(chance - exact))
+
+% The mean total for each value of the first die. The second one adds 3.5.
+mean_total = accumarray(a, total, [], @mean)'
+expected = (1:6) + 3.5
+
+bar(2:12, chance)
+hold on
+plot(2:12, exact, 'wo-')
+hold off
+title('Sum of two dice')
+xlabel('total')
+ylabel('chance')
+legend('thrown', 'exact')

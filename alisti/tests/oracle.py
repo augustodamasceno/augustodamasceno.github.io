@@ -91,7 +91,9 @@ ARRAY = {"fliplr": (1, 1), "flipud": (1, 1), "circshift": (2, 3), "horzcat": (1,
 # The names that a script may use for its own variables and functions.
 FREE = {"area", "colormap", "cool", "errorbar", "gray", "hot", "jet", "polarplot", "shading", "cummax", "cummin", "histcounts",
         "interp2", "spline", "pchip", "arrayfun", "structfun", "sind", "cosd", "tand", "deg2rad", "rad2deg", "deval", "xlim", "ylim",
-        "zlim", "clim", "rlim", "thetalim", "xline", "yline"}
+        "zlim", "clim", "rlim", "thetalim", "xline", "yline", "nnz", "flip", "rot90", "sub2ind", "ind2sub",
+        "accumarray", "ismember", "union", "intersect", "setdiff", "setxor", "sortrows", "randi", "magic",
+        "isvector", "isrow", "iscolumn", "isscalar", "ismatrix", "eps", "realmax", "realmin"}
 # Data functions (data.js), as (fewest, most) values.
 DATA = {"sum": (1, 2), "prod": (1, 2), "mean": (1, 2), "median": (1, 2), "cumsum": (1, 2), "cumprod": (1, 2),
         "cummax": (1, 2), "cummin": (1, 2), "var": (1, 3), "std": (1, 3), "max": (1, 3), "min": (1, 3), "sort": (1, 3), "find": (1, 2), "any": (1, 2),
@@ -150,6 +152,11 @@ SOLVE = {"integral": (3, float("inf")), "fminbnd": (3, 4), "fminsearch": (2, 3),
          "odeset": (0, float("inf")), "optimset": (0, float("inf"))}
 # spline, interp2 and the like (interp.js, interp_ref.py), as (fewest, most) values.
 INTERP = {"spline": (3, 3), "pchip": (3, 3), "interp2": (3, 6), "histcounts": (1, 2)}
+# Arrays and sets (sets.js, sets_ref.py), as (fewest, most) values.
+SETS = {"nnz": (1, 1), "flip": (1, 2), "rot90": (1, 2), "sub2ind": (3, 3), "ind2sub": (2, 2), "accumarray": (2, 5),
+        "ismember": (2, 3), "union": (2, 4), "intersect": (2, 4), "setdiff": (2, 4), "setxor": (2, 4), "sortrows": (1, 3),
+        "randi": (1, 3), "magic": (1, 1), "isvector": (1, 1), "isrow": (1, 1), "iscolumn": (1, 1), "isscalar": (1, 1),
+        "ismatrix": (1, 1), "eps": (0, 1), "realmax": (0, 0), "realmin": (0, 0)}
 BOX_FIRST = {"size", "numel", "length", "isempty", "islogical", "reshape", "repmat", "fliplr", "flipud", "circshift", "disp",
              "horzcat", "vertcat"}
 BOX_ANY = {"horzcat", "vertcat"}
@@ -2741,7 +2748,8 @@ def outputs_of(name, count):
         return 2 if count == 1 else 1
     return {"sort": 2, "find": 3, "eig": 2, "svd": 3, "meshgrid": 2, "mode": 3,
             "unique": 3, "cellfun": np.inf, "arrayfun": np.inf, "structfun": np.inf, "histcounts": 2, "strsplit": 2, "evalfis": 5, "plotmf": 2, "gensurf": 3, "lu": 3, "qr": 2, "chol": 2,
-            "fminbnd": 4, "fminsearch": 4, "ode45": 2, "ode23": 2, "fzero": 4, "deval": 2}.get(name, 1)
+            "fminbnd": 4, "fminsearch": 4, "ode45": 2, "ode23": 2, "fzero": 4, "deval": 2,
+            "ind2sub": 2, "ismember": 2, "union": 3, "intersect": 3, "setdiff": 2, "setxor": 3, "sortrows": 2}.get(name, 1)
 
 
 def results(node, names, n):
@@ -2794,6 +2802,9 @@ def results(node, names, n):
     if name in INTERP:
         import interp_ref
         return interp_ref.run(name, values)[:n]
+    if name in SETS:
+        import sets_ref
+        return sets_ref.run(name, values, n, names, lambda f, vals: call_fn(f, vals, names, 1)[0])[:n]
     if name in COMPLEX_FNS:
         return [complex_call(name, values)]
     if name in DATA:
@@ -3089,7 +3100,8 @@ def _numeric_out(out):
 def known(name):
     return (name in FUNCTIONS or name in SPECIAL or name in DATA or name in TEXT_FNS or name in FIGURE or name in LOGIC_FNS
             or name in NUMERIC or name in COMPLEX_FNS or name in ARRAY or name in BITS
-            or name in CELLS or name in STRINGS or name in FUZZY or name in NUMBERS or name in SOLVE or name in INTERP)
+            or name in CELLS or name in STRINGS or name in FUZZY or name in NUMBERS or name in SOLVE or name in INTERP
+            or name in SETS)
 
 
 # Numerical methods (numeric_ref.py), as (fewest, most) values. interp1 and norm
@@ -3179,7 +3191,7 @@ def arguments(node, names):
     name, args = node[1], node[2:]
     fewest, most = (SPECIAL.get(name) or DATA.get(name) or TEXT_FNS.get(name) or LOGIC_FNS.get(name) or NUMERIC.get(name)
                     or COMPLEX_FNS.get(name) or ARRAY.get(name) or BITS.get(name) or CELLS.get(name) or STRINGS.get(name) or FUZZY.get(name)
-                    or NUMBERS.get(name) or SOLVE.get(name) or INTERP.get(name) or ARITY[name])
+                    or NUMBERS.get(name) or SOLVE.get(name) or INTERP.get(name) or SETS.get(name) or ARITY[name])
     # c{:} may give any number of values: with one, the count is checked after the values.
     late = any(a[0] == "get" for a in args)
     if not late and not fewest <= len(args) <= most:
@@ -3187,7 +3199,7 @@ def arguments(node, names):
     values = evaluate_all(args, names)
     if late and not fewest <= len(values) <= most:
         raise EngineError("arity", name)
-    if (name in CELLS and name != "cell") or name in STRINGS or name in FUZZY or name in NUMBERS or name in SOLVE:
+    if (name in CELLS and name != "cell") or name in STRINGS or name in FUZZY or name in NUMBERS or name in SOLVE or name in SETS:
         return values
     if name not in KEEP_LOGICAL:
         values = [plain(v) for v in values]
@@ -3492,6 +3504,8 @@ def evaluate(node, names, end=None):
             return array_call(name, [])[0]
         if name == "colormap":
             return map_now(names)
+        if name in ("eps", "realmax", "realmin"):
+            return results(("call", name), names, 1)[0]
         if name in ("mamfis", "sugfis"):
             return fuzzy_ref().run(name, [], 1)[0]
         if name == "struct":
@@ -3638,7 +3652,7 @@ LOCATIONS = {*PLACES, *(p + "outside" for p in PLACES), "layout", "none"}
 PLOTS = {"plot", "semilogy", "loglog", "semilogx", "polarplot"}
 MAX_LINES, MAX_LEVELS = 9, 100
 MAX_CELLS, MAX_FACES = 40000, 10000
-EXACT |= set(FIGURE) | set(LOGIC_FNS) | (set(NUMERIC) - {"norm", "expm"}) | set(SOLVE) | set(MAPS) | set(INTERP)
+EXACT |= set(FIGURE) | set(LOGIC_FNS) | (set(NUMERIC) - {"norm", "expm"}) | set(SOLVE) | set(MAPS) | set(INTERP) | set(SETS)
 # A MATLAB line spec: a line, a marker and a color, each at most once, in any order.
 SPEC_PART = re.compile(r"(--|-\.|-|:)|([o+*.xsd^v<>ph])|([rgbcmykw])")
 COMMAND = re.compile(r"^(\s*)(hold|grid|axis|legend|colorbar|colormap|shading|xlim|ylim|zlim|clim|rlim|thetalim)(\s+)([A-Za-z]+)(\s*;?\s*(?:%.*)?)$")

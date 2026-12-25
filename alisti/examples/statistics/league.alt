@@ -1,0 +1,42 @@
+% A league table: each team plays every other one at home and away.
+% accumarray adds the points of each team. sortrows puts the table in order: points first, then the
+% goal difference, then the goals. Change the seed, then press Run.
+
+rng(3)
+teams = {'Ants', 'Bees', 'Cats', 'Dogs', 'Emus', 'Foxes'};
+n = numel(teams);
+
+% Every pair of home and away, without a team against itself.
+[home, away] = ind2sub([n n], (1:n^2)');
+real_game = home ~= away;
+home = home(real_game);
+away = away(real_game);
+games = numel(home)
+
+goals_home = randi([0 4], games, 1);
+goals_away = randi([0 3], games, 1);         % playing away is harder
+tied = goals_home == goals_away;
+points_home = 3 * (goals_home > goals_away) + tied;
+points_away = 3 * (goals_away > goals_home) + tied;
+
+% Each game counts twice: once for the home team and once for the other one.
+team = [home; away];
+points = accumarray(team, [points_home; points_away]);
+scored = accumarray(team, [goals_home; goals_away]);
+conceded = accumarray(team, [goals_away; goals_home]);
+
+[ranked, order] = sortrows([points, scored - conceded, scored], [-1 -2 -3]);
+for k = 1:n
+  fprintf('%d. %-6s %2d points, goals %+d\n', k, teams{order(k)}, ranked(k, 1), ranked(k, 2))
+end
+
+bar(1:n, ranked(:, 1))
+hold on
+for k = 1:n
+  text(k - 0.25, ranked(k, 1) + 1, teams{order(k)})
+end
+hold off
+title('League table')
+xlabel('place')
+ylabel('points')
+ylim([0 max(points) + 4])

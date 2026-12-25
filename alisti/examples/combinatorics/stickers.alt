@@ -1,0 +1,38 @@
+% A sticker album: how many stickers do you buy until you have all of them?
+% The first ones are easy. With one place left, only 1 sticker in n helps.
+% Change n, then press Run.
+
+rng(2)
+n = 50;                                      % places in the album
+albums = 400;
+
+% unique gives the place where each sticker first came. The last new one fills the album.
+bought = 30 * n;
+for k = 1:albums
+  stickers = randi(n, 1, bought);
+  [have, first] = unique(stickers);
+  if numel(have) == n
+    needed(k) = max(first);
+  else
+    needed(k) = bought;
+  end
+end
+
+% With j places left, one sticker in n / j is new. The sum for all places is the mean.
+exact_mean = n * sum(1 ./ (1:n))
+simulated_mean = mean(needed)
+luckiest = min(needed)
+
+% After buying as many as there are places, about 37% are still missing.
+missing = setdiff(1:n, stickers(1:n))
+share = numel(missing) / n
+
+histogram(needed, 24)
+hold on
+xline(exact_mean, 'w--', 'mean')
+xline(n, ':', 'no repeats')
+hold off
+title(sprintf('Stickers to fill an album of %d', n))
+xlabel('stickers bought')
+ylabel('albums')
+xlim([0 600])

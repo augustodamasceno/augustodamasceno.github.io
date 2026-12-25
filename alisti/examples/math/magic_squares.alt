@@ -1,0 +1,22 @@
+% Magic squares: every row, every column and both diagonals have the same sum.
+% The colors show the numbers. Odd sides, sides divisible by 4 and the other even sides follow three
+% different rules, and each one leaves its own pattern. Change n, then press Run.
+
+n = 4;
+M = magic(n)
+target = n * (n^2 + 1) / 2
+
+rows = sum(M, 2)'
+columns = sum(M)
+diagonals = [trace(M) trace(flip(M))]
+
+% A quarter turn or a mirror keeps the square magic.
+turned = rot90(M)
+still_magic = all(sum(turned) == target) && all(sum(turned, 2) == target)
+
+sides = [9 16 18 30];
+for k = 1:4
+  subplot(2, 2, k)
+  imagesc(magic(sides(k)))
+  title(sprintf('n = %d, sum %d', sides(k), sides(k) * (sides(k)^2 + 1) / 2))
+end
