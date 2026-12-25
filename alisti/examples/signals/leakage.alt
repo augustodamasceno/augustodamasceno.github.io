@@ -1,0 +1,21 @@
+% Two tones, one 1000 times weaker than the other. The spectrum of a cut signal spreads the strong
+% tone over the weak one. A Hann window brings the signal to 0 at both ends, and the weak tone shows.
+rate = 1000;
+n = 500;
+t = (0:n-1) / rate;
+x = sin(2*pi*100.7*t) + 0.001 * sin(2*pi*160*t);
+
+w = hann(n, 'periodic')';
+f = (0:n/2-1) * rate / n;
+plain = abs(fft(x)) / (n/2);
+soft = abs(fft(x .* w)) / (sum(w)/2);
+
+plot(f, 20*log10(plain(1:n/2)), f, 20*log10(soft(1:n/2)))
+legend('no window', 'Hann')
+xlim([50 250])
+ylim([-120 5])
+xline(160, '--', 'weak tone')
+grid on
+title('Two tones')
+xlabel('frequency (Hz)')
+ylabel('size (dB)')

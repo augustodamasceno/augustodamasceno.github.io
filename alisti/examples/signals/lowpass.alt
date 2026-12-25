@@ -1,0 +1,25 @@
+% A slow signal with fast noise on it, 1000 samples a second. A Butterworth filter of order 4 keeps
+% what is below 30 Hz. filter delays the signal. filtfilt runs both ways, so it does not.
+rng(5)
+rate = 1000;
+t = (0:499) / rate;
+clean = sin(2*pi*5*t) + 0.5 * sin(2*pi*12*t);
+x = clean + 0.6 * sin(2*pi*180*t) + 0.3 * randn(1, 500);
+
+[b, a] = butter(4, 30 / (rate/2));
+late = filter(b, a, x);
+good = filtfilt(b, a, x);
+fprintf('error of filter    %.3f\n', sqrt(mean((late - clean).^2)))
+fprintf('error of filtfilt  %.3f\n', sqrt(mean((good - clean).^2)))
+
+[h, f] = freqz(b, a, 256, rate);
+subplot(2, 1, 1)
+semilogy(f, abs(h))
+grid on
+title('What the filter lets through')
+xlabel('frequency (Hz)')
+subplot(2, 1, 2)
+plot(t, x, t, late, t, good)
+legend('noisy', 'filter', 'filtfilt')
+grid on
+xlabel('time (s)')

@@ -1,0 +1,593 @@
+#!/usr/bin/env python3
+"""
+  Alisti Signals Reference
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+"""
+
+__author__ = "Augusto Damasceno"
+__version__ = "0.1"
+__copyright__ = "Copyright (c) 2026, Augusto Damasceno."
+__license__ = "BSD-2-Clause"
+
+# The functions of alisti/src/signal.js, in the same order of checks. oracle.py calls run(). polyder, polyint, deconv, gradient,
+# fftshift, ifftshift and unwrap are NumPy's. The others take the steps of signal.js on Python doubles, so the bits must be equal,
+# and test_signal.py checks these steps against NumPy, SciPy and the exact value.
+
+import math
+
+import numpy as np
+
+import eigen_ref
+import fourier_ref
+import oracle as O
+from numeric_ref import cdiv, cmul, csub, div, dot2
+from oracle import EngineError
+from stats_ref import none, numbers, single, word
+
+NEAR = 1e-3
+PI_LO = 1.2246467991473532e-16
+MAX, WORK = 1000000, 50000000
+
+
+def cadd(x, y):
+    return (x[0] + y[0], x[1] + y[1])
+
+
+def times(x, y):
+    out = []
+    for k in range(len(x) + len(y) - 1):
+        at = range(max(0, k - len(y) + 1), min(k, len(x) - 1) + 1)
+        out.append(dot2([x[i] for i in at], [y[k - i] for i in at]))
+    return out
+
+
+def strip(x):
+    k = next((k for k, v in enumerate(x) if v != 0), None)
+    return [0.0] if k is None else x[k:]
+
+
+def derivative(p):
+    return [float(v) for v in np.polyder(np.array(p, dtype=np.float64))]
+
+
+def divide(u, v):
+    """numpy.polydiv, whose remainder loses its first zeros: here it is as long as u."""
+    if len(u) < len(v):
+        return [0.0], list(u)
+    q, r = np.polydiv(np.array(u, dtype=np.float64), np.array(v, dtype=np.float64))
+    # NumPy also drops first values up to 1e-8, so the whole remainder comes from its loop.
+    w, scale = np.array(u, dtype=np.float64) + 0.0, 1.0 / v[0]
+    for k in range(len(u) - len(v) + 1):
+        d = scale * w[k]
+        w[k:k + len(v)] -= d * np.array(v, dtype=np.float64)
+    w[:len(u) - len(v) + 1] = 0
+    if len(r) and len(v) > 1:
+        assert np.array_equal(w[len(w) - len(r):], r) or np.array_equal(r, [0]) or len(r) >= len(v), "polydiv"
+    return [float(x) for x in q], [float(x) for x in w]
+
+
+def size(x):
+    return math.sqrt(x[0] * x[0] + x[1] * x[1])
+
+
+def root(v):
+    x, y = v
+    a = math.sqrt((size(v) + abs(x)) / 2)
+    if a == 0:
+        return (0.0, 0.0)
+    b = abs(y) / (2 * a)
+    return (a, -b if y < 0 else b) if x >= 0 else (b, -a if y < 0 else a)
+
+
+def close(p, q):
+    return size(csub(p, q)) <= NEAR * (size(p) or 1)
+
+
+def gather(roots):
+    left = sorted(roots, key=lambda p: -size(p))
+    groups = []
+    while left:
+        same = [q for q in left if close(left[0], q)]
+        left = [q for q in left if not close(left[0], q)]
+        total = same[0]
+        for q in same[1:]:
+            total = cadd(total, q)
+        groups.append(((total[0] / len(same), total[1] / len(same)), len(same)))
+    return groups
+
+
+def fractions(b, a, roots):
+    den, num = [v / a[0] for v in a], [v / a[0] for v in b]
+    k, rest = ([], num) if len(num) < len(den) else divide(num, den)
+    groups, r, p = gather(roots), [], []
+    for g, (pole, m) in enumerate(groups):
+        c, top = [(v, 0.0) for v in rest], []
+        for _ in range(m):
+            for i in range(1, len(c)):
+                c[i] = cadd(c[i], cmul(c[i - 1], pole))
+            top.append(c[-1] if c else (0.0, 0.0))
+            c = c[:-1]
+        low = [(0.0 if j else 1.0, 0.0) for j in range(m)]
+        for h, (q, count) in enumerate(groups):
+            if h == g:
+                continue
+            d = csub(pole, q)
+            for _ in range(count):
+                for j in range(m - 1, -1, -1):
+                    low[j] = cadd(cmul(low[j], d), low[j - 1]) if j else cmul(low[j], d)
+        s = []
+        for j in range(m):
+            v = top[j]
+            for i in range(j):
+                v = csub(v, cmul(s[i], low[j - i]))
+            s.append(cdiv(v, low[0]))
+        r += s[::-1]
+        p += [pole] * m
+    return r, p, k
+
+
+def factors(poles):
+    poly = [(1.0, 0.0)]
+    for q in poles:
+        out = poly + [(0.0, 0.0)]
+        for j in range(len(poly), 0, -1):
+            out[j] = csub(out[j], cmul(poly[j - 1], q))
+        poly = out
+    return poly
+
+
+def together(r, p, k):
+    n = len(p)
+    power = [sum(close(x, q) for q in p[:i + 1]) for i, x in enumerate(p)]
+    a = factors(p)
+    b = [(0.0, 0.0)] * max(n, len(k) + n if k else 0)
+
+    def put(values):
+        for j, v in enumerate(values):
+            at = len(b) - len(values) + j
+            b[at] = cadd(b[at], v)
+    for i, x in enumerate(p):
+        skip, others = power[i], []
+        for q in p:
+            if skip and close(x, q):
+                skip -= 1
+            else:
+                others.append(q)
+        put([cmul(v, r[i]) for v in factors(others)])
+    if k:
+        whole = [(0.0, 0.0)] * (len(k) + n)
+        for i, x in enumerate(k):
+            for j, y in enumerate(a):
+                whole[i + j] = cadd(whole[i + j], cmul(x, y))
+        put(whole)
+    real = all(x[1] == 0 for x in k) and all(
+        any(power[i] == power[j] and q == (x[0], -x[1]) and r[j] == (r[i][0], -r[i][1]) for j, q in enumerate(p)) for i, x in enumerate(p))
+    return [[(v[0], 0.0) for v in x] if real else x for x in (b, a)]
+
+
+def tangent(x):
+    F, h = fourier_ref, x / 2
+    if h == 0.25:
+        return 1.0
+    y = h if h < 0.25 else 0.5 - h
+    t = y * math.pi + y * PI_LO
+    return F.kernel_sin(t) / F.kernel_cos(t) if h < 0.25 else F.kernel_cos(t) / F.kernel_sin(t)
+
+
+def circle(x):
+    k = math.floor(x * 0.6366197723675814 + 0.5)
+    r = x - k * 1.5707963267341256 - k * 6.077100506303966e-11 - k * 2.0222662487959506e-21
+    c, s = fourier_ref.kernel_cos(r), fourier_ref.kernel_sin(r)
+    return [(c, s), (-s, c), (-c, -s), (s, -c)][k % 4]
+
+
+def analog(n, w):
+    out = []
+    wide, middle = (w[1] - w[0], w[0] * w[1]) if len(w) == 2 else (None, None)
+    for k in range(1, (n + 1) // 2 + 1):
+        real = 2 * k == n + 1
+        c, s = (-1.0, 0.0) if real else fourier_ref.turn(2 * k + n - 1, 4 * n)
+        if len(w) == 1:
+            out.append((w[0] * c, w[0] * s))
+            if not real:
+                out.append((w[0] * c, -w[0] * s))
+        elif real:
+            disc = wide * wide - 4 * middle
+            if disc < 0:
+                out += [(-wide / 2, math.sqrt(-disc) / 2), (-wide / 2, -math.sqrt(-disc) / 2)]
+            else:
+                t = -(wide + math.sqrt(disc)) / 2
+                out += [(t, 0.0), (middle / t, 0.0)]
+        else:
+            h = (c * wide, s * wide)
+            q = root(((c - s) * (c + s) * wide * wide - 4 * middle, 2 * c * s * wide * wide))
+            total = cadd(h, q) if h[0] * q[0] + h[1] * q[1] >= 0 else csub(h, q)
+            one = (total[0] / 2, total[1] / 2)
+            d = one[0] * one[0] + one[1] * one[1]
+            for z in (one, (middle * one[0] / d, -middle * one[1] / d)):
+                out += [z, (z[0], -z[1])]
+    return out
+
+
+def from_roots(roots):
+    poly, k = [1.0], 0
+    while k < len(roots):
+        x, y = roots[k]
+        if y == 0:
+            poly = times(poly, [1.0, -x])
+        else:
+            poly = times(poly, [1.0, -2 * x, x * x + y * y])
+            k += 1
+        k += 1
+    return poly
+
+
+def butterworth(n, edges, kind, digital):
+    w = [tangent(v) for v in edges] if digital else list(edges)
+    s = analog(n, w)
+    middle = w[0] * w[1] if len(w) == 2 else 0.0
+    base = w[0] if kind == "low" else w[1] - w[0] if kind == "bandpass" else 1 + middle if kind == "stop" and digital else 1.0
+    k = 1.0
+    for _ in range(n):
+        k *= base
+    p = s
+    if digital:
+        whole, j = 1.0, 0
+        while j < len(s):
+            x, y = s[j]
+            whole *= 1 - x if y == 0 else (1 - x) * (1 - x) + y * y
+            j += 1 if y == 0 else 2
+        k /= whole
+        p = []
+        for x, y in s:
+            d = (1 - x) * (1 - x) + y * y
+            p.append(((1 + x) / (1 - x), 0.0) if y == 0 else (((1 - x) * (1 + x) - y * y) / d, 2 * y / d))
+    if kind == "low":
+        top, zeros = ([1.0, 1.0], [(-1.0, 0.0)]) if digital else ([1.0], [])
+    elif kind == "high":
+        top, zeros = ([1.0, -1.0], [(1.0, 0.0)]) if digital else ([1.0, 0.0], [(0.0, 0.0)])
+    elif kind == "bandpass":
+        top, zeros = ([1.0, 0.0, -1.0], [(1.0, 0.0), (-1.0, 0.0)]) if digital else ([1.0, 0.0], [(0.0, 0.0)])
+    elif digital:
+        x, y = (1 - middle) / (1 + middle), 2 * math.sqrt(middle) / (1 + middle)
+        top, zeros = [1.0, -2 * x, 1.0], [(x, y), (x, -y)]
+    else:
+        top, zeros = [1.0, 0.0, middle], [(0.0, math.sqrt(middle)), (0.0, -math.sqrt(middle))]
+    b = [1.0]
+    for _ in range(n):
+        b = times(b, top)
+    a = from_roots(p)
+    return {"b": [0.0] * (len(a) - len(b)) + [v * k for v in b], "a": a, "z": zeros * n, "p": p, "k": k}
+
+
+def forward(b, a, x, steady):
+    n, out = len(b), []
+    z = [v * x[0] for v in steady]
+    for v in x:
+        if n == 1:
+            out.append(v * b[0])
+            continue
+        y = z[0] + b[0] * v
+        for k in range(n - 2):
+            z[k] = z[k + 1] + v * b[k + 1] - y * a[k + 1]
+        z[n - 2] = v * b[n - 1] - y * a[n - 1]
+        out.append(y)
+    return out
+
+
+def both_ways(b, a, x):
+    n = len(b)
+    pad, last = 3 * (n - 1), len(x) - 1
+    level = dot2(b, [1.0] * n) / dot2(a, [1.0] * n)
+    steady = [0.0] * (n - 1)
+    for k in range(n - 2, -1, -1):
+        steady[k] = (0.0 if k == n - 2 else steady[k + 1]) + b[k + 1] - level * a[k + 1]
+    long = [2 * x[0] - x[k] for k in range(pad, 0, -1)] + x + [2 * x[last] - x[last - k] for k in range(1, pad + 1)]
+    there = forward(b, a, long, steady)[::-1]
+    return forward(b, a, there, steady)[::-1][pad:pad + len(x)]
+
+
+def flatten(x, degree):
+    n = len(x)
+    before, now, out = [0.0] * n, [1.0] * n, x
+    for j in range(min(degree, n - 1) + 1):
+        if j:
+            i2 = (j - 1) * (j - 1)
+            c = 0.0 if j == 1 else i2 * (n * n - i2) / (4 * (4 * i2 - 1))
+            before, now = now, [(i - (n - 1) / 2) * v - c * u for i, (v, u) in enumerate(zip(now, before))]
+        s = dot2(now, out) / dot2(now, now)
+        out = [v - s * q for v, q in zip(out, now)]
+    return out
+
+
+def run(name, values, n):
+    def fail(code):
+        return EngineError(code, name)
+
+    def real(v):
+        return numbers(name, v)
+
+    def any_number(v):
+        return np.atleast_2d(v) if O.is_complex(v) else real(v)
+
+    def vector(v):
+        x = real(v)
+        if x.size and 1 not in x.shape:
+            raise fail("vector")
+        return [float(t) for t in x.reshape(-1)]
+
+    def finite(v):
+        x = vector(v)
+        if not x:
+            raise fail("novalues")
+        if not all(math.isfinite(t) for t in x):
+            raise fail("finite")
+        return x
+
+    def one(v):
+        x = real(v)
+        return float(x.reshape(-1)[0]) if x.size == 1 else NAN
+
+    def like(v, x):
+        s = np.shape(v)
+        return O.tidy(np.array(x, dtype=np.float64).reshape((-1, 1) if len(s) == 2 and s[1] == 1 and s[0] > 1 else (1, -1)))
+
+    def pairs(x, upright=False):
+        out = np.zeros(len(x), dtype=np.complex128)
+        out.real, out.imag = [v[0] for v in x], [v[1] for v in x]
+        return O.narrow(out.reshape((-1, 1) if upright else (1, -1)))
+
+    def dimension(v):
+        d = one(v)
+        if d not in (1, 2):
+            raise fail("dim")
+        return int(d)
+
+    def lanes(v, dim, f):
+        out = np.array(v, dtype=np.float64)
+        for k in range(v.shape[2 - dim]):
+            at = (slice(None), k) if dim == 1 else (k, slice(None))
+            got = f([float(t) for t in v[at]])
+            if len(got):
+                out[at] = got
+        return O.tidy(out)
+
+    NAN = math.nan
+    arg = lambda k: values[k] if len(values) > k else np.zeros((0, 0))  # noqa: E731
+    first = lambda v: 1 if v.shape[0] != 1 else 2  # noqa: E731
+    lower = lambda v: (word(v) or "").lower()  # noqa: E731
+    whole = lambda v: math.isfinite(v) and v == math.floor(v)  # noqa: E731
+    with np.errstate(all="ignore"):
+        if name == "polyder":
+            a = finite(values[0])
+            if len(values) == 1:
+                return [O.tidy(np.array([strip(derivative(a))]))]
+            b = finite(values[1])
+            if n < 2:
+                return [O.tidy(np.array([strip(derivative(times(a, b)))]))]
+            x, y = times(derivative(a) or [0.0], b), times(a, derivative(b) or [0.0])
+            m, d = max(len(x), len(y)), times(b, b)
+            if not any(d):
+                raise fail("firstzero")
+            q = np.subtract([0.0] * (m - len(x)) + x, [0.0] * (m - len(y)) + y)
+            return [O.tidy(np.array([strip(list(q))])), O.tidy(np.array([strip(d)]))]
+        if name == "polyint":
+            p = [] if none(values[0]) else finite(values[0])
+            k = one(values[1]) if len(values) > 1 else 0.0
+            if not math.isfinite(k):
+                raise fail("polyconst")
+            return [O.tidy(np.polyint(np.array(p, dtype=np.float64), k=k).reshape(1, -1) if p else np.array([[k]]))]
+        if name == "deconv":
+            y, h = finite(values[0]), finite(values[1])
+            if h[0] == 0:
+                raise fail("firstzero")
+            return [like(values[0], x) for x in divide(y, h)]
+        if name == "residue":
+            if len(values) == 3:
+                lists = []
+                for v in values:
+                    x = any_number(v)
+                    if x.size and 1 not in x.shape:
+                        raise fail("vector")
+                    x = x.reshape(-1).astype(np.complex128)
+                    if not np.isfinite(x).all():
+                        raise fail("finite")
+                    lists.append([(float(t.real), float(t.imag)) for t in x])
+                r, p, k = lists
+                if len(r) != len(p):
+                    raise fail("polecount")
+                if len(p) > 200:
+                    raise fail("polylong")
+                if not p and not k:
+                    return [0.0, 1.0]
+                return [pairs(x) for x in together(r, p, k)]
+            b, a = strip(finite(values[0])), None
+            a = strip(finite(values[1]))
+            if a[0] == 0:
+                raise fail("firstzero")
+            if len(a) > 200:
+                raise fail("polylong")
+            try:
+                found = np.atleast_2d(eigen_ref.roots(np.array([a]))).reshape(-1).astype(np.complex128)
+            except eigen_ref.EigenError as e:
+                raise fail(e.code) from e
+            r, p, k = fractions(b, a, [(float(t.real), float(t.imag)) for t in found])
+            empty = np.zeros((0, 0))
+            return [pairs(r, True) if r else empty, pairs(p, True) if p else empty, O.tidy(np.array([k])) if k else empty]
+        if name == "gradient":
+            f = real(values[0])
+            if not f.size:
+                raise fail("novalues")
+            flat = 1 in f.shape
+            if flat and len(values) > 2:
+                raise fail("spacing")
+            if flat and n > 1:
+                raise fail("gradflat")
+
+            def spacing(v, m):
+                x = vector(v)
+                if len(x) not in (1, m):
+                    raise fail("spacing")
+                return x[0] if len(x) == 1 else np.array(x)
+
+            def slopes(g, axis):
+                return O.tidy(np.gradient(f, g, axis=axis)) if f.shape[axis] > 1 else O.tidy(np.zeros(f.shape))
+            if flat:
+                g = spacing(values[1], f.size) if len(values) > 1 else 1.0
+                return [slopes(g, 1 if f.shape[0] == 1 else 0)]
+            if len(values) == 2 and real(values[1]).size != 1:
+                raise fail("spacing")
+            across = spacing(values[1], f.shape[1]) if len(values) > 1 else 1.0
+            down = spacing(values[-1], f.shape[0]) if len(values) > 1 else 1.0
+            return [slopes(across, 1), slopes(down, 0)]
+        if name in ("fftshift", "ifftshift"):
+            x = values[0] if O.is_logical(values[0]) else any_number(values[0])
+            axes = (dimension(values[1]) - 1,) if len(values) > 1 else (0, 1)
+            return [O.tidy(getattr(np.fft, name)(x, axes=axes)) if x.size else values[0]]
+        if name in ("fft2", "ifft2"):
+            x = any_number(values[0])
+            if len(values) == 2:
+                raise fail("fft2size")
+            if len(values) == 3:
+                values[1:] = [O.tidy(real(v)) for v in values[1:]]
+            elif not x.size:
+                return [O.tidy(x)]
+            m, k = values[1:] if len(values) == 3 else x.shape
+            try:
+                return [O.tidy(fourier_ref.fourier(name[:-1], [fourier_ref.fourier(name[:-1], [x, m, 1]), k, 2]))]
+            except fourier_ref.FourierError as e:
+                raise fail(e.code) from e
+        if name == "xcorr":
+            rest, scale = list(values[1:]), "none"
+            if rest and word(rest[-1]) is not None:
+                scale = word(rest.pop()).lower()
+            scale = "normalized" if scale == "coeff" else scale
+            if scale not in ("none", "biased", "unbiased", "normalized") or len(rest) > 2:
+                raise fail("corropt")
+            x = vector(values[0])
+            y = x
+            if rest and (len(rest) == 2 or real(rest[0]).size != 1):
+                y = vector(rest.pop(0))
+            elif rest and len(x) == 1:
+                raise fail("corropt")
+            if not x or not y:
+                raise fail("novalues")
+            m = max(len(x), len(y))
+            most = one(rest[0]) if rest else m - 1
+            if not whole(most) or most < 0:
+                raise fail("maxlag")
+            most = int(most)
+            if scale != "none" and len(x) != len(y):
+                raise fail("corrlen")
+            if 2 * most + 1 > MAX or (2 * most + 1) * min(len(x), len(y)) > WORK:
+                raise fail("big")
+            over = math.sqrt(dot2(x, x) * dot2(y, y)) if scale == "normalized" else 1.0
+            r = []
+            for lag in range(-most, most + 1):
+                start = max(0, -lag)
+                stop = max(start, min(len(y), len(x) - lag))
+                s = dot2(x[start + lag:stop + lag], y[start:stop]) if stop > start else 0.0
+                r.append(s / m if scale == "biased" else div(s, m - abs(lag)) if scale == "unbiased" else div(s, over) if scale == "normalized" else s)
+            return [like(values[0], r), O.tidy(np.arange(-most, most + 1, dtype=np.float64).reshape(1, -1))]
+        if name in ("hann", "hamming"):
+            m = one(values[0])
+            if not whole(m) or m < 0:
+                raise fail("winlen")
+            if m > MAX:
+                raise fail("big")
+            how = lower(values[1]) if len(values) > 1 else "symmetric"
+            if how not in ("symmetric", "periodic"):
+                raise fail("winopt")
+            m = int(m)
+            over = m if how == "periodic" else m - 1
+            if m == 1:
+                return [1.0]
+            c = [fourier_ref.turn(k, over)[0] for k in range(m)]
+            w = [0.54 - 0.46 * v for v in c] if name == "hamming" else [0.5 - 0.5 * v if v < 0.5 else fourier_ref.turn(k, 2 * over)[1] ** 2 for k, v in enumerate(c)]
+            return [O.tidy(np.array(w, dtype=np.float64).reshape(-1, 1))]
+        if name == "butter":
+            order = one(values[0])
+            if not whole(order) or not 1 <= order <= 100:
+                raise fail("butterorder")
+            words = [lower(v) for v in values[2:]]
+            digital = not words or words[-1] != "s"
+            if not digital:
+                words.pop()
+            w = vector(values[1])
+            pair = len(w) == 2
+            if len(words) > 1 or (words and words[0] not in (("bandpass", "stop") if pair else ("low", "high"))):
+                raise fail("buttertype")
+            if len(w) not in (1, 2) or not all(0 < v < (1 if digital else math.inf) for v in w) or (pair and not w[0] < w[1]):
+                raise fail("butterfreq" if digital else "butteranalog")
+            f = butterworth(int(order), w, words[0] if words else "bandpass" if pair else "low", digital)
+            if n < 3:
+                return [O.tidy(np.array([f["b"]])), O.tidy(np.array([f["a"]]))]
+            return [pairs(f["z"], True) if f["z"] else np.zeros((0, 1)), pairs(f["p"], True), f["k"]]
+        if name == "freqz":
+            b, a, rest = finite(values[0]), finite(values[1]), list(values[2:])
+            grid = rest.pop(0) if rest and word(rest[0]) is None else np.zeros((0, 0))
+            circle_ = False
+            if rest and word(rest[0]) is not None:
+                if word(rest.pop(0)).lower() != "whole":
+                    raise fail("freqopt")
+                circle_ = True
+            rate = one(rest.pop(0)) if rest else None
+            if rest or (rate is not None and not 0 < rate < math.inf):
+                raise fail("freqopt")
+            places = [512.0] if none(grid) else vector(grid)
+            if len(places) == 1:
+                if not whole(places[0]) or places[0] < 1:
+                    raise fail("freqopt")
+                if places[0] > MAX:
+                    raise fail("big")
+                count = int(places[0])
+                den = count if circle_ else 2 * count
+                w = list(np.linspace(0, (2 * math.pi if circle_ else math.pi) if rate is None else rate if circle_ else rate / 2, count, endpoint=False))
+                angle = lambda k, j: fourier_ref.turn(k * j % den, den)  # noqa: E731
+            else:
+                if circle_ or not places:
+                    raise fail("freqopt")
+                w = places
+                x = w if rate is None else [2 * math.pi * v / rate for v in w]
+                if not all(abs(v) * max(len(a) - 1, len(b) - 1, 1) <= 1e6 for v in x):
+                    raise fail("freqrange")
+                angle = lambda k, j: circle(x[k] * j)  # noqa: E731
+            if len(w) * (len(a) + len(b)) > WORK / 10:
+                raise fail("big")
+
+            def total(p, k):
+                at = [angle(k, j) for j in range(len(p))]
+                return (dot2(p, [v[0] for v in at]), -dot2(p, [v[1] for v in at]))
+            return [pairs([cdiv(total(b, k), total(a, k)) for k in range(len(w))], True), O.tidy(np.array(w, dtype=np.float64).reshape(-1, 1))]
+        if name == "filtfilt":
+            b, a = finite(values[0]), finite(values[1])
+            if a[0] == 0:
+                raise fail("firstzero")
+            m = max(len(b), len(a))
+            if a[0] != 1:
+                b, a = [v / a[0] for v in b], [v / a[0] for v in a]
+            b, a = b + [0.0] * (m - len(b)), a + [0.0] * (m - len(a))
+            x = real(values[2])
+            dim = first(x)
+            if x.shape[dim - 1] <= 3 * (m - 1) or not x.size:
+                raise fail("filtlen")
+            if dot2(a, [1.0] * m) == 0:
+                raise fail("filtsum")
+            return [lanes(x, dim, lambda v: both_ways(b, a, v))]
+        if name == "detrend":
+            x = real(values[0])
+            how = word(values[1]) if len(values) > 1 else "linear"
+            degree = one(values[1]) if how is None else {"constant": 0, "linear": 1}.get(how.lower(), NAN)
+            if not whole(degree) or not 0 <= degree <= 20:
+                raise fail("detrendn")
+            return [lanes(x, first(x), lambda v: flatten(v, int(degree)) if v else v)]
+        x = real(values[0])
+        jump = math.pi if none(arg(1)) else one(arg(1))
+        if math.isnan(jump):
+            raise fail("jump")
+        dim = dimension(values[2]) if len(values) > 2 else first(x)
+        return [O.tidy(np.unwrap(x, discont=max(jump, math.pi), axis=dim - 1)) if x.size else O.tidy(x)]

@@ -1,14 +1,14 @@
 # Alisti
 
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
-`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, errors, 321 functions and 9 commands. The side
+`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, errors, 338 functions and 9 commands. The side
 panel has tabs. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
 and so on, unless `hold on` or `subplot` puts it in the current one. Plots can be lines, steps, stems, bars, filled polygons, stacked areas, error bars, arrows, contours, polar plots, 3-D lines and
 surfaces, and matrices as colored cells. An axes takes up to 9 lines. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
 runs it and stops at the first error. Lines and scripts run in a Web Worker, so the page stays free. Stop (or Ctrl+C
 in the command line) ends a run that takes too long, and the variables keep the values of the last update, at most
 100 ms old. The Editor
-opens and saves `.alt` files, which are plain text, and loads the 181 example scripts in `examples/`, one folder per area (math, geometry, combinatorics, numerical methods, computer engineering, machine learning, neural networks, language models, search and games, fuzzy logic, FPGA design,
+opens and saves `.alt` files, which are plain text, and loads the 186 example scripts in `examples/`, one folder per area (math, geometry, combinatorics, numerical methods, computer engineering, machine learning, neural networks, language models, search and games, fuzzy logic, FPGA design,
 signals, circuits, mechanics, electromagnetism, waves, quantum physics, materials, statistics, optimization, control), from a sine wave to PID control with anti-windup, an RC filter on log axes,
 a resistor network, the heat of a plate in 3-D, Gaussian elimination, Runge-Kutta, the simplex method, a Hamming code, CRC-8, RSA, a cache simulation, the orbit of a planet, the field of two charges, a plucked string, the levels of a finite well, a measured X-ray pattern, the Platonic solids, the birthday problem, k-means, a decision tree, a network that learns XOR, the attention of a language model, Q-learning, a CORDIC and a UART receiver. It holds up to 12
 files in tabs, colors keywords, text and comments, and marks a file with changes not saved. Share copies a link with
@@ -50,6 +50,9 @@ at the end of a script, `A \ b`, `b / A`, `polyval(p, x)`, `polyfit(x, y, n)`, `
 `randi([1 6], m, n)`, `magic(n)`, `isvector`, `isrow`, `iscolumn`, `isscalar`, `ismatrix`, `eps(x)`, `realmax`, `realmin`, `sind`, `cosd`, `tand`, `deg2rad`, `rad2deg`,
 `quantile(x, p)`, `prctile(x, [25 75])`, `iqr`, `skewness(x, 0)`, `kurtosis`, `[z, mu, sigma] = zscore(x)`, `movmean(x, 7)`, `movmean(x, [6 0], 'omitnan')`,
 `normpdf(x, mu, sigma)`, `normcdf(x, mu, sigma, 'upper')`, `norminv(p)`, `tcdf(t, nu)`, `binopdf(k, n, p)`, `poisspdf(k, lambda)`,
+`polyder(a, b)`, `polyint(p, k)`, `[x, r] = deconv(y, h)`, `[r, p, k] = residue(b, a)`, `[FX, FY] = gradient(F, hx, hy)`, `fft2`, `ifft2`, `fftshift`, `ifftshift`,
+`[r, lags] = xcorr(x, y, maxlag, 'normalized')`, `hann(n, 'periodic')`, `hamming(n)`, `[b, a] = butter(n, [w1 w2], 'stop')`, `[z, p, k] = butter(n, w)`,
+`[h, f] = freqz(b, a, n, rate)`, `filtfilt(b, a, x)`, `detrend(x, n)`, `unwrap(p)`,
 `filter(b, a, x)`, `det`, `inv`, `norm(x, 1)`, `norm(A)`, `[x, fx, flag] = fzero(f, x0)`, `[t, y] = ode45(f, tspan, y0)`, `ode23`, `deval(sol, t)`,
 `odeset('RelTol', 1e-6)`, `integral(f, a, b)`, `[x, fx] = fminbnd(f, a, b)`, `fminsearch(f, x0)`, `optimset('TolX', 1e-8)`, `1 + 2i`, `i`,
 `abs(z)`, `angle`, `real`, `imag`, `conj`, `complex(a, b)`, `isreal`, `z'` (conjugate transpose), `z.'`, `fft(x, n)`,
@@ -215,6 +218,18 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   `movmean`, `'all'`. `movmean` has no `'SamplePoints'`, and its window is a whole number.
 - The distributions take arrays of one size, or single numbers. `normcdf` has no confidence bounds (`[p, plo, pup]`). With sigma 0 it is
   a step at mu, and `norminv` is an error. `binopdf` and `poisspdf` of a `k` that is not whole are 0.
+- `gradient` with points at uneven distances is `numpy.gradient`: its formula is exact for a parabola. MATLAB's
+  documentation does not give its formula for this case, so the values inside may differ. With even distances both are the same.
+- `unwrap` is `numpy.unwrap`: after a NaN, all the angles are NaN.
+- `polyder` leaves out the zeros at the start of its result, where `numpy.polyder` keeps them.
+- `residue` finds the poles with `roots`. A pole that comes 3 times or more loses digits there, and the fractions may be off in the third
+  digit. The poles go from the largest to the smallest, and a repeated pole is the mean of its copies.
+- `polyder`, `deconv`, `residue(b, a)`, `gradient`, `xcorr`, `freqz`, `filtfilt`, `detrend` and `unwrap` take real values. `xcorr` takes
+  vectors, and `gradient` vectors and matrices.
+- `butter` gives `[b, a]` or `[z, p, k]`, and not the four matrices. The order of its zeros and poles is Alisti's own. `b` and `a` lose digits
+  for high orders and narrow bands, in MATLAB too.
+- `freqz` always gives values. MATLAB draws a plot when there is no output, so write `h = freqz(b, a)`.
+- `detrend` has no break points, and `filtfilt` takes `b` and `a` only.
 - `catch err` gives a value of the class `MException` with `identifier` and `message`, and no `stack`. Alisti's own errors have
   identifiers such as `Alisti:size` and the text of the page, in its language. MATLAB has others. `err` cannot change, and `isstruct(err)` is 0.
 - The name after `catch` goes on the same line, and a statement goes on the next one. The end of the browser's stack and Stop are not caught.
@@ -355,6 +370,7 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `src/interp.js`               | `spline`, `pchip`, `interp2`, `histcounts`, the methods of `interp1` |
 | `src/sets.js`                 | `union`, `ismember`, `accumarray`, `sortrows`, `flip`, `randi`, `magic`, `eps`... |
 | `src/stats.js`                | `quantile`, `skewness`, `movmean`, `zscore`, `normcdf`, `norminv`, `tcdf`, `binopdf`... |
+| `src/signal.js`               | `polyder`, `deconv`, `residue`, `gradient`, `fft2`, `xcorr`, `butter`, `freqz`, `filtfilt`... |
 | `src/language.js`             | `error`, `warning`, `assert`, `nargin`, `feval`, `func2str`, `tic`, `toc`... |
 | `src/fourier.js`              | `fft` and `ifft`: mixed radix and Bluestein                        |
 | `src/eigen.js`                | `eig`, `roots`, `svd`, `norm(A)`: Jacobi, Francis QR, `hqr2`       |
@@ -377,6 +393,7 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `tests/interp_ref.py`         | The steps of `interp.js` again, in Python doubles or in fractions  |
 | `tests/sets_ref.py`           | The functions of `sets.js` with NumPy                              |
 | `tests/stats_ref.py`          | Quantiles and moments with NumPy, and exact distributions          |
+| `tests/signal_ref.py`         | Polynomials, filters and spectra, with NumPy or step by step       |
 | `tests/language_ref.py`       | The functions of `language.js` in Python                           |
 | `tests/audit.py`              | Writes `AUDIT.md`                                                  |
 | `AUDIT.md`                    | Every case where Alisti and NumPy differ, against the exact value  |
@@ -546,6 +563,11 @@ result back from its places, and checks the sums of 29 magic squares.
 bit. The distributions are checked against the exact value, from mpmath at 400 bits and checked by MPFR or SciPy: `normpdf` and `normcdf` within
 4 ULP and `norminv` within 3, over the whole range. `tcdf`, `binopdf` and `poisspdf` go through `exp`, so their error grows with the size
 of the exponent: up to 8 ULP and 3 more for each unit of `log(p)`, or 16 and 4 for `tcdf`. SciPy's own functions must agree as well.
+
+`signal.test.js` runs 13311 lines. `polyder`, `polyint`, `deconv`, `gradient`, `fftshift` and `unwrap` must be NumPy's, bit for bit. The others take
+the same steps in `signal_ref.py`, with the same bits, and these values are checked again: `fft2`, `xcorr` and the windows against NumPy, `butter`,
+`freqz`, `filtfilt` and `detrend` against SciPy, within 1e-11 of the largest value or less. The coefficients of `butter` must be within 1e-12 of the
+exact ones, from mpmath. The fractions of `residue` must give `b / a` back.
 
 `language.test.js` runs lines and 498 scripts with `try`, `error`, `varargin` and the rest, 400 of them random blocks inside blocks. `language_ref.py`
 and `oracle.py` run them with Python's own exceptions: the same statements, the same errors with the same texts, and the same variables at

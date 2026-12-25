@@ -45,7 +45,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. Its 321 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, lu, qr, chol, inv, pinv, rank, expm), signal and image processing (fft, filter, conv, conv2), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, quantile, movmean, zscore, corrcoef, histogram), probability (normcdf, norminv, tcdf, binopdf, poisspdf), differential equations (ode45, ode23, deval), roots and curve fitting (fzero, roots, polyfit), interpolation (interp1, interp2, spline, pchip), minimization (fminbnd, fminsearch), numerical integration (integral, trapz, cumtrapz), special functions (gamma, beta, erf), number theory (primes, isprime, factor), sets and groups (union, intersect, ismember, accumarray, sortrows), counting (factorial, nchoosek, perms) and fuzzy logic (trimf, mamfis, evalfis). It works with matrices, complex numbers, text (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), loops, switch, scripts and errors (try, error, warning), and times code with tic and toc. It draws 2-D and 3-D plots (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc), with axis limits and reference lines (xlim, clim, xline, yline), that you can save as SVG, PDF or PNG. The Editor loads 181 example scripts, such as Gaussian elimination, the simplex method, RSA, the Game of Life, k-means, a neural network that learns XOR, the attention of a language model, Q-learning, a fuzzy controller, a CORDIC and a UART receiver for FPGAs, the orbit of a planet and the energy levels of an electron. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
+    alisti_text: "Math, science and engineering lab that runs in the browser. Its 338 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra (eig, svd, lu, qr, chol, inv, pinv, rank, expm), signal and image processing (fft, fft2, filter, butter, freqz, filtfilt, xcorr, conv2), digital logic (bitand, bitxor, bitshift, dec2bin), statistics (mean, std, quantile, movmean, zscore, corrcoef, histogram), probability (normcdf, norminv, tcdf, binopdf, poisspdf), differential equations (ode45, ode23, deval), polynomials (roots, polyfit, polyder, deconv, residue), interpolation (interp1, interp2, spline, pchip), zeros and minima of functions (fzero, fminbnd, fminsearch), numerical integration (integral, trapz, cumtrapz), special functions (gamma, beta, erf), number theory (primes, isprime, factor), sets and groups (union, intersect, ismember, accumarray, sortrows), counting (factorial, nchoosek, perms) and fuzzy logic (trimf, mamfis, evalfis). It works with matrices, complex numbers, text (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), loops, switch, scripts and errors (try, error, warning), and times code with tic and toc. It draws 2-D and 3-D plots (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc), with axis limits and reference lines (xlim, clim, xline, yline), that you can save as SVG, PDF or PNG. The Editor loads 186 example scripts, such as Gaussian elimination, the simplex method, RSA, the Game of Life, k-means, a neural network that learns XOR, the attention of a language model, Q-learning, a fuzzy controller, a CORDIC and a UART receiver for FPGAs, the orbit of a planet and the energy levels of an electron. The Memory tab shows each variable byte by byte. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     alisti_refs: Sources and licenses
@@ -1084,12 +1084,17 @@ en:
             - { file: "spectrum", name: "Spectrum of two tones with fft" }
             - { file: "smoothing", name: "Moving average with filter" }
             - { file: "moving_average", name: "Moving mean of the visits to a site" }
+            - { file: "lowpass", name: "Butterworth filter that cleans a noisy signal" }
+            - { file: "echo", name: "Distance of a wall by the echo, with xcorr" }
+            - { file: "leakage", name: "A weak tone found with a Hann window" }
+            - { file: "image_filter", name: "Image cleaned with fft2" }
         - area: "Circuits"
           dir: "circuits"
           list:
             - { file: "circuit", name: "Currents in a resistor network with A \\ b" }
             - { file: "bode", name: "Frequency response of an RC filter" }
             - { file: "rlc", name: "Step response of an RLC circuit" }
+            - { file: "fractions", name: "RLC response by partial fractions" }
         - area: "Mechanics"
           dir: "mechanics"
           list:
@@ -1248,6 +1253,9 @@ en:
           - { name: "interp1", text: "interp1(x, v, xq) reads v at xq along straight lines, and gives NaN outside x. interp1(x, v, xq, 'nearest') takes the nearest point" }
           - { name: "spline pchip interp2", text: "spline(x, y, xq) draws a smooth curve through the points. pchip never goes past two neighboring points. interp2(X, Y, V, Xq, Yq) reads a table between its points" }
           - { name: "conv filter", text: "conv(u, v) multiplies polynomials. conv(u, v, 'same') keeps the size of u. filter(b, a, x) runs a digital filter" }
+          - { name: "polyder polyint", text: "polyder(p) is the derivative of a polynomial and polyint(p) its integral. polyder(a, b) derives a times b, and [q, d] = polyder(a, b) derives a over b" }
+          - { name: "deconv residue", text: "[x, r] = deconv(y, h) divides polynomials, with remainder r. [r, p, k] = residue(b, a) writes b / a as partial fractions" }
+          - { name: "gradient", text: "gradient(f, h) is the slope at each point. [FX, FY] = gradient(F) gives both directions of a matrix" }
           - { name: "conv2", text: "conv2(A, B) is the 2-D convolution, used to blur an image or find its edges. 'same' keeps the size of A, 'valid' keeps only where B fits" }
           - { name: "bitand bitor bitxor bitshift", text: "Bit operations on whole numbers from 0 to 2^53 - 1. bitand(12, 10) gives 8. bitshift(1, 3) gives 8" }
           - { name: "dec2bin bin2dec dec2hex hex2dec", text: "dec2bin(10) gives '1010' and bin2dec('1010') gives 10. dec2hex and hex2dec use base 16" }
@@ -1258,6 +1266,10 @@ en:
           - { name: "lu qr chol", text: "Factors of a matrix. [L, U, P] = lu(A) gives P*A = L*U, [Q, R] = qr(A) gives A = Q*R, and R = chol(A) gives A = R'*R for a positive definite A" }
           - { name: "cond null orth", text: "cond(A) says how much A \\ b can grow an error. null(A) gives a basis of the x with A*x = 0, and orth(A) one of the columns of A" }
           - { name: "fft ifft", text: "Discrete Fourier transform and its inverse. fft(x, n) pads with zeros or cuts to n values" }
+          - { name: "fft2 ifft2 fftshift ifftshift", text: "fft2(A) is the Fourier transform of an image. fftshift moves frequency 0 to the middle and ifftshift moves it back" }
+          - { name: "butter freqz filtfilt", text: "[b, a] = butter(4, 0.2) makes a lowpass filter, with 1 as half the sample rate. freqz(b, a, n) is its frequency response. filtfilt(b, a, x) runs it both ways, with no delay" }
+          - { name: "xcorr", text: "[r, lags] = xcorr(x, y) compares x with y moved by each lag. The largest r is where they match" }
+          - { name: "hann hamming detrend unwrap", text: "hann(n) and hamming(n) are windows. detrend(x) takes out the straight line of x. unwrap(p) takes the jumps of 2*pi out of angles" }
           - { name: "fzero", text: "fzero(f, x0) finds where f is 0 near x0. [a b] in place of x0 gives a range" }
           - { name: "integral", text: "integral(f, a, b) is the area under f from a to b. The ends may be -Inf and Inf. With 'ArrayValued', true, f gives an array" }
           - { name: "fminbnd fminsearch", text: "fminbnd(f, a, b) finds the lowest point of f between a and b. fminsearch(f, x0) looks near x0, with one or more variables. optimset sets their options" }
@@ -1603,6 +1615,28 @@ en:
           upperopt: "{text} takes its numbers and then, if you want, 'upper' for the probability above x."
           distsize: "{text} takes arrays of the same size, or single numbers with an array."
           sigmazero: "norminv needs a sigma above 0."
+          firstzero: "The first value of the divisor in {text} cannot be 0."
+          polyconst: "The constant of polyint is one number."
+          polylong: "{text} takes polynomials of up to {count} values."
+          polecount: "residue needs one residue for each pole."
+          spacing: "The spacing of gradient is one number, or a place for each value along that side."
+          gradflat: "gradient of a vector gives one output."
+          fft2size: "{text} takes the matrix, and then both sizes: rows and columns."
+          corropt: "xcorr takes one or two vectors, the largest lag and 'none', 'biased', 'unbiased' or 'normalized'."
+          corrlen: "To scale the result, xcorr needs two vectors of the same length."
+          maxlag: "The largest lag of xcorr is a whole number, 0 or more."
+          winlen: "{text} takes how many points the window has, a whole number."
+          winopt: "{text} takes 'symmetric' or 'periodic' after the number of points."
+          butterorder: "The order of butter is a whole number from 1 to 100."
+          butterfreq: "The edges of butter are between 0 and 1, where 1 is half the sample rate. Two edges go up: [low high]."
+          butteranalog: "The edges of an analog butter are above 0, in radians per second. Two edges go up: [low high]."
+          buttertype: "butter takes 'low' or 'high' with one edge, 'bandpass' or 'stop' with two, and 's' at the end for an analog filter."
+          freqopt: "freqz takes b, a and the number of points, then 'whole' and the sample rate if you want them. A list of frequencies goes in the place of the number."
+          freqrange: "These frequencies are too large for freqz."
+          filtlen: "filtfilt needs more than {count} values with this filter."
+          filtsum: "filtfilt cannot start this filter: the sum of a is 0."
+          detrendn: "detrend takes 'constant', 'linear' or the degree of the polynomial, from 0 to 20."
+          jump: "The jump of unwrap is one number."
           edges: "The edges of {text} must be two or more numbers going up."
           convempty: "conv with 'same' or 'valid' needs two vectors with values."
           structone: "structfun takes one struct after the function, such as structfun(@numel, s)."
@@ -1698,7 +1732,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 321 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, lu, qr, chol, inv, pinv, rank, expm), processamento de sinais e imagens (fft, filter, conv, conv2), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, quantile, movmean, zscore, corrcoef, histogram), probabilidade (normcdf, norminv, tcdf, binopdf, poisspdf), equações diferenciais (ode45, ode23, deval), raízes e ajuste de curvas (fzero, roots, polyfit), interpolação (interp1, interp2, spline, pchip), minimização (fminbnd, fminsearch), integração numérica (integral, trapz, cumtrapz), funções especiais (gamma, beta, erf), teoria dos números (primes, isprime, factor), conjuntos e grupos (union, intersect, ismember, accumarray, sortrows), contagem (factorial, nchoosek, perms) e lógica fuzzy (trimf, mamfis, evalfis). Trabalha com matrizes, números complexos, texto (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), laços, switch, scripts e erros (try, error, warning), e mede o tempo do código com tic e toc. Desenha gráficos 2-D e 3-D (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc), com limites dos eixos e linhas de referência (xlim, clim, xline, yline), que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 181 scripts de exemplo, como a eliminação de Gauss, o método simplex, o RSA, o Jogo da Vida, o k-means, uma rede neural que aprende o XOR, a atenção de um modelo de linguagem, o Q-learning, um controlador fuzzy, um CORDIC e um receptor UART para FPGA, a órbita de um planeta e os níveis de energia de um elétron. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 338 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear (eig, svd, lu, qr, chol, inv, pinv, rank, expm), processamento de sinais e imagens (fft, fft2, filter, butter, freqz, filtfilt, xcorr, conv2), lógica digital (bitand, bitxor, bitshift, dec2bin), estatística (mean, std, quantile, movmean, zscore, corrcoef, histogram), probabilidade (normcdf, norminv, tcdf, binopdf, poisspdf), equações diferenciais (ode45, ode23, deval), polinômios (roots, polyfit, polyder, deconv, residue), interpolação (interp1, interp2, spline, pchip), zeros e mínimos de funções (fzero, fminbnd, fminsearch), integração numérica (integral, trapz, cumtrapz), funções especiais (gamma, beta, erf), teoria dos números (primes, isprime, factor), conjuntos e grupos (union, intersect, ismember, accumarray, sortrows), contagem (factorial, nchoosek, perms) e lógica fuzzy (trimf, mamfis, evalfis). Trabalha com matrizes, números complexos, texto (strsplit, strrep, contains, upper), cell arrays, structs (struct, cellfun, arrayfun, fieldnames), laços, switch, scripts e erros (try, error, warning), e mede o tempo do código com tic e toc. Desenha gráficos 2-D e 3-D (plot, bar, errorbar, area, polarplot, contour, quiver, surf, imagesc), com limites dos eixos e linhas de referência (xlim, clim, xline, yline), que podem ser salvos em SVG, PDF ou PNG. O Editor carrega 186 scripts de exemplo, como a eliminação de Gauss, o método simplex, o RSA, o Jogo da Vida, o k-means, uma rede neural que aprende o XOR, a atenção de um modelo de linguagem, o Q-learning, um controlador fuzzy, um CORDIC e um receptor UART para FPGA, a órbita de um planeta e os níveis de energia de um elétron. A aba Memória mostra cada variável byte a byte. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     alisti_refs: Fontes e licenças
@@ -2737,12 +2771,17 @@ pt:
             - { file: "spectrum", name: "Espectro de dois tons com fft" }
             - { file: "smoothing", name: "Média móvel com filter" }
             - { file: "moving_average", name: "Média móvel das visitas a um site" }
+            - { file: "lowpass", name: "Filtro de Butterworth que limpa um sinal com ruído" }
+            - { file: "echo", name: "Distância de uma parede pelo eco, com xcorr" }
+            - { file: "leakage", name: "Um tom fraco achado com uma janela de Hann" }
+            - { file: "image_filter", name: "Imagem limpa com fft2" }
         - area: "Circuitos"
           dir: "circuits"
           list:
             - { file: "circuit", name: "Correntes numa rede de resistores com A \\ b" }
             - { file: "bode", name: "Resposta em frequência de um filtro RC" }
             - { file: "rlc", name: "Resposta ao degrau de um circuito RLC" }
+            - { file: "fractions", name: "Resposta de um RLC por frações parciais" }
         - area: "Mecânica"
           dir: "mechanics"
           list:
@@ -2901,6 +2940,9 @@ pt:
           - { name: "interp1", text: "interp1(x, v, xq) lê v em xq por linhas retas, e dá NaN fora de x. interp1(x, v, xq, 'nearest') pega o ponto mais próximo" }
           - { name: "spline pchip interp2", text: "spline(x, y, xq) traça uma curva suave pelos pontos. pchip nunca passa de dois pontos vizinhos. interp2(X, Y, V, Xq, Yq) lê uma tabela entre os seus pontos" }
           - { name: "conv filter", text: "conv(u, v) multiplica polinômios. conv(u, v, 'same') mantém o tamanho de u. filter(b, a, x) roda um filtro digital" }
+          - { name: "polyder polyint", text: "polyder(p) é a derivada de um polinômio e polyint(p) a integral. polyder(a, b) deriva a vezes b, e [q, d] = polyder(a, b) deriva a sobre b" }
+          - { name: "deconv residue", text: "[x, r] = deconv(y, h) divide polinômios, com resto r. [r, p, k] = residue(b, a) escreve b / a em frações parciais" }
+          - { name: "gradient", text: "gradient(f, h) é a inclinação em cada ponto. [FX, FY] = gradient(F) dá as duas direções de uma matriz" }
           - { name: "conv2", text: "conv2(A, B) é a convolução 2-D, usada para borrar uma imagem ou achar as bordas dela. 'same' mantém o tamanho de A, 'valid' fica só onde B cabe" }
           - { name: "bitand bitor bitxor bitshift", text: "Operações com bits em inteiros de 0 a 2^53 - 1. bitand(12, 10) dá 8. bitshift(1, 3) dá 8" }
           - { name: "dec2bin bin2dec dec2hex hex2dec", text: "dec2bin(10) dá '1010' e bin2dec('1010') dá 10. dec2hex e hex2dec usam a base 16" }
@@ -2911,6 +2953,10 @@ pt:
           - { name: "lu qr chol", text: "Fatores de uma matriz. [L, U, P] = lu(A) dá P*A = L*U, [Q, R] = qr(A) dá A = Q*R, e R = chol(A) dá A = R'*R quando A é positiva definida" }
           - { name: "cond null orth", text: "cond(A) diz quanto A \\ b pode aumentar um erro. null(A) dá uma base dos x com A*x = 0, e orth(A) uma base das colunas de A" }
           - { name: "fft ifft", text: "Transformada discreta de Fourier e sua inversa. fft(x, n) completa com zeros ou corta em n valores" }
+          - { name: "fft2 ifft2 fftshift ifftshift", text: "fft2(A) é a transformada de Fourier de uma imagem. fftshift leva a frequência 0 para o meio e ifftshift a leva de volta" }
+          - { name: "butter freqz filtfilt", text: "[b, a] = butter(4, 0.2) cria um filtro passa-baixas, e 1 é metade da taxa de amostragem. freqz(b, a, n) é a resposta em frequência. filtfilt(b, a, x) passa o filtro nos dois sentidos, sem atraso" }
+          - { name: "xcorr", text: "[r, lags] = xcorr(x, y) compara x com y deslocado por cada atraso. O maior r é onde os dois coincidem" }
+          - { name: "hann hamming detrend unwrap", text: "hann(n) e hamming(n) são janelas. detrend(x) tira a reta de x. unwrap(p) tira dos ângulos os saltos de 2*pi" }
           - { name: "fzero", text: "fzero(f, x0) acha onde f vale 0 perto de x0. [a b] no lugar de x0 dá um intervalo" }
           - { name: "integral", text: "integral(f, a, b) é a área sob f de a até b. Os extremos podem ser -Inf e Inf. Com 'ArrayValued', true, f dá uma matriz" }
           - { name: "fminbnd fminsearch", text: "fminbnd(f, a, b) acha o ponto mais baixo de f entre a e b. fminsearch(f, x0) procura perto de x0, com uma ou mais variáveis. optimset define as opções" }
@@ -3256,6 +3302,28 @@ pt:
           upperopt: "{text} recebe os números e depois, se quiser, 'upper' para a probabilidade acima de x."
           distsize: "{text} recebe matrizes do mesmo tamanho, ou números sozinhos com uma matriz."
           sigmazero: "O norminv precisa de um sigma acima de 0."
+          firstzero: "O primeiro valor do divisor em {text} não pode ser 0."
+          polyconst: "A constante do polyint é um número só."
+          polylong: "{text} recebe polinômios de até {count} valores."
+          polecount: "O residue precisa de um resíduo para cada polo."
+          spacing: "O espaçamento do gradient é um número, ou uma posição para cada valor daquele lado."
+          gradflat: "O gradient de um vetor dá uma saída."
+          fft2size: "{text} recebe a matriz e depois os dois tamanhos: linhas e colunas."
+          corropt: "O xcorr recebe um ou dois vetores, o maior atraso e 'none', 'biased', 'unbiased' ou 'normalized'."
+          corrlen: "Para ajustar a escala, o xcorr precisa de dois vetores do mesmo tamanho."
+          maxlag: "O maior atraso do xcorr é um inteiro, 0 ou mais."
+          winlen: "{text} recebe quantos pontos a janela tem, um número inteiro."
+          winopt: "{text} recebe 'symmetric' ou 'periodic' depois do número de pontos."
+          butterorder: "A ordem do butter é um inteiro de 1 a 100."
+          butterfreq: "As bordas do butter ficam entre 0 e 1, e 1 é metade da taxa de amostragem. Duas bordas vão em ordem crescente: [baixa alta]."
+          butteranalog: "As bordas de um butter analógico ficam acima de 0, em radianos por segundo. Duas bordas vão em ordem crescente: [baixa alta]."
+          buttertype: "O butter recebe 'low' ou 'high' com uma borda, 'bandpass' ou 'stop' com duas, e 's' no fim para um filtro analógico."
+          freqopt: "O freqz recebe b, a e o número de pontos, e depois, se quiser, 'whole' e a taxa de amostragem. Uma lista de frequências vai no lugar do número."
+          freqrange: "Essas frequências são grandes demais para o freqz."
+          filtlen: "O filtfilt precisa de mais de {count} valores com este filtro."
+          filtsum: "O filtfilt não consegue iniciar este filtro: a soma de a é 0."
+          detrendn: "O detrend recebe 'constant', 'linear' ou o grau do polinômio, de 0 a 20."
+          jump: "O salto do unwrap é um número só."
           edges: "As bordas de {text} precisam ser dois ou mais números em ordem crescente."
           convempty: "O conv com 'same' ou 'valid' precisa de dois vetores com valores."
           structone: "O structfun recebe um struct depois da função, como em structfun(@numel, s)."

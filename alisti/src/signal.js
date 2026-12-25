@@ -1,0 +1,614 @@
+/*
+  Alisti Signals
+
+  Copyright (c) 2026, Augusto Damasceno.
+  All rights reserved.
+
+  SPDX-License-Identifier: BSD-2-Clause
+*/
+/* Polynomials and signals, with MATLAB's names and call forms. Needs matrix.js, data.js, functions.js, fourier.js and eigen.js.
+ * Tests: alisti/tests/signal.test.js and test_signal.py.
+ *
+ * - polyder, polyint, deconv, gradient, fftshift and unwrap take NumPy's steps, so they give its results bit for bit.
+ * - The others run one fixed algorithm with +, -, *, / and sqrt only, so a run gives the same bits everywhere. test_signal.py
+ *   checks them against NumPy, SciPy and the exact value.
+ * - Angles: sine and cosine of a part of a turn (fourier.js), with no rounded pi in the way.
+ * - residue: the poles come from roots. Poles within 0.001 of each other are one pole, at their mean. The numbers over each one
+ *   are the first terms of the Taylor series of the rest of the fraction at that pole.
+ * - butter: the poles of the Butterworth circle go through the bilinear transform z = (1 + s) / (1 - s), with the edges at
+ *   tan(pi Wn / 2). The denominator is the product of real factors, one for each pair of poles.
+ * - filtfilt: the filter starts in the steady state of the first value, over a signal made longer by odd reflection
+ *   (F. Gustafsson, Determining the initial states in forward-backward filtering, 1996).
+ * - detrend: projections on the orthogonal polynomials of equally spaced points (Gram polynomials). */
+(function (A) {
+  'use strict';
+  const M = () => A.matrix;
+  const FUNCTIONS = {
+    polyder: [1, 2], polyint: [1, 2], deconv: [2, 2], residue: [2, 3], gradient: [1, 3], fftshift: [1, 2], ifftshift: [1, 2],
+    fft2: [1, 3], ifft2: [1, 3], xcorr: [1, 4], hann: [1, 2], hamming: [1, 2], butter: [2, 4], freqz: [2, 5], filtfilt: [3, 3],
+    detrend: [1, 2], unwrap: [1, 3],
+  };
+  // How many outputs a call with count values can give.
+  const outputs = (name, count) => {
+    if (name === 'polyder') return count === 2 ? 2 : 1;
+    if (name === 'residue') return count === 3 ? 2 : 3;
+    return { deconv: 2, gradient: 2, xcorr: 2, freqz: 2, butter: 3 }[name] || 1;
+  };
+  const NEAR = 1e-3; // poles closer than this part of their size are one pole
+  const PI_LO = 1.2246467991473532e-16; // pi - Math.PI
+
+  // ----- Lists of real numbers -----
+  const dot = (x, y) => M().dot2(x, y);
+  // The products of x and y, highest power first.
+  const times = (x, y) => Array.from({ length: x.length + y.length - 1 }, (_, k) => {
+    const [xs, ys] = [[], []];
+    for (let i = Math.max(0, k - y.length + 1); i <= Math.min(k, x.length - 1); i++) { xs.push(x[i]); ys.push(y[k - i]); }
+    return dot(xs, ys);
+  });
+  // x without its first zeros. All zeros leave one.
+  const strip = (x) => {
+    const k = x.findIndex((v) => v !== 0);
+    return k < 0 ? [0] : x.slice(k);
+  };
+  const derivative = (p) => p.slice(0, -1).map((v, k) => v * (p.length - 1 - k));
+  // numpy.polydiv, with the remainder as long as u.
+  const divide = (u, v) => {
+    const r = u.slice();
+    const steps = u.length - v.length + 1;
+    if (steps < 1) return [[0], r];
+    const scale = 1 / v[0];
+    const q = [];
+    for (let k = 0; k < steps; k++) {
+      const d = scale * r[k];
+      q.push(d);
+      for (let j = 0; j < v.length; j++) r[k + j] -= d * v[j];
+    }
+    return [q, r.fill(0, 0, steps)];
+  };
+
+  // ----- Complex numbers as pairs -----
+  const cadd = (x, y) => [x[0] + y[0], x[1] + y[1]];
+  const csub = (x, y) => [x[0] - y[0], x[1] - y[1]];
+  const cmul = (x, y) => [x[0] * y[0] - x[1] * y[1], x[0] * y[1] + x[1] * y[0]];
+  const cdiv = (x, y) => A.complex.div(x[0], x[1], y[0], y[1]);
+  const size = (x) => Math.sqrt(x[0] * x[0] + x[1] * x[1]);
+  // The square root with a real part of 0 or more.
+  const root = ([x, y]) => {
+    const a = Math.sqrt((size([x, y]) + Math.abs(x)) / 2);
+    if (a === 0) return [0, 0];
+    const b = Math.abs(y) / (2 * a);
+    return x >= 0 ? [a, y < 0 ? -b : b] : [b, y < 0 ? -a : a];
+  };
+
+  // ----- residue -----
+  const close = (p, q) => size(csub(p, q)) <= NEAR * (size(p) || 1);
+  // The poles, largest first, as [pole, how many times].
+  const gather = (roots) => {
+    let left = roots.map((p, k) => [p, size(p), k]).sort((x, y) => y[1] - x[1] || x[2] - y[2]).map((x) => x[0]);
+    const groups = [];
+    while (left.length) {
+      const same = left.filter((q) => close(left[0], q));
+      left = left.filter((q) => !close(left[0], q));
+      const sum = same.reduce(cadd);
+      groups.push([[sum[0] / same.length, sum[1] / same.length], same.length]);
+    }
+    return groups;
+  };
+  // b / a in partial fractions: the residues, the poles and the polynomial left over.
+  const fractions = (b, a, roots) => {
+    const den = a.map((v) => v / a[0]);
+    const num = b.map((v) => v / a[0]);
+    const [k, rest] = num.length < den.length ? [[], num] : divide(num, den);
+    const groups = gather(roots);
+    const r = [];
+    const p = [];
+    groups.forEach(([pole, m], g) => {
+      // The first m terms of the numerator in powers of t = s - pole, by repeated synthetic division.
+      let c = rest.map((v) => [v, 0]);
+      const top = [];
+      for (let j = 0; j < m; j++) {
+        for (let i = 1; i < c.length; i++) c[i] = cadd(c[i], cmul(c[i - 1], pole));
+        top.push(c.length ? c[c.length - 1] : [0, 0]);
+        c = c.slice(0, -1);
+      }
+      // The same of the product of the other factors, (pole - q) + t for each.
+      const low = Array.from({ length: m }, (_, j) => [j ? 0 : 1, 0]);
+      groups.forEach(([q, times_], h) => {
+        if (h === g) return;
+        const d = csub(pole, q);
+        for (let n = 0; n < times_; n++) for (let j = m - 1; j >= 0; j--) low[j] = j ? cadd(cmul(low[j], d), low[j - 1]) : cmul(low[j], d);
+      });
+      const s = [];
+      for (let j = 0; j < m; j++) {
+        let v = top[j];
+        for (let i = 0; i < j; i++) v = csub(v, cmul(s[i], low[j - i]));
+        s.push(cdiv(v, low[0]));
+      }
+      for (let j = 0; j < m; j++) { r.push(s[m - 1 - j]); p.push(pole); }
+    });
+    return [r, p, k];
+  };
+  const factors = (poles) => poles.reduce((poly, q) => {
+    const out = [...poly, [0, 0]];
+    for (let j = poly.length; j > 0; j--) out[j] = csub(out[j], cmul(poly[j - 1], q));
+    return out;
+  }, [[1, 0]]);
+  // The fraction b / a with residues r at the poles p, plus the polynomial k.
+  const together = (r, p, k) => {
+    const n = p.length;
+    const power = p.map((x, i) => p.slice(0, i + 1).filter((q) => close(x, q)).length);
+    const a = factors(p);
+    const b = Array.from({ length: Math.max(n, k.length ? k.length + n : 0) }, () => [0, 0]);
+    const put = (list) => list.forEach((v, j) => { const at = b.length - list.length + j; b[at] = cadd(b[at], v); });
+    p.forEach((x, i) => {
+      let skip = power[i];
+      put(factors(p.filter((q) => !(skip && close(x, q) && skip--))).map((v) => cmul(v, r[i])));
+    });
+    if (k.length) {
+      const whole = Array.from({ length: k.length + n }, () => [0, 0]);
+      k.forEach((x, i) => a.forEach((y, j) => { whole[i + j] = cadd(whole[i + j], cmul(x, y)); }));
+      put(whole);
+    }
+    // Poles and residues in conjugate pairs make a real fraction.
+    const real = k.every((x) => x[1] === 0) && p.every((x, i) => p.some((q, j) => power[i] === power[j] && q[0] === x[0] && q[1] === -x[1]
+      && r[j][0] === r[i][0] && r[j][1] === -r[i][1]));
+    return [b, a].map((list) => (real ? list.map((v) => [v[0], 0]) : list));
+  };
+
+  // ----- Angles -----
+  // tan(pi x / 2) for 0 < x < 1.
+  const tangent = (x) => {
+    const F = A.fourier;
+    const h = x / 2;
+    if (h === 0.25) return 1;
+    const y = h < 0.25 ? h : 0.5 - h;
+    const t = y * Math.PI + y * PI_LO;
+    return h < 0.25 ? F.kernelSin(t) / F.kernelCos(t) : F.kernelCos(t) / F.kernelSin(t);
+  };
+  // [cos, sin] of x radians, for |x| up to 1e6: x less a whole number of quarter turns, taken in three parts of pi / 2.
+  const circle = (x) => {
+    const k = Math.floor(x * 0.6366197723675814 + 0.5);
+    const r = x - k * 1.5707963267341256 - k * 6.077100506303966e-11 - k * 2.0222662487959506e-21;
+    const [c, s] = [A.fourier.kernelCos(r), A.fourier.kernelSin(r)];
+    return [[c, s], [-s, c], [-c, -s], [s, -c]][((k % 4) + 4) % 4];
+  };
+
+  // ----- butter -----
+  // The poles in s of the filter of order n: single edges give n of them, pairs of edges 2n. Conjugates come one after the other.
+  const analog = (n, w) => {
+    const out = [];
+    const [wide, middle] = w.length === 2 ? [w[1] - w[0], w[0] * w[1]] : [];
+    for (let k = 1; 2 * k <= n + 1; k++) {
+      const real = 2 * k === n + 1;
+      const [c, s] = real ? [-1, 0] : A.fourier.turn(2 * k + n - 1, 4 * n);
+      if (w.length === 1) {
+        out.push([w[0] * c, w[0] * s]);
+        if (!real) out.push([w[0] * c, -w[0] * s]);
+      } else if (real) {
+        const disc = wide * wide - 4 * middle;
+        if (disc < 0) out.push([-wide / 2, Math.sqrt(-disc) / 2], [-wide / 2, -Math.sqrt(-disc) / 2]);
+        else {
+          const t = -(wide + Math.sqrt(disc)) / 2;
+          out.push([t, 0], [middle / t, 0]);
+        }
+      } else {
+        // The roots of s^2 - p wide s + middle, the largest first.
+        const h = [c * wide, s * wide];
+        const q = root([(c - s) * (c + s) * wide * wide - 4 * middle, 2 * c * s * wide * wide]);
+        const sum = h[0] * q[0] + h[1] * q[1] >= 0 ? cadd(h, q) : csub(h, q);
+        const one = [sum[0] / 2, sum[1] / 2];
+        const d = one[0] * one[0] + one[1] * one[1];
+        const two = [(middle * one[0]) / d, (-middle * one[1]) / d];
+        for (const z of [one, two]) out.push(z, [z[0], -z[1]]);
+      }
+    }
+    return out;
+  };
+  // The polynomial with these roots, conjugates one after the other: real factors only.
+  const fromRoots = (roots) => {
+    let poly = [1];
+    for (let k = 0; k < roots.length; k++) {
+      const [x, y] = roots[k];
+      if (y === 0) poly = times(poly, [1, -x]);
+      else {
+        poly = times(poly, [1, -2 * x, x * x + y * y]);
+        k += 1;
+      }
+    }
+    return poly;
+  };
+  // { b, a, z, p, k } of a Butterworth filter. type: low, high, bandpass or stop. digital: edges from 0 to 1.
+  const butterworth = (n, edges, type, digital) => {
+    const w = digital ? edges.map(tangent) : edges;
+    const s = analog(n, w);
+    const middle = w.length === 2 ? w[0] * w[1] : 0;
+    const base = type === 'low' ? w[0] : type === 'bandpass' ? w[1] - w[0] : type === 'stop' && digital ? 1 + middle : 1;
+    let k = 1;
+    for (let j = 0; j < n; j++) k *= base;
+    let p = s;
+    if (digital) {
+      // The product of 1 - s over the poles, a real number.
+      let whole = 1;
+      for (let j = 0; j < s.length; j++) {
+        const [x, y] = s[j];
+        whole *= y === 0 ? 1 - x : (1 - x) * (1 - x) + y * y;
+        if (y !== 0) j += 1;
+      }
+      k /= whole;
+      p = s.map(([x, y]) => {
+        const d = (1 - x) * (1 - x) + y * y;
+        return y === 0 ? [(1 + x) / (1 - x), 0] : [((1 - x) * (1 + x) - y * y) / d, (2 * y) / d];
+      });
+    }
+    // One factor of the numerator and its roots.
+    let top;
+    let zeros;
+    if (type === 'low') [top, zeros] = digital ? [[1, 1], [[-1, 0]]] : [[1], []];
+    else if (type === 'high') [top, zeros] = digital ? [[1, -1], [[1, 0]]] : [[1, 0], [[0, 0]]];
+    else if (type === 'bandpass') [top, zeros] = digital ? [[1, 0, -1], [[1, 0], [-1, 0]]] : [[1, 0], [[0, 0]]];
+    else if (digital) {
+      const x = (1 - middle) / (1 + middle);
+      const y = (2 * Math.sqrt(middle)) / (1 + middle);
+      [top, zeros] = [[1, -2 * x, 1], [[x, y], [x, -y]]];
+    } else [top, zeros] = [[1, 0, middle], [[0, Math.sqrt(middle)], [0, -Math.sqrt(middle)]]];
+    let b = [1];
+    const z = [];
+    for (let j = 0; j < n; j++) { b = times(b, top); z.push(...zeros); }
+    const a = fromRoots(p);
+    return { b: [...new Array(a.length - b.length).fill(0), ...b.map((v) => v * k)], a, z, p, k };
+  };
+
+  // ----- filtfilt -----
+  const forward = (b, a, x, steady) => {
+    const n = b.length;
+    const z = steady.map((v) => v * x[0]);
+    return x.map((v) => {
+      if (n === 1) return v * b[0];
+      const y = z[0] + b[0] * v;
+      for (let k = 0; k < n - 2; k++) z[k] = z[k + 1] + v * b[k + 1] - y * a[k + 1];
+      z[n - 2] = v * b[n - 1] - y * a[n - 1];
+      return y;
+    });
+  };
+  const bothWays = (b, a, x) => {
+    const n = b.length;
+    const pad = 3 * (n - 1);
+    const last = x.length - 1;
+    // The state after a long run of ones.
+    const level = dot(b, b.map(() => 1)) / dot(a, a.map(() => 1));
+    const steady = new Array(n - 1).fill(0);
+    for (let k = n - 2; k >= 0; k--) steady[k] = (k === n - 2 ? 0 : steady[k + 1]) + b[k + 1] - level * a[k + 1];
+    const long = [];
+    for (let k = pad; k > 0; k--) long.push(2 * x[0] - x[k]);
+    long.push(...x);
+    for (let k = 1; k <= pad; k++) long.push(2 * x[last] - x[last - k]);
+    const there = forward(b, a, long, steady).reverse();
+    return forward(b, a, there, steady).reverse().slice(pad, pad + x.length);
+  };
+
+  // ----- detrend: x less its least-squares polynomial of this degree -----
+  const flatten = (x, degree) => {
+    const n = x.length;
+    let before = new Array(n).fill(0);
+    let now = new Array(n).fill(1);
+    let out = x;
+    for (let j = 0; j <= Math.min(degree, n - 1); j++) {
+      if (j) {
+        const c = j === 1 ? 0 : ((j - 1) * (j - 1) * (n * n - (j - 1) * (j - 1))) / (4 * (4 * (j - 1) * (j - 1) - 1));
+        const next = now.map((v, i) => (i - (n - 1) / 2) * v - c * before[i]);
+        before = now;
+        now = next;
+      }
+      const s = dot(now, out) / dot(now, now);
+      const q = now;
+      out = out.map((v, i) => v - s * q[i]);
+    }
+    return out;
+  };
+
+  // ----- unwrap and gradient: numpy.unwrap and numpy.gradient -----
+  const unwrapped = (p, jump) => {
+    const turn = 2 * Math.PI;
+    let sum = 0;
+    return p.map((v, k) => {
+      if (!k) return v;
+      const d = v - p[k - 1];
+      let m = A.functions.functions.mod(d + Math.PI, turn) - Math.PI;
+      if (m === -Math.PI && d > 0) m = Math.PI;
+      sum += Math.abs(d) < jump ? 0 : m - d;
+      return v + sum;
+    });
+  };
+  // at: the distance between the points, or the place of each one.
+  const slopes = (f, at) => {
+    const n = f.length;
+    if (n < 2) return f.map(() => 0);
+    let gaps = null;
+    if (Array.isArray(at)) {
+      gaps = at.slice(1).map((v, k) => v - at[k]);
+      if (gaps.every((v) => v === gaps[0])) { at = gaps[0]; gaps = null; }
+    }
+    return f.map((_, k) => {
+      if (k === 0) return (f[1] - f[0]) / (gaps ? gaps[0] : at);
+      if (k === n - 1) return (f[k] - f[k - 1]) / (gaps ? gaps[k - 1] : at);
+      if (!gaps) return (f[k + 1] - f[k - 1]) / (2 * at);
+      const [g, h] = [gaps[k - 1], gaps[k]];
+      return (-h / (g * (g + h))) * f[k - 1] + ((h - g) / (g * h)) * f[k] + (g / (h * (g + h))) * f[k + 1];
+    });
+  };
+
+  // bad(code, text, count) throws an error. moved(v, r, c, f): the r by c array of the values of v at the places f(i, j).
+  const run = (name, args, n, bad, moved) => {
+    const mm = M();
+    const word = (v) => (mm.isStr(v) ? (v.list.length === 1 ? v.list[0] : null) : mm.isChar(v) && v.rows <= 1 ? mm.string(v) : null);
+    const numbers = (v, complex = false) => {
+      if (mm.isFn(v)) bad('fnop');
+      if (mm.isCell(v)) bad('cellop');
+      if (mm.isStruct(v)) bad('structop');
+      if (mm.isStr(v)) bad('strop');
+      if (mm.isChar(v)) bad('text');
+      if (mm.isComplex(v)) return complex ? v : bad('realonly');
+      return mm.toDouble(v);
+    };
+    const vector = (v) => {
+      const x = numbers(v);
+      const [r, c] = mm.shape(x);
+      if (r * c && r !== 1 && c !== 1) bad('vector');
+      return Array.from(mm.values(x));
+    };
+    // A vector with values, all of them finite.
+    const list = (v) => {
+      const x = vector(v);
+      if (!x.length) bad('novalues');
+      if (!x.every(Number.isFinite)) bad('finite');
+      return x;
+    };
+    const single = (v) => {
+      const x = numbers(v);
+      return mm.numel(x) === 1 ? mm.values(x)[0] : NaN;
+    };
+    const none = (v) => v === undefined || (mm.isMat(v) && !mm.isChar(v) && v.rows === 0 && v.cols === 0);
+    const isColumn = (v) => mm.shape(v)[1] === 1 && mm.shape(v)[0] > 1;
+    const row = (x) => mm.tidy(new mm.Mat(1, x.length, Float64Array.from(x)));
+    const column = (x) => mm.tidy(new mm.Mat(x.length, 1, Float64Array.from(x)));
+    const like = (v, x) => (isColumn(v) ? column(x) : row(x));
+    const pairs = (x, upright) => mm.narrow(mm.cplx(upright ? x.length : 1, upright ? 1 : x.length, Float64Array.from(x, (v) => v[0]), Float64Array.from(x, (v) => v[1])));
+    const dimension = (v) => {
+      const d = single(v);
+      if (d !== 1 && d !== 2) bad('dim');
+      return d;
+    };
+    // f over each lane of v along dim, each list as long as it was.
+    const lanes = (v, dim, f) => {
+      const [r, c] = mm.shape(v);
+      const x = mm.values(v);
+      const out = new mm.Mat(r, c);
+      const len = dim === 1 ? r : c;
+      for (let l = 0; l < (dim === 1 ? c : r); l++) {
+        const at = (k) => (dim === 1 ? k * c + l : l * c + k);
+        f(Array.from({ length: len }, (_, k) => x[at(k)])).forEach((y, k) => { out.data[at(k)] = y; });
+      }
+      return mm.tidy(out);
+    };
+    // The coefficients b and a of a filter, over a(1) and of one length.
+    const filter = (b, a) => {
+      let [x, y] = [list(b), list(a)];
+      if (y[0] === 0) bad('firstzero');
+      const len = Math.max(x.length, y.length);
+      if (y[0] !== 1) [x, y] = [x.map((v) => v / y[0]), y.map((v) => v / y[0])];
+      return [x, y].map((v) => [...v, ...new Array(len - v.length).fill(0)]);
+    };
+
+    switch (name) {
+      case 'polyder': {
+        const a = list(args[0]);
+        if (args.length === 1) return [row(strip(derivative(a)))];
+        const b = list(args[1]);
+        if (n < 2) return [row(strip(derivative(times(a, b))))];
+        // (a / b)' = (a' b - a b') / b^2
+        const [x, y] = [times(derivative(a).concat(a.length > 1 ? [] : [0]), b), times(a, derivative(b).concat(b.length > 1 ? [] : [0]))];
+        const len = Math.max(x.length, y.length);
+        const at = (v, k) => (k < len - v.length ? 0 : v[k - len + v.length]);
+        const d = times(b, b);
+        if (d.every((v) => v === 0)) bad('firstzero');
+        return [row(strip(Array.from({ length: len }, (_, k) => at(x, k) - at(y, k)))), row(strip(d))];
+      }
+      case 'polyint': {
+        const p = none(args[0]) ? [] : list(args[0]);
+        const k = args.length > 1 ? single(args[1]) : 0;
+        if (!Number.isFinite(k)) bad('polyconst');
+        return [row([...p.map((v, j) => v / (p.length - j)), k])];
+      }
+      case 'deconv': {
+        const [y, h] = [list(args[0]), list(args[1])];
+        if (h[0] === 0) bad('firstzero');
+        const [q, r] = divide(y, h);
+        return [q, r].map((x) => like(args[0], x));
+      }
+      case 'residue': {
+        if (args.length === 3) {
+          const [r, p, k] = args.map((v) => {
+            const x = numbers(v, true);
+            const [rows, cols] = mm.shape(x);
+            if (rows * cols && rows !== 1 && cols !== 1) bad('vector');
+            const im = mm.imagOf(x);
+            const out = Array.from(mm.values(x), (re, j) => [re, im[j]]);
+            if (!out.flat().every(Number.isFinite)) bad('finite');
+            return out;
+          });
+          if (r.length !== p.length) bad('polecount');
+          if (p.length > 200) bad('polylong', name, 200);
+          if (!p.length && !k.length) return [mm.tidy(new mm.Mat(1, 1)), row([1])];
+          return together(r, p, k).map((x) => pairs(x));
+        }
+        const [b, a] = [strip(list(args[0])), strip(list(args[1]))];
+        if (a[0] === 0) bad('firstzero');
+        if (a.length > 200) bad('polylong', name, 200);
+        const roots = A.eigen.roots(row(a), bad);
+        const im = mm.imagOf(roots);
+        const [r, p, k] = fractions(b, a, Array.from(mm.values(roots), (re, j) => [re, im[j]]));
+        const none_ = () => new mm.Mat(0, 0);
+        return [r.length ? pairs(r, true) : none_(), p.length ? pairs(p, true) : none_(), k.length ? row(k) : none_()];
+      }
+      case 'gradient': {
+        const f = numbers(args[0]);
+        const [r, c] = mm.shape(f);
+        if (!(r * c)) bad('novalues');
+        const flat = r === 1 || c === 1;
+        if (flat && args.length > 2) bad('spacing');
+        if (flat && n > 1) bad('gradflat');
+        // The spacing along a dimension with len values: one number, or a place for each value.
+        const spacing = (v, len) => {
+          if (v === undefined) return 1;
+          const x = vector(v);
+          if (x.length !== 1 && x.length !== len) bad('spacing');
+          return x.length === 1 ? x[0] : x;
+        };
+        if (flat) return [lanes(f, r === 1 ? 2 : 1, (x) => slopes(x, spacing(args[1], r * c)))];
+        if (args.length === 2 && mm.numel(numbers(args[1])) !== 1) bad('spacing');
+        const across = spacing(args[1], c);
+        const down = spacing(args.length > 2 ? args[2] : args[1], r);
+        return [lanes(f, 2, (x) => slopes(x, across)), lanes(f, 1, (x) => slopes(x, down))];
+      }
+      case 'fftshift': case 'ifftshift': {
+        const x = mm.isLogical(args[0]) ? args[0] : numbers(args[0], true);
+        const [r, c] = mm.shape(x);
+        const dim = args.length > 1 ? dimension(args[1]) : 0;
+        const by = (len, d) => (dim && dim !== d ? 0 : name === 'fftshift' ? Math.ceil(len / 2) : Math.floor(len / 2));
+        const [sr, sc] = [by(r, 1), by(c, 2)];
+        return [r * c ? moved(x, r, c, (i, j) => ((i + sr) % r) * c + ((j + sc) % c)) : x];
+      }
+      case 'fft2': case 'ifft2': {
+        const x = numbers(args[0], true);
+        if (args.length === 2) bad('fft2size');
+        const one = name === 'fft2' ? 'fft' : 'ifft';
+        const [rows, cols] = args.length > 2 ? args.slice(1).map((v) => numbers(v)) : mm.shape(x);
+        if (args.length < 3 && !(rows * cols)) return [x];
+        return [A.fourier.fourier(one, [A.fourier.fourier(one, [x, rows, 1], bad), cols, 2], bad)];
+      }
+      case 'xcorr': {
+        const rest = args.slice(1);
+        let scale = 'none';
+        if (rest.length && word(rest[rest.length - 1]) !== null) scale = word(rest.pop()).toLowerCase();
+        if (scale === 'coeff') scale = 'normalized';
+        if (!['none', 'biased', 'unbiased', 'normalized'].includes(scale) || rest.length > 2) bad('corropt');
+        const x = vector(args[0]);
+        let y = x;
+        let most;
+        if (rest.length && (rest.length === 2 || mm.numel(numbers(rest[0])) !== 1)) y = vector(rest.shift());
+        else if (rest.length && x.length === 1) bad('corropt');
+        if (!x.length || !y.length) bad('novalues');
+        const len = Math.max(x.length, y.length);
+        if (rest.length) {
+          most = single(rest[0]);
+          if (!Number.isInteger(most) || most < 0) bad('maxlag');
+        } else most = len - 1;
+        if (scale !== 'none' && x.length !== y.length) bad('corrlen');
+        if (2 * most + 1 > mm.MAX) bad('big', name, mm.MAX);
+        if ((2 * most + 1) * Math.min(x.length, y.length) > mm.WORK) bad('big', name, mm.MAX);
+        const lags = Array.from({ length: 2 * most + 1 }, (_, k) => k - most);
+        const over = scale === 'normalized' ? Math.sqrt(dot(x, x) * dot(y, y)) : 1;
+        const r = lags.map((m) => {
+          const from = Math.max(0, -m);
+          const to = Math.max(from, Math.min(y.length, x.length - m));
+          const s = dot(x.slice(from + m, to + m), y.slice(from, to));
+          return scale === 'biased' ? s / len : scale === 'unbiased' ? s / (len - Math.abs(m)) : scale === 'normalized' ? s / over : s;
+        });
+        return [like(args[0], r), row(lags)];
+      }
+      case 'hann': case 'hamming': {
+        const len = single(args[0]);
+        if (!Number.isInteger(len) || len < 0) bad('winlen');
+        if (len > mm.MAX) bad('big', name, mm.MAX);
+        const how = args.length > 1 ? (word(args[1]) || '').toLowerCase() : 'symmetric';
+        if (how !== 'symmetric' && how !== 'periodic') bad('winopt');
+        const over = how === 'periodic' ? len : len - 1;
+        if (len === 1) return [1];
+        return [column(Array.from({ length: len }, (_, k) => {
+          if (name === 'hamming') return 0.54 - 0.46 * A.fourier.turn(k, over)[0];
+          // sin^2 keeps the digits near 0, and the cosine gives 0.5 and 1 exactly.
+          const c = A.fourier.turn(k, over)[0];
+          const s = A.fourier.turn(k, 2 * over)[1];
+          return c < 0.5 ? 0.5 - 0.5 * c : s * s;
+        }))];
+      }
+      case 'butter': {
+        const order = single(args[0]);
+        if (!Number.isInteger(order) || order < 1 || order > 100) bad('butterorder');
+        const words = args.slice(2).map((v) => (word(v) || '').toLowerCase());
+        const digital = words[words.length - 1] !== 's';
+        if (!digital) words.pop();
+        const w = vector(args[1]);
+        const pair = w.length === 2;
+        if (words.length > 1 || (words.length && !(pair ? ['bandpass', 'stop'] : ['low', 'high']).includes(words[0]))) bad('buttertype');
+        if ((!pair && w.length !== 1) || !w.every((v) => v > 0 && v < (digital ? 1 : Infinity)) || (pair && !(w[0] < w[1]))) bad(digital ? 'butterfreq' : 'butteranalog');
+        const f = butterworth(order, w, words[0] || (pair ? 'bandpass' : 'low'), digital);
+        if (n < 3) return [row(f.b), row(f.a)];
+        return [f.z.length ? pairs(f.z, true) : new mm.Mat(0, 1), pairs(f.p, true), f.k];
+      }
+      case 'freqz': {
+        const [b, a] = [list(args[0]), list(args[1])];
+        const rest = args.slice(2);
+        const grid = rest.length && word(rest[0]) === null ? rest.shift() : new mm.Mat(0, 0);
+        let whole = false;
+        if (rest.length && word(rest[0]) !== null) {
+          if (word(rest.shift()).toLowerCase() !== 'whole') bad('freqopt');
+          whole = true;
+        }
+        const rate = rest.length ? single(rest.shift()) : null;
+        if (rest.length || (rate !== null && !(rate > 0 && rate < Infinity))) bad('freqopt');
+        const places = none(grid) ? [512] : vector(grid);
+        let w;
+        let angle; // [cos, sin] of j times the angle of point k
+        if (places.length === 1) {
+          const count = places[0];
+          if (!Number.isInteger(count) || count < 1) bad('freqopt');
+          if (count > mm.MAX) bad('big', name, mm.MAX);
+          const den = whole ? count : 2 * count;
+          const step = (rate === null ? (whole ? 2 * Math.PI : Math.PI) : whole ? rate : rate / 2) / count;
+          w = Array.from({ length: count }, (_, k) => k * step);
+          angle = (k, j) => A.fourier.turn((k * j) % den, den);
+        } else {
+          if (whole || !places.length) bad('freqopt');
+          w = places;
+          const x = rate === null ? w : w.map((v) => (2 * Math.PI * v) / rate);
+          const far = Math.max(a.length, b.length) - 1;
+          if (!x.every((v) => Math.abs(v) * Math.max(far, 1) <= 1e6)) bad('freqrange');
+          angle = (k, j) => circle(x[k] * j);
+        }
+        if (w.length * (a.length + b.length) > mm.WORK / 10) bad('big', name, mm.MAX);
+        const sum = (p, k) => {
+          const at = p.map((_, j) => angle(k, j));
+          return [dot(p, at.map((v) => v[0])), -dot(p, at.map((v) => v[1]))];
+        };
+        return [pairs(w.map((_, k) => cdiv(sum(b, k), sum(a, k))), true), column(w)];
+      }
+      case 'filtfilt': {
+        const [b, a] = filter(args[0], args[1]);
+        const x = numbers(args[2]);
+        const dim = A.data.firstDim(x);
+        const pad = 3 * (b.length - 1);
+        if (mm.shape(x)[dim - 1] <= pad || !mm.numel(x)) bad('filtlen', name, pad);
+        if (dot(a, a.map(() => 1)) === 0) bad('filtsum');
+        return [lanes(x, dim, (v) => bothWays(b, a, v))];
+      }
+      case 'detrend': {
+        const x = numbers(args[0]);
+        const how = args.length > 1 ? word(args[1]) : 'linear';
+        const degree = how === null ? single(args[1]) : { constant: 0, linear: 1 }[how.toLowerCase()];
+        if (!Number.isInteger(degree) || degree < 0 || degree > 20) bad('detrendn');
+        return [lanes(x, A.data.firstDim(x), (v) => (v.length ? flatten(v, degree) : v))];
+      }
+      default: {
+        // unwrap(P, tol, dim)
+        const x = numbers(args[0]);
+        const jump = none(args[1]) ? Math.PI : single(args[1]);
+        if (Number.isNaN(jump)) bad('jump');
+        const dim = args.length > 2 ? dimension(args[2]) : A.data.firstDim(x);
+        return [lanes(x, dim, (v) => unwrapped(v, Math.max(jump, Math.PI)))];
+      }
+    }
+  };
+
+  A.signal = { FUNCTIONS, outputs, run, butterworth, times, divide, fractions, together, fromRoots, circle, tangent };
+})(globalThis.Alisti = globalThis.Alisti || {});

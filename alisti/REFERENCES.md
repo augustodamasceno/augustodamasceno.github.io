@@ -12,13 +12,13 @@ The rest of Alisti is BSD-2-Clause.
 
 | Source | License | Used in Alisti |
 |--------|---------|----------------|
-| fdlibm, Sun Microsystems, 1993: `k_sin.c`, `k_cos.c` | Sun's notice, kept in `src/fourier.js` | Sine and cosine polynomials for the twiddle factors of `fft` (`src/fourier.js`) |
+| fdlibm, Sun Microsystems, 1993: `k_sin.c`, `k_cos.c` | Sun's notice, kept in `src/fourier.js` | Sine and cosine polynomials for the twiddle factors of `fft` (`src/fourier.js`), also used by `butter`, `freqz` and the windows (`src/signal.js`) |
 | fdlibm, Sun Microsystems, 1993, as in FreeBSD's `lib/msun`: `s_erf.c`, `e_lgamma_r.c` | Sun's notice, kept in `src/special.js` | `erf`, `erfc` and `gammaln` (`src/special.js`) |
 | FreeBSD `lib/msun/bsdsrc/b_tgamma.c`, by P. McIlroy, The Regents of the University of California, 1992 and 1993 | BSD-3-Clause, kept in `src/special.js` | The rational function of `gamma` between 1.066 and 2.066, for `gamma` and `beta` (`src/special.js`) |
 | GNU C Library (glibc) 2.41: `math/s_csqrt_template.c`, `s_cexp`, `s_clog`, `s_csinh`, `s_ccosh`, `s_csin`, `s_ccos`, `s_ctanh`, `s_ctan`, `s_casinh_template.c`, `k_casinh_template.c`, `s_casin`, `s_cacos`, `s_cacosh`, `s_catan`, `s_catanh`, `__x2y2m1` | LGPL-2.1-or-later | Complex `sqrt`, `exp`, `log`, `sin`, `cos`, `tan`, `sinh`, `cosh`, `tanh`, `asin`, `acos`, `atan`, `asinh`, `acosh` and `atanh` (`src/complex.js`) |
 | glibc 2.41: `sysdeps/ieee754/dbl-64/e_hypot.c` | LGPL-2.1-or-later | `hypot` (`src/complex.js`) |
 | NumPy 2.5.5: `loops_utils.h.src` (`DOUBLE_pairwise_sum`, `CDOUBLE_pairwise_sum`) | BSD-3-Clause | `sum` and every sum under `mean`, `var`, `std` (`src/data.js`, `src/numeric.js`) |
-| NumPy 2.5.5: `_methods.py`, `lib/_function_base_impl.py`, `loops_minmax.dispatch.c.src` | BSD-3-Clause | `mean`, `var`, `std`, `median`, `max`, `min` (`src/data.js`), `quantile` (`src/stats.js`) |
+| NumPy 2.5.5: `_methods.py`, `lib/_function_base_impl.py`, `loops_minmax.dispatch.c.src` | BSD-3-Clause | `mean`, `var`, `std`, `median`, `max`, `min` (`src/data.js`), `quantile` (`src/stats.js`), `gradient`, `unwrap`, `polydiv` (`src/signal.js`) |
 | NumPy 2.5.5: `multiarray/calculation.c` | BSD-3-Clause | `round(x, n)` (`src/functions.js`) |
 | NumPy 2.5.5: `lib/_function_base_impl.py` (`cov`, `corrcoef`), `lib/_arraysetops_impl.py` (`unique`) | BSD-3-Clause | `cov`, `corrcoef`, `unique` and `mode` (`src/data.js`) |
 | SciPy: `integrate/_quadrature.py` (`cumulative_trapezoid`) | BSD-3-Clause | `cumtrapz` (`src/data.js`) |
@@ -93,6 +93,10 @@ The rest of Alisti is BSD-2-Clause.
 | C. Loader, "Fast and Accurate Computation of Binomial Probabilities", 2000 | `binopdf` and `poisspdf`: the deviance and the error of Stirling's formula (`src/stats.js`). Written from the paper |
 | A. R. DiDonato and A. H. Morris, "Algorithm 708: Significant digit computation of the incomplete beta function ratios", ACM Transactions on Mathematical Software 18(3), 360–373, 1992, and the NIST Digital Library of Mathematical Functions, section 8.17 | The continued fraction and the series of `tcdf` (`src/stats.js`). Only the formulas |
 | W. J. Lentz, "Generating Bessel functions in Mie scattering calculations using continued fractions", Applied Optics 15(3), 668–671, 1976 | How `tcdf` works out its continued fraction (`src/stats.js`) |
+| S. Butterworth, "On the Theory of Filter Amplifiers", Experimental Wireless and the Wireless Engineer 7, 536–541, 1930, and A. V. Oppenheim and R. W. Schafer, *Discrete-Time Signal Processing*, chapter 7 (bilinear transform) | `butter` (`src/signal.js`). Only the formulas |
+| F. Gustafsson, "Determining the initial states in forward-backward filtering", IEEE Transactions on Signal Processing 44(4), 988–992, 1996 | `filtfilt` (`src/signal.js`). Alisti uses the simpler steady state at each end, as `scipy.signal.filtfilt` does by default |
+| W. J. Cody and W. Waite, *Software Manual for the Elementary Functions*, 1980 | Angles less a whole number of quarter turns, in `freqz` (`src/signal.js`), with fdlibm's three parts of pi / 2 |
+| J. P. Gram's orthogonal polynomials on equally spaced points | `detrend` (`src/signal.js`) |
 | R. J. Hyndman and Y. Fan, "Sample Quantiles in Statistical Packages", The American Statistician 50(4), 361–365, 1996 | Definition 5, the one of `quantile`, `prctile` and `iqr` (`src/stats.js`) |
 | J. Sorenson and J. Webster, "Strong pseudoprimes to twelve prime bases", Mathematics of Computation 86, 985–1003, 2017 | `isprime` and `factor`: Miller-Rabin with 12 bases is a proof up to 2^53 (`src/numbers.js`) |
 | L. A. Zadeh, "Fuzzy sets", Information and Control 8(3), 338–353, 1965 | Degrees, and `and`, `or` and `not` of them (`src/fuzzy.js`) |

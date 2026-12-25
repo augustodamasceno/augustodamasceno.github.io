@@ -691,10 +691,14 @@ The owner approved Phases 40 to 49 and their order on 2026-12-25.
   `signals/moving_average.alt`.
 - Decisions 92 to 94.
 
-## Phase 44: polynomials and signals (planned)
+## Phase 44: polynomials and signals (done)
 
-- `polyder`, `polyint`, `deconv`, `residue`, `gradient`, `fftshift`, `fft2`, `ifft2`, `xcorr`, `hann`, `hamming`, `butter`,
-  `freqz`, `filtfilt`, `detrend`, `unwrap`.
+- `src/signal.js` (new), 17 functions: `polyder`, `polyint`, `deconv`, `residue`, `gradient`, `fftshift`, `ifftshift`, `fft2`, `ifft2`,
+  `xcorr`, `hann`, `hamming`, `butter`, `freqz`, `filtfilt`, `detrend`, `unwrap`. The Doc tab has a new section, Signals and filters.
+- They use `+`, `-`, `*`, `/` and `sqrt` only, so the bits are the same in every browser.
+- New examples, 186 in all: `signals/lowpass.alt`, `signals/echo.alt`, `signals/leakage.alt`, `signals/image_filter.alt` and
+  `circuits/fractions.alt`.
+- Decisions 95 to 98.
 
 ## Phase 45: control (planned)
 
@@ -1003,3 +1007,14 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
 
 94. A form that was not confirmed in MATLAB's documentation is an error and not a guess: `quantile(x, n)` for equal steps, and
     `norminv` with sigma 0. Chosen without the owner.
+
+95. `gradient` with uneven distances follows NumPy, by the rule that the results are NumPy's. MATLAB's documentation does not
+    give its formula for them, so its values may differ. The README says so. Chosen without the owner.
+
+96. `residue` reads poles closer than 0.001 as one, the limit in MATLAB's documentation of `mpoles`, and gives their mean. Chosen without
+    the owner.
+
+97. `freqz` with no output gives the values, while MATLAB draws. Drawing from a function comes with the control phase. Chosen without the
+    owner.
+
+98. `ifftshift` came too, since `fftshift` cannot undo itself for an odd size. Chosen without the owner.

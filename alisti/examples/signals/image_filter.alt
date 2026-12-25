@@ -1,0 +1,25 @@
+% An image under stripes and noise. In the frequencies the stripes are two bright points, far from
+% the middle. Keeping only the middle takes them out.
+rng(2)
+n = 64;
+[X, Y] = meshgrid(1:n);
+clean = double((X - 32).^2 + (Y - 30).^2 < 180) + 0.6 * double(X > 8 & X < 16);
+A = clean + 0.5 * sin(2*pi*20*X/n) + 0.2 * randn(n);
+
+F = fftshift(fft2(A));
+far = sqrt((X - n/2 - 1).^2 + (Y - n/2 - 1).^2);
+B = real(ifft2(ifftshift(F .* (far < 12))));
+fprintf('error before %.3f, after %.3f\n', sqrt(mean((A(:) - clean(:)).^2)), sqrt(mean((B(:) - clean(:)).^2)))
+
+subplot(2, 2, 1)
+imagesc(A)
+title('image with stripes')
+subplot(2, 2, 2)
+imagesc(log(1 + abs(F)))
+title('its frequencies')
+subplot(2, 2, 3)
+imagesc(far < 12)
+title('what stays')
+subplot(2, 2, 4)
+imagesc(B)
+title('image after')

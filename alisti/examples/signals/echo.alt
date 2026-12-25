@@ -1,0 +1,26 @@
+% A short sound goes to a wall and comes back weak and under noise. The echo cannot be seen in the
+% signal, but xcorr has its largest value at the delay.
+rng(3)
+rate = 20000;
+t = (0:399) / rate;
+ping = sin(2*pi * (1000 + 60000 * t) .* t) .* hann(400)';
+
+delay = 1166;
+heard = 0.5 * randn(1, 3000);
+heard(delay + (1:400)) = heard(delay + (1:400)) + 0.4 * ping;
+
+[r, lags] = xcorr(heard, ping);
+[~, k] = max(r);
+distance = 343 * lags(k) / rate / 2;
+fprintf('delay of %d samples, wall at %.2f m\n', lags(k), distance)
+
+subplot(2, 1, 1)
+plot((0:2999) / rate * 1000, heard)
+title('What the microphone hears')
+xlabel('time (ms)')
+subplot(2, 1, 2)
+late = lags >= 0;
+plot(343 * lags(late) / rate / 2, r(late))
+title('Match with the sound sent')
+xlabel('distance (m)')
+grid on

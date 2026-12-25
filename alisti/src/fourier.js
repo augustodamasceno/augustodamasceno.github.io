@@ -252,5 +252,5 @@
     return mm.narrow(mm.cplx(rows, cols, outRe, outIm));
   };
 
-  A.fourier = { turn, transform, fourier };
+  A.fourier = { kernelSin, kernelCos, turn, transform, fourier };
 })(globalThis.Alisti = globalThis.Alisti || {});
