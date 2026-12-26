@@ -54,7 +54,9 @@ Code in `alisti/src/`, one file per area. Every function needs cases
 in `alisti/tests/<name>.test.js`, whose output `<name>.json` is checked by `test_<name>.py` against NumPy. Results
 must match NumPy bit for bit. Only transcendental functions (sin, log...) may differ, by the ULPs set in
 `test_functions.py`. Names and call forms follow MATLAB (`nthroot`, `round(x, n)`, `Inf`, `clc`, `clear a`); results
-follow NumPy (`round(2.5)` is 2). A function NumPy lacks is checked against the exact value (`tests/exact.py`): mpmath, checked by MPFR.
+follow NumPy (`round(2.5)` is 2). Where MATLAB and NumPy differ only by convention (the value an edge case returns,
+such as NaN or Inf, the shape of an empty result, a default), Alisti follows MATLAB, and the reference for that case is
+written from the behavior MATLAB documents. NumPy is there to check the numeric values. A function NumPy lacks is checked against the exact value (`tests/exact.py`): mpmath, checked by MPFR.
 `alisti/AUDIT.md`, written by `tests/audit.py`, lists every case where Alisti and NumPy differ. Alisti docs are
 English only. See `alisti/README.md`.
 Every commit that changes Alisti also updates its card on the home page (`alisti_text` in `_data/i18n.yml`, EN and
