@@ -183,7 +183,12 @@
   // The sign of the zero imaginary part each real value takes then. +0, as numpy.emath, puts a value on the upper side
   // of a branch cut. MATLAB takes the lower side for asin and acos past 1, as -0 does: asin(2) is pi/2 - 1.317i. -0 also
   // gives acos of a value in [-1, 1] the imaginary part +0.
-  const ZERO_SIDE = { asin: (x) => (x > 1 ? -0 : 0), acos: (x) => (x >= -1 ? -0 : 0) };
+  // atanh below -1 takes the lower side too: atanh(-2.5) is -0.4236 - 1.5708i in MATLAB.
+  const ZERO_SIDE = { asin: (x) => (x > 1 ? -0 : 0), acos: (x) => (x >= -1 ? -0 : 0), atanh: (x) => (x < -1 ? -0 : 0) };
+  // A NaN with no imaginary part gives NaN + 0i in every complex function, as MATLAB: asin([2 NaN]) has NaN + 0i.
+  const plainNaN = (f) => (x, y) => (Number.isNaN(x) && y === 0 ? [NaN, 0] : f(x, y));
+  // A complex product, quotient or power with a part that is not finite follows MATLAB's rule (arithmetic.js, lined).
+  const complexOp = (op) => (op === 'mul' || op === 'div' || op === 'pow' ? A.arithmetic.lined(op, A.complex[op]) : A.complex[op]);
   const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
   const fail = (code, node, text = '', count = 0) => new A.AlistiError(code, node.pos || 0, text, count);
   const whole = (x, lo, hi) => Number.isInteger(x) && x >= lo && x <= hi;
@@ -233,11 +238,12 @@
   // What nargin and nargout give in a function of a script.
   const counted = (ws, nargin, nargout) => { scopes.set(ws, { ...scopeOf(ws), nargin, nargout }); };
   const missing = (ws, name) => Boolean(scopeOf(ws).missing && scopeOf(ws).missing.has(name));
-  // One random generator for the command line and every call made from it, as MATLAB's, made on first use with seed 0.
+  // One random generator for the command line and every call made from it, as MATLAB's, made on first use. It starts
+  // as MATLAB's does, and as rng(0) and rng('default') leave it: the Mersenne Twister with seed 5489.
   const generators = new WeakMap();
   const generator = (ws) => {
     const root = scopeOf(ws).root;
-    if (!generators.has(root)) generators.set(root, A.random.create(0));
+    if (!generators.has(root)) generators.set(root, A.random.create(5489));
     return generators.get(root);
   };
 
@@ -575,6 +581,16 @@
     return [m, n];
   };
 
+  // The count of linspace and logspace, as MATLAB takes it: its whole part, and no values for a count under 1. NaN
+  // stays, for the caller: MATLAB gives one NaN. Found by typing calls in MATLAB R2026b.
+  const pointCount = (node, n) => {
+    const mm = M();
+    if (mm.isMat(n) || typeof n !== 'number' && typeof n !== 'boolean') throw fail('count', node, node.name, mm.MAX);
+    const k = Math.floor(Number(n));
+    if (Number.isNaN(k)) return NaN;
+    if (k > mm.MAX) throw fail('count', node, node.name, mm.MAX);
+    return Math.max(k, 0);
+  };
   const special = (node, ws, args) => {
     const mm = M();
     const name = node.name;
@@ -582,10 +598,20 @@
       // The ends can be complex, as MATLAB; the count cannot.
       const one = (v) => !mm.isMat(v) || (mm.isComplex(v) && mm.numel(v) === 1);
       if (!one(args[0]) || !one(args[1])) throw fail('scalar', node, name);
-      const n = args.length > 2 ? args[2] : 100;
-      if (mm.isComplex(n)) throw fail('complex', node, name);
-      if (mm.isMat(n) || !whole(n, 0, mm.MAX)) throw fail('count', node, name, mm.MAX);
-      if (mm.isComplex(args[0]) || mm.isComplex(args[1])) return mm.clinspace(args[0], args[1], n);
+      if (args.length > 2 && mm.isComplex(args[2])) throw fail('complex', node, name);
+      const n = pointCount(node, args.length > 2 ? args[2] : 100);
+      const complex = mm.isComplex(args[0]) || mm.isComplex(args[1]);
+      if (Number.isNaN(n)) {
+        // No count: one value, a + NaN * (b - a). A part of b - a that is 0 stays out of the product, as in any
+        // product of MATLAB, so linspace(1 + 1i, 1 + 3i, NaN) is 1 + NaN i.
+        if (!complex) return NaN;
+        const [ar, ai] = mm.isComplex(args[0]) ? [args[0].data[0], args[0].imag[0]] : [args[0], 0];
+        const [br, bi] = mm.isComplex(args[1]) ? [args[1].data[0], args[1].imag[0]] : [args[1], 0];
+        const [dr, di] = [br - ar, bi - ai];
+        const [re, im] = di === 0 ? [NaN, ai] : dr === 0 ? [ar, NaN] : [NaN, NaN];
+        return im === 0 ? re : mm.cplx(1, 1, Float64Array.of(re), Float64Array.of(im));
+      }
+      if (complex) return mm.clinspace(args[0], args[1], n);
       return mm.linspace(args[0], args[1], n);
     }
     if (name === 'size') {
@@ -616,8 +642,9 @@
     if (name === 'rand' || name === 'randn') {
       const [m, n] = sizeArgs(node, args);
       const g = generator(ws);
+      // The draws fill the matrix down its columns, as MATLAB.
       const data = new Float64Array(m * n);
-      for (let i = 0; i < data.length; i++) data[i] = name === 'rand' ? g.rand() : g.randn();
+      for (let j = 0; j < n; j++) for (let i = 0; i < m; i++) data[i * n + j] = name === 'rand' ? g.rand() : g.randn();
       return mm.tidy(new mm.Mat(m, n, data));
     }
     // reshape(A, m, n) or reshape(A, [m n]); repmat(A, n), repmat(A, m, n) or repmat(A, [m n]).
@@ -1028,6 +1055,9 @@
         throw fail('arity', node, name, most === Infinity ? `${fewest}+` : fewest === most ? `${fewest}` : `${fewest}_${most}`);
       }
     };
+    // A whole number typed in int64( ) or uint64( ) keeps every digit, as in MATLAB: int64(9007199254740993).
+    const exact = (name === 'int64' || name === 'uint64') && node.args.length === 1 && n < 2 ? A.types.typedWhole(name, node.args[0]) : null;
+    if (exact) return { outs: [exact] };
     // c{:} may give any number of values, so with a list the count is known only after them.
     const lists = node.args.some((arg) => arg.type === 'get');
     if (!lists) check(node.args.length);
@@ -1327,19 +1357,24 @@
     return false;
   };
   // The values of a for loop: { n, at(i) }, one for each column, as MATLAB. a:s:b gives its values one at a time,
-  // so a long loop does not hold them all.
-  const loop = (tree, ws) => {
+  // so a long loop does not hold them all. Each is a + k * s, as in MATLAB, whose loop does not build the row: in
+  // for k = 0:0.1:0.3 the last k is 0.30000000000000004, and the row 0:0.1:0.3 ends at 0.3. The same inside
+  // parentheses or brackets. A range kept in a variable gives the values of the row.
+  const loop = (whole, ws) => {
     const mm = M();
-    if (tree.type === 'range' && !tree.paren) {
+    let tree = whole;
+    while (tree.type === 'matrix' && tree.rows.length === 1 && tree.rows[0].length === 1) tree = tree.rows[0][0];
+    if (tree.type === 'range') {
       const parts = [tree.start, tree.step, tree.stop].filter(Boolean).map((n) => plain(run(n, ws)));
       if (parts.every((v) => typeof v === 'number')) {
         const [a, s, b] = parts.length === 3 ? parts : [parts[0], 1, parts[1]];
-        const seq = mm.steps(a, s, b);
+        const seq = mm.steps(a, s, b, true);
         if (seq === 'range') throw fail('range', tree, ':');
         if (seq === 'big') throw fail('big', tree, '', mm.MAX);
         return seq;
       }
     }
+    tree = whole;
     const v = run(tree, ws);
     if (mm.isFn(v)) throw fail('fnop', tree, 'for');
     if (!mm.isMat(v) && !mm.isBox(v)) return { n: 1, at: () => v };
@@ -1512,8 +1547,8 @@
       case 'logspace': {
         // 10 .^ linspace(a, b, n), as numpy.logspace; n is 50 when not given. logspace(a, pi) ends at pi, as MATLAB.
         if (mm.isMat(a) || mm.isMat(b)) throw fail('scalar', node, name);
-        const n = args.length > 2 ? args[2] : 50;
-        if (mm.isMat(n) || !whole(n, 0, mm.MAX)) throw fail('count', node, name, mm.MAX);
+        const n = pointCount(node, args.length > 2 ? args[2] : 50);
+        if (Number.isNaN(n)) return [NaN];
         const top = b === Math.PI ? Math.log10(Math.PI) : b;
         return [mm.map1((e) => A.arithmetic.pow(10, e), mm.linspace(a, top, n))];
       }
@@ -1570,7 +1605,7 @@
           const at = (i * p + k) * cols + j * q + l;
           const s = i * c + j;
           const t = k * q + l;
-          if (complex) [re[at], im[at]] = C.mul(x.data[s], x.imag[s], y.data[t], y.imag[t]);
+          if (complex) [re[at], im[at]] = A.arithmetic.lined('mul', C.mul)(x.data[s], x.imag[s], y.data[t], y.imag[t]);
           else re[at] = x.data[s] * y.data[t];
         }
         return [complex ? mm.narrow(mm.cplx(rows, cols, re, im)) : mm.tidy(new mm.Mat(rows, cols, re))];
@@ -1724,9 +1759,9 @@
         const [r, c] = mm.shape(args[0]);
         const re = Float64Array.from(mm.values(args[0]));
         const side = ZERO_SIDE[name] || (() => 0);
-        return mm.cmap1(A.complex[CFN[name]], mm.cplx(r, c, re, re.map(side)));
+        return mm.cmap1(plainNaN(A.complex[CFN[name]]), mm.cplx(r, c, re, re.map(side)));
       }
-      if (own(CFN, name)) return mm.cmap1(A.complex[CFN[name]], args[0]);
+      if (own(CFN, name)) return mm.cmap1(plainNaN(A.complex[CFN[name]]), args[0]);
       if (name === 'round' && args.length === 2 && (mm.isMat(args[1]) || A.functions.checkArgs('round', args) >= 0)) {
         throw fail('integer', node, name);
       }
@@ -1866,7 +1901,7 @@
         // A / B and A \ B solve, as MATLAB: LU, or least squares when A has more rows (numeric.js).
         const bad = (code, text = node.type, count = 0) => { throw fail(code, node, text, count); };
         const complex = mm.isComplex(a) || mm.isComplex(b);
-        if (complex && node.type === '\\' && one(a)) return mm.cmap2(A.complex.div, b, a);
+        if (complex && node.type === '\\' && one(a)) return mm.cmap2(complexOp('div'), b, a);
         if (node.type === '/' && mm.isMat(b) && !one(b)) return A.numeric.mrdivide(a, b, bad);
         if (node.type === '\\') return A.numeric.mldivide(a, b, bad);
         if (node.type === '^' && ((mm.isMat(a) && !(complex && mm.numel(a) === 1)) || (mm.isMat(b) && !(complex && mm.numel(b) === 1)))) {
@@ -1877,7 +1912,7 @@
         // complex power, as numpy.power on complex128.
         const rootOfNegative = op === 'pow' && !complex && mm.cmap2((x, y, u) => (x < 0 && Number.isFinite(u) && !Number.isInteger(u) ? 1 : 0), a, b);
         if (complex || (rootOfNegative !== null && rootOfNegative !== 'big' && mm.values(rootOfNegative).some((x) => x))) {
-          const out = mm.cmap2(A.complex[op], a, b);
+          const out = mm.cmap2(complexOp(op), a, b);
           if (out === null) throw fail('size', node, dims(a), dims(b));
           if (out === 'big') throw fail('big', node, '', mm.MAX);
           return out;
@@ -2153,7 +2188,7 @@
     if (t.length === 1) {
       if (!whole(t[0], 1, MAX_LEVELS)) throw fail('levels', node, name, MAX_LEVELS);
       if (!(lo < hi)) return new Float64Array(0);
-      return mm.values(mm.linspace(lo, hi, t[0] + 2)).slice(1, t[0] + 1);
+      return mm.values(mm.linspaceNp(lo, hi, t[0] + 2)).slice(1, t[0] + 1);
     }
     const sorted = Float64Array.from(t).sort();
     const out = sorted.filter((x, k) => k === 0 || x !== sorted[k - 1]);
@@ -2529,8 +2564,8 @@
   const histogramOf = (node, name, args) => {
     const mm = M();
     if (mm.isComplex(args[0])) throw fail('complex', node, name);
-    const bins = args.length > 1 ? args[1] : 10;
-    if (mm.isMat(bins) || !whole(bins, 1, 1000)) throw fail('bins', node, name);
+    const bins = args.length > 1 ? args[1] : null;
+    if (bins !== null && (mm.isMat(bins) || !whole(bins, 1, 1000))) throw fail('bins', node, name);
     const h = A.figure.histogram(mm.values(args[0]), bins);
     if (!h) throw fail('histrange', node, name);
     const x = Float64Array.from(h.counts, (_, k) => h.edges[k] / 2 + h.edges[k + 1] / 2);
@@ -2699,13 +2734,16 @@
     return { figure: { subplot: [m, k, place] } };
   };
 
-  // rng(s): the seed of the random numbers, a whole number from 0 to 2^32 - 1, as numpy.random.seed.
+  // rng(s): the seed of the random numbers, a whole number from 0 to 2^32 - 1, as numpy.random.seed. rng(0) and
+  // rng('default') are seed 5489, as MATLAB: its rand then starts 0.8147, 0.9058, 0.1270.
   const rng = (node, ws) => {
     if (node.args.length !== 1) throw fail('arity', node, 'rng', '1');
     const s = run(node.args[0], ws);
     refuse(node, 'rng', s);
+    const word = M().isStr(s) ? (s.list.length === 1 ? s.list[0] : null) : M().isChar(s) && s.rows <= 1 ? M().string(s) : null;
+    if (word === 'default') { generator(ws).seed(5489); return; }
     if (M().isMat(s) || !whole(s, 0, 2 ** 32 - 1)) throw fail('integer', node, 'rng');
-    generator(ws).seed(s);
+    generator(ws).seed(s === 0 ? 5489 : s);
   };
 
   // Runs one line in a workspace (workspace.js). An expression goes to ans; name = expr goes to name.

@@ -375,7 +375,7 @@
 
   // The points where the sets of an output are sampled, as MATLAB.
   const POINTS = 101;
-  const space = (range, n) => Array.from(M().values(M().linspace(range[0], range[1], n)));
+  const space = (range, n) => Array.from(M().values(M().linspaceNp(range[0], range[1], n)));
   // One row of inputs: { out, degrees, rules, total, firing }, the five outputs of evalfis.
   const infer = (fis, x) => {
     const { methods } = fis;

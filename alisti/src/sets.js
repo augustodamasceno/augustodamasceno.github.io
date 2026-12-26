@@ -342,8 +342,9 @@
     if (ends.length !== 2 || !ends.every((x) => whole(x, -(2 ** 52), 2 ** 52)) || lo > hi) bad('randrange');
     for (const v of args.slice(1)) numbers(v, bad);
     const [m, n] = tools.sizes(args.slice(1).map((v) => mm.toDouble(v)));
+    // The draws fill the matrix down its columns, as MATLAB.
     const data = new Float64Array(m * n);
-    for (let k = 0; k < data.length; k++) data[k] = lo + Math.floor((hi - lo + 1) * tools.rand());
+    for (let j = 0; j < n; j++) for (let i = 0; i < m; i++) data[i * n + j] = lo + Math.floor((hi - lo + 1) * tools.rand());
     return mm.tidy(new mm.Mat(m, n, data));
   };
   // The rows of a magic square of side n: every row, column and diagonal has the same sum.

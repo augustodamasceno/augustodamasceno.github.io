@@ -691,22 +691,25 @@
   };
 
   // ----- cond, null and orth -----
-  // cond(A) and cond(A, p), p = 1, 2, inf or 'fro'. Infinity for a singular A, as MATLAB and numpy.linalg.cond.
+  // cond(A) and cond(A, p), p = 1, 2, inf or 'fro'. Infinity for a singular A, as MATLAB and numpy.linalg.cond. As
+  // MATLAB (found by typing calls in MATLAB R2026b): NaN for an A with a NaN or an Inf, and NaN for a matrix of zeros
+  // when p is not 2, where the norm 0 multiplies the norm Inf of the inverse.
   const cond = (v, p, fail) => {
     const mm = M();
     const a = mm.toDouble(v);
     const kind = p === undefined ? 2 : p === 'inf' || p === 'Inf' ? Infinity : p;
     if (![1, 2, Infinity, 'fro'].includes(kind)) fail('condp', 'cond');
-    if (!finite(a)) fail('finite', 'cond');
     const [r, c] = mm.shape(a);
     if (!r || !c) return 0;
     if (kind !== 2 && r !== c) fail('square', 'cond');
-    let out;
+    if (!finite(a)) return NaN;
     if (kind === 2) {
       const s = mm.values(A.eigen.svd(a, 1, undefined, fail)[0]);
-      out = s[0] / s[s.length - 1];
-    } else out = A.numeric.norm(a, kind, fail) * A.numeric.norm(A.numeric.inv(a, fail), kind, fail);
-    return Number.isNaN(out) ? Infinity : out;
+      const out = s[0] / s[s.length - 1];
+      return Number.isNaN(out) ? Infinity : out;
+    }
+    const back = A.numeric.norm(A.numeric.inv(a, fail), kind, fail);
+    return A.numeric.norm(a, kind, fail) * (Number.isNaN(back) ? Infinity : back);
   };
   // The columns from up to to of a matrix.
   const columnsOf = (v, from, to) => {

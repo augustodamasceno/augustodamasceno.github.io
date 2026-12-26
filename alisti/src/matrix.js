@@ -523,19 +523,52 @@
     return tidy(out);
   };
 
-  // a:s:b, MATLAB's interface with NumPy's values. The count is floor((b - a) / s) + 1, with room for the rounding
-  // of the division (q times 1 + 2^-50), so 0:0.1:0.3 has 4 values as in MATLAB. The values are those of
-  // numpy.arange (numpy/_core/src/multiarray/ctors.c, v2.5.5): a, then a + s, then a + i * ((a + s) - a).
-  // MATLAB computes them from both ends, so its last value may differ in the last bit.
-  // The values of a:s:b one at a time, for a for loop that need not hold them all: { n, at(i) }. 'range' if a value
+  // a:s:b by MATLAB's rule, found by typing 583 ranges in MATLAB R2026b (tests/matlab_ranges.json has them all).
+  // - No value when s is 0 or b is on the wrong side of a.
+  // - A whole a with s = 1: the count is floor(b - a) + 1 and the values are a + k.
+  // - The count takes b in when a + n * s is within tol = 2 * eps * max(|a|, |b|) of it.
+  // - A whole a with a whole s: the values are a + k * s.
+  // - Any other range is built from both ends: the first half is a + k * s, the second half is c - k * s, where c is
+  //   b itself when the range reaches it (within tol) and a + n * s when it stops before. With an odd number of values
+  //   the middle one is (a + c) / 2 when a and c have opposite signs, and a + (c - a) / 2 when they do not.
+  // The first value is a itself, so -0 stays -0.
+  // Returns the values one at a time, for a for loop that need not hold them all: { n, at(i) }. 'range' if a value
   // is not finite, 'big' if there is no end.
-  const steps = (a, s, b) => {
+  // plain: every value is a + i * s, which is what MATLAB gives a for loop over a range (found by typing loops in MATLAB
+  // R2026b). The count is the same.
+  const steps = (a, s, b, plain = false) => {
     if (!Number.isFinite(a) || !Number.isFinite(s) || !Number.isFinite(b)) return 'range';
-    const q = s === 0 ? -Infinity : (b - a) / s;
+    if (s === 0 || (s > 0 ? a > b : a < b)) return { n: 0, at: () => NaN };
+    const whole = Number.isInteger(a) && Number.isInteger(s) && Math.abs(a) < 2 ** 53 && Math.abs(s) < 2 ** 53;
+    if (whole && s === 1) {
+      const m = Math.floor(b - a);
+      return m === Infinity ? 'big' : { n: m + 1, at: (i) => (i === 0 ? a : a + i) };
+    }
+    const tol = 2 * 2 ** -52 * Math.max(Math.abs(a), Math.abs(b));
+    const sig = s > 0 ? 1 : -1;
+    const d = b - a;
+    const q = Number.isFinite(d) ? d / s : b / s - a / s;
     if (q === Infinity) return 'big';
-    const n = q === -Infinity ? 0 : Math.max(0, Math.floor(q * (1 + 2 ** -50)) + 1);
-    const delta = (a + s) - a;
-    return { n, at: (i) => (i === 0 ? a : i === 1 ? a + s : a + i * delta) };
+    // a + m * s, in two steps when m * s alone overflows.
+    const end = (m) => (Number.isFinite(m * s) ? a + m * s : (a + Math.floor(m / 2) * s) + (m - Math.floor(m / 2)) * s);
+    let n = Math.max(0, Math.floor(q));
+    if (sig * ((a + (n + 1) * s) - b) <= tol) n += 1;
+    let c = end(n);
+    if (n > 0 && sig * (c - b) > tol) {
+      n -= 1;
+      c = end(n);
+    }
+    if (whole || plain) return { n: n + 1, at: (i) => (i === 0 ? a : a + i * s) };
+    if (sig * (c - b) > -tol) c = b;
+    const half = Math.floor(n / 2);
+    const middle = (a < 0) !== (c < 0) ? (a + c) / 2 : a + (c - a) / 2;
+    const at = (i) => {
+      if (i === 0) return a;
+      if (i === n) return c - 0 * s;
+      if (n % 2 === 0 && i === half) return middle;
+      return i <= half ? a + i * s : c - (n - i) * s;
+    };
+    return { n: n + 1, at };
   };
   // Returns a row, 'range' if a value is not finite, or 'big'.
   const colon = (a, s, b) => {
@@ -546,11 +579,45 @@
     return row(Float64Array.from({ length: seq.n }, (_, i) => seq.at(i)));
   };
 
-  // linspace(a, b, n): n values from a to b, evenly spaced. MATLAB's default n is 100.
-  // Same steps as numpy.linspace (numpy/_core/function_base.py, v2.5.5): step = (b - a) / (n - 1), the value
-  // i is i * step + a, and the last one is b itself. When step is 0 (subnormal ranges), it is i / (n - 1) * (b - a).
-  // n = 1 gives b, as MATLAB: numpy.linspace gives a there.
+  // linspace(a, b, n): n values from a to b, evenly spaced. MATLAB's default n is 100. The values follow MATLAB's
+  // rule, found by typing 223 calls in MATLAB R2026b (tests/matlab_ranges.json):
+  // - the value k is a + (k * (b - a)) / (n - 1);
+  // - when (b - a) * (n - 1) overflows it is a + k * ((b - a) / (n - 1)), and when b - a itself overflows it is
+  //   a + (b / (n - 1)) * k - (a / (n - 1)) * k;
+  // - when a is -b it is (2 * k - (n - 1)) * (b / (n - 1)), with 0 in the middle, so the values are symmetric;
+  // - when a is b every value is a.
+  // The first value is a and the last is b. One point is b.
   const linspace = (a, b, n = 100) => {
+    if (n === 1) return row(Float64Array.of(b));
+    const y = new Float64Array(n);
+    if (n < 1) return row(y);
+    const n1 = n - 1;
+    const d = b - a;
+    const inf = (x) => x === Infinity || x === -Infinity;
+    if (a === -b) {
+      const step = b / n1;
+      for (let k = 0; k < n; k++) y[k] = (2 * k - n1) * step;
+      if (n1 % 2 === 0) y[n1 / 2] = 0;
+    } else if (a === b) {
+      y.fill(a);
+    } else if (inf(d)) {
+      for (let k = 0; k < n; k++) y[k] = a + (b / n1) * k - (a / n1) * k;
+    } else if (inf(d * n1)) {
+      const step = d / n1;
+      for (let k = 0; k < n; k++) y[k] = a + k * step;
+    } else {
+      for (let k = 0; k < n; k++) y[k] = a + (k * d) / n1;
+    }
+    y[0] = a;
+    y[n1] = b;
+    return row(y);
+  };
+
+  // numpy.linspace (numpy/_core/function_base.py, v2.5.5), for the functions whose reference is NumPy's and that
+  // space their own points (the edges of a histogram, the levels of contour, the points of fplot and polarplot, the
+  // universe of a fuzzy variable): step = (b - a) / (n - 1), the value i is i * step + a, and the last one is b
+  // itself. When step is 0 (subnormal ranges), it is i / (n - 1) * (b - a).
+  const linspaceNp = (a, b, n) => {
     if (n === 1) return row(Float64Array.of(b));
     const y = new Float64Array(n);
     const div = n - 1;
@@ -616,7 +683,7 @@
 
   A.matrix = {
     MAX, WORK, DEEP, Mat, Str, Cell, Struct, Typed, LISTS, isTyped, Fn, isFn, isCell, isStruct, EXCEPTION, TF, SS, objectOf, isException, isSystem, isBox, boxed, listF, setField, withFields, weigh, pack, unpack, dot2, steps, isMat, isStr, str, places, fromPlaces, isChar, toChar, toDouble, isLogical, toLogical, like, codes, text, string, letters, shape, numel, isVector, values, tidy, row, empty, get, getF, valuesF, fromF,
-    hcat, vcat, concat, map1, map2, transpose, matmul, colon, linspace, clinspace, filled, eye, reshape, repmat,
+    hcat, vcat, concat, map1, map2, transpose, matmul, colon, linspace, linspaceNp, clinspace, filled, eye, reshape, repmat,
     isComplex, cplx, imagOf, realOf, toComplex, narrow, numbered, gather, viaPlaces, ctranspose, cmap1, cmap2,
   };
 })(globalThis.Alisti = globalThis.Alisti || {});

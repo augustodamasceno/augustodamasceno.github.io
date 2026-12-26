@@ -11,15 +11,18 @@
 __author__ = "Augusto Damasceno"
 __version__ = "0.1"
 __copyright__ = "Copyright (c) 2026, Augusto Damasceno."
+__license__ = "BSD-2-Clause"
 
 # Checks alisti/src/matrix.js, case by case, from matrix.json.
 #
 # Joins, broadcasting, transpose, zeros, ones, eye, reshape and repmat must give NumPy's values bit for bit, with the
-# shape MATLAB gives (2-D, 1×1 is a number). a:s:b has MATLAB's count and numpy.arange's values. linspace is
-# numpy.linspace, but for one point, which is the end as in MATLAB. A * B follows Dot2 step by step (oracle.dot2), and Dot2 must be within 1 ULP of the exact value,
+# shape MATLAB gives (2-D, 1×1 is a number). a:s:b and linspace follow MATLAB's rule (test_ranges.py checks
+# them against MATLAB itself); here they stay near the exact points and near numpy.linspace. A * B follows Dot2 step by step (oracle.dot2), and Dot2 must be within 1 ULP of the exact value,
 # rounded once, wherever the theory says it is (see test_matmul).
 
+import math
 import unittest
+from fractions import Fraction
 
 import numpy as np
 
@@ -153,19 +156,14 @@ class Matrix(unittest.TestCase):
                 y = oracle.colon(a, s, b)
             except oracle.EngineError as e:
                 return ("error", e.code)
-            n = np.size(y)
-            if n > 1:
-                # numpy.arange's own values: a stop past the end, then cut at n. Where a + s * (n + 2) rounds back
-                # near a, the next doubles after a, as long as arange stays small.
-                with np.errstate(all="ignore"):
-                    stop = a + s * (n + 2)
-                    while not (stop - a) / s >= n:
-                        stop = np.nextafter(stop, np.inf if s > 0 else -np.inf)
-                    size = np.ceil((stop - a) / s)
-                if size <= 10 * n + 1000:
-                    ref = np.arange(a, stop, s, dtype=np.float64)[:n]
-                    if ref.size != n or vulps(as2d(y).reshape(-1), ref):
-                        return ("error", f"oracle.colon is not numpy.arange: {y!r} {ref!r}")
+            # The rule is MATLAB's (test_ranges.py checks it against MATLAB itself). Here, each value must be
+            # the exact a + k * s within the room that rule has: the rounding of a few steps and the 2 * eps * max
+            # that lets the end b in.
+            flat = [float(x) for x in np.asarray(y, dtype=np.float64).reshape(-1)]
+            room = 3 * 2.0 ** -52 * max(abs(float(a)), abs(float(b)), *(abs(x) for x in flat)) if flat else 0
+            for k, x in enumerate(flat):
+                if math.isfinite(x) and abs(Fraction(x) - (Fraction(float(a)) + k * Fraction(float(s)))) > Fraction(room):
+                    return ("error", f"oracle.colon is far from a + k * s at {k}: {x!r}")
             return ("value", y)
         self.check("colon", colon)
 
@@ -173,8 +171,17 @@ class Matrix(unittest.TestCase):
         def linspace(args):
             a, b, n = value(args[0]), value(args[1]), args[2]
             with np.errstate(all="ignore"):
-                # One point is the end b, as MATLAB: numpy.linspace(a, b, 1) is a.
-                return ("value", tidy(np.array([b]) if n == 1 else np.linspace(a, b, n)) if n else np.zeros((1, 0)))
+                if not n:
+                    return ("value", np.zeros((1, 0)))
+                y = oracle.linspace_ref(a, b, n)
+                # MATLAB's rule (test_ranges.py). numpy.linspace takes the same points by other steps, so the two
+                # must agree within a few units in the last place of the largest value.
+                if not np.iscomplexobj(y) and n > 1 and np.all(np.isfinite(y)) and np.isfinite(float(b) - float(a)):
+                    ref = np.linspace(a, b, n)
+                    room = 4 * np.spacing(np.max(np.abs(ref)))
+                    if np.any(np.abs(y - ref) > room):
+                        return ("error", f"oracle.linspace_ref is far from numpy.linspace: {y!r} {ref!r}")
+                return ("value", tidy(y))
         self.check("linspace", linspace)
 
     def test_build(self):

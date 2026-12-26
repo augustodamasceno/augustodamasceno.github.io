@@ -9,8 +9,9 @@
 /* Random numbers: the Mersenne Twister MT19937 (Matsumoto and Nishimura, 1998), as numpy.random.RandomState.
  * rng(s) is numpy.random.seed(s): init_genrand(s), from numpy/random/src/mt19937/mt19937.c (v2.5.5).
  * rand gives (a / 32 + b / 64) / 2^53 from two 32-bit draws, as numpy's random_sample and MATLAB's twister.
- * For s ≥ 1 MATLAB's rng(s) and rand give the same values. MATLAB's rng(0) is a special case (it means seed 5489);
- * Alisti follows NumPy. A new workspace starts at seed 0.
+ * For s ≥ 1 MATLAB's rng(s) and rand give the same values. MATLAB's rng(0) and rng('default') mean seed 5489, and a
+ * new session starts there: engine.js does the same, so rand then starts 0.8147, 0.9058, 0.1270. A matrix is filled
+ * down its columns, as MATLAB.
  * randn is NumPy's legacy normal: the polar method, which keeps the second value for the next call. It uses log,
  * so it may differ from NumPy in the last bit; rand never does.
  * permutation(n) is numpy's legacy RandomState.permutation: 0 to n - 1 shuffled from the last place down, each place i

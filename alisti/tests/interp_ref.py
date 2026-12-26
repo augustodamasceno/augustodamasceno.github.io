@@ -14,7 +14,7 @@ __copyright__ = "Copyright (c) 2026, Augusto Damasceno."
 __license__ = "BSD-2-Clause"
 
 # The reference of alisti/src/interp.js. NumPy has no spline, pchip or interp2, so the same steps run here in Python doubles,
-# and must give the same bits. test_interp.py checks them against the exact curve and SciPy. histcounts is numpy.histogram.
+# and must give the same bits. test_interp.py checks them against the exact curve and SciPy. histcounts counts with numpy.histogram, on the edges of MATLAB's rule (numeric_ref.bin_edges).
 # The slopes work on doubles or on fractions.Fraction, so the exact curve comes from the same code.
 
 import bisect
@@ -245,19 +245,15 @@ def interp2(args, bad):
 
 def histcounts(args, bad):
     v = o.as2d(args[0]).reshape(-1)
-    b = args[1] if len(args) > 1 else np.float64(10)
+    b = args[1] if len(args) > 1 else None
     row = lambda t: o.tidy(np.asarray(t, dtype=np.float64).reshape(1, -1))  # noqa: E731
-    if not o.is_mat(b):
-        if not o.whole(b, 1, 1000):
+    if b is None or not o.is_mat(b):
+        if b is not None and not o.whole(b, 1, 1000):
             raise bad("bins")
-        v = v[np.isfinite(v)]
-        if v.size and not np.isfinite(v.max() - v.min()):
+        got = nr.histogram(v, None if b is None else int(b))  # the edges by MATLAB's rule
+        if got is None:
             raise bad("histrange")
-        try:
-            counts, edges = np.histogram(v, bins=int(b))
-        except ValueError:  # Too many bins for data range
-            raise bad("histrange") from None
-        return [row(counts), row(edges)]
+        return [row(got[0]), row(got[1])]
     edges = np.array(nr.col_values(b))
     if not nr.is_vec(b) or edges.size < 2 or np.isnan(edges).any() or not (edges[1:] > edges[:-1]).all():
         raise bad("edges")

@@ -736,21 +736,22 @@ def cond(v, p=None):
             or isinstance(kind, (float, np.floating)) and kind in (1, 2, math.inf)):
         raise LinalgError("condp")
     v, a = prepare(v)
-    if not finite(a):
-        raise LinalgError("finite")
     r, c = a.shape
     if not a.size:
         return 0.0
     if kind != 2 and r != c:
         raise LinalgError("square")
+    # As MATLAB: NaN for an A with a NaN or an Inf, and for a matrix of zeros when p is not 2 (0 times Inf).
+    if not finite(a):
+        return math.nan
     kind = kind if isinstance(kind, str) else float(kind)
     with np.errstate(all="ignore"):
         if kind == 2:
             s = eigen_ref.svd(v, 1)[0].reshape(-1)
             out = numeric_ref.div(s[0], s[-1])
-        else:
-            out = numeric_ref.norm(v, kind) * numeric_ref.norm(oracle.tidy(np.asarray(numeric_ref.inv(v))), kind)
-    return math.inf if math.isnan(out) else float(out)
+            return math.inf if math.isnan(out) else float(out)
+        back = numeric_ref.norm(oracle.tidy(np.asarray(numeric_ref.inv(v))), kind)
+        return float(numeric_ref.norm(v, kind) * (math.inf if math.isnan(back) else back))
 
 
 def split(v, tol, option):

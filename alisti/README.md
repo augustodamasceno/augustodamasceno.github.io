@@ -92,12 +92,23 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   `numpy.round`'s. `round(1.005, 2)` is `1`, as `numpy.round`, where MATLAB gives `1.01`.
 - `A(rows, cols) = []` takes one list, with a lone `:` on the other side, as MATLAB: `A(1:3, 1) = []` is an error, also
   when the list names every row. `A(k) = []` of a matrix gives a row.
-- `linspace(a, b, 1)` gives `b`, as MATLAB, so `logspace(a, b, 1)` gives `10^b`. `numpy.linspace` gives `a`.
+- `linspace(a, b, n)` gives MATLAB's values, to the last bit: value `k` is `a + (k * (b - a)) / (n - 1)`, and when `a` is `-b` the
+  values are symmetric, with 0 in the middle. `numpy.linspace` multiplies `k` by the step, so some of its values differ in the last
+  bit. `linspace(a, b, 1)` gives `b`, so `logspace(a, b, 1)` gives `10^b`. The rule comes from 223 calls typed in MATLAB R2026b
+  (`tests/matlab_ranges.json`), and `test_ranges.py` checks every one. The count of `linspace` and `logspace` loses its
+  fraction, as in MATLAB: `linspace(1, 2, 2.5)` is `[1 2]`. A count under 1 gives a 1×0 row, and a count `NaN` gives one `NaN`.
+  A count that is `single`, an integer class or text is an error. MATLAB takes those.
 - A power with a `NaN` on either side is `NaN`, as MATLAB: `NaN ^ 0` and `1 ^ NaN`. NumPy gives `1` for both.
+- Values with `Inf` and `NaN` follow MATLAB where it has a rule of its own, from cases typed in MATLAB R2026b
+  (`tests/matlab_values.json`). `polyval` takes Horner's steps from the first coefficient, so `polyval([1 2], Inf)` is `Inf`, and
+  `polyval([], x)` is 0. `beta` with an infinite value is `NaN`, and so is `poisspdf(Inf, lambda)`. `trapz` and `cumtrapz` of complex
+  values sum each part on its own. `evalfr` at a pole is `Inf`, and at `Inf` it is the limit of the fraction.
 - `atan2` of two zeros is `0` for any signs, and so is `angle` of a zero, as MATLAB. `numpy.arctan2(0, -0)` is `pi`.
 - `hypot` and `abs` with a `NaN` give `NaN`, as MATLAB: `hypot(Inf, NaN)`. `numpy.hypot` gives `Inf` there.
-- `mod(x, 0)` is `x`, as MATLAB defines it. `numpy.mod` gives `NaN` there, with a warning. Every other value of `mod`
-  is `numpy.mod`'s, and `rem` is `numpy.fmod`.
+- `mod` and `rem` follow MATLAB's rule. `mod(x, 0)` is `x`. When `y` is not whole and `x / y` is within one unit in the last
+  place of a whole number, the remainder is 0: `mod(0.3, 0.1)` is 0, where `numpy.mod` gives 0.09999999999999998, the exact
+  remainder of the two doubles. Every other value of `mod` is `numpy.mod`'s, and of `rem`, `numpy.fmod`'s. The rule comes from
+  455 pairs typed in MATLAB R2026b, and 113 more of `single` (`tests/matlab_values.json`).
 - `gcd` takes whole numbers and `lcm` whole numbers from 1 up, as MATLAB. Both are exact (Euclid, where each `%` is
   exact), and `lcm` rounds once past 2^53. They are checked against Python's `math.gcd` and `math.lcm`, since
   `numpy.gcd` takes 64-bit integers only.
@@ -106,11 +117,17 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `circshift(A, k, dim)` takes dim 1 or 2, `meshgrid` takes vectors, `cross` takes `a` and `b` of the same size, and
   `horzcat` and `vertcat` take at least one value. MATLAB also takes more dims, matrices in `meshgrid` and
   `horzcat()`.
-- `a:s:b` has MATLAB's count, so `0:0.1:0.3` has 4 values. The values are `numpy.arange`'s: `a + i * ((a + s) - a)`.
-  MATLAB works from both ends, so its last value may differ in the last bit.
-- `rng(s)` is `numpy.random.seed(s)`. `rand` and `randn` are `numpy.random.RandomState`'s `random_sample` and
-  `standard_normal`. For `s` from 1 up, MATLAB's `rand` gives the same values. MATLAB's `rng(0)` means seed 5489, and
-  its `randn` uses another method. A new workspace starts at seed 0.
+- `a:s:b` gives MATLAB's values, to the last bit. The count takes `b` in when `a + n * s` is within `2 * eps * max(|a|, |b|)`
+  of it, so `0:0.1:0.3` has 4 values. Whole numbers are `a + k * s`. Any other range is built from both ends, the first half up
+  from `a` and the second half down from the last value. `numpy.arange` builds from `a` alone. The rule comes from 583 ranges
+  typed in MATLAB R2026b (`tests/matlab_ranges.json`).
+- `for k = a:s:b` gives `k` the values `a + k * s`, as MATLAB, whose loop does not build the row. So the last `k` of
+  `for k = 0:0.1:0.3` is 0.30000000000000004, and the row `0:0.1:0.3` ends at 0.3. The count is the same. The range can be in
+  parentheses or brackets. A range kept in a variable gives the loop the values of its row.
+- `rng(s)` seeds the Mersenne Twister as `numpy.random.seed(s)`, and `rand` is `numpy.random.RandomState`'s
+  `random_sample`, so `rand` and `randi` give MATLAB's numbers for the same seed. `rng(0)` and `rng('default')` mean seed
+  5489, as in MATLAB, and a new workspace starts there: the first `rand` is 0.8147. A matrix fills by columns. `randn` is
+  `standard_normal` and `randperm` is Alisti's own. MATLAB uses other methods for both, so their numbers differ.
 - `A * B` is Dot2 (see Tests). MATLAB and NumPy hand it to BLAS, whose last bit changes from one machine to another.
 - `^` goes left to right, as in MATLAB: `2^3^2` is `64`. `A^p` needs a square `A` and one number. For a whole `p` it
   multiplies in the order of `numpy.linalg.matrix_power`, each product by Dot2. For any other `p` it takes
@@ -165,9 +182,13 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `replace` with several old texts takes the first of the list that matches at each place. MATLAB's documentation does not say
   which one wins. `replace` and `strsplit` do not take an empty text to look for.
 - `regexp`, `regexpi` and `regexprep` go through the browser's own regular expressions, after a translation. An expression that MATLAB's documentation leaves
-  open is an error: a group that repeats and may match nothing or holds an optional token, an empty match where a longer one exists, and an empty match that
+  open is an error: a group that repeats and may match nothing, an empty match where a longer one exists, and an empty match that
   touches the one before it. `(?>...)`, `a++`, `(?(...)...)`, `(?@...)`, `(?i)`, `${...}` in the new text and tokens inside a lookaround are errors too.
-  As in MATLAB, only the outer one of two sets of parentheses gives a token, and a dot is any letter, a new line too.
+  A dot is any letter, a new line too.
+- The tokens of `regexp` and `regexprep` follow MATLAB R2026b, from 118 calls typed there. Parentheses give a token only when no other
+  parentheses hold them, `(?: )` included. A token that repeats holds all its turns: `(ab)+` on `'abab'` gives `'abab'`, and `(a)?` gives `''` when
+  there is no `a`. With `|` between tokens, a match has only the tokens of the alternative that matched, and `\1` and `$1` count from the first
+  token of that alternative. `$2` stays as text when the match has one token. An expression with no token gives a 1×0 list for each match.
 - With no match, `regexp` gives an array of size 0×0, `''` with `'once'` for a row of char and `<missing>` for a string. Those sizes are not checked against MATLAB.
 - `sscanf` gives an error where `%d` would stop inside a number such as `2.5`, and for whole numbers that do not fit in 32 bits. With `%s`, `%c` or `%[ ]` it
   takes no size and gives one output.
@@ -236,9 +257,13 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `yyaxis` takes lines and upright bars. A plot with `hold off` clears the side in use only, as MATLAB.
 - `legend` takes `'Location'` and `'Orientation'`, but the names always stay above the plot. `scatter` takes no size.
 - `xlim` and the other limits give no value, so `lim = xlim` is an error. `xlim` and `ylim` take no `'manual'`.
-- `histogram(x)` uses 10 bins of the same width, as `numpy.histogram`. MATLAB picks the bin count from the data.
-  `histcounts` counts the same way, and `histcounts(x, n)` has the edges of `numpy.histogram`, where MATLAB rounds them. Its
-  options, such as `'BinWidth'`, are errors. `histcounts(x, edges)` counts as MATLAB does.
+- `histogram(x)` and `histcounts(x)` choose the bins as MATLAB does: one bin for each whole number when the values are whole and at
+  most 50 apart, and Scott's rule in any other case, with the width moved to 1, 2, 3, 5 or 10 times a power of ten. `histogram(x, n)`
+  and `histcounts(x, n)` have MATLAB's edges: the first on a round number at or under the smallest value, then the smallest round
+  width that keeps the largest value in the last bin. MATLAB's documentation does not give these rules. They come from 528 calls typed
+  in MATLAB R2026b, and Alisti gives the same edges in 522. The other 6: a width a few bits under a power of ten, where MATLAB's
+  `log10` rounds the other way (1); one value of 2^53 or more, an error in Alisti (3); `int8` and `single` values, which Alisti
+  does not take (2). Options such as `'BinWidth'` are errors. `histcounts(x, edges)` counts as MATLAB does.
 - `hold`, `grid`, `axis`, `legend`, `colorbar`, `colormap`, `shading`, `xlim` and the other limits take MATLAB's command form (`hold on`) with one word. MATLAB takes
   more words.
 - `surf`, `mesh` and `plot3` start in MATLAB's default view, az = -37.5 and el = 30, and `view` turns them, by
@@ -266,12 +291,15 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - The distributions take arrays of one size, or single numbers. `normcdf` has no confidence bounds (`[p, plo, pup]`). With sigma 0 it is
   a step at mu, and `norminv` is an error. `binopdf` and `poisspdf` of a `k` that is not whole are 0. They keep what
   `n p` and `n - k` lose to rounding, so they hold for `n` and `lambda` up to the largest double.
-- `gradient` with points at uneven distances is `numpy.gradient`: its formula is exact for a parabola. MATLAB's
-  documentation does not give its formula for this case, so the values inside may differ. With even distances both are the same.
+- `gradient` follows MATLAB's rule: the slope at a point inside is the rise between its two neighbours over the distance between
+  them. `numpy.gradient` weighs the two sides by their gaps when the distances are uneven, which gives other values. A distance `h`
+  stands for the points `h * (1:n)`, so `gradient([1 4 9 16], 0.1)` has 39.99999999999999, as in MATLAB. The rule comes from 32 calls
+  typed in MATLAB R2026b.
 - `unwrap` is `numpy.unwrap` on the finite angles. A NaN or an Inf stays where it is, as MATLAB: after a NaN, `numpy.unwrap` gives NaN to the end.
 - `polyder` leaves out the zeros at the start of its result, where `numpy.polyder` keeps them.
 - `residue` finds the poles with `roots`. A pole that comes 3 times or more loses digits there, and the fractions may be off in the third
-  digit. The poles go from the largest to the smallest, and a repeated pole is the mean of its copies.
+  digit. The poles go from the largest to the smallest, and a repeated pole is the mean of its copies. In `residue(r, p, k)` the zeros at
+  the start of `k` do not count, as MATLAB: with `k = 0`, `b` has one value for each pole.
 - `polyder`, `deconv`, `residue(b, a)`, `gradient`, `xcorr`, `freqz`, `filtfilt`, `detrend` and `unwrap` take real values. `xcorr` takes
   vectors, and `gradient` vectors and matrices. With `'unbiased'`, `xcorr` gives 0 at the lags from the length on, as MATLAB.
 - `butter` gives `[b, a]` or `[z, p, k]`, and not the four matrices. The order of its zeros and poles is Alisti's own. `b` and `a` lose digits
@@ -284,9 +312,13 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   This goes for `c2d(S, Ts, 'tustin')` too.
 - `step`, `impulse` and `rlocus` choose their own times and gains when none is given, and MATLAB's are others. Give `t` or `k` to have the same values.
   `t` starts at 0 and goes in equal steps. The rows of `r` in `rlocus` follow each branch, in Alisti's own order.
-- `lsim` takes the input as straight lines between the samples (`'foh'`). MATLAB picks `'zoh'` or `'foh'` by the shape of the input, so write the one
-  you want.
+- `lsim` with no method picks one as MATLAB does: it holds each sample (`'zoh'`) when the largest jump between two samples is more than 75% of
+  the range of the input, as in a step, and joins the samples with lines (`'foh'`) in any other case. The rule comes from 82 inputs typed in
+  MATLAB R2026b.
+- A sum, a product or a power of `tf` systems with nothing in the numerator is 0 over 1, as MATLAB: `tf(1, [1 1]) - tf(1, [1 1])`.
 - `dcgain` takes out a pole and a zero at `s = 0`, or at `z = 1` in a discrete system, before the ratio: `dcgain(tf([1 0 -1], [1 -1], 1))` is 2, as MATLAB.
+- `margin` gives each crossing to the last digits: `margin(tf(4, [1 3 3 1]))` has a gain margin of exactly 2, the true value. MATLAB gives
+  2.0000004 there, and its other outputs differ from the sixth digit on in the same way.
 - `margin` does not count a gain of exactly 1 at frequency 0 as a crossing: `margin(tf(1, [1 1]))` has the phase margin `Inf`. This was not found in MATLAB's
   documentation, so MATLAB may give another value.
 - `bode` and `nyquist` only draw, since their values in MATLAB are 3-D arrays. `evalfr(G, 1i*w)` gives one value. `c2d` has `'zoh'` and `'tustin'`.
@@ -315,7 +347,9 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   spacing. `disp` and the other functions do not take a handle.
 - The functions of a script are gone when it ends, and so is a handle to one of them, such as `@sq`. In MATLAB that
   handle still works.
-- Stop starts the random generator over at seed 0. MATLAB's Ctrl+C keeps its state.
+- Stop starts the random generator over, as a new workspace. MATLAB's Ctrl+C keeps its state.
+- `inv` of a matrix that is singular to the last bit gives what MATLAB gives: `1 / d` on the diagonal of a diagonal matrix, `Inf` in the
+  triangle of a triangular one with a 0 on its diagonal, and all `Inf` in any other case, so `inv([1 2; 2 4])` is all `Inf`.
 - `A \ b` with a square singular `A` gives Inf or NaN, without MATLAB's warning. An `A` with more rows than columns is
   solved by least squares, by QR with column pivoting. When its columns are dependent the answer is a basic one, with 0
   for each column left out, as MATLAB's: `[1 1; 1 1; 1 1] \ [1; 2; 3]` is `[2; 0]`, where `numpy.linalg.lstsq` gives the
@@ -356,7 +390,8 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `fsolve` and `lsqcurvefit` use Levenberg-Marquardt, so they can stop at another root or minimum than MATLAB, whose default is another method.
   The flag of `fsolve` is 1, 0 or -2, and that of `lsqcurvefit` is 1, 2 or 0. `lsqcurvefit` gives 5 outputs, without the multipliers and the Jacobian.
 - `linprog` and `quadprog` take at most 200 rows of constraints, and give 4 outputs, without the multipliers. The flag is 1, 0, -2 or -3, and
-  -6 when `H` is not convex. When more than one point has the least value, the one given may differ from MATLAB's. `quadprog` does not use `x0`.
+  -6 when `H` is not convex: `x` is then `[]`, where MATLAB gives the point where it stopped. When more than one point has the least value,
+  the one given may differ from MATLAB's. `quadprog` does not use `x0`.
   For `quadprog` a direction is flat when its eigenvalue of `H` is at most `4 n eps` times the largest one. A smaller rule took
   `quadprog([1 0; 0 1e-14], [0; -1])` as having no least value. Its answer is `[0; 1e14]`.
 - `odeset` and `optimset` give a struct with every field in MATLAB's documentation. Working options are `RelTol`, `AbsTol`,
@@ -375,6 +410,10 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   complex, as MATLAB (`numpy.emath`). So are `asin`, `acos` and `atanh` outside -1 to 1, `acosh` below 1 and `log1p`
   below -1. NumPy's `numpy.emath.arcsin(2)` is `pi/2 + 1.317i`; MATLAB's `asin(2)` is `pi/2 - 1.317i`, the other
   side of the cut. Alisti gives MATLAB's: it computes `numpy.arcsin(2 - 0i)`, and `acos` the same way.
+- A complex product, quotient or power with `Inf` or `NaN` in it follows MATLAB where MATLAB's results fit one rule: a part that is 0
+  stays out, so `Inf * 1i` is `0 + Inf i` and `[1i NaN] * 2` has `NaN + 0i`. A product of two values that each have a real and an
+  imaginary part is the plain complex product, as NumPy's. There MATLAB's own result changes with the function (`*`, `.*`, `prod`),
+  so some of those values differ. `fft` of values with `Inf` or `NaN` is NumPy's too.
 - `max`, `min` and `sort` of complex values go by `abs`, then by `angle`, as MATLAB. NumPy orders them by the real
   part, then the imaginary part. Alisti's reference is built from NumPy code (`numpy.lexsort` on `numpy.abs` and
   `numpy.angle`).
@@ -404,6 +443,8 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   in pairs, or by a complex number of size 1 when `A` is complex: Alisti makes the largest value of each column of
   `V` real and positive (of `U` when `A` has more columns than rows). `eig` of a Hermitian matrix gives real
   eigenvalues in ascending order, as MATLAB. `eig`, `svd` and `roots` of a matrix with NaN or Inf are an error. MATLAB gives NaN for `eig` and `svd`.
+- `roots` gives the roots in the order of its eigenvalue steps. That is MATLAB's order in 19 of 20 polynomials typed there. The other is
+  `roots([1 2i 1])`: `[-2.4142i; 0.4142i]`, as `numpy.roots`, and the reverse in MATLAB.
 - `rank` and `pinv` take MATLAB's default tol, `max(size(A)) * eps(norm(A))`. `numpy.linalg.matrix_rank` takes
   `S.max() * max(M, N) * eps`, which can be up to twice as large. The singular values come from Alisti's `svd`, so one
   right at tol can fall on the other side from NumPy's. `rank` and `pinv` of a matrix with NaN or Inf are an
@@ -421,8 +462,10 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   `lu` takes the first row with the largest value as the pivot (`|re| + |im|` for complex). `qr` has LAPACK's signs,
   so the diagonal of `R` can be negative. `chol` reads one triangle of `A` and does not check the other. Not yet:
   `[Q, R, P] = qr(A)` with column pivoting, and the sparse forms of the three.
-- `cond` of a matrix with NaN or Inf is an error, as `svd`. `cond(A, p)` of a singular matrix is `Inf`, as MATLAB and
-  `numpy.linalg.cond`.
+- `cond` of a matrix with NaN or Inf is `NaN`, as MATLAB. `cond(A, p)` of a singular matrix is `Inf`, as MATLAB and
+  `numpy.linalg.cond`. A matrix of zeros is the exception when `p` is not 2: `cond(0, 1)` is `NaN`, as MATLAB, since the
+  norm 0 multiplies the norm `Inf` of the inverse. `cond([1 2; 2 4])` is `Inf`, and MATLAB gives 4.8e16 there, where
+  rounding leaves a small singular value.
 - `null` and `orth` take the default tol of `rank`. Their columns come from Alisti's `svd`, so one can differ from
   MATLAB's by -1, and several by a rotation. Not yet: `null(A, 'rational')`.
 - `save` writes a `.alt` script, not a `.mat` file, and `load` runs one. MATLAB's `load` reads `.mat` and text
@@ -448,6 +491,12 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   `cumprod`, `cummax`, `cummin`, `mean`, `mod`, `rem`, the ones on bits, on shapes, on text and on logic, and the plots. `sqrt`, `exp`, `log`, `sin` and the like take single. The
   others give an error that asks for `double(x)`.
 - `rem(x, 0)` of integers, and a `bitshift` that takes a signed value out of its class, are errors.
+- `tan`, `sinh`, `asinh`, `log2` and `log1p` of a single give the exact value rounded to single. MATLAB's value is one unit of single away in
+  some cases.
+- A whole number typed inside `int64( )` or `uint64( )`, alone or after a minus sign, keeps every digit, as in MATLAB:
+  `int64(9007199254740993)`. Anywhere else a number is a double first, so `int64(9007199254740993 + 0)` ends in 992 in both.
+- `typecast(NaN, 'uint32')` is `[0 2146959360]`. MATLAB gives `[0 4294443008]`: its `NaN` has the sign bit set, and JavaScript keeps
+  one `NaN` only.
 - `num2str` and `string` write a single by the rule of a double, which is not checked against MATLAB. A single shows the shortest text that gives it back.
 
 A new function takes its MATLAB name and the result of its NumPy twin. When NumPy has no twin (`nthroot`), the test
@@ -541,7 +590,12 @@ use different math libraries. They may differ by 1 ULP, and `tanh` by 2. Today o
 each within 1 ULP of the exact value. `test_functions.py` checks Alisti's against NumPy, against the exact value and
 against the same steps in Python (`numeric_ref.tanh1`), bit for bit.
 
-`linspace` must give the same doubles as `numpy.linspace`. Matrices are checked as 2-D NumPy arrays, value by value
+`linspace` and `a:s:b` must give MATLAB's doubles: `ranges.test.js` runs the 806 calls of `matlab_ranges.json`, which were typed in
+MATLAB R2026b, and `test_ranges.py` compares every value. `test_matrix.py` checks the same rule, written again in `oracle.py`, in random
+lines: each value of a range must be within 1 ULP of the exact `a + k * s` (fractions), and `linspace` within 1 ULP of `numpy.linspace`.
+`values.test.js` and `test_values.py` do the same for the other functions whose rule is MATLAB's own: 2008 sources of
+`matlab_values.json`, for `mod`, `rem`, `gradient`, `polyval`, `inv`, `cond`, `histcounts`, `lsim`, `regexp`, `rand`, the count of `linspace`, a `for` over a range and the values with `Inf` and
+`NaN`. Matrices are checked as 2-D NumPy arrays, value by value
 and shape by shape. `oracle.py` reads each line with a parser of its own (precedence climbing, where `syntax.js`
 uses recursive descent), and `test_syntax.py` checks it against Python's own parser on the lines both can read.
 
@@ -550,11 +604,12 @@ which keeps the rounding error of every product and sum. `test_matrix.py` repeat
 checks each value against the exact dot product (fractions): it must be within 1 ULP wherever the sum does not
 cancel almost completely. `AUDIT.md` lists every value where `numpy.matmul` gives another double.
 
-`rand` must give the same doubles as `numpy.random.RandomState`, and `randn` within 2 ULP (it uses `log`).
+`rand` must give the same doubles as `numpy.random.RandomState`, filled by columns, and `randn` within 2 ULP (it uses `log`).
 `figure.js` has no NumPy twin for its axes. `test_figure.py` checks that each step is 1, 2 or 5 times a power of
 ten, the ticks cover the data and each label reads back as its tick. A log axis must put its ticks at powers of
 ten, evenly spaced, that cover the data. Line styles such as `'--o'` are checked against a second parser written in
-Python. `histogram` must give the edges and counts of `numpy.histogram`, bit for bit. The color map, the color
+Python. `histogram` must give the edges of MATLAB's rule, written again in `numeric_ref.py`, and the counts of `numpy.histogram` on
+those edges, bit for bit. The color map, the color
 index of a value and the color limits must match the same steps in NumPy, bit for bit. `sind` and `cosd` must be
 exact at multiples of 90 degrees and within the ULPs of `test_functions.py` of `np.sin` and `np.cos` elsewhere, and
 `viewmtx` must be made from them bit for bit. The lines and filled regions of `contour` and `contourf` come from
@@ -572,8 +627,8 @@ a negative number, NaN, Inf), shifts from -70 to 70, and texts that are not digi
 `nthroot` has no NumPy twin. `test_functions.py` checks it against the exact value (`exact.py`): for a whole `n` it
 must be that value rounded once, for other `n` within 1 ULP. `hypot` follows glibc's steps, as `numpy.hypot` does,
 bit for bit; in a few cases that is 1 ULP from the exact value (`AUDIT.md` counts them).
-`mod`, `rem`, `sign` and `fix` must give `numpy.mod` (with `mod(x, 0) = x`), `numpy.fmod`, `numpy.sign` and
-`numpy.trunc` bit for bit, and `gcd` and `lcm` the exact value, rounded once.
+`mod` and `rem` must give `numpy.mod` and `numpy.fmod` with MATLAB's two rules on top (`numeric_ref.mod`), and `sign` and `fix`
+`numpy.sign` and `numpy.trunc`, bit for bit. `gcd` and `lcm` must give the exact value, rounded once.
 
 `fliplr`, `flipud`, `circshift`, `horzcat`, `vertcat`, `meshgrid`, `logspace`, `cross`, `kron`, `trace`, `diag`,
 `triu` and `tril` are checked by `test_engine.py` against `numpy.fliplr`, `flipud`, `roll`, `concatenate`,
@@ -686,7 +741,7 @@ statements ran, each gave the same value as NumPy, the same error stopped the sc
 variables at the end are the same. A value sent to the worker and back must be the same, bit for bit.
 
 `src/numeric.js` has two checks in `test_numeric.py`. `polyval` and `interp1` must give the doubles of
-`numpy.polyval` and `numpy.interp`. The others have no repeatable NumPy value (BLAS and LAPACK), or no NumPy
+`numpy.polyval` and `numpy.interp`, with MATLAB's value where a step has `Inf` or `NaN`. The others have no repeatable NumPy value (BLAS and LAPACK), or no NumPy
 function at all (`filter`, `fzero`). Alisti runs one fixed algorithm for each, and `numeric_ref.py` runs
 the same steps in Python, which must give the same bits. Then each result is checked against the exact value:
 `conv` and `conv2` within 1 ULP, `det`, `inv` and `A \ b` within a bound set by the condition number of `A`, least squares
@@ -710,7 +765,8 @@ bit. The distributions are checked against the exact value, from mpmath at 400 b
 4 ULP and `norminv` within 3, over the whole range. `tcdf`, `binopdf` and `poisspdf` go through `exp`, so their error grows with the size
 of the exponent: up to 8 ULP and 3 more for each unit of `log(p)`, or 16 and 4 for `tcdf`. SciPy's own functions must agree as well.
 
-`signal.test.js` runs 13338 lines. `polyder`, `polyint`, `deconv`, `gradient`, `fftshift` and `unwrap` must be NumPy's, bit for bit. The others take
+`signal.test.js` runs 13338 lines. `polyder`, `polyint`, `deconv`, `fftshift` and `unwrap` must be NumPy's, bit for bit. `gradient` must give MATLAB's rule, written in `signal_ref.py` and checked against MATLAB by `test_values.py`. It is
+`numpy.gradient` where the points are 1 apart. The others take
 the same steps in `signal_ref.py`, with the same bits, and these values are checked again: `fft2`, `xcorr` and the windows against NumPy, `butter`,
 `freqz`, `filtfilt` and `detrend` against SciPy, within 1e-11 of the largest value or less. The coefficients of `butter` must be within 1e-12 of the
 exact ones, from mpmath. The fractions of `residue` must give `b / a` back: 99 points in 100 within 1e-6 and the others within 10%. The others
@@ -746,7 +802,7 @@ the end. A clock with fixed steps takes the place of the real one for `tic` and 
 `interp.test.js` runs 2560 sessions with `spline`, `pchip`, `interp1`, `interp2`, `histcounts`, `conv` with a shape, `cummax`, `arrayfun`,
 `structfun` and cell arrays of text. `interp_ref.py` takes the same steps in Python and must give the same bits. It then runs with
 `Fraction` in place of doubles, so `test_interp.py` has the exact curve, and SciPy's `CubicSpline`, `PchipInterpolator` and
-`RegularGridInterpolator` must agree as well. `histcounts` must be `numpy.histogram`. `sind`, `cosd` and `tand` are checked
+`RegularGridInterpolator` must agree as well. `histcounts` must give the counts of `numpy.histogram` on the edges of MATLAB's rule. `sind`, `cosd` and `tand` are checked
 against the exact value in `test_functions.py`, within 1 ULP, or 2 for `tand`.
 
 Every battery of lines compares each value with `oracle.py`. The reference follows each value: it knows which

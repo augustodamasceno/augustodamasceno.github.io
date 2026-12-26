@@ -20,7 +20,8 @@ __license__ = "BSD-2-Clause"
 # label reads back as its tick. bounds must match the NumPy min and max of the finite points.
 # A log axis must put its ticks at powers of ten (the double nearest 10^k), evenly in k, cover the data, and read back.
 # lineSpec is checked against a second reading of MATLAB's rules, written here with a regular expression.
-# histogram must give numpy.histogram's edges and counts, bit for bit, on the finite values.
+# histogram must give the edges of MATLAB's rule, written again in numeric_ref.bin_edges, and the counts of
+# numpy.histogram on those edges, bit for bit, on the finite values. test_values.py checks the rule against MATLAB.
 # The color map, the color index of a value and the color limits must match the same steps done in NumPy, bit for
 # bit. sind and cosd must be exact at multiples of 90 degrees and within ULPS of np.sin and np.cos elsewhere (the one
 # transcendental step); viewMatrix must be MATLAB's viewmtx made from them, bit for bit.
@@ -32,6 +33,7 @@ import unittest
 
 import numpy as np
 
+import numeric_ref
 import oracle
 from common import dec, load, report, value, vulps
 from test_functions import ULPS
@@ -240,26 +242,15 @@ class Figure(unittest.TestCase):
         bad = []
         for c in rows:
             v = np.array([float(x) for x in c["in"][0]], dtype=np.float64)
-            v = v[np.isfinite(v)]
-            n = c["in"][1]
-            lo, hi = (v.min(), v.max()) if v.size else (0.0, 1.0)
-            with np.errstate(over="ignore"):
-                wide = not np.isfinite(hi - lo)
-            want = None
-            if not wide:
-                try:
-                    with np.errstate(all="ignore"):
-                        counts, edges = np.histogram(v, bins=n)
-                    want = {"edges": edges, "counts": counts.astype(np.float64)}
-                except ValueError:  # Too many bins for data range: two edges are the same double.
-                    pass
+            found = numeric_ref.histogram(v, c["in"][1])  # None where two edges are the same double, or one is NaN
+            want = None if found is None else {"edges": found[1], "counts": found[0].astype(np.float64)}
             got = c["out"]
             same = (want is None and got is None) or (
                 want is not None and got is not None
                 and all(np.array_equal(np.array([float(x) for x in got[k]]), want[k]) for k in ("edges", "counts")))
             if not same:
-                bad.append(f"histogram({c['in']}): js {got}, numpy {want}")
-        report(self, "histogram", bad, len(rows), ", edges and counts as numpy.histogram")
+                bad.append(f"histogram({c['in']}): js {got}, python {want}")
+        report(self, "histogram", bad, len(rows), ", edges by MATLAB's rule and counts as numpy.histogram on them")
 
     def test_colormap(self):
         anchors = np.array([[0x55, 0x33, 0x96], [0xB0, 0x69, 0xFF], [0xF1, 0xE8, 0xFF]], dtype=np.float64)

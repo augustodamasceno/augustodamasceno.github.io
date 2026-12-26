@@ -18,6 +18,7 @@ __license__ = "BSD-2-Clause"
 # whole numbers and fractions. The results of single are NumPy's, on float32 arrays.
 
 import math
+import re
 import warnings
 from fractions import Fraction
 
@@ -79,6 +80,16 @@ def one(x, kind):
             return limits(kind)[x > 0]
         x = Fraction(float(x))
     return held(away(Fraction(x)), kind)
+
+
+def typed_whole(kind, node):
+    """A whole number typed in int64( ) or uint64( ), alone or after a minus sign, keeps every digit, as in MATLAB.
+    node: the argument in the tree of oracle.py. Returns the value, or None for anything else."""
+    minus = isinstance(node, tuple) and node[0] == "neg"
+    num = node[1] if minus else node
+    if not (isinstance(num, tuple) and num[0] == "num" and re.fullmatch("[0-9]+", num[1]) and int(num[1]) >= 2 ** 53):
+        return None
+    return make([one(-int(num[1]) if minus else int(num[1]), kind)], (1, 1), kind)
 
 
 def make(items, shape, kind):
@@ -641,9 +652,16 @@ def run(name, values, n, arity):
     if name in ("mod", "rem") and pair(a, b, name) != "single":
         return "outs", [remainder(name, a, b)]
     if name in OF_SINGLE and all(not is_typed(v) or v.kind == "single" for v in values):
-        out = called(name, [double(convert(v, "single")) for v in values], 1)[0]
+        # mod and rem of a single and a double are computed in double and rounded at the end, as MATLAB R2026b shows.
+        mixed = name in ("mod", "rem") and not all(is_typed(v) for v in values)
+        doubles = [double(v) if mixed else double(convert(v, "single")) for v in values]
+        out = called(name, doubles, 1)[0]
         if O.is_complex(out):
             fail("typedcomplex", name)
+        if name in ("mod", "rem") and not mixed:
+            # MATLAB's rule of a whole quotient, with the quotient and the unit of a single.
+            again = (O.numeric_ref.mod if name == "mod" else O.numeric_ref.rem)(np.asarray(doubles[0], dtype=np.float64), np.asarray(doubles[1], dtype=np.float64), np.float32)
+            out = again.reshape(np.shape(out)) if np.ndim(out) else np.float64(again.reshape(-1)[0])
         return "outs", [convert(out, "single")]
     if name in ("num2str", "int2str", "mat2str", "dec2bin", "dec2hex"):
         wide = any(is_typed(v) and v.kind in ("int64", "uint64") and any(abs(x) > 2 ** 53 for x in exact(v)) for v in values)

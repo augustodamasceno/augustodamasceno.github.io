@@ -436,19 +436,22 @@
     const { len, at } = lanes(v, dim);
     if (name === 'sum' || name === 'mean') {
       const [sr, si] = csums(re, im, r, c, dim);
-      return cbuild(v, dim, 1, (l) => (name === 'sum' ? [sr[l], si[l]] : C.div(sr[l], si[l], len, 0)));
+      // The mean of a sum with a part that is not finite: each part over the count, as MATLAB (arithmetic.js, lined).
+      const over = A.arithmetic.lined('div', C.div);
+      return cbuild(v, dim, 1, (l) => (name === 'sum' ? [sr[l], si[l]] : over(sr[l], si[l], len, 0)));
     }
     if (name === 'prod') {
       return cbuild(v, dim, 1, (l) => {
         // From 1 + 0i, as NumPy: so NaN in one part spreads to both, and -0 can become +0.
         let p = [1, 0];
-        const mul = dim === 1 && c > 1 ? C.mul : C.mulPlain;
+        // A product with a part that is not finite follows MATLAB's rule (arithmetic.js, lined): prod([1i Inf]) is Inf i.
+        const mul = A.arithmetic.lined('mul', dim === 1 && c > 1 ? C.mul : C.mulPlain);
         for (let k = 0; k < len; k++) p = mul(p[0], p[1], re[at(l, k)], im[at(l, k)]);
         return p;
       });
     }
     if (name === 'cumsum' || name === 'cumprod') {
-      const step = name === 'cumsum' ? C.add : len === 2 ? C.mul : C.mulPlain;
+      const step = name === 'cumsum' ? C.add : A.arithmetic.lined('mul', len === 2 ? C.mul : C.mulPlain);
       const runs = [];
       return cbuild(v, dim, len, (l, k) => {
         const x = [re[at(l, k)], im[at(l, k)]];
@@ -596,8 +599,8 @@
     const at = (p) => ((p - 1) % r) * c + Math.floor((p - 1) / r);
     return [k, rows, cols, mm.cmap1((p) => [re[at(p)], im[at(p)]], k)];
   };
-  // trapz of a complex Y, as numpy.trapezoid: d * (y[k + 1] + y[k]) / 2.0 with complex products and quotients (d and
-  // 2.0 become d + 0i and 2 + 0i, as NumPy casts them), then the complex sums along dim. X is real.
+  // trapz of a complex Y: the trapezoids d * (y[k + 1] + y[k]) / 2 of numpy.trapezoid, each part on its own since d and
+  // 2 are real, then the complex sums along dim. X is real.
   const ctrapz = (y, dim, x) => {
     const { tRe, tIm, tr, tc } = cpieces(y, dim, x);
     const [sr, si] = csums(tRe, tIm, tr, tc, dim);
@@ -606,7 +609,6 @@
   // The trapezoids of a complex Y, as pieces does for a real one.
   const cpieces = (y, dim, x) => {
     const mm = M();
-    const C = A.complex;
     const [r, c] = mm.shape(y);
     const re = mm.values(y);
     const im = mm.imagOf(y);
@@ -621,9 +623,11 @@
       for (let k = 0; k < n; k++) {
         const p = at(l, k + 1);
         const q = at(l, k);
-        const [pr, pi] = C.mul(step(l, k), 0, re[p] + re[q], im[p] + im[q]);
+        // The step is real: it multiplies each part, and so does the half. So trapz(Inf, [1 2i 3]) is Inf + Inf i,
+        // as MATLAB, where the product with step + 0i has 0 * Inf = NaN.
         const t = dim === 1 ? k * tc + l : l * tc + k;
-        [tRe[t], tIm[t]] = C.div(pr, pi, 2, 0);
+        tRe[t] = (step(l, k) * (re[p] + re[q])) / 2;
+        tIm[t] = (step(l, k) * (im[p] + im[q])) / 2;
       }
     }
     return { tRe, tIm, tr, tc };

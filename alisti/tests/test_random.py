@@ -11,6 +11,7 @@
 __author__ = "Augusto Damasceno"
 __version__ = "0.1"
 __copyright__ = "Copyright (c) 2026, Augusto Damasceno."
+__license__ = "BSD-2-Clause"
 
 # Checks alisti/src/random.js against numpy.random.RandomState, case by case, from random.json.
 #

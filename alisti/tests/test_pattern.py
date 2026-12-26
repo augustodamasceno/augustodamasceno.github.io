@@ -54,7 +54,9 @@ class Pattern(unittest.TestCase):
 
     def test_direct(self):
         """The random expressions that mean the same in Python go to re as they are written, with no translation. As in MATLAB, a dot
-        is any letter, a new line too."""
+        is any letter, a new line too. A backreference does not mean the same after a token that may repeat no times, or
+        with an alternative: MATLAB gives such a token the empty text and counts the tokens from the start of each
+        alternative (pattern_ref.py, checked against MATLAB by test_values.py). Those expressions are left out here."""
         bad, total, found = [], 0, 0
         for c in CASES:
             line, js = c["in"][0], c["out"][0]
@@ -62,6 +64,8 @@ class Pattern(unittest.TestCase):
                 continue
             s, e = (expected(oracle.tree(oracle.command(t)), {})[-1] for t in re.match(r".*?regexp\((sprintf\('.*?'\)|'.*?'), (.*), 'match', 'tokens'", line).groups())
             s, e = oracle.text_of(s), oracle.text_of(e)
+            if re.search(r"\\[1-9]", e) and re.search(r"\)(\?|\*|\{0)|\|", e):
+                continue
             total += 1
             want = [m.group() for m in re.compile(e.replace("(?<n", "(?P<n"), re.DOTALL).finditer(s) if m.group()]
             got = outputs(js)["m"]

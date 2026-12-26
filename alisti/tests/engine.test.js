@@ -1285,3 +1285,22 @@ for (const lines of [["round([0.5 1.5 2.5 -0.5 -1.5 -2.5])","round(2.5 + 3.5i)",
   ["A = magic(3)","A(true) = []","size(A)"],
   ["v = 1:5","v(1, 2) = []","size(v)"],
   ["v = (1:5)'","v(2) = []","size(v)"]]) session(lines);
+
+// Phase 63 (alisti/full-revision-2.md): the values that follow MATLAB's own rule. Each list is a group of lines typed in
+// MATLAB R2026b; matlab_values.json holds what it gave for most of them, and test_values.py compares them.
+for (const lines of [["rng('default')","rand","rng(0)","rand(2, 2)","rng(5489)","randi(9, 2, 3)","rng(1)","randi([-1 1], 2, 3)"],
+  ["gradient([])","gradient([1 4 9 16], 0.1)","gradient([0 1 9], [0 1 3])","gradient([1 2 4], Inf)","gradient([1 2 3], [0 1 3])"],
+  ["polyval([], 3)","polyval([1 2], Inf)","polyval([1 0 -1], [Inf -Inf NaN])","polyval([], [1 2; 3 4])"],
+  ["histcounts([1 2 2 3 5])","[n, e] = histcounts([0.2 0.9 1.4 2.6 3.1], 2)","[n, e] = histcounts([0.37 0.41], 4)","[n, e] = histcounts(7)","[n, e] = histcounts([])","[n, e] = histcounts([0 51])","[n, e] = histcounts([1 2 2 3 5], 3)","[n, e] = histcounts([0.5 1.5 2.5 3.5])"],
+  ["int64(9007199254740993)","int64(-9007199254740993)","uint64(18446744073709551615)","int64(9007199254740993 + 0)","uint64(18446744073709551616)","int64(9223372036854775808)"],
+  ["y = lsim(tf(1, [1 1]), [0 1 1 1], 0:3)","y = lsim(tf(1, [1 1]), [0 1 2 3], 0:3)","y = lsim(tf(1, [1 1]), [0 0 1 1], 0:3)","y = lsim(tf(1, [1 1]), [1 1 1 1], 0:3)"],
+  ["s = tf(0, [1 2]) + tf(1, [1 3])","s = tf(1, [1 2]) * tf(0, [1 3])","s = tf(0, [1 2]) - tf(0, [1 3])","s = tf(0, [1 2])"],
+  ["regexp('abab', '(ab)+', 'tokens')","regexp('ab', '(a)|(b)', 'tokens')","regexp('ab', '(a)|(b)', 'tokenExtents')","regexprep('ab', '(a)|(b)', '$1$1')","regexprep('abc', '(x)?b', '[$1]')","regexp('aa', '(a)|(b)\\1', 'match')","regexprep('ab', '(a)', '$2')"],
+  ["[b, a] = residue([1; 2], [-1; -2], 0)","[b, a] = residue([1; 2], [-1; -2], [0 0 3])","[b, a] = residue([1; 2], [-1; -2], [])"],
+  ["linspace(1, 2, 2.5)","linspace(1, 2, -1)","size(linspace(1, 2, 0.5))","linspace(1, 2, NaN)","linspace(0, 1i, NaN)","linspace(1 + 1i, 1 + 3i, NaN)","logspace(1, 2, 2.9)","logspace(1, 2, NaN)","size(logspace(1, 2, -3))","linspace(1, 2, true)","linspace(1, 2, [3 4])","linspace(1, 2, 3i)","linspace(-Inf, Inf, 4.7)"],
+  ["cond(0, 1)","cond(zeros(2), 'fro')","cond([1 2; 2 4], 1)","cond(NaN)","cond([1 Inf; 0 1], Inf)","cond(0)","cond([1 2; 2 4])","cond([1 NaN; 0 1], 1)","cond([], 1)"],
+  ["mod(0.3, 0.1)","rem(0.3, 0.1)","mod(-0.3, 0.1)","mod(single(0.3), single(0.1))","mod(5, 0)","rem(5, 0)"],
+  ["inv([1 2; 2 4])","inv(zeros(2))","zeros(2) \\ [1; 2]"],
+  ["atanh(-2)","atanh(2)","Inf * 1i","[1i NaN] * 2","(1 + 2i) / 0"],
+  ["0:0.1:0.3","isequal(0:0.1:0.3, [0 0.1 0.2 0.3])","linspace(0, 1, 4)","1:0.2:2"],
+  ["beta(Inf, 1)","poisspdf(Inf, 2)","binopdf(Inf, 5, 0.5)","evalfr(tf(1, [1 -1]), 1)","evalfr(tf([1 0], [2 1]), Inf)"]]) session(lines);

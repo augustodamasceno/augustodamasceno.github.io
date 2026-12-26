@@ -6,7 +6,8 @@ Made by `alisti/tests/audit.py` from the `tests/*.json` files. Do not edit by ha
 Alisti's functions and arrays have the same interface as MATLAB's, and NumPy's results. So it is checked against NumPy, and this file
 lists where the two differ. Where MATLAB and NumPy differ only by convention, Alisti follows MATLAB: a tie of
 `round` goes away from 0 (`round(2.5)` is `3`, `numpy.round` gives `2`), `atan2` of two zeros is `0`, and
-`hypot` with a NaN is NaN. Those cases have a section of their own and are left out of the other tables.
+`hypot` with a NaN is NaN. Those cases have a section of their own and are left out of the other tables. So do the
+values where MATLAB has a rule of its own, such as the last bit of `a:s:b`.
 
 ## How the exact value is found
 
@@ -58,6 +59,40 @@ C11 Annex F fixes the result, and Alisti gives the same double as NumPy in all o
 | `round` | 972 | 0 | 328 of 328 | 328 of 328 |
 | `atan2` | 745 | 0 | 556 of 556 | 556 of 556 |
 | `hypot` | 3748 | 0 | 3547 of 3556 | 3547 of 3556 |
+
+## Values that follow MATLAB's own rule
+
+For these MATLAB has a rule of its own for the value, which NumPy does not share: the last bit of a range, the bins
+of a histogram, what a function gives for `Inf`. Alisti follows MATLAB. Each rule was found by typing calls in MATLAB
+R2026b and fitting a rule to what it printed. `tests/matlab_ranges.json` and `tests/matlab_values.json` hold the calls
+and MATLAB's answers, and `test_ranges.py` and `test_values.py` compare Alisti with every one. The references of the
+other tests take the same rule, so these cases are left out of the tables below. One example of each, where NumPy
+has the function:
+
+| Rule | Calls typed in MATLAB | Example | Alisti, as MATLAB | NumPy |
+|------|----------------------:|---------|-------------------|-------|
+| `a:s:b` | 583 | `x = 0:0.1:0.3; r = x(3)` | `0.19999999999999998` | `0.2` |
+| `linspace` | 223 | `x = linspace(0.0, 1.0, 6); r = x(4)` | `0.6` | `0.6000000000000001` |
+| The count of `linspace` and `logspace` | 47 | `r = linspace(1, 2, 2.5)` | `[1.0 2.0]` | error: TypeError |
+| `for k = a:s:b` | 38 | `for k = -1:0.1:1, r = k; if k > 0, break, end, end` | `0.10000000000000009` | `0.09999999999999964` |
+| `mod` and `rem` | 575 | `r = mod(0.3, 0.1)` | `0.0` | `0.09999999999999998` |
+| `gradient` | 32 | `r = gradient([0 1 9], [0 1 3])` | `[1.0 3.0 4.0]` | `[1.0 2.0 4.0]` |
+| `polyval` | 18 | `r = polyval([1 2], Inf)` | `inf` | `nan` |
+| `histcounts` and `histogram` | 516 | `[n, r] = histcounts([1 2 2 3 5], 3)` | `[1.0 2.4000000000000004 3.8000000000000003 5.2]` | `[1.0 2.333333333333333 3.6666666666666665 5.0]` |
+| `inv` and `\` of a singular matrix | 39 | `r = inv([1 2; 2 4])` | `[inf inf; inf inf]` | error: LinAlgError |
+| `cond` of a singular matrix | 36 | `r = cond(0, 1)` | `nan` | `inf` |
+| Complex functions: `NaN` and the side of the cut | 141 | `r = atanh(-2)` | `-0.5493061443340549 - 1.5707963267948966i` | `-0.5493061443340549 + 1.5707963267948966i` |
+| Complex arithmetic with `Inf` and `NaN` | 140 | `r = Inf * 1i` | `0.0 + infi` | `nan + infi` |
+| `rng`, `rand` and `randi` | 43 | `rng(0); r = rand(1, 2)` | `[0.8147236863931789 0.9057919370756192]` | `[0.5488135039273248 0.7151893663724195]` |
+| `int64` and `uint64` of a typed whole number | 17 | `r = int64(9007199254740993)` | `9007199254740993` | `9007199254740992` |
+| `trapz` and `cumtrapz` with `Inf` | 10 | `r = trapz([1 Inf 3i])` | `inf + 1.5i` | `nan + nani` |
+| `fft` and `ifft` with `NaN` | 11 | `r = abs(fft([1 NaN]))` | `[nan nan]` | `[nan nan]` |
+| `beta`, `poisspdf` and `binopdf` with `Inf` | 44 | `r = beta(Inf, 1)` | `nan` | NumPy has no such function |
+| `evalfr` at a pole, `Inf` and `NaN` | 51 | `r = evalfr(tf(1, [1 -1]), 1)` | `inf` | NumPy has no such function |
+| `lsim`: hold or lines | 80 | `r = lsim(tf(1, [1 1]), [0 1 1 1], 0:3)` | `[0.0; 0.0; 0.6321205588285577; 0.8646647167633873]` | NumPy has no such function |
+| `tf`: nothing in the numerator | 42 |  |  | NumPy has no such function |
+| The tokens of `regexp` and `regexprep` | 118 |  |  | NumPy has no such function |
+| `residue` with `k` | 10 |  |  | NumPy has no such function |
 
 ## Conventions that follow MATLAB
 
@@ -1576,7 +1611,7 @@ The tests compare every line and every script with the reference, value by value
 it comes from a function without one right answer (`sin`, `exp`, `randn`, `gamma`, the distributions and the
 others of `INEXACT` in `tests/oracle.py`), in its own line or in a line that made a variable it reads. Every
 other value must be the same double. This table has each value that is not the double of the reference, in
-the batteries where one is: `engine.json` (15561 lines), `numbers.json` (1300 lines), `stats.json` (4228 lines), `interp.json` (23926 lines), `program.json` (596 scripts), `doc.json` (963 examples).
+the batteries where one is: `engine.json` (15655 lines), `numbers.json` (1300 lines), `stats.json` (4228 lines), `interp.json` (23926 lines), `program.json` (607 scripts), `doc.json` (975 examples).
 For the distributions and for `gamma`, `erf` and the like the reference is the exact value, rounded once.
 
 | Battery | Script, by its first line | Line | Values | Largest difference | Functions behind the value |
@@ -1615,9 +1650,9 @@ For the distributions and for `gamma`, `erf` and the like the reference is the e
 | numbers |  | `erfc([3; 1])` | 1 | 1 ULP | erfc |
 | numbers |  | `erfinv([0 -0.5; 0.9 -0.2])` | 1 | 1 ULP | erfinv |
 | numbers |  | `gammaln(1e17)` | 1 | 1 ULP | gammaln |
-| program | `% A buyer tests n parts of a lot and takes the lot when at most c of t` | `taken, at the end of the script` | 1 | 21 ULP | binopdf |
-| program | `% A buyer tests n parts of a lot and takes the lot when at most c of t` | `plot(100 * rate, 100 * taken)` | 3 | 17 ULP | binopdf, plot |
-| program | `% A buyer tests n parts of a lot and takes the lot when at most c of t` | `taken(j) = sum(binopdf(0:c, n, rate(j)));` | 16 | 2 ULP | binopdf |
+| program | `% A buyer tests n parts of a lot and takes the lot when at most c of t` | `plot(100 * rate, 100 * taken)` | 3 | 30 ULP | binopdf, plot |
+| program | `% A buyer tests n parts of a lot and takes the lot when at most c of t` | `taken, at the end of the script` | 1 | 25 ULP | binopdf |
+| program | `% A buyer tests n parts of a lot and takes the lot when at most c of t` | `taken(j) = sum(binopdf(0:c, n, rate(j)));` | 17 | 2 ULP | binopdf |
 | program | `% A buyer tests n parts of a lot and takes the lot when at most c of t` | `bad = 100 * sum(binopdf(0:c, n, 0.06));` | 3 | 2 ULP | binopdf |
 | program | `% A buyer tests n parts of a lot and takes the lot when at most c of t` | `good = 100 * sum(binopdf(0:c, n, 0.01));` | 2 | 2 ULP | binopdf |
 | program | `% A buyer tests n parts of a lot and takes the lot when at most c of t` | `bad, at the end of the script` | 1 | 1 ULP | binopdf |

@@ -60,14 +60,17 @@ const SPECS = ['', '-', '--o', 'r:', 'ro', '-.*', 'o-', '--r', 'k.', '---', '--:
 for (let k = 0; k < 400; k++) SPECS.push(Array.from({ length: int(1, 3) }, () => pick(PARTS)).join(''));
 for (const s of SPECS) record('lineSpec', s, lineSpec(s));
 
-// histogram(values, n): compared with numpy.histogram.
+// histogram(values, n), and with n null the bins that MATLAB chooses: compared with the same rule in numeric_ref.py.
 const HISTS = [[[1, 2, 2, 3, 3, 3], 3], [[5], 10], [[], 4], [[0, 1], 1], [[0.1, 0.2, 0.3], 3], [[NaN, 1, Infinity, 2], 2],
-  [[-1e308, 1e308], 2], [[1, 1, 1], 5], [[0, 0.1, 0.2, 0.30000000000000004, 0.4], 4]];
+  [[-1e308, 1e308], 2], [[1, 1, 1], 5], [[0, 0.1, 0.2, 0.30000000000000004, 0.4], 4], [[0.37, 0.41], 4], [[1, 5], 7], [[5.25, 5.25], 3],
+  [[1, 2, 3, 4, 5], null], [[0, 50], null], [[0, 51], null], [[0.5, 1.5, 2.5, 3.5], null], [[7], null], [[], null], [[5.3, 5.3], null],
+  [[1, 2, 3, 4, 1000], null], [[NaN, 1, Infinity, 3], null], [[-1e308, 1e308], null], [[0.13, 0.52, 0.91, 0.27, 0.66, 0.05], null]];
 for (let k = 0; k < 300; k++) {
   const n = int(1, 40);
   const count = int(0, 60);
   const scale = pick([1, 0.1, 1e-300, 1e300, 1000, 3]);
-  HISTS.push([Array.from({ length: count }, () => pick([random() * scale, int(-5, 5) * scale / 4, Number(decimal()), pick(SPECIAL)])), n]);
+  const values = Array.from({ length: count }, () => pick([random() * scale, int(-5, 5) * scale / 4, Number(decimal()), pick(SPECIAL)]));
+  HISTS.push([values, n], [values, null], [values.map((x) => Math.round(x)), null]);
 }
 for (const [v, n] of HISTS) {
   const h = histogram(Float64Array.from(v), n);

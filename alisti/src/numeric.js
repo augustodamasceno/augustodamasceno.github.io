@@ -10,7 +10,8 @@
  * A/B, norm and fzero. Needs matrix.js and complex.js. Tests: alisti/tests/numeric.test.js and
  * test_numeric.py.
  *
- * polyval and interp1 give numpy.polyval's and numpy.interp's doubles, bit for bit. NumPy sends the others to BLAS
+ * polyval and interp1 give numpy.polyval's and numpy.interp's doubles, bit for bit, and polyval gives MATLAB's value
+ * where a step has Inf or NaN. NumPy sends the others to BLAS
  * or LAPACK, whose last bits change from one machine to another, or has none (filter, fzero). For those Alisti
  * runs one fixed algorithm, written step by step, so a run gives the same bits everywhere:
  * - conv and conv2: each value is a Dot2 dot product (matrix.js), within 1 ULP of the exact value.
@@ -57,14 +58,17 @@
     return mm.tidy(new mm.Mat(v.rows, v.cols, v.data.map(f)));
   };
 
-  // ----- polyval: numpy.polyval, y = y * x + p(k) from y = 0 -----
+  // ----- polyval: Horner's rule, y = y * x + p(k) from y = p(1) -----
+  // It starts at p(1), as MATLAB, so polyval([1 0 -1], Inf) is Inf. numpy.polyval starts at 0, and 0 * Inf is NaN; at a
+  // finite x the two give the same double. No coefficients: 0 for each x, as MATLAB.
   const polyval = (p, x, fail) => {
-    if (!isVec(p)) fail('vector', 'polyval');
-    if (M().isComplex(p) || M().isComplex(x)) return cpolyval(p, x);
-    const ps = colValues(p);
+    const none = M().isMat(p) && !M().isChar(p) && M().numel(p) === 0;
+    if (!none && !isVec(p)) fail('vector', 'polyval');
+    if (!none && (M().isComplex(p) || M().isComplex(x))) return cpolyval(p, x);
+    const ps = none ? [0] : colValues(p);
     return each(x, (xv) => {
-      let y = 0;
-      for (const pv of ps) y = y * xv + pv;
+      let y = ps[0];
+      for (let k = 1; k < ps.length; k++) y = y * xv + ps[k];
       return y;
     });
   };
@@ -285,15 +289,36 @@
     return d;
   };
   const identity = (n) => Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? 1 : 0)));
+  // The inverse of a matrix that is singular to the last bit, as MATLAB R2026b gives it (tests/matlab_values.json):
+  // a diagonal one has 1 / d on the diagonal, so Inf where d is 0, and 0 elsewhere; a triangular one with a 0 on the
+  // diagonal has Inf in its triangle and 0 in the other; any other one whose LU factors have a pivot 0 is all Inf.
+  // rows: numbers, or pairs for complex values. null when the matrix is not singular in this way.
+  const singular = (rows, pivots) => {
+    const pair = Array.isArray(rows[0][0]);
+    const zero = (t) => (pair ? t[0] === 0 && t[1] === 0 : t === 0);
+    const [inf, none] = pair ? [[Infinity, 0], [0, 0]] : [Infinity, 0];
+    const upper = rows.every((r, i) => r.every((t, j) => j >= i || zero(t)));
+    const lower = rows.every((r, i) => r.every((t, j) => j <= i || zero(t)));
+    const flat = rows.some((r, i) => zero(r[i]));
+    if (upper && lower && flat) {
+      return rows.map((r, i) => r.map((_, j) => (i !== j ? none : zero(r[i]) ? inf : pair ? C().div(1, 0, r[i][0], r[i][1]) : 1 / r[i])));
+    }
+    if ((upper || lower) && flat) return rows.map((r, i) => r.map((_, j) => ((upper ? j >= i : j <= i) ? inf : none)));
+    return pivots().some(zero) ? rows.map((r) => r.map(() => inf)) : null;
+  };
   const inv = (v, fail) => {
     const rows = square(v, 'inv', fail);
     if (!M().isMat(v)) return 1 / v;
     if (!rows.length) return new (M().Mat)(0, 0);
     if (M().isComplex(v)) {
+      const f = clu(crowsOf(v));
       const eye = identity(rows.length).map((r) => r.map((t) => [t, 0]));
-      return fromCRows(cluSolve(clu(crowsOf(v)), eye));
+      const odd = singular(crowsOf(v), () => f.lu.map((r, i) => r[i]));
+      return fromCRows(odd || cluSolve(f, eye));
     }
-    return fromRows(luSolve(lu(rows), identity(rows.length)));
+    const f = lu(rows);
+    const odd = singular(rows, () => f.lu.map((r, i) => r[i]));
+    return fromRows(odd || luSolve(f, identity(rows.length)));
   };
 
   // ----- least squares: Householder QR with column pivoting -----
@@ -526,6 +551,21 @@
     if (!ra || !ca || !cb) return new mm.Mat(ca, cb);
     const complex = mm.isComplex(a) || mm.isComplex(b);
     if (ra === ca) {
+      // A lower triangular matrix with a 0 on its diagonal: MATLAB R2026b goes down the rows, x(i) = (b(i) - sum) /
+      // a(i, i), so zeros(2) \ [1; 2] is [Inf; NaN] (tests/matlab_values.json).
+      const rows = complex ? null : rowsOf(a);
+      if (rows && rows.every((r, i) => r.every((t, j) => j <= i || t === 0)) && rows.some((r, i) => r[i] === 0)) {
+        const cols = rowsOf(b);
+        const x = rows.map(() => new Array(cb).fill(0));
+        for (let q = 0; q < cb; q++) {
+          for (let i = 0; i < ra; i++) {
+            let t = cols[i][q];
+            for (let j = 0; j < i; j++) t -= rows[i][j] * x[j][q];
+            x[i][q] = t / rows[i][i];
+          }
+        }
+        return fromRows(x, ca, cb);
+      }
       return complex ? fromCRows(cluSolve(clu(crowsOf(a)), crowsOf(b)), ca, cb) : fromRows(luSolve(lu(rowsOf(a)), rowsOf(b)), ca, cb);
     }
     if (ra < ca) fail('underdetermined', '\\');
@@ -549,30 +589,20 @@
     for (let j = 0; j < v.cols; j++) for (let i = 0; i < v.rows; i++) out.push([v.data[i * v.cols + j], im[i * v.cols + j]]);
     return out;
   };
-  // numpy.polyval with complex values. y starts as zeros_like(x): real for a real x. A real y times x plus a complex
-  // p(k) is (y x + re p(k)) + (0 + im p(k)) i, as NumPy casts the real array. From then on each step is a complex
-  // product with x + 0i (complex.js mul, NumPy's loop) and a complex sum.
+  // polyval with complex values: y = y * x + p(k) from y = p(1), as the real one. Each step is a complex product
+  // (complex.js mul, NumPy's loop) and a complex sum, as numpy.polyval on complex128. A product with a part that is not
+  // finite follows MATLAB's rule (arithmetic.js, lined), so polyval([1i 2], Inf) is 2 + Inf i.
   const cpolyval = (p, x) => {
-    const mm = M();
     const ps = ccolValues(p);
-    const pc = mm.isComplex(p);
-    const xc = mm.isComplex(x);
-    return mm.cmap1((xr, xi) => {
-      let yr = 0;
-      let yi = 0;
-      let cy = xc;
-      for (const [pr, pi] of ps) {
-        if (cy) {
-          const [tr, ti] = C().mul(yr, yi, xr, xi);
-          yr = tr + pr;
-          yi = ti + pi;
-        } else if (pc) {
-          yr = yr * xr + pr;
-          yi = 0 + pi;
-          cy = true;
-        } else yr = yr * xr + pr;
+    const mul = A.arithmetic.lined('mul', C().mul);
+    return M().cmap1((xr, xi) => {
+      let [yr, yi] = ps[0];
+      for (let k = 1; k < ps.length; k++) {
+        const [tr, ti] = mul(yr, yi, xr, xi);
+        yr = tr + ps[k][0];
+        yi = ti + ps[k][1];
       }
-      return cy ? [yr, yi] : yr;
+      return [yr, yi];
     }, x);
   };
   // numpy.interp with complex values (compiled_base.c, arr_interp_complex): the slope of each part is its step times

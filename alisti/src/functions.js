@@ -174,7 +174,7 @@
   // mod(x, y): the remainder with the sign of y, as numpy.mod (npy_remainder in npy_math_internal.h.src): fmod, which
   // is exact (JavaScript's % is C's fmod), then moved by y when the signs differ, and a zero takes the sign of y.
   // mod(x, 0) is x, as MATLAB defines it; NumPy gives NaN there, with a warning.
-  const mod = (x, y) => {
+  const modNp = (x, y) => {
     if (y === 0) return x;
     let m = x % y;
     if (m !== 0) {
@@ -184,6 +184,18 @@
     }
     return m;
   };
+  // MATLAB's rule for mod and rem when y is not whole: a quotient x / y within one unit in the last place of a whole
+  // number counts as that number, and the remainder is 0. So mod(0.3, 0.1) is 0, where the exact remainder of the
+  // two doubles is 0.09999999999999998. Found by typing 455 pairs in MATLAB R2026b (tests/matlab_values.json).
+  // one is the unit: 2^-52 for a double and 2^-23 for a single, whose quotient is rounded to single first.
+  const whole = (x, y, one = 2 ** -52, cut = (v) => v) => {
+    if (Number.isInteger(y) || !Number.isFinite(x) || !Number.isFinite(y)) return false;
+    const q = cut(x / y);
+    return Math.abs(q - Math.round(q)) <= one * Math.abs(q);
+  };
+  const mod = (x, y) => (whole(x, y) ? (y < 0 ? -0 : 0) : modNp(x, y));
+  // rem(x, y): C's fmod, with the sign of x. The same rule gives a zero with the sign of x.
+  const rem = (x, y) => (whole(x, y) ? (x < 0 || Object.is(x, -0) ? -0 : 0) : x % y);
   // sign as numpy.sign: 1, -1, 0 for both zeros, NaN for NaN.
   const sign = (x) => (x > 0 ? 1 : x < 0 ? -1 : x === 0 ? 0 : x);
   // gcd and lcm of whole numbers, by Euclid on doubles: each % is exact, so the result is exact. lcm is
@@ -271,7 +283,7 @@
     hypot,
     mod,
     // rem(x, y): the remainder with the sign of x, C's fmod, as numpy.fmod. rem(x, 0) is NaN, as MATLAB.
-    rem: (x, y) => x % y,
+    rem,
     sign,
     // fix rounds toward 0, as numpy.trunc (numpy.fix gives the same values).
     fix: (x) => Math.trunc(x),
@@ -298,5 +310,5 @@
   const checkArgs = (name, args) => (INT[name] || []).find((i) => i < args.length
     && !(Number.isInteger(args[i]) && Math.abs(args[i]) <= 2147483647)) ?? -1;
 
-  A.functions = { functions, constants, arity, checkArgs, dd: { frexp, twoSum, twoProduct, ddMul } };
+  A.functions = { functions, constants, arity, checkArgs, dd: { frexp, twoSum, twoProduct, ddMul }, remainders: { whole, modNp } };
 })(globalThis.Alisti = globalThis.Alisti || {});

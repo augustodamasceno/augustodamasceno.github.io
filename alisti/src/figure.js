@@ -7,7 +7,7 @@
   SPDX-License-Identifier: BSD-2-Clause
 */
 /* The math of a figure: the range of the data, axes with round ticks, and the text of each tick; log axes with a
- * tick at each power of ten; MATLAB's line specs such as '--o'; the bins of a histogram, as numpy.histogram; the
+ * tick at each power of ten; MATLAB's line specs such as '--o'; the bins of a histogram, by MATLAB's rule; the
  * color map of imagesc, surf and mesh, with MATLAB's scaled color index, and the maps gray, hot, jet and cool; the
  * values inside a face for shading interp; the points of a polar plot; MATLAB's 3-D view (viewmtx); and the lines and
  * filled regions of contour and contourf, by marching squares.
@@ -15,6 +15,7 @@
 (function (A) {
   'use strict';
   const BIG = Number.MAX_VALUE;
+  const MOST_BINS = 65536; // the most bins of a histogram with no count
 
   // The smallest and largest finite x and y of the lines: { x: [lo, hi], y: [lo, hi] }, or null when there is no
   // finite point. NaN and inf are gaps in a line, as in MATLAB.
@@ -146,30 +147,110 @@
     return { line: line || (marker ? 'none' : '-'), marker: marker || 'none', color };
   };
 
-  // histogram(values, n): n bins of the same width from the smallest to the largest finite value, as
-  // numpy.histogram(v, bins=n): edges from numpy.linspace, each value placed by (v - lo) / (hi - lo) * n and then
-  // moved one bin where that lands on the wrong side of an edge; the last bin takes its right edge. One value v gets
-  // v - 0.5 to v + 0.5; no value, 0 to 1. NaN and inf are left out, as MATLAB. Returns { edges, counts }, or null
-  // when hi - lo is past the largest double or two edges are the same double, where NumPy stops too.
-  const histogram = (values, n) => {
-    const v = Array.from(values).filter(Number.isFinite);
-    let lo = v.length ? v.reduce((a, b) => Math.min(a, b)) : 0;
-    let hi = v.length ? v.reduce((a, b) => Math.max(a, b)) : 1;
-    if (lo === hi) {
-      lo -= 0.5;
-      hi += 0.5;
-    }
+  // ----- The bins of histcounts and histogram -----
+  // MATLAB does not say how it chooses the edges. This rule was found by typing calls in MATLAB R2026b: it gives the
+  // same edges, bit for bit, in all the cases of tests/matlab_values.json but one (alisti/README.md).
+  const pow10 = (k) => (Number.isNaN(k) ? NaN : Number('1e' + k));
+  // How far the double next to 10^j is from 10^j, as a fraction of it. 10^0 to 10^22 are exact.
+  const offBy = (j) => {
+    if (j >= 0 && j <= 22) return 0;
+    const f = new Float64Array([pow10(j)]);
+    const bits = new BigUint64Array(f.buffer)[0];
+    const e = Number((bits >> 52n) & 2047n) - 1075;
+    const m = (bits & ((1n << 52n) - 1n)) | (1n << 52n);
+    const [tn, td] = e >= 0 ? [m << BigInt(e), 1n] : [m, 1n << BigInt(-e)];
+    const [pn, pd] = j >= 0 ? [10n ** BigInt(j), 1n] : [1n, 10n ** BigInt(-j)];
+    const d = tn * pd - pn * td;
+    const q = Number(((d < 0n ? -d : d) << 80n) / (pn * td)) / 2 ** 80;
+    return d < 0n ? -q : q;
+  };
+  // floor(log10(r)) with log10 rounded to the nearest double, as MATLAB has it: a value a few bits under 10^j counts as
+  // 10^j, because its log10 rounds to j.
+  const decade = (r) => {
+    if (!(r > 0) || r === Infinity) return NaN; // no power of ten: the edges come out NaN, and the caller stops
+    let k = Math.floor(Math.log10(r));
+    while (pow10(k) > r) k -= 1;
+    while (pow10(k + 1) <= r) k += 1;
+    const j = k + 1;
+    const size = Math.abs(j);
+    const top = pow10(j);
+    if (j === 0 || size > 300 || top - r > top * 1e-12) return k;
+    const step = 2 ** (31 - Math.clz32(size) - 52); // from |j| to the next double away from 0
+    const half = (j > 0 && (size & (size - 1)) === 0 ? step / 2 : step) / 2; // half the way from j to the double on the side of log10(r)
+    return (top - r) / top - offBy(j) < half * Math.LN10 ? j : k;
+  };
+  // The distance from |x| to the next larger double.
+  const gapAt = (x) => {
+    const a = Math.abs(x);
+    if (a < 2 ** -1021) return Number.MIN_VALUE;
+    let e = Math.floor(Math.log2(a));
+    if (2 ** e > a) e -= 1;
+    if (2 ** (e + 1) <= a) e += 1;
+    return 2 ** (e - 52);
+  };
+  // The edges for the finite values v: n bins, or with n null the bins MATLAB chooses. deviation(v): their std.
+  // Null when the values are too far apart.
+  const binEdges = (v, n, deviation) => {
+    const count = n === null ? 1 : n;
+    if (!v.length) return Float64Array.from({ length: count + 1 }, (_, k) => k);
+    const lo = v.reduce((a, b) => Math.min(a, b));
+    const hi = v.reduce((a, b) => Math.max(a, b));
     if (!Number.isFinite(hi - lo)) return null;
-    const edges = A.matrix.values(A.matrix.linspace(lo, hi, n + 1)).slice();
-    for (let i = 0; i < n; i++) if (!(edges[i] < edges[i + 1])) return null;
-    const counts = new Float64Array(n);
-    const width = hi - lo;
+    // The last edge is never under the largest value.
+    const ramp = (left, w, bins) => Float64Array.from({ length: bins + 1 }, (_, k) => (k === bins ? Math.max(left + k * w, hi) : left + k * w));
+    if (lo === hi) {
+      // One value: a range of 1 around it that starts and ends on a half. Past 2^52 the range grows with the gap between doubles.
+      const range = Math.max(1, Math.ceil(count * gapAt(lo)));
+      const left = Math.floor(2 * (lo - range / 4)) / 2;
+      const right = Math.ceil(2 * (lo + range / 4)) / 2;
+      return ramp(left, (right - left) / count, count);
+    }
+    if (n === null) {
+      // Whole numbers at most 50 apart get one bin each.
+      if (hi - lo <= 50 && v.every(Number.isInteger)) return ramp(lo - 0.5, 1, hi - lo + 1);
+      // Scott's rule, with the width moved to 1, 2, 3, 5 or 10 times a power of ten.
+      const raw = (3.5 * deviation(v)) / Math.cbrt(v.length);
+      if (!(raw > 0) || !Number.isFinite(raw)) return null;
+      const p = pow10(decade(raw));
+      const rel = raw / p;
+      const w = (rel < 1.5 ? 1 : rel < 2.5 ? 2 : rel < 4 ? 3 : rel < 7.5 ? 5 : 10) * p;
+      const left = Math.min(w * Math.floor(lo / w), lo);
+      const bins = Math.max(1, Math.ceil((hi - left) / w));
+      return bins > MOST_BINS ? null : ramp(left, w, bins);
+    }
+    // n bins: the left edge on a round number at or under the smallest value, then the smallest round width that
+    // keeps the largest value in the last bin.
+    const r = (hi - lo) / n;
+    const p = pow10(decade(r));
+    const unit = p * Math.floor(r / p);
+    const at = unit * Math.floor(lo / unit);
+    const left = at <= lo ? at : lo; // a width just under a power of ten gives a unit of 0, and the smallest value stays
+    if (n === 1) return Float64Array.of(left, hi);
+    const [least, most] = [(hi - left) / n, (hi - left) / (n - 1)];
+    const q = pow10(decade(most - least));
+    return ramp(left, q * Math.ceil(least / q), n);
+  };
+  // histogram(values, n) and histcounts(values, n): those edges and the count of each bin. A bin takes its left edge, and
+  // the last one its right edge too. NaN and inf are left out, as MATLAB. Returns { edges, counts }, or null when the
+  // values are too far apart or two edges are the same double.
+  const histogram = (values, n = null) => {
+    const v = Array.from(values).filter(Number.isFinite);
+    const deviation = (list) => {
+      const s = A.data.std(new A.matrix.Mat(1, list.length, Float64Array.from(list)), 0, 2);
+      return typeof s === 'number' ? s : A.matrix.values(s)[0];
+    };
+    const edges = binEdges(v, n, deviation);
+    if (!edges) return null;
+    const bins = edges.length - 1;
+    for (let i = 0; i < bins; i++) if (!(edges[i] < edges[i + 1])) return null;
+    const counts = new Float64Array(bins);
     for (const x of v) {
-      let k = Math.trunc(((x - lo) / width) * n);
-      if (k === n) k -= 1;
-      if (x < edges[k]) k -= 1;
-      if (x >= edges[k + 1] && k !== n - 1) k += 1;
-      counts[k] += 1;
+      let [a, b] = [0, bins]; // a: the last edge at or under x
+      while (b - a > 1) {
+        const m = (a + b) >> 1;
+        if (edges[m] <= x) a = m; else b = m;
+      }
+      counts[a] += 1;
     }
     return { edges, counts };
   };

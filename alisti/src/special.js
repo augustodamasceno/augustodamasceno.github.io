@@ -325,7 +325,8 @@
     if (Number.isNaN(z) || Number.isNaN(y)) return NaN;
     const [a, b] = z > y ? [z, y] : [y, z];
     if (b === 0) return a === 0 || a === Infinity ? NaN : Infinity;
-    if (a === Infinity) return 0;
+    // An infinite value gives NaN, as MATLAB: the limit is 0.
+    if (a === Infinity) return NaN;
     // s + err is a + b.
     const [s, err] = twoSum(a, b);
     if (s <= 1000) {

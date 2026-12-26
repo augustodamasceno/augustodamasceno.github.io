@@ -190,6 +190,11 @@ def lane(re, im, inverse, symmetric=False):
     fr, fi = (list(part) for part in transform(re, im, 1 if inverse else -1))
     if not inverse and real:
         half(fr, fi)
+    # ifft of a real lane: the two sums that are real have no imaginary part, with a NaN or an Inf too, as MATLAB.
+    if inverse and real and n:
+        fi[0] = 0.0
+        if n % 2 == 0:
+            fi[n // 2] = 0.0
     if inverse:
         return [x / n for x in fr], [0.0 if even else x / n for x in fi]
     return fr, fi

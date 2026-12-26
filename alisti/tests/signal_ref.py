@@ -304,6 +304,21 @@ def flatten(x, degree):
     return out
 
 
+def gradient(f, g, axis):
+    """gradient along an axis by MATLAB's rule, found by typing calls in MATLAB R2026b (matlab_values.json): at a point
+    inside, the rise between its two neighbours over the distance between them, and at each end the rise to its one
+    neighbour over that distance. A distance h stands for the places h * (1:n). numpy.gradient gives the same where
+    the places are evenly 1 apart (test_signal.py checks it), and weighs the two sides by their gaps otherwise."""
+    f = np.moveaxis(np.asarray(f, dtype=np.float64), axis, -1)
+    n = f.shape[-1]
+    x = np.asarray(g, dtype=np.float64) if np.ndim(g) else np.float64(g) * np.arange(1.0, n + 1.0)
+    lo = np.maximum(np.arange(n) - 1, 0)
+    hi = np.minimum(np.arange(n) + 1, n - 1)
+    with np.errstate(all="ignore"):
+        out = (f[..., hi] - f[..., lo]) / (x[hi] - x[lo])
+    return np.moveaxis(out, -1, axis)
+
+
 def run(name, values, n):
     def fail(code):
         return EngineError(code, name)
@@ -402,6 +417,9 @@ def run(name, values, n):
                     raise fail("polecount")
                 if len(p) > 200:
                     raise fail("polylong")
+                # As MATLAB, the zeros at the start of k do not count.
+                lead = next((i for i, v in enumerate(k) if v != (0.0, 0.0)), len(k))
+                k = k[lead:]
                 if not p and not k:
                     return [0.0, 1.0]
                 return [pairs(x) for x in together(r, p, k)]
@@ -420,6 +438,8 @@ def run(name, values, n):
             return [pairs(r, True) if r else empty, pairs(p, True) if p else empty, O.tidy(np.array([k])) if k else empty]
         if name == "gradient":
             f = real(values[0])
+            if not f.size and len(values) == 1 and n < 2:
+                return [values[0] if isinstance(values[0], np.ndarray) and values[0].dtype == np.float64 else O.tidy(f)]
             if not f.size:
                 raise fail("novalues")
             flat = 1 in f.shape
@@ -435,7 +455,7 @@ def run(name, values, n):
                 return x[0] if len(x) == 1 else np.array(x)
 
             def slopes(g, axis):
-                return O.tidy(np.gradient(f, g, axis=axis)) if f.shape[axis] > 1 else O.tidy(np.zeros(f.shape))
+                return O.tidy(gradient(f, g, axis)) if f.shape[axis] > 1 else O.tidy(np.zeros(f.shape))
             if flat:
                 g = spacing(values[1], f.size) if len(values) > 1 else 1.0
                 return [slopes(g, 1 if f.shape[0] == 1 else 0)]

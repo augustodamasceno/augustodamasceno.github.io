@@ -198,6 +198,8 @@
   };
   const poisspdf = (k, lambda) => {
     if (Number.isNaN(k) || !(lambda >= 0)) return NaN;
+    // At k = Inf MATLAB gives NaN, but for a mean of 0 or Inf, where it gives 0.
+    if (k === Infinity) return lambda === 0 || lambda === Infinity ? 0 : NaN;
     if (!Number.isInteger(k) || k < 0) return 0;
     if (lambda === 0) return k === 0 ? 1 : 0;
     if (lambda === Infinity) return 0;
@@ -205,7 +207,17 @@
     return Math.exp(-stirling(k) - deviance(k, lambda)) / (ROOT * Math.sqrt(k));
   };
   const binopdf = (k, n, p) => {
-    if (Number.isNaN(k) || !(p >= 0 && p <= 1) || !Number.isInteger(n) || n < 0) return NaN;
+    if (Number.isNaN(k) || !(p >= 0 && p <= 1)) return NaN;
+    // n = Inf, as MATLAB R2026b gives it (tests/matlab_values.json): the values at p = 0 and p = 1 as for any n, 0 at
+    // k = Inf, exp(Inf * log(1 - p)) at k = 0, which is 0, or NaN when 1 - p rounds to 1, and NaN at any other k.
+    if (n === Infinity) {
+      if (k !== Infinity && (!Number.isInteger(k) || k < 0)) return 0;
+      if (p === 0) return k === 0 ? 1 : 0;
+      if (p === 1) return k === Infinity ? 1 : 0;
+      if (k === Infinity) return 0;
+      return k === 0 && 1 - p !== 1 ? 0 : NaN;
+    }
+    if (!Number.isInteger(n) || n < 0) return NaN;
     if (!Number.isInteger(k) || k < 0 || k > n) return 0;
     if (p === 0) return k === 0 ? 1 : 0;
     if (p === 1) return k === n ? 1 : 0;

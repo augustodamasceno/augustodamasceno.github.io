@@ -29,6 +29,7 @@ import warnings
 
 import numpy as np
 
+import numeric_ref
 from common import dec, load, report, ulps, value, vulps
 
 CASES = load("complex")
@@ -63,14 +64,32 @@ class Complex(unittest.TestCase):
 
     def test_data(self):
         """sum, prod, mean, cumsum, cumprod and diff of complex matrices, against NumPy on complex128, bit for bit. A
-        result whose imaginary parts are all 0 is real, as Alisti makes it."""
+        result whose imaginary parts are all 0 is real, as Alisti makes it. With a part that is not finite, a product
+        and a mean follow MATLAB's rule (numeric_ref.lined, checked against MATLAB by test_values.py): the products
+        one by one from 1, in NumPy's order, and each part of the sum over the count."""
         rows = [c for c in CASES if c["fn"] == "data"]
         bad = []
         for c in rows:
             name, v, dim = c["in"]
             x = value(v).astype(np.complex128)
             with np.errstate(all="ignore"):
-                if name in ("cumsum", "cumprod", "diff"):
+                odd = not np.all(np.isfinite(x.real) & np.isfinite(x.imag))
+                if odd and name in ("prod", "cumprod"):
+                    lanes = np.moveaxis(x, dim - 1, -1)
+                    run = np.empty(lanes.shape, dtype=np.complex128)
+                    acc = np.ones(lanes.shape[:-1], dtype=np.complex128) if name == "prod" else None
+                    # The loop NumPy runs on the finite values (numeric_ref.times): its vector loop in a prod down the
+                    # columns of a matrix with more than one column, and in a cumprod of two values.
+                    fused = (dim == 1 and x.shape[1] > 1) if name == "prod" else lanes.shape[-1] == 2
+                    for k in range(lanes.shape[-1]):
+                        acc = lanes[..., k] if acc is None else numeric_ref.lined("mul", acc, lanes[..., k], numeric_ref.times(acc, lanes[..., k], fused))
+                        run[..., k] = acc
+                    last = run[..., -1:] if lanes.shape[-1] else np.ones(lanes.shape[:-1] + (1,), dtype=np.complex128)
+                    want = np.moveaxis(run if name == "cumprod" else last, -1, dim - 1)
+                elif odd and name == "mean":
+                    total = np.sum(x, axis=dim - 1, keepdims=True)
+                    want = numeric_ref.lined("div", total, complex(x.shape[dim - 1]), total / x.shape[dim - 1])
+                elif name in ("cumsum", "cumprod", "diff"):
                     want = getattr(np, name)(x, axis=dim - 1)
                 else:
                     want = getattr(np, name)(x, axis=dim - 1, keepdims=True)
@@ -124,9 +143,9 @@ class Complex(unittest.TestCase):
                     if isinstance(extra, dict):
                         xs = value(extra)
                         xs = xs.reshape(-1) if 1 in xs.shape else xs
-                        t = np.trapezoid(x, x=xs, axis=dim - 1)
+                        t = oracle.trapz_ref(x, dim - 1, x=xs)
                     else:
-                        t = np.trapezoid(x, dx=1.0 if extra is None else float(dec(extra)), axis=dim - 1)
+                        t = oracle.trapz_ref(x, dim - 1, dx=1.0 if extra is None else float(dec(extra)))
                     want = [oracle.narrow(np.expand_dims(t, dim - 1))]
                 else:
                     want = oracle._find(x, None)

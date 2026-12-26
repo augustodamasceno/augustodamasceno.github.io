@@ -47,5 +47,34 @@
     return x ** y;
   };
 
-  A.arithmetic = { add, sub, mul, div, pow, neg, pos };
+  // MATLAB's rule for a complex product, quotient or power with a part that is not finite, or a quotient by 0. A value is
+  // real when its imaginary part is 0 and imaginary when its real part is 0. The parts that are 0 stay out of the
+  // result, so Inf * 1i is 0 + Inf i and [1i NaN] * 2 has NaN + 0i, where the plain complex product has 0 * Inf = NaN.
+  // - Two values that are each real or imaginary: one real product or quotient, in the part where it belongs.
+  // - A product of a real or imaginary value that is not 0 by one that is neither and has no NaN: each part on its own.
+  // - A quotient by a real or imaginary value: each part on its own.
+  // - A power of two real values, when the real power is real: that power, with no imaginary part. NaN gives NaN.
+  // Found by typing cases in MATLAB R2026b (tests/matlab_values.json). Any other case, and every case with finite parts,
+  // is f, the plain complex result, as NumPy's. lined(op, f) takes and gives the parts: (x, y, u, v) for x + yi and u + vi.
+  const lined = (op, f) => (x, y, u, v) => {
+    const odd = !(Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(u) && Number.isFinite(v)) || (op === 'div' && u === 0 && v === 0);
+    if (!odd) return f(x, y, u, v);
+    if (op === 'pow') return y === 0 && v === 0 && (Number.isNaN(x) || Number.isNaN(u) || x >= 0 || Number.isInteger(u)) ? [pow(x, u), 0] : f(x, y, u, v);
+    const a = y === 0 ? 'r' : x === 0 ? 'i' : 'g';
+    const b = v === 0 ? 'r' : u === 0 ? 'i' : 'g';
+    if (op === 'div') {
+      if (b === 'r') return a === 'r' ? [x / u, 0] : a === 'i' ? [0, y / u] : [x / u, y / u];
+      if (b === 'i') return a === 'r' ? [0, -(x / v)] : a === 'i' ? [y / v, 0] : [y / v, -(x / v)];
+      return f(x, y, u, v);
+    }
+    if (a !== 'g' && b !== 'g') return a === 'r' ? (b === 'r' ? [x * u, 0] : [0, x * v]) : (b === 'r' ? [0, y * u] : [-(y * v), 0]);
+    const nan = (p, q) => Number.isNaN(p) || Number.isNaN(q);
+    if (a === 'r' && b === 'g' && x !== 0 && !nan(u, v)) return [x * u, x * v];
+    if (a === 'i' && b === 'g' && !nan(u, v)) return [-(y * v), y * u];
+    if (b === 'r' && a === 'g' && u !== 0 && !nan(x, y)) return [x * u, y * u];
+    if (b === 'i' && a === 'g' && !nan(x, y)) return [-(y * v), x * v];
+    return f(x, y, u, v);
+  };
+
+  A.arithmetic = { add, sub, mul, div, pow, neg, pos, lined };
 })(globalThis.Alisti = globalThis.Alisti || {});

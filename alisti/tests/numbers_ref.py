@@ -54,7 +54,7 @@ def special(name, *args):
         if 0 in (x, y):
             return NAN if x == y or INF in (x, y) else INF
         if INF in (x, y):
-            return 0.0
+            return NAN  # as MATLAB: the limit is 0
     elif name == "erfinv":
         if abs(x) >= 1:
             return math.copysign(INF, x) if abs(x) == 1 else NAN

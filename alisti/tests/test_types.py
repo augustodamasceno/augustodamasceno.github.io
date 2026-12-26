@@ -72,7 +72,8 @@ class Types(unittest.TestCase):
         report(self, "scripts", bad, total)
 
     def test_convert(self):
-        """double to a class: NumPy's rint of |x| + 0.5 cut, clipped, and astype; float32 by astype."""
+        """double to a class: NumPy's rint of |x| + 0.5 cut, clipped, and astype; float32 by astype. A whole number
+        typed inside int64( ) or uint64( ) keeps every digit, as in MATLAB (test_values.py): Python's int, clipped."""
         bad, total = [], 0
         for text, js in rows("convert"):
             kind, inside = re.fullmatch(r"(\w+)\((.*)\)", text).groups()
@@ -81,6 +82,9 @@ class Types(unittest.TestCase):
             if kind == "single":
                 with np.errstate(all="ignore"):
                     want = x.astype(np.float32)
+            elif kind in ("int64", "uint64") and re.fullmatch(r"-?[0-9]+", inside) and abs(int(inside)) >= 2 ** 53:
+                info = np.iinfo(kind)
+                want = np.array([min(max(int(inside), int(info.min)), int(info.max))], dtype=kind)
             else:
                 info = np.iinfo(kind)
                 with np.errstate(invalid="ignore"):

@@ -20,6 +20,7 @@ __license__ = "BSD-2-Clause"
 # Needs numpy, mpmath and gmpy2. Run after run_js.py:  python3 alisti/tests/audit.py
 
 import copy
+import json
 import sys
 
 import warnings
@@ -66,6 +67,102 @@ NUMPY_OWN = {"tanh": np.tanh}
 # Where MATLAB and NumPy differ only by convention, Alisti follows MATLAB, and so does the reference (numeric_ref.py).
 # These are NumPy's own functions, to count the cases of each convention.
 CONVENTION = {"round": lambda x, n=0: np.round(x, int(n)), "atan2": np.arctan2, "hypot": np.hypot}
+
+
+# Values that follow MATLAB's own rule -----------------------------------------------------------------------------
+
+def _shown(v):
+    """A value of the reference or of NumPy as text: fmt for real values, each part for complex ones."""
+    if isinstance(v, str):
+        return v
+    a = np.asarray(v)
+    if a.dtype.kind in "iu":
+        return str(a.reshape(-1)[0]) if a.size == 1 else "[" + " ".join(str(x) for x in a.reshape(-1)) + "]"
+    if a.dtype.kind == "c":
+        one = lambda z: fmt(z.real) + (" - " if np.signbit(z.imag) and not np.isnan(z.imag) else " + ") + fmt(abs(z.imag)) + "i"
+        return one(a.reshape(-1)[0]) if a.size == 1 else "[" + ", ".join(one(z) for z in a.reshape(-1)) + "]"
+    a = a.astype(np.float64)
+    return fmt(a.reshape(-1)[0]) if a.size == 1 else fmt(a if a.ndim == 2 and a.shape[0] > 1 else a.reshape(-1))
+
+
+def _linspace_example():
+    """The first small linspace whose values differ from numpy.linspace."""
+    for n in range(3, 40):
+        for a, b in ((0.0, 1.0), (0.0, 0.3), (1.0, 2.0), (0.1, 0.7), (-1.0, 2.0)):
+            ours = oracle.linspace_ref(a, b, n)
+            theirs = np.linspace(a, b, n)
+            k = np.flatnonzero(ours != theirs)
+            if k.size:
+                return f"x = linspace({fmt(a)}, {fmt(b)}, {n});\nr = x({k[0] + 1})", lambda: theirs[k[0]]
+    return None
+
+
+def matlab_rules():
+    """The lines of the section on the values that follow a rule of MATLAB's own. Each row: the rule, how many calls
+    typed in MATLAB R2026b it stands on (matlab_ranges.json and matlab_values.json), one example, its value by the
+    reference of the tests (which test_ranges.py and test_values.py hold to MATLAB's answers) and NumPy's value."""
+    ranges = json.loads((TESTS / "matlab_ranges.json").read_text(encoding="utf-8"))["cases"]
+    groups = {}
+    for group, _source, _text in json.loads((TESTS / "matlab_values.json").read_text(encoding="utf-8"))["cases"]:
+        groups[group] = groups.get(group, 0) + 1
+    line = sum(1 for c in ranges if "linspace" in c[0])
+    none = "NumPy has no such function"
+    lin = _linspace_example()
+    rows = [
+        ("`a:s:b`", len(ranges) - line, "x = 0:0.1:0.3;\nr = x(3)", lambda: np.arange(0, 0.35, 0.1)[2]),
+        ("`linspace`", line, *(lin or ("r = linspace(0, 1, 3)", lambda: np.linspace(0, 1, 3)))),
+        ("The count of `linspace` and `logspace`", groups.pop("linspace and logspace: the count"), "r = linspace(1, 2, 2.5)", lambda: np.linspace(1, 2, 2.5)),
+        ("`for k = a:s:b`", groups.pop("for over a range"), "for k = -1:0.1:1, r = k; if k > 0, break, end, end", lambda: np.arange(-1, 1.05, 0.1)[11]),
+        ("`mod` and `rem`", groups.pop("mod and rem") + groups.pop("mod and rem of single"), "r = mod(0.3, 0.1)", lambda: np.mod(0.3, 0.1)),
+        ("`gradient`", groups.pop("gradient"), "r = gradient([0 1 9], [0 1 3])", lambda: np.gradient(np.array([0.0, 1, 9]), np.array([0.0, 1, 3]))),
+        ("`polyval`", groups.pop("polyval"), "r = polyval([1 2], Inf)", lambda: np.polyval([1.0, 2.0], np.inf)),
+        ("`histcounts` and `histogram`", groups.pop("histcounts: edges"), "[n, r] = histcounts([1 2 2 3 5], 3)", lambda: np.histogram([1.0, 2, 2, 3, 5], 3)[1]),
+        ("`inv` and `\\` of a singular matrix", groups.pop("inv and \\ of a singular matrix"), "r = inv([1 2; 2 4])", lambda: np.linalg.inv(np.array([[1.0, 2], [2, 4]]))),
+        ("`cond` of a singular matrix", groups.pop("cond of a singular matrix"), "r = cond(0, 1)", lambda: np.linalg.cond(np.array([[0.0]]), 1)),
+        ("Complex functions: `NaN` and the side of the cut", groups.pop("complex functions: NaN and the side of the cut"), "r = atanh(-2)", lambda: np.arctanh(np.complex128(-2))),
+        ("Complex arithmetic with `Inf` and `NaN`", groups.pop("complex arithmetic with Inf and NaN"), "r = Inf * 1i", lambda: np.complex128(np.inf) * np.complex128(1j)),
+        ("`rng`, `rand` and `randi`", groups.pop("rng, rand and randi"), "rng(0);\nr = rand(1, 2)", lambda: np.random.RandomState(0).random_sample(2)),
+        ("`int64` and `uint64` of a typed whole number", groups.pop("int64 and uint64 of a typed whole number"), "r = int64(9007199254740993)", lambda: np.float64(9007199254740993).astype(np.int64)),
+        ("`trapz` and `cumtrapz` with `Inf`", groups.pop("trapz and cumtrapz with Inf"), "r = trapz([1 Inf 3i])", lambda: np.trapezoid(np.array([1, np.inf, 3j]))),
+        ("`fft` and `ifft` with `NaN`", groups.pop("fft and ifft with NaN"), "r = abs(fft([1 NaN]))", lambda: np.abs(np.fft.fft([1.0, np.nan]))),
+        ("`beta`, `poisspdf` and `binopdf` with `Inf`", groups.pop("beta, poisspdf and binopdf with Inf"), "r = beta(Inf, 1)", none),
+        ("`evalfr` at a pole, `Inf` and `NaN`", groups.pop("evalfr at a pole, Inf and NaN"), "r = evalfr(tf(1, [1 -1]), 1)", none),
+        ("`lsim`: hold or lines", groups.pop("lsim: hold or lines"), "r = lsim(tf(1, [1 1]), [0 1 1 1], 0:3)", none),
+        ("`tf`: nothing in the numerator", groups.pop("tf: nothing in the numerator"), None, none),
+        ("The tokens of `regexp` and `regexprep`", groups.pop("regexp and regexprep: tokens"), None, none),
+        ("`residue` with `k`", groups.pop("residue with k"), None, none),
+    ]
+    rows += [(f"{name}", count, None, none) for name, count in groups.items()]
+    out = ["## Values that follow MATLAB's own rule", "",
+           "For these MATLAB has a rule of its own for the value, which NumPy does not share: the last bit of a range, the bins",
+           "of a histogram, what a function gives for `Inf`. Alisti follows MATLAB. Each rule was found by typing calls in MATLAB",
+           "R2026b and fitting a rule to what it printed. `tests/matlab_ranges.json` and `tests/matlab_values.json` hold the calls",
+           "and MATLAB's answers, and `test_ranges.py` and `test_values.py` compare Alisti with every one. The references of the",
+           "other tests take the same rule, so these cases are left out of the tables below. One example of each, where NumPy",
+           "has the function:", "",
+           "| Rule | Calls typed in MATLAB | Example | Alisti, as MATLAB | NumPy |",
+           "|------|----------------------:|---------|-------------------|-------|"]
+    for name, count, source, theirs in rows:
+        ours = ""
+        if source:
+            _log, error, names = oracle.run_program(source)
+            ours = f"error `{error[0]}`" if error else "`" + _shown(decode_free(names["r"])) + "`"
+        if callable(theirs):
+            try:
+                with np.errstate(all="ignore"), warnings.catch_warnings():
+                    warnings.simplefilter("ignore")
+                    theirs = "`" + _shown(theirs()) + "`"
+            except Exception as e:  # NumPy refuses the call
+                theirs = "error: " + type(e).__name__
+        shown = "" if not source else "`" + source.replace("\n", " ") + "`"
+        out.append(f"| {name} | {count} | {shown} | {ours} | {theirs} |")
+    out.append("")
+    return out
+
+
+def decode_free(v):
+    """A value of oracle.py as an array: the array of a typed value, the value itself for any other."""
+    return v.v if hasattr(v, "v") else v
 
 
 def audit_functions():
@@ -365,7 +462,8 @@ def write(func_rows, totals, power_rows, root_rows, root_stats, engine_rows, mm_
     w("Alisti's functions and arrays have the same interface as MATLAB's, and NumPy's results. So it is checked against NumPy, and this file")
     w("lists where the two differ. Where MATLAB and NumPy differ only by convention, Alisti follows MATLAB: a tie of")
     w("`round` goes away from 0 (`round(2.5)` is `3`, `numpy.round` gives `2`), `atan2` of two zeros is `0`, and")
-    w("`hypot` with a NaN is NaN. Those cases have a section of their own and are left out of the other tables.")
+    w("`hypot` with a NaN is NaN. Those cases have a section of their own and are left out of the other tables. So do the")
+    w("values where MATLAB has a rule of its own, such as the last bit of `a:s:b`.")
     w("")
     w("## How the exact value is found")
     w("")
@@ -401,6 +499,8 @@ def write(func_rows, totals, power_rows, root_rows, root_stats, engine_rows, mm_
         w(f"| `{name}` | {t['cases']} | {t['differ']} | {t['js_ok']} of {t['checked']} | {t['np_ok']} of {t['checked']} |")
     w("")
 
+    for text in matlab_rules():
+        w(text)
     w("## Conventions that follow MATLAB")
     w("")
     w("In these cases of the battery Alisti gives MATLAB's value, which is not NumPy's. The reference of the tests")

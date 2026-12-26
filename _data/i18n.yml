@@ -1360,7 +1360,7 @@ en:
           - { name: "errorbar area polarplot", text: "errorbar(x, y, err) draws a bar at each point. area(x, y) fills down to 0 and stacks the columns of a matrix. polarplot(theta, rho) draws around a circle, with angles in radians" }
           - { name: "barh pie boxplot", text: "barh(y) draws lying bars. pie(x) draws a slice for each value. boxplot(X) draws a box for each column, with the median, the quartiles and the values far from them" }
           - { name: "fplot patch scatter3", text: "fplot(@(x) sin(x), [0 5]) draws a function and picks the points. patch(X, Y, c) draws a polygon for each column. scatter3(x, y, z) draws points in 3-D" }
-          - { name: "histogram", text: "histogram(x) counts the values of x in 10 bins of the same width. histogram(x, n) uses n bins" }
+          - { name: "histogram", text: "histogram(x) counts the values of x in bins of the same width, chosen from the data as in MATLAB. histogram(x, n) uses n bins" }
           - { name: "plot3 surf mesh", text: "3-D plots. plot3(x, y, z) draws a line through the points. surf(X, Y, Z) draws a surface colored by height, mesh(X, Y, Z) its grid. Use meshgrid for X and Y" }
           - { name: "imagesc colorbar", text: "imagesc(C) draws a matrix as a grid of colored cells, dark for low values and light for high ones. colorbar shows which value each color is" }
           - { name: "colormap shading", text: "colormap hot changes the colors. Also gray, jet, cool and default, or a matrix of colors. c = colormap reads the map. shading interp blends the colors of surf, and shading flat hides its lines" }
@@ -1713,9 +1713,8 @@ en:
           regexnew: "Alisti does not have {text} in expressions yet."
           regexnest: "A token with a name cannot be inside other parentheses with a token. Write (?: ) for the outer ones."
           regexrepeat: "This group repeats, but a part of it may match nothing. MATLAB does not say what its tokens hold then. Write the group in another way."
-          regexback: "{text} needs a token that ended before it and always takes part in the match."
+          regexback: "{text} needs a token that ended before it. Tokens count from the start of each alternative, as in MATLAB."
           regexempty: "The expression matches nothing at a place where it could match more. MATLAB does not say which one counts. Use + in place of *, or a longer expression."
-          regexext: "A token took no part in the match, so it has no place in the text."
           regexouts: "{text} gives one output for each word such as 'match' or 'tokens'. There are more outputs than words."
           regexrep: "regexprep does not have {text} in the new text. Use $0 to $9 for tokens that exist, and \\$ for the sign itself."
           scanformat: "sscanf needs a format with a field it knows, such as '%d', '%f' or '%s'."
@@ -3272,7 +3271,7 @@ pt:
           - { name: "errorbar area polarplot", text: "errorbar(x, y, err) desenha uma barra em cada ponto. area(x, y) preenche até o 0 e empilha as colunas de uma matriz. polarplot(theta, rho) desenha em volta de um círculo, com ângulos em radianos" }
           - { name: "barh pie boxplot", text: "barh(y) desenha barras deitadas. pie(x) desenha uma fatia para cada valor. boxplot(X) desenha uma caixa para cada coluna, com a mediana, os quartis e os valores longe deles" }
           - { name: "fplot patch scatter3", text: "fplot(@(x) sin(x), [0 5]) desenha uma função e escolhe os pontos. patch(X, Y, c) desenha um polígono para cada coluna. scatter3(x, y, z) desenha pontos em 3-D" }
-          - { name: "histogram", text: "histogram(x) conta os valores de x em 10 faixas da mesma largura. histogram(x, n) usa n faixas" }
+          - { name: "histogram", text: "histogram(x) conta os valores de x em faixas da mesma largura, escolhidas pelos dados como no MATLAB. histogram(x, n) usa n faixas" }
           - { name: "plot3 surf mesh", text: "Gráficos 3-D. plot3(x, y, z) desenha uma linha pelos pontos. surf(X, Y, Z) desenha uma superfície colorida pela altura, mesh(X, Y, Z) só a malha. Use meshgrid para X e Y" }
           - { name: "imagesc colorbar", text: "imagesc(C) desenha uma matriz como uma grade de células coloridas, escuras para valores baixos e claras para os altos. colorbar mostra o valor de cada cor" }
           - { name: "colormap shading", text: "colormap hot troca as cores. Também gray, jet, cool e default, ou uma matriz de cores. c = colormap lê o mapa. shading interp mistura as cores do surf, e shading flat esconde as linhas dele" }
@@ -3625,9 +3624,8 @@ pt:
           regexnew: "O Alisti ainda não tem {text} em expressões."
           regexnest: "Um token com nome não pode ficar dentro de outros parênteses com token. Escreva (?: ) nos de fora."
           regexrepeat: "Este grupo se repete, mas uma parte dele pode não casar com nada. O MATLAB não diz o que os tokens guardam nesse caso. Escreva o grupo de outro jeito."
-          regexback: "{text} precisa de um token que terminou antes dele e que sempre participa do trecho encontrado."
+          regexback: "{text} precisa de um token que terminou antes dele. Os tokens contam do começo de cada alternativa, como no MATLAB."
           regexempty: "A expressão casa com nada em um lugar onde poderia casar com mais. O MATLAB não diz qual dos dois vale. Use + no lugar de *, ou uma expressão maior."
-          regexext: "Um token não participou do trecho encontrado, então ele não tem lugar no texto."
           regexouts: "{text} dá uma saída para cada palavra como 'match' ou 'tokens'. Há mais saídas do que palavras."
           regexrep: "O regexprep não tem {text} no texto novo. Use $0 a $9 para tokens que existem, e \\$ para o próprio sinal."
           scanformat: "O sscanf precisa de um formato com um campo que ele conhece, como '%d', '%f' ou '%s'."

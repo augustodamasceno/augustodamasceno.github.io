@@ -41,6 +41,7 @@ The rest of Alisti is BSD-2-Clause.
 |-------------|----------------|
 | M. Matsumoto and T. Nishimura, "Mersenne Twister: a 623-dimensionally equidistributed uniform pseudo-random number generator", ACM TOMACS 8(1), 3–30, 1998 | `rand` (`src/random.js`) |
 | G. Marsaglia and T. A. Bray, "A convenient method for generating normal variables", SIAM Review 6(3), 260–264, 1964 (the polar method) | `randn` (`src/random.js`) |
+| D. W. Scott, "On optimal and data-based histograms", Biometrika 66(3), 605–610, 1979 (the width `3.5 * std / n^(1/3)`) | The bins of `histogram(x)` and `histcounts(x)` with no count (`src/figure.js`) |
 | C. F. Borges, "An Improved Algorithm for hypot(a,b)", arXiv:1904.09481, 2019 | `hypot` (`src/complex.js`) |
 | T. Ogita, S. M. Rump and S. Oishi, "Accurate sum and dot product", SIAM Journal on Scientific Computing 26(6), 1955–1988, 2005 (Dot2) | `A * B`, `dot`, `cov` and `corrcoef` (`src/matrix.js`, `src/engine.js`, `src/data.js`), and `chol` and `A^p` (`src/linalg.js`) |
 | T. J. Dekker, "A floating-point technique for extending the available precision", Numerische Mathematik 18, 224–242, 1971 | Exact products (`src/functions.js`, `src/complex.js`) |
@@ -160,6 +161,26 @@ Names, call forms, defaults and the layout of text follow MATLAB's documentation
 `'last'`, each `NaN` and `<missing>` apart). Those of `src/fuzzy.js`, with the formula of each membership function, follow
 the documentation of the Fuzzy Logic Toolbox (mathworks.com/help/fuzzy). Alisti has none of MATLAB's code. `unique` of complex values, strings and
 rows is Alisti's own stable sort; the tests compare it with `numpy.lexsort` and `numpy.unique(A, axis=0)`.
+
+Some rules are not in MATLAB's documentation. They were found by typing calls in MATLAB R2026b and fitting a rule to what it
+printed. The calls and their results are in `tests/matlab_ranges.json` and `tests/matlab_values.json`, and the tests compare
+Alisti with each one:
+
+| Rule | Calls typed | Used in Alisti |
+|------|-------------|----------------|
+| The values of `a:s:b`, built from both ends, and of `linspace` | 806 | `src/matrix.js` |
+| `mod` and `rem` of a quotient next to a whole number, for double and single | 575 | `src/functions.js`, `src/types.js` |
+| The slope of `gradient` between the two neighbours | 32 | `src/signal.js` |
+| `polyval`, `beta`, `poisspdf`, `binopdf`, `evalfr`, `trapz`, `fft` and complex arithmetic with `Inf` and `NaN`, and the side of the cut of `atanh` | 415 | `src/numeric.js`, `src/special.js`, `src/stats.js`, `src/control.js`, `src/data.js`, `src/arithmetic.js`, `src/engine.js` |
+| `inv` and `\` of a matrix that is singular to the last bit | 39 | `src/numeric.js` |
+| The edges of `histcounts` and `histogram`: the left edge, the round width, whole numbers and one value | 528 | `src/figure.js` |
+| `lsim` with no method: hold or lines by the largest jump of the input | 82 | `src/control.js` |
+| The tokens of `regexp` and `regexprep` | 118 | `src/pattern.js` |
+| `tf` with nothing in the numerator, `residue` with zeros in `k`, a whole number typed in `int64( )` | 69 | `src/control.js`, `src/signal.js`, `src/types.js` |
+| `rng(0)`, `rng('default')` and the filling of `rand` and `randi` by columns | 43 | `src/engine.js`, `src/sets.js` |
+| The count of `linspace` and `logspace`: its whole part, none under 1, one `NaN` for `NaN` | 47 | `src/engine.js` |
+| `cond` of a matrix of zeros, and of a matrix with `NaN` or `Inf` | 36 | `src/linalg.js` |
+| `for k = a:s:b`: each value is `a + k * s` | 38 | `src/engine.js`, `src/matrix.js` |
 
 ## Tests only
 

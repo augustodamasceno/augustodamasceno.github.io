@@ -9,7 +9,8 @@
 /* Polynomials and signals, with MATLAB's names and call forms. Needs matrix.js, data.js, functions.js, fourier.js and eigen.js.
  * Tests: alisti/tests/signal.test.js and test_signal.py.
  *
- * - polyder, polyint, deconv, gradient, fftshift and unwrap take NumPy's steps, so they give its results bit for bit.
+ * - polyder, polyint, deconv, fftshift and unwrap take NumPy's steps, so they give its results bit for bit. gradient
+ *   takes MATLAB's rule, which is numpy.gradient's only where the places are 1 apart.
  * - The others run one fixed algorithm with +, -, *, / and sqrt only, so a run gives the same bits everywhere. test_signal.py
  *   checks them against NumPy, SciPy and the exact value.
  * - Angles: sine and cosine of a part of a turn (fourier.js), with no rounded pi in the way.
@@ -306,7 +307,7 @@
     return out;
   };
 
-  // ----- unwrap and gradient: numpy.unwrap and numpy.gradient -----
+  // ----- unwrap and gradient -----
   // A value that is not finite stays as it is and the others go on as if it were not there, as MATLAB:
   // unwrap([0 NaN 7]) is [0 NaN 0.7168]. numpy.unwrap makes every value after it NaN.
   const unwrapped = (p, jump) => {
@@ -318,27 +319,24 @@
       if (last === null) { last = v; return v; }
       const d = v - last;
       last = v;
-      let m = A.functions.functions.mod(d + Math.PI, turn) - Math.PI;
+      let m = A.functions.remainders.modNp(d + Math.PI, turn) - Math.PI;
       if (m === -Math.PI && d > 0) m = Math.PI;
       sum += Math.abs(d) < jump ? 0 : m - d;
       return v + sum;
     });
   };
-  // at: the distance between the points, or the place of each one.
+  // at: the distance between the points, or the place of each one. The rule is MATLAB's, found by typing calls in
+  // MATLAB R2026b (tests/matlab_values.json): the slope at a point inside is the rise between its two neighbours over
+  // the distance between them, (f[k+1] - f[k-1]) / (x[k+1] - x[k-1]), and a distance h stands for the places
+  // h * (1:n). So gradient([1 4 9 16], 0.1) has 39.99999999999999, and gradient(y, Inf) is NaN.
+  // numpy.gradient weighs the two sides by their gaps when the places are uneven, which gives other values.
   const slopes = (f, at) => {
     const n = f.length;
     if (n < 2) return f.map(() => 0);
-    let gaps = null;
-    if (Array.isArray(at)) {
-      gaps = at.slice(1).map((v, k) => v - at[k]);
-      if (gaps.every((v) => v === gaps[0])) { at = gaps[0]; gaps = null; }
-    }
+    const x = Array.isArray(at) ? at : f.map((_, k) => at * (k + 1));
     return f.map((_, k) => {
-      if (k === 0) return (f[1] - f[0]) / (gaps ? gaps[0] : at);
-      if (k === n - 1) return (f[k] - f[k - 1]) / (gaps ? gaps[k - 1] : at);
-      if (!gaps) return (f[k + 1] - f[k - 1]) / (2 * at);
-      const [g, h] = [gaps[k - 1], gaps[k]];
-      return (-h / (g * (g + h))) * f[k - 1] + ((h - g) / (g * h)) * f[k] + (g / (h * (g + h))) * f[k + 1];
+      const [lo, hi] = [Math.max(k - 1, 0), Math.min(k + 1, n - 1)];
+      return (f[hi] - f[lo]) / (x[hi] - x[lo]);
     });
   };
 
@@ -443,8 +441,11 @@
           });
           if (r.length !== p.length) bad('polecount');
           if (p.length > 200) bad('polylong', name, 200);
-          if (!p.length && !k.length) return [mm.tidy(new mm.Mat(1, 1)), row([1])];
-          return together(r, p, k).map((x) => pairs(x));
+          // As MATLAB, the zeros at the start of k do not count: with k = 0, b has one value for each pole.
+          const lead = k.findIndex((v) => v[0] !== 0 || v[1] !== 0);
+          const rest = lead < 0 ? [] : k.slice(lead);
+          if (!p.length && !rest.length) return [mm.tidy(new mm.Mat(1, 1)), row([1])];
+          return together(r, p, rest).map((x) => pairs(x));
         }
         const [b, a] = [strip(list(args[0])), strip(list(args[1]))];
         if (a[0] === 0) bad('firstzero');
@@ -458,6 +459,8 @@
       case 'gradient': {
         const f = numbers(args[0]);
         const [r, c] = mm.shape(f);
+        // No values: the empty array as it came, as MATLAB.
+        if (!(r * c) && args.length === 1 && n < 2) return [f];
         if (!(r * c)) bad('novalues');
         const flat = r === 1 || c === 1;
         if (flat && args.length > 2) bad('spacing');

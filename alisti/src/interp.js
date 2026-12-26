@@ -15,7 +15,7 @@
  *   (C. de Boor, A Practical Guide to Splines, 1978). The ends are not-a-knot, or have the slopes given.
  * - pchip: a cubic on each interval that keeps the shape of the data, with the slopes of F. N. Fritsch and J. Butland (1984).
  * - interp2: linear along x, then along y.
- * - histcounts: the bins of numpy.histogram. */
+ * - histcounts: the bins of MATLAB's rule (figure.js), and each value counted as numpy.histogram counts it. */
 (function (A) {
   'use strict';
   const M = () => A.matrix;
@@ -232,13 +232,13 @@
   };
 
   // [N, edges] = histcounts(x), histcounts(x, n) and histcounts(x, edges). A bin takes its left edge, and the last one its
-  // right edge too. Without n there are 10 bins, as in numpy.histogram and in histogram.
+  // right edge too. The edges of the first two forms follow MATLAB's rule (figure.js), as in histogram.
   const histcounts = (args, bad) => {
     const mm = M();
     const v = down(args[0]);
-    const b = args.length > 1 ? args[1] : 10;
-    if (!mm.isMat(b)) {
-      if (!Number.isInteger(b) || b < 1 || b > 1000) bad('bins');
+    const b = args.length > 1 ? args[1] : null;
+    if (b === null || !mm.isMat(b)) {
+      if (b !== null && (!Number.isInteger(b) || b < 1 || b > 1000)) bad('bins');
       const h = A.figure.histogram(v, b);
       if (!h) bad('histrange');
       return [row(h.counts), row(h.edges)];

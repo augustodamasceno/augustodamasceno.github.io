@@ -312,7 +312,7 @@ def randi(values, names):
     for v in values[1:]:
         numbers(name, v)
     m, n = O.size_args(name, [O.to_double(v) for v in values[1:]])
-    u = O.generator(names).random_sample(m * n).reshape(m, n)
+    u = O.generator(names).random_sample(m * n).reshape(m, n, order="F")  # down the columns, as MATLAB
     return O.tidy(ends[0] + np.floor((ends[1] - ends[0] + 1) * u))
 
 

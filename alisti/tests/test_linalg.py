@@ -652,7 +652,8 @@ class Linalg(unittest.TestCase):
         report(self, "chol", bad, count, f", {failed} not positive definite")
 
     def test_cond(self):
-        """cond: within 16 k eps cond of the exact value, relative, up to cond 1e12. Infinity for an exactly singular one."""
+        """cond: within 16 k eps cond of the exact value, relative, up to cond 1e12. Infinity for an exactly singular one.
+        As MATLAB, NaN for a matrix with a NaN or an Inf, and for a matrix of zeros when p is not 2."""
         bad, count = [], 0
         for c in CASES:
             if c["fn"] != "cond" or not GOOD(c):
@@ -665,6 +666,11 @@ class Linalg(unittest.TestCase):
                 continue          # the inverse overflows, in NumPy too
             got = float(value(c["out"][0]))
             kind = args[1] if len(args) > 1 else 2
+            if not np.all(np.isfinite(a)) or (kind != 2 and not np.any(a)):
+                count += 1
+                if not math.isnan(got):
+                    bad.append(f"cond({a.tolist()}, {kind}) = {got}, and MATLAB gives NaN")
+                continue
             A = mp(a)
             if kind == 2:
                 sv = exact_sv(a)

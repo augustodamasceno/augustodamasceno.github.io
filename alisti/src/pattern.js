@@ -31,7 +31,7 @@
     let out = '';
     let at = 0;
     const names = [];
-    const maybe = []; // whether each token may take no part in a match
+    let first = 0; // the first token of this alternative: \1 counts from it, as in MATLAB
     const blank = []; // whether each token may match nothing
     // full: what came so far takes at least one letter. empty: one of the alternatives may match nothing.
     const root = { tokens: [], alt: false, kind: 'root', full: false, empty: false };
@@ -107,17 +107,18 @@
         const name = /^\?<([A-Za-z]\w*)>/.exec(text.slice(at));
         if (text[at] === '?' && !name) bad('regexnew', '(' + text.slice(at, at + 3));
         if (open.some((g) => g.kind === 'look')) bad('regexnew', '(');
-        // As MATLAB, only the outer one of two sets of parentheses gives a token.
-        const nested = open.some((g) => g.kind === 'token');
-        if (nested && name) bad('regexnest');
-        if (name && names.includes(name[1])) wrong();
+        // As MATLAB R2026b shows (tests/matlab_values.json), parentheses give a token only when no other parentheses hold
+        // them, (?: ) included. A name on the inner ones is left out.
+        const nested = open.length > 1;
+        if (name && open.some((g) => g.kind === 'token')) bad('regexnest');
+        if (name && !nested && names.includes(name[1])) wrong();
         if (name) at += name[0].length;
+        group.at = out.length;
         out += nested ? '(?:' : '(';
         if (!nested) {
           group.kind = 'token';
           group.number = names.length;
           names.push(name ? name[1] : null);
-          maybe.push(false);
         }
       }
       open.push(group);
@@ -127,7 +128,6 @@
       if (open.length === 1) wrong();
       const g = open.pop();
       const parent = open[open.length - 1];
-      if (g.alt) g.tokens.forEach((k) => { maybe[k] = true; });
       const empty = g.empty || !g.full;
       if (g.kind === 'token') { g.tokens.push(g.number); blank[g.number] = empty; }
       for (const k of g.tokens) parent.tokens.push(k);
@@ -144,14 +144,15 @@
       // Engines differ on a turn that matches nothing.
       if (most > 1 && hollow) bad('regexrepeat');
       if (fewest === 0) open[open.length - 1].full = before;
-      if (atom !== 'one') {
-        const inner = atom.kind === 'token' ? atom.tokens.slice(0, -1) : atom.tokens;
-        // Engines differ on what an optional token keeps from the turn before.
-        if (most > 1 && inner.some((k) => maybe[k])) bad('regexrepeat');
-        if (fewest === 0) atom.tokens.forEach((k) => { maybe[k] = true; });
+      // A token that repeats holds all its turns in MATLAB: (ab)+ on 'abab' gives 'abab', and (a)? gives '' when there is no a.
+      const all = atom !== 'one' && atom.kind === 'token';
+      if (all) {
+        out = out.slice(0, atom.at) + '((?:' + out.slice(atom.at + 1);
+        if (fewest === 0) blank[atom.number] = true;
       }
       out += m[0];
       if (text[at] === '?') { out += '?'; at += 1; } else if (text[at] === '+') bad('regexnew', m[0] + '+');
+      if (all) out += ')';
       atom = null;
     };
     const shift = more ? 1 : 0;
@@ -174,7 +175,7 @@
         g.alt = true;
         g.empty = g.empty || !g.full;
         g.full = false;
-        g.tokens.forEach((k) => { maybe[k] = true; });
+        if (g === root) first = names.length;
         out += '|';
         atom = null;
         continue;
@@ -191,8 +192,8 @@
         continue;
       }
       if (c === '\\' && text[at] >= '1' && text[at] <= '9') {
-        const token = Number(text[at]) - 1;
-        if (/\d/.test(text[at + 1] || '') || token >= names.length || open.some((g) => g.number === token) || maybe[token]) bad('regexback', '\\' + text[at]);
+        const token = first + Number(text[at]) - 1;
+        if (/\d/.test(text[at + 1] || '') || token >= names.length || open.some((g) => g.number === token)) bad('regexback', '\\' + text[at]);
         out += '(?:\\' + (token + 1 + shift) + ')';
         at += 1;
         item('one', blank[token]);
@@ -273,11 +274,14 @@
       const word = (x) => (isString ? mm.str(x) : mm.text(x));
       const row = (items) => (isString ? new mm.Str(items.length ? 1 : 0, items.length, items) : new mm.Cell(items.length ? 1 : 0, items.length, items.map((x) => mm.text(x))));
       const cell = (items) => new mm.Cell(items.length ? 1 : 0, items.length, items);
-      const tokens = (m) => row(names.length ? m.tokens.map((t) => t || '') : [m.text]);
+      // The tokens of one match, as MATLAB: those of the alternative that matched, 1 by 0 when it has none.
+      const tokens = (m) => {
+        const items = m.tokens.filter((t) => t !== undefined);
+        return isString ? new mm.Str(1, items.length, items) : new mm.Cell(1, items.length, items.map((x) => mm.text(x)));
+      };
       const extents = (m) => {
-        const spans = names.length ? m.spans : [[m.from, m.to]];
-        if (spans.includes(undefined)) bad('regexext');
-        return mm.tidy(new mm.Mat(spans.length, 2, Float64Array.from(spans.flatMap(([a, b]) => [a + 1, b]))));
+        const spans = m.spans.filter((x) => x !== undefined);
+        return spans.length ? mm.tidy(new mm.Mat(spans.length, 2, Float64Array.from(spans.flatMap(([a, b]) => [a + 1, b])))) : mm.empty();
       };
       const fields = names.filter((x) => x !== null);
       const record = (m) => fields.map((f) => word(m.tokens[names.indexOf(f)] || ''));
@@ -323,13 +327,13 @@
       else if (k === String.fromCharCode(96)) parts.push((m, s) => s.slice(0, m.from));
       else if (k === "'") parts.push((m, s) => s.slice(m.to));
       else if (name && names.includes(name[1])) {
+        // A token that the match does not have stays as it is written, as in MATLAB: $2 and $<name>.
         const at = names.indexOf(name[1]);
-        parts.push((m) => m.tokens[at] || '');
+        parts.push((m) => (m.tokens[at] === undefined ? '$' + name[0] : m.tokens[at]));
         i += name[0].length - 1;
       } else {
-        const at = k >= '1' && k <= '9' ? Number(k) - 1 : names.length;
-        if (at >= names.length || /\d/.test(text[i + 1] || '')) bad('regexrep', text.slice(i - 1, i + 2));
-        parts.push((m) => m.tokens[at] || '');
+        if (!(k >= '1' && k <= '9')) bad('regexrep', text.slice(i - 1, i + 2));
+        parts.push((m) => { const got = m.tokens.filter((t) => t !== undefined); return Number(k) <= got.length ? got[Number(k) - 1] : '$' + k; });
       }
     }
     return (m, s) => parts.map((f) => f(m, s)).join('');

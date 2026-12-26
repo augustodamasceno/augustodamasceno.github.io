@@ -15,7 +15,8 @@
  * - ss of a tf is the controllable companion form. tf of an ss: the denominator is the characteristic polynomial, by a Hessenberg form
  *   and its recurrence (R. Rehman and I. Ipsen, La Budde's method, 2011), and the numerator comes from the products C A^k B.
  * - step, impulse and lsim are exact at the samples: the matrix exponential of one step, by its Taylor series with scaling and
- *   squaring, and then x = Ad x + Bd u. lsim takes the input as straight lines between the samples.
+ *   squaring, and then x = Ad x + Bd u. lsim takes the input as straight lines between the samples, or holds each sample
+ *   when the input jumps, as MATLAB.
  * - margin solves for the crossings as roots of polynomials in w^2, with no search on a grid.
  * - bode, nyquist and rlocus work out the system itself at each point. */
 (function (A) {
@@ -260,6 +261,8 @@
     return { a: s.a.map((r, i) => r.map((v, j) => v - (s.b[i] * s.c[j]) / s.d)), b: s.b.map((v) => v / s.d), c: s.c.map((v) => -v / s.d), d: 1 / s.d, ts: s.ts };
   };
   // The value of left op right, when one of them is a system. op 'neg' and 'pos' take left only.
+  // A sum, a product or a power with nothing in the numerator is 0 over 1, as MATLAB R2026b shows (tests/matlab_values.json).
+  const nothing = (s) => (s.num && s.num.every((v) => v === 0) ? { ...s, num: [0], den: [1] } : s);
   const operate = (op, left, right, bad) => {
     if (op === '^') {
       const base = read(left, bad);
@@ -267,18 +270,18 @@
       let out = base.num ? { num: [1], den: [1], ts: base.ts } : { a: [], b: [], c: [], d: 1, ts: base.ts };
       const one = right < 0 ? inverse(base, bad) : base;
       for (let k = 0; k < Math.abs(right); k++) out = chain(out, one, bad);
-      return toStruct(out);
+      return toStruct(nothing(out));
     }
     const x = read(left, bad);
     if (op === 'neg') return toStruct(negative(x));
     if (op === 'pos') return left;
     const y = read(right, bad);
     switch (op) {
-      case '+': return toStruct(sum(x, y, bad));
-      case '-': return toStruct(sum(x, negative(y), bad));
-      case '*': return toStruct(chain(x, y, bad));
-      case '/': return toStruct(chain(x, inverse(y, bad), bad));
-      case '\\': return toStruct(chain(inverse(x, bad), y, bad));
+      case '+': return toStruct(nothing(sum(x, y, bad)));
+      case '-': return toStruct(nothing(sum(x, negative(y), bad)));
+      case '*': return toStruct(nothing(chain(x, y, bad)));
+      case '/': return toStruct(nothing(chain(x, inverse(y, bad), bad)));
+      case '\\': return toStruct(nothing(chain(inverse(x, bad), y, bad)));
       default: return bad('systemop', op);
     }
   };
@@ -375,6 +378,30 @@
     return s.c.reduce((t, v, i) => [t[0] + v * x[i][0][0], t[1] + v * x[i][0][1]], [s.d, 0]);
   };
   const at = (s, w) => valueAt(s, s.ts ? A.signal.circle(w * s.ts) : [0, w]);
+  // evalfr(sys, z) where the plain value has a part that is not a number, as MATLAB R2026b gives it
+  // (tests/matlab_values.json). A NaN in z: NaN. An infinite z: the limit, which is 0, the ratio of the first
+  // coefficients, or Inf, by the degrees. A pole: Inf. A real z goes through real arithmetic, so the imaginary part is
+  // 0 and an overflow is Inf. The imaginary part of each of these is 0.
+  const pointValue = (s, z) => {
+    if (Number.isNaN(z[0]) || Number.isNaN(z[1])) return [NaN, 0];
+    const far = !Number.isFinite(z[0]) || !Number.isFinite(z[1]);
+    if (!s.num) {
+      const h = valueAt(s, z);
+      return far || (Number.isFinite(h[0]) && Number.isFinite(h[1])) ? h : [Infinity, 0];
+    }
+    if (far) {
+      const lead = (p) => p.slice(p.findIndex((t) => t !== 0));
+      const [n, d] = [lead(s.num), lead(s.den)];
+      if (s.num.every((t) => t === 0) || n.length < d.length) return [0, 0];
+      return n.length > d.length ? [Infinity, 0] : [n[0] / d[0], 0];
+    }
+    const den = horner(s.den, z);
+    if (den[0] === 0 && den[1] === 0) return [Infinity, 0];
+    if (z[1] !== 0) return valueAt(s, z);
+    const real = (p) => p.reduce((y, t) => y * z[0] + t, 0);
+    const h = real(s.num) / real(s.den);
+    return [h === -Infinity ? Infinity : h, 0];
+  };
   // The sizes of the poles and zeros in rad/s. In discrete time, by the bilinear transform.
   const corners = (s, bad) => [...poles(s, bad), ...zeros(s, bad)].map((p) => {
     if (!s.ts) return size(p);
@@ -695,8 +722,8 @@
       case 'series': case 'parallel': case 'feedback': {
         if (!mm.isSystem(args[0]) && !mm.isSystem(args[1])) bad('notsystem');
         const [x, y] = args.slice(0, 2).map((v) => read(v, bad));
-        if (name === 'series') return [toStruct(chain(y, x, bad))];
-        if (name === 'parallel') return [toStruct(sum(x, y, bad))];
+        if (name === 'series') return [toStruct(nothing(chain(y, x, bad)))];
+        if (name === 'parallel') return [toStruct(nothing(sum(x, y, bad)))];
         const sign = args.length > 2 ? K.single(args[2]) : -1;
         if (sign !== 1 && sign !== -1) bad('loopsign');
         return [toStruct(loop(x, y, bad, sign))];
@@ -722,7 +749,7 @@
         const s = one(args[0]);
         if (mm.isFn(args[1]) || mm.isBox(args[1]) || mm.isStr(args[1]) || mm.isChar(args[1]) || mm.numel(args[1]) !== 1) bad('onepoint');
         const v = mm.toDouble(args[1]);
-        return [K.pairs([valueAt(s, [mm.values(v)[0], mm.imagOf(v)[0]])])];
+        return [K.pairs([pointValue(s, [mm.values(v)[0], mm.imagOf(v)[0]])])];
       }
       case 'c2d': {
         const s = one(args[0]);
@@ -765,7 +792,12 @@
     if (!u.length || u.length !== t.length) bad('inputsize');
     const x0 = K.none(args[3]) ? s.b.map(() => 0) : K.vector(args[3]);
     if (!K.none(args[3]) && (raw.num || x0.length !== s.b.length)) bad('startstate');
-    const way = args.length > 4 ? (K.word(args[4]) || '').toLowerCase() : 'foh';
+    // With no method MATLAB looks at how smooth the input is. Typing 81 inputs in MATLAB R2026b shows the rule
+    // (tests/matlab_values.json): it holds each sample ('zoh') when the largest jump between two samples is more than
+    // 75% of the range of the input, as in a step, and it joins the samples with lines ('foh') otherwise.
+    const jump = u.reduce((m, v, k) => (k ? Math.max(m, Math.abs(v - u[k - 1])) : 0), 0);
+    const range = u.reduce((m, v) => Math.max(m, v), -Infinity) - u.reduce((m, v) => Math.min(m, v), Infinity);
+    const way = args.length > 4 ? (K.word(args[4]) || '').toLowerCase() : jump > 0.75 * range ? 'zoh' : 'foh';
     if (way !== 'zoh' && way !== 'foh') bad('holdway');
     const dt = t.length > 1 ? t[t.length - 1] / (t.length - 1) : 1;
     return { t, u, ts: s.ts, y: simulate(s, dt, t.length, x0, (k) => u[k], way === 'foh') };

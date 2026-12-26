@@ -93,7 +93,7 @@
       });
     };
     const all = (at) => { const got = calls.map((f) => evaluate(f, at)); return at.map((s, k) => [s, ...got.map((v) => v[k])]); };
-    let points = all(Array.from(mm.values(mm.linspace(a, b, POINTS))));
+    let points = all(Array.from(mm.values(mm.linspaceNp(a, b, POINTS))));
     // The span of each value over the first points, which says how far from a line is too far.
     const first = fns.map((_, d) => points.map((p) => p[d + 1]).filter(Number.isFinite).sort((p, q) => p - q));
     const span = first.map((v) => (v.length ? v[v.length - 1] - v[0] : 0));

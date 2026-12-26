@@ -35,7 +35,7 @@ class Parser:
 
     def __init__(self, text, options, bad, shift=0):
         self.text, self.o, self.bad, self.shift, self.at = text, options, bad, shift, 0
-        self.names, self.maybe, self.blank = [], [], []
+        self.names, self.blank, self.first = [], [], 0
 
     def peek(self, n=1):
         return self.text[self.at:self.at + n]
@@ -58,11 +58,8 @@ class Parser:
             if self.peek() != "|":
                 break
             self.at += 1
-            for k in tokens:
-                self.maybe[k] = True
-        if len(parts) > 1:
-            for k in tokens:
-                self.maybe[k] = True
+            if not within:
+                self.first = len(self.names)  # \1 counts from the first token of each alternative, as in MATLAB
         return "|".join(parts), tokens, empty
 
     def sequence(self, within):
@@ -84,9 +81,11 @@ class Parser:
             item, inner, own, can, nothing = self.atom(within)
             count = self.count(can, inner, nothing)
             empty = empty and (nothing or bool(count) and count[1] == 0)
-            if count and count[1] == 0:
-                for k in inner + own:
-                    self.maybe[k] = True
+            if count and own:
+                # A token that repeats holds all its turns, as in MATLAB: (ab)+ gives 'abab', (a)? gives '' with no a.
+                item, count = "((?:" + item[1:] + count[0] + ")", ("", count[1])
+                if count[1] == 0:
+                    self.blank[own[0]] = True
             out.append(item + (count[0] if count else ""))
             tokens += inner + own
         return "".join(out), tokens, empty
@@ -115,7 +114,7 @@ class Parser:
             high = low if not m.group(2) else int(m.group(3)) if m.group(3) else math.inf
         if low > high:
             raise self.bad("regexbad")
-        if high > 1 and (nothing or any(self.maybe[k] for k in inner)):
+        if high > 1 and nothing:
             raise self.bad("regexrepeat")
         lazy = ""
         if self.peek() == "?":
@@ -152,8 +151,8 @@ class Parser:
             self.at += 1
             return (rf"(?<![{WORD}])(?=[{WORD}])" if k == "<" else rf"(?<=[{WORD}])(?![{WORD}])"), [], [], False, True
         if k and k in "123456789":
-            token = int(k) - 1
-            if self.text[self.at + 1:self.at + 2].isdigit() or token >= len(self.names) or token in within or self.maybe[token]:
+            token = self.first + int(k) - 1
+            if self.text[self.at + 1:self.at + 2].isdigit() or token >= len(self.names) or token in within:
                 raise self.bad("regexback")
             self.at += 1
             return f"(?:\\{token + 1 + self.shift})", [], [], True, self.blank[token]
@@ -225,17 +224,17 @@ class Parser:
             name = re.compile(r"\?<([A-Za-z][A-Za-z0-9_]*)>").match(self.text, self.at)
             if (self.peek() == "?" and not name) or "look" in within:
                 raise self.bad("regexnew")
-            nested = any(isinstance(k, int) for k in within)
-            if nested and name:
+            # Parentheses give a token only when no other parentheses hold them, (?: ) included, as MATLAB R2026b shows.
+            nested = bool(within)
+            if name and any(isinstance(k, int) for k in within):
                 raise self.bad("regexnest")
-            if name and name.group(1) in self.names:
+            if name and not nested and name.group(1) in self.names:
                 raise self.bad("regexbad")
             self.at = name.end() if name else self.at
             head = "(?:" if nested else "("
             if not nested:
                 number = len(self.names)
                 self.names.append(name.group(1) if name else None)
-                self.maybe.append(False)
                 self.blank.append(True)
         inner, tokens, empty = self.either((*within, "look" if look else number if number is not None else "plain"))
         if self.peek() != ")":
@@ -306,13 +305,15 @@ def regexp(name, args, n, bad):
         texts = lambda items: o._back("string" if is_string else "cell", size(items), items)  # noqa: E731
         cell = lambda items: Cell(objects(*size(items), items))  # noqa: E731
         word = lambda x: o.strings(1, 1, [x]) if is_string else o._one_text(x)  # noqa: E731
-        tokens = lambda m: texts([g or "" for g in m.groups()] if names else [m.group()])  # noqa: E731
+
+        def tokens(m):
+            # Those of the alternative that matched, 1 by 0 when it has none, as MATLAB R2026b shows.
+            items = [g for g in m.groups() if g is not None]
+            return o._back("string" if is_string else "cell", (1, len(items)), items)
 
         def extents(m):
-            spans = [m.span(k + 1) for k in range(len(names))] if names else [m.span()]
-            if (-1, -1) in spans:
-                raise bad("regexext")
-            return np.array([[a + 1, b] for a, b in spans], dtype=np.float64)
+            spans = [m.span(k + 1) for k in range(len(names)) if m.span(k + 1) != (-1, -1)]
+            return np.array([[a + 1, b] for a, b in spans], dtype=np.float64) if spans else empty
 
         def get(key):
             if key in ("start", "end"):
@@ -346,17 +347,17 @@ def replacement(text, names, bad):
     """What replaces a match, as a function of the match."""
     parts, at = [], 0
     rule = re.compile(r"(?P<plain>[^\\$]+)|\\(?P<letter>[abfnrtv])|\\(?P<sign>[^A-Za-z0-9])|\$(?P<all>[&0])|\$(?P<before>`)|\$(?P<after>')"
-                      r"|\$(?P<token>[1-9])(?![0-9])|\$<(?P<name>[A-Za-z][A-Za-z0-9_]*)>", re.DOTALL)
+                      r"|\$(?P<token>[1-9])|\$<(?P<name>[A-Za-z][A-Za-z0-9_]*)>", re.DOTALL)
     while at < len(text):
         m = rule.match(text, at)
         if not m:
             raise bad("regexrep")
         at, kind, got = m.end(), m.lastgroup, m.group(m.lastgroup)
-        if kind == "token" and int(got) > len(names) or kind == "name" and got not in names:
+        if kind == "name" and got not in names:
             raise bad("regexrep")
         parts.append({"plain": lambda m, g=got: g, "letter": lambda m, g=got: chr(LETTERS.get(g, 0)), "sign": lambda m, g=got: g, "all": lambda m: m.group(),
-                      "before": lambda m: m.string[:m.start()], "after": lambda m: m.string[m.end():], "token": lambda m, g=got: m.group(int(g)) or "",
-                      "name": lambda m, g=got: m.group(names.index(g) + 1) or ""}[kind])
+                      "before": lambda m: m.string[:m.start()], "after": lambda m: m.string[m.end():], "token": lambda m, g=got: ([x for x in m.groups() if x is not None] + ["$" + g] * 9)[int(g) - 1],
+                      "name": lambda m, g=got: "$<" + g + ">" if m.group(names.index(g) + 1) is None else m.group(names.index(g) + 1)}[kind])
     return lambda m: "".join(f(m) for f in parts)
 
 

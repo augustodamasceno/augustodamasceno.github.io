@@ -168,6 +168,8 @@ def distribution(name, args, upper=False):
         k, lam = args
         if lam < 0:
             return NAN
+        if k == INF:  # as MATLAB R2026b: NaN, but for a mean of 0 or Inf
+            return 0.0 if lam in (0, INF) else NAN
         if math.isinf(k) or k != math.floor(k) or k < 0:
             return 0.0
         if lam in (0, INF):
@@ -175,7 +177,19 @@ def distribution(name, args, upper=False):
         with mp.workprec(wide(k, lam)):
             return float(to_double(mp.exp(mp.mpf(k) * mp.log(mp.mpf(lam)) - mp.mpf(lam) - gammaln(mp.mpf(k) + 1))))
     k, n, p = args
-    if not 0 <= p <= 1 or math.isinf(n) or n != math.floor(n) or n < 0:
+    if not 0 <= p <= 1:
+        return NAN
+    if n == INF:
+        # As MATLAB R2026b gives it (matlab_values.json): p = 0 and p = 1 as for any n, 0 at k = Inf, exp(Inf * log(1 - p))
+        # at k = 0, which is 0, or NaN when 1 - p rounds to 1, and NaN at any other k.
+        if k != INF and (math.isinf(k) or k != math.floor(k) or k < 0):
+            return 0.0
+        if p in (0, 1):
+            return float(k == (0 if p == 0 else INF))
+        if k == INF:
+            return 0.0
+        return 0.0 if k == 0 and 1 - p != 1 else NAN
+    if math.isinf(n) or n != math.floor(n) or n < 0:
         return NAN
     if math.isinf(k) or k != math.floor(k) or not 0 <= k <= n:
         return 0.0

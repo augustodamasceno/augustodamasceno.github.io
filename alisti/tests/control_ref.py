@@ -17,6 +17,7 @@ __license__ = "BSD-2-Clause"
 # steps of control.js on Python doubles, so the bits must be equal. test_control.py checks these steps against SciPy, NumPy and the
 # exact value.
 
+import functools
 import math
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -376,6 +377,11 @@ def inverse(s):
                c=[div(-v, s.d) for v in s.c], d=div(1.0, s.d), ts=s.ts)
 
 
+def nothing(s):
+    """A sum, a product or a power with nothing in the numerator is 0 over 1, as MATLAB R2026b shows."""
+    return Sys(num=[0.0], den=[1.0], ts=s.ts) if s.num is not None and all(v == 0 for v in s.num) else s
+
+
 def operate(op, left, right=None):
     if op == "^":
         base = read(left)
@@ -385,7 +391,7 @@ def operate(op, left, right=None):
         one = inverse(base) if right < 0 else base
         for _ in range(abs(int(right))):
             out = chain(out, one)
-        return to_struct(out)
+        return to_struct(nothing(out))
     x = read(left)
     if op == "neg":
         return to_struct(negative(x))
@@ -393,15 +399,15 @@ def operate(op, left, right=None):
         return left
     y = read(right)
     if op == "+":
-        return to_struct(add(x, y))
+        return to_struct(nothing(add(x, y)))
     if op == "-":
-        return to_struct(add(x, negative(y)))
+        return to_struct(nothing(add(x, negative(y))))
     if op == "*":
-        return to_struct(chain(x, y))
+        return to_struct(nothing(chain(x, y)))
     if op == "/":
-        return to_struct(chain(x, inverse(y)))
+        return to_struct(nothing(chain(x, inverse(y))))
     if op == "\\":
-        return to_struct(chain(inverse(x), y))
+        return to_struct(nothing(chain(inverse(x), y)))
     return stop("systemop")
 
 
@@ -496,6 +502,33 @@ def response(s, t, impulse):
 
 
 # ----- Frequency -----
+def point_value(s, z):
+    """evalfr(sys, z) where the plain value has a part that is not a number, as MATLAB R2026b gives it
+    (matlab_values.json), as control.js pointValue. A NaN in z: NaN. An infinite z: the limit, by the degrees. A pole:
+    Inf. A real z goes through real arithmetic. The imaginary part of each of these is 0."""
+    if math.isnan(z[0]) or math.isnan(z[1]):
+        return (NAN, 0.0)
+    far = math.isinf(z[0]) or math.isinf(z[1])
+    if s.num is None:
+        h = value_at(s, z)
+        return h if far or (math.isfinite(h[0]) and math.isfinite(h[1])) else (INF, 0.0)
+    if far:
+        lead = lambda p: p[next((i for i, t in enumerate(p) if t != 0), len(p)):]  # noqa: E731
+        n, d = lead(list(s.num)), lead(list(s.den))
+        if not n or len(n) < len(d):
+            return (0.0, 0.0)
+        return (INF, 0.0) if len(n) > len(d) else (float(div(n[0], d[0])), 0.0)
+    den = horner(s.den, z)
+    if den[0] == 0 and den[1] == 0:
+        return (INF, 0.0)
+    if z[1] != 0:
+        return value_at(s, z)
+    with np.errstate(all="ignore"):
+        real = lambda p: functools.reduce(lambda y, t: y * np.float64(z[0]) + np.float64(t), p, np.float64(0.0))  # noqa: E731
+        h = float(real(s.num) / real(s.den))
+    return (INF if h == -INF else h, 0.0)
+
+
 def value_at(s, z):
     if s.num is not None:
         return cdiv(horner(s.num, z), horner(s.den, z))
@@ -813,7 +846,12 @@ def driven(args):
     x0 = [0.0] * len(s.b) if absent(args, 3) else vector(args[3])
     if not absent(args, 3) and (raw.num is not None or len(x0) != len(s.b)):
         stop("startstate")
-    way = (word(args[4]) or "").lower() if len(args) > 4 else "foh"
+    # With no method, MATLAB's rule, found by typing inputs in MATLAB R2026b (matlab_values.json): hold each sample
+    # when the largest jump between two samples is more than 75% of the range of the input, lines otherwise.
+    with np.errstate(all="ignore"):
+        jump = float(np.max(np.abs(np.diff(u)))) if len(u) > 1 else 0.0
+        steps = jump > 0.75 * float(np.max(u) - np.min(u))
+    way = (word(args[4]) or "").lower() if len(args) > 4 else "zoh" if steps else "foh"
     if way not in ("zoh", "foh"):
         stop("holdway")
     dt = t[-1] / (len(t) - 1) if len(t) > 1 else 1.0
@@ -869,9 +907,9 @@ def run(name, args, n):
             stop("notsystem")
         x, y = read(args[0]), read(args[1])
         if name == "series":
-            return [to_struct(chain(y, x))]
+            return [to_struct(nothing(chain(y, x)))]
         if name == "parallel":
-            return [to_struct(add(x, y))]
+            return [to_struct(nothing(add(x, y)))]
         sign = one_number(args[2]) if len(args) > 2 else -1.0
         if sign not in (1, -1):
             stop("loopsign")
@@ -901,7 +939,7 @@ def run(name, args, n):
         if O.is_fn(v) or O.is_box(v) or O.is_str(v) or O.is_char(v) or O.numel(v) != 1:
             stop("onepoint")
         z = O.as2d(O.to_double(v))[0, 0]
-        return [complexes([value_at(s, (float(z.real), float(z.imag)))], 1, 1)]
+        return [complexes([point_value(s, (float(z.real), float(z.imag)))], 1, 1)]
     if name == "c2d":
         s, ts = one(args[0]), one_number(args[1])
         way = (word(args[2]) or "").lower() if len(args) > 2 else "zoh"

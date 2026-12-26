@@ -73,6 +73,11 @@ const PROGRAMS = [
   'for s = ["a" "bc"], s, end',
   'for k = 5, k, end',
   'for k = 0:0.1:0.3, k, end',
+  // A loop over a range takes a + k * s, as MATLAB, also in parentheses or brackets; a range kept in a variable
+  // gives the values of its row (tests/matlab_values.json).
+  'for k = (0:0.1:0.3), k, end', 'for k = [0:0.1:0.3], k, end', 'v = 0:0.1:0.3;\nfor k = v, k, end', 'for k = -1:0.1:1, k, end',
+  'for k = 10:-0.3:7, k, end', 'for k = 1:1/3:3, k, end', 'for k = 0.3:0.1:0.31, k, end', 'for k = 0:0.3:2.9, k, end', 'for k = 1:0, k, end',
+  'for k = [0:0.1:0.3; 1:4], k, end', 'for k = [0:0.1:0.3, 7], k, end',
   'for k = 1:0, a = 1; end\nk',
   's = 0;\nfor i = 1:3\n  for j = 1:3\n    if j > i, break, end\n    s = s + 1;\n  end\nend\ns',
   's = 0;\nfor k = 1:10\n  if k == 3 | k == 5, continue; end\n  if k > 7, break; end\n  s = s + k;\nend',

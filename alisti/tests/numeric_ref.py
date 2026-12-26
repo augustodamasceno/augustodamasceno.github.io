@@ -14,7 +14,7 @@ __copyright__ = "Copyright (c) 2026, Augusto Damasceno."
 __license__ = "BSD-2-Clause"
 
 # The numerical methods of alisti/src/numeric.js, step by step with Python doubles, for oracle.py and
-# test_numeric.py. polyval and interp1 are numpy.polyval and numpy.interp themselves. The others repeat the steps of
+# test_numeric.py. polyval is Horner's rule from p(1), as MATLAB and as numpy.polyval on finite values, and interp1 is numpy.interp itself. The others repeat the steps of
 # numeric.js, in the same order: Python floats are IEEE 754 doubles with no FMA, as JavaScript numbers, so each
 # step rounds the same way. Python's / raises on 0 and its max treats NaN by place, so div, jmax and jmin follow
 # JavaScript instead. test_numeric.py checks these steps against the exact values.
@@ -93,6 +93,33 @@ def hypot(x, y):
     """hypot as MATLAB: numpy.hypot, but NaN when a value is NaN (C gives inf for an infinite value beside a NaN)."""
     with np.errstate(all="ignore"):
         out = np.where(np.isnan(x) | np.isnan(y), np.nan, np.hypot(x, y))
+    return out if out.ndim else np.float64(out)
+
+
+def near_whole(x, y, kind=np.float64):
+    """MATLAB's rule for mod and rem: True where y is not whole and the quotient x / y, rounded to kind, is within
+    one unit in the last place of a whole number. There the remainder is 0. Found by typing pairs in MATLAB R2026b
+    (matlab_values.json)."""
+    x = np.asarray(x, dtype=np.float64)
+    y = np.asarray(y, dtype=np.float64)
+    with np.errstate(all="ignore"):
+        q = (x / y).astype(kind).astype(np.float64)
+        return (y != np.floor(y)) & np.isfinite(x) & np.isfinite(y) & (np.abs(q - np.round(q)) <= np.finfo(kind).eps * np.abs(q))
+
+
+def mod(x, y, kind=np.float64):
+    """mod as MATLAB: numpy.mod, but mod(x, 0) is x, and 0 with the sign of y where near_whole says so."""
+    with np.errstate(all="ignore"):
+        xs, ys = np.broadcast_arrays(np.asarray(x, dtype=np.float64), np.asarray(y, dtype=np.float64))
+        out = np.where(near_whole(xs, ys, kind), np.copysign(0.0, ys), np.where(ys == 0, xs, np.mod(xs, ys)))
+    return out if out.ndim else np.float64(out)
+
+
+def rem(x, y, kind=np.float64):
+    """rem as MATLAB: numpy.fmod, but 0 with the sign of x where near_whole says so."""
+    with np.errstate(all="ignore"):
+        xs, ys = np.broadcast_arrays(np.asarray(x, dtype=np.float64), np.asarray(y, dtype=np.float64))
+        out = np.where(near_whole(xs, ys, kind), np.copysign(0.0, xs), np.fmod(xs, ys))
     return out if out.ndim else np.float64(out)
 
 
@@ -181,17 +208,93 @@ def ccol_values(v):
     return [(z.real, z.imag)]
 
 
-def polyval(p, x):
-    if not is_vec(p):
-        raise NumericError("vector")
-    if is_cx(p) or is_cx(x):
-        # NumPy itself: numpy.polyval on complex128, from zeros_like(x).
+def _fma(x, y, z):
+    """x * y + z rounded once. math.fma raises where the result is NaN or infinite: there the plain steps give it."""
+    try:
+        return math.fma(x, y, z)
+    except (ValueError, OverflowError):
         with np.errstate(all="ignore"):
-            pc = np.array([complex(*t) for t in ccol_values(p)]) if is_cx(p) else np.array(col_values(p))
-            return np.polyval(pc, np.asarray(x, dtype=np.complex128 if is_cx(x) else np.float64))
+            return float(np.float64(x) * np.float64(y) + np.float64(z))
+
+
+def times(a, b, fused=False):
+    """a * b of complex128 arrays, as complex.js: each part from two products of doubles and one sum (mulPlain), or
+    with the second product and the sum fused when fused is true (mul). NumPy has both loops: the fused one is its
+    vector loop, which runs in prod down the columns of a matrix with more than one column and in cumprod of two
+    values. numpy.multiply picks one by the shape, so the steps are written here."""
+    a, b = np.broadcast_arrays(np.asarray(a, dtype=np.complex128), np.asarray(b, dtype=np.complex128))
+    out = np.empty(a.shape, dtype=np.complex128)
     with np.errstate(all="ignore"):
-        out = np.polyval(np.array(col_values(p)), np.asarray(x, dtype=np.float64))
+        if fused:
+            flat = [(_fma(p.real, q.real, -(p.imag * q.imag)), _fma(p.real, q.imag, p.imag * q.real))
+                    for p, q in zip(a.reshape(-1).tolist(), b.reshape(-1).tolist())]
+            out.real = np.array([f[0] for f in flat], dtype=np.float64).reshape(a.shape)
+            out.imag = np.array([f[1] for f in flat], dtype=np.float64).reshape(a.shape)
+        else:
+            out.real = a.real * b.real - a.imag * b.imag
+            out.imag = a.real * b.imag + a.imag * b.real
     return out
+
+
+def lined(op, x, y, out, power=None):
+    """MATLAB's rule for a complex product ("mul"), quotient ("div") or power ("pow") with a part that is not finite, or
+    a quotient by 0, as arithmetic.js lined. A value is real when its imaginary part is 0 and imaginary when its real
+    part is 0; the parts that are 0 stay out of the result, so Inf * 1i is 0 + Inf i. Found by typing cases in MATLAB
+    R2026b (matlab_values.json). out is NumPy's result of x op y: it comes back with those cases replaced, and it is
+    NumPy's own wherever every part is finite. power(a, u): the real power, for "pow"."""
+    x, y = np.broadcast_arrays(np.asarray(x, dtype=np.complex128), np.asarray(y, dtype=np.complex128))
+    out = np.array(np.broadcast_to(np.asarray(out, dtype=np.complex128), x.shape))
+    a, b, u, v = x.real, x.imag, y.real, y.imag
+    odd = ~(np.isfinite(a) & np.isfinite(b) & np.isfinite(u) & np.isfinite(v))
+    if op == "div":
+        odd = odd | ((u == 0) & (v == 0))
+    if not odd.any():
+        return out
+    zero = np.zeros(x.shape)
+    with np.errstate(all="ignore"):
+        if op == "pow":
+            whole = np.isfinite(u) & (u == np.floor(np.where(np.isfinite(u), u, 0.0)))
+            on = odd & (b == 0) & (v == 0) & (np.isnan(a) | np.isnan(u) | (a >= 0) | whole)
+            cases = [(on, np.asarray(power(np.where(on, a, 1.0), np.where(on, u, 1.0)), dtype=np.float64).reshape(x.shape), zero)]
+        else:
+            ra, ia, ga = b == 0, (b != 0) & (a == 0), (b != 0) & (a != 0)
+            ru, iu, gu = v == 0, (v != 0) & (u == 0), (v != 0) & (u != 0)
+            nx, ny = np.isnan(a) | np.isnan(b), np.isnan(u) | np.isnan(v)
+            if op == "div":
+                cases = [(ra & ru, a / u, zero), (ia & ru, zero, b / u), (ga & ru, a / u, b / u),
+                         (ra & iu, zero, -(a / v)), (ia & iu, b / v, zero), (ga & iu, b / v, -(a / v))]
+            else:
+                cases = [(ra & ru, a * u, zero), (ra & iu, zero, a * v), (ia & ru, zero, b * u), (ia & iu, -(b * v), zero),
+                         (ra & gu & (a != 0) & ~ny, a * u, a * v), (ia & gu & ~ny, -(b * v), b * u),
+                         (ga & ru & (u != 0) & ~nx, a * u, b * u), (ga & iu & ~nx, -(b * v), a * v)]
+    for on, re, im in cases:
+        on = on & odd
+        out.real[on] = re[on]
+        out.imag[on] = im[on]
+    return out
+
+
+def polyval(p, x):
+    """Horner's rule from y = p(1), as MATLAB: polyval([1 0 -1], Inf) is Inf. numpy.polyval starts at y = 0, and
+    0 * Inf is NaN; at a finite x the two give the same double (test_numeric.py checks it). No coefficients: 0.
+    With complex values each step is NumPy's complex product, but for a part that is not finite (lined)."""
+    none = isinstance(p, np.ndarray) and p.size == 0 and p.dtype.kind in "fc"
+    if not none and not is_vec(p):
+        raise NumericError("vector")
+    with np.errstate(all="ignore"):
+        if not none and (is_cx(p) or is_cx(x)):
+            pc = [complex(*t) for t in ccol_values(p)]
+            xs = np.asarray(x, dtype=np.complex128)
+            y = np.full(xs.shape, pc[0], dtype=np.complex128)
+            for c in pc[1:]:
+                y = lined("mul", y, xs, y * xs) + c
+            return y
+        ps = [0.0] if none else col_values(p)
+        xs = np.asarray(x, dtype=np.float64)
+        y = np.full(xs.shape, ps[0], dtype=np.float64)
+        for c in ps[1:]:
+            y = y * xs + c
+    return y
 
 
 def interp1(x, v, xq, method=None):
@@ -446,9 +549,137 @@ def inv(v):
         return np.zeros((0, 0))
     n = len(rows)
     if is_cx(v):
+        f = clu(crows_of(v))
         eye = [[(1.0 if i == j else 0.0, 0.0) for j in range(n)] for i in range(n)]
-        return cmat(clu_solve(clu(crows_of(v)), eye))
-    return mat(lu_solve(lu(rows), [[1.0 if i == j else 0.0 for j in range(n)] for i in range(n)]))
+        odd = singular(crows_of(v), [f[0][i][i] for i in range(n)])
+        return cmat(odd if odd else clu_solve(f, eye))
+    f = lu(rows)
+    odd = singular(rows, [f[0][i][i] for i in range(n)])
+    return mat(odd if odd else lu_solve(f, [[1.0 if i == j else 0.0 for j in range(n)] for i in range(n)]))
+
+
+LN10 = 2.302585092994046
+MOST_BINS = 65536
+
+
+def pow10(k):
+    return float("1e%d" % k)
+
+
+def off_by(j):
+    """How far the double next to 10^j is from 10^j, as a fraction of it. 10^0 to 10^22 are exact."""
+    if 0 <= j <= 22:
+        return 0.0
+    m, e = math.frexp(pow10(j))
+    m, e = int(m * 2 ** 53), e - 53
+    tn, td = (m << e, 1) if e >= 0 else (m, 1 << -e)
+    pn, pd = (10 ** j, 1) if j >= 0 else (1, 10 ** -j)
+    d = tn * pd - pn * td
+    q = float((abs(d) << 80) // (pn * td)) / 2.0 ** 80
+    return -q if d < 0 else q
+
+
+def decade(r):
+    """floor(log10(r)) with log10 rounded to the nearest double, as MATLAB has it: a value a few bits under 10^j counts
+    as 10^j, because its log10 rounds to j. Exact arithmetic, so that every machine agrees."""
+    if not 0 < r < math.inf:
+        raise ValueError("no power of ten")
+    k = math.floor(math.log10(r))
+    while pow10(k) > r:
+        k -= 1
+    while pow10(k + 1) <= r:
+        k += 1
+    j = k + 1
+    size, top = abs(j), pow10(j)
+    if j == 0 or size > 300 or top - r > top * 1e-12:
+        return k
+    step = 2.0 ** (size.bit_length() - 1 - 52)  # from |j| to the next double away from 0
+    half = (step / 2 if j > 0 and size & (size - 1) == 0 else step) / 2
+    return j if (top - r) / top - off_by(j) < half * LN10 else k
+
+
+def bin_edges(v, n):
+    """The edges of histcounts and histogram for the finite values v: n bins, or with n None the bins MATLAB chooses.
+    MATLAB does not say how it chooses them: this is the rule found by typing calls in MATLAB R2026b
+    (matlab_values.json). None when the values are too far apart, where a step of Alisti gives Inf or NaN."""
+    try:
+        return _bin_edges(v, n)
+    except (ValueError, OverflowError, ZeroDivisionError):
+        return None
+
+
+def _bin_edges(v, n):
+    count = 1 if n is None else n
+    if not v.size:
+        return np.arange(count + 1, dtype=np.float64)
+    lo, hi = float(v.min()), float(v.max())
+    if not math.isfinite(hi - lo):
+        return None
+
+    def ramp(left, w, bins):
+        out = [left + k * w for k in range(bins + 1)]
+        out[-1] = max(out[-1], hi)  # the last edge is never under the largest value
+        return np.array(out, dtype=np.float64)
+    if lo == hi:
+        # One value: a range of 1 around it that starts and ends on a half. Past 2^52 it grows with the gap between doubles.
+        width = max(1.0, float(math.ceil(count * float(np.spacing(abs(lo))))))
+        left = math.floor(2 * (lo - width / 4)) / 2
+        right = math.ceil(2 * (lo + width / 4)) / 2
+        return ramp(left, (right - left) / count, count)
+    if n is None:
+        if hi - lo <= 50 and bool((v == np.floor(v)).all()):
+            return ramp(lo - 0.5, 1.0, int(hi - lo) + 1)  # whole numbers at most 50 apart: one bin each
+        # Scott's rule, with the width moved to 1, 2, 3, 5 or 10 times a power of ten.
+        raw = 3.5 * float(np.std(v.reshape(1, -1), axis=1, ddof=1)[0]) / float(np.cbrt(np.float64(v.size)))
+        if not raw > 0 or not math.isfinite(raw):
+            return None
+        p = pow10(decade(raw))
+        rel = raw / p
+        w = (1 if rel < 1.5 else 2 if rel < 2.5 else 3 if rel < 4 else 5 if rel < 7.5 else 10) * p
+        left = min(w * math.floor(lo / w), lo)
+        bins = max(1, math.ceil((hi - left) / w))
+        return None if bins > MOST_BINS else ramp(left, w, bins)
+    # n bins: the left edge on a round number at or under the smallest value, then the smallest round width that keeps
+    # the largest value in the last bin.
+    r = (hi - lo) / n
+    p = pow10(decade(r))
+    unit = p * math.floor(r / p)
+    at = unit * math.floor(lo / unit) if unit else math.nan  # a width just under a power of ten gives a unit of 0
+    left = at if at <= lo else lo
+    if n == 1:
+        return np.array([left, hi], dtype=np.float64)
+    least, most = (hi - left) / n, (hi - left) / (n - 1)
+    q = pow10(decade(most - least))
+    return ramp(left, q * math.ceil(least / q), n)
+
+
+def histogram(v, n):
+    """The counts and the edges of bin_edges for the values v, NaN and inf left out. None where Alisti stops."""
+    v = v[np.isfinite(v)]
+    with np.errstate(all="ignore"):
+        edges = bin_edges(v, n)
+    if edges is None or not (np.diff(edges) > 0).all():
+        return None
+    return np.histogram(v, bins=edges)[0], edges
+
+
+def singular(rows, pivots):
+    """The inverse of a matrix that is singular to the last bit, as MATLAB R2026b gives it (matlab_values.json), as
+    numeric.js singular: a diagonal one has 1 / d on the diagonal, so Inf where d is 0; a triangular one with a 0 on
+    the diagonal has Inf in its triangle and 0 in the other; any other one with a pivot 0 is all Inf. None otherwise."""
+    pair = isinstance(rows[0][0], tuple)
+    zero = (lambda t: t[0] == 0 and t[1] == 0) if pair else (lambda t: t == 0)
+    inf, none = ((math.inf, 0.0), (0.0, 0.0)) if pair else (math.inf, 0.0)
+    n = len(rows)
+    upper = all(zero(rows[i][j]) for i in range(n) for j in range(i))
+    lower = all(zero(rows[i][j]) for i in range(n) for j in range(i + 1, n))
+    flat = any(zero(rows[i][i]) for i in range(n))
+    if upper and lower and flat:
+        one = (lambda d: cdiv((1.0, 0.0), d)) if pair else (lambda d: div(1.0, d))
+        return [[none if i != j else inf if zero(rows[i][i]) else one(rows[i][i]) for j in range(n)] for i in range(n)]
+    if (upper or lower) and flat:
+        return [[inf if (j >= i if upper else j <= i) else none for j in range(n)] for i in range(n)]
+    return [[inf] * n for _ in range(n)] if any(zero(t) for t in pivots) else None
 
 
 STEP = 2.0 ** 500
@@ -758,6 +989,19 @@ def mldivide(a, b):
         return np.zeros((ca, cb))
     complex_ = is_cx(a) or is_cx(b)
     if ra == ca:
+        rows = None if complex_ else rows_of(a)
+        # A lower triangular matrix with a 0 on its diagonal: down the rows, as MATLAB R2026b (numeric.js mldivide).
+        if rows and all(rows[i][j] == 0 for i in range(ra) for j in range(i + 1, ra)) and any(rows[i][i] == 0 for i in range(ra)):
+            cols = rows_of(b)
+            x = [[0.0] * cb for _ in range(ra)]
+            for q in range(cb):
+                for i in range(ra):
+                    t = np.float64(cols[i][q])
+                    with np.errstate(all="ignore"):
+                        for j in range(i):
+                            t = t - np.float64(rows[i][j]) * x[j][q]
+                    x[i][q] = div(t, rows[i][i])
+            return mat(x, ca, cb)
         if complex_:
             return cmat(clu_solve(clu(crows_of(a)), crows_of(b)), ca, cb)
         return mat(lu_solve(lu(rows_of(a)), rows_of(b)), ca, cb)

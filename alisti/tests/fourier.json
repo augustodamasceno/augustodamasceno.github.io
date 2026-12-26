@@ -2,7 +2,7 @@
   "source": "alisti/src/fourier.js",
   "battery": "alisti/tests/fourier.test.js",
   "made_by": "python3 alisti/tests/run_js.py",
-  "made_from": "e9bdea99dc2c777326fea037eaab6b5ff842d85dc500bf6273749772addbf7dc",
+  "made_from": "eaf34815107494e85c33be57e5f08229bff99a665d288b46f2b925267e0851a6",
   "seed": 20261211,
   "count": 5343,
   "cases": [
@@ -5344,7 +5344,7 @@
     {"fn": "call", "in": {"name": "ifft", "args": ["3"]}, "out": "3"},
     {"fn": "call", "in": {"name": "ifft", "args": ["3", {"rows": 1, "cols": 9, "data": ["115", "121", "109", "109", "101", "116", "114", "105", "99"], "char": true}]}, "out": "3"},
     {"fn": "call", "in": {"name": "ifft", "args": [{"rows": 0, "cols": 0, "data": []}, {"rows": 1, "cols": 9, "data": ["115", "121", "109", "109", "101", "116", "114", "105", "99"], "char": true}]}, "out": {"rows": 0, "cols": 0, "data": []}},
-    {"fn": "call", "in": {"name": "ifft", "args": [{"rows": 1, "cols": 3, "data": ["nan", "nan", "nan"]}, {"rows": 1, "cols": 9, "data": ["115", "121", "109", "109", "101", "116", "114", "105", "99"], "char": true}]}, "out": {"rows": 1, "cols": 3, "data": ["nan", "nan", "nan"], "imag": ["nan", "nan", "nan"]}},
+    {"fn": "call", "in": {"name": "ifft", "args": [{"rows": 1, "cols": 3, "data": ["nan", "nan", "nan"]}, {"rows": 1, "cols": 9, "data": ["115", "121", "109", "109", "101", "116", "114", "105", "99"], "char": true}]}, "out": {"rows": 1, "cols": 3, "data": ["nan", "nan", "nan"], "imag": ["0", "nan", "nan"]}},
     {"fn": "call", "in": {"name": "ifft", "args": [{"rows": 1, "cols": 3, "data": ["nan", "1", "1"]}]}, "out": {"rows": 1, "cols": 3, "data": ["nan", "nan", "nan"]}},
     {"fn": "call", "in": {"name": "ifft", "args": [{"rows": 1, "cols": 3, "data": ["1", "inf", "inf"]}]}, "out": {"rows": 1, "cols": 3, "data": ["inf", "nan", "nan"]}},
     {"fn": "call", "in": {"name": "fft", "args": [{"rows": 1, "cols": 4, "data": ["1", "2", "3", "4"]}, {"rows": 1, "cols": 9, "data": ["115", "121", "109", "109", "101", "116", "114", "105", "99"], "char": true}]}, "out": {"error": "integer", "pos": 0, "text": ""}},

@@ -288,3 +288,43 @@ Each fix starts with a failing case in a battery, taken from the lines of this r
 | 67 | Families that wait: `single` and integers, text as numbers, complex and non finite values, plots | 288, 289, 293, 298, 253 |
 
 Proposal for the order: 63 to 66 first, since they change results, then 58 to 62, then 67. Each phase ends with the three seeds, `audit.py`, the README notes and one commit.
+
+## 7. Fixes
+
+### Phase 63: values with MATLAB's rule
+
+Each rule below was found by typing calls in MATLAB R2026b and fitting a rule to what it printed. No source of MATLAB was read. The calls and their answers are in `tests/matlab_ranges.json` (806 ranges) and `tests/matlab_values.json` (2,008 sources). `test_ranges.py` and `test_values.py` compare Alisti with every one, bit for bit. Only `lsim` has slack there, 16 ULP, since it goes through `exp`. Each rule is written a second time in Python (`numeric_ref.py`, `oracle.py` and the other `*_ref.py`), and the batteries compare the engine with it on random cases.
+
+| Finding | What changed |
+|---|---|
+| R2 | `a:s:b` and `linspace` give MATLAB's doubles. The count takes `b` in when `a + n * s` is within `2 * eps * max(abs(a), abs(b))` of it. A range that is not of whole numbers is built from both ends. `linspace` takes `a + (k * (b - a)) / (n - 1)` and is symmetric when `a` is `-b`. 806 calls, all the same. |
+| 254 | `linspace(1, Inf, 3)` is `[1 Inf Inf]` and `linspace(-Inf, Inf, 3)` is `[-Inf 0 Inf]`. The count of `linspace` and `logspace` loses its fraction. A count under 1 gives a 1×0 row, and `NaN` gives one `NaN`. 47 calls. |
+| 265 | `gradient` divides the rise between the two neighbours by the distance between them. `gradient([0 1 9], [0 1 3])` is `[1 3 4]`. A distance `h` stands for the points `h * (1:n)`. `gradient([1 2 4], Inf)` is `NaN` and `gradient([])` is `[]`. 32 calls. |
+| 266 | `mod` and `rem` give 0, with the sign MATLAB gives it, when the quotient is next to a whole number. `mod(0.3, 0.1)` is 0. The same for `single`. 575 calls. |
+| 267 | `histcounts` and `histogram` take MATLAB's bins. With a count, the first edge is a round number at or under the smallest value, and the width is round. With no count, whole numbers at most 50 apart get one bin each, and any other data gets Scott's rule with a round width. 528 calls. 522 give the same edges. |
+| 268 | `lsim` with no method holds the input when its largest jump is over 75% of its range, and joins the samples with lines in any other case. 82 inputs, all with the same choice. The values agree within 16 ULP. |
+| 273 | `inv` and `\\` of a matrix that is singular to the last bit give MATLAB's `Inf` and `NaN`: `inv([1 2; 2 4])` is all `Inf`, and `zeros(2) \\ [1; 2]` is `[Inf; NaN]`. 39 calls. `cond(0, 1)` is `NaN`, and so is `cond` of a matrix with a `NaN` or an `Inf`, which was an error. 36 calls. |
+| 274 | `polyval` takes Horner's steps from the first coefficient, so `polyval([1 2], Inf)` is `Inf`, and `polyval([], x)` is 0. `beta`, `poisspdf` and `binopdf` with an infinite value, `evalfr` at a pole and at `Inf`, and `trapz` of complex values with `Inf` give MATLAB's values. A complex product, quotient or power with `Inf` or `NaN` follows MATLAB where one side is real or imaginary. 415 calls. |
+| 275 | `atanh(x)` for `x` under -1 has the imaginary part `-pi/2`, on MATLAB's side of the cut. |
+| 276 | A numerator of zeros in a sum, product or series of `tf` becomes `0/1`. The tokens of `regexp` and `regexprep` are MATLAB's: a token is a pair of parentheses that no other pair holds, one that repeats holds all its turns, `\\N` counts from the start of its alternative, and `$N` past the last token stays as text. A whole number typed inside `int64( )` or `uint64( )` keeps every digit. `residue(r, p, k)` drops the zeros at the start of `k`. 187 calls. |
+| 277 | `rng(0)` and `rng('default')` are seed 5489, where a new workspace starts. `rand` and `randi` fill a matrix by columns. 43 calls, the same numbers. |
+
+One difference turned up during the phase and was fixed with it. MATLAB's `for k = a:s:b` gives `k` the values `a + k * s` and does not build the row. So the last `k` of `for k = 0:0.1:0.3` is 0.30000000000000004, and the row `0:0.1:0.3` ends at 0.3. Alisti took the steps of `numpy.arange`. It now takes `a + k * s`, also for a range in parentheses or brackets. 38 loops.
+
+Not followed, and said in the README:
+
+- `histcounts`: 6 of the 528 calls. In one MATLAB's `log10` rounds another way next to a power of ten. Three have values near 1e20, where Alisti stops with an error. Two are `int8` and `single`, which Alisti does not take.
+- 272: `roots([1 2i 1])` comes in the order of `numpy.roots`. The other 19 polynomials typed in MATLAB come in the same order in both.
+- 273: `cond([1 2; 2 4])` is `Inf` and `rank([1 2; 2 4], 1e-20)` is 1. Alisti's `svd` finds the exact zero there, and MATLAB keeps a rounding of 1e-16. A matrix that is only nearly singular gives other last digits in `inv`.
+- 274: a product of two complex values that each have a real and an imaginary part stays the plain product. MATLAB's own answer changes there with the function (`*`, `.*`, `prod`). `fft` with `Inf` or `NaN` stays NumPy's.
+- 276: `typecast(NaN, 'uint32')` has no sign bit, since JavaScript keeps one `NaN`. `quadprog` of a problem that is not convex gives `[]` with the flag -6, and MATLAB also gives its last point.
+- A count of `linspace` that is `single`, an integer class or text is an error in Alisti. MATLAB takes it. This goes to Phase 67.
+- R8, as decided: the signs of the vectors of `eig`, `svd`, `null` and `orth`, the grids of `step`, `impulse` and `rlocus`, the last digits of `margin`, `randn`, `randperm`, and `single` by one unit.
+
+The test bench changed with the rules. `test_figure.py`, `test_complex.py`, `test_linalg.py`, `test_pattern.py` and the references of `histcounts` and `lsim` compared with NumPy, SciPy or Python's `re` where MATLAB's rule now applies. Each now takes the rule written in Python, and NumPy still checks the numbers: the counts of a histogram are `numpy.histogram`'s on MATLAB's edges, and a product of finite complex values is NumPy's. `test_pattern.py` leaves out of the comparison with `re` the expressions with a backreference after a token that may repeat no times, or with an alternative, since MATLAB and Python read those in different ways. One fault of the bench was found: `numpy.multiply` on complex arrays fuses a product and a sum in some shapes, so the reference of `prod` and `cumprod` now writes the two loops of NumPy step by step (`numeric_ref.times`).
+
+Model and configuration of this phase: Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, Claude Code 2.1.358, auto permission mode, no subagents. The session was summarized more than once, when its context filled up. MATLAB R2026b ran in MATLAB Online, in headless Chromium, and every line was typed in its command window. Tokens from the commit of this report to the last run of `audit.py` of this phase (2026-12-26, 19:46 to 23:22 UTC): 308 answers, 618 of input not cached, 1,218,022 written to the cache, 71,548,971 read from the cache, 510,440 of output.
+
+Checked: the 39 batteries and the 40 `test_*.py` pass with the seed of the repository and with 777 and 31337. With 777 one reference failed first and was fixed: `test_types.py` took a whole number typed inside `int64( )` through a double. `audit.py` wrote AUDIT.md again, with a new section on the values that follow MATLAB's own rule: one example of each, with Alisti's value and NumPy's. In the three seeds, 613,867 values have no inexact function behind them and none differs. Of 84,462 values after an inexact function, 57 differ, each by 1 ULP. Of 483 after a distribution, 201 differ, by 30 ULP at most. The batteries reach 331 error codes, and 278 of them must name what the reference names. The code `regexext` is gone, since a token that took no part in a match now gives no place, as in MATLAB.
+
+Not changed in this phase: findings 269 to 271 and 278 to 301, which wait for Phases 64 to 67.

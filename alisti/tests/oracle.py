@@ -57,10 +57,8 @@ TEXT = {"'": re.compile(r"'(?:[^']|'')*+'"), '"': re.compile(r'"(?:[^"]|"")*+"')
 ENDS_BEFORE_QUOTE = re.compile(r"[A-Za-z0-9_)\]}.'\"]")
 OPS = {ast.Add: "+", ast.Sub: "-", ast.Mult: "*", ast.Div: "/", ast.MatMult: ".*", ast.FloorDiv: "./"}
 def _mod(x, y):
-    """numpy.mod, with mod(x, 0) = x as MATLAB."""
-    x, y = np.broadcast_arrays(np.asarray(x, dtype=np.float64), np.asarray(y, dtype=np.float64))
-    with np.errstate(all="ignore"):
-        return np.where(y == 0, x, np.mod(x, y))
+    """mod by MATLAB's rule (numeric_ref.mod): numpy.mod, mod(x, 0) = x, and 0 for a quotient next to a whole number."""
+    return numeric_ref.mod(x, y)
 
 
 FUNCTIONS = {
@@ -72,7 +70,7 @@ FUNCTIONS = {
     "round": numeric_ref.round_away,
     "atan2": numeric_ref.atan2, "hypot": numeric_ref.hypot,
     # mod as numpy.mod, but mod(x, 0) is x, as MATLAB defines it (NumPy gives NaN). rem is numpy.fmod, fix numpy.trunc.
-    "mod": lambda x, y: _mod(x, y), "rem": np.fmod, "sign": np.sign, "fix": np.trunc,
+    "mod": lambda x, y: _mod(x, y), "rem": lambda x, y: numeric_ref.rem(x, y), "sign": np.sign, "fix": np.trunc,
     "deg2rad": np.deg2rad, "rad2deg": np.rad2deg,
     # sind, cosd and tand: the exact value, rounded once.
     **{name: np.vectorize(functools.partial(exact.degrees, name), otypes=[np.float64]) for name in ("sind", "cosd", "tand")},
@@ -250,7 +248,15 @@ OUTSIDE = {"sqrt": lambda x: x < 0, "log": lambda x: x < 0, "log10": lambda x: x
            "atanh": lambda x: abs(x) > 1, "acosh": lambda x: x < 1}
 # MATLAB takes the lower side of the cut for asin and acos past 1: the value - 0i. acos takes -0i in [-1, 1] too, so
 # its imaginary part is +0.
-ZERO_SIDE = {"asin": lambda x: x > 1, "acos": lambda x: x >= -1}
+# atanh below -1 takes the lower side too: atanh(-2.5) is -0.4236 - 1.5708i in MATLAB.
+ZERO_SIDE = {"asin": lambda x: x > 1, "acos": lambda x: x >= -1, "atanh": lambda x: x < -1}
+
+
+def plain_nan(z, out):
+    """A NaN with no imaginary part gives NaN + 0i in every complex function, as MATLAB: asin([2 NaN]) has NaN + 0i."""
+    out = np.array(out, dtype=np.complex128)
+    out[np.isnan(z.real) & (z.imag == 0)] = complex(np.nan, 0.0)
+    return out
 # Functions without one right answer in doubles: Alisti and the reference may round them differently, so a value that
 # comes from one of them may differ by a few ULP (test_engine.py says how many). Every other function, and every
 # operator, is compared bit for bit: IEEE 754, NumPy's round, or the same steps in the same order on both sides.
@@ -1316,35 +1322,87 @@ def matmul(a, b):
     return tidy(out)
 
 
-def colon(a, s, b):
-    """a:s:b, as matrix.js: MATLAB's count, numpy.arange's values."""
+def colon_count(a, s, b):
+    """How many values a:s:b has, by the same rule as colon, with no limit: a for loop does not hold them."""
     if not (np.isfinite(a) and np.isfinite(s) and np.isfinite(b)):
         raise EngineError("range")
-    if s == 0:
-        return np.zeros((1, 0))
-    with np.errstate(all="ignore"):
-        q = (np.float64(b) - np.float64(a)) / np.float64(s)
-    if q == -INF:
-        return np.zeros((1, 0))
+    a, s, b = float(a), float(s), float(b)
+    if s == 0 or (a > b if s > 0 else a < b):
+        return 0
+    if a == math.floor(a) and s == 1 and abs(a) < 2.0 ** 53:
+        if b - a == INF:
+            raise EngineError("big")
+        return math.floor(b - a) + 1
+    tol = 2.0 * 2.0 ** -52 * max(abs(a), abs(b))
+    sig = 1.0 if s > 0 else -1.0
+    d = b - a
+    q = d / s if math.isfinite(d) else b / s - a / s
     if q == INF:
         raise EngineError("big")
-    n = int(np.floor(q * (1 + 2.0 ** -50))) + 1
-    if n <= 0:
+
+    def end(m):
+        return a + m * s if math.isfinite(m * s) else (a + (m // 2) * s) + (m - m // 2) * s
+
+    n = max(0, math.floor(q))
+    if sig * ((a + (n + 1) * s) - b) <= tol:
+        n += 1
+    if n > 0 and sig * (end(n) - b) > tol:
+        n -= 1
+    return n + 1
+
+
+def colon(a, s, b):
+    """a:s:b by MATLAB's rule, as matrix.js (steps): see the comment there. Plain float64 steps, one at a time."""
+    if not (np.isfinite(a) and np.isfinite(s) and np.isfinite(b)):
+        raise EngineError("range")
+    a, s, b = float(a), float(s), float(b)
+    if s == 0 or (a > b if s > 0 else a < b):
         return np.zeros((1, 0))
-    if n > MAX:
+    whole = a == math.floor(a) and s == math.floor(s) and abs(a) < 2.0 ** 53 and abs(s) < 2.0 ** 53
+    if whole and s == 1:
+        m = b - a
+        if m == INF or math.floor(m) + 1 > MAX:
+            raise EngineError("big")
+        return tidy(np.array([a] + [a + k for k in range(1, math.floor(m) + 1)], dtype=np.float64))
+    tol = 2.0 * 2.0 ** -52 * max(abs(a), abs(b))
+    sig = 1.0 if s > 0 else -1.0
+    d = b - a
+    q = d / s if math.isfinite(d) else b / s - a / s
+    if q == INF:
         raise EngineError("big")
-    y = np.empty(n)
+
+    def end(m):
+        return a + m * s if math.isfinite(m * s) else (a + (m // 2) * s) + (m - m // 2) * s
+
+    n = max(0, math.floor(q))
+    if sig * ((a + (n + 1) * s) - b) <= tol:
+        n += 1
+    c = end(n)
+    if n > 0 and sig * (c - b) > tol:
+        n -= 1
+        c = end(n)
+    if n + 1 > MAX:
+        raise EngineError("big")
+    if whole:
+        return tidy(np.array([a] + [a + k * s for k in range(1, n + 1)], dtype=np.float64))
+    if sig * (c - b) > -tol:
+        c = b
+    y = np.empty(n + 1)
+    half = n // 2
+    for k in range(half + 1):
+        y[k] = a + k * s
+        y[n - k] = c - k * s
+    if n % 2 == 0 and n > 0:
+        y[half] = (a + c) / 2 if (a < 0) != (c < 0) else a + (c - a) / 2
     y[0] = a
-    if n > 1:
-        y[1] = np.float64(a) + np.float64(s)
-        delta = (np.float64(a) + np.float64(s)) - np.float64(a)
-        y[2:] = np.float64(a) + np.arange(2, n, dtype=np.float64) * delta
+    if n > 0:
+        y[n] = c - 0 * s
     return tidy(y)
 
 
 def generator(names):
     if RNG not in names:
-        names[RNG] = np.random.RandomState(0)
+        names[RNG] = np.random.RandomState(5489)  # as MATLAB starts, and as rng(0) and rng('default') leave it
     return names[RNG]
 
 
@@ -2271,8 +2329,46 @@ def _place(target, rhs, names, old, dtype=np.float64):
 
 
 def linspace_ref(a, b, n):
-    """numpy.linspace, but one point is the end b, as MATLAB: numpy.linspace(a, b, 1) is a."""
-    return np.array([b]) if n == 1 else np.linspace(a, b, n)
+    """linspace by MATLAB's rule, as matrix.js (linspace): see the comment there. Complex ends keep numpy.linspace."""
+    if n == 1:
+        return np.array([b])
+    if np.iscomplexobj(a) or np.iscomplexobj(b):
+        return np.linspace(a, b, n)
+    if n < 1:
+        return np.zeros(0)
+    a, b = float(a), float(b)
+    n1 = n - 1
+    d = b - a
+    if a == -b:
+        step = b / n1
+        y = [(2 * k - n1) * step for k in range(n)]
+        if n1 % 2 == 0:
+            y[n1 // 2] = 0.0
+    elif a == b:
+        y = [a] * n
+    elif math.isinf(d):
+        y = [a + (b / n1) * k - (a / n1) * k for k in range(n)]
+    elif math.isinf(d * n1):
+        step = d / n1
+        y = [a + k * step for k in range(n)]
+    else:
+        y = [a + (k * d) / n1 for k in range(n)]
+    y[0] = a
+    y[n1] = b
+    return np.array(y, dtype=np.float64)
+
+
+def point_count(n, name):
+    """The count of linspace and logspace, as MATLAB takes it: its whole part, and 0 for a count under 1. None for NaN,
+    where MATLAB gives one NaN. Found by typing calls in MATLAB R2026b."""
+    if is_mat(n) or is_str(n) or is_fn(n) or is_box(n):
+        raise EngineError("count", name)
+    if np.isnan(n):
+        return None
+    k = np.floor(float(n))
+    if k > MAX:
+        raise EngineError("count", name)
+    return np.float64(max(k, 0.0))
 
 
 def special(name, values, names):
@@ -2285,8 +2381,15 @@ def special(name, values, names):
         n = values[2] if len(values) > 2 else np.float64(100)
         if is_complex(n):
             raise EngineError("complex", name)
-        if is_mat(n) or not whole(n, 0, MAX):
-            raise EngineError("count", name)
+        n = point_count(n, name)
+        if n is None:
+            # No count: one value, a + NaN * (b - a), and a part of b - a that is 0 stays out, as in MATLAB.
+            if not (is_complex(values[0]) or is_complex(values[1])):
+                return np.float64(np.nan)
+            a, b = (complex(v.reshape(-1)[0]) if is_mat(v) else complex(v) for v in values[:2])
+            dr, di = b.real - a.real, b.imag - a.imag
+            re, im = (np.nan, a.imag) if di == 0 else (a.real, np.nan) if dr == 0 else (np.nan, np.nan)
+            return np.float64(re) if im == 0 else pack_complex(np.array([[re]], dtype=np.float64), np.array([[im]], dtype=np.float64))
         if is_complex(values[0]) or is_complex(values[1]):
             a, b = (v.reshape(-1)[0] if is_mat(v) else v for v in values[:2])
             out = linspace_ref(a, b, int(n)).reshape(1, -1)
@@ -2326,7 +2429,8 @@ def special(name, values, names):
         m, n = size_args(name, values)
         g = generator(names)
         draws = g.random_sample(m * n) if name == "rand" else g.standard_normal(m * n)
-        return tidy(np.asarray(draws, dtype=np.float64).reshape(m, n))
+        # The draws fill the matrix down its columns, as MATLAB.
+        return tidy(np.asarray(draws, dtype=np.float64).reshape(m, n, order="F"))
     A = as2d(values[0])
     r, c = A.shape
     if name == "reshape" and len(values) == 3:
@@ -2631,7 +2735,7 @@ def data(name, values):
             if name == "cumtrapz":
                 t = cumtrapz_ref(v, axis, x=x if is_mat(x) else None, dx=1.0 if x is None or is_mat(x) else x)
                 return [narrow(t) if np.iscomplexobj(t) else tidy(t)]
-            t = np.trapezoid(v, x=x if is_mat(x) else None, dx=1.0 if x is None or is_mat(x) else x, axis=axis)
+            t = trapz_ref(v, axis, x=x if is_mat(x) else None, dx=1.0 if x is None or is_mat(x) else x)
             t = np.expand_dims(t, axis)
             return [narrow(t) if np.iscomplexobj(t) else tidy(t)]
         if name in ("cov", "corrcoef"):
@@ -2717,10 +2821,32 @@ def data(name, values):
         if is_complex(a):
             # sum, prod, mean, cumsum and cumprod: NumPy on complex128.
             v, axis = along(a, arg(1))
-            if name in ("cumsum", "cumprod"):
+            # A product or a mean with a part that is not finite follows MATLAB's rule (numeric_ref.lined): the products
+            # one by one, in NumPy's order, and each part of the sum over the count.
+            odd = not np.all(np.isfinite(v.real) & np.isfinite(v.imag))
+            if name == "cumsum" or (name == "cumprod" and not odd):
                 return [narrow((np.cumsum if name == "cumsum" else np.cumprod)(v, axis=axis))]
+            if name in ("prod", "cumprod") and odd:
+                lanes = np.moveaxis(np.array(v, dtype=np.complex128), axis if axis is not None else 0, -1) if axis is not None else np.array(v, dtype=np.complex128).reshape(1, -1)
+                run = np.empty(lanes.shape, dtype=np.complex128)
+                with np.errstate(all="ignore"):
+                    acc = np.ones(lanes.shape[:-1], dtype=np.complex128) if name == "prod" else None
+                    # The loop of NumPy that data.js follows: see numeric_ref.times.
+                    fused = (axis == 0 and v.ndim == 2 and v.shape[1] > 1) if name == "prod" else lanes.shape[-1] == 2
+                    for k in range(lanes.shape[-1]):
+                        acc = lanes[..., k] if acc is None else numeric_ref.lined("mul", acc, lanes[..., k], numeric_ref.times(acc, lanes[..., k], fused))
+                        run[..., k] = acc
+                if name == "cumprod":
+                    return [narrow(np.moveaxis(run, -1, axis))]
+                out = run[..., -1:] if lanes.shape[-1] else np.ones(lanes.shape[:-1] + (1,), dtype=np.complex128)
+                return [narrow(out.reshape(1, 1) if axis is None else np.moveaxis(out, -1, axis))]
             f = {"sum": np.sum, "prod": np.prod, "mean": np.mean}[name]
-            out = np.asarray(f(v, axis=axis, keepdims=axis is not None), dtype=np.complex128)
+            with np.errstate(all="ignore"):
+                out = np.asarray(f(v, axis=axis, keepdims=axis is not None), dtype=np.complex128)
+                if name == "mean" and odd:
+                    total = np.asarray(np.sum(v, axis=axis, keepdims=axis is not None), dtype=np.complex128)
+                    count = v.size if axis is None else v.shape[axis]
+                    out = numeric_ref.lined("div", total, complex(count), out)
             return [narrow(out.reshape(1, 1) if axis is None else out)]
         v, axis = along(to_double(a), arg(1))
         if name in ("cumsum", "cumprod"):
@@ -2737,13 +2863,11 @@ def data(name, values):
         return [to_logical(out) if name in ("any", "all") else out]
 
 
-def cumtrapz_ref(y, axis, x=None, dx=1.0):
-    """cumtrapz along axis, as SciPy's cumulative_trapezoid(y, x, dx, axis, initial=0)
-    (scipy/integrate/_quadrature.py), on NumPy: the trapezoids d * (y[1:] + y[:-1]) / 2.0 of numpy.trapezoid,
-    numpy.cumsum along axis, and a 0 in front. A lane of no values stays empty."""
+def trapezoids(y, axis, x=None, dx=1.0):
+    """The trapezoids d * (y[1:] + y[:-1]) / 2.0 of numpy.trapezoid along axis. For a complex y each part on its own,
+    since d and 2.0 are real: so trapz(Inf, [1 2i 3]) is Inf + Inf i, as MATLAB, where NumPy's product with d + 0i has
+    0 * Inf = NaN."""
     y = np.asarray(y)
-    if y.shape[axis] == 0:
-        return y.copy()
     if x is None:
         d = dx
     elif np.ndim(x) == 1:
@@ -2752,7 +2876,31 @@ def cumtrapz_ref(y, axis, x=None, dx=1.0):
         d = np.diff(x, axis=axis)
     s1, s2 = [slice(None)] * 2, [slice(None)] * 2
     s1[axis], s2[axis] = slice(1, None), slice(None, -1)
-    res = np.cumsum(d * (y[tuple(s1)] + y[tuple(s2)]) / 2.0, axis=axis)
+    with np.errstate(all="ignore"):
+        total = y[tuple(s1)] + y[tuple(s2)]
+        if not np.iscomplexobj(y):
+            return d * total / 2.0
+        out = np.empty(total.shape, dtype=np.complex128)
+        out.real, out.imag = d * total.real / 2.0, d * total.imag / 2.0
+    return out
+
+
+def trapz_ref(y, axis, x=None, dx=1.0):
+    """trapz along axis: numpy.trapezoid for a real y; for a complex one the sum of trapezoids() along axis."""
+    y = np.asarray(y)
+    if not np.iscomplexobj(y):
+        return np.trapezoid(y, x=x, dx=dx, axis=axis)
+    return np.sum(trapezoids(y, axis, x, dx), axis=axis)
+
+
+def cumtrapz_ref(y, axis, x=None, dx=1.0):
+    """cumtrapz along axis, as SciPy's cumulative_trapezoid(y, x, dx, axis, initial=0)
+    (scipy/integrate/_quadrature.py), on NumPy: the trapezoids d * (y[1:] + y[:-1]) / 2.0 of numpy.trapezoid,
+    numpy.cumsum along axis, and a 0 in front. A lane of no values stays empty."""
+    y = np.asarray(y)
+    if y.shape[axis] == 0:
+        return y.copy()
+    res = np.cumsum(trapezoids(y, axis, x, dx), axis=axis)
     zero = list(y.shape)
     zero[axis] = 1
     return np.concatenate([np.zeros(zero, dtype=res.dtype), res], axis=axis)
@@ -3001,6 +3149,10 @@ def results(node, names, n):
         return [map_now(names)]
     if name in STATEMENTS:
         raise EngineError("noval", name)
+    if name in ("int64", "uint64") and len(args) == 1 and n < 2:
+        exact = types_ref().typed_whole(name, args[0])
+        if exact is not None:
+            return [exact]
     values, outs = arguments_of(node, names, n)
     if outs is not None:
         return outs[:n]
@@ -3166,9 +3318,9 @@ def array_call(name, values):
     if name == "logspace":
         if is_mat(a) or is_mat(b):
             raise EngineError("scalar", name)
-        n = values[2] if len(values) > 2 else np.float64(50)
-        if is_mat(n) or not whole(n, 0, MAX):
-            raise EngineError("count", name)
+        n = point_count(values[2] if len(values) > 2 else np.float64(50), name)
+        if n is None:
+            return [np.float64(np.nan)]
         top = np.log10(np.pi) if b == np.pi else b
         with np.errstate(all="ignore"):
             # numpy.logspace is numpy.power(10, numpy.linspace(...)): here with the power of arithmetic.js.
@@ -3206,6 +3358,11 @@ def array_call(name, values):
             raise EngineError("big")
         with np.errstate(all="ignore"):
             out = np.kron(as2d(a), as2d(b))
+            if np.iscomplexobj(out):
+                # Each value is one product: with a part that is not finite it follows MATLAB's rule (numeric_ref.lined).
+                x = np.kron(as2d(a).astype(np.complex128), np.ones(as2d(b).shape))
+                y = np.kron(np.ones(as2d(a).shape), as2d(b).astype(np.complex128))
+                out = numeric_ref.lined("mul", x, y, out)
         return [narrow(out) if np.iscomplexobj(out) else tidy(out)]
     # dot and cross.
     dim = None
@@ -3688,7 +3845,8 @@ def call(name, values, names):
         lower = np.array([[ZERO_SIDE[name](float(x)) if name in ZERO_SIDE else False for x in row] for row in re],
                          dtype=bool).reshape(re.shape)
         with np.errstate(all="ignore"):
-            return narrow(CFN[name](pack_complex(re, np.where(lower, -0.0, 0.0))))
+            z = pack_complex(re, np.where(lower, -0.0, 0.0))
+            return narrow(plain_nan(z, CFN[name](z)))
     if is_complex(values[0]):
         if name == "round" and len(values) == 2 and (is_mat(values[1]) or not whole(values[1], -INT_MAX, INT_MAX)):
             raise EngineError("integer", name)
@@ -3696,7 +3854,8 @@ def call(name, values, names):
             if name == "abs":
                 return tidy(abs_ref(values[0]))
             if name in CFN:
-                return narrow(CFN[name](as2d(values[0]).astype(np.complex128)))
+                z = as2d(values[0]).astype(np.complex128)
+                return narrow(plain_nan(z, CFN[name](z)))
             z = values[0]
             f = (lambda x: numeric_ref.round_away(x, values[1])) if name == "round" and len(values) == 2 else FUNCTIONS[name]
             return narrow(pack_complex(f(z.real), f(z.imag)))
@@ -3923,7 +4082,7 @@ def evaluate(node, names, end=None):
     if complex_ and kind == "\\" and one(a):
         broadcast(a, b)
         with np.errstate(all="ignore"):
-            return narrow(np.divide(as2d(b), as2d(a)))
+            return narrow(numeric_ref.lined("div", as2d(b), as2d(a), np.divide(as2d(b), as2d(a))))
     try:
         if kind == "/" and is_mat(b) and not one(b):
             return _numeric_out(numeric_ref.mrdivide(a, b))
@@ -3945,8 +4104,12 @@ def evaluate(node, names, end=None):
     if complex_:
         f = {"+": np.add, "-": np.subtract, "*": np.multiply, ".*": np.multiply, "/": np.divide, "./": np.divide,
              "^": cpower_ref, ".^": cpower_ref}[kind]
+        # A product, quotient or power with a part that is not finite follows MATLAB's rule (numeric_ref.lined).
+        op = {"*": "mul", ".*": "mul", "/": "div", "./": "div", "^": "pow", ".^": "pow"}.get(kind)
         with np.errstate(all="ignore"):
-            return narrow(f(as2d(a).astype(np.complex128), as2d(b).astype(np.complex128)))
+            x, y = as2d(a).astype(np.complex128), as2d(b).astype(np.complex128)
+            out = f(x, y)
+            return narrow(numeric_ref.lined(op, x, y, out, numeric_ref.powers) if op else out)
     return tidy(ARITHMETIC[kind](a, b))
 
 
@@ -4601,18 +4764,14 @@ def figure_draw(name, values, names):
             raise EngineError("text", name)
         if is_complex(values[0]):
             raise EngineError("complex", name)
-        bins = values[1] if n > 1 else np.float64(10)
-        if is_mat(bins) or not whole(bins, 1, 1000):
+        bins = values[1] if n > 1 else None
+        if bins is not None and (is_mat(bins) or not whole(bins, 1, 1000)):
             raise EngineError("bins", name)
         v = as2d(to_double(values[0])).reshape(-1)
-        v = v[np.isfinite(v)]
-        lo, hi = (v.min(), v.max()) if v.size else (0.0, 1.0)
-        if not np.isfinite(hi - lo):
+        got = numeric_ref.histogram(v, None if bins is None else int(bins))  # the edges by MATLAB's rule
+        if got is None:
             raise EngineError("histrange", name)
-        try:
-            counts, edges = np.histogram(v, bins=int(bins))
-        except ValueError:  # Too many bins for data range
-            raise EngineError("histrange", name) from None
+        counts, edges = got
         x = edges[:-1] / 2 + edges[1:] / 2
         spec = {"line": "none", "marker": "none", "color": None}
         return "draw", {"kind": name, "series": [{"x": x, "y": counts.astype(np.float64), "edges": edges, "spec": spec}]}
@@ -4843,9 +5002,14 @@ def _run(node, names):
                 raise EngineError("arity", "rng")
             s = evaluate(node[2], names)
             refuse("rng", s)
+            # rng(0) and rng('default') are seed 5489, as MATLAB.
+            word = (s.reshape(-1)[0] if s.size == 1 else None) if is_str(s) else text_of(s) if is_char(s) and s.shape[0] <= 1 else None
+            if word == "default":
+                generator(names).seed(5489)
+                return "rng", None
             if is_mat(s) or not whole(s, 0, 2 ** 32 - 1):
                 raise EngineError("integer", "rng")
-            generator(names).seed(int(s))
+            generator(names).seed(int(s) or 5489)
             return "rng", None
         if node[0] == "multi":
             _, targets, value, paren = node
@@ -5149,20 +5313,18 @@ def matches(a, v):
 
 
 def loop_values(node, names):
-    """The values of a for loop: one for each column, as MATLAB. a:s:b one at a time, as numpy.arange gives them."""
+    """The values of a for loop: one for each column, as MATLAB. a:s:b one at a time, each a + k * s, also inside
+    parentheses or brackets: MATLAB's loop does not build the row (engine.js, loop). The count is the row's."""
+    whole_node = node
+    while node[0] == "matrix" and len(node) == 2 and len(node[1]) == 1:
+        node = node[1][0]
     if node[0] == "range":
         parts = [plain(evaluate(n, names)) for n in node[1:]]
         if all(not is_mat(p) and not is_str(p) and not is_fn(p) and not is_box(p) for p in parts):
             a, s, b = parts if len(parts) == 3 else (parts[0], np.float64(1), parts[1])
-            if not all(np.isfinite([a, s, b])):
-                raise EngineError("range")
-            with np.errstate(all="ignore"):
-                q = -np.inf if s == 0 else (b - a) / s
-            if q == np.inf:
-                raise EngineError("big")
-            count = 0 if q == -np.inf else max(0, int(np.floor(q * (1 + 2.0 ** -50))) + 1)
-            delta = (a + s) - a
-            return count, lambda i: a if i == 0 else a + s if i == 1 else a + i * delta
+            count = colon_count(a, s, b)
+            return count, lambda i: a if i == 0 else a + i * s
+    node = whole_node
     v = evaluate(node, names)
     if is_fn(v):
         raise EngineError("fnop")

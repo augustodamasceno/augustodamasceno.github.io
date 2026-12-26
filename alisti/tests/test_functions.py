@@ -61,8 +61,10 @@ NUMPY = {
     # numpy.round, numpy.arctan2 and numpy.hypot themselves.
     "round": numeric_ref.round_away,
     "atan2": numeric_ref.atan2, "hypot": numeric_ref.hypot,
-    # mod(x, 0) is x, as MATLAB defines it; NumPy gives NaN there. Every other value is numpy.mod's.
-    "mod": lambda x, y: x if y == 0 else np.mod(x, y), "rem": np.fmod, "sign": np.sign, "fix": np.trunc,
+    # mod(x, 0) is x, as MATLAB defines it; NumPy gives NaN there. mod and rem are 0 where the quotient is next to
+    # a whole number, as MATLAB (numeric_ref.near_whole). test_conventions checks every other value against
+    # numpy.mod and numpy.fmod themselves.
+    "mod": numeric_ref.mod, "rem": numeric_ref.rem, "sign": np.sign, "fix": np.trunc,
     "deg2rad": np.deg2rad, "rad2deg": np.rad2deg,
 }
 # How many values each function takes in MATLAB, as (fewest, most). Every other function takes one.
@@ -72,7 +74,8 @@ ARITY = {"round": (1, 2), "atan2": (2, 2), "hypot": (2, 2), "nthroot": (2, 2), "
 CONSTANTS = {"pi": np.pi, "Inf": np.inf, "inf": np.inf, "NaN": np.nan, "nan": np.nan}
 INT_MAX = 2 ** 31 - 1  # numpy.round takes decimals as a C int
 # NumPy's own function for the three whose convention is MATLAB's.
-TWIN = {"round": lambda x, n=0: np.round(x, int(n)), "atan2": np.arctan2, "hypot": np.hypot}
+TWIN = {"round": lambda x, n=0: np.round(x, int(n)), "atan2": np.arctan2, "hypot": np.hypot,
+        "mod": lambda x, y: x if y == 0 else np.mod(x, y), "rem": np.fmod}
 
 
 class Functions(unittest.TestCase):
@@ -94,7 +97,7 @@ class Functions(unittest.TestCase):
         for name, f in NUMPY.items():
             fewest, most = ARITY.get(name, (1, 1))
             f = TWIN.get(name, f)
-            if name not in ("round", "mod") and getattr(f, "nin", 1) != most:
+            if name not in ("round", "mod", "rem") and getattr(f, "nin", 1) != most:
                 bad.append(f"{name}: numpy takes {f.nin}, MATLAB {most}")
         report(self, "arity", bad, len(rows))
 
@@ -159,16 +162,18 @@ class Functions(unittest.TestCase):
                 report(self, name, bad, len(rows), extra)
 
     def test_conventions(self):
-        """round, atan2 and hypot against NumPy's own function, bit for bit, in every case outside MATLAB's convention.
-        The convention itself is checked value by value: a tie of round is the whole number away from 0, atan2 of two
-        zeros is +0, and hypot with a NaN is NaN."""
+        """round, atan2, hypot, mod and rem against NumPy's own function, bit for bit, in every case outside MATLAB's
+        convention. The convention itself is checked value by value: a tie of round is the whole number away from 0,
+        atan2 of two zeros is +0, hypot with a NaN is NaN, and mod and rem are 0 where the quotient is next to a whole
+        number and the divisor is not whole."""
         def tie(x, n=0.0):
             f = np.float64(numeric_ref._power_of_ten(abs(int(n))))
             s = x * f if n >= 0 else x / f
             return np.isfinite(s) and abs(s - np.trunc(s)) == 0.5
 
         special = {"round": tie, "atan2": lambda y, x: y == 0 and x == 0,
-                   "hypot": lambda x, y: np.isnan(x) or np.isnan(y)}
+                   "hypot": lambda x, y: np.isnan(x) or np.isnan(y),
+                   "mod": lambda x, y: bool(numeric_ref.near_whole(x, y)), "rem": lambda x, y: bool(numeric_ref.near_whole(x, y))}
         for name, twin in TWIN.items():
             with self.subTest(name):
                 rows = [c for c in CASES if c["fn"] == name]
@@ -188,6 +193,8 @@ class Functions(unittest.TestCase):
                             s = args[0] * f if n >= 0 else args[0] / f
                             whole = np.trunc(s) + np.copysign(1.0, s)
                             want = whole / f if n >= 0 else whole * f
+                        elif name in ("mod", "rem"):
+                            want = np.copysign(np.float64(0.0), args[1] if name == "mod" else args[0])
                         else:
                             want = np.float64(0.0) if name == "atan2" else np.float64(np.nan)
                         if not same_double(js, want):

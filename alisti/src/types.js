@@ -478,6 +478,15 @@
       return one(how === 'floor' && below ? t - 1n : how === 'ceil' && off && !below ? t + 1n : t, kind);
     }, x, y, kind, bad);
   };
+  // A whole number typed in int64( ) or uint64( ), alone or after a minus sign, keeps every digit in MATLAB, where a double
+  // would round it past 2^53. node: the argument in the tree of syntax.js. Returns the value, or null for anything else.
+  const typedWhole = (kind, node) => {
+    const minus = node.type === 'neg' && !node.paren;
+    const num = minus ? node.arg : node;
+    if (num.type !== 'num' || num.imag || num.paren || !/^[0-9]+$/.test(num.text) || Number.isSafeInteger(num.value)) return null;
+    const big = BigInt(num.text);
+    return typed(1, 1, kind, [one(minus ? -big : big, kind)]);
+  };
   // typecast(x, kind): the bytes of x, a row or a column, read in another class. The first byte is the lowest, as in memory.
   const typecast = (x, kind, bad) => {
     const mm = M();
@@ -597,8 +606,17 @@
     }
     if ((name === 'mod' || name === 'rem') && pairOf(a, b, bad) !== 'single') return { outs: [remainder(name, a, b, bad)] };
     if (OF_SINGLE.has(name) && list.every((v) => !mm.isTyped(v) || v.kind === 'single')) {
-      const out = call(name, list.map((v) => double(convert(v, 'single'))), 1)[0];
+      // mod and rem of a single and a double are computed in double and rounded at the end, as MATLAB R2026b shows.
+      const mixed = (name === 'mod' || name === 'rem') && !list.every((v) => mm.isTyped(v));
+      const doubles = list.map((v) => (mixed ? double(v) : double(convert(v, 'single'))));
+      let out = call(name, doubles, 1)[0];
       if (mm.isComplex(out)) bad('typedcomplex');
+      if ((name === 'mod' || name === 'rem') && !mixed) {
+        // MATLAB's rule of a whole quotient (functions.js), with the quotient and the unit of a single.
+        const { whole } = A.functions.remainders;
+        const zero = (x, y) => (!whole(x, y, 2 ** -23, fround) ? 1 : name === 'mod' ? (y < 0 ? -0 : 0) : (x < 0 || Object.is(x, -0) ? -0 : 0));
+        out = mm.map2((v, z) => (z === 1 ? v : z), out, mm.map2(zero, doubles[0], doubles[1]));
+      }
       return { outs: [convert(out, 'single')] };
     }
     if (['num2str', 'int2str', 'mat2str', 'dec2bin', 'dec2hex'].includes(name)) {
@@ -628,5 +646,5 @@
   // The text of one value for string(x).
   const textOf = (x, kind) => (kind === 'single' ? (Number.isNaN(x) ? null : A.text.num2str(x)) : String(x));
 
-  A.types = { FUNCTIONS, BARE, EXTRA, KINDS, INTS, LIMITS, isBig, convert, numbers, operate, negate, compare, same, joinKind, colon, forAssign, asks, run, shortest, textOf };
+  A.types = { FUNCTIONS, BARE, EXTRA, KINDS, INTS, LIMITS, isBig, convert, numbers, operate, negate, compare, same, joinKind, colon, forAssign, asks, run, shortest, textOf, typedWhole };
 })(globalThis.Alisti = globalThis.Alisti || {});

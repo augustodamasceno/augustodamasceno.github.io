@@ -2,7 +2,7 @@
   "source": "alisti/src/stats.js",
   "battery": "alisti/tests/stats.test.js",
   "made_by": "python3 alisti/tests/run_js.py",
-  "made_from": "022123307cf7222ce63b7d3d973a84fe7ea1f0a2aa93a97614c074ce3045895e",
+  "made_from": "6fff697e23cf6dc07e82a2a81da9567a7171b6dacc70bd5e601fafa80a7b5b8b",
   "seed": 20261211,
   "count": 5795,
   "cases": [
@@ -5006,7 +5006,7 @@
     {"fn": "session", "in": ["poisspdf(NaN, 1)"], "out": ["nan"]},
     {"fn": "session", "in": ["poisspdf(1)"], "out": [{"error": "arity", "pos": 0, "text": "poisspdf"}]},
     {"fn": "session", "in": ["poisspdf([1 2], [1 2 3])"], "out": [{"error": "distsize", "pos": 0, "text": "poisspdf"}]},
-    {"fn": "session", "in": ["poisspdf(Inf, 1)"], "out": ["0"]},
+    {"fn": "session", "in": ["poisspdf(Inf, 1)"], "out": ["nan"]},
     {"fn": "session", "in": ["poisspdf(1, Inf)"], "out": ["0"]},
     {"fn": "session", "in": ["quantile([1 2 3 4 5], 0.5)"], "out": ["3"]},
     {"fn": "session", "in": ["quantile([1 2 3 4], [0.25 0.5 0.75])"], "out": [{"rows": 1, "cols": 3, "data": ["1.5", "2.5", "3.5"]}]},

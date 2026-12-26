@@ -267,6 +267,9 @@
       for (let k = 1; k < n && even; k++) if (lr[k] !== lr[n - k] || li[k] !== -li[n - k]) even = false;
       const [fr, fi] = transform(lr, li, sign);
       if (sign === -1 && real) half(fr, fi, n);
+      // ifft of a real lane: the sum of the lane, and the sum with every other sign, are real, as in fft. Their
+      // imaginary part is 0 with a NaN or an Inf in the lane too, as MATLAB.
+      if (sign === 1 && real) { fi[0] = 0; if (n % 2 === 0) fi[n / 2] = 0; }
       for (let k = 0; k < n; k++) {
         const at = dim === 1 ? k * cols + l : l * cols + k;
         outRe[at] = sign === 1 ? fr[k] / n : fr[k];
