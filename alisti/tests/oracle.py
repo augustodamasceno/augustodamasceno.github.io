@@ -2162,9 +2162,9 @@ def _place(target, rhs, names, old, dtype=np.float64):
         cols = None if kj is None else picks(kj, c, "index2", name)
         full = lambda picked, size: picked is None or len(set(picked.tolist())) == size
         keep_rows, keep_cols = np.arange(r), np.arange(c)
-        if rows is None and cols is None:
-            keep_rows = np.arange(0)
-        elif full(rows, r):
+        if cols is None:
+            keep_rows = np.arange(0) if rows is None else np.array([i for i in range(r) if i not in set(rows.tolist())], dtype=np.int64)
+        elif rows is None or full(rows, r):
             keep_cols = np.array([j for j in range(c) if j not in set(cols.tolist())], dtype=np.int64)
         elif full(cols, c):
             keep_rows = np.array([i for i in range(r) if i not in set(rows.tolist())], dtype=np.int64)
@@ -3185,6 +3185,8 @@ def bits_call(name, values):
             return np.zeros((0, 0), dtype="<U1")
         texts = [np.binary_repr(x) if name == "dec2bin" else np.base_repr(x, 16) for x in vals]
         width = max([int(values[1]) if len(values) > 1 else 0] + [len(t) for t in texts])
+        if len(vals) * width > MAX:
+            raise EngineError("big")
         return text_rows([t.rjust(width, "0") for t in texts], width)
     a, b = values
     if not ok(a):

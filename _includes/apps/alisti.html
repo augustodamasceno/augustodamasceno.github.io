@@ -24,6 +24,7 @@
       <div class="alisti__panel alisti__panel--editor" id="alisti-editor" role="tabpanel" data-key="editor" data-title="{{ a.editor }}">
         <div class="alisti__tools">
           <button class="btn btn--primary btn--sm" id="alisti-run" type="button" aria-keyshortcuts="Control+Enter">{{ a.run }}</button>
+          <button class="btn btn--ghost btn--sm alisti__stop" id="alisti-stop-editor" type="button" aria-keyshortcuts="Control+C" hidden>{{ a.stop }}</button>
           <div class="alisti__pick">
           <select class="select alisti__examples" id="alisti-area" aria-label="{{ a.examples_area }}">
             <option value="">{{ a.examples_pick }}</option>

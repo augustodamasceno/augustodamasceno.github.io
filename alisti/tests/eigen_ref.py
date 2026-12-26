@@ -76,6 +76,33 @@ def scale_of(rows):
     return first, scale
 
 
+SCALE_TOP = 2.0 ** 459
+
+
+def prescale(rows):
+    """Two powers of 2 for a matrix that is not symmetric, as eigen.js prescale: those of scale_of below 2^-300,
+    and above 2^459 the ones that take the largest |value| to just under 2^459."""
+    big = max((abs(x) for r in rows for x in r), default=0.0)
+    if big == 0 or 2.0 ** -300 <= big < SCALE_TOP:
+        return 1.0, 1.0
+    if big < 2.0 ** -300:
+        return scale_of(rows)
+    first = 2.0 ** -300 if big >= 2.0 ** 760 else 1.0
+    unit = 1.0
+    while big * first * unit >= SCALE_TOP:
+        unit /= 2.0
+    return first, unit
+
+
+SCALE_MIN = 2.0 ** -970
+SCALE_MAX = 2.0 ** 970
+
+
+def scale_fits(now, f):
+    """Whether a step of balance keeps the scale of a row inside SCALE_MIN to SCALE_MAX, as eigen.js scaleFits."""
+    return not ((f < 1 and now < 1 and f * now <= SCALE_MIN) or (f > 1 and now > 1 and now >= SCALE_MAX / f))
+
+
 def jacobi_eig(rows):
     n = len(rows)
     first, scale = scale_of(rows)
@@ -141,7 +168,7 @@ def balance(h):
             while c >= g:
                 f /= 2.0
                 c /= 4.0
-            if (c + r) / f < 0.95 * s:
+            if (c + r) / f < 0.95 * s and scale_fits(scale[i], f):
                 noconv = True
                 g = 1.0 / f
                 scale[i] *= f
@@ -246,8 +273,16 @@ def hqr(h, V=None):
             n -= 1
             it = 0
         elif l == n - 1:
-            w = h[n][n - 1] * h[n - 1][n]
-            p = (h[n - 1][n - 1] - h[n][n]) / 2.0
+            # Below 2^-480 the three values are multiplied by u, a power of 2, and the roots divided by it.
+            half = (h[n - 1][n - 1] - h[n][n]) / 2.0
+            top = abs(h[n][n - 1])
+            for t in (abs(h[n - 1][n]), abs(half)):
+                if t > top or t != t:
+                    top = t
+            u = 2.0 ** 1000 if top < 2.0 ** -980 else 2.0 ** 500 if top < 2.0 ** -480 else 1.0
+            low = h[n][n - 1] * u
+            w = low * (h[n - 1][n] * u)
+            p = half * u
             q = p * p + w
             z = math.sqrt(abs(q))
             h[n][n] += exshift
@@ -255,12 +290,12 @@ def hqr(h, V=None):
             x = h[n][n]
             if q >= 0:
                 z = p + z if p >= 0 else p - z
-                d[n - 1] = x + z
+                d[n - 1] = x + z / u
                 d[n] = d[n - 1]
                 if z != 0:
-                    d[n] = x - w / z
+                    d[n] = x - w / z / u
                 e[n - 1] = e[n] = 0.0
-                x = h[n][n - 1]
+                x = low
                 s = abs(x) + abs(z)
                 p = x / s
                 q = z / s
@@ -281,8 +316,8 @@ def hqr(h, V=None):
                         V[i][n - 1] = q * z + p * V[i][n]
                         V[i][n] = q * V[i][n] - p * z
             else:
-                d[n - 1] = d[n] = x + p
-                e[n - 1], e[n] = z, -z
+                d[n - 1] = d[n] = x + p / u
+                e[n - 1], e[n] = z / u, -z / u
             n -= 2
             it = 0
         else:
@@ -520,7 +555,8 @@ def unit_vector(re, im):
 def eigenvectors(rows):
     """[V, D] = eig(A) for a square A that is not symmetric, as eigen.js eigenvectors."""
     n = len(rows)
-    h = [[float(x) for x in r] for r in rows]
+    first, unit = prescale(rows)
+    h = [[float(x) * first * unit for x in r] for r in rows]
     scale = balance(h)
     V = [[0.0] * n for _ in range(n)]
     orthes(h, V)
@@ -539,7 +575,7 @@ def eigenvectors(rows):
         else:
             re, im = col(j - 1), [-t for t in col(j)]
         cols.append(unit_vector(re, im))
-    return cols, d, e
+    return cols, [x / unit / first for x in d], [x / unit / first for x in e]
 
 
 def eigenvalues(rows):
@@ -551,11 +587,12 @@ def eigenvalues(rows):
         d, _ = jacobi_eig(rows)
         order = ascending(d)
         return [d[i] for i in order], [0.0] * n
-    h = [[float(x) for x in r] for r in rows]
+    first, unit = prescale(rows)
+    h = [[float(x) * first * unit for x in r] for r in rows]
     balance(h)
     orthes(h)
     out = hqr(h)
-    return None if out is None else out[:2]
+    return None if out is None else ([x / unit / first for x in out[0]], [x / unit / first for x in out[1]])
 
 
 def column(re, im):
@@ -931,7 +968,7 @@ def cbalance(hr, hi):
             while c >= g:
                 f /= 2
                 c /= 4
-            if (c + r) / f < 0.95 * s:
+            if (c + r) / f < 0.95 * s and scale_fits(scale[i], f):
                 noconv = True
                 g = 1 / f
                 scale[i] *= f
@@ -1131,10 +1168,12 @@ def ceigenvalues(re, im):
         d, _, _ = cjacobi_eig(re, im)
         order = ascending(d)
         return [d[i] for i in order], [0.0 for _ in order]
-    hr, hi = [r[:] for r in re], [r[:] for r in im]
+    first, unit = prescale(re + im)
+    hr, hi = [[x * first * unit for x in r] for r in re], [[x * first * unit for x in r] for r in im]
     cbalance(hr, hi)
     chessenberg(hr, hi)
-    return cschur(hr, hi)
+    out = cschur(hr, hi)
+    return None if out is None else ([x / unit / first for x in out[0]], [x / unit / first for x in out[1]])
 
 
 def ceigenvectors(re, im):
@@ -1144,7 +1183,8 @@ def ceigenvectors(re, im):
         order = ascending(d)
         cols = [unit_vector([r[j] for r in vr], [r[j] for r in vi]) for j in order]
         return cols, [d[j] for j in order], [0.0 for _ in order]
-    hr, hi = [r[:] for r in re], [r[:] for r in im]
+    first, unit = prescale(re + im)
+    hr, hi = [[x * first * unit for x in r] for r in re], [[x * first * unit for x in r] for r in im]
     scale = cbalance(hr, hi)
     Zr, Zi = identity(n), zeros(n)
     chessenberg(hr, hi, Zr, Zi)
@@ -1153,7 +1193,7 @@ def ceigenvectors(re, im):
         return None
     cols = [unit_vector([t * scale[i] for i, t in enumerate(vr)], [t * scale[i] for i, t in enumerate(vi)])
             for vr, vi in cvectors(hr, hi, Zr, Zi)]
-    return cols, out[0], out[1]
+    return cols, [x / unit / first for x in out[0]], [x / unit / first for x in out[1]]
 
 
 def cone_sided(cr, ci, m, n, vectors):

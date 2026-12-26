@@ -130,7 +130,7 @@
       if (g.alt) g.tokens.forEach((k) => { maybe[k] = true; });
       const empty = g.empty || !g.full;
       if (g.kind === 'token') { g.tokens.push(g.number); blank[g.number] = empty; }
-      parent.tokens.push(...g.tokens);
+      for (const k of g.tokens) parent.tokens.push(k);
       out += ')';
       if (g.kind === 'look') atom = null; else item(g, empty);
     };
@@ -477,7 +477,7 @@
     }
     const read = out.length;
     let value;
-    if (words) value = mm.text(String.fromCharCode(...out));
+    if (words) value = mm.text(mm.letters(out));
     else if (!out.length) value = mm.empty();
     else if (rows === Infinity) value = mm.tidy(new mm.Mat(out.length, 1, Float64Array.from(out)));
     else {

@@ -118,6 +118,22 @@ class Program(unittest.TestCase):
         self.assertTrue(seen, "no case reached the end of the stack")
         report(self, "stack", bad, len(rows), f", {seen} ended the stack")
 
+    def test_nesting(self):
+        """A line with ( ), [ ] or { }, calls or handles some hundreds deep gives the error nesting on its line, and nothing
+        runs. A hundred levels run."""
+        rows, bad = [c for c in CASES if c["fn"] == "nesting"], []
+        for c in rows:
+            name = c["in"][0]
+            error, names = c["out"]["error"], dict(c["out"]["vars"])
+            if name == "fine":
+                ok = error is None and names == {"z": "5", "x": "1"}
+            else:
+                ok = error is not None and error["error"] == "nesting" and error["line"] == 2 and not names
+            if not ok:
+                bad.append(f"{name}: {c['out']}")
+        self.assertEqual(len(rows), 6)
+        report(self, "nesting", bad, len(rows))
+
     def test_places(self):
         """An error on a later line of a statement points to its own line and column, from 0."""
         programs = {c["in"]: c["out"]["error"] for c in CASES if c["fn"] == "program"}

@@ -213,6 +213,14 @@ for (let i = 0; i < 400; i++) {
 }
 const NZ = cplxOf(1, 2, small);
 run('norm', [NZ, NZ], () => N.norm(NZ, NZ, fail));
+// Every norm of an empty value is 0, as MATLAB's. norm([], 1) stopped with a JavaScript error and norm([], Inf) gave -Inf.
+for (const [r, c] of [[0, 0], [0, 3], [3, 0], [1, 0], [0, 1]]) {
+  for (const p of [undefined, 1, 2, Infinity, 'fro', 'inf', 3]) {
+    const v = mat(r, c, () => 0);
+    const args = p === undefined ? [v] : [v, typeof p === 'string' ? Alisti.matrix.text(p) : p];
+    run('norm', args, () => N.norm(v, typeof p === 'string' ? Alisti.matrix.text(p) : p, fail));
+  }
+}
 
 // fzero and ode45 through the engine: [x, fx] = fzero(f, x0) and [t, y] = ode45(f, tspan, y0).
 const LINES = [
@@ -237,6 +245,9 @@ const LINES = [
   '[t, y] = ode45(@(t, y) 1e3i*y, [0 0.01], 1)', '[t, y] = ode45(@(t, y) y, [0 1i], 1)', '[t, y] = ode45(@(t, y) 1i*y, [0 1], [1 2i 3])',
   '[t, y] = ode45(@(t, y) [1i 2], [0 1], 1)', '[t, y] = ode45(@(t, y) nan*1i*y, [0 1], 1i)',
   'x = fzero(@(x) x - 1i, 1)', 'x = fzero(@(x) x, 1i)', 'x = fzero(@(x) x, [0 1i])',
+  // A start so small that x / 50 is 0 or stops growing: the search never ended.
+  '[x, fx] = fzero(@(x) x.^2 - 2, 5e-324)', '[x, fx] = fzero(@(x) 4*x - 3, -1e-322)', '[x, fx] = fzero(@(x) x.^2 + 1, 5e-324)',
+  '[x, fx] = fzero(@(x) x.^2 - 2, 2e-322)',
 ];
 for (const text of LINES) {
   const ws = Alisti.workspace.create();

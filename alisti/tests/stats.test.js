@@ -53,7 +53,7 @@ const LINES = [
   'normcdf(0)', 'normcdf([-1 1])', 'normcdf(1.96)', "normcdf(1.96, 'upper')", "normcdf(5, 3, 2, 'upper')", "normcdf(1, 'lower')", 'normcdf(1, 2, 3, 4)', 'normcdf([1 2 3], 2, 0)', "normcdf([1 2 3], 2, 0, 'upper')", 'normcdf(1, 0, -1)', 'normcdf([Inf -Inf NaN])', "normcdf(10, 'upper')", 'normcdf(-40)', "normcdf('upper')", '[p, q] = normcdf(1)', "normcdf([Inf -Inf], 'UPPER')", 'normcdf(1, [-Inf Inf])',
   'norminv(0.975)', 'norminv([0.025 0.5 0.975])', 'norminv([0 1])', 'norminv([-0.1 1.1 NaN])', 'norminv(0.9, 100, 15)', 'norminv(0.9, 0, 0)', 'norminv(0.9, 0, -1)', 'norminv([0.1 0.9], [1 2 3])', 'norminv(1e-300)', "norminv(0.5, 'upper')",
   'tcdf(0, 5)', 'tcdf(2.571, 5)', "tcdf(2.571, 5, 'upper')", 'tcdf([-1 0 1], [1 2 3])', 'tcdf(1, Inf)', 'tcdf(1, 0)', 'tcdf(1, -2)', 'tcdf([Inf -Inf NaN], 3)', 'tcdf(1)', "tcdf(1, 'upper')", "tcdf(1, 2, 'low')", 'tcdf(1, 2, 3)', 'tcdf([1 2], [1 2 3])', 'tcdf(1e200, 2)', 'tcdf(-1e10, 1)', 'tcdf(-1e200, 0.5)',
-  'binopdf(3, 10, 0.5)', 'binopdf(0:4, 4, 0.5)', 'binopdf(1.5, 4, 0.5)', 'binopdf(-1, 4, 0.5)', 'binopdf(5, 4, 0.5)', 'binopdf(1, 4.5, 0.5)', 'binopdf(1, 4, 1.5)', 'binopdf([0 4], 4, 0)', 'binopdf([0 4], 4, 1)', 'binopdf(0, 0, 0.5)', 'binopdf(1, 2)', 'binopdf([1 2 3], [1 2], 0.5)', 'binopdf(1, -1, 0.5)', 'binopdf(NaN, 3, 0.5)', 'binopdf(2, 4, NaN)', 'sum(binopdf(0:20, 20, 0.3)) > 0.999',
+  'binopdf(3, 10, 0.5)', 'binopdf(0:4, 4, 0.5)', 'binopdf(1.5, 4, 0.5)', 'binopdf(-1, 4, 0.5)', 'binopdf(5, 4, 0.5)', 'binopdf(1, 4.5, 0.5)', 'binopdf(1, 4, 1.5)', 'binopdf([0 4], 4, 0)', 'binopdf([0 4], 4, 1)', 'binopdf(0, 0, 0.5)', 'binopdf(1, 2)', 'binopdf([1 2 3], [1 2], 0.5)', 'binopdf(1, -1, 0.5)', 'binopdf(NaN, 3, 0.5)', 'binopdf(2, 4, NaN)', 'sum(binopdf(0:20, 20, 0.3)) > 0.999', 'binopdf(0:2, 1e308, 0.01)', 'binopdf(5, 1e308, 0.5)', 'binopdf(2^999, 2^1000, 0.5)', 'binopdf(2^1023, 2^1023 * 1.5, 0.75)', 'binopdf(1e308, 1.5e308, 0.5)', 'poisspdf(1e308, 1e308)', 'poisspdf(1.5e308, 1e308)', 'poisspdf(2^1000, 2^1000)',
   'poisspdf(0:3, 2)', 'poisspdf(2, [1 2; 3 4])', 'poisspdf(0, 0)', 'poisspdf(1, 0)', 'poisspdf(1, -1)', 'poisspdf(1.5, 2)', 'poisspdf(-1, 2)', 'poisspdf(NaN, 1)', 'poisspdf(1)', 'poisspdf([1 2], [1 2 3])', 'poisspdf(Inf, 1)', 'poisspdf(1, Inf)',
   'quantile([1 2 3 4 5], 0.5)', 'quantile([1 2 3 4], [0.25 0.5 0.75])', "quantile([1 2 3 4], [0.25 0.5 0.75]')", 'quantile([1 2; 3 4; 5 6], 0.5)', 'quantile([1 2; 3 4; 5 6], [0 0.3 1])', 'quantile([1 2; 3 4; 5 6], [0 0.3 1], 2)', "quantile([1 2; 3 4; 5 6], [0.1 0.9], 'all')", 'quantile([1 2 3 4], [0.25 0.75], 1)', 'quantile([1 2 3 4], [0.25; 0.75], 2)', 'quantile(5, [0.1 0.9])', 'quantile([], 0.5)', 'quantile([1 NaN 3], 0.5)', 'quantile([NaN NaN], 0.5)', 'quantile([1 2], 4)', 'quantile([1 2], -0.1)', 'quantile([1 2], NaN)', 'quantile([1 2], [])', 'quantile([1 2], [0.1 0.2; 0.3 0.4])', 'quantile([1 2])', 'quantile([1 2], 0.5, 3)', "quantile('abc', 0.5)", 'quantile([1 2i], 0.5)', 'quantile({1}, 0.5)', 'quantile([true false], 0.5)', 'quantile([1 2 Inf], 0.5)', "quantile([1 2], '5')", 'quantile([1 2 3], 0.5, [])',
   'prctile([1 2 3 4 5], 50)', 'prctile(1:10, [25 50 75])', 'prctile([1 2; 3 4], 101)', "prctile((1:9)', [10 90])", 'prctile([3 1 2], 0)', 'prctile([3 1 2], 100)', "prctile([1 2; 3 4], 50, 'all')", 'iqr([1 2 3 4])', 'iqr([1 2; 3 4; 9 6])', 'iqr([1 2; 3 4; 9 6], 2)', "iqr([1 2; 3 4; 9 6], 'all')", 'iqr([])', 'iqr(5)', 'iqr([1 NaN 4 8])', 'iqr([1 2], 0)', 'iqr("a")',
@@ -79,4 +79,20 @@ for (let k = 0; k < 500; k++) {
   const ends = pick(['', '', ", 'Endpoints', 'discard'", ", 'Endpoints', 'fill'", ", 'Endpoints', 2.5", ", 'omitnan'", ", 'omitnan', 'Endpoints', 'discard'"]);
   session([`x = ${matrix(r, c)};`, `quantile(x, [${ps.join(pick([' ', '; ']))}]${dim})`, `prctile(x, [${ps.map((p) => p * 100).join(' ')}]${dim})`, `iqr(x${dim})`,
     `skewness(x${dim && `, ${flag}${dim}`})`, `kurtosis(x, ${flag}${dim})`, `[z, m, s] = zscore(x, ${flag}${dim});`, `movmean(x, ${w}${dim.includes('all') ? '' : dim}${ends})`]);
+}
+// n, k and lambda near the largest double: a sum or a product of the steps overflows. binopdf(1, 1e308, 0.01) never ended.
+for (const [k, n, p] of [[0, 1e308, 0.01], [1, 1e308, 0.01], [2, 1e308, 0.01], [5, 1e308, 0.5], [2 ** 999, 2 ** 1000, 0.5],
+  [2 ** 1023, 2 ** 1023 * 1.5, 0.75], [2 ** 1023, 2 ** 1023 * 1.5, 0.5], [1e308, 1.5e308, 0.5], [2 ** 990 * 3, 2 ** 992, 0.75],
+  [2 ** 600, 2 ** 601, 0.5], [2 ** 995, 2 ** 996 * 1.5, 1 / 3], [1, 2 ** 1000, 2 ** -1000], [3, 2 ** 1010, 2 ** -1009]]) {
+  call('binopdf', [k, n, p]);
+}
+// n past 2^100: what n p lost to rounding is as large as the standard deviation, or larger.
+for (let t = 0; t < 120; t++) {
+  const n = int(2 ** 52, 2 ** 53) * 2 ** int(48, t % 3 === 0 ? 900 : 66);
+  const p = pick([0.5, 0.25, 0.75, 0.125, random(), random(), random()]);
+  call('binopdf', [Math.round(n * p), n, p]);
+}
+for (const [k, lambda] of [[1e308, 1e308], [1.5e308, 1e308], [2 ** 1000, 2 ** 1000], [2 ** 1023, 2 ** 1023], [2 ** 1023, 2 ** 1023 * 1.5],
+  [2 ** 600, 2 ** 600], [1, 1e308], [1e308, 1]]) {
+  call('poisspdf', [k, lambda]);
 }

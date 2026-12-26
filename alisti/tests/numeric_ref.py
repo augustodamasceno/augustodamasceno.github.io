@@ -712,9 +712,9 @@ def norm(v, p=None):
         raise NumericError("normp")
     rows = [[cabs(z) for z in r] for r in crows_of(v)] if cx else rows_of(v)
     if kind == 1:
-        return functools.reduce(jmax, [0.0 + pairwise([abs(r[j]) for r in rows]) for j in range(len(rows[0]))])
+        return functools.reduce(jmax, [0.0 + pairwise([abs(r[j]) for r in rows]) for j in range(len(rows[0]) if rows else 0)], 0.0)
     if kind in infs:
-        return functools.reduce(jmax, [0.0 + pairwise([abs(t) for t in r]) for r in rows])
+        return functools.reduce(jmax, [0.0 + pairwise([abs(t) for t in r]) for r in rows], 0.0)
     if kind == "fro":
         return norm2(parts if cx else col_values(v))
     if kind == 2:
@@ -751,6 +751,8 @@ def fzero(func, x0, tol=EPS):
         if not math.isfinite(fx):
             raise NumericError("fzerox")
         dx = div(x, 50) if x != 0 else div(1, 50)
+        if abs(dx) < 2.0 ** -1022:
+            dx = -(2.0 ** -1022) if x < 0 else 2.0 ** -1022
         twosqrt = math.sqrt(2)
         a, fa, b, fb = x, fx, x, fx
         while (fa > 0) == (fb > 0):

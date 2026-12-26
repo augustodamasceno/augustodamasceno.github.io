@@ -92,7 +92,7 @@
     const rows = [];
     const at = Array.from({ length: k }, (_, i) => i);
     for (;;) {
-      rows.push(...at);
+      for (const p of at) rows.push(p);
       let i = k - 1;
       while (i >= 0 && at[i] === n - k + i) i--;
       if (i < 0) return rows;
@@ -105,7 +105,7 @@
     const at = Array.from({ length: n }, (_, i) => n - 1 - i);
     const rows = [];
     for (;;) {
-      rows.push(...at);
+      for (const p of at) rows.push(p);
       let i = n - 2;
       while (i >= 0 && at[i] < at[i + 1]) i--;
       if (i < 0) return rows;
@@ -113,7 +113,7 @@
       while (at[j] > at[i]) j--;
       [at[i], at[j]] = [at[j], at[i]];
       const end = at.splice(i + 1).reverse();
-      at.push(...end);
+      for (const p of end) at.push(p);
     }
   };
 

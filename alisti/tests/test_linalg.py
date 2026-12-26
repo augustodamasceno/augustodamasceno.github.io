@@ -286,6 +286,41 @@ class Linalg(unittest.TestCase):
             bad.append(f"degrees {sorted(m for m in seen if m)}, largest s {most_s}, ell used {ells} times")
         report(self, "expm", bad, count, f", {by_kappa} within the bound from the condition number")
 
+    def test_expm_overflow(self):
+        """expm of an A whose powers, or the sums of its 1-norm, overflow. e^A is known for each one: the eigenvalues are 0
+        or far below -745 (e^A is a projector or 0), or far above 709 (Inf)."""
+        inf, half = math.inf, 0.5
+        known = [
+            ([[-1e308, -1e308], [-1e308, -1e308]], [[half, -half], [-half, half]]),
+            ([[-1e308, 1e308], [1e308, -1e308]], [[half, half], [half, half]]),
+            ([[-1e308, 1e308, 0], [1e308, -1e308, 0], [0, 0, -5]], [[half, half, 0], [half, half, 0], [0, 0, math.exp(-5)]]),
+            ([[1e308, 1e308], [1e308, 1e308]], [[inf, inf], [inf, inf]]),
+            ([[1e300, 1e300], [1e300, -3e300]], [[inf, inf], [inf, inf]]),
+            ([[-1e200, 1], [0, -1e200]], [[0, 0], [0, 0]]),
+            ([[-1e60, 1e60], [0, -2e60]], [[0, 0], [0, 0]]),
+            ([[-3e307, 1e307], [2e307, -4e307]], [[0, 0], [0, 0]]),
+            ([[-2e200, 1e200, 0], [1e200, -2e200, 1e200], [0, 1e200, -2e200]], [[0, 0, 0], [0, 0, 0], [0, 0, 0]]),
+        ]
+        cases = {}
+        for c in CASES:
+            if c["fn"] == "expm" and GOOD(c):
+                a = ref.prepare(args_of(c)[0])[1]
+                if a.size and not np.iscomplexobj(a):
+                    cases[repr(a.tolist())] = matrix(value(c["out"][0]))
+        bad = []
+        for a, want in known:
+            got = cases.get(repr(np.array(a, dtype=float).tolist()))
+            if got is None:
+                bad.append(f"expm({a}) is not in the battery")
+                continue
+            want = np.array(want, dtype=float)
+            fine = got.shape == want.shape and not np.iscomplexobj(got) and all(
+                (g == w) if w == 0 or math.isinf(w) else abs(g - w) <= 4 * 2.0 ** -52 * abs(w)
+                for g, w in zip(got.reshape(-1), want.reshape(-1)))
+            if not fine:
+                bad.append(f"expm({a}) = {got.tolist()}, known {want.tolist()}")
+        report(self, "expm past the largest double", bad, len(known))
+
     def power_cases(self):
         """The mpower cases with a finite result: (A or s, p or A, the result), matrices as 2-D arrays."""
         for c in CASES:

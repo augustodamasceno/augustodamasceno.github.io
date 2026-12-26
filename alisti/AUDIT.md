@@ -754,14 +754,14 @@ size 1.
 
 | Function | Cases | Bits differ | Same order as NumPy |
 |----------|------:|------------:|--------------------:|
-| `eig` | 263 | 199 | 177 |
+| `eig` | 397 | 325 | 269 |
 | `eig (Hermitian)` | 67 | 61 | 67 |
-| `eig (complex)` | 179 | 142 | 161 |
+| `eig (complex)` | 238 | 200 | 216 |
 | `eig (symmetric)` | 158 | 91 | 158 |
 | `norm` | 572 | 394 | 572 |
 | `norm (complex)` | 368 | 262 | 368 |
-| `roots` | 282 | 241 | 221 |
-| `roots (complex)` | 201 | 186 | 157 |
+| `roots` | 284 | 243 | 223 |
+| `roots (complex)` | 202 | 187 | 158 |
 | `svd` | 722 | 608 | 722 |
 | `svd (complex)` | 368 | 328 | 368 |
 
@@ -769,7 +769,7 @@ size 1.
 (EISPACK's balanc and cbal, LAPACK's dgebal and zgebal) and are backward stable for the balanced
 matrix, which test_eigen.py checks. When the balancing scales span many powers of 2, |A v - lambda v|
 can be far larger than eps ||A|| on both sides.
-Columns within 16 n eps ||A||_F |v|, of 2174 in 442 matrices: Alisti 2137, NumPy 2151.
+Columns within 16 n eps ||A||_F |v|, of 2845 in 635 matrices: Alisti 2797, NumPy 2805.
 
 `[U, S, V] = svd(A)`: LAPACK's signs of the columns differ from machine to machine; Alisti makes the
 largest value of each column of V (of U when A is wide) real and positive. test_eigen.py checks
@@ -815,10 +815,10 @@ default tol is `max(size(A)) * eps(norm(A))`; NumPy's is `S.max() * max(M, N) * 
   (mpmath, cut to the same r), Alisti is nearer in 350 cases, NumPy in 64,
   and they tie in 26. The largest gap between the two is 6.65e-13 of the size
   of the result (Frobenius norm).
-- `expm` (NumPy has none; 724 cases with a finite, normal result): against mpmath's `expm`, the
+- `expm` (NumPy has none; 728 cases with a finite, normal result): against mpmath's `expm`, the
   relative error in the 1-norm, in units of n u max(1, ||A||_1) with u = 2^-53, is at most
   2.31, with half the cases below 0.225 and 90% below 0.583. The test allows 16.
-  Of the 20222 values, 7488 are the exact value rounded once.
+  Of the 20243 values, 7499 are the exact value rounded once.
 
 ## Matrix power, `qr`, `chol` and `cond`
 

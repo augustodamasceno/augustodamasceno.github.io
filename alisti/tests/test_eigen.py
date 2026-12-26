@@ -112,6 +112,35 @@ def numpy_values(name, a):
     return np.concatenate([np.zeros(zeros), want[:len(want) - zeros]])
 
 
+# The matrices of test_wide, as eigen.test.js has them.
+WIDE = [
+    [[1, 1e250], [1e-100, 1]],
+    [[9.7e269, 3, 9e-22], [4, 2, 5], [1.6e20, -759, -6]],
+    [[9.7e269, 3, 9e-22], [4, 2, 5], [1.6e20, -759j, -6]],
+    [[1e300, 1, 0], [0, 2, 3], [0, 4, 5]],
+    [[1e300, 1, 0], [0, 2, 3], [0, -4, 5]],
+    [[2, 3, 0], [4, 5, 1], [0, 1, 1e300]],
+    [[1, 2, 1e200], [3, 4, 1e-5], [1e-200, 7, 8]],
+    [[1e-300, 1, 0], [0, 2, 3], [0, 4, 5]],
+    [[1e-305, 2e-310], [3e-320, 4e-308]],
+    [[1e300, 1, 0, 0], [1, 2, 3, 0], [0, 4, 5, 6], [0, 0, 7, 8j]],
+    [[1, 1, 0], [0, 2e-200, 3e-200], [0, 4e-200, 5e-200]],
+    [[1, 1, 0], [0, 2e-200, 3e-200], [0, -4e-200, 5e-200]],
+    [[5, 1, 2, 0], [0, 1e300, 1, 0], [0, 0, 2, 3], [0, 0, -4, 5]],
+]
+
+
+def far(values, exact):
+    """The largest distance from an exact eigenvalue to the nearest value not yet taken, over the size of that
+    eigenvalue."""
+    left, worst = list(values), mpmath.mpf(0)
+    for t in exact:
+        k = min(range(len(left)), key=lambda i: abs(left[i] - t))
+        worst = max(worst, abs(left[k] - t) / abs(t) if t != 0 else abs(left[k]))
+        left.pop(k)
+    return worst
+
+
 class Eigen(unittest.TestCase):
     # Other tests set their own precision when they load; these run at 40 digits.
     def setUp(self):
@@ -211,12 +240,16 @@ class Eigen(unittest.TestCase):
                 # |B y - lambda y| within 16 n eps ||B||_F |y|. When D spans many powers of 2, |A v - lambda v| can
                 # be far larger than eps ||A||, as with LAPACK's dgeev: self.plain counts the columns within it.
                 v, d = v.astype(np.complex128), d.astype(np.complex128)
+                # A matrix far from 1 is first scaled by two powers of 2 (prescale), which is exact: B is of that one.
                 if np.iscomplexobj(a):
                     hr, hi = [[float(z.real) for z in r] for r in a], [[float(z.imag) for z in r] for r in a]
+                    first, unit = ref.prescale(hr + hi)
+                    hr, hi = [[x * first * unit for x in r] for r in hr], [[x * first * unit for x in r] for r in hi]
                     scale = ref.cbalance(hr, hi)
                     h = np.array(hr) + 1j * np.array(hi)
                 else:
-                    hl = [[float(x) for x in r] for r in a]
+                    first, unit = ref.prescale([[float(x) for x in r] for r in a])
+                    hl = [[float(x) * first * unit for x in r] for r in a]
                     scale = ref.balance(hl)
                     h = np.array(hl)
                 B = mp(h)
@@ -225,7 +258,7 @@ class Eigen(unittest.TestCase):
                     col = mpmath.matrix([mpmath.mpc(complex(z)) for z in v[:, j]])
                     y = mpmath.matrix([col[i] / scale[i] for i in range(n)])
                     lam = mpmath.mpc(complex(d[j, j]))
-                    res = mpmath.norm(B * y - lam * y)
+                    res = mpmath.norm(B * y - lam * first * unit * y)
                     size = mpmath.norm(col)
                     big = int(np.argmax(np.abs(v[:, j])))
                     self.columns += 1
@@ -336,17 +369,49 @@ class Eigen(unittest.TestCase):
                 continue
             if not len(want):
                 continue
-            gap = min((abs(x - y) for i, x in enumerate(want) for y in want[i + 1:]), default=math.inf)
+            with np.errstate(all="ignore"):
+                gap = min((abs(x - y) for i, x in enumerate(want) for y in want[i + 1:]), default=math.inf)
             scale = fro(a) if c["fn"] != "roots" else max(1.0, float(np.max(np.abs(want))))
-            if gap < 1e-6 * scale:
+            if not math.isfinite(scale) or gap < 1e-6 * scale:
                 continue
             count += 1
-            key = lambda z: (round(z.real, 6), round(z.imag, 6))  # noqa: E731
+            unit = scale or 1.0
+            key = lambda z: (round(z.real / unit, 6), round(z.imag / unit, 6))  # noqa: E731
             diff = max(abs(x - y) for x, y in zip(sorted(got.astype(complex), key=key), sorted(want.astype(complex), key=key)))
             if diff > 1e-9 * scale:
                 bad.append(f"{c['fn']}({a.tolist()}) = {got}, NumPy {want}")
             same_order += bool(np.max(np.abs(got - want)) <= 1e-9 * scale)
         report(self, "against NumPy", bad, count, f", {same_order} in NumPy's order")
+
+    def test_wide(self):
+        """Matrices whose values differ much in size: each eigenvalue within 64 eps of the exact one, measured against
+        its own size and not against ||A||, where the other tests would accept anything. The exact values are
+        mpmath's at 800 digits, which must agree with the ones at 400. NumPy's own distance goes in the report."""
+        bad, count, worst, numpy_worst = [], 0, 0.0, 0.0
+        for c in CASES:
+            if c["fn"] != "eig" or c["in"]["n"] != 1 or not GOOD(c):
+                continue
+            a = matrix(c)
+            if not any(np.array_equal(a, np.array(w)) for w in WIDE):
+                continue
+            count += 1
+            exact = []
+            for digits in (400, 800):
+                mpmath.mp.dps = digits
+                exact.append(list(mpmath.eig(mp(a), left=False, right=False)))
+            if far(exact[0], exact[1]) > mpmath.mpf(10) ** -100:
+                bad.append(f"eig({a.tolist()}): the exact values at 400 and at 800 digits differ")
+                continue
+            got = far([mpmath.mpc(complex(z)) for z in outputs(c)[0].reshape(-1)], exact[1])
+            with np.errstate(all="ignore"):
+                numpy_worst = max(numpy_worst, float(far([mpmath.mpc(complex(z)) for z in np.linalg.eigvals(a)], exact[1])))
+            worst = max(worst, float(got))
+            if not got <= 64 * EPS:
+                bad.append(f"eig({a.tolist()}) = {outputs(c)[0].reshape(-1)}: {float(got) / EPS:.3g} eps from the exact values")
+        if count != len(WIDE):
+            bad.append(f"{count} cases for the {len(WIDE)} matrices of WIDE")
+        report(self, "wide values against the exact eigenvalues", bad, count,
+               f", at most {worst / EPS:.2f} eps, NumPy at most {numpy_worst / EPS:.3g} eps")
 
 
 if __name__ == "__main__":

@@ -6,8 +6,8 @@ Math, science and engineering lab that runs in the browser. The page is `/alisti
 `pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, errors, 406 functions and 9 commands. The command line, Memory, Editor, Doc and each plot are panels: tabs in groups, with a split to drag between two groups. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
 and so on, unless `hold on` or `subplot` puts it in the current one. Plots can be lines, steps, stems, bars, filled polygons, stacked areas, error bars, box plots, pies, arrows, contours, polar plots, 3-D points, lines and
 surfaces, and matrices as colored cells. An axes takes up to 9 lines. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
-runs it and stops at the first error. Lines and scripts run in a Web Worker, so the page stays free. Stop (or Ctrl+C
-in the command line) ends a run that takes too long, and the variables keep the values of the last update, at most
+runs it and stops at the first error. Lines and scripts run in a Web Worker, so the page stays free. Stop, next to the command line and next to Run in the Editor (or Ctrl+C
+in either one), ends a run that takes too long, and the variables keep the values of the last update, at most
 100 ms old. The Editor
 opens and saves `.alt` files, which are plain text, and loads the 211 example scripts in `examples/`, one folder per area (math, geometry, combinatorics, numerical methods, computer engineering, machine learning, neural networks, language models, search and games, fuzzy logic, FPGA design,
 signals, circuits, mechanics, electromagnetism, waves, quantum physics, materials, statistics, optimization, control), from a sine wave to PID control with anti-windup, an RC filter on log axes,
@@ -148,6 +148,7 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `c{:}` alone on a line shows each value as `ans`, and `ans` keeps the last. A list such as `c{:}` or `s.a` of a struct
   array works in a call, in `[ ]`, in `{ }` and in an index. Anywhere else it must have one value.
 - A cell array or a struct holds up to 1000000 values in all, those inside it too, and goes up to 100 levels deep.
+- `dec2bin` and `dec2hex` give up to 1000000 letters in all. A longer result is an error.
 - A function cannot name a variable, so names such as `cell`, `struct`, `class`, `upper`, `lower` and `replace` are out. `area`,
   `colormap`, `cool`, `errorbar`, `gray`, `hot`, `jet`, `polarplot` and `shading` can, as in MATLAB.
   MATLAB lets a variable hide a function.
@@ -252,7 +253,8 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - An empty array is an error in `quantile`, `iqr`, `skewness`, `kurtosis`, `zscore` and `movmean`. They work along dim 1, 2 or, but for
   `movmean`, `'all'`. `movmean` has no `'SamplePoints'`, and its window is a whole number.
 - The distributions take arrays of one size, or single numbers. `normcdf` has no confidence bounds (`[p, plo, pup]`). With sigma 0 it is
-  a step at mu, and `norminv` is an error. `binopdf` and `poisspdf` of a `k` that is not whole are 0.
+  a step at mu, and `norminv` is an error. `binopdf` and `poisspdf` of a `k` that is not whole are 0. They keep what
+  `n p` and `n - k` lose to rounding, so they hold for `n` and `lambda` up to the largest double.
 - `gradient` with points at uneven distances is `numpy.gradient`: its formula is exact for a parabola. MATLAB's
   documentation does not give its formula for this case, so the values inside may differ. With even distances both are the same.
 - `unwrap` is `numpy.unwrap`: after a NaN, all the angles are NaN.
@@ -293,6 +295,8 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `reshape` takes one `[]` in place of a size, never two.
 - A function calls itself up to 100 levels deep. A handle is a level too. MATLAB's limit is 500. Calls inside
   many nested blocks and parentheses may use up the browser's stack near 75 levels, with an error of their own. The variables stay.
+  A line with `( )`, `[ ]` or `{ }`, calls or handles some hundreds deep ends that stack while it is read: the error is
+  `nesting`, and nothing of the script runs.
 - The command line takes one line, so a block must fit on it: `for k = 1:3, disp(k), end`. Longer blocks, and statements over several lines, go in the
   Editor. MATLAB's command window waits for the `end`.
 - A handle shows as it was written, `f = @(x) x.^2`. MATLAB writes `f = function_handle with value:` and its own
@@ -376,7 +380,10 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   error. MATLAB's `expm` gives NaN there.
 - `expm` follows Algorithm 5.1 of Al-Mohy and Higham (2009), as MATLAB's and SciPy's. As SciPy, it takes exact
   1-norms in place of estimates and leaves out the paper's checks on the size of `p_m(|A|)`. Not yet: the special
-  squaring of a triangular `A` (the paper's Code Fragment 2.1), which MATLAB uses.
+  squaring of a triangular `A` (the paper's Code Fragment 2.1), which MATLAB uses. When `A^6` or the sums of the
+  1-norm are past the largest double, a symmetric or Hermitian `A` goes through `eig`, as `V e^D V'`. Any other `A`
+  is divided by the power of 2 that brings its 1-norm below 2, and the result is squared that many times: that answer
+  is right where `e^A` vanishes or overflows, and may be 0, Inf or NaN where it does not.
 - `lu`, `qr` and `chol` run one fixed algorithm, so their last bits can differ from MATLAB's and NumPy's (LAPACK).
   `lu` takes the first row with the largest value as the pivot (`|re| + |im|` for complex). `qr` has LAPACK's signs,
   so the diagonal of `R` can be negative. `chol` reads one triangle of `A` and does not check the other. Not yet:
@@ -563,7 +570,15 @@ and `svd_c` as the exact values and `U' U = I` taken as the conjugate transpose.
 per level of the split. `test_eigen.py` checks the eigenvalues of symmetric matrices and the singular values against
 the exact ones, the eigenvalues of other matrices and `roots` by their backward error (each one exact for a matrix
 within a few eps of `A`), and `[V, D]` by `A V = V D` and `V' V = I` for a symmetric `A`. For any other `A` each
-column must be an eigenvector of the balanced matrix within a few eps, as LAPACK's are. `[U, S, V]` must give
+column must be an eigenvector of the balanced matrix within a few eps, as LAPACK's are. A matrix whose largest value is
+below 2^-300 is first scaled up by two powers of 2. One whose largest value is 2^459 or more is scaled down until that
+value is just under 2^459 and no further, as LAPACK's `dgeev` does, so the smaller values of the same matrix stay:
+`eig([1 1e250; 1e-100 1])` is `[1e75; -1e75]`. A value that this scale takes below the smallest double is lost, in
+LAPACK too: `eig([1 1e308; 1e-320 1])` is `[1; 1]`, where the exact values are 1.000001 and 0.999999. The last two
+eigenvalues of a block take a scale of their own when the block is below 2^-480, so `eig([1e300 1 0; 0 2 3; 0 4 5])`
+gives -0.2749 and 7.2749 beside 1e300. `test_eigen.py` checks 13 matrices of this kind against the exact eigenvalues
+(mpmath), each within 64 eps of its own size. The scale of a row in the balancing stays inside 2^-970 to 2^970, as
+LAPACK's `dgebal` keeps it. `[U, S, V]` must give
 `U' U = I`, `V' V = I` and `U S V' = A`. Both also compare with NumPy.
 
 `src/data.js` (`sum`, `mean`, `var`, `max`, `sort`, `find`, `trapz`...) is checked by `test_data.py` against the
@@ -644,7 +659,7 @@ numbers. `sets_ref.py` takes them to NumPy (`isin`, `unique`, `lexsort`, `bincou
 be the same, bit for bit. `test_sets.py` also compares the sets with `numpy.union1d` and the like and with Python's own sets, takes each
 result back from its places, and checks the sums of 29 magic squares.
 
-`stats.test.js` runs 5606 cases. Quantiles (`numpy.quantile` with `method='hazen'`), moments, moving means and z-scores must be NumPy's, bit for
+`stats.test.js` runs 5755 cases. Quantiles (`numpy.quantile` with `method='hazen'`), moments, moving means and z-scores must be NumPy's, bit for
 bit. The distributions are checked against the exact value, from mpmath at 400 bits and checked by MPFR or SciPy: `normpdf` and `normcdf` within
 4 ULP and `norminv` within 3, over the whole range. `tcdf`, `binopdf` and `poisspdf` go through `exp`, so their error grows with the size
 of the exponent: up to 8 ULP and 3 more for each unit of `log(p)`, or 16 and 4 for `tcdf`. SciPy's own functions must agree as well.

@@ -280,7 +280,7 @@
     for (let k = n - 2; k >= 0; k--) steady[k] = (k === n - 2 ? 0 : steady[k + 1]) + b[k + 1] - level * a[k + 1];
     const long = [];
     for (let k = pad; k > 0; k--) long.push(2 * x[0] - x[k]);
-    long.push(...x);
+    for (const v of x) long.push(v);
     for (let k = 1; k <= pad; k++) long.push(2 * x[last] - x[last - k]);
     const there = forward(b, a, long, steady).reverse();
     return forward(b, a, there, steady).reverse().slice(pad, pad + x.length);

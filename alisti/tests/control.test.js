@@ -354,6 +354,12 @@ const LINES = [
   "rlocus(tf(0, [1 1]))",
   "rlocus(3)",
   "rlocus(G, 'a')",
+  // Gains and coefficients near the largest double: the roots went through the balance of eig, which never ended.
+  "r = rlocus(tf(1e308, [1 2 0]), [0 1 5])",
+  "r = rlocus(tf(1, [1 2 0]), 1e308)",
+  "r = rlocus(tf(1, [1 2 0]), [0 1e300])",
+  "r = rlocus(tf(1, [1 1e308 0]), [0 1 5])",
+  "r = rlocus(tf(1e300, [1 2 0]), [0 1 5])",
   "margin(G)",
   "margin(tf(4, [1 3 3 1]))",
   "margin(1/(s*(s+1)))",

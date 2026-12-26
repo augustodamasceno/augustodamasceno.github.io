@@ -192,3 +192,11 @@ for (const n of [60, 90, 300]) for (const m of [1, 12, 80]) {
   const source = 'z = 5\nx = f(' + n + ')\nfunction y = f(n)\n  y = 0;\n  for k = 1:1\n    if n > 0\n      switch 1\n        case 1\n          while y == 0\n            y = 1 + ' + '(0 + '.repeat(m) + 'f(n - 1)' + ')'.repeat(m) + ';\n          end\n      end\n    end\n  end\nend';
   record('stack', [n, source], () => { const { error, vars } = runProgram(source); return { error, vars }; });
 }
+// A line with ( ), [ ] or { }, calls or handles some hundreds deep ends the stack while it is read: error nesting on its
+// line, and nothing runs. It was a JavaScript error. A hundred levels run.
+for (const [name, text] of [['paren', 'x = ' + '('.repeat(1500) + '1' + ')'.repeat(1500)], ['bracket', 'x = ' + '['.repeat(900) + '1' + ']'.repeat(900)],
+  ['brace', 'x = ' + '{'.repeat(900) + '1' + '}'.repeat(900)], ['call', 'x = ' + 'sin('.repeat(900) + '1' + ')'.repeat(900)],
+  ['handle', 'f = ' + '@() '.repeat(900) + '1'], ['fine', 'x = ' + '('.repeat(100) + '1' + ')'.repeat(100)]]) {
+  const source = 'z = 5\n' + text;
+  record('nesting', [name, source], () => { const { error, vars } = runProgram(source); return { error, vars }; });
+}

@@ -32,6 +32,7 @@ The rest of Alisti is BSD-2-Clause.
 | NumPy 2.5.5: `npy_remainder` in `npy_math_internal.h.src`, the complex `sign` loop of `loops.c.src`, and the order of products in `numpy.cross` | BSD-3-Clause | `mod` (`src/functions.js`), `sign` of a complex value (`src/complex.js`), `cross` (`src/engine.js`) |
 | LAPACK: `dgetf2`, `dgeqr2`, `izamax`, the deflation test of `dlahqr`, `zlahqr`, `ztrevc`, `zgesvj` | BSD-3-Clause (modified BSD) | LU for `det`, `inv` and `A \ b`, `lu`, Householder QR for `polyfit` and least squares (`src/numeric.js`), complex `eig` and `svd` (`src/eigen.js`) |
 | EISPACK: `balanc`, `balbak`, `orthes`, `ortran`, `hqr`, `hqr2`, `cbal` | Freely distributed on Netlib | Balancing, Hessenberg form and Francis QR for `eig` and `roots` (`src/eigen.js`) |
+| LAPACK: `dgebal`, `zgebal` (the limits `sfmin1` and `sfmax1` of the scale of a row), `dgeev`, `zgeev` (the largest value of the matrix scaled to `bignum`) | BSD-3-Clause (modified BSD) | The test that keeps the scale of a row inside 2^-970 to 2^970 in the balancing of `eig`, and the scale that takes the largest value of a matrix to just under 2^459 (`src/eigen.js`). Written from the description of the routines |
 | JAMA, a Java matrix package by MathWorks and NIST: `hqr2` and its complex division | Public domain | The way `src/eigen.js` writes EISPACK's `hqr2` and the eigenvectors |
 
 ## Publications

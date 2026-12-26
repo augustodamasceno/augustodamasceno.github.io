@@ -43,7 +43,7 @@ def agree(a, b, name, args, bits=300):
 
 
 def mpfr(f, *args):
-    with gmpy2.context(precision=420, emin=-10 ** 9, emax=10 ** 9):
+    with gmpy2.context(precision=mp.mp.prec + 20, emin=-10 ** 9, emax=10 ** 9):
         return f(*(gmpy2.mpfr(a) for a in args)).__str__()
 
 
@@ -108,7 +108,15 @@ def t_exact(t, nu):
 
 
 def gammaln(x):
-    return agree(mp.loggamma(x), mpfr(gmpy2.lngamma, mp.nstr(x, 125, strip_zeros=False)), "gammaln", (mp.nstr(x, 20),), 250) if x not in (1, 2) else mp.mpf(0)
+    digits = int(mp.mp.prec * 0.30103) + 5  # 125 digits and 250 bits at the 400 bits of every day
+    return agree(mp.loggamma(x), mpfr(gmpy2.lngamma, mp.nstr(x, digits, strip_zeros=False)), "gammaln", (mp.nstr(x, 20),), mp.mp.prec - 150) if x not in (1, 2) else mp.mpf(0)
+
+
+def wide(*args):
+    """The bits for a count or a mean this large: the terms of the logarithm are near its size times its logarithm, and what
+    is left of them must keep the bits of a double. 400 bits up to 2^100."""
+    e = max(math.frexp(a)[1] for a in args)
+    return 400 if e <= 100 else 464 + 2 * e
 
 
 def choose(n, k):
@@ -164,7 +172,8 @@ def distribution(name, args, upper=False):
             return 0.0
         if lam in (0, INF):
             return float(k == 0 and lam == 0)
-        return float(to_double(mp.exp(mp.mpf(k) * mp.log(mp.mpf(lam)) - mp.mpf(lam) - gammaln(mp.mpf(k) + 1))))
+        with mp.workprec(wide(k, lam)):
+            return float(to_double(mp.exp(mp.mpf(k) * mp.log(mp.mpf(lam)) - mp.mpf(lam) - gammaln(mp.mpf(k) + 1))))
     k, n, p = args
     if not 0 <= p <= 1 or math.isinf(n) or n != math.floor(n) or n < 0:
         return NAN
@@ -172,8 +181,10 @@ def distribution(name, args, upper=False):
         return 0.0
     if p in (0, 1):
         return float(k == n * p)
-    p = mp.mpf(p)
-    return float(to_double(choose(n, k) * mp.exp(k * mp.log(p) + (n - k) * mp.log1p(-p))))
+    with mp.workprec(wide(n)):
+        # n - k in mpmath: in doubles it is not exact past 2^53.
+        p, rest = mp.mpf(p), mp.mpf(n) - mp.mpf(k)
+        return float(to_double(choose(n, k) * mp.exp(mp.mpf(k) * mp.log(p) + rest * mp.log1p(-p))))
 
 
 def word(v):

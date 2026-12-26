@@ -83,7 +83,7 @@
     }
     // Text in quotes, as MATLAB shows it. Rows of a char matrix go each on its own line, under the name.
     if (x.char) {
-      const rows = Array.from({ length: x.rows }, (_, i) => `'${String.fromCharCode(...x.data.subarray(i * x.cols, (i + 1) * x.cols))}'`);
+      const rows = Array.from({ length: x.rows }, (_, i) => `'${matrix.letters(x.data.subarray(i * x.cols, small ? i * x.cols + Math.min(x.cols, 24) : (i + 1) * x.cols))}'`);
       if (!x.rows) return "''";
       if (small && rows.join('').length > 24) return `${rows[0].slice(0, 20)}…'`;
       return small ? rows.join(' ') : rows.length > 1 ? rows.map((row) => `\n  ${row}`).join('') : rows[0];
@@ -346,6 +346,14 @@
     return `M${f(base)} ${f(y0)}H${f(end - s * r)}Q${f(end)} ${f(y0)} ${f(end)} ${f(y0 + r)}V${f(y1 - r)}Q${f(end)} ${f(y1)} ${f(end - s * r)} ${f(y1)}H${f(base)}Z`;
   };
   const block = (x0, x1, y0, y1) => (x1 > x0 && y1 !== y0 ? `M${x0.toFixed(1)} ${y0.toFixed(1)}H${x1.toFixed(1)}V${y1.toFixed(1)}H${x0.toFixed(1)}Z` : '');
+  // The smallest and the largest of a list, in a loop: Math.min(...list) overflows the stack of JavaScript past about
+  // 125,000 values.
+  const lowHigh = (list) => {
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (const v of list) { if (v < lo) lo = v; if (v > hi) hi = v; }
+    return [lo, hi];
+  };
   // The extent of a series in x, with the room its bars take. Bars of a group (bar of a matrix) share that room:
   // bar k of n takes the k-th of n equal parts.
   const extent = (sr) => {
@@ -387,7 +395,7 @@
     if (sr.room) { const xs = sr.x.filter(Number.isFinite); return { x: [xs[0], xs[xs.length - 1]] }; }
     if (sr.kind === 'boxplot') {
       const v = [...sr.low, ...sr.high, ...sr.outy].filter(Number.isFinite);
-      return { x: [0.5, sr.x.length + 0.5], ...(v.length && { y: [Math.min(...v), Math.max(...v)] }) };
+      return { x: [0.5, sr.x.length + 0.5], ...(v.length && { y: lowHigh(v) }) };
     }
     // barh has its places on y and its values on x.
     const lying = sr.kind === 'barh';
@@ -401,7 +409,7 @@
     sr.to = sr.from + sr.width / n;
     const side = [xs[0] - sr.width / 2, xs[xs.length - 1] + sr.width / 2];
     const feet = (sr.foot ? Array.from(sr.foot) : []).filter(Number.isFinite);
-    const long = feet.length ? [Math.min(...feet), Math.max(...feet)] : [Infinity, -Infinity];
+    const long = lowHigh(feet);
     return lying ? { x: long, y: side } : { x: side, y: long };
   };
 
@@ -2088,7 +2096,7 @@
       const v = matrix.unpack(r.disp);
       if (matrix.isStr(v) && v.list.length === 1) say(v.list[0] ?? '<missing>', 'alisti__print');
       else if (matrix.isStr(v)) say(show(v).replace(/^\n/, ''), 'alisti__result');
-      else if (v && v.char) for (let i = 0; i < v.rows; i++) say(String.fromCharCode(...v.data.subarray(i * v.cols, (i + 1) * v.cols)), 'alisti__print');
+      else if (v && v.char) for (let i = 0; i < v.rows; i++) say(matrix.letters(v.data.subarray(i * v.cols, (i + 1) * v.cols)), 'alisti__print');
       else if (show(v) === null) grid('', v);
       else if (!(v && (v.data || matrix.isTyped(v)) && !matrix.numel(v))) say(show(v), 'alisti__result');
       return;
@@ -2112,7 +2120,7 @@
   const whos = (vars) => {
     if (!vars.length) return;
     const rows = [s.whos, ...vars.map((v) => [v.name, v.size, String(v.bytes), v.kind, v.attr || ''])];
-    const width = rows[0].map((_, k) => Math.max(...rows.map((r) => r[k].length)));
+    const width = rows[0].map((_, k) => rows.reduce((most, r) => Math.max(most, r[k].length), 0));
     say(rows.map((r) => r.map((cell, k) => (k === 2 ? cell.padStart(width[k]) : cell.padEnd(width[k]))).join('   ').trimEnd()).join('\n'), 'alisti__print');
   };
   // save: the file the worker wrote, as a download.
@@ -2139,7 +2147,9 @@
   // ----- the worker: lines and scripts run there, one at a time, in the order they came -----
   // The addresses of alisti/src/, with the version of this build, for the worker to load.
   const scripts = [...document.querySelectorAll('script[src]')].map((x) => x.src).filter((src) => /\/alisti\/src\/\w+\.js/.test(src));
-  const stopButton = $('alisti-stop');
+  // Stop is next to the command line and next to Run in the Editor: one of them is in reach when the other panel is hidden
+  // or behind a tab.
+  const stopButtons = [$('alisti-stop'), $('alisti-stop-editor')];
   const runButton = $('alisti-run');
   let worker = null;
   const queue = []; // jobs not sent yet: { echo, source, script, ran }
@@ -2156,8 +2166,9 @@
   const busy = (on) => {
     clearTimeout(shown);
     runButton.disabled = on;
-    if (on) shown = setTimeout(() => { stopButton.hidden = false; }, 300);
-    else stopButton.hidden = true;
+    runButton.setAttribute('aria-busy', on ? 'true' : 'false');
+    if (on) shown = setTimeout(() => { for (const b of stopButtons) b.hidden = false; }, 300);
+    else for (const b of stopButtons) b.hidden = true;
   };
   const next = () => {
     job = queue.shift() || null;
@@ -2170,21 +2181,33 @@
     queue.push(j);
     if (!job) next();
   };
+  // One result that the page fails to show must not take the others with it, nor the memory: the page says so and goes on.
+  const guarded = (show_) => {
+    try {
+      show_();
+    } catch (err) {
+      failed({ code: 'internal', pos: 0, text: String(err && err.message), count: 0, at: 0 }, null);
+    }
+  };
   const receive = (data) => {
     if (data.type === 'events') {
       for (const ev of data.events) {
-        if (ev.e === 'stmt') display(ev.r, ev.text);
-        else if (ev.e === 'cmd') pageCommand(ev.text);
-        else if (ev.e === 'clear') { if (!job || !job.quiet) cleared(ev); }
-        else if (ev.e === 'who') { if (ev.vars.length) say(`${s.who}\n${ev.vars.map((v) => v.name).join('  ')}`, 'alisti__print'); }
-        else if (ev.e === 'whos') whos(ev.vars);
-        else if (ev.e === 'save') savedFile(ev);
-        else if (ev.e === 'error') failed(ev, job);
+        guarded(() => {
+          if (ev.e === 'stmt') display(ev.r, ev.text);
+          else if (ev.e === 'cmd') pageCommand(ev.text);
+          else if (ev.e === 'clear') { if (!job || !job.quiet) cleared(ev); }
+          else if (ev.e === 'who') { if (ev.vars.length) say(`${s.who}\n${ev.vars.map((v) => v.name).join('  ')}`, 'alisti__print'); }
+          else if (ev.e === 'whos') whos(ev.vars);
+          else if (ev.e === 'save') savedFile(ev);
+          else if (ev.e === 'error') failed(ev, job);
+        });
       }
       if (data.memory) {
-        const live = (v) => ({ ...v, live: matrix.unpack(v.value), ...(v.parts && { parts: v.parts.map(live) }) });
-        mem = { ...data.memory, vars: data.memory.vars.map(live) };
-        showMemory(data.changed);
+        guarded(() => {
+          const live = (v) => ({ ...v, live: matrix.unpack(v.value), ...(v.parts && { parts: v.parts.map(live) }) });
+          mem = { ...data.memory, vars: data.memory.vars.map(live) };
+          showMemory(data.changed);
+        });
       }
       // The log keeps its last 2000 lines, so a long loop that prints does not slow the page.
       while (log.childElementCount > 2000) log.firstElementChild.remove();
@@ -2200,7 +2223,7 @@
   };
   // Stop ends the worker and starts a new one with the variables it had at its last message, at most 100 ms old.
   // Lines waiting to run are dropped.
-  const stop = () => {
+  const stop = (from) => {
     if (!job) return;
     worker.terminate();
     const waiting = [job, ...queue].filter((j) => j.then);
@@ -2213,9 +2236,11 @@
     if (mem.vars.length) worker.postMessage({ type: 'restore', vars: mem.vars.map((v) => [v.name, v.value]) });
     for (const j of waiting) j.then(false);
     log.scrollTop = log.scrollHeight;
-    input.focus({ preventScroll: true });
+    // The focus stays where Stop was asked: in the Editor, or on the command line.
+    (from === 'editor' ? code : input).focus({ preventScroll: true });
   };
-  stopButton.addEventListener('click', stop);
+  stopButtons[0].addEventListener('click', () => stop());
+  stopButtons[1].addEventListener('click', () => stop('editor'));
   start();
   // A line from the command line, echoed when it starts. clc is not echoed, since it clears the screen.
   const run = (text) => {
@@ -2460,6 +2485,11 @@
   $('alisti-run').addEventListener('click', runScript);
   code.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); if (!job) runScript(); }
+    // Ctrl+C stops a run from the Editor too, when no text is selected to copy.
+    if (e.key === 'c' && e.ctrlKey && job && code.selectionStart === code.selectionEnd && !String(window.getSelection())) {
+      e.preventDefault();
+      stop('editor');
+    }
   });
   // Syntax colors: keywords, text in quotes and comments, on a copy of the text under the text area.
   const hl = $('alisti-hl');

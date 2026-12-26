@@ -642,8 +642,10 @@
       fail('normp', 'norm');
     }
     const rows = complex ? crowsOf(v).map((r) => r.map(([q, t]) => C().abs(q, t))) : rowsOf(v);
-    if (kind === 1) return Math.max(...rows[0].map((_, j) => sumPairwise(rows.map((r) => Math.abs(r[j])))));
-    if (kind === Infinity || kind === 'inf' || kind === 'Inf') return Math.max(...rows.map((r) => sumPairwise(r.map(Math.abs))));
+    // The largest sum of a column, or of a row. An empty matrix has none: its norm is 0, as MATLAB's.
+    const largest = (sums) => sums.reduce((m, t) => Math.max(m, t), 0);
+    if (kind === 1) return largest((rows.length ? rows[0] : []).map((_, j) => sumPairwise(rows.map((r) => Math.abs(r[j])))));
+    if (kind === Infinity || kind === 'inf' || kind === 'Inf') return largest(rows.map((r) => sumPairwise(r.map(Math.abs))));
     if (kind === 'fro') return norm2(complex ? parts : colValues(v));
     // The 2-norm of a matrix: its largest singular value (eigen.js).
     if (kind === 2) return A.eigen.norm2(v);
@@ -686,6 +688,9 @@
       if (fx === 0) return [x, fx, 1, 0, 0, calls];
       if (!Number.isFinite(fx)) fail('fzerox', 'fzero');
       let dx = x !== 0 ? x / 50 : 1 / 50;
+      // A step below the normal range stops growing (5e-324 times sqrt(2) is 5e-324 again), and the search would
+      // never end. So the first step is at least the smallest normal number, with the sign of x.
+      if (Math.abs(dx) < 2 ** -1022) dx = x < 0 ? -(2 ** -1022) : 2 ** -1022;
       const twosqrt = Math.sqrt(2);
       a = x; fa = fx; b = x; fb = fx;
       // As MATLAB, the search stops at a NaN or Inf and gives NaN.

@@ -512,8 +512,10 @@
       const full = (list, size) => list === null || new Set(list).size === size;
       let keepRows = all(r);
       let keepCols = all(c);
-      if (rows === null && cols === null) keepRows = [];
-      else if (full(rows, r)) keepCols = keepCols.filter((j) => !cols.includes(j));
+      // A lone : on one side: the other side says what goes, be it every row or every column (A([1 2 3], :) = [] of a
+      // 3 × 2 A gives 0 × 2). With a list on both sides, one of them must hold the whole side.
+      if (cols === null) keepRows = rows === null ? [] : keepRows.filter((i) => !rows.includes(i));
+      else if (rows === null || full(rows, r)) keepCols = keepCols.filter((j) => !cols.includes(j));
       else if (full(cols, c)) keepRows = keepRows.filter((i) => !rows.includes(i));
       else throw fail('delete', node, node.name);
       const out = new mm.Mat(keepRows.length, keepCols.length);
@@ -1648,7 +1650,8 @@
       for (let j = 0; j < w.cols; j++) for (let i = 0; i < w.rows; i++) vals.push(w.data[i * w.cols + j]);
       if (!vals.length) return new mm.Mat(0, 0, undefined, true);
       const texts = vals.map((x) => B.toBase(x, name === 'dec2bin' ? 2 : 16));
-      const width = Math.max(args.length > 1 ? n : 0, ...texts.map((t) => t.length));
+      const width = texts.reduce((most, t) => Math.max(most, t.length), args.length > 1 ? n : 0);
+      if (vals.length * width > mm.MAX) throw fail('big', node, '', mm.MAX);
       const s = texts.map((t) => t.padStart(width, '0')).join('');
       return new mm.Mat(vals.length, width, Float64Array.from(s, (ch) => ch.charCodeAt(0)), true);
     }

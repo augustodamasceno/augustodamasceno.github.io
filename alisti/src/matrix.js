@@ -242,12 +242,14 @@
   const codes = (s) => Float64Array.from({ length: s.length }, (_, i) => s.charCodeAt(i));
   const text = (s) => new Mat(s.length ? 1 : 0, s.length, codes(s), true);
   // The text of a char array, row by row.
-  const string = (v) => {
-    const d = values(v);
+  // The text of a list of codes, 8192 at a time: a call takes each code as one value, and one with more than about
+  // 125,000 values overflows the stack of JavaScript.
+  const letters = (d) => {
     let s = '';
-    for (let i = 0; i < d.length; i += 8192) s += String.fromCharCode(...d.subarray(i, i + 8192));
+    for (let i = 0; i < d.length; i += 8192) s += String.fromCharCode(...(d.subarray ? d.subarray(i, i + 8192) : d.slice(i, i + 8192)));
     return s;
   };
+  const string = (v) => letters(values(v));
   const shape = (v) => (isMat(v) || isBox(v) ? [v.rows, v.cols] : [1, 1]);
   const numel = (v) => (isMat(v) ? v.data.length : isBox(v) ? v.list.length : 1);
   // A row, a column, or a number. [] is not a vector.
@@ -611,7 +613,7 @@
   };
 
   A.matrix = {
-    MAX, WORK, DEEP, Mat, Str, Cell, Struct, Typed, LISTS, isTyped, Fn, isFn, isCell, isStruct, EXCEPTION, TF, SS, objectOf, isException, isSystem, isBox, boxed, listF, setField, withFields, weigh, pack, unpack, dot2, steps, isMat, isStr, str, places, fromPlaces, isChar, toChar, toDouble, isLogical, toLogical, like, codes, text, string, shape, numel, isVector, values, tidy, row, empty, get, getF, valuesF, fromF,
+    MAX, WORK, DEEP, Mat, Str, Cell, Struct, Typed, LISTS, isTyped, Fn, isFn, isCell, isStruct, EXCEPTION, TF, SS, objectOf, isException, isSystem, isBox, boxed, listF, setField, withFields, weigh, pack, unpack, dot2, steps, isMat, isStr, str, places, fromPlaces, isChar, toChar, toDouble, isLogical, toLogical, like, codes, text, string, letters, shape, numel, isVector, values, tidy, row, empty, get, getF, valuesF, fromF,
     hcat, vcat, concat, map1, map2, transpose, matmul, colon, linspace, clinspace, filled, eye, reshape, repmat,
     isComplex, cplx, imagOf, realOf, toComplex, narrow, numbered, gather, viaPlaces, ctranspose, cmap1, cmap2,
   };

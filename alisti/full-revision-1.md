@@ -21,6 +21,24 @@ This is a read-only review of all of Alisti: every function, the tests, and the 
 | Random use | 2,200 random actions on the page in three runs (lines, tabs, menus, profiles, files, resize, reload) | No JavaScript error, no tab list without a selected tab, no repeated id |
 | Documents and rules | Headers, licenses, i18n keys, README counts, the home card, AGENTS.md | Section 5.8 |
 
+### Model and configuration
+
+| Item | Value |
+|---|---|
+| Model | Claude Fable 5.2 (`claude-fable-5-2`), for the main session and for the 11 subagents (the six reviewers and five more that ran beside them) |
+| Harness | Claude Code 2.1.358, command line, auto permission mode |
+| Effort and thinking | Effort level `high`, adaptive thinking |
+| Context | The main session was summarized twice during the review, when its context filled up |
+| Tools | Chromium 156.0.8078.79 (headless), Python 3.13.5, NumPy 2.5.5, SciPy 1.18.1, mpmath 1.4.1, gmpy2 2.3.2. MATLAB R2026b Update 2 for section 9 |
+
+Tokens, from the request for the review (2026-12-25 18:47 UTC) to the commit of this report (2026-12-26 03:45 UTC). They come from the usage that Claude Code records for each answer of the model, each answer counted once. The time includes the questions about the decisions and the run in MATLAB.
+
+| | Answers | Input, not cached | Written to the cache | Read from the cache | Output |
+|---|---|---|---|---|---|
+| Main session | 189 | 408 | 1,097,243 | 39,622,194 | 284,045 |
+| 11 subagents | 684 | 1,368 | 5,964,790 | 133,862,560 | 1,318,183 |
+| Total | 873 | 1,776 | 7,062,033 | 173,484,754 | 1,602,228 |
+
 ## 2. The findings in numbers
 
 239 findings after 15 repeated ones were merged. Priority is the order proposed for the fixes: P1 first.
@@ -3700,3 +3718,33 @@ Other lines where the two differ are already findings: the empties (27, 100, 105
 ### 9.4 Left as they are
 
 Where MATLAB runs its own algorithm, the values differ by design and the README says so: the bins of `histcounts` and `histogram` (for `[1 2 3 4 10]` MATLAB makes the edges 0.5 to 10.5), the points of `fplot`, the order of `eig`, `rng`, `rand` and `randn`. These are not plain conventions (decision D20).
+
+## 10. Fixes
+
+What each phase of the plan fixed, with the finding numbers. A finding not listed here is still open.
+
+### Phase 55: hangs, crashes and internal errors
+
+| Finding | What changed |
+|---|---|
+| 6, 4 | `eig` and `roots` scale a matrix that is not symmetric before the balancing, by two powers of 2: up when its largest value is below 2^-300, and down to just under 2^459 when it is 2^459 or more, as LAPACK's `dgeev` does. The scale of a row in the balancing stays inside 2^-970 to 2^970. `eig(1e200*[1 2; 3 4])` is 1e200 times `[-0.3723; 5.3723]`, `eig([1 1e250; 1e-100 1])` is `[1e75; -1e75]`, and the two `rlocus` lines end. `eig([1 1e308; 1e-320 1])` ends with `[1; 1]`, as NumPy gives: the exact values are 1.000001 and 0.999999, and the 1e-320 is lost to the scale. This also covers the scales of findings 18 and 21 for `eig` and `roots`. |
+| 18 | The two last eigenvalues of a block take a scale of their own when the block is below 2^-480. `eig([1 1 0; 0 2e-200 3e-200; 0 4e-200 5e-200])` gave 3.5e-200 and 5e-200 for the small block and now gives -2.749e-201 and 7.275e-200. `test_eigen.py` has a new test, 13 matrices whose values differ much in size against the exact eigenvalues: at most 7.8 eps, where NumPy is as far as 100,000 eps. |
+| 7 | `expm` no longer searches for a scaling when a power of `A` or its 1-norm has overflowed. A symmetric or Hermitian `A` goes through `eig`: `expm(-1e308*[1 1; 1 1])` is `[0.5 -0.5; -0.5 0.5]` within 2 ULP. Any other `A` is scaled by a power of 2 and squared back. |
+| 2 | `fzero` starts its search with a step of at least the smallest normal double. |
+| 3 | `binopdf` and `poisspdf` take `n`, `k` and `lambda` up to the largest double. The battery for it showed a second fault, wrong values past 2^100, where what `n p` and `n - k` lose to rounding is larger than the standard deviation. Both are fixed, and the exact reference now works with as many bits as the size of `n` asks. |
+| 5, 23 | Every norm of an empty matrix is 0. |
+| 1 | `A([1 2 3], :) = []` of a 3 × 2 matrix gives 0 × 2. |
+| 9 | `dec2bin` and `dec2hex` take the width in a loop, and refuse a result of more than 1,000,000 letters. |
+| 10, 11, 12 | `nchoosek`, `num2str`, `int2str`, `sprintf`, `sscanf`, `save`, the tokens of `regexp` and `filtfilt` no longer pass every value to one call of JavaScript. |
+| 40, 63 | The page builds long text in pieces, takes the limits of a box plot and of bars in a loop, and shows each result of a run on its own: one that fails says so and the others, and the memory, still show. |
+| 8 | A line with some hundreds of nested `( )`, `[ ]`, `{ }`, calls or handles gives the error `nesting`. |
+| 215 | The nine texts of `arity` are in both languages. `test_language.py` calls every function with 0 to 40 values and fails when a count has no text or a call ends in a JavaScript error. |
+| 41 | A second Stop is next to Run in the Editor, and Ctrl+C stops a run from the Editor too. Run says it is busy to screen readers. |
+
+Model and configuration of this phase: Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, Claude Code 2.1.358, no subagents. Tokens from the commit of the report to the last test of the phase (2026-12-26, 03:45 to 05:31 UTC): 162 answers, 328 of input not cached, 602,690 written to the cache, 37,377,714 read from the cache, 208,520 of output.
+
+The first scale written for `eig` took the largest value to 1. The diff of `engine.json` showed six old cases with new results, and the exact values showed why: a matrix with 1e270 beside values near 1 lost three digits, and `eig([1 1e250; 1e-100 1])` gave 1 and 1. The scale to 2^459 and the test above took its place before the commit.
+
+Checked: the 35 batteries and the 35 `test_*.py` pass, and `audit.py` wrote AUDIT.md again. The page was driven in Chromium for each fix on it.
+
+Not changed in this phase: `eig([530 .197249 -2 .8012572; 9 3714452921032448343 895 -7; -7 50460404977375029525 -9 61.70e168; 8 5 1e7 3])` still ends in the error `converge`, where NumPy answers with two of its four values wrong. `expm` of a matrix that is not Hermitian and whose powers overflow can give 0, Inf or NaN. `A(1:3, 1:2) = []`, which MATLAB refuses, still deletes the two columns (section 9.3, Phase 57). The limit MATLAB puts on nested brackets was not checked.

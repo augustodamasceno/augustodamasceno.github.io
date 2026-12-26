@@ -50,7 +50,7 @@
 
   // The program of a text: { body, functions }. isCommand(text) marks the commands of the page (clc, clear...), which
   // run as they are. Throws AlistiError with line and at.
-  const parse = (source, isCommand = () => false) => {
+  const parseAll = (source, isCommand = () => false) => {
     const root = { kind: 'root', body: [], line: 0 };
     const stack = [root];
     const top = () => stack[stack.length - 1];
@@ -185,6 +185,16 @@
       throw where(fail('noend', 0, open.kind), open.spot);
     }
     return { body: root.body, functions };
+  };
+  // A line with ( ), [ ] or { }, calls or handles some hundreds deep uses up the stack of the browser while it is read:
+  // error nesting, on that line. Nothing has run yet.
+  const parse = (source, isCommand) => {
+    try {
+      return parseAll(source, isCommand);
+    } catch (s) {
+      if (overflow(s)) throw s.spot ? where(fail('nesting', 0), s.spot) : fail('nesting', 0);
+      throw s;
+    }
   };
 
   // Signals for break, continue and return: they leave the blocks around them.

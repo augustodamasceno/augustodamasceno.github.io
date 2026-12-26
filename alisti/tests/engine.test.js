@@ -1182,3 +1182,14 @@ for (let k = 0; k < 500; k++) {
   line("fprintf('%*d\\n', 5, 3)");
   line("fprintf('%1$d', [1 2])");
 }
+// Deleting every row, or every column, with a list beside a lone : gives an empty matrix that keeps the other size.
+// A([1 2 3], :) = [] stopped with a JavaScript error.
+session(['A = [1 2; 3 4; 5 6]', 'A([1 2 3], :) = []', 'size(A)', 'B = [1 2; 3 4]', 'B([1 2], :) = []', 'size(B)', 'C = [1 2; 3 4; 5 6]',
+  'C(:, [2 1]) = []', 'size(C)', 'D = [1 2; 3 4; 5 6]', 'D([3 1 2 1], :) = []', 'size(D)', 'E = [1 2; 3 4; 5 6]', 'E([1 3], :) = []',
+  'E(1, :) = []', 'size(E)', 'F = [1 2; 3 4; 5 6]', 'F(logical([1 1 1]), :) = []', 'size(F)', 'G = [1 2 3]', 'G(1, :) = []', 'size(G)',
+  'H = [1 2; 3 4]', 'H(:, :) = []', 'size(H)', 'K = [1 2; 3 4]', 'K([], :) = []', 'K(:, []) = []', 'K', 'L = zeros(0, 3)', 'L([], :) = []', 'size(L)',
+  'norm([], 1)', 'norm([], Inf)', 'norm(zeros(0, 3), 1)', 'norm(zeros(3, 0), Inf)', "norm([], 'fro')", 'norm(zeros(1, 0), 1)']);
+// More than about 125,000 values in one call of JavaScript overflowed its stack: these stopped with a JavaScript error.
+session(['size(nchoosek(1:130000, 130000))', 'length(num2str(1:130000))', 'length(int2str(1:130000))', "length(sprintf('%s', repmat('a', 1, 130000)))",
+  "numel(sscanf(repmat('a', 1, 130000), '%s'))", "length(mat2str(repmat('a', 1, 130000)))", 'numel(filtfilt(1, [1 -0.5], ones(1, 130000)))',
+  'size(dec2bin(1:130000))', 'size(dec2hex(1:200000))', 'size(dec2bin(1:62500))', 'size(dec2bin(1:62501))', "size(num2str((1:130000)'))"]);

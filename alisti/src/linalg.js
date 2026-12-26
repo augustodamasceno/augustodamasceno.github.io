@@ -270,6 +270,33 @@
     const A6 = mul(A2, A4);
     const n4 = norm1(A4);
     const n6 = norm1(A6);
+    // A power of A up to the sixth has overflowed, or the sums of ||A||_1 have: the norms below cannot pick m and s,
+    // and the search for s never ended when ||A||_1 was Inf. Then e^A = (e^(A 2^-t))^(2^t), with t the power of 2
+    // that brings ||A 2^-t||_1 below 2. That scaling is exact, but for values that fall below the normal range.
+    if (!Number.isFinite(n4) || !Number.isFinite(n6) || !Number.isFinite(norm1(a))) {
+      // A = A' has no need of the powers: e^A = V e^D V' from [V, D] = eig(A). A real A in real sums, so that an
+      // e^d past the largest double gives Inf and not NaN.
+      if (hermitian(a)) {
+        if (mm.isComplex(a)) return viaEig(a, (p) => [Math.exp(p), 0], fail).X;
+        const [V, D] = A.eigen.eig(a, 2, (code) => fail(code, 'eig'));
+        const w = Array.from({ length: n }, (_, k) => Math.exp(D.data[k * n + k]));
+        const out = new Float64Array(n * n);
+        for (let i = 0; i < n; i++) {
+          for (let j = 0; j < n; j++) {
+            let sum = 0;
+            for (let k = 0; k < n; k++) sum += (V.data[i * n + k] * w[k]) * V.data[j * n + k];
+            out[i * n + j] = sum;
+          }
+        }
+        return mm.tidy(new mm.Mat(n, n, out));
+      }
+      const high = norm1(scaled(a, 64));
+      let t = 64;
+      while (ldexp(high, t - 64) >= 2) t += 1;
+      let X = expm(scaled(a, t), fail);
+      for (let k = 0; k < t; k++) X = mul(X, X);
+      return mm.isMat(X) ? mm.narrow(X) : X;
+    }
     // U and V of (3.4) for m = 3, 5, 7, 9: U = A (b_m A_{m-1} + ... + b_1 I), V = b_{m-1} A_{m-1} + ... + b_0 I.
     const small = (m, powers) => {
       const b = B[m];

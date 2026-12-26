@@ -290,6 +290,34 @@ def _expm(v):
     A4 = mul(A2, A2)
     A6 = mul(A2, A4)
     n4, n6 = norm1(A4), norm1(A6)
+    if not (math.isfinite(n4) and math.isfinite(n6) and math.isfinite(norm1(a))):
+        # A power of A or the sums of ||A||_1 overflowed: V e^D V' for A = A', else e^A = (e^(A 2^-t))^(2^t), as linalg.js.
+        if np.array_equal(a, a.conj().T):
+            last.update(eig=True)
+            if complex_:
+                return via_eig(a, lambda z: complex(float(np.exp(np.float64(z.real))), 0.0))[0]
+            try:
+                V, D = (as2d(x) for x in eigen_ref.eig(a, 2))
+            except eigen_ref.EigenError as err:
+                raise LinalgError(err.code) from None
+            w = [float(np.exp(np.float64(D[k, k]))) for k in range(n)]
+            out = np.zeros((n, n))
+            for i in range(n):
+                for j in range(n):
+                    total = 0.0
+                    for k in range(n):
+                        total += (float(V[i, k]) * w[k]) * float(V[j, k])
+                    out[i, j] = total
+            return oracle.tidy(out)
+        high = norm1(scaled(a, 64))
+        t = 64
+        while ldexp(high, t - 64) >= 2:
+            t += 1
+        X = as2d(_expm(scaled(a, t)))
+        for _ in range(t):
+            X = mul(X, X)
+        last.update(t=t)
+        return oracle.narrow(X)
 
     def small(m, powers):
         b = B[m]

@@ -139,3 +139,32 @@ for (const code of ["MException('a:b', 'text')", "MException('', 'x')", "MExcept
     return { value: enc(value), text, back: enc(evaluate(`x = ${text}`, Alisti.workspace.create()).value) };
   });
 }
+
+// Every count of values that a function refuses: name() with no value and with up to 40 of them. test_language.py looks up
+// the text of each count in _data/i18n.yml, since a count with no text shows as an internal error. A JavaScript error of
+// any of these calls is kept too, and fails the test.
+{
+  const E = Alisti.engine;
+  const names = new Set();
+  const take = (table) => {
+    if (table instanceof Set || Array.isArray(table)) { for (const n of table) if (typeof n === 'string') names.add(n); }
+    else if (table && typeof table === 'object') for (const n of Object.keys(table)) names.add(n);
+  };
+  for (const table of [E.SPECIAL, E.DATA, E.TEXT, E.FIGURE, E.LOGIC, E.NUMERIC, E.COMPLEX, E.ARRAY, E.BITS, E.CELLS, E.STRINGS, E.FUZZY,
+    E.NUMBERS, E.SOLVE, E.INTERP, E.SETS, E.LANGUAGE, E.STATS, E.SIGNAL, E.CONTROL, E.OPTIM, E.PATTERN, E.TYPES, Alisti.functions.functions,
+    Alisti.plots.FUNCTIONS]) take(table);
+  const counts = {};
+  const crashes = [];
+  for (const name of [...names].filter((n) => /^[A-Za-z]\w*$/.test(n)).sort()) {
+    for (const n of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 20, 40]) {
+      const text = name + '(' + new Array(n).fill('1').join(', ') + ')';
+      try {
+        evaluate(text, Alisti.workspace.create());
+      } catch (e) {
+        if (!(e instanceof Alisti.AlistiError)) crashes.push(text + ': ' + String(e && e.message));
+        else if (e.code === 'arity' && !(counts[e.count] || (counts[e.count] = [])).includes(name)) counts[e.count].push(name);
+      }
+    }
+  }
+  record('arity', [names.size], { counts, crashes });
+}

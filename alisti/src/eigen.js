@@ -64,6 +64,27 @@
     while (big * first * scale < 1) scale *= 2;
     return [first, scale];
   };
+  // Two powers of 2 for a matrix that is not symmetric, only when its largest |value| is outside 2^-300 to 2^459:
+  // there a sum of the values or a square inside balance, hqr or cschur would overflow or vanish. Below 2^-300 they
+  // are those of scaleOf. Above 2^459 they take the largest |value| to just under 2^459 and no further, as LAPACK's
+  // dgeev does (its bignum): a longer step would send the small values of the same matrix to 0. Inside the range
+  // nothing is scaled, so the result keeps its bits.
+  const SCALE_TOP = 2 ** 459;
+  const prescale = (rows) => {
+    let big = 0;
+    for (const r of rows) for (const x of r) big = Math.max(big, Math.abs(x));
+    if (big === 0 || (big >= 2 ** -300 && big < SCALE_TOP)) return [1, 1];
+    if (big < 2 ** -300) return scaleOf(rows);
+    const first = big >= 2 ** 760 ? 2 ** -300 : 1;
+    let unit = 1;
+    while (big * first * unit >= SCALE_TOP) unit /= 2;
+    return [first, unit];
+  };
+  // The ends of the scale of a row in balance and cbalance, as LAPACK's dgebal keeps it (sfmin1 and sfmax1): a step
+  // that would take the scale past them is not made, so the scale never overflows nor vanishes.
+  const SCALE_MIN = 2 ** -970;
+  const SCALE_MAX = 2 ** 970;
+  const scaleFits = (now, f) => !((f < 1 && now < 1 && f * now <= SCALE_MIN) || (f > 1 && now > 1 && now >= SCALE_MAX / f));
   // [eigenvalues, V], both before sorting. A rotation on (p, q) zeroes a[p][q]; a sweep goes row by row. It stops
   // when every |a[p][q]| is at most eps sqrt(|a[p][p]|) sqrt(|a[q][q]|), or 0. The matrix is scaled by scaleOf.
   const jacobiEig = (rows) => {
@@ -137,7 +158,7 @@
         while (c < g) { f *= 2; c *= 4; }
         g = r * 2;
         while (c >= g) { f /= 2; c /= 4; }
-        if ((c + r) / f < 0.95 * s) {
+        if ((c + r) / f < 0.95 * s && scaleFits(scale[i], f)) {
           noconv = true;
           g = 1 / f;
           scale[i] *= f;
@@ -242,9 +263,15 @@
         n--;
         iter = 0;
       } else if (l === n - 1) {
-        // Two roots.
-        w = h[n][n - 1] * h[n - 1][n];
-        p = (h[n - 1][n - 1] - h[n][n]) / 2;
+        // Two roots. When the three values that give them are below 2^-480, as in a small block of a matrix with
+        // a very large value, their squares and their product would vanish: they are multiplied by u, a power of 2,
+        // and the roots are divided by it. With u = 1 every step is the plain one, bit for bit.
+        const half = (h[n - 1][n - 1] - h[n][n]) / 2;
+        const top = Math.max(Math.abs(h[n][n - 1]), Math.abs(h[n - 1][n]), Math.abs(half));
+        const u = top < 2 ** -980 ? 2 ** 1000 : top < 2 ** -480 ? 2 ** 500 : 1;
+        const low = h[n][n - 1] * u;
+        w = low * (h[n - 1][n] * u);
+        p = half * u;
         q = p * p + w;
         z = Math.sqrt(Math.abs(q));
         h[n][n] += exshift;
@@ -252,12 +279,12 @@
         x = h[n][n];
         if (q >= 0) {
           z = p >= 0 ? p + z : p - z;
-          d[n - 1] = x + z;
+          d[n - 1] = x + z / u;
           d[n] = d[n - 1];
-          if (z !== 0) d[n] = x - w / z;
+          if (z !== 0) d[n] = x - w / z / u;
           e[n - 1] = 0;
           e[n] = 0;
-          x = h[n][n - 1];
+          x = low;
           s = Math.abs(x) + Math.abs(z);
           p = x / s;
           q = z / s;
@@ -282,10 +309,10 @@
             }
           }
         } else {
-          d[n - 1] = x + p;
-          d[n] = x + p;
-          e[n - 1] = z;
-          e[n] = -z;
+          d[n - 1] = x + p / u;
+          d[n] = x + p / u;
+          e[n - 1] = z / u;
+          e[n] = -z / u;
         }
         n -= 2;
         iter = 0;
@@ -555,7 +582,8 @@
   // [V, D] = eig(A) for any square A that is not symmetric: [V re, V im, d, e] by columns, or null.
   const eigenvectors = (rows) => {
     const n = rows.length;
-    const h = rows.map((r) => r.slice());
+    const [first, unit] = prescale(rows);
+    const h = rows.map((r) => r.map((x) => x * first * unit));
     const scale = balance(h);
     const V = rows.map((r) => r.map(() => 0));
     orthes(h, V);
@@ -573,7 +601,7 @@
       else [re, im] = [col(j - 1), col(j).map((t) => -t)];
       cols.push(unitVector(re, im));
     }
-    return [cols, d, e];
+    return [cols, d.map((x) => x / unit / first), e.map((x) => x / unit / first)];
   };
   // The eigenvalues of a square matrix, as rows: [re, im], or null when QR does not converge.
   const eigenvalues = (rows) => {
@@ -584,10 +612,12 @@
       const order = ascending(d);
       return [order.map((i) => d[i]), order.map(() => 0)];
     }
-    const h = rows.map((r) => r.slice());
+    const [first, unit] = prescale(rows);
+    const h = rows.map((r) => r.map((x) => x * first * unit));
     balance(h);
     orthes(h);
-    return hqr(h);
+    const out = hqr(h);
+    return out && [out[0].map((x) => x / unit / first), out[1].map((x) => x / unit / first)];
   };
   const column = (re, im) => M().narrow(M().cplx(re.length, 1, Float64Array.from(re), Float64Array.from(im)));
 
@@ -951,7 +981,7 @@
         while (c < g) { f *= 2; c *= 4; }
         g = r * 2;
         while (c >= g) { f /= 2; c /= 4; }
-        if ((c + r) / f < 0.95 * s) {
+        if ((c + r) / f < 0.95 * s && scaleFits(scale[i], f)) {
           noconv = true;
           g = 1 / f;
           scale[i] *= f;
@@ -1220,11 +1250,13 @@
       const order = ascending(d);
       return [order.map((i) => d[i]), order.map(() => 0)];
     }
-    const hr = re.map((r) => r.slice());
-    const hi = im.map((r) => r.slice());
+    const [first, unit] = prescale([...re, ...im]);
+    const hr = re.map((r) => r.map((x) => x * first * unit));
+    const hi = im.map((r) => r.map((x) => x * first * unit));
     cbalance(hr, hi);
     chessenberg(hr, hi);
-    return cschur(hr, hi);
+    const out = cschur(hr, hi);
+    return out && [out[0].map((x) => x / unit / first), out[1].map((x) => x / unit / first)];
   };
   // [V, D] of a complex matrix: [columns as [re, im], d re, d im], or null.
   const ceigenvectors = (re, im) => {
@@ -1235,8 +1267,9 @@
       return [order.map((j) => unitVector(vr.map((r) => r[j]), vi.map((r) => r[j]))), order.map((j) => d[j]),
         order.map(() => 0)];
     }
-    const hr = re.map((r) => r.slice());
-    const hi = im.map((r) => r.slice());
+    const [first, unit] = prescale([...re, ...im]);
+    const hr = re.map((r) => r.map((x) => x * first * unit));
+    const hi = im.map((r) => r.map((x) => x * first * unit));
     const scale = cbalance(hr, hi);
     const Zr = identity(n);
     const Zi = zeros(n);
@@ -1244,7 +1277,7 @@
     const out = cschur(hr, hi, Zr, Zi);
     if (!out) return null;
     const cols = cvectors(hr, hi, Zr, Zi).map(([vr, vi]) => unitVector(vr.map((t, i) => t * scale[i]), vi.map((t, i) => t * scale[i])));
-    return [cols, out[0], out[1]];
+    return [cols, out[0].map((x) => x / unit / first), out[1].map((x) => x / unit / first)];
   };
 
   // svd of a complex matrix: one-sided Jacobi on complex columns. Each rotation on (p, q) first turns

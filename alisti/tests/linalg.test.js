@@ -112,6 +112,14 @@ for (const a of [M(2, 2, 0, 1, -1, 0), M(2, 2, 1, 2, 3, 4), M(2, 2, -49, 24, -64
   CM(1, 1, [1], [Math.PI]), M(2, 2, -1, 1e4, 0, -2), M(3, 3, -1, 100, 1e4, 0, -2, 100, 0, 0, -3), M(2, 2, -10, 1e6, 0, -10.5)]) {
   run('expm', [a]);
 }
+// A power of A, or the sums of its 1-norm, overflow: A is scaled first. The first one made the search for s loop for ever.
+for (const a of [M(2, 2, -1e308, -1e308, -1e308, -1e308), M(2, 2, -1e308, 1e308, 1e308, -1e308), M(2, 2, -1e200, 1, 0, -1e200),
+  M(3, 3, -2e200, 1e200, 0, 1e200, -2e200, 1e200, 0, 1e200, -2e200), M(2, 2, 0, 1e200, -1e200, 0), M(2, 2, 1e308, 1e308, 1e308, 1e308),
+  M(2, 2, -1e60, 1e60, 0, -2e60), CM(2, 2, [-1e200, 1e200, 1e200, -1e200], [1e200, 0, 0, 1e200]), M(2, 2, 1e300, 1e300, 1e300, -3e300),
+  M(3, 3, 0, 1e200, 0, 0, 0, 1e200, 0, 0, 0), M(2, 2, -3e307, 1e307, 2e307, -4e307), CM(2, 2, [-1e200, 1e200, 1e200, -3e200], [0, 1e200, -1e200, 0]),
+  M(3, 3, -1e308, 1e308, 0, 1e308, -1e308, 0, 0, 0, -5)]) {
+  run('expm', [a]);
+}
 
 // A^p and s^A. Whole p (and -p), fractions, complex numbers; s from 0 up, negative and complex.
 const complexOf = (re, im) => mx.cplx(1, 1, Float64Array.of(re), Float64Array.of(im));

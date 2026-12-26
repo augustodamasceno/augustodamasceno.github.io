@@ -36,6 +36,11 @@
   // Dekker's product.
   const times = (a, b) => {
     const p = a * b;
+    // Past 2^990 the cut itself would overflow. There the error comes from the product of the halves 2^-60 a and b.
+    if (Math.abs(a) > 2 ** 990 || Math.abs(b) > 2 ** 990) {
+      const [fa, fb] = [Math.abs(a) > 2 ** 990 ? 2 ** -60 : 1, Math.abs(b) > 2 ** 990 ? 2 ** -60 : 1];
+      return [p, Number.isFinite(p) ? times(a * fa, b * fb)[1] / fa / fb : 0];
+    }
     const cut = (x) => { const t = 134217729 * x; const h = t - (t - x); return [h, x - h]; };
     const [ah, al] = cut(a);
     const [bh, bl] = cut(b);
@@ -158,18 +163,27 @@
     const s = 1 / (n * n);
     return (1 / 12 - (1 / 360 - (1 / 1260 - (1 / 1680 - s / 1188) * s) * s) * s) / n;
   };
-  // x log(x / m) + m - x, without the digits that cancel when x is near m. more is what m lost to rounding. Loader takes the
-  // series up to 0.1 (x + m). Here it goes to 0.5, since the logs lose digits before that.
-  const deviance = (x, m, more = 0) => {
-    const fix = more * (1 - x / m);
-    if (Math.abs(x - m) >= 0.5 * (x + m)) return x * Math.log(x / m) + m - x + fix;
-    const v = (x - m) / (x + m);
-    let s = (x - m) * v;
-    let e = 2 * x * v;
+  // x log(x / m) + m - x, without the digits that cancel when x is near m. The mean is m + more (what m lost to rounding) and
+  // the count x + dx (what n - k lost, past 2^53). Loader takes the series up to 0.1 (x + m). Here it goes to 0.5, since the
+  // logs lose digits before that.
+  const deviance = (x, m, more = 0, dx = 0) => {
+    // x + m past the largest double: the value is twice that of the halves.
+    if (!Number.isFinite(x + m)) return 2 * deviance(x / 2, m / 2, more / 2, dx / 2);
+    // Far from the mean: the logarithm, and the first terms of its series in more and dx.
+    if (Math.abs(x - m) >= 0.5 * (x + m)) {
+      return x * Math.log(x / m) + m - x + (more * ((m - x) / m) + (more / m) * (more / m) * (x / 2) + dx * Math.log(x / m));
+    }
+    // Near the mean the series is in v = (x - mean) / (x + mean). The difference takes more and dx before the division:
+    // past 2^100 they are larger than the standard deviation, and a correction added at the end would cancel most of the sum.
+    const d = ((x - m) - more) + dx;
+    const v = d / (x + m);
+    let s = d * v;
+    let e = 2 * (x * v);
     for (let j = 3; ; j += 2) {
       e *= v * v;
       const next = s + e / j;
-      if (next === s) return s + fix;
+      // A sum that is NaN or Inf never changes again: it must end the series too.
+      if (next === s || !Number.isFinite(next)) return next;
       s = next;
     }
   };
@@ -191,8 +205,10 @@
     const [q, lost] = plus(1, -p);
     const [a, ae] = times(n, p);
     const [b, be] = times(n, q);
-    const e = stirling(n) - stirling(k) - stirling(n - k) - deviance(k, a, ae) - deviance(n - k, b, be + n * lost);
-    return Math.exp(e) * Math.sqrt(n / (n - k) / k) / ROOT;
+    // n - k is not exact past 2^53: rest is what it lost.
+    const [left, rest] = plus(n, -k);
+    const e = stirling(n) - stirling(k) - stirling(left) - deviance(k, a, ae) - deviance(left, b, be + n * lost, rest);
+    return Math.exp(e) * Math.sqrt(n / left / k) / ROOT;
   };
 
   // ----- Samples -----

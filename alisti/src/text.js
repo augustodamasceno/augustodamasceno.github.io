@@ -254,7 +254,7 @@
           const s = it.chars.slice(sub);
           k++;
           sub = 0;
-          return { text: String.fromCharCode(...s) };
+          return { text: M().letters(s) };
         }
         const x = it.chars[sub++];
         if (sub >= it.chars.length) { k++; sub = 0; }
@@ -382,14 +382,14 @@
     const whole = (x) => !Number.isFinite(x) || Number.isInteger(x);
     let lines;
     if (digits === undefined && all.every(whole)) {
-      const m = Math.max(0, ...all.map((x) => (Number.isFinite(x) ? Math.abs(x) : 314)));
+      const m = all.reduce((most, x) => Math.max(most, Number.isFinite(x) ? Math.abs(x) : 314), 0);
       const width = m === 0 ? 3 : tens(m) + 3;
       const spec = { flags: '', width, precision: 0, type: 'f' };
       lines = Array.from({ length: rows }, (_, i) => Array.from({ length: cols }, (_, j) => number(0 + at(i, j), spec)).join(''));
     } else {
       let d = digits;
       if (d === undefined) {
-        const m = Math.max(0, ...all.filter((x) => !Number.isNaN(x)).map(Math.abs));
+        const m = all.reduce((most, x) => (Number.isNaN(x) ? most : Math.max(most, Math.abs(x))), 0);
         d = m === Infinity ? 16 : m === 0 ? 1 : digitsFor(m);
       }
       const spec = { flags: '', width: d + 7, precision: d, type: 'g' };
@@ -397,7 +397,7 @@
       const pads = new Set();
       for (let i = 0; i < rows; i++) {
         const row = Array.from({ length: cols }, (_, j) => at(i, j)).filter((x) => !Number.isNaN(x));
-        if (cols < 2 || !(row.length && Math.min(...row) < 0)) continue;
+        if (cols < 2 || !row.some((x) => x < 0)) continue;
         const s = lines[i];
         for (let k = 1; k < s.length; k++) {
           if (s[k] === '-' && !/[\sEe]/.test(s[k - 1])) {
@@ -523,7 +523,7 @@
     if (v.imag) return `complex(${grid(v.rows, v.cols, (i, j) => num(at(i, j)))}, ${grid(v.rows, v.cols, (i, j) => num(v.imag[i * v.cols + j]))})`;
     if (v.char) {
       if (!plain(Array.from(v.data))) return `char(${grid(v.rows, v.cols, (i, j) => num(at(i, j)))})`;
-      const rows = Array.from({ length: v.rows }, (_, i) => `'${String.fromCharCode(...v.data.subarray(i * v.cols, (i + 1) * v.cols)).replace(/'/g, "''")}'`);
+      const rows = Array.from({ length: v.rows }, (_, i) => `'${A.matrix.letters(v.data.subarray(i * v.cols, (i + 1) * v.cols)).replace(/'/g, "''")}'`);
       return rows.length === 1 ? rows[0] : `[${rows.join('; ')}]`;
     }
     if (v.logical) return v.data.length === 1 ? (v.data[0] ? 'true' : 'false') : `logical(${grid(v.rows, v.cols, (i, j) => num(at(i, j)))})`;
