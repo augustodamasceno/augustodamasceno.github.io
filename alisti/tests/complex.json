@@ -2,6 +2,8 @@
   "source": "alisti/src/complex.js",
   "battery": "alisti/tests/complex.test.js",
   "made_by": "python3 alisti/tests/run_js.py",
+  "made_from": "bfa3c032e6cb2442276e0bb43a044c32e457c40b10337afcd9641914a8142225",
+  "seed": 20261211,
   "count": 139112,
   "cases": [
     {"fn": "sqrt", "in": ["0", "0"], "out": ["0", "0"]},

@@ -2,6 +2,8 @@
   "source": "alisti/src/linalg.js",
   "battery": "alisti/tests/linalg.test.js",
   "made_by": "python3 alisti/tests/run_js.py",
+  "made_from": "c0d78df43da4abcec02acc62f3d75b5ac4e4f7a1f007142109afbd46f0a3d495",
+  "seed": 20261211,
   "count": 8423,
   "cases": [
     {"fn": "rank", "in": {"args": [{"rows": 5, "cols": 8, "data": ["-1", "1", "-1", "0", "-1", "1", "1", "2", "2", "1", "1", "2", "1", "1", "0", "0", "-1", "0", "1", "1", "-1", "-1", "-1", "-1", "2", "-1", "0", "0", "-1", "-1", "1", "1", "0", "2", "0", "1", "2", "0", "0", "1"]}]}, "out": ["5"]},

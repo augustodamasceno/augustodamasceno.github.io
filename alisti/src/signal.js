@@ -484,7 +484,9 @@
         const one = name === 'fft2' ? 'fft' : 'ifft';
         const [rows, cols] = args.length > 2 ? args.slice(1).map((v) => numbers(v)) : mm.shape(x);
         if (args.length < 3 && !(rows * cols)) return [x];
-        return [A.fourier.fourier(one, [A.fourier.fourier(one, [x, rows, 1], bad), cols, 2], bad)];
+        // An error names fft2 or ifft2, which the line has, and not fft.
+        const mine = (code) => bad(code);
+        return [A.fourier.fourier(one, [A.fourier.fourier(one, [x, rows, 1], mine), cols, 2], mine)];
       }
       case 'xcorr': {
         const rest = args.slice(1);

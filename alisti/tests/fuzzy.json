@@ -2,6 +2,8 @@
   "source": "alisti/src/fuzzy.js",
   "battery": "alisti/tests/fuzzy.test.js",
   "made_by": "python3 alisti/tests/run_js.py",
+  "made_from": "d5b7571782996385ece787aa01f635bdc8c8a8b514d970914643467836d3a688",
+  "seed": 20261211,
   "count": 2618,
   "cases": [
     {"fn": "matlab", "in": ["fis = mamfis('Name', 'tipper');", "fis = addInput(fis, [0 10], 'Name', 'service');", "fis = addInput(fis, [0 10], 'Name', 'food');", "fis = addMF(fis, 'service', 'gaussmf', [1.5 0], 'Name', 'poor');", "fis = addMF(fis, 'service', 'gaussmf', [1.5 5], 'Name', 'good');", "fis = addMF(fis, 'service', 'gaussmf', [1.5 10], 'Name', 'excellent');", "fis = addMF(fis, 'food', 'trapmf', [-2 0 1 3], 'Name', 'rancid');", "fis = addMF(fis, 'food', 'trapmf', [7 9 10 12], 'Name', 'delicious');", "fis = addOutput(fis, [0 30], 'Name', 'tip');", "fis = addMF(fis, 'tip', 'trimf', [0 5 10], 'Name', 'cheap');", "fis = addMF(fis, 'tip', 'trimf', [10 15 20], 'Name', 'average');", "fis = addMF(fis, 'tip', 'trimf', [20 25 30], 'Name', 'generous');", "fis = addRule(fis, [1 1 1 1 2; 2 0 2 1 1; 3 2 3 1 2]);", "evalfis(fis, [1 2])", "evalfis(fis, [3 5; 2 7; 3 1])", "fis.Rules(1).Description", "fis.Rules(2).Description", "fis.Rules(3).Description"], "out": ["ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok", "5.558585929783796", {"rows": 3, "cols": 1, "data": ["12.218379214919949", "7.788531995027622", "8.954652402830725"]}, {"rows": 1, "cols": 1, "strings": ["service==poor | food==rancid => tip=cheap (1)"]}, {"rows": 1, "cols": 1, "strings": ["service==good => tip=average (1)"]}, {"rows": 1, "cols": 1, "strings": ["service==excellent | food==delicious => tip=generous (1)"]}]},

@@ -638,7 +638,7 @@
       if (kind === Infinity || kind === 'inf' || kind === 'Inf') return xs.reduce((m, t) => (Number.isNaN(t) || Number.isNaN(m) ? NaN : Math.max(m, Math.abs(t))), 0);
       if (kind === -Infinity) return xs.reduce((m, t) => (Number.isNaN(t) || Number.isNaN(m) ? NaN : Math.min(m, Math.abs(t))), Infinity);
       if (kind === 1) return sumPairwise(xs.map(Math.abs));
-      if (typeof kind === 'number' && kind > 0) return sumPairwise(xs.map((t) => Math.abs(t) ** kind)) ** (1 / kind);
+      if (typeof kind === 'number' && kind > 0) return A.arithmetic.pow(sumPairwise(xs.map((t) => A.arithmetic.pow(Math.abs(t), kind))), 1 / kind);
       fail('normp', 'norm');
     }
     const rows = complex ? crowsOf(v).map((r) => r.map(([q, t]) => C().abs(q, t))) : rowsOf(v);

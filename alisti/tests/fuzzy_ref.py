@@ -65,7 +65,7 @@ MF = {
     "trapmf": (4, lambda p: p[0] <= p[1] and p[2] <= p[3], _trapmf),
     "gaussmf": (2, lambda p: p[0] != 0, _bell),
     "gauss2mf": (4, lambda p: p[0] != 0 != p[2], lambda x, s, c, t, d: np.where(x >= c, 1.0, _bell(x, s, c)) * np.where(x <= d, 1.0, _bell(x, t, d))),
-    "gbellmf": (3, lambda p: p[0] != 0, lambda x, a, b, c: 1 / (1 + np.power(np.abs((x - c) / a), 2 * b))),
+    "gbellmf": (3, lambda p: p[0] != 0, lambda x, a, b, c: 1 / (1 + o.numeric_ref.powers(np.abs((x - c) / a), 2 * b))),
     "sigmf": (2, lambda p: True, _sig),
     "dsigmf": (4, lambda p: True, lambda x, a, c, b, d: np.abs(_sig(x, a, c) - _sig(x, b, d))),
     "psigmf": (4, lambda p: True, lambda x, a, c, b, d: _sig(x, a, c) * _sig(x, b, d)),

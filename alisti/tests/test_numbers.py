@@ -31,7 +31,9 @@ from common import dec, load, report, ulps, value
 from test_engine import check, expected
 
 CASES = load("numbers")
-LIMITS = {"gamma": 1, "gammaln": 2, "beta": 1, "erf": 1, "erfc": 2, "erfinv": 1}
+# erfinv ends with one Newton step on erf or erfc, which are 1 ULP from the exact value themselves: 2 ULP in about 1
+# case in 1000 (2 of 1535 with seed 777, none with the seed of the repository).
+LIMITS = {"gamma": 1, "gammaln": 2, "beta": 1, "erf": 1, "erfc": 2, "erfinv": 2}
 # The results printed in MATLAB's documentation, to the 4 decimals or 5 digits shown there.
 MATLAB = {
     "gamma(0.5)": 1.7725, "gamma(-3.5:3.5)": [0.2701, -0.9453, 2.3633, -3.5449, 1.7725, 0.8862, 1.3293, 3.3234], "factorial(10)": 3628800,

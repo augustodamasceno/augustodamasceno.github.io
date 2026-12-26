@@ -173,9 +173,11 @@ def balance(h):
                 g = 1.0 / f
                 scale[i] *= f
                 for j in range(n):
-                    h[i][j] *= g
+                    if j != i:
+                        h[i][j] *= g
                 for j in range(n):
-                    h[j][i] *= f
+                    if j != i:
+                        h[j][i] *= f
     return scale
 
 
@@ -973,11 +975,13 @@ def cbalance(hr, hi):
                 g = 1 / f
                 scale[i] *= f
                 for j in range(n):
-                    hr[i][j] *= g
-                    hi[i][j] *= g
+                    if j != i:
+                        hr[i][j] *= g
+                        hi[i][j] *= g
                 for j in range(n):
-                    hr[j][i] *= f
-                    hi[j][i] *= f
+                    if j != i:
+                        hr[j][i] *= f
+                        hi[j][i] *= f
     return scale
 
 

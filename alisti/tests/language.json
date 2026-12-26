@@ -2,6 +2,8 @@
   "source": "alisti/src/language.js",
   "battery": "alisti/tests/language.test.js",
   "made_by": "python3 alisti/tests/run_js.py",
+  "made_from": "2b3676d7bd7bc23cecb5d4a9b7da3d057050dcd709185ff239fee751aa91156c",
+  "seed": 20261211,
   "count": 646,
   "cases": [
     {"fn": "session", "in": ["error('no way')"], "out": [{"error": "user", "pos": 0, "text": "no way"}]},

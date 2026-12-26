@@ -708,7 +708,7 @@ def norm(v, p=None):
             return 0.0 + pairwise([abs(t) for t in xs])
         if isinstance(kind, float) and kind > 0:
             with np.errstate(all="ignore"):
-                return float(np.float64(0.0 + pairwise([float(np.float64(abs(t)) ** kind) for t in xs])) ** (1 / kind))
+                return float(power(0.0 + pairwise([float(power(abs(t), kind)) for t in xs]), 1 / kind))
         raise NumericError("normp")
     rows = [[cabs(z) for z in r] for r in crows_of(v)] if cx else rows_of(v)
     if kind == 1:
@@ -814,6 +814,63 @@ def fzero(func, x0, tol=EPS):
         fb = f(b)
         steps += 1
     return b, fb, 1 if abs(fb) <= most else -5, passes, steps, calls
+
+
+def power(x, y):
+    """x^y of two real doubles, as arithmetic.js pow: the C pow, which numpy.float64 ** numpy.float64 calls, but for
+    the two exponents with an exact rule. x^2 is x * x and x^0.5 is sqrt(x), +inf for -inf and +0 for -0, each rounded
+    once. The C pow is not always: glibc gives pow(1.9916433181962312, 2) one ULP above x * x. numpy.power does the same
+    when the exponent is one number, and calls the C pow for each value when it gets an array of exponents."""
+    x, y = np.float64(x), np.float64(y)
+    with np.errstate(all="ignore"):
+        if y == 2:
+            return x * x
+        if y == 0.5:
+            return np.float64(np.inf) if x == -np.inf else np.sqrt(x + 0.0)
+        return np.float64(x ** y)
+
+
+def powers(x, y):
+    """power value by value, for arrays of the same shape or one number against an array."""
+    return np.frompyfunc(power, 2, 1)(x, y).astype(np.float64)
+
+
+def _halves(a):
+    c = 134217729.0 * a
+    hi = c - (c - a)
+    return hi, a - hi
+
+
+def tanh1(x):
+    """tanh of one real double, by the steps of special.js: t = expm1(2 |x|) from the C library, as Math.expm1 gives,
+    then t / (t + 2) with the sum in two doubles and the quotient corrected by its exact remainder."""
+    x = float(x)
+    a = abs(x)
+    if not a < 22:
+        return x if x != x else math.copysign(1.0, x)
+    if a < 2.0 ** -28:
+        return x
+    t = float(np.expm1(np.float64(2 * a)))
+    if a < 1:
+        s = t + 2.0
+        v = s - t
+        e = (t - (s - v)) + (2.0 - v)
+        q = t / s
+        p = q * s
+        (qh, ql), (sh, sl) = _halves(q), _halves(s)
+        pe = ((qh * sh - p) + qh * sl + ql * sh) + ql * sl
+        z = q + ((t - p) - pe - q * e) / s
+    else:
+        z = 1 - 2 / (t + 2)
+    return -z if x < 0 else z
+
+
+def tanh(x):
+    """tanh1 on every value of a real array. numpy.tanh for complex values: complex.js has its own tanh for them."""
+    if np.iscomplexobj(x):
+        return np.tanh(x)
+    out = np.vectorize(tanh1, otypes=[np.float64])(x)
+    return out if isinstance(x, np.ndarray) and x.ndim else np.float64(out)
 
 
 def root5(t):

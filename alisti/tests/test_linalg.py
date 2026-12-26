@@ -29,6 +29,7 @@ __license__ = "BSD-2-Clause"
 # - lu, qr, chol: the product of the factors gives A back, within a few eps; qr has LAPACK's signs. cond: the exact
 #   singular values, or the exact inverse. null and orth: orthonormal columns, as many as the rank says.
 
+import json
 import math
 import re
 import unittest
@@ -79,6 +80,22 @@ def matrix(v):
 def mp(x):
     cx = np.iscomplexobj(x)
     return mpmath.matrix([[mpmath.mpc(complex(z)) if cx else mpmath.mpf(float(z)) for z in r] for r in x])
+
+
+def same_bits(x, y, both=None):
+    """Two matrices of the same shape with the same doubles, the sign of each zero too. A result whose imaginary parts
+    are all 0 is kept as real, so when one of the two is real (both is False) the imaginary parts of the other must be
+    0 of any sign."""
+    both = np.iscomplexobj(x) and np.iscomplexobj(y) if both is None else both
+    x, y = np.asarray(x, dtype=np.complex128), np.asarray(y, dtype=np.complex128)
+    if x.shape != y.shape or not np.array_equal(x.real, y.real) or not np.array_equal(np.signbit(x.real), np.signbit(y.real)):
+        return False
+    return np.array_equal(x.imag, y.imag) and (not both or np.array_equal(np.signbit(x.imag), np.signbit(y.imag)))
+
+
+# expm gives NaN for these, and the exact e^A is finite: finding 20 of full-revision-1.md, which Phase 57 fixes. The
+# test fails when one of them is not in the battery or stops being wrong, so this list cannot outlive the fault.
+KNOWN_EXPM = [[[0.0, 1e300], [-1e-300, 0.0]], [[-1e200 + 1e200j, 1e200 + 0j], [1e200 + 0j, -1e200 + 1e200j]]]
 
 
 def exact_sv(a):
@@ -207,14 +224,18 @@ class Linalg(unittest.TestCase):
             numpy_same += int(np.linalg.matrix_rank(a, tol=tol) == got)
             k = max(a.shape)
             want = sum(1 for x in sv if x > tol)
-            if any(abs(x - tol) <= 4 * k * EPS * sv[0] for x in sv):
+            # Left out: an exact singular value within a factor of 4 of tol, where rounding decides the side. One that
+            # is 0, or far below tol, is not unclear: the default tol is there for those.
+            if any(tol / 4 < x < 4 * tol for x in sv):
                 unclear += 1
                 unclear_right += int(got == want)
                 continue
             count += 1
             if got != want:
                 bad.append(f"rank({a.tolist()}) = {got}, exact {want}")
-        report(self, "rank", bad, count, f", {unclear} left out with a singular value within 4 k eps s1 of tol (the exact count in {unclear_right}); NumPy's matrix_rank "
+        if numpy_same != numpy_count:
+            bad.append(f"numpy.linalg.matrix_rank gives the same rank in {numpy_same} of {numpy_count} cases")
+        report(self, "rank", bad, count, f", {unclear} left out with a singular value within a factor of 4 of tol (the exact count in {unclear_right}); NumPy's matrix_rank "
                f"the same in {numpy_same} of {numpy_count}")
 
     def test_pinv(self):
@@ -250,14 +271,14 @@ class Linalg(unittest.TestCase):
             size = mpmath.mnorm(X, "f")
             err = mpmath.mnorm(mp(got) - X, "f")
             bound = 16 * k * EPS * (sv[0] / sv[r - 1] if r else 1) * (size if r else 1)
-            if err > bound:
+            if not err <= bound:
                 bad.append(f"pinv({a.tolist()}): error {float(err):.3g}, bound {float(bound):.3g}")
         report(self, "pinv", bad, count)
 
     def test_expm(self):
         """expm: within 16 n u max(1, ||A||_1) of the exact e^A, or 16 n u kappa for an A far from normal. Every degree
         m = 3, 5, 7, 9, 13 is taken, and s and ell grow."""
-        bad, count, by_kappa, seen, most_s, ells = [], 0, 0, set(), 0, 0
+        bad, count, by_kappa, seen, most_s, ells, known = [], 0, 0, set(), 0, 0, 0
         for c in CASES:
             if c["fn"] != "expm" or not GOOD(c):
                 continue
@@ -272,19 +293,28 @@ class Linalg(unittest.TestCase):
             got = matrix(value(c["out"][0]))
             E = mpmath.expm(mp(a))
             size = norm1(E, n)
-            if not np.all(np.isfinite(got)) or size > 2.0 ** 1023 or size < 2.0 ** -1022:
+            if size > 2.0 ** 1023 or size < 2.0 ** -1022:
                 continue
             count += 1
+            if not np.all(np.isfinite(got)):
+                if a.tolist() in KNOWN_EXPM:
+                    known += 1
+                    count -= 1
+                else:
+                    bad.append(f"expm({a.tolist()}) = {got.tolist()}, and the exact e^A is finite")
+                continue
             rel = norm1(mp(got) - E, n) / size
             if rel <= 16 * n * U * max(1, float(norm1(mp(a), n))):
                 continue
             kappa = condition(a)
             by_kappa += 1
-            if rel > 16 * n * U * max(1, kappa):
+            if not rel <= 16 * n * U * max(1, kappa):
                 bad.append(f"expm({a.tolist()}): relative error {float(rel):.3g}, kappa {float(kappa):.3g}")
         if not {3, 5, 7, 9, 13} <= seen or most_s < 5 or not ells:
             bad.append(f"degrees {sorted(m for m in seen if m)}, largest s {most_s}, ell used {ells} times")
-        report(self, "expm", bad, count, f", {by_kappa} within the bound from the condition number")
+        if known != len(KNOWN_EXPM):
+            bad.append(f"{known} of the {len(KNOWN_EXPM)} matrices of KNOWN_EXPM are in the battery and still give NaN: take the others off the list")
+        report(self, "expm", bad, count, f", {by_kappa} within the bound from the condition number, {known} known to be wrong (NaN where e^A is finite)")
 
     def test_expm_overflow(self):
         """expm of an A whose powers, or the sums of its 1-norm, overflow. e^A is known for each one: the eigenvalues are 0
@@ -363,7 +393,7 @@ class Linalg(unittest.TestCase):
             err = mpmath.mnorm(mp(got) - exact_inv, "f") / mpmath.mnorm(exact_inv, "f")
             # The relative error of inv(A) is at most c n eps kappa, and its power multiplies it by k ||A^-1||^k / ||A^-k||.
             spread = mpmath.mnorm(mpmath.inverse(mp(a)), "f") ** k / mpmath.mnorm(exact_inv, "f")
-            if err > 16 * n * EPS * k * kappa * spread:
+            if not err <= 16 * n * EPS * k * kappa * spread:
                 bad.append(f"{a.tolist()}^-{k}: relative error {float(err):.3g}, kappa {kappa:.3g}")
         report(self, "A^p, p whole", bad, count + inverses, f", {inverses} with p < 0")
 
@@ -400,7 +430,7 @@ class Linalg(unittest.TestCase):
             err = mpmath.mnorm(mp(got) - exact, "f")
             bound = 16 * n * EPS * kv * kv * (steep * norm + max(abs(t) for t in F))
             count += 1
-            if err > bound:
+            if not err <= bound:
                 bad.append(f"{np.asarray(a).tolist()}^{np.asarray(b).tolist()}: error {float(err):.3g}, bound {float(bound):.3g}")
         report(self, "A^p and s^A", bad, count, f", {left} left out with a zero or repeated eigenvalue, or one next to the cut")
 
@@ -411,39 +441,90 @@ class Linalg(unittest.TestCase):
                 if a.size and np.all(np.isfinite(a)):
                     yield c, a, [matrix(value(x)) if np.ndim(value(x)) == 2 or i < 2 else value(x) for i, x in enumerate(c["out"])]
 
+    def siblings(self, name, outputs):
+        """The cases of name with this many outputs, by the matrix they were given."""
+        found = {}
+        for c in CASES:
+            if c["fn"] == name and GOOD(c) and len(c["out"]) == outputs:
+                found.setdefault(json.dumps(c["in"]["args"][0], sort_keys=True), c)
+        return found
+
     def test_lu(self):
         """L * U = P * A: each value within k eps |L| |U|, in fractions. L is unit lower, with no value above 1 (above
-        sqrt(2) in a complex one, whose pivot has the largest |re| + |im|)."""
-        bad, count = [], 0
+        sqrt(2) in a complex one, whose pivot has the largest |re| + |im|), and P is a permutation. Y = lu(A) and
+        [L, U] = lu(A) must be the bits of the three outputs for the same A: Y is U with L below the diagonal, and the
+        L of two outputs is P' L."""
+        bad, count, tied = [], 0, 0
+        three = self.siblings("lu", 3)
         for c, a, out in self.factor_cases("lu"):
-            if len(out) < 2 or not 1e-140 < np.max(np.abs(a)) < 1e140:
+            top = np.max(np.abs(a))
+            if not (top == 0 or 1e-140 < top < 1e140):
                 continue
             count += 1
+            m, n = a.shape
+            if len(out) < 3:
+                s = three.get(json.dumps(c["in"]["args"][0], sort_keys=True))
+                if s is None:
+                    bad.append(f"lu({a.tolist()}) with {len(out)} outputs: no case with three outputs for this matrix")
+                    continue
+                L3, U3, P3 = (matrix(value(x)) for x in s["out"])
+                order = P3.reshape(-1).astype(int) - 1 if "vector" in args_of(s)[1:] else np.argmax(P3, axis=1)
+                tied += 1
+                if len(out) == 1:
+                    want = np.array([[U3[i, j] if i <= j else L3[i, j] for j in range(n)] for i in range(m)]).reshape(m, n)
+                    if not same_bits(out[0], want, np.iscomplexobj(L3) and np.iscomplexobj(U3)):
+                        bad.append(f"Y = lu({a.tolist()}) = {out[0].tolist()}, and U with L below the diagonal is {want.tolist()}")
+                    continue
+                back = np.empty_like(L3)
+                back[order] = L3
+                if not same_bits(out[0], back) or not same_bits(out[1], U3):
+                    bad.append(f"[L, U] = lu({a.tolist()}): not the P' L and the U of three outputs")
             L, W = out[0], out[1]
             k = min(a.shape)
             pa = a
             if len(out) == 3:
                 P = matrix(out[2])
-                pa = a[P.reshape(-1).astype(int) - 1] if "vector" in args_of(c)[1:] else P @ a
+                if "vector" in args_of(c)[1:]:
+                    if sorted(P.reshape(-1).tolist()) != list(range(1, m + 1)):
+                        bad.append(f"lu({a.tolist()}): p = {P.tolist()} is not a permutation of 1 to {m}")
+                        continue
+                    pa = a[P.reshape(-1).astype(int) - 1]
+                else:
+                    if P.shape != (m, m) or np.any((P != 0) & (P != 1)) or np.any(P.sum(axis=0) != 1) or np.any(P.sum(axis=1) != 1):
+                        bad.append(f"lu({a.tolist()}): P = {P.tolist()} is not a permutation matrix")
+                        continue
+                    pa = P @ a
                 if np.any(np.triu(L, 1)) or np.any(np.diag(L) != 1):
                     bad.append(f"lu({a.tolist()}): L is not unit lower")
             if np.any(np.tril(W, -1)) or np.max(np.abs(L)) > (1.4142136 if np.iscomplexobj(a) else 1):
                 bad.append(f"lu({a.tolist()}): shape of L or U")
             LU, size, X = fmul(fractions(L), fractions(W)), np.abs(L) @ np.abs(W), fractions(pa)
             err = np.array([[max(float(abs(p - q)) for p, q in zip(LU[i][j], X[i][j])) for j in range(a.shape[1])] for i in range(a.shape[0])])
-            if np.any(err > 4 * k * EPS * size + 1e-300):
+            if not np.all(err <= 4 * k * EPS * size + 1e-300):
                 bad.append(f"lu({a.tolist()}): error {err.max():.3g}")
-        report(self, "lu", bad, count)
+        report(self, "lu", bad, count, f", {tied} with one or two outputs tied to the three of the same matrix")
 
     def test_qr(self):
         """Q * R = A and Q' * Q = I within 8 m n eps, and R has the signs of numpy.linalg.qr (LAPACK)."""
-        bad, count, signs = [], 0, 0
+        bad, count, signs, tied = [], 0, 0, 0
+        two = self.siblings("qr", 2)
         for c, a, out in self.factor_cases("qr"):
             m, n = a.shape
             top = np.max(np.abs(a))
-            if len(out) < 2 or not (top == 0 or 1e-140 < top < 1e140):
+            if not (top == 0 or 1e-140 < top < 1e140):
                 continue
             count += 1
+            if len(out) < 2:
+                # R = qr(A): the bits of the R of [Q, R] = qr(A) for the same A, whose first rows are the same with econ.
+                s = two.get(json.dumps(c["in"]["args"][0], sort_keys=True))
+                if s is None:
+                    bad.append(f"R = qr({a.tolist()}): no case with two outputs for this matrix")
+                    continue
+                R2, R1, rows = matrix(value(s["out"][1])), out[0], min(m, n)
+                tied += 1
+                if R1.shape != (m, n) or not same_bits(R1[:rows], R2[:rows]) or np.any(R1[rows:]):
+                    bad.append(f"R = qr({a.tolist()}) = {R1.tolist()}, and the R of two outputs is {R2.tolist()}")
+                continue
             Q, R = out
             econ = len(args_of(c)) > 1
             if np.any(np.tril(R, -1)) or Q.shape != (m, min(m, n) if econ else m) or R.shape != (Q.shape[1], n):
@@ -451,9 +532,9 @@ class Linalg(unittest.TestCase):
                 continue
             bound = 8 * m * n * EPS
             size = mpmath.mnorm(mp(a), "f")
-            if mpmath.mnorm(mp(Q) * mp(R) - mp(a), "f") > bound * size:
+            if not mpmath.mnorm(mp(Q) * mp(R) - mp(a), "f") <= bound * size:
                 bad.append(f"qr({a.tolist()}): Q R is not A")
-            if mpmath.mnorm(mp(Q).H * mp(Q) - mpmath.eye(Q.shape[1]), "f") > bound:
+            if not mpmath.mnorm(mp(Q).H * mp(Q) - mpmath.eye(Q.shape[1]), "f") <= bound:
                 bad.append(f"qr({a.tolist()}): Q' Q is not I")
             theirs = np.diag(np.linalg.qr(a)[1])
             mine = np.diag(R)[:len(theirs)]
@@ -464,9 +545,9 @@ class Linalg(unittest.TestCase):
             sure = [h is None or abs((h[0][0] if cx else h[0]) - 1) > 1e-9 for h in hs]
             clear = np.minimum.accumulate((np.abs(theirs) > 1e-9 * float(size)) & np.array(sure))
             signs += int(np.sum(clear))
-            if np.any(np.abs(mine - theirs)[clear] > 1e-5 * float(size)):
+            if not np.all(np.abs(mine - theirs)[clear] <= 1e-5 * float(size)):
                 bad.append(f"qr({a.tolist()}): diagonal {mine}, LAPACK {theirs}")
-        report(self, "qr", bad, count, f", {signs} diagonal values with LAPACK's sign")
+        report(self, "qr", bad, count, f", {signs} diagonal values with LAPACK's sign, {tied} with one output tied to the two of the same matrix")
 
     def test_chol(self):
         """R' * R = A within (n + 1) eps |R'| |R|, and p where the first leading block is not positive definite."""
@@ -482,6 +563,13 @@ class Linalg(unittest.TestCase):
             R = out[0].conj().T if lower and out[0].size else out[0]
             p = int(np.asarray(value(c["out"][1])).reshape(-1)[0]) if len(out) > 1 else 0
             q = p - 1 if p else n
+            # MATLAB: R is upper triangular with a real, positive diagonal, of order q = p - 1 when A is not positive
+            # definite. Two rows of R changed give the same R' R, so the product alone does not say it.
+            if R.shape != (q, q) and not (q == 0 and not R.size):
+                bad.append(f"chol({a.tolist()}): R is {R.shape[0]} x {R.shape[1]}, and q is {q}")
+                continue
+            if np.any(np.tril(R, -1)) or np.any(np.diag(R).imag != 0) or not np.all(np.diag(R).real > 0):
+                bad.append(f"chol({a.tolist()}): R is not upper triangular with a positive diagonal")
             if R.size:
                 X, F, size = fmul(fractions(R.conj().T), fractions(R)), fractions(full), np.abs(R).T @ np.abs(R)
                 if any(max(float(abs(s - t)) for s, t in zip(X[i][j], F[i][j])) > 2 * (n + 1) * EPS * size[i, j] for i in range(q) for j in range(q)):
@@ -521,10 +609,15 @@ class Linalg(unittest.TestCase):
                     how = {"inf": mpmath.inf, "fro": "f"}.get(kind, None) if isinstance(kind, str) else mpmath.inf if kind == math.inf else 1
                     exact = mpmath.mnorm(A, how) * mpmath.mnorm(mpmath.inverse(A), how)
             count += 1
-            if exact > 1e12:
-                if got < 1e11:
-                    bad.append(f"cond({a.tolist()}, {kind}) = {got}, exact {float(exact):.3g}")
-            elif abs(got - exact) > 16 * max(a.shape) * EPS * exact * exact:
+            k = max(a.shape)
+            if exact * 16 * k * EPS >= 1:
+                # Past the point where the bound below says anything. The smallest singular value comes out within
+                # 16 k eps of the largest, so cond is at least 1 / (1 / exact + 16 k eps): 1 / (16 k eps) for an A
+                # that is exactly singular. Infinity is right for any of these, NaN for none.
+                low = 1 / (1 / exact + 16 * k * EPS)
+                if not got >= low:
+                    bad.append(f"cond({a.tolist()}, {kind}) = {got}, exact {float(exact):.3g}, at least {float(low):.3g}")
+            elif not abs(got - exact) <= 16 * k * EPS * exact * exact:
                 bad.append(f"cond({a.tolist()}, {kind}) = {got}, exact {float(exact):.17g}")
         report(self, "cond", bad, count)
 
@@ -553,12 +646,12 @@ class Linalg(unittest.TestCase):
             k = max(a.shape)
             sv = exact_sv(a)
             Zm, A = mp(Z), mp(a)
-            if mpmath.mnorm(Zm.H * Zm - mpmath.eye(want), "f") > 16 * k * k * EPS:
+            if not mpmath.mnorm(Zm.H * Zm - mpmath.eye(want), "f") <= 16 * k * k * EPS:
                 bad.append(f"{c['fn']}({a.tolist()}): the columns are not orthonormal")
             # What the singular values left out allow, at most tol each, and rounding.
             rest = A * Zm if c["fn"] == "null" else A - Zm * (Zm.H * A)
             cut = mpmath.sqrt(sum(x * x for x in sv[r:]))
-            if mpmath.mnorm(rest, "f") > cut + 16 * k * k * EPS * sv[0]:
+            if not mpmath.mnorm(rest, "f") <= cut + 16 * k * k * EPS * sv[0]:
                 bad.append(f"{c['fn']}({a.tolist()}): {float(mpmath.mnorm(rest, 'f')):.3g} left")
         report(self, "null and orth", bad, count)
 

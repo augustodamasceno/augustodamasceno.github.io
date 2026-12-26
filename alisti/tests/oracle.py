@@ -65,7 +65,8 @@ def _mod(x, y):
 
 FUNCTIONS = {
     "sin": np.sin, "cos": np.cos, "tan": np.tan, "asin": np.arcsin, "acos": np.arccos, "atan": np.arctan,
-    "sinh": np.sinh, "cosh": np.cosh, "tanh": np.tanh, "asinh": np.arcsinh, "acosh": np.arccosh, "atanh": np.arctanh,
+    # tanh: the steps of special.js on NumPy's expm1. numpy.tanh is within 2 ULP of it (test_functions.py).
+    "sinh": np.sinh, "cosh": np.cosh, "tanh": numeric_ref.tanh, "asinh": np.arcsinh, "acosh": np.arccosh, "atanh": np.arctanh,
     "exp": np.exp, "expm1": np.expm1, "log": np.log, "log10": np.log10, "log2": np.log2, "log1p": np.log1p,
     "sqrt": np.sqrt, "abs": np.abs, "floor": np.floor, "ceil": np.ceil,
     "round": lambda x, n=0: np.round(x, int(n)),
@@ -250,11 +251,49 @@ OUTSIDE = {"sqrt": lambda x: x < 0, "log": lambda x: x < 0, "log10": lambda x: x
 # MATLAB takes the lower side of the cut for asin and acos past 1: the value - 0i. acos takes -0i in [-1, 1] too, so
 # its imaginary part is +0.
 ZERO_SIDE = {"asin": lambda x: x > 1, "acos": lambda x: x >= -1}
-# Functions whose value has one right answer: IEEE 754, NumPy's round, or rounded correctly in both Alisti and NumPy.
-EXACT = ({"deg2rad", "rad2deg", "sqrt", "abs", "floor", "ceil", "round", "hypot", "nthroot", "linspace"} | (set(SPECIAL) - {"randn"}) | set(DATA)
-         | set(TEXT_FNS) | set(CELLS) | set(STRINGS)
-         | (set(FUZZY) - {"gaussmf", "gauss2mf", "gbellmf", "sigmf", "dsigmf", "psigmf"})
-         | {"factorial", "nchoosek", "primes", "isprime", "factor", "perms"} | set(TYPES))
+# Functions without one right answer in doubles: Alisti and the reference may round them differently, so a value that
+# comes from one of them may differ by a few ULP (test_engine.py says how many). Every other function, and every
+# operator, is compared bit for bit: IEEE 754, NumPy's round, or the same steps in the same order on both sides.
+INEXACT = ({"sin", "cos", "tan", "asin", "acos", "atan", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh", "exp", "expm1",
+            "log", "log10", "log2", "log1p", "atan2", "sind", "cosd", "tand", "logspace", "angle", "norm", "expm", "randn",
+            "gaussmf", "gauss2mf", "gbellmf", "sigmf", "dsigmf", "psigmf"}
+           | (set(NUMBERS) - {"factorial", "nchoosek", "primes", "isprime", "factor", "perms"}) | DISTRIBUTIONS)
+# Workspace key: for each variable, the functions of INEXACT and ANGLES that its value came from.
+CAME = "#came"
+_used = set()  # the functions of INEXACT and ANGLES that the statement running now called, or read a result of
+
+
+def reads(names, name):
+    """A statement reads a variable: what made the variable also made the values of this statement."""
+    table = names.get(CAME)
+    if table and name in table:
+        _used.update(table[name])
+
+
+def marks(names, name, part=False, used=None):
+    """A statement gives a variable its value. part: only some of its values, so what made the others stays."""
+    table = names.setdefault(CAME, {})
+    now = frozenset(_used if used is None else used) | (table.get(name, frozenset()) if part else frozenset())
+    if now:
+        table[name] = now
+    else:
+        table.pop(name, None)
+
+
+def came_from(names, name):
+    """The functions of INEXACT and ANGLES that the value of a variable came from."""
+    return names.get(CAME, {}).get(name, frozenset())
+
+
+class Result(tuple):
+    """What run gives, and .used: the functions of INEXACT and ANGLES that its values came from."""
+
+    def __new__(cls, items, used=frozenset()):
+        self = super().__new__(cls, items)
+        self.used = frozenset(used)
+        return self
+
+
 # Workspace keys that are not variables: the random generator, and a list with the last color map given, or None.
 RNG = "#rng"
 MAP = "#map"
@@ -844,6 +883,8 @@ def functions_in(node):
     """Names of the functions a tree calls, and '*' when it may multiply two matrices."""
     if not isinstance(node, tuple) or not node or node[0] in ("num", "name", "all", "char", "string", "handle"):
         return set()
+    if not isinstance(node[0], str):  # a row of a matrix: a tuple of nodes
+        return set().union(*(functions_in(n) for n in node))
     out = {node[1]} if node[0] in ("call", "get") else set()
     if node[0] == "*":
         out.add("*")
@@ -858,7 +899,7 @@ class EngineError(Exception):
 
     def __init__(self, code, name=""):
         super().__init__(f"{code}: {name}")
-        self.code = code
+        self.code, self.name = code, name
 
 
 class Fn(Handle):
@@ -866,6 +907,7 @@ class Fn(Handle):
 
     def __init__(self, params=(), body=None, captured=None, text="", name=None):
         self.params, self.body, self.captured, self.text, self.name = params, body, captured or {}, text, name
+        self.came = frozenset()  # what made the variables it keeps: see CAME
 
 
 def is_fn(v):
@@ -952,6 +994,7 @@ def names_in(node):
 def call_fn(fn, args, names, n):
     """f(args) for a handle: @name calls the function, @(a) body runs the body with the kept variables."""
     w = child(names)
+    _used.update(fn.came)
     if fn.name is not None:
         for i, v in enumerate(args):
             w[f"#{i}"] = v
@@ -985,6 +1028,16 @@ def is_box(v):
 def plain_typed(v):
     """A single or integer array as double, for the places where only the number counts."""
     return tidy(v.v.astype(np.float64)) if is_typed(v) else v
+
+
+def named(what, f, *args):
+    """f(*args), with what as the name of an error that comes without one: the function or the operator of the line."""
+    try:
+        return f(*args)
+    except EngineError as e:
+        if e.name != "":
+            raise
+        raise EngineError(e.code, what) from None
 
 
 def refuse(what, *vals):
@@ -1191,12 +1244,11 @@ def broadcast(a, b):
 
 
 def pow_c(a, b):
-    """x .^ y value by value with the C pow. numpy.power on an array with one exponent takes x .^ 0.5 as sqrt, which
-    differs at -0 and -inf (see arithmetic.js), so each value goes through numpy.float64 ** numpy.float64."""
+    """x .^ y value by value, as arithmetic.js pow: numeric_ref.power, the C pow with x * x for 2 and sqrt(x) for 0.5.
+    numpy.power on an array changes its rule with the shape of the exponent, so each value goes alone."""
     if not is_mat(a) and not is_mat(b):
-        return np.float64(a ** b)
-    f = np.frompyfunc(lambda x, y: np.float64(x) ** np.float64(y), 2, 1)
-    return f(a, b).astype(np.float64)
+        return numeric_ref.power(a, b)
+    return numeric_ref.powers(a, b)
 
 
 ARITHMETIC = {"+": np.add, "-": np.subtract, "*": np.multiply, "/": np.divide, ".*": np.multiply, "./": np.divide,
@@ -1439,6 +1491,7 @@ def reach(node, names, n):
     """The values of ("get", name, *steps): a list, longer than one for c{:} or a field of a struct array."""
     name, steps = node[1], node[2:]
     if name in names:
+        reads(names, name)
         values = [names[name]]
     elif steps[0][0] == "()":
         values = [results(("call", name, *steps[0][1:]), names, 1)[0]]
@@ -1538,8 +1591,9 @@ def assign_box(args, rhs, names, old):
     return _box_at(out, _items(base) + ([] if remove else _items(rhs)), base)
 
 
-def keep(names, name, value):
-    """Puts a value in a variable. A cell or a struct has a limit of values and of levels, as engine.js."""
+def keep(names, name, value, part=False):
+    """Puts a value in a variable. A cell or a struct has a limit of values and of levels, as engine.js. part: the
+    statement changed only some values of the variable."""
     if is_cell(value) or is_struct(value):
         total = [0, 0]
 
@@ -1562,6 +1616,7 @@ def keep(names, name, value):
         if total[0] > MAX:
             raise EngineError("big")
     names[name] = value
+    marks(names, name, part)
 
 
 def _join_boxes(rows):
@@ -2885,6 +2940,7 @@ def results(node, names, n):
     """The first n outputs of a call node."""
     name, args = node[1], node[2:]
     if name in names:
+        reads(names, name)
         if is_fn(names[name]):
             return call_fn(names[name], evaluate_all(args, names), names, n)
         if n > 1:
@@ -2899,6 +2955,8 @@ def results(node, names, n):
         raise EngineError("fewargs", name)
     if not known(name):
         raise EngineError("notfn", name)
+    if name in INEXACT or name in ANGLES:
+        _used.add(name)
     if name == "colormap" and not args and n < 2:
         return [map_now(names)]
     if name in STATEMENTS:
@@ -2946,7 +3004,7 @@ def results(node, names, n):
         import signal_ref
         return signal_ref.run(name, values, n)[:n]
     if name in CONTROL:
-        return control_ref().run(name, values, n)[:n]
+        return named(name, control_ref().run, name, values, n)[:n]
     if name in LANGUAGE:
         return language_ref().run(name, values, n, names)[:n]
     if name in SETS:
@@ -3073,7 +3131,8 @@ def array_call(name, values):
             raise EngineError("count", name)
         top = np.log10(np.pi) if b == np.pi else b
         with np.errstate(all="ignore"):
-            return [tidy(np.logspace(a, top, int(n)).reshape(1, -1))]
+            # numpy.logspace is numpy.power(10, numpy.linspace(...)): here with the power of arithmetic.js.
+            return [tidy(numeric_ref.powers(10.0, np.linspace(a, top, int(n))).reshape(1, -1))]
     if name in ("diag", "triu", "tril"):
         k = values[1] if len(values) > 1 else np.float64(0)
         if is_mat(k) or is_complex(k) or not integer(k):
@@ -3661,7 +3720,9 @@ def evaluate(node, names, end=None):
         return Fn(name=node[1], text="@" + node[1])
     if kind == "lambda":
         kept = {k: names[k] for k in names_in(node[2]) if k not in node[1] and k in names and not k.startswith("#")}
-        return Fn(params=node[1], body=node[2], captured=kept, text=node[3])
+        fn = Fn(params=node[1], body=node[2], captured=kept, text=node[3])
+        fn.came = frozenset().union(*(came_from(names, k) for k in kept))
+        return fn
     if kind == "name":
         name = node[1]
         if name in KEYWORDS:
@@ -3669,6 +3730,7 @@ def evaluate(node, names, end=None):
                 raise EngineError("endidx", name)
             return end
         if name in names:
+            reads(names, name)
             return names[name]
         if user_fn(names, name):
             return results(("call", name), names, 1)[0]
@@ -3677,6 +3739,8 @@ def evaluate(node, names, end=None):
         if name in UNITS:
             return pack_complex([[0.0]], [[1.0]])
         if name in BARE:
+            if name in INEXACT:
+                _used.add(name)
             return special(name, [], names)
         if name in MAPS:
             return array_call(name, [])[0]
@@ -3721,8 +3785,8 @@ def evaluate(node, names, end=None):
     if kind in ("neg", "pos"):
         v = evaluate(node[1], names, end)
         if control_ref().is_system(v):
-            return control_ref().operate(kind, v)
-        refuse("-", v)
+            return named("-" if kind == "neg" else "+", control_ref().operate, kind, v)
+        refuse("-" if kind == "neg" else "+", v)
         if is_str(v):
             raise EngineError("strop", "-" if kind == "neg" else "+")
         if is_typed(v):
@@ -3731,9 +3795,9 @@ def evaluate(node, names, end=None):
     if kind in ("'", ".'"):
         v = evaluate(node[1], names, end)
         if is_fn(v):
-            raise EngineError("fnop")
+            raise EngineError("fnop", kind)
         if control_ref().is_system(v):
-            raise EngineError("systemop")
+            raise EngineError("systemop", kind)
         if is_box(v):
             return _box(v, *v.v.T.shape, list(v.v.T.reshape(-1)))
         # ' also negates the imaginary parts, as MATLAB's ctranspose and numpy.conj.
@@ -3754,7 +3818,7 @@ def evaluate(node, names, end=None):
         return np.array([[scalar_truth(evaluate(node[2], names, end), kind)]])
     a, b = evaluate(node[1], names, end), evaluate(node[2], names, end)
     if (control_ref().is_system(a) or control_ref().is_system(b)) and kind not in COMPARE:
-        return control_ref().operate(kind, a, b)
+        return named(kind, control_ref().operate, kind, a, b)
     refuse(kind, a, b)
     if kind in COMPARE:
         if is_str(a) or is_str(b):
@@ -3851,7 +3915,6 @@ LOCATIONS = {*PLACES, *(p + "outside" for p in PLACES), "layout", "none"}
 PLOTS = {"plot", "semilogy", "loglog", "semilogx", "polarplot"}
 MAX_LINES, MAX_LEVELS = 9, 100
 MAX_CELLS, MAX_FACES = 40000, 10000
-EXACT |= set(FIGURE) | set(LOGIC_FNS) | (set(NUMERIC) - {"norm", "expm"}) | set(SOLVE) | set(MAPS) | set(INTERP) | set(SETS) | set(LANGUAGE) | (set(STATS) - DISTRIBUTIONS) | set(SIGNAL) | set(CONTROL) | set(OPTIM) | set(PATTERN)
 # A MATLAB line spec: a line, a marker and a color, each at most once, in any order.
 SPEC_PART = re.compile(r"(--|-\.|-|:)|([o+*.xsd^v<>ph])|([rgbcmykw])")
 COMMAND = re.compile(r"^(\s*)(hold|grid|axis|legend|colorbar|colormap|shading|xlim|ylim|zlim|clim|rlim|thetalim|warning|yyaxis|xscale|yscale|zscale|xticks|yticks|xticklabels|yticklabels)(\s+)([A-Za-z]+)(\s*;?\s*(?:%.*)?)$")
@@ -4670,6 +4733,15 @@ def figure_draw(name, values, names):
 
 
 def run(node, names):
+    """What _run gives, as a Result: with the functions of INEXACT and ANGLES that the values of the line came from,
+    its own calls and the ones behind each variable it read."""
+    if scope_of(names)["depth"] == 0:
+        _used.clear()
+    out = _run(node, names)
+    return Result(out, _used)
+
+
+def _run(node, names):
     """Runs one line in a workspace, as engine.evaluate. Returns (name, value), ('draw', what) for plot and the other
     plots, ('#parts', [(kind, what)]) for bode and margin, which draw two plots, ('figure', change) for title, hold and the other figure statements, ('rng', None),
     ('multi', [(name, value)]) for [a, b] = f(x), without the outputs skipped with ~, ('disp', value) for disp(x) or
@@ -4687,7 +4759,9 @@ def run(node, names):
         if node[0] == "call" and node[1] in FUZZY_PLOTS and node[1] not in names:
             return fuzzy_ref().draw(node[1], arguments(node, names))
         if node[0] == "call" and node[1] in CONTROL_PLOTS and node[1] not in names and not user_fn(names, node[1]):
-            return control_ref().plot(node[1], arguments(node, names))
+            if node[1] in ANGLES:
+                _used.add(node[1])
+            return named(node[1], control_ref().plot, node[1], arguments(node, names))
         if node[0] == "call" and node[1] in ("disp", "fprintf") and node[1] not in names:
             values = arguments(node, names)
             if node[1] == "disp":
@@ -4736,9 +4810,10 @@ def run(node, names):
                 if t is not None:
                     old = now.get(t[1], names.get(t[1]))
                     now[t[1]] = v if t[0] == "name" else assign(t, v, names, old) if t[0] == "call" else put(old, t[2:], v, names)
-                    done.append((t[1], now[t[1]]))
-            for name, v in done:
-                keep(names, name, v)
+                    done.append((t[1], now[t[1]], t[0] != "name"))
+            for name, v, part in done:
+                keep(names, name, v, part)
+            done = [(name, v) for name, v, _ in done]
             return "multi", done
         if node[0] == "get":
             # c{:} alone on a line: each value goes to ans in turn.
@@ -4755,9 +4830,10 @@ def run(node, names):
             old = names.get(name)
             value = (rhs if node[0] == "set" else assign(node[1], rhs, names, old) if node[0] == "setindex"
                      else put(old, node[1][2:], rhs, names))
-            keep(names, name, value)
+            keep(names, name, value, node[0] != "set")
             return name, value
         if node[0] == "name" and node[1] in names:
+            reads(names, node[1])
             return node[1], names[node[1]]
         value = evaluate(node, names)
         keep(names, "ans", value)
@@ -5066,7 +5142,8 @@ def run_program(source, max_steps=100000):
         kind = node[0]
         with np.errstate(all="ignore"):
             if kind == "stmt":
-                log.append((node[3], node[1], ("value", *run(node[1], w))))
+                out = run(node[1], w)
+                log.append((node[3], node[1], Result(("value", *out), out.used)))
             elif kind == "if":
                 for cond, block, line in node[1]:
                     try:
@@ -5099,17 +5176,23 @@ def run_program(source, max_steps=100000):
                 except ProgramError as e:
                     if name:
                         w[name] = language_ref().caught(e)
+                        marks(w, name, used=())
                     if handler is not None:
                         exec_(handler, w)
             elif kind == "for":
                 _, name, value, block, line = node
                 if (known(name) and name not in FREE) or name in CONSTANTS or name in KEYWORDS:
                     raise EngineError("readonly", name)
+                if scope_of(w)["depth"] == 0:
+                    _used.clear()
                 count, at = loop_values(value, w)
+                came = frozenset(_used)  # what made the values of the loop made its variable
                 if not count:
                     w[name] = np.zeros((0, 0))
+                    marks(w, name, used=())
                 for i in range(count):
                     w[name] = at(i)
+                    marks(w, name, used=came)
                     try:
                         exec_(block, w)
                     except _Signal as s:

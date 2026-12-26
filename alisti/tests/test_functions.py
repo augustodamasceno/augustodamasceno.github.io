@@ -30,10 +30,25 @@ import unittest
 import numpy as np
 
 import exact
+import numeric_ref
 from common import dec, load, report, ulps
 
 CASES = load("functions")
+
+
+def same_double(a, b):
+    """The same bits, or both NaN."""
+    a, b = np.float64(a), np.float64(b)
+    return bool(a.tobytes() == b.tobytes() or (np.isnan(a) and np.isnan(b)))
+
+
 ULPS = 1
+# tanh is Alisti's own (special.js), since Math.tanh is 2 ULP from the exact value in 1 case in 200. It and
+# numpy.tanh (NumPy's own SIMD code) are each within 1 ULP of the exact value, so they may be 2 ULP apart. test_values
+# also checks the 1 ULP from the exact value, and the same bits as its steps in Python (numeric_ref.tanh1), which is
+# the reference of every line and script that calls tanh.
+NUMPY_ULPS = {"tanh": 2}
+STEPS = {"tanh": numeric_ref.tanh1}
 NTHROOT_ULPS = 1
 EXACT = {"deg2rad", "rad2deg", "sqrt", "abs", "floor", "ceil", "round", "hypot", "mod", "rem", "sign", "fix"}
 NUMPY = {
@@ -116,7 +131,7 @@ class Functions(unittest.TestCase):
         for name, f in NUMPY.items():
             with self.subTest(name):
                 rows = [c for c in CASES if c["fn"] == name]
-                limit = 0 if name in EXACT else ULPS
+                limit = 0 if name in EXACT else NUMPY_ULPS.get(name, ULPS)
                 bad, same = [], 0
                 with np.errstate(all="ignore"):
                     for c in rows:
@@ -126,7 +141,15 @@ class Functions(unittest.TestCase):
                         same += d == 0
                         if d > limit:
                             bad.append(f"{name}{tuple(c['in'])}: js {c['out']}, numpy {want!r} ({d} ULP)")
+                        # A function with a wider limit against NumPy must still be within ULPS of the exact value.
+                        true = exact.true_value(name, args) if name in NUMPY_ULPS else None
+                        if true is not None and ulps(dec(c["out"]), exact.to_double(true)) > ULPS:
+                            bad.append(f"{name}{tuple(c['in'])}: js {c['out']}, exact {exact.to_double(true)!r}")
+                        if name in STEPS and not same_double(dec(c["out"]), STEPS[name](*args)):
+                            bad.append(f"{name}{tuple(c['in'])}: js {c['out']}, the same steps in Python {STEPS[name](*args)!r}")
                 extra = ", all bit for bit" if same == len(rows) else f", {same} bit for bit, the rest within {limit} ULP"
+                if name in STEPS:
+                    extra += ", all within 1 ULP of the exact value and bit for bit with the same steps in Python"
                 report(self, name, bad, len(rows), extra)
 
     def test_degrees(self):

@@ -2,6 +2,8 @@
   "source": "alisti/src/fourier.js",
   "battery": "alisti/tests/fourier.test.js",
   "made_by": "python3 alisti/tests/run_js.py",
+  "made_from": "a5ece9050eb86027e9e8fdb53e898e84b137714224dfc38e2cd35d9a042b3053",
+  "seed": 20261211,
   "count": 4934,
   "cases": [
     {"fn": "turn", "in": [0, 1], "out": ["1", "0"]},

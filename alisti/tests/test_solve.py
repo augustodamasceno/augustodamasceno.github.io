@@ -15,8 +15,8 @@ __license__ = "BSD-2-Clause"
 
 # Checks alisti/src/solve.js from solve.json, in three ways.
 #
-# 1. Every line against solve_ref.py, which takes the same steps in Python: the same bits or the same error. Lines with
-#    exp, sin, cos, log or a power may differ by LOOSE, since the browser and NumPy use different math libraries.
+# 1. Every line against solve_ref.py, which takes the same steps in Python: the same bits or the same error. A value
+#    that came from exp, sin and the like may differ by the ULPs of test_engine.py.
 # 2. Against the exact answer: integrals within their tolerance, minimums within the distance the documentation gives,
 #    ode45 and ode23 within a small multiple of their tolerance.
 # 3. Against the numbers printed in MATLAB's documentation, step counts included.
@@ -29,12 +29,10 @@ import mpmath as mp
 import numpy as np
 
 import oracle
-from common import Cell, Handle, Struct, load, report, ulps, value
+from common import load, report, ulps, value
 from test_engine import check, expected
 
 CASES = load("solve")
-LOOSE = 1e-7
-ROUGH = re.compile(r"exp|sin|cos|log|\^|norm")
 mp.mp.dps = 40
 
 
@@ -49,19 +47,6 @@ def outputs(js):
     return {"ans": value(js)}
 
 
-def near(a, b):
-    if isinstance(a, (Handle, Cell)):
-        return isinstance(b, Handle if isinstance(a, Handle) else Cell)
-    if isinstance(a, Struct):
-        return isinstance(b, Struct) and a.fields == b.fields and all(near(a.v.reshape(-1)[0][k], b.v.reshape(-1)[0][k]) for k in a.fields)
-    a, b = np.asarray(a), np.asarray(b)
-    if a.shape != b.shape and a.size != 1:
-        return False
-    if a.dtype.kind in "UO":
-        return a.tolist() == b.tolist()
-    return bool(np.allclose(a, b, rtol=LOOSE, atol=LOOSE, equal_nan=True))
-
-
 class Solve(unittest.TestCase):
     def test_lines(self):
         """Each line gives what solve_ref.py gives, or the same error."""
@@ -69,22 +54,16 @@ class Solve(unittest.TestCase):
         for c in CASES:
             if c["fn"] == "root3":
                 continue
-            names, loose = {}, False
+            names = {}
             for text, js in zip(c["in"], c["out"]):
                 lines += 1
-                loose = loose or bool(ROUGH.search(text))
                 node = oracle.tree(oracle.command(text))
                 want = expected(node, names)
                 errors += want[0] != "value"
                 why = check(text, js, want, node)
-                if why and loose and want[0] == "value" and not (isinstance(js, dict) and "error" in js):
-                    got = list(outputs(js).values())
-                    ref = [v for _, v in want[2]] if want[1] == "multi" else [want[2]]
-                    if len(got) == len(ref) and all(near(a, b) for a, b in zip(got, ref)):
-                        why, rough = None, rough + 1
                 if why:
                     bad.append(f"{text}: {why[:300]}")
-        report(self, "lines", bad, lines, f", {errors} of them errors in both, {rough} within {LOOSE} after exp, sin or a power")
+        report(self, "lines", bad, lines, f", {errors} of them errors in both")
 
     def test_root3(self):
         rows = [c for c in CASES if c["fn"] == "root3"]

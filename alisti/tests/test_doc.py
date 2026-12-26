@@ -20,6 +20,7 @@ __license__ = "BSD-2-Clause"
 # example are the lines its run gives (doc.py writes them).
 
 import json
+import re
 import unittest
 from pathlib import Path
 
@@ -37,6 +38,15 @@ class Doc(unittest.TestCase):
         """Each function, constant, keyword and command of Alisti has an entry, by its name or in its names."""
         (names,) = [c["out"] for c in CASES if c["fn"] == "names"]
         covered = {n for e in ENTRIES for n in e.get("names", [e["name"]])}
+        # The commands run on the page, not in the engine: the list of the battery must be the one the page has, and
+        # the worker must know each of them.
+        pages = Path(__file__).resolve().parent.parent.parent / "assets" / "js" / "pages"
+        listed = re.search(r"const COMMANDS = \[([^\]]*)\];", (pages / "alisti.js").read_text(encoding="utf-8"))
+        self.assertIsNotNone(listed, "alisti.js has no COMMANDS list")
+        on_page = re.findall(r"'([a-z]+)'", listed.group(1))
+        self.assertEqual(sorted(on_page), sorted(names["commands"]), "COMMANDS of alisti.js and the commands of doc.test.js differ")
+        worker = re.search(r"const COMMAND = /(.*)/;", (pages / "alisti-worker.js").read_text(encoding="utf-8")).group(1)
+        self.assertEqual([c for c in on_page if not re.search(rf"[(|]{c}\b", worker)], [], "the worker does not run these commands")
         every = names["functions"] + names["keywords"] + names["commands"]
         missing = [n for n in every if n not in covered]
         report(self, "names", [f"{n} has no entry in the Doc" for n in missing], len(every))

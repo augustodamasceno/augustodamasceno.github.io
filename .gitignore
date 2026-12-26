@@ -16,3 +16,7 @@ _site/
 
 # Python
 __pycache__/
+
+# Alisti: a battery that is running, and the batteries of other seeds
+alisti/tests/*.json.part
+alisti/tests/seed-*/

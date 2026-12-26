@@ -2,6 +2,8 @@
   "source": "alisti/src/layout.js",
   "battery": "alisti/tests/layout.test.js",
   "made_by": "python3 alisti/tests/run_js.py",
+  "made_from": "e84b0fbef761a049911480105a4b9f40e4a8bf39e523f9cb02b27389c2c77268",
+  "seed": 20261211,
   "count": 2912,
   "cases": [
     {"fn": "tidy", "in": [1], "out": [1]},

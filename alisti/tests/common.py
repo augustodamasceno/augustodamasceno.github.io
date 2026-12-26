@@ -14,9 +14,14 @@ __copyright__ = "Copyright (c) 2026, Augusto Damasceno."
 __license__ = "BSD-2-Clause"
 
 # Shared by the test_*.py files: reads the output of the JavaScript batteries and compares doubles.
+#
+# ALISTI_SEED=777 makes the tests read the json files of that seed (run_js.py --seed 777).
+# ALISTI_FLOORS=write makes report() write the number of cases of each group to floors.json and not check it.
 
+import atexit
 import base64
 import json
+import os
 import struct
 import sys
 from pathlib import Path
@@ -24,15 +29,30 @@ from pathlib import Path
 import numpy as np
 
 sys.dont_write_bytecode = True
+import run_js  # noqa: E402
+
 TESTS = Path(__file__).resolve().parent
+SEED = int(os.environ.get("ALISTI_SEED", run_js.SEED))
+# The least number of cases of each group that report() prints, by "test file: group".
+FLOORS = TESTS / "floors.json"
+WRITE_FLOORS = os.environ.get("ALISTI_FLOORS") == "write"
 
 
 def load(name):
-    """The cases that <name>.test.js wrote to <name>.json (made by run_js.py)."""
-    path = TESTS / f"{name}.json"
+    """The cases that <name>.test.js wrote to <name>.json (made by run_js.py). Stops when the json is missing, was
+    made from other files than the present ones, with another seed, or does not hold the cases it counts."""
+    path = run_js.folder(SEED) / f"{name}.json"
+    again = f"Run python3 alisti/tests/run_js.py {name}" + ("" if SEED == run_js.SEED else f" --seed {SEED}") + "."
     if not path.exists():
-        raise SystemExit(f"{path.name} is missing. Run python3 alisti/tests/run_js.py first.")
-    return json.loads(path.read_text(encoding="utf-8"))["cases"]
+        raise SystemExit(f"{path.name} is missing. {again}")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if data.get("made_from") != run_js.made_from(name):
+        raise SystemExit(f"{path.name} was not made from the present alisti/src, harness.js and {name}.test.js. {again}")
+    if data.get("seed") != SEED:
+        raise SystemExit(f"{path.name} has the seed {data.get('seed')}, not {SEED}. {again}")
+    if data.get("count") != len(data["cases"]):
+        raise SystemExit(f"{path.name} says {data.get('count')} cases and holds {len(data['cases'])}. {again}")
+    return data["cases"]
 
 
 def unfold(out):
@@ -243,9 +263,49 @@ def vulps(a, b):
     return max((ulps(x, y) for x, y in zip(a.reshape(-1), b.reshape(-1))), default=0)
 
 
+def largest(values):
+    """The largest of these numbers, and infinity when one of them is NaN. Python's max keeps or drops a NaN by its
+    place in the list, so a NaN in an answer would pass a check written with max."""
+    out = 0.0
+    for v in values:
+        if v != v:
+            return float("inf")
+        if v > out:
+            out = v
+    return out
+
+
+_floors = json.loads(FLOORS.read_text(encoding="utf-8")) if FLOORS.exists() else {}
+_seen = {}
+
+
+def _write_floors():
+    """Writes the groups this run reported. A group of the same test files that was not reported is dropped."""
+    files = {k.split(": ", 1)[0] for k in _seen}
+    kept = {k: v for k, v in (json.loads(FLOORS.read_text(encoding="utf-8")) if FLOORS.exists() else {}).items()
+            if k.split(": ", 1)[0] not in files}
+    FLOORS.write_text(json.dumps(dict(sorted({**kept, **_seen}.items())), indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+if WRITE_FLOORS:
+    atexit.register(_write_floors)
+
+
 def report(test, name, failures, total, extra=""):
-    """Fails the test with the first failures, or prints a one-line summary."""
+    """Fails the test with the first failures, or when the group has fewer cases than floors.json says, or no line
+    there. Else prints a one-line summary. So a group that loses its cases, or a battery that stops early, is seen.
+    With another seed the number of cases of a group moves, and half the floor is enough."""
     if failures:
         shown = "\n".join(f"  {f}" for f in failures[:25])
         test.fail(f"{name}: {len(failures)} of {total} cases differ from the reference\n{shown}")
+    key = f"{Path(sys.modules[type(test).__module__].__file__).stem}: {name}"
+    if WRITE_FLOORS:
+        _seen[key] = total
+    elif key not in _floors:
+        test.fail(f"{name}: no line for this group in floors.json. Run this test with ALISTI_FLOORS=write and read the diff.")
+    else:
+        least = _floors[key] if SEED == run_js.SEED else _floors[key] // 2
+        if total < least:
+            test.fail(f"{name}: {total} cases, and floors.json asks for {least}. If the cases were taken out on purpose, "
+                      "run this test with ALISTI_FLOORS=write and read the diff.")
     print(f"\n{name}: {total} cases match{extra}", end="")

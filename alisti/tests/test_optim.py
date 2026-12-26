@@ -15,8 +15,8 @@ __license__ = "BSD-2-Clause"
 
 # Checks alisti/src/optim.js from optim.json, in three ways.
 #
-# 1. Every line against optim_ref.py, which takes the same steps in Python: the same bits or the same error. Lines with
-#    exp, sin, cos, log or a power may differ by LOOSE, since the browser and NumPy use different math libraries.
+# 1. Every line against optim_ref.py, which takes the same steps in Python: the same bits or the same error. A value
+#    that came from exp, sin and the like may differ by the ULPs of test_engine.py.
 # 2. Against the exact answer or SciPy, which uses other methods: integrals within their tolerance, ode15s within a small
 #    multiple of its tolerance, linprog by the least value of HiGHS, quadprog by the conditions of a minimum, fits by least_squares.
 # 3. Against the numbers printed in MATLAB's documentation.
@@ -34,7 +34,7 @@ from scipy.optimize import least_squares, linprog, lsq_linear, nnls
 import oracle
 from common import load, report
 from test_engine import check, expected
-from test_solve import LOOSE, ROUGH, near, outputs
+from test_solve import outputs
 
 CASES = load("optim")
 mp.mp.dps = 30
@@ -72,22 +72,16 @@ class Optim(unittest.TestCase):
         """Each line gives what optim_ref.py gives, or the same error."""
         bad, lines, errors, rough = [], 0, 0, 0
         for c in CASES:
-            names, loose = {}, False
+            names = {}
             for text, js in zip(c["in"], c["out"]):
                 lines += 1
-                loose = loose or bool(ROUGH.search(text))
                 node = oracle.tree(oracle.command(text))
                 want = expected(node, names)
                 errors += want[0] != "value"
                 why = check(text, js, want, node)
-                if why and loose and want[0] == "value" and not (isinstance(js, dict) and "error" in js):
-                    got = list(outputs(js).values())
-                    ref = [v for _, v in want[2]] if want[1] == "multi" else [want[2]]
-                    if len(got) == len(ref) and all(near(a, b) for a, b in zip(got, ref)):
-                        why, rough = None, rough + 1
                 if why:
                     bad.append(f"{text}: {why[:300]}")
-        report(self, "lines", bad, lines, f", {errors} of them errors in both, {rough} within {LOOSE} after exp, sin or a power")
+        report(self, "lines", bad, lines, f", {errors} of them errors in both")
 
     def test_integral2(self):
         """Each integral is within max(AbsTol, RelTol * |q|) of the exact one."""

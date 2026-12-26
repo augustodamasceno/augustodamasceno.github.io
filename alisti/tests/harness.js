@@ -52,9 +52,10 @@ const enc = (x) => {
   }
   return Number.isNaN(x) ? 'nan' : x === Infinity ? 'inf' : x === -Infinity ? '-inf' : Object.is(x, -0) ? '-0' : String(x);
 };
-// run_js.py runs a battery in parts: the address ends in #from,to and the page keeps only cases from to to - 1, so a
-// large battery never holds all its results at once. total counts every case, kept or not.
-const [PART_FROM, PART_TO] = (location.hash.slice(1) || '0,Infinity').split(',').map(Number);
+// run_js.py runs a battery in parts: the address ends in #from,to,seed and the page keeps only cases from to to - 1, so
+// a large battery never holds all its results at once. total counts every case, kept or not. seed is the one of the
+// random cases: run_js.py --seed gives another.
+const [PART_FROM, PART_TO, PART_SEED] = (location.hash.slice(1) || '0,Infinity').split(',').map(Number);
 // output may be a function that gives it: then a case outside the part is not run at all.
 let total = 0;
 const record = (fn, input, output) => {
@@ -69,8 +70,8 @@ const attempt = (f) => {
   }
 };
 
-// Seeded generator (mulberry32): every run writes the same cases.
-let seed = 20261211;
+// Seeded generator (mulberry32): every run with the same seed writes the same cases.
+let seed = PART_SEED || 20261211;
 const random = () => {
   seed = (seed + 0x6d2b79f5) | 0;
   let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);

@@ -60,6 +60,10 @@ def err_text(e):
 
 # Functions -------------------------------------------------------------------------------------------------------
 
+# The reference of the lines takes Alisti's own steps for these (numeric_ref.py). Here they are NumPy's functions.
+NUMPY_OWN = {"tanh": np.tanh}
+
+
 def audit_functions():
     cases = [c for c in load("functions") if c["fn"] in NUMPY_NAME]
     rows, totals = [], {}
@@ -68,7 +72,7 @@ def audit_functions():
             name = c["fn"]
             args = [dec(a) for a in c["in"]]
             js = dec(c["out"])
-            npv = np.float64(oracle.FUNCTIONS[name](*args))
+            npv = np.float64(NUMPY_OWN.get(name, oracle.FUNCTIONS[name])(*args))
             t = totals.setdefault(name, {"cases": 0, "differ": 0, "js_ok": 0, "np_ok": 0, "checked": 0})
             t["cases"] += 1
             v = true_value(name, args)
@@ -160,7 +164,8 @@ def _exact_function(name, fallback):
 
 def audit_engine():
     """Lines where engine.js and the NumPy oracle differ, and the same line with every function rounded correctly."""
-    numpy_functions = dict(oracle.FUNCTIONS)
+    kept = dict(oracle.FUNCTIONS)
+    numpy_functions = {**kept, **NUMPY_OWN}
     exact_functions = {n: _exact_function(n, f) for n, f in numpy_functions.items()}
 
     def value(node, names, functions):
@@ -211,7 +216,7 @@ def audit_engine():
                 rows.append((text, decode(js), npv, exact, sorted(oracle.functions_in(node))))
     finally:
         oracle.FUNCTIONS.clear()
-        oracle.FUNCTIONS.update(numpy_functions)
+        oracle.FUNCTIONS.update(kept)
     return rows
 
 
@@ -255,11 +260,13 @@ def audit_matmul():
 
 WHY = {
     "tanh": """\
-`tanh` in Alisti is `Math.tanh` from V8, which gave the same double as glibc's `tanh` in every case.
-NumPy 2.5.5 does not call glibc here. On x86-64 with AVX2 and FMA it runs its own SIMD `tanh`, converted from
-Intel's SVML (`simd_tanh_f64` in
+`tanh` in Alisti is its own (`src/special.js`): `expm1`, then a quotient whose rounding errors are put back.
+`Math.tanh` from V8 gives the same doubles as glibc's `tanh`, and both are 2 ULP from the exact value in about 1
+case in 200. NumPy 2.5.5 does not call glibc here. On x86-64 with AVX2 and FMA it runs its own SIMD `tanh`,
+converted from Intel's SVML (`simd_tanh_f64` in
 [`loops_hyperbolic.dispatch.cpp.src`](https://github.com/numpy/numpy/blob/v2.5.5/numpy/_core/src/umath/loops_hyperbolic.dispatch.cpp.src)).
-That code trades the last bit for speed.""",
+Alisti's and NumPy's are each within 1 ULP of the exact value, so they can be 2 ULP from each other. Lines and
+scripts that call `tanh` are checked against the same steps in Python (`numeric_ref.tanh1`), bit for bit.""",
 }
 CBRT = """\
 `numpy.cbrt` calls the C `cbrt` (`#define npy_cbrt cbrt` in `numpy/_core/include/numpy/npy_math.h`), which is
@@ -1105,6 +1112,88 @@ def write_linalg(st):
     OUT.write_text(text[:at] + "\n".join(out) + text[at:], encoding="utf-8")
 
 
+def audit_lines():
+    """Every value that test_engine.check compares and that is not the double of the reference: the lines of engine.json
+    (numbers, matrices, several outputs, what a plot draws), the sessions of numbers.json, stats.json and interp.json,
+    and the statements and last variables of the scripts of program.json and doc.json. Returns the rows (battery,
+    line, values, largest ULPs, functions behind them) and the lines or scripts read in each battery."""
+    import mpmath
+
+    import test_engine as te
+    # The exact values of the distributions need the 400 bits of exact.py, which audit_linalg changes.
+    mpmath.mp.prec = 400
+    found, counts = {}, {}
+
+    def keep(battery, rows, script=""):
+        for text, d, used in rows:
+            row = found.setdefault((battery, script, text, used), [0, 0])
+            row[0] += 1
+            row[1] = max(row[1], d)
+
+    def scripts(battery, pairs):
+        """Each script on its own, so a row can say which one it is: by its first line."""
+        for source, js in pairs:
+            te.DIFFER = []
+            test_program.compare(source, js)
+            keep(battery, te.DIFFER, " ".join(source.strip().splitlines()[0].split())[:70])
+
+    def lines(battery, sessions):
+        te.DIFFER, n = [], 0
+        for texts, outs, names in sessions:
+            for text, js in zip(texts, outs):
+                node = oracle.tree(oracle.command(text))
+                te.check(text, js, te.expected(node, names), node)
+                n += 1
+        keep(battery, te.DIFFER)
+        counts[battery] = f"{n} lines"
+    try:
+        engine = load("engine")
+        lines("engine", [([c["in"][0]], [c["out"]], {} if c["in"][1] is None else {"ans": oracle.tidy(decode(c["in"][1]))})
+                         for c in engine if c["fn"] == "evaluate"] + [(c["in"], c["out"]["outs"], {}) for c in engine if c["fn"] == "session"])
+        lines("numbers", [(c["in"], c["out"], {}) for c in load("numbers") if c["fn"] in ("session", "docs")])
+        lines("stats", [(c["in"], c["out"], {}) for c in load("stats") if c["fn"] == "session"])
+        lines("interp", [(c["in"], c["out"], {}) for c in load("interp")])
+        import test_doc
+        import test_program
+        programs = [c for c in test_program.CASES if c["fn"] == "program"]
+        scripts("program", [(c["in"], c["out"]) for c in programs])
+        counts["program"] = f"{len(programs)} scripts"
+        runs = {c["in"]: c["out"] for c in test_doc.CASES if c["fn"] == "doc"}
+        scripts("doc", [(ex["code"], runs[ex["code"]]) for ex in test_doc.EXAMPLES if ex["code"] in runs and not runs[ex["code"]]["error"]])
+        counts["doc"] = f"{len(test_doc.EXAMPLES)} examples"
+    finally:
+        te.DIFFER = None
+    return [(b, script, text, n, d, used) for (b, script, text, used), (n, d) in found.items()], counts
+
+
+def write_lines(rows, counts):
+    out = OUT.read_text(encoding="utf-8").rstrip("\n").split("\n")
+    w = out.append
+    w("")
+    w("## Lines and scripts")
+    w("")
+    w("The tests compare every line and every script with the reference, value by value. A value may differ only when")
+    w("it comes from a function without one right answer (`sin`, `exp`, `randn`, `gamma`, the distributions and the")
+    w("others of `INEXACT` in `tests/oracle.py`), in its own line or in a line that made a variable it reads. Every")
+    w("other value must be the same double. This table has each value that is not the double of the reference, in")
+    w("the batteries where one is: " + ", ".join(f"`{b}.json` ({n})" for b, n in counts.items()) + ".")
+    w("For the distributions and for `gamma`, `erf` and the like the reference is the exact value, rounded once.")
+    w("")
+    if not rows:
+        w("None.")
+    else:
+        w("| Battery | Script, by its first line | Line | Values | Largest difference | Functions behind the value |")
+        w("|---------|---------------------------|------|-------:|-------------------:|----------------------------|")
+
+        def cell(text, most):
+            text = " ".join(text.split()).replace("|", "\\|").replace("`", "'")
+            return f"`{text[:most]}`" if text else ""
+        for battery, script, text, n, d, used in sorted(rows, key=lambda r: (r[0], r[1], -r[4], r[2])):
+            w(f"| {battery} | {cell(script, 70)} | {cell(text, 120)} | {n} | {d} ULP | {', '.join(used)} |")
+    w("")
+    OUT.write_text("\n".join(out), encoding="utf-8")
+
+
 def main():
     func_rows, totals = audit_functions()
     power_rows = audit_power()
@@ -1119,6 +1208,7 @@ def main():
     write_stats(audit_stats())
     write_linalg(audit_linalg())
     write_factors(*audit_factors())
+    write_lines(*audit_lines())
     print(f"{OUT.relative_to(TESTS.parent.parent)}: {len(func_rows)} function cases, {len(root_rows)} nthroot/cbrt "
           f"cases, {len(power_rows)} numpy.power cases, {len(mm_rows)} matrix product values, {len(data_rows)} max/min "
           f"lanes, {len(engine_rows)} command lines, {sum(r[1] for r in lapack_rows)} linear algebra cases")

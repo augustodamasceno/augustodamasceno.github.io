@@ -12,7 +12,8 @@
 const N = Alisti.numeric;
 const { Mat } = Alisti.matrix;
 const fail = (code) => { throw new Alisti.AlistiError(code, 0, ''); };
-const mat = (r, c, f) => Alisti.matrix.tidy(new Mat(r, c, Float64Array.from({ length: r * c }, f)));
+// f takes the place of the value, row by row from 0. Float64Array.from calls its function with (undefined, place).
+const mat = (r, c, f) => Alisti.matrix.tidy(new Mat(r, c, Float64Array.from({ length: r * c }, (_, i) => f(i))));
 const small = () => pick([0, 1, -1, 2, 0.5, -0.25, 3, 10]) * (random() < 0.5 ? 1 : int(1, 9) / int(1, 9));
 const num = () => {
   const r = random();
@@ -105,8 +106,8 @@ for (let i = 0; i < 200; i++) {
 }
 // Complex matrices: LU and least squares on complex values (numeric.js clu, clstsq).
 const part3 = () => (random() < 0.2 ? 0 : Number((random() * 10 - 5).toPrecision(3)));
-const cmat = (r, c, f = part3) => Alisti.matrix.narrow(Alisti.matrix.cplx(r, c, Float64Array.from({ length: r * c }, f),
-  Float64Array.from({ length: r * c }, f)));
+const cmat = (r, c, f = part3) => Alisti.matrix.narrow(Alisti.matrix.cplx(r, c, Float64Array.from({ length: r * c }, (_, i) => f(i)),
+  Float64Array.from({ length: r * c }, (_, i) => f(i))));
 for (let i = 0; i < 200; i++) {
   const n = int(1, 6);
   const A = random() < 0.05 ? cmat(n, n, () => pick([NaN, Infinity, 0, 1, -2])) : cmat(n, n);
@@ -159,8 +160,8 @@ for (let i = 0; i < 300; i++) {
 
 // Complex values in polyval, interp1, conv, filter, polyfit and norm. cvec: a row or column whose imaginary parts are
 // 0 a fifth of the time, so mixed cases come too.
-const cplxOf = (r, c, f) => Alisti.matrix.narrow(Alisti.matrix.cplx(r, c, Float64Array.from({ length: r * c }, f),
-  Float64Array.from({ length: r * c }, () => (random() < 0.2 ? pick([0, -0]) : f()))));
+const cplxOf = (r, c, f) => Alisti.matrix.narrow(Alisti.matrix.cplx(r, c, Float64Array.from({ length: r * c }, (_, i) => f(i)),
+  Float64Array.from({ length: r * c }, (_, i) => (random() < 0.2 ? pick([0, -0]) : f(i)))));
 const cvec = (n, f = num) => (random() < 0.5 ? cplxOf(1, n, f) : cplxOf(n, 1, f));
 const maybe = (cplx, real) => (random() < 0.6 ? cplx() : real());
 for (let i = 0; i < 400; i++) {

@@ -81,7 +81,7 @@ class Session(unittest.TestCase):
             if not same(got, want):
                 bad.append(f"{c['in']}: {c['out']} != {json.dumps(want)}")
         self.assertGreater(odd, 50)
-        report(self, f"encode ({odd} with NaN, Inf, -0 or undefined)", bad, len(rows))
+        report(self, "encode", bad, len(rows), f", {odd} with NaN, Inf, -0 or undefined")
 
     def test_trip(self):
         rows, bad, arrays = of("trip"), [], 0
@@ -93,7 +93,7 @@ class Session(unittest.TestCase):
             if back != c["in"]:
                 bad.append(f"the reference: {c['in']} came back as {back}")
         self.assertGreater(arrays, 100)
-        report(self, f"through JSON and back ({arrays} with typed arrays)", bad, len(rows))
+        report(self, "through JSON and back", bad, len(rows), f", {arrays} with typed arrays")
 
     def test_throws(self):
         rows = of("throws")
@@ -110,7 +110,7 @@ class Session(unittest.TestCase):
                 bad.append(f"{v!r} is taken as a word")
         yes = sum(1 for c in rows if c["out"])
         self.assertTrue(20 < yes < len(rows) - 20)
-        report(self, f"safe ({yes} words, {len(rows) - yes} not)", bad, len(rows))
+        report(self, "safe", bad, len(rows), f", {yes} words, {len(rows) - yes} not")
 
     def test_sound(self):
         rows, bad = of("sound"), []
@@ -120,7 +120,7 @@ class Session(unittest.TestCase):
                 bad.append(f"{c['in']}: {c['out']}")
         yes = sum(1 for c in rows if c["out"])
         self.assertTrue(100 < yes < len(rows) - 100)
-        report(self, f"sound ({yes} sound, {len(rows) - yes} not)", bad, len(rows))
+        report(self, "sound", bad, len(rows), f", {yes} sound, {len(rows) - yes} not")
 
     def test_check(self):
         rows, bad, kinds = of("check"), [], {}
@@ -133,7 +133,7 @@ class Session(unittest.TestCase):
                 bad.append(f"{c['in']['raw'][:300]}: {c['out'][:300]} != {json.dumps(want)[:300]}")
         for kind in ("ok", "form", "newer", "memory", "files", "plots"):
             self.assertGreater(kinds.get(kind, 0), 10, kind)
-        report(self, "check (" + ", ".join(f"{n} {k}" for k, n in sorted(kinds.items())) + ")", bad, len(rows))
+        report(self, "check", bad, len(rows), ", " + ", ".join(f"{n} {k}" for k, n in sorted(kinds.items())))
 
     def test_limits(self):
         rows = of("limit")
@@ -164,7 +164,7 @@ class Session(unittest.TestCase):
                         bad.append(f"a key: {c['out'][:300]}")
         self.assertGreater(plots, 100)
         self.assertGreater(texts, 1000)
-        report(self, f"sessions taken ({plots} plots, {texts} words)", bad, sum(1 for c in rows if json.loads(c["out"])["ok"]))
+        report(self, "sessions taken", bad, sum(1 for c in rows if json.loads(c["out"])["ok"]), f", {plots} plots, {texts} words")
 
 
 if __name__ == "__main__":

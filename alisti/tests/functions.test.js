@@ -163,3 +163,12 @@ for (const name of DEGREES) {
   for (let a = -1440; a <= 1440; a += 15) record(name, [enc(a)], enc(F[name](a)));
   for (let n = 0; n < 300; n++) { const x = ANGLE[name](); record(name, [enc(x)], enc(F[name](x))); }
 }
+
+// tanh in each of its ranges: below 1, where the quotient is corrected, near 0, up to 22 and past it, and at the ends.
+for (let n = 0; n < 3000; n++) {
+  const x = pick([uniform(-1, 1), 2 ** uniform(-30, 0), uniform(1, 22), -(2 ** uniform(-6, 0)), uniform(-25, 25)]);
+  record('tanh', [enc(x)], enc(F.tanh(x)));
+}
+for (const x of [1, -1, 22, -22, 2 ** -28, -(2 ** -28), 2 ** -28 * (1 - 2 ** -53), 1 - 2 ** -53, 1 + 2 ** -52, 22 - 2 ** -48, 19.0615, 0.4773148335516453, 0.43659589524116466]) {
+  record('tanh', [enc(x)], enc(F.tanh(x)));
+}

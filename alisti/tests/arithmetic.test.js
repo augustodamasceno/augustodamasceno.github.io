@@ -32,3 +32,9 @@ for (let n = 0; n < 600; n++) { const x = random() * 100; const y = (random() - 
 for (let n = 0; n < 300; n++) { const x = 1 + (random() - 0.5) * 1e-6; const y = (random() - 0.5) * 1e9; record('pow', [enc(x), enc(y)], enc(A.pow(x, y))); }
 for (let n = 0; n < 300; n++) { const x = (random() - 0.5) * 40; const y = int(-60, 60); record('pow', [enc(x), enc(y)], enc(A.pow(x, y))); }
 for (let n = 0; n < 200; n++) { const x = 1 + random() * 9; const y = 1023 / Math.log2(x) + (random() - 0.5) * 2; record('pow', [enc(x), enc(y)], enc(A.pow(x, y))); }
+
+// Exponents 2 and 0.5, which have an exact rule: random bases, and three where glibc's pow is one ULP from x * x.
+for (const x of [1.9916433181962312, -1.9916433181962312, 0.5020979765554065]) record('pow', [enc(x), enc(2)], enc(A.pow(x, 2)));
+for (let n = 0; n < 2000; n++) { const x = Math.exp((random() - 0.5) * 40) * pick([1, 1, -1]); record('pow', [enc(x), enc(2)], enc(A.pow(x, 2))); }
+for (let n = 0; n < 2000; n++) { const x = Math.exp((random() - 0.5) * 40); record('pow', [enc(x), enc(0.5)], enc(A.pow(x, 0.5))); }
+for (const x of SPECIAL) for (const y of [2, 0.5]) record('pow', [enc(x), enc(y)], enc(A.pow(x, y)));

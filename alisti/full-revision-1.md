@@ -3748,3 +3748,42 @@ The first scale written for `eig` took the largest value to 1. The diff of `engi
 Checked: the 35 batteries and the 35 `test_*.py` pass, and `audit.py` wrote AUDIT.md again. The page was driven in Chromium for each fix on it.
 
 Not changed in this phase: `eig([530 .197249 -2 .8012572; 9 3714452921032448343 895 -7; -7 50460404977375029525 -9 61.70e168; 8 5 1e7 3])` still ends in the error `converge`, where NumPy answers with two of its four values wrong. `expm` of a matrix that is not Hermitian and whose powers overflow can give 0, Inf or NaN. `A(1:3, 1:2) = []`, which MATLAB refuses, still deletes the two columns (section 9.3, Phase 57). The limit MATLAB puts on nested brackets was not checked.
+
+### Phase 56: the test bench
+
+| Finding | What changed |
+|---|---|
+| 128, 134 | Each JSON file has `made_from`, the SHA-256 of `src/`, `harness.js` and its battery, and its `seed`. A test refuses a file that is missing, made from other code, made with another seed, or that holds another number of cases than its `count`. A battery that died can no longer pass. |
+| 129 | `floors.json` has the number of cases that each of the 331 checks saw. A check that sees fewer fails, and one with no line in the file fails too. `ALISTI_FLOORS=write` writes it again. |
+| 130 | The generators of `numeric.test.js` take the index. `interp1`, `polyfit` and the matrices get real numbers, and `test_numeric.py` reports each function on its own. |
+| 127 | `run_js.py --seed N` and `ALISTI_SEED=N`. Every battery and every test ran with the seeds 777 and 31337 too, and all pass. What the two seeds showed, one by one: `erfinv` is 2 ULP from the exact value in about 1 case in 1000, and its limit is now 2. `norm(v, p)` took its powers apart from `pow`, and now both sides use the same one. `poisspdf` lost up to 59 ULP in the series of the deviance: the series now keeps what each sum loses to rounding (two-sum), and the old bound holds. `residue` has its rule written down: 99 points in 100 within 1e-6, the rest within 10% (the worst seen is 5%). `[V, D] = eig(A)` with two values of a column equal in size but for rounding: either may be the one made real. `tanh` is finding 246 below. |
+| 140 | `test_eigen.py` asks for the one-output case of each `[V, D] = eig(A)`, compares the diagonal of `D` with it, and checks that the balanced matrix is `D^-1 A D` exactly. One eigenpair written n times now fails. This check found finding 240. |
+| 141, 142, 161, 160 | `test_linalg.py`: `P` must be a permutation, `Y = lu(A)` and `R = qr(A)` must be the values of the call with more outputs (311 and 218 cases tied), `R` of `chol` must be triangular with a positive diagonal and the right size, `cond` of an exactly singular matrix must be Inf, and `rank` leaves a case out only when an exact singular value is within a factor of 4 of tol (20 cases). |
+| 143 | Every compare is written so that a NaN fails (`not err <= bound`), in `test_eigen.py`, `test_linalg.py` and `test_fourier.py`. Two `expm` cases give NaN where e^A is finite (finding 20, Phase 57). They are listed by name in `test_linalg.py`, and the test fails when one stops being wrong. |
+| 135, 136, 144, 180 | The slack follows the value. `oracle.py` says which functions each value came from, in its line or in the lines that made its variables. Only a value after a function with no single right answer (`INEXACT`) may differ: by 2 ULP, or by 32 after a distribution. The passes of 1e-7 (`test_solve.py`, `test_optim.py`) and of 1e-12 (`bode`, `margin`, `freqz`, the curved fuzzy sets) are gone. In three seeds, 608,890 values have no such function behind them and none differs. Of 84,371 values after an inexact function, 57 differ, each by 1 ULP. Of 477 after a distribution, 198 differ, by 21 ULP at most. |
+| 146 | An error must name what the reference names, for 278 of the 331 codes the batteries reach (40,172 errors). The other 53 codes show a size or a piece of the line that `oracle.py` does not build, and are listed in `test_engine.py`. A table of 35 lines has the column of the mark. |
+| 133, 156 | `test_page.py` builds the site, opens the page of Alisti in headless Chromium and types lines. It checks results, errors, the rows of Memory, the plots and each command of the worker but `load`. `test_doc.py` reads the list of commands from the page, and the worker must know each one. Parts (b) and (c) of finding 133, the gaps in the figure batteries, are still open. |
+| 138 | `bits.test.js` and `test_bits.py`, 9,409 cases against NumPy's `uint64` operators, `binary_repr`, `base_repr` and Python's `int(text, base)`. `special.js` stays with `numbers.test.js`, which has from 1,535 to 2,381 cases for each of its functions. |
+| 137 | `audit.py` has a new section, Lines and scripts. It reads every value that the tests compare in `engine.json`, `numbers.json`, `stats.json`, `interp.json`, `program.json` and `doc.json`, matrices and several outputs too, and lists each one that is not the double of the reference. |
+| 132, 148 | `matlab.test.js` and `test_matlab.py`: the 62 lines of chapter 9, run in MATLAB R2026b, each with the result typed by hand. Alisti agrees in 39. The other 23 wait for D18 and for findings 13, 14 and 27, and the test fails when one of them stops differing. |
+| 131 | Not fixed. `matrix` and `complex` still need more than 1.1 GB. The README now says the memory the batteries and the tests ran with. |
+
+New findings of this phase:
+
+| Finding | State | What |
+|---|---|---|
+| 240 | Fixed | The balancing of `eig` scaled the diagonal value of a row down and up again, and lost it when the first product fell below the smallest double. `balance` and `cbalance` now leave the diagonal alone. Two complex cases of `eigen.json` changed in the last digit. |
+| 241 | Fixed | `x ^ 2` and `x ^ 0.5`. Chromium gives `x * x` and `sqrt(x)`, and the reference took C's `pow`, which is 1 ULP off for some `x`. Five `ode45` and `ode23` lines differed by up to 146,252 ULP, under the pass of 1e-7. The rule is now written in `arithmetic.js` and in `numeric_ref.power`, with 4,091 cases. |
+| 242 | Fixed | An error of `fft2` named `fft`. |
+| 243 | Fixed | An error of `.^` on integers or single named `^`. |
+| 244 | Open | `rlocus(tf(1e308, [1 2 0]), [0 1 5])`: the error `finite` names `roots`, which the line does not have. Listed in `test_engine.py` (`KNOWN_TEXT`). |
+| 245 | Open | `save` with one variable says "Saved 1 variables". |
+| 246 | Fixed | `Math.tanh` is 2 ULP from the exact value in 1 case in 200 (303 of 60,000 random values). Alisti has its own `tanh` in `special.js`: `expm1`, with the sum and the quotient kept exact. It is within 1 ULP in all 60,000, and rounded correctly in 85 of 100, where `Math.tanh` has 72. Its steps are in `numeric_ref.tanh1`, bit for bit, which is the reference of every line that calls `tanh`. |
+
+Model and configuration of this phase: Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, Claude Code 2.1.358, no subagents. Tokens from the last test of Phase 55 to the last test of this phase (2026-12-26, 05:31 to 10:27 UTC): 209 answers, 420 of input not cached, 800,102 written to the cache, 45,893,046 read from the cache, 274,872 of output.
+
+The first `tanh` of this phase made one example script fail, `A jump from 3000 m`: `ode45` chooses its steps from the values, so 1 ULP in `tanh` became 2^26 ULP at the end. A limit in ULP cannot hold for a script that feeds a value back. So the reference of `tanh` is Alisti's own steps in Python, as for `eig` or `A \ b`, and NumPy's `tanh` and the exact value check the function itself.
+
+Checked: the 37 batteries and the 38 `test_*.py` pass with the seed of the repository and with 777 and 31337, and `audit.py` wrote AUDIT.md again.
+
+Not changed in this phase: `x ^ -1` is C's `pow`, where `numpy.power` with one exponent gives `1 / x` (3 of 3,000 values differ). The second checks of `test_plots.py` keep their tolerances, since `plots_ref.py` is compared bit for bit before them.

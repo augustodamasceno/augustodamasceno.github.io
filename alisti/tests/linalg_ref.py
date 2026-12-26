@@ -405,7 +405,7 @@ def whole_power(a, p):
 def power(x, y):
     """x^y of two complex numbers, as .^ : real when it can be, else numpy.power on complex128."""
     if x.imag == 0 and y.imag == 0 and (not x.real < 0 or float(y.real).is_integer()):
-        return complex(float(np.float64(x.real) ** np.float64(y.real)), 0.0)
+        return complex(float(numeric_ref.power(x.real, y.real)), 0.0)
     return complex(np.power(np.array([[x]], dtype=np.complex128), np.array([[y]], dtype=np.complex128))[0, 0])
 
 

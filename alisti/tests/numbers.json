@@ -2,6 +2,8 @@
   "source": "alisti/src/numbers.js",
   "battery": "alisti/tests/numbers.test.js",
   "made_by": "python3 alisti/tests/run_js.py",
+  "made_from": "c8978d55270b7e6310e85e62a424e26627c89650d5e3c1b10971787959f232ed",
+  "seed": 20261211,
   "count": 11168,
   "cases": [
     {"fn": "gamma", "in": ["0"], "out": "inf"},

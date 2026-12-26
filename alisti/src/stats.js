@@ -179,11 +179,17 @@
     const v = d / (x + m);
     let s = d * v;
     let e = 2 * (x * v);
+    // What each sum loses to rounding goes to lost (Knuth's two-sum) and comes back at the end. With v near 0.5 the
+    // series takes some 40 terms, and without this the result was 50 ULP off after exp.
+    let lost = 0;
     for (let j = 3; ; j += 2) {
       e *= v * v;
-      const next = s + e / j;
+      const t = e / j;
+      const next = s + t;
       // A sum that is NaN or Inf never changes again: it must end the series too.
-      if (next === s || !Number.isFinite(next)) return next;
+      if (next === s || !Number.isFinite(next)) return next + lost;
+      const back = next - s;
+      lost += (s - (next - back)) + (t - back);
       s = next;
     }
   };

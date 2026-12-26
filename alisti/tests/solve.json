@@ -2,6 +2,8 @@
   "source": "alisti/src/solve.js",
   "battery": "alisti/tests/solve.test.js",
   "made_by": "python3 alisti/tests/run_js.py",
+  "made_from": "2d5d19bd4d6804f7f8ed4b553da4b8a62f5e7f0736177b8b67a33e6b6b0e8133",
+  "seed": 20261211,
   "count": 2231,
   "cases": [
     {"fn": "root3", "in": "0", "out": "0"},

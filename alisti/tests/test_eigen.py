@@ -21,6 +21,7 @@ __license__ = "BSD-2-Clause"
 # - [V, D] = eig(A): A V = V D and V' V = I, within a few n eps.
 # - Against NumPy (LAPACK): the same values within the same bounds, in any order. AUDIT.md lists the order.
 
+import json
 import math
 import unittest
 
@@ -29,7 +30,7 @@ import numpy as np
 
 import eigen_ref as ref
 import oracle
-from common import load, report, value, vulps
+from common import largest, load, report, value, vulps
 
 CASES = load("eigen")
 EPS = 2.0 ** -52
@@ -181,8 +182,8 @@ class Eigen(unittest.TestCase):
                 exact = sorted(float(mpmath.re(x)) for x in mpmath.eighe(mp(a), eigvals_only=True))
             else:
                 exact = sorted(float(x) for x in mpmath.eigsy(mpmath.matrix(a.tolist()), eigvals_only=True))
-            err = max(abs(g - e) for g, e in zip(got, exact))
-            if err > 4 * a.shape[0] * EPS * fro(a) or list(got) != sorted(got):
+            err = largest(abs(g - e) for g, e in zip(got, exact))
+            if not err <= 4 * a.shape[0] * EPS * fro(a) or len(got) != len(exact) or list(got) != sorted(got):
                 bad.append(f"eig({a.tolist()}) = {got}, exact {exact}")
         report(self, "symmetric eig", bad, count)
 
@@ -214,8 +215,8 @@ class Eigen(unittest.TestCase):
             got = outputs(c)[0].reshape(-1)
             got = got[-a.shape[0]:] if c["fn"] == "roots" else got
             bound = 8 * a.shape[0] * EPS * fro(a)
-            worst = max(backward(a, mpmath.mpc(complex(x))) for x in got)
-            if worst > bound or len(got) != a.shape[0]:
+            worst = largest(backward(a, mpmath.mpc(complex(x))) if np.isfinite(x) else math.nan for x in got)
+            if not worst <= bound or len(got) != a.shape[0]:
                 bad.append(f"{c['fn']}({a.tolist()}) = {got}: backward error {worst:.3g}, bound {bound:.3g}")
         report(self, "eig and roots, backward error", bad, count)
 
@@ -225,6 +226,9 @@ class Eigen(unittest.TestCase):
         """[V, D] = eig(A) of a symmetric A: A V = V D and V' V = I within 4 n eps, D ascending. Of any other A: each
         column of V an eigenvector of unit length."""
         bad, count = [], 0
+        # eig(A) with one output for the same A, which test_general and test_numpy check: the diagonal of D must be
+        # those values. Without it, one right eigenpair written n times would pass.
+        alone = {json.dumps(c["in"]["args"][0], sort_keys=True): c for c in CASES if c["fn"] == "eig" and c["in"]["n"] == 1 and GOOD(c)}
         for c in CASES:
             if c["fn"] != "eig" or c["in"]["n"] != 2 or not GOOD(c):
                 continue
@@ -234,6 +238,15 @@ class Eigen(unittest.TestCase):
             count += 1
             v, d = outputs(c)
             n = a.shape[0]
+            one = alone.get(json.dumps(c["in"]["args"][0], sort_keys=True))
+            if one is None:
+                bad.append(f"[V, D] = eig({a.tolist()}): no case with one output for this matrix")
+                continue
+            values = [complex(z) for z in outputs(one)[0].reshape(-1)]
+            order = lambda zs: sorted(zs, key=lambda z: (z.real, z.imag))  # noqa: E731
+            if order(values) != order([complex(z) for z in np.diag(d)]):
+                bad.append(f"[V, D] = eig({a.tolist()}): the diagonal of D is {np.diag(d).tolist()}, and eig gives {values}")
+                continue
             if not hermitian(a):
                 # Any other A: each column a unit vector with its largest value real and positive. QR runs on the
                 # balanced B = D^-1 A D (D from balance, powers of 2), and is backward stable there: y = D^-1 v has
@@ -252,6 +265,15 @@ class Eigen(unittest.TestCase):
                     hl = [[float(x) * first * unit for x in r] for r in a]
                     scale = ref.balance(hl)
                     h = np.array(hl)
+                # B is D^-1 A D with no rounding (powers of 2). Only a value that the first scale, or B itself, takes
+                # below the smallest normal double may lose bits: half of 2^-1074 then, times what D makes of it.
+                for i in range(n):
+                    for j in range(n):
+                        before = mpmath.mpmathify(complex(a[i, j])) * first * unit
+                        exact = before * scale[j] / scale[i]
+                        slack = 0 if min(abs(before), abs(exact)) >= 2.0 ** -1022 or before == 0 else 2.0 ** -1074 * max(1.0, scale[j] / scale[i])
+                        if not abs(mpmath.mpmathify(complex(h[i, j])) - exact) <= slack:
+                            bad.append(f"[V, D] = eig({a.tolist()}): the balanced matrix is not D^-1 A D at ({i}, {j})")
                 B = mp(h)
                 why = []
                 for j in range(n):
@@ -263,9 +285,11 @@ class Eigen(unittest.TestCase):
                     big = int(np.argmax(np.abs(v[:, j])))
                     self.columns += 1
                     self.plain += int(mpmath.norm(mp(a) * col - lam * col) <= 16 * n * EPS * fro(a))
-                    if res > 16 * n * EPS * fro(h) * mpmath.norm(y) or abs(size - 1) > 4 * n * EPS:
+                    if not res <= 16 * n * EPS * fro(h) * mpmath.norm(y) or not abs(size - 1) <= 4 * n * EPS:
                         why.append(f"column {j}: balanced residual {float(res):.3g}, norm {float(size)!r}")
-                    if v[big, j].imag != 0 or v[big, j].real <= 0:
+                    # Two values of the same size but for rounding: either may be the one made real.
+                    tops = [z for z in v[:, j] if abs(z) >= abs(v[big, j]) * (1 - 4 * EPS)]
+                    if not any(z.imag == 0 and z.real > 0 for z in tops):
                         why.append(f"column {j}: largest value {v[big, j]}")
                 if np.any(d - np.diag(np.diag(d))):
                     why.append("D is not diagonal")
@@ -274,7 +298,7 @@ class Eigen(unittest.TestCase):
                 continue
             res = mpmath.mnorm(mp(a) * mp(v) - mp(v) * mp(d), "f")
             orth = mpmath.mnorm(adjoint(mp(v)) * mp(v) - mpmath.eye(n), "f")
-            if res > 4 * n * EPS * fro(a) or orth > 4 * n * EPS or np.iscomplexobj(d) or list(np.diag(d)) != sorted(np.diag(d)):
+            if not res <= 4 * n * EPS * fro(a) or not orth <= 4 * n * EPS or np.iscomplexobj(d) or list(np.diag(d)) != sorted(np.diag(d)):
                 bad.append(f"[V, D] = eig({a.tolist()}): residual {float(res):.3g}, orthogonality {float(orth):.3g}")
         report(self, "eig vectors", bad, count, f", {self.plain} of {self.columns} columns of a matrix that is not "
                "symmetric within 16 n eps ||A||_F without balancing")
@@ -294,8 +318,8 @@ class Eigen(unittest.TestCase):
             got = outputs(c)[0].reshape(-1)
             if c["fn"] == "norm":
                 exact = exact[:1]
-            err = max(abs(g - e) for g, e in zip(got, exact))
-            if err > 2 * max(a.shape) * EPS * exact[0] or len(got) != len(exact):
+            err = largest(abs(g - e) for g, e in zip(got, exact))
+            if not err <= 2 * max(a.shape) * EPS * exact[0] or len(got) != len(exact):
                 bad.append(f"{c['fn']}({a.tolist()}) = {got}, exact {exact}")
         report(self, "svd and norm", bad, count)
 
@@ -325,7 +349,7 @@ class Eigen(unittest.TestCase):
                 ev = mpmath.mnorm(adjoint(mp(v)) * mp(v) - mpmath.eye(v.shape[1]), "f")
                 ea = mpmath.mnorm(mp(u) * mp(s_) * adjoint(mp(v)) - mp(a), "f")
                 # Subnormal values round to multiples of 2^-1074, whatever eps ||A|| is.
-                if eu > 8 * big * EPS or ev > 8 * big * EPS or ea > 8 * big * (EPS * fro(a) + 2.0 ** -1074):
+                if not eu <= 8 * big * EPS or not ev <= 8 * big * EPS or not ea <= 8 * big * (EPS * fro(a) + 2.0 ** -1074):
                     why.append(f"U'U - I {float(eu):.3g}, V'V - I {float(ev):.3g}, A - USV' {float(ea):.3g}")
                 sv = ref.csingular(*ref.crows_of(a)) if np.iscomplexobj(a) else ref.singular([[float(x) for x in r] for r in a])
                 if list(np.diag(s_)) != sv:
@@ -377,8 +401,8 @@ class Eigen(unittest.TestCase):
             count += 1
             unit = scale or 1.0
             key = lambda z: (round(z.real / unit, 6), round(z.imag / unit, 6))  # noqa: E731
-            diff = max(abs(x - y) for x, y in zip(sorted(got.astype(complex), key=key), sorted(want.astype(complex), key=key)))
-            if diff > 1e-9 * scale:
+            diff = largest(abs(x - y) for x, y in zip(sorted(got.astype(complex), key=key), sorted(want.astype(complex), key=key)))
+            if not diff <= 1e-9 * scale:
                 bad.append(f"{c['fn']}({a.tolist()}) = {got}, NumPy {want}")
             same_order += bool(np.max(np.abs(got - want)) <= 1e-9 * scale)
         report(self, "against NumPy", bad, count, f", {same_order} in NumPy's order")

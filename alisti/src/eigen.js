@@ -162,8 +162,10 @@
           noconv = true;
           g = 1 / f;
           scale[i] *= f;
-          for (let j = 0; j < n; j++) h[i][j] *= g;
-          for (let j = 0; j < n; j++) h[j][i] *= f;
+          // The diagonal value is left alone: times g and then times f it is the same value, unless the first product
+          // falls below the smallest double and is lost.
+          for (let j = 0; j < n; j++) if (j !== i) h[i][j] *= g;
+          for (let j = 0; j < n; j++) if (j !== i) h[j][i] *= f;
         }
       }
     }
@@ -985,8 +987,8 @@
           noconv = true;
           g = 1 / f;
           scale[i] *= f;
-          for (let j = 0; j < n; j++) { hr[i][j] *= g; hi[i][j] *= g; }
-          for (let j = 0; j < n; j++) { hr[j][i] *= f; hi[j][i] *= f; }
+          for (let j = 0; j < n; j++) if (j !== i) { hr[i][j] *= g; hi[i][j] *= g; }
+          for (let j = 0; j < n; j++) if (j !== i) { hr[j][i] *= f; hi[j][i] *= f; }
         }
       }
     }

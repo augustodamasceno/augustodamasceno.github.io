@@ -25,7 +25,7 @@ import mpmath
 import numpy as np
 
 import fourier_ref as ref
-from common import dec, load, report, value, vulps
+from common import largest, dec, load, report, value, vulps
 
 CASES = load("fourier")
 EPS = 2.0 ** -52
@@ -47,7 +47,7 @@ def lanes():
 def error_units(got_re, got_im, want, re, im):
     """The largest |got - want| over the lane, in units of eps times the 2-norm of the input."""
     size = math.sqrt(sum(x * x + y * y for x, y in zip(re, im))) or 1.0
-    worst = max(abs(complex(a, b) - complex(w)) for a, b, w in zip(got_re, got_im, want))
+    worst = largest(abs(complex(a, b) - complex(w)) for a, b, w in zip(got_re, got_im, want))
     return float(worst) / (EPS * size)
 
 
@@ -78,12 +78,12 @@ class Fourier(unittest.TestCase):
                 continue
             angle = 2 * mpmath.pi * num / den
             # An exact 0 (sin of pi) is right when Alisti gives 0.
-            err = max([abs(mpmath.mpf(g) - w) / math.ulp(float(w))
+            err = largest([abs(mpmath.mpf(g) - w) / math.ulp(float(w))
                        for g, w in zip(got, (mpmath.cos(angle), mpmath.sin(angle))) if not (g == 0 and abs(w) < 1e-50)]
                       + [0 if all(g == 0 or abs(w) > 1e-50 for g, w in zip(got, (mpmath.cos(angle), mpmath.sin(angle))))
                          else math.inf])
             worst = max(worst, float(err))
-            if err > 2.5:
+            if not err <= 2.5:
                 bad.append(f"turn({num}, {den}) = {got}, off by {float(err):.3g} ULP")
         report(self, "turn", bad, len(rows), f", within {worst:.2f} ULP of the exact values")
 
@@ -113,7 +113,7 @@ class Fourier(unittest.TestCase):
             got_re, got_im = [[dec(t) for t in part] for part in c["out"]["fft"]]
             e = error_units(got_re, got_im, [complex(w) for w in want], re, im)
             worst = max(worst, e / max(bound(size), 1))
-            if e > bound(size):
+            if not e <= bound(size):
                 bad.append(f"fft of length {size}: {e:.3g} units, bound {bound(size):.3g}")
         report(self, "against the exact DFT", bad, n, f", worst {worst:.2f} of the bound")
 
@@ -130,7 +130,7 @@ class Fourier(unittest.TestCase):
             back_re, back_im = [[dec(t) / size for t in part] for part in c["out"]["back"]]
             e2 = error_units(back_re, back_im, np.fft.ifft(x), re, im) * size
             n += 1
-            if max(e, e2) > 2 * bound(size):
+            if not max(e, e2) <= 2 * bound(size):
                 bad.append(f"length {size}: {e:.3g} and {e2:.3g} units from NumPy, bound {2 * bound(size):.3g}")
         report(self, "against numpy.fft", bad, n)
 

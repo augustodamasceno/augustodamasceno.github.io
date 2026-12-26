@@ -2,6 +2,8 @@
   "source": "alisti/src/session.js",
   "battery": "alisti/tests/session.test.js",
   "made_by": "python3 alisti/tests/run_js.py",
+  "made_from": "deec76c566c3950bdeffe2ed30357fec91402aebf9eea405cada0238555f7c9c",
+  "seed": 20261211,
   "count": 3013,
   "cases": [
     {"fn": "encode", "in": {"n": "0000000000000000"}, "out": "0"},

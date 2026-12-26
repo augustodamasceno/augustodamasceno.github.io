@@ -211,14 +211,26 @@ def rel_error(got, want):
     return float(num / den) if den else float(num)
 
 
+FUNCTIONS = ("conv", "conv2", "det", "filter", "interp1", "inv", "mldivide", "mrdivide", "norm", "polyfit", "polyval")
+
+
+def by_function(test, title, bad, per):
+    """report() once for each function of per, so a function that lost its cases is seen: its group has a floor in
+    floors.json. Each failure starts with the name of its function."""
+    for fn in sorted(per):
+        report(test, f"{title}: {fn}", [b for b in bad if b.split("[", 1)[0] == fn], per[fn])
+
+
 class Numeric(unittest.TestCase):
     def test_bits(self):
-        """Every case gives the bits of NumPy or numeric_ref.py, or the same error."""
-        bad, count = [], 0
+        """Every case gives the bits of NumPy or numeric_ref.py, or the same error. The cases that give a value are
+        counted by function: a battery that feeds a function only what it refuses does not pass."""
+        bad, count, values = [], 0, dict.fromkeys(FUNCTIONS, 0)
         for c in CASES:
             if c["fn"] in ("root5", "epsOf", "line"):
                 continue
             count += 1
+            values[c["fn"]] += not (isinstance(c["out"], dict) and "error" in c["out"])
             args = [arg(x) for x in c["in"]["args"]]
             want = expected(c["fn"], args)
             js = c["out"]
@@ -230,6 +242,7 @@ class Numeric(unittest.TestCase):
             elif vulps(value(js), want[1]):
                 bad.append(f"{c['fn']}{c['in']['args']}: js {js}, expected {want[1]!r}")
         report(self, "numeric bits", bad, count)
+        by_function(self, "numeric bits, values", bad, values)
 
     def test_lines(self):
         """fzero and ode45 lines give the bits of oracle.py, or the same error."""
@@ -272,7 +285,7 @@ class Numeric(unittest.TestCase):
 
     def test_exact(self):
         """Accuracy against the exact value."""
-        bad, checked = [], 0
+        bad, checked = [], dict.fromkeys(("conv", "conv2", "det", "inv", "mldivide", "polyfit", "norm"), 0)
         for c in CASES:
             fn, js = c["fn"], c["out"]
             if fn in ("root5", "epsOf", "line") or (isinstance(js, dict) and "error" in js):
@@ -363,17 +376,17 @@ class Numeric(unittest.TestCase):
                 e = mpmath.sqrt(mpmath.fsum(x * x for x in xs))
                 if ulps(float(got), float(e)) > 1:
                     why = f"{got}, exact {e}"
+            else:
+                continue
             if why is not None:
-                checked += 1
                 bad.append(f"{fn}{c['in']['args']}: {why}")
-            elif fn in ("conv", "conv2", "det", "inv", "mldivide", "polyfit", "norm"):
-                checked += 1
-        report(self, "against the exact value", bad, checked)
+            checked[fn] += 1
+        by_function(self, "against the exact value", bad, checked)
 
     def test_exact_complex(self):
         """det, inv and A \\ b of complex matrices against the exact value, with Gaussian rationals: within
         100 n eps cond(A) for a square A, 100 n eps cond(A)² for least squares."""
-        bad, checked = [], 0
+        bad, checked = [], dict.fromkeys(("det", "inv", "mldivide"), 0)
         for c in CASES:
             fn, js = c["fn"], c["out"]
             if fn not in ("det", "inv", "mldivide") or (isinstance(js, dict) and "error" in js):
@@ -394,17 +407,17 @@ class Numeric(unittest.TestCase):
             if want is None:
                 continue
             err = crel_error(list(got), want)
-            checked += 1
-            if err > bound:
+            checked[fn] += 1
+            if not err <= bound:
                 bad.append(f"{fn}{c['in']['args']}: error {err:.3g} > {bound:.3g}")
-        report(self, "complex against the exact value", bad, checked)
+        by_function(self, "complex against the exact value", bad, checked)
 
     def test_exact_methods(self):
         """conv, polyfit and norm with complex values against the exact value: each part of conv within 1 ULP (where
         the sum does not cancel past 2^50), polyfit by the normal equations in Gaussian rationals within
         100 (n + 1) eps cond(V)², the 2-norm of a vector and 'fro' within 1 ULP of sqrt(sum |z|²), the 2-norm of a
         matrix within 2 n eps of its largest singular value."""
-        bad, checked = [], 0
+        bad, checked = [], dict.fromkeys(("conv", "polyfit", "norm"), 0)
         for c in CASES:
             fn, js = c["fn"], c["out"]
             if fn not in ("conv", "polyfit", "norm") or (isinstance(js, dict) and "error" in js):
@@ -477,10 +490,10 @@ class Numeric(unittest.TestCase):
                         why = f"{got}, exact {e}"
             else:
                 continue
-            checked += 1
+            checked[fn] += 1
             if why is not None:
                 bad.append(f"{fn}{c['in']['args']}: {why}")
-        report(self, "complex methods against the exact value", bad, checked)
+        by_function(self, "complex methods against the exact value", bad, checked)
 
     def test_exact_lines(self):
         """fzero finds the true root within 4 eps; ode45 stays within 1% of the true solution."""

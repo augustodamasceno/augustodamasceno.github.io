@@ -2,6 +2,8 @@
   "source": "alisti/src/strings.js",
   "battery": "alisti/tests/strings.test.js",
   "made_by": "python3 alisti/tests/run_js.py",
+  "made_from": "62ae018e30356e02db666493cf221124c0a8a421148fe37031aab0d319149d86",
+  "seed": 20261211,
   "count": 3368,
   "cases": [
     {"fn": "matlab", "in": "strrep('abc 2 def 22 ghi 222 jkl 2222', '22', '*')", "out": {"rows": 1, "cols": 26, "data": ["97", "98", "99", "32", "50", "32", "100", "101", "102", "32", "42", "32", "103", "104", "105", "32", "42", "42", "32", "106", "107", "108", "32", "42", "42", "42"], "char": true}},

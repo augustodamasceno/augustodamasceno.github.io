@@ -32,7 +32,7 @@ from scipy import signal as scipy_signal
 import control_ref as C
 import oracle
 from common import load, report, value, vulps
-from test_engine import check, expected
+from test_engine import KNOWN_TEXT, SEEN_TEXT, check, expected
 
 CASES = load("control")
 mp.mp.prec = 300
@@ -113,6 +113,8 @@ class Control(unittest.TestCase):
             why = check(text, js, want, node)
             if why:
                 bad.append(f"{text}: {why[:300]}")
+        # The message of this error names another function than the line has. When it is fixed, the entry must go.
+        self.assertEqual({k for k in KNOWN_TEXT if k[1] == "rlocus"}, {k for k in SEEN_TEXT if k[1] == "rlocus"})
         report(self, "lines", bad, len(ALL), f", {errors} of them errors in both")
 
     def test_source(self):

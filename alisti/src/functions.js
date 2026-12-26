@@ -243,13 +243,12 @@
     atan: (x) => Math.atan(x),
     sinh: (x) => Math.sinh(x),
     cosh: (x) => Math.cosh(x),
-    // tanh is up to 1 ULP from numpy.tanh in 47 of 321 cases. Here NumPy is the one farther from the exact value.
-    // NumPy 2.5.5 has its own SIMD tanh, converted from Intel's SVML, used on x86-64 with AVX2 and FMA
+    // tanh is Alisti's own (special.js). Math.tanh, which gives glibc's doubles, is 2 ULP from the exact value in
+    // 1 case in 200. NumPy 2.5.5 has its own SIMD tanh, converted from Intel's SVML, used on x86-64 with AVX2 and FMA
     // (simd_tanh_f64 in numpy/_core/src/umath/loops_hyperbolic.dispatch.cpp.src,
     // https://github.com/numpy/numpy/blob/v2.5.5/numpy/_core/src/umath/loops_hyperbolic.dispatch.cpp.src).
-    // Math.tanh gave the same double as glibc's tanh in all 321 cases.
-    // Against the exact value: Math.tanh is off in 9 cases, numpy.tanh in 42. So Math.tanh stays.
-    tanh: (x) => Math.tanh(x),
+    // Both are within 1 ULP of the exact value, so they may be 2 ULP from each other: test_functions.py checks both.
+    tanh: (x) => A.special.tanh(x),
     asinh: (x) => Math.asinh(x),
     acosh: (x) => Math.acosh(x),
     atanh: (x) => Math.atanh(x),

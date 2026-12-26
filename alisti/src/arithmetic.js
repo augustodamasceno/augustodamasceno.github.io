@@ -31,9 +31,16 @@
   // (https://github.com/numpy/numpy/blob/v2.5.5/numpy/_core/src/umath/loops_umath_fp.dispatch.c.src).
   // C: pow(±0, y) is +0 and pow(-inf, y) is +inf for y > 0 that is not an odd integer (C11 F.10.4.4).
   // test_arithmetic.py checks both cases.
+  //
+  // Two exponents have an exact rule, written here so that every browser gives the same doubles: x^2 is x * x and
+  // x^0.5 is sqrt(x), each rounded once. V8 does both by itself; a C pow does not (glibc 2.41 gives
+  // pow(1.9916433181962312, 2) one ULP above x * x). For every other exponent the value is the pow of the browser,
+  // which, as sin and log, has no single right answer: test_arithmetic.py compares it with the C pow NumPy calls.
   const pow = (x, y) => {
     if (x === 1 || y === 0) return 1;
     if (x === -1 && (y === Infinity || y === -Infinity)) return 1;
+    if (y === 2) return x * x;
+    if (y === 0.5) return x === -Infinity ? Infinity : Math.sqrt(x + 0);
     return x ** y;
   };
 

@@ -15,9 +15,9 @@ __license__ = "BSD-2-Clause"
 
 # Checks alisti/src/fuzzy.js from fuzzy.json.
 #
-# The reference is fuzzy_ref.py, on NumPy arrays. Systems of straight and quadratic sets must agree bit for bit. exp and
-# powers may differ in the last bit between the browser and NumPy, so a line that follows gaussmf, sigmf and the like
-# may differ by CLOSE, relative to the largest value of its array. MATLAB's documentation prints the results of a few
+# The reference is fuzzy_ref.py, on NumPy arrays. Every line must agree bit for bit, but a direct call of gaussmf, sigmf
+# and the like, which goes through exp and may differ by the ULPs of test_engine.py. A system with such sets agrees bit
+# for bit in three seeds. MATLAB's documentation prints the results of a few
 # lines, and those must agree in every digit it prints. defuzz and evalfis are also checked against exact fractions.
 
 import re
@@ -28,12 +28,11 @@ import numpy as np
 
 import fuzzy_ref
 import oracle
-from common import Cell, Struct, load, report, value
+from common import load, report, value
 from test_engine import check, expected
 
 CASES = load("fuzzy")
 CURVED = re.compile("gauss|gbell|sigmf")
-CLOSE = 1e-12
 
 # What the pages print: https://www.mathworks.com/help/fuzzy/working-from-the-command-line.html and defuzz.html.
 MATLAB = {
@@ -47,36 +46,11 @@ def rows(fn):
     return [c for c in CASES if c["fn"] == fn]
 
 
-def near(a, b):
-    """The same kind, shape and text, and numbers within CLOSE of the largest value of the array."""
-    if isinstance(a, Struct) and isinstance(b, Struct):
-        return a.fields == b.fields and a.v.shape == b.v.shape and all(near(x[f], y[f]) for x, y in zip(a.v.flat, b.v.flat) for f in a.fields)
-    if isinstance(a, Cell) or isinstance(b, Cell) or isinstance(a, Struct) or isinstance(b, Struct):
-        return False
-    a, b = np.asarray(a), np.asarray(b)
-    if a.shape != b.shape or a.dtype.kind != b.dtype.kind:
-        return False
-    if a.dtype.kind != "f":
-        return bool(np.all(a == b))
-    return bool(np.allclose(a, b, rtol=0, atol=CLOSE * max(1.0, float(np.max(np.abs(b[np.isfinite(b)]), initial=0))), equal_nan=True))
-
-
-def agrees(text, js, want, node, curved):
+def agrees(text, js, want, node):
     """None when a line agrees with the reference."""
     if js == "ok":
         return None if want[0] == "value" else f"js ran, expected {want}"
-    why = check(text, js, want, node)
-    if why is None or not curved or want[0] != "value" or "error" in js:
-        return why
-    _, name, x = want
-    if name == "multi":
-        ok = [n for n, _ in js["outputs"]] == [n for n, _ in x] and all(near(value(a), b) for (_, a), (_, b) in zip(js["outputs"], x))
-    elif name == "draw":
-        ok = js.get("figure") == x["figure"] and all(near(value(g[k]), w[k]) for g, w in zip(js["draw"]["series"], x["series"], strict=True)
-                                                    for k in w if isinstance(w[k], np.ndarray))
-    else:
-        ok = near(value(js["value"] if "set" in js else js), x)
-    return None if ok else why
+    return check(text, js, want, node)
 
 
 def exact_infer(fis, x):
@@ -116,11 +90,11 @@ class FuzzyTests(unittest.TestCase):
                 node = oracle.tree(oracle.command(text))
                 want = expected(node, names)
                 errors += want[0] != "value"
-                why = agrees(text, js, want, node, curved)
+                why = agrees(text, js, want, node)
                 if why:
                     bad.append(f"{c['in'][:k] if len(c['in']) < 30 else '...'}, line {text!r}: {why[:600]}")
                     break
-        report(self, "fuzzy", bad, lines, f", {errors} of them errors in both, {curved_lines} after gaussmf and the like within {CLOSE}, the rest bit for bit")
+        report(self, "fuzzy", bad, lines, f", {errors} of them errors in both, {curved_lines} after gaussmf and the like")
 
     def test_matlab(self):
         """The results MATLAB's documentation prints, in every digit."""

@@ -33,23 +33,18 @@ except ImportError:
     find_peaks = None
 
 import oracle
-from common import load, report, unfold, value, vulps
-from test_engine import DISTRIBUTION_ULPS, INEXACT_ULPS, SYNTAX, check
+from common import load, report, unfold, value
+from test_engine import SYNTAX, check, gap, limit_of, on_line
 
 CASES = [{**c, "out": unfold(c["out"])} for c in load("program")]
 sys.setrecursionlimit(20000)  # 100 calls of a script, each many calls deep in oracle.py
 EXAMPLES = Path(__file__).resolve().parent.parent / "examples"
-SPECIAL = {"gamma", "gammaln", "beta", "erf", "erfc", "erfinv"}
-
-
 def compare(source, js):
     """Runs source in oracle.run_program and compares it with what the JS battery recorded: the same statements,
     each with the result test_engine.check wants, the same error on the same line, and the same variables at the
     end. Returns (why they differ or None, statements compared)."""
     statements = 0
     log, err, names = oracle.run_program(source)
-    # After a distribution, whose reference is the exact value, every number may be a little apart.
-    slack = DISTRIBUTION_ULPS if any(node and oracle.functions_in(node) & oracle.DISTRIBUTIONS for _, node, _ in log) else 0
     why = None
     if len(js["log"]) != len(log):
         why = f"{len(js['log'])} statements ran, numpy {len(log)}: js {js['log']}, numpy {[t for t, _, _ in log]}"
@@ -62,7 +57,7 @@ def compare(source, js):
                 continue
             text, out = entry
             statements += 1
-            w = check(text, out, want, node, slack)
+            w = check(text, out, want, node)
             if w:
                 why = f"statement {text!r}: {w}"
                 break
@@ -78,11 +73,13 @@ def compare(source, js):
     if why is None:
         want = {n: v for n, v in names.items() if not n.startswith("#")}
         got = dict(js["vars"])
-        limit = slack or INEXACT_ULPS if slack or any(node and oracle.functions_in(node) & SPECIAL for _, node, _ in log) else 0
         if set(got) != set(want):
             why = f"variables {sorted(got)}, numpy {sorted(want)}"
         for n, v in want.items():
-            if why is None and (got[n] != {"fn": v.text} if isinstance(v, oracle.Fn) else vulps(value(got[n]), v) > limit):
+            # Each variable by the functions its value came from (oracle.came_from): the same bits when none is inexact.
+            on_line(f"{n}, at the end of the script")
+            if why is None and (got[n] != {"fn": v.text} if isinstance(v, oracle.Fn)
+                                else gap(value(got[n]), v, oracle.came_from(names, n)) > limit_of(oracle.came_from(names, n))):
                 why = f"{n} = {got[n]}, numpy {v!r}"
     return why, statements
 

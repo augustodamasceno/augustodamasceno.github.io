@@ -151,7 +151,7 @@
     const f = A.arithmetic[op];
     if ([x, y].some((v) => typeof v === 'number' && !Number.isFinite(v)) || (op === 'div' && Number(y) === 0)) return f(Number(x), Number(y));
     if (op === 'pow') {
-      if (![x, y].every((v) => typeof v === 'bigint' || Number.isInteger(v)) || y < 0) bad('typed', '^');
+      if (![x, y].every((v) => typeof v === 'bigint' || Number.isInteger(v)) || y < 0) bad('typed');
       const [p, q] = [BigInt(x), BigInt(y)];
       if (p >= -1n && p <= 1n) return q === 0n ? 1n : p === -1n && q % 2n === 0n ? 1n : p;
       return q > 64n ? (p < 0n && q % 2n === 1n ? -Infinity : Infinity) : p ** q;
@@ -170,12 +170,12 @@
     if (isBig(kind)) f = (x, y) => exactly(op, x, y, bad);
     else if (kind === 'single') {
       f = (x, y) => {
-        if (root(x, fround(y))) bad('typedcomplex', '^');
+        if (root(x, fround(y))) bad('typedcomplex');
         return g(fround(x), fround(y));
       };
     } else {
       f = (x, y) => {
-        if (root(x, y)) bad('typedcomplex', '^');
+        if (root(x, y)) bad('typedcomplex');
         return op === 'pow' && Number.isInteger(x) && Number.isInteger(y) && y >= 0 ? power(x, y) : g(x, y);
       };
     }

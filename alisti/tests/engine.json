@@ -2,6 +2,8 @@
   "source": "alisti/src/engine.js",
   "battery": "alisti/tests/engine.test.js",
   "made_by": "python3 alisti/tests/run_js.py",
+  "made_from": "ede2ae0a141f721dba585becdb6d4c6fc5546080fddc3f90b82362c4935843bb",
+  "seed": 20261211,
   "count": 13945,
   "cases": [
     {"fn": "evaluate", "in": ["1+2", "0"], "out": "3"},

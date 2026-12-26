@@ -501,7 +501,10 @@ workspace. Values cross between them through `pack` and `unpack` in `matrix.js`.
 
 Every function in `src/` has a battery. Results must be the same double as NumPy, bit for bit. The exception is
 the transcendental functions (`sin`, `log`, `tanh`...): no standard fixes their last bit, and the browser and NumPy
-use different math libraries. They may differ by 1 ULP. Today only `tanh` does.
+use different math libraries. They may differ by 1 ULP, and `tanh` by 2. Today only `tanh` differs. Alisti has its own
+`tanh` (`src/special.js`), since `Math.tanh` is 2 ULP from the exact value in 1 case in 200. Alisti's and NumPy's are
+each within 1 ULP of the exact value. `test_functions.py` checks Alisti's against NumPy, against the exact value and
+against the same steps in Python (`numeric_ref.tanh1`), bit for bit.
 
 `linspace` must give the same doubles as `numpy.linspace`. Matrices are checked as 2-D NumPy arrays, value by value
 and shape by shape. `oracle.py` reads each line with a parser of its own (precedence climbing, where `syntax.js`
@@ -527,6 +530,8 @@ are checked by `test_engine.py`, against the ticks of the axis. The maps `gray`,
 
 The bit functions (`bitand`, `bitor`, `bitxor`, `bitshift`) must give NumPy's `uint64` operators, and `dec2bin`,
 `dec2hex`, `bin2dec` and `hex2dec` must give `numpy.binary_repr`, `numpy.base_repr` and Python's `int(text, base)`.
+`bits.test.js` has 9,409 cases for `test_bits.py`: every pair of edge values (0, 1, 2^32, 2^53 - 1, 2^53, a fraction,
+a negative number, NaN, Inf), shifts from -70 to 70, and texts that are not digits.
 `randperm` must give `numpy.random.permutation` on the same generator, plus 1.
 
 `nthroot` has no NumPy twin. `test_functions.py` checks it against the exact value (`exact.py`): for a whole `n` it
@@ -627,14 +632,14 @@ that the code `save` writes gives each variable back.
 MATLAB's documentation, all 65536 letters of `upper` and `lower`, and that the text of `mat2str(A, 17)` gives A back.
 
 `fuzzy.test.js` builds 500 random fuzzy systems, line by line, and calls every function with every kind of value.
-`fuzzy_ref.py` works them out again on NumPy arrays. Systems of straight and quadratic sets must agree bit for bit. Sets
-with `exp` or a power may differ by 1e-12, since the browser and NumPy use different math libraries. Systems with
+`fuzzy_ref.py` works them out again on NumPy arrays. Every system must agree bit for bit, with curved sets
+too. A direct call of `gaussmf`, `sigmf` and the like goes through `exp` and may differ by 2 ULP. Systems with
 straight sets are also checked against exact fractions, and the tipper of MATLAB's documentation against the results
 printed there.
 
 `numbers.test.js` runs the special functions on 10000 numbers over their whole range, and every function with every kind of
-value. `test_numbers.py` compares them with the exact value: `gamma`, `beta`, `erf` and `erfinv` within 1 ULP, or 2 for
-`gammaln` and `erfc`. `beta` with z + w above 1000 has a wider bound, which grows with the exponent. Whole numbers must be
+value. `test_numbers.py` compares them with the exact value: `gamma`, `beta` and `erf` within 1 ULP, or 2 for
+`gammaln`, `erfc` and `erfinv`. `erfinv` ends with a Newton step on `erf`, which is up to 1 ULP off itself. `beta` with z + w above 1000 has a wider bound, which grows with the exponent. Whole numbers must be
 exact. It also checks 29 results printed in MATLAB's documentation.
 
 `program.test.js` runs whole scripts with `if`, `for`, `while`, `break`, handles and functions, by hand and at
@@ -650,7 +655,7 @@ the same steps in Python, which must give the same bits. Then each result is che
 against the exact solution in fractions, the 2-norm within 1 ULP, and `fzero` within 4 eps of the true root. `AUDIT.md` compares the error of each side for `det`, `inv`, `A \ b` and `conv`.
 
 `solve.test.js` runs `integral`, `fzero`, `fminbnd`, `fminsearch`, `ode45`, `ode23` and `deval` line by line. `solve_ref.py` takes the same steps
-in Python and must give the same bits, or a value within 1e-7 after `exp`, `sin` or a power. `test_solve.py` also checks each
+in Python and must give the same bits. `test_solve.py` also checks each
 result against the exact answer, and against the numbers printed in MATLAB's documentation: the values, the steps of
 `ode45` and `ode23`, and the iterations of `fminbnd` and `fminsearch`.
 
@@ -667,10 +672,11 @@ of the exponent: up to 8 ULP and 3 more for each unit of `log(p)`, or 16 and 4 f
 `signal.test.js` runs 13311 lines. `polyder`, `polyint`, `deconv`, `gradient`, `fftshift` and `unwrap` must be NumPy's, bit for bit. The others take
 the same steps in `signal_ref.py`, with the same bits, and these values are checked again: `fft2`, `xcorr` and the windows against NumPy, `butter`,
 `freqz`, `filtfilt` and `detrend` against SciPy, within 1e-11 of the largest value or less. The coefficients of `butter` must be within 1e-12 of the
-exact ones, from mpmath. The fractions of `residue` must give `b / a` back.
+exact ones, from mpmath. The fractions of `residue` must give `b / a` back: 99 points in 100 within 1e-6 and the others within 10%. The others
+are poles that come three times or sit close together, which lose digits in `roots`.
 
-`control.test.js` runs 5403 lines, most of them on 160 random systems. `control_ref.py` takes the same steps, with the same bits. Only the angles
-and the dB of `bode`, `margin` and `freqz` go through the browser's `atan2` and `log10`, and may differ by 1e-12 of the largest value. The same values are
+`control.test.js` runs 5403 lines, most of them on 160 random systems. `control_ref.py` takes the same steps, with the same bits. The angles
+and the dB of `bode`, `margin` and `freqz` go through the browser's `atan2` and `log10`. They are the same doubles too, in three seeds. The same values are
 checked again: `step`, `impulse`, `c2d` and `feedback` against the exact value, from mpmath with 300 bits, and `lsim` against SciPy. 9 in 10 of them are
 within 1e-10 of the largest value, and 1e-8 for `c2d`. At the crossings of `margin` the gain must be 1 or the angle 180, and a grid of 20000 frequencies must
 show no smaller margin. Every point of `rlocus` must be a root of its polynomial.
@@ -702,23 +708,62 @@ the end. A clock with fixed steps takes the place of the real one for `tic` and 
 `RegularGridInterpolator` must agree as well. `histcounts` must be `numpy.histogram`. `sind`, `cosd` and `tand` are checked
 against the exact value in `test_functions.py`, within 1 ULP, or 2 for `tand`.
 
+Every battery of lines compares each value with `oracle.py`. The reference follows each value: it knows which
+functions made it, in its own line or in an earlier line that made a variable it reads. A value may differ only when
+one of them has no single right answer: the transcendental functions, `randn`, the special functions and the
+distributions (`INEXACT` in `oracle.py`). Such a value may differ by 2 ULP, or by 32 after a distribution. Every other
+value must be the same double. In three seeds that is 608,890 values, and none differs. Of the 84,371 values after an
+inexact function, 57 differ, each by 1 ULP. Of the 477 after a distribution, 198 differ, by 21 ULP at most.
+
+An error must have the same code as the reference. For 278 of the 331 codes that the batteries reach, the message
+must also name the same function or operator. The other 53 show a size or a piece of the line, which `oracle.py`
+does not build. `test_engine.py` has 35 lines with the column where the mark of the error goes.
+
+`x ^ 2` is `x * x` and `x ^ 0.5` is `sqrt(x)`, both exact. Every other power is C's `pow`. Chromium does this, and
+`arithmetic.js` and `numeric_ref.power` write the rule down, so both sides take the same steps. glibc's `pow(x, 2)`
+is 1 ULP from `x * x` for some `x`, and `numpy.power` changes its rule with the shape of the exponent.
+
+`matlab.test.js` has 62 lines that were run in MATLAB R2026b. Each has the result MATLAB showed, typed by hand in
+`test_matlab.py`. Alisti must give the same in 39. The other 23 are known differences, each with its finding in
+`full-revision-1.md`. They must still differ: when a fix makes one agree, the test fails until the row is moved, so
+the list cannot go stale.
+
+`test_page.py` checks the page itself. It builds the site with Jekyll, serves it from this machine and opens the
+page of Alisti in headless Chromium. It types lines and reads what the page shows: results, errors, the rows of
+Memory, the plots, and the commands that the worker runs (`clc`, `clear`, `close`, `figure`, `format`, `help`, `save`,
+`who`, `whos`). No script of the page may fail. `load` opens the file window of the browser, so it is not typed.
+
+Each JSON file says what it was made from. `made_from` is the SHA-256 of `src/`, `harness.js` and its battery, and
+`seed` is the seed of its random cases. A test refuses a file made from other code, from another seed or with cases
+missing, so a battery that died cannot pass. `floors.json` has the number of cases each check saw. A check that
+sees fewer fails. `ALISTI_FLOORS=write` writes the file again after a battery changes, and the diff shows what
+changed. `run_js.py --seed 777` writes the batteries of another seed to `tests/seed-777/`, which is not committed,
+and `ALISTI_SEED=777` makes the tests read them, with half of each floor. Every limit of the tests was set from
+three seeds: the one of the repository, 777 and 31337. All 38 tests pass with each. The largest batteries, `matrix` and
+`complex`, need more than 1.1 GB of memory and ran here under a cap of 3 GB. Each test ran under 1.5 GB.
+
 Why each result differs from NumPy, with the source code and the standards behind it, is written as comments
-in `src/arithmetic.js` (`pow`) and `src/functions.js` (`round`, `tanh`, `nthroot`) and `src/complex.js` (`hypot`).
+in `src/arithmetic.js` (`pow`), `src/functions.js` (`round`, `nthroot`), `src/special.js` (`tanh`) and `src/complex.js` (`hypot`).
 
 [`AUDIT.md`](AUDIT.md) lists every case where Alisti and NumPy give different doubles. For each one it shows the
 exact value, from mpmath at 400 bits, and which side gives it correctly rounded. Every exact value is checked by a
 second library, MPFR (through gmpy2), which proves that it rounds each function correctly. When the two give
-another double, the tests stop.
+another double, the tests stop. Its last section, Lines and scripts, has every value of a line or a script that is
+not the double of the reference.
 
 ```sh
 python3 alisti/tests/run_js.py                  # runs the batteries in headless Chromium, writes tests/*.json
                                                 # (each in parts of about 4 MB, to keep memory low)
 python3 -m unittest discover -s alisti/tests    # compares each case with NumPy
 python3 alisti/tests/audit.py                   # writes AUDIT.md
+
+python3 alisti/tests/run_js.py --seed 777       # the same batteries with other random cases, into tests/seed-777/
+ALISTI_SEED=777 python3 -m unittest discover -s alisti/tests
 ```
 
-Needs `chromium`, Python 3, NumPy, SciPy, mpmath and gmpy2 (`pip install numpy scipy mpmath gmpy2`). After any change in `src/` or in a
-battery, run all three and commit the new JSON files and `AUDIT.md`.
+Needs `chromium`, Python 3, NumPy, SciPy, mpmath and gmpy2 (`pip install numpy scipy mpmath gmpy2`), and `jekyll` for
+`test_page.py`. After any change in `src/`, in `harness.js` or in a battery, run the first three and commit the new
+JSON files and `AUDIT.md`. A change in `src/` makes every JSON file stale, so every battery runs again.
 
 A new example `examples/<area>/foo.alt` needs its name under its area in `examples` in `_data/i18n.yml`, in English
 and Portuguese.
