@@ -1,0 +1,290 @@
+# Alisti: full revision 2
+
+## 1. What was done
+
+Revision 1 checked Alisti against NumPy. Since then the rule changed: where the choice is a convention, Alisti follows MATLAB, and NumPy checks the numeric values. Revision 2 asks one question of every function: does the same line give the same answer in MATLAB?
+
+Each line ran twice, once in MATLAB R2026b (MATLAB Online) and once in the engine of Alisti at commit `ae7ccb6`. A script compared the class, the size and the values of every answer. Two numbers count as the same when they differ by less than 1e-9 of their size. A smaller difference is counted as "last bits". Nothing was fixed. The findings go on from number 265, after the last one of revision 1.
+
+Six sets of lines were measured, 26,520 lines in all.
+
+| Set | What it holds | Lines |
+|---|---|---|
+| A | Every example of the Doc tab | 963 |
+| B | 299 functions of the Doc tab, each called with 28 kinds of value in each of its first three places | 19,450 |
+| C | Lines of the language written by hand: operators, indexing, empties, classes, text, numbers to text, arrays, numerical methods, control flow, errors | 3,258 |
+| D | The same 299 functions asked for two and for three outputs | 598 |
+| E | Printed text: `disp`, `fprintf`, `format` and the echo of a value | 125 |
+| F | 43 plot functions, each called with 23 kinds of value in each place (accepted or refused) | 2,126 |
+
+The 28 kinds of set B are `[]`, `zeros(0,3)`, `zeros(1,0)`, `5`, `-2.5`, `NaN`, `Inf`, a row, a column, a matrix, a row with `NaN`, `true`, `[true false]`, `'a'`, `'abc'`, `"abc"`, two cell arrays, `int8(5)`, `single(2.5)`, `1+2i`, `@sin`, a struct, `''`, a string array, `0`, `-1` and `[0 0 0]`. Each call also ran with no value and with one value too many.
+
+### How MATLAB was run
+
+The lines were typed in the command window of MATLAB Online, in groups of 20 to 40. A short loop, typed once, ran each line inside `try`, and printed the class, the size and `mat2str(v, 17)` or `jsonencode(v)` of the answer, or the identifier and the text of the error. Figures stayed invisible. Nothing was saved in MATLAB Drive and no file was made there. Only what MATLAB printed was read.
+
+This MATLAB has the Control System, Curve Fitting, Optimization, Signal Processing, Statistics and Machine Learning and Symbolic Math toolboxes. It does not have the Fuzzy Logic Toolbox.
+
+### Model and configuration
+
+| Item | Value |
+|---|---|
+| Model | Claude Fable 5.2 (`claude-fable-5-2`), one session, no subagents |
+| Harness | Claude Code 2.1.358, command line, auto permission mode |
+| Effort and thinking | Effort level `high`, adaptive thinking |
+| Context | The session was summarized more than once during the review, when its context filled up |
+| Tools | MATLAB R2026b (MATLAB Online) through a headless Chromium, and `probe.py` for the engine of Alisti |
+
+Tokens, from the start of the review (2026-12-26 17:07 UTC) to the writing of this report (2026-12-26 19:10 UTC). They come from the usage that Claude Code records for each answer of the model, each answer counted once.
+
+| | Answers | Input, not cached | Written to the cache | Read from the cache | Output |
+|---|---|---|---|---|---|
+| Main session | 100 | 200 | 519,042 | 23,802,815 | 210,592 |
+
+### What could not be measured
+
+- Fuzzy: 29 examples and every fuzzy function need the Fuzzy Logic Toolbox. They are not verified.
+- 7 examples of the Doc tab define a function in the script. The command window cannot do that. They did not run.
+- 19 examples ran with no error on both sides, and their values are too long for one line of the command window (plots and long arrays). Only "runs or stops" was compared.
+- 9 answers of sets B and D were cut by the command window even alone. They are counted as not compared.
+- Objects (`tf`, `ss`, `MException`) cannot be printed by the loop. The `tf` results were compared apart, through `tfdata` (section 3).
+- MATLAB itself never ended on 6 calls of `fplot` with a range of three values or more, and once on `residue`. Each was stopped with Ctrl+C. One of them froze the page of MATLAB Online, which was opened again.
+- The layout of a printed number is Alisti's own. It was not compared. See finding 300.
+
+## 2. The results in numbers
+
+| Set | Lines | Same | Last bits | Error in both | MATLAB answers, Alisti stops | Alisti answers, MATLAB stops | Different answer | Not compared |
+|---|---|---|---|---|---|---|---|---|
+| A | 963 | 797 | 70 | 0 | 0 | 0 | 41 | 55 |
+| B | 19,450 | 6,438 | 214 | 10,312 | 1,845 | 342 | 291 | 8 |
+| C | 3,258 | 2,333 | 37 | 321 | 472 | 10 | 85 | 0 |
+| D | 598 | 55 | 0 | 505 | 30 | 0 | 7 | 1 |
+| F | 2,126 | 360 | | 1,328 | 407 | 25 | | 6 |
+
+How to read the columns:
+- "Alisti answers, MATLAB stops" breaks the promise that code written in Alisti runs in MATLAB. These are the forms to remove.
+- "Different answer" is a script that runs in both and gives another result. These come first.
+- "MATLAB answers, Alisti stops" does not break the promise. It is a form Alisti does not have yet.
+
+Of the 41 different answers of set A, 26 are not differences: 9 are the `MException` object (the class agrees), 9 are `tf` and `ss` objects (compared apart, all agree), 6 are random numbers after `rng` (finding 277) and 2 are `tic` and `toc`. 15 examples differ for real, in `sscanf`, `roots`, `gradient`, `eig` (2), `svd`, `null` (2), `orth`, `fsolve`, `lsqcurvefit`, `optimset`, `freqz`, `lsim` and `margin`. Of the 291 of set B, 88 are objects and 30 are random numbers, so 173 differ for real.
+
+"Last bits" holds 321 lines. In set A, 11 of the 70 pass 1e-13 of the value. They are solvers, ODE solvers and integrals, which stop at their own tolerance, and values next to zero. The other 59 are below that.
+
+## 3. What was checked and found right
+
+- 867 of the 882 examples of the Doc tab that could be compared give MATLAB's answer.
+- No line stopped Alisti with an internal error, and none hung it, in 26,520 lines.
+- Set C by part. "Agree" counts the same answer, the last bits, and an error in both.
+
+| Part of set C | Lines | Agree | Different answer | Alisti stops | MATLAB stops |
+|---|---|---|---|---|---|
+| Operators, precedence, colon, joining, classes, empties, reductions, sort, sets | 744 | 631 | 5 | 103 | 5 |
+| Numbers to text and back, conversions, `is...` tests | 447 | 385 | 8 | 53 | 1 |
+| `sprintf`, text, `regexp`, cells, structs | 650 | 510 | 17 | 123 | 0 |
+| Arrays, linear algebra, polynomials, interpolation, integrals, solvers | 594 | 467 | 14 | 110 | 3 |
+| Statements: indexing, assignment, deletion, growth, `if`, `while`, `for`, `switch`, `try`, errors | 841 | 698 | 41 | 83 | 1 |
+
+- Precedence agrees in every line tried, among them `-2^2`, `2^-1^2`, `1:3'`, `[1 -1]`, `[1 - 1]`, `~x == 0` and `1 +-+ 1`. Both refuse `[1 2 3](2)`, `2x`, `a += 1`, `!0`, `5 != 5` and `[1,,2]`.
+- `sprintf`: 152 of 178 lines agree. `regexp` and `regexprep`: 67 of 77.
+- `tf` algebra: 19 of 23 results have MATLAB's numerator, denominator and sample time, among them `feedback`, `series`, `parallel`, `c2d` (zoh and tustin), `tf(ss(...))` and `+`, `*`, `/` of systems. One differs (finding 276) and three forms are missing (finding 296).
+- `fprintf` prints the same text in every form both accept.
+- `rand` and `randi` give MATLAB's numbers for a row or a column after `rng(s)` with `s` from 1 up.
+
+## 4. Findings
+
+Classes: **V** a different value, **R** Alisti takes what MATLAB refuses, **S** the shape or class of a result, **M** a form or a function MATLAB has and Alisti lacks, **N** a note with no change proposed.
+
+### 4.1 Different values
+
+**265. V. `gradient` with uneven spacing.** MATLAB divides the difference of the two neighbours by the distance between them. Alisti uses NumPy's second order formula. `gradient([0 1 9], [0 1 3])` is `[1 3 4]` in MATLAB and `[1 2 4]` in Alisti. `gradient([1 2 3], [0 1 3])` is 0.6667 against 0.8333 in the middle. With even spacing the two agree. `gradient([1 2 4], Inf)` is `NaN` in MATLAB and `0` in Alisti.
+
+**266. V. `mod` and `rem` with a divisor that is not whole.** MATLAB gives an exact 0 when `x/y` is within rounding of a whole number. `mod(0.3, 0.1)` and `rem(0.3, 0.1)` are `0` in MATLAB and `0.09999999999999998` in Alisti.
+
+**267. V. `histcounts` picks other bins.** `histcounts([1 2 2 3 5], 3)` has the edges `[1 2.4 3.8 5.2]` in MATLAB and `[1 2.33 3.67 5]` in Alisti. With no count MATLAB makes 5 bins of width 1 from 0.5, and Alisti makes 10. The counts differ too. `histogram` draws with the same rule, so the plot differs.
+
+**268. V. `lsim` holds a step.** For an input that jumps, MATLAB holds the value between samples. Alisti joins the samples with a line. `lsim(tf(1, [1 1]), [0 1 1 1], 0:3)` is `[0; 0; 0.632; 0.865]` in MATLAB and `[0; 0.368; 0.767; 0.914]` in Alisti.
+
+**269. V. `sprintf` and `fprintf` use their values by other rules.**
+- An empty value keeps its place in MATLAB. `sprintf('[%s]', '')` is `[]` there and `[` in Alisti. `sprintf('%s = %g', [], 0.5)` is ` = 0.5` there and `5.000000e-01 = ` in Alisti. `sprintf('%d %d', [], 5)` is ` 5` against `5 `.
+- A row of numbers under `%s` is one text in MATLAB. `sprintf('%s = %g', [1 2 3], 0.5)` has 9 letters there and 12 in Alisti, which takes one number for each mark.
+- `%d`, `%i` and `%x` of 2^64 or more, and of `uint64` at its top, switch to `%e` in MATLAB (`1.844674e+19`). Alisti writes every digit.
+- `%05s` pads with zeros in MATLAB (`0000a`) and with spaces in Alisti.
+- A wrong escape ends the text in MATLAB: `sprintf('\q')`, `'\xZ'` and `'\8'` are empty there. Alisti keeps the letters. `'\1234'` is one letter in MATLAB and two in Alisti.
+
+**270. V. `num2str` and `string` of large numbers.** `num2str(1e16)` is `1e+16` in MATLAB and 17 digits in Alisti. `num2str(1e20)` and `string(1e16)` differ the same way. `num2str(pi, '%10.4f')` is `3.1416` in MATLAB, which cuts the spaces in front, and has 10 letters in Alisti.
+
+**271. V. `mat2str`.** `mat2str([1+2i 3])` is `[1+2i 3]` in MATLAB and `[1+2i 3+0i]` in Alisti. `mat2str(-0)` is `0` against `-0`. `mat2str(5, 'class')` is `double(5)` against `5`. This joins finding 261.
+
+**272. V. `roots` of complex coefficients comes in another order.** `roots([1 2i 1])` is `[0.4142i; -2.4142i]` in MATLAB and the reverse in Alisti.
+
+**273. V. Singular matrices.** `inv([1 2; 2 4])` is all `Inf` in MATLAB and `[-Inf Inf; Inf -Inf]` in Alisti. `inv(zeros(2))` is `[Inf 0; 0 Inf]` against `[NaN NaN; NaN Inf]`. `zeros(2) \ [1; 2]` is `[Inf; NaN]` against `[NaN; Inf]`. `cond(0, 1)` is `NaN` against `Inf`. `cond([1 2; 2 4])` is 4.8e16 against `Inf`, and `rank([1 2; 2 4], 1e-20)` is 2 against 1, since Alisti finds an exact zero where MATLAB keeps the rounding.
+
+**274. V. `Inf` and `NaN` inside a function.** This widens finding 254.
+- `polyval([1 0 -1], Inf)` is `Inf` in MATLAB and `NaN` in Alisti.
+- `linspace(0, Inf, 3)` is `[0 Inf Inf]` against `[NaN Inf Inf]`. `linspace(-realmax, realmax, 3)` is `[-realmax 0 realmax]` against `[NaN Inf realmax]`. `linspace(Inf, 1, 5)` starts with `Inf` in MATLAB and with `NaN` in Alisti. `logspace` with such ends differs too.
+- `beta(Inf, 3)` and `poisspdf(Inf, 2)` are `NaN` in MATLAB and `0` in Alisti. `binopdf(0:4, Inf, 0.5)` starts with 0 in MATLAB and is all `NaN` in Alisti.
+- `evalfr(tf(1, [1 1]), Inf)` is `0` in MATLAB and `NaN` in Alisti. `trapz(Inf, [1 2i 3])` is `Inf + Inf i` against `NaN`.
+- A `NaN` in a complex result has the imaginary part 0 in MATLAB and `NaN` in Alisti: `asin([1 NaN 3])`, `acos([1 NaN 3])`, `ifft2([1 NaN 3])`, `evalfr(sys, NaN)`.
+
+**275. V. `atanh` below -1 lands on the other side of the cut.** `atanh(-2.5)` is `-0.4236 - 1.5708i` in MATLAB and `-0.4236 + 1.5708i` in Alisti, as NumPy.
+
+**276. V. Small ones.**
+- `typecast(NaN, 'uint32')` is `[0 4294443008]` in MATLAB and `[0 2146959360]` in Alisti: the sign bit of `NaN`.
+- `int64(9007199254740993)` keeps its value in MATLAB. Alisti reads the number as a double first and gives ...992.
+- `tf(1, [1 1]) - tf(1, [1 1])` is `0 / 1` in MATLAB and `[0 0 0] / [1 2 1]` in Alisti.
+- `regexp('ab', '(a)|(b)', 'tokens')` is `{{'a'}, {'b'}}` in MATLAB. Alisti adds an empty text for the group that did not match. The third output of `regexp` with no option differs too.
+- `residue([-12; 8], [-4; -2], 0)` returns a polynomial of 2 values in MATLAB and 3 in Alisti.
+- `quadprog([1 2; 3 4], [-2 -6], A, b)`, with an `H` that is not symmetric, gives a point in MATLAB and `[]` in Alisti.
+
+**277. V and N. Random numbers.** `rand` and `randi` use the same generator as MATLAB, and two conventions differ.
+- `rng(0)` is seed 5489 in MATLAB, so `rng(0); rand` is 0.8147 there and 0.5488 in Alisti. A new session starts the same way. `rng('default')` is missing (finding 104).
+- A matrix fills by columns in MATLAB and by rows in Alisti. `rng(1); rand(2, 3)` has the same six numbers in another order.
+- `randn` and `randperm` use other methods in MATLAB, which its documents do not give in enough detail to follow. They stay as they are.
+
+**277a. N. Values that differ and should stay.**
+- `a:s:b` and `linspace`: the last bit of some values (README). `(0:0.1:0.3) == [0 0.1 0.2 0.3]` is `[1 1 0 1]` in MATLAB and `[1 1 1 0]` in Alisti. See decision R2.
+- The sign of the vectors of `eig`, `svd`, `null` and `orth` (9 lines). Both are right.
+- `step`, `impulse` and `rlocus` with no time or gain choose another grid. For `tf(10, [1 2 10])`, `step` has 127 points in MATLAB and `impulse` 139. Alisti has 201 in both. `step(sys, 1)` has 101 against 201. `rlocus(tf(1, [1 3 2 0]))` has 56 gains against 226. The values agree where the times meet.
+- `margin(tf(4, [1 3 3 1]))` gives a gain margin of 2.0000004 in MATLAB and exactly 2 in Alisti, which is the true value. The other three outputs differ from the sixth digit on, the same way.
+- `tan`, `sinh`, `asinh`, `log2` and `log1p` of a `single` differ by one unit of `single`. Alisti gives the rounded exact value.
+- `fsolve` and `lsqcurvefit` stop at other points on two examples: `fsolve(@(x) x^2 + 1, 1)`, which has no root, ends at 0 in MATLAB and at 3e-9 in Alisti, and the fit of example 779 agrees to 5 digits.
+- `sscanf` returns another text in its third output when the format stops matching.
+- The order of the fields of `optimset` and `odeset`.
+
+### 4.2 Alisti takes what MATLAB refuses
+
+These widen finding 32 with measured lists. Decision D2 of revision 1 already says to keep only the forms that run in MATLAB.
+
+**278. R. A logical value where MATLAB wants a double or a single.** 102 functions, 229 calls. `sin(true)` is 0.8415 in Alisti and an error in MATLAB ("Argument must be double or single"). The functions: `sin`, `cos`, `tan`, `sind`, `cosd`, `tand`, `deg2rad`, `rad2deg`, `asin`, `acos`, `atan`, `atan2`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`, `exp`, `expm1`, `log`, `log10`, `log2`, `log1p`, `sqrt`, `nthroot`, `round`, `hypot`, `eps`, `gamma`, `gammaln`, `beta`, `erf`, `erfc`, `erfinv`, `factorial`, `isprime`, `randperm`, `circshift`, `sort`, `sortrows`, `zscore`, `normpdf`, `norminv`, `char`, `num2str`, `pad`, `join`, `sscanf`, `extractBefore`, `extractAfter`, `cell`, `MException`, `bitshift`, `dec2bin`, `dec2hex`, `polyval`, `residue`, `interp1`, `spline`, `pchip`, `interp2`, `det`, `inv`, `norm`, `eig`, `svd`, `rank`, `pinv`, `expm`, `lu`, `qr`, `chol`, `cond`, `null`, `orth`, `fzero`, `fsolve`, `fminbnd`, `fminsearch`, `quadprog`, `optimset`, `integral`, `ode45`, `ode23`, `butter`, `freqz`, `filtfilt`, `xcorr`, `hann`, `hamming`, `detrend`, `unwrap`, `tf`, `ss`, `feedback`, `series`, `parallel`, `evalfr`, `c2d`, `step`, `impulse`.
+
+**279. R. Text as numbers in the functions of a real number.** 24 functions, 69 calls. `sin('a')` is a number in Alisti and an error in MATLAB. README says today that these functions take a row of char as codes. In MATLAB that is true of `mod`, `any`, `diff` and `sum`, and false for these: `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `sinh`, `cosh`, `tanh`, `asinh`, `acosh`, `atanh`, `exp`, `expm1`, `log`, `log10`, `log2`, `log1p`, `sqrt`, `round`, `max`, `min`, `num2str`, `optimset`. `max(x, 'abc')` and `min(x, 'abc')` compare with the codes in Alisti, and MATLAB reads the text as an option and stops (finding 263).
+
+**280. R. Lines of the language.**
+- `[true 'a']` and `['' true]` join in Alisti. `[1 'a']` joins in both. MATLAB cannot convert a logical to char, and `char(true)` is an error there too.
+- `"a" == 1` and `"1" == 1` give a value in Alisti. MATLAB does not compare a string with a number.
+- `zeros([2; 3])` works in Alisti. MATLAB wants a row.
+
+**281. R. Other values MATLAB refuses.**
+- `nthroot(-27, n)` with an `n` that is not an odd whole number is `NaN` in Alisti and an error in MATLAB (10 calls).
+- `filter(b, NaN, x)` and `filter(b, Inf, x)` give `NaN` in Alisti.
+- `polyint` of a column, `cond(zeros(0,3), 1)`, `tf` with a column for the numerator or the denominator (4 calls), `trapz(x, y, 1)` with a `y` that has one row.
+- `MException(id, '%s', v)` with a `v` that is not one value (11 calls).
+- `optimset('TolX', v)` takes any `v`. MATLAB wants a real number that is not negative (16 calls).
+- `round(x, n)`, `eps(x)`, `factorial`, `isprime`, `randperm`, `circshift`, `sort(x, true)`, `sortrows(x, true)`, `num2str(pi, true)`, `dec2bin(5, true)` with a logical: inside the list of finding 278.
+
+**282. R. Plots.** 25 calls. `rlim([8 11])` and `thetalim([0 90])` work on plain axes in Alisti. MATLAB wants polar axes. `view(true, 20)`, `pie(true)`, `text(true, 5, 'top')`, `xticks([1 2; 3 4])`, `xticklabels(true)`, `xline(true)`, `patch(x, y, true)`, `boxplot(true)`, `stairs(0:5, '')` and `contour(Z, [1 2; 3 4])` draw in Alisti and stop in MATLAB.
+
+### 4.3 The shape or the class of a result
+
+**283. S. Empty results.**
+- `find(0)` and `[r, c] = find(0)` are 0×0 in MATLAB and 1×0 in Alisti.
+- `diff` of one value is 0×0 in MATLAB and 0×1 in Alisti (20 calls).
+- `movmean(5, 3, 'Endpoints', 'discard')` is 1×0 against 0×1.
+- `extractBetween` with no match is 0×1 against 0×0.
+- `conv(zeros(1,0), [1 -1])` is `[0 0]` in MATLAB and empty in Alisti. `conv2` with an empty side returns zeros of the size of the other side (10 calls).
+- `trapz([])` is `0` (finding 27).
+
+**284. S. Joining empties.** `size([zeros(0,3); zeros(0,3)])` is `[0 3]` in MATLAB and `[0 0]` in Alisti. The same for `[zeros(0,3), zeros(0,2)]` (0×5), `[zeros(3,0); zeros(2,0)]` (5×0) and `[zeros(3,0), zeros(2,0)]`. `class([[] true])` is `double` in MATLAB and `logical` in Alisti.
+
+**285. S. A logical array stays logical.** `median`, `mode`, `roots`, `primes`, `meshgrid` and `accumarray(..., @max)` of logical values give a logical in MATLAB and a double in Alisti. `class(median([true false true]))` is `logical` there.
+
+**286. S. Row or column.** `freqz(b, a, w)` with a row of frequencies returns a row in MATLAB and a column in Alisti. `xcorr(5, [1 2 0 0])` is a column in MATLAB and a row in Alisti (7 calls).
+
+**287. S. A string among the values makes a string.** `strrep('abc', "b", 'X')` is the string `"aXc"` in MATLAB and a row of char in Alisti.
+
+### 4.4 Forms MATLAB has and Alisti lacks
+
+None of these breaks a script written in Alisti. They show how far a script written for MATLAB gets.
+
+**288. M. `single` and integer values.** 128 functions stop with them, 370 calls. `sind(single(2.5))`, `median(int8([1 2]))`, `norm(single([3 4]))` and `linspace(single(0), 1, 3)` have an answer in MATLAB. The functions: `sind`, `cosd`, `tand`, `deg2rad`, `rad2deg`, `nthroot`, `round`, `gcd`, `lcm`, `gamma`, `gammaln`, `beta`, `erf`, `erfc`, `erfinv`, `factorial`, `nchoosek`, `primes`, `isprime`, `factor`, `perms`, `angle`, `complex`, `randperm`, `randi`, `linspace`, `logspace`, `meshgrid`, `diag`, `triu`, `tril`, `magic`, `sub2ind`, `ind2sub`, `median`, `var`, `std`, `sortrows`, `diff`, `trapz`, `cumtrapz`, `mode`, `cov`, `corrcoef`, `histcounts`, `accumarray`, `quantile`, `prctile`, `iqr`, `skewness`, `kurtosis`, `zscore`, `movmean`, `ismember`, `union`, `intersect`, `setdiff`, `setxor`, `normpdf`, `normcdf`, `norminv`, `tcdf`, `binopdf`, `poisspdf`, `str2double`, `upper`, `lower`, `pad`, `strcat`, `strrep`, `strcmp`, `strcmpi`, `strncmp`, `strfind`, `sscanf`, `extractBefore`, `extractAfter`, `arrayfun`, `typecast`, `polyval`, `roots`, `polyfit`, `polyder`, `polyint`, `deconv`, `residue`, `gradient`, `interp1`, `spline`, `pchip`, `conv`, `conv2`, `filter`, `det`, `inv`, `norm`, `kron`, `trace`, `eig`, `svd`, `rank`, `pinv`, `expm`, `lu`, `qr`, `chol`, `cond`, `null`, `orth`, `fft`, `optimset`, `odeset`, `butter`, `freqz`, `filtfilt`, `xcorr`, `hann`, `hamming`, `fft2`, `ifft2`, `fftshift`, `ifftshift`, `detrend`, `unwrap`, `tf`, `step`, `impulse`, `rlocus`.
+
+**289. M. Text as numbers where MATLAB takes it.** 73 functions, 272 calls. `mean('ab')` is 97.5 in MATLAB, and `mode('aab')` and `'a':'e'` work there. The functions: `nthroot`, `gcd`, `lcm`, `nchoosek`, `primes`, `factor`, `real`, `imag`, `conj`, `angle`, `complex`, `isreal`, `randperm`, `linspace`, `logspace`, `meshgrid`, `triu`, `tril`, `sub2ind`, `ind2sub`, `mean`, `median`, `var`, `std`, `max`, `find`, `nnz`, `all`, `diff`, `trapz`, `cumtrapz`, `mode`, `cov`, `corrcoef`, `accumarray`, `quantile`, `prctile`, `iqr`, `skewness`, `kurtosis`, `zscore`, `normpdf`, `normcdf`, `norminv`, `tcdf`, `binopdf`, `poisspdf`, `int2str`, `cell`, `logical`, `not`, `and`, `or`, `xor`, `dec2bin`, `dec2hex`, `polyint`, `deconv`, `residue`, `gradient`, `interp1`, `dot`, `cross`, `kron`, `trace`, `quadprog`, `ode45`, `ode23`, `fftshift`, `ifftshift`, `step`, `impulse`, `rlocus`.
+
+**290. M. Sizes.** 124 calls in 22 functions. A negative size counts as 0 in MATLAB, so `NaN(-2.5, 3)` is 0×3. `zeros(2, [])` is 2×0. `magic(-1)` is `[]`, `randperm(-1)` is 1×0, `linspace(0, 1, 2.5)` has 2 values and `linspace(0, 1, -1)` none (finding 254).
+
+**291. M. Numbers where text is expected.** 166 calls. `upper(5)` is `5`, `strrep(5, 'a', 'b')` is `5`, `strfind([1 2 3 2 3], [2 3])` is `[2 4]`, `strcat(1, 2)` and `strcat('a', 66)` join codes.
+**292. M. Dimensions and options of the reductions.**
+- A dimension past 2 returns the array: `sum(A, 3)`, `max(A, [], 3)`, `mean(A, 3)`, `cumsum(A, 3)`, `sort(A, 3)`, `flip(A, 5)` (40 calls).
+- A list of dimensions: `sum(A, [1 2])`, `mean(A, [1 2])`, `min(A, [], [1 2])`.
+- `'all'`, `'omitnan'` and `'includenan'` in `sum`, `mean`, `median`, `var`, `std`, `max`. `'reverse'` in `cumsum` and `cummax`. `'native'` in `mean`. `'linear'` in `max`. `'MissingPlacement'` and `'ComparisonMethod'` in `sort`.
+- `var(x, w)` and `std(x, w)` with weights (finding 256).
+
+**293. M. `NaN`, `Inf`, empties and complex numbers.** This widens finding 253. `polyder(NaN)`, `polyint`, `deconv`, `residue`, `eig`, `svd`, `pinv`, `cond`, `freqz`, `tf`, `step`, `impulse` and `rlocus` stop on `NaN` or `Inf` (73 calls). `quantile([], 0.5)`, `prctile`, `iqr`, `skewness`, `kurtosis`, `zscore`, `movmean`, `polyder`, `gradient`, `filtfilt` and `xcorr` stop on an empty (70 calls), where MATLAB gives `NaN` or an empty. 38 functions stop on a complex number (67 calls), among them `sind`, `deg2rad`, `cummax`, `sortrows`, `trapz`, `mode`, `zscore` and `polyder`. `integral(@(x) 1./x, 1, Inf)` gives a number in MATLAB and the error `integraltol` in Alisti.
+
+**294. M. More outputs.** 30 lines. `[f, e] = log2(x)`, `[g, c, d] = gcd(a, b)`, `[v, m] = var(x)`, `[s, m] = std(x)`, `[r, p] = corrcoef(x, y)`, `[n, edges, bin] = histcounts(x, e)`, `[r, q] = iqr(x)`, `[p, S, mu] = polyfit(...)`, `[q, d] = polyder(b, a)`, `[y, zf] = filter(...)`, `[V, D, W] = eig(A)`, `[Q, R, P] = qr(A)`, `[t, y, stats] = ode23(...)`, `[z, k] = zero(sys)`, `[r, c, p] = size(A)` and `[r, c, p] = ind2sub(...)`.
+
+**295. M. Forms of the language.**
+- `0x1F` (a `uint8` in MATLAB), `0b101` and `1d3`.
+- A comma at the end or at the start of a list: `[1, 2, 3,]`, `{1, 2,}`, `[,1]`.
+- `if 1 r = 1; end`, `for k=1:3 r = r + k; end` and `for (k = 1:3)`, with no comma after the head.
+- A third index of 1: `x(1, 1, 1)`, `x(:, :, 1)`.
+- `clear x`, `clearvars x` and `clear x*` followed by another statement on the same line.
+- `pi = 3`, `sin = 5`: MATLAB lets a variable take the name of a function.
+- `s{1}` of a string.
+- `r = c{:}` and `r = s.a` with more than one value keep the first in MATLAB.
+- `switch 'a'` with `case 97`, and `switch 97` with `case 'a'`.
+- `x(2) = "a"` in a row of numbers (it becomes `NaN`), `x(2) = "Z"` in a row of char.
+- `"a" < "b"` and the other order comparisons of strings.
+- `[1 2 3] \ 6` and other systems with fewer equations than unknowns.
+- `error(struct('message', ..., 'identifier', ...))`. `error('a:b')` alone is an error about the missing text in MATLAB.
+- `fprintf(1, 'a\n')` and `fprintf(2, ...)`.
+- `format long` followed by another statement on the same line, `format('long')`, and `format long g`, `short g`, `long e`, `short e`, `bank`, `rat`, `hex`, `compact` and `loose`.
+- `disp(@sin)` and `display(x)`.
+- Arrays of three dimensions, such as `zeros(2, 2, 2)` (README says values are 2-D).
+
+**296. M. Other call forms.** `find(x, n, 'last')`, `char('a', 'bcd')` with several texts, `numel(x, i)`, `nargin(f)` and `nargout(f)`, `interp1(v, xq)`, `interp1` with `'cubic'` and `'makima'`, `eig(A, 'vector')`, `eig(A, B)`, `c2d` with `'foh'` and `'matched'`, `cellfun('isempty', c)`, `cellfun` with `'ErrorHandler'`, `regexprep` with `${upper($1)}`, `sprintf` with `%bx` and `%tx`, `cast(x, 'logical')`, `ones(2, 'logical')`, `ones(2, 'like', true)`, `sub2ind([2 3], 4)` with one subscript, `minreal`.
+
+**297. M. Functions with no entry in Alisti.** 79 names met in the lines of set C: `plus`, `minus`, `times`, `rdivide`, `ldivide`, `mtimes`, `mrdivide`, `mldivide`, `mpower`, `uminus`, `uplus`, `transpose`, `ctranspose`, `eq`, `ne`, `lt`, `gt`, `le`, `ge`, `colon`, `subsref`, `ndims`, `range`, `bounds`, `issorted`, `str2num`, `isStringScalar`, `ismissing`, `missing`, `ishandle`, `deblank`, `blanks`, `newline`, `splitlines`, `count`, `strncmpi`, `insertAfter`, `insertBefore`, `eraseBetween`, `reverse`, `isspace`, `isletter`, `isstrprop`, `cell2mat`, `cellstr`, `setfield`, `getfield`, `orderfields`, `struct2cell`, `cell2struct`, `cat`, `ndgrid`, `height`, `width`, `squeeze`, `permute`, `issymmetric`, `isdiag`, `istril`, `istriu`, `ishermitian`, `poly`, `del2`, `quad`, `quadgk`, `logm`, `sqrtm`, `rref`, `hess`, `schur`, `lsqnonneg`, `deal`, `strtok`, `exist`, `isvarname`, `iskeyword`, `display`, `minreal`, `lastwarn`. Finding 264 has `strings`, `logm`, `poly` and `power`.
+
+**298. M. Plots.** 407 calls MATLAB draws and Alisti refuses. A number as a title or a label, such as `title(5)` (114 calls in `title`, `xlabel`, `ylabel`, `zlabel`, `sgtitle`, `legend`, `xline`, `yline`). One value against a row in `scatter`, `bar`, `barh` and `scatter3` (74). Forms of `fplot` (57). A cell of text in a label (22). Another count of values (18). Complex data (16). `plot([])` and other empties (12). `boxplot` with groups (16).
+
+### 4.5 Notes
+
+**299. N. Identifiers of errors.** Alisti's own errors have identifiers such as `Alisti:index` (README). MATLAB has `MATLAB:badsubscript`, `MATLAB:UndefinedFunction`, `MATLAB:sizeDimensionsMustMatch`, `MATLAB:minrhs`, `MATLAB:maxrhs`, `MATLAB:nonExistentField`, `MATLAB:cellRefFromNonCell`, `MATLAB:assertion:failed` and so on. Others seen: `MATLAB:innerdim`, `MATLAB:dimagree`, `MATLAB:catenate:dimensionMismatch`, `MATLAB:maxlhs`, `MATLAB:structRefFromNonStruct`, `MATLAB:subsassigndimmismatch`. A script that reads `err.identifier` of a built-in error takes another branch. 30 lines of set C show it. See decision R5.
+
+**300. N. Printed numbers.** The page prints the shortest exact text, and `format short` gives 4 decimals. MATLAB pads each value and shows 5 digits. `disp(pi)` is `    3.1416` there. This is Alisti's own choice. Two points are new: `disp(-0)` prints `0` in MATLAB, and `disp(1e10)` prints `1.0000e+10` in `format short`.
+
+**301. N. Fuzzy.** No fuzzy function could be measured. This MATLAB Online has no Fuzzy Logic Toolbox.
+
+## 5. Decisions for the owner
+
+**R1. Values with a rule of MATLAB's own (265, 266, 267, 268, 272, 273, 274, 275, 276, and `rng(0)` and the order of filling of 277).** These are not rounding. MATLAB documents another rule, and the same script gives another number. Proposal: follow MATLAB in all of them. Each reference is written in NumPy code from the rule MATLAB documents, as was done for `round`.
+
+**R2. The last bit of `a:s:b` and `linspace` (277).** Today Alisti has NumPy's values. A script that tests `x == 0.2` inside `0:0.1:0.3` takes another branch in MATLAB. Proposal: follow MATLAB's rule, which counts from both ends, and write the reference in NumPy code. If the owner prefers to keep NumPy here, nothing changes.
+
+**R3. Text rules of `sprintf`, `num2str` and `mat2str` (269, 270, 271).** Proposal: follow MATLAB in all of them.
+
+**R4. Logical values and text in the functions of numbers (278 to 282).** D2 already decided to keep only what runs in MATLAB. This removes a use README describes today: `sin('a')` and `sin(true)` would become errors. Proposal: refuse them, with a clear text ("sin needs a double or a single"), and keep text and logical values where MATLAB takes them.
+
+**R5. Identifiers of errors (299).** Proposal: leave them as they are and keep the note in README. The other choice is to give MATLAB's identifier to the errors both have. That is about 25 identifiers and touches every text of error.
+
+**R6. Shapes and classes (283 to 287).** These are conventions, so the standing rule already says to follow MATLAB. Proposal: fix them all.
+
+**R7. Forms MATLAB has and Alisti lacks (288 to 298).** Proposal, by need:
+- First: dimensions and options of the reductions (292), sizes (290), more outputs (294), forms of the language (295) without the arrays of three dimensions, `fprintf(1, ...)`.
+- Next: the 79 functions of 297 that are short to write (the names of the operators, the helpers of cells, structs and text, the `is...` tests). `sqrtm`, `logm`, `schur`, `hess`, `quadgk`, `rref`, `lsqnonneg`, `squeeze`, `permute` and `ndims` wait.
+- Later, family by family: `single` and integer values (288), text as numbers (289), complex and non finite values (293), plots (298).
+- Not planned: arrays of three dimensions, the other modes of `format`.
+
+**R8. What stays (277a, 300, and `randn` and `randperm` of 277).** Proposal: no change, and one line in README for each one that is not there yet (signs of vectors, grids of `step`, `impulse` and `rlocus`, `margin`, `single` by one unit).
+
+**R9. Fuzzy (301).** It needs a MATLAB with the Fuzzy Logic Toolbox. Until then the fuzzy functions stay checked against the NumPy reference only.
+
+### The owner's answers (2026-12-26)
+
+The owner confirmed R1 to R9 as proposed, and the order of the phases below.
+
+## 6. Plan of fixes
+
+Each fix starts with a failing case in a battery, taken from the lines of this review. The MATLAB answers are in `.preview/review/r2-*.json`, which git ignores.
+
+| Phase | What | Findings |
+|---|---|---|
+| 63 | Values with MATLAB's rule: `gradient`, `mod`, `rem`, `histcounts`, `lsim`, `roots`, singular matrices, `Inf` and `NaN`, `atanh`, `rng(0)` and the filling of `rand`, the small ones. `a:s:b` and `linspace` if R2 is yes | 265 to 268, 272 to 277, 254 |
+| 64 | Text: `sprintf`, `fprintf`, `num2str`, `string`, `mat2str` | 269 to 271, 261 |
+| 65 | Refuse what MATLAB refuses: logical values, text, joins, plots | 278 to 282, 263, 32 |
+| 66 | Shapes and classes | 283 to 287, 27 |
+| 58 to 62 | As planned in revision 1. Phase 60 takes 295 and Phase 61 takes 290, 292, 294, 296 and the short functions of 297 | |
+| 67 | Families that wait: `single` and integers, text as numbers, complex and non finite values, plots | 288, 289, 293, 298, 253 |
+
+Proposal for the order: 63 to 66 first, since they change results, then 58 to 62, then 67. Each phase ends with the three seeds, `audit.py`, the README notes and one commit.
