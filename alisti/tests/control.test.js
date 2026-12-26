@@ -451,3 +451,7 @@ for (let c = 0; c < 160; c++) {
   if (c % 8 === 0) lines.push('[y, t] = step(G);', '[y, t] = step(D);', '[r, k] = rlocus(G);', 'step(G)', 'impulse(G)', 'bode(G)', 'bode(D, G)', 'nyquist(G)', 'rlocus(G)', 'margin(G)', 'margin(D)');
   session(lines);
 }
+// A pole and a zero at z = 1 cancel in dcgain, as the ones at s = 0 do. The discrete case gave NaN.
+session(['dcgain(tf([1 -1], [1 -1], 1))', 'dcgain(tf([1 0 -1], [1 -1], 1))', 'dcgain(tf([1 -2 1], [1 -2 1], 0.5))', 'dcgain(tf([1 -1], [1 -2 1], 1))', 'dcgain(tf([1 -2 1], [1 -1], 1))',
+  'dcgain(tf([2 -2], [1 -1.5 0.5], 0.1))', 'dcgain(tf([1 -1], [1 0.5], 1))', 'dcgain(tf(1, [1 -1], 1))', 'dcgain(tf([0 0], [1 -1], 1))', 'dcgain(tf([3 -3 0], [1 -1 0], 1))',
+  'dcgain(tf([0.1 -0.3 0.2], [1 -1], 1))', 'dcgain(tf([1 -3 3 -1], [2 -4 2], 1))', 'dcgain(tf([1 -1], 1, 1))', 'dcgain(tf(0, 1, 1))', 'dcgain(tf([1 -1], [1 -1]))', 'dcgain(tf([1 0], [1 0]))']);

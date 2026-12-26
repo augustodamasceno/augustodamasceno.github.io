@@ -145,11 +145,22 @@ def decode(j):
     if isinstance(j, (int, float)):
         return float(j)
     if "$" in j:
-        if j["$"] == "undefined":
-            return UNDEFINED
-        if j["$"] in WORDS:
-            return unword(j["$"])
-        return Typed(j["$"], [unword(x) if isinstance(x, str) else float(x) for x in j["v"]])
+        # Only what encode writes, as session.js: any other mark is a TypeError.
+        tag = j["$"]
+        if isinstance(tag, str) and (tag == "undefined" or tag in WORDS):
+            if len(j) != 1:
+                raise TypeError("session: a mark that is not one")
+            return UNDEFINED if tag == "undefined" else unword(tag)
+        if not isinstance(tag, str) or tag not in ARRAYS or len(j) != 2 or not isinstance(j.get("v"), list):
+            raise TypeError("session: a mark that is not one")
+
+        def number(x):
+            if isinstance(x, str) and x in WORDS:
+                return unword(x)
+            if isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(x):
+                raise TypeError("session: a mark that is not one")
+            return float(x)
+        return Typed(tag, [number(x) for x in j["v"]])
     return {k: decode(x) for k, x in j.items() if k not in BAD_KEYS}
 
 

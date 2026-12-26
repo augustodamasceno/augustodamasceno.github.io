@@ -112,10 +112,13 @@
     const a = nu / 2;
     const u = t / Math.sqrt(nu);
     // x = nu / (nu + t^2) and y = 1 - x. x^a = exp(-a log(1 + t^2 / nu)).
-    const log = u > 1e8 ? 2 * Math.log(u) : Math.log1p((t * t) / nu);
-    const x = u > 1e8 ? 1 / u / u : nu / (nu + t * t);
-    const y = u > 1e8 ? 1 : (t * t) / (nu + t * t);
-    const rootY = u > 1e8 ? 1 : t / Math.sqrt(nu + t * t);
+    // When t^2 is past the largest double (t above 1.3e154, with a nu above 1e292), the same values from u^2 = t^2 / nu.
+    const far = !Number.isFinite(t * t);
+    const w = u * u;
+    const log = u > 1e8 ? 2 * Math.log(u) : far ? Math.log1p(w) : Math.log1p((t * t) / nu);
+    const x = u > 1e8 ? 1 / u / u : far ? 1 / (1 + w) : nu / (nu + t * t);
+    const y = u > 1e8 ? 1 : far ? w / (1 + w) : (t * t) / (nu + t * t);
+    const rootY = u > 1e8 ? 1 : far ? u / Math.sqrt(1 + w) : t / Math.sqrt(nu + t * t);
     const front = (ratio(a) / Math.sqrt(Math.PI)) * Math.exp(-a * log) * rootY;
     if (x >= (a + 1) / (a + 2.5)) {
       let sum = 1;
@@ -128,7 +131,7 @@
     }
     // The even part of the continued fraction of I_x(a, b), b = 1/2 (DLMF 8.17.22, in the form of Didonato and Morris, 1992), by
     // the method of Lentz. a - (a + b) x, which loses its digits for a large nu, comes from t.
-    const lambda = u > 1e8 ? a : (t * t * x + y - 1) / 2;
+    const lambda = u > 1e8 ? a : far ? (nu * y + y - 1) / 2 : (t * t * x + y - 1) / 2;
     let c = (a / (a + 1)) * (lambda + 1);
     let d = 0;
     let h = c;

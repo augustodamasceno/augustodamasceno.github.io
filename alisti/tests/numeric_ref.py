@@ -150,7 +150,7 @@ def interp1(x, v, xq, method=None):
         raise NumericError("interplen")
     if len(xs0) < 2:
         raise NumericError("interpfew")
-    if any(math.isnan(t) for t in xs0):
+    if not all(math.isfinite(t) for t in xs0):
         raise NumericError("interpx")
     order = sorted(range(len(xs0)), key=lambda i: (xs0[i], i))
     xs, fs = [xs0[i] for i in order], [vs0[i] for i in order]
@@ -395,21 +395,75 @@ def inv(v):
     return mat(lu_solve(lu(rows), [[1.0 if i == j else 0.0 for j in range(n)] for i in range(n)]))
 
 
+STEP = 2.0 ** 500
+
+
+def steps_of(big):
+    """k that takes big times 2^(500 k) into 2^-500 to 2^500, as numeric.js stepsOf."""
+    k, s = 0, big
+    if s == 0:
+        return 0
+    while s > STEP:
+        s /= STEP
+        k -= 1
+    while s < 1 / STEP:
+        s *= STEP
+        k += 1
+    return k
+
+
+def stepped(t, k):
+    """t times 2^(500 k), one step at a time."""
+    for _ in range(k):
+        t *= STEP
+    for _ in range(-k):
+        t /= STEP
+    return t
+
+
 def lstsq(rows, b):
+    """Least squares by Householder QR with column pivoting, step by step as numeric.js lstsq: the scale, the column
+    with the largest norm first, the rank from the diagonal of R, a basic answer."""
     m, n = len(rows), len(rows[0])
-    a = [r[:] for r in rows]
-    y = [r[:] for r in b]
-    nb = len(y[0])
+    nb = len(b[0])
+    big, finite = 0.0, True
+    for r in rows:
+        for t in r:
+            if not math.isfinite(t):
+                finite = False
+            elif abs(t) > big:
+                big = abs(t)
+    if not finite:
+        return [[math.nan] * nb for _ in range(n)]
+    big_b = 0.0
+    for r in b:
+        for t in r:
+            if math.isfinite(t) and abs(t) > big_b:
+                big_b = abs(t)
+    ka, kb = steps_of(big), steps_of(big_b)
+    a = [[stepped(t, ka) for t in r] for r in rows]
+    y = [[stepped(t, kb) for t in r] for r in b]
+    perm = list(range(n))
     diag = []
+    tol = 0.0
     for k in range(n):
-        s = 0.0
-        for i in range(k, m):
-            s += a[i][k] * a[i][k]
-        norm = math.sqrt(s)
+        best, p = -1.0, k
+        for j in range(k, n):
+            s = 0.0
+            for i in range(k, m):
+                s += a[i][j] * a[i][j]
+            if s > best:
+                best, p = s, j
+        if p != k:
+            for r in a:
+                r[k], r[p] = r[p], r[k]
+            perm[k], perm[p] = perm[p], perm[k]
+        norm = math.sqrt(best)
+        if k == 0:
+            tol = max(m, n) * EPS * norm
+        if not norm > tol:
+            break
         alpha = -norm if a[k][k] > 0 else norm
-        if norm == 0:
-            diag.append(0.0)
-            continue
         v = [a[i][k] for i in range(k, m)]
         v[0] -= alpha
         vv = 0.0
@@ -428,13 +482,17 @@ def lstsq(rows, b):
         for c in range(nb):
             reflect(lambda i: y[i][c], lambda i, t: y[i].__setitem__(c, t))
         diag.append(alpha)
+    rank = len(diag)
     x = [[0.0] * nb for _ in range(n)]
     for c in range(nb):
-        for i in range(n - 1, -1, -1):
+        z = [0.0] * rank
+        for i in range(rank - 1, -1, -1):
             t = y[i][c]
-            for k in range(i + 1, n):
-                t -= a[i][k] * x[k][c]
-            x[i][c] = div(t, diag[i])
+            for k in range(i + 1, rank):
+                t -= a[i][k] * z[k]
+            z[i] = div(t, diag[i])
+        for i in range(rank):
+            x[perm[i]][c] = stepped(z[i], ka - kb)
     return x
 
 
@@ -551,18 +609,46 @@ def clu_solve(f, b):
 
 def clstsq(rows, b):
     m, n = len(rows), len(rows[0])
-    a = [r[:] for r in rows]
-    y = [r[:] for r in b]
-    nb = len(y[0])
+    nb = len(b[0])
+    big, finite = 0.0, True
+    for r in rows:
+        for t in r:
+            for part in t:
+                if not math.isfinite(part):
+                    finite = False
+                elif abs(part) > big:
+                    big = abs(part)
+    if not finite:
+        return [[(math.nan, math.nan)] * nb for _ in range(n)]
+    big_b = 0.0
+    for r in b:
+        for t in r:
+            for part in t:
+                if math.isfinite(part) and abs(part) > big_b:
+                    big_b = abs(part)
+    ka, kb = steps_of(big), steps_of(big_b)
+    a = [[(stepped(t[0], ka), stepped(t[1], ka)) for t in r] for r in rows]
+    y = [[(stepped(t[0], kb), stepped(t[1], kb)) for t in r] for r in b]
+    perm = list(range(n))
     diag = []
+    tol = 0.0
     for k in range(n):
-        s = 0.0
-        for i in range(k, m):
-            s += a[i][k][0] * a[i][k][0] + a[i][k][1] * a[i][k][1]
-        norm = math.sqrt(s)
-        if norm == 0:
-            diag.append((0.0, 0.0))
-            continue
+        best, p = -1.0, k
+        for j in range(k, n):
+            s = 0.0
+            for i in range(k, m):
+                s += a[i][j][0] * a[i][j][0] + a[i][j][1] * a[i][j][1]
+            if s > best:
+                best, p = s, j
+        if p != k:
+            for r in a:
+                r[k], r[p] = r[p], r[k]
+            perm[k], perm[p] = perm[p], perm[k]
+        norm = math.sqrt(best)
+        if k == 0:
+            tol = max(m, n) * EPS * norm
+        if not norm > tol:
+            break
         top = a[k][k]
         size = cabs(top)
         alpha = (norm, 0.0) if size == 0 else (-(top[0] / size) * norm, -(top[1] / size) * norm)
@@ -585,13 +671,17 @@ def clstsq(rows, b):
         for c in range(nb):
             reflect(lambda i: y[i][c], lambda i, t: y[i].__setitem__(c, t))
         diag.append(alpha)
+    rank = len(diag)
     x = [[(0.0, 0.0)] * nb for _ in range(n)]
     for c in range(nb):
-        for i in range(n - 1, -1, -1):
+        z = [(0.0, 0.0)] * rank
+        for i in range(rank - 1, -1, -1):
             t = y[i][c]
-            for k in range(i + 1, n):
-                t = csub(t, cmul(a[i][k], x[k][c]))
-            x[i][c] = cdiv(t, diag[i])
+            for k in range(i + 1, rank):
+                t = csub(t, cmul(a[i][k], z[k]))
+            z[i] = cdiv(t, diag[i])
+        for i in range(rank):
+            x[perm[i]][c] = (stepped(z[i][0], ka - kb), stepped(z[i][1], ka - kb))
     return x
 
 
@@ -737,6 +827,8 @@ def fzero(func, x0, tol=EPS):
     if len(x0s) == 2:
         a, b = x0s
         fa, fb = f(a), f(b)
+        if not math.isfinite(fa) or not math.isfinite(fb):
+            raise NumericError("fzerox")
         if fa == 0:
             return a, fa, 1, 0, 0, calls
         if fb == 0:

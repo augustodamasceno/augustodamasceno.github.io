@@ -150,3 +150,15 @@ for (let k = 0; k < 400; k++) {
   }
   record('run', { start, ops }, { states, again: L.clean(JSON.parse(JSON.stringify(state)), everyKey(state)) });
 }
+// resize with a path whose items are not whole numbers: the state as it was. '0' resized the split, and 'length' threw.
+for (const name of L.PRESETS) {
+  const start = L.preset(name, PLOTS9.slice(0, 3));
+  const ops = [['0'], ['length'], [null], [0, '0'], ['kids'], [0.5], [true], [[0]], [{}], ['__proto__'], [0, 'sizes'], [-0], [0], []].map((path) => ['resize', path, [3, 1]]);
+  const states = [];
+  let state = start;
+  for (const op of ops) {
+    state = step(state, op);
+    states.push(state);
+  }
+  record('run', { start, ops }, { states, again: L.clean(JSON.parse(JSON.stringify(state)), everyKey(state)) });
+}

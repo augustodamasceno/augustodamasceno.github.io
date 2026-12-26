@@ -256,13 +256,61 @@ def mul(x, y):
 last = {}
 
 
+def exp_e(x):
+    """e^x from expm1, as linalg.js expE."""
+    em = lambda t: float(np.expm1(np.float64(t)))  # noqa: E731
+    if x >= 0:
+        return em(x) + 1
+    if x > -700:
+        return 1 / (em(-x) + 1)
+    h = 1 / (em(-x / 2) + 1)
+    return h * h
+
+
+def slope_times(t, a, b):
+    """t (e^b - e^a) / (b - a), as linalg.js slopeTimes."""
+    if t == 0:
+        return 0.0
+    hi = max(a, b)
+    d = min(a, b) - hi
+    ratio = 1.0 if d == 0 else float(np.expm1(np.float64(d))) / d
+    e = exp_e(hi)
+    if 2.0 ** -1000 < e < math.inf:
+        return t * (e * ratio)
+    h = exp_e(hi / 2)
+    return ((t * h) * h) * ratio
+
+
+def cslope_times(t, a, b):
+    """The same for complex values, as linalg.js cslopeTimes."""
+    pair = lambda z: (z.real, z.imag)  # noqa: E731
+    cexp = lambda z: complex(np.exp(np.complex128(z)))  # noqa: E731
+    if t == 0:
+        return 0j
+    p, q = (a, b) if a.real >= b.real else (b, a)
+    d = (q.real - p.real, q.imag - p.imag)
+    ep = cexp(p)
+    if d == (0.0, 0.0):
+        return complex(*numeric_ref.cmul(pair(t), pair(ep)))
+    if abs(d[0]) + abs(d[1]) >= 1:
+        eq = cexp(q)
+        return complex(*numeric_ref.cmul(pair(t), numeric_ref.cdiv((eq.real - ep.real, eq.imag - ep.imag), d)))
+    s = math.sin(d[1] / 2)
+    em = (float(np.expm1(np.float64(d[0]))) * math.cos(d[1]) - 2 * s * s, float(np.exp(np.float64(d[0]))) * math.sin(d[1]))
+    return complex(*numeric_ref.cmul(pair(t), numeric_ref.cmul(pair(ep), numeric_ref.cdiv(em, d))))
+
+
+def has_nan(x):
+    return bool(np.any(np.isnan(np.asarray(x))))
+
+
 def expm(v):
     last.clear()
     with np.errstate(all="ignore"):
         return _expm(v)
 
 
-def _expm(v):
+def _expm(v, plain=False):
     v, a0 = prepare(v)
     r, c = a0.shape
     if r != c:
@@ -286,6 +334,50 @@ def _expm(v):
             out[i, i] = float(np.exp(np.float64(a0[i, i])))
         return oracle.tidy(out)
     a = a0
+    if not np.any(np.triu(a, 1)):
+        # A lower triangular A goes as its transpose, as linalg.js.
+        turned = _expm(np.ascontiguousarray(a.T))
+        return np.ascontiguousarray(turned.T) if isinstance(turned, np.ndarray) and turned.ndim == 2 else turned
+    upper = not np.any(np.tril(a, -1))
+
+    def band(X, e):
+        """X with the diagonal and the first diagonal beside it of e^(A 2^-e), for a triangular A, as linalg.js."""
+        if not upper:
+            return X
+        last.update(band=True)
+        out = np.array(X, dtype=np.complex128 if complex_ else np.float64)
+        at = lambda i, j: complex(ldexp(float(a[i, j].real), e), ldexp(float(a[i, j].imag), e)) if complex_ else ldexp(float(a[i, j]), e)  # noqa: E731
+        for i in range(n):
+            out[i, i] = complex(np.exp(np.complex128(at(i, i)))) if complex_ else exp_e(at(i, i))
+        for i in range(n - 1):
+            r, c = i, i + 1
+            out[r, c] = (cslope_times if complex_ else slope_times)(at(r, c), at(i, i), at(i + 1, i + 1))
+        for i in range(1, n):
+            for j in range(i):
+                out[i, j] = 0
+        return out
+
+    def finish(X):
+        """A NaN where A is finite: e^A from the balanced A, as linalg.js."""
+        out = oracle.narrow(X)
+        if plain or not has_nan(out):
+            return out
+        hr = [[float(a[i, j].real) for j in range(n)] for i in range(n)]
+        hi = [[float(a[i, j].imag) for j in range(n)] for i in range(n)]
+        scale = eigen_ref.cbalance(hr, hi) if complex_ else eigen_ref.balance(hr)
+        if all(x == 1 for x in scale):
+            return out
+        B = oracle.pack_complex(np.array(hr), np.array(hi)) if complex_ else np.array(hr)
+        Y = _expm(B, True)
+        if not isinstance(Y, np.ndarray) or Y.ndim != 2 or has_nan(Y):
+            return out
+        last.update(rescue=True)
+        steps = [exp_of(x) for x in scale]
+        turn = lambda part: np.array([[ldexp(float(part[i, j]), steps[j] - steps[i]) for j in range(n)] for i in range(n)])  # noqa: E731
+        if np.iscomplexobj(Y):
+            return oracle.narrow(oracle.pack_complex(turn(Y.real), turn(Y.imag)))
+        return turn(Y)
+
     A2 = mul(a, a)
     A4 = mul(A2, A2)
     A6 = mul(A2, A4)
@@ -314,10 +406,10 @@ def _expm(v):
         while ldexp(high, t - 64) >= 2:
             t += 1
         X = as2d(_expm(scaled(a, t)))
-        for _ in range(t):
-            X = mul(X, X)
+        for k in range(t):
+            X = band(mul(X, X), t - 1 - k)
         last.update(t=t)
-        return oracle.narrow(X)
+        return finish(X)
 
     def small(m, powers):
         b = B[m]
@@ -366,9 +458,10 @@ def _expm(v):
     except numeric_ref.NumericError as err:
         raise LinalgError(err.code) from None
     last.update(s=s)
-    for _ in range(s):
-        X = mul(X, X)
-    return oracle.narrow(X)
+    X = band(as2d(X), s)
+    for k in range(s):
+        X = band(mul(X, X), s - 1 - k)
+    return finish(X)
 
 
 # ----- the power of a matrix -----

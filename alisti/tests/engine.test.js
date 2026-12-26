@@ -1193,3 +1193,16 @@ session(['A = [1 2; 3 4; 5 6]', 'A([1 2 3], :) = []', 'size(A)', 'B = [1 2; 3 4]
 session(['size(nchoosek(1:130000, 130000))', 'length(num2str(1:130000))', 'length(int2str(1:130000))', "length(sprintf('%s', repmat('a', 1, 130000)))",
   "numel(sscanf(repmat('a', 1, 130000), '%s'))", "length(mat2str(repmat('a', 1, 130000)))", 'numel(filtfilt(1, [1 -0.5], ones(1, 130000)))',
   'size(dec2bin(1:130000))', 'size(dec2hex(1:200000))', 'size(dec2bin(1:62500))', 'size(dec2bin(1:62501))', "size(num2str((1:130000)'))"]);
+// One value picked with an array takes the shape of the array, also when it is a char or a logical value. sort keeps
+// logical values logical, and takes only a direction after the dimension. A(rows, cols) = B needs a B with the shape of
+// the places: sizes of 1 do not count, so a row fills a column. These gave a row, a double array and no error.
+session(["x = 'a'", 'y = x([1; 1])', 'size(y)', 'size(x([1 1; 1 1]))', 't = true', 'size(t([1; 1]))', 'u = t([1 1; 1 1])', 'v = 5', 'size(v([1; 1]))',
+  "w = 'abc'", 'size(w([1; 2]))', "c = ('abc')'", 'size(c([1 2]))', 'e = zeros(1, 0)', 'size(e([]))', 'size(x(ones(0, 3)))', 'size(t(true))', 'size(x([]))',
+  'sort([true false true])', 'class(sort([true false]))', "class(sort([true false], 'descend'))", '[s, k] = sort([true false; false true], 2)',
+  'class(sort(logical([])))', "class(sort('cab'))", 'class(sort(true))', 'sort([3 1 2], 1, 2)', 'sort([3 1 2], 2, 1)', "sort([3 1 2], 1, 2, 'descend')",
+  'A = zeros(2, 3)', 'A(1:2, 1:3) = [1 2; 3 4; 5 6]', 'A(:, [1 3]) = [1 2 3 4]', 'A(:, [1 3]) = [1 2; 3 4]', 'A(:, 1) = [1 2]', 'A(1, :) = [1; 2; 3]',
+  'A(1:2, 1) = [7 8]', 'A(1:2, 1:2) = [1 2 3 4]', 'A(1:2, 1:2) = [1; 2; 3; 4]', 'A(2, 2) = 9', 'A(3, 1:3) = [1; 2; 3]', 'A(1:2, 4:5) = [1 2; 3 4]',
+  'A([1 1], 1) = [5 6]', 'A(:, :) = ones(3, 5)', 'A(:, :) = ones(5, 3)', 'A(:, :) = 1:15', 'A(1:3, 1:2) = ones(2, 3)', 'A(1, 1) = [1 2]', 'B = []',
+  'B(:, 1) = [1; 2]', 'B(:, 2) = [3 4]', 'B(:, :) = [1 2; 3 4]', 'B(:, :) = [1 2 3 4]', "s = 'abcd'", "s(1, 1:2) = ['x'; 'y']", "s(1:2, 1:2) = 'pqrs'",
+  'L = true(2, 2)', 'L(1:2, 1:2) = [false true false true]', 'L(:, 1) = [false false]', 'Z = [1+2i 3; 4 5]', 'Z(1:2, 1:2) = [1i 2 3 4]', 'Z(1, :) = [1i; 2]',
+  'I = int8([1 2; 3 4])', 'I(1:2, 1:2) = int8([5 6 7 8])', 'I(:, 2) = int8([5 6])', 'E = zeros(0, 3)', 'E([], 1:3) = zeros(3, 0)', 'size(E)']);

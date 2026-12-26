@@ -257,3 +257,78 @@ for (const text of LINES) {
     return r.outputs ? { outputs: r.outputs.map((o) => [o.name, enc(o.value)]) } : { set: r.name, value: enc(r.value) };
   }));
 }
+
+// Least squares with dependent columns, and with values far from 1. A \ b gave NaN or Inf where the columns depend on
+// each other: now a basic answer, as MATLAB, from QR with column pivoting. Past 1e154 the square of a column overflowed.
+{
+  const M2 = (list) => mat(list.length, list[0].length, (i) => list[Math.floor(i / list[0].length)][i % list[0].length]);
+  const C2x = (list) => Alisti.matrix.narrow(Alisti.matrix.cplx(list.length, list[0].length,
+    Float64Array.from({ length: list.length * list[0].length }, (_, i) => list[Math.floor(i / list[0].length)][i % list[0].length][0]),
+    Float64Array.from({ length: list.length * list[0].length }, (_, i) => list[Math.floor(i / list[0].length)][i % list[0].length][1])));
+  const left = (A, b) => run('mldivide', [A, b], () => N.mldivide(A, b, fail));
+  const right = (A, b) => run('mrdivide', [A, b], () => N.mrdivide(A, b, fail));
+  const b3 = M2([[1], [2], [3]]);
+  for (const rows of [[[1, 0], [0, 0], [0, 0]], [[1, 1], [1, 1], [1, 1]], [[0, 0], [0, 0], [0, 0]], [[0, 1], [0, 2], [0, 3]], [[1, 2, 3], [4, 5, 9], [7, 8, 15]].concat([[1, 0, 1]]),
+    [[1, 2], [2, 4], [3, 6]], [[2, 1], [4, 2], [6, 3]], [[1, 1, 2], [1, 1, 2], [1, 1, 2]].concat([[1, 1, 2]]), [[1e200, 1e200], [1e200, -1e200], [1e200, 2e200]],
+    [[1e-200, 1e-200], [1e-200, -1e-200], [1e-200, 2e-200]], [[1e300, 1e300], [1e300, -1e300], [1e300, 1.5e300]], [[5e-324, 0], [0, 1e-323], [5e-324, 5e-324]],
+    [[1e200, 1], [1e200, -1], [1e200, 2]], [[1, 1e-200], [1, -1e-200], [1, 2e-200]], [[NaN, 1], [1, 2], [3, 4]], [[Infinity, 1], [1, 2], [3, 4]], [[1, 1], [1, 1 + 2 ** -52], [1, 1]],
+    [[1, 1], [1, 1 + 2 ** -40], [1, 1]]]) {
+    const A = M2(rows);
+    const b = rows.length === 3 ? b3 : M2([[1], [2], [3], [4]]);
+    left(A, b);
+    left(A, M2(rows.map((_, i) => [(i + 1) * 1e200])));
+    left(A, M2(rows.map((_, i) => [(i + 1) * 1e-200, i - 1])));
+    left(A, M2(rows.map((_, i) => [i === 0 ? NaN : i, i === 1 ? Infinity : 1])));
+  }
+  right(M2([[1, 1, 1], [1, 1, 1]]), M2([[1, 1, 1], [1, 1, 1]]));
+  right(M2([[1, 2, 3]]), M2([[1, 1, 1], [1, 1, 1]]));
+  for (const rows of [[[[1, 2], [1, 2]], [[1, 2], [1, 2]], [[1, 2], [1, 2]]], [[[0, 1], [0, 0]], [[0, 0], [0, 0]], [[0, 0], [0, 0]]], [[[0, 0], [1, 1]], [[0, 0], [0, 2]], [[0, 0], [3, 0]]],
+    [[[1e200, 1e200], [1e200, 0]], [[1e200, 0], [-1e200, 1e200]], [[0, 1e200], [2e200, 0]]], [[[1e-200, 1e-200], [1e-200, 0]], [[1e-200, 0], [-1e-200, 1e-200]], [[0, 1e-200], [2e-200, 0]]],
+    [[[1, 1], [2, 2]], [[2, 0], [4, 0]], [[0, 3], [0, 6]]], [[[NaN, 0], [1, 0]], [[1, 0], [2, 0]], [[3, 0], [4, 1]]]]) {
+    const A = C2x(rows);
+    left(A, b3);
+    left(A, C2x([[[1, 1]], [[2, 0]], [[0, 3]]]));
+    left(A, C2x([[[1e200, 1]], [[2, 0]], [[0, 3e200]]]));
+  }
+  for (let i = 0; i < 300; i++) {
+    const m = int(2, 8);
+    const n = int(1, Math.min(4, m));
+    const r = int(0, n);
+    const B = Array.from({ length: m }, () => Array.from({ length: r }, () => int(-4, 4)));
+    const K = Array.from({ length: r }, () => Array.from({ length: n }, () => int(-3, 3)));
+    const scale = pick([1, 1, 1, 2 ** 665, 2 ** -665, 2 ** 515, 2 ** -1000, 2 ** 1000]);
+    const A = M2(B.map((row) => Array.from({ length: n }, (_, j) => row.reduce((s, t, k) => s + t * K[k][j], 0) * scale)));
+    const bs = pick([1, 1, scale]);
+    const b = mat(m, int(1, 2), () => (random() < 0.5 ? int(-9, 9) : Number((random() * 4 - 2).toPrecision(5))) * bs);
+    left(A, b);
+  }
+  for (let i = 0; i < 150; i++) {
+    const m = int(2, 7);
+    const n = int(1, Math.min(3, m));
+    const r = int(0, n);
+    const z = () => [int(-3, 3), random() < 0.3 ? 0 : int(-3, 3)];
+    const B = Array.from({ length: m }, () => Array.from({ length: r }, z));
+    const K = Array.from({ length: r }, () => Array.from({ length: n }, z));
+    const scale = pick([1, 1, 1, 2 ** 665, 2 ** -665, 2 ** -1000, 2 ** 1000]);
+    const A = C2x(B.map((row) => Array.from({ length: n }, (_, j) => row.reduce((s, t, k) => [s[0] + (t[0] * K[k][j][0] - t[1] * K[k][j][1]) * scale, s[1] + (t[0] * K[k][j][1] + t[1] * K[k][j][0]) * scale], [0, 0]))));
+    const b = random() < 0.5 ? mat(m, 1, () => int(-9, 9)) : cmat(m, int(1, 2));
+    left(A, b);
+  }
+  const fit = (xs, ys, d) => { const x = M2([xs]); const y = M2([ys]); run('polyfit', [x, y, d], () => N.polyfit(x, y, d, fail)); };
+  fit([1e80, 2e80, 3e80, 4e80], [1, 2, 3, 5], 2);
+  fit([1, 1, 2], [1, 2, 3], 2);
+  fit([1e-120, 2e-120, 3e-120], [1, 2, 4], 2);
+  fit([1, 1, 1], [1, 2, 3], 1);
+  fit([1e160, 2e160, 3e160], [1, 2, 4], 1);
+  fit([0, 0, 0, 0], [1, 2, 3, 4], 3);
+}
+// fzero needs a finite value at both ends of a range. interp1 needs finite sample points, as its other methods.
+for (const text of ['[x, fv, fl] = fzero(@(x) Inf*sign(x-1), [0 2])', 'x = fzero(@(x) x + 0./(x+1), [-1 2])', '[x, fv, fl] = fzero(@(x) 1./x, [0 1])', '[x, fv, fl] = fzero(@(x) x, [0 Inf])',
+  '[x, fv, fl] = fzero(@(x) log(x), [0 2])', '[x, fv, fl] = fzero(@(x) x - 1, [1 NaN])', '[x, fv, fl] = fzero(@(x) (x - 1) ./ (x - 1) - 1, [1 2])', '[x, fv, fl] = fzero(@(x) 1./(x - 1), [0 2])',
+  'y = interp1([1 2 Inf], [1 2 3], [1.5 5])', "y = interp1([1 2 Inf], [1 2 3], [1.5 5], 'linear')", 'y = interp1([-Inf 1 2], [1 2 3], 1.5)', 'y = interp1([1 2 3], [1 Inf 3], [1.5 2 3])']) {
+  const ws = Alisti.workspace.create();
+  record('line', text, attempt(() => {
+    const r = Alisti.engine.evaluate(text, ws);
+    return r.outputs ? { outputs: r.outputs.map((o) => [o.name, enc(o.value)]) } : { set: r.name, value: enc(r.value) };
+  }));
+}

@@ -200,3 +200,7 @@ for (const [name, text] of [['paren', 'x = ' + '('.repeat(1500) + '1' + ')'.repe
   const source = 'z = 5\n' + text;
   record('nesting', [name, source], () => { const { error, vars } = runProgram(source); return { error, vars }; });
 }
+// A function of the script hides disp, fprintf, plotmf and gensurf also when the call is alone on a line. The built-in ran.
+for (const source of ["disp(3)\nx = 1\nfunction disp(x)\n  fprintf('mine %d\\n', x);\nend", "fprintf('%d\\n', 5)\nx = 1\nfunction fprintf(varargin)\n  disp(numel(varargin));\nend",
+  'plotmf(2)\nx = 1\nfunction plotmf(x)\n  disp(x + 1);\nend', 'gensurf(2, 3)\nx = 1\nfunction gensurf(a, b)\n  disp(a + b);\nend',
+  "x = 1;\ndisp(x)\nfprintf('%d\\n', x)\ny = twice(x)\nfunction y = twice(x)\n  disp(x);\n  y = 2 * x;\nend"]) record('program', source, () => runProgram(source));

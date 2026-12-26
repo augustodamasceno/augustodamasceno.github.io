@@ -706,8 +706,15 @@
       case 'dcgain': {
         const s = one(args[0]);
         const f = toFraction(s);
-        if (s.ts) return [f.num.reduce((t, v) => t + v, 0) / f.den.reduce((t, v) => t + v, 0)];
         let [num, den] = [f.num, f.den];
+        if (s.ts) {
+          // A pole and a zero at z = 1 cancel, as the ones at s = 0 do below: while both polynomials add to 0, both are
+          // divided by z - 1, whose quotient is the running sum of the coefficients.
+          const sum = (p) => p.reduce((t, v) => t + v, 0);
+          const lower = (p) => p.slice(0, -1).map(((t) => (v) => { t += v; return t; })(0));
+          while (num.length > 1 && den.length > 1 && sum(num) === 0 && sum(den) === 0) [num, den] = [lower(num), lower(den)];
+          return [sum(num) / sum(den)];
+        }
         while (num.length > 1 && den.length > 1 && num[num.length - 1] === 0 && den[den.length - 1] === 0) [num, den] = [num.slice(0, -1), den.slice(0, -1)];
         return [num[num.length - 1] / den[den.length - 1]];
       }

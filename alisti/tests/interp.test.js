@@ -110,3 +110,9 @@ for (let k = 0; k < 250; k++) {
 }
 session(["sort({})", 'unique({})', 'string({})', 'char({})', "sort({'b', 'a'; 'd', 'c'})", "[u, ia, ic] = unique({'b', 'a'; 'd', 'a'})", "string({'b', 'a'; 'd', 'a'})", "char({'b', 'a'; 'd', 'abc'})", "sort({'b', 'a'}, 'descend')", "sort({'b', 'a'}, 2)", "unique({'b', 'a'}, 'rows')", "unique({'b', 'a'}, 'other')", "sort({1, 'a'})", 'sort({1, 2})', "unique({'a', 2})", 'unique({"a", "b"})', "sort({['ab'; 'cd'], 'a'})",
   "string({1, 'a', 2.5, true, NaN, 1+2i})", 'string({"x", \'y\'})', 'string({["x" "y"]})', 'string({[1 2]})', 'string({{1}})', 'string({@sin})', "string({'a', []})", "char({'a', 5})", 'char({"a", "b"})', "string({['ab'; 'cd']})", "sort(struct('a', 1))", "unique(struct('a', 1))", "string(struct('a', 1))", "char(struct('a', 1))", "sort({zeros(0, 0), 'a'})", "median({'a'})", "sort({'b'; 'a'; 'c'})"]);
+// interp2 on a grid point, or on a line of the grid, beside a NaN or an Inf: the value with weight 0 does not count. It gave NaN.
+session(['interp2([1 2; 3 NaN], 1, 1)', 'interp2([1 2; 3 Inf], 1, 1)', 'interp2([1 2; 3 NaN], 2, 1)', 'interp2([1 2; 3 NaN], 1, 2)', 'interp2([1 2; 3 NaN], 2, 2)',
+  'interp2([1 2; 3 NaN], 1.5, 1)', 'interp2([1 2; 3 NaN], 1, 1.5)', 'interp2([1 2; 3 NaN], 1.5, 1.5)', 'interp2([1 2; 3 NaN], 2, 1.5)', 'interp2([1 2; 3 Inf], 2, 1)',
+  'interp2([1 2; 3 Inf], 1.5, 2)', 'interp2([1 2; 3 -Inf], 1.25, 1.5)', 'interp2([NaN 2; 3 4], 2, 2)', 'interp2([NaN 2; 3 4], [1 2], [1; 2])', 'interp2([1 2 3; 4 NaN 6; 7 8 9], [1 2 3], [1; 2; 3])',
+  'interp2([1 2 3; 4 NaN 6; 7 8 9], 1:0.5:3, 1)', 'interp2([1 2 3; 4 NaN 6; 7 8 9], 1:0.5:3, 3)', 'interp2([1 2 3; 4 NaN 6; 7 8 9], 3, (1:0.5:3)\')',
+  'interp2([Inf Inf; Inf Inf], 1.5, 1.5)', 'interp2([Inf -Inf; 1 1], 1.5, 1)', 'interp2([Inf 2; 3 4], 1, 1)', "interp2([1 2; 3 NaN], 2, 2, 'nearest')", 'interp2([-0 2; 3 NaN], 1, 1)']);

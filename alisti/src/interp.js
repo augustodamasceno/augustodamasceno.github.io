@@ -212,9 +212,13 @@
       }
       const t = (x - xs[j]) / (xs[j + 1] - xs[j]);
       const u = (y - ys[i]) / (ys[i + 1] - ys[i]);
-      const top = (1 - t) * d[i * c + j] + t * d[i * c + j + 1];
-      const low = (1 - t) * d[(i + 1) * c + j] + t * d[(i + 1) * c + j + 1];
-      return (1 - u) * top + u * low;
+      // A value whose weight is 0 does not count, as MATLAB: a NaN or an Inf beside a grid point, or beside a line
+      // of the grid, leaves the result as it is. 0 times NaN would make it NaN.
+      const mix = (w, a, b) => {
+        const v = (1 - w) * a + w * b;
+        return Number.isNaN(v) && (w === 0 || w === 1) ? (w === 0 ? a : b) : v;
+      };
+      return mix(u, mix(t, d[i * c + j], d[i * c + j + 1]), mix(t, d[(i + 1) * c + j], d[(i + 1) * c + j + 1]));
     };
     const [rx, cx] = mm.shape(Xq);
     const [ry, cy] = mm.shape(Yq);

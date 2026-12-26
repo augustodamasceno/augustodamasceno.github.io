@@ -118,3 +118,8 @@ session(Array.from({ length: 40 }, () => { const [r, n, c] = [int(1, 4), int(1, 
 
 // Results that MATLAB's documentation prints. test_types.py has them.
 session(['int8(-100) * 3', 'int8(100) * 3', 'int8(127) + 1', 'idivide(int32([-2 2]), int32(3))', "idivide(int32([-2 2]), int32(3), 'floor')", "idivide(int32([-2 2]), int32(3), 'ceil')", "idivide(int32([-2 2]), int32(3), 'round')", '[int8(50); int16(5000)]', "sum([intmax('int8') intmax('int8') intmin('int8')])", 'eps(single(5))', "flintmax('single')", 'bitshift(uint8(255), 1)'], 'documented');
+
+// An integer class takes whole powers from 0 up. A negative or fractional power gave a rounded value with no error.
+session(['int8(2) .^ -1', 'int8(2) ^ 0.5', 'int8(-8) ^ (1 / 3)', 'int8(2) ^ 0', 'int8(2) ^ 3', 'int8(2) ^ 7', '2 .^ int8(-1)', '2 ^ int8(3)', '2.5 .^ int8(2)', '0.5 .^ int8([0 1 2])',
+  'uint8([1 2 3]) .^ [2 1 0]', 'uint8([1 2 3]) .^ [2 -1 0]', 'int16([1 2 3]) .^ 1.5', 'int32(1) ^ -1', 'int32(0) ^ -1', 'uint64(2) ^ -1', 'int64(3) ^ 0.5', '2.5 ^ int64(2)', '(-2) .^ int8([1 2 3])',
+  'int8(2) .^ Inf', 'int8(2) .^ NaN', 'int8(2) .^ -Inf', 'int8(1) ^ -0', 'int8([2 3]) .^ int8([2 3])', 'int8(-2) .^ int8([1 2 3 7 8])', 'uint16(7) ^ 5', 'int8(0) ^ 0', 'int64(2) .^ [1 2 -1]'], 'powers');

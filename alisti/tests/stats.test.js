@@ -96,3 +96,10 @@ for (const [k, lambda] of [[1e308, 1e308], [1.5e308, 1e308], [2 ** 1000, 2 ** 10
   [2 ** 600, 2 ** 600], [1, 1e308], [1e308, 1]]) {
   call('poisspdf', [k, lambda]);
 }
+
+// t^2 past the largest double, with a nu above 1e292: t * t overflowed and tcdf gave NaN.
+for (const [t, nu] of [[1e155, 1e300], [-1e155, 1e300], [1e155, 1e305], [2e154, 1e308], [-3e154, 1e308], [1e160, 1e308], [1e154, 1e300], [1.4e154, 1e295], [1e200, 1e308],
+  [1e300, 1e308], [1e155, 1e292], [1.7e308, 1.7e308], [1.5e154, 1.125e308], [5e153, 1e308], [1.34e154, 1.7e308]]) {
+  call('tcdf', [t, nu], false);
+  call('tcdf', [t, nu], true);
+}

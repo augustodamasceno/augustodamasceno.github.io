@@ -164,12 +164,34 @@ def bluestein(re, im, sign):
     return out_re, out_im
 
 
-def lane(re, im, inverse):
-    """fft or ifft of one lane, as fourier.js: ifft divides each sum by n."""
-    fr, fi = transform(re, im, 1 if inverse else -1)
+def half(lr, li):
+    """The second half of a lane from the first one, conjugated, as fourier.js half."""
+    n = len(lr)
+    if not n:
+        return
+    li[0] = 0.0
+    k = 1
+    while 2 * k < n:
+        lr[n - k], li[n - k] = lr[k], -li[k]
+        k += 1
+    if n % 2 == 0:
+        li[n // 2] = 0.0
+
+
+def lane(re, im, inverse, symmetric=False):
+    """fft or ifft of one lane, as fourier.js: ifft divides each sum by n. fft of a real lane is made conjugate
+    symmetric, and ifft of a conjugate symmetric lane is real."""
+    re, im = [float(x) for x in re], [float(x) for x in im]
     n = len(re)
+    real = all(t == 0 for t in im)
+    if symmetric:
+        half(re, im)
+    even = inverse and n > 0 and im[0] == 0 and all(re[k] == re[n - k] and im[k] == -im[n - k] for k in range(1, n))
+    fr, fi = (list(part) for part in transform(re, im, 1 if inverse else -1))
+    if not inverse and real:
+        half(fr, fi)
     if inverse:
-        return [x / n for x in fr], [x / n for x in fi]
+        return [x / n for x in fr], [0.0 if even else x / n for x in fi]
     return fr, fi
 
 
@@ -182,6 +204,16 @@ class FourierError(Exception):
 def fourier(name, args):
     """fft or ifft as fourier.js: MATLAB's dim, zeros or cuts to n, a 2-D array (or a number for 1x1), made real
     when every imaginary part is 0. Raises FourierError with the code of the error."""
+    args, symmetric = list(args), False
+    last = args[-1]
+    if name == "ifft" and len(args) > 1 and isinstance(last, np.ndarray) and last.dtype.kind in "UO":
+        word = "".join(last.reshape(-1)) if last.dtype.kind == "U" else last.reshape(-1)[0]
+        if word not in ("symmetric", "nonsymmetric"):
+            raise FourierError("ifftopt")
+        symmetric = word == "symmetric"
+        args = args[:-1]
+    if len(args) > 3:
+        raise FourierError("ifftopt")
     x = np.atleast_2d(np.asarray(args[0]))
     r, c = x.shape
     empty = lambda v: isinstance(v, np.ndarray) and v.size == 0  # noqa: E731
@@ -213,7 +245,7 @@ def fourier(name, args):
         values = list(values[:n]) + [0.0] * max(0, n - length)
         re = [float(np.real(v)) for v in values]
         im = [float(np.imag(v)) for v in values]
-        fr, fi = lane(re, im, name == "ifft")
+        fr, fi = lane(re, im, name == "ifft", symmetric)
         part = np.zeros(n, dtype=np.complex128)
         part.real, part.imag = fr, fi
         if dim == 1:

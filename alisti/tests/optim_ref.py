@@ -500,7 +500,7 @@ def quadratic(H, f, P, p, E, e, lo, hi, turns):
         d, V = er.jacobi_eig([[dot(Z[min(a, b)], HZ[max(a, b)]) for b in range(k)] for a in range(k)]) if Z else ([], [])
         gz = [dot(z, g) for z in Z]
         u = [dot(gz, [r[j] for r in V]) for j in range(k)]
-        flat = [v <= 1e-11 * top for v in d]
+        flat = [v <= 4 * n * EPS * top for v in d]
         falls = [w and abs(v) > 1e-9 * heavy for v, w in zip(u, flat)]
         ray = any(falls)
         if ray:

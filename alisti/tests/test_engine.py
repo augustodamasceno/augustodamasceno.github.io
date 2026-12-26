@@ -40,14 +40,14 @@ from common import load, report, value, vulps
 CASES = load("engine")
 # In three seeds the largest difference is 1 ULP, in 57 of the 84,371 values that came from such a function, all of
 # them after erfc, gammaln, beta, erf, erfinv, sind or cosd, whose reference is the exact value. erfinv may be 2 ULP
-# from it (test_numbers.py), so the limit is 2. The 608,890 values with no such function behind them have no slack.
+# from it (test_numbers.py), so the limit is 2. The 609,285 values with no such function behind them have no slack.
 INEXACT_ULPS = 2
 # normpdf, tcdf and the like, against the exact value, and what is computed from them. The largest difference in the
 # batteries, with three seeds, is 21 ULP (a sum of binopdf values). test_stats.py has the tight bounds of each function.
 DISTRIBUTION_ULPS = 32
 SYNTAX = {"char", "unexpected", "end", "paren", "bracket", "brace", "quote"}
 # Errors whose message shows a size, a piece of the line or a part of a variable (c{}, s.a), which oracle.py does not
-# build, or not in every case. They are 53 of the 332 codes the batteries reach, measured with ALISTI_TEXTS (below). For
+# build, or not in every case. They are 53 of the 334 codes the batteries reach, measured with ALISTI_TEXTS (below). For
 # every other code the name in the message must be the one of the reference.
 OWN_TEXT = {
     "accsize", "assign", "big", "cellassign", "cellone", "charcode", "converge", "delete", "dims", "exceptionset",

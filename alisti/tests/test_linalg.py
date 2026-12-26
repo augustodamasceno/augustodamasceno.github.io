@@ -93,9 +93,11 @@ def same_bits(x, y, both=None):
     return np.array_equal(x.imag, y.imag) and (not both or np.array_equal(np.signbit(x.imag), np.signbit(y.imag)))
 
 
-# expm gives NaN for these, and the exact e^A is finite: finding 20 of full-revision-1.md, which Phase 57 fixes. The
-# test fails when one of them is not in the battery or stops being wrong, so this list cannot outlive the fault.
-KNOWN_EXPM = [[[0.0, 1e300], [-1e-300, 0.0]], [[-1e200 + 1e200j, 1e200 + 0j], [1e200 + 0j, -1e200 + 1e200j]]]
+# expm gives NaN for this one, and the exact e^A is finite. scipy.linalg.expm and MATLAB R2026b give NaN too: the products of the method
+# overflow, and balancing changes nothing in this matrix. No answer could have a right digit here: an eigenvalue is
+# 1e200i, so the last bit of A turns e^A by 1e184 radians. The test fails when the matrix is not in the battery or
+# stops giving NaN, so this list cannot outlive the fault.
+KNOWN_EXPM = [[[-1e200 + 1e200j, 1e200 + 0j], [1e200 + 0j, -1e200 + 1e200j]]]
 
 
 def exact_sv(a):
@@ -314,7 +316,63 @@ class Linalg(unittest.TestCase):
             bad.append(f"degrees {sorted(m for m in seen if m)}, largest s {most_s}, ell used {ells} times")
         if known != len(KNOWN_EXPM):
             bad.append(f"{known} of the {len(KNOWN_EXPM)} matrices of KNOWN_EXPM are in the battery and still give NaN: take the others off the list")
-        report(self, "expm", bad, count, f", {by_kappa} within the bound from the condition number, {known} known to be wrong (NaN where e^A is finite)")
+        report(self, "expm", bad, count, f", {by_kappa} within the bound from the condition number, {known} known to give NaN where e^A is finite")
+
+    def test_expm_triangular(self):
+        """expm of a triangular A. Its diagonal is e^a within 2 ULP, and the first diagonal beside it is
+        t (e^b - e^a) / (b - a), or t e^a when a = b, within 8 ULP (4 and 16 for complex values, against the size of
+        the value). The squarings lost both when a value off the diagonal was huge, and the bound of test_expm, which
+        grows with ||A||, could not see it. Nothing appears on the side of the diagonal that holds zeros. Then the two
+        matrices that gave NaN where e^A is finite, against their exact e^A."""
+        mpmath.mp.dps = 80
+        eps = mpmath.mpf(2) ** -52
+        number = lambda z: mpmath.mpmathify(complex(z)) if np.iscomplexobj(z) else mpmath.mpf(float(z))  # noqa: E731
+
+        def off(g, e, ulps, room=0):
+            size = max(abs(e), room)
+            if size > mpmath.mpf(2) ** 1023:
+                return None if not np.isfinite(g) else f"{g}, and the exact value is past the largest double"
+            if size < mpmath.mpf(2) ** -1022:
+                return None
+            return None if abs(number(g) - e) <= ulps * eps * size else f"{g}, exact {complex(e) if np.iscomplexobj(g) else float(e)}"
+
+        bad, count, huge, seen = [], 0, 0, {}
+        for c in CASES:
+            if c["fn"] != "expm" or not GOOD(c):
+                continue
+            a = ref.prepare(args_of(c)[0])[1]
+            n = a.shape[0]
+            if a.size:
+                seen[repr(a.tolist())] = matrix(value(c["out"][0]))
+            up, lo = not np.any(np.tril(a, -1)), not np.any(np.triu(a, 1))
+            if n < 2 or up == lo:
+                continue
+            got = matrix(value(c["out"][0]))
+            t, g = (a, got) if up else (a.T, got.T)
+            count += 1
+            huge += bool(np.abs(a).max() > 1e60)
+            cx = np.iscomplexobj(a)
+            why = "values on the side of the zeros" if np.any(np.tril(g, -1)) else None
+            for i in range(n):
+                why = why or off(g[i, i], mpmath.exp(number(t[i, i])), 4 if cx else 2)
+            for i in range(n - 1):
+                p, q, x = number(t[i, i]), number(t[i + 1, i + 1]), number(t[i, i + 1])
+                e = x * (mpmath.exp(p) if p == q else (mpmath.exp(q) - mpmath.exp(p)) / (q - p))
+                # Two complex exponentials can cancel in the difference (b - a near a multiple of 2 pi i): then the
+                # size that counts is that of one of them over |b - a|.
+                room = abs(x) * max(abs(mpmath.exp(p)), abs(mpmath.exp(q))) / abs(q - p) if cx and p != q else 0
+                why = why or off(g[i, i + 1], e, 16 if cx else 8, room)
+            if why:
+                bad.append(f"expm({a.tolist()}): {why}")
+        self.assertGreater(huge, 50, "the battery must have triangular matrices with huge values")
+        # A rotation whose values are 1e600 apart: the products overflowed and gave NaN. Balanced, it is a plain one.
+        c1, s1 = math.cos(1.0), math.sin(1.0)
+        a, want = [[0.0, 1e300], [-1e-300, 0.0]], [[c1, 1e300 * s1], [-1e-300 * s1, c1]]
+        got = seen.get(repr(a))
+        count += 1
+        if got is None or not np.allclose(got, np.array(want), rtol=1e-13, atol=0):
+            bad.append(f"expm({a}) = {None if got is None else got.tolist()}, exact {want}")
+        report(self, "expm of triangular matrices", bad, count, f", {huge} with a value past 1e60")
 
     def test_expm_overflow(self):
         """expm of an A whose powers, or the sums of its 1-norm, overflow. e^A is known for each one: the eigenvalues are 0

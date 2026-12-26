@@ -2116,7 +2116,7 @@ def _pick(name, v, args, names):
         got = flat[picks(k, n, "index", name)]
         if not is_mat(k):
             return got[:1].reshape(1, 1) if is_complex(V) else np.float64(got[0])
-        if is_mat(v) and (r == 1 or c == 1) and is_vector(k):
+        if is_mat(v) and n != 1 and (r == 1 or c == 1) and is_vector(k):
             return tidy(got.reshape(1, -1) if r == 1 else got.reshape(-1, 1))
         return tidy(got.reshape(k.shape))
     ki = subscript(args[0], names, np.float64(r))
@@ -2243,6 +2243,9 @@ def _place(target, rhs, names, old, dtype=np.float64):
         raise EngineError("big", name)
     if not scalar and R.size != rows.size * cols.size:
         raise EngineError("assign", name)
+    sizes = lambda a, b: [x for x in (a, b) if x != 1]  # noqa: E731
+    if not scalar and R.size and sizes(rows.size, cols.size) != sizes(*R.shape):
+        raise EngineError("assignshape", f"{rows.size}×{cols.size}")
     out = np.zeros((R2, C2), dtype=dtype)
     out[:r, :c] = O
     if scalar:
@@ -2659,6 +2662,8 @@ def data(name, values):
                 down, rest = w == "descend", rest[:-1]
             if rest and (is_char(rest[0]) or is_str(rest[0])):
                 raise EngineError("dim", name)
+            if len(rest) > 1:
+                raise EngineError("sortdir", name)
             d = rest[0] if rest else None
             if is_str(a):
                 return _ssort(*along(a, d), down)
@@ -2666,7 +2671,7 @@ def data(name, values):
                 return _csort(*along(a, d), down)
             v, axis = along(to_double(a), d)
             out, idx = _sort(v, axis, down)
-            return [to_char(out) if is_char(a) else out, idx]
+            return [to_char(out) if is_char(a) else to_logical(out) if is_logical(a) else out, idx]
         if name == "mode":
             return mode_ref(*along(to_double(a), arg(1)))
         if is_complex(a) and name == "median":
@@ -3316,7 +3321,7 @@ def known(name):
 # Numerical methods (numeric_ref.py), as (fewest, most) values. interp1 and norm
 # take a word at the place in WORD_AT.
 NUMERIC = {"polyval": (2, 2), "polyfit": (3, 3), "interp1": (3, 5), "conv": (2, 3), "filter": (3, 3), "det": (1, 1),
-           "inv": (1, 1), "norm": (1, 2), "fft": (1, 3), "ifft": (1, 3),
+           "inv": (1, 1), "norm": (1, 2), "fft": (1, 3), "ifft": (1, 4),
            "eig": (1, 1), "roots": (1, 1), "svd": (1, 2), "rank": (1, 2), "pinv": (1, 2), "expm": (1, 1),
            "conv2": (2, 3), "lu": (1, 2), "qr": (1, 2), "chol": (1, 2), "cond": (1, 2), "null": (1, 2), "orth": (1, 2)}
 WORD_AT = {"interp1": 3, "norm": 1, "svd": 1, "conv": 2, "conv2": 2, "lu": 1, "qr": 1, "chol": 1, "cond": 1}
@@ -3326,7 +3331,7 @@ def word_at(name, i):
     """May a word stand at place i of the call? WORD_AT, or after the first value of sort ('descend') and unique."""
     return (WORD_AT.get(name) == i or (name in ("sort", "unique") and i > 0) or (name == "interp1" and i == 4)
             or (name in ("cov", "corrcoef") and i > 0)
-            or (name == "interp2" and i > 2))
+            or (name == "interp2" and i > 2) or (name == "ifft" and i > 0))
 
 
 def numeric_call(name, values, names, n):
@@ -3429,7 +3434,7 @@ def arguments_of(node, names, n):
     if (name in CELLS and name != "cell") or name in STRINGS or name in FUZZY or name in NUMBERS or name in SOLVE or name in SETS or name in LANGUAGE or name in STATS or name in SIGNAL or name in CONTROL or name in OPTIM or name in PATTERN:
         return values, None
     if name not in KEEP_LOGICAL:
-        values = [plain(v) for v in values]
+        values = [v if name == "sort" and i == 0 else plain(v) for i, v in enumerate(values)]
     if name in TEXT_CODES:
         values = [tidy(codes(v)) if is_char(v) and i <= (name in TEXT_PAIR) else v for i, v in enumerate(values)]
     if any(is_fn(v) for v in values):
@@ -4756,13 +4761,13 @@ def _run(node, names):
         asks = node == ("call", "colormap")
         if (node[0] == "call" or alone) and not asks and node[1] in FIGURE and node[1] not in names and not user_fn(names, node[1]):
             return figure_call(("call", node[1]) if alone else node, names)
-        if node[0] == "call" and node[1] in FUZZY_PLOTS and node[1] not in names:
+        if node[0] == "call" and node[1] in FUZZY_PLOTS and node[1] not in names and not user_fn(names, node[1]):
             return fuzzy_ref().draw(node[1], arguments(node, names))
         if node[0] == "call" and node[1] in CONTROL_PLOTS and node[1] not in names and not user_fn(names, node[1]):
             if node[1] in ANGLES:
                 _used.add(node[1])
             return named(node[1], control_ref().plot, node[1], arguments(node, names))
-        if node[0] == "call" and node[1] in ("disp", "fprintf") and node[1] not in names:
+        if node[0] == "call" and node[1] in ("disp", "fprintf") and node[1] not in names and not user_fn(names, node[1]):
             values = arguments(node, names)
             if node[1] == "disp":
                 return "disp", values[0]

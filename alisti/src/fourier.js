@@ -209,8 +209,27 @@
   // ----- fft(X), fft(X, n), fft(X, n, dim) and ifft -----
   // MATLAB's dim: the first one whose size is not 1. n pads with zeros or cuts each lane. The result is complex,
   // made real when every imaginary part is 0, as Alisti does after any function.
-  const fourier = (name, args, fail) => {
+  // fft of a real lane is conjugate symmetric value by value: its second half is the first one, conjugated. ifft of a
+  // lane that is conjugate symmetric is real, as MATLAB documents, so ifft(fft(x)) of a real x is real. ifft takes
+  // 'symmetric' as its last value: then the second half of each lane is not read, and the result is real
+  // (numpy.fft.irfft). 'nonsymmetric' is the default.
+  const half = (lr, li, n) => {
+    li[0] = 0;
+    for (let k = 1; 2 * k < n; k++) { lr[n - k] = lr[k]; li[n - k] = -li[k]; }
+    if (n % 2 === 0) li[n / 2] = 0;
+  };
+  const fourier = (name, given, fail) => {
     const mm = M();
+    let args = given;
+    let symmetric = false;
+    const last = given[given.length - 1];
+    if (name === 'ifft' && given.length > 1 && (mm.isChar(last) || mm.isStr(last))) {
+      const word = mm.isStr(last) ? last.list[0] : mm.string(last);
+      if (word !== 'symmetric' && word !== 'nonsymmetric') fail('ifftopt', name);
+      symmetric = word === 'symmetric';
+      args = given.slice(0, -1);
+    }
+    if (args.length > 3) fail('ifftopt', name);
     const [x, nArg, dimArg] = args;
     const empty = (v) => mm.isMat(v) && mm.numel(v) === 0 && !mm.isComplex(v);
     const [r, c] = mm.shape(x);
@@ -242,11 +261,16 @@
         lr[k] = re[at];
         li[k] = im[at];
       }
+      const real = li.every((t) => t === 0);
+      if (symmetric) half(lr, li, n);
+      let even = sign === 1 && li[0] === 0;
+      for (let k = 1; k < n && even; k++) if (lr[k] !== lr[n - k] || li[k] !== -li[n - k]) even = false;
       const [fr, fi] = transform(lr, li, sign);
+      if (sign === -1 && real) half(fr, fi, n);
       for (let k = 0; k < n; k++) {
         const at = dim === 1 ? k * cols + l : l * cols + k;
         outRe[at] = sign === 1 ? fr[k] / n : fr[k];
-        outIm[at] = sign === 1 ? fi[k] / n : fi[k];
+        outIm[at] = even ? 0 : sign === 1 ? fi[k] / n : fi[k];
       }
     }
     return mm.narrow(mm.cplx(rows, cols, outRe, outIm));

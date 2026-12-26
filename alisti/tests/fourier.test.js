@@ -57,3 +57,35 @@ for (const args of [[mat(1, 3, () => 1), 0], [mat(1, 3, () => 1), 2.5], [mat(1, 
   [mat(1, 3, () => 1), 2, 0], [mat(1, 3, () => 1), mat(1, 2, () => 1)], [mat(1, 3, () => 1), Infinity], [mat(1, 3, () => 1), NaN]]) {
   call('fft', args);
 }
+
+// ifft of a conjugate symmetric lane is real, so ifft(fft(x)) of a real x is real: it came back complex, with imaginary
+// parts at the size of the rounding. ifft takes 'symmetric' or 'nonsymmetric' as its last value.
+{
+  const word = (s) => Alisti.matrix.text(s);
+  for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 12, 16, 17, 31, 32, 33, 37, 64, 74, 100, 127, 128, 255, 257, 1000]) {
+    const x = mat(1, n, () => uniform(-5, 5));
+    const X = F.fourier('fft', [x], fail);
+    call('fft', [x]);
+    call('ifft', [X]);
+    call('ifft', [X, word('symmetric')]);
+    call('ifft', [X, word('nonsymmetric')]);
+    call('ifft', [F.fourier('fft', [mat(n, 1, () => uniform(-5, 5))], fail)]);
+    call('ifft', [F.fourier('fft', [mat(3, n, () => uniform(-5, 5)), mat(0, 0, () => 0), 2], fail), mat(0, 0, () => 0), 2]);
+  }
+  for (let k = 0; k < 250; k++) {
+    const r = pick([1, 1, 2, 3, 4, 5, 8]);
+    const c = pick([1, 2, 3, 4, 6, 7, 9]);
+    const x = random() < 0.5 ? mat(r, c, () => uniform(-5, 5)) : cmat(r, c);
+    const n = pick([undefined, 1, 2, 3, 5, 8, 11]);
+    const dim = pick([undefined, 1, 2]);
+    const args = dim !== undefined ? [x, n === undefined ? mat(0, 0, () => 0) : n, dim] : n !== undefined ? [x, n] : [x];
+    call('ifft', [...args, word(pick(['symmetric', 'symmetric', 'nonsymmetric']))]);
+  }
+  const x4 = mat(1, 4, (_, i) => i + 1);
+  for (const args of [[x4, word('symmetric')], [x4, word('other')], [x4, word('symmetric'), 2], [x4, 2, 1, 5], [x4, Alisti.matrix.str('symmetric')], [x4, 4, word('symmetric')],
+    [x4, 4, 2, word('symmetric')], [x4, 4, 2, word('nonsymmetric')], [x4, 4, 2, word('Symmetric')], [mat(1, 4, (_, i) => [1, 2, 3, 2][i])], [mat(1, 4, (_, i) => [1, 2, 3, 2.5][i])],
+    [mat(1, 5, (_, i) => [1, 2, 3, 3, 2][i])], [mat(1, 1, () => 3)], [3], [3, word('symmetric')], [mat(0, 0, () => 0), word('symmetric')], [mat(1, 3, () => NaN), word('symmetric')],
+    [mat(1, 3, (_, i) => [NaN, 1, 1][i])], [mat(1, 3, (_, i) => [1, Infinity, Infinity][i])]]) call('ifft', args);
+  call('fft', [x4, word('symmetric')]);
+  call('fft', [mat(1, 6, (_, i) => [0, 1, 0, -1, 0, 1][i])]);
+}

@@ -178,7 +178,8 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `any` takes `NaN` as not 0, as `numpy.any`: `any(NaN)` is `1`. MATLAB's `any` leaves `NaN` out. `max` and `min`
   leave it out in both.
 - The data functions (`sum`, `max`, `sort`...) take dim 1 or 2, since every value is 2-D. `sort(x, 'descend')` puts
-  NaN first and keeps equal values in their order, as MATLAB. A string array goes by the UTF-16 codes of its
+  NaN first and keeps equal values in their order, as MATLAB. `sort` of logical values gives logical values. A third value
+  that is not text, as in `sort(x, 1, 2)`, is an error. A string array goes by the UTF-16 codes of its
   letters, with `<missing>` last (first with `'descend'`), as MATLAB.
 - With no dim, a reduction of `[]` (0×0) goes over its 0 values, as MATLAB: `sum([])` is `0`, `prod([])` is `1`,
   `mean([])` is `NaN`.
@@ -244,8 +245,8 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `errorbar` takes each length with the size of `y`, or `[]` for no bar on that side. `area` takes one vector `x`.
 - The color of a value is MATLAB's scaled index. NaN cells of `imagesc` are left empty. `imagesc` draws up to 40000 cells and
   `surf` and `mesh` up to 10000 faces; MATLAB has no such limit.
-- Comparisons, `&`, `|`, `~`, `logical`, `reshape`, `repmat`, `'`, joins and indexes give logical values. Other
-  functions give double, where MATLAB keeps logical in a few more, such as `sort`.
+- Comparisons, `&`, `|`, `~`, `logical`, `reshape`, `repmat`, `'`, `sort`, joins and indexes give logical values. Other
+  functions give double, where MATLAB keeps logical in a few more, such as `max`, `min` and `cummax`.
 - `switch` takes one number or one text, and `case` the same or a cell array of them. A string, or a single letter, against a
   number is an error, since MATLAB can take one for the other. With no `case` or `otherwise` it is an error too.
 - `quantile` and `prctile` take probabilities only: `quantile(x, 4)`, for 4 quantiles at equal steps, and `'Method'` are errors. An
@@ -262,7 +263,7 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `residue` finds the poles with `roots`. A pole that comes 3 times or more loses digits there, and the fractions may be off in the third
   digit. The poles go from the largest to the smallest, and a repeated pole is the mean of its copies.
 - `polyder`, `deconv`, `residue(b, a)`, `gradient`, `xcorr`, `freqz`, `filtfilt`, `detrend` and `unwrap` take real values. `xcorr` takes
-  vectors, and `gradient` vectors and matrices.
+  vectors, and `gradient` vectors and matrices. With `'unbiased'`, `xcorr` gives 0 at the lags from the length on, as MATLAB.
 - `butter` gives `[b, a]` or `[z, p, k]`, and not the four matrices. The order of its zeros and poles is Alisti's own. `b` and `a` lose digits
   for high orders and narrow bands, in MATLAB too.
 - `freqz` alone on a line draws, as in MATLAB. In an expression or with an output it gives the values.
@@ -275,6 +276,7 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   `t` starts at 0 and goes in equal steps. The rows of `r` in `rlocus` follow each branch, in Alisti's own order.
 - `lsim` takes the input as straight lines between the samples (`'foh'`). MATLAB picks `'zoh'` or `'foh'` by the shape of the input, so write the one
   you want.
+- `dcgain` takes out a pole and a zero at `s = 0`, or at `z = 1` in a discrete system, before the ratio: `dcgain(tf([1 0 -1], [1 -1], 1))` is 2, as MATLAB.
 - `margin` does not count a gain of exactly 1 at frequency 0 as a crossing: `margin(tf(1, [1 1]))` has the phase margin `Inf`. This was not found in MATLAB's
   documentation, so MATLAB may give another value.
 - `bode` and `nyquist` only draw, since their values in MATLAB are 3-D arrays. `evalfr(G, 1i*w)` gives one value. `c2d` has `'zoh'` and `'tustin'`.
@@ -304,12 +306,24 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - The functions of a script are gone when it ends, and so is a handle to one of them, such as `@sq`. In MATLAB that
   handle still works.
 - Stop starts the random generator over at seed 0. MATLAB's Ctrl+C keeps its state.
-- `A \ b` with a singular `A` gives Inf or NaN, without MATLAB's warning. An `A` with fewer rows than columns is
-  an error. MATLAB gives one of the many answers.
+- `A \ b` with a square singular `A` gives Inf or NaN, without MATLAB's warning. An `A` with more rows than columns is
+  solved by least squares, by QR with column pivoting. When its columns are dependent the answer is a basic one, with 0
+  for each column left out, as MATLAB's: `[1 1; 1 1; 1 1] \ [1; 2; 3]` is `[2; 0]`, where `numpy.linalg.lstsq` gives the
+  shortest answer, `[1; 1]`. The rank is the count of values on the diagonal of `R` above `max(size(A)) * eps * abs(R(1, 1))`.
+  MATLAB's warning "Rank deficient" is not shown. When two columns have nearly the same length the pivoting may pick
+  another one than MATLAB's, and then the basic answer is another one too. A NaN or Inf in `A` gives NaN, where MATLAB's
+  values depend on the place of that value: `[Inf 0; 0 1; 0 0] \ [1; 2; 3]` is `[0; 0]` there. `polyfit` with the same `x`
+  more than once gives a basic answer too, `polyfit([1 1 1], [1 2 3], 1)` is `[2 0]`, where MATLAB warns and gives two huge
+  values. An `A` with fewer rows than columns is an error. MATLAB gives one of the many answers. `b / A` follows the same rules.
+- `A(rows, cols) = B` takes a `B` of the same shape, once the sizes of 1 are left out, or one number, as MATLAB:
+  `A(1:2, 1:3) = [1 2; 3 4; 5 6]` is an error.
+- `clear`, `who`, `whos` and `save` inside a function see the variables of that function, as MATLAB.
 - `interp1` has the methods `'linear'`, `'nearest'`, `'next'`, `'previous'`, `'pchip'` and `'spline'`. `v` must be a vector, and may be
   complex only with `'linear'` and three or four values. `'cubic'` and `'makima'` are errors.
 - `spline(x, y)` and `pchip(x, y)` without `xq`, which give a struct in MATLAB, are errors. NaN in `y` is an error too.
 - `interp2` has `'linear'` and `'nearest'`, and gives NaN outside the table. A last value for the outside is an error.
+  A point on a line of the grid takes only the values on that line, as MATLAB: a NaN or Inf beside it does not reach the result.
+- `interp1` takes finite sample points only, as MATLAB. An Inf or NaN among them is an error.
 - `union`, `intersect`, `setdiff` and `setxor` take two values of one kind: MATLAB also mixes numbers with letters or logical
   values. `ia` and `ib` are columns. An empty `[]` does not count for the shape, so `union([], [2 1])` is a row. The option
   `'legacy'` is an error.
@@ -319,7 +333,7 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `eps(realmax)` is 2^971, the distance to the number before it. `numpy.spacing` gives Inf there.
 - `cummax` and `cummin` take real values. Of 0 and -0, which are equal, the first one stays. NumPy keeps either.
 - `fzero` takes `TolX` and `Display` from `optimset`. When it finds no sign change it gives NaN, without MATLAB's message. Its flag
-  is 1, -3, -5 or -6.
+  is 1, -3, -5 or -6. An interval whose function is NaN or Inf at one end is an error, as MATLAB.
 - `ode45` and `ode23` use MATLAB's default tolerances (RelTol 1e-3, AbsTol 1e-6) and give `[t, y]`, or a struct for
   `deval` to one output. MATLAB plots with none, and Alisti asks for an output. Their roots come from Newton steps, so a step size can
   differ from MATLAB's in the last bit.
@@ -332,6 +346,8 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   The flag of `fsolve` is 1, 0 or -2, and that of `lsqcurvefit` is 1, 2 or 0. `lsqcurvefit` gives 5 outputs, without the multipliers and the Jacobian.
 - `linprog` and `quadprog` take at most 200 rows of constraints, and give 4 outputs, without the multipliers. The flag is 1, 0, -2 or -3, and
   -6 when `H` is not convex. When more than one point has the least value, the one given may differ from MATLAB's. `quadprog` does not use `x0`.
+  For `quadprog` a direction is flat when its eigenvalue of `H` is at most `4 n eps` times the largest one. A smaller rule took
+  `quadprog([1 0; 0 1e-14], [0; -1])` as having no least value. Its answer is `[0; 1e14]`.
 - `odeset` and `optimset` give a struct with every field in MATLAB's documentation. Working options are `RelTol`, `AbsTol`,
   `MaxStep`, `InitialStep` and `Refine`, and `TolX`, `TolFun`, `MaxIter`, `MaxFunEvals` and `Display` (`'off'`, `'none'` or
   `'notify'`, which all write nothing). Any other option is an error. The `message` of the fourth output of `fminbnd` and
@@ -366,7 +382,10 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   gives each part `n` digits; `num2str(z, format)` is an error. `sprintf` and `fprintf` take the real part of a
   complex value, as MATLAB's documentation says.
 - `fft` and `ifft` add in another order than NumPy's pocketfft, so the last bits differ (see AUDIT). `ifft` divides
-  each sum by n.
+  each sum by n. `fft` of real values is conjugate symmetric value by value: its second half is the first one, conjugated.
+  `ifft` of conjugate symmetric values is real, as MATLAB, so `ifft(fft(x))` of a real `x` is real. `ifft(X, 'symmetric')`
+  reads only the first half of each column or row and gives real values, as `numpy.fft.irfft`. `'nonsymmetric'` is the
+  default. `fft2` and `ifft2` do not do this yet.
 - `eig` of a symmetric matrix gives the eigenvalues in ascending order, as MATLAB. For any other matrix the order
   can differ from MATLAB's and NumPy's (LAPACK). In `[V, D] = eig(A)` each column of `V` has length 1, as MATLAB. A
   column can differ from MATLAB's by a factor of -1, or of a complex number of size 1: Alisti makes the largest value
@@ -379,8 +398,11 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   right at tol can fall on the other side from NumPy's. `rank`, `pinv` and `expm` of a matrix with NaN or Inf are an
   error. MATLAB's `expm` gives NaN there.
 - `expm` follows Algorithm 5.1 of Al-Mohy and Higham (2009), as MATLAB's and SciPy's. As SciPy, it takes exact
-  1-norms in place of estimates and leaves out the paper's checks on the size of `p_m(|A|)`. Not yet: the special
-  squaring of a triangular `A` (the paper's Code Fragment 2.1), which MATLAB uses. When `A^6` or the sums of the
+  1-norms in place of estimates and leaves out the paper's checks on the size of `p_m(|A|)`. A triangular `A` takes the paper's Code
+  Fragment 2.1, as MATLAB: after each squaring the diagonal and the line above it are written again from their
+  exact formulas, so `expm([1 1e200; 0 1])` keeps `e` on its diagonal. A lower triangular `A` goes as its transpose.
+  When the result has a NaN, `A` is balanced with the powers of 2 that `eig` uses, and the result is scaled back:
+  `expm([0 1e300; -1e-300 0])` is right this way, as in MATLAB. When `A^6` or the sums of the
   1-norm are past the largest double, a symmetric or Hermitian `A` goes through `eig`, as `V e^D V'`. Any other `A`
   is divided by the power of 2 that brings its 1-norm below 2, and the result is squared that many times: that answer
   is right where `e^A` vanishes or overflows, and may be 0, Inf or NaN where it does not.
@@ -400,6 +422,8 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   bytes of every value inside. MATLAB counts about 104 bytes more for each place.
 - Integers are rounded with halves away from 0 (`int8(2.5)` is `3`) and stop at the ends of their class, as MATLAB. NumPy cuts the fraction and wraps
   around. `round(single(2.5))` is `2`, as `round(2.5)`.
+- An integer takes whole powers from 0 up, as MATLAB: `int8(2) ^ -1`, `int8(2) ^ 0.5` and `int8(2) ^ NaN` are errors.
+  `int8(2) ^ Inf` is `127`, the end of the class.
 - An integer goes with integers of its own class, or with one double number. Any other pair is an error, also logical values, letters and arrays of doubles.
   MATLAB may take some of them.
 - `int64` and `uint64` are exact: the exact result is rounded once. MATLAB says it uses 80 bits, so a division may differ in rare cases.
@@ -572,7 +596,8 @@ and `svd_c` as the exact values and `U' U = I` taken as the conjugate transpose.
 `src/fourier.js` and `src/eigen.js` have no repeatable NumPy value (pocketfft and LAPACK). As with `numeric.js`,
 `fourier_ref.py` and `eigen_ref.py` run the same steps in Python, which must give the same bits. Then
 `test_fourier.py` checks each transform against the exact DFT (mpmath), within a few eps times the size of the input
-per level of the split. `test_eigen.py` checks the eigenvalues of symmetric matrices and the singular values against
+per level of the split. `ifft` of conjugate symmetric values and `ifft(X, 'symmetric')` are checked against
+`numpy.fft.irfft`, and must be real. `test_eigen.py` checks the eigenvalues of symmetric matrices and the singular values against
 the exact ones, the eigenvalues of other matrices and `roots` by their backward error (each one exact for a matrix
 within a few eps of `A`), and `[V, D]` by `A V = V D` and `V' V = I` for a symmetric `A`. For any other `A` each
 column must be an eigenvector of the balanced matrix within a few eps, as LAPACK's are. A matrix whose largest value is
@@ -603,7 +628,9 @@ within 16 k eps (s1 / sr). NumPy has no `expm`, so `expm` is checked against mpm
 1-norm must be at most 16 n u max(1, ||A||_1), u = 2^-53. A matrix far from normal can have a larger condition
 number than `||A||`: such a case passes if it is within 16 n u times its exact condition number. `test_linalg.py`
 also checks that each Padé degree (3, 5, 7, 9 and 13) is taken, and the constants of the paper against their
-exact values.
+exact values. 497 triangular matrices, 134 of them with values past 1e60, have their diagonal within 2 ULP of `e^a`
+(4 for complex), the line above it within 8 ULP of the exact value (16 for complex), and zeros on the other side. One
+matrix is known to give NaN: the complex symmetric `[-1e200+1e200i 1e200; 1e200 -1e200+1e200i]`, where SciPy and MATLAB give NaN too.
 
 The rest of `linalg.js` is checked against exact values too, in fractions or with mpmath. `A^p` of a whole p must be
 within (p - 1) u |A|^p, value by value (twice that for complex). `A^p` of other p and `s^A` have a bound from the
@@ -653,6 +680,9 @@ function at all (`filter`, `fzero`). Alisti runs one fixed algorithm for each, a
 the same steps in Python, which must give the same bits. Then each result is checked against the exact value:
 `conv` and `conv2` within 1 ULP, `det`, `inv` and `A \ b` within a bound set by the condition number of `A`, least squares
 against the exact solution in fractions, the 2-norm within 1 ULP, and `fzero` within 4 eps of the true root. `AUDIT.md` compares the error of each side for `det`, `inv`, `A \ b` and `conv`.
+A least squares answer with dependent columns has three checks more, on 715 systems: it uses no more columns than `numpy.linalg.matrix_rank`, its
+residual is the one of `numpy.linalg.lstsq`, and its values are those of `numpy.linalg.lstsq` on the columns it picked. 289 of the systems have
+dependent columns and 156 have values far from 1, up to 2^±1000. `scipy.linalg.qr` with pivoting picks the same columns in 967 answers.
 
 `solve.test.js` runs `integral`, `fzero`, `fminbnd`, `fminsearch`, `ode45`, `ode23` and `deval` line by line. `solve_ref.py` takes the same steps
 in Python and must give the same bits. `test_solve.py` also checks each
@@ -664,12 +694,12 @@ numbers. `sets_ref.py` takes them to NumPy (`isin`, `unique`, `lexsort`, `bincou
 be the same, bit for bit. `test_sets.py` also compares the sets with `numpy.union1d` and the like and with Python's own sets, takes each
 result back from its places, and checks the sums of 29 magic squares.
 
-`stats.test.js` runs 5755 cases. Quantiles (`numpy.quantile` with `method='hazen'`), moments, moving means and z-scores must be NumPy's, bit for
+`stats.test.js` runs 5785 cases. Quantiles (`numpy.quantile` with `method='hazen'`), moments, moving means and z-scores must be NumPy's, bit for
 bit. The distributions are checked against the exact value, from mpmath at 400 bits and checked by MPFR or SciPy: `normpdf` and `normcdf` within
 4 ULP and `norminv` within 3, over the whole range. `tcdf`, `binopdf` and `poisspdf` go through `exp`, so their error grows with the size
 of the exponent: up to 8 ULP and 3 more for each unit of `log(p)`, or 16 and 4 for `tcdf`. SciPy's own functions must agree as well.
 
-`signal.test.js` runs 13311 lines. `polyder`, `polyint`, `deconv`, `gradient`, `fftshift` and `unwrap` must be NumPy's, bit for bit. The others take
+`signal.test.js` runs 13325 lines. `polyder`, `polyint`, `deconv`, `gradient`, `fftshift` and `unwrap` must be NumPy's, bit for bit. The others take
 the same steps in `signal_ref.py`, with the same bits, and these values are checked again: `fft2`, `xcorr` and the windows against NumPy, `butter`,
 `freqz`, `filtfilt` and `detrend` against SciPy, within 1e-11 of the largest value or less. The coefficients of `butter` must be within 1e-12 of the
 exact ones, from mpmath. The fractions of `residue` must give `b / a` back: 99 points in 100 within 1e-6 and the others within 10%. The others
@@ -702,7 +732,7 @@ checked with `int` and `float`, and the other functions with Python's text metho
 and `oracle.py` run them with Python's own exceptions: the same statements, the same errors with the same texts, and the same variables at
 the end. A clock with fixed steps takes the place of the real one for `tic` and `toc`.
 
-`interp.test.js` runs 2559 sessions with `spline`, `pchip`, `interp1`, `interp2`, `histcounts`, `conv` with a shape, `cummax`, `arrayfun`,
+`interp.test.js` runs 2560 sessions with `spline`, `pchip`, `interp1`, `interp2`, `histcounts`, `conv` with a shape, `cummax`, `arrayfun`,
 `structfun` and cell arrays of text. `interp_ref.py` takes the same steps in Python and must give the same bits. It then runs with
 `Fraction` in place of doubles, so `test_interp.py` has the exact curve, and SciPy's `CubicSpline`, `PchipInterpolator` and
 `RegularGridInterpolator` must agree as well. `histcounts` must be `numpy.histogram`. `sind`, `cosd` and `tand` are checked
@@ -712,10 +742,10 @@ Every battery of lines compares each value with `oracle.py`. The reference follo
 functions made it, in its own line or in an earlier line that made a variable it reads. A value may differ only when
 one of them has no single right answer: the transcendental functions, `randn`, the special functions and the
 distributions (`INEXACT` in `oracle.py`). Such a value may differ by 2 ULP, or by 32 after a distribution. Every other
-value must be the same double. In three seeds that is 608,890 values, and none differs. Of the 84,371 values after an
+value must be the same double. In three seeds that is 609,285 values, and none differs. Of the 84,371 values after an
 inexact function, 57 differ, each by 1 ULP. Of the 477 after a distribution, 198 differ, by 21 ULP at most.
 
-An error must have the same code as the reference. For 278 of the 331 codes that the batteries reach, the message
+An error must have the same code as the reference. For 281 of the 334 codes that the batteries reach, the message
 must also name the same function or operator. The other 53 show a size or a piece of the line, which `oracle.py`
 does not build. `test_engine.py` has 35 lines with the column where the mark of the error goes.
 
@@ -723,15 +753,15 @@ does not build. `test_engine.py` has 35 lines with the column where the mark of 
 `arithmetic.js` and `numeric_ref.power` write the rule down, so both sides take the same steps. glibc's `pow(x, 2)`
 is 1 ULP from `x * x` for some `x`, and `numpy.power` changes its rule with the shape of the exponent.
 
-`matlab.test.js` has 62 lines that were run in MATLAB R2026b. Each has the result MATLAB showed, typed by hand in
-`test_matlab.py`. Alisti must give the same in 39. The other 23 are known differences, each with its finding in
+`matlab.test.js` has 91 lines that were run in MATLAB R2026b. Each has the result MATLAB showed, typed by hand in
+`test_matlab.py`. Alisti must give the same in 69. The other 22 are known differences, each with its finding in
 `full-revision-1.md`. They must still differ: when a fix makes one agree, the test fails until the row is moved, so
 the list cannot go stale.
 
 `test_page.py` checks the page itself. It builds the site with Jekyll, serves it from this machine and opens the
 page of Alisti in headless Chromium. It types lines and reads what the page shows: results, errors, the rows of
 Memory, the plots, and the commands that the worker runs (`clc`, `clear`, `close`, `figure`, `format`, `help`, `save`,
-`who`, `whos`). No script of the page may fail. `load` opens the file window of the browser, so it is not typed.
+`who`, `whos`), also inside a function of a script run from the Editor. No script of the page may fail. `load` opens the file window of the browser, so it is not typed.
 
 Each JSON file says what it was made from. `made_from` is the SHA-256 of `src/`, `harness.js` and its battery, and
 `seed` is the seed of its random cases. A test refuses a file made from other code, from another seed or with cases
@@ -790,7 +820,7 @@ plots and the Editor files. `encode` writes each value of a plot so that it come
 and arrays of one type too. `check` reads a session that came from a file, which may hold anything. Outside titles,
 labels and legends, every text of a plot must be a word with no quote, slash or semicolon, so a file cannot carry CSS
 or a link into the page. The variables are code, which only the interpreter reads. `session_ref.py` is a second
-implementation in Python. `session.test.js` has 3,013 cases: values through JSON and back, sessions as the page
+implementation in Python. `session.test.js` has 3,026 cases: values through JSON and back, sessions as the page
 writes them, sessions with parts changed and data that is no session. `test_session.py` also checks that every
 session `check` takes holds only such words, and that `check` takes its own result as it is.
 `assets/js/pages/alisti-profiles.js` has the Profiles window, which keeps up to 20 sessions by name in the

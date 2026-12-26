@@ -380,3 +380,8 @@ for (let k = 0; k < 150; k++) {
   const x = matrix(...pick([[1, int(40, 80)], [int(40, 80), 1], [int(40, 50), 3]]));
   session([`x = ${x};`, `[b, a] = butter(${int(1, 4)}, ${between(0.05, 0.9)}${pick(['', ", 'high'"])});`, 'filtfilt(b, a, x);', `filtfilt(${list(int(1, 6), nonzero)}, ${nonzero()}, x);`]);
 }
+// xcorr with 'unbiased' and a maxlag from the length on: those lags have no pair of values, and gave 0 / 0.
+session(["[r, lags] = xcorr([1 2 3], 4, 'unbiased')", "[r, lags] = xcorr([1 2 3], 3, 'unbiased')", "[r, lags] = xcorr([1 2 3], [4 5 6], 5, 'unbiased')", "[r, lags] = xcorr([1 2 3], 2, 'unbiased')",
+  "[r, lags] = xcorr(5, 5, 3, 'unbiased')", "[r, lags] = xcorr([1 -2], 4, 'unbiased')", "[r, lags] = xcorr([1 2 3]', 6, 'unbiased')", "[r, lags] = xcorr([1+2i 3 4i], 5, 'unbiased')",
+  "[r, lags] = xcorr([1 2 3], 4, 'biased')", "[r, lags] = xcorr([0 0 0], 4, 'unbiased')", "[r, lags] = xcorr([1.5 -2.25 3 0.5], [2 1 0 -1], 7, 'unbiased')",
+  "[r, lags] = xcorr([1 2 3 4 5], 9, 'unbiased')", "[r, lags] = xcorr([2 -1 0.5 4 1 3], [1 0 2 -2 1 1], 8, 'unbiased')", "[r, lags] = xcorr([1 2], 2, 'unbiased')"]);

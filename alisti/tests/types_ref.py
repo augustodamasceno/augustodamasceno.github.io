@@ -158,12 +158,12 @@ def int_op(op, x, y, kind, name):
     wide = kind in ("int64", "uint64")
     finite = math.isfinite(x) and math.isfinite(y)
     if op == "pow":
-        if finite and whole(x) and whole(y) and y >= 0:
+        if y != math.inf and not (math.isfinite(y) and whole(y) and y >= 0):
+            fail("intpower", name)
+        if finite and whole(x) and whole(y):
             return int_power(int(x), int(y))
         if wide and finite:
             fail("typed", name)
-        if x < 0 and math.isfinite(y) and not whole(y):
-            fail("typedcomplex", name)
         return float(np.power(np.float64(x), np.float64(y)))
     if finite and wide and not (op == "div" and y == 0):
         p, q = Fraction(x), Fraction(y)

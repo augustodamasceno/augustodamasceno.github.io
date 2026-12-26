@@ -3787,3 +3787,49 @@ The first `tanh` of this phase made one example script fail, `A jump from 3000 m
 Checked: the 37 batteries and the 38 `test_*.py` pass with the seed of the repository and with 777 and 31337, and `audit.py` wrote AUDIT.md again.
 
 Not changed in this phase: `x ^ -1` is C's `pow`, where `numpy.power` with one exponent gives `1 / x` (3 of 3,000 values differ). The second checks of `test_plots.py` keep their tolerances, since `plots_ref.py` is compared bit for bit before them.
+
+### Phase 57: wrong results of the engine
+
+| Finding | What changed |
+|---|---|
+| 16, 19 (D19) | `A \ b` by least squares and `polyfit` use Householder QR with column pivoting. The rank is the count of values on the diagonal of `R` above `max(size(A)) * eps * abs(R(1, 1))`, and the answer is a basic one, with 0 for each column past the rank, as MATLAB's: `[1 0; 0 0; 0 0] \ [1; 2; 3]` is `[1; 0]`, `[1 1; 1 1; 1 1] \ [1; 2; 3]` is `[2; 0]` and `ones(2,3) / ones(2,3)` is `[1 0; 1 0]`. `A` and `b` are first scaled by powers of 2^500, so `[1e200 1e200; 1e200 -1e200; 1e200 2e200] \ [1e200; 2e200; 3e200]` is `[1.8571; 0.2143]`. `fsolve`, `lsqcurvefit` and `quadprog` call the same code. `test_numeric.py` has a new test on 715 systems, 289 with dependent columns and 156 far from 1: no more columns than `numpy.linalg.matrix_rank`, the residual of `numpy.linalg.lstsq`, and the values of `numpy.linalg.lstsq` on the columns picked. AUDIT.md has a new section with the difference from `numpy.linalg.lstsq`, which gives the shortest answer. |
+| 18, 21 | Already fixed in Phase 55, with the scaling of `eig` and `roots`. Measured again at the start of this phase. |
+| 20 | `expm` of a triangular matrix writes its diagonal and the line above it again after each squaring, from their exact formulas (Code Fragment 2.1 of Al-Mohy and Higham). A lower triangular matrix goes as its transpose. `expm([1 1e200; 0 1])` is `[e 1e200 e; 0 e]`. When a result has a NaN, the matrix is balanced first and the result scaled back, which gives `expm([0 1e300; -1e-300 0])` as `[cos(1) 1e300 sin(1); -1e-300 sin(1) cos(1)]`. `test_linalg.py` checks 497 triangular matrices against exact values: the diagonal within 2 ULP, the line above it within 8. |
+| 17 | `quadprog` takes a direction as flat when its eigenvalue of `H` is at most `4 n eps` times the largest. The rule was 1e-11. `quadprog([1 0; 0 1e-14], [0; -1])` gives `[0; 1e14]` with flag 1. |
+| 24 | `interp2` at a point on a line of the grid takes only the values on that line. `interp2([1 2; 3 NaN], 1, 1)` is 1. |
+| 25 | `xcorr(x, maxlag, 'unbiased')` gives 0 at the lags from the length on. `test_signal.py` now checks the unbiased scale against `numpy.correlate`: the reference had the same division by 0. |
+| 28 | `tcdf` with `t^2` past the largest double works from `t^2 / nu`. `tcdf(1e155, 1e300)` is 1. `binopdf(5, 1e308, 0.5)` was fixed in Phase 55. |
+| 29 | `dcgain` of a discrete system takes out each pole and zero at z = 1 before the ratio. `dcgain(tf([1 0 -1], [1 -1], 1))` is 2. |
+| 31 | `A(rows, cols) = B` is an error when `B` has another shape, once the sizes of 1 are left out. New error `assignshape`, in English and Portuguese. |
+| 13 | A 1×1 char or logical indexed with a column or a matrix takes the shape of the index, as a 1×1 double already did. |
+| 14, 34 | `sort` of logical values gives logical values. `sort(x, 1, 2)` is an error. |
+| 15 | A function of a script named `disp`, `fprintf` or as a plot function is the one called. |
+| 22 | `clear`, `who`, `whos` and `save` inside a function act on the variables of that function. `test_page.py` runs a script with them from the Editor. `clear all` is finding 43, Phase 58. |
+| 33, 37 | `fzero` with NaN or Inf at an end of the interval is an error, and so is `interp1` with a sample point that is not finite. |
+| 101 | `fft` of real values is conjugate symmetric value by value, and `ifft` of conjugate symmetric values is real, so `ifft(fft(x))` of a real `x` is real. `ifft(X, 'symmetric')` and `'nonsymmetric'` are taken. `test_fourier.py` checks 1,718 columns and rows against `numpy.fft.irfft` and `numpy.fft.ifft`. |
+| 36 | An integer class takes whole powers from 0 up: `int8(2) .^ -1` and `int8(2) ^ 0.5` are errors (`intpower`). This is one of the lines of D18. |
+| 35 | Already right at the start of this phase: `dec2bin` of a huge length gives the error `big`. |
+| 38 | `session.decode` refuses a mark with a key more, and an array with a value that is not a finite number or one of the four words. 12 new cases. |
+| 39 | `layout.resize` takes a path of whole numbers only. `'0'` resized a split and `'length'` threw. |
+
+
+MATLAB R2026b was run again at the end of this phase, for the choices that the fixes had to make. Alisti gives the same in each of these: `interp2` on a line of the grid beside a NaN (`[3 3.5 4]` and `1.5`), `fzero` with NaN or Inf at an end ("Function values at interval endpoints must be finite and real"), `sort([3 1 2], 1, 2)` (an error), `ifft` with `'symmetric'` (four lines, and the error for another word), `int8(2)^0.5`, `2 .^ int8(-1)`, `int8(2) .^ NaN` and `int8(2) .^ -Inf` (errors), `2.5 .^ int8(2)` (6) and `int8(2) .^ Inf` (127), `interp1` with Inf or NaN among the sample points (an error), `A(1, 1:3) = [1; 2; 3]` (taken) and `A(:, [1 3]) = [1 2 3 4]` (an error), `dcgain` with a double pole at 1 (1, Inf and 0), `xcorr` of two vectors with `'unbiased'`, three systems with dependent columns (`[0; 0.5]`, `[0.5; 0]`, `[0; 1.8; -0.5]`, with MATLAB's tol equal to `max(size(A)) * eps * abs(R(1, 1))`), `zeros(3, 2) \ [1; 2; 3]` (`[0; 0]`), `expm([1 1e200; 0 1])` and `expm([0 1e300; -1e-300 0])`. Two results that looked like faults are MATLAB's too: `eig([0 1e300; -1e-300 0])` is `[0; 0]` (NumPy gives the same, the exact values are ±i), and `expm` of the complex symmetric `[-1e200+1e200i 1e200; 1e200 -1e200+1e200i]` is NaN.
+
+`test_matlab.py` has 91 lines now: the marks of findings 13 and 14 and of `int8(2) .^ -1` are off, and 29 lines of this phase went in. Alisti agrees in 69. The other 22 wait for D18 and for findings 27, 247 and 248.
+
+New findings of this phase:
+
+| Finding | State | What |
+|---|---|---|
+| 247 | Open | `max`, `min` and `cummax` of logical values give double. MATLAB R2026b gives logical (`class(max([true false]))`, `min`, `max(true, false)`, `cummax`), and double for `max(true, 2)`. A convention, so it goes with D18. |
+| 248 | Open | Least squares with a NaN or Inf in `A` gives NaN in every place. MATLAB's values depend on where it is: `[Inf 0; 0 1; 0 0] \ [1; 2; 3]` is `[0; 0]` (rank 0, tol Inf), `[NaN 0; 0 1; 0 0] \ [1; 2; 3]` is `[NaN; 2]` and `[1 0; 0 Inf; 0 0] \ [1; 2; 3]` is `[NaN; NaN]`. Proposed: keep NaN and say so in the README, as now. |
+| 249 | Open | `A \ b` with dependent columns shows no note where MATLAB warns "Rank deficient" (the note of D19). The engine has no way to send a note to the page yet. Phase 58. |
+| 250 | Open | `polyfit` with the same `x` more than once: Alisti gives a basic answer (`polyfit([1 1 1], [1 2 3], 1)` is `[2 0]`), MATLAB warns that the fit is ill-conditioned and gives two values near 4e16. In the README. |
+| 251 | Open | `stats_ref.py`: the second library of `normcdf` (MPFR) gives 0 where the exact value is below its range of exponents (`tcdf(1.5e154, Inf, 'upper')`), and the reference stops with an error. Alisti gives 0 there, which is the right double. No case of the battery reaches it. |
+| 252 | Open | `fft2` and `ifft2` do not make their result conjugate symmetric or real as `fft` and `ifft` do now. `isreal(ifft2(fft2(magic(5))))` is true in MATLAB. |
+
+Model and configuration of this phase: Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, Claude Code 2.1.358, no subagents. MATLAB R2026b ran in MATLAB Online, in headless Chromium. Tokens from the last test of Phase 56 to the last test of this phase (2026-12-26, 10:27 to 13:56 UTC): 207 answers, 414 of input not cached, 718,507 written to the cache, 45,708,551 read from the cache, 244,023 of output.
+
+Checked: the 37 batteries and the 38 `test_*.py` pass with the seed of the repository and with 777 and 31337, and `audit.py` wrote AUDIT.md again. In the three seeds, 609,285 values have no inexact function behind them and none differs. Of 84,371 values after an inexact function, 57 differ, each by 1 ULP. Of 477 after a distribution, 198 differ, by 21 ULP at most. The batteries reach 334 error codes, and 281 of them must name what the reference names.
+
+Not changed in this phase: the lines of D18 (chapter 9.3) but `int8(2) .^ -1`, which have no phase of their own. `A \ b` with fewer rows than columns is still an error.

@@ -134,6 +134,52 @@ class Fourier(unittest.TestCase):
                 bad.append(f"length {size}: {e:.3g} and {e2:.3g} units from NumPy, bound {2 * bound(size):.3g}")
         report(self, "against numpy.fft", bad, n)
 
+    def test_symmetric(self):
+        """fft of a real lane is conjugate symmetric, value by value. ifft of a lane that is conjugate symmetric, and
+        ifft with 'symmetric', are real and within bound(n) of numpy.fft.irfft on the first half of the lane. Any other
+        lane of ifft is within bound(n) of numpy.fft.ifft."""
+        bad, real, forced, others, forward = [], 0, 0, 0, 0
+        for c in CASES:
+            if c["fn"] != "call" or (isinstance(c["out"], dict) and "error" in c["out"]):
+                continue
+            name, args = c["in"]["name"], [value(a) for a in c["in"]["args"]]
+            word = None
+            if isinstance(args[-1], np.ndarray) and args[-1].dtype.kind in "UO" and len(args) > 1:
+                last = args.pop()
+                word = "".join(last.reshape(-1)) if last.dtype.kind == "U" else last.reshape(-1)[0]
+            x = np.atleast_2d(np.asarray(args[0], dtype=np.complex128))
+            got = np.atleast_2d(np.asarray(value(c["out"]), dtype=np.complex128))
+            if not x.size or not np.all(np.isfinite(x)):
+                continue
+            dim = int(args[2]) if len(args) > 2 else (1 if x.shape[0] != 1 else 2)
+            n = int(args[1]) if len(args) > 1 and np.size(args[1]) else x.shape[dim - 1]
+            if dim == 1:
+                x, got = x.T, got.T
+            for lane, out in zip(x, got):
+                lane = np.concatenate([lane[:n], np.zeros(max(0, n - len(lane)))])
+                unit = bound(n) * EPS * (float(np.linalg.norm(lane)) or 1.0)
+                where = f"{name}{c['in']['args']}"
+                if name == "fft":
+                    if not np.any(lane.imag):
+                        forward += 1
+                        if out[0].imag != 0 or any(out[k] != np.conj(out[n - k]) for k in range(1, n)):
+                            bad.append(f"{where}: the transform of a real lane is not conjugate symmetric")
+                    continue
+                even = bool(lane[0].imag == 0 and all(lane[k] == np.conj(lane[n - k]) for k in range(1, n)))
+                if word == "symmetric" or even:
+                    real += int(even)
+                    forced += int(not even)
+                    want = np.fft.irfft(lane[:n // 2 + 1], n)
+                    if np.any(out.imag) or not np.abs(out.real - want).max() <= unit / n + 1e-300:
+                        bad.append(f"{where}: {out.tolist()}, numpy.fft.irfft {want.tolist()}")
+                else:
+                    others += 1
+                    want = np.fft.ifft(lane, n)
+                    if not np.abs(out - want).max() <= unit / n + 1e-300:
+                        bad.append(f"{where}: {out.tolist()}, numpy.fft.ifft {want.tolist()}")
+        self.assertGreater(min(real, forced, others, forward), 100, f"{real} symmetric lanes, {forced} read as symmetric, {others} others, {forward} real lanes of fft")
+        report(self, "ifft of symmetric lanes", bad, real + forced + others + forward, f", {real} conjugate symmetric, {forced} read as symmetric, {others} not symmetric, {forward} real lanes of fft")
+
     def test_calls(self):
         """fft(X), fft(X, n), fft(X, n, dim) and ifft: MATLAB's dim, zeros or cuts to n, and each lane as
         fourier_ref.py, bit for bit. A result whose imaginary parts are all 0 is real."""

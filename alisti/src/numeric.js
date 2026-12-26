@@ -92,7 +92,7 @@
     const vs0 = colValues(v);
     if (xs0.length !== vs0.length) fail('interplen', 'interp1');
     if (xs0.length < 2) fail('interpfew', 'interp1');
-    if (xs0.some(Number.isNaN)) fail('interpx', 'interp1');
+    if (!xs0.every(Number.isFinite)) fail('interpx', 'interp1');
     // MATLAB sorts the sample points, keeping each value with its point.
     const order = xs0.map((_, i) => i).sort((a, b) => xs0[a] - xs0[b] || a - b);
     const xs = order.map((i) => xs0[i]);
@@ -296,22 +296,66 @@
     return fromRows(luSolve(lu(rows), identity(rows.length)));
   };
 
-  // ----- least squares: Householder QR, as LAPACK's dgeqr2 -----
-  // x that makes |A x - b| smallest, for A with at least as many rows as columns. Each column of b in turn.
+  // ----- least squares: Householder QR with column pivoting -----
+  // x that makes |A x - b| smallest, for A with at least as many rows as columns. Each column of b in turn. The
+  // reflectors are those of LAPACK's dgeqr2. Each step first brings the column with the largest norm left to its place
+  // (Businger and Golub), so the diagonal of R falls, and the rank is the count of its values above
+  // max(m, n) eps |R(1, 1)|. With dependent columns x is a basic answer, as MATLAB gives: the columns past the rank get
+  // 0. A and b are first scaled by powers of 2^500, so no square overflows or becomes 0. A value of A that is not
+  // finite gives NaN.
+  const STEP = 2 ** 500;
+  // k that takes big times 2^(500 k) into 2^-500 to 2^500. 0 for 0 and for values already there.
+  const stepsOf = (big) => {
+    let k = 0;
+    let s = big;
+    if (s === 0) return 0;
+    while (s > STEP) { s /= STEP; k -= 1; }
+    while (s < 1 / STEP) { s *= STEP; k += 1; }
+    return k;
+  };
+  // t times 2^(500 k), one step at a time, so only a result out of range overflows.
+  const stepped = (t, k) => {
+    let out = t;
+    for (let i = 0; i < k; i++) out *= STEP;
+    for (let i = 0; i > k; i--) out /= STEP;
+    return out;
+  };
   const lstsq = (rows, b) => {
     const m = rows.length;
     const n = rows[0].length;
-    const a = rows.map((r) => r.slice());
-    const y = b.map((r) => r.slice());
-    const nb = y[0].length;
+    const nb = b[0].length;
+    let big = 0;
+    let finite = true;
+    for (const r of rows) for (const t of r) { if (!Number.isFinite(t)) finite = false; else if (Math.abs(t) > big) big = Math.abs(t); }
+    if (!finite) return Array.from({ length: n }, () => new Array(nb).fill(NaN));
+    let bigB = 0;
+    for (const r of b) for (const t of r) if (Number.isFinite(t) && Math.abs(t) > bigB) bigB = Math.abs(t);
+    const ka = stepsOf(big);
+    const kb = stepsOf(bigB);
+    const a = rows.map((r) => r.map((t) => stepped(t, ka)));
+    const y = b.map((r) => r.map((t) => stepped(t, kb)));
+    const perm = Array.from({ length: n }, (_, j) => j);
     const diag = [];
+    let tol = 0;
     for (let k = 0; k < n; k++) {
+      // The column with the largest norm from row k down comes to place k. The first one wins a tie.
+      let best = -1;
+      let p = k;
+      for (let j = k; j < n; j++) {
+        let s = 0;
+        for (let i = k; i < m; i++) s += a[i][j] * a[i][j];
+        if (s > best) { best = s; p = j; }
+      }
+      if (p !== k) {
+        for (const r of a) { const t = r[k]; r[k] = r[p]; r[p] = t; }
+        const t = perm[k]; perm[k] = perm[p]; perm[p] = t;
+      }
+      const norm = Math.sqrt(best);
+      if (k === 0) tol = Math.max(m, n) * EPS * norm;
+      // The columns left depend on the ones taken: the rank is k.
+      if (!(norm > tol)) break;
       // The reflector that sends column k below the diagonal to one value.
-      let s = 0;
-      for (let i = k; i < m; i++) s += a[i][k] * a[i][k];
-      const norm = Math.sqrt(s);
       const alpha = a[k][k] > 0 ? -norm : norm;
-      if (norm === 0) { diag.push(0); continue; }
       const v = [];
       for (let i = k; i < m; i++) v.push(a[i][k]);
       v[0] -= alpha;
@@ -328,14 +372,17 @@
       for (let c = 0; c < nb; c++) reflect((i) => y[i][c], (i, t) => { y[i][c] = t; });
       diag.push(alpha);
     }
-    // R x = Q' b, from the last row up.
+    // R x = Q' b on the columns taken, from the last row up. Each value goes back to its column and to its scale.
+    const rank = diag.length;
     const x = Array.from({ length: n }, () => new Array(nb).fill(0));
     for (let c = 0; c < nb; c++) {
-      for (let i = n - 1; i >= 0; i--) {
+      const z = new Array(rank);
+      for (let i = rank - 1; i >= 0; i--) {
         let t = y[i][c];
-        for (let k = i + 1; k < n; k++) t -= a[i][k] * x[k][c];
-        x[i][c] = t / diag[i];
+        for (let k = i + 1; k < rank; k++) t -= a[i][k] * z[k];
+        z[i] = t / diag[i];
       }
+      for (let i = 0; i < rank; i++) x[perm[i]][c] = stepped(z[i], ka - kb);
     }
     return x;
   };
@@ -400,18 +447,39 @@
     }
     return x;
   };
+  // The steps of lstsq: column pivoting, the rank, the scale.
   const clstsq = (rows, b) => {
     const m = rows.length;
     const n = rows[0].length;
-    const a = rows.map((r) => r.slice());
-    const y = b.map((r) => r.slice());
-    const nb = y[0].length;
+    const nb = b[0].length;
+    let big = 0;
+    let finite = true;
+    for (const r of rows) for (const t of r) for (const part of t) { if (!Number.isFinite(part)) finite = false; else if (Math.abs(part) > big) big = Math.abs(part); }
+    if (!finite) return Array.from({ length: n }, () => Array.from({ length: nb }, () => [NaN, NaN]));
+    let bigB = 0;
+    for (const r of b) for (const t of r) for (const part of t) if (Number.isFinite(part) && Math.abs(part) > bigB) bigB = Math.abs(part);
+    const ka = stepsOf(big);
+    const kb = stepsOf(bigB);
+    const a = rows.map((r) => r.map((t) => [stepped(t[0], ka), stepped(t[1], ka)]));
+    const y = b.map((r) => r.map((t) => [stepped(t[0], kb), stepped(t[1], kb)]));
+    const perm = Array.from({ length: n }, (_, j) => j);
     const diag = [];
+    let tol = 0;
     for (let k = 0; k < n; k++) {
-      let s = 0;
-      for (let i = k; i < m; i++) s += a[i][k][0] * a[i][k][0] + a[i][k][1] * a[i][k][1];
-      const norm = Math.sqrt(s);
-      if (norm === 0) { diag.push([0, 0]); continue; }
+      let best = -1;
+      let p = k;
+      for (let j = k; j < n; j++) {
+        let s = 0;
+        for (let i = k; i < m; i++) s += a[i][j][0] * a[i][j][0] + a[i][j][1] * a[i][j][1];
+        if (s > best) { best = s; p = j; }
+      }
+      if (p !== k) {
+        for (const r of a) { const t = r[k]; r[k] = r[p]; r[p] = t; }
+        const t = perm[k]; perm[k] = perm[p]; perm[p] = t;
+      }
+      const norm = Math.sqrt(best);
+      if (k === 0) tol = Math.max(m, n) * EPS * norm;
+      if (!(norm > tol)) break;
       const top = a[k][k];
       const size = C().abs(top[0], top[1]);
       const alpha = size === 0 ? [norm, 0] : [-(top[0] / size) * norm, -(top[1] / size) * norm];
@@ -433,18 +501,22 @@
       for (let c = 0; c < nb; c++) reflect((i) => y[i][c], (i, t) => { y[i][c] = t; });
       diag.push(alpha);
     }
+    const rank = diag.length;
     const x = Array.from({ length: n }, () => Array.from({ length: nb }, () => [0, 0]));
     for (let c = 0; c < nb; c++) {
-      for (let i = n - 1; i >= 0; i--) {
+      const z = new Array(rank);
+      for (let i = rank - 1; i >= 0; i--) {
         let t = y[i][c];
-        for (let k = i + 1; k < n; k++) t = csub(t, cmul(a[i][k], x[k][c]));
-        x[i][c] = cdiv(t, diag[i]);
+        for (let k = i + 1; k < rank; k++) t = csub(t, cmul(a[i][k], z[k]));
+        z[i] = cdiv(t, diag[i]);
       }
+      for (let i = 0; i < rank; i++) x[perm[i]][c] = [stepped(z[i][0], ka - kb), stepped(z[i][1], ka - kb)];
     }
     return x;
   };
 
   // A \ B: LU for a square A, least squares for more rows than columns, as MATLAB. A number on the left divides.
+  // With more rows than columns and dependent columns the answer is a basic one (lstsq).
   const mldivide = (a, b, fail) => {
     const mm = M();
     const [ra, ca] = shapeOf(a);
@@ -679,6 +751,8 @@
       [a, b] = x0s;
       fa = f(a);
       fb = f(b);
+      // As MATLAB, the function must give a finite value at both ends.
+      if (!Number.isFinite(fa) || !Number.isFinite(fb)) fail('fzerox', 'fzero');
       if (fa === 0) return [a, fa, 1, 0, 0, calls];
       if (fb === 0) return [b, fb, 1, 0, 0, calls];
       if ((fa > 0) === (fb > 0)) fail('fzerosign', 'fzero');

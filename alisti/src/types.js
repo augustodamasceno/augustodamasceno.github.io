@@ -166,8 +166,11 @@
     const kind = pairOf(a, b, bad);
     const g = A.arithmetic[op];
     const root = (x, y) => op === 'pow' && x < 0 && Number.isFinite(y) && !Number.isInteger(y);
+    // An integer class takes whole powers from 0 up, as MATLAB: 2 ^ -1 is 0.5, which no integer class holds.
+    // Inf is taken too, and gives the end of the class. NaN and -Inf are not.
+    const whole = (y) => { const t = Number(y); if (op === 'pow' && t !== Infinity && !(Number.isInteger(t) && t >= 0)) bad('intpower'); };
     let f;
-    if (isBig(kind)) f = (x, y) => exactly(op, x, y, bad);
+    if (isBig(kind)) f = (x, y) => { whole(y); return exactly(op, x, y, bad); };
     else if (kind === 'single') {
       f = (x, y) => {
         if (root(x, fround(y))) bad('typedcomplex');
@@ -175,7 +178,7 @@
       };
     } else {
       f = (x, y) => {
-        if (root(x, y)) bad('typedcomplex');
+        whole(y);
         return op === 'pow' && Number.isInteger(x) && Number.isInteger(y) && y >= 0 ? power(x, y) : g(x, y);
       };
     }

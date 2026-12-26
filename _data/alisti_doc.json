@@ -510,7 +510,7 @@
       {
        "code": "[1 1; 1 2; 1 3] \\ [1; 2; 2]",
        "out": [
-        "ans = [0.6666666666666667; 0.49999999999999994]"
+        "ans = [0.6666666666666667; 0.5]"
        ]
       },
       {
@@ -7086,7 +7086,7 @@
       {
        "code": "polyfit([0 1 2 3], [1 2 5 10], 2)",
        "out": [
-        "ans = [0.9999999999999994 1.7649991769025075e-15 0.9999999999999991]"
+        "ans = [0.9999999999999997 1.5202232856596655e-15 0.9999999999999991]"
        ]
       }
      ]
@@ -7968,9 +7968,10 @@
       "fft(x)",
       "fft(x, n)",
       "fft(X, n, dim)",
-      "ifft(y)"
+      "ifft(y)",
+      "ifft(y, 'symmetric')"
      ],
-     "text": "Discrete Fourier transform, sum of x(j) exp(-2 pi i (j-1)(k-1) / n), along the first dimension longer than 1, as MATLAB. n pads with zeros or cuts. ifft is the inverse, divided by n. A result whose imaginary parts are all 0 is real.",
+     "text": "Discrete Fourier transform, sum of x(j) exp(-2 pi i (j-1)(k-1) / n), along the first dimension longer than 1, as MATLAB. n pads with zeros or cuts. ifft is the inverse, divided by n. fft of real values is conjugate symmetric, and ifft of conjugate symmetric values is real. ifft(y, 'symmetric') reads only the first half of y and gives real values. A result whose imaginary parts are all 0 is real.",
      "examples": [
       {
        "code": "fft([1 2 3 4])",
@@ -8119,7 +8120,7 @@
       {
        "code": "x = [0 1 2 3];\ny = [8 4 2 1];\np = lsqcurvefit(@(p, x) p(1)./(1 + p(2)*x), [1 1], x, y)",
        "out": [
-        "p = [8.06256581289117 1.3384550828672455]"
+        "p = [8.06256580533741 1.3384550764625422]"
        ]
       },
       {

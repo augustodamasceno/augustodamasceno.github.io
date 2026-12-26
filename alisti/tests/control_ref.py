@@ -884,6 +884,14 @@ def run(name, args, n):
         f = to_fraction(s)
         num, den = f.num, f.den
         if s.ts:
+            def lower(p):
+                out, t = [], 0.0
+                for v in p[:-1]:
+                    t = t + v
+                    out.append(t)
+                return out
+            while len(num) > 1 and len(den) > 1 and total(num) == 0 and total(den) == 0:
+                num, den = lower(num), lower(den)
             return [np.float64(div(total(num), total(den)))]
         while len(num) > 1 and len(den) > 1 and num[-1] == 0 and den[-1] == 0:
             num, den = num[:-1], den[:-1]

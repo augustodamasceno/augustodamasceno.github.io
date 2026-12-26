@@ -1370,11 +1370,11 @@ of `numeric.json` with a condition number up to 1e12 count. Complex matrices (sq
 |----------|-------|-------------|---------------|--------------|--------------------|-------------------|
 | `det` and `numpy.linalg.det` | 164 | 113 | 84 | 29 | 2.4e-11 | 5.4e-11 |
 | `inv` and `numpy.linalg.inv` | 164 | 115 | 67 | 32 | 2.3e-11 | 5.1e-11 |
-| `A \ b` and `numpy.linalg.solve` | 180 | 110 | 61 | 35 | 2.3e-11 | 5.3e-11 |
+| `A \ b` and `numpy.linalg.solve` | 191 | 117 | 66 | 37 | 2.3e-11 | 5.3e-11 |
 | `conv` and `numpy.convolve` | 282 | 161 | 85 | 0 | 1e-16 | 2.4e-16 |
 | `det`, complex | 177 | 149 | 117 | 32 | 6.8e-15 | 1e-14 |
 | `inv`, complex | 177 | 145 | 76 | 64 | 6.7e-15 | 1e-14 |
-| `A \ b`, complex | 177 | 150 | 80 | 66 | 6.6e-15 | 1e-14 |
+| `A \ b`, complex | 185 | 158 | 85 | 69 | 6.6e-15 | 1e-14 |
 | `conv`, complex | 334 | 223 | 126 | 0 | 1e-16 | 2.1e-16 |
 
 ## Complex numbers (`complex.js`)
@@ -1498,10 +1498,10 @@ default tol is `max(size(A)) * eps(norm(A))`; NumPy's is `S.max() * max(M, N) * 
   (mpmath, cut to the same r), Alisti is nearer in 350 cases, NumPy in 64,
   and they tie in 26. The largest gap between the two is 6.65e-13 of the size
   of the result (Frobenius norm).
-- `expm` (NumPy has none; 728 cases with a finite, normal result): against mpmath's `expm`, the
+- `expm` (NumPy has none; 1050 cases with a finite, normal result): against mpmath's `expm`, the
   relative error in the 1-norm, in units of n u max(1, ||A||_1) with u = 2^-53, is at most
-  2.31, with half the cases below 0.225 and 90% below 0.583. The test allows 16.
-  Of the 20243 values, 7499 are the exact value rounded once.
+  2.31, with half the cases below 0.0868 and 90% below 0.495. The test allows 16.
+  Of the 25028 values, 10740 are the exact value rounded once.
 
 ## Matrix power, `qr`, `chol` and `cond`
 
@@ -1521,6 +1521,19 @@ and they tie in 2064. Alisti gives the exact value rounded once in 3104, NumPy i
 
 `lu`, `null` and `orth` have no function in NumPy. `test_linalg.py` checks them against the exact values.
 
+## `A \ b` with dependent columns
+
+When `A` has more rows than columns and its columns depend on each other, many answers leave the same least
+residual. `numpy.linalg.lstsq` gives the shortest of them. Alisti gives a basic one, as MATLAB: QR with column
+pivoting, and 0 for each column past the rank. So the values differ, and the residual does not.
+
+- 560 systems of the battery have more rows than columns. 154 of them have dependent columns
+  (`numpy.linalg.matrix_rank`).
+- In 129 of the 154 the answer differs from that of `numpy.linalg.lstsq`. In the others the two
+  are the same, as when the columns left out are all 0.
+- Alisti's answer is up to 1.82 times as long as NumPy's (2-norm).
+- The two residuals differ by 1.7e-16 of the size of the problem at most.
+
 ## Command line (engine)
 
 Lines of the engine battery whose value differs from the same line computed with NumPy. Each one calls a
@@ -1535,7 +1548,7 @@ The tests compare every line and every script with the reference, value by value
 it comes from a function without one right answer (`sin`, `exp`, `randn`, `gamma`, the distributions and the
 others of `INEXACT` in `tests/oracle.py`), in its own line or in a line that made a variable it reads. Every
 other value must be the same double. This table has each value that is not the double of the reference, in
-the batteries where one is: `engine.json` (15277 lines), `numbers.json` (1300 lines), `stats.json` (4218 lines), `interp.json` (23903 lines), `program.json` (591 scripts), `doc.json` (963 examples).
+the batteries where one is: `engine.json` (15343 lines), `numbers.json` (1300 lines), `stats.json` (4218 lines), `interp.json` (23926 lines), `program.json` (596 scripts), `doc.json` (963 examples).
 For the distributions and for `gamma`, `erf` and the like the reference is the exact value, rounded once.
 
 | Battery | Script, by its first line | Line | Values | Largest difference | Functions behind the value |

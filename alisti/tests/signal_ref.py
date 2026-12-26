@@ -491,7 +491,10 @@ def run(name, values, n):
                 start = max(0, -lag)
                 stop = max(start, min(len(y), len(x) - lag))
                 s = dot2(x[start + lag:stop + lag], y[start:stop]) if stop > start else 0.0
-                r.append(s / m if scale == "biased" else div(s, m - abs(lag)) if scale == "unbiased" else div(s, over) if scale == "normalized" else s)
+                if scale == "unbiased":
+                    r.append(0.0 if abs(lag) >= m else div(s, m - abs(lag)))
+                else:
+                    r.append(s / m if scale == "biased" else div(s, over) if scale == "normalized" else s)
             return [like(values[0], r), O.tidy(np.arange(-most, most + 1, dtype=np.float64).reshape(1, -1))]
         if name in ("hann", "hamming"):
             m = one(values[0])

@@ -69,6 +69,14 @@ await run('clc');
 say('clc', { before, after: $('alisti-log').children.length });
 say('clearAll', [await last('clear'), memory()]);
 say('save', [await last('z = 3;'), await last('save')]);
+// clear, who and whos inside a function act on the variables of that function.
+await run('a = 5;');
+const start = $('alisti-log').children.length;
+$('alisti-code').value = 'f();\nfunction f()\n  a = 2;\n  b = 3;\n  who\n  clear a\n  who\n  clear\n  who\nend\n';
+$('alisti-code').dispatchEvent(new W.Event('input', { bubbles: true }));
+$('alisti-run').click();
+await idle();
+say('inside', { log: [...$('alisti-log').children].slice(start).map((e) => e.innerText), memory: memory() });
 """
 
 WRAPPER = r"""<!doctype html><meta charset="utf-8"><iframe id="f" src="/alisti/" style="width:1280px;height:800px;border:0"></iframe>
@@ -210,6 +218,13 @@ class Page(unittest.TestCase):
         self.assertIn("workspace.alt", said["save"][1].splitlines()[1])
         # Finding 61 of full-revision-1.md: help with a name is an error today. This line changes with its fix.
         self.assertIn("cannot go at column", said["helpSin"])
+
+    def test_commands_in_a_function(self):
+        """clear and who inside a function see the variables of the function. The ones of the command line stay."""
+        inside = self.said["inside"]
+        names = [line.splitlines()[-1].split() for line in inside["log"] if "\n" in line]
+        self.assertEqual(names, [["a", "b"], ["b"]], inside["log"])
+        self.assertEqual([row[:2] for row in inside["memory"]], ["z3", "a5"], inside)
 
 
 if __name__ == "__main__":

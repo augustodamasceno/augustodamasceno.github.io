@@ -91,3 +91,9 @@ for (let n = 0; n < 150; n++) {
   session(['A = ' + mat(2, 2, 4) + ' - ' + pick([5, 20, 400]) + '*eye(2)', "[t, y] = ode15s(@(t, y) A*y + [t; 1], [0 " + int(1, 12) / 4 + '], ' + mat(1, 2) + pick([')', ", odeset('RelTol', 1e-5))", ", odeset('AbsTol', [1e-8 1e-4], 'Refine', 2))"]), '[size(t, 1) y(end, :)]'], 'linear');
   session(['c = ' + mat(1, 4, 4), 'q = integral2(@(x, y) c(1) + c(2)*x + c(3)*x.*y + c(4)*y.*y, ' + int(-3, 0) + ', ' + int(1, 3) + ', ' + pick([int(-3, 0), '@(x) -x']) + ', ' + pick([int(1, 3), '@(x) 2*x + 1']) + ')'], 'plane');
 }
+
+// quadprog with a small curvature that is real: the lowest point is far away, and it said that there was none.
+session(['[x, v, e] = quadprog([1 0; 0 1e-14], [0; -1])', '[x, v, e] = quadprog([1 0; 0 1e-12], [0; -1])', '[x, v, e] = quadprog([1 0; 0 1e-10], [0; -1])',
+  '[x, v, e] = quadprog([2 0 0; 0 1e-13 0; 0 0 3], [1; -2; 1])', '[x, v, e] = quadprog([1 0; 0 1e-14], [0; -1], [0 1], 5)', '[x, v, e] = quadprog([1 0; 0 0], [0; -1])',
+  '[x, v, e] = quadprog([1 0; 0 1e-17], [0; -1])', '[x, v, e] = quadprog([1e14 0; 0 1], [0; -1])', 'R = [1 2; 2 4.0000001]', '[x, v, e] = quadprog(R*R, [1; -1])',
+  '[x, v, e] = quadprog([1 1; 1 1], [1; -1])', '[x, v, e] = quadprog([1 1; 1 1], [1; 1])', '[x, v, e] = quadprog([1 1; 1 1+1e-13], [1; -1])'], 'small');

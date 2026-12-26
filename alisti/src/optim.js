@@ -448,7 +448,9 @@
       // Along each direction: the step to its lowest point, or a ray when the function goes down with no end.
       let ray = false;
       const u = d.map((_, k) => gz.reduce((s, v, a) => s + v * V[a][k], 0));
-      const flat = d.map((v) => v <= 1e-11 * top);
+      // A direction is flat only when its curvature is at the size of the rounding of H: a small curvature that is
+      // real has a lowest point, far away.
+      const flat = d.map((v) => v <= 4 * n * EPS * top);
       if (u.some((v, k) => flat[k] && Math.abs(v) > 1e-9 * heavy)) ray = true;
       const along = u.map((v, k) => (ray ? (flat[k] && Math.abs(v) > 1e-9 * heavy ? -v : 0) : flat[k] ? 0 : -v / d[k]));
       const step = f.map((_, i) => Z.reduce((s, z, a) => s + z[i] * dot(V[a], along), 0));

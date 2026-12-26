@@ -59,27 +59,28 @@ const hooks = {
     if (r.none || (r.quiet && ('value' in r || r.outputs))) return;
     events.push({ e: 'stmt', text: node.text, line: node.line, r: packResult(r) });
   },
-  // clear changes the workspace here. The other commands change only the page.
-  command: (node) => {
+  // clear changes the workspace here. The other commands change only the page. w is the workspace where the command
+  // stands: inside a function clear, who, whos and save see the variables of that function, as in MATLAB.
+  command: (node, w = ws) => {
     const words = Alisti.syntax.uncomment(node.text).trim().replace(/;$/, '').trim().split(/\s+/);
     if (words[0] === 'clear') {
       const names = words.slice(1);
-      if (!names.length) ws.clear();
-      const missing = names.filter((name) => !ws.remove(name));
+      if (!names.length) w.clear();
+      const missing = names.filter((name) => !w.remove(name));
       events.push({ e: 'clear', names: names.filter((n) => !missing.includes(n)), missing, all: !names.length });
       dirty = true;
       return;
     }
     if (words[0] === 'who' || words[0] === 'whos') {
-      events.push({ e: words[0], vars: ws.list().map(Alisti.workspace.whos) });
+      events.push({ e: words[0], vars: w.list().map(Alisti.workspace.whos) });
       return;
     }
     // save writes each variable as MATLAB code that gives it back: a script, which also runs in MATLAB.
     if (words[0] === 'save') {
       const file = words[1] ? (/\.alt$/i.test(words[1]) ? words[1] : `${words[1]}.alt`) : 'workspace.alt';
       const asked = words.slice(2);
-      const vars = ws.list().filter((v) => !asked.length || asked.includes(v.name));
-      const missing = asked.filter((n) => !ws.has(n));
+      const vars = w.list().filter((v) => !asked.length || asked.includes(v.name));
+      const missing = asked.filter((n) => !w.has(n));
       const lines = vars.map((v) => `${v.name} = ${Alisti.text.source(v.value)};`);
       events.push({ e: 'save', file, n: vars.length, missing, text: `% Variables saved by Alisti. Run this script to get them back.\n${lines.join('\n')}\n` });
       return;

@@ -228,9 +228,10 @@ def interp2(args, bad):
         if method == "nearest":
             return V[i if y - ys[i] < ys[i + 1] - y else i + 1, j if x - xs[j] < xs[j + 1] - x else j + 1]
         t, u = div(x - xs[j], xs[j + 1] - xs[j]), div(y - ys[i], ys[i + 1] - ys[i])
-        top = (1 - t) * V[i, j] + t * V[i, j + 1]
-        low = (1 - t) * V[i + 1, j] + t * V[i + 1, j + 1]
-        return (1 - u) * top + u * low
+        def mix(w, a, b):
+            v = (1 - w) * a + w * b
+            return (a if w == 0 else b) if math.isnan(v) and w in (0, 1) else v
+        return mix(u, mix(t, V[i, j], V[i, j + 1]), mix(t, V[i + 1, j], V[i + 1, j + 1]))
     if Xq.shape != Yq.shape:
         if not (Xq.shape[0] == 1 and Yq.shape[1] == 1) and not (Xq.shape[1] == 1 and Yq.shape[0] == 1):
             raise bad("interp2query")

@@ -514,7 +514,9 @@
           const from = Math.max(0, -m);
           const to = Math.max(from, Math.min(y.length, x.length - m));
           const s = dot(x.slice(from + m, to + m), y.slice(from, to));
-          return scale === 'biased' ? s / len : scale === 'unbiased' ? s / (len - Math.abs(m)) : scale === 'normalized' ? s / over : s;
+          // A lag from the length on has no pair of values: 0, as with the other scales, and not 0 / 0.
+          if (scale === 'unbiased') return Math.abs(m) >= len ? 0 : s / (len - Math.abs(m));
+          return scale === 'biased' ? s / len : scale === 'normalized' ? s / over : s;
         });
         return [like(args[0], r), row(lags)];
       }

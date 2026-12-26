@@ -993,6 +993,61 @@ def audit_linalg():
     return st
 
 
+def audit_dependent():
+    """A \\ b with more rows than columns whose columns depend on each other: Alisti's basic answer against the answer
+    of least length of numpy.linalg.lstsq. A and b go at the scale of 1, as in test_numeric.py."""
+    import math
+
+    import test_numeric as tn
+    st = {"tall": 0, "deficient": 0, "differ": 0, "longer": 1.0, "gap": 0.0}
+    for c in load("numeric"):
+        if c["fn"] != "mldivide" or (isinstance(c["out"], dict) and "error" in c["out"]):
+            continue
+        A, b = (tn.arg(x) for x in c["in"]["args"])
+        if not isinstance(A, np.ndarray) or A.ndim != 2 or A.shape[0] <= A.shape[1] or not A.shape[1]:
+            continue
+        b = np.asarray(b).reshape(A.shape[0], -1)
+        got = np.asarray(decode(c["out"])).reshape(A.shape[1], -1)
+        if not (np.all(np.isfinite(A)) and np.all(np.isfinite(b)) and np.all(np.isfinite(got)) and np.any(A) and np.any(b)):
+            continue
+        top = lambda v: math.frexp(float(np.abs(np.concatenate([v.real.ravel(), v.imag.ravel()])).max()))[1]  # noqa: E731
+        scale = lambda v, e: (np.ldexp(v.real, e) + 1j * np.ldexp(v.imag, e)) if np.iscomplexobj(v) else np.ldexp(v, e)  # noqa: E731
+        ea, eb = top(A), top(b)
+        As, bs, xs = scale(A, -ea), scale(b, -eb), scale(got, ea - eb)
+        if not np.all(np.isfinite(xs)):
+            continue
+        st["tall"] += 1
+        if int(np.linalg.matrix_rank(As)) == A.shape[1]:
+            continue
+        st["deficient"] += 1
+        least = np.linalg.lstsq(As, bs, rcond=None)[0]
+        size = float(np.linalg.norm(As, 2) * np.linalg.norm(xs) + np.linalg.norm(bs))
+        st["gap"] = max(st["gap"], abs(float(np.linalg.norm(As @ xs - bs) - np.linalg.norm(As @ least - bs))) / size)
+        if np.linalg.norm(xs - least) > 1e-9 * max(float(np.linalg.norm(least)), 1e-300):
+            st["differ"] += 1
+            if np.linalg.norm(least) > 0:
+                st["longer"] = max(st["longer"], float(np.linalg.norm(xs) / np.linalg.norm(least)))
+    return st
+
+
+def write_dependent(st):
+    """The section on least squares with dependent columns, before the command line."""
+    text = OUT.read_text(encoding="utf-8")
+    out = ["## `A \\ b` with dependent columns", "",
+           "When `A` has more rows than columns and its columns depend on each other, many answers leave the same least",
+           "residual. `numpy.linalg.lstsq` gives the shortest of them. Alisti gives a basic one, as MATLAB: QR with column",
+           "pivoting, and 0 for each column past the rank. So the values differ, and the residual does not.",
+           "",
+           f"- {st['tall']} systems of the battery have more rows than columns. {st['deficient']} of them have dependent columns",
+           "  (`numpy.linalg.matrix_rank`).",
+           f"- In {st['differ']} of the {st['deficient']} the answer differs from that of `numpy.linalg.lstsq`. In the others the two",
+           "  are the same, as when the columns left out are all 0.",
+           f"- Alisti's answer is up to {st['longer']:.3g} times as long as NumPy's (2-norm).",
+           f"- The two residuals differ by {st['gap']:.3g} of the size of the problem at most.", "", ""]
+    at = text.index("## Command line (engine)")
+    OUT.write_text(text[:at] + "\n".join(out) + text[at:], encoding="utf-8")
+
+
 def audit_factors():
     """A^p, qr, chol and cond of the linalg battery against numpy.linalg.matrix_power, qr, cholesky and cond, which go
     to BLAS and LAPACK. For A^p of a whole p >= 0 the exact power, in fractions, says which side is nearer."""
@@ -1208,6 +1263,7 @@ def main():
     write_stats(audit_stats())
     write_linalg(audit_linalg())
     write_factors(*audit_factors())
+    write_dependent(audit_dependent())
     write_lines(*audit_lines())
     print(f"{OUT.relative_to(TESTS.parent.parent)}: {len(func_rows)} function cases, {len(root_rows)} nthroot/cbrt "
           f"cases, {len(power_rows)} numpy.power cases, {len(mm_rows)} matrix product values, {len(data_rows)} max/min "

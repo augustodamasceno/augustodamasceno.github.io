@@ -80,10 +80,13 @@
     if (j === null || typeof j !== 'object') return j;
     if (Array.isArray(j)) return j.map(decode);
     if (Object.hasOwn(j, '$')) {
-      if (j.$ === 'undefined') return undefined;
-      if (WORDS.includes(j.$)) return unword(j.$);
-      if (typeof j.$ !== 'string' || !Object.hasOwn(ARRAYS, j.$) || !Array.isArray(j.v)) throw new TypeError('session: a mark that is not one');
-      return ARRAYS[j.$].from(j.v, (x) => (typeof x === 'string' ? unword(x) : x));
+      // Only what encode writes: the mark alone, or the mark of an array and v, a list of numbers and of WORDS.
+      const keys = Object.keys(j).length;
+      const no = () => { throw new TypeError('session: a mark that is not one'); };
+      if (j.$ === 'undefined') return keys === 1 ? undefined : no();
+      if (WORDS.includes(j.$)) return keys === 1 ? unword(j.$) : no();
+      if (typeof j.$ !== 'string' || !Object.hasOwn(ARRAYS, j.$) || !Array.isArray(j.v) || keys !== 2) no();
+      return ARRAYS[j.$].from(j.v, (x) => (typeof x === 'number' && Number.isFinite(x) ? x : WORDS.includes(x) ? unword(x) : no()));
     }
     const out = {};
     for (const key of Object.keys(j)) if (!BAD_KEYS.includes(key)) out[key] = decode(j[key]);

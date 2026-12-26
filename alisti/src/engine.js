@@ -92,7 +92,7 @@
   // and norm take a word such as 'linear' or 'fro' at the place given here.
   const NUMERIC = {
     polyval: [2, 2], polyfit: [3, 3], interp1: [3, 5], conv: [2, 3], filter: [3, 3], det: [1, 1], inv: [1, 1],
-    norm: [1, 2], fft: [1, 3], ifft: [1, 3], eig: [1, 1], roots: [1, 1], svd: [1, 2],
+    norm: [1, 2], fft: [1, 3], ifft: [1, 4], eig: [1, 1], roots: [1, 1], svd: [1, 2],
     rank: [1, 2], pinv: [1, 2], expm: [1, 1], conv2: [2, 3],
     lu: [1, 2], qr: [1, 2], chol: [1, 2], cond: [1, 2], null: [1, 2], orth: [1, 2],
   };
@@ -133,7 +133,8 @@
   // A word such as 'descend' may stand at this place of the call: WORD_AT, or after the first value of sort and unique, or
   // last in interp1(x, v, xq, method, 'extrap') and interp2.
   const wordAt = (name, i) => WORD_AT[name] === i || ((name === 'sort' || name === 'unique') && i > 0)
-    || ((name === 'cov' || name === 'corrcoef') && i > 0) || (name === 'interp1' && i === 4) || (name === 'interp2' && i > 2);
+    || ((name === 'cov' || name === 'corrcoef') && i > 0) || (name === 'interp1' && i === 4) || (name === 'interp2' && i > 2)
+    || (name === 'ifft' && i > 0);
   // Functions of numbers that take text as the codes of its letters, as MATLAB: sin('a') is sin(97). In those of the second set
   // the second value may be text too.
   const TEXT_CODES = new Set(['sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'sinh', 'cosh', 'tanh', 'asinh', 'acosh', 'atanh', 'exp', 'expm1',
@@ -286,8 +287,9 @@
       const data = Float64Array.from(list, (p) => mm.getF(v, p));
       if (k === null) return mm.tidy(new mm.Mat(n, 1, data));
       if (!mm.isMat(k)) return data[0];
-      // A vector picked from a vector keeps its direction. Otherwise the result has the shape of k.
-      if (mm.isMat(v) && (r === 1 || c === 1) && mm.isVector(k)) {
+      // A vector picked from a vector keeps its direction. Otherwise the result has the shape of k: so does one value,
+      // be it a number, a char or a logical value.
+      if (mm.isMat(v) && n !== 1 && (r === 1 || c === 1) && mm.isVector(k)) {
         return mm.tidy(r === 1 ? new mm.Mat(1, data.length, data) : new mm.Mat(data.length, 1, data));
       }
       return mm.tidy(new mm.Mat(k.rows, k.cols, data));
@@ -537,6 +539,11 @@
     if (R > mm.MAX || C > mm.MAX || R * C > mm.MAX) throw fail('big', node, '', mm.MAX);
     const count = rows.length * cols.length;
     if (!scalar && mm.numel(rhs) !== count) throw fail('assign', node, `${count}`, mm.numel(rhs));
+    // The value must have the shape of the places, as MATLAB asks. Sizes of 1 do not count, so a row fills a column.
+    const sizes = (a, b) => [a, b].filter((x) => x !== 1).join(' ');
+    if (!scalar && count > 0 && sizes(rows.length, cols.length) !== sizes(rr, rc)) {
+      throw fail('assignshape', node, `${rows.length}×${cols.length}`, `${rr}×${rc}`);
+    }
     const out = new mm.Mat(R, C);
     for (let i = 0; i < r; i++) for (let j = 0; j < c; j++) out.data[i * C + j] = mm.get(old, i, j);
     // Row by row, then column by column: a place picked twice keeps the last value, as NumPy.
@@ -807,11 +814,14 @@
         rest = rest.slice(0, -1);
       }
       if (rest.length && (mm.isChar(rest[0]) || mm.isStr(rest[0]))) throw fail('dim', node, name);
+      // After the dimension only a direction may come: sort(x, 1, 2) is no form of MATLAB.
+      if (rest.length > 1) throw fail('sortdir', node, name);
       if (mm.isStr(a)) return D.ssort(...along(a, rest[0]), down);
       if (mm.isComplex(a)) return D.csort(...along(a, rest[0]), down);
       const [v, dim] = along(mm.toDouble(a), rest[0]);
       const [b, k] = D.sort(v, dim, down);
-      return [mm.isChar(a) ? mm.toChar(b) : b, k];
+      // Text stays text and logical values stay logical, as MATLAB.
+      return [mm.like(a, b), k];
     }
     if (name === 'mode') return D.mode(...along(mm.toDouble(a), args[1]));
     if (mm.isComplex(a) && name === 'median') return [D.cmedian(...along(a, args[1]))];
@@ -1025,7 +1035,8 @@
     if ((own(CELLS, name) && name !== 'cell') || own(STRINGS, name) || own(FUZZY, name) || own(NUMBERS, name) || own(SOLVE, name) || own(SETS, name)
       || own(LANGUAGE, name) || own(STATS, name) || own(SIGNAL, name) || own(CONTROL, name) || own(OPTIM, name) || own(PATTERN, name)) return { args: given };
     const codes = (v, i) => (M().isChar(v) && TEXT_CODES.has(name) && (i === 0 || (i === 1 && TEXT_PAIR.has(name))) ? M().toDouble(v) : v);
-    const args = given.map((v) => (KEEP_LOGICAL.has(name) ? v : plain(v))).map(codes);
+    // sort keeps its first value logical, to give logical values back.
+    const args = given.map((v, i) => (KEEP_LOGICAL.has(name) || (name === 'sort' && i === 0) ? v : plain(v))).map(codes);
     if (args.some(M().isFn)) throw fail('fnop', node, name);
     refuse(node, name, ...args.filter((v, i) => !M().isFn(v) && !(i === 0 ? BOX_FIRST : BOX_ANY).has(name)
       && !(i === 0 && M().isCell(v) && CELL_TEXT.has(name))));
@@ -2701,11 +2712,11 @@
     const asks = tree.name === 'colormap' && tree.type === 'call' && !tree.args.length;
     if ((tree.type === 'call' || alone) && !asks && own(FIGURE, tree.name) && !ws.has(tree.name) && !userFn(ws, tree.name)) return { ...figureCall(alone ? { ...tree, args: [] } : tree, ws), quiet };
     // plotmf and gensurf alone on a line draw. With outputs they give the points.
-    if (tree.type === 'call' && A.fuzzy.PLOTS.has(tree.name) && !ws.has(tree.name)) return { ...A.fuzzy.plot(tree.name, values(tree, ws), badOf(tree)), quiet };
+    if (tree.type === 'call' && A.fuzzy.PLOTS.has(tree.name) && !ws.has(tree.name) && !userFn(ws, tree.name)) return { ...A.fuzzy.plot(tree.name, values(tree, ws), badOf(tree)), quiet };
     // step, bode and the like draw too. With outputs, step(G) gives the values.
     if (tree.type === 'call' && A.control.PLOTS.has(tree.name) && !ws.has(tree.name) && !userFn(ws, tree.name)) return { ...A.control.plot(tree.name, values(tree, ws), badOf(tree)), quiet };
     // disp(x) shows x without its name; fprintf(fmt, ...) writes text. Neither gives a value.
-    if (tree.type === 'call' && (tree.name === 'disp' || tree.name === 'fprintf') && !ws.has(tree.name)) {
+    if (tree.type === 'call' && (tree.name === 'disp' || tree.name === 'fprintf') && !ws.has(tree.name) && !userFn(ws, tree.name)) {
       const args = values(tree, ws);
       if (tree.name === 'disp') return { disp: args[0], quiet };
       const out = textCall(tree, args);

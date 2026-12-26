@@ -187,3 +187,10 @@ for (let k = 0; k < 900; k++) {
   const nodes = int(0, 7) ? null : int(0, 400);
   record('check', { raw: text, ...(nodes !== null && { nodes }) }, JSON.stringify(nodes === null ? SN.check(JSON.parse(text)) : SN.check(JSON.parse(text), nodes)));
 }
+// decode of an array whose values are not numbers or words, of a mark with a key more, and of a number that is not finite.
+for (const text of ['{"$":"f64","v":["x"]}', '{"$":"f64","v":[null,{},[2]]}', '{"$":"u8","v":[1],"extra":2}', '{"$":"NaN","v":[1]}', '{"$":"undefined","v":[]}', '{"$":"f32","v":[true]}',
+  '{"$":"i8","v":["1"]}', '{"$":"f64","v":[1,"nan"]}', '{"$":"f64","v":[[1]]}', '{"a":{"$":"u16","v":[1,2],"w":[]}}', '[1,{"$":"-0","x":0}]', '{"$":"f64","v":[1e999]}']) {
+  record('throws', 'decode ' + text, thrown(() => SN.decode(JSON.parse(text))));
+}
+// What encode writes is still read.
+record('trip', { o: [['a', { n: toHex(1) }]] }, describe(SN.decode(JSON.parse('{"a": 1}'))));

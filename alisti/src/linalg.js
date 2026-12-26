@@ -234,8 +234,51 @@
     return mm.isComplex(x) ? mm.cplx(x.rows, x.cols, re, x.imag.map((t) => ldexp(t, e))) : new mm.Mat(x.rows, x.cols, re);
   };
 
+  // e^x from expm1, within 2 ULP: the same steps in Python give the same bits, since numpy.expm1 is the same code as
+  // the browser's, and its exp is not.
+  const expE = (x) => {
+    if (x >= 0) return Math.expm1(x) + 1;
+    if (x > -700) return 1 / (Math.expm1(-x) + 1);
+    const h = 1 / (Math.expm1(-x / 2) + 1);
+    return h * h;
+  };
+  // t (e^b - e^a) / (b - a) for real values, with no cancellation: t e^hi expm1(lo - hi) / (lo - hi), and t e^a when
+  // a = b. When e^hi is out of range it goes in as two factors e^(hi / 2), so a huge or a tiny t can bring it back.
+  const slopeTimes = (t, a, b) => {
+    if (t === 0) return 0;
+    const hi = Math.max(a, b);
+    const d = Math.min(a, b) - hi;
+    const ratio = d === 0 ? 1 : Math.expm1(d) / d;
+    const e = expE(hi);
+    if (e > 2 ** -1000 && e < Infinity) return t * (e * ratio);
+    const h = expE(hi / 2);
+    return ((t * h) * h) * ratio;
+  };
+  // The same for complex values, pairs [re, im], with p the one of a and b with the larger real part. Far apart, the
+  // plain quotient loses nothing and each exp takes its own value. Close, e^p expm1(d) / d with d = q - p and
+  // expm1(x + iy) = expm1(x) cos(y) - 2 sin(y / 2)^2 + i e^x sin(y), whose two real terms have one sign.
+  const cslopeTimes = (t, a, b) => {
+    if (t[0] === 0 && t[1] === 0) return [0, 0];
+    const [p, q] = a[0] >= b[0] ? [a, b] : [b, a];
+    const d = [q[0] - p[0], q[1] - p[1]];
+    const ep = C().exp(p[0], p[1]);
+    if (d[0] === 0 && d[1] === 0) return cmul(t, ep);
+    if (Math.abs(d[0]) + Math.abs(d[1]) >= 1) {
+      const eq = C().exp(q[0], q[1]);
+      return cmul(t, cdiv([eq[0] - ep[0], eq[1] - ep[1]], d));
+    }
+    const s = Math.sin(d[1] / 2);
+    const em = [Math.expm1(d[0]) * Math.cos(d[1]) - 2 * s * s, Math.exp(d[0]) * Math.sin(d[1])];
+    return cmul(t, cmul(ep, cdiv(em, d)));
+  };
+  const hasNaN = (v) => {
+    const mm = M();
+    return mm.values(v).some(Number.isNaN) || mm.imagOf(v).some(Number.isNaN);
+  };
+
   // e^A of a square A.
-  const expm = (v, fail) => {
+  // plain: no second try on a balanced A (finish).
+  const expm = (v, fail, plain = false) => {
     const mm = M();
     const a0 = mm.toDouble(v);
     const [r, c] = mm.shape(a0);
@@ -259,11 +302,63 @@
       }
       return mm.tidy(complex ? mm.narrow(mm.cplx(n, n, dr, di)) : new mm.Mat(n, n, dr));
     }
+    // A lower triangular A goes as its transpose, which is upper triangular: e^(A.') is (e^A).'. The LU of the
+    // approximant leaves an upper triangular matrix as it is, and a lower one loses its zeros to the pivoting.
+    let low = true;
+    for (let i = 0; i < n && low; i++) for (let j = i + 1; j < n; j++) if (re[i * n + j] !== 0 || im[i * n + j] !== 0) low = false;
+    if (low) {
+      const turned = expm(mm.transpose(a0), fail);
+      return mm.isMat(turned) ? mm.transpose(turned) : turned;
+    }
     const a = complex ? mm.cplx(n, n, Float64Array.from(re), Float64Array.from(im)) : new mm.Mat(n, n, Float64Array.from(re));
     const mul = (x, y) => {
       const out = mm.matmul(x, y);
       if (out === 'big') fail('big', 'expm');
       return out;
+    };
+    // A triangular A: the squarings lose its diagonal when a value off the diagonal is huge, since 1 + 2^-s is 1. So
+    // after the approximant and after each squaring the diagonal of X and the first diagonal beside it are put back
+    // from their exact formulas (Al-Mohy and Higham 2009, Code Fragment 2.1): e^a, and t (e^b - e^a) / (b - a).
+    let upper = true;
+    for (let i = 1; i < n && upper; i++) for (let j = 0; j < i; j++) if (re[i * n + j] !== 0 || im[i * n + j] !== 0) upper = false;
+    // band(X, e): X with those values of e^(A 2^-e).
+    const band = (X, e) => {
+      if (!upper) return X;
+      const xr = Float64Array.from(X.data);
+      const xi = Float64Array.from(mm.imagOf(X));
+      const at = (t) => [ldexp(re[t], e), ldexp(im[t], e)];
+      for (let i = 0; i < n; i++) {
+        const t = i * (n + 1);
+        if (complex) [xr[t], xi[t]] = C().exp(...at(t));
+        else xr[t] = expE(at(t)[0]);
+      }
+      for (let i = 0; i + 1 < n; i++) {
+        const t = i * n + i + 1;
+        const p = at(i * (n + 1));
+        const q = at((i + 1) * (n + 1));
+        if (complex) [xr[t], xi[t]] = cslopeTimes(at(t), p, q);
+        else xr[t] = slopeTimes(at(t)[0], p[0], q[0]);
+      }
+      // Below the diagonal e^A is 0. A product of 0 and Inf would leave NaN there.
+      for (let i = 1; i < n; i++) for (let j = 0; j < i; j++) { xr[i * n + j] = 0; xi[i * n + j] = 0; }
+      return complex ? mm.cplx(n, n, xr, xi) : new mm.Mat(n, n, xr);
+    };
+    // A NaN where A is finite came from Inf - Inf or 0 times Inf in a product. Then A is balanced first, as eig does:
+    // B = D^-1 A D with D a diagonal of powers of 2, so e^A = D e^B D^-1, value (i, j) times d(i) / d(j).
+    const finish = (X) => {
+      const out = mm.isMat(X) ? mm.narrow(X) : X;
+      if (plain || !hasNaN(out)) return out;
+      const hr = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => re[i * n + j]));
+      const hi = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => im[i * n + j]));
+      const scale = complex ? A.eigen.cbalance(hr, hi) : A.eigen.balance(hr);
+      if (scale.every((x) => x === 1)) return out;
+      const br = Float64Array.from(hr.flat());
+      const Y = expm(complex ? mm.cplx(n, n, br, Float64Array.from(hi.flat())) : new mm.Mat(n, n, br), fail, true);
+      if (!mm.isMat(Y) || hasNaN(Y)) return out;
+      const steps = scale.map(expOf);
+      const yr = Float64Array.from(Y.data, (x, t) => ldexp(x, steps[t % n] - steps[Math.floor(t / n)]));
+      if (!mm.isComplex(Y)) return new mm.Mat(n, n, yr);
+      return mm.narrow(mm.cplx(n, n, yr, Float64Array.from(Y.imag, (x, t) => ldexp(x, steps[t % n] - steps[Math.floor(t / n)]))));
     };
     const A2 = mul(a, a);
     const A4 = mul(A2, A2);
@@ -294,8 +389,8 @@
       let t = 64;
       while (ldexp(high, t - 64) >= 2) t += 1;
       let X = expm(scaled(a, t), fail);
-      for (let k = 0; k < t; k++) X = mul(X, X);
-      return mm.isMat(X) ? mm.narrow(X) : X;
+      for (let k = 0; k < t; k++) X = band(mul(X, X), t - 1 - k);
+      return finish(X);
     }
     // U and V of (3.4) for m = 3, 5, 7, 9: U = A (b_m A_{m-1} + ... + b_1 I), V = b_{m-1} A_{m-1} + ... + b_0 I.
     const small = (m, powers) => {
@@ -342,9 +437,9 @@
     }
     const [U, V] = uv;
     // (3.6): (V - U) r_m = (V + U), by LU with partial pivoting (numeric.js, as A \ B). Then s squarings.
-    let X = A.numeric.mldivide(zip(V, U, (x, y) => x - y), zip(U, V, (x, y) => x + y), fail);
-    for (let k = 0; k < s; k++) X = mul(X, X);
-    return mm.isMat(X) ? mm.narrow(X) : X;
+    let X = band(A.numeric.mldivide(zip(V, U, (x, y) => x - y), zip(U, V, (x, y) => x + y), fail), s);
+    for (let k = 0; k < s; k++) X = band(mul(X, X), s - 1 - k);
+    return finish(X);
   };
 
   // ----- the power of a matrix -----

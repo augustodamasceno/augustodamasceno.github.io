@@ -249,7 +249,7 @@
     const tree = copy(state.tree);
     let node = tree;
     for (const i of path) {
-      if (node === null || isLeaf(node) || !node.kids[i]) return state;
+      if (node === null || isLeaf(node) || !Number.isInteger(i) || !node.kids[i]) return state;
       node = node.kids[i];
     }
     if (node === null || isLeaf(node) || !Array.isArray(sizes) || sizes.length !== node.kids.length) return state;

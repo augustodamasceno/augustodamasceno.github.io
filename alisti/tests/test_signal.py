@@ -115,6 +115,24 @@ class Signal(unittest.TestCase):
                         full = np.correlate(np.pad(x, (0, n - len(x))), np.pad(y, (0, n - len(y))), "full")
                         yield v, np.concatenate([flat(r[0]), flat(r[1])]), np.concatenate([full, np.arange(1 - n, n)])
             self.close("xcorr", rows(), 16 * EPS)
+        with self.subTest("xcorr unbiased"):
+            # Each lag of numpy.correlate over the count of pairs it has, and 0 for a lag that has none.
+            def rows():
+                for v, r in finite(calls("xcorr")):
+                    if len(v) < 3 or not oracle.is_char(v[-1]) or oracle.text_of(v[-1]) != "unbiased" or np.size(v[-2]) != 1 or len(r) != 2:
+                        continue
+                    x = flat(v[0])
+                    y = flat(v[1]) if len(v) == 4 else x
+                    most, n = int(np.real(flat(v[-2])[0])), len(x)
+                    if len(y) != n:
+                        continue
+                    full = np.correlate(x, y, "full")
+                    want = np.zeros(2 * most + 1, dtype=full.dtype)
+                    for lag in range(-most, most + 1):
+                        if abs(lag) < n:
+                            want[lag + most] = full[lag + n - 1] / (n - abs(lag))
+                    yield v, flat(r[0]), want
+            self.close("xcorr unbiased", rows(), 16 * EPS)
         for name, f in (("hann", np.hanning), ("hamming", np.hamming)):
             with self.subTest(name):
                 def rows(name=name, f=f):

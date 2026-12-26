@@ -23,6 +23,9 @@ __license__ = "BSD-2-Clause"
 #    the exact solution of the normal equations. The 2-norm and root5 within 1 ULP of mpmath at 100 digits. fzero
 #    within 4 eps of the true root. ode45 within 1% of the true solution, as its tolerances of 1e-3 and 1e-6 allow,
 #    complex solutions included.
+# 3. A \ b with dependent columns, against NumPy and SciPy code: the answer is a basic one, as MATLAB documents, so
+#    numpy.linalg.lstsq (the answer of least length) is not its value. The test asks for what makes an answer basic:
+#    no more values other than 0 than the rank, the least residual, and on its columns the least squares answer.
 
 import functools
 import math
@@ -31,6 +34,7 @@ from fractions import Fraction
 
 import mpmath
 import numpy as np
+import scipy.linalg
 
 import numeric_ref as ref
 import oracle
@@ -383,6 +387,72 @@ class Numeric(unittest.TestCase):
             checked[fn] += 1
         by_function(self, "against the exact value", bad, checked)
 
+    def test_dependent(self):
+        """A \\ b with more rows than columns, real and complex, columns that depend on each other included. The answer
+        is a basic one: (1) it has no more values other than 0 than numpy.linalg.matrix_rank gives, (2) its residual
+        is the least one, that of numpy.linalg.lstsq, and (3) on the columns where it is not 0 it is the least squares
+        answer of those columns alone (numpy.linalg.lstsq on them), within a bound set by their condition number.
+        Where scipy.linalg.qr with pivoting picks the same columns the count says so. A and b are compared at the
+        scale of 1 (both divided by a power of 2), so the values far from 1 are checked too, and a finite A and b
+        must give a finite answer unless the true one is out of range."""
+        bad, checked, same, deficient, far = [], 0, 0, 0, 0
+        for c in CASES:
+            fn, js = c["fn"], c["out"]
+            if fn != "mldivide" or (isinstance(js, dict) and "error" in js):
+                continue
+            A, b = (arg(x) for x in c["in"]["args"])
+            if not isinstance(A, np.ndarray) or A.ndim != 2 or A.shape[0] <= A.shape[1] or not A.shape[1]:
+                continue
+            b = np.asarray(b).reshape(A.shape[0], -1)
+            got = np.asarray(value(js)).reshape(A.shape[1], -1)
+            if not np.all(np.isfinite(A)) or not np.all(np.isfinite(b)):
+                continue
+            m, n = A.shape
+            ea = math.frexp(float(np.abs(np.concatenate([A.real, A.imag]) if np.iscomplexobj(A) else A).max()))[1]
+            eb = math.frexp(float(np.abs(np.concatenate([b.real, b.imag]) if np.iscomplexobj(b) else b).max()))[1]
+            scale = lambda v, e: (np.ldexp(v.real, e) + 1j * np.ldexp(v.imag, e)) if np.iscomplexobj(v) else np.ldexp(v, e)  # noqa: E731
+            As, bs = scale(A, -ea), scale(b, -eb)
+            checked += 1
+            far += ea < -500 or ea > 500
+            name = f"mldivide{c['in']['args']}"
+            parts = np.abs(np.concatenate([got.real.ravel(), got.imag.ravel()]))
+            if not np.all(np.isfinite(got)) or np.any((parts != 0) & (parts < 1e-290)):
+                if abs(ea - eb) < 900:
+                    bad.append(f"{name}: {got.ravel()} is not finite, or is below the normal range")
+                continue
+            xs = scale(got, ea - eb)
+            rank = int(np.linalg.matrix_rank(As)) if np.any(As) else 0
+            deficient += rank < n
+            least = np.linalg.lstsq(As, bs, rcond=None)[0]
+            order = scipy.linalg.qr(As, pivoting=True)[2][:rank]
+            for k in range(bs.shape[1]):
+                x, y = xs[:, k], bs[:, k]
+                where = np.flatnonzero(x)
+                if where.size > rank:
+                    bad.append(f"{name}: column {k} has {where.size} values other than 0, the rank is {rank}")
+                    continue
+                size = np.linalg.norm(As, 2) * np.linalg.norm(x) + np.linalg.norm(y)
+                mine, best = np.linalg.norm(As @ x - y), np.linalg.norm(As @ least[:, k] - y)
+                if not mine <= best + 1e-10 * size:
+                    bad.append(f"{name}: column {k} leaves a residual of {mine:.6g}, the least is {best:.6g}")
+                    continue
+                if where.size:
+                    cols = As[:, where]
+                    cond = np.linalg.cond(cols)
+                    if cond < 1e6:
+                        want = np.linalg.lstsq(cols, y, rcond=None)[0]
+                        # Against the size an answer can have, |y| / |columns|: where y is almost at a right angle to the
+                        # columns the true answer is almost 0, and no digit of it is known.
+                        err = np.abs(x[where] - want).max() / max(np.abs(want).max(), np.linalg.norm(y) / np.linalg.norm(cols, 2))
+                        bound = 100 * n * EPS * cond * cond
+                        if not err <= bound:
+                            bad.append(f"{name}: column {k} is {err:.3g} from the least squares answer on its columns, bound {bound:.3g}")
+                            continue
+                same += set(where.tolist()) <= set(order.tolist())
+        self.assertGreater(deficient, 150, "the battery must have systems with dependent columns")
+        self.assertGreater(far, 100, "the battery must have systems far from 1")
+        report(self, "A \\ b as a basic answer", bad, checked, f", {deficient} with dependent columns, {far} far from 1; {same} columns of answers use columns that SciPy's pivoting picks too")
+
     def test_exact_complex(self):
         """det, inv and A \\ b of complex matrices against the exact value, with Gaussian rationals: within
         100 n eps cond(A) for a square A, 100 n eps cond(A)² for least squares."""
@@ -536,7 +606,7 @@ class Numeric(unittest.TestCase):
                 checked += 1
                 if min(abs(mpmath.mpf(x) - r) for r in want) > 4 * EPS * max(abs(x), 1):
                     bad.append(f"{text}: x = {x!r}, roots {[float(r) for r in want]}")
-            else:
+            elif "ode" in text:
                 key = text.split("@(t, y) ", 1)[1].rsplit(")", 1)[0]
                 f = sols.get(key)
                 if f is None or "t" not in outs:  # sol = ode45(...) is checked in test_solve.py
