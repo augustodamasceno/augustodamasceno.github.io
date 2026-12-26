@@ -21,6 +21,7 @@ import numpy as np
 
 import oracle as o
 import printf
+import stats_ref
 
 NO_LINE = {"line": "none", "marker": "none", "color": None}
 LINE = {"line": "-", "marker": "none", "color": None}
@@ -252,7 +253,7 @@ def boxes(args, bad, name, real, texts):
         if not v.size:
             rows.append([math.nan] * 5)
             continue
-        q1, q2, q3 = np.quantile(v, [0.25, 0.5, 0.75], method="hazen")
+        q1, q2, q3 = stats_ref.quantiles(v, [0.25, 0.5, 0.75])
         lo, hi = q1 - w * (q3 - q1), q3 + w * (q3 - q1)
         far = (v < lo) | (v > hi)
         inside = v[~far]

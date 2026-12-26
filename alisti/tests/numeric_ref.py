@@ -40,6 +40,62 @@ def div(a, b):
         return float(np.float64(a) / np.float64(b))
 
 
+def _power_of_ten(n):
+    """10^n as numpy.round builds it (power_of_ten in numpy/_core/src/multiarray/calculation.c): exact up to 1e8, then
+    1e9 times 10, once per step."""
+    if n < 9:
+        return float(10 ** n)
+    r = 1e9
+    for _ in range(9, n):
+        r *= 10.0
+        if r == math.inf:
+            break
+    return r
+
+
+def round_away(x, n=0):
+    """round(x, n) as MATLAB documents it: the nearest whole number, and a tie goes away from 0 (round(2.5) is 3).
+    numpy.round sends a tie to the even neighbour, so the rule is written with NumPy's functions: the whole part by
+    numpy.trunc, and one more, with the sign of x, when what is left is 0.5 or more. What is left is exact. With n
+    digits the scaling is numpy.round's: x * 10^n, rounded, / 10^n, or x / 10^-n and * 10^-n when n is negative.
+    Takes a double, a single or an array of them. test_functions.py checks that it is numpy.round where there is no
+    tie."""
+    x = np.asarray(x)
+    kind = x.dtype if x.dtype == np.float32 else np.float64
+    x = x.astype(kind)
+    n = int(n)
+
+    def near(v):
+        whole = np.trunc(v)
+        return whole + np.copysign((np.abs(v - whole) >= 0.5).astype(kind), v)
+
+    with np.errstate(all="ignore"):
+        if n == 0:
+            out = near(x)
+        elif n > 0:
+            f = kind(_power_of_ten(n))
+            out = near(x * f) / f
+        else:
+            f = kind(_power_of_ten(-n))
+            out = near(x / f) * f
+    return out if out.ndim else out[()]
+
+
+def atan2(y, x):
+    """atan2 as MATLAB: numpy.arctan2, but 0 when both values are zeros of any sign (C gives pi or -pi for a -0 x,
+    and -0 for a -0 y)."""
+    with np.errstate(all="ignore"):
+        out = np.where((np.asarray(y) == 0) & (np.asarray(x) == 0), 0.0, np.arctan2(y, x))
+    return out if out.ndim else np.float64(out)
+
+
+def hypot(x, y):
+    """hypot as MATLAB: numpy.hypot, but NaN when a value is NaN (C gives inf for an infinite value beside a NaN)."""
+    with np.errstate(all="ignore"):
+        out = np.where(np.isnan(x) | np.isnan(y), np.nan, np.hypot(x, y))
+    return out if out.ndim else np.float64(out)
+
+
 def jmax(a, b):
     """JavaScript's Math.max: NaN when one is NaN, and 0 for 0 and -0."""
     return math.nan if math.isnan(a) or math.isnan(b) else a + b if a == b == 0 else max(a, b)
@@ -910,10 +966,13 @@ def fzero(func, x0, tol=EPS):
 
 def power(x, y):
     """x^y of two real doubles, as arithmetic.js pow: the C pow, which numpy.float64 ** numpy.float64 calls, but for
-    the two exponents with an exact rule. x^2 is x * x and x^0.5 is sqrt(x), +inf for -inf and +0 for -0, each rounded
+    NaN and for the two exponents with an exact rule. x^2 is x * x and x^0.5 is sqrt(x), +inf for -inf and +0 for -0, each rounded
     once. The C pow is not always: glibc gives pow(1.9916433181962312, 2) one ULP above x * x. numpy.power does the same
     when the exponent is one number, and calls the C pow for each value when it gets an array of exponents."""
     x, y = np.float64(x), np.float64(y)
+    # A NaN on either side gives NaN, as MATLAB: C gives 1 for pow(1, NaN) and pow(NaN, 0).
+    if np.isnan(x) or np.isnan(y):
+        return np.float64(np.nan)
     with np.errstate(all="ignore"):
         if y == 2:
             return x * x

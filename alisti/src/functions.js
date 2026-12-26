@@ -8,8 +8,9 @@
 */
 /* Math functions and constants, as NumPy float64.
  * Tests: alisti/tests/functions.test.js and test_functions.py.
- * Names and call forms are MATLAB's: round(x, n), nthroot(x, n), atan2(y, x), mod, rem, fix, gcd, lcm, Inf and NaN. Results are NumPy's:
- * round(2.5) is 2, as numpy.round, where MATLAB gives 3. Angles are in radians. NumPy names: test_functions.py.
+ * Names and call forms are MATLAB's: round(x, n), nthroot(x, n), atan2(y, x), mod, rem, fix, gcd, lcm, Inf and NaN. Values are NumPy's.
+ * Conventions are MATLAB's: round(2.5) is 3 (numpy.round gives 2), atan2(0, -0) is 0 and hypot(Inf, NaN) is NaN.
+ * Angles are in radians. NumPy names: test_functions.py.
  *
  * Why results can differ from NumPy in the last bit:
  * IEEE 754 fixes the result of + - * / and sqrt: the exact value, rounded once. It does not fix sin, log, tanh
@@ -23,16 +24,15 @@
 (function (A) {
   'use strict';
 
-  // Rounds half to even, as numpy.round: round(0.5) is 0 and round(2.5) is 2.
-  // Math.round breaks ties toward +inf: Math.round(2.5) is 3 and Math.round(-2.5) is -2
-  // (https://tc39.es/ecma262/#sec-math.round). numpy.round rounds "to the nearest even value"
-  // (https://numpy.org/doc/stable/reference/generated/numpy.round.html). So it is written here.
-  // MATLAB's round breaks ties away from zero (round(2.5) is 3). Alisti keeps NumPy's rule, which the tests can check.
+  // The nearest whole number, and a tie goes away from 0, as MATLAB's round: round(0.5) is 1, round(2.5) is 3 and
+  // round(-2.5) is -3. This is a convention, so it is MATLAB's: numpy.round sends a tie to the even neighbour (2, 2
+  // and -2). Math.round breaks ties toward +inf: Math.round(2.5) is 3 and Math.round(-2.5) is -2
+  // (https://tc39.es/ecma262/#sec-math.round). So it rounds |x|, where both rules agree, and the sign comes back
+  // after: a negative x that rounds to 0 gives -0. Every value that is not a tie is the same double as numpy.round.
   const rint = (x) => {
     if (!Number.isFinite(x) || Math.abs(x) >= 2 ** 52) return x;
-    let r = Math.round(x);
-    if (r - x === 0.5 && r % 2 !== 0) r -= 1;
-    return r === 0 && (x < 0 || Object.is(x, -0)) ? -0 : r;
+    const r = Math.round(Math.abs(x));
+    return x < 0 || Object.is(x, -0) ? -r : r;
   };
 
   // 10^n as NumPy builds it: a table up to 1e8, then 1e9 times 10, once per step. Inexact past 1e22, as there.
@@ -43,10 +43,11 @@
     return r;
   };
   // round(x, n): n digits after the point, or before it when n is negative. round(2.567, 2) is 2.57, round(1234, -2) is
-  // 1200. This is numpy.round(x, decimals): x * 10^n, rounded half to even, / 10^n (x / 10^-n and * 10^-n when n < 0).
-  // Source: PyArray_Round and power_of_ten in numpy/_core/src/multiarray/calculation.c
+  // 1200. The steps are those of numpy.round(x, decimals): x * 10^n, rounded, / 10^n (x / 10^-n and * 10^-n when
+  // n < 0), with the tie rule above in place of NumPy's. Source: PyArray_Round and power_of_ten in
+  // numpy/_core/src/multiarray/calculation.c
   // (https://github.com/numpy/numpy/blob/v2.5.5/numpy/_core/src/multiarray/calculation.c). So round(2.675, 2) is 2.68,
-  // as in NumPy, because 2.675 * 100 is 267.5 in doubles. n must be a whole number that fits a C int, as in NumPy.
+  // because 2.675 * 100 is 267.5 in doubles, and round(0.125, 2) is 0.13. n must be a whole number that fits a C int.
   const round = (x, n = 0) => {
     if (n === 0) return rint(x);
     if (n > 0) { const f = powerOfTen(n); return rint(x * f) / f; }
@@ -167,7 +168,8 @@
   };
 
   // hypot is in complex.js: it follows glibc step by step, so it lives in the file under glibc's license.
-  const hypot = (x, y) => A.complex.hypot(x, y);
+  // A NaN on either side gives NaN, as MATLAB: C's hypot gives inf for an infinite value beside a NaN.
+  const hypot = (x, y) => (Number.isNaN(x) || Number.isNaN(y) ? NaN : A.complex.hypot(x, y));
 
   // mod(x, y): the remainder with the sign of y, as numpy.mod (npy_remainder in npy_math_internal.h.src): fmod, which
   // is exact (JavaScript's % is C's fmod), then moved by y when the signs differ, and a zero takes the sign of y.
@@ -264,7 +266,8 @@
     floor: (x) => Math.floor(x),
     ceil: (x) => Math.ceil(x),
     round,
-    atan2: (y, x) => Math.atan2(y, x),
+    // Two zeros of any sign give 0, as MATLAB: C's atan2 gives pi or -pi when x is -0, and -0 for a -0 y.
+    atan2: (y, x) => (y === 0 && x === 0 ? 0 : Math.atan2(y, x)),
     hypot,
     mod,
     // rem(x, y): the remainder with the sign of x, C's fmod, as numpy.fmod. rem(x, 0) is NaN, as MATLAB.

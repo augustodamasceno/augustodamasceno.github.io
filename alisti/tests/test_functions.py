@@ -17,7 +17,7 @@ __license__ = "BSD-2-Clause"
 #
 # Names and call forms are MATLAB's. Results are NumPy's, so each function is compared with its NumPy twin (NUMPY).
 # EXACT functions must give the same double as NumPy, bit for bit: IEEE 754 defines their result, and round(x, n)
-# follows numpy.round step by step. The others (sin, log...) are transcendental: no standard fixes their last bit,
+# follows numpy.round step by step, but for a tie, which goes away from 0 as MATLAB's. The others (sin, log...) are transcendental: no standard fixes their last bit,
 # and the browser and NumPy use different libraries. They may differ by at most ULPS, the last bit of the double.
 #
 # nthroot has no NumPy twin. Its reference is the exact value from mpmath, rounded once and checked by MPFR (exact.py). For a whole n it
@@ -56,8 +56,11 @@ NUMPY = {
     "sinh": np.sinh, "cosh": np.cosh, "tanh": np.tanh, "asinh": np.arcsinh, "acosh": np.arccosh, "atanh": np.arctanh,
     "exp": np.exp, "expm1": np.expm1, "log": np.log, "log10": np.log10, "log2": np.log2, "log1p": np.log1p,
     "sqrt": np.sqrt, "abs": np.abs, "floor": np.floor, "ceil": np.ceil,
-    "round": lambda x, n=0: np.round(x, int(n)),
-    "atan2": np.arctan2, "hypot": np.hypot,
+    # Three conventions are MATLAB's, written with NumPy's functions in numeric_ref.py: a tie of round goes away from
+    # 0, atan2 of two zeros is 0, and hypot with a NaN is NaN. test_conventions checks every other case against
+    # numpy.round, numpy.arctan2 and numpy.hypot themselves.
+    "round": numeric_ref.round_away,
+    "atan2": numeric_ref.atan2, "hypot": numeric_ref.hypot,
     # mod(x, 0) is x, as MATLAB defines it; NumPy gives NaN there. Every other value is numpy.mod's.
     "mod": lambda x, y: x if y == 0 else np.mod(x, y), "rem": np.fmod, "sign": np.sign, "fix": np.trunc,
     "deg2rad": np.deg2rad, "rad2deg": np.rad2deg,
@@ -68,6 +71,8 @@ ARITY = {"round": (1, 2), "atan2": (2, 2), "hypot": (2, 2), "nthroot": (2, 2), "
 # MATLAB's constants. No e: MATLAB has exp(1).
 CONSTANTS = {"pi": np.pi, "Inf": np.inf, "inf": np.inf, "NaN": np.nan, "nan": np.nan}
 INT_MAX = 2 ** 31 - 1  # numpy.round takes decimals as a C int
+# NumPy's own function for the three whose convention is MATLAB's.
+TWIN = {"round": lambda x, n=0: np.round(x, int(n)), "atan2": np.arctan2, "hypot": np.hypot}
 
 
 class Functions(unittest.TestCase):
@@ -88,6 +93,7 @@ class Functions(unittest.TestCase):
         # NumPy's twin takes the same values: nin, plus decimals for round.
         for name, f in NUMPY.items():
             fewest, most = ARITY.get(name, (1, 1))
+            f = TWIN.get(name, f)
             if name not in ("round", "mod") and getattr(f, "nin", 1) != most:
                 bad.append(f"{name}: numpy takes {f.nin}, MATLAB {most}")
         report(self, "arity", bad, len(rows))
@@ -151,6 +157,43 @@ class Functions(unittest.TestCase):
                 if name in STEPS:
                     extra += ", all within 1 ULP of the exact value and bit for bit with the same steps in Python"
                 report(self, name, bad, len(rows), extra)
+
+    def test_conventions(self):
+        """round, atan2 and hypot against NumPy's own function, bit for bit, in every case outside MATLAB's convention.
+        The convention itself is checked value by value: a tie of round is the whole number away from 0, atan2 of two
+        zeros is +0, and hypot with a NaN is NaN."""
+        def tie(x, n=0.0):
+            f = np.float64(numeric_ref._power_of_ten(abs(int(n))))
+            s = x * f if n >= 0 else x / f
+            return np.isfinite(s) and abs(s - np.trunc(s)) == 0.5
+
+        special = {"round": tie, "atan2": lambda y, x: y == 0 and x == 0,
+                   "hypot": lambda x, y: np.isnan(x) or np.isnan(y)}
+        for name, twin in TWIN.items():
+            with self.subTest(name):
+                rows = [c for c in CASES if c["fn"] == name]
+                bad, own = [], 0
+                with np.errstate(all="ignore"):
+                    for c in rows:
+                        args = [dec(v) for v in c["in"]]
+                        js = dec(c["out"])
+                        if not special[name](*args):
+                            if not same_double(js, np.float64(twin(*args))):
+                                bad.append(f"{name}{tuple(c['in'])}: js {c['out']}, numpy {twin(*args)!r}")
+                            continue
+                        own += 1
+                        if name == "round":
+                            n = args[1] if len(args) > 1 else np.float64(0)
+                            f = np.float64(numeric_ref._power_of_ten(abs(int(n))))
+                            s = args[0] * f if n >= 0 else args[0] / f
+                            whole = np.trunc(s) + np.copysign(1.0, s)
+                            want = whole / f if n >= 0 else whole * f
+                        else:
+                            want = np.float64(0.0) if name == "atan2" else np.float64(np.nan)
+                        if not same_double(js, want):
+                            bad.append(f"{name}{tuple(c['in'])}: js {c['out']}, MATLAB's convention {want!r}")
+                self.assertGreater(own, 5, f"{name}: too few cases of the convention")
+                report(self, name + " conventions", bad, len(rows), f", {own} by MATLAB's convention, the rest numpy's bit for bit")
 
     def test_degrees(self):
         """sind, cosd and tand against the exact value, rounded once (exact.py), within 1 ULP, and 2 for tand. Where the

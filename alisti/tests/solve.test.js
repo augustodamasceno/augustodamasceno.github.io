@@ -106,3 +106,11 @@ for (let n = 0; n < 200; n++) {
   session(['p = ' + coefs(int(2, 5)), '[x, f, e, o] = fzero(@(x) polyval(p, x), ' + pick([String(a), '[' + a + ' ' + b + ']']) + pick([')', ", optimset('TolX', 1e-6))"])], 'zeros');
   session(['A = [' + Array.from({ length: 2 }, () => coefs(2, 3).slice(1, -1)).join('; ') + ']', 'sol = ' + pick(['ode45', 'ode23']) + '(@(t, y) A * y + [t; 1], [0 ' + int(1, 12) / 4 + '], ' + coefs(2) + ')', '[y, d] = deval(sol, sol.x(end) * [0 0.1 0.37 0.5 0.99 1])'], 'dense');
 }
+
+// D18 of the first review (alisti/full-revision-1.md, chapter 9.3): the conventions that follow MATLAB. Each list is a
+// group of lines typed in MATLAB R2026b; test_matlab.py holds the values it gave for some of them.
+for (const lines of [["[x, fv, fl, out] = fminbnd(@(x) x.^2, 2, 1)","[num2str(out.iterations) ' ' num2str(out.funcCount) ' <' out.algorithm '> <' out.message '>']"],
+  ["[x, fv, a] = fminbnd(@(x) x.^2, 2, 1)"],
+  ["[x, fv, a] = fminbnd(@(x) x.^2, 1, 1)"],
+  ["[x, fv, a] = fminbnd(@(x) x.^2, NaN, 1)"],
+  ["[x, fv, a] = fminbnd(@(x) x.^2, -Inf, 1)"]]) session(lines);

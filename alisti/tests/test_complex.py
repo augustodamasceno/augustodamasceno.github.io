@@ -15,7 +15,8 @@ __license__ = "BSD-2-Clause"
 
 # Checks alisti/src/complex.js against NumPy's complex128, case by case, from complex.json.
 #
-# Every result must be NumPy's, bit for bit, in both parts. The reference works on numpy.complex128 scalars, which
+# Every result must be NumPy's, bit for bit, in both parts, but for three conventions of MATLAB: the angle of a zero
+# is 0, z ^ 0 with a NaN in z is NaN, and var of one value is 0. The reference works on numpy.complex128 scalars, which
 # take NumPy's scalar steps: on long arrays NumPy may multiply with fused multiply-adds, which depends on the machine
 # (AUDIT.md lists those cases). Any NaN equals any NaN; +0 and -0 differ, with one exception: x ^ y with an infinite
 # or NaN part. There glibc's cpow makes a NaN inside (infinity times 0) and copies its sign onto a zero, and the sign
@@ -114,7 +115,9 @@ class Complex(unittest.TestCase):
             with np.errstate(all="ignore"), warnings.catch_warnings():
                 warnings.simplefilter("ignore", RuntimeWarning)
                 if name == "var":
-                    want = [oracle.tidy(np.var(x, axis=dim - 1, ddof=1 - extra, keepdims=True))]
+                    # One value has no n - 1: MATLAB divides by 1 there, where numpy.var(ddof=1) gives NaN.
+                    ddof = 0 if x.shape[dim - 1] == 1 else 1 - extra
+                    want = [oracle.tidy(np.var(x, axis=dim - 1, ddof=ddof, keepdims=True))]
                 elif name == "median":
                     want = [oracle._cmedian(x, dim - 1)]
                 elif name == "trapz":
@@ -140,14 +143,20 @@ class Complex(unittest.TestCase):
         report(self, "fma", bad, len(rows))
 
     def test_cases(self):
-        failures, nan_sign = [], 0
+        failures, nan_sign, matlab = [], 0, 0
         with np.errstate(all="ignore"):
             for c in CASES:
                 if c["fn"] in ("fma", "data", "order", "stats"):
                     continue
                 args = [dec(t) for t in c["in"]]
                 x = _pack(args[0], args[1])
-                if c["fn"] in UNARY:
+                if c["fn"] == "angle" and x == 0:
+                    # MATLAB's convention: the angle of a zero is 0, whatever the signs of its parts.
+                    want, matlab = np.float64(0.0), matlab + 1
+                elif c["fn"] == "pow" and args[2] == 0 and args[3] == 0 and np.isnan(x):
+                    # MATLAB's convention: z ^ 0 is NaN + NaNi when a part of z is NaN. NumPy gives 1.
+                    want, matlab = _pack(np.nan, np.nan), matlab + 1
+                elif c["fn"] in UNARY:
                     want = UNARY[c["fn"]](x)
                 else:
                     want = BINARY[c["fn"]](x, _pack(args[2], args[3]))
@@ -162,7 +171,7 @@ class Complex(unittest.TestCase):
                 if bad:
                     failures.append(f"{c['fn']}{tuple(c['in'])}: Alisti {got}, NumPy {want!r}")
         report(self, "complex", failures, sum(c["fn"] not in ("fma", "data", "order", "stats") for c in CASES),
-               f", bit for bit but {nan_sign} zeros of x ^ y whose sign comes from a NaN (infinite or NaN input)")
+               f", bit for bit but {nan_sign} zeros of x ^ y whose sign comes from a NaN (infinite or NaN input), {matlab} by MATLAB's convention")
 
 
 if __name__ == "__main__":

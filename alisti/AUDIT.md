@@ -4,8 +4,9 @@ Every case of the test batteries where Alisti and NumPy give a different double,
 Made by `alisti/tests/audit.py` from the `tests/*.json` files. Do not edit by hand.
 
 Alisti's functions and arrays have the same interface as MATLAB's, and NumPy's results. So it is checked against NumPy, and this file
-lists where the two differ. One choice differs from MATLAB on purpose: `round` breaks ties to even, as
-`numpy.round` (`round(2.5)` is `2`), where MATLAB's `round` gives `3`.
+lists where the two differ. Where MATLAB and NumPy differ only by convention, Alisti follows MATLAB: a tie of
+`round` goes away from 0 (`round(2.5)` is `3`, `numpy.round` gives `2`), `atan2` of two zeros is `0`, and
+`hypot` with a NaN is NaN. Those cases have a section of their own and are left out of the other tables.
 
 ## How the exact value is found
 
@@ -21,14 +22,14 @@ When mpmath and MPFR give another double, the tests stop.
 
 `+ - * /`, `sqrt`, `abs`, `floor`, `ceil` and `round` have one right answer under IEEE 754.
 `round(x, n)` follows `numpy.round(x, n)` step by step. Alisti gives the same double as NumPy for all of them,
-in every case.
+in every case but the ties of `round`.
 
 ## Summary
 
-The function battery has 15502 cases over the 25 functions with a NumPy twin. Alisti and NumPy differ in 726 of them.
+The function battery has 15540 cases over the 25 functions with a NumPy twin. Alisti and NumPy differ in 726 of them.
 
 Correctly rounded counts only the cases with finite, nonzero inputs and a real result. For zero, inf and nan
-C11 Annex F fixes the result, and Alisti gives the same double as NumPy in all of them.
+C11 Annex F fixes the result, and Alisti gives the same double as NumPy in all of them but MATLAB's conventions.
 
 | Function | Cases | Differ from NumPy | Alisti correctly rounded | NumPy correctly rounded |
 |----------|------:|------------------:|-------------------------:|------------------------:|
@@ -54,9 +55,35 @@ C11 Annex F fixes the result, and Alisti gives the same double as NumPy in all o
 | `abs` | 321 | 0 | 316 of 316 | 316 of 316 |
 | `floor` | 321 | 0 | 316 of 316 | 316 of 316 |
 | `ceil` | 321 | 0 | 316 of 316 | 316 of 316 |
-| `round` | 945 | 0 | 316 of 316 | 316 of 316 |
-| `atan2` | 741 | 0 | 556 of 556 | 556 of 556 |
-| `hypot` | 3741 | 0 | 3547 of 3556 | 3547 of 3556 |
+| `round` | 972 | 0 | 328 of 328 | 328 of 328 |
+| `atan2` | 745 | 0 | 556 of 556 | 556 of 556 |
+| `hypot` | 3748 | 0 | 3547 of 3556 | 3547 of 3556 |
+
+## Conventions that follow MATLAB
+
+In these cases of the battery Alisti gives MATLAB's value, which is not NumPy's. The reference of the tests
+(`numeric_ref.py`) writes each rule with NumPy's functions, and `test_functions.py` checks that every other case
+is NumPy's own function bit for bit.
+
+| Function | Cases of the convention | Input | Alisti, as MATLAB | NumPy |
+|----------|------------------------:|-------|-------------------|-------|
+| `round` | 23 | `0.5` | `1.0` | `0.0` |
+|  |  | `362.5` | `363.0` | `362.0` |
+|  |  | `32.5` | `33.0` | `32.0` |
+|  |  | `210.5` | `211.0` | `210.0` |
+| `atan2` | 6 | `0.0, -0.0` | `0.0` | `3.141592653589793` |
+|  |  | `-0.0, 0.0` | `0.0` | `-0.0` |
+|  |  | `-0.0, -0.0` | `0.0` | `-3.141592653589793` |
+| `hypot` | 8 | `inf, nan` | `nan` | `inf` |
+|  |  | `-inf, nan` | `nan` | `inf` |
+|  |  | `nan, inf` | `nan` | `inf` |
+|  |  | `nan, -inf` | `nan` | `inf` |
+| `^` | 3 | `1.0, nan` | `nan` | `1.0` |
+|  |  | `nan, 0.0` | `nan` | `1.0` |
+|  |  | `nan, -0.0` | `nan` | `1.0` |
+
+The same holds for complex values: `z ^ 0` with a NaN in `z` is NaN, and the `angle` of a zero is 0 for any
+signs of its parts. The table of `complex.js` counts them in a column of their own.
 
 The next table counts, in the cases that differ, which side gives the correctly rounded value.
 
@@ -1382,36 +1409,37 @@ of `numeric.json` with a condition number up to 1e12 count. Complex matrices (sq
 Every operation and function on complex numbers against NumPy's complex128 ufuncs, on the cases of
 `complex.json`. `x ^ y` with an infinite or NaN part can give a zero whose sign comes from a NaN inside
 glibc's `cpow`; the sign of that NaN depends on the CPU (negative on x86-64, positive on ARM64), so the
-last column counts those zeros, where only the sign differs.
+third column counts those zeros, where only the sign differs. The last one counts MATLAB's conventions:
+the `angle` of a zero is 0, and `z ^ 0` with a NaN in `z` is NaN, where NumPy gives 1.
 
-| Function | Cases | Bit for bit | Sign of a zero from a NaN |
-|----------|------:|------------:|--------------------------:|
-| `sqrt` | 1941 | 1941 | 0 |
-| `exp` | 1941 | 1941 | 0 |
-| `log` | 1941 | 1941 | 0 |
-| `log10` | 1941 | 1941 | 0 |
-| `log2` | 1941 | 1941 | 0 |
-| `sin` | 1941 | 1941 | 0 |
-| `cos` | 1941 | 1941 | 0 |
-| `tan` | 1941 | 1941 | 0 |
-| `sinh` | 1941 | 1941 | 0 |
-| `cosh` | 1941 | 1941 | 0 |
-| `tanh` | 1941 | 1941 | 0 |
-| `abs` | 1941 | 1941 | 0 |
-| `angle` | 1941 | 1941 | 0 |
-| `asin` | 4941 | 4941 | 0 |
-| `acos` | 4941 | 4941 | 0 |
-| `atan` | 4941 | 4941 | 0 |
-| `asinh` | 4941 | 4941 | 0 |
-| `acosh` | 4941 | 4941 | 0 |
-| `atanh` | 4941 | 4941 | 0 |
-| `expm1` | 4941 | 4941 | 0 |
-| `log1p` | 4941 | 4941 | 0 |
-| `add` | 13500 | 13500 | 0 |
-| `sub` | 13500 | 13500 | 0 |
-| `mul` | 13500 | 13500 | 0 |
-| `div` | 13500 | 13500 | 0 |
-| `pow` | 13500 | 12979 | 521 |
+| Function | Cases | Bit for bit | Sign of a zero from a NaN | MATLAB's convention |
+|----------|------:|------------:|--------------------------:|--------------------:|
+| `sqrt` | 1941 | 1941 | 0 | 0 |
+| `exp` | 1941 | 1941 | 0 | 0 |
+| `log` | 1941 | 1941 | 0 | 0 |
+| `log10` | 1941 | 1941 | 0 | 0 |
+| `log2` | 1941 | 1941 | 0 | 0 |
+| `sin` | 1941 | 1941 | 0 | 0 |
+| `cos` | 1941 | 1941 | 0 | 0 |
+| `tan` | 1941 | 1941 | 0 | 0 |
+| `sinh` | 1941 | 1941 | 0 | 0 |
+| `cosh` | 1941 | 1941 | 0 | 0 |
+| `tanh` | 1941 | 1941 | 0 | 0 |
+| `abs` | 1941 | 1941 | 0 | 0 |
+| `angle` | 1941 | 1938 | 0 | 3 |
+| `asin` | 4941 | 4941 | 0 | 0 |
+| `acos` | 4941 | 4941 | 0 | 0 |
+| `atan` | 4941 | 4941 | 0 | 0 |
+| `asinh` | 4941 | 4941 | 0 | 0 |
+| `acosh` | 4941 | 4941 | 0 | 0 |
+| `atanh` | 4941 | 4941 | 0 | 0 |
+| `expm1` | 4941 | 4941 | 0 | 0 |
+| `log1p` | 4941 | 4941 | 0 | 0 |
+| `add` | 13500 | 13500 | 0 | 0 |
+| `sub` | 13500 | 13500 | 0 | 0 |
+| `mul` | 13500 | 13500 | 0 | 0 |
+| `div` | 13500 | 13500 | 0 | 0 |
+| `pow` | 13500 | 12903 | 521 | 76 |
 
 ## `fft`, `ifft` and `numpy.fft`
 
@@ -1548,7 +1576,7 @@ The tests compare every line and every script with the reference, value by value
 it comes from a function without one right answer (`sin`, `exp`, `randn`, `gamma`, the distributions and the
 others of `INEXACT` in `tests/oracle.py`), in its own line or in a line that made a variable it reads. Every
 other value must be the same double. This table has each value that is not the double of the reference, in
-the batteries where one is: `engine.json` (15343 lines), `numbers.json` (1300 lines), `stats.json` (4218 lines), `interp.json` (23926 lines), `program.json` (596 scripts), `doc.json` (963 examples).
+the batteries where one is: `engine.json` (15561 lines), `numbers.json` (1300 lines), `stats.json` (4228 lines), `interp.json` (23926 lines), `program.json` (596 scripts), `doc.json` (963 examples).
 For the distributions and for `gamma`, `erf` and the like the reference is the exact value, rounded once.
 
 | Battery | Script, by its first line | Line | Values | Largest difference | Functions behind the value |

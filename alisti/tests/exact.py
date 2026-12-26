@@ -35,10 +35,11 @@ TINY = mp.mpf(2) ** -1074
 TOP = mp.mpf(2) ** 1024 - mp.mpf(2) ** 970  # halfway between the largest double and 2^1024: rounds to inf
 
 
-def _round_half_even(x):
-    f = mp.floor(x)
-    d = x - f
-    return f + 1 if d > 0.5 or (d == 0.5 and int(f) % 2) else f
+def _round_half_away(x):
+    """The nearest whole number, a tie away from 0, as MATLAB's round."""
+    f = mp.floor(abs(x))
+    r = f + 1 if abs(x) - f >= 0.5 else f
+    return -r if x < 0 else r
 
 
 def _nthroot(x, n):
@@ -76,7 +77,7 @@ MPFR = {
     "atan": gmpy2.atan, "sinh": gmpy2.sinh, "cosh": gmpy2.cosh, "tanh": gmpy2.tanh, "asinh": gmpy2.asinh,
     "acosh": gmpy2.acosh, "atanh": gmpy2.atanh, "exp": gmpy2.exp, "expm1": gmpy2.expm1, "log": gmpy2.log,
     "log10": gmpy2.log10, "log2": gmpy2.log2, "log1p": gmpy2.log1p, "sqrt": gmpy2.sqrt, "abs": abs,
-    "floor": gmpy2.floor, "ceil": gmpy2.ceil, "round": gmpy2.rint, "atan2": gmpy2.atan2, "hypot": gmpy2.hypot,
+    "floor": gmpy2.floor, "ceil": gmpy2.ceil, "round": gmpy2.round_away, "atan2": gmpy2.atan2, "hypot": gmpy2.hypot,
     "gamma": gmpy2.gamma, "gammaln": gmpy2.lngamma, "erf": gmpy2.erf, "erfc": gmpy2.erfc,
 }
 
@@ -118,7 +119,7 @@ MP = {
     "sinh": mp.sinh, "cosh": mp.cosh, "tanh": mp.tanh, "asinh": mp.asinh, "acosh": mp.acosh, "atanh": mp.atanh,
     "exp": mp.exp, "expm1": mp.expm1, "log": mp.log, "log10": mp.log10, "log2": lambda x: mp.log(x, 2),
     "log1p": mp.log1p, "sqrt": mp.sqrt, "abs": mp.fabs, "floor": mp.floor, "ceil": mp.ceil,
-    "round": _round_half_even, "atan2": mp.atan2, "hypot": mp.hypot, "nthroot": _nthroot,
+    "round": _round_half_away, "atan2": mp.atan2, "hypot": mp.hypot, "nthroot": _nthroot,
     "gamma": mp.gamma, "gammaln": mp.loggamma, "erf": mp.erf, "erfc": mp.erfc, "beta": _beta, "erfinv": _erfinv,
 }
 
@@ -128,7 +129,7 @@ def true_value(name, args):
 
     mpmath has no -0, inf or nan as IEEE 754 has them. For those inputs C11 Annex F fixes the result, sign of zero
     included, and the batteries check it against NumPy bit for bit. round(x, n) has no exact value here: its result
-    is NumPy's algorithm, checked against numpy.round.
+    is NumPy's algorithm with MATLAB's rule for a tie, checked against numeric_ref.round_away.
     """
     if name == "round" and len(args) > 1:
         return None

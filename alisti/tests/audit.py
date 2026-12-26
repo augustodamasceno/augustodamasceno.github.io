@@ -63,6 +63,10 @@ def err_text(e):
 # The reference of the lines takes Alisti's own steps for these (numeric_ref.py). Here they are NumPy's functions.
 NUMPY_OWN = {"tanh": np.tanh}
 
+# Where MATLAB and NumPy differ only by convention, Alisti follows MATLAB, and so does the reference (numeric_ref.py).
+# These are NumPy's own functions, to count the cases of each convention.
+CONVENTION = {"round": lambda x, n=0: np.round(x, int(n)), "atan2": np.arctan2, "hypot": np.hypot}
+
 
 def audit_functions():
     cases = [c for c in load("functions") if c["fn"] in NUMPY_NAME]
@@ -73,8 +77,15 @@ def audit_functions():
             args = [dec(a) for a in c["in"]]
             js = dec(c["out"])
             npv = np.float64(NUMPY_OWN.get(name, oracle.FUNCTIONS[name])(*args))
-            t = totals.setdefault(name, {"cases": 0, "differ": 0, "js_ok": 0, "np_ok": 0, "checked": 0})
+            t = totals.setdefault(name, {"cases": 0, "differ": 0, "js_ok": 0, "np_ok": 0, "checked": 0, "convention": 0, "examples": []})
             t["cases"] += 1
+            if name in CONVENTION and ulps(js, npv) == 0:
+                pure = np.float64(CONVENTION[name](*args))
+                if ulps(js, pure):
+                    t["convention"] += 1
+                    shown = [", ".join(fmt(a) for a in e[0]) for e in t["examples"]]
+                    if len(shown) < 4 and ", ".join(fmt(a) for a in args) not in shown:
+                        t["examples"].append((args, js, pure))
             v = true_value(name, args)
             if v is not None:
                 t["checked"] += 1
@@ -100,6 +111,9 @@ def audit_functions():
 
 # numpy.power with one exponent -----------------------------------------------------------------------------------
 
+POWER_CONVENTION = []
+
+
 def audit_power():
     """Cases of the pow battery where numpy.power(x, y) on two scalars differs from Alisti.
 
@@ -113,6 +127,10 @@ def audit_power():
                 continue
             x, y = (dec(a) for a in c["in"])
             js, npv, c_pow = dec(c["out"]), np.power(x, y), x ** y
+            if (np.isnan(x) or np.isnan(y)) and not np.isnan(npv):
+                # MATLAB's convention: a NaN on either side gives NaN, where C's pow gives 1 for 1 ^ NaN and NaN ^ 0.
+                POWER_CONVENTION.append((x, y, js, npv))
+                continue
             if ulps(js, npv):
                 rows.append((x, y, js, npv, c_pow))
     return rows
@@ -345,8 +363,9 @@ def write(func_rows, totals, power_rows, root_rows, root_stats, engine_rows, mm_
     w("Made by `alisti/tests/audit.py` from the `tests/*.json` files. Do not edit by hand.")
     w("")
     w("Alisti's functions and arrays have the same interface as MATLAB's, and NumPy's results. So it is checked against NumPy, and this file")
-    w("lists where the two differ. One choice differs from MATLAB on purpose: `round` breaks ties to even, as")
-    w("`numpy.round` (`round(2.5)` is `2`), where MATLAB's `round` gives `3`.")
+    w("lists where the two differ. Where MATLAB and NumPy differ only by convention, Alisti follows MATLAB: a tie of")
+    w("`round` goes away from 0 (`round(2.5)` is `3`, `numpy.round` gives `2`), `atan2` of two zeros is `0`, and")
+    w("`hypot` with a NaN is NaN. Those cases have a section of their own and are left out of the other tables.")
     w("")
     w("## How the exact value is found")
     w("")
@@ -362,7 +381,7 @@ def write(func_rows, totals, power_rows, root_rows, root_stats, engine_rows, mm_
     w("")
     w("`+ - * /`, `sqrt`, `abs`, `floor`, `ceil` and `round` have one right answer under IEEE 754.")
     w("`round(x, n)` follows `numpy.round(x, n)` step by step. Alisti gives the same double as NumPy for all of them,")
-    w("in every case.")
+    w("in every case but the ties of `round`.")
     w("")
 
     n_cases = sum(t["cases"] for t in totals.values())
@@ -373,13 +392,36 @@ def write(func_rows, totals, power_rows, root_rows, root_stats, engine_rows, mm_
       f"Alisti and NumPy differ in {n_diff} of them.")
     w("")
     w("Correctly rounded counts only the cases with finite, nonzero inputs and a real result. For zero, inf and nan")
-    w("C11 Annex F fixes the result, and Alisti gives the same double as NumPy in all of them.")
+    w("C11 Annex F fixes the result, and Alisti gives the same double as NumPy in all of them but MATLAB's conventions.")
     w("")
     w("| Function | Cases | Differ from NumPy | Alisti correctly rounded | NumPy correctly rounded |")
     w("|----------|------:|------------------:|-------------------------:|------------------------:|")
     for name in NUMPY_NAME:
         t = totals[name]
         w(f"| `{name}` | {t['cases']} | {t['differ']} | {t['js_ok']} of {t['checked']} | {t['np_ok']} of {t['checked']} |")
+    w("")
+
+    w("## Conventions that follow MATLAB")
+    w("")
+    w("In these cases of the battery Alisti gives MATLAB's value, which is not NumPy's. The reference of the tests")
+    w("(`numeric_ref.py`) writes each rule with NumPy's functions, and `test_functions.py` checks that every other case")
+    w("is NumPy's own function bit for bit.")
+    w("")
+    w("| Function | Cases of the convention | Input | Alisti, as MATLAB | NumPy |")
+    w("|----------|------------------------:|-------|-------------------|-------|")
+    for name in CONVENTION:
+        t = totals[name]
+        for k, (args, js, pure) in enumerate(t["examples"]):
+            inp = ", ".join(fmt(a) for a in args)
+            w(f"| {('`' + name + '`') if k == 0 else ''} | {t['convention'] if k == 0 else ''} | `{inp}` | `{fmt(js)}` | `{fmt(pure)}` |")
+    shown = []
+    for x, y, js, npv in POWER_CONVENTION:
+        if (fmt(x), fmt(y)) not in shown and len(shown) < 4:
+            w(f"| {'`^`' if not shown else ''} | {len(POWER_CONVENTION) if not shown else ''} | `{fmt(x)}, {fmt(y)}` | `{fmt(js)}` | `{fmt(npv)}` |")
+            shown.append((fmt(x), fmt(y)))
+    w("")
+    w("The same holds for complex values: `z ^ 0` with a NaN in `z` is NaN, and the `angle` of a zero is 0 for any")
+    w("signs of its parts. The table of `complex.js` counts them in a column of their own.")
     w("")
 
     verdicts = {}
@@ -671,12 +713,14 @@ def audit_complex():
                 same = all(tc.ulps(dec(g), w) == 0 for g, w in zip(got, (want.real, want.imag)))
             else:
                 same = tc.ulps(dec(got), want) == 0
-            r = rows.setdefault(c["fn"], [0, 0, 0])
+            r = rows.setdefault(c["fn"], [0, 0, 0, 0])
             r[0] += 1
             if same:
                 r[1] += 1
             elif c["fn"] == "pow" and tc.zero_sign_only(got, want):
                 r[2] += 1
+            elif (c["fn"] == "angle" and x == 0) or (c["fn"] == "pow" and a[2] == 0 and a[3] == 0 and np.isnan(x)):
+                r[3] += 1  # MATLAB's convention, which test_complex.py checks by value
     return [(k, *v) for k, v in rows.items()]
 
 
@@ -778,11 +822,12 @@ def write_spectral(complex_rows, fourier_stats, eigen_rows, vector_stats):
            "Every operation and function on complex numbers against NumPy's complex128 ufuncs, on the cases of",
            "`complex.json`. `x ^ y` with an infinite or NaN part can give a zero whose sign comes from a NaN inside",
            "glibc's `cpow`; the sign of that NaN depends on the CPU (negative on x86-64, positive on ARM64), so the",
-           "last column counts those zeros, where only the sign differs.", "",
-           "| Function | Cases | Bit for bit | Sign of a zero from a NaN |",
-           "|----------|------:|------------:|--------------------------:|"]
-    for name, n, same, zeros in complex_rows:
-        out.append(f"| `{name}` | {n} | {same} | {zeros} |")
+           "third column counts those zeros, where only the sign differs. The last one counts MATLAB's conventions:",
+           "the `angle` of a zero is 0, and `z ^ 0` with a NaN in `z` is NaN, where NumPy gives 1.", "",
+           "| Function | Cases | Bit for bit | Sign of a zero from a NaN | MATLAB's convention |",
+           "|----------|------:|------------:|--------------------------:|--------------------:|"]
+    for name, n, same, zeros, matlab in complex_rows:
+        out.append(f"| `{name}` | {n} | {same} | {zeros} | {matlab} |")
     n, diff, js, npc, ejs, enp = fourier_stats
     out += ["", "## `fft`, `ifft` and `numpy.fft`", "",
             "NumPy runs pocketfft. Alisti runs its own mixed radix algorithm with Bluestein for large primes, so the",
@@ -977,6 +1022,8 @@ def audit_linalg():
             st["pinv_worst"] = max(st["pinv_worst"], float(mpmath.mnorm(tl.mp(got) - tl.mp(theirs), "f") / size))
         else:
             n = a.shape[0]
+            if not np.all(np.isfinite(a)):
+                continue  # a NaN or an Inf in A gives NaN in every place, as MATLAB: there is no exact value
             E = mpmath.expm(tl.mp(a))
             size = tl.norm1(E, n)
             if not np.all(np.isfinite(got)) or size > 2.0 ** 1023 or size < 2.0 ** -1022:

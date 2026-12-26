@@ -712,8 +712,13 @@ def run(name, args, n, call):
         return [np.float64(x), np.float64(fx), np.float64(flag), out][:n]
     if name == "fminbnd":
         a, b = scalar(main[1]), scalar(main[2])
-        if not (math.isfinite(a) and math.isfinite(b)) or a > b:
+        if not (math.isfinite(a) and math.isfinite(b)):
             raise bad("fminrange")
+        if a > b:
+            # Nowhere to search: x and fval are [] and the flag is -2, as MATLAB.
+            method, message = "golden section search, parabolic interpolation", "The lower bound is above the upper bound."
+            fields = {"iterations": np.float64(0), "funcCount": np.float64(0), "algorithm": np.array([list(method)]), "message": np.array([list(message)])}
+            return [np.zeros((0, 0)), np.zeros((0, 0)), np.float64(-2), Struct(list(fields), objects(1, 1, [fields]))][:n]
         tolx, calls, turns = opts.get("TolX", 1e-4, positive), opts.get("MaxFunEvals", 500, count), opts.get("MaxIter", 500, count)
         out = fminbnd(lambda x: number(np.float64(x)), a, b, tolx, calls, turns)
         x, method = np.float64(out[0]), "golden section search, parabolic interpolation"

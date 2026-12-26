@@ -74,9 +74,10 @@
       if (state.start === null) bad('toc');
       return (now - state.start) / 1e6;
     }
+    // toc(t) takes what t = tic gave: one uint64, as MATLAB.
     const id = args[0];
-    if (typeof id !== 'number' || !Number.isInteger(id) || id < 0 || id > now) bad('tocid');
-    return (now - id) / 1e6;
+    if (!mm.isTyped(id) || id.kind !== 'uint64' || id.list.length !== 1) bad('tocid');
+    return (now - Number(id.list[0])) / 1e6;
   };
 
   const warning = (args, ctx) => {
@@ -170,7 +171,8 @@
         if (!tree || (tree.type !== 'lambda' && tree.type !== 'handle') || tree.quiet || tree.paren) bad('str2func');
         return [ctx.value(tree)];
       }
-      case 'tic': return [clock.now(stateOf(ctx.root))];
+      // t = tic is the time in microseconds as a uint64, as MATLAB.
+      case 'tic': return [new (M().Typed)(1, 1, 'uint64', M().LISTS.uint64.from([BigInt(clock.now(stateOf(ctx.root)))]))];
       default: return [elapsed(args, ctx)];
     }
   };

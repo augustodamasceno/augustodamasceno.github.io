@@ -549,8 +549,9 @@
   // linspace(a, b, n): n values from a to b, evenly spaced. MATLAB's default n is 100.
   // Same steps as numpy.linspace (numpy/_core/function_base.py, v2.5.5): step = (b - a) / (n - 1), the value
   // i is i * step + a, and the last one is b itself. When step is 0 (subnormal ranges), it is i / (n - 1) * (b - a).
-  // n = 1 gives a, as NumPy. MATLAB gives b there: Alisti follows NumPy.
+  // n = 1 gives b, as MATLAB: numpy.linspace gives a there.
   const linspace = (a, b, n = 100) => {
+    if (n === 1) return row(Float64Array.of(b));
     const y = new Float64Array(n);
     const div = n - 1;
     const delta = b - a;
@@ -567,12 +568,13 @@
 
   // linspace with a complex end, as numpy.linspace on complex128: delta = b - a part by part, step = delta / (n - 1)
   // by Smith's method, the value i is (i + 0i) * step with NumPy's fused complex product, plus a, and the last one is
-  // b. When step is 0, the value i is (i + 0i) / (n - 1) * delta. The result is narrowed to real when every
-  // imaginary part is 0, as any other result.
+  // b. When step is 0, the value i is (i + 0i) / (n - 1) * delta. One point is b. The result is narrowed to real
+  // when every imaginary part is 0, as any other result.
   const clinspace = (a, b, n) => {
     const C = A.complex;
     const [ar, ai] = isComplex(a) ? [a.data[0], a.imag[0]] : [a, 0];
     const [br, bi] = isComplex(b) ? [b.data[0], b.imag[0]] : [b, 0];
+    if (n === 1) return narrow(cplx(1, 1, Float64Array.of(br), Float64Array.of(bi)));
     const re = new Float64Array(n);
     const im = new Float64Array(n);
     const div = n - 1;

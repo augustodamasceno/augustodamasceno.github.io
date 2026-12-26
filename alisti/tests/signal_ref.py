@@ -593,4 +593,9 @@ def run(name, values, n):
         if math.isnan(jump):
             raise fail("jump")
         dim = dimension(values[2]) if len(values) > 2 else first(x)
-        return [O.tidy(np.unwrap(x, discont=max(jump, math.pi), axis=dim - 1)) if x.size else O.tidy(x)]
+        # A value that is not finite stays, and numpy.unwrap takes the others of its lane, as MATLAB's unwrap does.
+        def lane(v):
+            out, ok = v.copy(), np.isfinite(v)
+            out[ok] = np.unwrap(v[ok], discont=max(jump, math.pi))
+            return out
+        return [O.tidy(np.apply_along_axis(lane, dim - 1, x)) if x.size else O.tidy(x)]

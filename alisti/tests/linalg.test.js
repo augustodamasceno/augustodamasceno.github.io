@@ -206,3 +206,10 @@ for (let k = 0; k < 300; k++) {
   };
   run('expm', [complex ? cmat(n, n, part, part) : mat(n, n, part)]);
 }
+
+// D18 of the first review: expm of a matrix with a NaN or an Inf is all NaN, and so is A^0 when A holds a NaN, as
+// MATLAB. A^0 with an Inf and no NaN is the identity.
+for (const a of [M(2, 2, NaN, 1, 0, 1), M(2, 2, Infinity, 1, 0, 1), M(2, 2, 1, 1, 0, -Infinity), M(3, 3, 1, 2, 3, 4, NaN, 6, 7, 8, 9), M(2, 2, NaN, 1, 1, 1), M(2, 2, Infinity, 1, 1, 1), M(2, 2, NaN, NaN, NaN, NaN)]) {
+  run('expm', [a]);
+  run('mpower', [a, 0]);
+}

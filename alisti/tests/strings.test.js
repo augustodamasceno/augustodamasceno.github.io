@@ -57,7 +57,7 @@ for (const [name, [fewest, most]] of Object.entries(Alisti.strings.FUNCTIONS)) {
   for (let i = 0; i < Math.min(most, 3); i++) {
     for (const v of KINDS) lines.push(name + '(' + good.slice(0, Math.max(fewest, i + 1)).map((g, j) => (j === i ? v : g)).join(', ') + ')');
   }
-  if (fewest > 1) for (const v of KINDS) for (const w of KINDS) lines.push(name + '(' + [v, w, ...good.slice(2, fewest)].join(', ') + ')');
+  if (fewest > 1 || name === 'strcat') for (const v of KINDS) for (const w of KINDS) lines.push(name + '(' + [v, w, ...good.slice(2, fewest)].join(', ') + ')');
   session(lines);
 }
 
@@ -105,3 +105,79 @@ for (let n = 0; n < 1500; n++) {
   record('mat2str', enc(v), [run(), run(17), run(1 + (n % 20))]);
   record('digits', enc(v), 1 + (n % 20));
 }
+
+// D18 of the first review (alisti/full-revision-1.md, chapter 9.3): the conventions that follow MATLAB. Each list is a
+// group of lines typed in MATLAB R2026b; test_matlab.py holds the values it gave for some of them.
+for (const lines of [["str2double('1D+3')"],
+  ["isequal('a', \"a\", 97)"],
+  ["isequal(\"a\", 97)"],
+  ["isequal([\"a\" \"b\"], {'a','b'})"],
+  ["isequal([\"a\" \"b\"], {'a';'b'})"],
+  ["isequal(\"1\", 1)"],
+  ["isequal(\"a\", {'a'; 'b'})"],
+  ["isequal(\"\", [])"],
+  ["isequal(\"a\", {1})"],
+  ["isequal(\"a\", {})"],
+  ["isequal(@(x) x, @(x) x)"],
+  ["isequal({'a','b'}, [\"a\" \"b\"])"],
+  ["isequal({'a',1}, [\"a\" \"b\"])"],
+  ["isequal(\"a\", {\"a\"})"],
+  ["isequal(\"a\", 'a', {'a'})"],
+  ["isequal(\"a\", \"a\", 1)"],
+  ["f = @(x) x","s = struct()","s.f = f","c = {f}","g = f","h = @(x) x","[isequal(s.f, f) isequal(c{1}, f) isequal(g, f) isequal(h, f)]"],
+  ["a = 1","f1 = @() a","f2 = f1","f3 = @() a","[isequal(f1, f2) isequal(f1, f3)]"],
+  ["['<' mat2str([], 'class') '>']"],
+  ["['<' mat2str(single([]), 'class') '>']"],
+  ["['<' mat2str(true(0,0), 'class') '>']"],
+  ["['<' mat2str(int8(zeros(0,3)), 'class') '>']"],
+  ["['<' mat2str(false(1,0)) '>']"],
+  ["['<' mat2str(false(0,3), 'class') '>']"],
+  ["['<' mat2str(single(zeros(0,3)), 'class') '>']"],
+  ["['<' mat2str(int8([]), 'class') '>']"],
+  ["v = strcat(' ', ' ')","class(v)","size(v)"],
+  ["v = strcat(\"\", 'a ')","class(v)","size(v)"],
+  ["v = strcat('a ', \"\")","class(v)","size(v)"],
+  ["v = strcat([\"a \" \"b \"], 'c ')","class(v)","size(v)"],
+  ["v = strcat('a ', [\"b \" \"c \"])","class(v)","size(v)"],
+  ["strcat('a ', \"b\")"],
+  ["strcat({'a '}, 'b ')"],
+  ["strcat('a ', 'b ')"],
+  ["strcat(\"a \", \"b \")"],
+  ["strcat('a ', {'b '})"],
+  ["strcat('a', ' ')"],
+  ["strcat(' a', 'b')"],
+  ["strcat(['a ';'b '], 'c')"],
+  ["strcat(\"a\", ' b ')"],
+  ["strcat('a ', 'b', ' c ')"],
+  ["strcat({'a ', 'b'}, 'c ')"],
+  ["strcat('a', sprintf('\\t'), 'b')"],
+  ["strcat('x ', 1)"],
+  ["strcat()"],
+  ["strcat('a ')"],
+  ["strcat({'a '})"],
+  ["isequal(\"a\", 1)"],
+  ["isequal('a', 97)"],
+  ["isequal(\"a\", 'a')"],
+  ["isequal({1}, 1)"],
+  ["isequal(struct('a', 1), 1)"],
+  ["isequal(@sin, @sin)"],
+  ["isequal({'a'}, \"a\")"],
+  ["isequal(\"a\", {'a'})"],
+  ["isequal(1, true)"],
+  ["isequal([], '')"],
+  ["isequal([], {})"],
+  ["isequal(zeros(0,3), [])"],
+  ["isequal(NaN, NaN)"],
+  ["isequal(int8(1), 1)"],
+  ["isequal(\"a\", \"a\", 'a')"],
+  ["isequal(1, 1, 2)"],
+  ["f = @(x) x","g = f","[isequal(f, f) isequal(f, g)]"],
+  ["mat2str([])"],
+  ["mat2str(zeros(0,3))"],
+  ["mat2str(false(0,0))"],
+  ["mat2str(true(0,0))"],
+  ["mat2str(false(0,3))"],
+  ["mat2str('')"],
+  ["mat2str(single([]))"],
+  ["mat2str(int8([]))"],
+  ["mat2str(zeros(3,0))"]]) session(lines);

@@ -103,7 +103,9 @@ class StringsTests(unittest.TestCase):
                 if text != want:
                     bad.append(f"mat2str({v!r}, {digits}): js {text}, python {want}")
             back = expected(oracle.tree(c["out"][1]), {})
-            if back[0] != "value" or vulps(back[2], v):
+            # An empty logical array is written as zeros(m,n), as MATLAB writes it, so it comes back as doubles.
+            same = np.shape(back[2]) == np.shape(v) if back[0] == "value" and np.size(v) == 0 else back[0] == "value" and not vulps(back[2], v)
+            if not same:
                 bad.append(f"mat2str({v!r}, 17) = {c['out'][1]} came back as {back}")
         report(self, "mat2str", bad, 3 * len(cases), ", and the text with 17 digits gives each value back")
 

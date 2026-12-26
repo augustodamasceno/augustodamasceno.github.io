@@ -416,11 +416,12 @@
     (_, i) => write(Array.from({ length: cols }, (_, j) => at(i, j))))));
 
   // The number a text holds, as MATLAB's str2double: [re, im], or [NaN, 0] when the text is not one number. White
-  // space around it is left out. A number is digits with a point, an exponent after e, E, d or D, and commas between
-  // the digits before the point, which are left out; or Inf or NaN in any case. A sign may lead. The imaginary part
+  // space around it is left out. A number is digits with a point, an exponent after e or E, and commas between
+  // the digits before the point, which are left out; or Inf or NaN in any case. An exponent after d or D is not read:
+  // str2double('1d3') is NaN. A sign may lead. The imaginary part
   // ends with i or j, and its number may be left out (i is 1i): 2i, -i, 1 - 2.5j. The value of the digits is the
   // nearest double, as JavaScript's Number reads them.
-  const NUM = '(?:(\\d[\\d,]*(?:\\.\\d*)?|\\.\\d+)(?:[eEdD]([+-]?\\d+))?|(inf|nan))';
+  const NUM = '(?:(\\d[\\d,]*(?:\\.\\d*)?|\\.\\d+)(?:[eE]([+-]?\\d+))?|(inf|nan))';
   const PARSE = new RegExp(`^([+-]?)(?:${NUM}(?:[ \\t\\n\\v\\f\\r]*([+-])[ \\t\\n\\v\\f\\r]*${NUM}?([ij]))?|${NUM}?([ij]))$`, 'i');
   const str2double = (text) => {
     const m = PARSE.exec(text.replace(/^[ \t\n\v\f\r]+|[ \t\n\v\f\r]+$/g, ''));

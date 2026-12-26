@@ -16,7 +16,7 @@ __copyright__ = "Copyright (c) 2026, Augusto Damasceno."
 #
 # Joins, broadcasting, transpose, zeros, ones, eye, reshape and repmat must give NumPy's values bit for bit, with the
 # shape MATLAB gives (2-D, 1×1 is a number). a:s:b has MATLAB's count and numpy.arange's values. linspace is
-# numpy.linspace. A * B follows Dot2 step by step (oracle.dot2), and Dot2 must be within 1 ULP of the exact value,
+# numpy.linspace, but for one point, which is the end as in MATLAB. A * B follows Dot2 step by step (oracle.dot2), and Dot2 must be within 1 ULP of the exact value,
 # rounded once, wherever the theory says it is (see test_matmul).
 
 import unittest
@@ -173,7 +173,8 @@ class Matrix(unittest.TestCase):
         def linspace(args):
             a, b, n = value(args[0]), value(args[1]), args[2]
             with np.errstate(all="ignore"):
-                return ("value", tidy(np.linspace(a, b, n)) if n else np.zeros((1, 0)))
+                # One point is the end b, as MATLAB: numpy.linspace(a, b, 1) is a.
+                return ("value", tidy(np.array([b]) if n == 1 else np.linspace(a, b, n)) if n else np.zeros((1, 0)))
         self.check("linspace", linspace)
 
     def test_build(self):

@@ -290,15 +290,15 @@ def num2str_format(a, fmt, write=None):
     return strtrim(strvcat([write([float(x) for x in row]) for row in np.asarray(a).tolist()]))
 
 
-_NUM = r"(?:(\d[\d,]*(?:\.\d*)?|\.\d+)(?:[eEdD]([+-]?\d+))?|(inf|nan))"
+_NUM = r"(?:(\d[\d,]*(?:\.\d*)?|\.\d+)(?:[eE]([+-]?\d+))?|(inf|nan))"
 _WS = r"[ \t\n\v\f\r]*"
 _PARSE = re.compile(rf"([+-]?)(?:{_NUM}(?:{_WS}([+-]){_WS}{_NUM}?([ij]))?|{_NUM}?([ij]))", re.IGNORECASE)
 
 
 def str2double(text):
     """MATLAB's str2double of one text: (re, im), or (nan, 0) when it is not one number. White space around it is
-    left out; commas between the digits before the point are left out; e, E, d or D start an exponent; Inf and NaN in
-    any case; i or j ends an imaginary part, whose number may be left out."""
+    left out; commas between the digits before the point are left out; e or E starts an exponent (d and D do not:
+    '1d3' is NaN); Inf and NaN in any case; i or j ends an imaginary part, whose number may be left out."""
     m = _PARSE.fullmatch(text.strip(" \t\n\v\f\r"))
     if not m:
         return math.nan, 0.0

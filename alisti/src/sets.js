@@ -282,9 +282,10 @@
     };
     let order = chosen.map((_, i) => i);
     if (!stable && n) order = Array.from(mm.values(A.data.unique(table(cells, n, width), false, { rows })[1]), (i) => i - 1);
-    // C is a row when the sides are rows (setdiff looks only at the first). A 0×0 side does not count.
-    const shaped = (name === 'setdiff' ? [x] : [x, y]).filter((s) => s.r || s.c);
-    const [r, c] = rows ? [n, width] : !shaped.length ? [n ? n : 0, n ? 1 : 0] : shaped.every((s) => s.r === 1) ? [1, n] : [n, 1];
+    // C is a row when the sides are rows (setdiff looks only at the first), and a column otherwise. A 0 × 0 side is
+    // no row, as MATLAB: union([], [2 1]) is a column, and so is intersect([], [1 2]), 0 × 1.
+    const shaped = name === 'setdiff' ? [x] : [x, y];
+    const [r, c] = rows ? [n, width] : shaped.every((s) => s.r === 1) ? [1, n] : [n, 1];
     const list = order.flatMap((i) => cells.slice(i * width, (i + 1) * width));
     let C;
     if (x.kind === 'string' || y.kind === 'string') C = table(list, r, c);

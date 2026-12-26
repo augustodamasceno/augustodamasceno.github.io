@@ -103,3 +103,16 @@ for (const [t, nu] of [[1e155, 1e300], [-1e155, 1e300], [1e155, 1e305], [2e154, 
   call('tcdf', [t, nu], false);
   call('tcdf', [t, nu], true);
 }
+
+// D18 of the first review (alisti/full-revision-1.md, chapter 9.3): the conventions that follow MATLAB. Each list is a
+// group of lines typed in MATLAB R2026b; test_matlab.py holds the values it gave for some of them.
+for (const lines of [["[quantile([Inf Inf], 0.5) quantile([1 Inf Inf], 0.7) quantile([-Inf -Inf 1], 0.3) iqr([1 2 3 Inf]) quantile(Inf, 0.5) quantile([Inf -Inf], 0.5) quantile([-Inf -Inf], 0.5) median([-Inf -Inf]) median([Inf Inf]) quantile([1 Inf Inf], 0.5) quantile([1 Inf Inf], 0.4)]"],
+  ["quantile([-Inf 1 Inf], [0.3 0.5 0.7])"],
+  ["quantile([1 Inf], [0 0.25 0.5 0.75 1])"],
+  ["prctile([-Inf 1], [0 25 50 75 100])"],
+  ["quantile([-Inf 1 2 3], [0.125 0.2 0.3 0.375])"],
+  ["quantile([1 2 3 Inf], [0.625 0.7 0.8 0.875])"],
+  ["[quantile([1 2 Inf], 0.5) quantile([1 Inf], 0.5) quantile([1 2 Inf], 0.75) quantile([-Inf 1 2], 0.5) quantile([-Inf Inf], 0.5) median([1 2 Inf]) prctile([1 2 Inf], 50) quantile([1 NaN 3], 0.5) iqr([1 2 Inf]) quantile([-Inf 1 2 Inf], 0.5) quantile([1 2 Inf], 1) quantile([-Inf 1 2], 0)]"],
+  ["quantile([1 2 3 Inf], [0.25 0.5 0.625 0.75 0.875])"],
+  ["median([1 Inf])"],
+  ["median([-Inf Inf])"]]) session(lines);

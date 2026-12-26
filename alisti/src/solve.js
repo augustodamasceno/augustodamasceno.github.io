@@ -720,7 +720,12 @@
     }
     if (name === 'fminbnd') {
       const [a, b] = [number(main[1]), number(main[2])];
-      if (!Number.isFinite(a) || !Number.isFinite(b) || a > b) bad('fminrange');
+      if (!Number.isFinite(a) || !Number.isFinite(b)) bad('fminrange');
+      // The lower bound above the upper one leaves nowhere to search: x and fval are [] and the flag is -2, as MATLAB.
+      if (a > b) {
+        const fields = [0, 0, mm.text('golden section search, parabolic interpolation'), mm.text('The lower bound is above the upper bound.')];
+        return [mm.empty(), mm.empty(), -2, new mm.Struct(1, 1, ['iterations', 'funcCount', 'algorithm', 'message'], [fields])].slice(0, n);
+      }
       const out = fminbnd(f, a, b, opts.get('TolX', 1e-4, positive), opts.get('MaxFunEvals', 500, count), opts.get('MaxIter', 500, count));
       return [out[0], out[1], out[2], report(out, 'golden section search, parabolic interpolation')].slice(0, n);
     }

@@ -307,12 +307,17 @@
   };
 
   // ----- unwrap and gradient: numpy.unwrap and numpy.gradient -----
+  // A value that is not finite stays as it is and the others go on as if it were not there, as MATLAB:
+  // unwrap([0 NaN 7]) is [0 NaN 0.7168]. numpy.unwrap makes every value after it NaN.
   const unwrapped = (p, jump) => {
     const turn = 2 * Math.PI;
     let sum = 0;
-    return p.map((v, k) => {
-      if (!k) return v;
-      const d = v - p[k - 1];
+    let last = null;
+    return p.map((v) => {
+      if (!Number.isFinite(v)) return v;
+      if (last === null) { last = v; return v; }
+      const d = v - last;
+      last = v;
       let m = A.functions.functions.mod(d + Math.PI, turn) - Math.PI;
       if (m === -Math.PI && d > 0) m = Math.PI;
       sum += Math.abs(d) < jump ? 0 : m - d;

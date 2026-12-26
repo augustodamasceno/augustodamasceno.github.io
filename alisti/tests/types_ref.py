@@ -183,7 +183,8 @@ def binary(op, a, b, name):
         p, q = np.broadcast_arrays(x.astype(np.float64), y.astype(np.float64))
         if np.any((p < 0) & np.isfinite(q) & (q != np.floor(q))):
             fail("typedcomplex", name)
-        return Typed(np.power(p, q).astype(np.float32))
+        # A NaN on either side gives NaN, as MATLAB: C gives 1 for pow(NaN, 0) and pow(1, NaN).
+        return Typed(np.where(np.isnan(p) | np.isnan(q), np.nan, np.power(p, q)).astype(np.float32))
     return Typed({"add": np.add, "sub": np.subtract, "mul": np.multiply, "div": np.divide}[op](x, y))
 
 
@@ -632,7 +633,7 @@ def run(name, values, n, arity):
         return "outs", [convert(out, kind)]
     if count == 1 and name in ("abs", "sign", "round", "floor", "ceil", "fix", "real", "conj", "imag"):
         if kind == "single":
-            f = {"abs": np.abs, "sign": np.sign, "round": np.round, "floor": np.floor, "ceil": np.ceil, "fix": np.trunc,
+            f = {"abs": np.abs, "sign": np.sign, "round": O.numeric_ref.round_away, "floor": np.floor, "ceil": np.ceil, "fix": np.trunc,
                  "real": np.positive, "conj": np.positive, "imag": np.zeros_like}[name]
             return "outs", [Typed(f(a.v))]
         f = {"abs": abs, "sign": lambda x: (x > 0) - (x < 0), "imag": lambda x: 0}.get(name, lambda x: x)
@@ -652,8 +653,6 @@ def run(name, values, n, arity):
             fail("typed", name)
         if name == "mat2str" and kind is not None and count > 1 and is_text(values[-1]):
             out = O.text_of(called(name, doubles(values), 1)[0])
-            if not a.v.size:
-                fail("typed", name)
             return "outs", [O.text_value(f"{kind}({out})")]
         return "args", doubles(values)
     return fail("typed", name)

@@ -504,7 +504,8 @@
   // real y between -100 and 100 multiplies (squaring for the larger ones), dividing 1 by the product when y < 0. Any
   // other y gives exp(y * log(x)), as glibc's cpow.
   const pow = (a, b, c, d) => {
-    if (c === 0 && d === 0) return [1, 0];
+    // z^0 is 1, but NaN + NaNi when a part of z is NaN, as MATLAB.
+    if (c === 0 && d === 0) return Number.isNaN(a) || Number.isNaN(b) ? [NaN, NaN] : [1, 0];
     if (a === 0 && b === 0) return c > 0 ? [0, 0] : [NaN, NaN];
     if (d === 0 && Number.isInteger(c) && Math.abs(c) < 2 ** 63) {
       let n = c;
@@ -614,7 +615,8 @@
     const q = y / x;
     return Math.sqrt(fma(q, q, 1)) * x;
   };
-  const angle = (re, im) => Math.atan2(im, re);
+  // The angle of a zero is 0 whatever the signs of its parts, as MATLAB's angle and atan2.
+  const angle = (re, im) => (re === 0 && im === 0 ? 0 : Math.atan2(im, re));
   // sign(z) is z / |z|, as MATLAB, with NumPy's steps (the complex sign loop of numpy/_core/src/umath/loops.c.src,
   // v2.5.5): |z| by hypot; NaN gives NaN + NaNi, an infinite part gives the unit on its axis (both infinite: NaN), 0
   // gives 0.

@@ -1072,7 +1072,7 @@
   // into Z too, when given. Gives [re, im] of the diagonal, or null after 30 max(10, n) iterations on one block.
   const cschur = (hr, hi, Zr = null, Zi = null) => {
     const C = A.complex;
-    const hyp = A.functions.functions.hypot;
+    const hyp = C.hypot;
     const nn = hr.length;
     const small = SMALL * nn;
     let norm = 0;

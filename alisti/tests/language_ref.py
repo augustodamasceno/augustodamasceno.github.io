@@ -88,10 +88,11 @@ def elapsed(values, names):
         if state["start"] is None:
             raise EngineError("toc", "toc")
         return np.float64((now - state["start"]) / 1e6)
+    # toc(t) takes what t = tic gave: one uint64, as MATLAB.
     t = values[0]
-    if O.is_mat(t) or O.is_box(t) or O.is_fn(t) or not O.whole(t, 0, now):
+    if not (O.is_typed(t) and t.kind == "uint64" and t.v.size == 1):
         raise EngineError("tocid", "toc")
-    return np.float64((now - int(t)) / 1e6)
+    return np.float64((now - int(t.v.reshape(-1)[0])) / 1e6)
 
 
 def warning(values, names):
@@ -193,5 +194,5 @@ def run(name, values, n, names):
             raise EngineError("str2func", name)
         return [O.evaluate(node, O.child(names))]
     if name == "tic":
-        return [np.float64(clock(state_of(names)))]
+        return [O.Typed(np.array([[clock(state_of(names))]], dtype=np.uint64))]
     return [elapsed(values, names)]

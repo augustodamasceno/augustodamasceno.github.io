@@ -166,3 +166,6 @@ for (const [fmt, args] of [['%s|', [S('ab', '', 'c')]], ['%5s|', [S('')]], ['%-4
   }
   for (let k = 0; k < 200; k++) go(Array.from({ length: int(1, 6) }, () => pick(['\\x' + int(32, 126).toString(16), '\\' + int(32, 126).toString(8), '\\n', 'a', '8', '\\\\', 'f', '%d'])).join(''), [int(0, 9), int(0, 9)]);
 }
+
+// D18 of the first review: the exponent of str2double is e or E. A d, which str2double of MATLAB does not read, gives NaN.
+for (const t of ['1d3', '1D3', '1D+3', '1.5d-2', '2d2', '2D-2', '1e3', '1E3', '1e+3', '1.5E-2', '1d', 'd1', '1d3i', '1+2d1i', '1e3+2e1i']) record('str2double', t, T.str2double(t).map(enc));

@@ -280,12 +280,19 @@ class Linalg(unittest.TestCase):
     def test_expm(self):
         """expm: within 16 n u max(1, ||A||_1) of the exact e^A, or 16 n u kappa for an A far from normal. Every degree
         m = 3, 5, 7, 9, 13 is taken, and s and ell grow."""
-        bad, count, by_kappa, seen, most_s, ells, known = [], 0, 0, set(), 0, 0, 0
+        bad, count, by_kappa, seen, most_s, ells, known, nonfinite = [], 0, 0, set(), 0, 0, 0, 0
         for c in CASES:
             if c["fn"] != "expm" or not GOOD(c):
                 continue
             a = ref.prepare(args_of(c)[0])[1]
             if not a.size:
+                continue
+            if not np.all(np.isfinite(a)):
+                # MATLAB's convention: a NaN or an Inf in A gives NaN in every place.
+                got = matrix(value(c["out"][0]))
+                nonfinite += 1
+                if got.shape != a.shape or not np.all(np.isnan(got)):
+                    bad.append(f"expm({a.tolist()}) = {got.tolist()}, and MATLAB gives NaN in every place")
                 continue
             ref.expm(args_of(c)[0])
             seen.add(ref.last.get("m"))
@@ -316,7 +323,7 @@ class Linalg(unittest.TestCase):
             bad.append(f"degrees {sorted(m for m in seen if m)}, largest s {most_s}, ell used {ells} times")
         if known != len(KNOWN_EXPM):
             bad.append(f"{known} of the {len(KNOWN_EXPM)} matrices of KNOWN_EXPM are in the battery and still give NaN: take the others off the list")
-        report(self, "expm", bad, count, f", {by_kappa} within the bound from the condition number, {known} known to give NaN where e^A is finite")
+        report(self, "expm", bad, count, f", {by_kappa} within the bound from the condition number, {known} known to give NaN where e^A is finite, {nonfinite} with a NaN or an Inf in A all NaN")
 
     def test_expm_triangular(self):
         """expm of a triangular A. Its diagonal is e^a within 2 ULP, and the first diagonal beside it is
@@ -342,6 +349,8 @@ class Linalg(unittest.TestCase):
                 continue
             a = ref.prepare(args_of(c)[0])[1]
             n = a.shape[0]
+            if not np.all(np.isfinite(a)):
+                continue
             if a.size:
                 seen[repr(a.tolist())] = matrix(value(c["out"][0]))
             up, lo = not np.any(np.tril(a, -1)), not np.any(np.triu(a, 1))

@@ -385,3 +385,19 @@ session(["[r, lags] = xcorr([1 2 3], 4, 'unbiased')", "[r, lags] = xcorr([1 2 3]
   "[r, lags] = xcorr(5, 5, 3, 'unbiased')", "[r, lags] = xcorr([1 -2], 4, 'unbiased')", "[r, lags] = xcorr([1 2 3]', 6, 'unbiased')", "[r, lags] = xcorr([1+2i 3 4i], 5, 'unbiased')",
   "[r, lags] = xcorr([1 2 3], 4, 'biased')", "[r, lags] = xcorr([0 0 0], 4, 'unbiased')", "[r, lags] = xcorr([1.5 -2.25 3 0.5], [2 1 0 -1], 7, 'unbiased')",
   "[r, lags] = xcorr([1 2 3 4 5], 9, 'unbiased')", "[r, lags] = xcorr([2 -1 0.5 4 1 3], [1 0 2 -2 1 1], 8, 'unbiased')", "[r, lags] = xcorr([1 2], 2, 'unbiased')"]);
+
+// D18 of the first review (alisti/full-revision-1.md, chapter 9.3): the conventions that follow MATLAB. Each list is a
+// group of lines typed in MATLAB R2026b; test_matlab.py holds the values it gave for some of them.
+for (const lines of [["unwrap([0 NaN 7], [], 2)"],
+  ["unwrap([0 -Inf 7 14])"],
+  ["unwrap([0 7 NaN 14], 4)"],
+  ["unwrap([0 NaN 7; 0 7 14], [], 2)"],
+  ["unwrap([0 7 14 Inf NaN 21])"],
+  ["unwrap([0 NaN 7])"],
+  ["unwrap([NaN 0 7])"],
+  ["unwrap([0 7 NaN 14])"],
+  ["unwrap([0 NaN NaN 7 14])"],
+  ["unwrap([7 NaN 0])"],
+  ["unwrap([0 Inf 7])"],
+  ["unwrap([0 7 Inf 14])"],
+  ["unwrap([0 NaN; 7 7])"]]) session(lines);

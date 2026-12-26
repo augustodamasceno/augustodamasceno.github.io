@@ -608,7 +608,6 @@
       if (wide) bad('typed');
       if (name === 'mat2str' && t && count > 1 && isText(list[count - 1])) {
         const text = mm.string(call(name, doubles(list), 1)[0]);
-        if (!a.list.length) bad('typed');
         return { outs: [mm.text(`${kind}(${text})`)] };
       }
       return { args: doubles(list) };

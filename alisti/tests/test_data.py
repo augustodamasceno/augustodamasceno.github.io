@@ -17,8 +17,8 @@ __license__ = "BSD-2-Clause"
 #
 # Each function must give NumPy's doubles bit for bit, with MATLAB's shape: dim 1 is axis 0, dim 2 is axis 1, and
 # a reduction keeps its dimension (keepdims). sum, prod, mean, var, std, median, cumsum, cumprod, sort, any, all,
-# diff and trapz are numpy.sum, numpy.prod, numpy.mean, numpy.var (ddof = 1 - w), numpy.std, numpy.median,
-# numpy.cumsum, numpy.cumprod, numpy.sort(kind='stable') with numpy.argsort, numpy.any, numpy.all, numpy.diff and
+# diff and trapz are numpy.sum, numpy.prod, numpy.mean, numpy.var (ddof = 1 - w, and 0 for a single value, as MATLAB), numpy.std, numpy.median,
+# numpy.cumsum, numpy.cumprod, numpy.sort(kind='stable') with numpy.argsort, numpy.any (a NaN counts as 0, as MATLAB), numpy.all, numpy.diff and
 # numpy.trapezoid. max and min are numpy.nanmax and numpy.nanmin.
 # Where MATLAB has a rule NumPy lacks, the reference is built from NumPy code: the index of max and min (the first
 # place that holds the value; numpy.nanargmax points at a NaN in [NaN, -Inf]), the index 1 of an all-NaN lane, the
@@ -172,7 +172,9 @@ class Data(unittest.TestCase):
     def test_statistics(self):
         def var(c, f):
             a, w, dim = matrix(c["in"][1]), c["in"][2], c["in"][3]
-            return tidy(quiet(lambda: f(a, axis=dim - 1, ddof=1 - w, keepdims=True)))
+            # One value has no n - 1: MATLAB divides by 1 there, so var(5) is 0, where numpy.var(ddof=1) is NaN.
+            ddof = 0 if a.shape[dim - 1] == 1 else 1 - w
+            return tidy(quiet(lambda: f(a, axis=dim - 1, ddof=ddof, keepdims=True)))
         self.check("var", lambda c: var(c, np.var))
         self.check("std", lambda c: var(c, np.std))
 
@@ -234,7 +236,8 @@ class Data(unittest.TestCase):
             self.check(fn, ref, tie)
 
     def test_any_all(self):
-        for fn, f in (("any", np.any), ("all", np.all)):
+        # any skips a NaN, as MATLAB (any(NaN) is false): numpy.any of the values with each NaN made 0. all is numpy.all.
+        for fn, f in (("any", lambda a, **k: np.any(np.where(np.isnan(a), 0.0, a), **k)), ("all", np.all)):
             self.check(fn, lambda c, f=f: tidy(f(matrix(c["in"][1]), axis=c["in"][2] - 1, keepdims=True)
                                                .astype(np.float64)))
 

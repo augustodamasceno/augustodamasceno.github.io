@@ -3833,3 +3833,61 @@ Model and configuration of this phase: Claude Fable 5.2 (`claude-fable-5-2`), ef
 Checked: the 37 batteries and the 38 `test_*.py` pass with the seed of the repository and with 777 and 31337, and `audit.py` wrote AUDIT.md again. In the three seeds, 609,285 values have no inexact function behind them and none differs. Of 84,371 values after an inexact function, 57 differ, each by 1 ULP. Of 477 after a distribution, 198 differ, by 21 ULP at most. The batteries reach 334 error codes, and 281 of them must name what the reference names.
 
 Not changed in this phase: the lines of D18 (chapter 9.3) but `int8(2) .^ -1`, which have no phase of their own. `A \ b` with fewer rows than columns is still an error.
+
+### D18: the conventions that follow MATLAB
+
+Decision D18 had no phase of its own. It went in after Phase 57. Each line of the table of chapter 9.3 now gives what MATLAB R2026b gives, and so does finding 247. The reference of each one is written from MATLAB's behavior with NumPy's functions, as AGENTS.md asks, and the numeric values stay NumPy's.
+
+| Line of 9.3 | What changed |
+|---|---|
+| `round(2.5)`, `int2str(2.5)`, `round(single(2.5))` | A tie goes away from 0, in `round(x)`, `round(x, n)`, single, each part of a complex value and `int2str`. `numeric_ref.round_away` writes the rule with `numpy.trunc`. `test_functions.py` has a new test: outside a tie, `round` must be `numpy.round` bit for bit. |
+| `linspace(1, 2, 1)` | One point is the end `b`. `logspace(1, 2, 1)` is 100. |
+| `var(5)`, `std(5)`, `cov(5)` | 0 for one value, also along a dim of length 1, for complex values and in `zscore`. `var(NaN)` and `var(Inf)` stay NaN. `cov(5, 7)` is a 2×2 of zeros. |
+| `any(NaN)` | `any` leaves NaN out, also a complex value with a NaN part, and in single. `all` and `nnz` did not change. |
+| `NaN^0` | A NaN on either side of `^` or `.^` gives NaN: `1^NaN` too. A complex `z^0` with a NaN part is `NaN + NaNi`. `[NaN 1; 1 1]^0` is all NaN. `1^Inf` stays 1. |
+| `atan2(0, -0)` | `atan2` of two zeros is 0 for any signs, and so is `angle` of a zero. |
+| `hypot(Inf, NaN)` | NaN, and so is `abs(complex(Inf, NaN))`. |
+| `str2double('1d3')`, `str2double(5)` | The exponent is `e` or `E` only. A value that is not text gives NaN, and so does a place of a cell array with no text. |
+| `strcat('a ', "b")` | A row of char loses the white space at its end, also beside a string or a cell array. One text is taken. `strcat(' ', ' ')` is 1×0. |
+| `isequal(@(x) x, @(x) x)`, `isequal("a", 1)` | No errors. A handle equals itself and its copies. A string against char or a cell array of char compares the texts, and against anything else is false. The codes `fnequal` and `strequal` are gone. |
+| `size(unique([]))`, `size(union([], [2 1]))` | The result is a row only when the values are rows, and `[]` is 0×0: `unique([])` is 0×1 and `union([], [2 1])` is 2×1. `intersect`, `setdiff` and `setxor` the same. |
+| `mat2str(false(0,0))` | `[]` for 0×0 and `zeros(m,n)` for the other empties, of any class. `mat2str(int8([]), 'class')` is `int8([])`. |
+| `expm([NaN 1; 0 1])` | NaN in every place, for NaN and for Inf. |
+| `quantile([1 2 Inf], 0.5)` | With an infinite value, `quantile`, `prctile`, `iqr` and the quartiles of `boxplot` give what `numpy.interp` gives on the same points. It matched the 30 values measured in MATLAB. |
+| `unwrap([0 NaN 7])` | A NaN or an Inf stays in its place and the finite angles are unwrapped across it. |
+| `fminbnd(f, 2, 1)` | `x` and `fval` are `[]`, the flag is -2, and the output has 0 iterations and 0 calls. |
+| `int8(2) .^ -1` | Done in Phase 57 (finding 36). |
+| `A(1:3, 1:2) = []` | A null assignment takes one list and a lone `:`. `A(1:3, 1) = []`, `v(1, 2) = []` and `x(1, 1) = []` are errors. `A(k) = []` of a matrix always gives a row, so `A([]) = []` makes `magic(3)` 1×9. |
+| `class(tic)` | `tic` gives a `uint64`. `toc(t)` takes a `uint64` only. |
+| Finding 247 | `max`, `min`, `cummax` and `cummin` of logical values give logical values. `max(true, false)` is logical, `max(true, 2)` is double, and the places are double. |
+
+MATLAB R2026b ran twice more in MATLAB Online for this note, 366 lines in all, each one with its number so that no answer could pair with another line. Its Drive was not touched. The answers are in the notes of the review, not in the repository. Alisti gives the same in 290 of them now. The others are the new findings below, and names that Alisti lacks.
+
+`test_matlab.py` has 113 lines now: the 19 marks of D18 and the mark of finding 247 are off, and 22 lines went in. Alisti agrees in 111. The other 2 wait for findings 27 and 248. The batteries got 234 groups of lines of D18, in `engine`, `strings`, `sets`, `stats`, `signal`, `solve` and `language`, and cases of their own in `types`, `functions`, `linalg` and `text`.
+
+AUDIT.md has a new section, "Conventions that follow MATLAB", which counts the cases of `round`, `atan2` and `hypot` where Alisti gives MATLAB's value and NumPy another. The README moved each of these lines from "as NumPy" to "as MATLAB", and AGENTS.md says `round(2.5)` is 3.
+
+New findings of this note:
+
+| Finding | State | What |
+|---|---|---|
+| 253 | Open | A NaN or an Inf in a matrix is the error `finite` in `eig`, `svd`, `cond`, `pinv`, `A^p` with a `p` that is not whole, `A^NaN`, `A^Inf` and `s^A`. MATLAB gives NaN in every place, and `[1 2; 3 4]^Inf` is all Inf. `[1 NaN; 0 1]^-1` is `[1 NaN; 0 1]` in MATLAB and all NaN in Alisti. The README said "an error, as MATLAB" for `eig` and `svd`. It is corrected. |
+| 254 | Open | `linspace` and `logspace` with a count that is not whole or is negative are the error `count`. MATLAB floors it: `linspace(1, 2, 2.5)` is `[1 2]` and `linspace(1, 2, -1)` is 1×0. With an infinite end MATLAB gives `linspace(1, Inf, 3)` as `[1 Inf Inf]` and `linspace(-Inf, Inf, 3)` as `[-Inf 0 Inf]`. Alisti gives `[NaN Inf Inf]` and `[NaN NaN Inf]`, as `numpy.linspace`. |
+| 255 | Open | `corrcoef(5, 7)` is 1 in MATLAB. Alisti gives a 2×2 of NaN. |
+| 256 | Open | `var(x, w)` with a vector of weights is the error `weight`. `var([1 2 3], [1 1 1])` is 0.6667 in MATLAB. |
+| 257 | Open | `str2double` gives NaN for texts that MATLAB reads: hexadecimal (`'0x10'` is 16, `'0x1p3'` is 8), the imaginary part first or with `*` (`'i+1'`, `'2*i'`, `'1+i*2'`), a space before `i` (`'2 i'`), and a comma in any place (`',1'` is 1, `'1e1,0'` is 1e10). |
+| 258 | Open | `imag(log(complex(-0, 0)))` is pi and `imag(log(complex(-0, -0)))` is -pi, as `numpy.log`. MATLAB gives 0 for both, as its `angle`. |
+| 259 | Open | `strcat` with a char matrix is the error `textrow`. MATLAB joins row by row: `strcat(['a'; 'b'], ['c'; 'd'])` is `['ac'; 'bd']`. |
+| 260 | Open | `isequal("abc", ['a'; 'b'; 'c'])` is true in MATLAB and false in Alisti. |
+| 261 | Open | `mat2str(x, 'class')` of an empty double or logical array leaves the class out. MATLAB writes `double([])`, `double(zeros(0,3))` and `logical(zeros(0,3))`. An empty char array that is not 0×0 is `zeros(0,3)` in MATLAB and `''` in Alisti. |
+| 262 | Open | Only a literal `[]` deletes in MATLAB. `e = []; A(:, 1) = e` and `A(2) = zeros(0, 0)` are errors there. Alisti deletes with any 0×0 value. |
+| 263 | Open | `max('a', 'b')` and `max(true, 'a')` are errors in MATLAB, which reads a second value of char as an option. Alisti compares the codes. |
+| 264 | Open | `strings(m, n)`, `logm`, `poly` and `power` do not exist. They join finding 231. |
+
+Model and configuration of this note: Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, Claude Code 2.1.358, no subagents. MATLAB R2026b ran in MATLAB Online, in headless Chromium. Tokens from the last test of Phase 57 to the last run of `audit.py` of this note (2026-12-26, 13:56 to 17:01 UTC): 192 answers, 392 of input not cached, 685,291 written to the cache, 44,945,484 read from the cache, 227,612 of output.
+
+Checked: the 37 batteries and the 38 `test_*.py` pass with the seed of the repository and with 777 and 31337, and `audit.py` wrote AUDIT.md again. In the three seeds, 611,009 values have no inexact function behind them and none differs. Of 84,428 values after an inexact function, 57 differ, each by 1 ULP. Of 477 after a distribution, 198 differ, by 21 ULP at most. The batteries reach 332 error codes, and 279 of them must name what the reference names.
+
+Two programs of the bench stopped on the new cases and were fixed: `test_linalg.py` and `audit.py` asked mpmath for the exact `expm` of a matrix with a NaN, which never ends. Both now check that such a matrix gives NaN in every place.
+
+Not changed in this note: findings 253 to 264, and `round(x, n)` where the product `x * 10^n` is not exact (finding 126: `round(1.005, 2)` is 1, MATLAB gives 1.01).

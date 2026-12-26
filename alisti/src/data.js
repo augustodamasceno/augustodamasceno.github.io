@@ -111,8 +111,8 @@
   };
   // var(A, w, dim), as numpy.var(A, axis, ddof=1 - w): w = 0 divides by N - 1 (MATLAB's default), w = 1 by N.
   // NumPy's steps (numpy/_core/_methods.py, _var): the mean of each lane, then d = x - mean and d * d in a new
-  // array of the same shape, then its sums in the same order as sum, divided by max(N - ddof, 0). One value with
-  // w = 0 is 0 / 0, NaN, as in NumPy. MATLAB gives 0 there.
+  // array of the same shape, then its sums in the same order as sum, divided by max(N - ddof, 0). One value is
+  // divided by N, as MATLAB: var(5) is 0, where numpy.var(5, ddof=1) is 0 / 0, NaN.
   const variance = (v, w, dim) => {
     const mm = M();
     const [r, c] = mm.shape(v);
@@ -128,7 +128,7 @@
       }
     }
     const t = sums(sq, r, c, dim);
-    const n = Math.max(len - (1 - w), 0);
+    const n = len === 1 ? 1 : Math.max(len - (1 - w), 0);
     return reduce(v, dim, (l) => t[l] / n);
   };
   const std = (v, w, dim) => M().map1(Math.sqrt, variance(v, w, dim));
@@ -241,13 +241,13 @@
   const max = extreme(keepsMax);
   const min = extreme(keepsMin);
 
-  // any(A, dim) and all(A, dim): 1 if any (every) value of the lane is not 0, else 0. NaN is not 0, as in NumPy.
-  // MATLAB's any leaves NaN out; Alisti follows numpy.any. An empty lane: any is 0, all is 1.
+  // any(A, dim) and all(A, dim): 1 if any (every) value of the lane is not 0, else 0. any leaves NaN out, as MATLAB:
+  // any(NaN) is 0, where numpy.any(nan) is True. For all, NaN is not 0. An empty lane: any is 0, all is 1.
   const any = (v, dim) => {
     const d = M().values(v);
     const { len, at } = lanes(v, dim);
     return reduce(v, dim, (l) => {
-      for (let k = 0; k < len; k++) if (d[at(l, k)] !== 0) return 1;
+      for (let k = 0; k < len; k++) if (d[at(l, k)] !== 0 && d[at(l, k)] === d[at(l, k)]) return 1;
       return 0;
     });
   };
@@ -539,7 +539,8 @@
 
   // var(Z, w, dim) of a complex Z, as numpy.var (_var): the complex mean of each lane (its sum over N + 0i), then
   // d = z - mean, then re(d)² + im(d)², each square rounded and then added, as NumPy squares both parts in place and
-  // adds them. Those real values are summed in the order of sum and divided by max(N - (1 - w), 0). The result is real.
+  // adds them. Those real values are summed in the order of sum and divided by max(N - (1 - w), 0), or by N when N
+  // is 1, as MATLAB. The result is real.
   const cvariance = (v, w, dim) => {
     const mm = M();
     const [r, c] = mm.shape(v);
@@ -558,7 +559,7 @@
       }
     }
     const t = sums(sq, r, c, dim);
-    const n = Math.max(len - (1 - w), 0);
+    const n = len === 1 ? 1 : Math.max(len - (1 - w), 0);
     return reduce(v, dim, (l) => t[l] / n);
   };
   // median(Z, dim) of a complex Z, as MATLAB: the middle value in MATLAB's order (abs, then angle), or the mean of the
@@ -748,7 +749,8 @@
     order.forEach((g, q) => { rank[g] = q; });
     const chosen = order.map((g) => (last ? final[g] : first[g]));
     // C, from the chosen units, as a list of row-major places.
-    const [cr, cc] = rows ? [m, c] : r === 0 && c === 0 ? [0, 0] : r === 1 ? [1, m] : [m, 1];
+    // C is a row for a row, and a column for any other shape, 0 × 0 too, as MATLAB: unique([]) is 0 × 1.
+    const [cr, cc] = rows ? [m, c] : r === 1 ? [1, m] : [m, 1];
     const from = rows ? Array.from({ length: m * c }, (_, k) => at(chosen[Math.floor(k / c)], k % c)) : chosen.map((u) => at(u, 0));
     let C;
     if (str) C = new mm.Str(cr, cc, from.map((p) => v.list[p]));
@@ -765,7 +767,7 @@
   // cov of an n×p matrix X, one variable a column, as numpy.cov(X, rowvar=False, ddof=1 - w)
   // (numpy/lib/_function_base_impl.py, cov): the mean of each column, as numpy.mean along axis 0; X minus its means;
   // each pair of columns multiplied and summed; then the product by 1 / (n - 1 + w), not a quotient, as NumPy does.
-  // With n - 1 + w <= 0 NumPy takes 1 / 0, so the result is NaN. NumPy sends the sums of products to BLAS, whose last
+  // With n - 1 + w <= 0 NumPy takes 1 / 0, so the result is NaN. One row is divided by 1, as MATLAB: cov(5) is 0. NumPy sends the sums of products to BLAS, whose last
   // bit depends on the machine; Alisti uses Dot2, as A * B does (decision 1). The result is p×p.
   const cov = (X, w) => {
     const mm = M();
@@ -773,7 +775,7 @@
     const d = mm.values(X);
     const s = sums(d, n, p, 1);
     const cols = Array.from({ length: p }, (_, j) => Float64Array.from({ length: n }, (_, i) => d[i * p + j] - s[j] / n));
-    let fact = n - (1 - w);
+    let fact = n === 1 ? 1 : n - (1 - w);
     if (fact <= 0) fact = 0;
     const scale = 1 / fact;
     const out = new mm.Mat(p, p);
@@ -808,7 +810,7 @@
     const mean = complexOf('mean', X, 1);
     const [re, im, mr, mi] = [mm.values(X), mm.imagOf(X), mm.values(mean), mm.imagOf(mean)];
     const cols = Array.from({ length: p }, (_, j) => Array.from({ length: n }, (_, i) => [re[i * p + j] - mr[j], im[i * p + j] - mi[j]]));
-    const scale = 1 / Math.max(n - (1 - w), 0);
+    const scale = 1 / (n === 1 ? 1 : Math.max(n - (1 - w), 0));
     const [outR, outI] = [new Float64Array(p * p), new Float64Array(p * p)];
     for (let i = 0; i < p; i++) {
       const flat = cols[i].flat();

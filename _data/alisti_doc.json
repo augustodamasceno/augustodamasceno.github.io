@@ -1639,12 +1639,12 @@
       "round(x)",
       "round(x, n)"
      ],
-     "text": "Rounds to the nearest whole number, or to n decimals. A half goes to the even neighbor, as NumPy. MATLAB rounds a half away from zero, so round(2.5) is 3 there.",
+     "text": "Rounds to the nearest whole number, or to n decimals. A half goes away from zero, as MATLAB: round(2.5) is 3. numpy.round gives 2 there.",
      "examples": [
       {
        "code": "round([0.5 1.5 2.5])",
        "out": [
-        "ans = [0 2 2]"
+        "ans = [1 2 3]"
        ]
       },
       {
@@ -2603,7 +2603,7 @@
       "linspace(a, b)",
       "linspace(a, b, n)"
      ],
-     "text": "n values from a to b, evenly spaced. n is 100 when left out. a and b can be complex, as numpy.linspace; n is real.",
+     "text": "n values from a to b, evenly spaced. n is 100 when left out. One value is b, as MATLAB. a and b can be complex, as numpy.linspace; n is real.",
      "examples": [
       {
        "code": "linspace(0, 1, 5)",
@@ -3448,7 +3448,7 @@
       "var(x, w)",
       "var(A, w, dim)"
      ],
-     "text": "Variance. It divides by n - 1, or by n when w is 1. For complex values it adds abs(x - mean).^2, so the result is real.",
+     "text": "Variance. It divides by n - 1, or by n when w is 1. One value gives 0, as MATLAB. For complex values it adds abs(x - mean).^2, so the result is real.",
      "examples": [
       {
        "code": "var([2 4 4 4 5 5 7 9])",
@@ -3743,7 +3743,7 @@
       "any(x)",
       "any(A, dim)"
      ],
-     "text": "1 if some value is not 0, of each column by default. A complex value counts when either part is not 0.",
+     "text": "1 if some value is not 0, of each column by default. NaN is left out, as MATLAB. A complex value counts when either part is not 0.",
      "examples": [
       {
        "code": "any([0 0 1])",
@@ -5502,7 +5502,7 @@
       "int2str(x)",
       "int2str(A)"
      ],
-     "text": "A number as text, rounded first with round, so ties go to the even number. A matrix gives a char matrix.",
+     "text": "A number as text, rounded first with round, so a half goes away from zero. A matrix gives a char matrix.",
      "examples": [
       {
        "code": "int2str(3.7)",
@@ -5513,7 +5513,7 @@
       {
        "code": "int2str(2.5)",
        "out": [
-        "ans = '2'"
+        "ans = '3'"
        ]
       },
       {
@@ -6125,7 +6125,7 @@
       "tic",
       "t = tic"
      ],
-     "text": "Starts the clock that toc reads. t = tic keeps the start in t, for toc(t), and does not touch the clock of tic alone.",
+     "text": "Starts the clock that toc reads. t = tic keeps the start in t, a uint64 as in MATLAB, for toc(t), and does not touch the clock of tic alone.",
      "examples": [
       {
        "code": "t = tic;\ns = sum(1:1000);\ntoc(t) < 60",

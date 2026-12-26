@@ -69,8 +69,8 @@ FUNCTIONS = {
     "sinh": np.sinh, "cosh": np.cosh, "tanh": numeric_ref.tanh, "asinh": np.arcsinh, "acosh": np.arccosh, "atanh": np.arctanh,
     "exp": np.exp, "expm1": np.expm1, "log": np.log, "log10": np.log10, "log2": np.log2, "log1p": np.log1p,
     "sqrt": np.sqrt, "abs": np.abs, "floor": np.floor, "ceil": np.ceil,
-    "round": lambda x, n=0: np.round(x, int(n)),
-    "atan2": np.arctan2, "hypot": np.hypot,
+    "round": numeric_ref.round_away,
+    "atan2": numeric_ref.atan2, "hypot": numeric_ref.hypot,
     # mod as numpy.mod, but mod(x, 0) is x, as MATLAB defines it (NumPy gives NaN). rem is numpy.fmod, fix numpy.trunc.
     "mod": lambda x, y: _mod(x, y), "rem": np.fmod, "sign": np.sign, "fix": np.trunc,
     "deg2rad": np.deg2rad, "rad2deg": np.rad2deg,
@@ -153,7 +153,7 @@ TEXT_ANY = {"sprintf", "fprintf", "horzcat", "vertcat"}
 CELLS = {"cell": (1, 2), "iscell": (1, 1), "cellfun": (2, np.inf), "arrayfun": (2, np.inf), "structfun": (2, 4), "num2cell": (1, 1), "struct": (0, np.inf),
          "isstruct": (1, 1), "fieldnames": (1, 1), "isfield": (2, 2), "rmfield": (2, 2)}
 # Functions on text and on the kind of a value (strings.js), as (fewest, most) values.
-STRINGS = {"upper": (1, 1), "lower": (1, 1), "strtrim": (1, 1), "strcat": (2, np.inf), "strrep": (3, 3), "strsplit": (1, 4),
+STRINGS = {"upper": (1, 1), "lower": (1, 1), "strtrim": (1, 1), "strcat": (1, np.inf), "strrep": (3, 3), "strsplit": (1, 4),
            "strjoin": (1, 2), "strcmp": (2, 2), "strcmpi": (2, 2), "strncmp": (3, 3), "strfind": (2, 2), "contains": (2, 4),
            "startsWith": (2, 4), "endsWith": (2, 4), "replace": (3, 3), "int2str": (1, 1), "mat2str": (1, 3),
            "ischar": (1, 1), "isstring": (1, 1), "isnumeric": (1, 1), "iscellstr": (1, 1), "isequal": (2, np.inf),
@@ -1832,28 +1832,35 @@ def strrep_ref(s, old, new):
     return "".join((new if i in at else "") + ("" if i in gone else c) for i, c in enumerate(s))
 
 
+def as_strings(v):
+    """A value as (shape, texts) beside a string array in isequal: a string array, one row of char as one string, or
+    a cell array of rows of char. None for any other value, which is equal to no string."""
+    if is_str(v):
+        return v.shape, list(v.reshape(-1))
+    if is_char(v):
+        return ((1, 1), [text_of(v)]) if v.shape[0] <= 1 else None
+    if is_cell(v) and all(is_char(x) and x.shape[0] <= 1 for x in _items(v)):
+        return v.v.shape, [text_of(x) for x in _items(v)]
+    return None
+
+
+def same_strings(p, q):
+    return p is not None and q is not None and p[0] == q[0] and None not in p[1] and p[1] == q[1]
+
+
 def same_value(a, b):
     """MATLAB's isequal of two values, with numpy.array_equal for numbers, logical values and letters."""
     if is_fn(a) or is_fn(b):
-        if not (is_fn(a) and is_fn(b)):
-            return False
-        if a.name is None and b.name is None:
-            raise EngineError("fnequal", "isequal")
-        return a.name == b.name
+        # A handle made with @(x) is equal to itself and its copies only; a named one to the same name.
+        return is_fn(a) and is_fn(b) and (a is b or (a.name is not None and a.name == b.name))
+    if is_str(a) or is_str(b):
+        return same_strings(as_strings(a), as_strings(b))
     if is_struct(a) or is_struct(b):
         if not (is_struct(a) and is_struct(b)) or a.v.shape != b.v.shape or set(a.fields) != set(b.fields):
             return False
         return all(same_value(x[f], y[f]) for x, y in zip(_items(a), _items(b)) for f in a.fields)
     if is_cell(a) or is_cell(b):
-        if is_str(a) or is_str(b):
-            raise EngineError("strequal", "isequal")
         return is_cell(a) and is_cell(b) and a.v.shape == b.v.shape and all(map(same_value, _items(a), _items(b)))
-    if is_str(a) and is_str(b):
-        return a.shape == b.shape and None not in a.reshape(-1) and a.tolist() == b.tolist()
-    if is_str(a) or is_str(b):
-        if not (is_char(a) or is_char(b)):
-            raise EngineError("strequal", "isequal")
-        return word_of(a) is not None and word_of(a) == word_of(b)
     if is_typed(a) or is_typed(b):
         return shape(a) == shape(b) and types_ref().same(a, b)
     return bool(np.array_equal(as2d(codes(a)), as2d(codes(b))))
@@ -1869,7 +1876,8 @@ def mat2str_ref(v, digits):
         quoted = ["'" + text_of(v[i:i + 1]).replace("'", "''") + "'" for i in range(rows)] or ["''"]
         return quoted[0] if len(quoted) == 1 else "[" + ";".join(quoted) + "]"
     elif rows * cols == 0:
-        return ("false" if is_logical(v) else "zeros") + f"({rows},{cols})"
+        # [] for 0×0, zeros(m,n) for the other empty values, logical ones too, as MATLAB.
+        return f"zeros({rows},{cols})" if rows or cols else "[]"
     elif is_logical(v):
         items = [str(bool(x)).lower() for x in v.reshape(-1)]
     elif is_complex(v):
@@ -1901,6 +1909,9 @@ def string_call(name, values):
     if name == "class":
         return [_one_text(class_of(a))]
     if name == "isequal":
+        # With a string array in the call, every value is read as one: isequal('a', "a", 97) is false.
+        if any(is_str(v) for v in values):
+            return [flag(all(same_strings(as_strings(a), as_strings(v)) for v in values[1:]))]
         return [flag(all(same_value(a, v) for v in values[1:]))]
     if name in ("upper", "lower"):
         case = _upper if name == "upper" else _lower
@@ -1923,10 +1934,15 @@ def string_call(name, values):
         kind, size, items = _texts(name, a)
         return [_back(kind, size, [None if s is None else s.strip(TRIM) for s in items])]
     if name == "strcat":
-        sides = [_texts(name, v) for v in values]
+        # A row of char loses the white space at its end, also beside a string array or a cell array, as MATLAB.
+        sides = [(k, s, [t[0].rstrip(" \t\n\v\f\r")] if k == "char" else t) for k, s, t in (_texts(name, v) for v in values)]
         kinds = {k for k, _, _ in sides}
         if kinds == {"char"}:
-            return [_one_text("".join(t[0].rstrip(" \t\n\v\f\r") for _, _, t in sides))]
+            joined = "".join(t[0] for _, _, t in sides)
+            # Nothing left of rows of char: 1 × 0, and 0 × 0 when every one was 0 × 0.
+            if not joined and any(v.shape[0] > 0 for v in values):
+                return [np.zeros((1, 0), dtype="<U1")]
+            return [_one_text(joined)]
         sizes = {s for _, s, t in sides if len(t) != 1}
         if len(sizes) > 1:
             raise fail("cmpsize")
@@ -2052,7 +2068,7 @@ def string_call(name, values):
     if name == "int2str":
         if is_complex(a) or is_str(a) or is_char(a):
             raise fail("complex" if is_complex(a) else "strop" if is_str(a) else "text")
-        x = np.round(as2d(a).astype(np.float64))
+        x = np.asarray(numeric_ref.round_away(as2d(a).astype(np.float64))).reshape(shape(a))
         if not x.size:
             return [_one_text("")]
         if x.size == 1:
@@ -2183,7 +2199,8 @@ def _place(target, rhs, names, old, dtype=np.float64):
             if k is None:
                 return np.zeros((0, 0))
             gone = set(picks(k, n, "index", name).tolist())
-            if not gone:
+            # Nothing to delete leaves a vector as it is; a matrix becomes a row all the same, as MATLAB.
+            if not gone and not (r > 1 and c > 1):
                 return old
             kept = np.array([x for p, x in enumerate(flat) if p not in gone], dtype=dtype)
             return tidy(kept.reshape(-1, 1) if c == 1 and r > 1 else kept.reshape(1, -1))
@@ -2215,14 +2232,12 @@ def _place(target, rhs, names, old, dtype=np.float64):
     if remove:
         rows = None if ki is None else picks(ki, r, "index2", name)
         cols = None if kj is None else picks(kj, c, "index2", name)
-        full = lambda picked, size: picked is None or len(set(picked.tolist())) == size
         keep_rows, keep_cols = np.arange(r), np.arange(c)
+        # A list on both sides is an error, as MATLAB, also when one of them names the whole side.
         if cols is None:
             keep_rows = np.arange(0) if rows is None else np.array([i for i in range(r) if i not in set(rows.tolist())], dtype=np.int64)
-        elif rows is None or full(rows, r):
+        elif rows is None:
             keep_cols = np.array([j for j in range(c) if j not in set(cols.tolist())], dtype=np.int64)
-        elif full(cols, c):
-            keep_rows = np.array([i for i in range(r) if i not in set(rows.tolist())], dtype=np.int64)
         else:
             raise EngineError("delete", name)
         return tidy(O[np.ix_(keep_rows, keep_cols)])
@@ -2255,6 +2270,11 @@ def _place(target, rhs, names, old, dtype=np.float64):
     return tidy(out)
 
 
+def linspace_ref(a, b, n):
+    """numpy.linspace, but one point is the end b, as MATLAB: numpy.linspace(a, b, 1) is a."""
+    return np.array([b]) if n == 1 else np.linspace(a, b, n)
+
+
 def special(name, values, names):
     if name == "linspace":
         # The ends can be complex, as MATLAB (numpy.linspace on complex128); the count cannot.
@@ -2269,9 +2289,9 @@ def special(name, values, names):
             raise EngineError("count", name)
         if is_complex(values[0]) or is_complex(values[1]):
             a, b = (v.reshape(-1)[0] if is_mat(v) else v for v in values[:2])
-            out = np.linspace(a, b, int(n)).reshape(1, -1)
+            out = linspace_ref(a, b, int(n)).reshape(1, -1)
             return narrow(out) if out.size else np.zeros((1, 0))
-        return tidy(np.linspace(values[0], values[1], int(n)))
+        return tidy(linspace_ref(values[0], values[1], int(n)))
     if name == "size":
         r, c = shape(values[0])
         if len(values) == 1:
@@ -2362,7 +2382,7 @@ def _ckeys(z):
     numpy.angle. NaN values all tie, so they keep their order."""
     z = np.asarray(z, dtype=np.complex128)
     bad = np.isnan(z)
-    return bad, np.where(bad, 0.0, np.abs(z)), np.where(bad, 0.0, np.angle(z))
+    return bad, np.where(bad, 0.0, np.abs(z)), np.where(bad, 0.0, angle_ref(z))
 
 
 def _lanes(a, axis):
@@ -2505,6 +2525,10 @@ def texts_of(name, c):
     """The texts of a cell array for sort, unique, string and char, as a string array."""
     out = []
     for v in _items(c):
+        # str2double of a cell that does not hold one row of char is NaN, as MATLAB.
+        if name == "str2double" and not (is_char(v) and v.shape[0] <= 1):
+            out.append(None)
+            continue
         ok = is_char(v) or is_str(v) or (name == "string" and not is_fn(v) and not is_box(v) and numel(v) == 1)
         if not ok or (is_char(v) and v.shape[0] > 1) or (is_str(v) and (name != "string" or v.size != 1)):
             raise EngineError("celltext", name)
@@ -2558,13 +2582,20 @@ def data(name, values):
                 raise EngineError("weight", name)
             v, axis = along(a, arg(2))
             f = np.var if name == "var" else np.std
-            return [keep(f(v, axis=axis, ddof=1 - int(w), keepdims=axis is not None), axis)]
+            # One value is divided by N, as MATLAB: var(5) is 0, where numpy.var(5, ddof=1) is NaN.
+            ddof = 0 if (v.size if axis is None else v.shape[axis]) == 1 else 1 - int(w)
+            return [keep(f(v, axis=axis, ddof=ddof, keepdims=axis is not None), axis)]
         if name in ("max", "min"):
+            # Logical values stay logical: max of a logical array, and of two values when both are logical.
+            logical = is_logical(a) and (len(values) != 2 or is_logical(values[1]))
+            values = [plain(v) for v in values]
+            a = values[0]
             if len(values) == 2:
                 broadcast(a, values[1])
                 if is_complex(a) or is_complex(values[1]):
                     return [_cpick(a, values[1], 1 if name == "max" else -1)]
-                return [tidy((np.fmax if name == "max" else np.fmin)(a, values[1]))]
+                out = tidy((np.fmax if name == "max" else np.fmin)(a, values[1]))
+                return [to_logical(out) if logical else out]
             if len(values) == 3 and not empty(values[1]):
                 raise EngineError("empty2", name)
             if len(values) == 3 and is_complex(values[2]):
@@ -2572,7 +2603,8 @@ def data(name, values):
             v, axis = along(a, arg(2))
             if is_complex(a):
                 return _cextreme(v, axis, 1 if name == "max" else -1)
-            return _extreme(v, axis, np.nanmax if name == "max" else np.nanmin)
+            best, where = _extreme(v, axis, np.nanmax if name == "max" else np.nanmin)
+            return [to_logical(best) if logical else best, where]
         if name == "find":
             limit = arg(1)
             if limit is not None and (is_mat(limit) or not whole(limit, 1, 2 ** 53)):
@@ -2678,6 +2710,8 @@ def data(name, values):
             return [_cmedian(*along(a, arg(1)))]
         if is_complex(a) and name in ("any", "all"):
             v, axis = along(a, arg(1))
+            # any leaves NaN out, as MATLAB: a value with a NaN part counts as 0.
+            v = np.where(np.isnan(v), 0, v) if name == "any" else v
             out = (np.any if name == "any" else np.all)(v, axis=axis, keepdims=axis is not None)
             return [to_logical(keep(np.asarray(out, dtype=np.float64), axis))]
         if is_complex(a):
@@ -2692,8 +2726,11 @@ def data(name, values):
         if name in ("cumsum", "cumprod"):
             return [tidy((np.cumsum if name == "cumsum" else np.cumprod)(v, axis=axis))]
         if name in ("cummax", "cummin"):
-            return [tidy(_running(v, axis, name == "cummax"))]
+            out = tidy(_running(v, axis, name == "cummax"))
+            return [to_logical(out) if is_logical(a) else out]
         f = {"sum": np.sum, "prod": np.prod, "mean": np.mean, "median": np.median, "any": np.any, "all": np.all}[name]
+        # any leaves NaN out, as MATLAB: any(NaN) is 0, where numpy.any(nan) is True.
+        v = np.where(np.isnan(v), 0.0, v) if name == "any" else v
         out = f(v, axis=axis, keepdims=axis is not None)
         out = keep(np.asarray(out, dtype=np.float64), axis)
         # any and all give logical arrays, as MATLAB and numpy.any.
@@ -2753,8 +2790,8 @@ def unique_ref(a, stable=False, last=False, rows=False):
     numpy.lexsort of the units (each value of A(:), or each row) on MATLAB's order of each value: NaN or <missing>
     last; complex values by numpy.abs and then numpy.angle (every zero equal); strings by their UTF-16 codes. Then
     neighbors that are equal (==, so NaN never) make one value. ia is the first place of each value, or the last with
-    last; with stable, C is in the order of the first places. C is a row for a row, 0x0 for 0x0, a column otherwise,
-    and with rows the unique rows; ia and ic are columns."""
+    last; with stable, C is in the order of the first places. C is a row for a row and a column otherwise, 0x0 too
+    (unique([]) is 0x1, as MATLAB), and with rows the unique rows; ia and ic are columns."""
     strs = is_str(a)
     a = as2d(a)
     r, c = a.shape
@@ -2767,10 +2804,7 @@ def unique_ref(a, stable=False, last=False, rows=False):
             rank = np.empty_like(order)
             rank[order] = np.arange(order.size)
             u, ia, ic = u[order], ia[order], rank[ic]
-        if a.shape == (0, 0):
-            c = np.zeros((0, 0))
-        else:
-            c = u.reshape(1, -1) if a.shape[0] == 1 else u.reshape(-1, 1)
+        c = u.reshape(1, -1) if a.shape[0] == 1 else u.reshape(-1, 1)
         return [tidy(c.astype(np.float64)), tidy((ia + 1.0).reshape(-1, 1)), tidy((ic + 1.0).reshape(-1, 1))]
     # The units as rows of a table: each value of A(:) alone, or each row of A.
     units = a if rows else a.ravel(order="F").reshape(-1, 1)
@@ -2817,7 +2851,7 @@ def unique_ref(a, stable=False, last=False, rows=False):
         cmat = units[chosen, :] if m else units[:0, :]
     else:
         vals = units[chosen, 0] if m else units[:0, 0]
-        cmat = vals.reshape(0, 0) if (r, c) == (0, 0) else vals.reshape(1, -1) if r == 1 else vals.reshape(-1, 1)
+        cmat = vals.reshape(1, -1) if r == 1 else vals.reshape(-1, 1)
     if strs:
         out = np.array(cmat, dtype=object).reshape(cmat.shape)
     elif np.iscomplexobj(cmat):
@@ -2840,7 +2874,8 @@ def cov_ref(X, w):
     with warnings.catch_warnings(), np.errstate(all="ignore"):
         warnings.simplefilter("ignore", RuntimeWarning)
         d = X - np.mean(X, axis=0)
-        fact = n - (1 - w)
+        # One row is divided by 1, as MATLAB: cov(5) is 0, where numpy.cov gives NaN.
+        fact = 1 if n == 1 else n - (1 - w)
         scale = np.true_divide(1, fact if fact > 0 else 0.0)
         c = np.array([[dot2(d[:, i], d[:, j]) for j in range(p)] for i in range(p)], dtype=np.float64).reshape(p, p)
         return tidy(c * scale)
@@ -2870,7 +2905,7 @@ def ccov_ref(X, w):
         warnings.simplefilter("ignore", RuntimeWarning)
         m = np.mean(X, axis=0)
         re, im = X.real - m.real, X.imag - m.imag
-        fact = n - (1 - w)
+        fact = 1 if n == 1 else n - (1 - w)
         scale = np.true_divide(1, fact if fact > 0 else 0.0)
         out = np.empty((p, p), dtype=np.complex128)
         for i in range(p):
@@ -3137,7 +3172,7 @@ def array_call(name, values):
         top = np.log10(np.pi) if b == np.pi else b
         with np.errstate(all="ignore"):
             # numpy.logspace is numpy.power(10, numpy.linspace(...)): here with the power of arithmetic.js.
-            return [tidy(numeric_ref.powers(10.0, np.linspace(a, top, int(n))).reshape(1, -1))]
+            return [tidy(numeric_ref.powers(10.0, linspace_ref(a, top, int(n))).reshape(1, -1))]
     if name in ("diag", "triu", "tril"):
         k = values[1] if len(values) > 1 else np.float64(0)
         if is_mat(k) or is_complex(k) or not integer(k):
@@ -3283,6 +3318,24 @@ def bits_call(name, values):
     return tidy(out) if is_mat(a) or is_mat(b) else np.float64(out)
 
 
+def cpower_ref(x, y):
+    """numpy.power on complex128, but z^0 is NaN + NaNi when a part of z is NaN, as MATLAB: NumPy gives 1."""
+    return np.where((y == 0) & np.isnan(x), complex(np.nan, np.nan), np.power(x, y))
+
+
+def angle_ref(z):
+    """numpy.angle, and 0 for a zero whatever the signs of its parts, as MATLAB's angle."""
+    z = np.asarray(z)
+    return np.where(z == 0, 0.0, np.angle(z))
+
+
+def abs_ref(z):
+    """numpy.abs of complex values, and NaN where a part is NaN, as MATLAB: C's hypot gives inf beside an infinite
+    part."""
+    with np.errstate(all="ignore"):
+        return np.where(np.isnan(z), np.nan, np.abs(z))
+
+
 def complex_call(name, values):
     """real, imag, conj, angle, complex and isreal, with NumPy."""
     a = values[0]
@@ -3294,7 +3347,7 @@ def complex_call(name, values):
         re, im = np.broadcast_arrays(as2d(a), as2d(b))
         return tidy(pack_complex(re, im))
     if name == "angle":
-        return tidy(np.angle(a))
+        return tidy(angle_ref(a))
     if not is_complex(a):
         return tidy(np.zeros(as2d(a).shape)) if name == "imag" else a
     if name == "real":
@@ -3434,7 +3487,9 @@ def arguments_of(node, names, n):
     if (name in CELLS and name != "cell") or name in STRINGS or name in FUZZY or name in NUMBERS or name in SOLVE or name in SETS or name in LANGUAGE or name in STATS or name in SIGNAL or name in CONTROL or name in OPTIM or name in PATTERN:
         return values, None
     if name not in KEEP_LOGICAL:
-        values = [v if name == "sort" and i == 0 else plain(v) for i, v in enumerate(values)]
+        # sort, max, min, cummax and cummin give logical values back for logical ones, as MATLAB.
+        values = [v if (i == 0 and name in ("sort", "max", "min", "cummax", "cummin")) or (i == 1 and name in ("max", "min"))
+                  else plain(v) for i, v in enumerate(values)]
     if name in TEXT_CODES:
         values = [tidy(codes(v)) if is_char(v) and i <= (name in TEXT_PAIR) else v for i, v in enumerate(values)]
     if any(is_fn(v) for v in values):
@@ -3508,7 +3563,8 @@ def text(name, values):
         if name == "double":
             return to_double(a)
         if not is_char(a):
-            raise EngineError("needtext", name)
+            # str2double of a value that is not text is NaN, as MATLAB.
+            return np.float64(np.nan)
         if a.shape[0] > 1:
             raise EngineError("textrow", name)
         return read([text_of(a)], (1, 1))
@@ -3623,7 +3679,7 @@ def call(name, values, names):
             raise EngineError("integer" if name == "gcd" else "posint", name)
     # hypot of complex values is the hypot of their sizes, as MATLAB: numpy.hypot(numpy.abs(a), numpy.abs(b)).
     if name == "hypot" and any(is_complex(v) for v in values):
-        return call(name, [tidy(np.abs(v)) if is_complex(v) else v for v in values], names)
+        return call(name, [tidy(abs_ref(v)) if is_complex(v) else v for v in values], names)
     # Complex values, and a real value out of the domain of sqrt, log, asin...: NumPy on complex128, as numpy.emath.
     outside = (name in OUTSIDE and not is_complex(values[0])
                and any(OUTSIDE[name](float(x)) for x in as2d(values[0]).reshape(-1)))
@@ -3638,13 +3694,13 @@ def call(name, values, names):
             raise EngineError("integer", name)
         with np.errstate(all="ignore"):
             if name == "abs":
-                return tidy(np.abs(values[0]))
+                return tidy(abs_ref(values[0]))
             if name in CFN:
                 return narrow(CFN[name](as2d(values[0]).astype(np.complex128)))
             z = values[0]
-            f = (lambda x: np.round(x, int(values[1]))) if name == "round" and len(values) == 2 else FUNCTIONS[name]
+            f = (lambda x: numeric_ref.round_away(x, values[1])) if name == "round" and len(values) == 2 else FUNCTIONS[name]
             return narrow(pack_complex(f(z.real), f(z.imag)))
-    # numpy.round takes decimals as a C int: TypeError for 2.5, OverflowError past INT_MAX.
+    # The digits of round are a C int, as numpy.round takes them: TypeError for 2.5, OverflowError past INT_MAX.
     if name == "round" and len(values) == 2:
         if is_mat(values[1]) or not whole(values[1], -INT_MAX, INT_MAX):
             raise EngineError("integer", name)
@@ -3888,7 +3944,7 @@ def evaluate(node, names, end=None):
             complex_ = True
     if complex_:
         f = {"+": np.add, "-": np.subtract, "*": np.multiply, ".*": np.multiply, "/": np.divide, "./": np.divide,
-             "^": np.power, ".^": np.power}[kind]
+             "^": cpower_ref, ".^": cpower_ref}[kind]
         with np.errstate(all="ignore"):
             return narrow(f(as2d(a).astype(np.complex128), as2d(b).astype(np.complex128)))
     return tidy(ARITHMETIC[kind](a, b))
@@ -4515,7 +4571,7 @@ def figure_draw(name, values, names):
                 v = values[i]
                 # plot(z) of complex z draws its imaginary parts against its real parts, as MATLAB; a matrix, by columns.
                 if is_complex(v) and name == "polarplot":
-                    t, r = np.angle(v), np.abs(v)
+                    t, r = angle_ref(v), np.abs(v)
                     lines = ([(t.reshape(-1), r.reshape(-1))] if is_vector(v) else [(t[:, j], r[:, j]) for j in range(v.shape[1])])
                 elif is_complex(v):
                     lines = ([(v.real.reshape(-1).copy(), v.imag.reshape(-1).copy())] if is_vector(v)
@@ -4523,7 +4579,7 @@ def figure_draw(name, values, names):
                 else:
                     drawable(name, v)
                     a = as2d(v).astype(np.float64)
-                    at = ((lambda k: np.linspace(0, 2 * np.pi, k)) if name == "polarplot"
+                    at = ((lambda k: linspace_ref(0, 2 * np.pi, k)) if name == "polarplot"
                           else (lambda k: np.arange(1, k + 1, dtype=np.float64)))
                     lines = [(at(a.size), a.reshape(-1))] if is_vector(v) else [(at(a.shape[0]), a[:, j]) for j in range(a.shape[1])]
                 i += 1

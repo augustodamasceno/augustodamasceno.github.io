@@ -216,7 +216,14 @@ def quantiles(x, q):
     x = x[~np.isnan(x)]
     if not x.size:
         return np.full(len(q), NAN)
-    return np.quantile(x[np.lexsort((~np.signbit(x), x))], q, method="hazen")
+    s = x[np.lexsort((~np.signbit(x), x))]
+    if np.isinf(s).any():
+        # With an infinite value numpy.quantile gives NaN (inf - inf, inf * 0). MATLAB documents the quantile as the
+        # straight line between the sorted values, which stand at (k - 0.5) / n: numpy.interp draws that line, gives
+        # the value itself at each place, and the first or last value outside.
+        with np.errstate(all="ignore"):
+            return np.interp(q, (np.arange(s.size) + 0.5) / s.size, s)
+    return np.quantile(s, q, method="hazen")
 
 
 def moment(x, four, corrected):
@@ -302,7 +309,8 @@ def run(name, values, n):
             raise fail("weight")
         v, axis = along(arg(2))
         mu = np.mean(v, axis=axis, keepdims=True)
-        sigma = np.sqrt(np.var(v, axis=axis, ddof=1 - int(flag), keepdims=True)) if v.shape[axis] > 1 - flag else np.full(mu.shape, NAN)
+        # One value has no n - 1: its deviation is 0, as MATLAB's std gives.
+        sigma = np.sqrt(np.var(v, axis=axis, ddof=0 if v.shape[axis] == 1 else 1 - int(flag), keepdims=True))
         return [O.tidy((a - mu) / np.where(sigma == 0, 1, sigma)), O.tidy(mu), O.tidy(sigma)]
     w = numbers(name, values[1]).reshape(-1)
     if not ((w.size == 1 and O.integer(w[0]) and w[0] > 0) or (w.size == 2 and all(O.integer(x) and x >= 0 for x in w))):

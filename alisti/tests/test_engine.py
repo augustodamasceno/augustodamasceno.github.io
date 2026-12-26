@@ -47,7 +47,7 @@ INEXACT_ULPS = 2
 DISTRIBUTION_ULPS = 32
 SYNTAX = {"char", "unexpected", "end", "paren", "bracket", "brace", "quote"}
 # Errors whose message shows a size, a piece of the line or a part of a variable (c{}, s.a), which oracle.py does not
-# build, or not in every case. They are 53 of the 334 codes the batteries reach, measured with ALISTI_TEXTS (below). For
+# build, or not in every case. They are 53 of the 332 codes the batteries reach, measured with ALISTI_TEXTS (below). For
 # every other code the name in the message must be the one of the reference.
 OWN_TEXT = {
     "accsize", "assign", "big", "cellassign", "cellone", "charcode", "converge", "delete", "dims", "exceptionset",

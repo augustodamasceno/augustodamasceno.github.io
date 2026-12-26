@@ -168,3 +168,14 @@ for (const code of ["MException('a:b', 'text')", "MException('', 'x')", "MExcept
   }
   record('arity', [names.size], { counts, crashes });
 }
+
+// D18 of the first review (alisti/full-revision-1.md, chapter 9.3): the conventions that follow MATLAB. Each list is a
+// group of lines typed in MATLAB R2026b; test_matlab.py holds the values it gave for some of them.
+for (const lines of [["class(tic + 1)"],
+  ["class(tic * 2)"],
+  ["class(tic)"],
+  ["t = tic","class(toc(t))"],
+  ["t = tic","class(t + 1)"],
+  ["toc(5) > 0"],
+  ["toc(uint64(5)) > 0"],
+  ["t = tic","toc(double(t)) < 5"]]) session(lines);

@@ -17,7 +17,7 @@
   const M = () => A.matrix;
   // [fewest, most] values of each function.
   const FUNCTIONS = {
-    upper: [1, 1], lower: [1, 1], strtrim: [1, 1], strcat: [2, Infinity], strrep: [3, 3], strsplit: [1, 4], strjoin: [1, 2],
+    upper: [1, 1], lower: [1, 1], strtrim: [1, 1], strcat: [1, Infinity], strrep: [3, 3], strsplit: [1, 4], strjoin: [1, 2],
     strcmp: [2, 2], strcmpi: [2, 2], strncmp: [3, 3], strfind: [2, 2], contains: [2, 4], startsWith: [2, 4],
     endsWith: [2, 4], replace: [3, 3], int2str: [1, 1], mat2str: [1, 3], ischar: [1, 1], isstring: [1, 1],
     isnumeric: [1, 1], iscellstr: [1, 1], isequal: [2, Infinity], class: [1, 1],
@@ -109,12 +109,17 @@
     return back(t, t.list.map((s) => (s === null ? null : trim(s))));
   };
 
-  // strcat(a, b, ...): rows of char lose the ASCII white space at their end; with a string array or a cell array in the
-  // call nothing is lost, and the result is a string array, or else a cell array.
+  // strcat(a, b, ...): a row of char loses the ASCII white space at its end, also beside a string array or a cell
+  // array, whose own texts lose nothing, as MATLAB: strcat({'a '}, 'b ') is {'a b'}. The result is a string array when
+  // one is in the call, or else a cell array, or else char. When nothing is left of rows of char it is 1 × 0, and
+  // 0 × 0 when every one was 0 × 0.
   const strcat = (args, bad) => {
     const mm = M();
-    const all = args.map((v) => texts(v, bad));
-    if (all.every((t) => t.kind === 'char')) return mm.text(all.map((t) => t.list[0].replace(/[ \t\n\v\f\r]+$/, '')).join(''));
+    const all = args.map((v) => texts(v, bad)).map((t) => (t.kind === 'char' ? { ...t, list: [t.list[0].replace(/[ \t\n\v\f\r]+$/, '')] } : t));
+    if (all.every((t) => t.kind === 'char')) {
+      const s = all.map((t) => t.list[0]).join('');
+      return s || !args.some((v) => v.rows > 0) ? mm.text(s) : new mm.Mat(1, 0, undefined, true);
+    }
     const kind = all.some((t) => t.kind === 'string') ? 'string' : 'cell';
     const big = all.find((t) => t.list.length !== 1) || all[0];
     if (all.some((t) => t.list.length !== 1 && (t.rows !== big.rows || t.cols !== big.cols))) bad('cmpsize');
@@ -266,7 +271,7 @@
     if (mm.isStruct(v)) bad('structop');
     if (!complexToo && mm.isComplex(v)) bad('complex');
   };
-  // int2str(x): num2str of x rounded with the round of functions.js, ties to even.
+  // int2str(x): num2str of x rounded with the round of functions.js, ties away from 0.
   const int2str = (v, bad) => {
     const mm = M();
     refuse(v, bad, false);
@@ -311,7 +316,8 @@
       const lines = Array.from({ length: Math.max(rows, 1) }, (_, i) => `'${s.slice(i * cols, (i + 1) * cols).replace(/'/g, "''")}'`);
       return mm.text(rows > 1 ? `[${lines.join(';')}]` : lines[0]);
     }
-    if (!(rows * cols)) return mm.text(`${mm.isLogical(v) ? 'false' : 'zeros'}(${rows},${cols})`);
+    // An empty value: [] for 0 × 0, zeros(m,n) for the others, logical ones too, as MATLAB.
+    if (!(rows * cols)) return mm.text(rows || cols ? `zeros(${rows},${cols})` : '[]');
     const d = mm.values(v);
     if (mm.isLogical(v)) return mm.text(grid((k) => (d[k] ? 'true' : 'false')));
     const num = (x) => A.text.number(x, { flags: '', width: null, precision: digits, type: 'g' });
@@ -324,9 +330,20 @@
     }));
   };
 
+  // A value as a string array, for isequal beside one: a string array, one row of char as one string, or a cell array
+  // of rows of char. null for any other value.
+  const asStrings = (v) => {
+    const mm = M();
+    if (mm.isStr(v)) return v;
+    if (mm.isChar(v)) return v.rows <= 1 ? { rows: 1, cols: 1, list: [mm.string(v)] } : null;
+    if (mm.isCell(v) && v.list.every((x) => mm.isChar(x) && x.rows <= 1)) return { rows: v.rows, cols: v.cols, list: v.list.map((x) => mm.string(x)) };
+    return null;
+  };
+  const sameStrings = (p, q) => p !== null && q !== null && p.rows === q.rows && p.cols === q.cols && p.list.every((s, k) => s !== null && s === q.list[k]);
   // isequal of two values: the same size and the same values. Numbers, logical values and letters compare as numbers;
-  // NaN and <missing> are equal to nothing; the fields of a struct may be in any order. MATLAB does not say what a
-  // string gives against a number or a cell array, or two handles made with @(x), so these are errors.
+  // NaN and <missing> are equal to nothing; the fields of a struct may be in any order. As measured in MATLAB: a handle
+  // made with @(x) is equal to itself and to its copies, and to no other handle, though the text be the same; a
+  // string array is equal to the same texts as a row of char or as a cell array of rows of char, and to no other kind.
   const isequal = (a, b, bad) => {
     const mm = M();
     const either = (is) => is(a) || is(b);
@@ -335,25 +352,13 @@
       const [p, q] = [mm.shape(a), mm.shape(b)];
       return p[0] === q[0] && p[1] === q[1];
     };
-    if (either(mm.isFn)) {
-      if (!both(mm.isFn)) return false;
-      if (a.name === null && b.name === null) bad('fnequal');
-      return a.name === b.name;
-    }
+    if (either(mm.isFn)) return both(mm.isFn) && (a === b || (a.name !== null && a.name === b.name));
+    if (either(mm.isStr)) return sameStrings(asStrings(a), asStrings(b));
     if (either(mm.isStruct)) {
       if (!both(mm.isStruct) || !size() || a.fields.length !== b.fields.length || !a.fields.every((f) => b.fields.includes(f))) return false;
       return a.list.every((rec, k) => a.fields.every((f, j) => isequal(rec[j], b.list[k][b.fields.indexOf(f)], bad)));
     }
-    if (either(mm.isCell)) {
-      if (either(mm.isStr)) bad('strequal');
-      return both(mm.isCell) && size() && a.list.every((x, k) => isequal(x, b.list[k], bad));
-    }
-    if (either(mm.isStr)) {
-      if (both(mm.isStr)) return size() && a.list.every((s, k) => s !== null && s === b.list[k]);
-      const [s, c] = mm.isStr(a) ? [a, b] : [b, a];
-      if (!mm.isChar(c)) bad('strequal');
-      return s.list.length === 1 && c.rows <= 1 && s.list[0] === mm.string(c);
-    }
+    if (either(mm.isCell)) return both(mm.isCell) && size() && a.list.every((x, k) => isequal(x, b.list[k], bad));
     if (!size()) return false;
     if (either(mm.isTyped)) return A.types.same(a, b, bad);
     const [x, y] = [mm.values(a), mm.values(b)];
@@ -412,7 +417,8 @@
       case 'ischar': case 'isstring': return [flag(classOf(a) === (name === 'ischar' ? 'char' : 'string'))];
       case 'isnumeric': return [flag(classOf(a) === 'double' || mm.isTyped(a))];
       case 'iscellstr': return [flag(mm.isCell(a) && a.list.every(mm.isChar))];
-      case 'isequal': return [flag(args.slice(1).every((v) => isequal(a, v, bad)))];
+      // With a string array in the call, every value is read as one: isequal('a', "a", 97) is false.
+      case 'isequal': return [flag(args.some(mm.isStr) ? args.slice(1).every((v) => sameStrings(asStrings(a), asStrings(v))) : args.slice(1).every((v) => isequal(a, v, bad)))];
       default: return [mm.text(classOf(a))];
     }
   };

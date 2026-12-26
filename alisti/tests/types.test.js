@@ -123,3 +123,9 @@ session(['int8(-100) * 3', 'int8(100) * 3', 'int8(127) + 1', 'idivide(int32([-2 
 session(['int8(2) .^ -1', 'int8(2) ^ 0.5', 'int8(-8) ^ (1 / 3)', 'int8(2) ^ 0', 'int8(2) ^ 3', 'int8(2) ^ 7', '2 .^ int8(-1)', '2 ^ int8(3)', '2.5 .^ int8(2)', '0.5 .^ int8([0 1 2])',
   'uint8([1 2 3]) .^ [2 1 0]', 'uint8([1 2 3]) .^ [2 -1 0]', 'int16([1 2 3]) .^ 1.5', 'int32(1) ^ -1', 'int32(0) ^ -1', 'uint64(2) ^ -1', 'int64(3) ^ 0.5', '2.5 ^ int64(2)', '(-2) .^ int8([1 2 3])',
   'int8(2) .^ Inf', 'int8(2) .^ NaN', 'int8(2) .^ -Inf', 'int8(1) ^ -0', 'int8([2 3]) .^ int8([2 3])', 'int8(-2) .^ int8([1 2 3 7 8])', 'uint16(7) ^ 5', 'int8(0) ^ 0', 'int64(2) .^ [1 2 -1]'], 'powers');
+
+// D18 of the first review: the conventions that follow MATLAB, in single and in the integer classes.
+session(['round(single([0.5 1.5 2.5 -0.5 -1.5 -2.5]))', 'class(round(single(2.5)))', 'single(NaN) ^ 0', 'single(1) ^ NaN', 'single([NaN 1 2]) .^ single([0 NaN 2])', 'NaN ^ single(0)', "mat2str(single([]), 'class')",
+  "mat2str(int8(zeros(0, 3)), 'class')", "mat2str(int8([]), 'class')", "mat2str(single(zeros(0, 3)), 'class')", 'mat2str(int8([]))', 'mat2str(single(zeros(2, 0)))', 'class(max(true, 2))', 'class(max(true, []))', "class(max('a'))",
+  '[m, k] = max([true false true])', 'class(k)', '[m, k] = min([true false; false true], [], 2)', 'cummax([false true false])', 'cummin([true false true])', 'class(cummax(true))', 'class(cummin([true; false], 1))', 'max([true false], [], 2)',
+  'max(true, [false true])', 'min(false, [true false; true true])', 'class(min(true, 1))', 'class(tic)', 'any(single([NaN 0]))', 'all(single(NaN))', 'int2str(single(2.5))', 'var(single(5))', 'any(int8([0 0]))']);

@@ -222,7 +222,8 @@
 
   // ----- Samples -----
   const mean = (list) => A.data.pairwise(list, 0, list.length, 1) / list.length;
-  // The quantiles of one sample, as numpy.quantile(x, q, method='hazen'), line by line.
+  // The quantiles of one sample, as numpy.quantile(x, q, method='hazen'), line by line, but for a sample with an
+  // infinite value, where the convention is MATLAB's.
   const quantiles = (list, qs) => {
     const x = Float64Array.from(list).filter((v) => !Number.isNaN(v)).sort();
     const n = x.length;
@@ -234,7 +235,12 @@
       if (at >= n - 1) { k = -1; a = b = x[n - 1]; }
       if (at < 0) { k = 0; a = b = x[0]; }
       const g = at - k;
-      return g >= 0.5 ? b - (b - a) * (1 - g) : a + (b - a) * g;
+      const v = g >= 0.5 ? b - (b - a) * (1 - g) : a + (b - a) * g;
+      // An infinite value in the sample: NumPy's formula gives NaN, from inf - inf or inf * 0. MATLAB gives the value
+      // itself where the place falls on one, and the line between the two neighbors elsewhere, which is inf, -inf, or
+      // NaN between -inf and inf.
+      if (Number.isNaN(v) && !Number.isNaN(at)) return a === b || g === 0 ? a : (1 - g) * a + g * b;
+      return v;
     });
   };
   // The third or fourth moment about the mean, over the power of the second. corrected takes the bias of small samples out.

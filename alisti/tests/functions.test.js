@@ -172,3 +172,10 @@ for (let n = 0; n < 3000; n++) {
 for (const x of [1, -1, 22, -22, 2 ** -28, -(2 ** -28), 2 ** -28 * (1 - 2 ** -53), 1 - 2 ** -53, 1 + 2 ** -52, 22 - 2 ** -48, 19.0615, 0.4773148335516453, 0.43659589524116466]) {
   record('tanh', [enc(x)], enc(F.tanh(x)));
 }
+
+// D18 of the first review: the conventions that follow MATLAB, by hand. A tie of round goes away from 0, also with
+// digits; atan2 of two zeros is 0; hypot with a NaN is NaN.
+for (const x of [0.5, -0.5, 1.5, -1.5, 2.5, -2.5, 0.49999999999999994, -0.49999999999999994, 4503599627370495.5, -4503599627370495.5, 2 ** 52 + 1, -0, -0.2]) record('round', [enc(x)], enc(F.round(x)));
+for (const [x, n] of [[2.5, 0], [0.25, 1], [-0.25, 1], [0.125, 2], [-0.125, 2], [1.005, 2], [25, -1], [-25, -1], [150, -2], [-150, -2], [5, -1], [-5, -1], [0.375, 2], [2.5, 1]]) record('round', [enc(x), enc(n)], enc(F.round(x, n)));
+for (const y of [0, -0]) for (const x of [0, -0]) record('atan2', [enc(y), enc(x)], enc(F.atan2(y, x)));
+for (const [x, y] of [[Infinity, NaN], [NaN, Infinity], [-Infinity, NaN], [NaN, -Infinity], [NaN, NaN], [NaN, 0], [1, NaN]]) record('hypot', [enc(x), enc(y)], enc(F.hypot(x, y)));

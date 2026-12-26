@@ -2,7 +2,7 @@
   "source": "alisti/src/optim.js",
   "battery": "alisti/tests/optim.test.js",
   "made_by": "python3 alisti/tests/run_js.py",
-  "made_from": "b596a70dc19c2d1ce3916ff1c3efc1364edce42888778b7722cb7d9c3d035924",
+  "made_from": "5cfcaf2364316d07c273dc0d435223a8808d11e64fc716b0957787cc40ecf34f",
   "seed": 20261211,
   "count": 2383,
   "cases": [

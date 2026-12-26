@@ -283,7 +283,8 @@
     const a0 = mm.toDouble(v);
     const [r, c] = mm.shape(a0);
     if (r !== c) fail('square', 'expm');
-    if (!finite(a0)) fail('finite', 'expm');
+    // A NaN or an infinite value in A makes every value NaN, as MATLAB.
+    if (!finite(a0)) return mm.tidy(new mm.Mat(r, r, new Float64Array(r * r).fill(NaN)));
     if (!r) return new mm.Mat(0, 0);
     const n = r;
     const complex = mm.isComplex(a0);
@@ -509,6 +510,8 @@
     const sr = mm.values(s)[0];
     const si = mm.imagOf(s)[0];
     if (!finite(s)) fail('finite', '^');
+    // A^0 is the identity, but every value is NaN when A holds a NaN, as MATLAB.
+    if (up && sr === 0 && si === 0 && (mm.values(x).some(Number.isNaN) || mm.imagOf(x).some(Number.isNaN))) return new mm.Mat(r, r, new Float64Array(r * r).fill(NaN));
     if (up && si === 0 && Number.isInteger(sr)) return wholePower(x, sr, fail);
     if (!finite(x)) fail('finite', '^');
     if (up) {

@@ -52,6 +52,7 @@
     isempty: [1, 1], islogical: [1, 1],
   };
   // Functions that take a logical array as it is. Every other one takes its 0 and 1 as numbers, as double(x).
+  const LOGICAL_FIRST = new Set(['sort', 'max', 'min', 'cummax', 'cummin']);
   const KEEP_LOGICAL = new Set(['size', 'numel', 'length', 'reshape', 'repmat', 'logical', 'not', 'and', 'or', 'xor',
     'isempty', 'islogical', 'string', 'any', 'all', 'fliplr', 'flipud', 'circshift', 'horzcat', 'vertcat', 'unique', 'diag',
     'triu', 'tril']);
@@ -482,7 +483,9 @@
       if (remove) {
         if (k === null) return mm.empty();
         const gone = new Set(places(k, n, () => fail('index', node, node.name, n)));
-        if (!gone.size) return old;
+        // Nothing to delete leaves a vector as it is. A matrix becomes a row all the same, as MATLAB:
+        // A = magic(3); A([]) = [] is 1 × 9.
+        if (!gone.size && !(r > 1 && c > 1)) return old;
         const kept = oldF.filter((_, p) => !gone.has(p));
         return mm.tidy(c === 1 && r > 1 ? new mm.Mat(kept.length, 1, kept) : new mm.Mat(1, kept.length, kept));
       }
@@ -511,14 +514,13 @@
     if (remove) {
       const rows = places(ki, r, bad);
       const cols = places(kj, c, bad);
-      const full = (list, size) => list === null || new Set(list).size === size;
       let keepRows = all(r);
       let keepCols = all(c);
       // A lone : on one side: the other side says what goes, be it every row or every column (A([1 2 3], :) = [] of a
-      // 3 × 2 A gives 0 × 2). With a list on both sides, one of them must hold the whole side.
+      // 3 × 2 A gives 0 × 2). A list on both sides is an error, as MATLAB, also when one of them names the whole
+      // side: A(1:3, 1) = [] of a 3 × 3 A.
       if (cols === null) keepRows = rows === null ? [] : keepRows.filter((i) => !rows.includes(i));
-      else if (rows === null || full(rows, r)) keepCols = keepCols.filter((j) => !cols.includes(j));
-      else if (full(cols, c)) keepRows = keepRows.filter((i) => !rows.includes(i));
+      else if (rows === null) keepCols = keepCols.filter((j) => !cols.includes(j));
       else throw fail('delete', node, node.name);
       const out = new mm.Mat(keepRows.length, keepCols.length);
       keepRows.forEach((i, a) => keepCols.forEach((j, b) => { out.data[a * keepCols.length + b] = mm.get(old, i, j); }));
@@ -651,6 +653,8 @@
   const textsOf = (node, name, c) => {
     const mm = M();
     return new mm.Str(c.rows, c.cols, c.list.map((v) => {
+      // str2double of a cell that does not hold one row of char is NaN, as MATLAB: str2double({'1', 2}) is [1 NaN].
+      if (name === 'str2double' && !(mm.isChar(v) && v.rows <= 1)) return null;
       const one = mm.isBox(v) && !mm.isStr(v) ? null : mm.isFn(v) ? null : mm.isChar(v) || mm.isStr(v) ? v : name === 'string' && mm.numel(v) === 1 ? v : null;
       if (one === null || (mm.isChar(one) && one.rows > 1) || (mm.isStr(one) && (name !== 'string' || one.list.length !== 1))) throw fail('celltext', node, name);
       return toStr(one, node).list[0];
@@ -699,17 +703,22 @@
     }
     // Complex values go by abs, then angle, as MATLAB (data.js ckeys).
     if (name === 'max' || name === 'min') {
+      // Logical values stay logical, as MATLAB: max of a logical array, and of two values when both are logical.
+      // The places, the second output, are numbers.
+      const logical = mm.isLogical(a) && (args.length !== 2 || mm.isLogical(args[1]));
+      const [x, y] = [plain(a), args.length > 1 ? plain(args[1]) : undefined];
       if (args.length === 2) {
-        const out = args.some(mm.isComplex) ? mm.cmap2(name === 'max' ? D.cfmax : D.cfmin, a, args[1])
-          : mm.map2(name === 'max' ? D.fmax : D.fmin, a, args[1]);
-        if (out === null) throw fail('size', node, dims(a), dims(args[1]));
+        const out = args.some(mm.isComplex) ? mm.cmap2(name === 'max' ? D.cfmax : D.cfmin, x, y)
+          : mm.map2(name === 'max' ? D.fmax : D.fmin, x, y);
+        if (out === null) throw fail('size', node, dims(x), dims(y));
         if (out === 'big') throw fail('big', node, '', mm.MAX);
-        return [out];
+        return [logical ? mm.toLogical(out) : out];
       }
-      if (args.length === 3 && !isEmpty(args[1])) throw fail('empty2', node, name);
+      if (args.length === 3 && !isEmpty(y)) throw fail('empty2', node, name);
       if (args.length === 3 && mm.isComplex(args[2])) throw fail('complex', node, name);
-      if (mm.isComplex(a)) return D[name === 'max' ? 'cmax' : 'cmin'](...along(a, args[2]));
-      return D[name](...along(a, args[2]));
+      if (mm.isComplex(x)) return D[name === 'max' ? 'cmax' : 'cmin'](...along(x, args[2]));
+      const [best, where] = D[name](...along(x, args[2]));
+      return [logical ? mm.toLogical(best) : best, where];
     }
     if (name === 'find') {
       const limit = args.length > 1 ? args[1] : Infinity;
@@ -826,13 +835,17 @@
     if (name === 'mode') return D.mode(...along(mm.toDouble(a), args[1]));
     if (mm.isComplex(a) && name === 'median') return [D.cmedian(...along(a, args[1]))];
     if (mm.isComplex(a) && (name === 'any' || name === 'all')) {
-      const [v, dim] = along(D.nonzero(a), args[1]);
+      // any leaves out a value with a NaN part, as it leaves NaN out.
+      const flags = D.nonzero(a);
+      if (name === 'any') flags.data.forEach((_, q) => { if (Number.isNaN(a.data[q]) || Number.isNaN(a.imag[q])) flags.data[q] = 0; });
+      const [v, dim] = along(flags, args[1]);
       return [mm.toLogical(D[name](v, dim))];
     }
     if (mm.isComplex(a)) return [D.complexOf(name, ...along(a, args[1]))];
     const [v, dim] = along(mm.toDouble(a), args[1]);
     const out = D[name](v, dim);
-    return [name === 'any' || name === 'all' ? mm.toLogical(out) : out];
+    // cummax and cummin of logical values are logical, as MATLAB.
+    return [name === 'any' || name === 'all' || ((name === 'cummax' || name === 'cummin') && mm.isLogical(a)) ? mm.toLogical(out) : out];
   };
 
   // The first n outputs of a call. A variable can be indexed, but gives one output.
@@ -1035,8 +1048,9 @@
     if ((own(CELLS, name) && name !== 'cell') || own(STRINGS, name) || own(FUZZY, name) || own(NUMBERS, name) || own(SOLVE, name) || own(SETS, name)
       || own(LANGUAGE, name) || own(STATS, name) || own(SIGNAL, name) || own(CONTROL, name) || own(OPTIM, name) || own(PATTERN, name)) return { args: given };
     const codes = (v, i) => (M().isChar(v) && TEXT_CODES.has(name) && (i === 0 || (i === 1 && TEXT_PAIR.has(name))) ? M().toDouble(v) : v);
-    // sort keeps its first value logical, to give logical values back.
-    const args = given.map((v, i) => (KEEP_LOGICAL.has(name) || (name === 'sort' && i === 0) ? v : plain(v))).map(codes);
+    // sort, max, min, cummax and cummin keep their first value logical, to give logical values back; max and min of
+    // two values keep the second too.
+    const args = given.map((v, i) => (KEEP_LOGICAL.has(name) || (i === 0 && LOGICAL_FIRST.has(name)) || (i === 1 && (name === 'max' || name === 'min')) ? v : plain(v))).map(codes);
     if (args.some(M().isFn)) throw fail('fnop', node, name);
     refuse(node, name, ...args.filter((v, i) => !M().isFn(v) && !(i === 0 ? BOX_FIRST : BOX_ANY).has(name)
       && !(i === 0 && M().isCell(v) && CELL_TEXT.has(name))));
@@ -1053,7 +1067,7 @@
   };
 
   // real, imag, conj, angle, complex and isreal. real(x) and conj(x) of a real x give x; imag(x) gives zeros; angle
-  // is numpy.angle, atan2(imag, real). complex(a, b) is a + bi with broadcasting, and stays complex even when b is 0,
+  // is numpy.angle, atan2(imag, real), and 0 for a zero of any sign, as MATLAB. complex(a, b) is a + bi with broadcasting, and stays complex even when b is 0,
   // as MATLAB; a and b must be real.
   const complexCall = (node, args) => {
     const mm = M();
@@ -1093,7 +1107,8 @@
       if (mm.isCell(a)) return textCall(node, [textsOf(node, name, a)]);
       if (mm.isStr(a)) return mm.narrow(mm.cplx(a.rows, a.cols, ...read(a.list)));
       if (name === 'double') return mm.toDouble(a);
-      if (!mm.isChar(a)) throw fail('needtext', node, name);
+      // str2double of a value that is not text is NaN, as MATLAB: str2double(5) is NaN.
+      if (!mm.isChar(a)) return NaN;
       if (a.rows > 1) throw fail('textrow', node, name);
       return mm.narrow(mm.cplx(1, 1, ...read([mm.string(a)])));
     }
@@ -1697,13 +1712,14 @@
     }
     // hypot of complex values is the hypot of their sizes, as MATLAB: sqrt(abs(a).^2 + abs(b).^2).
     if (name === 'hypot' && args.some(mm.isComplex)) {
-      return apply(node, ws, args.map((v) => (mm.isComplex(v) ? mm.cmap1(A.complex.abs, v) : v)));
+      return apply(node, ws, args.map((v) => (mm.isComplex(v) ? mm.cmap1((x, y) => (Number.isNaN(x) || Number.isNaN(y) ? NaN : A.complex.abs(x, y)), v) : v)));
     }
-    // Complex values: the complex version, or each part on its own for round, floor and ceil, as numpy.round.
+    // Complex values: the complex version, or each part on its own for round, floor and ceil, as MATLAB.
     // A real value out of the domain of sqrt, log, asin... makes them complex, as MATLAB and numpy.emath.
     const outside = own(OUTSIDE, name) && !mm.isComplex(args[0]) && Array.from(mm.values(args[0])).some(OUTSIDE[name]);
     if (mm.isComplex(args[0]) || outside) {
-      if (name === 'abs') return mm.cmap1(A.complex.abs, args[0]);
+      // abs of a value with a NaN part is NaN, as MATLAB: C's hypot gives inf when the other part is infinite.
+      if (name === 'abs') return mm.cmap1((x, y) => (Number.isNaN(x) || Number.isNaN(y) ? NaN : A.complex.abs(x, y)), args[0]);
       if (outside) {
         const [r, c] = mm.shape(args[0]);
         const re = Float64Array.from(mm.values(args[0]));

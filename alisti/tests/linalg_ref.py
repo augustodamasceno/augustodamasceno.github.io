@@ -316,7 +316,7 @@ def _expm(v, plain=False):
     if r != c:
         raise LinalgError("square")
     if not finite(a0):
-        raise LinalgError("finite")
+        return np.full((r, r), np.nan)
     if not r:
         return np.zeros((0, 0))
     n = r
@@ -534,6 +534,8 @@ def mpower(a, b):
     s = complex(np.asarray(s).reshape(-1)[0])
     if not np.isfinite(s):
         raise LinalgError("finite")
+    if up and s == 0 and np.isnan(x).any():
+        return np.full(x.shape, np.nan)
     if up and s.imag == 0 and s.real.is_integer():
         return whole_power(x, s.real)
     if not finite(x):

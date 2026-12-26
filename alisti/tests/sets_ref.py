@@ -249,11 +249,10 @@ def set_call(name, values):
     if not stable and n:
         order = O.as2d(O.unique_ref(table, rows=True)[1]).reshape(-1).astype(int) - 1
     table = table[order]
-    shaped = [s[1].shape for s in ((x,) if name == "setdiff" else (x, y)) if s[1].shape != (0, 0)]
+    # A row when the sides are rows, a column otherwise. A 0x0 side is no row, as MATLAB.
+    shaped = [s[1].shape for s in ((x,) if name == "setdiff" else (x, y))]
     if rows:
         size = (n, width)
-    elif not shaped:
-        size = (0, 0) if n == 0 else (n, 1)
     else:
         size = (1, n) if all(r == 1 for r, _ in shaped) else (n, 1)
     kinds = {x[0], y[0]}
