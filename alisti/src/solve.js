@@ -65,12 +65,29 @@
     });
     return out;
   };
+  // What optimset takes for an option, checked when it is set, as MATLAB R2026b does (tests/matlab_refused.json): a
+  // tolerance is one real number from 0 up, a count is one whole number from 0 up or Inf (no text; engine.js stops a logical value), and Display is one of the
+  // words the solvers of Alisti take, kept in lower case as a row of char. odeset checks nothing there, as MATLAB.
+  const COUNTS = new Set(['MaxIter', 'MaxFunEvals']);
+  const checked = (field, v, bad) => {
+    const mm = M();
+    if (field === 'Display') {
+      const w = isText(v) ? textOf(v).toLowerCase() : null;
+      if (!['off', 'none', 'notify'].includes(w)) bad('optdisplay');
+      return mm.text(w);
+    }
+    if (mm.isFn(v) || mm.isBox(v) || mm.isChar(v) || mm.isStr(v) || mm.isComplex(v) || mm.numel(v) !== 1) bad('optvalue', field);
+    const x = Number(mm.values(v)[0]);
+    if (!(x >= 0) || (COUNTS.has(field) && x !== Infinity && !Number.isInteger(x))) bad('optvalue', field);
+    return v;
+  };
   // odeset and optimset: an old struct, then a new one or names and values. Later ones win.
   const optionSet = (kind, args, bad) => {
     const mm = M();
     const got = new Map();
+    const keep = (field, v) => got.set(field, kind === 'optimset' ? checked(field, v, bad) : v);
     let k = 0;
-    for (; k < 2 && k < args.length && mm.isStruct(args[k]); k++) filled(kind, args[k], bad).forEach((v, field) => got.set(field, v));
+    for (; k < 2 && k < args.length && mm.isStruct(args[k]); k++) filled(kind, args[k], bad).forEach((v, field) => keep(field, v));
     if (k === 2 && args.length > 2) bad('optpairs');
     if ((args.length - k) % 2) bad('optpairs');
     for (; k < args.length; k += 2) {
@@ -84,7 +101,7 @@
       const none = !mm.isFn(v) && mm.numel(v) === 0;
       if (!field || (!none && !USED[kind].has(field))) bad('optname', given);
       if (none) got.delete(field);
-      else got.set(field, v);
+      else keep(field, v);
     }
     return new mm.Struct(1, 1, FIELDS[kind], [FIELDS[kind].map((f) => (got.has(f) ? got.get(f) : mm.empty()))]);
   };

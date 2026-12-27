@@ -700,6 +700,8 @@
         }
         if (args.length === 1) return [toStruct(toFraction(read(args[0], bad)))];
         const [num, den] = [K.vector(args[0]), K.vector(args[1])];
+        // The two polynomials are rows, as MATLAB asks: tf([1; 2; 3], 1) is an error there.
+        if (args.slice(0, 2).some((v) => mm.numel(v) > 1 && mm.shape(v)[0] !== 1)) bad('rowvec');
         const ts = args.length > 2 ? K.single(args[2]) : 0;
         if (!(ts >= 0)) bad('sampletime');
         if (!num.length || !den.length) bad('novalues');

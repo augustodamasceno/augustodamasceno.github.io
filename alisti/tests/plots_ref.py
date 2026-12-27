@@ -72,7 +72,11 @@ def run(name, args, call):
             raise bad("pievalues")
         rest, push, labels = list(args[1:]), np.zeros(x.size), None
         if rest and not text(rest[0]) and not o.is_cell(rest[0]):
-            push = (flat(real(rest.pop(0))) != 0).astype(int)
+            out = flat(real(rest.pop(0)))
+            # NaN is neither out nor in: MATLAB stops there.
+            if np.isnan(out).any():
+                raise bad("pieparts")
+            push = (out != 0).astype(int)
             if push.size != x.size:
                 raise bad("pieparts")
         if rest:
@@ -115,7 +119,8 @@ def run(name, args, call):
         if o.is_box(v) or o.is_fn(v) or o.is_complex(v):
             raise bad("ticks")
         at = flat(v)
-        if at.size > 100 or not np.all(np.isfinite(at)) or np.any(np.diff(at) <= 0):
+        # A row or a column, as MATLAB: a matrix is an error.
+        if (o.is_mat(v) and min(v.shape) > 1) or at.size > 100 or not np.all(np.isfinite(at)) or np.any(np.diff(at) <= 0):
             raise bad("ticks")
         return "figure", {"ticks": [name[0], at.tolist()]}
     if name in ("xticklabels", "yticklabels"):

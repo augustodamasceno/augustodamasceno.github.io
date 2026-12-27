@@ -346,6 +346,8 @@
       return mm.gather(out, base, mm.toDouble(rhs));
     }
     const char = old === null ? mm.isChar(rhs) : mm.isChar(old);
+    // Text takes no logical value, as MATLAB: x = 'abc'; x(2) = true is an error there.
+    if (char && mm.isLogical(rhs)) throw fail('logicaltext', node);
     if (char && !mm.isChar(rhs) && !Array.from(mm.values(rhs)).every((x) => whole(x, 0, 65535))) {
       throw fail('charcode', node);
     }
@@ -566,7 +568,8 @@
     let list;
     if (!args.length) list = [1, 1];
     else if (args.length === 1 && mm.isMat(args[0])) {
-      if (mm.numel(args[0]) !== 2) throw fail('sizes', node, node.name);
+      // The size vector is a row, as MATLAB asks: zeros([2; 3]) is an error.
+      if (mm.numel(args[0]) !== 2 || args[0].rows !== 1) throw fail('sizes', node, node.name);
       list = Array.from(args[0].data);
     } else if (args.length === 1) {
       if (!square) throw fail('arity', node, node.name, '2_3');
@@ -767,8 +770,10 @@
       if ((x !== undefined && mm.isComplex(x)) || (d !== undefined && mm.isComplex(d))) throw fail('complex', node, name);
       const [v, dim] = along(y, d);
       if (mm.isMat(x)) {
+        // x is one spacing, or a vector as long as y along dim. MATLAB takes no matrix here, also one the size of y,
+        // and trapz([0 1 3], [1 2 3], 1) is an error: along dim 1 that y has one value.
         const len = mm.shape(v)[dim - 1];
-        const fits = (mm.isVector(x) && mm.numel(x) === len) || mm.shape(x).join() === mm.shape(v).join();
+        const fits = (mm.isVector(x) && mm.numel(x) === len) || (mm.numel(x) === 0 && mm.shape(x).join() === mm.shape(v).join());
         if (!fits) throw fail('trapz', node, dims(x), dims(v));
       }
       if (name === 'cumtrapz') return [mm.isComplex(v) ? D.ccumtrapz(v, dim, x) : D.cumtrapz(v, dim, x)];
@@ -1041,6 +1046,38 @@
   // The values of a call, after its count is checked, as { args }, or { outs }, the outputs, when types.js has them: for single
   // and integer values. Text only goes where the function takes it.
   const values = (node, ws) => valuesOf(node, ws, 1).args;
+  // Where MATLAB R2026b stops with a logical value, and with text: the calls of tests/matlab_refused.json, typed in it.
+  // Each name has its places, from 0. 'k' is place k in any call, 'n:k' is place k of a call with n values, and a
+  // letter at the end keeps it to one value (s) or to an array (a). sin(true) and sin('a') are errors in MATLAB,
+  // and round(true) is not, but round(true, 2) is.
+  const NO_LOGICAL = {
+    sin: ['0'], cos: ['0'], tan: ['0'], sind: ['0'], cosd: ['0'], tand: ['0'], deg2rad: ['0'], rad2deg: ['0'],
+    asin: ['0'], acos: ['0'], atan: ['0'], atan2: ['0', '1'], sinh: ['0'], cosh: ['0'], tanh: ['0'], asinh: ['0'],
+    acosh: ['0'], atanh: ['0'], exp: ['0'], expm1: ['0'], log: ['0'], log10: ['0'], log2: ['0'], log1p: ['0'],
+    sqrt: ['0'], round: ['1', '2:0'], hypot: ['0', '1'], eps: ['0'], gamma: ['0'], gammaln: ['0'], beta: ['0', '1'],
+    erf: ['0'], erfc: ['0'], erfinv: ['0'], factorial: ['0'], isprime: ['0'], randperm: ['1'], circshift: ['2:1'],
+    sort: ['1'], sortrows: ['1'], zscore: ['0'], normpdf: ['2'], norminv: ['0', '2'], char: ['0'], pad: ['1'],
+    join: ['1'], sscanf: ['2'], extractBefore: ['1'], extractAfter: ['1'], cell: ['1:0'],
+    bitshift: ['0', '1'], dec2bin: ['1'], dec2hex: ['1'], polyval: ['0', '1'], residue: ['3:1a'], interp1: ['2'],
+    spline: ['2'], pchip: ['2'], interp2: ['1', '2'], det: ['0'], inv: ['0'], norm: ['0', '1'], eig: ['0'],
+    svd: ['0'], rank: ['0', '1'], pinv: ['0'], expm: ['0'], lu: ['0'], qr: ['0'], chol: ['0'], cond: ['0', '1'],
+    null: ['0'], orth: ['0'], fzero: ['1'], fsolve: ['1'], fminbnd: ['1', '2'], fminsearch: ['1'], quadprog: ['1'],
+    integral: ['1', '2'], butter: ['0', '3:1'], freqz: ['0', '1', '2'], filtfilt: ['0', '1'],
+    xcorr: ['2', '2:1s', '3:1'], hann: ['0'], hamming: ['0'], detrend: ['0'], unwrap: ['0'], tf: ['0', '1', '2'],
+    ss: ['2'], feedback: ['1'], series: ['0', '1'], parallel: ['0', '1'], evalfr: ['1'], c2d: ['1'], step: ['1'],
+    impulse: ['1'],
+  };
+  const NO_TEXT = {
+    sin: ['0'], cos: ['0'], tan: ['0'], asin: ['0'], acos: ['0'], atan: ['0'], sinh: ['0'], cosh: ['0'], tanh: ['0'],
+    asinh: ['0'], acosh: ['0'], atanh: ['0'], exp: ['0'], expm1: ['0'], log: ['0'], log10: ['0'], log2: ['0'],
+    log1p: ['0'], sqrt: ['0'], round: ['2:0'], max: ['1'], min: ['1'],
+  };
+  const refusedAt = (table, name, values, is) => own(table, name) && table[name].some((entry) => {
+    const [, count, place, only] = /^(?:(\d+):)?(\d+)([sa]?)$/.exec(entry);
+    const v = values[Number(place)];
+    return (!count || Number(count) === values.length) && v !== undefined && is(v) && (!only || (only === 's') === (M().numel(v) === 1));
+  });
+
   const valuesOf = (node, ws, n) => {
     const name = node.name;
     const table = own(SPECIAL, name) ? SPECIAL : own(DATA, name) ? DATA : own(TEXT, name) ? TEXT : own(LOGIC, name) ? LOGIC
@@ -1064,6 +1101,14 @@
     if (!lists) check(node.args.length);
     let given = listAll(node.args, ws);
     if (lists) check(given.length);
+    // What MATLAB refuses for its class: a logical value, or text, where the function wants numbers.
+    if (refusedAt(NO_LOGICAL, name, given, M().isLogical)) throw fail('nological', node, name);
+    if (refusedAt(NO_TEXT, name, given, M().isChar)) throw fail('text', node, name);
+    // An option of optimset takes no logical value here: MATLAB keeps it logical, and solve.js gets it as a number.
+    if (name === 'optimset') {
+      const at = given.findIndex((v, i) => i > 0 && M().isLogical(v));
+      if (at > 0) throw fail('optvalue', node, M().isChar(given[at - 1]) ? M().string(given[at - 1]) : name);
+    }
     if (A.types.asks(name, given)) {
       const most2 = outputsOf(name, given.length);
       if (n > most2) throw fail('outputs', node, name, most2);
@@ -1245,6 +1290,9 @@
     let out;
     if (mm.isStr(a) || mm.isStr(b)) {
       if (node.type !== '==' && node.type !== '~=') throw fail('strop', node, node.type);
+      // A string compares with text only, as MATLAB: "1" == 1 is an error there, and so is a char matrix.
+      const other = mm.isStr(a) ? b : a;
+      if (!mm.isStr(other) && !(mm.isChar(other) && mm.shape(other)[0] <= 1)) throw fail('strcompare', node, node.type);
       const sa = toStr(a, node);
       const sb = toStr(b, node);
       const same = (i, j) => {
@@ -1454,6 +1502,8 @@
       return joinBox(node, parts.map((items) => items.filter((v) => !isNone(v)).map(same)));
     }
     if (parts.some((items) => items.some(mm.isStr))) return joinStr(node, parts);
+    // Text and logical values do not go in one [ ], as MATLAB: [true 'a'] is an error there, also with an empty piece.
+    if (all.some(mm.isChar) && all.some(mm.isLogical)) throw fail('logicaltext', node);
     // Single and integer values: the first integer class, or single (types.js). With letters, text.
     if (all.some(mm.isTyped)) {
       if (all.some(mm.isChar)) return joined(node, parts.map((items) => items.map(plainTyped)));
@@ -1789,7 +1839,9 @@
       return mm.map1((x) => f(x, args[1]), args[0]);
     }
     if (args.length === 1) return mm.map1(f, args[0]);
-    const out = mm.map2(f, args[0], args[1]);
+    // nthroot of a negative number has a real value only for an odd whole n: with any other n MATLAB stops.
+    const check = name === 'nthroot' ? (x, n) => { if (x < 0 && !(Number.isInteger(n) && n % 2 !== 0)) throw fail('oddroot', node, name); return f(x, n); } : f;
+    const out = mm.map2(check, args[0], args[1]);
     if (out === null) throw fail('size', node, dims(args[0]), dims(args[1]));
     if (out === 'big') throw fail('big', node, '', mm.MAX);
     return out;
@@ -1952,6 +2004,9 @@
     xlim: [1, 1], ylim: [1, 1], zlim: [1, 1], clim: [1, 1], rlim: [1, 1], thetalim: [1, 1], xline: [1, 3], yline: [1, 3],
     barh: [1, 2], ...A.plots.FUNCTIONS,
   };
+  // Where MATLAB R2026b stops with a logical value in a plot (tests/matlab_refused.json): the place of a line or of a
+  // text, the data of pie and boxplot, ticks and their labels. patch stops at a logical color, its last value.
+  const PLOT_NO_LOGICAL = { xline: [0], yline: [0], pie: [0], boxplot: [0], text: [0, 1], xticks: [0], yticks: [0], xticklabels: [0], yticklabels: [0] };
   // Text that takes a size, a weight and a color after it, and the plots that take a face color: up to 5 pairs and a style.
   const WRITTEN = new Set(['title', 'xlabel', 'ylabel', 'zlabel', 'text', 'sgtitle']);
   const FILLED = new Set(['bar', 'barh', 'area', 'histogram']);
@@ -2094,7 +2149,8 @@
       if (i < args.length && isText(args[i])) {
         const text = wordOf(node, name, args[i]);
         spec = A.figure.lineSpec(text);
-        if (!spec) throw fail('linespec', node, text);
+        // stairs and stem take no empty style, as MATLAB, where plot does.
+        if (!spec || (!text && (name === 'stairs' || name === 'stem'))) throw fail('linespec', node, text || "''");
         i += 1;
       }
       for (const [x, y] of lines) out.push({ x, y, spec });
@@ -2200,7 +2256,9 @@
       return Float64Array.from(A.figure.axis(lo, hi, 10).ticks.filter((t) => t > lo && t < hi));
     }
     const t = mm.isChar(v) || mm.isStr(v) || mm.isComplex(v) || mm.isFn(v) ? null : Array.from(mm.values(mm.toDouble(v)));
-    if (!t || !t.length || !t.every(Number.isFinite)) throw fail('levels', node, name, MAX_LEVELS);
+    // The levels are one number or a vector, as MATLAB: a matrix is an error.
+    const grid = mm.isMat(v) && mm.shape(v)[0] > 1 && mm.shape(v)[1] > 1;
+    if (!t || !t.length || grid || !t.every(Number.isFinite)) throw fail('levels', node, name, MAX_LEVELS);
     if (t.length === 1) {
       if (!whole(t[0], 1, MAX_LEVELS)) throw fail('levels', node, name, MAX_LEVELS);
       if (!(lo < hi)) return new Float64Array(0);
@@ -2409,7 +2467,7 @@
       const v = args[i + 1];
       if (!LINE_NAMES.has(key)) throw bad();
       if (key === 'linewidth') {
-        const w = mm.isChar(v) || mm.isStr(v) || mm.isComplex(v) || mm.numel(v) !== 1 ? NaN : mm.values(v)[0];
+        const w = mm.isChar(v) || mm.isStr(v) || mm.isLogical(v) || mm.isComplex(v) || mm.numel(v) !== 1 ? NaN : mm.values(v)[0];
         if (!(w > 0 && w <= MAX_WIDTH)) throw bad();
         options.more.width = Number(w);
         continue;
@@ -2449,7 +2507,7 @@
       const key = lowerOf(pairs[i]);
       const v = pairs[i + 1];
       if (key === 'fontsize') {
-        const w = mm.isChar(v) || mm.isStr(v) || mm.isBox(v) || mm.isFn(v) || mm.isComplex(v) || mm.numel(v) !== 1 ? NaN : mm.values(v)[0];
+        const w = mm.isChar(v) || mm.isStr(v) || mm.isBox(v) || mm.isFn(v) || mm.isLogical(v) || mm.isComplex(v) || mm.numel(v) !== 1 ? NaN : mm.values(v)[0];
         if (!(w > 0 && w <= MAX_FONT)) throw bad();
         style.size = Number(w);
       } else if (key === 'fontweight') {
@@ -2609,8 +2667,13 @@
       const count = FORMS[name] || (most === Infinity ? `${fewest}+` : fewest === most ? `${fewest}` : `${fewest}_${most}`);
       throw fail('arity', node, name, count);
     }
+    const raw = given || node.args.map((arg) => run(arg, ws));
+    const places = own(PLOT_NO_LOGICAL, name) ? PLOT_NO_LOGICAL[name] : name === 'patch' ? [raw.length - 1] : [];
+    if (places.some((k) => k < raw.length && mm.isLogical(raw[k]))) throw fail('nological', node, name);
+    // view takes doubles, as MATLAB: no logical value, and a single or an integer only as the one number of view(3).
+    if (name === 'view' && (raw.some(mm.isLogical) || (raw.some(mm.isTyped) && !(raw.length === 1 && mm.numel(raw[0]) === 1)))) throw fail('view', node, name);
     // Plots take the numbers of single and integer values.
-    const every = (given || node.args.map((arg) => run(arg, ws))).map(plainTyped);
+    const every = raw.map(plainTyped);
     if (name === 'legend') return { figure: { legend: legendOf(node, name, every) } };
     const isText = (v) => mm.isChar(v) || mm.isStr(v);
     // plots.js takes handles, cell arrays and options, and checks them.
@@ -2720,7 +2783,7 @@
       const nums = args.map((v) => (isText(v) || mm.isComplex(v) || mm.isFn(v) ? null : Array.from(mm.values(mm.toDouble(v)))));
       let ae = null;
       if (n === 2 && nums.every((v) => v && v.length === 1)) ae = [nums[0][0], nums[1][0]];
-      else if (n === 1 && nums[0] && nums[0].length === 2) ae = nums[0];
+      else if (n === 1 && nums[0] && nums[0].length === 2 && mm.shape(args[0])[0] === 1) ae = nums[0]; // [az el] is a row
       else if (n === 1 && nums[0] && nums[0].length === 1 && (nums[0][0] === 2 || nums[0][0] === 3)) ae = nums[0][0] === 2 ? A.figure.VIEW2 : A.figure.VIEW3;
       if (!ae || !ae.every(Number.isFinite)) throw fail('view', node, name);
       return { figure: { view: [ae[0], ae[1]] } };

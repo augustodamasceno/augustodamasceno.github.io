@@ -394,7 +394,7 @@ def cfilter(b, a, x):
     bs, as_ = ccol_values(b), ccol_values(a)
     if not bs or not as_:
         raise NumericError("filterab")
-    if as_[0] == (0.0, 0.0):
+    if as_[0] == (0.0, 0.0) or not all(math.isfinite(t) for t in as_[0]):
         raise NumericError("filtera0")
     n = max(len(bs), len(as_))
     bs += [(0.0, 0.0)] * (n - len(bs))
@@ -440,7 +440,8 @@ def filter_(b, a, x):
     bs, as_ = col_values(b), col_values(a)
     if not bs or not as_:
         raise NumericError("filterab")
-    if as_[0] == 0:
+    # The first value of a divides the others: MATLAB stops at 0, NaN and Inf.
+    if as_[0] == 0 or not math.isfinite(as_[0]):
         raise NumericError("filtera0")
     n = max(len(bs), len(as_))
     bs += [0.0] * (n - len(bs))

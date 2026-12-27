@@ -392,6 +392,9 @@ def run(name, values, n):
             return [O.tidy(np.array([strip(list(q))])), O.tidy(np.array([strip(d)]))]
         if name == "polyint":
             p = [] if none(values[0]) else finite(values[0])
+            # The polynomial is a row, as MATLAB asks.
+            if len(p) > 1 and O.as2d(values[0]).shape[0] != 1:
+                raise fail("rowvec")
             k = one(values[1]) if len(values) > 1 else 0.0
             if not math.isfinite(k):
                 raise fail("polyconst")

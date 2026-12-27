@@ -21,7 +21,7 @@
  *   expr    = term (("+" | "-") term)*
  *   term    = unary (("*" | "/" | "\\" | ".*" | "./") unary)*
  *   unary   = ("+" | "-" | "~") unary | power         ~ is not: ~x is 1 where x is 0
- *   power   = primary ("'" | ".'" | ("^" | "**" | ".^") operand)*    left to right: 2^3^2 = 8^2, a^b' = (a^b)'
+ *   power   = primary ("'" | ".'" | ("^" | ".^") operand)*           left to right: 2^3^2 = 8^2, a^b' = (a^b)'
  *   operand = ("+" | "-" | "~") operand | primary    2^-1 = 0.5; -2^2 = -4
  *   primary = number | text | name "(" [arg ("," arg)*] ")" | name | reach | "(" logic ")" | "[" rows "]" | "{" rows "}" | handle
  *   reach   = name step step*                        c{2}, s.a, s.b{3}(1), s(2).name, s.(expr)
@@ -70,13 +70,16 @@
     }
   }
 
-  const NAME = /[A-Za-z_][A-Za-z0-9_]*/y;
+  // A name starts with a letter, as in MATLAB.
+  const NAME = /[A-Za-z][A-Za-z0-9_]*/y;
   const SYMBOLS = {
-    '+': '+', '-': '-', '−': '-', '*': '*', '×': '*', '/': '/', '÷': '/', '\\': '\\', '^': '^', '(': '(', ')': ')', ',': ',', '=': '=',
+    '+': '+', '-': '-', '*': '*', '/': '/', '\\': '\\', '^': '^', '(': '(', ')': ')', ',': ',', '=': '=',
     '[': '[', ']': ']', ';': ';', ':': ':', '~': '~', '<': '<', '>': '>', '&': '&', '|': '|', '@': '@', '{': '{', '}': '}',
   };
   // Symbols of two characters, read before the one-character ones.
   const TWO = ['==', '~=', '<=', '>=', '&&', '||'];
+  // Signs that MATLAB does not read as operators. Alisti stops at them and names the one to write.
+  const SIGNS = new Set(['−', '×', '÷']);
   // The logic operators, from the lowest precedence to the highest, as in MATLAB. Comparisons share one level.
   const LEVELS = [['||'], ['&&'], ['|'], ['&'], ['==', '~=', '<', '<=', '>', '>=']];
   // ~ only skips an output, as in [~, i] = max(x), but it ends and starts a value for the space inside [ ].
@@ -89,7 +92,7 @@
     if (c === '~') return text[i + 1] !== '=';
     if (/[0-9A-Za-z_([{@'"]/.test(c)) return true;
     if (c === '.') return /[0-9]/.test(text[i + 1] || '');
-    if (c === '+' || c === '-' || c === '−') return i + 1 < text.length && !/\s/.test(text[i + 1]);
+    if (c === '+' || c === '-') return i + 1 < text.length && !/\s/.test(text[i + 1]);
     return false;
   };
 
@@ -310,7 +313,10 @@
       NAME.lastIndex = i;
       const w = NAME.exec(text);
       if (w) { tokens.push({ type: 'name', text: w[0], pos: i }); i += w[0].length; continue; }
-      if (text.startsWith('**', i)) { tokens.push({ type: '^', text: '**', pos: i }); i += 2; continue; }
+      // A name starts with a letter. Right after a number, as in 1_000, the _ is only a character out of place.
+      if (text[i] === '_') throw new AlistiError(/[0-9.]/.test(text[i - 1] || '') ? 'unexpected' : 'namestart', i, /^_[A-Za-z0-9_]*/.exec(text.slice(i))[0]);
+      if (text.startsWith('**', i)) throw new AlistiError('starstar', i);
+      if (SIGNS.has(text[i])) throw new AlistiError('sign', i, text[i]);
       const two = TWO.find((s) => text.startsWith(s, i));
       if (two) { tokens.push({ type: two, text: two, pos: i }); i += 2; continue; }
       const dot = text.startsWith('.*', i) ? '.*' : text.startsWith('./', i) ? './' : text.startsWith('.^', i) ? '.^' : null;
@@ -362,6 +368,8 @@
     const tokens = tokenize(text);
     let k = 0;
     const peek = () => tokens[k];
+    // How many ( ) or { } of an index or a call are open where the parser is: end has a value only inside one.
+    let indexed = 0;
     const fail = (t) => { throw t.type === 'end' ? new AlistiError('end', t.pos) : new AlistiError('unexpected', t.pos, t.text); };
     // The closing ) or ] of open. At the end of the line, the error points to open.
     const close = (open) => {
@@ -376,6 +384,8 @@
       if (t.type === 'num' && t.imag) return { type: 'num', text: t.text, value: A.literal.read(t.text.slice(0, -1)), imag: true, pos: t.pos };
       if (t.type === 'num') return { type: 'num', text: t.text, value: A.literal.read(t.text), pos: t.pos };
       if (t.type === 'str') return { type: t.quote === "'" ? 'char' : 'string', text: t.text, value: t.value, pos: t.pos };
+      // end is the last place of an index: outside one it is an error when the line is read, as in MATLAB.
+      if (t.type === 'name' && t.text === 'end' && !indexed) throw new AlistiError('endidx', t.pos);
       if (t.type === 'name') return reach(peek().type === '(' ? call(t) : { type: 'name', name: t.text, pos: t.pos });
       if (t.type === '(') {
         const inside = logic();
@@ -422,14 +432,20 @@
       if (peek().type !== ')') {
         for (;;) {
           const p = tokens[k++];
-          if (p.type !== 'name') fail(p);
+          // An input is a name, and not a word of the language such as end.
+          if (p.type !== 'name' || WORD.test(p.text)) fail(p);
+          if (params.includes(p.text)) throw new AlistiError('nametwice', p.pos, p.text);
           params.push(p.text);
           if (peek().type !== ',') break;
           k++;
         }
       }
       close(open);
+      // The body is outside the index where the handle is written.
+      const outer = indexed;
+      indexed = 0;
       const body = logic();
+      indexed = outer;
       const last = tokens[k - 1];
       return { type: 'lambda', params, body, text: oneLine(text.slice(at.pos, last.pos + last.text.length)), pos: at.pos };
     };
@@ -470,6 +486,7 @@
     const args = (open) => {
       const shut = open.type === '(' ? ')' : '}';
       const list = [];
+      indexed++;
       if (peek().type !== shut || shut === '}') {
         for (;;) {
           const t = peek();
@@ -483,6 +500,7 @@
           k++;
         }
       }
+      indexed--;
       close(open);
       return list;
     };

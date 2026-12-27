@@ -877,6 +877,9 @@ def run(name, args, n):
         if len(args) == 1:
             return [to_struct(to_fraction(read(args[0])))]
         num, den = vector(args[0]), vector(args[1])
+        # The two polynomials are rows, as MATLAB asks.
+        if any(O.as2d(v).size > 1 and O.as2d(v).shape[0] != 1 for v in args[:2]):
+            stop("rowvec")
         ts = one_number(args[2]) if len(args) > 2 else 0.0
         if not ts >= 0:
             stop("sampletime")

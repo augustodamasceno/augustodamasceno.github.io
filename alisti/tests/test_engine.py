@@ -45,7 +45,7 @@ INEXACT_ULPS = 2
 # normpdf, tcdf and the like, against the exact value, and what is computed from them. The largest difference in the
 # batteries, with three seeds, is 21 ULP (a sum of binopdf values). test_stats.py has the tight bounds of each function.
 DISTRIBUTION_ULPS = 32
-SYNTAX = {"char", "unexpected", "end", "paren", "bracket", "brace", "quote"}
+SYNTAX = {"char", "unexpected", "end", "paren", "bracket", "brace", "quote", "namestart", "starstar", "sign", "endidx", "nametwice"}
 # Errors whose message shows a size, a piece of the line or a part of a variable (c{}, s.a), which oracle.py does not
 # build, or not in every case. They are 53 of the 332 codes the batteries reach, measured with ALISTI_TEXTS (below). For
 # every other code the name in the message must be the one of the reference.

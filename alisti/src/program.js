@@ -25,9 +25,9 @@
 (function (A) {
   'use strict';
   const KEYWORD = /^(\s*)(if|elseif|else|end|for|while|break|continue|function|return|switch|case|otherwise|try|catch)(?![A-Za-z0-9_])/;
-  const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+  const NAME = /^[A-Za-z][A-Za-z0-9_]*$/;
   // function, function name(a, b), function y = name(...), function [a, b] = name(...).
-  const HEADER = /^\s*(?:(?:\[([^\]]*)\]|([A-Za-z_][A-Za-z0-9_]*))\s*=\s*)?([A-Za-z_][A-Za-z0-9_]*)\s*(?:\(([^)]*)\))?\s*;?\s*$/;
+  const HEADER = /^\s*(?:(?:\[([^\]]*)\]|([A-Za-z][A-Za-z0-9_]*))\s*=\s*)?([A-Za-z][A-Za-z0-9_]*)\s*(?:\(([^)]*)\))?\s*;?\s*$/;
   const fail = (code, pos, text = '', count = 0) => new A.AlistiError(code, pos, text, count);
   // Calls inside calls may use up the stack of the browser before 100 levels: Chromium tells it with a RangeError, or with a
   // SyntaxError from a regular expression, and Firefox with an InternalError. run gives the error stack for them.
@@ -168,6 +168,11 @@
         const outs = h[1] !== undefined ? h[1].split(/[\s,]+/).filter(Boolean) : h[2] ? [h[2]] : [];
         const params = h[4] !== undefined ? h[4].split(',').map((s) => s.trim()).filter(Boolean) : [];
         if (![...outs, ...params].every((s) => NAME.test(s))) throw fail('header', start);
+        // A name once among the inputs and once among the outputs, as in MATLAB. y = f(y) is fine.
+        for (const list of [params, outs]) {
+          const twice = list.find((s, i) => list.indexOf(s) !== i);
+          if (twice) throw fail('nametwice', start, twice);
+        }
         if (functions.has(h[3])) throw fail('fndup', start, h[3]);
         const def = { name: h[3], params, outs, body: [], line: spot.line };
         functions.set(def.name, def);

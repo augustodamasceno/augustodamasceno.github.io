@@ -63,13 +63,26 @@ def form(values):
     return out[0, 0] if O.is_str(out) else O.text_of(out)
 
 
+def single(name, values, strict):
+    """The values that fill a message are one number or one text each, as MATLAB. strict: MException also refuses a
+    logical value and []."""
+    for v in values:
+        if O.is_char(v) or O.is_fn(v) or O.is_cell(v) or O.is_struct(v):
+            continue
+        n = v.size if O.is_str(v) else O.numel(v)
+        if (n != 1) if O.is_str(v) else (n > 1 or (strict and (n == 0 or O.is_logical(v)))):
+            raise EngineError("fmtone", name)
+
+
 def report(name, values):
     first = line(values[0])
     if first is None:
         raise EngineError("errortext", name)
     if len(values) == 1:
         return "", first
-    return (first, form(values[1:])) if ID.fullmatch(first) else ("", form(values))
+    named = bool(ID.fullmatch(first))
+    single(name, values[2 if named else 1:], False)
+    return (first, form(values[1:])) if named else ("", form(values))
 
 
 def state_of(names):
@@ -170,6 +183,7 @@ def run(name, values, n, names):
             raise EngineError("errortext", name)
         if len(values) == 2 and re.search(r"[%\\]", message):
             raise EngineError("exceptiontext", name)
+        single(name, values[2:], True)
         return [exception(ident, message if len(values) == 2 else form(values[1:]))]
     if name == "feval":
         f = values[0]

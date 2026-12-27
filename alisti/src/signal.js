@@ -418,6 +418,8 @@
       }
       case 'polyint': {
         const p = none(args[0]) ? [] : list(args[0]);
+        // The polynomial is a row, as MATLAB asks: polyint of a column is an error there.
+        if (p.length > 1 && M().shape(args[0])[0] !== 1) bad('rowvec');
         const k = args.length > 1 ? single(args[1]) : 0;
         if (!Number.isFinite(k)) bad('polyconst');
         return [row([...p.map((v, j) => v / (p.length - j)), k])];

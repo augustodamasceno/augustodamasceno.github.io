@@ -197,7 +197,8 @@
     let bs = colValues(b);
     let as = colValues(a);
     if (!bs.length || !as.length) fail('filterab', 'filter');
-    if (as[0] === 0) fail('filtera0', 'filter');
+    // The first value of a divides the others: MATLAB stops at 0, NaN and Inf.
+    if (as[0] === 0 || !Number.isFinite(as[0])) fail('filtera0', 'filter');
     const n = Math.max(bs.length, as.length);
     while (bs.length < n) bs.push(0);
     while (as.length < n) as.push(0);
@@ -654,7 +655,7 @@
     let bs = ccolValues(b);
     let as = ccolValues(a);
     if (!bs.length || !as.length) fail('filterab', 'filter');
-    if (as[0][0] === 0 && as[0][1] === 0) fail('filtera0', 'filter');
+    if ((as[0][0] === 0 && as[0][1] === 0) || !Number.isFinite(as[0][0]) || !Number.isFinite(as[0][1])) fail('filtera0', 'filter');
     const n = Math.max(bs.length, as.length);
     while (bs.length < n) bs.push([0, 0]);
     while (as.length < n) as.push([0, 0]);

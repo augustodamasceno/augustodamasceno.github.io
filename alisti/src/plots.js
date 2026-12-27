@@ -40,7 +40,10 @@
     const rest = args.slice(1);
     let push = null;
     if (rest.length && !isText(rest[0]) && !mm.isCell(rest[0])) {
-      push = Array.from(mm.values(mm.toDouble(t.drawable(rest.shift()))), (v) => (v !== 0 ? 1 : 0));
+      const out = Array.from(mm.values(mm.toDouble(t.drawable(rest.shift()))));
+      // NaN is neither out nor in: MATLAB stops there.
+      if (out.some(Number.isNaN)) t.bad('pieparts');
+      push = out.map((v) => (v !== 0 ? 1 : 0));
       if (push.length !== n) t.bad('pieparts');
     }
     let labels = null;
@@ -230,7 +233,9 @@
     if (isText(v)) { if (t.word(v) !== 'auto') t.bad('ticks', undefined, MAX_TICKS); return 'auto'; }
     if (mm.isBox(v) || mm.isFn(v) || mm.isComplex(v)) t.bad('ticks', undefined, MAX_TICKS);
     const at = Array.from(mm.values(mm.toDouble(v)));
-    if (at.length > MAX_TICKS || !at.every((s, k) => Number.isFinite(s) && (k === 0 || s > at[k - 1]))) t.bad('ticks', undefined, MAX_TICKS);
+    // A row or a column, as MATLAB: a matrix is an error.
+    const grid = mm.isMat(v) && mm.shape(v)[0] > 1 && mm.shape(v)[1] > 1;
+    if (grid || at.length > MAX_TICKS || !at.every((s, k) => Number.isFinite(s) && (k === 0 || s > at[k - 1]))) t.bad('ticks', undefined, MAX_TICKS);
     return at;
   };
   // xticklabels(c): a cell array or string array of texts, or numbers. 'auto' goes back to the values.

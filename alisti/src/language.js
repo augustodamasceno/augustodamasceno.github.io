@@ -52,12 +52,24 @@
     if (mm.isStr(v)) return v.list.length === 1 ? v.list[0] : null;
     return mm.isChar(v) && (v.rows === 1 || !v.data.length) ? mm.string(v) : null;
   };
+  // The values that fill the message of error, warning, assert and MException: one number or one text each, as MATLAB,
+  // where error('%d', [1 2 3]) stops with another error. strict: MException also refuses a logical value and [].
+  const single = (values, bad, strict) => {
+    const mm = M();
+    for (const v of values) {
+      if (mm.isChar(v) || mm.isFn(v) || (mm.isBox(v) && !mm.isStr(v))) continue;
+      const n = mm.isStr(v) ? v.list.length : mm.numel(v);
+      if (mm.isStr(v) ? n !== 1 : n > 1 || (strict && (n === 0 || mm.isLogical(v)))) bad('fmtone');
+    }
+  };
   // What error, warning and assert say: (text), as it is; (format, values...) or (identifier, format, values...), as sprintf.
   const report = (args, { bad, format }) => {
     const first = line(args[0]);
     if (first === null) bad('errortext');
     if (args.length === 1) return { identifier: '', text: first };
-    return ID.test(first) ? { identifier: first, text: format(args.slice(1)) } : { identifier: '', text: format(args) };
+    const named = ID.test(first);
+    single(args.slice(named ? 2 : 1), bad, false);
+    return named ? { identifier: first, text: format(args.slice(1)) } : { identifier: '', text: format(args) };
   };
 
   // The state of a workspace: the start of tic, and the warnings turned off.
@@ -151,6 +163,7 @@
         if (text === null) bad('errortext');
         // MATLAB's documentation does not say if % and \\ count here when no values follow.
         if (args.length === 2 && /[%\\]/.test(text)) bad('exceptiontext');
+        single(args.slice(2), bad, true);
         return [exception(id, args.length === 2 ? text : ctx.format(args.slice(1)))];
       }
       case 'feval': {

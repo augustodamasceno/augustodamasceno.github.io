@@ -737,10 +737,11 @@ def cond(v, p=None):
         raise LinalgError("condp")
     v, a = prepare(v)
     r, c = a.shape
-    if not a.size:
-        return 0.0
+    # Only the 2-norm takes a matrix that is not square, also an empty one, as MATLAB.
     if kind != 2 and r != c:
         raise LinalgError("square")
+    if not a.size:
+        return 0.0
     # As MATLAB: NaN for an A with a NaN or an Inf, and for a matrix of zeros when p is not 2 (0 times Inf).
     if not finite(a):
         return math.nan

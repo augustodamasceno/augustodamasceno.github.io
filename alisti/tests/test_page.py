@@ -64,6 +64,10 @@ say('helpSin', await last('help sin'));
 say('figure', await last('figure'));
 say('closeAll', await last('close all'));
 say('plotsClosed', plots());
+// What depends on the axes on screen is said by the page: the engine does not see them.
+say('polar', [await last('polarplot([0 1 2], [8 9 11])'), await last('xlim([0 1])'), await last('view(3)'), await last('yticks([1 2])'), await last('rlim([8 11])'), await last('close all')]);
+say('flat', [await last('plot(1:3)'), await last('rlim([8 11])'), await last('thetalim([0 90])'), await last('xlim([1 2])'), await last('close all')]);
+say('noAxes', [await last('rlim([8 11])'), await last('close all')]);
 const before = $('alisti-log').children.length;
 await run('clc');
 say('clc', { before, after: $('alisti-log').children.length });
@@ -201,6 +205,18 @@ class Page(unittest.TestCase):
         self.assertIn("Plot 1", said["plot"])
         self.assertIn("Plot 2", said["figure"])
         self.assertIn("Plot 1, Plot 2", said["closeAll"])
+
+    def test_axes(self):
+        """MATLAB R2026b stops at xlim, view or ticks on polar axes, and at rlim or thetalim on any other axes. The
+        page says each one as an error line. The calls that fit the axes say nothing."""
+        said = self.said
+        polar, flat = said["polar"], said["flat"]
+        for answer in polar[1:4]:
+            self.assertIn("Polar axes take rlim", answer)
+        for answer in (flat[1], flat[2], said["noAxes"][0]):
+            self.assertIn("rlim and thetalim go with polarplot", answer)
+        for answer in (polar[4], flat[3]):
+            self.assertEqual(len(answer.splitlines()), 1, answer)
 
     def test_commands(self):
         """The commands that the worker runs, which no battery reaches."""

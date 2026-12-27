@@ -209,3 +209,7 @@ for (const [name, text] of [['paren', 'x = ' + '('.repeat(1500) + '1' + ')'.repe
 for (const source of ["disp(3)\nx = 1\nfunction disp(x)\n  fprintf('mine %d\\n', x);\nend", "fprintf('%d\\n', 5)\nx = 1\nfunction fprintf(varargin)\n  disp(numel(varargin));\nend",
   'plotmf(2)\nx = 1\nfunction plotmf(x)\n  disp(x + 1);\nend', 'gensurf(2, 3)\nx = 1\nfunction gensurf(a, b)\n  disp(a + b);\nend',
   "x = 1;\ndisp(x)\nfprintf('%d\\n', x)\ny = twice(x)\nfunction y = twice(x)\n  disp(x);\n  y = 2 * x;\nend"]) record('program', source, () => runProgram(source));
+
+// Phase 65 (alisti/full-revision-2.md): a header names each input once and each output once, and a name starts with a
+// letter. MATLAB reads none of these, nor **, the signs of a text editor, @(x, x) and end outside an index.
+for (const source of ["y = f(1, 2)\nfunction y = f(a, a)\n  y = a;\nend","y = f(1, 2, 3)\nfunction y = f(a, b, a)\n  y = a + b;\nend","[p, q] = f(1)\nfunction [y, y] = f(a)\n  y = a;\nend","y = f(3)\nfunction a = f(a)\n  a = a + 1;\nend","y = _f(1)\nfunction y = _f(a)\n  y = a;\nend","y = f(1)\nfunction y = f(_a)\n  y = 1;\nend","y = f(1)\nfunction _y = f(a)\n  _y = a;\nend","x = 2 ** 3\ny = 1","x = 1\ny = 6 ÷ 3","f = @(x, x) x\ny = 1","x = [1 2 3];\ny = x(end)\nz = end","y = f(2)\nfunction y = f(a)\n  g = @(end) 1;\n  y = a;\nend"]) record('program', source, () => runProgram(source));

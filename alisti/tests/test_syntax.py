@@ -32,8 +32,9 @@ CASES = load("syntax")
 ERRORS = {
     "": ("end", 0), "   ": ("end", 0), "1+": ("end", 2), "+": ("end", 1), "2 ^": ("end", 3), "(": ("end", 1),
     "(1": ("paren", 0), "(((1+2)": ("paren", 1), ")": ("unexpected", 0), "1)": ("unexpected", 1), "1 + 2 )": ("unexpected", 6),
-    "*2": ("unexpected", 0), "^2": ("unexpected", 0), "2^^3": ("unexpected", 2), "2***3": ("unexpected", 3), "2* *3": ("unexpected", 3),
-    "2**": ("end", 3), "1 2": ("unexpected", 2), "x y": ("unexpected", 2), "2x": ("unexpected", 1), "2(3)": ("unexpected", 1),
+    "*2": ("unexpected", 0), "^2": ("unexpected", 0), "2^^3": ("unexpected", 2), "2***3": ("starstar", 1), "2* *3": ("unexpected", 3),
+    "2**": ("starstar", 1), "2 ** 3": ("starstar", 2), "_a = 2": ("namestart", 0), "a_b1 + _c": ("namestart", 7), "6 ÷ 3": ("sign", 2),
+    "−3 × 4 ÷ 2": ("sign", 0), "@(x, x) x": ("nametwice", 5), "@(end) 1": ("unexpected", 2), "end": ("endidx", 0), "end + 1": ("endidx", 0), "1 2": ("unexpected", 2), "x y": ("unexpected", 2), "2x": ("unexpected", 1), "2(3)": ("unexpected", 1),
     "(1)(2)": ("unexpected", 3), "()": ("unexpected", 1), "1..2": ("unexpected", 2), "1.2.3": ("unexpected", 3), "2 3 +": ("unexpected", 2),
     "1e": ("unexpected", 1), "sin(1": ("paren", 3), "sin(": ("end", 4), "sin)": ("unexpected", 3), "f(,)": ("unexpected", 2),
     "f(1,)": ("unexpected", 4), "sin x": ("unexpected", 4), "a = ": ("end", 4), "= 2": ("unexpected", 0),
@@ -92,6 +93,9 @@ class Syntax(unittest.TestCase):
                 continue
             ours = oracle.tree(c["in"])
             ours = ours[1] if ours and ours[0] == "quiet" else ours
+            # end outside an index is an error in MATLAB, and a name like any other in Python.
+            if ours is None and any(t[0] == "name" and t[1] == "end" for t in oracle.tokens(c["in"])[:-1]):
+                continue
             if ours != py:
                 bad.append(f"{c['in']!r}: reference {ours and oracle.show(ours)}, python {oracle.show(py)}")
             else:
@@ -165,6 +169,12 @@ class Syntax(unittest.TestCase):
                 "brace": at.startswith("{"),
                 "unexpected": bool(e["text"]) and at.startswith(e["text"]),
                 "char": bool(e["text"]) and at.startswith(e["text"]),
+                # The forms MATLAB does not read: **, the signs of a text editor, _name, end outside an index, @(x, x).
+                "starstar": at.startswith("**"),
+                "sign": e["text"] in tuple(oracle.SIGNS) and at.startswith(e["text"]),
+                "namestart": e["text"].startswith("_") and at.startswith(e["text"]),
+                "endidx": at.startswith("end"),
+                "nametwice": bool(e["text"]) and at.startswith(e["text"]),
             }.get(e["error"], False)
             if not fits:
                 bad.append(f"parse({text!r}): {e} does not fit the text at its column")

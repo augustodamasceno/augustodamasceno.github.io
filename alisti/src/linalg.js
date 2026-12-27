@@ -700,8 +700,9 @@
     const kind = p === undefined ? 2 : p === 'inf' || p === 'Inf' ? Infinity : p;
     if (![1, 2, Infinity, 'fro'].includes(kind)) fail('condp', 'cond');
     const [r, c] = mm.shape(a);
-    if (!r || !c) return 0;
+    // Only the 2-norm takes a matrix that is not square, also an empty one, as MATLAB.
     if (kind !== 2 && r !== c) fail('square', 'cond');
+    if (!r || !c) return 0;
     if (!finite(a)) return NaN;
     if (kind === 2) {
       const s = mm.values(A.eigen.svd(a, 1, undefined, fail)[0]);

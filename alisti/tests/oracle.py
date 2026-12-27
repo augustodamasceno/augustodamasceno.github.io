@@ -39,8 +39,11 @@ from common import tidy as _tidy
 
 # Numbers as Alisti writes them. Python also reads 1_000, 0x10 and 1j, which Alisti does not.
 NUMBER = re.compile(r"(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?", re.ASCII)
-NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*", re.ASCII)
-SYMBOLS = {"+": "+", "-": "-", "−": "-", "*": "*", "×": "*", "/": "/", "÷": "/", "\\": "\\", "^": "^", "(": "(", ")": ")",
+# A name starts with a letter, as in MATLAB. ** and the signs of SIGNS are not operators there: Alisti stops at them.
+NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]*", re.ASCII)
+SIGNS = "−×÷"
+WORDS_OF_LANGUAGE = frozenset("if elseif else end for while break continue function return switch case otherwise".split())
+SYMBOLS = {"+": "+", "-": "-", "*": "*", "/": "/", "\\": "\\", "^": "^", "(": "(", ")": ")",
            ",": ",", "=": "=", "[": "[", "]": "]", ";": ";", ":": ":", "~": "~", "<": "<", ">": ">", "&": "&",
            "|": "|", "@": "@", "{": "{", "}": "}"}
 TWO = ("==", "~=", "<=", ">=", "&&", "||")
@@ -318,7 +321,7 @@ def _starts_value(text, i):
         return True
     if c == ".":
         return bool(re.match(r"[0-9]", text[i + 1:i + 2]))
-    if c in "+-−":
+    if c in "+-":
         return i + 1 < len(text) and not text[i + 1].isspace()
     return False
 
@@ -483,10 +486,14 @@ def tokens(text):
             last_end = i
             continue
         two = text[i:i + 2]
+        if text[i] == "_":
+            glued = i > 0 and text[i - 1] in "0123456789."
+            return {"error": "unexpected" if glued else "namestart", "pos": utf16(text, i), "text": re.match(r"_[A-Za-z0-9_]*", text[i:], re.ASCII)[0]}
         if two == "**":
-            out.append(["^", "**", utf16(text, i)])
-            i += 2
-        elif two in TWO:
+            return {"error": "starstar", "pos": utf16(text, i), "text": ""}
+        if text[i] in SIGNS:
+            return {"error": "sign", "pos": utf16(text, i), "text": text[i]}
+        if two in TWO:
             out.append([two, two, utf16(text, i)])
             i += 2
             last_end = i
@@ -542,6 +549,8 @@ class _Parser:
 
     def __init__(self, toks):
         self.toks, self.k, self.source = toks, 0, ""
+        # How many ( ) or { } of an index or a call are open: end has a value only inside one.
+        self.indexed = 0
 
     def peek(self, ahead=0):
         return self.toks[min(self.k + ahead, len(self.toks) - 1)][0]
@@ -606,6 +615,8 @@ class _Parser:
         if kind == "str":
             return ("char" if text[0] == "'" else "string", text)
         if kind == "name":
+            if text == "end" and not self.indexed:
+                raise _Fail()
             steps = []
             while self.peek() in ("(", "{", "field", "."):
                 # After ( ) only a field may come, as MATLAB.
@@ -638,11 +649,17 @@ class _Parser:
             if self.peek() != ")":
                 while True:
                     params.append(self.take("name")[1])
+                    # An input is a name, and not a word of the language such as end; each name once.
+                    if params[-1] in params[:-1] or params[-1] in WORDS_OF_LANGUAGE:
+                        raise _Fail()
                     if self.peek() != ",":
                         break
                     self.take()
             self.take(")")
+            # The body is outside the index where the handle is written.
+            outer, self.indexed = self.indexed, 0
             body = self.logic()
+            self.indexed = outer
             # The source of the handle, to show it as written: from @ to the end of the last token of the body.
             last = self.toks[self.k - 1]
             return ("lambda", tuple(params), body, one_line(self.source[at:last[2] + len(last[1])]))
@@ -674,6 +691,7 @@ class _Parser:
         """The step ("()", *args) or ("{}", *args), with its ( or { already read. { } needs one value at least."""
         shut = ")" if kind == "(" else "}"
         args = []
+        self.indexed += 1
         if self.peek() != shut or kind == "{":
             while True:
                 if self.peek() == ":" and self.peek(1) in (",", shut):
@@ -684,6 +702,7 @@ class _Parser:
                 if self.peek() != ",":
                     break
                 self.take()
+        self.indexed -= 1
         self.take(shut)
         return (kind + shut, *args)
 
@@ -1424,7 +1443,8 @@ def size_args(name, values, square=True):
     if not values:
         dims = [1, 1]
     elif len(values) == 1 and is_mat(values[0]):
-        if values[0].size != 2:
+        # The size vector is a row, as MATLAB asks.
+        if values[0].size != 2 or values[0].shape[0] != 1:
             raise EngineError("sizes", name)
         dims = list(values[0].reshape(-1))
     elif len(values) == 1:
@@ -2261,6 +2281,9 @@ def assign(target, rhs, names, old):
         out = _place(target, value, names, np.zeros((0, 0)) if old is None else old, np.complex128)
         return out if out.size else np.zeros(out.shape)
     char = is_char(rhs) if old is None else is_char(old)
+    # Text takes no logical value, as MATLAB.
+    if char and is_logical(rhs):
+        raise EngineError("logicaltext")
     if char and not is_char(rhs) and not all(whole(x, 0, 65535) for x in as2d(rhs).reshape(-1)):
         raise EngineError("charcode", name)
     logical = not char and (is_logical(rhs) if old is None else is_logical(old))
@@ -2758,7 +2781,8 @@ def data(name, values):
                 raise EngineError("complex", name)
             v, axis = along(y, d)
             if is_mat(x):
-                fits = (is_vector(x) and x.size == v.shape[axis]) or x.shape == v.shape
+                # One spacing or a vector as long as y along dim: MATLAB takes no matrix here, also one the size of y.
+                fits = (is_vector(x) and x.size == v.shape[axis]) or (x.size == 0 and x.shape == v.shape)
                 if not fits:
                     raise EngineError("trapz", name)
                 x = x.reshape(-1) if is_vector(x) else x
@@ -3644,6 +3668,47 @@ def arguments(node, names):
     return arguments_of(node, names, 1)[0]
 
 
+# Where MATLAB R2026b stops with a logical value, and with text (matlab_refused.json). Each name has its places, from
+# 0: "k" is place k in any call, "n:k" is place k of a call with n values, and a letter at the end keeps it to one
+# value (s) or to an array (a).
+NO_LOGICAL = {
+    "sin": ["0"], "cos": ["0"], "tan": ["0"], "sind": ["0"], "cosd": ["0"], "tand": ["0"], "deg2rad": ["0"],
+    "rad2deg": ["0"], "asin": ["0"], "acos": ["0"], "atan": ["0"], "atan2": ["0", "1"], "sinh": ["0"], "cosh": ["0"],
+    "tanh": ["0"], "asinh": ["0"], "acosh": ["0"], "atanh": ["0"], "exp": ["0"], "expm1": ["0"], "log": ["0"],
+    "log10": ["0"], "log2": ["0"], "log1p": ["0"], "sqrt": ["0"], "round": ["1", "2:0"], "hypot": ["0", "1"],
+    "eps": ["0"], "gamma": ["0"], "gammaln": ["0"], "beta": ["0", "1"], "erf": ["0"], "erfc": ["0"], "erfinv": ["0"],
+    "factorial": ["0"], "isprime": ["0"], "randperm": ["1"], "circshift": ["2:1"], "sort": ["1"], "sortrows": ["1"],
+    "zscore": ["0"], "normpdf": ["2"], "norminv": ["0", "2"], "char": ["0"], "pad": ["1"], "join": ["1"],
+    "sscanf": ["2"], "extractBefore": ["1"], "extractAfter": ["1"], "cell": ["1:0"],
+    "bitshift": ["0", "1"], "dec2bin": ["1"], "dec2hex": ["1"], "polyval": ["0", "1"], "residue": ["3:1a"],
+    "interp1": ["2"], "spline": ["2"], "pchip": ["2"], "interp2": ["1", "2"], "det": ["0"], "inv": ["0"],
+    "norm": ["0", "1"], "eig": ["0"], "svd": ["0"], "rank": ["0", "1"], "pinv": ["0"], "expm": ["0"], "lu": ["0"],
+    "qr": ["0"], "chol": ["0"], "cond": ["0", "1"], "null": ["0"], "orth": ["0"], "fzero": ["1"], "fsolve": ["1"],
+    "fminbnd": ["1", "2"], "fminsearch": ["1"], "quadprog": ["1"], "integral": ["1", "2"], "butter": ["0", "3:1"],
+    "freqz": ["0", "1", "2"], "filtfilt": ["0", "1"], "xcorr": ["2", "2:1s", "3:1"], "hann": ["0"], "hamming": ["0"],
+    "detrend": ["0"], "unwrap": ["0"], "tf": ["0", "1", "2"], "ss": ["2"], "feedback": ["1"], "series": ["0", "1"],
+    "parallel": ["0", "1"], "evalfr": ["1"], "c2d": ["1"], "step": ["1"], "impulse": ["1"],
+}
+NO_TEXT = {
+    "sin": ["0"], "cos": ["0"], "tan": ["0"], "asin": ["0"], "acos": ["0"], "atan": ["0"], "sinh": ["0"],
+    "cosh": ["0"], "tanh": ["0"], "asinh": ["0"], "acosh": ["0"], "atanh": ["0"], "exp": ["0"], "expm1": ["0"],
+    "log": ["0"], "log10": ["0"], "log2": ["0"], "log1p": ["0"], "sqrt": ["0"], "round": ["2:0"], "max": ["1"],
+    "min": ["1"],
+}
+
+
+def refused_at(table, name, values, kind):
+    """Does a value of that kind sit in a place where the function does not take it?"""
+    for entry in table.get(name, ()):
+        count, place, only = re.fullmatch(r"(?:(\d+):)?(\d+)([sa]?)", entry).groups()
+        if (count and int(count) != len(values)) or int(place) >= len(values):
+            continue
+        v = values[int(place)]
+        if kind(v) and (not only or (only == "s") == (numel(v) == 1)):
+            return True
+    return False
+
+
 def arguments_of(node, names, n):
     """(values, None) of a call, after its count is checked, or (None, outputs) when types_ref.py has them. Text only goes where
     the function takes it."""
@@ -3659,6 +3724,13 @@ def arguments_of(node, names, n):
     values = evaluate_all(args, names)
     if late and not fewest <= len(values) <= most + extra:
         raise EngineError("arity", name)
+    if refused_at(NO_LOGICAL, name, values, is_logical):
+        raise EngineError("nological", name)
+    if refused_at(NO_TEXT, name, values, is_char):
+        raise EngineError("text", name)
+    # An option of optimset takes no logical value here: MATLAB keeps it logical.
+    if name == "optimset" and any(is_logical(v) for v in values[1:]):
+        raise EngineError("optvalue", name)
     if types_ref().asks(name, values):
         if n > outputs_of(name, len(values)):
             raise EngineError("outputs", name)
@@ -3907,6 +3979,12 @@ def call(name, values, names):
         return tidy(FUNCTIONS[name](values[0], values[1]))
     if len(values) == 2:
         broadcast(values[0], values[1])
+        # nthroot of a negative number has a real value only for an odd whole n: with any other n MATLAB stops.
+        if name == "nthroot":
+            x, n = np.broadcast_arrays(as2d(values[0]).astype(np.float64), as2d(values[1]).astype(np.float64))
+            with np.errstate(invalid="ignore"):
+                if np.any((x < 0) & ~(np.isfinite(n) & (np.mod(n, 2) == 1))):
+                    raise EngineError("oddroot", name)
     return tidy(FUNCTIONS[name](*values))
 
 
@@ -3915,6 +3993,10 @@ def join_values(values):
     and each number must be a whole code from 0 to 65535."""
     if any(is_cell(v) or is_struct(v) for items in values for v in items):
         return _join_boxes(values)
+    # Text and logical values do not go in one [ ], as MATLAB: [true 'a'] is an error there, also with an empty piece.
+    if (not any(is_str(v) for items in values for v in items) and any(is_char(v) for items in values for v in items)
+            and any(is_logical(v) for items in values for v in items)):
+        raise EngineError("logicaltext")
     # Single and integer values: with text the result is text, else one class (types_ref.py).
     if any(is_typed(v) for items in values for v in items) and not any(is_str(v) for items in values for v in items):
         if not any(is_char(v) for items in values for v in items):
@@ -4085,6 +4167,10 @@ def evaluate(node, names, end=None):
         if is_str(a) or is_str(b):
             if kind not in ("==", "~="):
                 raise EngineError("strop", kind)
+            # A string compares with text only, as MATLAB: "1" == 1 is an error there, and so is a char matrix.
+            other = b if is_str(a) else a
+            if not is_str(other) and not (is_char(other) and other.shape[0] <= 1):
+                raise EngineError("strcompare", kind)
             sa, sb = to_str(a), to_str(b)
             broadcast(sa, sb)
             same = np.frompyfunc(lambda x, y: x is not None and y is not None and x == y, 2, 1)(sa, sb)
@@ -4308,7 +4394,8 @@ def levels_of(name, z, v):
             return np.zeros(0)
         return np.array([t for t in axis_ticks(lo, hi, 10) if lo < t < hi], dtype=np.float64)
     t = None if is_char(v) or is_str(v) or is_complex(v) or is_fn(v) else [float(x) for x in as2d(to_double(v)).reshape(-1)]
-    if not t or not all(math.isfinite(x) for x in t):
+    # The levels are one number or a vector, as MATLAB: a matrix is an error.
+    if not t or (is_mat(v) and min(v.shape) > 1) or not all(math.isfinite(x) for x in t):
         raise EngineError("levels", name)
     if len(t) == 1:
         if not whole(t[0], 1, MAX_LEVELS):
@@ -4365,7 +4452,7 @@ def text_options(name, values):
         raise EngineError("fontopt", name)
     for key, v in zip(map(lower_of, pairs[::2]), pairs[1::2]):
         if key == "fontsize":
-            ok = not (is_char(v) or is_str(v) or is_box(v) or is_fn(v) or is_complex(v)) and as2d(v).size == 1
+            ok = not (is_char(v) or is_str(v) or is_box(v) or is_fn(v) or is_logical(v) or is_complex(v)) and as2d(v).size == 1
             style["size"] = float(as2d(v)[0, 0]) if ok else math.nan
             if not 0 < style["size"] <= 72:
                 raise EngineError("fontopt", name)
@@ -4454,7 +4541,7 @@ def line_options(name, values):
         if key not in LINE_NAMES or said == (key == "linewidth"):
             raise EngineError("lineopt", name)
         if key == "linewidth":
-            w = math.nan if is_box(v) or is_fn(v) or is_complex(v) or as2d(v).size != 1 else float(as2d(v)[0, 0])
+            w = math.nan if is_box(v) or is_fn(v) or is_logical(v) or is_complex(v) or as2d(v).size != 1 else float(as2d(v)[0, 0])
             if not 0 < w <= 50:
                 raise EngineError("lineopt", name)
             more["width"] = w
@@ -4680,6 +4767,12 @@ def real_call(name, f, v, names):
     return out
 
 
+# Where MATLAB R2026b stops with a logical value in a plot (matlab_refused.json). patch stops at a logical color, its
+# last value.
+PLOT_NO_LOGICAL = {"xline": [0], "yline": [0], "pie": [0], "boxplot": [0], "text": [0, 1], "xticks": [0], "yticks": [0],
+                   "xticklabels": [0], "yticklabels": [0]}
+
+
 def figure_call(node, names):
     """What engine.js gives for a figure statement: ('draw', {kind, series}) or ('figure', {key: value})."""
     name, args = node[1], node[2:]
@@ -4690,6 +4783,12 @@ def figure_call(node, names):
         raise EngineError("arity", name)
     if values is None:
         values = [evaluate(a, names) for a in args]
+    if any(k < len(values) and is_logical(values[k]) for k in PLOT_NO_LOGICAL.get(name, [len(values) - 1] if name == "patch" else [])):
+        raise EngineError("nological", name)
+    # view takes doubles, as MATLAB: no logical value, and a single or an integer only as the one number of view(3).
+    if name == "view" and (any(is_logical(v) for v in values)
+                           or (any(is_typed(v) for v in values) and not (len(values) == 1 and numel(plain_typed(values[0])) == 1))):
+        raise EngineError("view", name)
     values = [plain_typed(v) for v in values]
     if name == "legend":
         return "figure", {"legend": legend_of(name, values)}
@@ -4790,7 +4889,8 @@ def figure_draw(name, values, names):
             spec = line_spec("")
             if i < n and text(values[i]):
                 spec = line_spec(word(name, values[i]))
-                if spec is None:
+                # stairs and stem take no empty style, as MATLAB, where plot does.
+                if spec is None or (not word(name, values[i]) and name in ("stairs", "stem")):
                     raise EngineError("linespec", name)
                 i += 1
             series.extend({"x": x, "y": y, "spec": spec} for x, y in lines)
@@ -4962,7 +5062,7 @@ def figure_draw(name, values, names):
         ae = None
         if n == 2 and all(v is not None and v.size == 1 for v in nums):
             ae = [nums[0][0], nums[1][0]]
-        elif n == 1 and nums[0] is not None and nums[0].size == 2:
+        elif n == 1 and nums[0] is not None and nums[0].size == 2 and as2d(values[0]).shape[0] == 1:
             ae = list(nums[0])
         elif n == 1 and nums[0] is not None and nums[0].size == 1 and nums[0][0] in (2, 3):
             ae = [0.0, 90.0] if nums[0][0] == 2 else [-37.5, 30.0]
@@ -5108,9 +5208,9 @@ def _run(node, names):
 
 # ---- Programs: if, for, while, break, continue, return and functions, as program.js.
 KEYWORD_LINE = re.compile(r"^(\s*)(if|elseif|else|end|for|while|break|continue|function|return|switch|case|otherwise|try|catch)(?![A-Za-z0-9_])")
-HEADER = re.compile(r"^\s*(?:(?:\[([^\]]*)\]|([A-Za-z_][A-Za-z0-9_]*))\s*=\s*)?([A-Za-z_][A-Za-z0-9_]*)\s*"
+HEADER = re.compile(r"^\s*(?:(?:\[([^\]]*)\]|([A-Za-z][A-Za-z0-9_]*))\s*=\s*)?([A-Za-z][A-Za-z0-9_]*)\s*"
                     r"(?:\(([^)]*)\))?\s*;?\s*$")
-WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+WORD = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
 
 
 class ProgramError(Exception):
@@ -5276,6 +5376,8 @@ def program(source):
             params = [s.strip() for s in h[4].split(",") if s.strip()] if h[4] is not None else []
             if not all(WORD.fullmatch(s) for s in outs + params):
                 raise ProgramError("header", line)
+            if len(set(params)) != len(params) or len(set(outs)) != len(outs):
+                raise ProgramError("nametwice", line)
             if h[3] in functions:
                 raise ProgramError("fndup", line)
             body = []

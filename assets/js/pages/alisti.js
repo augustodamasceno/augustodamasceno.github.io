@@ -1961,6 +1961,13 @@
     // The y axis that yyaxis chose: that of the axes, or the one on the right.
     const right = a.yy && a.side === 'right';
     const word = Object.keys(c).find((v) => ['title', 'xlabel', 'ylabel', 'zlabel', 'sgtitle'].includes(v));
+    // What MATLAB refuses on polar axes: the limits, ticks, labels and scales of x, y and z, view, and axis equal.
+    const flat = ('limits' in c && ['x', 'y', 'z'].includes(c.limits[0])) || 'ticks' in c || 'ticklabels' in c || 'scale' in c || 'view' in c
+      || ['xlabel', 'ylabel', 'zlabel'].includes(word) || c.axis === 'equal';
+    if (a.polar && flat) {
+      say(s.polar_flat, 'alisti__error');
+      return fresh ? f : null;
+    }
     // grid alone switches: a 2-D axes shows the y lines at first, so it turns all on; a 3-D one shows all, so it turns
     // them off.
     if ('grid' in c) {
@@ -1978,7 +1985,8 @@
     }
     else if ('limits' in c) {
       const [d, v] = c.limits;
-      if ((d === 'r' || d === 'theta') && a.series.length && !a.polar) say(s.limits_polar, 'alisti__error');
+      // rlim and thetalim need polar axes, as MATLAB, also before anything is drawn.
+      if ((d === 'r' || d === 'theta') && !a.polar) say(s.limits_polar, 'alisti__error');
       else if (v === 'auto') delete (right && d === 'y' ? a.right : a).limits[d];
       else (right && d === 'y' ? a.right : a).limits[d] = v;
     } else if ('colormap' in c) {

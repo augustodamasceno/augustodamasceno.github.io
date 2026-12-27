@@ -86,7 +86,7 @@
       "a ^ b",
       "-a"
      ],
-     "text": "Add, subtract, multiply, divide and power. ^ goes before unary minus and runs left to right, as in MATLAB. × and ÷ work too, and ** is the same as ^.",
+     "text": "Add, subtract, multiply, divide and power. ^ goes before unary minus and runs left to right, as in MATLAB.",
      "examples": [
       {
        "code": "2 + 3 * 4",
@@ -1575,7 +1575,7 @@
      "forms": [
       "nthroot(x, n)"
      ],
-     "text": "Real n-th root. A negative x works when n is odd. It takes real numbers only, as MATLAB.",
+     "text": "Real n-th root. A negative x needs an odd whole n, and is an error with any other n, as in MATLAB. It takes real numbers only.",
      "examples": [
       {
        "code": "nthroot(-27, 3)",
@@ -3851,7 +3851,7 @@
       "trapz(x, y)",
       "trapz(x, y, dim)"
      ],
-     "text": "Area under y by the trapezoid rule. trapz(y) takes a step of 1. trapz(x, y) uses the points of x. y can be complex; x is real.",
+     "text": "Area under y by the trapezoid rule. trapz(y) takes a step of 1. trapz(x, y) uses the points of x, which is one step or a vector as long as y. y can be complex; x is real.",
      "examples": [
       {
        "code": "trapz([1 2 3])",

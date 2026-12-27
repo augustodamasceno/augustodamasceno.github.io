@@ -1230,8 +1230,8 @@ en:
       memory_empty: "No variables yet. Type a = 2 to make one."
       js:
         help:
-          - { name: "+ - * /", text: "Arithmetic. × and ÷ work too" }
-          - { name: "^ **", text: "Power. 2^3 is 8. -2^2 is -4. 2^3^2 is 64, left to right as in MATLAB" }
+          - { name: "+ - * /", text: "Arithmetic. 2 + 3 * 4 is 14" }
+          - { name: "^", text: "Power. 2^3 is 8. -2^2 is -4. 2^3^2 is 64, left to right as in MATLAB" }
           - { name: "( )", text: "Groups. (1 + 2) * 3 is 9" }
           - { name: "1.5e3", text: "Scientific notation. 1.5e3 is 1500" }
           - { name: "a = 2", text: "Saves 2 in the variable a. It shows up in Memory" }
@@ -1488,6 +1488,7 @@ en:
         chart_polar: "{name}. Polar plot with radius up to {r}. Point at it to read theta and rho. Data has every value."
         polar_mix: "These two plots cannot share the same axes. Use hold off or subplot."
         limits_polar: "rlim and thetalim go with polarplot."
+        polar_flat: "Polar axes take rlim, thetalim, title and legend. The limits, ticks, labels and scales of x, y and z, and view, do not work there."
         cross_flat: "xline and yline go on a 2-D plot with x and y."
         yy_flat: "yyaxis goes on a 2-D plot of lines or upright bars."
         chart_pie: "{name}. Pie chart with {n} slices. Point at a slice to read it. Data has every value."
@@ -1502,6 +1503,9 @@ en:
         clear_missing: "Not in memory: {text}."
         errors:
           char: "Alisti does not know the character {text}, at column {col}."
+          namestart: "A name starts with a letter. Rename {text}, such as x{text}."
+          starstar: "** is not an operator. Write ^ for a power, such as 2 ^ 3."
+          sign: "{text} is not an operator. Write * to multiply, / to divide and - to subtract."
           unexpected: "{text} cannot go at column {col}."
           end: "Something is missing at the end of the line."
           paren: "The parenthesis at column {col} is not closed."
@@ -1529,12 +1533,13 @@ en:
           clim: "The color limits are [cmin cmax], two finite numbers with cmin below cmax."
           view: "view takes view(az, el) in degrees, view([az el]), view(2) or view(3)."
           vector: "{text} takes vectors here, a row or a column."
+          rowvec: "{text} takes a row here, such as [1 2 3]. Use x.' to turn a column into a row."
           method: "interp1 takes 'linear', 'nearest', 'next', 'previous', 'pchip' or 'spline', and not {text}."
           interplen: "The two vectors of {text} need the same number of values."
           interpfew: "{text} needs at least two points."
           interpx: "The points of {text} must be different numbers, with no NaN or Inf. In interp2 they must also go up."
           filterab: "filter needs at least one value in b and in a."
-          filtera0: "The first value of a in filter cannot be 0."
+          filtera0: "The first value of a in filter cannot be 0, NaN or Inf."
           square: "{text} needs a square matrix, with as many rows as columns."
           solve: "A \\ b needs as many rows in A as in b. For b / A, as many columns."
           underdetermined: "A has fewer rows than columns, so A \\ b has many answers. Alisti does not pick one yet."
@@ -1583,6 +1588,7 @@ en:
           scatteropt: "After its coordinates, {text} takes a marker with a color, such as 'xr', and 'filled'."
           legendopt: "legend takes names, show or off, and at the end 'Location' with a place such as 'northwest', or 'Orientation' with 'vertical' or 'horizontal'."
           formatid: "With %1$d every conversion needs its number, and each value must be one number or one text."
+          fmtone: "{text} takes one number or one text for each value of its message. Write a vector first with mat2str or sprintf."
           formatstar: "The * of a format takes a whole number from -1000 to 1000 before the value."
           onoff: "{text} takes on or off, such as {text} on."
           subplot: "subplot(m, n, p) takes m and n from 1 to 4, and p from 1 to m*n."
@@ -1596,6 +1602,7 @@ en:
           fnnest: "A function cannot start inside a block or another function. Close the block with end first."
           header: "Write the function line as function y = name(a, b), or function [y, z] = name(a)."
           fndup: "Two functions are named {text}. Rename one."
+          nametwice: "The name {text} is there twice. Use each name once among the inputs, and once among the outputs."
           block: "{text} is outside any block. Check the if, switch, for or while above it."
           noend: "This {text} has no end. Add end after its last line."
           loop: "{text} works only inside a for or while loop."
@@ -1625,6 +1632,7 @@ en:
           complexlogic: "A complex number is neither true nor false. Test real(z) or abs(z) instead."
           complexindex: "An index must be real. Use real(k) when its imaginary part is 0."
           complextext: "Text and complex numbers cannot go in the same [ ]. Join num2str(real(z)) and num2str(imag(z)) instead."
+          logicaltext: "Text takes no logical value, in [ ] or in x(k) = v. Use double(v) first to put its number there."
           scalarlogic: "{text} takes one value on each side. Use any(x) or all(x) to turn a vector into one value."
           bracket: "The bracket at column {col} is not closed."
           brace: "The brace at column {col} is not closed."
@@ -1668,6 +1676,7 @@ en:
           zeroarea: "Every degree is 0, so defuzz has no value to give."
           sugenomf: "The outputs of a Sugeno system are numbers, not sets, so plotmf has nothing to draw."
           negative: "{text} takes real numbers from 0 up, as in MATLAB."
+          oddroot: "nthroot of a negative number needs an odd whole n, such as nthroot(-27, 3)."
           wholenum: "{text} takes whole numbers from 0 up, such as {text}(12)."
           wholebig: "{text} takes whole numbers up to {count} here."
           choose: "In nchoosek(n, k), k goes from 0 to n."
@@ -1889,7 +1898,7 @@ en:
           outputs2: "{text} gives at most two values here, such as [a, b] = {text}(x)."
           outputs3: "{text} gives at most three values, such as [a, b, c] = {text}(x)."
           multi: "Only a function call fills several names, such as [m, i] = max(x)."
-          trapz: "trapz and cumtrapz need x as long as y along dim, or x the size of y. Here x is {text} and y is {count}."
+          trapz: "trapz and cumtrapz take x as one spacing, or as a vector as long as y along dim. Here x is {text} and y is {count}."
           arity1+: "{text} takes at least one value."
           arity3+: "{text} takes at least three values, separated by commas."
           arity1_5: "{text} takes one to five values, separated by commas."
@@ -1902,12 +1911,14 @@ en:
           arity5_11: "{text} takes from five to eleven values, separated by commas."
           quote: "The text at column {col} has no closing quote."
           text: "{text} does not take text. Use double(x) to get the codes of the letters."
+          nological: "{text} does not take a logical value here. Use double(x) to get 0 and 1."
           charcode: "Text holds whole codes from 0 to 65535. Use char(x) with codes such as 72 or 105."
           format: "The format has a conversion that cannot be read, at {text}. Use %d %i %u %f %e %g %x %o %c %s, or %% for a %."
           fmtvalue: "The format of {text} needs a conversion, such as %d."
           fmtleft: "{text} with the flag - needs values of one width here. Give a width that fits the longest, such as %-8d."
           fmtarg: "{text} takes its format as one row of text, such as {text}('%d', 5)."
           strop: "{text} does not take a string. Use char(s) for its letters or strlength(s) for its length. + joins strings."
+          strcompare: "A string compares with text only. Use str2double(s) to compare its number, such as str2double(s) == 1."
           strnum: "{text} does not take this string. %s writes a string whole, and %f the number in it."
           missing: "A <missing> string has no text. Give it one first, such as s(2) = \"b\"."
           needtext: "{text} takes text there, such as 'abc' or \"abc\"."
@@ -3143,8 +3154,8 @@ pt:
       memory_empty: "Nenhuma variável ainda. Digite a = 2 para criar uma."
       js:
         help:
-          - { name: "+ - * /", text: "Aritmética. × e ÷ também valem" }
-          - { name: "^ **", text: "Potência. 2^3 dá 8. -2^2 dá -4. 2^3^2 dá 64, da esquerda para a direita como no MATLAB" }
+          - { name: "+ - * /", text: "Aritmética. 2 + 3 * 4 dá 14" }
+          - { name: "^", text: "Potência. 2^3 dá 8. -2^2 dá -4. 2^3^2 dá 64, da esquerda para a direita como no MATLAB" }
           - { name: "( )", text: "Agrupa. (1 + 2) * 3 dá 9" }
           - { name: "1.5e3", text: "Notação científica. 1.5e3 dá 1500" }
           - { name: "a = 2", text: "Guarda 2 na variável a. Ela aparece em Memória" }
@@ -3401,6 +3412,7 @@ pt:
         chart_polar: "{name}. Gráfico polar com raio até {r}. Aponte para ler theta e rho. Todos os valores estão em Dados."
         polar_mix: "Esses dois gráficos não cabem no mesmo eixo. Use hold off ou subplot."
         limits_polar: "rlim e thetalim são para o polarplot."
+        polar_flat: "Eixos polares aceitam rlim, thetalim, title e legend. Limites, marcas, rótulos e escalas de x, y e z, e view, não funcionam neles."
         cross_flat: "xline e yline são para um gráfico 2-D com x e y."
         yy_flat: "yyaxis é para um gráfico 2-D de linhas ou barras em pé."
         chart_pie: "{name}. Gráfico de pizza com {n} fatias. Aponte para uma fatia para ler o valor. Todos os valores estão em Dados."
@@ -3415,6 +3427,9 @@ pt:
         clear_missing: "Não está na memória: {text}."
         errors:
           char: "O Alisti não conhece o caractere {text}, na coluna {col}."
+          namestart: "Um nome começa com uma letra. Troque {text} por outro, como x{text}."
+          starstar: "** não é um operador. Escreva ^ para a potência, como em 2 ^ 3."
+          sign: "{text} não é um operador. Escreva * para multiplicar, / para dividir e - para subtrair."
           unexpected: "{text} não pode ficar na coluna {col}."
           end: "Falta algo no fim da linha."
           paren: "O parêntese da coluna {col} não foi fechado."
@@ -3442,12 +3457,13 @@ pt:
           clim: "Os limites de cor são [cmin cmax], dois números finitos com cmin menor que cmax."
           view: "O view recebe view(az, el) em graus, view([az el]), view(2) ou view(3)."
           vector: "{text} recebe vetores aqui, uma linha ou uma coluna."
+          rowvec: "{text} pede uma linha aqui, como [1 2 3]. Use x.' para virar uma coluna em linha."
           method: "O interp1 recebe 'linear', 'nearest', 'next', 'previous', 'pchip' ou 'spline', e não {text}."
           interplen: "Os dois vetores de {text} precisam ter o mesmo número de valores."
           interpfew: "{text} precisa de pelo menos dois pontos."
           interpx: "Os pontos de {text} precisam ser números diferentes, sem NaN nem Inf. No interp2 eles também precisam estar em ordem crescente."
           filterab: "O filter precisa de pelo menos um valor em b e em a."
-          filtera0: "O primeiro valor de a no filter não pode ser 0."
+          filtera0: "O primeiro valor de a em filter não pode ser 0, NaN nem Inf."
           square: "{text} precisa de uma matriz quadrada, com tantas linhas quanto colunas."
           solve: "A \\ b pede que A e b tenham o mesmo número de linhas. Em b / A, o mesmo número de colunas."
           underdetermined: "A tem menos linhas que colunas, então A \\ b tem muitas respostas. O Alisti ainda não escolhe uma."
@@ -3496,6 +3512,7 @@ pt:
           scatteropt: "Depois das coordenadas, o {text} recebe um marcador com uma cor, como 'xr', e 'filled'."
           legendopt: "O legend recebe nomes, show ou off, e no fim 'Location' com um lugar como 'northwest', ou 'Orientation' com 'vertical' ou 'horizontal'."
           formatid: "Com %1$d toda conversão precisa do seu número, e cada valor precisa ser um número ou um texto."
+          fmtone: "{text} aceita um número ou um texto para cada valor da mensagem. Escreva um vetor antes com mat2str ou sprintf."
           formatstar: "O * de um formato recebe um número inteiro de -1000 a 1000 antes do valor."
           onoff: "{text} recebe on ou off, como em {text} on."
           subplot: "subplot(m, n, p) recebe m e n de 1 a 4, e p de 1 a m*n."
@@ -3509,6 +3526,7 @@ pt:
           fnnest: "Uma função não pode começar dentro de um bloco ou de outra função. Feche o bloco com end antes."
           header: "Escreva a linha da função como function y = nome(a, b), ou function [y, z] = nome(a)."
           fndup: "Há duas funções chamadas {text}. Mude o nome de uma."
+          nametwice: "O nome {text} aparece duas vezes. Use cada nome uma vez nas entradas e uma vez nas saídas."
           block: "{text} está fora de um bloco. Confira o if, switch, for ou while acima dele."
           noend: "Este {text} não tem end. Ponha end depois da última linha dele."
           loop: "{text} só funciona dentro de um laço for ou while."
@@ -3538,6 +3556,7 @@ pt:
           complexlogic: "Um número complexo não é verdadeiro nem falso. Teste real(z) ou abs(z)."
           complexindex: "Um índice precisa ser real. Use real(k) quando a parte imaginária for 0."
           complextext: "Texto e números complexos não entram no mesmo [ ]. Junte num2str(real(z)) e num2str(imag(z))."
+          logicaltext: "Texto não aceita valor lógico, nem em [ ] nem em x(k) = v. Use double(v) antes para pôr o número."
           scalarlogic: "{text} recebe um valor de cada lado. Use any(x) ou all(x) para reduzir um vetor a um valor."
           bracket: "O colchete da coluna {col} não foi fechado."
           brace: "A chave da coluna {col} não foi fechada."
@@ -3581,6 +3600,7 @@ pt:
           zeroarea: "Todos os graus são 0, então o defuzz não tem um valor para dar."
           sugenomf: "As saídas de um sistema Sugeno são números, não conjuntos, então o plotmf não tem o que desenhar."
           negative: "{text} recebe números reais a partir de 0, como no MATLAB."
+          oddroot: "nthroot de um número negativo pede um n inteiro e ímpar, como em nthroot(-27, 3)."
           wholenum: "{text} recebe números inteiros a partir de 0, como {text}(12)."
           wholebig: "{text} recebe números inteiros até {count} aqui."
           choose: "Em nchoosek(n, k), k vai de 0 até n."
@@ -3802,7 +3822,7 @@ pt:
           outputs2: "{text} dá no máximo dois valores aqui, como em [a, b] = {text}(x)."
           outputs3: "{text} dá no máximo três valores, como em [a, b, c] = {text}(x)."
           multi: "Só uma chamada de função preenche vários nomes, como em [m, i] = max(x)."
-          trapz: "O trapz e o cumtrapz precisam de x com o tamanho de y na dimensão dim, ou de x do tamanho de y. Aqui x é {text} e y é {count}."
+          trapz: "trapz e cumtrapz aceitam x como um espaçamento, ou como um vetor do comprimento de y ao longo de dim. Aqui x é {text} e y é {count}."
           arity1+: "{text} recebe pelo menos um valor."
           arity3+: "{text} recebe pelo menos três valores, separados por vírgulas."
           arity1_5: "{text} recebe de um a cinco valores, separados por vírgulas."
@@ -3815,12 +3835,14 @@ pt:
           arity5_11: "{text} recebe de cinco a onze valores, separados por vírgulas."
           quote: "O texto na coluna {col} não tem as aspas de fechamento."
           text: "{text} não recebe texto. Use double(x) para pegar os códigos das letras."
+          nological: "{text} não aceita um valor lógico aqui. Use double(x) para ter 0 e 1."
           charcode: "Um texto guarda códigos inteiros de 0 a 65535. Use char(x) com códigos como 72 ou 105."
           format: "O formato tem uma conversão que não dá para ler, em {text}. Use %d %i %u %f %e %g %x %o %c %s, ou %% para um %."
           fmtvalue: "O formato de {text} precisa de uma conversão, como %d."
           fmtleft: "{text} com o flag - precisa de valores da mesma largura aqui. Dê uma largura que caiba o maior, como %-8d."
           fmtarg: "{text} recebe o formato como uma linha de texto, como em {text}('%d', 5)."
           strop: "{text} não recebe uma string. Use char(s) para as letras ou strlength(s) para o tamanho. O + junta strings."
+          strcompare: "Uma string só se compara com texto. Use str2double(s) para comparar o número, como em str2double(s) == 1."
           strnum: "{text} não aceita essa string. %s escreve a string inteira, e %f o número que ela tem."
           missing: "Uma string <missing> não tem texto. Dê um texto a ela antes, como em s(2) = \"b\"."
           needtext: "{text} recebe texto ali, como 'abc' ou \"abc\"."

@@ -58,7 +58,8 @@ follow NumPy. Where MATLAB and NumPy differ only by convention (a tie of `round`
 such as NaN or Inf, the shape of an empty result, a default), Alisti follows MATLAB, and the reference for that case is
 written from the behavior MATLAB documents. NumPy is there to check the numeric values. A function NumPy lacks is checked against the exact value (`tests/exact.py`): mpmath, checked by MPFR. A rule MATLAB does not document (the last bit of `a:s:b`, the bins of `histcounts`) is found by typing calls in MATLAB and
 fitting a rule to what it prints, never by reading its source. The calls and their results are kept in `tests/matlab_ranges.json` and
-`tests/matlab_values.json`, and `test_ranges.py` and `test_values.py` compare Alisti with each one.
+`tests/matlab_values.json`, and `test_ranges.py` and `test_values.py` compare Alisti with each one. The calls MATLAB refuses are kept in
+`tests/matlab_refused.json`, and `test_refused.py` checks that Alisti refuses each one.
 `alisti/AUDIT.md`, written by `tests/audit.py`, lists every case where Alisti and NumPy differ. Alisti docs are
 English only. See `alisti/README.md`.
 Every commit that changes Alisti also updates its card on the home page (`alisti_text` in `_data/i18n.yml`, EN and

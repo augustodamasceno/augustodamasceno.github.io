@@ -79,11 +79,26 @@ def filled(kind, s, bad):
     return out
 
 
+def checked(field, v, bad):
+    """The value of an option of optimset, checked when it is set, as MATLAB: a tolerance is one real number from 0 up,
+    a count one whole number from 0 up or Inf, and Display one of the words the solvers take, in lower case."""
+    if field == "Display":
+        w = word(v)
+        if w is None or w.lower() not in ("off", "none", "notify"):
+            raise bad("optdisplay")
+        return o.text_value(w.lower())
+    d = numbers(v)
+    if d is None or len(d) != 1 or not d[0] >= 0 or (field in ("MaxIter", "MaxFunEvals") and d[0] != math.inf and d[0] != math.floor(d[0])):
+        raise bad("optvalue")
+    return v
+
+
 def option_set(kind, args, bad):
     args, got = list(args), {}
+    keep = (lambda f, v: checked(f, v, bad)) if kind == "optimset" else (lambda f, v: v)
     heads = 0
     while args and heads < 2 and isinstance(args[0], Struct):
-        got.update(filled(kind, args.pop(0), bad))
+        got.update({f: keep(f, v) for f, v in filled(kind, args.pop(0), bad).items()})
         heads += 1
     if len(args) % 2 or (heads == 2 and args):
         raise bad("optpairs")
@@ -98,7 +113,7 @@ def option_set(kind, args, bad):
             raise bad("optname")
         got.pop(found[0], None)
         if not empty(v):
-            got[found[0]] = v
+            got[found[0]] = keep(found[0], v)
     return Struct(FIELDS[kind], objects(1, 1, [{f: got.get(f, np.zeros((0, 0))) for f in FIELDS[kind]}]))
 
 

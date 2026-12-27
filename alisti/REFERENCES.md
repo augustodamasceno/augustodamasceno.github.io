@@ -164,7 +164,7 @@ rows is Alisti's own stable sort; the tests compare it with `numpy.lexsort` and 
 
 Some rules are not in MATLAB's documentation. They were found by typing calls in MATLAB R2026b and fitting a rule to what it
 printed. The calls and their results are in `tests/matlab_ranges.json` and `tests/matlab_values.json`, and the tests compare
-Alisti with each one:
+Alisti with each one. The calls where MATLAB stopped with an error are in `tests/matlab_refused.json`:
 
 | Rule | Calls typed | Used in Alisti |
 |------|-------------|----------------|
@@ -185,6 +185,7 @@ Alisti with each one:
 | `num2str` of a number, of a complex number and of a matrix, and the passes of `num2str(A, format)` | 555 | `src/text.js`, `src/engine.js` |
 | `string` of numbers, and `char` of an empty string | 232 | `src/engine.js`, `src/text.js` |
 | `mat2str`: zeros, complex values, text with line breaks, `'class'`, int64 and uint64 | 403 | `src/strings.js`, `src/types.js` |
+| Where MATLAB stops: a logical value or text in a function of numbers, text joined with a logical value, a string compared with a number, a size vector in a column, the values of `nthroot`, `trapz`, `optimset` and `MException`, the plots, and the forms it does not read | 720, and 67 next to them that it takes | `src/engine.js`, `src/syntax.js`, `src/program.js`, `src/solve.js`, `src/language.js`, `src/plots.js`, `src/signal.js`, `src/control.js`, `src/numeric.js`, `src/linalg.js` |
 
 ## Tests only
 

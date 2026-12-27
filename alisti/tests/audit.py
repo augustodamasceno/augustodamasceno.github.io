@@ -143,6 +143,7 @@ def matlab_rules():
         ("`string` of numbers", groups.pop("string: the text of each number"), "r = char(string(complex(1, 0)))", lambda: str(np.complex128(1))),
         ("`mat2str`", groups.pop("mat2str: the code of a value"), "r = mat2str([1+2i -0])", lambda: np.array2string(np.array([1 + 2j, -0.0]))),
     ]
+    groups.pop("next to what MATLAB refuses", None)
     rows += [(f"{name}", count, None, none) for name, count in groups.items()]
     out = ["## Values that follow MATLAB's own rule", "",
            "For these MATLAB has a rule of its own for the value, which NumPy does not share: the last bit of a range, the bins",
@@ -167,6 +168,27 @@ def matlab_rules():
                 theirs = "error: " + type(e).__name__
         shown = "" if not source else "`" + source.replace("\n", " ") + "`"
         out.append(f"| {name} | {count} | {shown} | {ours} | {theirs} |")
+    out.append("")
+    return out + matlab_refused()
+
+
+def matlab_refused():
+    """The lines of the section on the calls MATLAB stops at: each group of matlab_refused.json, how many calls typed
+    in MATLAB R2026b it has, one of them, and the error Alisti stops with (refused.json)."""
+    codes = {c["in"]: (c["out"]["error"] or {}).get("error") for c in load("refused")}
+    groups = {}
+    for group, source, _ident in json.loads((TESTS / "matlab_refused.json").read_text(encoding="utf-8"))["cases"]:
+        groups.setdefault(group, []).append(source)
+    out = ["## Calls that MATLAB refuses", "",
+           "Code that runs in Alisti must run in MATLAB, so Alisti stops where MATLAB stops. NumPy takes most of these: it",
+           "counts `True` as 1, and has no rule for the text of MATLAB. `tests/matlab_refused.json` holds the calls, each typed",
+           "in MATLAB R2026b, where it ended in an error, and `test_refused.py` checks that Alisti stops at every one.", "",
+           "| What MATLAB refuses | Calls typed in MATLAB | Example | Alisti |",
+           "|---------------------|----------------------:|---------|--------|"]
+    for group, sources in groups.items():
+        source = min(sources[:12], key=len)
+        ours = f"error `{codes[source]}`" if codes.get(source) else "a result"
+        out.append(f"| {group[0].upper() + group[1:]} | {len(sources)} | `{source}` | {ours} |")
     out.append("")
     return out
 

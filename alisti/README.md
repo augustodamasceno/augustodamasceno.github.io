@@ -194,7 +194,8 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   takes no size and gives one output.
 - `split` with no delimiter cuts at each white space, so two in a row give an empty text between them. A result of three dimensions is an error.
 - `extractBefore` and `extractAfter` of a text that is not there give `<missing>` for a string and `''` for a row of char. `erase` takes one text to look for.
-- Functions of numbers such as `sin`, `sqrt`, `round`, `max`, `min`, `mod`, `any` and `diff` take a row of char as the codes of its letters. A string is an error.
+- Functions of numbers such as `round`, `max`, `min`, `mod`, `any` and `diff` take a row of char as the codes of its letters. `sin`, `exp`, `log`, `sqrt` and
+  the 15 others of their family do not, as in MATLAB: `sin('a')` is an error, and so are `round('a', 2)` and text as the second value of `max` and `min`. A string is an error.
 - `strcat` takes one text or more, each a single row of char. A row of char loses the white space at its end, as
   MATLAB, also beside a string array or a cell array. A string and a text in a cell keep theirs. Not yet: numbers and
   char matrices.
@@ -294,12 +295,25 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   whole figure. `cmap = colormap` gives the map in use, and `cmap = colormap(hot)` is an error. `gray` without a size has 256 rows; MATLAB takes the size of
   the current map. `shading interp` is drawn as up to 64 flat parts in each face, and `shading` leaves `mesh` as it is.
 - A polar plot and an x-y plot cannot share an axes. `polarplot(rho)` puts the first value at 0 and the last at 2 pi. `axis` does
-  nothing on a polar axes, where `rlim` and `thetalim` set the limits.
+  nothing on a polar axes, where `rlim` and `thetalim` set the limits. `xlim`, `ylim`, `zlim`, the ticks, `xlabel`, `xscale`, `yscale`, `view` and `axis equal` on
+  polar axes write an error line, and so do `rlim` and `thetalim` on any other axes. The script goes on, where MATLAB stops: the page keeps the axes, and the engine does not see them.
 - `errorbar` takes each length with the size of `y`, or `[]` for no bar on that side. `area` takes one vector `x`.
 - The color of a value is MATLAB's scaled index. NaN cells of `imagesc` are left empty. `imagesc` draws up to 40000 cells and
   `surf` and `mesh` up to 10000 faces; MATLAB has no such limit.
 - Comparisons, `&`, `|`, `~`, `logical`, `reshape`, `repmat`, `'`, `sort`, joins and indexes give logical values. Other
   functions give double, where MATLAB keeps logical in a few more, such as `max`, `min` and `cummax`.
+- Alisti stops where MATLAB stops, so code that runs here runs there. `tests/matlab_refused.json` has 720 calls that ended in an error
+  when typed in MATLAB R2026b, and `test_refused.py` checks that Alisti stops at every one:
+  - A logical value is an error in 96 functions that work on numbers, such as `sin(true)`, `inv(true)`, `eig(true(2))` and
+    `round(true, 2)`, and in `xline`, `pie`, `boxplot`, `text`, `xticks` and `view`. `double(x)` gives 0 and 1. `sum`, `any`, `find`, `+` and the others that take one in MATLAB still do.
+  - `[true 'a']` is an error, with the two side by side in one `[ ]`, and so is `x(2) = true` in a char `x`. `[[true 1] 'a']` and `[true "a"]` work.
+  - A string compared with a number, a logical value, `[]` or a char matrix is an error: `"a" == 1`. A string with text works.
+  - A size vector is a row: `zeros([2; 3])` is an error.
+  - `nthroot(x, n)` of a negative `x` needs an odd whole `n`. `trapz(x, y)` takes one step or a vector `x` as long as `y`. `polyint` and `tf` take rows.
+    `filter` stops when the first value of `a` is 0, NaN or Inf. `cond(A, p)` of an empty matrix that is not square is an error.
+  - `error`, `warning`, `assert` and `MException` take one number or one text for each value of the format. `MException` also refuses a logical value and `[]`.
+  - `optimset` checks each value when it is set: `TolX` and `TolFun` are one real number from 0 up, `MaxIter` and `MaxFunEvals` a whole number from 0 up or `Inf`.
+  - `**`, the signs `×`, `÷` and `−`, a name that starts with `_`, `@(x, x)`, `end` outside an index and the same name twice in the header of a function are errors.
 - `switch` takes one number or one text, and `case` the same or a cell array of them. A string, or a single letter, against a
   number is an error, since MATLAB can take one for the other. With no `case` or `otherwise` it is an error too.
 - `quantile` and `prctile` take probabilities only: `quantile(x, 4)`, for 4 quantiles at equal steps, and `'Method'` are errors. With
@@ -614,9 +628,10 @@ against the same steps in Python (`numeric_ref.tanh1`), bit for bit.
 `linspace` and `a:s:b` must give MATLAB's doubles: `ranges.test.js` runs the 806 calls of `matlab_ranges.json`, which were typed in
 MATLAB R2026b, and `test_ranges.py` compares every value. `test_matrix.py` checks the same rule, written again in `oracle.py`, in random
 lines: each value of a range must be within 1 ULP of the exact `a + k * s` (fractions), and `linspace` within 1 ULP of `numpy.linspace`.
-`values.test.js` and `test_values.py` do the same for the other functions whose rule is MATLAB's own: 2008 sources of
+`values.test.js` and `test_values.py` do the same for the other functions whose rule is MATLAB's own: 4331 sources of
 `matlab_values.json`, for `mod`, `rem`, `gradient`, `polyval`, `inv`, `cond`, `histcounts`, `lsim`, `regexp`, `rand`, the count of `linspace`, a `for` over a range and the values with `Inf` and
-`NaN`. Matrices are checked as 2-D NumPy arrays, value by value
+`NaN`. `refused.test.js` and `test_refused.py` check the other side: the 720 sources of `matlab_refused.json` ended in an error in MATLAB R2026b, and each must end in an error in Alisti.
+Matrices are checked as 2-D NumPy arrays, value by value
 and shape by shape. `oracle.py` reads each line with a parser of its own (precedence climbing, where `syntax.js`
 uses recursive descent), and `test_syntax.py` checks it against Python's own parser on the lines both can read.
 

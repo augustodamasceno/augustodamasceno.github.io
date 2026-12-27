@@ -99,6 +99,30 @@ has the function:
 | `string` of numbers | 232 | `r = char(string(complex(1, 0)))` | `'1+0i'` | `(1+0j)` |
 | `mat2str` | 403 | `r = mat2str([1+2i -0])` | `'[1+2i 0]'` | `[ 1.+2.j -0.+0.j]` |
 
+## Calls that MATLAB refuses
+
+Code that runs in Alisti must run in MATLAB, so Alisti stops where MATLAB stops. NumPy takes most of these: it
+counts `True` as 1, and has no rule for the text of MATLAB. `tests/matlab_refused.json` holds the calls, each typed
+in MATLAB R2026b, where it ended in an error, and `test_refused.py` checks that Alisti stops at every one.
+
+| What MATLAB refuses | Calls typed in MATLAB | Example | Alisti |
+|---------------------|----------------------:|---------|--------|
+| A logical value where MATLAB wants a number | 226 | `sin(true)` | error `nological` |
+| Text where MATLAB wants a number | 67 | `sin('')` | error `text` |
+| A value MATLAB does not take: nthroot | 18 | `nthroot(-27, 0)` | error `oddroot` |
+| A value MATLAB does not take: trapz | 12 | `trapz([0 1 3], [1 2i 3], 1)` | error `trapz` |
+| A value MATLAB does not take: MException | 13 | `MException('shop:price', 'No price for %s', [])` | error `fmtone` |
+| A value MATLAB does not take: polyint | 4 | `polyint([1; 2; 3])` | error `rowvec` |
+| A value MATLAB does not take: filter | 10 | `r = filter(1, 0, [1 2 3]);` | error `filtera0` |
+| A value MATLAB does not take: cond | 8 | `cond(zeros(0,3), 1)` | error `square` |
+| A value MATLAB does not take: optimset | 142 | `optimset('TolX', NaN)` | error `optvalue` |
+| A value MATLAB does not take: tf | 11 | `G = tf([], 1);` | error `vector` |
+| Text with a logical value | 32 | `[true 'a']` | error `logicaltext` |
+| A string compared with a number | 69 | `"a" == 1` | error `strcompare` |
+| A size vector in a column | 24 | `zeros([2; 3])` | error `sizes` |
+| Plots | 72 | `pie(true)` | error `nological` |
+| Forms MATLAB does not read | 12 | `_a = 2;` | error `namestart` |
+
 ## Conventions that follow MATLAB
 
 In these cases of the battery Alisti gives MATLAB's value, which is not NumPy's. The reference of the tests
@@ -1616,7 +1640,7 @@ The tests compare every line and every script with the reference, value by value
 it comes from a function without one right answer (`sin`, `exp`, `randn`, `gamma`, the distributions and the
 others of `INEXACT` in `tests/oracle.py`), in its own line or in a line that made a variable it reads. Every
 other value must be the same double. This table has each value that is not the double of the reference, in
-the batteries where one is: `engine.json` (16323 lines), `numbers.json` (1300 lines), `stats.json` (4228 lines), `interp.json` (23926 lines), `program.json` (607 scripts), `doc.json` (983 examples).
+the batteries where one is: `engine.json` (17270 lines), `numbers.json` (1300 lines), `stats.json` (4228 lines), `interp.json` (23926 lines), `program.json` (619 scripts), `doc.json` (983 examples).
 For the distributions and for `gamma`, `erf` and the like the reference is the exact value, rounded once.
 
 | Battery | Script, by its first line | Line | Values | Largest difference | Functions behind the value |
