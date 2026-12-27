@@ -2,7 +2,7 @@
   "source": "alisti/src/language.js",
   "battery": "alisti/tests/language.test.js",
   "made_by": "python3 alisti/tests/run_js.py",
-  "made_from": "18f2216b7edc9874ec16fc3b6b746d8de6a76fcee6da9933c997d81e99e217be",
+  "made_from": "b63159282b9a034a97ced50b159981127654acc1ba894f2f243f6c193424637b",
   "seed": 20261211,
   "count": 654,
   "cases": [
@@ -22,7 +22,7 @@
     {"fn": "session", "in": ["error"], "out": [{"error": "arity", "pos": 0, "text": "error"}]},
     {"fn": "session", "in": ["error(['a'; 'b'])"], "out": [{"error": "errortext", "pos": 0, "text": "error"}]},
     {"fn": "session", "in": ["error('%d', {1})"], "out": [{"error": "cellop", "pos": 0, "text": "sprintf"}]},
-    {"fn": "session", "in": ["error('a:b', 5)"], "out": [{"error": "fmtarg", "pos": 0, "text": "sprintf"}]},
+    {"fn": "session", "in": ["error('a:b', 5)"], "out": [{"error": "errortext", "pos": 0, "text": "error"}]},
     {"fn": "session", "in": ["x = error('a')"], "out": [{"error": "noval", "pos": 4, "text": "error"}]},
     {"fn": "session", "in": ["error('1a:b', 3)"], "out": [{"error": "user", "pos": 0, "text": "1a:b"}]},
     {"fn": "session", "in": ["error('a b:c %d', 3)"], "out": [{"error": "user", "pos": 0, "text": "a b:c 3"}]},

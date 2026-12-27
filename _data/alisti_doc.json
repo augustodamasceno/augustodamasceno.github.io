@@ -10742,7 +10742,7 @@
      "text": "Deletes every variable, or the ones named. clear all, clear variables and clearvars delete every variable too. clearvars -except a b keeps a and b and deletes the rest.",
      "commands": [
       "clear",
-      "clear a b"
+      "a = 1; b = 2;\nclear a b"
      ],
      "names": [
       "clear",
@@ -10789,7 +10789,7 @@
      "commands": [
       "save",
       "save name",
-      "save name a b"
+      "a = 1; b = 2;\nsave name a b"
      ]
     },
     {

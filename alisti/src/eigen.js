@@ -667,8 +667,9 @@
     return [mm.tidy(V), mm.tidy(D)];
   };
 
-  // roots(p), as MATLAB's roots.m: leading zeros go, trailing zeros are roots at 0 (they come first), leading
-  // values so small that p(2:end) / p(1) overflows go too. Then the eigenvalues of the companion matrix.
+  // roots(p): leading zeros go, trailing zeros are roots at 0 (they come first), leading values so small that
+  // p(2:end) / p(1) overflows go too. Then the eigenvalues of the companion matrix, the method that MATLAB's
+  // documentation of roots gives.
   const roots = (v, fail) => {
     const mm = M();
     if (mm.isMat(v) && v.rows > 1 && v.cols > 1) fail('vector', 'roots');

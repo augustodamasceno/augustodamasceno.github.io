@@ -11,7 +11,8 @@
  * A number takes 8 bytes and a matrix of n values takes 8n bytes in a row, in one ArrayBuffer, row by row as NumPy
  * keeps it (C order). Each value is a float64, little-endian as on x86 and ARM: the same bytes as
  * numpy.array(v, dtype='<f8').tobytes(). A char array takes 4 bytes a letter, as numpy.array(text).tobytes(), in a
- * block rounded up to 8 bytes. A string array takes 4k bytes a string, k the longest one (at least 1), as
+ * block rounded up to 8 bytes. That holds for letters up to U+FFFF: one past it is two letters, as MATLAB counts it,
+ * so it takes 8 bytes, where NumPy keeps one code in 4. A string array takes 4k bytes a string, k the longest one (at least 1), as
  * numpy.array(strings).tobytes() with dtype '<Uk': each string, then zeros up to k letters. The lengths stay with the
  * variable, so a string that ends in char(0) and <missing> (all zeros) come back as they were. A logical array takes
  * 1 byte a value, 0 or 1, as numpy.array(v, dtype=bool).tobytes(), in a block rounded up to 8 bytes. A complex value
@@ -28,7 +29,7 @@
 (function (A) {
   'use strict';
   const BYTES = 8;
-  // A letter of a char array: its UTF-16 code in 4 bytes, as NumPy keeps text (dtype '<U', UTF-32).
+  // A letter of a char array: its UTF-16 code in 4 bytes, as NumPy keeps text (dtype '<U', UTF-32) up to U+FFFF.
   const CHAR = 4;
   // A value of a logical array: 1 byte, as NumPy's bool.
   const BOOL = 1;

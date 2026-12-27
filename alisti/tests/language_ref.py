@@ -81,6 +81,8 @@ def report(name, values):
     if len(values) == 1:
         return "", first
     named = bool(ID.fullmatch(first))
+    if named and line(values[1]) is None:
+        raise EngineError("errortext", name)
     single(name, values[2 if named else 1:], False)
     return (first, form(values[1:])) if named else ("", form(values))
 

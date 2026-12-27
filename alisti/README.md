@@ -23,7 +23,8 @@ a new group there. The ⋮ of each group, or a right click on a tab, lists the s
 touch. The menu also shares the open plots among groups of their own: side by side, stacked or in a grid. Profiles saves the layout, the variables, the plots and the Editor files under a name, in this browser, and opens them again. It also writes them to `alisti-session.json` and reads them from it. Focus hides the header of the site and the title, and Esc brings them back. The page keeps the layout and the
 open files in the browser (`localStorage`).
 
-Functions and arrays have the same interface as MATLAB's, so code written in Alisti runs in MATLAB. Names and call
+Functions and arrays have the same interface as MATLAB's, so code written in Alisti runs in MATLAB. The Doc tab of the page
+lists every function, with its call forms. This file names the main ones. Names and call
 forms are MATLAB's: `nthroot(x, n)`, `round(x, n)`, `atan2(y, x)`, `pi`, `Inf`, `NaN`, `clc`, `clear a`, `clear all`, `figure(2)`, `close
 all`, `[1 2; 3 4]`, `1:0.5:3`, `A(2, :)`, `A(end)`, `A(:)`, `A(2, 3) = 5`, `A(:, 1) = []`, `A'`, `A * B`, `.*`,
 `size`, `zeros(2, 3)`, `eye(3)`, `rand`, `rng(1)`, `reshape`, `repmat`, `linspace(a, b, n)`, `sum(A)`, `sum(A, 2)`,
@@ -172,9 +173,10 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   array works in a call, in `[ ]`, in `{ }` and in an index. Anywhere else it must have one value.
 - A cell array or a struct holds up to 1000000 values in all, those inside it too, and goes up to 100 levels deep.
 - `dec2bin` and `dec2hex` give up to 1000000 letters in all. A longer result is an error.
-- A function cannot name a variable, so names such as `cell`, `struct`, `class`, `upper`, `lower` and `replace` are out. `area`,
-  `colormap`, `cool`, `errorbar`, `gray`, `hot`, `jet`, `polarplot` and `shading` can, as in MATLAB.
-  MATLAB lets a variable hide a function.
+- MATLAB lets a variable hide any function. Alisti lets it hide only the names in the list `FREE` of `src/engine.js`,
+  such as `area`, `step`, `zero`, `pole`, `series`, `split`, `join`, `eps`, `tic`, `error` and `int8`. The older
+  names, such as `sum`, `max`, `size`, `cell`, `struct`, `class`, `upper`, `lower` and `replace`, cannot name a
+  variable: `sum = 0` is an error.
 - `strcmp('', sprintf(''))` is `0`: the sizes are 0×0 and 1×0, and MATLAB's documentation asks for the same size. `strcmp` of
   two arrays of different sizes is an error, unless one has a single text.
 - `int2str(2.5)` is `'3'`, by the `round` of Alisti and MATLAB.
@@ -447,6 +449,7 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `ode45` and `ode23` use MATLAB's default tolerances (RelTol 1e-3, AbsTol 1e-6) and give `[t, y]`, or a struct for
   `deval` to one output. MATLAB plots with none, and Alisti asks for an output. Their roots come from Newton steps, so a step size can
   differ from MATLAB's in the last bit.
+- `ode45`, `ode23` and `ode15s` stop with an error after 100000 steps. MATLAB goes on.
 - The struct of `sol = ode45(...)` has MATLAB's fields. Alisti has no arrays of three dimensions, so `sol.idata.f3d` holds the stages
   of each step side by side. `deval` reads this struct only, and gives an error for a point outside the interval, as MATLAB.
 - `ode15s` finds the derivatives of the function by differences, so the option `Jacobian` is an error, and so are `Mass` and `Events`. It takes real
@@ -808,7 +811,8 @@ exact. It also checks 29 results printed in MATLAB's documentation.
 `program.test.js` runs whole scripts with `if`, `for`, `while`, `break`, handles and functions, by hand and at
 random. `oracle.py` runs each one again with a program runner of its own. `test_program.py` checks that the same
 statements ran, each gave the same value as NumPy, the same error stopped the script on the same line, and the
-variables at the end are the same. A value sent to the worker and back must be the same, bit for bit.
+variables at the end are the same. A statement that ends with `;` keeps its value in the log for its first 20 runs.
+After that only its text is compared, so the log stays small. A value sent to the worker and back must be the same, bit for bit.
 
 `src/numeric.js` has two checks in `test_numeric.py`. `polyval` and `interp1` must give the doubles of
 `numpy.polyval` and `numpy.interp`, with MATLAB's value where a step has `Inf` or `NaN`. The others have no repeatable NumPy value (BLAS and LAPACK), or no NumPy
@@ -986,10 +990,10 @@ in `_includes/apps/alisti.html`.
 
 ## License
 
-BSD-2-Clause, as the rest of the site code: [`assets/LICENSE`](../assets/LICENSE), except two files.
+BSD-2-Clause, as the rest of the site code: [`assets/LICENSE`](../assets/LICENSE), except three files.
 `src/complex.js` follows the GNU C Library step by step, so it is LGPL-2.1-or-later, as glibc: [`LICENSE.LGPL-2.1`](LICENSE.LGPL-2.1).
 `src/special.js` follows fdlibm and FreeBSD's `b_tgamma.c`, so it is under Sun's notice and BSD-3-Clause. Both notices are in
-the file.
+the file. `src/fourier.js` has two functions of fdlibm, the sine and cosine polynomials, and keeps Sun's notice next to them.
 
 The sine and cosine kernels in `src/fourier.js` come from fdlibm and keep its notice there. See
 [`REFERENCES.md`](REFERENCES.md) for the license of each source.

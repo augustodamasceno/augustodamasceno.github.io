@@ -94,8 +94,8 @@
   // Start from y = |x|^(s/k) by Math.pow, a few ULP off. Then one Newton step on y^k = |x| (or y^k * |x| = 1),
   // with y^k worked out in double-double (about 100 bits) and an exponent of its own, so it never overflows:
   // with r = y^k / |x| - 1 (or y^k * |x| - 1), the exact root is y * (1 + r)^(-1/k), about y - y * r / k.
-  // The error left is about r^2 / k, below 2^-70 for k up to 2^30. MATLAB's nthroot takes the same step in plain
-  // doubles (nthroot.m), which leaves it up to 1 ULP off. Past k = 2^30, |x|^(1/k) = 1 + expm1(ln|x| / k) is as close.
+  // The error left is about r^2 / k, below 2^-70 for k up to 2^30. The same step in plain doubles would leave it up
+  // to 1 ULP off. Past k = 2^30, |x|^(1/k) = 1 + expm1(ln|x| / k) is as close.
   const root = (x, k, s) => {
     const a = Math.abs(x);
     if (k > 2 ** 30) return 1 + Math.expm1(s * Math.log(a) / k);

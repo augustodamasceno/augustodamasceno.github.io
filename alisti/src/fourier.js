@@ -4,7 +4,7 @@
   Copyright (c) 2026, Augusto Damasceno.
   All rights reserved.
 
-  SPDX-License-Identifier: BSD-2-Clause
+  SPDX-License-Identifier: BSD-2-Clause AND SunPro
 */
 /* fft and ifft, with MATLAB's call forms: fft(X), fft(X, n) and fft(X, n, dim). Needs matrix.js.
  * Tests: alisti/tests/fourier.test.js and test_fourier.py.

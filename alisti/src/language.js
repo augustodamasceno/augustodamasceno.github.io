@@ -68,6 +68,8 @@
     if (first === null) bad('errortext');
     if (args.length === 1) return { identifier: '', text: first };
     const named = ID.test(first);
+    // After an identifier comes the message, which is text too.
+    if (named && line(args[1]) === null) bad('errortext');
     single(args.slice(named ? 2 : 1), bad, false);
     return named ? { identifier: first, text: format(args.slice(1)) } : { identifier: '', text: format(args) };
   };

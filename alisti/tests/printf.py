@@ -25,7 +25,7 @@ __license__ = "BSD-2-Clause"
 # num2str of a number is %d for a whole one under 2^53 and %.16g past it, else %.{n}g with n = floor(log10(|x|)) + 5,
 # from 5 to 16, where log10 is rounded to a double as MATLAB's is (tens). A complex number is a+bi, each part written
 # that way with n from |z| (cnum2str). A matrix takes the two layouts of num2str_rows, also fitted to MATLAB's
-# output and checked against the examples of its documentation. str2double reads a number with a regular expression
+# output, which tests/matlab_values.json keeps. str2double reads a number with a regular expression
 # and float().
 
 import math

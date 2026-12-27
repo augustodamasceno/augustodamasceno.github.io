@@ -3930,3 +3930,29 @@ Model and configuration of this phase: Claude Fable 5.2 (`claude-fable-5-2`), ef
 Checked: the 40 batteries and the 41 `test_*.py` pass with the seed of the repository and with 777 and 31337, and `audit.py` wrote AUDIT.md again. In the three seeds, 624,759 values have no inexact function behind them and none differs. Of 84,402 values after an inexact function, 57 differ, each by 1 ULP. Of 450 after `binopdf`, `poisspdf`, `tcdf`, `normcdf` or `normpdf`, 201 differ, by 30 ULP at most. The batteries reach 343 error codes, and 289 of them must name what the reference names. `session.test.js` checks each of its 49 texts of variables and each of its 67 changed plots once, whatever the seed. The preview board of the page is clean. The page looks the same when it opens, so the demo was not recorded again.
 
 Not changed in this phase. What depends on the plots on the screen is said by the page as an error line and the script goes on, where MATLAB stops: `close(n)` of a plot that is not open, `rlim` outside polar axes. The plots are in the page and the engine does not see them. A plot with `hold off` still opens a new tab, unless it comes after `figure(n)`, `subplot` or an empty figure. `pause` does not wait. A PNG is drawn with the fonts the browser has for an image, which were not compared with the page's. The note of the rank cannot be turned off. The Editor still writes every file at each save to the browser.
+
+### Phase 59: documents and wording
+
+Decisions D1, D13, D14 and D16 are in. Two findings of the list needed code: 226 (two messages) and 227 (a comment in `src/`).
+
+| Finding | What changed |
+|---|---|
+| 216 (D1) | No comment names a `.m` file of MATLAB now. `roots` says where its method is written: the eigenvalues of the companion matrix, in the Algorithms section of MATLAB's documentation of `roots`, read again for this phase. The comment of `nthroot` says only what Alisti does. The lines on `num2str` and `int2str` had been rewritten in Phase 64. REFERENCES.md already named the documentation of these functions. |
+| 217 (D16) | The SPDX line of `src/fourier.js` is `BSD-2-Clause AND SunPro`, since the file keeps Sun's notice for the two polynomials of fdlibm. AGENTS.md names the three files that are not plain BSD-2-Clause, and so do the README of Alisti, the README of the site, INSTALL.md and REFERENCES.md. |
+| 218 | The comment of `printf.py` says what checks the layouts of `num2str`: the calls typed in MATLAB R2026b, kept in `tests/matlab_values.json` (Phase 64). |
+| 219 (D14) | The note at the top of the Doc tab says that each result is written as code, the form that `save` writes. |
+| 220 | The Doc examples of `clear` and `save` make their own variables first. |
+| 221, 30 | Done in Phases 63 and 64. |
+| 222 | `celltext` is once in each language, with the text that says more. |
+| 223, 224 (D13) | The Doc tab is the full list of functions. AGENTS.md and the README say so, and `help` says it is short and points to the Doc tab. |
+| 225 | The README says the rule as it is: a variable may take only the names in `FREE` of `src/engine.js`. |
+| 226 | `f(1, 2)` with one input: "Too many inputs for f, which takes 1." `[a, b, d] = c{:}` with two values is the new error `listfew`, which says how many values the list gave. `error('a:b', 5)`, `warning` and `assert` the same, are the error `errortext`, which names the function typed. The text of `reshape` says that a size below 0 counts as 0, and the text of `block` covers a `case` after `otherwise`. `engine.test.js` has 24 lines for the two changes of code, and `oracle.py` and `language_ref.py` follow them. |
+| 227 | The header of `workspace.js` says that the bytes of text are NumPy's up to U+FFFF. A letter past it is two letters, as MATLAB counts it. |
+| 228 | The README has the limit of 100000 steps of `ode45`, `ode23` and `ode15s`. |
+| 229 | The README says that a statement with `;` keeps its value in the log for its first 20 runs. |
+
+Model and configuration of this phase: Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, Claude Code 2.1.358, auto permission mode. One subagent (Claude Haiku 5.5, `claude-haiku-5-5`) read the public page of MATLAB's documentation of `roots`. The page of `nthroot` did not open, so nothing is said about it. MATLAB was not run in this phase. Tokens from the last run of Phase 58 to the last run of this phase (2026-12-27, 08:52 to 10:24 UTC): 54 answers, 110 of input not cached, 110,587 written to the cache, 13,959,832 read from the cache, 40,296 of output. The subagent: 2 answers, 4 of input not cached, 11,798 written to the cache, 4,486 read from the cache, 1,575 of output.
+
+Checked: the 40 batteries and the 41 `test_*.py` pass with the seed of the repository and with 777 and 31337, and `audit.py` wrote AUDIT.md again. In the three seeds, 624,783 values have no inexact function behind them and none differs. Of 84,402 values after an inexact function, 57 differ, each by 1 ULP. Of 450 after `binopdf`, `poisspdf`, `tcdf`, `normcdf` or `normpdf`, 201 differ, by 30 ULP at most. The batteries reach 344 error codes, and 290 of them must name what the reference names. The preview board of the page is clean.
+
+Not changed in this phase: `mean([1 NaN 3], 'omitnan')` still says that `mean` does not take text. The flag comes in Phase 61. The rule of `roots` for zeros at the two ends of `p` is Alisti's own, since the documentation does not give one. It was not typed in MATLAB.

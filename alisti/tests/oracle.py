@@ -5277,7 +5277,7 @@ def _run(node, names):
                     given.add(t[1])
             outs = (results if value[0] == "call" else reach)(value, names, len(targets))
             if value[0] == "get" and len(outs) < len(targets):
-                raise EngineError("outputs", value[1])
+                raise EngineError("listfew", value[1])
             done = []
             now = {}
             for t, v in zip(targets, outs):

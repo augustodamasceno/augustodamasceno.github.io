@@ -1964,3 +1964,9 @@ session(['pause', 'pause(0)', 'pause(0.5);', 'pause(-1)', 'pause(int8(1))', 'pau
 session(['hold all', "hold('all')", 'hold all;', 'hold on', 'hold', 'hold off', 'hold ALL', 'hold everything', 'grid all', 'x = hold', "hold('on', 'all')", 'hold("all")', 'plot(1:3)', 'hold all', 'plot(3:-1:1)', 'clf', 'figure(2)',
   'plot([1 2])', 'close(2)', 'close all', 'r = 1']);
 session(['quiver([1 2 3], [10 20 30], [1 1 1], [5 6 7])', 'quiver([1 2; 3 4], [0 1; 1 0])', 'quiver([1 2 3], [10 20 30], [1 1 1], [5 6 7], 0)', "quiver([1 2 3], [10 20 30], [1 1 1], [5 6 7], 'off')", 'quiver([0 1], [0 1], [NaN 1], [1 Inf])']);
+
+// Phase 59 (alisti/full-revision-1.md, finding 226): a list with fewer values than the names on the left of = has its
+// own error, and the message after an identifier in error, warning and assert is text.
+session(['c = {1, 2};', '[a, b, d] = c{:}', '[a, b] = c{:}', '[a, b, d] = c{1:2}', "s = struct('f', {1, 2});", '[p, q, r] = s.f', '[p, q] = s.f', 'e = {};', '[a] = e{:}', '[u, v] = c{1}', 'f = @(x) x;', 'f(1, 2)']);
+session(["error('a:b', 5)", "error('a:b', 'x %d', 5)", "warning('a:b', 5)", "warning('a:b', {1})", "assert(false, 'a:b', 5)", "assert(true, 'a:b', 5)", 'error(\'a:b\', "text %d", 2)', "error('a:b', true)", "error('ab', 5)",
+  "error('a:b', '')", "error('a:b', [])", 'r = 1']);

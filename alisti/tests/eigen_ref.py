@@ -658,7 +658,7 @@ def eig(v, nout=1):
 
 
 def roots(v):
-    """MATLAB's roots.m, as eigen.js roots."""
+    """roots(p) by the eigenvalues of the companion matrix, step by step as eigen.js roots."""
     if np.ndim(v) == 2 and np.shape(v)[0] > 1 and np.shape(v)[1] > 1:
         raise EigenError("vector")
     if np.iscomplexobj(v):

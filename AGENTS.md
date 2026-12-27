@@ -66,11 +66,12 @@ Every commit that changes Alisti also updates its card on the home page (`alisti
 PT) and the count at the top of `alisti/README.md`. The card is short, about 460 characters. It says what Alisti does
 now, names the areas of science and engineering its functions cover, and gives its number of example scripts and of
 functions: the entries of the Doc tab (`_data/alisti_doc.json`) outside Syntax and Commands, less the constants pi,
-Inf and NaN. The functions of each area are listed in the Doc tab and in `alisti/README.md`, not in the card.
+Inf and NaN. The Doc tab lists every function. `alisti/README.md` names the main ones of each area. The card lists none.
 Alisti uses no libraries. Every algorithm, paper or open source code it follows goes in `alisti/REFERENCES.md`,
 with its license, in the same commit. Code taken step by step from another project is a derived work: it keeps that
 project's notice and goes in a file under an open source license that the source allows for derived works (glibc
-is LGPL, so `alisti/src/complex.js`, which holds every function that follows glibc, is LGPL-2.1-or-later; the rest
+is LGPL, so `alisti/src/complex.js`, which holds every function that follows glibc, is LGPL-2.1-or-later;
+`alisti/src/special.js` keeps the notices of fdlibm and FreeBSD, and `alisti/src/fourier.js` the notice of fdlibm; the rest
 stays BSD-2-Clause). The header of such a file says so. `alisti/INSTALL.md` shows how to run Alisti offline.
 
 ## Code headers

@@ -7,8 +7,8 @@ in `src/` say which function follows which source.
 
 These functions take the same steps as another project's code, so they give the same doubles. Each file keeps an
 open source license that the source allows for a derived work. So `src/complex.js`, which holds every function that
-follows glibc, is LGPL-2.1-or-later (text in `LICENSE.LGPL-2.1`). `src/special.js` keeps the notices of fdlibm and FreeBSD.
-The rest of Alisti is BSD-2-Clause.
+follows glibc, is LGPL-2.1-or-later (text in `LICENSE.LGPL-2.1`). `src/special.js` keeps the notices of fdlibm and FreeBSD
+(BSD-3-Clause AND SunPro), and `src/fourier.js` the notice of fdlibm (BSD-2-Clause AND SunPro). The rest of Alisti is BSD-2-Clause.
 
 | Source | License | Used in Alisti |
 |--------|---------|----------------|

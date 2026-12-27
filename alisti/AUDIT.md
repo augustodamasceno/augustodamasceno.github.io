@@ -1656,7 +1656,7 @@ The tests compare every line and every script with the reference, value by value
 it comes from a function without one right answer (`sin`, `exp`, `randn`, `gamma`, the distributions and the
 others of `INEXACT` in `tests/oracle.py`), in its own line or in a line that made a variable it reads. Every
 other value must be the same double. This table has each value that is not the double of the reference, in
-the batteries where one is: `engine.json` (20528 lines), `numbers.json` (1302 lines), `stats.json` (4231 lines), `interp.json` (23926 lines), `program.json` (619 scripts), `doc.json` (983 examples).
+the batteries where one is: `engine.json` (20552 lines), `numbers.json` (1302 lines), `stats.json` (4231 lines), `interp.json` (23926 lines), `program.json` (619 scripts), `doc.json` (983 examples).
 For the distributions and for `gamma`, `erf` and the like the reference is the exact value, rounded once.
 
 | Battery | Script, by its first line | Line | Values | Largest difference | Functions behind the value |

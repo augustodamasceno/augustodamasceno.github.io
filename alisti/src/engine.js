@@ -2952,7 +2952,7 @@
         given.add(t.name);
       }
       const values = from.type === 'call' ? results(from, ws, tree.targets.length) : reach(from, ws, tree.targets.length);
-      if (from.type === 'get' && values.length < tree.targets.length) throw fail('outputs', from, from.name, values.length);
+      if (from.type === 'get' && values.length < tree.targets.length) throw fail('listfew', from, from.name, values.length);
       // Every new value first, then the variables, so an error leaves them as they were. A name given twice, as in
       // [x(1), x(2)] = f(a), goes on from its last value.
       const outputs = [];
