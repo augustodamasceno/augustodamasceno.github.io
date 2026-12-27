@@ -667,13 +667,48 @@ def run(name, values, n, arity):
         wide = any(is_typed(v) and v.kind in ("int64", "uint64") and any(abs(x) > 2 ** 53 for x in exact(v)) for v in values)
         if wide and count == 1 and name in ("num2str", "int2str") and a.v.size == 1:
             return "outs", [O.text_value(str(int(a.v[0, 0])))]
+        if name == "mat2str" and kind is not None:
+            # 'class' puts the name of the class around the code. A value of int64 or uint64 has all its digits when no
+            # precision is given, and from 2^53 on, inside a matrix with 'class', it takes the name of its class too.
+            texts = [v for v in values[1:] if is_text(v)]
+            rest = [v for v in values[1:] if not is_text(v)]
+            if any((O.word_of(v) or "").lower() != "class" for v in texts) or len(texts) > 1:
+                fail("textopt", name)
+            if kind in ("int64", "uint64") and a.v.size:
+                digits = None
+                if rest:
+                    called(name, doubles([a, *rest]), 1)  # the checks of the digits
+                    digits = int(doubles(rest)[0])
+                if wide and texts and digits is not None and a.v.size > 1:
+                    fail("typed", name)
+
+                def shown(x):
+                    s = str(int(x)) if digits is None else whole_g(int(x), digits)
+                    return f"{kind}({s})" if texts and a.v.size > 1 and abs(int(x)) >= 2 ** 53 else s
+                lines = [" ".join(shown(x) for x in row) for row in a.v]
+                out = lines[0] if a.v.size == 1 else "[" + ";".join(lines) + "]"
+            else:
+                out = O.text_of(called(name, doubles([a, *rest]), 1)[0])
+            return "outs", [O.text_value(f"{kind}({out})" if texts else out)]
         if wide:
             fail("typed", name)
-        if name == "mat2str" and kind is not None and count > 1 and is_text(values[-1]):
-            out = O.text_of(called(name, doubles(values), 1)[0])
-            return "outs", [O.text_value(f"{kind}({out})")]
         return "args", doubles(values)
     return fail("typed", name)
+
+
+def whole_g(x, n):
+    """A whole number as %.{n}g writes it, from its exact digits: all of them when they are n or fewer, else n digits
+    and an exponent, a tie to the even digit."""
+    sign, size = "-" if x < 0 else "", len(str(abs(x)))
+    if size <= n:
+        return sign + str(abs(x))
+    unit = 10 ** (size - n)
+    q, r = divmod(abs(x), unit)
+    if 2 * r > unit or (2 * r == unit and q % 2):
+        q += 1
+    e = size - 1 + (len(str(q)) > n)
+    d = str(q)[:n].rstrip("0")
+    return f"{sign}{d[0]}{'.' + d[1:] if len(d) > 1 else ''}e+{e:02d}"
 
 
 def text_one(x):

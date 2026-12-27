@@ -15,7 +15,7 @@ __license__ = "BSD-2-Clause"
 
 # Checks alisti/src/text.js, case by case, from text.json.
 #
-# The reference is printf.py: Python's % operator with MATLAB's rules on top, num2str.m and int2str.m for numbers and
+# The reference is printf.py: Python's % operator with MATLAB's rules on top, the layouts of num2str for numbers and
 # matrices, and a regular expression with float() for str2double.
 
 import unittest
@@ -23,8 +23,8 @@ import unittest
 import numpy as np
 
 from common import dec, load, report
-from printf import (FormatError, IdError, Missing, StarError, StrNum, cnum2str, num2str, num2str_format, num2str_rows, short, sprintf,
-                    str2double)
+from printf import (FormatError, IdError, LeftError, Missing, StarError, StrNum, cnum2str, num2str, num2str_format, num2str_rows, short,
+                    sprintf, str2double, whole)
 
 CASES = load("text")
 
@@ -72,20 +72,26 @@ class Text(unittest.TestCase):
 
     def test_num2str(self):
         self.check("num2str", num2str)
+        self.check("whole", whole)
 
     def test_cnum2str(self):
-        self.check("cnum2str", lambda a: cnum2str(float(a[0]), float(a[1]), a[2]))
+        self.check("cnum2str", lambda a: cnum2str(float(a[0]), float(a[1]), a[2], a[3]))
 
     def test_num2str_matrix(self):
         def rows(a):
-            r, c, data, n = a
+            r, c, data, n, int2str = a
             m = np.array([float(dec(x)) for x in data]).reshape(r, c)
-            return num2str_rows(m, n)
+            return num2str_rows(m, n, int2str)
         self.check("num2str_rows", rows)
 
         def fmt(a):
             r, c, data, f = a
-            return num2str_format(np.array([float(dec(x)) for x in data]).reshape(r, c), f)
+            try:
+                return num2str_format(np.array([float(dec(x)) for x in data]).reshape(r, c), f)
+            except FormatError:
+                return {"error": "format"}
+            except LeftError:
+                return {"error": "fmtleft"}
         self.check("num2str_format", fmt)
 
     def test_str2double(self):

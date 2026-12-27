@@ -52,23 +52,51 @@ const HAND = [
   ['%.d', [1]], ['%l', []], ['%e', [mat(2, 1, [1e-310, -0])]], ['%g %g', [mat(1, 3, [0.1, 1e-5, 123456789])]],
   ['%s', [mat(1, 2, [72, 1.5])]], ['%c', [65536]], ['%c', [65535]], ['%c', [-1]], ['%5.3s|', [t('abcdef')]],
   ['\\n', []], ['\\q', []], ['\\', []], ['a\\nb%d\\n', [1, 2]], ["%d''s", [3]], ['%-05d|', [42]], ['%+05d', [42]],
+  // An empty value takes one conversion and writes only its width. An empty value for a * ends the text.
+  ['[%5d]', [M.empty()]], ['[%05d|%-05d]', [M.empty(), M.empty()]], ['[%+d]', [M.empty()]], ['%d,%d;', [1, M.empty(), 3]],
+  ['[%s]', [t('')]], ['[%5s|%d]', [t(''), 7]], ['%d,', [M.empty(), mat(1, 2, [4, 5])]], ['[%*d]', [M.empty(), 5]],
+  ['a%.*fb', [M.empty(), 5]], ['%d %s|', [1, t(''), 2, t('x')]], ['[%c]', [M.empty()]], ['%d', [new M.Mat(0, 3)]],
+  // %s takes the letter codes ahead in the same argument, and never from the next one.
+  ['%s,', [mat(1, 3, [72, 105, 33])]], ['%s,', [mat(1, 4, [72, 0.5, 105, 33])]], ['%s,', [mat(1, 2, [72, 105]), 33]],
+  ['%5s|', [mat(1, 2, [72, 105])]], ['%.1s|', [mat(1, 3, [72, 105, 33])]], ['%s|%d|', [mat(1, 3, [65, 66, 67])]],
+  ['%d%s|', [mat(1, 4, [1, 66, 67, -1])]], ['%s|', [mat(2, 2, [65, 66, 67, 68])]], ['%s|', [mat(1, 3, [65536, 65, 1e5])]],
+  ['%-8s|', [1.5]], ['%+.2s|', [Math.PI]], ['%c%s|', [t('abc')]], ['%s%c|', [t('abc'), t('d')]], ['%s|', [0]],
+  // Flags: NaN takes no sign and no zeros; %u %x %o take no sign; a precision of 0 writes nothing for 0; text takes
+  // zeros with the flag 0; a negative * puts only text on the left.
+  ['%+d|% d|%05d|%+5.1f|', [NaN, NaN, NaN, NaN]], ['%+d|% d|%05d|%-6d|', [Infinity, Infinity, -Infinity, Infinity]],
+  ['%+x|% x|%+u|% u|%+o|', [255, 255, 7, 7, 8]], ['%.0d|%.0i|%.0u|%.0x|%.0o|%#.0o|', [0, 0, 0, 0, 0, 0]],
+  ['%.d|%.f|%.e|%.g|', [0, 2.5, 2.5, 2.5]], ['%#x|%#X|%#o|%#x|', [0, 0, 0, 255]], ['%5.0d|%-5.0d|%+.0d|', [0, 0, 0]],
+  ['%05s|%-05s|%05c|%+5s|%#s|', [t('a'), t('a'), t('b'), t('c'), t('d')]], ['%*d|%*s|%*c|', [-5, 3, -5, t('a'), -5, t('b')]],
+  ['%0*s|%-*d|', [-5, t('a'), -5, 3]], ['%.*f|%.*s|', [-1, Math.PI, -1, t('abc')]], ['%ld|%hd|%lx|%hu|', [1, 2, 255, 4]],
+  ['%--5d', [5]], ['%++d', [5]], ['%  d', [5]], ['%##x', [5]], ['%.0c', [t('a')]], ['%.3c', [t('a')]], ['%00d', [5]],
+  // Whole number conversions: %d and %i up to int64, %u %x %o up to uint64, %e past them.
+  ['%d|%i|', [2 ** 62, -(2 ** 63)]], ['%d|%d|', [2 ** 63, -(2 ** 63) - 2048]], ['%u|%x|%o|', [2 ** 63, 2 ** 63, 2 ** 63]],
+  ['%u|%x|%X|%o|', [2 ** 64, 2 ** 64, 2 ** 64, 2 ** 64]], ['%u|%x|', [2 ** 64 - 2048, 2 ** 64 - 2048]], ['%5.2d|%+.3i|', [1e20, -1e20]],
+  // Escapes: the ones MATLAB reads, codes with every digit, and the format cut at a wrong one.
+  ["a\\'b\\\"c\\?d", []], ['\\x41\\x4a\\x004a|\\101\\0101|\\7', []], ['\\xffff|\\177777', []], ['ab\\x10000cd', []], ['ab\\200000cd', []],
+  ['ab\\qcd', []], ['%d\\q%d\\n', [1, 2, 3]], ['ab\\', []], ['ab\\xg', []], ['%d\\%d', [1, 2]], ['\\N%d', [1]], ['x\\8y', []],
+  ['\\e[0m', []], ['%d \\x %d', [1, 2]],
 ];
 for (const [fmt, args] of HAND) record('sprintf_many', [fmt, args.map(arg)], run(fmt, args));
 
 // num2str(x): whole numbers as %d, others with floor(log10(|x|)) + 5 digits, at least 5.
 for (const x of [...VALUES, 999.9999999999999, 1000, 0.00099999999999999, 9.99995, 99999.5, -0, 1e-5, 123.456,
-  3.14159, -2.5, 1e16, 1.5e300, 1e-300]) {
+  3.14159, -2.5, 1e16, 1.5e300, 1e-300, 2 ** 53 - 1, 2 ** 53, -(2 ** 53), 2 ** 53 + 2, 1e17, 1e22, 1e23, -1e23, 2 ** 70,
+  99999.99999999999, 9999999.999999998, 0.09999999999999999, 0.0009999999999999998, 999999999999999.9]) {
   record('num2str', enc(x), T.num2str(x));
+  const w = Number.isFinite(x) ? Math.round(x) : x;
+  record('whole', enc(w), T.whole(w));
 }
 
 // num2str of a complex number: a+bi, whole parts as %d, others with digits from |z|, or n digits.
 {
   const PARTS = [...VALUES, 0.5, -2.5, 1e16, 99999.5, 9.99995, 1e-300, 1.5e300, Math.PI, -Math.E, 123.456];
   for (let k = 0; k < 400; k++) {
-    const re = k < 40 ? pick([0, -0, 1, -3, 7, 1e15, NaN, Infinity, -Infinity]) : pick(PARTS);
-    const im = k < 40 ? pick([0, -0, 2, -4, NaN, Infinity, -Infinity, 0.25]) : pick(PARTS);
+    const re = k < 80 ? pick([0, -0, 1, -3, 7, 1e15, 2 ** 53, 1e16, -1e20, 2 ** 53 - 1, 0.5, NaN, Infinity, -Infinity]) : pick(PARTS);
+    const im = k < 80 ? pick([0, -0, 2, -4, 2 ** 53, -1e17, NaN, Infinity, -Infinity, 0.25]) : pick(PARTS);
     const n = k % 3 === 0 ? int(1, 20) : undefined;
-    record('cnum2str', [enc(re), enc(im), n === undefined ? null : n], T.cnum2str(re, im, n));
+    const keep = k % 4 === 1;
+    record('cnum2str', [enc(re), enc(im), n === undefined ? null : n, keep], T.cnum2str(re, im, n, keep));
   }
 }
 
@@ -89,11 +117,13 @@ const strCase = (fmt, args) => {
 };
 for (const [fmt, args] of [['%s|', [S('ab', '', 'c')]], ['%5s|', [S('')]], ['%-4s|%d', [S('x'), 2]], ['%c-', [S('hey')]],
   ['%d', [S('a')]], ['%s %s', [S('a'), t('bc')]], ['%s', [new M.Str(2, 2, ['a', 'b', 'c', 'd'])]], ['%s', [S('a', null)]],
-  ['%.1s|', [S('abc', 'de')]], ['%x', [S('')]]]) {
+  ['%.1s|', [S('abc', 'de')]], ['%x', [S('')]], ['%f|', [S('1.5')]], ['%g|%G|', [S('abc', '-inf')]], ['%e', [S('1+2i')]], ['%c|', [S('a', 'b')]],
+  ['%c', [S('ab')]], ['%6.1f|', [S(' 2.25 ')]], ['%u', [S('1')]], ['%i', [S('7')]], ['[%s]', [new M.Str(0, 0, [])]], ['%d|', [new M.Str(0, 0, []), 5]],
+  ['%05s|%-05s|', [S('a', 'b')]], ['%*s|', [-4, S('a')]], ['%.0f', [S('')]], ['%1$s %2$s', [S('a'), S('b')]], ['%E', [S('1e3')]]]) {
   record('sprintf_str', [fmt, args.map((a) => (a instanceof M.Str ? { rows: a.rows, cols: a.cols, strings: a.list } : arg(a)))], strCase(fmt, args));
 }
 
-// num2str of a matrix: rows of one length, as MATLAB's num2str.m and int2str.m. Whole matrices (with Inf and NaN),
+// num2str of a matrix: rows of one length, in the layouts of MATLAB's num2str and int2str. Whole matrices (with Inf and NaN),
 // others with digits from the largest value, or n digits; negative values, and widths that make a minus touch the
 // value before it.
 {
@@ -105,24 +135,47 @@ for (const [fmt, args] of [['%s|', [S('ab', '', 'c')]], ['%5s|', [S('')]], ['%-4
     const cols = int(1, 5);
     const from = k % 3 === 0 ? WHOLE : PARTS;
     const data = Array.from({ length: rows * cols }, () => pick(from));
-    const n = k % 4 === 1 ? int(1, 18) : undefined;
-    record('num2str_rows', [rows, cols, data.map(enc), n === undefined ? null : n],
-      T.num2strRows(rows, cols, (i, j) => data[i * cols + j], n));
+    const n = k % 4 === 1 ? int(0, 18) : undefined;
+    const whole = k % 5 === 0;
+    record('num2str_rows', [rows, cols, data.map(enc), n === undefined ? null : n, whole],
+      T.num2strRows(rows, cols, (i, j) => data[i * cols + j], n, whole));
+  }
+  // Values right under a power of ten, where log10 rounds up to the whole number, and whole values around 2^53.
+  for (const data of [[999999999999999, 1], [99999999999999, 1], [999.9999999999999, 1.5], [99999.99999999999, 0.25],
+    [2 ** 53, 1], [2 ** 53 - 1, 1], [-(2 ** 53), 2], [1e16, NaN], [NaN, 1.5], [Infinity, 0.5], [-0, 1.5], [-0, -0], [NaN, NaN]]) {
+    for (const whole of [false, true]) {
+      record('num2str_rows', [1, data.length, data.map(enc), null, whole], T.num2strRows(1, data.length, (i, j) => data[j], undefined, whole));
+    }
   }
   // The examples of MATLAB's documentation.
   const doc = [[2, 3, [5, 10, 20, 100, 200, 400], undefined], [2, 2, [0.538, -2.26, 1.83, 0.862], 3]];
   for (const [rows, cols, data, n] of doc) {
-    record('num2str_rows', [rows, cols, data.map(enc), n === undefined ? null : n],
+    record('num2str_rows', [rows, cols, data.map(enc), n === undefined ? null : n, false],
       T.num2strRows(rows, cols, (i, j) => data[i * cols + j], n));
   }
-  // num2str(A, format): each row through sprintf.
-  for (const fmt of ['%d', '%5.2f', '%g,', ' %x', '%s', '', '%d\\n', '  %e  ']) {
-    const rows = int(1, 3);
-    const cols = int(1, 4);
-    const data = Array.from({ length: rows * cols }, () => pick([1, -2, 65, 3.5, NaN, 0.125]));
-    record('num2str_format', [rows, cols, data.map(enc), fmt],
-      T.num2strFormat(rows, cols, (i, j) => data[i * cols + j], (vals) => T.sprintf(fmt, vals)));
+  // num2str(A, format): the passes of the format over each row, side by side when they have one length, and to the
+  // right of the longest when they do not. The flag - with passes of other lengths is the error fmtleft.
+  const byFormat = (rows, cols, data, fmt) => {
+    let out;
+    try {
+      out = T.num2strFormat(rows, cols, (i, j) => data[i * cols + j], (vals, passes) => T.sprintf(fmt, [mat(1, vals.length, vals)], passes), fmt);
+    } catch (e) {
+      if (!e.code) throw e;
+      out = { error: e.code };
+    }
+    record('num2str_format', [rows, cols, data.map(enc), fmt], out);
+  };
+  for (const fmt of ['%d', '%5.2f', '%g,', ' %x', '%s', '', '%d\\n', '  %e  ', '%d ', '%d|%5.1f ', '%3d,%s', '%-3d', '%-8.2f|', '%d %d %d\\n',
+    '%6.2f', '%s|', 'x', '%d\\t', '%+d', '%-d', '%05d ', '%q']) {
+    for (let k = 0; k < 6; k++) {
+      const rows = int(1, 3);
+      const cols = int(1, 4);
+      byFormat(rows, cols, Array.from({ length: rows * cols }, () => pick([1, -2, 65, 3.5, NaN, 0.125, 1000, 22, -0])), fmt);
+    }
   }
+  byFormat(2, 2, [1, 10, 100, 1000], '%d ');
+  byFormat(2, 2, [1, 22, 333, 4], '%-2d');
+  byFormat(1, 3, [72, 105, 0.5], '%s,');
 }
 
 // str2double: the number a text holds, or NaN. Texts built from pieces, so many are numbers and many are not.

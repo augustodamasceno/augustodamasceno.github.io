@@ -623,14 +623,54 @@
       // Past 2^53 a double does not hold every value: there only one number, with no format, has its text.
       const wide = list.some((v) => mm.isTyped(v) && isBig(v.kind) && Array.from(v.list).some((x) => BigInt(Number(x)) !== x || Math.abs(Number(x)) > 2 ** 53));
       if (wide && count === 1 && (name === 'num2str' || name === 'int2str') && a.list.length === 1) return { outs: [mm.text(String(a.list[0]))] };
-      if (wide) bad('typed');
-      if (name === 'mat2str' && t && count > 1 && isText(list[count - 1])) {
-        const text = mm.string(call(name, doubles(list), 1)[0]);
-        return { outs: [mm.text(`${kind}(${text})`)] };
+      if (name === 'mat2str' && t) {
+        // 'class' puts the name of the class around the code of the values. A value of int64 or uint64 has all its
+        // digits when no precision is given. From 2^53 on, inside a matrix with 'class', it takes the name of its
+        // class too, as MATLAB R2026b writes it: uint64([1 uint64(18446744073709551615)]).
+        const named = list.slice(1).some(isText);
+        const rest = list.slice(1).filter((v) => !isText(v));
+        if (list.slice(1).filter(isText).some((v) => String(A.cell.wordOf(v)).toLowerCase() !== 'class') || count - 1 - rest.length > 1) bad('textopt');
+        let text;
+        if (isBig(kind) && a.list.length) {
+          // The digits go through the checks of mat2str. Then each value is written from its exact digits.
+          let digits = null;
+          if (rest.length) {
+            call(name, doubles([a, ...rest]), 1);
+            [digits] = doubles(rest);
+          }
+          // MATLAB's text of a matrix with 'class', digits and a value past 2^53 was not measured.
+          if (wide && named && digits !== null && a.list.length > 1) bad('typed');
+          const one = (x) => {
+            const s = digits === null ? String(x) : wholeG(x, digits);
+            return named && a.list.length > 1 && (x >= 2n ** 53n || x <= -(2n ** 53n)) ? `${kind}(${s})` : s;
+          };
+          const lines = Array.from({ length: a.rows }, (_, i) => Array.from({ length: a.cols }, (__, j) => one(BigInt(a.list[i * a.cols + j]))).join(' '));
+          text = a.list.length === 1 ? lines[0] : `[${lines.join(';')}]`;
+        } else {
+          text = mm.string(call(name, doubles([a, ...rest]), 1)[0]);
+        }
+        return { outs: [mm.text(named ? `${kind}(${text})` : text)] };
       }
+      if (wide) bad('typed');
       return { args: doubles(list) };
     }
     return bad('typed');
+  };
+
+  // A whole number of int64 or uint64 as %.{n}g writes it, from its exact digits: all of them when they are n or
+  // fewer, else n digits and an exponent, a tie to the even digit. mat2str(intmax('uint64'), 5) is 1.8447e+19.
+  const wholeG = (x, n) => {
+    const sign = x < 0n ? '-' : '';
+    const s = String(x < 0n ? -x : x);
+    if (s.length <= n) return sign + s;
+    let head = BigInt(s.slice(0, n));
+    const tail = s.slice(n);
+    const half = '5' + '0'.repeat(tail.length - 1);
+    if (tail > half || (tail === half && head % 2n === 1n)) head += 1n;
+    let d = String(head);
+    const e = s.length - 1 + (d.length > n ? 1 : 0);
+    d = d.slice(0, n).replace(/0+$/, '');
+    return `${sign}${d[0]}${d.length > 1 ? `.${d.slice(1)}` : ''}e+${String(e).padStart(2, '0')}`;
   };
 
   // ----- text -----

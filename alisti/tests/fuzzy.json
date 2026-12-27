@@ -2,7 +2,7 @@
   "source": "alisti/src/fuzzy.js",
   "battery": "alisti/tests/fuzzy.test.js",
   "made_by": "python3 alisti/tests/run_js.py",
-  "made_from": "422fb29a53d710557c0ea590fc85bab90863c6af61a0fbecc677ad499bcda5d9",
+  "made_from": "78c2cfeedb3d3ab6eca6ddd28d16c20452383459cd31196355b215b9dbc42158",
   "seed": 20261211,
   "count": 2618,
   "cases": [

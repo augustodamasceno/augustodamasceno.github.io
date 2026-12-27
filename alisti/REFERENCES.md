@@ -181,6 +181,10 @@ Alisti with each one:
 | The count of `linspace` and `logspace`: its whole part, none under 1, one `NaN` for `NaN` | 47 | `src/engine.js` |
 | `cond` of a matrix of zeros, and of a matrix with `NaN` or `Inf` | 36 | `src/linalg.js` |
 | `for k = a:s:b`: each value is `a + k * s` | 38 | `src/engine.js`, `src/matrix.js` |
+| `sprintf` and `fprintf`: an empty value, `%s` with numbers, a string with `%f`, the whole number conversions, flags, `*`, the escapes and a format cut at a wrong one | 1,066 | `src/text.js` |
+| `num2str` of a number, of a complex number and of a matrix, and the passes of `num2str(A, format)` | 555 | `src/text.js`, `src/engine.js` |
+| `string` of numbers, and `char` of an empty string | 232 | `src/engine.js`, `src/text.js` |
+| `mat2str`: zeros, complex values, text with line breaks, `'class'`, int64 and uint64 | 403 | `src/strings.js`, `src/types.js` |
 
 ## Tests only
 

@@ -8,18 +8,17 @@
 */
 /* Numbers as text: sprintf with MATLAB's rules, num2str of a number or a matrix, and text as numbers (str2double).
  * Needs matrix.js and complex.js.
- * Tests: alisti/tests/text.test.js and test_text.py.
+ * Tests: alisti/tests/text.test.js and test_text.py, and values.test.js with test_values.py against MATLAB's answers.
  *
- * %d %i %u %f %e %E %g %G %x %X %o %c %s write each value as Python's % operator does, which follows C's printf:
- * the exact decimal value of the double, rounded once, ties to even. Where the two differ, Python's text is kept
- * (%+x and %+u take a sign, %.0d of 0 is 0, %#x of 0 is 0x0), except %#o, which starts with 0 as in C (Python
- * writes 0o). JavaScript's toFixed and toExponential round
- * ties up and stop at 1e21, so the digits come from BigInt here.
- * On top of C, the rules of MATLAB's sprintf: the values of every argument go in a row, counting down the columns;
- * the format starts over while values are left; it stops at the first conversion with no value left. A value that
- * does not fit its conversion takes %e instead: sprintf('%d', 1.5) is 1.500000e+00. Inf and NaN are Inf and NaN.
- * %s takes a whole char array, or one string of a string array; on a number it writes the letter of that code, as
- * %c. A string meets only %s and %c: a number conversion on it is the error strnum.
+ * %d %i %u %f %e %E %g %G %x %X %o %c %s write each value as C's printf does: the exact decimal value of the double,
+ * rounded once, ties to even. JavaScript's toFixed and toExponential round ties up and stop at 1e21, so the digits
+ * come from BigInt here.
+ * On top of C come the rules of MATLAB's sprintf, each one fitted to what MATLAB R2026b printed for calls typed in
+ * it (tests/matlab_values.json). The values of an argument go in a row, counting down the columns. The format
+ * starts over while values are left, and stops at the first conversion with no value left. A value that does not
+ * fit its conversion takes %e instead: sprintf('%d', 1.5) is 1.500000e+00. Inf and NaN are Inf and NaN. An empty
+ * argument takes one conversion and writes nothing. %s takes a whole char array, one string of a string array, or
+ * the run of letter codes ahead in a numeric argument. A wrong escape, such as \q, ends the format.
  * short(x) is MATLAB's format short for one number: whole numbers as they are, else 4 decimals from 0.001 to 1000
  * and 4 decimals with an exponent outside, as 1.2346e+03. */
 (function (A) {
@@ -111,33 +110,45 @@
     if (flags.includes('0') && zeroOk) return sign + body.padStart(width - sign.length, '0');
     return text.padStart(width, ' ');
   };
+  // Text in the width of its conversion, as MATLAB R2026b shows: the flag 0 fills with zeros on either side, so
+  // sprintf('%05s', 'a') is 0000a and sprintf('%-05s', 'a') is a0000. An empty value takes its width this way too.
+  const padText = (s, spec) => {
+    const { flags, width } = spec;
+    if (width === null || s.length >= width) return s;
+    const fill = flags.includes('0') ? '0' : ' ';
+    return flags.includes('-') ? s.padEnd(width, fill) : s.padStart(width, fill);
+  };
   const signOf = (negative, flags) => (negative ? '-' : flags.includes('+') ? '+' : flags.includes(' ') ? ' ' : '');
-  // A number with a numeric conversion, as C. x fits the conversion here (see fits).
+  // A number with a numeric conversion, as C. x fits the conversion here (see fits). As MATLAB R2026b shows: NaN takes
+  // no sign; %u %x %X and %o take no sign, since their value is never negative; a precision of 0 writes nothing for
+  // 0 (%#.0o still writes 0); %#x of 0 is 0.
   const number = (x, spec) => {
     const { flags, precision, type } = spec;
     const neg = x < 0 || Object.is(x, -0);
     // A BigInt, a value of int64 or uint64 past 2^53, comes only to the whole number conversions.
     const big = typeof x === 'bigint';
     if (!big && !Number.isFinite(x)) {
-      const word = Number.isNaN(x) ? 'NaN' : 'Inf';
-      return pad(word, signOf(x < 0, flags), spec, false);
+      if (Number.isNaN(x)) return pad('NaN', '', spec, false);
+      return pad('Inf', signOf(x < 0, flags), spec, false);
     }
     const a = big ? (x < 0n ? -x : x) : Math.abs(x);
     const p = precision === null ? 6 : precision;
     const alt = flags.includes('#');
+    const zero = big ? a === 0n : a === 0;
+    const none = precision === 0 && zero;
     switch (type) {
       case 'd': case 'i': case 'u': {
-        let digits = BigInt(a).toString();
+        let digits = none ? '' : BigInt(a).toString();
         if (precision !== null) digits = digits.padStart(precision, '0');
-        return pad(digits, signOf(x < 0, flags), spec, precision === null);
+        return pad(digits, type === 'u' ? '' : signOf(x < 0, flags), spec, precision === null);
       }
       case 'x': case 'X': case 'o': {
-        let digits = BigInt(a).toString(type === 'o' ? 8 : 16);
+        let digits = none ? '' : BigInt(a).toString(type === 'o' ? 8 : 16);
         if (type === 'X') digits = digits.toUpperCase();
         if (precision !== null) digits = digits.padStart(precision, '0');
         if (alt && type === 'o' && !digits.startsWith('0')) digits = `0${digits}`;
-        const prefix = alt && type !== 'o' ? `0${type}` : '';
-        return pad(digits, signOf(false, flags) + prefix, spec, precision === null);
+        const prefix = alt && type !== 'o' && !zero ? `0${type}` : '';
+        return pad(digits, prefix, spec, precision === null);
       }
       case 'f': {
         let s = fixed(a, p);
@@ -154,25 +165,32 @@
     }
   };
 
-  // The pieces of a format: { text } with its escapes read (\n \t \\ \x41 \101 ...), and conversions. A width or a precision
-  // of * is '*'. at is the n of %n$d, or 0. l and h before a whole number conversion change nothing, as in MATLAB. An
-  // unknown conversion throws an Error whose code is 'format'.
-  const ESCAPES = { n: '\n', t: '\t', r: '\r', a: '\x07', b: '\b', f: '\f', v: '\v', '\\': '\\' };
+  // The pieces of a format: { text } with its escapes read, and conversions. A width or a precision of * is '*', and a
+  // point with no digits after it is a precision of 0. at is the n of %n$d, or 0. l and h before a whole number
+  // conversion change nothing, as in MATLAB. An unknown conversion throws an Error whose code is 'format'. So do a
+  // flag given twice and a precision on %c, which MATLAB R2026b does not take either.
+  // The escapes, as MATLAB R2026b reads them: \a \b \f \n \r \t \v \\ \' \" \?, \x with every hexadecimal digit after
+  // it, and \ with every octal digit after it. A code past 65535 and any other letter after \ are not escapes: the
+  // format ends right before one, as it does in MATLAB, so sprintf('ab\qcd') is ab.
+  const ESCAPES = { n: '\n', t: '\t', r: '\r', a: '\x07', b: '\b', f: '\f', v: '\v', '\\': '\\', "'": "'", '"': '"', '?': '?' };
   const parseFormat = (fmt) => {
     const pieces = [];
     let text = '';
     let i = 0;
     while (i < fmt.length) {
       const c = fmt[i];
-      if (c === '\\' && i + 1 < fmt.length && ESCAPES[fmt[i + 1]] !== undefined) {
-        text += ESCAPES[fmt[i + 1]];
-        i += 2;
-        continue;
-      }
-      // A letter by its code: \x and hexadecimal digits, or \ and up to 3 octal digits.
-      const code = c === '\\' ? /^\\(?:x([0-9a-fA-F]{1,4})|([0-7]{1,3}))/.exec(fmt.slice(i, i + 6)) : null;
-      if (code) {
-        text += String.fromCharCode(code[1] ? parseInt(code[1], 16) : parseInt(code[2], 8));
+      if (c === '\\') {
+        const next = fmt[i + 1];
+        if (next !== undefined && Object.prototype.hasOwnProperty.call(ESCAPES, next)) {
+          text += ESCAPES[next];
+          i += 2;
+          continue;
+        }
+        // A letter by its code.
+        const code = /^\\(?:x([0-9a-fA-F]+)|([0-7]+))/.exec(fmt.slice(i));
+        const value = code ? parseInt(code[1] || code[2], code[1] ? 16 : 8) : NaN;
+        if (!(value <= 0xffff)) break;
+        text += String.fromCharCode(value);
         i += code[0].length;
         continue;
       }
@@ -186,8 +204,9 @@
         i += 2;
         continue;
       }
-      const m = /^%(?:([1-9]\d*)\$)?([-+ 0#]*)(\d+|\*)?(?:\.(\d+|\*))?(?:[lh](?=[diuxXo]))?([diufeEgGxXocs])/.exec(fmt.slice(i));
-      if (!m) throw Object.assign(new Error('format'), { code: 'format', text: fmt.slice(i, i + 2) });
+      const m = /^%(?:([1-9]\d*)\$)?([-+ 0#]*)(\d+|\*)?(?:\.(\d*|\*))?(?:[lh](?=[diuxXo]))?([diufeEgGxXocs])/.exec(fmt.slice(i));
+      const twice = m && ['-', '+', ' ', '#'].some((f) => m[2].split(f).length > 2);
+      if (!m || twice || (m[5] === 'c' && m[4] !== undefined)) throw Object.assign(new Error('format'), { code: 'format', text: fmt.slice(i, i + 2) });
       if (text) pieces.push({ text });
       text = '';
       pieces.push({
@@ -200,21 +219,31 @@
     return pieces;
   };
 
-  // Does x fit the conversion as it is? Else MATLAB writes it with %e.
+  // Does x fit the conversion as it is? Else MATLAB writes it with %e. %d and %i take the whole numbers of int64, and
+  // %u %x %X %o those of uint64: sprintf('%d', 2^63) is 9.223372e+18. %c and %s take the code of a letter.
   const fits = (x, type) => {
     if (!Number.isFinite(x)) return type !== 'c' && type !== 's';
-    if ('diXxou'.includes(type)) return Number.isInteger(x) && (!'Xxou'.includes(type) || x >= 0);
+    if (type === 'd' || type === 'i') return Number.isInteger(x) && x >= -(2 ** 63) && x < 2 ** 63;
+    if ('Xxou'.includes(type)) return Number.isInteger(x) && x >= 0 && x < 2 ** 64;
     if (type === 'c' || type === 's') return Number.isInteger(x) && x >= 0 && x <= 0xffff;
     return true;
   };
 
   // The largest width and precision that * takes.
   const MAX_WIDTH = 1000;
-  // sprintf(fmt, args...): args are values; a char array is text. Returns the text.
-  const sprintf = (fmt, args) => {
+  // sprintf(fmt, args...): args are values; a char array is text. Returns the text. passes, when given, takes the text
+  // of each pass of the format, for num2str. The rules below were measured in MATLAB R2026b.
+  // - Each argument keeps its values together, counting down the columns. An empty argument is one value that writes
+  //   nothing: it takes a conversion and its width, so sprintf('[%5d]', []) is [     ].
+  // - %s takes text whole. On numbers it takes the run of letter codes ahead in the same argument, so
+  //   sprintf('%s,', [72 105]) is Hi, and sprintf('%s,', [72 0.5 105]) is H,5.000000e-01,i,. %c takes one value.
+  // - A string meets %s whole, %c when it has one letter, and %f %e %g with the number it holds, NaN when it holds
+  //   none. A whole number conversion on it is the error strnum.
+  // - A negative width from * is its size, and only text goes to the left with it. An empty value for a * ends the text.
+  const sprintf = (fmt, args, passes) => {
     const mm = M();
     const pieces = parseFormat(fmt);
-    const stop = (code) => { throw Object.assign(new Error(code), { code, text: '' }); };
+    const stop = (code, text = '') => { throw Object.assign(new Error(code), { code, text }); };
     // With %n$d every conversion names its value, and the format runs once. A value is one number or one text.
     const numbered = pieces.some((p) => p.at);
     if (numbered) {
@@ -226,114 +255,159 @@
       if (all.some((p) => p.type !== 's' && letters(args[p.at - 1]) !== 1)) stop('formatid');
       args = all.map((p) => args[p.at - 1]);
     }
-    // The values in order: { x } for a number, { chars } for a char array (taken whole by %s, one by one otherwise).
+    // One item for each argument, and for each string of a string array: { vals } with its numbers or letter codes,
+    // text for a char array, str for a string; { vals: [] , empty } for an empty argument.
     const items = [];
     for (const v of args) {
       if (mm.isStr(v)) {
         for (let p = 0; p < v.list.length; p++) {
           const s = v.list[(p % v.rows) * v.cols + Math.floor(p / v.rows)];
-          if (s === null) throw Object.assign(new Error('missing'), { code: 'missing', text: '' });
-          items.push({ chars: Array.from(mm.codes(s)), str: true });
+          if (s === null) stop('missing');
+          items.push({ vals: Array.from(mm.codes(s)), str: true });
         }
+        if (!v.list.length) items.push({ vals: [], empty: true });
+      } else if (!mm.numel(v)) {
+        items.push({ vals: [], empty: true });
       } else if (mm.isChar(v)) {
-        if (mm.numel(v)) items.push({ chars: Array.from(mm.valuesF(v)) });
+        items.push({ vals: Array.from(mm.valuesF(v)), text: true });
       } else if (mm.isTyped(v)) {
         // 64 bits past 2^53 stay whole for %d and %x; %f and the like take the nearest double.
-        for (const x of mm.listF(v)) items.push({ x: typeof x === 'bigint' && BigInt.asIntN(54, x) === x ? Number(x) : x });
+        items.push({ vals: Array.from(mm.listF(v), (x) => (typeof x === 'bigint' && BigInt.asIntN(54, x) === x ? Number(x) : x)) });
       } else {
-        for (const x of mm.valuesF(v)) items.push({ x });
+        items.push({ vals: Array.from(mm.valuesF(v)) });
       }
     }
     let k = 0; // the next item
-    let sub = 0; // the next letter inside a char item
+    let sub = 0; // the next value inside it
     const more = () => k < items.length;
-    const next = (whole) => {
-      const it = items[k];
-      if (it.chars) {
-        if (whole) {
-          const s = it.chars.slice(sub);
-          k++;
-          sub = 0;
-          return { text: M().letters(s) };
-        }
-        const x = it.chars[sub++];
-        if (sub >= it.chars.length) { k++; sub = 0; }
-        return { x };
-      }
-      k++;
-      return { x: it.x };
+    const step = (n = 1) => {
+      sub += n;
+      if (sub >= items[k].vals.length) { k++; sub = 0; }
     };
-    // The value of a *: a whole number.
-    const star = () => {
-      const it = items[k];
-      if (it.chars || !Number.isInteger(it.x) || Math.abs(it.x) > MAX_WIDTH) stop('formatstar');
-      k++;
-      return it.x;
-    };
+    const letter = (x) => (typeof x === 'bigint' ? x >= 0n && x <= 0xffffn : Number.isInteger(x) && x >= 0 && x <= 0xffff);
     const convs = numbered ? 0 : pieces.filter((p) => !('text' in p)).length;
     let out = '';
+    const starts = [];
+    const done = () => {
+      if (passes) starts.forEach((at, n) => { if (at < out.length) passes.push(out.slice(at, starts[n + 1] ?? out.length)); });
+      return out;
+    };
+    // The value of a *: a whole number, or null for an empty value.
+    const star = () => {
+      const it = items[k];
+      if (it.empty) return null;
+      const x = Number(it.vals[sub]);
+      if (it.text || it.str || !Number.isInteger(x) || Math.abs(x) > MAX_WIDTH) stop('formatstar');
+      step();
+      return x;
+    };
     do {
+      starts.push(out.length);
       for (const piece of pieces) {
         if ('text' in piece) { out += piece.text; continue; }
         let p = piece;
+        // The same conversion for text: a negative * puts it on the left.
+        let forText = p;
         if (p.width === '*') {
-          if (!more()) return out;
+          if (!more()) return done();
           const w = star();
-          p = { ...p, width: Math.abs(w), flags: w < 0 ? `${p.flags}-` : p.flags };
+          if (w === null) return done();
+          p = { ...p, width: Math.abs(w) };
+          forText = w < 0 ? { ...p, flags: p.flags + '-' } : p;
         }
         if (p.precision === '*') {
-          if (!more()) return out;
+          if (!more()) return done();
           const w = star();
+          if (w === null) return done();
           p = { ...p, precision: w < 0 ? null : w };
+          forText = { ...forText, precision: p.precision };
         }
-        if (!more()) return out;
-        if (items[k].str && p.type !== 's' && p.type !== 'c') {
-          throw Object.assign(new Error('strnum'), { code: 'strnum', text: `%${p.type}` });
-        }
-        // A string meets %s whole; an empty one writes nothing but is used up.
-        if (items[k].str && !items[k].chars.length) {
+        if (!more()) return done();
+        const it = items[k];
+        const cut = (s) => (p.type === 's' && p.precision !== null ? s.slice(0, p.precision) : s);
+        if (it.empty) {
           k++;
-          out += pad('', '', p, false);
+          out += padText('', forText);
           continue;
         }
-        const v = next(p.type === 's' && items[k].chars);
-        if ('text' in v) { out += pad(precisionCut(v.text, p), '', p, false); continue; }
-        const whole = typeof v.x === 'bigint' && 'diuxXo'.includes(p.type) && ('di'.includes(p.type) || v.x >= 0n);
-        if (whole) { out += number(v.x, p); continue; }
-        const x = Number(v.x);
+        if (it.str) {
+          k++;
+          const s = mm.letters(it.vals);
+          if (p.type === 's') out += padText(cut(s), forText);
+          else if (p.type === 'c' && it.vals.length === 1) out += padText(s, forText);
+          else if ('feEgG'.includes(p.type)) out += number(str2double(s)[0], p);
+          else stop('strnum', '%' + p.type);
+          continue;
+        }
+        if (p.type === 's') {
+          // Text whole, or the letter codes ahead in this argument.
+          let end = sub;
+          if (it.text) end = it.vals.length;
+          else while (end < it.vals.length && letter(it.vals[end])) end++;
+          if (end > sub) {
+            const s = mm.letters(it.vals.slice(sub, end).map(Number));
+            step(end - sub);
+            out += padText(cut(s), forText);
+            continue;
+          }
+        }
+        const v = it.vals[sub];
+        step();
+        const whole = typeof v === 'bigint' && 'diuxXo'.includes(p.type) && ('di'.includes(p.type) ? v < 2n ** 63n : v >= 0n);
+        if (whole) { out += number(v, p); continue; }
+        const x = Number(v);
         if (!fits(x, p.type)) { out += number(x, { ...p, type: 'e' }); continue; }
-        if (p.type === 'c' || p.type === 's') {
-          out += pad(precisionCut(String.fromCharCode(x), p), '', p, false);
-          continue;
-        }
+        if (p.type === 'c' || p.type === 's') { out += padText(String.fromCharCode(x), forText); continue; }
         out += number(x, p);
       }
     } while (convs && more());
-    return out;
+    return done();
   };
-  const precisionCut = (s, p) => (p.type === 's' && p.precision !== null ? s.slice(0, p.precision) : s);
 
-  // floor(log10(x)) of a finite x > 0, counted exactly from its decimal digits.
-  const tens = (x) => exact(x).point - 1;
-  // num2str's significant digits for a value of size big, as MATLAB's num2str.m: floor(log10(big)) + 5, from 5 to 16.
+  // floor(log10(x)) of a finite x > 0 as a double gives it, which is what MATLAB's widths follow: the log10 of a value
+  // right under a power of ten rounds up to the whole number, so floor(log10(999999999999999)) is 15 and not 14.
+  // The exact count comes from the decimal digits. It goes up by one when 10^k - x, over 10^k and over ln(10), is
+  // under half the gap between k and the double before it.
+  const tens = (x) => {
+    const { digits, point } = exact(x);
+    if (point === 0 || !digits.startsWith('999999999999')) return point - 1;
+    const short = Number(10n ** 40n - BigInt(digits.padEnd(40, '0').slice(0, 40))) / 1e40;
+    const size = Math.abs(point);
+    let two = 1;
+    while (two * 2 <= size) two *= 2;
+    const gap = two * 2 ** -52 * (point > 0 && two === size ? 0.5 : 1);
+    return short / Math.LN10 < gap / 2 ? point : point - 1;
+  };
+  // num2str's significant digits for a value of size big: floor(log10(big)) + 5, from 5 to 16.
   const digitsFor = (big) => Math.min(Math.max(tens(big) + 5, 5), 16);
+  // Past this a double does not hold every whole number, and num2str writes 16 digits in place of all of them.
+  const FLINT = 2 ** 53;
+  const plain = (precision, type) => ({ flags: '', width: null, precision, type });
 
-  // num2str(x) for a number, as MATLAB's num2str.m: a whole number as %d; any other with %.{n}g, where n is
-  // digitsFor(|x|). Inf, -Inf and NaN as such.
+  // num2str(x) for a number, as MATLAB R2026b shows: a whole number under 2^53 with all its digits; a larger one with
+  // %.16g, so num2str(1e16) is 1e+16; any other with %.{n}g, where n is digitsFor(|x|). Inf, -Inf and NaN as such.
+  // -0 is 0.
   const num2str = (x) => {
     if (!Number.isFinite(x)) return Number.isNaN(x) ? 'NaN' : x > 0 ? 'Inf' : '-Inf';
-    if (Number.isInteger(x)) return number(x, { flags: '', width: null, precision: null, type: 'd' });
-    return number(x, { flags: '', width: null, precision: digitsFor(Math.abs(x)), type: 'g' });
+    if (Number.isInteger(x)) return Math.abs(x) < FLINT ? number(x + 0, plain(null, 'd')) : number(x, plain(16, 'g'));
+    return number(x, plain(digitsFor(Math.abs(x)), 'g'));
   };
+  // A whole number with all its digits, whatever its size: int2str.
+  const whole = (x) => (Number.isFinite(x) ? number(x + 0, plain(null, 'd')) : num2str(x));
 
-  // num2str of a complex number, a+bi or a-bi. Whole parts as %d; else each part with %.{n}g, where n is
-  // digitsFor(|z|), from NumPy's abs of z (the largest finite part when |z| is Inf), or the n given. Inf and NaN as
-  // words. The sign of the imaginary part goes between, -0 as minus.
-  const cnum2str = (re, im, digits) => {
-    const whole = (x) => !Number.isFinite(x) || Number.isInteger(x);
+  // num2str of a complex number, a+bi or a-bi, as MATLAB R2026b shows. Whole parts with all their digits under 2^53
+  // and with %.16g when one is larger (with Inf or NaN in a part, the other is what %d writes); else
+  // each part with %.{n}g, where n is digitsFor(|z|), from NumPy's abs of z (the largest finite part when |z| is
+  // Inf), or the n given. Inf and NaN as words. A zero is 0 whatever its sign. When the imaginary part is zero only
+  // the real part is written, unless keep is true: string(z) keeps it, as 1+0i.
+  const cnum2str = (re, im, digits, keep = false) => {
+    const isWhole = (x) => !Number.isFinite(x) || Number.isInteger(x);
     let fmt;
-    if (digits === undefined && whole(re) && whole(im)) {
-      fmt = (x) => number(x, { flags: '', width: null, precision: null, type: 'd' });
+    if (digits === undefined && isWhole(re) && isWhole(im)) {
+      const top = Math.max(0, ...[re, im].filter(Number.isFinite).map(Math.abs));
+      // With Inf or NaN in a part, the other part is what sprintf('%d') writes: every digit up to int64, %e past it.
+      const open = !Number.isFinite(re) || !Number.isFinite(im);
+      fmt = (x) => number(x, open ? plain(null, fits(x, 'd') ? 'd' : 'e') : top < FLINT ? plain(null, 'd') : plain(16, 'g'));
     } else {
       let n = digits;
       if (n === undefined) {
@@ -341,11 +415,11 @@
         const big = Number.isFinite(size) ? size : Math.max(0, ...[re, im].filter(Number.isFinite).map(Math.abs));
         n = big ? digitsFor(big) : 5;
       }
-      fmt = (x) => number(x, { flags: '', width: null, precision: n, type: 'g' });
+      fmt = (x) => number(x, plain(n, 'g'));
     }
-    const part = (x) => (Number.isFinite(x) ? fmt(x) : Number.isNaN(x) ? 'NaN' : x > 0 ? 'Inf' : '-Inf');
-    const neg = im < 0 || Object.is(im, -0);
-    return `${part(re)}${neg ? '-' : '+'}${part(Math.abs(im))}i`;
+    const part = (x) => (Number.isFinite(x) ? fmt(x + 0) : Number.isNaN(x) ? 'NaN' : x > 0 ? 'Inf' : '-Inf');
+    if (im === 0 && !keep) return part(re);
+    return `${part(re)}${im < 0 ? '-' : '+'}${part(Math.abs(im))}i`;
   };
 
   // MATLAB's strtrim of a char matrix: rows of one length lose the columns of white space (and NUL) at the start and
@@ -368,30 +442,29 @@
     return kept.map((r) => r.padEnd(len, ' '));
   };
 
-  // num2str of a real matrix: its rows as text of one length, as MATLAB's num2str.m and int2str.m. rows × cols values,
-  // at(i, j) the value in row i, column j; digits is n of num2str(A, n), or undefined.
-  // - Whole values (Inf and NaN count as whole) and no n: int2str. Each value '%{w}.0f', where w is
-  //   floor(log10(m)) + 3 and m the largest |x|, with 314 for Inf and NaN (w is 3 when m is 0). -0 is written 0.
-  // - Else each value '%{d+7}.{d}g', where d is n, or digitsFor(m) with m the largest |x| leaving NaN out (16 when m
-  //   is Inf). In a row with a negative value, a minus right after a letter that is not white space, E or e gets a
-  //   column of spaces before it, in every row, so it does not touch the value before.
+  // num2str of a real matrix: its rows as text of one length, in the layout MATLAB R2026b shows. rows × cols values,
+  // at(i, j) the value in row i, column j; digits is n of num2str(A, n), or undefined. -0 is 0.
+  // - Whole values under 2^53 (Inf and NaN count as whole) and no n: each value '%{w}.0f', where w is
+  //   floor(log10(m)) + 3 and m the largest |x|, with 314 for Inf and NaN (w is 3 when m is 0). int is true for
+  //   int2str, which takes this layout for whole values of any size.
+  // - Else each value '%{d+7}.{d}g', where d is n, or digitsFor(m) with the same m. In a row with a negative value, a
+  //   minus right after a letter that is not white space, E or e gets a column of spaces before it, in every row, so
+  //   it does not touch the value before.
   // Then the rows lose the blank columns they share at each end (strtrim).
-  const num2strRows = (rows, cols, at, digits) => {
+  const num2strRows = (rows, cols, at0, digits, int = false) => {
+    const at = (i, j) => at0(i, j) + 0;
     const all = [];
     for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) all.push(at(i, j));
-    const whole = (x) => !Number.isFinite(x) || Number.isInteger(x);
+    const isWhole = (x) => !Number.isFinite(x) || Number.isInteger(x);
+    const m = all.reduce((most, x) => Math.max(most, Number.isFinite(x) ? Math.abs(x) : 314), 0);
+    const top = all.reduce((most, x) => (Number.isFinite(x) ? Math.max(most, Math.abs(x)) : most), 0);
     let lines;
-    if (digits === undefined && all.every(whole)) {
-      const m = all.reduce((most, x) => Math.max(most, Number.isFinite(x) ? Math.abs(x) : 314), 0);
+    if (digits === undefined && all.every(isWhole) && (int || top < FLINT)) {
       const width = m === 0 ? 3 : tens(m) + 3;
       const spec = { flags: '', width, precision: 0, type: 'f' };
-      lines = Array.from({ length: rows }, (_, i) => Array.from({ length: cols }, (_, j) => number(0 + at(i, j), spec)).join(''));
+      lines = Array.from({ length: rows }, (_, i) => Array.from({ length: cols }, (_, j) => number(at(i, j), spec)).join(''));
     } else {
-      let d = digits;
-      if (d === undefined) {
-        const m = all.reduce((most, x) => (Number.isNaN(x) ? most : Math.max(most, Math.abs(x))), 0);
-        d = m === Infinity ? 16 : m === 0 ? 1 : digitsFor(m);
-      }
+      const d = digits === undefined ? (m === 0 ? 1 : digitsFor(m)) : digits;
       const spec = { flags: '', width: d + 7, precision: d, type: 'g' };
       lines = Array.from({ length: rows }, (_, i) => Array.from({ length: cols }, (_, j) => number(at(i, j), spec)).join(''));
       const pads = new Set();
@@ -411,9 +484,23 @@
     }
     return strtrim(strvcat(lines));
   };
-  // num2str(A, format) of a matrix: each row written by write (sprintf with the format), then strvcat and strtrim.
-  const num2strFormat = (rows, cols, at, write) => strtrim(strvcat(Array.from({ length: rows },
-    (_, i) => write(Array.from({ length: cols }, (_, j) => at(i, j))))));
+  // num2str(A, format) of a matrix, as MATLAB R2026b shows. write(values, passes) is sprintf with the format, which
+  // leaves in passes the text of each pass of the format over the values of a row. Passes of one length go side by
+  // side as they are. When the lengths differ, each pass loses the spaces at its end and goes to the right of the
+  // longest length: num2str([1 10; 100 1000], '%d ') is '  1   10' over '100 1000'. Then strvcat and strtrim. With
+  // a flag - and passes of other lengths MATLAB's layout was not found, so that is the error fmtleft.
+  const num2strFormat = (rows, cols, at, write, fmt) => {
+    const grid = Array.from({ length: rows }, (_, i) => {
+      const passes = [];
+      write(Array.from({ length: cols }, (_, j) => at(i, j) + 0), passes);
+      return passes;
+    });
+    const most = grid.flat().reduce((w, s) => Math.max(w, s.length), 0);
+    const even = grid.flat().every((s) => s.length === most);
+    if (!even && parseFormat(fmt).some((p) => !('text' in p) && p.flags.includes('-'))) throw Object.assign(new Error('fmtleft'), { code: 'fmtleft', text: '' });
+    const lines = grid.map((passes) => passes.map((s) => (even ? s : s.replace(/ +$/, '').padStart(most, ' '))).join(''));
+    return strtrim(strvcat(lines));
+  };
 
   // The number a text holds, as MATLAB's str2double: [re, im], or [NaN, 0] when the text is not one number. White
   // space around it is left out. A number is digits with a point, an exponent after e or E, and commas between
@@ -532,7 +619,7 @@
   };
 
   A.text = {
-    exact, round, fixed, expo, general, parseFormat, sprintf, num2str, cnum2str, num2strRows, num2strFormat, str2double,
+    exact, round, fixed, expo, general, parseFormat, sprintf, num2str, whole, cnum2str, num2strRows, num2strFormat, str2double,
     number, short, source, complexText,
   };
 })(globalThis.Alisti = globalThis.Alisti || {});

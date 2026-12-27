@@ -4660,7 +4660,7 @@
       "num2str(A)",
       "num2str(A, format)"
      ],
-     "text": "A number as text with 4 decimals at most, as MATLAB. num2str(x, n) keeps n significant digits. A complex number gives a+bi, each part written the same way. A matrix gives a char matrix with a row of text for each row, in columns of one width set by the largest value, as MATLAB's num2str. num2str(A, format) writes each row with the format.",
+     "text": "A number as text with 4 decimals at most, as MATLAB. A whole number shows all its digits up to 2^53. num2str(x, n) keeps n significant digits. A complex number gives a+bi, each part written the same way. A matrix gives a char matrix with a row of text for each row, in columns of one width set by the largest value, as MATLAB's num2str. num2str(A, format) writes each row with the format, and lines up on the right the text of each pass of the format.",
      "examples": [
       {
        "code": "num2str(pi)",
@@ -4697,6 +4697,18 @@
        "out": [
         "ans = ['3.1416'; '  -0.5']"
        ]
+      },
+      {
+       "code": "num2str([1 10; 100 1000], '%d ')",
+       "out": [
+        "ans = ['  1   10'; '100 1000']"
+       ]
+      },
+      {
+       "code": "num2str(1e16)",
+       "out": [
+        "ans = '1e+16'"
+       ]
       }
      ]
     },
@@ -4705,7 +4717,7 @@
      "forms": [
       "sprintf(format, a, ...)"
      ],
-     "text": "Text from a format, as C's printf. %d, %f, %e, %g and %s take values in order. \\n is a new line, and \\x41 is the letter with that code. When there are more values than fields, the format repeats. A * takes the width or the precision from the values, as in '%*d'. %2$s takes the second value, so the format can change the order. A complex value gives its real part, as MATLAB.",
+     "text": "Text from a format, as C's printf. %d, %f, %e, %g and %s take values in order. \\n is a new line, and \\x41 is the letter with that code. When there are more values than fields, the format repeats. A value that does not fit its field takes %e, as 1.5 with %d. %s takes a row of letter codes as text. An empty value takes one field and writes nothing. A * takes the width or the precision from the values, as in '%*d'. %2$s takes the second value, so the format can change the order. A complex value gives its real part. All as MATLAB.",
      "examples": [
       {
        "code": "sprintf('%.2f', pi)",
@@ -4741,6 +4753,24 @@
        "code": "sprintf('%2$s, %1$s', 'Ada', 'Lovelace')",
        "out": [
         "ans = 'Lovelace, Ada'"
+       ]
+      },
+      {
+       "code": "sprintf('%s!', [72 105])",
+       "out": [
+        "ans = 'Hi!'"
+       ]
+      },
+      {
+       "code": "sprintf('[%5d]', [])",
+       "out": [
+        "ans = '[     ]'"
+       ]
+      },
+      {
+       "code": "sprintf('%d', 1.5)",
+       "out": [
+        "ans = '1.500000e+00'"
        ]
       }
      ]
@@ -4794,7 +4824,7 @@
       "string(A)",
       "string(c)"
      ],
-     "text": "A string from a number or from a char array. A number gets 5 significant digits at most, as MATLAB. Each value of a matrix gives its own string, and NaN gives <missing>. A complex number gives a+bi, as num2str. A cell array gives a string for each cell, which must hold one text or one number.",
+     "text": "A string from a number or from a char array. A number gets 5 significant digits at most, as MATLAB. Each value of a matrix gives its own string, and NaN gives <missing>. A complex number gives a+bi, as num2str, and keeps a zero imaginary part. A cell array gives a string for each cell, which must hold one text or one number.",
      "examples": [
       {
        "code": "string(pi)",
@@ -5583,9 +5613,10 @@
      "forms": [
       "mat2str(A)",
       "mat2str(A, n)",
-      "mat2str(A, 'class')"
+      "mat2str(A, 'class')",
+      "mat2str(A, n, 'class')"
      ],
-     "text": "The code that makes A, as text, with 15 digits or n. 17 digits give every number back bit for bit.",
+     "text": "The code that makes A, as text, with 15 digits or n. 17 digits give every number back bit for bit, but for the sign of a zero, which is written as 0. 'class' puts the name of the class around the code. A line break in text is written as char(10). All as MATLAB.",
      "examples": [
       {
        "code": "mat2str([1 2; 3 4])",
@@ -5603,6 +5634,24 @@
        "code": "mat2str([true false])",
        "out": [
         "ans = '[true false]'"
+       ]
+      },
+      {
+       "code": "mat2str(int8([1 2]), 'class')",
+       "out": [
+        "ans = 'int8([1 2])'"
+       ]
+      },
+      {
+       "code": "mat2str(['a' char(10) 'b'])",
+       "out": [
+        "ans = '[''a'' char(10) ''b'']'"
+       ]
+      },
+      {
+       "code": "mat2str([1+2i -0])",
+       "out": [
+        "ans = '[1+2i 0]'"
        ]
       }
      ]

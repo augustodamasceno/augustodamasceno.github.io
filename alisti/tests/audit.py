@@ -76,6 +76,8 @@ def _shown(v):
     if isinstance(v, str):
         return v
     a = np.asarray(v)
+    if a.dtype.kind == "U":
+        return "'" + "".join(a.reshape(-1)) + "'"
     if a.dtype.kind in "iu":
         return str(a.reshape(-1)[0]) if a.size == 1 else "[" + " ".join(str(x) for x in a.reshape(-1)) + "]"
     if a.dtype.kind == "c":
@@ -131,6 +133,15 @@ def matlab_rules():
         ("`tf`: nothing in the numerator", groups.pop("tf: nothing in the numerator"), None, none),
         ("The tokens of `regexp` and `regexprep`", groups.pop("regexp and regexprep: tokens"), None, none),
         ("`residue` with `k`", groups.pop("residue with k"), None, none),
+    ]
+    texts = sum(groups.pop(g) for g in list(groups) if g.startswith("sprintf: "))
+    rows += [
+        ("`sprintf`: empty values, `%s` with numbers, flags, escapes", texts, "r = sprintf('%s,%+x,%.0d', [72 105], 255, 0)", none),
+        ("`num2str` of a number and of a matrix", groups.pop("num2str: text of a number and of a matrix"), "r = num2str(1e16)",
+         lambda: np.format_float_positional(1e16, trim="-")),
+        ("`num2str(A, format)`", groups.pop("num2str(A, format): the passes of the format"), "r = num2str([1 10 100], '%d,')", none),
+        ("`string` of numbers", groups.pop("string: the text of each number"), "r = char(string(complex(1, 0)))", lambda: str(np.complex128(1))),
+        ("`mat2str`", groups.pop("mat2str: the code of a value"), "r = mat2str([1+2i -0])", lambda: np.array2string(np.array([1 + 2j, -0.0]))),
     ]
     rows += [(f"{name}", count, None, none) for name, count in groups.items()]
     out = ["## Values that follow MATLAB's own rule", "",

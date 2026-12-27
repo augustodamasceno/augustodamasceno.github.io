@@ -983,7 +983,8 @@
     const mm = M();
     if (mm.isStr(v)) return v;
     if (mm.isTyped(v)) return new mm.Str(v.rows, v.cols, Array.from(v.list, (x) => A.types.textOf(x, v.kind)));
-    if (mm.isComplex(v)) return new mm.Str(v.rows, v.cols, Array.from(v.data, (re, k) => A.text.cnum2str(re, v.imag[k])));
+    // A complex number with a NaN part is <missing>, as a NaN is.
+    if (mm.isComplex(v)) return new mm.Str(v.rows, v.cols, Array.from(v.data, (re, k) => (Number.isNaN(re) || Number.isNaN(v.imag[k]) ? null : A.text.cnum2str(re, v.imag[k], undefined, true))));
     // A logical array gives "true" and "false", as MATLAB.
     if (mm.isLogical(v)) return new mm.Str(v.rows, v.cols, Array.from(v.data, (x) => (x ? 'true' : 'false')));
     if (mm.isChar(v)) {
@@ -1081,6 +1082,8 @@
     // sort, max, min, cummax and cummin keep their first value logical, to give logical values back; max and min of
     // two values keep the second too.
     const args = given.map((v, i) => (KEEP_LOGICAL.has(name) || (i === 0 && LOGICAL_FIRST.has(name)) || (i === 1 && (name === 'max' || name === 'min')) ? v : plain(v))).map(codes);
+    // The n of num2str(x, n) is a number: MATLAB refuses a logical value there.
+    if (name === 'num2str' && given.length > 1 && M().isLogical(given[1])) throw fail('integer', node, name);
     if (args.some(M().isFn)) throw fail('fnop', node, name);
     refuse(node, name, ...args.filter((v, i) => !M().isFn(v) && !(i === 0 ? BOX_FIRST : BOX_ANY).has(name)
       && !(i === 0 && M().isCell(v) && CELL_TEXT.has(name))));
@@ -1157,17 +1160,19 @@
         const list = Array.from({ length: a.list.length }, (_, p) => a.list[(p % a.rows) * a.cols + Math.floor(p / a.rows)]);
         if (list.includes(null)) throw fail('missing', node, name);
         const cols = list.reduce((most, s) => Math.max(most, s.length), 0);
+        // char("") is 0 × 0, as MATLAB.
+        if (list.length === 1 && !cols) return new mm.Mat(0, 0, undefined, true);
         const flat = list.map((s) => s.padEnd(cols, ' ')).join('');
         return new mm.Mat(list.length, cols, mm.codes(flat), true);
       }
       if (!Array.from(mm.values(a)).every((x) => whole(x, 0, 65535))) throw fail('charcode', node);
       return mm.toChar(a);
     }
-    const format = (fmt, list) => {
+    const format = (fmt, list, passes) => {
       const one = mm.isStr(fmt) && fmt.list.length === 1 && fmt.list[0] !== null;
       if (!one && (!mm.isChar(fmt) || (mm.numel(fmt) && fmt.rows !== 1))) throw fail('fmtarg', node, name);
       try {
-        return T.sprintf(one ? fmt.list[0] : mm.string(fmt), list);
+        return T.sprintf(one ? fmt.list[0] : mm.string(fmt), list, passes);
       } catch (e) {
         if (['format', 'strnum', 'formatid', 'formatstar'].includes(e.code)) throw fail(e.code, node, e.text);
         if (e.code === 'missing') throw fail('missing', node, name);
@@ -1179,31 +1184,42 @@
     // num2str(x), num2str(x, n) with n digits, num2str(x, format). A complex number gives a+bi; a format would need
     // MATLAB's own rules for the two parts, so it is an error.
     if (mm.isChar(a)) return a;
+    // n of num2str(x, n): a whole number from 0 to 100. A logical value is not one, as in MATLAB.
+    const digits = (n) => {
+      if (mm.isMat(n) || mm.isLogical(n) || !whole(n, 0, 100)) throw fail('integer', node, name);
+      return n;
+    };
     if (mm.isComplex(a) && mm.numel(a) === 1) {
       if (args.length === 1) return row(T.cnum2str(a.data[0], a.imag[0]));
       const n = args[1];
       if (mm.isChar(n) || mm.isStr(n)) throw fail('complex', node, name);
-      if (mm.isMat(n) || !whole(n, 1, 100)) throw fail('integer', node, name);
-      return row(T.cnum2str(a.data[0], a.imag[0], n));
+      return row(T.cnum2str(a.data[0], a.imag[0], digits(n)));
     }
-    // A matrix: rows of a char matrix, as MATLAB's num2str.m and int2str.m (text.js num2strRows).
     if (mm.isComplex(a)) throw fail('scalar', node, name);
-    if (mm.isMat(a)) {
-      if (!mm.numel(a)) return new mm.Mat(0, 0, undefined, true);
-      const at = (i, j) => a.data[i * a.cols + j];
-      let lines;
-      if (args.length === 1) lines = T.num2strRows(a.rows, a.cols, at);
-      else if (mm.isChar(args[1])) lines = T.num2strFormat(a.rows, a.cols, at, (vals) => format(args[1], vals));
-      else if (mm.isMat(args[1]) || !whole(args[1], 1, 100)) throw fail('integer', node, name);
-      else lines = T.num2strRows(a.rows, a.cols, at, args[1]);
-      if (!lines.length || !lines[0].length) return new mm.Mat(0, 0, undefined, true);
-      return new mm.Mat(lines.length, lines[0].length, mm.codes(lines.join('')), true);
+    const [rows, cols] = mm.shape(a);
+    if (!(rows * cols)) return new mm.Mat(0, 0, undefined, true);
+    const d = mm.isMat(a) ? a.data : [a];
+    const at = (i, j) => d[i * cols + j];
+    let lines;
+    if (args.length === 1) {
+      if (rows * cols === 1) return row(T.num2str(d[0]));
+      lines = T.num2strRows(rows, cols, at);
+    } else if (mm.isChar(args[1])) {
+      // A format with no % writes no value: MATLAB refuses it.
+      const text = mm.string(args[1]);
+      if (mm.numel(args[1]) && args[1].rows !== 1) throw fail('fmtarg', node, name);
+      if (!text.includes('%')) throw fail('fmtvalue', node, name);
+      try {
+        lines = T.num2strFormat(rows, cols, at, (vals, passes) => format(args[1], [mm.tidy(new mm.Mat(1, vals.length, Float64Array.from(vals)))], passes), text);
+      } catch (e) {
+        if (e.code === 'fmtleft') throw fail('fmtleft', node, name);
+        throw e;
+      }
+    } else {
+      lines = T.num2strRows(rows, cols, at, digits(args[1]));
     }
-    if (args.length === 1) return row(T.num2str(a));
-    const n = args[1];
-    if (mm.isChar(n)) return row(format(n, [a]));
-    if (mm.isMat(n) || !whole(n, 1, 100)) throw fail('integer', node, name);
-    return row(T.number(a, { flags: '', width: null, precision: n, type: 'g' }));
+    if (!lines.length || !lines[0].length) return new mm.Mat(0, 0, undefined, true);
+    return new mm.Mat(lines.length, lines[0].length, mm.codes(lines.join('')), true);
   };
 
   // A logical array has its 0 and 1 as numbers here. Other values stay as they are.

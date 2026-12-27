@@ -1131,13 +1131,15 @@ def units(s):
 
 def to_str(v):
     """MATLAB's string(v): a char array gives one string a row ('' gives ""); each number its own num2str text, NaN
-    <missing>, a complex one a+bi; logical values "true" and "false"."""
+    <missing>, a complex one a+bi (<missing> with a NaN part); logical values "true" and "false"."""
     if is_str(v):
         return v
     if is_typed(v):
         return strings(*v.v.shape, [types_ref().text_one(x) for x in v.v.reshape(-1)])
     if is_complex(v):
-        return strings(v.shape[0], v.shape[1], [printf.cnum2str(z.real, z.imag) for z in v.reshape(-1)])
+        # A complex number with a NaN part is <missing>, as a NaN is. The imaginary part stays when it is zero.
+        return strings(v.shape[0], v.shape[1], [None if np.isnan(z.real) or np.isnan(z.imag) else printf.cnum2str(z.real, z.imag, None, True)
+                                                for z in v.reshape(-1)])
     if is_logical(v):
         return strings(v.shape[0], v.shape[1], ["true" if x else "false" for x in v.reshape(-1)])
     if is_char(v):
@@ -1924,28 +1926,54 @@ def same_value(a, b):
     return bool(np.array_equal(as2d(codes(a)), as2d(codes(b))))
 
 
-def mat2str_ref(v, digits):
-    """The code of a matrix, each number with Python's %.{n}g."""
+BREAKS = (0, 10, 11, 12, 13)  # the codes that mat2str takes out of the quotes, as char(10)
+
+
+def mat2str_ref(v, digits, named=False):
+    """The code of a matrix, each number with Python's %.{n}g, as MATLAB R2026b writes it. A zero is 0 whatever its
+    sign. A complex value with a zero imaginary part shows its real part; an imaginary part that is not finite is
+    +1i*Inf, -1i*Inf or +1i*NaN. Text shows the codes of BREAKS as char(n), in brackets. An empty value is [] when
+    0 x 0 and zeros(m,n) for the others, text too ('' is ''). named puts double( ) or logical( ) around the code."""
     rows, cols = shape(v)
-    num = lambda x: printf.convert(x, "", None, str(digits), "g")  # noqa: E731
+    num = lambda x: printf.convert(float(x) + 0.0, "", None, str(digits), "g")  # noqa: E731
+    sized = f"zeros({rows},{cols})" if rows or cols else "[]"
+
+    def grid(items):
+        if len(items) == 1:
+            return items[0]
+        return "[" + ";".join(" ".join(items[i * cols:(i + 1) * cols]) for i in range(rows)) + "]"
     if is_str(v):
-        items = ['"' + s.replace('"', '""') + '"' for s in v.reshape(-1)]
-    elif is_char(v):
-        quoted = ["'" + text_of(v[i:i + 1]).replace("'", "''") + "'" for i in range(rows)] or ["''"]
-        return quoted[0] if len(quoted) == 1 else "[" + ";".join(quoted) + "]"
-    elif rows * cols == 0:
-        # [] for 0×0, zeros(m,n) for the other empty values, logical ones too, as MATLAB.
-        return f"zeros({rows},{cols})" if rows or cols else "[]"
-    elif is_logical(v):
-        items = [str(bool(x)).lower() for x in v.reshape(-1)]
-    elif is_complex(v):
-        items = [num(z.real) + ("-" if np.signbit(z.imag) and not np.isnan(z.imag) else "+") + num(abs(z.imag)) + "i"
-                 if np.isfinite(z) else f"complex({num(z.real)},{num(z.imag)})" for z in v.reshape(-1)]
-    else:
-        items = [num(x) for x in as2d(v).reshape(-1)]
-    if len(items) == 1:
-        return items[0]
-    return "[" + ";".join(" ".join(items[i * cols:(i + 1) * cols]) for i in range(rows)) + "]"
+        return grid(['"' + s.replace('"', '""') + '"' for s in v.reshape(-1)])
+    if is_char(v):
+        if rows * cols == 0:
+            return sized if rows or cols else "''"
+        quote = lambda s: "'" + s.replace("'", "''") + "'"  # noqa: E731
+        lines, broken = [], False
+        for i in range(rows):
+            parts, run = [], ""
+            for ch in (c or "\0" for c in v[i]):
+                if ord(ch) in BREAKS:
+                    parts += [quote(run), f"char({ord(ch)})"]
+                    run, broken = "", True
+                else:
+                    run += ch
+            lines.append(" ".join(parts + [quote(run)]))
+        return "[" + ";".join(lines) + "]" if rows > 1 or broken else lines[0]
+    wrap = lambda text: f"{'logical' if is_logical(v) else 'double'}({text})" if named else text  # noqa: E731
+    if rows * cols == 0:
+        return wrap(sized)
+    if is_logical(v):
+        return wrap(grid([str(bool(x)).lower() for x in v.reshape(-1)]))
+    if is_complex(v):
+        def one(z):
+            if z.imag == 0:
+                return num(z.real)
+            sign = "-" if z.imag < 0 else "+"
+            if not np.isfinite(z.imag):
+                return f"{num(z.real)}{sign}1i*{'NaN' if np.isnan(z.imag) else 'Inf'}"
+            return num(z.real) + sign + num(abs(z.imag)) + "i"
+        return wrap(grid([one(z) for z in v.reshape(-1)]))
+    return wrap(grid([num(x) for x in as2d(v).reshape(-1)]))
 
 
 def class_of(v):
@@ -2130,21 +2158,23 @@ def string_call(name, values):
         if not x.size:
             return [_one_text("")]
         if x.size == 1:
-            return [_one_text(printf.num2str(x[0, 0]))]
-        lines = printf.num2str_rows(x)
+            return [_one_text(printf.whole(x[0, 0]))]
+        lines = printf.num2str_rows(x, None, True)
         return [text_rows(lines, len(lines[0]))]
-    rest, digits = values[1:], 15
-    if rest and (len(rest) == 2 or is_char(rest[-1]) or is_str(rest[-1])):
-        if (word_of(rest[-1]) or "").lower() != "class":
-            raise fail("textopt")
-        rest = rest[:-1]
-    if rest:
-        digits = rest[0]
-        if is_box(digits) or is_fn(digits) or is_mat(digits) or not whole(digits, 1, 100):
-            raise fail("integer")
+    # mat2str(A, n, 'class'): the digits and the word class, once each, in any order.
+    digits, named, seen = 15, False, False
+    for opt in values[1:]:
+        if is_char(opt) or is_str(opt):
+            if (word_of(opt) or "").lower() != "class" or named:
+                raise fail("textopt")
+            named = True
+        else:
+            if seen or is_box(opt) or is_fn(opt) or is_mat(opt) or not whole(opt, 1, 100):
+                raise fail("integer")
+            digits, seen = opt, True
     if is_str(a) and None in a.reshape(-1):
         raise fail("missing")
-    return [_one_text(mat2str_ref(a, int(digits)))]
+    return [_one_text(mat2str_ref(a, int(digits), named))]
 
 
 def fuzzy_ref():
@@ -3643,6 +3673,9 @@ def arguments_of(node, names, n):
         raise EngineError("arity", name)
     if (name in CELLS and name != "cell") or name in STRINGS or name in FUZZY or name in NUMBERS or name in SOLVE or name in SETS or name in LANGUAGE or name in STATS or name in SIGNAL or name in CONTROL or name in OPTIM or name in PATTERN:
         return values, None
+    if name == "num2str" and len(values) > 1 and is_logical(values[1]):
+        # The n of num2str(x, n) is a number: MATLAB refuses a logical value there.
+        raise EngineError("integer", name)
     if name not in KEEP_LOGICAL:
         # sort, max, min, cummax and cummin give logical values back for logical ones, as MATLAB.
         values = [v if (i == 0 and name in ("sort", "max", "min", "cummax", "cummin")) or (i == 1 and name in ("max", "min"))
@@ -3747,12 +3780,14 @@ def text(name, values):
             if None in items:
                 raise EngineError("missing", name)
             cols = max((len(s) for s in items), default=0)
+            if len(items) == 1 and not cols:
+                return np.zeros((0, 0), dtype="<U1")  # char("") is 0 x 0, as MATLAB
             return text_rows([s.ljust(cols) for s in items], cols)
         if not all(whole(x, 0, 65535) for x in as2d(a).reshape(-1)):
             raise EngineError("charcode", name)
         return to_char(a)
 
-    def form(fmt, rest):
+    def form(fmt, rest, passes=None):
         one = is_str(fmt) and fmt.size == 1 and fmt[0, 0] is not None
         if not one and (not is_char(fmt) or (fmt.size and fmt.shape[0] != 1)):
             raise EngineError("fmtarg", name)
@@ -3760,7 +3795,7 @@ def text(name, values):
                  else [float(x) if v.kind == "single" else int(x) for x in v.v.reshape(-1, order="F")] if is_typed(v)
                  else [float(x) for x in np.real(as2d(v)).reshape(-1, order="F")] for v in rest]
         try:
-            return printf.sprintf(fmt[0, 0] if one else text_of(fmt), items)
+            return printf.sprintf(fmt[0, 0] if one else text_of(fmt), items, passes)
         except printf.FormatError:
             raise EngineError("format", name) from None
         except printf.StarError:
@@ -3776,6 +3811,12 @@ def text(name, values):
         return strings(1, 1, [out]) if is_str(a) else row_text(out)
     if is_char(a):
         return a
+
+    def digits(n):
+        """n of num2str(x, n): a whole number from 0 to 100."""
+        if is_mat(n) or not whole(n, 0, 100):
+            raise EngineError("integer", name)
+        return int(n)
     if is_complex(a) and a.size == 1:
         z = a.reshape(-1)[0]
         if len(values) == 1:
@@ -3783,34 +3824,34 @@ def text(name, values):
         n = values[1]
         if is_char(n) or is_str(n):
             raise EngineError("complex", name)
-        if is_mat(n) or not whole(n, 1, 100):
-            raise EngineError("integer", name)
-        return row_text(printf.cnum2str(z.real, z.imag, int(n)))
-    # A matrix: the rows of a char matrix, as MATLAB's num2str.m and int2str.m (printf.num2str_rows).
+        return row_text(printf.cnum2str(z.real, z.imag, digits(n)))
+    # A matrix: the rows of a char matrix, in the layouts of printf.num2str_rows and printf.num2str_format. A number
+    # with n or with a format goes the same way, as a matrix of one value.
     if is_complex(a):
         raise EngineError("scalar", name)
-    if is_mat(a):
-        if a.size == 0:
-            return np.zeros((0, 0), dtype="<U1")
-        if len(values) == 1:
-            lines = printf.num2str_rows(a)
-        elif is_char(values[1]):
-            lines = printf.num2str_format(a, None, lambda vals: form(values[1], [np.array([vals])]))
-        elif is_mat(values[1]) or not whole(values[1], 1, 100):
-            raise EngineError("integer", name)
-        else:
-            lines = printf.num2str_rows(a, int(values[1]))
-        if not lines or not lines[0]:
-            return np.zeros((0, 0), dtype="<U1")
-        return text_rows([units(r) for r in lines], len(units(lines[0])))
+    m = as2d(a).astype(np.float64)
+    if m.size == 0:
+        return np.zeros((0, 0), dtype="<U1")
     if len(values) == 1:
-        return row_text(printf.num2str(a))
-    n = values[1]
-    if is_char(n):
-        return row_text(form(n, [a]))
-    if is_mat(n) or not whole(n, 1, 100):
-        raise EngineError("integer", name)
-    return row_text(printf.convert(a, "", None, str(int(n)), "g"))
+        if m.size == 1:
+            return row_text(printf.num2str(m[0, 0]))
+        lines = printf.num2str_rows(m)
+    elif is_char(values[1]):
+        fmt = values[1]
+        if fmt.size and fmt.shape[0] != 1:
+            raise EngineError("fmtarg", name)
+        # A format with no % writes no value: MATLAB refuses it.
+        if "%" not in text_of(fmt):
+            raise EngineError("fmtvalue", name)
+        try:
+            lines = printf.num2str_format(m, text_of(fmt), lambda vals, passes: form(fmt, [np.array([vals])], passes))
+        except printf.LeftError:
+            raise EngineError("fmtleft", name) from None
+    else:
+        lines = printf.num2str_rows(m, digits(values[1]))
+    if not lines or not lines[0]:
+        return np.zeros((0, 0), dtype="<U1")
+    return text_rows([units(r) for r in lines], len(units(lines[0])))
 
 
 def call(name, values, names):

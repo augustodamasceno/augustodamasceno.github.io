@@ -103,6 +103,9 @@ class StringsTests(unittest.TestCase):
                 if text != want:
                     bad.append(f"mat2str({v!r}, {digits}): js {text}, python {want}")
             back = expected(oracle.tree(c["out"][1]), {})
+            # mat2str writes a zero as 0 whatever its sign, as MATLAB, so a zero comes back positive.
+            if not oracle.is_char(v) and not oracle.is_str(v) and not oracle.is_logical(v) and np.size(v):
+                v = v + 0.0 if not np.iscomplexobj(v) else (np.real(v) + 0.0) + 1j * (np.imag(v) + 0.0) if np.any(np.imag(v) != 0) else np.real(v) + 0.0
             # An empty logical array is written as zeros(m,n), as MATLAB writes it, so it comes back as doubles.
             same = np.shape(back[2]) == np.shape(v) if back[0] == "value" and np.size(v) == 0 else back[0] == "value" and not vulps(back[2], v)
             if not same:

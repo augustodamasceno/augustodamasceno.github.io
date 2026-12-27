@@ -124,13 +124,13 @@ steps in Python, and against the exact answer with a tolerance.
 
 ## Phase 12: matrices in text, sort and plots (done)
 
-- `num2str(A)`, `num2str(A, n)` and `num2str(A, format)` of a matrix give a char matrix, as MATLAB's `num2str.m` and
-  `int2str.m`. `string(A)` gives a string for each value.
+- `num2str(A)`, `num2str(A, n)` and `num2str(A, format)` of a matrix give a char matrix, laid out as MATLAB's `num2str` and
+  `int2str` do. `string(A)` gives a string for each value.
 - `str2double`, and `double` of a string array, read the number a text holds.
 - `sort(x, 'descend')` and `sort(A, dim, 'descend')`, for numbers, complex values, text and strings. `sort` of a
   string array.
 - `plot(Y)` and `plot(x, Y)` draw a line for each column of a matrix. `bar(Y)` draws a group of bars for each row.
-- `num2str` of one number uses at most 16 digits, as `num2str.m`.
+- `num2str` of one number uses at most 16 digits, as MATLAB's `num2str`.
 
 ## Phase 13: everyday functions (done)
 

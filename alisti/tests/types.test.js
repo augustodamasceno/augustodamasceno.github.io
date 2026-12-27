@@ -129,3 +129,23 @@ session(['round(single([0.5 1.5 2.5 -0.5 -1.5 -2.5]))', 'class(round(single(2.5)
   "mat2str(int8(zeros(0, 3)), 'class')", "mat2str(int8([]), 'class')", "mat2str(single(zeros(0, 3)), 'class')", 'mat2str(int8([]))', 'mat2str(single(zeros(2, 0)))', 'class(max(true, 2))', 'class(max(true, []))', "class(max('a'))",
   '[m, k] = max([true false true])', 'class(k)', '[m, k] = min([true false; false true], [], 2)', 'cummax([false true false])', 'cummin([true false true])', 'class(cummax(true))', 'class(cummin([true; false], 1))', 'max([true false], [], 2)',
   'max(true, [false true])', 'min(false, [true false; true true])', 'class(min(true, 1))', 'class(tic)', 'any(single([NaN 0]))', 'all(single(NaN))', 'int2str(single(2.5))', 'var(single(5))', 'any(int8([0 0]))']);
+
+// Phase 64: mat2str of int64 and uint64, as MATLAB R2026b writes it. Every digit with no digits asked; with n digits,
+// %.{n}g of the exact value; 'class' in any place, and around a value from 2^53 on inside a matrix.
+session(["mat2str(intmax('uint64'))", "mat2str(intmax('int64'), 20)", "mat2str(intmax('uint64'), 17)", "mat2str(intmax('uint64'), 16)", "mat2str(intmax('uint64'), 15)",
+  "mat2str(intmax('uint64'), 5)", 'mat2str(int64(9007199254740993), 17)', 'mat2str(int64(9007199254740993), 16)', 'mat2str(int64(9007199254740993), 15)',
+  'mat2str(int64(-9007199254740993), 20)', "mat2str(intmin('int64'), 25)", "mat2str(intmin('int64'), 3)", 'mat2str(uint64(9007199254740993), 100)',
+  "mat2str([intmax('int64') 1], 20)", "mat2str([intmax('int64') 1], 4)", "mat2str(intmax('uint64'), 20, 'class')", "mat2str(intmax('uint64'), 'class', 20)",
+  "mat2str(uint64([1 18446744073709551615]), 'class')", "mat2str(int64([1 9007199254740992]), 'class')", "mat2str(int64([1 9007199254740991]), 'class')",
+  "mat2str(int64([1 -9007199254740992; 3 4]), 'class')", "mat2str([intmax('int64') 1], 20, 'class')", "mat2str([intmax('int64') 1], 'class', 3)",
+  "mat2str(intmax('int64'), 'CLASS')", "mat2str(intmax('int64'), 'cla')", "mat2str(intmax('int64'), 'class', 'class')", "mat2str(intmax('int64'), 0)",
+  "mat2str(intmax('int64'), 2.5)", "mat2str(intmax('int64'), 3, 4)", "mat2str(intmax('int64'), 101)", "mat2str(int64(25), 1)", "mat2str(int64(35), 1)",
+  "mat2str(int64([150 250 999 995]), 2)", "mat2str(int64(123456), 3)", "mat2str(uint64(99999), 4)", "mat2str(int64(-99999), 4, 'class')", "mat2str(int64([]), 'class')",
+  "mat2str(int64(zeros(0, 3)), 5)", "mat2str(int8(100), 1)", "mat2str(int32([1 2147483647]), 'class')", "mat2str(single(pi), 'class', 3)", "mat2str(pi, int8(3))",
+  "mat2str(int64(5), int8(3))", "mat2str(uint64(18446744073709551615) - 1)", "mat2str(int64(10) .^ int64(18), 1)", "mat2str(uint64(10) .^ uint64(19), 7)",
+  "sprintf('%d|%u|%x|%o', intmax('int64'), intmax('uint64'), intmax('uint64'), intmax('uint64'))", "sprintf('%d|%i', intmax('uint64'), intmin('int64'))",
+  "sprintf('%u|%x', intmin('int64'), int64(-1))", "sprintf('%5.2f|%g|%e', intmax('uint64'), intmax('int64'), intmin('int64'))", "sprintf('%s|%c', int64(65), uint64(66))",
+  "sprintf('%s|', uint8([72 105]))", "sprintf('%s|', int8([72 -1 105]))", "sprintf('%d', int8([]))", "sprintf('[%5d]', uint64([]))", "sprintf('%*d|', int8(-5), 3)",
+  "sprintf('%+d|% d|%05d', int8(5), int8(5), int8(-5))", "sprintf('%.0d|%#x|%+x', uint8(0), uint8(0), uint8(255))", "sprintf('%d', single(2.5))", "sprintf('%s', single([72 105]))",
+  "num2str(int8([1 2; 30 4]), '%d ')", "num2str(int8([1 22; 33 4]), '%-2d')", "num2str(int8(5), true)", "num2str(single(2.5), 0)", "num2str(int64(9007199254740993))",
+  "num2str([intmax('int64') 1])", "string(intmax('uint64'))", "string(single(1e16))", "string(single([1.5 NaN]))"], 'text of whole numbers');

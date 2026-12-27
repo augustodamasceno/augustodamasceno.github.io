@@ -280,27 +280,35 @@
     const [rows, cols] = mm.shape(v);
     const x = Array.from(mm.values(v), (y) => A.functions.functions.round(y));
     if (!x.length) return mm.text('');
-    if (x.length === 1) return mm.text(A.text.num2str(x[0]));
-    const lines = A.text.num2strRows(rows, cols, (i, j) => x[i * cols + j]);
+    if (x.length === 1) return mm.text(A.text.whole(x[0]));
+    const lines = A.text.num2strRows(rows, cols, (i, j) => x[i * cols + j], undefined, true);
     return new mm.Mat(rows, lines[0].length, mm.codes(lines.join('')), true);
   };
-  // mat2str(A), mat2str(A, n), and 'class' at the end: A as the code that makes it, with n digits, 15 when not given.
-  // 17 digits give every value back bit for bit. All values here are double, char, logical or string, whose code says
-  // their class already, so 'class' adds nothing.
+  // mat2str(A), mat2str(A, n) and 'class', in any order: A as the code that makes it, with n digits, 15 when not
+  // given. 17 digits give every value back bit for bit. The text is the one MATLAB R2026b writes:
+  // - A zero is 0 whatever its sign. A complex value whose imaginary part is zero shows its real part alone, and an
+  //   imaginary part that is not finite is +1i*Inf, -1i*Inf or +1i*NaN.
+  // - In text, the codes 0, 10, 11, 12 and 13 go out of the quotes, as ['a' char(10) 'b'].
+  // - An empty value is [] when 0 × 0, zeros(m,n) for the others, text too. '' is ''.
+  // - 'class' puts double( ) or logical( ) around the code. Text and strings say their class already.
+  const BREAKS = new Set([0, 10, 11, 12, 13]);
   const mat2str = (args, bad) => {
     const mm = M();
     const [v] = args;
     refuse(v, bad, true);
-    let rest = args.slice(1);
-    if (rest.length && (rest.length === 2 || mm.isChar(rest[rest.length - 1]) || mm.isStr(rest[rest.length - 1]))) {
-      const word = A.cell.wordOf(rest[rest.length - 1]);
-      if (word === null || word.toLowerCase() !== 'class') bad('textopt');
-      rest = rest.slice(0, -1);
-    }
     let digits = 15;
-    if (rest.length) {
-      [digits] = rest;
-      if (typeof digits !== 'number' || !Number.isInteger(digits) || digits < 1 || digits > 100) bad('integer');
+    let named = false;
+    const seen = { digits: false };
+    for (const opt of args.slice(1)) {
+      if (mm.isChar(opt) || mm.isStr(opt)) {
+        const word = A.cell.wordOf(opt);
+        if (word === null || word.toLowerCase() !== 'class' || named) bad('textopt');
+        named = true;
+      } else {
+        if (seen.digits || typeof opt !== 'number' || !Number.isInteger(opt) || opt < 1 || opt > 100) bad('integer');
+        seen.digits = true;
+        digits = opt;
+      }
     }
     const [rows, cols] = mm.shape(v);
     const grid = (at) => {
@@ -311,22 +319,37 @@
       if (v.list.includes(null)) bad('missing');
       return mm.text(grid((k) => `"${v.list[k].replace(/"/g, '""')}"`));
     }
+    const sized = rows || cols ? `zeros(${rows},${cols})` : '[]';
     if (mm.isChar(v)) {
-      const s = mm.string(v);
-      const lines = Array.from({ length: Math.max(rows, 1) }, (_, i) => `'${s.slice(i * cols, (i + 1) * cols).replace(/'/g, "''")}'`);
-      return mm.text(rows > 1 ? `[${lines.join(';')}]` : lines[0]);
+      if (!(rows * cols)) return mm.text(rows || cols ? sized : "''");
+      const quote = (s) => `'${s.replace(/'/g, "''")}'`;
+      const codes = Array.from(v.data);
+      const broken = codes.some((c) => BREAKS.has(c));
+      const lines = Array.from({ length: rows }, (_, i) => {
+        const parts = [];
+        let from = i * cols;
+        for (let k = i * cols; k < (i + 1) * cols; k++) {
+          if (!BREAKS.has(codes[k])) continue;
+          parts.push(quote(mm.letters(codes.slice(from, k))), `char(${codes[k]})`);
+          from = k + 1;
+        }
+        parts.push(quote(mm.letters(codes.slice(from, (i + 1) * cols))));
+        return parts.join(' ');
+      });
+      return mm.text(rows > 1 || broken ? `[${lines.join(';')}]` : lines[0]);
     }
-    // An empty value: [] for 0 × 0, zeros(m,n) for the others, logical ones too, as MATLAB.
-    if (!(rows * cols)) return mm.text(rows || cols ? `zeros(${rows},${cols})` : '[]');
+    const wrap = (text) => mm.text(named ? `${mm.isLogical(v) ? 'logical' : 'double'}(${text})` : text);
+    if (!(rows * cols)) return wrap(sized);
     const d = mm.values(v);
-    if (mm.isLogical(v)) return mm.text(grid((k) => (d[k] ? 'true' : 'false')));
-    const num = (x) => A.text.number(x, { flags: '', width: null, precision: digits, type: 'g' });
-    if (!mm.isComplex(v)) return mm.text(grid((k) => num(d[k])));
-    return mm.text(grid((k) => {
+    if (mm.isLogical(v)) return wrap(grid((k) => (d[k] ? 'true' : 'false')));
+    const num = (x) => A.text.number(x + 0, { flags: '', width: null, precision: digits, type: 'g' });
+    if (!mm.isComplex(v)) return wrap(grid((k) => num(d[k])));
+    return wrap(grid((k) => {
       const im = v.imag[k];
-      // Infi is not a number in code, so a part that is not finite takes complex(a,b).
-      if (!Number.isFinite(d[k]) || !Number.isFinite(im)) return `complex(${num(d[k])},${num(im)})`;
-      return `${num(d[k])}${im < 0 || Object.is(im, -0) ? '-' : '+'}${num(Math.abs(im))}i`;
+      if (im === 0) return num(d[k]);
+      const sign = im < 0 ? '-' : '+';
+      if (!Number.isFinite(im)) return `${num(d[k])}${sign}1i*${Number.isNaN(im) ? 'NaN' : 'Inf'}`;
+      return `${num(d[k])}${sign}${num(Math.abs(im))}i`;
     }));
   };
 

@@ -93,6 +93,11 @@ has the function:
 | `tf`: nothing in the numerator | 42 |  |  | NumPy has no such function |
 | The tokens of `regexp` and `regexprep` | 118 |  |  | NumPy has no such function |
 | `residue` with `k` | 10 |  |  | NumPy has no such function |
+| `sprintf`: empty values, `%s` with numbers, flags, escapes | 1066 | `r = sprintf('%s,%+x,%.0d', [72 105], 255, 0)` | `'Hi,ff,'` | NumPy has no such function |
+| `num2str` of a number and of a matrix | 417 | `r = num2str(1e16)` | `'1e+16'` | `10000000000000000` |
+| `num2str(A, format)` | 138 | `r = num2str([1 10 100], '%d,')` | `'1, 10,100,'` | NumPy has no such function |
+| `string` of numbers | 232 | `r = char(string(complex(1, 0)))` | `'1+0i'` | `(1+0j)` |
+| `mat2str` | 403 | `r = mat2str([1+2i -0])` | `'[1+2i 0]'` | `[ 1.+2.j -0.+0.j]` |
 
 ## Conventions that follow MATLAB
 
@@ -1611,7 +1616,7 @@ The tests compare every line and every script with the reference, value by value
 it comes from a function without one right answer (`sin`, `exp`, `randn`, `gamma`, the distributions and the
 others of `INEXACT` in `tests/oracle.py`), in its own line or in a line that made a variable it reads. Every
 other value must be the same double. This table has each value that is not the double of the reference, in
-the batteries where one is: `engine.json` (15655 lines), `numbers.json` (1300 lines), `stats.json` (4228 lines), `interp.json` (23926 lines), `program.json` (607 scripts), `doc.json` (975 examples).
+the batteries where one is: `engine.json` (16323 lines), `numbers.json` (1300 lines), `stats.json` (4228 lines), `interp.json` (23926 lines), `program.json` (607 scripts), `doc.json` (983 examples).
 For the distributions and for `gamma`, `erf` and the like the reference is the exact value, rounded once.
 
 | Battery | Script, by its first line | Line | Values | Largest difference | Functions behind the value |

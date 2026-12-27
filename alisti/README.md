@@ -200,10 +200,13 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   char matrices.
 - `isequal` of two handles made with `@(x)` is true for a handle and its copy only, as MATLAB. A string against a row
   of char, or a string array against a cell array of them, compares the texts. A string against a number is false.
-- `mat2str(A)` writes 15 digits, as MATLAB. Only `mat2str(A, 17)` gives every number back bit for bit. A complex number with
-  `Inf` or `NaN` is written as `complex(a,b)`, not checked against MATLAB. An array of size 0×0 is `[]` and any other
-  empty one `zeros(m,n)`, as MATLAB. With `'class'`, MATLAB also writes `double([])` and `logical(zeros(0,3))`: Alisti
-  names the class of single and of the integers only.
+- `mat2str(A)` writes 15 digits, as MATLAB. Only `mat2str(A, 17)` gives every number back bit for bit, but for the sign of a
+  zero: MATLAB writes `-0` as `0`, and so does Alisti. The text is the one MATLAB R2026b writes, checked with 403 calls typed in it
+  (`tests/matlab_values.json`). A complex value whose imaginary part is 0 shows its real part alone, and an imaginary
+  `Inf` or `NaN` is written as `1+1i*Inf`. In text, the codes 0, 10, 11, 12 and 13 leave the quotes, as
+  `['a' char(10) 'b']`. An array of size 0×0 is `[]` and any other empty one `zeros(m,n)`. `'class'` goes in any place
+  after `A` and names every class but char and string: `double([])`, `logical(zeros(0,3))`, `int8([1 2])`. A value of
+  int64 or uint64 has all its digits, and with n digits it is `%.{n}g` of the exact value. A complex single or integer is an error.
 - `diag(A, k)` of a matrix is always a column, as MATLAB; `numpy.diag` gives a 1-D array. `diag([])` is `[]`.
 - `any` leaves `NaN` out, as MATLAB: `any(NaN)` is `0`. `numpy.any` takes `NaN` as not 0. `all(NaN)` is `1` in both.
   `max` and `min` leave `NaN` out in both.
@@ -214,25 +217,41 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - With no dim, a reduction of `[]` (0×0) goes over its 0 values, as MATLAB: `sum([])` is `0`, `prod([])` is `1`,
   `mean([])` is `NaN`.
 - Text `'abc'` is a char array of UTF-16 codes, as MATLAB. Arithmetic takes the codes: `'a' + 1` is `98`.
-- `sprintf` writes each value as Python's `%` operator, which follows C's `printf` with correctly rounded digits.
-  MATLAB's rules sit on top: the format starts over while values are left, `%d` of `1.5` is `1.500000e+00`, Inf
-  and NaN are words. Where C and Python differ, Python wins (`%+x` takes a sign, `%#x` of 0 is `0x0`), except `%#o`,
-  which starts with 0 as in C, and the flag `0` with a precision, which does nothing, as in C (`%05.3d`). A `*` takes a whole
-  number from -1000 to 1000 out of the values. With `%2$s` each value is one number or one text, and the format runs
-  once. `\x` takes up to 4 digits. `%bx`, `%tx` and `%a` are errors.
-- `num2str(A)` of a matrix lays out its text as MATLAB's `num2str` and `int2str` do, checked against the examples of
-  MATLAB's documentation. Whole values (Inf and NaN too) take `'%{w}.0f'` with
+- `sprintf` writes each number as C's `printf` does, with correctly rounded digits. The reference is Python's `%` operator.
+  MATLAB's rules sit on top, each one fitted to what MATLAB R2026b printed for 1066 calls typed in it
+  (`tests/matlab_values.json`). The format starts over while values are left. `%d` of `1.5` is `1.500000e+00`, and so is
+  a `%d` past int64 and a `%u`, `%x` or `%o` past uint64. Inf and NaN are words, and NaN takes no sign. `%u`, `%x` and `%o`
+  take no sign. `%.0d` of 0 writes nothing, and `%#x` of 0 is `0`. Text takes zeros with the flag `0` (`%05s`). The flag
+  `0` with a precision does nothing (`%05.3d`), and `%#o` starts with 0, as in C.
+  An empty value takes one conversion and writes only its width: `sprintf('[%5d]', [])` has 5 spaces in the brackets.
+  `%s` takes the letter codes ahead in the same argument, so `sprintf('%s,', [72 105])` is `Hi,`. A string meets `%s` whole,
+  `%c` when it has one letter, and `%f`, `%e` and `%g` with the number it holds.
+  The escapes are `\a \b \f \n \r \t \v \\ \' \" \?`, `\x` with hexadecimal digits and `\` with octal digits. Any other one
+  ends the format, as in MATLAB: `sprintf('ab\qcd')` is `ab`. A `*` takes a whole number from -1000 to 1000 out of the
+  values, and a negative width puts only text on the left. With `%2$s` each value is one number or one text, and the
+  format runs once.
+  Alisti stops with an error where MATLAB writes a part of the text and says nothing: an unknown conversion (`%q`, `%lf`,
+  a lone `%`), a flag given twice, a precision on `%c`, a `*` that is not a whole number. `%bx`, `%tx` and `%a` are errors.
+- `num2str(x)` of a whole number writes all its digits below 2^53, and `%.16g` from there on: `num2str(1e16)` is `1e+16`.
+  Any other number takes `%.{n}g` with `n = floor(log10(|x|)) + 5`, from 5 to 16. `-0` is `0`.
+  `num2str(A)` of a matrix takes one of two layouts. Whole values below 2^53 (Inf and NaN too) take `'%{w}.0f'` with
   `w = floor(log10(m)) + 3`, `m` the largest `|x|` (Inf and NaN count as 314). Others take `'%{d+7}.{d}g'`, with `d`
-  from `m` as for one number. Each row is written whole, then the blank columns all rows share at each end go. The
-  rule for values that are not whole is not checked against a recent MATLAB, which may space them in another way. `num2str` of one number uses
-  at most 16 digits, as `num2str.m`. A complex matrix is an error.
-- `string(A)` writes each value of a matrix on its own, as `num2str` writes one number, as MATLAB's documentation
-  shows. Joins such as `["a" [1 2]]` and `"x" + [1 2]` do the same. `string(NaN)` is `<missing>`, as MATLAB.
+  from the same `m`. Each row is written whole, then the blank columns all rows share at each end go. `log10` is the
+  rounded one, as in MATLAB: `floor(log10(999999999999999))` is 15.
+  `num2str(x, n)` takes n from 0 to 100. `num2str(A, format)` puts side by side the passes of the format over each row.
+  When their lengths differ, each pass goes to the right of the longest: `num2str([1 10; 100 1000], '%d ')` is `'  1   10'`
+  over `'100 1000'`. These rules are what MATLAB R2026b printed for 555 calls (`tests/matlab_values.json`).
+  Alisti stops with an error in three cases: a format with the flag `-` whose passes differ in length (MATLAB's layout there
+  fits no rule we found), a format with no conversion (an error in MATLAB too), and a complex matrix.
+- `string(A)` writes each value of a matrix on its own, as `num2str` writes one number. Joins such as `["a" [1 2]]` and
+  `"x" + [1 2]` do the same. `string(NaN)` is `<missing>`, and so is a complex number with a NaN part. `string(1+0i)`
+  keeps the `+0i`. `char("")` is 0×0. Checked with 232 calls typed in MATLAB R2026b. Not yet: `ismissing`, `strings`
+  and `missing`.
 - `double` of a string array and `str2double` read the number each text holds, or NaN, as MATLAB's `str2double`:
   digits with a point, an exponent after `e` or `E`, a sign, `Inf` and `NaN` in any case, commas between the
   digits before the point, and `a + bi`. `str2double` of a value that is not text is NaN, as MATLAB, and so is a place of a cell
   array that holds no text. Not yet: `0x10`, `i+1`, `2*i`, a comma after the point and a char matrix, which MATLAB reads.
-- A string meets only `%s` and `%c` in `sprintf`. An assign that would change the kind of a variable is an error
+- `%d`, `%u`, `%x` and `%o` with a string are errors in `sprintf`, as in MATLAB. An assign that would change the kind of a variable is an error
   (`v(2) = "x"` on numbers).
 - `format short` writes each value on its own: 4 decimals from 0.001 up to 1000, an exponent outside, and whole
   numbers below 1e9 as they are. MATLAB puts one scale factor over a whole matrix. The default display is the exact
@@ -428,9 +447,10 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   error: MATLAB drops the imaginary parts with a warning. `scatter`, `bar`, `histogram`, sizes, counts and `a:b`
   need real values.
 - `num2str(z)` and `string(z)` write a complex number as `a+bi`, each part by `num2str`'s rule, with the digits from
-  `abs(z)`. This is not checked against MATLAB, which may space or round the parts in another way. `num2str(z, n)`
-  gives each part `n` digits; `num2str(z, format)` is an error. `sprintf` and `fprintf` take the real part of a
-  complex value, as MATLAB's documentation says.
+  `abs(z)`, as MATLAB R2026b prints it. `num2str(z)` shows the real part alone when the imaginary part is 0. With Inf
+  or NaN in a part, a whole number in the other part is what `%d` writes. `num2str(z, n)` gives each part `n` digits.
+  `num2str(z, format)` and a complex matrix are errors. `sprintf` and `fprintf` take the real part of a complex value,
+  as MATLAB.
 - `fft` and `ifft` add in another order than NumPy's pocketfft, so the last bits differ (see AUDIT). `ifft` divides
   each sum by n. `fft` of real values is conjugate symmetric value by value: its second half is the first one, conjugated.
   `ifft` of conjugate symmetric values is real, as MATLAB, so `ifft(fft(x))` of a real `x` is real. `ifft(X, 'symmetric')`
@@ -497,7 +517,8 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   `int64(9007199254740993)`. Anywhere else a number is a double first, so `int64(9007199254740993 + 0)` ends in 992 in both.
 - `typecast(NaN, 'uint32')` is `[0 2146959360]`. MATLAB gives `[0 4294443008]`: its `NaN` has the sign bit set, and JavaScript keeps
   one `NaN` only.
-- `num2str` and `string` write a single by the rule of a double, which is not checked against MATLAB. A single shows the shortest text that gives it back.
+- `num2str` and `string` write a single by the rule of a double, on the double of the same value, as MATLAB R2026b prints it:
+  `string(single(1e20))` is `1.000000020040877e+20`. On the page, a single shows the shortest text that gives it back.
 
 A new function takes its MATLAB name and the result of its NumPy twin. When NumPy has no twin (`nthroot`), the test
 uses the exact value. [`ROADMAP.md`](ROADMAP.md) has the plan for what comes next.
@@ -707,8 +728,9 @@ column p, the exact smallest eigenvalue of that block must not be clearly above 
 singular values or the exact inverse. `null` and `orth` must have orthonormal columns, as many as `rank` says.
 
 `src/text.js` is checked by `test_text.py` against `printf.py`: Python's `%` operator, with MATLAB's rules for
-`sprintf` written on top from its documentation, the layout of `num2str` and `int2str` for a matrix, and a regular expression
-with `float()` for `str2double`. JavaScript's `toFixed` rounds ties up and stops at 1e21, so
+`sprintf` written on top, the layouts of `num2str` and `int2str` for a matrix, and a regular expression
+with `float()` for `str2double`. The rules come from MATLAB R2026b: `test_values.py` compares Alisti with what MATLAB printed for
+2,256 calls of `sprintf`, `num2str`, `string` and `mat2str`. JavaScript's `toFixed` rounds ties up and stops at 1e21, so
 `text.js` takes the exact decimal value of each double from `BigInt` and rounds it once, ties to even, as C does.
 Text and strings sit in Memory as NumPy keeps them: a char array as `numpy.array(text, dtype='<U1')`, 4 bytes a
 letter, and a string array as `dtype='<Uk'`, k the longest string. A logical value takes 1 byte, as `numpy.bool_`.
@@ -722,7 +744,7 @@ that the code `save` writes gives each variable back.
 
 `strings.test.js` calls each text function with every kind of value in each place, and 6000 times with random text.
 `test_strings.py` checks each result, or error, against Python's `str` methods and `re`. It also checks 37 results printed in
-MATLAB's documentation, all 65536 letters of `upper` and `lower`, and that the text of `mat2str(A, 17)` gives A back.
+MATLAB's documentation, all 65536 letters of `upper` and `lower`, and that the text of `mat2str(A, 17)` gives A back, a zero with the sign +.
 
 `fuzzy.test.js` builds 500 random fuzzy systems, line by line, and calls every function with every kind of value.
 `fuzzy_ref.py` works them out again on NumPy arrays. Every system must agree bit for bit, with curved sets
