@@ -78,13 +78,27 @@
       }
     }
     if (left) throw where(fail(left.code, 0), { line: left.line, offset: 0 });
-    function expression(text, start, what) {
+    // The value after a keyword. partial: a statement may follow it with no comma, as in if x > 2 r = 1; end, which
+    // MATLAB takes. Then it gives { tree, stop }, with the column where that statement starts, or null.
+    function expression(text, start, partial = false) {
       // The keyword becomes spaces, so columns stay those of the statement.
       const rest = ' '.repeat(start) + text.slice(start);
       if (!rest.replace(/;\s*$/, '').trim()) throw fail('end', text.length);
-      const tree = A.syntax.parse(rest);
+      const { tree, stop } = A.syntax.parse(rest, true);
       if (tree.type === 'set' || tree.type === 'setindex' || tree.type === 'setget' || tree.type === 'multi') throw fail('unexpected', rest.indexOf('='), '=');
-      return tree;
+      if (!partial && stop !== null) throw fail('unexpected', stop, A.syntax.tokenize(rest.slice(stop))[0].text);
+      return partial ? { tree, stop } : tree;
+    }
+    // The ) that closes the ( at a place of a text, or -1.
+    function closing(text, at) {
+      const inside = A.syntax.quoted(text);
+      let depth = 0;
+      for (let i = at; i < text.length; i++) {
+        if (inside[i]) continue;
+        if ('([{'.includes(text[i])) depth++;
+        else if (')]}'.includes(text[i]) && --depth === 0) return i;
+      }
+      return -1;
     }
     function statement(text, spot) {
       const m = KEYWORD.exec(text);
@@ -104,11 +118,14 @@
       const blank = !rest.replace(/;\s*$/, '').trim();
       if (ended && stack.length === 1 && word !== 'function') throw fail('fnend', 0);
       if (word === 'if' || word === 'while') {
+        const { tree, stop } = expression(text, start, true);
         const node = word === 'if'
-          ? { type: 'if', clauses: [{ cond: expression(text, start), body: [], ...spot }], otherwise: null, ...spot }
-          : { type: 'while', cond: expression(text, start), body: [], ...spot };
+          ? { type: 'if', clauses: [{ cond: tree, body: [], ...spot }], otherwise: null, ...spot }
+          : { type: 'while', cond: tree, body: [], ...spot };
         frame.body.push(node);
         stack.push({ kind: word, node, body: word === 'if' ? node.clauses[0].body : node.body, spot });
+        // if x > 2 r = 1: the statement after the condition, on the same line.
+        if (stop !== null) statement(' '.repeat(stop) + text.slice(stop), spot);
       } else if (word === 'switch') {
         const node = { type: 'switch', value: expression(text, start), cases: [], otherwise: null, ...spot };
         frame.body.push(node);
@@ -142,9 +159,11 @@
       } else if (word === 'elseif' || word === 'else') {
         if (frame.kind !== 'if' || frame.node.otherwise) throw fail('block', m[1].length, word);
         if (word === 'elseif') {
-          const clause = { cond: expression(text, start), body: [], ...spot };
+          const { tree, stop } = expression(text, start, true);
+          const clause = { cond: tree, body: [], ...spot };
           frame.node.clauses.push(clause);
           frame.body = clause.body;
+          if (stop !== null) statement(' '.repeat(stop) + text.slice(stop), spot);
         } else {
           frame.node.otherwise = [];
           frame.body = frame.node.otherwise;
@@ -152,11 +171,22 @@
           if (!blank) statement(' '.repeat(start) + rest, spot);
         }
       } else if (word === 'for') {
-        const tree = A.syntax.parse(' '.repeat(start) + rest);
+        // for (k = 1:3) is for k = 1:3, as in MATLAB. A statement may follow on the same line with no comma: after
+        // the ), or after the values, as in for k = 1:3 s = s + k; end.
+        let tree;
+        let stop;
+        if (/^\s*\(/.test(rest)) {
+          const open = text.indexOf('(', start);
+          const close = closing(text, open);
+          if (close < 0) throw fail('paren', open);
+          tree = A.syntax.parse(' '.repeat(open + 1) + text.slice(open + 1, close));
+          stop = text.slice(close + 1).replace(/;\s*$/, '').trim() ? close + 1 : null;
+        } else ({ tree, stop } = A.syntax.parse(' '.repeat(start) + rest, true));
         if (tree.type !== 'set') throw fail('forvar', start);
         const node = { type: 'for', name: tree.name, value: tree.value, body: [], ...spot, pos: tree.pos };
         frame.body.push(node);
         stack.push({ kind: 'for', node, body: node.body, spot });
+        if (stop !== null) statement(' '.repeat(stop) + text.slice(stop), spot);
       } else if (word === 'end') {
         if (!blank) throw fail('unexpected', start + rest.search(/\S/), rest.trim()[0]);
         if (stack.length === 1) throw fail('block', m[1].length, 'end');
@@ -167,10 +197,11 @@
         if (!h) throw fail('header', start);
         const outs = h[1] !== undefined ? h[1].split(/[\s,]+/).filter(Boolean) : h[2] ? [h[2]] : [];
         const params = h[4] !== undefined ? h[4].split(',').map((s) => s.trim()).filter(Boolean) : [];
-        if (![...outs, ...params].every((s) => NAME.test(s))) throw fail('header', start);
+        // ~ is an input that is not used, as in MATLAB: function f(~, x).
+        if (!outs.every((s) => NAME.test(s)) || !params.every((s) => s === '~' || NAME.test(s))) throw fail('header', start);
         // A name once among the inputs and once among the outputs, as in MATLAB. y = f(y) is fine.
         for (const list of [params, outs]) {
-          const twice = list.find((s, i) => list.indexOf(s) !== i);
+          const twice = list.find((s, i) => s !== '~' && list.indexOf(s) !== i);
           if (twice) throw fail('nametwice', start, twice);
         }
         if (functions.has(h[3])) throw fail('fndup', start, h[3]);
@@ -224,7 +255,13 @@
     };
     const step = (node, w) => {
       switch (node.type) {
-        case 'stmt': hooks.statement(node, E.execute(node.tree, w), w); return;
+        case 'stmt': {
+          // What the calls of arrayfun(@(k) disp(k), 1:3) did goes out one by one.
+          const r = E.execute(node.tree, w);
+          if (r.acts) r.acts.forEach((act) => hooks.statement(node, { ...act, quiet: r.quiet }, w));
+          else hooks.statement(node, r, w);
+          return;
+        }
         case 'command': hooks.command(node, w); return;
         case 'if': {
           for (const c of node.clauses) {

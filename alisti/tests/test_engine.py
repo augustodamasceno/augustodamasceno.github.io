@@ -64,9 +64,9 @@ MARKS = [
     ("1+y", 2, "y"), ("sin(x)^2 + cos(x)^2", 4, "x"), ("1+", 2, ""), ("a = 2 +", 7, ""), ("2 $ 3", 2, "$"), ("[1 2] * [3 4]", 6, "*"),
     ("[1 2; 3 4] * [5 6]", 11, "*"), ("2 / [1 2]", 2, "/"), ("[1 2] ^ 2", 6, "^"), ("[1 2 3] + [1 2]", 8, "+"),
     ("[1 2; 3 4] + [1 2 3]", 11, "+"), ("1:inf", 1, ":"), ("[1 2]:3", 5, ":"), ("1 + rng(1)", 4, "rng"), ("p = plot(1)", 4, "plot"),
-    ("[1, 2,]", 6, "]"), ("1;;", 2, ";"), ("sin(foo(1))", 4, "foo"), ("[a, b] = foo(1)", 9, "foo"), ("[m, i] = max(1, 2)", 9, "max"),
+    ("[1, 2,,]", 6, ","), ("1;;", 2, ";"), ("sin(foo(1))", 4, "foo"), ("[a, b] = foo(1)", 9, "foo"), ("[m, i] = max(1, 2)", 9, "max"),
     ("[a, b] = 5", 9, "5"), ("[pi, i] = max([1 2])", 1, "pi"), ("[m, sum] = max([1 2])", 4, "sum"), ("[m, i] = max([1 2]", 12, "("),
-    ("'a':'e'", 3, ":"), ('"a" - "b"', 4, "-"), ("nan & 1", 4, "&"), ("0 & nan", 2, "&"), ("[1 1] && 1", 6, "&&"), ("y = hold", 4, "hold"),
+    ("'a':'ef'", 3, ":"), ('"a" - "b"', 4, "-"), ("nan & 1", 4, "&"), ("0 & nan", 2, "&"), ("[1 1] && 1", 6, "&&"), ("y = hold", 4, "hold"),
     ("det(magic)", 4, "magic"), ("[1 2 3] \\ 4", 8, "\\"), ("[t, y] = ode45(1, [0 1], 0)", 9, "ode45"), ("1i:3", 2, ":"),
     ("[1 2; 3 4] ^ NaN", 11, "^"),
 ]
@@ -169,8 +169,8 @@ def check(text, js, want, node, slack=0):
     if used is None:  # a reference made by hand, not by oracle.run: by the names in the line
         used = oracle.functions_in(node) & oracle.INEXACT
     limit = max(slack, limit_of(used))
-    if name == "#parts":  # a name that no variable has
-        got = js.get("parts") if isinstance(js, dict) else None
+    if name in ("#parts", "#acts"):  # names that no variable has
+        got = js.get(name[1:]) if isinstance(js, dict) else None
         if got is None or len(got) != len(x):
             return f"js {js!r}, numpy {x!r}"
         return next((why for g, w in zip(got, x) if (why := check(text, g, oracle.Result(("value", *w), used), node, slack))), None)

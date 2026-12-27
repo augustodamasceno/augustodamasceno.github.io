@@ -40,7 +40,8 @@
  * within [ ], spaces are only spaces. The comma it makes has the text " ". Empty rows, as in [1; ; 2], are left out.
  * ' right after a value, with no space, is the transpose; on complex numbers it also negates the imaginary parts, as
  * MATLAB's ctranspose. .' is the transpose alone.
- * A number does not take a "." that starts .* ./ .^ .': 2.*3 is 2 .* 3, as in MATLAB.
+ * A number does not take a "." that starts .* ./ .\ .^ .': 2.*3 is 2 .* 3, as in MATLAB. A .\ B is B ./ A.
+ * 0x1F and 0b101 are whole numbers in base 16 and 2, of an integer class (types.js); 1d3 is 1e3.
  * Text, as in MATLAB: 'it''s' is a char array and "say ""hi""" a string; two quotes in a row are one. A ' right after
  * a value with no space (a name, a number, ), ], a text or a transpose) is the transpose; any other ' starts a text.
  * A " always starts one. Inside [ ], a text starts a value, so [a 'b'] is [a, 'b'].
@@ -72,6 +73,8 @@
 
   // A name starts with a letter, as in MATLAB.
   const NAME = /[A-Za-z][A-Za-z0-9_]*/y;
+  // A whole number in base 16 or 2, with a class or none: s or u and the bits.
+  const BASED = /0(?:[xX][0-9A-Fa-f]+|[bB][01]+)(?:[suSU](?:8|16|32|64))?(?![A-Za-z0-9_]|\.[0-9])/y;
   const SYMBOLS = {
     '+': '+', '-': '-', '*': '*', '/': '/', '\\': '\\', '^': '^', '(': '(', ')': ')', ',': ',', '=': '=',
     '[': '[', ']': ']', ';': ';', ':': ':', '~': '~', '<': '<', '>': '>', '&': '&', '|': '|', '@': '@', '{': '{', '}': '}',
@@ -301,8 +304,17 @@
         i += f ? f.length + 1 : 1;
         continue;
       }
+      // 0x1F, 0b101, and a class after the digits: 0xFFs8, 0b101u16. Digits that the class does not hold are an error.
+      BASED.lastIndex = i;
+      const based = BASED.exec(text);
+      if (based) {
+        if (!A.types.literal(based[0])) throw new AlistiError('unexpected', i, based[0]);
+        tokens.push({ type: 'num', text: based[0], pos: i, based: true });
+        i += based[0].length;
+        continue;
+      }
       let n = A.literal.match(text, i);
-      if (n && n.endsWith('.') && /[*/^']/.test(text[i + n.length] || '')) n = n.slice(0, -1) || null;
+      if (n && n.endsWith('.') && /[*/^'\\]/.test(text[i + n.length] || '')) n = n.slice(0, -1) || null;
       // 2i and 2j are imaginary, as in MATLAB, unless a name goes on: 2if is 2 then if.
       if (n && /[ij]/.test(text[i + n.length] || '') && !/[A-Za-z0-9_]/.test(text[i + n.length + 1] || '')) {
         tokens.push({ type: 'num', text: n + text[i + n.length], pos: i, imag: true });
@@ -319,7 +331,7 @@
       if (SIGNS.has(text[i])) throw new AlistiError('sign', i, text[i]);
       const two = TWO.find((s) => text.startsWith(s, i));
       if (two) { tokens.push({ type: two, text: two, pos: i }); i += 2; continue; }
-      const dot = text.startsWith('.*', i) ? '.*' : text.startsWith('./', i) ? './' : text.startsWith('.^', i) ? '.^' : null;
+      const dot = ['.*', './', '.^', '.\\'].find((d) => text.startsWith(d, i));
       if (dot) { tokens.push({ type: dot, text: dot, pos: i }); i += 2; continue; }
       if (after && text.startsWith(".'", i)) { tokens.push({ type: "'", text: ".'", pos: i }); i += 2; continue; }
       if (after && text[i] === "'") { tokens.push({ type: "'", text: "'", pos: i }); i += 1; continue; }
@@ -364,7 +376,9 @@
   // value }, or { type: 'setindex', name, args, value } for x(i) = value, or { type: 'setget', name, steps, value } for s.a = value, or { type: 'multi', targets, value } for
   // [a, ~] = value, each target a name, call or get node, or null for ~. Every node has pos, its column. The root has quiet: true
   // when the line ends with ;.
-  const parse = (text) => {
+  // partial: the line may go on after the tree, as the condition of if x > 2 r = 1, or k = 1:3 in for k = 1:3 r = r + k.
+  // Then parse gives { tree, stop }, with the column where the rest starts, or null when nothing follows.
+  const parse = (text, partial = false) => {
     const tokens = tokenize(text);
     let k = 0;
     const peek = () => tokens[k];
@@ -382,6 +396,7 @@
     const primary = () => {
       const t = tokens[k++];
       if (t.type === 'num' && t.imag) return { type: 'num', text: t.text, value: A.literal.read(t.text.slice(0, -1)), imag: true, pos: t.pos };
+      if (t.type === 'num' && t.based) return { type: 'num', text: t.text, value: NaN, based: true, pos: t.pos };
       if (t.type === 'num') return { type: 'num', text: t.text, value: A.literal.read(t.text), pos: t.pos };
       if (t.type === 'str') return { type: t.quote === "'" ? 'char' : 'string', text: t.text, value: t.value, pos: t.pos };
       // end is the last place of an index: outside one it is an error when the line is read, as in MATLAB.
@@ -432,9 +447,10 @@
       if (peek().type !== ')') {
         for (;;) {
           const p = tokens[k++];
-          // An input is a name, and not a word of the language such as end.
-          if (p.type !== 'name' || WORD.test(p.text)) fail(p);
-          if (params.includes(p.text)) throw new AlistiError('nametwice', p.pos, p.text);
+          // An input is a name, and not a word of the language such as end. ~ is an input that is not used, as in
+          // MATLAB: @(~, y) y.
+          if (p.type !== '~' && (p.type !== 'name' || WORD.test(p.text))) fail(p);
+          if (p.type === 'name' && params.includes(p.text)) throw new AlistiError('nametwice', p.pos, p.text);
           params.push(p.text);
           if (peek().type !== ',') break;
           k++;
@@ -449,7 +465,8 @@
       const last = tokens[k - 1];
       return { type: 'lambda', params, body, text: oneLine(text.slice(at.pos, last.pos + last.text.length)), pos: at.pos };
     };
-    // [ rows ] or { rows }, with the [ or { already read. A , must be followed by a value. Empty rows are left out.
+    // [ rows ] or { rows }, with the [ or { already read. A , may end a row, as in [1, 2, ] and [1, 2,; 3, 4], but two
+    // in a row are an error, as MATLAB. Empty rows are left out.
     const matrix = (open) => {
       const shut = open.type === '[' ? ']' : '}';
       const rows = [];
@@ -466,8 +483,7 @@
         items.push(logic());
         if (peek().type === ',') {
           k++;
-          // A , may end a line, as in [1, 2, and then 3, 4] on the next one: two rows.
-          if ([',', ';', shut, 'end'].includes(peek().type) && peek().text !== '\n') fail(peek());
+          if (peek().type === ',' || peek().type === 'end') fail(peek());
         } else if (peek().type !== ';' && peek().type !== shut) {
           if (peek().type === 'end') break;
           // An = on a line after the [ : the ] was forgotten.
@@ -535,7 +551,7 @@
     };
     const term = () => {
       let left = unary();
-      while (['*', '/', '\\', '.*', './'].includes(peek().type)) {
+      while (['*', '/', '\\', '.*', './', '.\\'].includes(peek().type)) {
         const t = tokens[k++];
         left = { type: t.type, left, right: unary(), pos: t.pos };
       }
@@ -611,6 +627,7 @@
       k++;
       tree.quiet = true;
     }
+    if (partial) return { tree, stop: peek().type === 'end' ? null : peek().pos };
     if (peek().type !== 'end') fail(peek());
     return tree;
   };

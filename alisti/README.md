@@ -54,7 +54,8 @@ size(A)`, `'it''s'`, `"say ""hi"""`, `['ab' 'cd']`, `"a" + 1`, `["a" "bc"]`, `sp
 `~=`, `<=`, `&`, `|`, `~`, `&&`, `||`, `true`, `x(x > 0)`, `xor`, `isnan`, `if`/`elseif`/`else`/`end`, `switch`/`case`/`otherwise`, `try`/`catch err`,
 `error('shop:price', 'No price for %s', name)`, `warning('Low: %d', x)`, `warning('off', id)`, `assert(cond, msg)`, `rethrow(err)`, `throw(err)`, `MException(id, msg)`,
 `nargin`, `nargout`, `narginchk(1, 3)`, `varargin`, `varargout`, `feval(f, x)`, `func2str(f)`, `str2func('sin')`, `tic`, `toc`, `t = tic`, `toc(t)`,
-`for k = 1:10`, `while`, `break`, `continue`, `return`, `f = @(x) x.^2`, `@sin`, `function [s, p] = f(a, b) ... end`
+`for k = 1:10`, `for (k = 1:10)`, `while`, `break`, `continue`, `return`, `f = @(x) x.^2`, `@(~, y) y`, `[m, i] = f(x)` of a handle, `@sin`, `function [s, p] = f(a, b) ... end`,
+`x(floor(end / 2))`, `'a':'e'`, `A .\ B`, `[1, 2, ]`, `0x1F`, `0b101`, `1d3`, `"a" < "b"`, `s{1}` of a string, `fprintf(1, '%d\n', x)`
 at the end of a script, `A \ b`, `b / A`, `polyval(p, x)`, `polyfit(x, y, n)`, `interp1(x, v, xq, 'spline')`, `spline(x, y, xq)`, `pchip`, `interp2(X, Y, V, Xq, Yq)`, `conv(u, v, 'same')`, `[n, edges] = histcounts(x, edges)`, `cummax`, `cummin`, `nnz(A)`, `accumarray(places, values, [], @max)`, `sortrows(A, [1 -2])`, `[tf, k] = ismember(A, B)`,
 `union(a, b)`, `intersect`, `setdiff`, `setxor(a, b, 'stable')`, `flip(A, 2)`, `rot90(A, k)`, `sub2ind(size(A), r, c)`, `[r, c] = ind2sub(size(A), k)`,
 `randi([1 6], m, n)`, `magic(n)`, `isvector`, `isrow`, `iscolumn`, `isscalar`, `ismatrix`, `eps(x)`, `realmax`, `realmin`, `sind`, `cosd`, `tand`, `deg2rad`, `rad2deg`,
@@ -325,7 +326,7 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   `[0 0]`. `trapz([])` is 0. `xcorr` of one value with a vector is a column. `freqz(b, a, w)` with a row `w` gives rows.
 - `mode` counts each NaN as a value of its own that comes once, after the numbers, as MATLAB: `[m, f] = mode([NaN NaN])` gives `NaN`
   and 1. A lane with no values gives `NaN` and 0. `strrep` gives a string when `old` or `new` is a string.
-- Alisti stops where MATLAB stops, so code that runs here runs there. `tests/matlab_refused.json` has 781 calls that ended in an error
+- Alisti stops where MATLAB stops, so code that runs here runs there. `tests/matlab_refused.json` has 872 calls that ended in an error
   when typed in MATLAB R2026b, and `test_refused.py` checks that Alisti stops at every one:
   - A logical value is an error in 96 functions that work on numbers, such as `sin(true)`, `inv(true)`, `eig(true(2))` and
     `round(true, 2)`, and in `xline`, `pie`, `boxplot`, `text`, `xticks` and `view`. `double(x)` gives 0 and 1. `sum`, `any`, `find`, `+` and the others that take one in MATLAB still do.
@@ -391,6 +392,25 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   `MException(id, msg)` with no more values, a `%` or a `\` is an error, since MATLAB's rule was not checked.
 - `warning` does not take `'error'` or `'query'`, and gives no value.
 - A handle has no `nargin` of its own, and `nargin('f')` is an error. `varargin` is `{}` when no value is left.
+- A handle gives several outputs when its expression is one call, or a list such as `c{:}` or `s.a`: `f = @(x) max(x); [m, i] = f(x)`.
+  MATLAB also takes the call inside brackets, `@(x) [max(x)]`, which is an error here. So is `a = f()` when the expression of `f` is
+  `c{:}`, where MATLAB gives the first value. `f(end)` of a handle `f` is an error too.
+- A handle, `cellfun`, `arrayfun`, `structfun` and `feval` alone on a line may call what gives no value: `f = @(x) disp(x); f(3)` and
+  `arrayfun(@(k) fprintf('%d\n', k), 1:3)`. The function must give a value in every call or in none, as in MATLAB.
+- `end` inside a function called in an index is the last place of that index, as MATLAB: `x(max(1, end - 2):end)`. Inside the index of
+  another variable it is the end of that variable.
+- `[1, 2, ]` and `{1, 2, }` take a comma at the end of a row. A comma at the start, as in `[, 1]`, is an error. MATLAB takes it.
+- `if x > 2 r = 1; end` takes the statement right after the condition, and so do `elseif`, `while` and `for k = 1:3 s = s + k; end`.
+  The condition is the longest expression that can be read, as in MATLAB: `if x -1 r = 1; end` tests `x - 1`. `try r = 1; catch r = 2; end`
+  on one line is an error. MATLAB runs it. `switch 2 case 2 ...` on one line is an error in both.
+- `0x1F` and `0b101` are integers, as MATLAB: `uint8`, or the smallest unsigned class that holds the digits written, zeros included.
+  `0xFFs8` and `0x1Fu16` name the class. `1d3` is `1e3`.
+- `'a':'e'` is text. Both ends are one character, and the step, if any, is a whole double: `'a':2:'k'`. A character with a number,
+  as `97:'e'`, is an error, as in MATLAB. An empty end and a step `Inf` are errors here. MATLAB gives an empty text for the first and `'a'` for `'a':Inf:'e'`.
+- `fprintf(1, ...)` and `fprintf(2, ...)` write to the screen, both as plain text. In MATLAB 2 is the error output. Alisti has no
+  files, so any other first number is an error. `n = fprintf(...)` is an error: it gives no count.
+- `<`, `<=`, `>` and `>=` of strings go by the UTF-16 codes, and the shorter of two equal starts comes first, as MATLAB. With
+  `<missing>` they are false. `s{k}` of a string array is the text of string `k` as chars. `s{k} = 'xy'` is an error. MATLAB takes it.
 - `func2str` leaves out the spaces. MATLAB's own spacing may differ in some releases. `str2func` text sees no variables, as in MATLAB.
 - `tic` gives a `uint64`, as MATLAB: the microseconds of the page's clock. `toc(t)` takes such a value only. Browsers round this clock.
 - In `[a, b(k)] = f(x)` an index cannot read an output that comes before it in the same brackets, as in `[k, x(k)] = f(x)`: it
@@ -664,9 +684,9 @@ against the same steps in Python (`numeric_ref.tanh1`), bit for bit.
 `linspace` and `a:s:b` must give MATLAB's doubles: `ranges.test.js` runs the 806 calls of `matlab_ranges.json`, which were typed in
 MATLAB R2026b, and `test_ranges.py` compares every value. `test_matrix.py` checks the same rule, written again in `oracle.py`, in random
 lines: each value of a range must be within 1 ULP of the exact `a + k * s` (fractions), and `linspace` within 1 ULP of `numpy.linspace`.
-`values.test.js` and `test_values.py` do the same for the other functions whose rule is MATLAB's own: 6512 sources of
+`values.test.js` and `test_values.py` do the same for the other functions whose rule is MATLAB's own: 6872 sources of
 `matlab_values.json`, for `mod`, `rem`, `gradient`, `polyval`, `inv`, `cond`, `histcounts`, `lsim`, `regexp`, `rand`, the count of `linspace`, a `for` over a range, the values with `Inf` and
-`NaN`, and the sizes and classes of `[ ]` with empty pieces, `find`, `diff`, `conv`, `mode`, `median`, `freqz`, `xcorr` and `strrep`. `refused.test.js` and `test_refused.py` check the other side: the 781 sources of `matlab_refused.json` ended in an error in MATLAB R2026b, and each must end in an error in Alisti.
+`NaN`, and the sizes and classes of `[ ]` with empty pieces, `find`, `diff`, `conv`, `mode`, `median`, `freqz`, `xcorr` and `strrep`, and 360 lines with the forms of the language, such as `x(floor(end / 2))`, `'a':'e'` and `0x1F`. `refused.test.js` and `test_refused.py` check the other side: the 872 sources of `matlab_refused.json` ended in an error in MATLAB R2026b, and each must end in an error in Alisti.
 Matrices are checked as 2-D NumPy arrays, value by value
 and shape by shape. `oracle.py` reads each line with a parser of its own (precedence climbing, where `syntax.js`
 uses recursive descent), and `test_syntax.py` checks it against Python's own parser on the lines both can read.

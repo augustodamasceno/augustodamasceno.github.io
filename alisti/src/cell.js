@@ -87,9 +87,15 @@
     const kindOf = (v) => (mm.isTyped(v) ? v.kind : mm.isChar(v) ? 'char' : mm.isLogical(v) ? 'logical' : 'double');
     const outs = Array.from({ length: count }, () => new Array(rows * cols));
     const kinds = new Array(count).fill(null);
+    // n is 0 for a call alone on its line: then f may give no value, as disp, and the result is no value at all. A
+    // value from some calls and none from others is an error, as MATLAB.
+    let silent = 0;
     for (let p = 0; p < rows * cols; p++) {
       const k = (p % rows) * cols + Math.floor(p / rows);
-      const got = call(f, cells.map((c) => take(c, k)), count);
+      const got = call(f, cells.map((c) => take(c, k)), n === 0 ? 0 : count);
+      // The p calls before this one gave a value, or none of them did.
+      if (n === 0 && (got.length === 0 ? silent !== p : silent > 0)) bad('someval');
+      if (n === 0 && got.length === 0) { silent++; continue; }
       for (let j = 0; j < count; j++) {
         const v = got[j];
         if (uniform) {
@@ -100,6 +106,7 @@
         outs[j][k] = v;
       }
     }
+    if (n === 0 && (silent || !(rows * cols))) return [];
     if (!uniform) return outs.map((list) => (fields ? new mm.Struct(1, 1, fields, [list]) : new mm.Cell(rows, cols, list)));
     return outs.map((list, j) => {
       if (list.length && mm.isTyped(list[0])) return mm.boxed(list[0], rows, cols, list.map((v) => v.list[0]));

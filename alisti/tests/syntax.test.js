@@ -73,6 +73,11 @@ HAND.push('{}', '{ }', '{1, 2}', '{1 2; 3 4}', '{1; 2}', '{1 -2}', '{1 - 2}', "{
 // Imaginary numbers: a number followed by i or j, unless a name goes on.
 HAND.push('2i', '3j', '1.5i', '.5j', '1e3i', '2E-2j', '3.i', '2ix', '2i2', '2i_', '2jj', '2 i', '1 + 2i', '[1 2i]', '[1 -2i]',
   '[1 - 2i]', "3i'", "2i.'", '2i^2', 'x(2i)', 'i', 'j', '1i*1i', '0xi', '2I', '4.5e-3j + 1');
+// Phase 60: a , at the end of a row, ~ as an input, A .\ B, numbers in base 16 and 2, and 1d3.
+HAND.push('[1, 2, ]', '[1, 2,; 3, 4,]', '{1, 2, }', '[1,,]', '[1, 2, , ]', '[1 2 ,]', '{1,; 2}', '[,]', '@(~) 1', '@(~, y) y', '@(x, ~) x', '@(~, ~) 1', '@(~x) 1', '@(~ , y) ~y', '@(~',
+  'a .\\ b', '2.\\4', '[2 .\\4]', '[2 .\\ 4]', 'a .\\ b ./ c', 'a .\\ b ^ 2', '-a .\\ b', '. \\', 'a .\\', '.\\ a', '2. \\ 4', "a' .\\ b'",
+  '0x1F', '0XfF', '0b101', '0B11', '0x1Fu8', '0xFFs16', '0b1u64', '0x1G', '0x', '0b', '0b2', '0x1Fu', '0x1Fs7', '0x100u8', '0x1.8', '0x1F.^2', '0x1F.a', '0x1Fi', '[0x1 0x2]', '-0x1F', '0x1F + 1',
+  '0xFFFFFFFFFFFFFFFF', '0x1FFFFFFFFFFFFFFFF', '1d3', '1D3', '1.5d-2', '.5d1', '5.d1', '1d', '1d+', '1d3i', '1d3.5', '2d0x', 'x0x1F', '0x1F0x1');
 for (const text of HAND) { record('tokenize', text, tokens(text)); record('parse', text, tree(text)); }
 // The line without its comment, and whether anything is left to run.
 for (const text of [...HAND, 'a % b % c', '%%', '   ', '\t% x', 'x = 1 %']) {

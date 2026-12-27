@@ -23,7 +23,7 @@ import numpy as np
 from common import dec, from_bits, load, report, ulps
 
 CASES = load("literal")
-NUMBER = re.compile(r"(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?", re.ASCII)
+NUMBER = re.compile(r"(?:\d+\.?\d*|\.\d+)(?:[eEdD][+-]?\d+)?", re.ASCII)
 
 
 def shortest(x):
@@ -69,8 +69,12 @@ class Literal(unittest.TestCase):
 
     def test_read(self):
         rows = [c for c in CASES if c["fn"] == "read"]
-        bad = [f"read({c['in']!r}): js {c['out']}, numpy {np.float64(c['in'])!r}"
-               for c in rows if ulps(dec(c["out"]), np.float64(c["in"])) != 0]
+        # d and D write the exponent as e does: NumPy reads the text with e in their place.
+        def numpy(text):
+            return np.float64(text.replace("d", "e").replace("D", "e"))
+
+        bad = [f"read({c['in']!r}): js {c['out']}, numpy {numpy(c['in'])!r}"
+               for c in rows if ulps(dec(c["out"]), numpy(c["in"])) != 0]
         report(self, "read", bad, len(rows), ", all bit for bit")
 
     def test_format(self):

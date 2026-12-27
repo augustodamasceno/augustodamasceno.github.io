@@ -12,9 +12,12 @@
       "-2.5",
       "1.5e3",
       "Inf",
-      "NaN"
+      "NaN",
+      "1d3",
+      "0x1F",
+      "0b101"
      ],
-     "text": "A number you write is a double, as in MATLAB and NumPy's float64. 1.5e3 means 1.5 times 10 to the 3rd. Results show the shortest text that gives the same double back.",
+     "text": "A number you write is a double, as in MATLAB and NumPy's float64. 1.5e3 means 1.5 times 10 to the 3rd. Results show the shortest text that gives the same double back. 1d3 is 1e3. 0x1F and 0b101 are whole numbers in base 16 and 2. Their class is the smallest unsigned integer that holds the digits written, or the one written after them, as in 0xFFs8.",
      "examples": [
       {
        "code": "1.5e3",
@@ -32,6 +35,18 @@
        "code": "1/0",
        "out": [
         "ans = Inf"
+       ]
+      },
+      {
+       "code": "0x1F",
+       "out": [
+        "ans = 31 (uint8)"
+       ]
+      },
+      {
+       "code": "0b101 + 1d1",
+       "out": [
+        "ans = 15 (uint8)"
        ]
       }
      ]
@@ -214,7 +229,7 @@
       "[1 2\n 3 4]",
       "[]"
      ],
-     "text": "Square brackets build a matrix. Spaces or commas split columns, and ; starts a new row. So does a new line, in a script. Every value is 2-D: a number is 1×1 and [] is 0×0. Matrices inside brackets join when their sizes fit.",
+     "text": "Square brackets build a matrix. Spaces or commas split columns, and ; starts a new row. So does a new line, in a script. Every value is 2-D: a number is 1×1 and [] is 0×0. Matrices inside brackets join when their sizes fit. A comma may end a row, as in [1, 2, ].",
      "examples": [
       {
        "code": "[1 2; 3 4]",
@@ -252,9 +267,10 @@
      "name": "Ranges",
      "forms": [
       "a:b",
-      "a:step:b"
+      "a:step:b",
+      "'a':'e'"
      ],
-     "text": "a:b is the row a, a+1, ... up to b. a:step:b goes in steps of step, which can be negative or a fraction.",
+     "text": "a:b is the row a, a+1, ... up to b. a:step:b goes in steps of step, which can be negative or a fraction. Between two letters it gives text, and the step is a whole number.",
      "examples": [
       {
        "code": "1:5",
@@ -279,6 +295,12 @@
        "out": [
         "ans = zeros(1, 0)"
        ]
+      },
+      {
+       "code": "'a':'e'",
+       "out": [
+        "ans = 'abcde'"
+       ]
       }
      ]
     },
@@ -292,7 +314,7 @@
       "A(end)",
       "A(:)"
      ],
-     "text": "Reads values of A. Indexes start at 1. : alone means every row or column, and end is the last place. A(k) with one index counts down each column, as MATLAB keeps matrices. A(:) gives every value as a column.",
+     "text": "Reads values of A. Indexes start at 1. : alone means every row or column, and end is the last place. A(k) with one index counts down each column, as MATLAB keeps matrices. A(:) gives every value as a column. end also works inside a function called in the index, where it is the last place of that index.",
      "examples": [
       {
        "code": "A = [1 2 3; 4 5 6];\nA(2, 3)",
@@ -328,6 +350,12 @@
        "code": "A = [1 2; 3 4];\nA(:)",
        "out": [
         "ans = [1; 3; 2; 4]"
+       ]
+      },
+      {
+       "code": "x = 10:10:50;\nx(floor(end / 2))",
+       "out": [
+        "ans = 20"
        ]
       }
      ]
@@ -463,9 +491,10 @@
       "A ./ B",
       "A .^ B",
       "A + B",
-      "A - B"
+      "A - B",
+      "A .\\ B"
      ],
-     "text": "Work on each pair of values. A number, a row or a column on one side spreads over the other side, as NumPy's broadcasting.",
+     "text": "Work on each pair of values. A number, a row or a column on one side spreads over the other side, as NumPy's broadcasting. A .\\ B is B ./ A.",
      "examples": [
       {
        "code": "[1 2 3] .* [4 5 6]",
@@ -489,6 +518,12 @@
        "code": "[2 4 6] ./ 2",
        "out": [
         "ans = [1 2 3]"
+       ]
+      },
+      {
+       "code": "[1 2 4] .\\ 8",
+       "out": [
+        "ans = [8 4 2]"
        ]
       }
      ]
@@ -658,9 +693,11 @@
      "forms": [
       "\"text\"",
       "[\"a\" \"b\"]",
-      "s1 + s2"
+      "s1 + s2",
+      "s1 < s2",
+      "s{k}"
      ],
-     "text": "Double quotes make a string, one piece of text. + joins strings, and a number joins as its text. [\"a\" \"bc\"] is an array of 2 strings.",
+     "text": "Double quotes make a string, one piece of text. + joins strings, and a number joins as its text. [\"a\" \"bc\"] is an array of 2 strings. <, <=, > and >= compare two strings by the codes of their characters, so \"B\" comes before \"a\". s{k} is the text of string k as a row of characters.",
      "examples": [
       {
        "code": "\"a\" + \"b\"",
@@ -684,6 +721,18 @@
        "code": "\"ab\" == \"ab\"",
        "out": [
         "ans = 1"
+       ]
+      },
+      {
+       "code": "\"apple\" < \"banana\"",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "s = [\"ab\" \"cd\"];\ns{2}",
+       "out": [
+        "ans = 'cd'"
        ]
       }
      ]
@@ -826,7 +875,7 @@
      "forms": [
       "if cond ... elseif cond ... else ... end"
      ],
-     "text": "Runs lines when a value is true: not empty, and no 0 in it. elseif and else are optional. A short if fits on one line, with commas.",
+     "text": "Runs lines when a value is true: not empty, and no 0 in it. elseif and else are optional. A short if fits on one line, with commas. The statement may also come right after the condition, as in if x > 2 y = 1; end.",
      "examples": [
       {
        "code": "x = -3;\nif x > 0\n  s = 1;\nelseif x < 0\n  s = -1;\nelse\n  s = 0;\nend\ns",
@@ -906,9 +955,10 @@
     {
      "name": "for",
      "forms": [
-      "for k = values ... end"
+      "for k = values ... end",
+      "for (k = values) ... end"
      ],
-     "text": "Repeats once for each column of values, with k set to that column. 1:n is the usual range. A range a:s:b gives k the values a + k*s, as in MATLAB.",
+     "text": "Repeats once for each column of values, with k set to that column. 1:n is the usual range. A range a:s:b gives k the values a + k*s, as in MATLAB. The parentheses of for (k = 1:3) change nothing.",
      "examples": [
       {
        "code": "s = 0;\nfor k = 1:4\n  s = s + k;\nend\ns",
@@ -930,6 +980,12 @@
         "k = 0.1",
         "k = 0.2",
         "k = 0.30000000000000004"
+       ]
+      },
+      {
+       "code": "s = 0;\nfor (k = 1:3) s = s + k; end\ns",
+       "out": [
+        "s = 6"
        ]
       }
      ],
@@ -970,9 +1026,11 @@
      "forms": [
       "f = @(x) expr",
       "f = @name",
-      "f(x)"
+      "f(x)",
+      "f = @(~, y) expr",
+      "[a, b] = f(x)"
      ],
-     "text": "@(x) makes a function from an expression. It keeps the variables it uses with the values they had when it was made. @sin names a function, to pass it to fzero or ode45.",
+     "text": "@(x) makes a function from an expression. It keeps the variables it uses with the values they had when it was made. @sin names a function, to pass it to fzero or ode45. ~ takes the place of an input that is not used. A handle gives several outputs when its expression is one call, or a list such as c{:}. A handle that gives no value, such as @(x) disp(x), is called alone on its line.",
      "examples": [
       {
        "code": "f = @(x) x.^2 + 1;\nf(3)",
@@ -990,6 +1048,19 @@
        "code": "h = @sqrt;\nh(16)",
        "out": [
         "ans = 4"
+       ]
+      },
+      {
+       "code": "f = @(x) max(x);\n[m, k] = f([3 9 4])",
+       "out": [
+        "m = 9",
+        "k = 2"
+       ]
+      },
+      {
+       "code": "g = @(~, y) 2 * y;\ng(0, 5)",
+       "out": [
+        "ans = 10"
        ]
       }
      ]
@@ -4778,9 +4849,10 @@
     {
      "name": "fprintf",
      "forms": [
-      "fprintf(format, a, ...)"
+      "fprintf(format, a, ...)",
+      "fprintf(1, format, a, ...)"
      ],
-     "text": "Writes the text sprintf would give.",
+     "text": "Writes the text sprintf would give. A 1 or a 2 before the format also writes to the screen, as MATLAB writes to its command window. Alisti has no files, so any other number is an error.",
      "examples": [
       {
        "code": "fprintf('x = %d\\n', 5)",
@@ -4792,6 +4864,12 @@
        "code": "fprintf('%d %d\\n', [1 2; 3 4])",
        "out": [
         "1 3\n2 4"
+       ]
+      },
+      {
+       "code": "fprintf(1, 'x = %d\\n', 5)",
+       "out": [
+        "x = 5"
        ]
       }
      ]
@@ -5778,7 +5856,7 @@
       "cellfun(f, c, 'UniformOutput', false)",
       "[a, b] = cellfun(f, c)"
      ],
-     "text": "Calls f with the value of each place, and with the values of the same place when there are several cell arrays. The results make an array, so each must be one number, one letter or one logical value, all of one kind. With 'UniformOutput', false they make a cell array and can be anything. f is a function handle.",
+     "text": "Calls f with the value of each place, and with the values of the same place when there are several cell arrays. The results make an array, so each must be one number, one letter or one logical value, all of one kind. With 'UniformOutput', false they make a cell array and can be anything. f is a function handle. Alone on its line, cellfun may call a function that gives no value, such as @(x) disp(x). So may arrayfun, structfun and feval.",
      "examples": [
       {
        "code": "cellfun(@numel, {'one', 'three', []})",
@@ -5803,6 +5881,13 @@
        "code": "cellfun(@(x, y) x + y, {1, 2}, {10, 20})",
        "out": [
         "ans = [11 22]"
+       ]
+      },
+      {
+       "code": "cellfun(@(x) disp(x), {'ab', 'cd'})",
+       "out": [
+        "ab",
+        "cd"
        ]
       }
      ]

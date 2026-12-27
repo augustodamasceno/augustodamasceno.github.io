@@ -194,7 +194,8 @@ def run(name, values, n, names):
             if word is None or not NAME.fullmatch(word):
                 raise EngineError("fnarg", name)
             f = O.Fn(text=f"@{word}", name=word)
-        return O.call_fn(f, values[1:], names, n)
+        # n is 0 for feval alone on its line: the function is called for no output.
+        return O.call_fn(f, values[1:], names, n) if n else [O.do_fn(f, values[1:], names)]
     if name == "func2str":
         if not O.is_fn(values[0]):
             raise EngineError("fnarg", name)

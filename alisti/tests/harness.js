@@ -116,11 +116,13 @@ const SPECIAL = [0, -0, 1, -1, 0.5, 2, -3, 0.1, 1 / 3, 10, 2 ** 53, 1e300, 1e-30
   2.2250738585072014e-308, Number.MAX_VALUE, -Number.MAX_VALUE, Infinity, -Infinity, NaN];
 
 // What a statement gave, as engine.test.js records a line: a value, { set, value }, { draw }, { figure },
-// { outputs }, { disp }, { print }, { none }; { quiet: true, out } for a statement that ends with ;.
+// { outputs }, { disp }, { print }, { none }, { acts } for a list of them; { quiet: true, out } for a statement that
+// ends with ;.
 const encodeStatement = (text, r) => {
   let out;
   if (r.none) out = { none: true };
   else if (r.parts) out = { parts: r.parts.map((p) => encodeStatement(text, p)) };
+  else if (r.acts) out = { acts: r.acts.map((p) => encodeStatement(text, p)) };
   else if (r.disp !== undefined) out = { disp: enc(r.disp) };
   else if (r.print !== undefined) out = { print: r.print };
   else if (r.outputs) out = { outputs: r.outputs.map((o) => [o.name, enc(o.value)]) };

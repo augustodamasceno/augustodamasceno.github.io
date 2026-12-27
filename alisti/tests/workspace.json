@@ -2,7 +2,7 @@
   "source": "alisti/src/workspace.js",
   "battery": "alisti/tests/workspace.test.js",
   "made_by": "python3 alisti/tests/run_js.py",
-  "made_from": "292e940380138c734c26bbc3dad49a715a21f7417ae901fef084c6cac5146bb2",
+  "made_from": "6adcdc3bdb7d3d4727cfeb3298bf7f3270a393be6f380a90de2a78dc3e1701ff",
   "seed": 20261211,
   "count": 396,
   "cases": [

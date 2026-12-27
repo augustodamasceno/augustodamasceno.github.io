@@ -19,6 +19,7 @@ const line = (ws, text) => attempt(() => encode(text, evaluate(text, ws)));
 const encode = (text, r) => {
   let out;
   if (r.none) out = { none: true };
+  else if (r.acts) out = { acts: r.acts.map((p) => encode(text, p)) };
   else if (r.disp !== undefined) out = { disp: enc(r.disp) };
   else if (r.print !== undefined) out = { print: r.print };
   else if (r.outputs) out = { outputs: r.outputs.map((o) => [o.name, enc(o.value)]) };
@@ -102,7 +103,7 @@ const HAND = [
   ['plot(1, 2, 3)', 0], ['plot(1, 2, 3, 4, 5, 6, 7, 8)', 0], ['plot([1 2], [3 4], [1 2], [5 6]);', 0],
   ['p = plot(1)', 0], ['1 + plot(1)', 0], ['plot = 2', 0], ['linspace = 2', 0], ['plot', 0], ['plot([])', 0],
   ['1 + 2 % three', 0], ['a = 2; % two', 0], ['[1 2] % [3 4]', 0], ['% only a comment', 0],
-  ['[1 2', 0], ['[1, 2,]', 0], ['[1; 2]', 0], ['1;;', 0], ['a = [1 2];', 0], ['a = b', 0], ['a = 2 +', 0],
+  ['[1 2', 0], ['[1, 2,]', 0], ['[1, 2,,]', 0], ['[1; 2]', 0], ['1;;', 0], ['a = [1 2];', 0], ['a = b', 0], ['a = 2 +', 0],
   ['a = 2', 0], ['ans = 7', 0], ['x1 = sqrt(2)', 0], ['sin(foo(1))', 0], ['sqrt(1) + x', 0],
   // Data functions, with MATLAB's call forms and NumPy's values.
   ['sum([1 2 3])', 0], ['sum([1 2; 3 4])', 0], ['sum([1 2; 3 4], 2)', 0], ['sum([1; 2; 3])', 0], ['sum(5)', 0],
@@ -148,7 +149,7 @@ const HAND = [
   ["+'a'", 0], ["'ab' .* 'cd'", 0], ["'ab' == 'cd'", 0], ["'abc' + [1 2]", 0], ["'abc'''", 0], ["'abc'.'", 0],
   ["['ab' 'cd']", 0], ["['ab'; 'cd']", 0], ["['ab'; 'c']", 0], ["['a' 66 67]", 0], ["[72 'i']", 0], ["['a' 1.5]", 0],
   ["['a' -1]", 0], ["['a' 65536]", 0], ["['a' 65535]", 0], ["['a' []]", 0], ["['' '']", 0], ["['' 65]", 0],
-  ["[ans 'b']", 97], ["[ans 'b']", 0.5], ["['x' ans]", 0], ["'abc'(2)", 0], ["'a':'e'", 0], ["1:'c'", 0],
+  ["[ans 'b']", 97], ["[ans 'b']", 0.5], ["['x' ans]", 0], ["'abc'(2)", 0], ["'a':'e'", 0], ["'a':'ef'", 0], ["1:'c'", 0],
   ["\"abc\"", 0], ["double('Hi')", 0], ["double('')", 0], ["double(5)", 0], ["char([72 105])", 0], ["char(72)", 0],
   ["char('ok')", 0], ["char([72; 105])", 0], ["char(1.5)", 0], ["char(-1)", 0], ["char(65536)", 0], ["char([])", 0],
   ["char(nan)", 0], ["char()", 0], ["char(1, 2)", 0], ["double", 0], ["char = 1", 0], ["sprintf = 2", 0],
@@ -1970,3 +1971,55 @@ session(['quiver([1 2 3], [10 20 30], [1 1 1], [5 6 7])', 'quiver([1 2; 3 4], [0
 session(['c = {1, 2};', '[a, b, d] = c{:}', '[a, b] = c{:}', '[a, b, d] = c{1:2}', "s = struct('f', {1, 2});", '[p, q, r] = s.f', '[p, q] = s.f', 'e = {};', '[a] = e{:}', '[u, v] = c{1}', 'f = @(x) x;', 'f(1, 2)']);
 session(["error('a:b', 5)", "error('a:b', 'x %d', 5)", "warning('a:b', 5)", "warning('a:b', {1})", "assert(false, 'a:b', 5)", "assert(true, 'a:b', 5)", 'error(\'a:b\', "text %d", 2)', "error('a:b', true)", "error('ab', 5)",
   "error('a:b', '')", "error('a:b', [])", 'r = 1']);
+
+// Phase 60 (alisti/full-revision-1.md, decision D5): forms of the language that MATLAB R2026b takes, each typed in it
+// (tests/matlab_values.json and matlab_refused.json). end inside the inputs of a function, when the call is inside an
+// index, is the end of that index.
+session(['x = 1:10;', 'x(floor(end/2))', 'x(min(end, 3))', 'x(max(1, end-1))', 'A = magic(4);', 'A(end, min(end, 2))', 'A(min(end, 20))', 'y = [2 4 6];', 'x(min(y(end), end))',
+  'x(floor(max(end/2, 1)))', 'x(numel(x(1:end-2)))', 'f = @(k) k - 1;', 'x(f(end))', 'c = {1:3, 4:9};', 'c{end}(floor(end/2))', 'c{min(end, 1)}', 'x([1 floor(end/2) end])',
+  'x(floor(end/2)) = 0', 'x(min(end, 3)) = []', 's.a = 1:5;', 's.a(min(end, 9))', 'x(feval(@min, end, 3))', 'x(arrayfun(@(k) k, end))', 'x(cellfun(@(c) c, {end}))', 'g = @() x(floor(end/2));',
+  'g()', 'min(end, 3)', 'x(sub2ind(size(A), end, 1))', 'x(repmat(end, 1, 2))', 'x(linspace(1, end, 3))', "t = 'hello';", 't(max(1, end-1):end)', 'x(sin(end).a)', 'x(min(end, 3), max(end, 1))']);
+// Several outputs of a handle come from the call or the list that its body is.
+session(['f = @(x) max(x);', '[m, i] = f([1 3 2])', 'g = @(x) size(x);', '[a, b] = g(ones(2, 3))', 'h = @(x) x + 1;', '[a, b] = h(1)', 'c = {1, 2};', 'k = @() c{:};', '[a, b] = k()',
+  '[a, b, d] = k()', 'a = k()', 'w = @(x) f(x);', '[m, i] = w([1 3 2])', 'p = @(x) (max(x));', '[m, i] = p([5 9 2])', '[a, b] = cellfun(@(x) size(x), {1, [1 2]})',
+  '[m, i] = arrayfun(@(k) max([k 2]), 1:3)', '[m, i, z] = f([1 3 2])', "s = struct('a', {1, 2});", 'q = @() s.a;', '[u, v] = q()', '[~, i] = f([1 3 2])', 'e = @(x) x;', '[a, b] = e(1)',
+  'x = [1 3 2];', 'n = @() x;', '[a, b] = n()', 'o = @(k) x(k);', '[a, b] = o(1)', 't = @(x) -max(x);', '[a, b] = t(x)', 'r = @(x) [max(x)];', '[a, b] = r(x)', 'y = @(x) feval(@max, x);',
+  '[m, i] = y(x)', 'cc = {1, 2, 3};', 'z = @(k) cc{k};', '[a, b] = z([1 3])', "[m, i] = cellfun(@(v) max(v), {[1 3], [5 2 9]}, 'UniformOutput', false)", 'fm = @(v) min(v, [], 2);',
+  '[m, i] = fm([3 1; 2 5])', '[a, b] = f()', 'fs = @(x) sort(x);', '[s2, i2] = fs([3 1 2])']);
+// A handle, cellfun, arrayfun, structfun and feval alone on a line call for no output, so the function may give no value.
+session(['f = @(x) disp(x);', 'f(3)', 'f(3);', 'y = f(3)', "arrayfun(@(k) fprintf('%d\\n', k), 1:3)", "arrayfun(@(k) fprintf('%d\\n', k), 1:3);", 'cellfun(@disp, {1, 2})',
+  "cellfun(@(c) disp(c), {1, 'ab'})", 'y = arrayfun(@(k) disp(k), 1:3)', 'arrayfun(@(k) k * 2, 1:3)', "p = @() fprintf('hi\\n');", 'p()', 'g = @(x) f(x);', 'g(4)', 'h = @(x) x + 1;', 'h(3)',
+  'h(3);', 'ans', "structfun(@(v) disp(v), struct('a', 1, 'b', 2))", "cellfun(@(c) fprintf('%d\\n', c), {})", 'arrayfun(@(k) disp(k), [])', 'feval(@disp, 5)', 'feval(f, 5)', "feval('disp', 6)",
+  'feval(@sin, 0)', "q = @(x, y) fprintf('%d %d\\n', x, y);", 'arrayfun(q, 1:2, 3:4)', "cellfun(@(c) disp(c), {1, 2}, 'UniformOutput', false)", 'cellfun(@(c) c(), {@() 1, @() disp(2)})',
+  'cellfun(@(c) c(), {@() disp(2), @() 1})', 'ans = 7;', 'f(1);', 'ans', 'cellfun(@(c) c + 1, {});', 'ans', 'cellfun(@(c) c + 1, {1, 2});', 'ans', 'x = 5;', 'n = @() x;', 'n()', 'ans',
+  'k = @(x) [f(x)];', 'k(1)', 'm = @(x) f(x) + 1;', 'm(1)', 'f(1, 2)', 'u = @(varargin) disp(numel(varargin));', 'u(1, 2, 3)', 'v = @() arrayfun(@(k) disp(k), 1:2);', 'v()',
+  "e = @(x) error('my:id', 'boom %d', x);", 'e(2)', 'tt = @() plot(1:3);', 'tt()', 'c = {f};', 'c{1}(5)', 'arrayfun(@(k) f(k), 1:2)', 'w = @() rng(1);', 'w()', 'arrayfun(@(k) k, zeros(1, 0))',
+  'feval(f)']);
+// ~ is an input that is not used. A , may end a row of [ ] and { }. A .\ B is B ./ A.
+session(['f = @(~, y) y;', 'f(1, 2)', 'g = @(~) 5;', 'g(1)', 'g()', 'g(1, 2)', 'f(1)', 'func2str(f)', 'h = @( ~ , y ) y;', 'h(3, 4)', 'cellfun(@(~) 1, {1, 2})', 'arrayfun(@(~, b) b, 1:2, 3:4)',
+  'k = @(~x) 1', 'm = @(x, ~, z) x + z;', 'm(1, 2, 3)', 'n = @(~, varargin) numel(varargin);', 'n(1, 2, 3)', 'p = @(~, ~) 7;', 'p(1, 2)', 'q = @(~ , y) ~y;', 'q(1, 0)', 'r = @(~) ~1', 'r(3)',
+  'func2str(p)']);
+session(['[1, 2, ]', '[1, 2,]', 'c = {1, 2, }', '[1, 2, ; 3, 4]', '[1, 2,; 3, 4,]', '[1,,2]', '[,1]', '[1 2;]', '[1, 2, , ]', '{1, 2,; 3, 4}', '[1 2,]', '[ , ]', 'max(1, 2, )', '[1,;2]',
+  "['a', 'b', ]", '[[1, 2,], 3]', '{[1, 2,], 3,}', '[1,2,;]', '[1 2 , ; 3 4]', '[1;,2]']);
+session(['6 .\\ 3', '[1 2 3] .\\ 6', '2 .\\ 4 .\\ 8', '2 .\\ 4 ./ 8', '2 ./ 4 .\\ 8', '2 .\\ 3 * 4', '2 * 3 .\\ 4', '2 .\\ 3 ^ 2', '-2 .\\ 4', '[1 2; 3 4] .\\ [2; 4]', 'int8(3) .\\ int8(7)',
+  '0 .\\ 1', '(1+2i) .\\ 5', '2.\\4', '[2 .\\4]', '[4 .\\ 2 1]', 'single(2) .\\ 3', "'a' .\\ 194", 'true .\\ 3', '2 \\ 4 .\\ 8', '2 . \\ 4', '[1 2] .\\ [3 4 5]', 'uint8(3) .\\ int8(7)',
+  '{1} .\\ 2', '"a" .\\ 2', '-0 .\\ 1', 'int8(2) .\\ 3.7', '2 .\\ 4:8', 'f = @(x) x .\\ 1;', 'f(4)', 'func2str(f)']);
+// 0x1F and 0b101 are integers, with a class or none after the digits, and 1d3 is 1e3.
+session(['0x1F', '0xFF', '0x100', '0b101', '0x1Fu8', '0xFFs8', '0x7Fs8', '0XFF', '0B11', '0xG', '0x', '0b2', '0xFFFF', '0xFFFFFFFF', '0xFFFFFFFFFFFFFFFF', '0x1FFFFFFFFFFFFFFFF', '0x1F + 1',
+  '0x1F + 1.5', '1d3', '1D3', '1.5d-2', '1d+3', '2d0', '1d', '1d3i', 'class(0x1F)', 'class(0x00FF)', '-0x1F', '[0x1 0x2]', '0x1p3', '0x1.8', '0b101u16', '0x1Fu', '0x80s8', '.5d1', '5.d1',
+  '1d3.5', '0x1Fi', '0x1e3', '0x1d3', '0x1Fu64', '0x1FU8', '0x1Fs7', '0x100u8', '0xFFFFFFFFFFFFFFFFs64', '0x8000000000000000s64', 'x = 0x10 * 0x10', '0x1F.^2', 'f = @() 0x1F + 1d1;', 'f()',
+  'func2str(f)']);
+// 'a':'e' is text. fprintf(1, ...) and fprintf(2, ...) write to the screen.
+session(["'a':'e'", "'a':2:'k'", "97:'e'", "'a':101", "'e':-1:'a'", "'a':0.5:'c'", "'a':'a'", "'e':'a'", '"a":"e"', "'a':1:'e'", "97:2:'k'", "'a':2:107", "97:'b':110", "['a':'c' 'x':'z']",
+  "double('a':'e')", "'a':true:'c'", "'a':single(1):'c'", "int8(97):'c'", "x = 'a':'e';", 'x(end:-1:1)', "'ab':'e'", "'':'e'", "'a':-1:'e'", "'a':0:'e'", "'a':NaN:'e'", "'a':Inf:'e'",
+  '\'a\':"c"', "'a':['c' 'z']", "upper('a':'e')", "['a':'e'; 'f':'j']", "'a':1.5:'e'", "'a':2i:'e'", "'a':[1 2]:'e'", "'a':'b':'z'"]);
+session(["fprintf(1, 'hello %d\\n', 3)", "fprintf(2, 'hello %d\\n', 3)", "fprintf(1, 'abc')", 'fprintf(1)', 'fprintf(1, 5)', "fprintf(3, 'x')", "fprintf(1.0, 'x%d', 2)", "fprintf(true, 'x%d', 2)",
+  "fprintf(int8(1), 'x%d', 2)", "fprintf(0, 'x')", 'fprintf(1, "x%d", 2)', 'fprintf(65)', "fprintf(1, 'a', 'b')", "fprintf([1 2], 'x')", "fprintf(1, '')", "fprintf(1, '%d %d\\n', [1 2; 3 4])",
+  'fid = 1;', "fprintf(fid, 'v=%g\\n', pi)", "fprintf(-1, 'x')", "fprintf(1.5, 'x')", "fprintf('1', 'x')", 'fprintf(1, [72 105 10])', 'fprintf(2, 2)', "fprintf(1, {'a'})",
+  "fprintf(1, '%d', 1, 2)", "fprintf('%d\\n', 1, 2)", "fprintf(NaN, 'x')", "fprintf(1+0i, 'x')", "arrayfun(@(k) fprintf(1, '%d\\n', k), 1:2)"]);
+// Strings have an order, by the codes of their characters, and s{k} is the text of the string k.
+session(['"a" < "b"', '"a" > "b"', '"a" <= "a"', '"a" >= "b"', '"abc" < "abd"', '"ab" < "abc"', '"B" < "a"', '"10" < "9"', '["a" "c"] < "b"', '["a" "c"] < ["b" "b"]', '"a" < \'b\'', '\'a\' < "b"',
+  '"abc" < \'abd\'', '"a" < 1', '"" < "a"', '"a" < ""', '"" < ""', '"a" < "A"', '["a"; "c"] > ["b" "b"]', '"abc" < {"abd"}', '["a" "b" "c"] < ["b" "b"]', '"a" < true', '"abc" >= "abcd"',
+  '"b" < [\'a\'; \'c\']', 'm = string(NaN);', 'm < "a"', '"a" < m', '"a" <= m', 'm >= m', 'm ~= m', 'm == m', 'strings(1, 0) < "a"', 's = "abc";', 's{1}', 's{1}(2)', 't = ["ab" "cd"];', 't{2}',
+  't{end}', 'class(s{1})', 's{2}', "s{1} = 'xy'", 't{:}', '[a, b] = t{:}', 'e = "";', 'e{1}', 'size(e{1})', '{t{:}}', 't{1}(end)', 's{1}(end:-1:1)', 'u = ["ab" "cd"; "ef" "gh"];', 'u{2, 1}',
+  'u{3}', 's{0}', 's{1.5}', 'm{1}', '[t{:}]', 'w = t{1};', '[w w]', 'f = @(k) t{k};', '[p, q] = f([1 2])', '"é" > "z"']);

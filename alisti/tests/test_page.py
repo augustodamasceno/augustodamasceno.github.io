@@ -51,6 +51,8 @@ say('memory', memory());
 say('scalar', await last('2 * (3 + 4)'));
 say('error', await last('1 +'));
 say('unknown', await last('nothing_here(1)'));
+// Forms of the language: calls that give no value show what each one did, one after the other.
+say('forms', [await last('arrayfun(@(k) disp(k), 1:2)'), await last("if 2 > 1 disp('a':'c'), end"), await last('disp(0x1F + 1d0)'), await last("cellfun(@(c) fprintf(1, '%s!\\n', c), {'x', 'y'})")]);
 say('plotsBefore', plots());
 say('plot', await last('plot(x, x.^2)'));
 say('plotsAfter', plots());
@@ -265,6 +267,8 @@ class Page(unittest.TestCase):
         self.assertEqual(len(said["error"].splitlines()), 2, said["error"])
         self.assertNotIn("=", said["error"].splitlines()[1])
         self.assertIn("nothing_here", said["unknown"].splitlines()[1])
+        shown = [[row.strip() for row in text.splitlines()[1:] if row.strip()] for text in said["forms"]]
+        self.assertEqual(shown, [["1", "2"], ["abc"], ["32"], ["x!", "y!"]], said["forms"])
 
     def test_memory(self):
         """Memory has a row for each variable, and clear takes rows away."""

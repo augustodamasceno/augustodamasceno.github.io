@@ -229,7 +229,8 @@
     const rest = variadic(params, 'varargin');
     const names = rest ? params.slice(0, -1) : params;
     if (args.length > names.length && !rest) throw fail('fnargs', node, node.name, params.length);
-    names.forEach((name, i) => { if (i < args.length) ws.set(name, args[i]); });
+    // ~ is an input that is not used: its value is left out.
+    names.forEach((name, i) => { if (i < args.length && name !== '~') ws.set(name, args[i]); });
     if (rest) {
       const more = args.slice(names.length);
       keep(node, ws, 'varargin', new (M().Cell)(more.length ? 1 : 0, more.length, more));
@@ -411,8 +412,15 @@
         list = mm.isFn(v) ? callFn(v, at, ws, i === steps.length - 1 ? n : 1) : [index(at, ws, v)];
         label += '()';
       } else if (step.kind === '{}') {
-        if (!mm.isCell(v)) throw fail('notcell', node, label);
-        list = mm.listF(index(at, ws, v));
+        // s{k} of a string array is the text of its string k as a row of chars, as MATLAB: s = "abc"; s{1}(2) is 'b'.
+        if (mm.isStr(v)) {
+          const picked = index(at, ws, v);
+          if (picked.list.includes(null)) throw fail('missing', node, label);
+          list = mm.listF(picked).map((s) => mm.text(s));
+        } else {
+          if (!mm.isCell(v)) throw fail('notcell', node, label);
+          list = mm.listF(index(at, ws, v));
+        }
         label += '{}';
       } else {
         const field = fieldOf(step, ws);
@@ -939,7 +947,7 @@
   });
   const badOf = (node) => (code, text = node.name, count = 0) => { throw fail(code, node, text, count); };
   // A call of cell.js. Its errors point to the call.
-  const cellCall = (node, ws, args, n) => A.cell.run(node.name, args, n, {
+  const cellCtx = (node, ws) => ({
     bad: (code, text = node.name) => { throw fail(code, node, text); },
     call: (f, vals, count) => {
       const at = { name: node.name, pos: node.pos, args: vals.map((value) => ({ type: 'value', value, pos: node.pos })) };
@@ -948,6 +956,7 @@
     one: (v, k) => moved(v, 1, 1, () => k),
     sizes: (list) => sizeArgs(node, list),
   });
+  const cellCall = (node, ws, args, n) => A.cell.run(node.name, args, n, cellCtx(node, ws));
   const results = (node, ws, n) => {
     const mm = M();
     const { functions: F } = A.functions;
@@ -1070,7 +1079,7 @@
   // letter at the end keeps it to one value (s) or to an array (a). sin(true) and sin('a') are errors in MATLAB,
   // and round(true) is not, but round(true, 2) is.
   const NO_LOGICAL = {
-    sin: ['0'], cos: ['0'], tan: ['0'], sind: ['0'], cosd: ['0'], tand: ['0'], deg2rad: ['0'], rad2deg: ['0'],
+    fprintf: ['0'], sin: ['0'], cos: ['0'], tan: ['0'], sind: ['0'], cosd: ['0'], tand: ['0'], deg2rad: ['0'], rad2deg: ['0'],
     asin: ['0'], acos: ['0'], atan: ['0'], atan2: ['0', '1'], sinh: ['0'], cosh: ['0'], tanh: ['0'], asinh: ['0'],
     acosh: ['0'], atanh: ['0'], exp: ['0'], expm1: ['0'], log: ['0'], log10: ['0'], log2: ['0'], log1p: ['0'],
     sqrt: ['0'], round: ['1', '2:0'], hypot: ['0', '1'], eps: ['0'], gamma: ['0'], gammaln: ['0'], beta: ['0', '1'],
@@ -1308,17 +1317,19 @@
     const mm = M();
     let out;
     if (mm.isStr(a) || mm.isStr(b)) {
-      if (node.type !== '==' && node.type !== '~=') throw fail('strop', node, node.type);
       // A string compares with text only, as MATLAB: "1" == 1 is an error there, and so is a char matrix.
       const other = mm.isStr(a) ? b : a;
       if (!mm.isStr(other) && !(mm.isChar(other) && mm.shape(other)[0] <= 1)) throw fail('strcompare', node, node.type);
       const sa = toStr(a, node);
       const sb = toStr(b, node);
+      // < <= > >= go by the codes of the characters, one by one, and a shorter text comes first, as MATLAB R2026b:
+      // "B" < "a", "ab" < "abc". <missing> is not below, above or equal to anything, so only ~= is true with it.
+      const ORDER = { '==': (x, y) => x === y, '~=': (x, y) => x !== y, '<': (x, y) => x < y, '<=': (x, y) => x <= y, '>': (x, y) => x > y, '>=': (x, y) => x >= y };
       const same = (i, j) => {
         const x = sa.list[i - 1];
         const y = sb.list[j - 1];
-        const eq = x !== null && y !== null && x === y;
-        return (node.type === '==') === eq ? 1 : 0;
+        if (x === null || y === null) return node.type === '~=' ? 1 : 0;
+        return ORDER[node.type](x, y) ? 1 : 0;
       };
       out = mm.map2(same, sa.list.length ? mm.places(sa) : mm.empty(), sb.list.length ? mm.places(sb) : mm.empty());
     } else if (mm.isTyped(a) || mm.isTyped(b)) {
@@ -1374,16 +1385,62 @@
       return results(call, w, n);
     }
     if (args.length > fn.params.length && !variadic(fn.params, 'varargin')) throw fail('fnargs', node, node.name, fn.params.length);
-    if (n > 1) throw fail('outputs', node, node.name, 1);
     fn.captured.forEach((v, name) => w.set(name, v));
     enter(w, fn.params, args, node);
     try {
+      // Several outputs come from the call that the body is, or from its list, as MATLAB: with f = @(x) max(x),
+      // [m, i] = f(x) gives both outputs of max. Any other body gives one value.
+      if (n > 1) {
+        if (fn.body.type === 'call') return results(fn.body, w, n);
+        if (fn.body.type !== 'get') throw fail('outputs', node, node.name, 1);
+        const list = reach(fn.body, w, n);
+        if (list.length < n) throw fail('listfew', node, fn.body.name, list.length);
+        return list.slice(0, n);
+      }
       return [run(fn.body, w)];
     } catch (e) {
       // The body was written on another line: the column points to the call, f(x), in this one.
       if (e instanceof A.AlistiError && e.line === undefined) e.pos = node.pos || 0;
       throw e;
     }
+  };
+  // A handle called for no output, as it is alone on its line: what its body does as a statement, as execute gives
+  // it, or { value } when the body has a value. So a body that gives none works, as MATLAB: f = @(x) disp(x); f(3).
+  const doFn = (fn, node, ws, args) => {
+    const w = child(ws, node);
+    let body = fn.body;
+    if (fn.name !== null) {
+      args.forEach((v, i) => w.set(`#${i}`, v));
+      body = { type: 'call', name: fn.name, args: args.map((_, i) => ({ type: 'name', name: `#${i}`, pos: node.pos })), pos: node.pos };
+    } else {
+      if (args.length > fn.params.length && !variadic(fn.params, 'varargin')) throw fail('fnargs', node, node.name, fn.params.length);
+      fn.captured.forEach((v, name) => w.set(name, v));
+      enter(w, fn.params, args, node);
+    }
+    try {
+      const r = execute(body, w);
+      if (r.outputs) return { value: r.outputs[r.outputs.length - 1].value };
+      return 'value' in r ? { value: r.value } : r;
+    } catch (e) {
+      if (e instanceof A.AlistiError && e.line === undefined) e.pos = node.pos || 0;
+      throw e;
+    }
+  };
+  // cellfun, arrayfun, structfun and feval alone on a line call their function for no output too. With one that gives
+  // no value, what each call does comes in acts, in order: arrayfun(@(k) fprintf('%d\n', k), 1:3). With no place to
+  // call it at, nothing is given, as MATLAB.
+  const CALLERS = new Set(['cellfun', 'arrayfun', 'structfun', 'feval']);
+  const doCaller = (node, ws) => {
+    const args = values(node, ws);
+    if (node.name === 'feval') return A.language.run('feval', args, 0, { ...languageCall(node, ws), call: (fn, vals) => [doFn(fn, node, ws, vals)] })[0];
+    const acts = [];
+    const outs = A.cell.run(node.name, args, 0, { ...cellCtx(node, ws), call: (fn, vals) => {
+      const r = doFn(fn, node, ws, vals);
+      if ('value' in r) return [r.value];
+      acts.push(...(r.acts || [r]));
+      return [];
+    } });
+    return outs.length ? { value: outs[0] } : acts.length ? { acts } : { none: true };
   };
   // The names a tree reads, for the variables a handle keeps.
   const namesIn = (node, out = new Set()) => {
@@ -1879,12 +1936,29 @@
     return out;
   };
 
+  // end inside the inputs of a function, when the call is inside an index, is the end of that index, as MATLAB:
+  // x(min(end, 3)), x(floor(end / 2)). The call gets the value in the place of each end. An index of a variable keeps
+  // its own end, as y in x(y(end)), and the body of a handle is outside the index.
+  const withEnd = (node, ws, end) => {
+    const swap = (n) => {
+      if (Array.isArray(n)) return n.map(swap);
+      if (n.type === 'name') return n.name === 'end' ? { type: 'value', value: end, pos: n.pos } : n;
+      if (n.type === 'lambda' || n.type === 'get' || n.type === 'value' || (n.type === 'call' && ws.has(n.name))) return n;
+      const out = { ...n };
+      for (const key of ['args', 'rows', 'arg', 'left', 'right', 'start', 'step', 'stop']) if (n[key]) out[key] = swap(n[key]);
+      return out;
+    };
+    return { ...node, args: swap(node.args) };
+  };
+
   // The value of a node. end: the value of end here, inside an index; undefined elsewhere.
   const run = (node, ws, end) => {
     const mm = M();
     const { functions: F, constants: C } = A.functions;
     switch (node.type) {
-      case 'num': return node.imag ? M().cplx(1, 1, Float64Array.of(0), Float64Array.of(node.value)) : node.value;
+      case 'num':
+        if (node.based) return A.types.literal(node.text);
+        return node.imag ? M().cplx(1, 1, Float64Array.of(0), Float64Array.of(node.value)) : node.value;
       case 'value': return node.value;
       case 'handle': return new mm.Fn({ name: node.name, text: node.text });
       case 'lambda': {
@@ -1936,7 +2010,19 @@
         refuse(node, ':', ...parts);
         if (parts.some(mm.isStr)) throw fail('strop', node, ':');
         if (parts.some(mm.isTyped)) return A.types.colon(parts, badOf({ ...node, name: ':' }));
-        if (parts.some(mm.isChar)) throw fail('text', node, ':');
+        // 'a':'e' and 'a':2:'k' are text, as MATLAB R2026b (tests/matlab_values.json): both ends one char each, and
+        // the step, if any, a whole double. A char with a number at the other end is an error there too.
+        if (parts.some(mm.isChar)) {
+          const [first, step, last] = parts.length === 3 ? parts : [parts[0], 1, parts[1]];
+          if (!mm.isChar(first) || !mm.isChar(last) || mm.isChar(step) || mm.isLogical(step)) throw fail('colontext', node, ':');
+          if (mm.isComplex(step)) throw fail('complex', node, ':');
+          if (mm.numel(first) !== 1 || mm.numel(last) !== 1 || mm.isMat(step)) throw fail('scalar', node, ':');
+          if (Number.isNaN(step) || (Number.isFinite(step) && !Number.isInteger(step))) throw fail('integer', node, ':');
+          const codes = mm.colon(mm.values(first)[0], step, mm.values(last)[0]);
+          if (codes === 'range') throw fail('range', node, ':');
+          if (codes === 'big') throw fail('big', node, '', mm.MAX);
+          return mm.toChar(codes);
+        }
         if (parts.some(mm.isComplex)) throw fail('complex', node, ':');
         const nums = parts.map(plain);
         if (nums.some(mm.isMat)) throw fail('scalar', node, ':');
@@ -1946,7 +2032,7 @@
         if (v === 'big') throw fail('big', node, '', mm.MAX);
         return v;
       }
-      case 'call': return call(node, ws);
+      case 'call': return call(end === undefined || ws.has(node.name) ? node : withEnd(node, ws, end), ws);
       case 'neg': case 'pos': {
         const v = run(node.arg, ws, end);
         if (mm.isSystem(v)) return A.control.operate(node.type, v, null, badOf({ ...node, name: node.type === 'neg' ? '-' : '+' }));
@@ -1979,6 +2065,17 @@
       default: {
         const left = run(node.left, ws, end);
         const right = run(node.right, ws, end);
+        // A .\ B is B ./ A, value by value, as MATLAB's ldivide. An error names .\ and keeps the sizes in their order.
+        if (node.type === '.\\') {
+          const value = (v) => ({ type: 'value', value: v, pos: node.pos });
+          try {
+            return run({ type: './', left: value(right), right: value(left), pos: node.pos }, ws);
+          } catch (e) {
+            if (e instanceof A.AlistiError && e.text === './') e.text = '.\\';
+            if (e instanceof A.AlistiError && e.code === 'size') [e.text, e.count] = [e.count, e.text];
+            throw e;
+          }
+        }
         if ((mm.isSystem(left) || mm.isSystem(right)) && !own(COMPARE, node.type)) return A.control.operate(node.type, left, right, badOf({ ...node, name: node.type }));
         refuse(node, node.type, left, right);
         if (own(COMPARE, node.type)) return compare(node, left, right);
@@ -2893,7 +2990,8 @@
   // Runs one line in a workspace (workspace.js). An expression goes to ans; name = expr goes to name.
   // Returns { name, value, quiet }, { draw, quiet } for plot(...) and the other plots, { parts, quiet } for bode, a list of them, { figure, quiet } for title,
   // legend, hold and the other figure statements, { none: true, quiet } for rng(...),
-  // { disp: value, quiet } for disp(x), { print: text, quiet } for fprintf(...), or
+  // { disp: value, quiet } for disp(x), { print: text, quiet } for fprintf(...), { acts: [...], quiet } for what the
+  // calls of arrayfun(@(k) disp(k), 1:3) did, each as execute gives it, or
   // { outputs: [{ name, value }], quiet } for [a, b] = f(...), without the outputs skipped with ~.
   // quiet: the line ends with ;. Throws AlistiError, and then the workspace does not change.
   const parseLine = (text) => A.syntax.parse(A.syntax.command(text));
@@ -2915,8 +3013,14 @@
     if (tree.type === 'call' && A.control.PLOTS.has(tree.name) && !ws.has(tree.name) && !userFn(ws, tree.name)) return { ...A.control.plot(tree.name, values(tree, ws), badOf(tree)), quiet };
     // disp(x) shows x without its name; fprintf(fmt, ...) writes text. Neither gives a value.
     if (tree.type === 'call' && (tree.name === 'disp' || tree.name === 'fprintf') && !ws.has(tree.name) && !userFn(ws, tree.name)) {
-      const args = values(tree, ws);
+      let args = values(tree, ws);
       if (tree.name === 'disp') return { disp: args[0], quiet };
+      // fprintf(1, fmt, ...) writes to the screen, as MATLAB, and so does fprintf(2, ...), which MATLAB shows in the
+      // color of an error. Alisti has no files, so any other number is an error.
+      if (args.length > 1 && typeof args[0] === 'number') {
+        if (args[0] !== 1 && args[0] !== 2) throw fail('fid', tree, tree.name);
+        args = args.slice(1);
+      }
       const out = textCall(tree, args);
       return { print: M().isStr(out) ? out.list[0] : M().string(out), quiet };
     }
@@ -2931,6 +3035,15 @@
       if (!outs.length) return { none: true, quiet };
       keep(tree, ws, 'ans', outs[0]);
       return { name: 'ans', value: outs[0], quiet };
+    }
+    // A handle alone on its line, and cellfun, arrayfun, structfun or feval: a call for no output. What it does is
+    // given as it is, { acts, quiet } for a list of them, and a value goes to ans.
+    const handled = tree.type === 'call' && ws.has(tree.name) && M().isFn(ws.get(tree.name));
+    if (handled || (tree.type === 'call' && CALLERS.has(tree.name) && !ws.has(tree.name) && !userFn(ws, tree.name))) {
+      const r = handled ? doFn(ws.get(tree.name), tree, ws, listAll(tree.args, ws)) : doCaller(tree, ws);
+      if (!('value' in r)) return { ...r, quiet };
+      keep(tree, ws, 'ans', r.value);
+      return { name: 'ans', value: r.value, quiet };
     }
     if (tree.type === 'call' && tree.name === 'rng') {
       rng(tree, ws);

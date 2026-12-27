@@ -92,6 +92,27 @@ def typed_whole(kind, node):
     return make([one(-int(num[1]) if minus else int(num[1]), kind)], (1, 1), kind)
 
 
+LITERAL = re.compile(r"0([xXbB])([0-9A-Fa-f]+)(?:([suSU])(8|16|32|64))?")
+
+
+def literal(text):
+    """A whole number written in base 16 or 2, as types.js literal: 0x1F and 0b101 are of the smallest unsigned class
+    that holds the digits written, or of the class after the digits, where s reads them as two's complement. None when
+    the class does not hold the digits."""
+    base, digits, sign, size = LITERAL.fullmatch(text).groups()
+    hexa = base in "xX"
+    bits = len(digits) * (4 if hexa else 1)
+    width = int(size) if size else next((w for w in (8, 16, 32, 64) if bits <= w), None)
+    x = int(digits, 16 if hexa else 2)
+    if width is None or x >= 2 ** width:
+        return None
+    signed = bool(sign) and sign in "sS"
+    if signed and x >= 2 ** (width - 1):
+        x -= 2 ** width
+    kind = f"{'int' if signed else 'uint'}{width}"
+    return make([one(x, kind)], (1, 1), kind)
+
+
 def make(items, shape, kind):
     dtype = "float32" if kind == "single" else kind
     out = np.empty(shape[0] * shape[1], dtype=dtype)

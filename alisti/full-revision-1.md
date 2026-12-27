@@ -3956,3 +3956,32 @@ Model and configuration of this phase: Claude Fable 5.2 (`claude-fable-5-2`), ef
 Checked: the 40 batteries and the 41 `test_*.py` pass with the seed of the repository and with 777 and 31337, and `audit.py` wrote AUDIT.md again. In the three seeds, 624,783 values have no inexact function behind them and none differs. Of 84,402 values after an inexact function, 57 differ, each by 1 ULP. Of 450 after `binopdf`, `poisspdf`, `tcdf`, `normcdf` or `normpdf`, 201 differ, by 30 ULP at most. The batteries reach 344 error codes, and 290 of them must name what the reference names. The preview board of the page is clean.
 
 Not changed in this phase: `mean([1 NaN 3], 'omitnan')` still says that `mean` does not take text. The flag comes in Phase 61. The rule of `roots` for zeros at the two ends of `p` is Alisti's own, since the documentation does not give one. It was not typed in MATLAB.
+
+### Phase 60: MATLAB forms of the language
+
+Decision D5 is in, in its order. Every form was typed in MATLAB R2026b first: 582 lines in 13 groups. `tests/matlab_values.json` keeps 360 of them with what MATLAB printed, and `tests/matlab_refused.json` keeps 91 where MATLAB stopped. The other 131 are lines that Alisti refuses, or lines that read the screen with `evalc`, which Alisti lacks. The sessions of `engine.test.js` hold those calls without `evalc`.
+
+| Finding | What changed |
+|---|---|
+| 83 | `end` inside a function called in an index is the last place of that index: `x(floor(end / 2))`, `x(max(1, end - 2):end)`. Inside the index of another variable it is the end of that variable. With a handle, as `x(f(end))`, it stays an error. MATLAB reads it as the end of `f`. |
+| 84 | A handle gives several outputs when its expression is one call or a list: `f = @(x) max(x); [m, i] = f(x)`, `g = @(c) c{:}`. A list with fewer values is the error `listfew`. MATLAB also takes `@(x) [max(x)]`, and `a = f()` with a `c{:}` body. Alisti refuses both. |
+| 85 | A handle, `cellfun`, `arrayfun`, `structfun` and `feval` alone on a line call for no output, so `f = @(x) disp(x); f(3)` and `arrayfun(@(k) fprintf('%d\n', k), 1:3)` run. `ans` keeps its value. A function that gives a value in some calls and none in others is the new error `someval`, as MATLAB stops there. The engine gives `{ acts }` for such a line, and `program.js` hands each one to the page. |
+| 86 | `'a':'e'` is text, and so is `'a':2:'k'`. Both ends are one character and the step is a whole double. `97:'e'`, `'a':101` and a logical step are the new error `colontext`, as MATLAB stops at each. An empty end and a step `Inf` are errors in Alisti only. |
+| 87 | `fprintf(1, ...)` and `fprintf(2, ...)` write to the screen. Any other number is the new error `fid`. `fprintf(true, ...)` is an error, as in MATLAB. `n = fprintf(...)` stays an error. |
+| 88 | Withdrawn. MATLAB also stops at `cond \|\| error(...)` used as a value, so there is nothing to follow. |
+| 90 | `A .\ B` is `B ./ A`. |
+| 91 | `~` takes the place of an input that is not used, in `@(~, y) y` and in `function f(~, x)`. |
+| 92 | A comma may end a row of `[ ]` and `{ }`: `[1, 2, ]`, `[1, 2,; 3, 4,]`. Two commas in a row and a comma at the start stay errors. MATLAB takes the second. |
+| 93 | `for (k = 1:3)` is `for k = 1:3`. What follows the `)` is a statement. |
+| 94 | A statement may come right after the condition of `if`, `elseif` and `while`, and after the values of `for`: `if x > 2 r = 1; end`. The condition is the longest expression that can be read, as MATLAB reads it. `try ... catch ... end` on one line stays an error. `switch 2 case 2 ...` on one line is an error in MATLAB too. |
+| 95 | `0x1F` and `0b101` are integers of the smallest unsigned class that holds the digits written. `0xFFs8` and `0x1Fu16` name the class. `1d3` is `1e3`. Digits that do not fit the class are an error. |
+| 98 | `<`, `<=`, `>` and `>=` of strings go by the UTF-16 codes. With `<missing>` they are false. `s{k}` of a string array is the text of string `k`. `s{k} = 'xy'` stays an error. |
+| 32 (D2) | Done in Phase 65. |
+
+The Python reference follows every form: `oracle.py` has its own reader for the new tokens, `with_end`, the outputs of a handle, the calls with no value, the range of letters, the order of strings and the one-line blocks, and `types_ref.py` has `literal`. `engine.test.js` has 10 new sessions with 389 lines, `program.test.js` 87 programs, `syntax.test.js` 62 lines and `literal.test.js` 20 numbers with `d`. The Doc tab shows the forms in 11 entries with 12 new examples, and the README lists each difference from MATLAB that stays.
+
+Model and configuration of this phase: Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, Claude Code 2.1.358, auto permission mode. No subagent. MATLAB R2026b ran in MATLAB Online, in a browser driven from the session: 582 lines to measure, then 362 again in the form that the two files keep. Tokens from the last run of Phase 59 to the last check of this phase (2026-12-27, 10:25 to 12:38 UTC): 176 answers, 352 of input not cached, 636,400 written to the cache, 36,540,349 read from the cache, 195,667 of output.
+
+Checked: the 40 batteries and the 41 `test_*.py` pass with the seed of the repository and with 777 and 31337, and `audit.py` wrote AUDIT.md again. In the three seeds, 627,004 values have no inexact function behind them and none differs. Of 84,417 values after an inexact function, 57 differ, each by 1 ULP. Of 450 after `binopdf`, `poisspdf`, `tcdf`, `normcdf` or `normpdf`, 201 differ, by 30 ULP at most. The batteries reach 348 error codes, and 294 of them must name what the reference names. `test_page.py` types four of the new forms in the page itself and reads what it shows. The preview board of the page is clean.
+
+Not changed in this phase: a comma at the start of a row, `@(x) [max(x)]` with several outputs, one-line `try`, `n = fprintf(...)`, `nargin(f)` of a handle, `1:[]:3` and `s{k} = ...` run in MATLAB and are errors in Alisti. Each is in "Differences from MATLAB" of the README. The demo GIF was not recorded again, since the page looks the same.

@@ -487,6 +487,23 @@
     const big = BigInt(num.text);
     return typed(1, 1, kind, [one(minus ? -big : big, kind)]);
   };
+  // A whole number written in base 16 or 2, as in MATLAB R2026b (tests/matlab_values.json): 0x1F and 0b101 are of the
+  // smallest unsigned class that holds the digits written, so 0x00FF is a uint16. A class may follow the digits: u or
+  // s and the bits. A signed one reads the digits as two's complement: 0xFFs8 is int8(-1). Returns null when the class
+  // does not hold the digits.
+  const LITERAL = /^0([xXbB])([0-9A-Fa-f]+)(?:([suSU])(8|16|32|64))?$/;
+  const literal = (text) => {
+    const [, base, digits, sign, size] = LITERAL.exec(text);
+    const hex = base.toLowerCase() === 'x';
+    const bits = digits.length * (hex ? 4 : 1);
+    const width = size ? Number(size) : [8, 16, 32, 64].find((w) => bits <= w);
+    let big = BigInt(`0${hex ? 'x' : 'b'}${digits}`);
+    if (!width || big >= 2n ** BigInt(width)) return null;
+    const signed = Boolean(sign) && sign.toLowerCase() === 's';
+    if (signed && big >= 2n ** BigInt(width - 1)) big -= 2n ** BigInt(width);
+    const kind = `${signed ? 'int' : 'uint'}${width}`;
+    return typed(1, 1, kind, [one(big, kind)]);
+  };
   // typecast(x, kind): the bytes of x, a row or a column, read in another class. The first byte is the lowest, as in memory.
   const typecast = (x, kind, bad) => {
     const mm = M();
@@ -686,5 +703,5 @@
   // The text of one value for string(x).
   const textOf = (x, kind) => (kind === 'single' ? (Number.isNaN(x) ? null : A.text.num2str(x)) : String(x));
 
-  A.types = { FUNCTIONS, BARE, EXTRA, KINDS, INTS, LIMITS, isBig, convert, numbers, operate, negate, compare, same, joinKind, colon, forAssign, asks, run, shortest, textOf, typedWhole };
+  A.types = { FUNCTIONS, BARE, EXTRA, KINDS, INTS, LIMITS, isBig, convert, numbers, operate, negate, compare, same, joinKind, colon, forAssign, asks, run, shortest, textOf, typedWhole, literal };
 })(globalThis.Alisti = globalThis.Alisti || {});

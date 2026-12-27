@@ -111,6 +111,18 @@ has the function:
 | `freqz` and `xcorr`: rows and columns | 146 | `r = size(xcorr(5, [1 2 3]))` | `[5.0 1.0]` | NumPy has no such function |
 | `strrep` with a string | 155 | `r = isstring(strrep('abc', 'b', "X"))` | `1.0` | NumPy has no such function |
 | figure, close, clf, hold, pause and drawnow | 18 |  |  | NumPy has no such function |
+| end inside a call in an index | 43 |  |  | NumPy has no such function |
+| several outputs of a handle | 20 |  |  | NumPy has no such function |
+| calls that give no value | 3 |  |  | NumPy has no such function |
+| ~ for an input that is not used | 19 |  |  | NumPy has no such function |
+| a comma at the end of a row | 30 |  |  | NumPy has no such function |
+| A .\ B | 44 |  |  | NumPy has no such function |
+| numbers in base 16 and 2, and 1d3 | 49 |  |  | NumPy has no such function |
+| ranges of letters | 19 |  |  | NumPy has no such function |
+| order of strings and s{k} | 53 |  |  | NumPy has no such function |
+| for (k = 1:3) | 23 |  |  | NumPy has no such function |
+| a statement after the condition, on the same line | 35 |  |  | NumPy has no such function |
+| more forms of the language | 22 |  |  | NumPy has no such function |
 
 ## Calls that MATLAB refuses
 
@@ -138,6 +150,19 @@ in MATLAB R2026b, where it ended in an error, and `test_refused.py` checks that 
 | A value MATLAB does not take: accumarray | 10 | `r = class(accumarray([1; 2], true, [], @max, 5));` | error `accfill` |
 | A cell array with a string in [ ] | 6 | `r = [{[]}, "b"];` | error `cellstring` |
 | Figure, close, clf, hold, pause and drawnow | 30 | `figure(0); r = 1;` | error `fignum` |
+| End inside a call in an index | 3 | `x = 1:10; r = min(end, 3);` | error `endidx` |
+| Several outputs of a handle | 8 | `f = @(x) x; [a, b] = f(1); r = 1;` | error `outputs` |
+| Calls that give no value | 3 | `f = @(x) disp(x); y = f(3); r = 1;` | error `noval` |
+| ~ for an input that is not used | 4 | `f = @(~x) 1; r = 1;` | error `unexpected` |
+| A comma at the end of a row | 5 | `r = [1,,2];` | error `unexpected` |
+| A .\ B | 6 | `r = 2 . \ 4;` | error `char` |
+| Numbers in base 16 and 2, and 1d3 | 14 | `r = 0x;` | error `unexpected` |
+| Ranges of letters | 24 | `r = 97:'e';` | error `colontext` |
+| Fprintf(1, ...) | 1 | `r = sprintf(1, 'x');` | error `fmtarg` |
+| Order of strings and s{k} | 12 | `r = "abc" < {"abd"};` | error `cellop` |
+| For (k = 1:3) | 5 | `for (k = 1:3, s = k; end, r = s;` | error `paren` |
+| A statement after the condition, on the same line | 2 | `r = 0; switch 2 case 2 r = 1; end` | error `unexpected` |
+| More forms of the language | 4 | `r = (1:2):3;` | error `scalar` |
 
 ## Conventions that follow MATLAB
 
@@ -1656,7 +1681,7 @@ The tests compare every line and every script with the reference, value by value
 it comes from a function without one right answer (`sin`, `exp`, `randn`, `gamma`, the distributions and the
 others of `INEXACT` in `tests/oracle.py`), in its own line or in a line that made a variable it reads. Every
 other value must be the same double. This table has each value that is not the double of the reference, in
-the batteries where one is: `engine.json` (20552 lines), `numbers.json` (1302 lines), `stats.json` (4231 lines), `interp.json` (23926 lines), `program.json` (619 scripts), `doc.json` (983 examples).
+the batteries where one is: `engine.json` (20943 lines), `numbers.json` (1302 lines), `stats.json` (4231 lines), `interp.json` (23926 lines), `program.json` (706 scripts), `doc.json` (995 examples).
 For the distributions and for `gamma`, `erf` and the like the reference is the exact value, rounded once.
 
 | Battery | Script, by its first line | Line | Values | Largest difference | Functions behind the value |
