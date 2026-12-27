@@ -361,6 +361,16 @@
     for (let i = 0; i > k; i--) out /= STEP;
     return out;
   };
+  // What a solve has to say besides its answer: [{ code, n, count }]. A \ b with dependent columns notes rankdef, with
+  // the rank n and the count of columns, where MATLAB warns of a rank deficient matrix. The page shows the notes.
+  // takeNotes gives the list and empties it. At most 20 are kept between two reads.
+  let notes = [];
+  let lastRank = 0;
+  const takeNotes = () => {
+    const out = notes;
+    notes = [];
+    return out;
+  };
   const lstsq = (rows, b) => {
     const m = rows.length;
     const n = rows[0].length;
@@ -368,6 +378,7 @@
     let big = 0;
     let finite = true;
     for (const r of rows) for (const t of r) { if (!Number.isFinite(t)) finite = false; else if (Math.abs(t) > big) big = Math.abs(t); }
+    lastRank = n;
     if (!finite) return Array.from({ length: n }, () => new Array(nb).fill(NaN));
     let bigB = 0;
     for (const r of b) for (const t of r) if (Number.isFinite(t) && Math.abs(t) > bigB) bigB = Math.abs(t);
@@ -415,6 +426,7 @@
     }
     // R x = Q' b on the columns taken, from the last row up. Each value goes back to its column and to its scale.
     const rank = diag.length;
+    lastRank = rank;
     const x = Array.from({ length: n }, () => new Array(nb).fill(0));
     for (let c = 0; c < nb; c++) {
       const z = new Array(rank);
@@ -496,6 +508,7 @@
     let big = 0;
     let finite = true;
     for (const r of rows) for (const t of r) for (const part of t) { if (!Number.isFinite(part)) finite = false; else if (Math.abs(part) > big) big = Math.abs(part); }
+    lastRank = n;
     if (!finite) return Array.from({ length: n }, () => Array.from({ length: nb }, () => [NaN, NaN]));
     let bigB = 0;
     for (const r of b) for (const t of r) for (const part of t) if (Number.isFinite(part) && Math.abs(part) > bigB) bigB = Math.abs(part);
@@ -543,6 +556,7 @@
       diag.push(alpha);
     }
     const rank = diag.length;
+    lastRank = rank;
     const x = Array.from({ length: n }, () => Array.from({ length: nb }, () => [0, 0]));
     for (let c = 0; c < nb; c++) {
       const z = new Array(rank);
@@ -585,7 +599,9 @@
       return complex ? fromCRows(cluSolve(clu(crowsOf(a)), crowsOf(b)), ca, cb) : fromRows(luSolve(lu(rowsOf(a)), rowsOf(b)), ca, cb);
     }
     if (ra < ca) fail('underdetermined', '\\');
-    return complex ? fromCRows(clstsq(crowsOf(a), crowsOf(b)), ca, cb) : fromRows(lstsq(rowsOf(a), rowsOf(b)), ca, cb);
+    const x = complex ? fromCRows(clstsq(crowsOf(a), crowsOf(b)), ca, cb) : fromRows(lstsq(rowsOf(a), rowsOf(b)), ca, cb);
+    if (lastRank < ca && notes.length < 20) notes.push({ code: 'rankdef', n: lastRank, count: ca });
+    return x;
   };
   // A / B = (B' \ A')', as MATLAB. A number below divides.
   const mrdivide = (a, b, fail) => {
@@ -894,6 +910,6 @@
   };
   A.numeric = {
     polyval, polyfit, interp1, conv, conv2, filter, det, inv, mldivide, mrdivide, norm, fzero, lu, luSolve, lstsq, root5, epsOf,
-    clu, cluSolve, rowsOf, fromRows, crowsOf, fromCRows, norm2,
+    clu, cluSolve, rowsOf, fromRows, crowsOf, fromCRows, norm2, takeNotes,
   };
 })(globalThis.Alisti = globalThis.Alisti || {});

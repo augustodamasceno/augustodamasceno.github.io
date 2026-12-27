@@ -3,7 +3,7 @@
 ![Alisti in use: a matrix and its eigenvalues on the command line, the variables in the Memory tab, two example scripts run in the Editor (a fuzzy system that brakes a car, and four solids in 3-D), their plots side by side and a profile saved](../assets/img/alisti-demo-en.gif)
 
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
-`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, errors, 406 functions and 9 commands. The command line, Memory, Editor, Doc and each plot are panels: tabs in groups, with a split to drag between two groups. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
+`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, errors, 406 functions and 12 commands. The command line, Memory, Editor, Doc and each plot are panels: tabs in groups, with a split to drag between two groups. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
 and so on, unless `hold on` or `subplot` puts it in the current one. Plots can be lines, steps, stems, bars, filled polygons, stacked areas, error bars, box plots, pies, arrows, contours, polar plots, 3-D points, lines and
 surfaces, and matrices as colored cells. An axes takes up to 9 lines. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
 runs it and stops at the first error. Lines and scripts run in a Web Worker, so the page stays free. Stop, next to the command line and next to Run in the Editor (or Ctrl+C
@@ -13,7 +13,7 @@ opens and saves `.alt` files, which are plain text, and loads the 211 example sc
 signals, circuits, mechanics, electromagnetism, waves, quantum physics, materials, statistics, optimization, control), from a sine wave to PID control with anti-windup, an RC filter on log axes,
 a resistor network, the heat of a plate in 3-D, Gaussian elimination, Runge-Kutta, the simplex method, a Hamming code, CRC-8, RSA, a cache simulation, the orbit of a planet, the field of two charges, a plucked string, the levels of a finite well, a measured X-ray pattern, the Platonic solids, the birthday problem, k-means, a decision tree, a network that learns XOR, the attention of a language model, Q-learning, a CORDIC and a UART receiver. It holds up to 12
 files in tabs, colors keywords, text and comments, and marks a file with changes not saved. Share copies a link with
-the script in its address, after `#code=`, so no server keeps it; the link opens the script in a new tab. The
+the script in its address, after `#code=`, so no server keeps it; the link opens the script in a new tab. A link holds up to 8,000 characters, and the page reads it once and takes it out of the address. What the Editor has to say shows next to its buttons. The
 command line keeps its last 200 lines in the browser (arrow up brings them back), and Tab completes the name of a
 variable, a function or a command. `who` and `whos` list the variables. `save` writes them to a `.alt` script that
 gives each value back, bit for bit, and runs in MATLAB too; `load` opens such a file and runs it. The Screen menu shows and hides each
@@ -24,7 +24,7 @@ touch. The menu also shares the open plots among groups of their own: side by si
 open files in the browser (`localStorage`).
 
 Functions and arrays have the same interface as MATLAB's, so code written in Alisti runs in MATLAB. Names and call
-forms are MATLAB's: `nthroot(x, n)`, `round(x, n)`, `atan2(y, x)`, `pi`, `Inf`, `NaN`, `clc`, `clear a`, `close
+forms are MATLAB's: `nthroot(x, n)`, `round(x, n)`, `atan2(y, x)`, `pi`, `Inf`, `NaN`, `clc`, `clear a`, `clear all`, `figure(2)`, `close
 all`, `[1 2; 3 4]`, `1:0.5:3`, `A(2, :)`, `A(end)`, `A(:)`, `A(2, 3) = 5`, `A(:, 1) = []`, `A'`, `A * B`, `.*`,
 `size`, `zeros(2, 3)`, `eye(3)`, `rand`, `rng(1)`, `reshape`, `repmat`, `linspace(a, b, n)`, `sum(A)`, `sum(A, 2)`,
 `max(A, [], 2)`, `var(x, 1)`, `trapz(x, y)`, `cumtrapz(x, y)`, `[m, f, c] = mode(x)`,
@@ -257,6 +257,14 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `format short` writes each value on its own: 4 decimals from 0.001 up to 1000, an exponent outside, and whole
   numbers below 1e9 as they are. MATLAB puts one scale factor over a whole matrix. The default display is the exact
   shortest text, as `format long` (MATLAB's default is `short`).
+- `hold` belongs to its axes, as MATLAB: a new figure, a new subplot and the axes after `clf` start with `hold off`,
+  and `hold on` with no plot opens one. `hold all` is `hold on`. `figure(n)` takes a whole number from 1 to 999, where
+  MATLAB takes up to 2147483646, and after it the next plot is drawn in plot n, in the place of what it shows.
+  `figure`, `close` and `clf` give no value, so `h = figure` is an error. `close` takes nothing, `all` or one number:
+  `close([1 2])`, `close all force` and `clf reset` are errors. `close(n)` of a plot that is not open is an error line
+  of the page, and the script goes on, where MATLAB stops. The plots are in the page, and the engine does not see them.
+- `pause` and `drawnow` do nothing. Alisti does not wait, and it shows each plot as it is drawn. `pause(s)` takes one
+  finite number and `drawnow` only the word `limitrate`. `pause('on')` and `r = pause(0)` are errors.
 - A plot with `hold off` opens a new tab, unless the current axes is empty or part of a `subplot` grid. MATLAB draws
   over the current figure. An axes holds up to 9 lines: the 3 colors checked for color vision deficiency, then dashed, then dashed with
   markers. With `hold on`, a 10th line is left out with a note, and the script goes on. Color letters such as `'r'` pick from those
@@ -315,7 +323,7 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   `[0 0]`. `trapz([])` is 0. `xcorr` of one value with a vector is a column. `freqz(b, a, w)` with a row `w` gives rows.
 - `mode` counts each NaN as a value of its own that comes once, after the numbers, as MATLAB: `[m, f] = mode([NaN NaN])` gives `NaN`
   and 1. A lane with no values gives `NaN` and 0. `strrep` gives a string when `old` or `new` is a string.
-- Alisti stops where MATLAB stops, so code that runs here runs there. `tests/matlab_refused.json` has 751 calls that ended in an error
+- Alisti stops where MATLAB stops, so code that runs here runs there. `tests/matlab_refused.json` has 781 calls that ended in an error
   when typed in MATLAB R2026b, and `test_refused.py` checks that Alisti stops at every one:
   - A logical value is an error in 96 functions that work on numbers, such as `sin(true)`, `inv(true)`, `eig(true(2))` and
     `round(true, 2)`, and in `xline`, `pie`, `boxplot`, `text`, `xticks` and `view`. `double(x)` gives 0 and 1. `sum`, `any`, `find`, `+` and the others that take one in MATLAB still do.
@@ -404,7 +412,8 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   solved by least squares, by QR with column pivoting. When its columns are dependent the answer is a basic one, with 0
   for each column left out, as MATLAB's: `[1 1; 1 1; 1 1] \ [1; 2; 3]` is `[2; 0]`, where `numpy.linalg.lstsq` gives the
   shortest answer, `[1; 1]`. The rank is the count of values on the diagonal of `R` above `max(size(A)) * eps * abs(R(1, 1))`.
-  MATLAB's warning "Rank deficient" is not shown. When two columns have nearly the same length the pivoting may pick
+  Where MATLAB warns "Rank deficient", the page shows a note with the rank, also when the line ends with `;`.
+  `warning('off', 'all')` does not hide it. When two columns have nearly the same length the pivoting may pick
   another one than MATLAB's, and then the basic answer is another one too. A NaN or Inf in `A` gives NaN, where MATLAB's
   values depend on the place of that value: `[Inf 0; 0 1; 0 0] \ [1; 2; 3]` is `[0; 0]` there. `polyfit` with the same `x`
   more than once gives a basic answer too, `polyfit([1 1 1], [1 2 3], 1)` is `[2 0]`, where MATLAB warns and gives two huge
@@ -412,6 +421,12 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `A(rows, cols) = B` takes a `B` of the same shape, once the sizes of 1 are left out, or one number, as MATLAB:
   `A(1:2, 1:3) = [1 2; 3 4; 5 6]` is an error.
 - `clear`, `who`, `whos` and `save` inside a function see the variables of that function, as MATLAB.
+- `clear all`, `clear variables` and `clearvars` delete every variable, and `clearvars -except a b` keeps `a` and `b`,
+  as MATLAB. A variable with one of these names comes first: after `variables = 1`, `clear variables` deletes only it. `clear functions`, `clear global`
+  and the like delete nothing. `clear` of a name that is not in memory shows a note, where MATLAB says nothing.
+  `save` with such a name stops with an error and writes no file, as MATLAB. `format compact` and `format loose` do
+  nothing, since Alisti writes no blank lines. `help name` and `doc name` show `name` in the Doc tab, where MATLAB
+  prints its help text.
 - `interp1` has the methods `'linear'`, `'nearest'`, `'next'`, `'previous'`, `'pchip'` and `'spline'`. `v` must be a vector, and may be
   complex only with `'linear'` and three or four values. `'cubic'` and `'makima'` are errors.
 - `spline(x, y)` and `pchip(x, y)` without `xq`, which give a struct in MATLAB, are errors. NaN in `y` is an error too.
@@ -520,8 +535,9 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `null` and `orth` take the default tol of `rank`. Their columns come from Alisti's `svd`, so one can differ from
   MATLAB's by -1, and several by a rotation. Not yet: `null(A, 'rational')`.
 - `save` writes a `.alt` script, not a `.mat` file, and `load` runs one. MATLAB's `load` reads `.mat` and text
-  tables. A handle is saved as its text, without the values it kept. `load` works on the command line only, since
-  it opens a file.
+  tables. A handle that kept values, as `f = @(t) a * t` made with `a = 2`, is saved as
+  `feval(@(a) (@(t) a * t), 2)`, which gives a handle with the same values, in MATLAB too. `load` works on the
+  command line only, since it opens a file.
 - `whos` shows the bytes NumPy keeps (4 a letter for text, 1 for logical, 0 for a handle). MATLAB counts 2 bytes a
   letter for char and more for a string. A cell array counts 8 bytes a place and a struct 8 bytes a field, plus the
   bytes of every value inside. MATLAB counts about 104 bytes more for each place.
@@ -645,9 +661,9 @@ against the same steps in Python (`numeric_ref.tanh1`), bit for bit.
 `linspace` and `a:s:b` must give MATLAB's doubles: `ranges.test.js` runs the 806 calls of `matlab_ranges.json`, which were typed in
 MATLAB R2026b, and `test_ranges.py` compares every value. `test_matrix.py` checks the same rule, written again in `oracle.py`, in random
 lines: each value of a range must be within 1 ULP of the exact `a + k * s` (fractions), and `linspace` within 1 ULP of `numpy.linspace`.
-`values.test.js` and `test_values.py` do the same for the other functions whose rule is MATLAB's own: 6494 sources of
+`values.test.js` and `test_values.py` do the same for the other functions whose rule is MATLAB's own: 6512 sources of
 `matlab_values.json`, for `mod`, `rem`, `gradient`, `polyval`, `inv`, `cond`, `histcounts`, `lsim`, `regexp`, `rand`, the count of `linspace`, a `for` over a range, the values with `Inf` and
-`NaN`, and the sizes and classes of `[ ]` with empty pieces, `find`, `diff`, `conv`, `mode`, `median`, `freqz`, `xcorr` and `strrep`. `refused.test.js` and `test_refused.py` check the other side: the 751 sources of `matlab_refused.json` ended in an error in MATLAB R2026b, and each must end in an error in Alisti.
+`NaN`, and the sizes and classes of `[ ]` with empty pieces, `find`, `diff`, `conv`, `mode`, `median`, `freqz`, `xcorr` and `strrep`. `refused.test.js` and `test_refused.py` check the other side: the 781 sources of `matlab_refused.json` ended in an error in MATLAB R2026b, and each must end in an error in Alisti.
 Matrices are checked as 2-D NumPy arrays, value by value
 and shape by shape. `oracle.py` reads each line with a parser of its own (precedence climbing, where `syntax.js`
 uses recursive descent), and `test_syntax.py` checks it against Python's own parser on the lines both can read.
@@ -881,8 +897,10 @@ the list cannot go stale.
 
 `test_page.py` checks the page itself. It builds the site with Jekyll, serves it from this machine and opens the
 page of Alisti in headless Chromium. It types lines and reads what the page shows: results, errors, the rows of
-Memory, the plots, and the commands that the worker runs (`clc`, `clear`, `close`, `figure`, `format`, `help`, `save`,
-`who`, `whos`), also inside a function of a script run from the Editor. No script of the page may fail. `load` opens the file window of the browser, so it is not typed.
+Memory, the plots, and the commands that the worker runs (`clc`, `clear`, `clearvars`, `doc`, `format`, `help`, `save`,
+`who`, `whos`), also inside a function of a script run from the Editor. It also checks what the page does with
+`figure(n)`, `close(n)`, `clf` and `hold`, the data of a plot, Tab, a file with CRLF, the Share link and three session
+files. No script of the page may fail. `load` opens the file window of the browser, so it is not typed.
 
 Each JSON file says what it was made from. `made_from` is the SHA-256 of `src/`, `harness.js` and its battery, and
 `seed` is the seed of its random cases. A test refuses a file made from other code, from another seed or with cases
@@ -940,8 +958,11 @@ A session of the page is JSON (`src/session.js`): the layout, the variables as t
 plots and the Editor files. `encode` writes each value of a plot so that it comes back bit for bit, NaN, Inf, -0
 and arrays of one type too. `check` reads a session that came from a file, which may hold anything. Outside titles,
 labels and legends, every text of a plot must be a word with no quote, slash or semicolon, so a file cannot carry CSS
-or a link into the page. The variables are code, which only the interpreter reads. `session_ref.py` is a second
-implementation in Python. `session.test.js` has 3,026 cases: values through JSON and back, sessions as the page
+or a link into the page. The variables are code, and `check` takes it only when every statement is `name = value`, so
+a session from someone else cannot draw, print, loop or start a download when it opens. When one of them stops at
+an error, the page says its line. `check` also looks at the shape of each axes: its series, each with a kind, and
+the parts the page reads before it draws. `session_ref.py` is a second
+implementation in Python. `session.test.js` has 3,142 cases: values through JSON and back, sessions as the page
 writes them, sessions with parts changed and data that is no session. `test_session.py` also checks that every
 session `check` takes holds only such words, and that `check` takes its own result as it is.
 `assets/js/pages/alisti-profiles.js` has the Profiles window, which keeps up to 20 sessions by name in the
@@ -954,6 +975,9 @@ The addresses in the Memory tab are new, since the variables are made again. The
 
 The PDF of a plot comes from `assets/js/pages/alisti-pdf.js`. It reads the plot's SVG in the page and writes PDF
 paths and text in the standard PDF fonts, Helvetica and Courier, so the letters differ a little from the page's.
+These fonts have the letters of Windows-1252 only: any other letter, as Greek or Cyrillic, comes out as `?`. The
+clip of each axes is kept, the circle of polar axes too. A coordinate past ±32767 is cut there, and a point that
+is not a number breaks its line.
 
 A new function needs an entry in `_data/alisti_doc.json`, with at least one example.
 

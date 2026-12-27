@@ -476,7 +476,9 @@ div.bit { display: grid; place-items: center; }
   .alisti__edit .alisti__text { color: CanvasText; }
 }
 .alisti__text::placeholder { color: var(--color-text-muted); opacity: 1; }
-.alisti__panel--editor .alisti__note { margin: 0; font-size: .8rem; }
+.alisti__panel--editor .alisti__note, .alisti__panel--editor .alisti__status { margin: 0; font-size: .8rem; }
+/* What Open, Save, Share and Run say, under the buttons. */
+.alisti__panel--editor .alisti__status.alisti__note { color: var(--color-text); }
 .alisti__panel--plot { padding: var(--space-4); }
 /* Doc: a search box and the sections stay on top while the entries scroll. */
 .alisti__panel--doc { padding-top: 0; font-family: var(--font-body); line-height: 1.55; }

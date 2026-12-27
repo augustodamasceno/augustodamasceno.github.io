@@ -11,8 +11,12 @@
    element has its computed style and its place on the page. One SVG pixel is 0.75 pt, 1/96 of an inch, as CSS. */
 (() => {
   const PT = 0.75;
+  // A PDF number is a plain decimal, with no exponent, and readers take it up to about 32767: a larger one is cut
+  // there. What is not a number is written as 0, and a point that has one is left out of its line (pathOps).
+  const LIMIT = 32767;
   const num = (x) => {
-    const r = Math.round(x * 1000) / 1000;
+    if (Number.isNaN(x)) return '0';
+    const r = Math.round(Math.max(-LIMIT, Math.min(LIMIT, x)) * 1000) / 1000;
     return Object.is(r, -0) ? '0' : String(r);
   };
 
@@ -112,12 +116,24 @@
     }
     return out;
   };
-  const pathOps = (cmds) => cmds.map((c) => {
-    if (c[0] === 'M') return `${num(c[1])} ${num(c[2])} m`;
-    if (c[0] === 'L') return `${num(c[1])} ${num(c[2])} l`;
-    if (c[0] === 'C') return `${c.slice(1).map(num).join(' ')} c`;
-    return 'h';
-  }).join('\n');
+  // A point that is not a number breaks the line there: the next point starts a new piece.
+  const pathOps = (cmds) => {
+    const out = [];
+    let pen = false;
+    for (const c of cmds) {
+      if (c[0] === 'Z') {
+        if (pen) out.push('h');
+      } else if (c.slice(1).some((v) => !Number.isFinite(v))) {
+        pen = false;
+      } else {
+        if (c[0] === 'M' || !pen) out.push(`${num(c[c.length - 2])} ${num(c[c.length - 1])} m`);
+        else if (c[0] === 'L') out.push(`${num(c[1])} ${num(c[2])} l`);
+        else out.push(`${c.slice(1).map(num).join(' ')} c`);
+        pen = true;
+      }
+    }
+    return out.join('\n');
+  };
 
   // Text in WinAnsiEncoding, the encoding of the standard fonts. Letters it lacks become ?.
   const WIN = { '€': 128, '‚': 130, 'ƒ': 131, '„': 132, '…': 133, '†': 134, '‡': 135, 'ˆ': 136, '‰': 137, 'Š': 138, '‹': 139,
@@ -172,6 +188,28 @@
     return { ops, op };
   };
 
+  // The outline of a shape as PDF path operators, in its own space, or null for what is no shape.
+  const outline = (node) => {
+    const tag = node.localName;
+    if (tag === 'path') return pathOps(parsePath(node.getAttribute('d') || ''));
+    if (tag === 'line') return `${num(node.x1.baseVal.value)} ${num(node.y1.baseVal.value)} m ${num(node.x2.baseVal.value)} ${num(node.y2.baseVal.value)} l`;
+    if (tag === 'rect') return `${num(node.x.baseVal.value)} ${num(node.y.baseVal.value)} ${num(node.width.baseVal.value)} ${num(node.height.baseVal.value)} re`;
+    if (tag === 'circle' || tag === 'ellipse') {
+      const cx = node.cx.baseVal.value;
+      const cy = node.cy.baseVal.value;
+      const rx = tag === 'circle' ? node.r.baseVal.value : node.rx.baseVal.value;
+      const ry = tag === 'circle' ? rx : node.ry.baseVal.value;
+      return pathOps(parsePath(`M${cx - rx} ${cy}A${rx} ${ry} 0 1 0 ${cx + rx} ${cy}A${rx} ${ry} 0 1 0 ${cx - rx} ${cy}Z`));
+    }
+    if (tag === 'polyline' || tag === 'polygon') {
+      const p = (node.getAttribute('points') || '').trim().split(/[\s,]+/).map(parseFloat);
+      let d = '';
+      for (let k = 0; k + 1 < p.length; k += 2) d += `${k ? 'L' : 'M'}${p[k]} ${p[k + 1]}`;
+      return pathOps(parsePath(tag === 'polygon' ? `${d}Z` : d));
+    }
+    return null;
+  };
+
   // The drawing of one element and its children, in the root's space flipped to PDF's (y up).
   const draw = (node, root, out, fonts) => {
     if (node.nodeType !== 1) return;
@@ -181,11 +219,14 @@
     if (tag === 'defs' || tag === 'clipPath' || tag === 'title' || tag === 'desc') return;
     const visible = cs.visibility !== 'hidden';
     if (tag === 'g' || tag === 'svg') {
-      // The clip box of an axes: a rect in a clipPath, in the space of the group's parent.
+      // The clip of an axes: the shape in a clipPath, in the space of the group's parent. A rect for flat axes, a
+      // circle or a path for polar ones.
       const ref = /url\(["']?#([^"')]+)/.exec(node.getAttribute('clip-path') || '');
-      const clip = ref && root.querySelector(`clipPath[id="${CSS.escape(ref[1])}"] rect`);
+      const inside = ref && root.querySelector(`clipPath[id="${CSS.escape(ref[1])}"] > *`);
+      const edge = inside && outline(inside);
+      const clip = edge ? inside : null;
       if (clip) {
-        out.push('q', `${matrixOf(clip, root)} cm`, `${num(clip.x.baseVal.value)} ${num(clip.y.baseVal.value)} ${num(clip.width.baseVal.value)} ${num(clip.height.baseVal.value)} re W n`);
+        out.push('q', `${matrixOf(clip, root)} cm`, edge, 'W n');
         // The cm above holds for the clip only: undo it for the children, which set their own.
         out.push(`${matrixOf(root, clip)} cm`);
       }
@@ -194,24 +235,7 @@
       return;
     }
     if (!visible) return;
-    let shape = null;
-    if (tag === 'path') shape = pathOps(parsePath(node.getAttribute('d') || ''));
-    else if (tag === 'line') {
-      shape = `${num(node.x1.baseVal.value)} ${num(node.y1.baseVal.value)} m ${num(node.x2.baseVal.value)} ${num(node.y2.baseVal.value)} l`;
-    } else if (tag === 'rect') {
-      shape = `${num(node.x.baseVal.value)} ${num(node.y.baseVal.value)} ${num(node.width.baseVal.value)} ${num(node.height.baseVal.value)} re`;
-    } else if (tag === 'circle' || tag === 'ellipse') {
-      const cx = node.cx.baseVal.value;
-      const cy = node.cy.baseVal.value;
-      const rx = tag === 'circle' ? node.r.baseVal.value : node.rx.baseVal.value;
-      const ry = tag === 'circle' ? rx : node.ry.baseVal.value;
-      shape = pathOps(parsePath(`M${cx - rx} ${cy}A${rx} ${ry} 0 1 0 ${cx + rx} ${cy}A${rx} ${ry} 0 1 0 ${cx - rx} ${cy}Z`));
-    } else if (tag === 'polyline' || tag === 'polygon') {
-      const p = (node.getAttribute('points') || '').trim().split(/[\s,]+/).map(parseFloat);
-      let d = '';
-      for (let k = 0; k + 1 < p.length; k += 2) d += `${k ? 'L' : 'M'}${p[k]} ${p[k + 1]}`;
-      shape = pathOps(parsePath(tag === 'polygon' ? `${d}Z` : d));
-    }
+    const shape = outline(node);
     if (shape !== null) {
       const { ops, op } = paint(cs, tag === 'line' || tag === 'polyline');
       if (op !== 'n') out.push('q', `${matrixOf(node, root)} cm`, ...ops, shape, op, 'Q');

@@ -64,5 +64,5 @@ const F = Alisti.functions;
 record('names', null, {
   functions: [...[F.functions, F.constants, E.SPECIAL, E.DATA, E.TEXT, E.FIGURE, E.LOGIC, E.NUMERIC, E.COMPLEX, E.ARRAY, E.BITS, E.CELLS, E.STRINGS, E.FUZZY, E.NUMBERS, E.SOLVE, E.INTERP, E.SETS, E.LANGUAGE, E.STATS, E.SIGNAL, E.CONTROL, E.OPTIM, E.PATTERN, E.TYPES].flatMap(Object.keys), ...E.UNITS],
   keywords: [...E.KEYWORDS],
-  commands: ['clc', 'clear', 'format', 'who', 'whos', 'save', 'load', 'figure', 'close', 'help'],
+  commands: ['clc', 'clear', 'clearvars', 'format', 'who', 'whos', 'save', 'load', 'help', 'doc'],
 });

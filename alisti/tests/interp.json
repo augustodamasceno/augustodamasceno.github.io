@@ -2,7 +2,7 @@
   "source": "alisti/src/interp.js",
   "battery": "alisti/tests/interp.test.js",
   "made_by": "python3 alisti/tests/run_js.py",
-  "made_from": "c53f9964e6be8989e2a25bee4a6ddfb06e2107111a50c9bfd33d6e29d91c7be0",
+  "made_from": "302e0a905f458726f9c0aba18b15ccd5fa7d225d78a6ae268d3b970bd543c0c8",
   "seed": 20261211,
   "count": 2560,
   "cases": [

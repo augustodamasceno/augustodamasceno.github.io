@@ -3777,7 +3777,7 @@ New findings of this phase:
 | 242 | Fixed | An error of `fft2` named `fft`. |
 | 243 | Fixed | An error of `.^` on integers or single named `^`. |
 | 244 | Open | `rlocus(tf(1e308, [1 2 0]), [0 1 5])`: the error `finite` names `roots`, which the line does not have. Listed in `test_engine.py` (`KNOWN_TEXT`). |
-| 245 | Open | `save` with one variable says "Saved 1 variables". |
+| 245 | Fixed in Phase 58 | `save` with one variable says "Saved 1 variables". |
 | 246 | Fixed | `Math.tanh` is 2 ULP from the exact value in 1 case in 200 (303 of 60,000 random values). Alisti has its own `tanh` in `special.js`: `expm1`, with the sum and the quotient kept exact. It is within 1 ULP in all 60,000, and rounded correctly in 85 of 100, where `Math.tanh` has 72. Its steps are in `numeric_ref.tanh1`, bit for bit, which is the reference of every line that calls `tanh`. |
 
 Model and configuration of this phase: Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, Claude Code 2.1.358, no subagents. Tokens from the last test of Phase 55 to the last test of this phase (2026-12-26, 05:31 to 10:27 UTC): 209 answers, 420 of input not cached, 800,102 written to the cache, 45,893,046 read from the cache, 274,872 of output.
@@ -3821,9 +3821,9 @@ New findings of this phase:
 
 | Finding | State | What |
 |---|---|---|
-| 247 | Open | `max`, `min` and `cummax` of logical values give double. MATLAB R2026b gives logical (`class(max([true false]))`, `min`, `max(true, false)`, `cummax`), and double for `max(true, 2)`. A convention, so it goes with D18. |
+| 247 | Fixed in D18 | `max`, `min` and `cummax` of logical values give double. MATLAB R2026b gives logical (`class(max([true false]))`, `min`, `max(true, false)`, `cummax`), and double for `max(true, 2)`. A convention, so it goes with D18. |
 | 248 | Open | Least squares with a NaN or Inf in `A` gives NaN in every place. MATLAB's values depend on where it is: `[Inf 0; 0 1; 0 0] \ [1; 2; 3]` is `[0; 0]` (rank 0, tol Inf), `[NaN 0; 0 1; 0 0] \ [1; 2; 3]` is `[NaN; 2]` and `[1 0; 0 Inf; 0 0] \ [1; 2; 3]` is `[NaN; NaN]`. Proposed: keep NaN and say so in the README, as now. |
-| 249 | Open | `A \ b` with dependent columns shows no note where MATLAB warns "Rank deficient" (the note of D19). The engine has no way to send a note to the page yet. Phase 58. |
+| 249 | Fixed in Phase 58 | `A \ b` with dependent columns shows no note where MATLAB warns "Rank deficient" (the note of D19). The engine has no way to send a note to the page yet. Phase 58. |
 | 250 | Open | `polyfit` with the same `x` more than once: Alisti gives a basic answer (`polyfit([1 1 1], [1 2 3], 1)` is `[2 0]`), MATLAB warns that the fit is ill-conditioned and gives two values near 4e16. In the README. |
 | 251 | Open | `stats_ref.py`: the second library of `normcdf` (MPFR) gives 0 where the exact value is below its range of exponents (`tcdf(1.5e154, Inf, 'upper')`), and the reference stops with an error. Alisti gives 0 there, which is the right double. No case of the battery reaches it. |
 | 252 | Open | `fft2` and `ifft2` do not make their result conjugate symmetric or real as `fft` and `ifft` do now. `isreal(ifft2(fft2(magic(5))))` is true in MATLAB. |
@@ -3891,3 +3891,42 @@ Checked: the 37 batteries and the 38 `test_*.py` pass with the seed of the repos
 Two programs of the bench stopped on the new cases and were fixed: `test_linalg.py` and `audit.py` asked mpmath for the exact `expm` of a matrix with a NaN, which never ends. Both now check that such a matrix gives NaN in every place.
 
 Not changed in this note: findings 253 to 264, and `round(x, n)` where the product `x * 10^n` is not exact (finding 126: `round(1.005, 2)` is 1, MATLAB gives 1.01).
+
+### Phase 58: the page
+
+Decisions D3, D4, D11 and D12 (the Share link) are in. The rules that MATLAB does not document were found by typing 114 lines in MATLAB R2026b: the forms of `figure`, `close`, `clf`, `hold`, `pause`, `drawnow` and `clear` that it takes and refuses, which figure is current after a `close`, where `hold` is kept, and what `axis auto` and `axis tight` do with `yyaxis`. 30 of the lines it refused are in `tests/matlab_refused.json` and 18 of the lines it took are in `tests/matlab_values.json`.
+
+| Finding | What changed |
+|---|---|
+| 45 (D3) | `hold` belongs to its axes. A new figure, a new subplot and the axes after `clf` start with it off. `hold on` with no plot opens one, and `hold on` of a figure of `bode` holds its two axes. The page keeps the order in which the figures were current, so `close` goes back to the one before, as MATLAB. A session keeps the `hold` of each axes, and one saved before this phase gives its one switch to the current axes. |
+| 43, 58, 61 (D4) | `clear all`, `clear variables`, `clear classes` and `clearvars` empty the memory, and `clearvars -except a b` keeps `a` and `b`. A variable with one of these names comes first, as MATLAB. `clear functions`, `clear global`, `clear import`, `clear java` and `clear mex` delete nothing. `figure(n)`, `close(n)`, `clf`, `drawnow`, `drawnow limitrate`, `pause`, `pause(s)` and `hold all` are statements of the engine now, read by `oracle.py` too, so they work in a script, in a loop and in a function. `pause` and `drawnow` do nothing. `figure(n)` takes 1 to 999. After `figure(n)` of an open plot, the next plot is drawn there. `format compact` and `format loose` do nothing. `help name` and `doc name` show the entry in the Doc tab. The forms MATLAB refuses are errors: `figure(0)`, `figure(1.5)`, `close(0)`, `pause(true)`, `drawnow(1)`, `r = drawnow`. Some forms it takes are errors too, and the README lists them: `h = figure`, `close([1 2])`, `close all force`, `clf reset`, `pause('on')`, `pause(Inf)`. The Doc tab has the entries `clf`, `drawnow` and `pause` in Commands. |
+| 59 | `save f a zz` with no `zz` in memory stops with the error `savemissing` and writes no file, as MATLAB. `clear a zz` deletes `a` and says that `zz` is not in memory, as a note. MATLAB says nothing there. |
+| 42 | The Data table and the tooltip of `quiver` show x, y, u and v as they were given. |
+| 46 | With `yyaxis right`, `axis auto` and `axis tight` change x and the y axis on the right. The left one keeps its limits, as MATLAB. |
+| 47 | `subplot(m, n, p)` alone shows its empty axes. A figure with no axes says "Plot n has no axes to save" at each export. |
+| 48 | A range a few doubles wide gives the ticks of one value: `plot([1e16 1e16+2 1e16+4])` has no repeated tick. `figure.test.js` has 9 such ranges. |
+| 49 | Tab leaves the command line when it has nothing to complete and nothing to list. |
+| 50 | The About and Profiles windows close only when the press and the click are both outside them. |
+| 51 | The page reads a Share link once and takes `#code=` out of the address. A link pasted in a tab that is already open is read too (`hashchange`). A script that is already in the Editor is shown, not opened again. |
+| 52 | A file with CRLF or CR line ends opens with LF: no mark of changes, and a second Open shows the same tab. Session files the same. |
+| 53 | Save stores the clean state. The Editor says once when the browser stops keeping its files. It writes them 400 ms after the last key, and when the page is hidden. |
+| 54 (D11) | `save` and a session write `single(-0)` with its sign. A handle that kept values is written as `feval(@(a) (@(t) a * t), 2)`: the values go in as inputs of an outer handle, so the handle that comes back has them, in MATLAB too. The handles of a cell array and of a struct the same. `engine.test.js` saves 12 such handles, changes the variables, runs the saved text and calls the handle. |
+| 55 (D11) | `check` takes the `memory` of a session only when every statement is `name = value`. A command, a call alone, a loop, an `if` or a function is not a session. While the variables come back the page shows no output and starts no download. When one stops at an error, the page says its line and its message. |
+| 56 | `check` reads the shape of each axes: the series and their kinds, the texts, the flags, the labels, the limits and the view. `session_ref.py` does the same and `session.test.js` has the cases. A plot drawn later, when its panel gets a size, is inside the same guard: it closes with the note that it was lost. |
+| 57 | PNG and JPG say when the image could not be made. Control characters are taken out of the texts of the SVG. |
+| 65 (D12) | A Share link holds up to 8,000 characters. A longer script gets a message that says to use Save. |
+| 66 | The Editor has a status line (`role="status"`) next to its buttons for what Open, Save, Share and Run have to say. The log of the command line gets the same text. |
+| 67 | The PDF clips polar axes by their circle. A coordinate past ±32767 is cut there and a point that is not a number breaks its line. Letters outside Windows-1252 still come out as `?`, and the README says so. |
+| 68 | The Screen menu skips the items that CSS hides, so the arrows wrap and End works below 900 px. |
+| 69 | After Hide, and after the last tab of a group closes, the focus goes to the active tab of a group. |
+| 70 | A tab drag ends on `pointercancel` and when the button is let go outside the window. The split drag removes both of its listeners. |
+| 71, 245 | "Data lists its values". `load` has its own text, with its limit of 8 MB. "Saved 1 variable" and "Ran 1 line". `help` no longer says `round(2.5)` is 2. |
+| 249 (D19) | `A \ b` and `b / A` with dependent columns show a note with the rank and the count of columns, where MATLAB warns. The engine keeps the notes of a statement (`numeric.takeNotes`), the worker sends them and the page shows them, also when the line ends with `;`. `numeric_ref.py` gives the same notes, and `test_numeric.py` compares the rank with `numpy.linalg.matrix_rank`. |
+
+`test_page.py` types these lines on the built page in headless Chromium and has 9 new tests: the words of `clear`, `help name` and `doc`, `figure(n)` and `close(n)`, what the page refuses, `hold` in each axes, the data of `quiver`, the note of the rank, Tab, a CRLF file, Share and its limit, a link in the address, and three session files (one that is refused, one that stops and one that comes back).
+
+Model and configuration of this phase: Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, Claude Code 2.1.358, auto permission mode, no subagents. The session was summarized during the phase, when its context filled up. MATLAB R2026b ran in MATLAB Online, in headless Chromium, and every line was typed in its command window. Its Drive was not touched. Tokens from the last run of Phase 66 to the last run of this phase (2026-12-27, 06:32 to 08:51 UTC): 214 answers, 428 of input not cached, 769,367 written to the cache, 46,979,567 read from the cache, 228,421 of output.
+
+Checked: the 40 batteries and the 41 `test_*.py` pass with the seed of the repository and with 777 and 31337, and `audit.py` wrote AUDIT.md again. In the three seeds, 624,759 values have no inexact function behind them and none differs. Of 84,402 values after an inexact function, 57 differ, each by 1 ULP. Of 450 after `binopdf`, `poisspdf`, `tcdf`, `normcdf` or `normpdf`, 201 differ, by 30 ULP at most. The batteries reach 343 error codes, and 289 of them must name what the reference names. `session.test.js` checks each of its 49 texts of variables and each of its 67 changed plots once, whatever the seed. The preview board of the page is clean. The page looks the same when it opens, so the demo was not recorded again.
+
+Not changed in this phase. What depends on the plots on the screen is said by the page as an error line and the script goes on, where MATLAB stops: `close(n)` of a plot that is not open, `rlim` outside polar axes. The plots are in the page and the engine does not see them. A plot with `hold off` still opens a new tab, unless it comes after `figure(n)`, `subplot` or an empty figure. `pause` does not wait. A PNG is drawn with the fonts the browser has for an image, which were not compared with the page's. The note of the rank cannot be turned off. The Editor still writes every file at each save to the browser.

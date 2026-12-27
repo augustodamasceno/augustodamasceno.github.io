@@ -12,11 +12,16 @@
    or a script, with the color map of the current plot, and { type: 'restore', vars } to put variables back after Stop.
    The worker posts { type: 'events', events, memory, changed } at most every 100 ms and at the end of each run, then
    { type: 'done', id, ok }. Events: { e: 'stmt', text, line, r } after a statement, { e: 'cmd', text, line } for a
-   command of the page, { e: 'clear', names, missing } and { e: 'error', code, pos, text, count, line, at }. */
+   command of the page, { e: 'clear', names, missing } and { e: 'error', code, pos, text, count, line, at }.
+   figure, close, clf, hold, drawnow and pause are statements of the engine, not commands: they come as 'stmt'. */
 'use strict';
 let ws = null;
 // Commands of the page, as MATLAB's: they run as they are, not through the engine.
-const COMMAND = /^\s*(clc|help|clear(\s+[A-Za-z_][A-Za-z0-9_]*)*|format(\s+(short|long))?|figure|close(\s+all)?|who|whos|load(\s+\S+)?|save(\s+[\w.-]+(\s+[A-Za-z_][A-Za-z0-9_]*)*)?)\s*;?\s*(%.*)?$/;
+const COMMAND = /^\s*(clc|(help|doc)(\s+[A-Za-z][A-Za-z0-9_]*)?|clear(\s+[A-Za-z_][A-Za-z0-9_]*)*|clearvars(\s+-except)?(\s+[A-Za-z_][A-Za-z0-9_]*)*|format(\s+(short|long|compact|loose))?|who|whos|load(\s+\S+)?|save(\s+[\w.-]+(\s+[A-Za-z_][A-Za-z0-9_]*)*)?)\s*;?\s*(%.*)?$/;
+// After clear, these words empty the memory, and those clear things Alisti does not have, as MATLAB R2026b. A variable
+// with one of these names comes first: after variables = 1, clear variables deletes that variable and nothing else.
+const CLEAR_ALL = ['all', 'variables', 'classes'];
+const CLEAR_NONE = ['functions', 'global', 'import', 'java', 'mex'];
 const isCommand = (text) => COMMAND.test(text);
 let events = [];
 let dirty = false;
@@ -50,9 +55,19 @@ const flush = () => {
 };
 const tick = () => { if (performance.now() - last > FLUSH_MS) flush(); };
 
+// What the solves of a statement noted, as the dependent columns of A \ b, where MATLAB warns. A run sends 20 at most.
+let notes = 0;
+const noted = () => {
+  const list = Alisti.numeric.takeNotes();
+  if (!list.length || notes >= 20) return;
+  notes += list.length;
+  events.push({ e: 'note', notes: list });
+};
+
 const hooks = {
   // A quiet assignment shows nothing, so only its name goes, with the memory: a loop of a million steps stays light.
   statement: (node, r) => {
+    noted();
     if (r.outputs) r.outputs.forEach((o) => changed.add(o.name));
     else if (r.name) changed.add(r.name);
     dirty = true;
@@ -63,11 +78,19 @@ const hooks = {
   // stands: inside a function clear, who, whos and save see the variables of that function, as in MATLAB.
   command: (node, w = ws) => {
     const words = Alisti.syntax.uncomment(node.text).trim().replace(/;$/, '').trim().split(/\s+/);
-    if (words[0] === 'clear') {
-      const names = words.slice(1);
-      if (!names.length) w.clear();
+    if (words[0] === 'clear' || words[0] === 'clearvars') {
+      let names = words.slice(1);
+      let all = !names.length;
+      if (words[0] === 'clear' && names.length === 1 && !w.has(names[0]) && (CLEAR_ALL.includes(names[0]) || CLEAR_NONE.includes(names[0]))) {
+        all = CLEAR_ALL.includes(names[0]);
+        if (!all) return;
+        names = [];
+      }
+      // clearvars -except a b keeps a and b and deletes the rest.
+      if (names[0] === '-except') names = w.list().map((v) => v.name).filter((name) => !names.includes(name));
+      if (all) w.clear();
       const missing = names.filter((name) => !w.remove(name));
-      events.push({ e: 'clear', names: names.filter((n) => !missing.includes(n)), missing, all: !names.length });
+      events.push({ e: 'clear', names: names.filter((n) => !missing.includes(n)), missing, all });
       dirty = true;
       return;
     }
@@ -80,13 +103,13 @@ const hooks = {
       const file = words[1] ? (/\.alt$/i.test(words[1]) ? words[1] : `${words[1]}.alt`) : 'workspace.alt';
       const asked = words.slice(2);
       const vars = w.list().filter((v) => !asked.length || asked.includes(v.name));
+      // A name that is not in memory stops save, with no file, as MATLAB.
       const missing = asked.filter((n) => !w.has(n));
+      if (missing.length) throw new Alisti.AlistiError('savemissing', 0, missing.join(', '), 0);
       const lines = vars.map((v) => `${v.name} = ${Alisti.text.source(v.value)};`);
-      events.push({ e: 'save', file, n: vars.length, missing, text: `% Variables saved by Alisti. Run this script to get them back.\n${lines.join('\n')}\n` });
+      events.push({ e: 'save', file, n: vars.length, text: `% Variables saved by Alisti. Run this script to get them back.\n${lines.join('\n')}\n` });
       return;
     }
-    // A new plot starts with the color map of the page.
-    if (words[0] === 'figure' || words[0] === 'close') Alisti.engine.setMap(ws, null);
     events.push({ e: 'cmd', text: words.join(' '), line: node.line });
   },
   tick,
@@ -94,12 +117,15 @@ const hooks = {
 
 const run = ({ id, source, map }) => {
   let ok = true;
+  notes = 0;
+  Alisti.numeric.takeNotes();
   Alisti.engine.setMap(ws, map ? Alisti.matrix.unpack(map) : null);
   last = performance.now();
   try {
     Alisti.program.run(Alisti.program.parse(source, isCommand), ws, hooks);
   } catch (e) {
     ok = false;
+    noted();
     // A JavaScript error is a bug of Alisti: it is told as one, and the page goes on.
     if (e instanceof Alisti.AlistiError) events.push({ e: 'error', code: e.code, pos: e.pos, text: e.text, count: e.count, line: e.line, at: e.at });
     else events.push({ e: 'error', code: 'internal', pos: 0, text: String(e && e.message), count: 0, line: e && e.line, at: 0 });

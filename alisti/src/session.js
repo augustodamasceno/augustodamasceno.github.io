@@ -122,15 +122,47 @@
   const fail = (error) => ({ ok: false, error });
   // A session from data that may hold anything: { ok: true, session }, with only what a session has, or { ok: false,
   // error }, where error is 'form' (not a session), 'newer' (from a later version), 'memory', 'files' or 'plots' (the
-  // part that is not as it should be). The layout goes as it came: layout.clean reads it. The variables are code,
-  // which only the interpreter reads. nodes: the values that the plots may hold in all.
+  // part that is not as it should be). The layout goes as it came: layout.clean reads it. nodes: the values that the
+  // plots may hold in all.
+  // The variables are code, each statement name = value and nothing else, as the page writes them. So a session from
+  // someone else cannot draw, print, loop or start a download when it opens. Needs syntax.js, engine.js and program.js.
+  const assigns = (memory) => {
+    try {
+      const { body, functions } = A.program.parse(memory);
+      return !functions.size && body.every((node) => node.type === 'stmt' && node.tree.type === 'set');
+    } catch {
+      return false;
+    }
+  };
+  // The axes of a plot, as the page keeps them: series is a list of series, each with its kind and, when it has x or y,
+  // lists of numbers there. The parts the page reads before it draws are what they should be: lists, yes or no,
+  // texts and groups. The rest is any data that sound takes.
+  const LISTS = ['series', 'texts', 'crosses'];
+  const FLAGS = ['logx', 'logy', 'logz', 'off', 'reverse', 'polar', 'pie', 'yy', 'hold'];
+  const WORDS_OF = ['title', 'xlabel', 'ylabel', 'zlabel'];
+  const GROUPS = ['limits', 'ticks', 'names', 'right'];
+  const group = (v) => plain(v) && !Object.hasOwn(v, '$');
+  const numbers = (v) => v === null || Array.isArray(v) || (plain(v) && typeof v.$ === 'string' && (v.$ === 'undefined' || Object.hasOwn(ARRAYS, v.$)));
+  const shaped = (a) => {
+    if (!Array.isArray(a.series)) return false;
+    for (const key of LISTS) if (a[key] !== undefined && !(Array.isArray(a[key]) && a[key].every(group))) return false;
+    for (const sr of a.series) {
+      if (typeof sr.kind !== 'string') return false;
+      for (const key of ['x', 'y']) if (sr[key] !== undefined && !numbers(sr[key])) return false;
+    }
+    for (const key of FLAGS) if (a[key] !== undefined && typeof a[key] !== 'boolean') return false;
+    for (const key of WORDS_OF) if (a[key] !== undefined && typeof a[key] !== 'string') return false;
+    for (const key of GROUPS) if (a[key] !== undefined && !group(a[key])) return false;
+    if (a.view !== undefined && a.view !== null && !(Array.isArray(a.view) && a.view.length === 2)) return false;
+    return true;
+  };
   const check = (raw, nodes = MAX_NODES) => {
     if (!plain(raw) || raw.app !== APP || !Number.isInteger(raw.v) || raw.v < 1) return fail('form');
     if (raw.v > VERSION) return fail('newer');
     const session = { app: APP, v: VERSION, saved: typeof raw.saved === 'string' && DATE.test(raw.saved) ? raw.saved : '' };
     if (plain(raw.layout)) session.layout = raw.layout;
     if (raw.memory !== undefined) {
-      if (typeof raw.memory !== 'string' || raw.memory.length > MAX_BYTES || raw.memory.includes('\0')) return fail('memory');
+      if (typeof raw.memory !== 'string' || raw.memory.length > MAX_BYTES || raw.memory.includes('\0') || !assigns(raw.memory)) return fail('memory');
       session.memory = raw.memory;
     }
     if (raw.files !== undefined) {
@@ -158,7 +190,7 @@
         const axes = [];
         for (const pair of x.axes) {
           if (!Array.isArray(pair) || pair.length !== 2 || !whole(pair[0], 1, x.rows * x.cols) || places.has(pair[0])) return fail('plots');
-          if (!plain(pair[1]) || Object.hasOwn(pair[1], '$') || !sound(pair[1], false, 0, budget)) return fail('plots');
+          if (!plain(pair[1]) || Object.hasOwn(pair[1], '$') || !sound(pair[1], false, 0, budget) || !shaped(pair[1])) return fail('plots');
           places.add(pair[0]);
           axes.push([pair[0], pair[1]]);
         }

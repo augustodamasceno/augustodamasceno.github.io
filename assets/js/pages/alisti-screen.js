@@ -30,6 +30,20 @@ window.AlistiScreen = (() => {
 
   // A menu that opens beside a button or a tab. parts: [{ head, items: [{ text, run }] }]. Arrow keys move in it,
   // Esc closes it, and a click outside closes it too.
+  // A press and a click that are both on the dark part around a window close it. A click on the edge of the window,
+  // or one that starts inside it and ends outside, as when text is selected, does not.
+  const closeOutside = (box) => {
+    const out = (e) => {
+      const r = box.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    let pressed = false;
+    box.addEventListener('pointerdown', (e) => { pressed = e.target === box && out(e); });
+    box.addEventListener('click', (e) => {
+      if (pressed && e.target === box && out(e)) box.close();
+      pressed = false;
+    });
+  };
   const float = (() => {
     let box = null;
     let back = null;
@@ -210,12 +224,14 @@ window.AlistiScreen = (() => {
       const move = (m) => { sizes = share(split, start + (row ? m.clientX : m.clientY) - from) || sizes; };
       const up = () => {
         split.removeEventListener('pointermove', move);
+        split.removeEventListener('pointerup', up);
+        split.removeEventListener('pointercancel', up);
         root.classList.remove('alisti--drag', 'alisti--drag-row', 'alisti--drag-col');
         keepSizes(split, sizes);
       };
       split.addEventListener('pointermove', move);
-      split.addEventListener('pointerup', up, { once: true });
-      split.addEventListener('pointercancel', up, { once: true });
+      split.addEventListener('pointerup', up);
+      split.addEventListener('pointercancel', up);
     });
     // Arrows move a split by 24 px, Home and End take it to the limits, Enter shares the room in two.
     const splitKey = (split, e) => {
@@ -282,9 +298,18 @@ window.AlistiScreen = (() => {
       onSelect(key);
       if (!same) changed();
     };
+    // When what had the focus is gone, as the tab of a panel that was hidden or closed, the focus would fall to the top
+    // of the page. It goes to the tab in front of the first group, or to the Screen button when no panel shows.
+    const refocus = () => {
+      if (document.activeElement && document.activeElement !== document.body) return;
+      const first = L.leaves(state.tree).find((l) => l.on);
+      const to = (first && tabNode(first.on)) || document.getElementById('alisti-screen');
+      if (to) to.focus();
+    };
     const hide = (key) => {
       state = L.hide(state, key);
       draw();
+      refocus();
       changed();
     };
     const add = (key, title, panel, closeTitle) => {
@@ -309,6 +334,7 @@ window.AlistiScreen = (() => {
         onSelect(now.on);
         if (focus) tabNode(now.on).focus();
       }
+      refocus();
       changed();
     };
     // ----- moving a tab -----
@@ -384,10 +410,13 @@ window.AlistiScreen = (() => {
       root.classList.remove('alisti--moving');
       document.removeEventListener('pointermove', onDrag);
       document.removeEventListener('pointerup', onDrop);
+      document.removeEventListener('pointercancel', endDrag);
       document.removeEventListener('keydown', onDragKey, true);
       drag = null;
     };
     const onDrag = (e) => {
+      // The button was let go outside the window: the drag ends, and the tab stays where it was.
+      if (e.buttons === 0) { endDrag(); return; }
       if (!drag.on) {
         if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
         drag.on = true;
@@ -421,6 +450,7 @@ window.AlistiScreen = (() => {
       drag = { key: tab.dataset.key, x: e.clientX, y: e.clientY, on: false, mark: null, next: null };
       document.addEventListener('pointermove', onDrag);
       document.addEventListener('pointerup', onDrop);
+      document.addEventListener('pointercancel', endDrag);
       document.addEventListener('keydown', onDragKey, true);
     });
     // The open plots in groups of their own, or back in one group (layout.js tile).
@@ -508,7 +538,8 @@ window.AlistiScreen = (() => {
     const list = $('alisti-screen-list');
     const checks = $('alisti-screen-panels');
     const tiles = $('alisti-screen-tiles');
-    const items = () => [...list.querySelectorAll('[role^="menuitem"]')].filter((i) => !i.closest('[hidden]'));
+    // The items on screen: one that CSS hides, as on a narrow screen, takes no key.
+    const items = () => [...list.querySelectorAll('[role^="menuitem"]')].filter((i) => !i.closest('[hidden]') && i.offsetParent !== null);
     const fillChecks = () => {
       const at = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : undefined;
       checks.replaceChildren(...screen.list().map((p) => {
@@ -584,9 +615,8 @@ window.AlistiScreen = (() => {
       if (e.key === 'Escape' && !e.defaultPrevented && list.hidden && !document.querySelector('dialog[open]') && document.body.classList.contains('alisti-focus')) focusMode(false);
     });
     $('alisti-about-open').addEventListener('click', () => about.showModal());
-    // A click on the dark part around the window closes it.
-    about.addEventListener('click', (e) => { if (e.target === about) about.close(); });
+    closeOutside(about);
   };
 
-  return { create, menu };
+  return { create, menu, closeOutside };
 })();

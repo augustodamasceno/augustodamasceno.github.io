@@ -1167,13 +1167,35 @@ for (const text of PACKS) {
 const SOURCES = ['3 + 4i', '[1 2i; nan + -0i 3]', 'complex(1, -0)', 'complex([1 2; 3 4], -[0 1e-320; inf 0])', '3', '-0', 'nan', '-inf', '1e300', '0.1 + 0.2', '[]', 'zeros(0, 3)', 'zeros(2, 0)', '[1 2; 3 4] / 3', 'pi * (1:7)',
   "'text'", "['ab'; 'cd']", "'it''s'", "''", "char(zeros(1, 0))", 'char([72 10 105])', 'char(55296)', '"s"', '"say ""hi"""',
   '["a" "bc"; string(nan) "d"]', 'string([])', '""', 'string(char([97 10]))', 'true', 'false', '[1 0 2] > 0', 'logical([])',
-  'logical(zeros(0, 2))', '@(x) x.^2 + 1', '@sin', '-[0 1e-320 5e-324]', 'rand(3, 2)'];
+  'logical(zeros(0, 2))', '@(x) x.^2 + 1', '@sin', '-[0 1e-320 5e-324]', 'rand(3, 2)', 'single(-0)', 'single([0.1 -0; 0 -1.5])', '1 ./ single([0 -0])',
+  'int8([1 -2])', 'single(zeros(0, 2))', '{@(x) x + 1, @cos, 2}', "struct('f', @(x) x + 1)"];
 for (const text of SOURCES) {
   const ws = create();
   const v = evaluate(`v = ${text};`, ws).value;
   const src = Alisti.text.source(v);
   const back = attempt(() => evaluate(`w = ${src};`, create()).value);
   record('source', text, { src, before: enc(v), after: Alisti.matrix.isFn(back) || !(back && back.error) ? enc(back) : back });
+}
+// A handle keeps the values of the names it uses, as they were when it was made. The code save writes gives a handle
+// that still has them, where the names hold other values or none: lines that make f, then lines that change the
+// names, and f(3) before and after.
+const KEPT = [['a = 2; f = @(t) a * t;', 'a = 5;'], ['a = 2; f = @(t) a * t;', ''], ['a = [1 2; 3 4]; b = -0; f = @(t) a * t + b;', 'a = 0; b = 1;'],
+  ['b = @(t) t + 1; f = @(t) b(t) * 2;', 'b = 7;'], ['k = 3; g = @(t) t ^ k; f = @(t) g(t) + k;', 'k = 0; g = 1;'], ["s = 'ab'; f = @(t) [s, char(96 + t)];", "s = 'z';"],
+  ['c = {1, @(x) x + 1}; f = @(t) c{2}(t) + c{1};', 'c = 0;'], ['f = @(t) t + 1;', 't = 9;'], ['a = single(-0); f = @(t) t ./ a;', 'a = 1;'], ['x = 2; f = @() x;', 'x = 3;'],
+  ['a = 2; h = {@(t) a * t}; f = @(t) h{1}(t);', 'a = 9; h = 0;'], ['p = struct(\'k\', 4); f = @(t) p.k + t;', 'p = 1;']];
+for (const [make, change] of KEPT) {
+  const ws = create();
+  for (const line of Alisti.syntax.statements(make)) evaluate(line.text || line, ws);
+  const call = make.includes('@()') ? 'f()' : 'f(3)';
+  const before = enc(evaluate(`r = ${call};`, ws).value);
+  const src = Alisti.text.source(ws.get('f'));
+  const after = attempt(() => {
+    const w = create();
+    for (const line of Alisti.syntax.statements(change)) evaluate(line.text || line, w);
+    evaluate(`f = ${src};`, w);
+    return enc(evaluate(`r = ${call};`, w).value);
+  });
+  record('source', `${make} ${change}`, { src, before, after });
 }
 
 // The power of a matrix, lu, qr, chol, cond, null and orth: by hand, then at random.
@@ -1927,3 +1949,18 @@ for (const lines of [["r = find(0);","[a, b] = find(0);","r = [size(a) size(b)];
   ["r = size([{['ab'; 'cd']}, \"b\"]);","r = size([{[]}, \"b\"]);","r = [{[]}, \"b\"];","r = [{@sin}, \"b\"];","r = [{[\"x\" \"y\"]}, \"b\"];","r = class(accumarray([1; 3; 1], [1; 2; 3], [], @max, true));","r = accumarray([1; 3; 1], [1; 2; 3], [], @max, true);","r = class(accumarray([1; 3; 1], [1; 2; 3], [], [], true));"],
   ["r = accumarray([1; 3; 1], [1; 2; 3], [], [], true);","r = class(accumarray([1; 3; 1], true, [], [], true));","r = class(accumarray([1; 3; 1], true, [], @max, 0));","r = class(accumarray([1; 3; 1], true, [], @sum, true));","r = class(accumarray([1; 2], true, [], @max, 5));","r = class(accumarray([1; 2; 1], [1; 2; 3], [], @(v) v(1) > 1, 0));","r = trapz([], [], 1);","r = trapz([], zeros(1,0));"],
   ["r = size(trapz(zeros(1,0), zeros(1,0), 1));","r = roots([false true true]);"]]) session(lines);
+
+// Phase 58 (alisti/full-revision-1.md): figure, close, clf, drawnow and pause are statements of the engine, and hold
+// takes all, as MATLAB R2026b (tests/matlab_values.json and matlab_refused.json). oracle.py must give the same change
+// of the page for each line, and stop at the same lines.
+session(['figure', 'figure(2)', 'figure();', 'figure(999)', 'figure(1000)', 'figure(0)', 'figure(-1)', 'figure(1.5)', 'figure([1 2])', "figure('a')", 'figure(NaN)', 'figure(Inf)', 'figure({1})', 'figure(1, 2)',
+  'figure(true)', 'figure(int8(2))', 'figure(single(2))', 'figure("2")', 'figure([])', 'figure(2 + 0i)', 'n = 3;', 'figure(n)', 'figure(n + 1);', 'x = figure', 'figure = 2', 'figure']);
+session(['close', 'close all', "close('all')", 'close(3)', 'close(99)', 'close(999)', 'close(1000)', 'close(0)', 'close(1.5)', "close('a')", 'close(true)', 'close(-1)', 'close(NaN)', 'close(1, 2)', 'close all force',
+  'close ALL', 'close();', 'close([])', 'close([1 2])', 'x = close(1)', "close('All')", 'close("all")', 'n = 2;', 'close(n)', 'close(n * 2);', 'close = 1']);
+session(['clf', 'clf;', 'clf()', 'clf(1)', "clf('reset')", 'clf reset', 'x = clf', 'drawnow', 'drawnow;', 'drawnow()', 'drawnow limitrate', "drawnow('limitrate')", 'drawnow(1)', 'drawnow nocallbacks', 'x = drawnow',
+  'drawnow limitrate nocallbacks', 'drawnow("limitrate")', 'drawnow(true)']);
+session(['pause', 'pause(0)', 'pause(0.5);', 'pause(-1)', 'pause(int8(1))', 'pause(single(0.01))', "pause('a')", "pause('on')", 'pause(0, 0)', 'pause(true)', 'pause("0.01")', 'pause({0})', 'pause(Inf)', 'pause(NaN)',
+  'pause([1 2])', 'pause([])', 'pause(1 + 0i)', 'x = pause(1)', 't = 0.1;', 'pause(t)', 'pause(2 * t);', 'pause(uint8(200))', 'pause(1e300)', 'pause(-Inf)']);
+session(['hold all', "hold('all')", 'hold all;', 'hold on', 'hold', 'hold off', 'hold ALL', 'hold everything', 'grid all', 'x = hold', "hold('on', 'all')", 'hold("all")', 'plot(1:3)', 'hold all', 'plot(3:-1:1)', 'clf', 'figure(2)',
+  'plot([1 2])', 'close(2)', 'close all', 'r = 1']);
+session(['quiver([1 2 3], [10 20 30], [1 1 1], [5 6 7])', 'quiver([1 2; 3 4], [0 1; 1 0])', 'quiver([1 2 3], [10 20 30], [1 1 1], [5 6 7], 0)', "quiver([1 2 3], [10 20 30], [1 1 1], [5 6 7], 'off')", 'quiver([0 1], [0 1], [NaN 1], [1 Inf])']);

@@ -160,25 +160,47 @@ const anySession = () => {
   }
   return out;
 };
+// What the variables of a session may be: statements name = value, and nothing else.
+const MEMORIES = ['save x\n', 'x = 1;\nsave data x\n', 'while true, end\n', "fprintf('hello\\n')\n", 'x = 1, y = 2\n', 'x(2) = 1;\n', '[a, b] = size(1);\n', 'x = 1 +\n', 'clear\n', 'x\n', 'function f()\nend\n',
+  'a = 1; if a, b = 2; end\n', 'plot(1)\n', 'x = plot(1);\n', 'a = feval(@(a) (@(t) a * t), 2);\n', '% a comment\na = 1;\n', 'a = [1 2 ...\n 3];\n', 'a = 1\nb = a + 1\n', "error('stop here')\n", 'a.b = 1;\n', 'a{1} = 1;\n',
+  'load data\n', 'a = 1; clc\n', 'for k = 1:3, a = k; end\n', 'a = 1;;\n', '\n\n', 'a = @(x) x + 1;\n', 'x = 1; x\n', 'a == 1\n', 'ans = 3;\n', 'pi = 3;\n', 'a = [1 2\n3 4];\n', "s = 'x = 1; save y';\n",
+  "x = fprintf('hello\\n');\n", "x = input('a');\n", 'x = figure;\n', 'x = pause(1);\n', 'figure(2)\n', 'pause\n', 'x = 1; drawnow\n', "x = eval('1');\n", 'x = arrayfun(@(k) k, 1:3);\n', 'x = tic;\n', 'x = y;\n', 'close all\n', 'hold on\n', 'x = 1; clf\n', 'a = 1; b = 2; c = a + b;\n', 'a = 1;\r\nb = 2;\r\n'];
+// A plot with one part changed.
+const PLOT_PARTS = [{ n: 0 }, { n: 1000 }, { n: 1.5 }, { n: '1' }, { rows: 0 }, { rows: 51 }, { cols: 51 }, { cols: 2.5 }, { place: 0 }, { place: 99 }, { chart: 1 }, { chart: undefined },
+  { sgtitle: 7 }, { sgtitle: 'x'.repeat(10001) }, { sgtitle: 'x'.repeat(10000) }, { sgtitleStyle: undefined }, { cmap: undefined }, { map: undefined }, { cmap: ['url(x)'] }, { cmap: ['a;b'] }, { sgtitleStyle: { color: 'red; x: y' } },
+  { map: 'a/b' }, { axes: 7 }, { axes: [[1]] }, { axes: [[1, {}, 2]] }, { axes: [7] }, { axes: [[0, {}]] }, { axes: [[1, {}], [1, {}]] }, { axes: [[1, []]] }, { axes: [[1, null]] }, { axes: [[1, { $: 'NaN' }]] },
+  { axes: [[1, { series: [{ color: 'url(x)' }] }]] }, { axes: [[1, { series: [{ color: 'a;b' }] }]] }, { axes: [[1, { series: [], title: 'a;b url(x) <' + '/script>' }]] }, { axes: [[1, { series: [{ kind: 'plot', name: 'a;b' }], legend: ['</b>'] }]] },
+  { axes: [[1, { titleStyle: { weight: 'bold; fill: url(x)' } }]] }, { axes: [[1, { x: { $: 'f64', v: ['x'] } }]] }, { axes: [[1, JSON.parse('{"__proto__": {"a": 1}}')]] }, { axes: [[1, { a: { constructor: 1 } }]] },
+  { rows: 1, cols: 1, axes: [[1, {}], [2, {}]] }, { rows: 50, cols: 50, place: 2500, axes: [[2500, { series: [] }]] },
+  // The shape of an axes: series with a kind, and each known part of its kind.
+  { axes: [[1, { series: 'plot' }]] }, { axes: [[1, { series: [7] }]] }, { axes: [[1, { series: [{}] }]] }, { axes: [[1, { series: [{ kind: 7 }] }]] }, { axes: [[1, { series: [], logx: 1 }]] }, { axes: [[1, { series: [], title: { toString: 'x' } }]] },
+  { axes: [[1, { series: [], limits: [] }]] }, { axes: [[1, { series: [], view: [1] }]] }, { axes: [[1, { series: [], view: 'a' }]] }, { axes: [[1, { series: [], view: [1, 2, 3] }]] }, { axes: [[1, { series: [], texts: [7] }]] },
+  { axes: [[1, { series: [{ kind: 'plot', x: 'plot' }] }]] }, { axes: [[1, { series: [{ kind: 'plot', y: 7 }] }]] }, { axes: [[1, { series: [], right: 7 }]] }, { axes: [[1, { series: [] }]] }, { axes: [[1, { series: [], hold: true }]] },
+  { axes: [[1, { series: [], hold: 'on' }]] }, { axes: [[1, { series: [{ kind: 'plot', x: { $: 'f64', v: [1, 'NaN'] }, y: [1, 2], z: 'x' }], view: [37.5, 30], right: {}, crosses: [], texts: [{ x: 1 }] }]] },
+  { axes: [[1, { series: [{ kind: 'plot', x: { $: 'undefined' }, y: null }], view: null }]] }, { axes: [[1, { series: [{ kind: 'plot', x: { $: 'NaN' } }] }]] }, { axes: [[1, { series: [], crosses: 'x' }]] }, { axes: [[1, { series: [], names: { $: 'NaN' } }]] },
+  { axes: [[1, { series: [[]] }]] }, { axes: [[1, { series: [null] }]] }, { axes: [[1, { series: [], polar: null }]] }, { axes: [[1, { series: [], xlabel: 7 }]] }];
 const CHANGES = [
   (r) => ({ ...r, app: pick(['alisti', 'Alisti-session', 7, null]) }), (r) => ({ ...r, v: pick([0, 2, 1.5, '1', null, 1e300, -1, true]) }), (r) => { const { app, ...rest } = r; return rest; },
-  (r) => ({ ...r, memory: pick([7, null, ['a = 1'], 'a\0b', {}]) }), (r) => ({ ...r, layout: pick([7, 'x', [], null, { v: 3 }]) }),
+  (r) => ({ ...r, memory: pick([7, null, ['a = 1'], 'a\0b', {}]) }),
+  (r) => ({ ...r, memory: pick(MEMORIES) }), (r) => ({ ...r, layout: pick([7, 'x', [], null, { v: 3 }]) }),
   (r) => ({ ...r, files: pick([7, null, [], {}, { list: [] }, { list: 'x' }, { list: Array.from({ length: 13 }, () => ({ name: 'a', text: '' })) }, { list: [{ name: 'a', text: '' }], active: 3 }]) }),
   (r) => ({ ...r, files: { active: 0, list: [pick([{ name: '', text: '' }, { name: 'a/b', text: '' }, { name: 'a\\b', text: '' }, { name: 'a\nb', text: '' }, { name: 'x'.repeat(101), text: '' }, { name: 7, text: '' }, { name: 'a', text: 7 },
     { name: 'a', text: 'a\0' }, { name: 'a' }, 'a', null, [], { name: 'a\x7f', text: '' }, { name: 'a.alt', text: 'x'.repeat(4096) }])] } }),
   (r) => ({ ...r, plots: pick([7, null, [], {}, { list: 'x' }, { list: Array.from({ length: 41 }, (_, i) => anyPlot(i + 1)) }, { list: [anyPlot(1), anyPlot(1)] }, { list: [anyPlot(3)], current: 3, hold: true }]) }),
-  (r) => ({ ...r, plots: { current: 1, hold: false, list: [{ ...anyPlot(1), ...pick([{ n: 0 }, { n: 1000 }, { n: 1.5 }, { n: '1' }, { rows: 0 }, { rows: 51 }, { cols: 51 }, { cols: 2.5 }, { place: 0 }, { place: 99 }, { chart: 1 }, { chart: undefined },
-    { sgtitle: 7 }, { sgtitle: 'x'.repeat(10001) }, { sgtitle: 'x'.repeat(10000) }, { sgtitleStyle: undefined }, { cmap: undefined }, { map: undefined }, { cmap: ['url(x)'] }, { cmap: ['a;b'] }, { sgtitleStyle: { color: 'red; x: y' } },
-    { map: 'a/b' }, { axes: 7 }, { axes: [[1]] }, { axes: [[1, {}, 2]] }, { axes: [7] }, { axes: [[0, {}]] }, { axes: [[1, {}], [1, {}]] }, { axes: [[1, []]] }, { axes: [[1, null]] }, { axes: [[1, { $: 'NaN' }]] },
-    { axes: [[1, { series: [{ color: 'url(x)' }] }]] }, { axes: [[1, { series: [{ color: 'a;b' }] }]] }, { axes: [[1, { title: 'a;b url(x) <' + '/script>' }]] }, { axes: [[1, { series: [{ name: 'a;b' }], legend: ['</b>'] }]] },
-    { axes: [[1, { titleStyle: { weight: 'bold; fill: url(x)' } }]] }, { axes: [[1, { x: { $: 'f64', v: ['x'] } }]] }, { axes: [[1, JSON.parse('{"__proto__": {"a": 1}}')]] }, { axes: [[1, { a: { constructor: 1 } }]] },
-    { rows: 1, cols: 1, axes: [[1, {}], [2, {}]] }, { rows: 50, cols: 50, place: 2500, axes: [[2500, {}]] }]) }] } }),
+  (r) => ({ ...r, plots: { current: 1, hold: false, list: [{ ...anyPlot(1), ...pick(PLOT_PARTS) }] } }),
 ];
 for (const raw of [null, 7, 'x', [], {}, [{ app: 'alisti-session', v: 1 }], { app: 'alisti-session' }, { app: 'alisti-session', v: 1 }, { app: 'alisti-session', v: 1, plots: { list: [] } },
   { app: 'alisti-session', v: 1, memory: '', files: { list: [{ name: 'a', text: '' }] }, plots: { list: [] }, layout: {}, other: 1 }]) record('check', { raw: JSON.stringify(raw) }, JSON.stringify(SN.check(raw)));
+// Every text of the variables and every changed part of a plot, once each, so that none waits for the draw of a seed.
+const WHOLE = { app: 'alisti-session', v: 1, memory: '', files: { active: 0, list: [{ name: 'a.alt', text: '' }] }, plots: { current: 0, hold: false, list: [] }, layout: {} };
+for (const memory of MEMORIES) record('check', { raw: JSON.stringify({ ...WHOLE, memory }) }, JSON.stringify(SN.check({ ...WHOLE, memory })));
+for (const part of PLOT_PARTS) {
+  const text = JSON.stringify({ ...WHOLE, plots: { current: 1, hold: false, list: [{ ...anyPlot(1), ...part }] } });
+  record('check', { raw: text }, JSON.stringify(SN.check(JSON.parse(text))));
+}
 // The limits of the size of a file and of the variables, with texts too long to write here: only their sizes go out.
 for (const n of [1024 * 1024, 1024 * 1024 + 1]) record('limit', { part: 'files', n }, SN.check({ app: 'alisti-session', v: 1, files: { list: [{ name: 'a.alt', text: 'x'.repeat(n) }] } }).ok);
-for (const n of [5 * 1024 * 1024, 5 * 1024 * 1024 + 1]) record('limit', { part: 'memory', n }, SN.check({ app: 'alisti-session', v: 1, memory: 'x'.repeat(n) }).ok);
+for (const n of [5 * 1024 * 1024, 5 * 1024 * 1024 + 1]) record('limit', { part: 'memory', n }, SN.check({ app: 'alisti-session', v: 1, memory: `a = '${'x'.repeat(n - 7)}';` }).ok);
 for (let k = 0; k < 900; k++) {
   let raw = anySession();
   for (let c = pick([0, 0, 1, 1, 1, 2]); c > 0; c--) raw = pick(CHANGES)(raw);

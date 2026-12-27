@@ -265,8 +265,14 @@ for (const text of LINES) {
   const C2x = (list) => Alisti.matrix.narrow(Alisti.matrix.cplx(list.length, list[0].length,
     Float64Array.from({ length: list.length * list[0].length }, (_, i) => list[Math.floor(i / list[0].length)][i % list[0].length][0]),
     Float64Array.from({ length: list.length * list[0].length }, (_, i) => list[Math.floor(i / list[0].length)][i % list[0].length][1])));
-  const left = (A, b) => run('mldivide', [A, b], () => N.mldivide(A, b, fail));
-  const right = (A, b) => run('mrdivide', [A, b], () => N.mrdivide(A, b, fail));
+  // Each solve, then what it noted: rankdef where the columns depend on each other, as MATLAB warns.
+  const noted = (fn, A, b, f) => {
+    N.takeNotes();
+    run(fn, [A, b], f);
+    record('notes', { fn, args: [A, b].map(enc) }, N.takeNotes());
+  };
+  const left = (A, b) => noted('mldivide', A, b, () => N.mldivide(A, b, fail));
+  const right = (A, b) => noted('mrdivide', A, b, () => N.mrdivide(A, b, fail));
   const b3 = M2([[1], [2], [3]]);
   for (const rows of [[[1, 0], [0, 0], [0, 0]], [[1, 1], [1, 1], [1, 1]], [[0, 0], [0, 0], [0, 0]], [[0, 1], [0, 2], [0, 3]], [[1, 2, 3], [4, 5, 9], [7, 8, 15]].concat([[1, 0, 1]]),
     [[1, 2], [2, 4], [3, 6]], [[2, 1], [4, 2], [6, 3]], [[1, 1, 2], [1, 1, 2], [1, 1, 2]].concat([[1, 1, 2]]), [[1e200, 1e200], [1e200, -1e200], [1e200, 2e200]],

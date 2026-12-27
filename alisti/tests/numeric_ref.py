@@ -718,6 +718,18 @@ def stepped(t, k):
     return t
 
 
+# What a solve notes besides its answer, as numeric.js: mldivide adds {"code": "rankdef", "n": rank, "count": columns}
+# when the columns depend on each other. take_notes gives the list and empties it.
+NOTES = []
+LAST_RANK = [0]
+
+
+def take_notes():
+    out = list(NOTES)
+    NOTES.clear()
+    return out
+
+
 def lstsq(rows, b):
     """Least squares by Householder QR with column pivoting, step by step as numeric.js lstsq: the scale, the column
     with the largest norm first, the rank from the diagonal of R, a basic answer."""
@@ -730,6 +742,7 @@ def lstsq(rows, b):
                 finite = False
             elif abs(t) > big:
                 big = abs(t)
+    LAST_RANK[0] = n
     if not finite:
         return [[math.nan] * nb for _ in range(n)]
     big_b = 0.0
@@ -780,6 +793,7 @@ def lstsq(rows, b):
             reflect(lambda i: y[i][c], lambda i, t: y[i].__setitem__(c, t))
         diag.append(alpha)
     rank = len(diag)
+    LAST_RANK[0] = rank
     x = [[0.0] * nb for _ in range(n)]
     for c in range(nb):
         z = [0.0] * rank
@@ -915,6 +929,7 @@ def clstsq(rows, b):
                     finite = False
                 elif abs(part) > big:
                     big = abs(part)
+    LAST_RANK[0] = n
     if not finite:
         return [[(math.nan, math.nan)] * nb for _ in range(n)]
     big_b = 0.0
@@ -969,6 +984,7 @@ def clstsq(rows, b):
             reflect(lambda i: y[i][c], lambda i, t: y[i].__setitem__(c, t))
         diag.append(alpha)
     rank = len(diag)
+    LAST_RANK[0] = rank
     x = [[(0.0, 0.0)] * nb for _ in range(n)]
     for c in range(nb):
         z = [(0.0, 0.0)] * rank
@@ -1017,9 +1033,10 @@ def mldivide(a, b):
         return mat(lu_solve(lu(rows_of(a)), rows_of(b)), ca, cb)
     if ra < ca:
         raise NumericError("underdetermined")
-    if complex_:
-        return cmat(clstsq(crows_of(a), crows_of(b)), ca, cb)
-    return mat(lstsq(rows_of(a), rows_of(b)), ca, cb)
+    x = cmat(clstsq(crows_of(a), crows_of(b)), ca, cb) if complex_ else mat(lstsq(rows_of(a), rows_of(b)), ca, cb)
+    if LAST_RANK[0] < ca and len(NOTES) < 20:
+        NOTES.append({"code": "rankdef", "n": LAST_RANK[0], "count": ca})
+    return x
 
 
 def mrdivide(a, b):

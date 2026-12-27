@@ -30,7 +30,7 @@ window.AlistiProfiles = (() => {
 
   // texts: the texts of the page. fill: puts values in a text. session: Alisti.session. take(parts): the session of
   // the page now. put(session, done): opens a session, then calls done with the numbers of the plots it could not
-  // draw. open(): which of memory, plots and files hold something now. reset(): the usual layout. note(text, bad):
+  // draw and, when the variables stopped at an error, its line and text. open(): which of memory, plots and files hold something now. reset(): the usual layout. note(text, bad):
   // writes on the command line.
   const create = ({ texts: s, fill, session: S, take, put, open: inUse, reset, note }) => {
     const box = $('alisti-profiles');
@@ -106,9 +106,11 @@ window.AlistiProfiles = (() => {
       const goes = ['memory', 'plots', 'files'].filter((p) => r.session[p] !== undefined && now[p]).map(label);
       if (goes.length && !window.confirm(fill(s.session_ask, { name, parts: goes.join(', ') }))) return;
       box.close();
-      put(r.session, (lost) => {
+      put(r.session, (lost, stopped) => {
         note(fill(s.profile_opened, { name }));
         for (const n of lost) note(fill(s.plot_lost, { n }), true);
+        // The variables after the one that failed did not come back.
+        if (stopped) note(fill(stopped.n ? s.session_stopped : s.session_stopped_any, stopped), true);
       });
     };
 
@@ -189,7 +191,7 @@ window.AlistiProfiles = (() => {
       box.showModal();
     });
     // A click on the dark part around the window closes it.
-    box.addEventListener('click', (e) => { if (e.target === box) box.close(); });
+    globalThis.AlistiScreen.closeOutside(box);
     return { open, read };
   };
 

@@ -206,6 +206,63 @@ def whole(x, lo, hi):
     return number(x) and math.isfinite(x) and x == int(x) and lo <= x <= hi
 
 
+LISTS = ("series", "texts", "crosses")
+FLAGS = ("logx", "logy", "logz", "off", "reverse", "polar", "pie", "yy", "hold")
+WORDS_OF = ("title", "xlabel", "ylabel", "zlabel")
+GROUPS = ("limits", "ticks", "names", "right")
+
+
+def assigns(memory):
+    """Whether every statement of the variables of a session is name = value: nothing else may run when it opens."""
+    import oracle
+    try:
+        body, functions = oracle.program(memory)
+    except (oracle.ProgramError, oracle.EngineError, RecursionError):
+        return False
+    if functions:
+        return False
+    for node in body:
+        if node[0] != "stmt":
+            return False
+        tree = node[1][1] if node[1][0] == "quiet" else node[1]
+        if tree[0] != "set":
+            return False
+    return True
+
+
+def group(v):
+    return isinstance(v, dict) and "$" not in v
+
+
+def numbers(v):
+    """Where a series keeps numbers: a list, an array of one type, or nothing."""
+    if v is None or isinstance(v, list):
+        return True
+    return isinstance(v, dict) and isinstance(v.get("$"), str) and (v["$"] == "undefined" or v["$"] in ARRAYS)
+
+
+def shaped(a):
+    """Whether the axes of a plot have the parts the page reads before it draws, each of its kind."""
+    if not isinstance(a.get("series"), list):
+        return False
+    for key in LISTS:
+        if key in a and not (isinstance(a[key], list) and all(group(x) for x in a[key])):
+            return False
+    for sr in a["series"]:
+        if not isinstance(sr.get("kind"), str) or any(key in sr and not numbers(sr[key]) for key in ("x", "y")):
+            return False
+    if any(key in a and not isinstance(a[key], bool) for key in FLAGS):
+        return False
+    if any(key in a and not isinstance(a[key], str) for key in WORDS_OF):
+        return False
+    if any(key in a and not group(a[key]) for key in GROUPS):
+        return False
+    if "view" in a and a["view"] is not None:
+        if not (isinstance(a["view"], list) and len(a["view"]) == 2):
+            return False
+    return True
+
+
 def check(raw, nodes=MAX_NODES):
     def fail(error):
         return {"ok": False, "error": error}
@@ -220,7 +277,7 @@ def check(raw, nodes=MAX_NODES):
         session["layout"] = raw["layout"]
     if "memory" in raw:
         memory = raw["memory"]
-        if not isinstance(memory, str) or units(memory) > MAX_BYTES or "\0" in memory:
+        if not isinstance(memory, str) or units(memory) > MAX_BYTES or "\0" in memory or not assigns(memory):
             return fail("memory")
         session["memory"] = memory
     if "files" in raw:
@@ -259,7 +316,7 @@ def check(raw, nodes=MAX_NODES):
             for pair in p["axes"]:
                 if not isinstance(pair, list) or len(pair) != 2 or not whole(pair[0], 1, p["rows"] * p["cols"]) or pair[0] in places:
                     return fail("plots")
-                if not isinstance(pair[1], dict) or "$" in pair[1] or not sound(pair[1], False, 0, budget):
+                if not isinstance(pair[1], dict) or "$" in pair[1] or not sound(pair[1], False, 0, budget) or not shaped(pair[1]):
                     return fail("plots")
                 places.append(pair[0])
                 axes.append([pair[0], pair[1]])

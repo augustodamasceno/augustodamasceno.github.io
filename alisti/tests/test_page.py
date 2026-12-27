@@ -14,8 +14,9 @@ __copyright__ = "Copyright (c) 2026, Augusto Damasceno."
 __license__ = "BSD-2-Clause"
 
 # Checks the page of Alisti itself, in headless Chromium: the batteries load alisti/src alone, so nothing else runs
-# assets/js/pages/alisti.js, its worker and the commands of the command line (clc, clear, format, who, whos, help,
-# figure, close), which the worker runs and the engine does not know.
+# assets/js/pages/alisti.js, its worker and the commands of the command line (clc, clear, clearvars, format, who, whos,
+# help, doc, save), which the worker runs and the engine does not know. It also checks what the page does with the
+# statements about plots (figure, close, clf, hold), the Editor, the Share link and the sessions.
 #
 # The site is built by Jekyll into a folder of its own and served from this machine. One page with the page of Alisti
 # in a frame types the lines of STORY, one at a time, waits for each answer and writes what the page shows. Chromium
@@ -81,6 +82,82 @@ $('alisti-code').dispatchEvent(new W.Event('input', { bubbles: true }));
 $('alisti-run').click();
 await idle();
 say('inside', { log: [...$('alisti-log').children].slice(start).map((e) => e.innerText), memory: memory() });
+// ----- Phase 58 of alisti/full-revision-1.md -----
+const names = () => [...d.querySelectorAll('#alisti-vars > li > .alisti__name')].map((e) => e.textContent);
+const figsOpen = () => [...d.querySelectorAll('.alisti__panel--plot')].map((p) => Number(p.id.replace('alisti-plot-', ''))).sort((a, b) => a - b);
+const heads = (n) => d.querySelectorAll('#alisti-plot-' + n + ' table th').length;
+const cells = (n) => [...d.querySelectorAll('#alisti-plot-' + n + ' table tbody tr:first-child td')].map((td) => td.textContent);
+const fileTabs = () => [...d.querySelectorAll('#alisti-files [role="tab"]')].map((t) => t.innerText.replace(/\s+/g, ' ').trim());
+const give = async (id, name, text) => { const dt = new W.DataTransfer(); dt.items.add(new W.File([text], name)); $(id).files = dt.files; $(id).dispatchEvent(new W.Event('change', { bubbles: true })); await nap(250); await idle(); };
+await run('clear'); await run('p = 1; q = 2;');
+say('clearWord', [await last('clear all'), memory()]);
+await run('variables = 1; b = 2;');
+say('clearNamed', [await last('clear variables'), names()]);
+await run('c = 3;');
+say('clearNone', [await last('clear functions'), await last('clear zz'), names()]);
+say('clearvars', [await last('clearvars -except c'), names(), await last('clearvars'), memory()]);
+await run('b = 2;');
+say('clearVariables', [await last('clear variables'), memory()]);
+say('helpName', { answer: await last('help sin'), search: $('alisti-doc-search').value, shown: d.querySelectorAll('.alisti__doc-entry:not([hidden])').length, all: d.querySelectorAll('.alisti__doc-entry').length, front: !$('alisti-doc').hidden });
+say('docNone', await last('doc nothing_like_this'));
+say('docAlone', { answer: await last('doc'), search: $('alisti-doc-search').value, shown: d.querySelectorAll('.alisti__doc-entry:not([hidden])').length });
+await run('close all');
+say('figureN', [await last('figure(3)'), await last('figure(1)'), await last('plot(1:3)'), figsOpen(), await last('figure(3)'), await last('plot(1:2)'), figsOpen(), await last('figure(1)'), await last('plot(3:-1:1)'), figsOpen(), heads(1)]);
+say('closeN', [await last('close(3)'), await last('close(7)'), await last('close'), await last('close'), figsOpen()]);
+say('refusedPage', [await last('figure(0)'), await last('close(1.5)'), await last('pause(true)'), await last('drawnow(1)'), await last('save data nothing_there'), figsOpen()]);
+say('nothing', [await last('pause(0.1)'), await last('drawnow'), await last('format compact'), await last('format loose'), await last('pause')]);
+await run('plot(1:3)'); await run('hold on'); await run('figure'); await run('plot(1:5)'); await run('plot(5:-1:1)');
+say('holdFigure', [figsOpen(), heads(1), heads(2), heads(3)]);
+await run('close all');
+say('holdFirst', [await last('hold on'), await last('plot(1:3)'), await last('plot(3:-1:1)'), figsOpen(), heads(1)]);
+say('clf', [await last('clf'), figsOpen(), heads(1), d.querySelectorAll('#alisti-plot-1 .alisti__axes').length, await last('plot(1:2)'), await last('plot(2:-1:1)'), figsOpen()]);
+await run('close all');
+say('holdSubplot', [await last('subplot(2, 1, 1)'), d.querySelectorAll('#alisti-plot-1 .alisti__axes').length, await last('plot(1:3)'), await last('hold on'), await last('subplot(2, 1, 2)'), await last('plot(1:3)'), await last('plot(3:-1:1)'), figsOpen(), heads(1)]);
+await run('close all');
+say('holdAll', [await last('plot(1:3)'), await last('hold all'), await last('plot(3:-1:1)'), figsOpen(), heads(1)]);
+await run('close all');
+say('quiver', [await last('quiver([1 2 3], [10 20 30], [1 1 1], [5 6 7])'), cells(1)]);
+await run('clf');
+const exportAt = $('alisti-log').children.length;
+d.querySelector('#alisti-plot-1 .alisti__plot-tools button:nth-child(3)').click();
+await nap(200);
+say('exportNone', [...$('alisti-log').children].slice(exportAt).map((e) => e.innerText));
+await run('close all');
+say('rank', await last('[1 1; 1 1; 1 1] \\ [1; 2; 3]'));
+// Tab moves on when the word is whole, and completes when it is not.
+const tab = (text) => { $('alisti-input').value = text; $('alisti-input').setSelectionRange(text.length, text.length); const e = new W.KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }); $('alisti-input').dispatchEvent(e); return [e.defaultPrevented, $('alisti-input').value]; };
+say('tab', [tab('clc'), tab('linsp'), tab('zzzz')]);
+$('alisti-input').value = '';
+// The Editor: a file with CRLF opens clean and once, Share has a limit, and a link in the address opens once.
+await give('alisti-file', 'crlf.alt', 'u = 1\r\nv = 2\r\n');
+const afterOne = fileTabs();
+await give('alisti-file', 'crlf.alt', 'u = 1\r\nv = 2\r\n');
+say('crlf', { first: afterOne, second: fileTabs(), dirty: [...d.querySelectorAll('#alisti-files [role="tab"]')].filter((t) => t.textContent.includes('crlf.alt') && t.querySelector('.alisti__dirty')).length, text: $('alisti-code').value });
+$('alisti-share').click(); await nap(300);
+say('share', { hash: W.location.hash.slice(0, 6), status: $('alisti-editor-status').innerText, hidden: $('alisti-editor-status').hidden });
+$('alisti-code').value = 'x = 1;\n'.repeat(1500);
+$('alisti-code').dispatchEvent(new W.Event('input', { bubbles: true }));
+const hashBefore = W.location.hash;
+$('alisti-share').click(); await nap(300);
+say('shareLong', { same: W.location.hash === hashBefore, status: $('alisti-editor-status').innerText });
+const tabsBefore = fileTabs().length;
+W.location.hash = '#code=' + btoa('fromlink = 1');
+await nap(400);
+say('hash', { hash: W.location.hash, tabs: fileTabs().length - tabsBefore, text: $('alisti-code').value, status: $('alisti-editor-status').innerText });
+W.location.hash = '#code=' + btoa('fromlink = 1');
+await nap(400);
+say('hashAgain', { hash: W.location.hash, tabs: fileTabs().length - tabsBefore });
+// Sessions: the variables are assignments only, and an error in them is told.
+W.confirm = () => true;
+await run('clear'); await run('keep = 1;');
+await give('alisti-session-file', 'bad.json', JSON.stringify({ app: 'alisti-session', v: 1, memory: 'x = 1;\nsave data x\n' }));
+say('sessionBad', { status: $('alisti-profile-status').innerText, memory: names() });
+const sessionAt = $('alisti-log').children.length;
+await give('alisti-session-file', 'stops.json', JSON.stringify({ app: 'alisti-session', v: 1, memory: 'q1 = 1;\nq2 = nothing_here(3);\nq3 = 3;\n' }));
+say('sessionStops', { log: [...$('alisti-log').children].slice(sessionAt).map((e) => e.innerText), memory: names() });
+const goodAt = $('alisti-log').children.length;
+await give('alisti-session-file', 'good.json', JSON.stringify({ app: 'alisti-session', v: 1, memory: 'g1 = 1;\ng2 = feval(@(a) (@(t) a * t), 2);\n', plots: { current: 1, hold: true, list: [{ n: 1, rows: 1, cols: 1, place: 1, chart: false, sgtitle: '', sgtitleStyle: { $: 'undefined' }, cmap: null, map: null, axes: [[1, { series: [] }]] }] } }));
+say('sessionGood', { log: [...$('alisti-log').children].slice(goodAt).map((e) => e.innerText), memory: names(), figs: figsOpen(), value: await last('g2(4)'), held: [await last('plot(1:3)'), await last('plot(3:-1:1)'), figsOpen(), heads(1)] });
 """
 
 WRAPPER = r"""<!doctype html><meta charset="utf-8"><iframe id="f" src="/alisti/" style="width:1280px;height:800px;border:0"></iframe>
@@ -132,7 +209,7 @@ class Page(unittest.TestCase):
             def do_GET(self):
                 # /__wait stays open until the story asks for /__done: Chromium prints the page only then.
                 if self.path.startswith("/__wait"):
-                    done.wait(90)
+                    done.wait(170)
                 elif self.path.startswith("/__done"):
                     done.set()
                 else:
@@ -147,8 +224,8 @@ class Page(unittest.TestCase):
                                     f"--user-data-dir={cls.folder}/profile", "--window-size=1280,800", "--dump-dom",
                                     f"http://127.0.0.1:{port}/story.html"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
         # save starts a download, which keeps Chromium open after it prints the page: it is stopped here, once the
-        # page has come or after 150 seconds.
-        watch = threading.Timer(150, browser.kill)
+        # page has come or after 200 seconds.
+        watch = threading.Timer(200, browser.kill)
         watch.start()
         printed = []
         for line in browser.stdout:
@@ -232,8 +309,7 @@ class Page(unittest.TestCase):
         self.assertGreater(said["clc"]["before"], 20)
         self.assertEqual(len(said["save"][1].splitlines()), 2, said["save"])
         self.assertIn("workspace.alt", said["save"][1].splitlines()[1])
-        # Finding 61 of full-revision-1.md: help with a name is an error today. This line changes with its fix.
-        self.assertIn("cannot go at column", said["helpSin"])
+        self.assertEqual(len(said["helpSin"].splitlines()), 1, "help with a name shows the Doc tab, and writes nothing")
 
     def test_commands_in_a_function(self):
         """clear and who inside a function see the variables of the function. The ones of the command line stay."""
@@ -241,6 +317,115 @@ class Page(unittest.TestCase):
         names = [line.splitlines()[-1].split() for line in inside["log"] if "\n" in line]
         self.assertEqual(names, [["a", "b"], ["b"]], inside["log"])
         self.assertEqual([row[:2] for row in inside["memory"]], ["z3", "a5"], inside)
+
+    def test_clear_words(self):
+        """clear all, clear variables and clearvars empty the memory, as MATLAB R2026b. A variable named variables comes
+        first: clear variables then deletes only the variable of that name. clear functions and a name that is not
+        there delete nothing."""
+        said = self.said
+        self.assertEqual(said["clearWord"][1], [])
+        self.assertEqual(said["clearNamed"][1], ["b"])
+        self.assertEqual(sorted(said["clearNone"][2]), ["b", "c"])
+        self.assertIn("Not in memory: zz", said["clearNone"][1])
+        self.assertEqual((said["clearvars"][1], said["clearvars"][3]), (["c"], []))
+        self.assertEqual(said["clearVariables"][1], [])
+
+    def test_help_name(self):
+        """help name and doc name show the Doc tab with name in its search. doc alone shows every entry."""
+        said = self.said
+        name = said["helpName"]
+        self.assertEqual(name["search"], "sin")
+        self.assertTrue(name["front"])
+        self.assertTrue(0 < name["shown"] < name["all"], name)
+        self.assertEqual(len(name["answer"].splitlines()), 1, name["answer"])
+        self.assertIn("nothing_like_this", said["docNone"])
+        self.assertEqual((said["docAlone"]["search"], said["docAlone"]["shown"]), ("", name["all"]))
+
+    def test_figure_numbers(self):
+        """figure(n) opens plot n or shows it, and the next plot is drawn there. close(n) closes it, close closes the
+        current one, and close(n) of a plot that is not open is said as an error."""
+        said = self.said
+        fig = said["figureN"]
+        self.assertIn("Plot 3", fig[0])
+        self.assertIn("Plot 1", fig[1])
+        self.assertEqual((fig[3], fig[6], fig[9], fig[10]), ([1, 3], [1, 3], [1, 3], 2), fig)
+        closed = said["closeN"]
+        self.assertIn("Closed Plot 3", closed[0])
+        self.assertIn("Plot 7 is not open", closed[1])
+        self.assertIn("Closed Plot 1", closed[2])
+        self.assertIn("There is no plot to close", closed[3])
+        self.assertEqual(closed[4], [])
+
+    def test_statements_of_the_page(self):
+        """What MATLAB refuses is an error line and opens nothing. pause, drawnow and format compact show nothing."""
+        said = self.said
+        refused = said["refusedPage"]
+        for answer, word in zip(refused[:5], ("from 1 to 999", "from 1 to 999", "pause takes one number", "drawnow takes no value", "save wrote no file"), strict=True):
+            self.assertIn(word, answer)
+        self.assertEqual(refused[5], [])
+        for answer in said["nothing"]:
+            self.assertEqual(len(answer.splitlines()), 1, answer)
+
+    def test_hold_by_axes(self):
+        """hold belongs to its axes, as in MATLAB: a new figure, a new subplot and the axes after clf start with hold
+        off. hold on with no plot opens one, and hold all is hold on."""
+        said = self.said
+        self.assertEqual(said["holdFigure"], [[1, 2, 3], 2, 2, 2])
+        first = said["holdFirst"]
+        self.assertIn("Plot 1", first[0])
+        self.assertEqual((first[3], first[4]), ([1], 4))
+        clf = said["clf"]
+        self.assertEqual((clf[1], clf[2], clf[3], clf[6]), ([1], 0, 0, [1, 2]), clf)
+        sub = said["holdSubplot"]
+        self.assertIn("Plot 1", sub[0])
+        self.assertEqual(sub[1], 1, "subplot alone shows its empty axes")
+        self.assertEqual((sub[7], sub[8]), ([1], 4), "the second subplot holds one line, the first one too")
+        self.assertEqual(said["holdAll"][3:], [[1], 4])
+
+    def test_plot_data(self):
+        """The data of quiver is x, y and the u and v given. A figure with no axes says that it has nothing to save.
+        A \\ b with dependent columns shows a note, where MATLAB warns."""
+        said = self.said
+        self.assertEqual(said["quiver"][1], ["1", "10", "1", "5"])
+        self.assertTrue(any("no axes to save" in line for line in said["exportNone"]), said["exportNone"])
+        self.assertIn("rank is 1, with 2 columns", said["rank"])
+        self.assertEqual(said["rank"].splitlines()[-2:], ["2", "0"])
+
+    def test_tab(self):
+        """Tab moves on when the word is whole or unknown, and completes a word that is not."""
+        self.assertEqual(self.said["tab"], [[False, "clc"], [True, "linspace"], [False, "zzzz"]])
+
+    def test_editor(self):
+        """A file with CRLF opens clean, and once. Share says what it did next to its button, refuses a script too
+        long for a link, and a link in the address opens once and leaves the address."""
+        said = self.said
+        crlf = said["crlf"]
+        self.assertEqual(crlf["first"], crlf["second"])
+        self.assertEqual(crlf["dirty"], 0)
+        self.assertEqual(crlf["text"], "u = 1\nv = 2\n")
+        self.assertEqual(said["share"]["hash"], "#code=")
+        self.assertFalse(said["share"]["hidden"])
+        self.assertIn("link", said["share"]["status"].lower())
+        self.assertTrue(said["shareLong"]["same"])
+        self.assertIn("too long for a link", said["shareLong"]["status"])
+        self.assertEqual((said["hash"]["hash"], said["hash"]["tabs"], said["hash"]["text"]), ("", 1, "fromlink = 1"))
+        self.assertIn("script from the link", said["hash"]["status"])
+        self.assertEqual((said["hashAgain"]["hash"], said["hashAgain"]["tabs"]), ("", 1))
+
+    def test_sessions(self):
+        """The variables of a session are assignments and nothing else. One that stops at an error says its line, and
+        the variables before it stay. A handle comes back with the values it kept, and hold with its axes."""
+        said = self.said
+        self.assertIn("cannot read", said["sessionBad"]["status"])
+        self.assertEqual(said["sessionBad"]["memory"], ["keep"])
+        stops = said["sessionStops"]
+        self.assertTrue(any("stopped at line 2" in line and "nothing_here" in line for line in stops["log"]), stops["log"])
+        self.assertEqual(stops["memory"], ["q1"])
+        good = said["sessionGood"]
+        self.assertFalse(any("stopped" in line for line in good["log"]), good["log"])
+        self.assertEqual((good["memory"], good["figs"]), (["g1", "g2"], [1]))
+        self.assertTrue(good["value"].endswith("= 8"), good["value"])
+        self.assertEqual(good["held"][2:], [[1], 4], "an old session with hold on holds its current axes")
 
 
 if __name__ == "__main__":

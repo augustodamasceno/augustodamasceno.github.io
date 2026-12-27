@@ -110,6 +110,7 @@ has the function:
 | `mode` with `NaN` | 49 | `[m, r] = mode([NaN NaN])` | `1.0` | NumPy has no such function |
 | `freqz` and `xcorr`: rows and columns | 146 | `r = size(xcorr(5, [1 2 3]))` | `[5.0 1.0]` | NumPy has no such function |
 | `strrep` with a string | 155 | `r = isstring(strrep('abc', 'b', "X"))` | `1.0` | NumPy has no such function |
+| figure, close, clf, hold, pause and drawnow | 18 |  |  | NumPy has no such function |
 
 ## Calls that MATLAB refuses
 
@@ -136,6 +137,7 @@ in MATLAB R2026b, where it ended in an error, and `test_refused.py` checks that 
 | Forms MATLAB does not read | 12 | `_a = 2;` | error `namestart` |
 | A value MATLAB does not take: accumarray | 10 | `r = class(accumarray([1; 2], true, [], @max, 5));` | error `accfill` |
 | A cell array with a string in [ ] | 6 | `r = [{[]}, "b"];` | error `cellstring` |
+| Figure, close, clf, hold, pause and drawnow | 30 | `figure(0); r = 1;` | error `fignum` |
 
 ## Conventions that follow MATLAB
 
@@ -1654,7 +1656,7 @@ The tests compare every line and every script with the reference, value by value
 it comes from a function without one right answer (`sin`, `exp`, `randn`, `gamma`, the distributions and the
 others of `INEXACT` in `tests/oracle.py`), in its own line or in a line that made a variable it reads. Every
 other value must be the same double. This table has each value that is not the double of the reference, in
-the batteries where one is: `engine.json` (20408 lines), `numbers.json` (1302 lines), `stats.json` (4231 lines), `interp.json` (23926 lines), `program.json` (619 scripts), `doc.json` (983 examples).
+the batteries where one is: `engine.json` (20528 lines), `numbers.json` (1302 lines), `stats.json` (4231 lines), `interp.json` (23926 lines), `program.json` (619 scripts), `doc.json` (983 examples).
 For the distributions and for `gamma`, `erf` and the like the reference is the exact value, rounded once.
 
 | Battery | Script, by its first line | Line | Values | Largest difference | Functions behind the value |

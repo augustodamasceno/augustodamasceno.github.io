@@ -231,7 +231,7 @@ class Numeric(unittest.TestCase):
         counted by function: a battery that feeds a function only what it refuses does not pass."""
         bad, count, values = [], 0, dict.fromkeys(FUNCTIONS, 0)
         for c in CASES:
-            if c["fn"] in ("root5", "epsOf", "line"):
+            if c["fn"] in ("root5", "epsOf", "line", "notes"):
                 continue
             count += 1
             values[c["fn"]] += not (isinstance(c["out"], dict) and "error" in c["out"])
@@ -247,6 +247,41 @@ class Numeric(unittest.TestCase):
                 bad.append(f"{c['fn']}{c['in']['args']}: js {js}, expected {want[1]!r}")
         report(self, "numeric bits", bad, count)
         by_function(self, "numeric bits, values", bad, values)
+
+    def test_notes(self):
+        """What a solve notes: rankdef, with the rank and the count of columns, where the columns of A depend on each
+        other, and nothing in the other cases. The same as numeric_ref.py, case by case. Where the values of A are
+        finite, the rank is also compared with numpy.linalg.matrix_rank of A scaled to 1, and the count says how
+        many agree: the two rules differ only next to their tolerance."""
+        rows = [c for c in CASES if c["fn"] == "notes"]
+        bad, noted, same, compared = [], 0, 0, 0
+        for c in rows:
+            fn = c["in"]["fn"]
+            args = [arg(x) for x in c["in"]["args"]]
+            ref.take_notes()
+            try:
+                with np.errstate(all="ignore"):
+                    (ref.mldivide if fn == "mldivide" else ref.mrdivide)(*args)
+            except ref.NumericError:
+                pass
+            want = ref.take_notes()
+            got = [{"code": n["code"], "n": int(n["n"]), "count": int(n["count"])} for n in c["out"]]
+            if got != want:
+                bad.append(f"{fn}{c['in']['args']}: js {c['out']}, expected {want}")
+                continue
+            noted += bool(got)
+            A = args[0] if fn == "mldivide" else np.asarray(args[1]).T
+            if isinstance(A, np.ndarray) and A.ndim == 2 and A.shape[0] > A.shape[1] > 0 and np.all(np.isfinite(A)):
+                top = float(np.abs(np.concatenate([A.real.ravel(), A.imag.ravel()])).max())
+                e = math.frexp(top)[1] if top else 0
+                As = (np.ldexp(A.real, -e) + 1j * np.ldexp(A.imag, -e)) if np.iscomplexobj(A) else np.ldexp(A, -e)
+                rank = int(np.linalg.matrix_rank(As)) if np.any(As) else 0
+                compared += 1
+                same += (got[0]["n"] if got else A.shape[1]) == rank
+        self.assertGreater(noted, 20, "the battery must have solves with dependent columns")
+        self.assertGreater(len(rows) - noted, 20, "the battery must have solves with nothing to note")
+        self.assertGreater(same, compared * 0.9, "the rank noted must be numpy.linalg.matrix_rank in most cases")
+        report(self, "notes of A \\ b", bad, len(rows), f", {noted} with dependent columns; the rank is numpy.linalg.matrix_rank in {same} of {compared}")
 
     def test_lines(self):
         """fzero and ode45 lines give the bits of oracle.py, or the same error."""
@@ -292,7 +327,7 @@ class Numeric(unittest.TestCase):
         bad, checked = [], dict.fromkeys(("conv", "conv2", "det", "inv", "mldivide", "polyfit", "norm"), 0)
         for c in CASES:
             fn, js = c["fn"], c["out"]
-            if fn in ("root5", "epsOf", "line") or (isinstance(js, dict) and "error" in js):
+            if fn in ("root5", "epsOf", "line", "notes") or (isinstance(js, dict) and "error" in js):
                 continue
             args = [arg(x) for x in c["in"]["args"]]
             got = value(js)

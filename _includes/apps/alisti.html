@@ -40,6 +40,7 @@
           <button class="btn btn--ghost btn--sm" id="alisti-share" type="button">{{ a.share }}</button>
           <input id="alisti-file" type="file" accept=".alt,text/plain" hidden>
         </div>
+        <p class="alisti__status alisti__note" id="alisti-editor-status" role="status" hidden></p>
         <div class="alisti__files">
           <div class="alisti__files-list" id="alisti-files" role="tablist" aria-label="{{ a.files }}"></div>
           <button class="alisti__new" id="alisti-new" type="button" aria-label="{{ a.new_file }}" title="{{ a.new_file }}">+</button>
@@ -73,7 +74,7 @@
             <p class="alisti__note">{{ sec.text | escape }}</p>
             {%- for e in sec.entries %}
             {%- capture words %}{{ e.name }} {{ e.names | join: " " }} {{ e.forms | join: " " }} {{ e.text }}{% endcapture %}
-            <article class="alisti__doc-entry" data-search="{{ words | downcase | escape }}">
+            <article class="alisti__doc-entry" data-search="{{ words | downcase | escape }}" data-names="{{ e.name | escape }}{% for x in e.names %} {{ x | escape }}{% endfor %}">
               <h3{% if sec.id != "syntax" %} class="alisti__doc-fn"{% endif %}>{{ e.name | escape }}</h3>
               <p class="alisti__doc-forms">{% for f in e.forms %}<code>{{ f | escape }}</code>{% endfor %}</p>
               <p>{{ e.text | escape }}</p>

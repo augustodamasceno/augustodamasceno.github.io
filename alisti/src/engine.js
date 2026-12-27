@@ -155,7 +155,8 @@
     'title', 'xlabel', 'ylabel', 'legend', 'grid', 'hold', 'axis', 'subplot', 'plot3', 'surf', 'mesh', 'imagesc', 'text',
     'colorbar', 'view', 'zlabel', 'semilogx', 'stairs', 'stem', 'fill', 'quiver', 'contour', 'contourf',
     'errorbar', 'area', 'polarplot', 'colormap', 'shading',
-    'xlim', 'ylim', 'zlim', 'clim', 'rlim', 'thetalim', 'xline', 'yline', 'barh', ...Object.keys(A.plots.FUNCTIONS), ...A.language.ACTIONS]);
+    'xlim', 'ylim', 'zlim', 'clim', 'rlim', 'thetalim', 'xline', 'yline', 'barh', 'figure', 'close', 'clf', 'drawnow', 'pause',
+    ...Object.keys(A.plots.FUNCTIONS), ...A.language.ACTIONS]);
   const KEYWORDS = new Set(['end']);
   // i and j are the imaginary unit, as in MATLAB. Unlike pi, a variable may take their name: for i = 1:3 works.
   const UNITS = new Set(['i', 'j']);
@@ -2033,7 +2034,7 @@
     semilogx: [1, 27], stairs: [1, 3], stem: [1, 3], fill: [3, 3], quiver: [2, 6], contour: [1, 4], contourf: [1, 4],
     errorbar: [2, 6], area: [1, 3], polarplot: [1, 27], colormap: [1, 1], shading: [1, 1],
     xlim: [1, 1], ylim: [1, 1], zlim: [1, 1], clim: [1, 1], rlim: [1, 1], thetalim: [1, 1], xline: [1, 3], yline: [1, 3],
-    barh: [1, 2], ...A.plots.FUNCTIONS,
+    barh: [1, 2], figure: [0, 1], close: [0, 1], clf: [0, 0], drawnow: [0, 1], pause: [0, 1], ...A.plots.FUNCTIONS,
   };
   // Where MATLAB R2026b stops with a logical value in a plot (tests/matlab_refused.json): the place of a line or of a
   // text, the data of pie and boxplot, ticks and their labels. patch stops at a logical color, its last value.
@@ -2363,7 +2364,8 @@
     }
     const u = factor === 1 ? U.data : U.data.map((t) => t * factor);
     const v = factor === 1 ? V.data : V.data.map((t) => t * factor);
-    return { x, y, u, v, spec };
+    // u and v are the arrows as drawn. ug and vg are the values given, which the page shows in the data of the plot.
+    return { x, y, u, v, ug: U.data, vg: V.data, spec };
   };
   // errorbar(y, err), errorbar(x, y, err), errorbar(x, y, neg, pos) and errorbar(x, y, yneg, ypos, xneg, xpos), then the
   // direction of the bars ('vertical', 'horizontal' or 'both') and a line spec, as MATLAB. A matrix y gives a line for
@@ -2686,6 +2688,35 @@
     const [x, y, z] = at;
     return { draw: { kind: name, series: [{ x, y, ...(z && { z }), label, ...(style && { style }) }] } };
   };
+  // figure, close, clf, drawnow and pause, with MATLAB's forms. The page keeps the plots, so it is the page that opens
+  // and closes them: { figure: { open: n } }, with null for the first free number, { figure: { close: n } }, with null
+  // for the current plot and 'all' for every plot, and { figure: { clf: true } }. The number of a plot is one double,
+  // a whole number from 1 on: MATLAB R2026b takes no logical value, single or integer there (tests/matlab_refused.json).
+  // Alisti stops at MAX_FIGURE, where MATLAB goes on to 2147483646. drawnow and pause(s) do nothing here: each plot is
+  // drawn as it comes, and nothing waits. pause alone, which waits for a key in MATLAB, goes on too.
+  const MAX_FIGURE = 999;
+  const PAGE_WORDS = new Set(['figure', 'close', 'clf', 'drawnow', 'pause']);
+  const pageCall = (node, ws, name, args) => {
+    const mm = M();
+    const v = args[0];
+    if (name === 'drawnow') {
+      if (args.length && !(mm.isChar(v) && wordOf(node, name, v) === 'limitrate')) throw fail('drawnow', node, name);
+      return { none: true };
+    }
+    if (name === 'pause') {
+      // One number of seconds, also below 0, a single or an integer. A logical value or a text is an error, as MATLAB.
+      const s = !args.length ? 0 : mm.isTyped(v) && mm.numel(v) === 1 ? Number(v.list[0]) : typeof v === 'number' ? v : NaN;
+      if (!Number.isFinite(s)) throw fail('pause', node, name);
+      return { none: true };
+    }
+    // A new plot, and a plot that closes, leave the color map of the page.
+    setMap(ws, null);
+    if (name === 'clf') return { figure: { clf: true } };
+    if (!args.length) return { figure: name === 'figure' ? { open: null } : { close: null } };
+    if (name === 'close' && mm.isChar(v) && v.rows === 1 && mm.string(v) === 'all') return { figure: { close: 'all' } };
+    if (!(typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= MAX_FIGURE)) throw fail('fignum', node, name, MAX_FIGURE);
+    return { figure: name === 'figure' ? { open: v } : { close: v } };
+  };
   const figureCall = (node, ws) => {
     const mm = M();
     const name = node.name;
@@ -2701,6 +2732,7 @@
     const raw = given || node.args.map((arg) => run(arg, ws));
     const places = own(PLOT_NO_LOGICAL, name) ? PLOT_NO_LOGICAL[name] : name === 'patch' ? [raw.length - 1] : [];
     if (places.some((k) => k < raw.length && mm.isLogical(raw[k]))) throw fail('nological', node, name);
+    if (PAGE_WORDS.has(name)) return pageCall(node, ws, name, raw);
     // view takes doubles, as MATLAB: no logical value, and a single or an integer only as the one number of view(3).
     if (name === 'view' && (raw.some(mm.isLogical) || (raw.some(mm.isTyped) && !(raw.length === 1 && mm.numel(raw[0]) === 1)))) throw fail('view', node, name);
     // Plots take the numbers of single and integer values.
@@ -2822,6 +2854,8 @@
     if (name === 'grid' || name === 'hold') {
       if (!n) return { figure: { [name]: 'toggle' } };
       const w = wordOf(node, name, args[0]);
+      // hold all is hold on, as MATLAB.
+      if (name === 'hold' && w === 'all') return { figure: { hold: true } };
       if (w !== 'on' && w !== 'off') throw fail('onoff', node, name);
       return { figure: { [name]: w === 'on' } };
     }
@@ -2872,7 +2906,7 @@
     const { functions: F, constants: C } = A.functions;
     const readonly = (name) => reserved(name) || own(C, name);
     // hold and grid alone switch, as MATLAB. colormap() alone gives the map.
-    const alone = tree.type === 'name' && (tree.name === 'hold' || tree.name === 'grid' || tree.name === 'colorbar' || tree.name === 'legend');
+    const alone = tree.type === 'name' && ['hold', 'grid', 'colorbar', 'legend', 'figure', 'close', 'clf', 'drawnow', 'pause'].includes(tree.name);
     const asks = tree.name === 'colormap' && tree.type === 'call' && !tree.args.length;
     if ((tree.type === 'call' || alone) && !asks && own(FIGURE, tree.name) && !ws.has(tree.name) && !userFn(ws, tree.name)) return { ...figureCall(alone ? { ...tree, args: [] } : tree, ws), quiet };
     // plotmf and gensurf alone on a line draw. With outputs they give the points.

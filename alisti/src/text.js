@@ -545,8 +545,9 @@
   // MATLAB code that gives v back, bit for bit: save writes the workspace with it. A number in its shortest exact
   // text, NaN, Inf and -0 as words and signs; text in quotes, or char([codes]) when it holds a line break or a code
   // a file cannot keep; a string array with string(NaN) for <missing>; empty values by their size. A complex value as
-  // complex(re, im), which keeps it complex even where im is 0. A handle as it was written: the values it kept are not
-  // written. A cell array as { }, an empty one by its size. A struct as struct('a', 1, 'b', 'x'), with a value that is a
+  // complex(re, im), which keeps it complex even where im is 0. A handle as it was written. When it kept values, as
+  // f = @(t) a * t made with a = 2, they go as the inputs of a handle that gives f back, feval(@(a) (@(t) a * t), 2),
+  // so f still has its a = 2 where a is another value now. A cell array as { }, an empty one by its size. A struct as struct('a', 1, 'b', 'x'), with a value that is a
   // cell inside { }, since struct makes one struct for each place of a cell; a struct array with a cell for each field;
   // structs with no fields by repmat.
   const source = (v) => {
@@ -558,12 +559,16 @@
       return rows * cols === 1 ? lines[0] : `[${lines.join('; ')}]`;
     };
     if (typeof v === 'number') return num(v);
-    if (mm.isFn(v)) return v.text;
-    // Inside { }, the ( ) around @(x) body keeps the spaces of the body from splitting it.
+    // Among other values, the ( ) around @(x) body keeps the body from taking what comes after it.
+    const one = (x) => (mm.isFn(x) && x.name === null && !x.captured.size ? `(${x.text})` : source(x));
+    if (mm.isFn(v)) {
+      if (!v.captured.size) return v.text;
+      const names = [...v.captured.keys()];
+      return `feval(@(${names.join(', ')}) (${v.text}), ${names.map((name) => one(v.captured.get(name))).join(', ')})`;
+    }
     const cells = (rows, cols, at) => {
       if (!rows && !cols) return '{}';
       if (!rows || !cols) return `cell(${rows}, ${cols})`;
-      const one = (x) => (mm.isFn(x) && x.name === null ? `(${x.text})` : source(x));
       return `{${Array.from({ length: rows }, (_, i) => Array.from({ length: cols }, (_, j) => one(at(i, j))).join(', ')).join('; ')}}`;
     };
     if (mm.isCell(v)) return cells(v.rows, v.cols, (i, j) => v.list[i * v.cols + j]);
@@ -588,7 +593,7 @@
       const { kind } = v;
       if (!v.list.length) return `${kind}(${v.rows || v.cols ? `zeros(${v.rows}, ${v.cols})` : '[]'})`;
       const all = (f) => `${kind}(${grid(v.rows, v.cols, (i, j) => f(v.list[i * v.cols + j]))})`;
-      if (kind === 'single') return all((x) => num(A.types.shortest(x)));
+      if (kind === 'single') return all((x) => (Object.is(x, -0) ? '-0' : num(A.types.shortest(x))));
       if (v.list.every((x) => typeof x === 'number' || BigInt.asIntN(54, x) === x)) return all(String);
       return `(${all((x) => String(x >> 32n))} * 4294967296 + ${all((x) => String(x & 0xffffffffn))})`;
     }

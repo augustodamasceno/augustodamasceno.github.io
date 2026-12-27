@@ -174,10 +174,20 @@
   };
 
   // ----- panels: the command line, Memory, Editor, Doc, then Plot 1, Plot 2... -----
-  // The open figures by number, the current one, and hold, as MATLAB's gcf and hold.
+  // The open figures by number and the current one, as MATLAB's gcf. hold is kept by each axes, as MATLAB.
   const figs = new Map();
   let current = null;
-  let holdOn = false;
+  // The figures in the order they became the current one, the last at the end. When the current one closes, the one
+  // before it takes its place, as in MATLAB.
+  const order = [];
+  const turnTo = (n) => {
+    // again: figure(n) asked for this figure, so the next plot is drawn in it. Another figure ends that.
+    if (n !== current && figs.has(current)) figs.get(current).again = false;
+    const at = order.indexOf(n);
+    if (at >= 0) order.splice(at, 1);
+    order.push(n);
+    current = n;
+  };
   // Where each panel is stays in this browser.
   const LAYOUT_KEY = 'alisti-layout';
   const screen = AlistiScreen.create({
@@ -187,7 +197,7 @@
     texts: s,
     saved: (() => { try { return JSON.parse(localStorage.getItem(LAYOUT_KEY)); } catch { return null; } })(),
     // A figure tab chosen by hand becomes the current figure, as in MATLAB.
-    onSelect: (key) => { if (L.isPlot(key)) current = L.plotN(key); },
+    onSelect: (key) => { if (L.isPlot(key) && figs.has(L.plotN(key))) turnTo(L.plotN(key)); },
     onClose: (key, focus) => closePlot(L.plotN(key), focus),
     onChange: (state) => { try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(state)); } catch { /* private mode */ } },
   });
@@ -418,7 +428,7 @@
   const newAxes = (cmap = null) => ({
     series: [], logx: false, logy: false, title: '', xlabel: '', ylabel: '', zlabel: '', legend: undefined, grid: 'default',
     limits: {}, texts: [], crosses: [], off: false, view: null, colorbar: false, reverse: false, aspect: 'normal',
-    polar: false, cmap, pie: false, logz: false, ticks: {}, names: {}, yy: false, side: 'left', right: newSide(),
+    polar: false, cmap, pie: false, logz: false, ticks: {}, names: {}, yy: false, side: 'left', right: newSide(), hold: false,
   });
   const nameOf = (sr, k, a) => (Array.isArray(a.legend) && k < a.legend.length ? a.legend[k] : sr.name || fill(s.line, { n: k + 1 }));
   // The attributes of a line of series sr. 'LineWidth' of 0.5, MATLAB's default, is the usual 2 px, and each point more adds 4/3 px.
@@ -1518,6 +1528,9 @@
     };
     return sr.kind === 'errorbar' ? side(sr.yneg, sr.ypos, '') + side(sr.xneg, sr.xpos, ', x') : '';
   };
+  // The y that a point shows. Stacked bars and areas keep in v the value before it was stacked. quiver has a v too, the
+  // height of its arrows, which is not its y.
+  const ownY = (sr) => (sr.kind !== 'quiver' && sr.v) || sr.y;
   // The hover layer of one axes: the point of the first series nearest the pointer, and every series' value there.
   const hover = (a, cell) => {
     let at = -1;
@@ -1553,7 +1566,7 @@
         key.style.background = sr.color;
         // A series with no point at this x shows its nearest one, with its own x.
         const own = j >= 0 && sr.x[j] !== xv && !first.edges ? ` (x = ${short(sr.x[j], 6)})` : '';
-        row.append(key, el('span', '', `${a.series.length > 1 ? `${tagOf(sr, a)}: ` : ''}y = ${j >= 0 ? short((sr.v || sr.y)[j], 6) : '-'}${j >= 0 ? spread(sr, j) : ''}${own}`));
+        row.append(key, el('span', '', `${a.series.length > 1 ? `${tagOf(sr, a)}: ` : ''}y = ${j >= 0 ? short(ownY(sr)[j], 6) : '-'}${j >= 0 ? spread(sr, j) : ''}${own}`));
         cell.tip.append(row);
       });
       cell.tip.hidden = false;
@@ -1621,6 +1634,8 @@
       return { n: Math.max(sr.x.length, sr.outx.length), cols: [['x', (i) => sr.labels[i]], ...parts.map(([name, v]) => [name, (i) => v[i]])] };
     }
     if (sr.kind === 'barh') return { n: sr.x.length, cols: [['x', (i) => sr.y[i]], ['y', (i) => (sr.v || sr.x)[i]]] };
+    // quiver: where each arrow starts, and the u and v given. The arrows are drawn at another scale.
+    if (sr.kind === 'quiver') return { n: sr.x.length, cols: [['x', (i) => sr.x[i]], ['y', (i) => sr.y[i]], ['u', (i) => (sr.ug || sr.u)[i]], ['v', (i) => (sr.vg || sr.v)[i]]] };
     const names = sr.kind === 'polarplot' ? ['theta', 'rho'] : ['x', 'y'];
     const out = [[names[0], (i) => sr.x[i]], [names[1], (i) => (sr.v || sr.y)[i]]];
     for (const name of ['yneg', 'ypos', 'xneg', 'xpos']) if (sr[name]) out.push([name, (i) => sr[name][i]]);
@@ -1666,6 +1681,7 @@
   // the page. PNG draws that SVG at twice the size.
   const STYLES = ['fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'font-family',
     'font-size', 'font-weight', 'dominant-baseline', 'text-anchor', 'shape-rendering'];
+  const CONTROL = /[\x00-\x08\x0B\x0C\x0E-\x1F]/g;
   const exportSvg = (f) => {
     const box = f.grid.getBoundingClientRect();
     const up = f.sgtitle ? Math.round(f.head.getBoundingClientRect().height) : 0;
@@ -1688,6 +1704,11 @@
       const c = cell.svg.cloneNode(true);
       copy(cell.svg, c, true);
       for (const n of c.querySelectorAll('.alisti__cross, .alisti__dot')) n.remove();
+      // A control character, as in title(char(7)), cannot be in a file of SVG: it is left out.
+      const texts = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+      const bare = (t) => t.replace(CONTROL, '');
+      while (texts.nextNode()) if (bare(texts.currentNode.data) !== texts.currentNode.data) texts.currentNode.data = bare(texts.currentNode.data);
+      for (const n of [c, ...c.querySelectorAll('*')]) for (const at of [...n.attributes]) if (bare(at.value) !== at.value) n.setAttribute(at.name, bare(at.value));
       c.removeAttribute('class');
       c.removeAttribute('tabindex');
       c.setAttribute('x', Math.round(r.left - box.left));
@@ -1709,6 +1730,8 @@
   // SVG and PDF keep the plot as lines and text, which scale with no loss. PNG and JPG are pictures at twice the size
   // on screen.
   const save = async (f, kind) => {
+    // A figure with no axes, as after clf, has nothing to save.
+    if (!f.axes.size) { say(fill(s.export_none, { name: f.name }), 'alisti__error'); log.scrollTop = log.scrollHeight; return; }
     const { node, text, width, height } = exportSvg(f);
     const file = `plot-${f.n}`;
     if (kind === 'svg') { download(new Blob([text], { type: 'image/svg+xml' }), `${file}.svg`); return; }
@@ -1726,7 +1749,10 @@
       }
       return;
     }
+    // A picture the browser cannot draw or encode, as one too large, is told.
+    const lost = () => { say(fill(s.export_fail, { name: f.name, kind: kind.toUpperCase() }), 'alisti__error'); log.scrollTop = log.scrollHeight; };
     const img = new Image();
+    img.onerror = lost;
     img.onload = () => {
       const canvas = document.createElement('canvas');
       canvas.width = Math.round(width * 2);
@@ -1735,7 +1761,7 @@
       ctx.scale(2, 2);
       ctx.drawImage(img, 0, 0);
       const jpg = kind === 'jpg';
-      canvas.toBlob((blob) => blob && download(blob, `${file}.${jpg ? 'jpg' : 'png'}`), jpg ? 'image/jpeg' : 'image/png', 0.92);
+      canvas.toBlob((blob) => (blob ? download(blob, `${file}.${jpg ? 'jpg' : 'png'}`) : lost()), jpg ? 'image/jpeg' : 'image/png', 0.92);
     };
     img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`;
   };
@@ -1773,12 +1799,23 @@
       tools.append(b);
     }
     // Drawn when the panel is shown and each time its size changes.
-    const watch = new ResizeObserver(() => fit(f));
+    // A figure that cannot be drawn, as one that a session brought with data Alisti does not know, closes, and a line
+    // says so. Without this it would fail again at each change of size, with nothing said.
+    const later = () => {
+      try {
+        fit(f);
+      } catch {
+        if (figs.get(n) !== f) return;
+        closePlot(n);
+        say(fill(s.plot_lost, { n }), 'alisti__error');
+      }
+    };
+    const watch = new ResizeObserver(later);
     watch.observe(grid);
     watch.observe(panel);
-    details.addEventListener('toggle', () => fit(f));
+    details.addEventListener('toggle', later);
     figs.set(n, f);
-    current = n;
+    turnTo(n);
     // The layout puts the tab among the plots, in number order.
     screen.add(L.plotKey(n), name, panel, fill(s.close, { name }));
     return f;
@@ -1873,15 +1910,17 @@
     // yyaxis takes flat plots only. With hold off, a plot starts its side over and leaves the other. patch adds to the axes with hold off
     // too, as MATLAB.
     const twoSides = Boolean(a && a.yy) && !polar && !pie && !SOLID.has(kind) && !SHADED.has(kind) && kind !== 'barh';
-    const keep = holdOn || kind === 'patch' || twoSides;
-    const fresh = !f || (!keep && ((f.rows * f.cols === 1 && a && a.series.length > 0) || (f.chart && !inner)));
+    const held = Boolean(a && a.hold);
+    const keep = held || kind === 'patch' || twoSides;
+    // After figure(n), the plot goes in that figure, in the place of what it shows.
+    const fresh = !f || (!keep && ((f.rows * f.cols === 1 && a && a.series.length > 0 && !f.again) || (f.chart && !inner)));
     // A new tab takes the place of the figure that MATLAB would draw over, so it keeps its color map.
     if (fresh) { const { cmap = null, map = null } = f || {}; f = addFigure(); Object.assign(f, { cmap, map }); a = undefined; }
     if (a && keep && a.series.length && (a.polar !== polar || a.pie || pie || (a.yy && !twoSides))) {
       say(s.polar_mix, 'alisti__error');
       return { f, fresh: false };
     }
-    if (twoSides && a && !holdOn && kind !== 'patch') {
+    if (twoSides && a && !held && kind !== 'patch') {
       const other = (v) => (v.side === 'right') !== (a.side === 'right');
       for (const list of ['series', 'texts', 'crosses']) a[list] = a[list].filter(other);
       if (a.side === 'right') a.right = newSide();
@@ -1928,20 +1967,46 @@
       a.series.push(add);
     }
     // A plot after title(...) on an empty axes, with hold off, starts it over, as in MATLAB.
+    f.again = false;
     showPlot(f);
     redraw(f);
     return { f, fresh };
   };
   // title, labels, legend, grid, hold, axis, subplot, colorbar, colormap, shading and view.
   const change = (c) => {
-    if ('hold' in c) { holdOn = c.hold === 'toggle' ? !holdOn : c.hold; return null; }
+    // hold belongs to the current axes, as MATLAB, and makes them when there are none. A new figure, a new subplot and
+    // a plot with hold off start with hold off. The two plots of bode and margin hold together.
+    if ('hold' in c) {
+      const fresh = !figs.get(current);
+      const { f, a } = currentAxes();
+      const on = c.hold === 'toggle' ? !a.hold : c.hold;
+      for (const v of f.chart ? f.axes.values() : [a]) v.hold = on;
+      showPlot(f);
+      redraw(f);
+      return fresh ? f : null;
+    }
+    // clf empties the current figure: no axes, no title, hold off. With no figure it opens one, as MATLAB.
+    if ('clf' in c) {
+      const fresh = !figs.get(current);
+      const f = figs.get(current) || addFigure();
+      for (const cell of f.cells.values()) cell.div.remove();
+      f.cells.clear();
+      f.axes.clear();
+      Object.assign(f, { rows: 1, cols: 1, place: 1, chart: false, sgtitle: '', sgtitleStyle: undefined, W: 0, again: false });
+      f.grid.style.gridTemplateColumns = 'repeat(1, minmax(0, 1fr))';
+      f.head.style.display = 'none';
+      showPlot(f);
+      redraw(f);
+      return fresh ? f : null;
+    }
     if ('subplot' in c) {
       const [m, k, p] = c.subplot;
       let f = figs.get(current);
       // A figure with nothing drawn, as the one that figure opens, takes the grid asked, as in MATLAB.
       const blank = f && !f.chart && !f.sgtitle && [...f.axes.values()].every((a) => !a.series.length);
       const other = f && (f.rows !== m || f.cols !== k);
-      const fresh = !f || (!blank && (other || (c.chart ? c.chart === 'new' && !(f.chart && holdOn) : f.chart)));
+      const held = Boolean(f) && [...f.axes.values()].some((a) => a.hold);
+      const fresh = !f || (!blank && (other || (c.chart ? c.chart === 'new' && !(f.chart && held) : f.chart)));
       if (fresh) f = addFigure(m, k);
       else if (other) {
         for (const cell of f.cells.values()) cell.div.remove();
@@ -1949,9 +2014,14 @@
         f.axes.clear();
         Object.assign(f, { rows: m, cols: k, W: 0 });
         f.grid.style.gridTemplateColumns = `repeat(${k}, minmax(0, 1fr))`;
+        // hold on before bode or margin, on an empty figure, holds their two plots.
+        if (c.chart && held) for (let q = 1; q <= m * k; q++) f.axes.set(q, { ...newAxes(f.cmap), hold: true });
       }
       if (c.chart) f.chart = true;
       f.place = p;
+      f.again = false;
+      // The axes show at once, empty, as in MATLAB.
+      cellOf(f, p);
       showPlot(f);
       redraw(f);
       return fresh ? f : null;
@@ -1979,6 +2049,9 @@
       const { x, y, z, ...kept } = a.limits;
       if (['equal', 'square', 'normal'].includes(c.axis)) a.aspect = c.axis;
       else if (c.axis === 'on' || c.axis === 'off') a.off = c.axis === 'off';
+      // With yyaxis right, auto and tight change x and the y axis on the right, as MATLAB. The left one keeps its limits.
+      else if (c.axis === 'auto' && right) { delete a.limits.x; delete a.right.limits.y; }
+      else if (c.axis === 'tight' && right) { a.limits.x = 'tight'; a.right.limits.y = 'tight'; }
       else if (c.axis === 'auto') a.limits = kept;
       else if (c.axis === 'tight') a.limits = { ...kept, x: 'tight', y: 'tight', z: 'tight' };
       else if (right) { a.limits.x = c.axis.slice(0, 2); a.right.limits.y = c.axis.slice(2, 4); } else a.limits = { ...a.limits, x: c.axis.slice(0, 2), y: c.axis.slice(2, 4), ...(c.axis.length > 4 && { z: c.axis.slice(4) }) };
@@ -2020,53 +2093,71 @@
     // The tab that comes to the front in its place, when it is a plot, becomes the current figure (onSelect).
     screen.remove(L.plotKey(n), focus);
     figs.delete(Number(n));
-    // As in MATLAB, another open figure becomes the current one.
-    if (current === Number(n)) current = figs.size ? Math.max(...figs.keys()) : null;
+    const at = order.indexOf(Number(n));
+    if (at >= 0) order.splice(at, 1);
+    // As in MATLAB, the figure that was the current one before it takes its place.
+    if (current === Number(n)) current = order.length ? order[order.length - 1] : null;
     return f.name;
   };
 
-  // MATLAB's close: close closes the last plot, close all closes every plot.
-  const closeCommand = (all) => {
+  // MATLAB's close: close closes the current plot, close all every plot, close(n) plot n. The engine reads them.
+  const closeCommand = (which) => {
     const open = [...figs.keys()].sort((a, b) => a - b);
     // As in MATLAB, close all with no plot open does nothing.
-    if (!open.length) { if (!all) say(s.close_none, 'alisti__note'); return; }
-    const names = (all ? open : open.slice(-1)).map((n) => closePlot(n));
+    if (which === 'all' && !open.length) return;
+    if (which === null && !figs.has(current)) { say(s.close_none, 'alisti__note'); return; }
+    // MATLAB stops at close(n) when plot n is not open. The plots are in the page, so the page says it and goes on.
+    if (typeof which === 'number' && !figs.has(which)) { say(fill(s.close_missing, { n: which }), 'alisti__error'); return; }
+    const names = (which === 'all' ? open : [which === null ? current : which]).map((n) => closePlot(n));
     say(fill(s.close_done, { text: names.join(', ') }), 'alisti__note');
+  };
+  // figure opens a new, empty figure, as MATLAB, and the next plot goes in it. figure(n) shows plot n when it is open,
+  // and the next plot is drawn there. When it is not open, it opens with that number.
+  const figureCommand = (c) => {
+    if ('close' in c) { closeCommand(c.close); return; }
+    const old = c.open === null ? null : figs.get(c.open);
+    if (old) {
+      turnTo(old.n);
+      old.again = true;
+      showPlot(old);
+      return;
+    }
+    const fig = addFigure(1, 1, c.open === null ? 1 : c.open);
+    cellOf(fig, 1);
+    redraw(fig);
+    say(fill(s.plot_done, { n: fig.n }), 'alisti__note');
   };
 
   // clear, done by the worker: clear deletes every variable, clear a b deletes a and b, as MATLAB.
   const cleared = ({ names, missing, all }) => {
     if (all) say(s.clear_all, 'alisti__note');
     if (names.length) say(fill(s.clear_done, { text: names.join(', ') }), 'alisti__note');
-    if (missing.length) say(fill(s.clear_missing, { text: missing.join(', ') }), 'alisti__error');
+    // MATLAB says nothing of a name that is not there. Alisti notes it, and goes on.
+    if (missing.length) say(fill(s.clear_missing, { text: missing.join(', ') }), 'alisti__note');
   };
 
-  // Commands of the page have MATLAB's names: clc clears the screen, figure opens a plot, close closes plots,
-  // format short and format long set how numbers show, help lists what Alisti does. The worker finds them, with
-  // clear, which it runs itself.
-  const CLOSE = /^close(\s+all)?$/;
-  // figure opens a new, empty figure, as MATLAB. The next plot goes in it.
-  const FIGURE = /^figure$/;
-  // format short or format long, as MATLAB; format alone goes back to the start, the exact text.
-  const FORMAT = /^format(?:\s+(short|long))?$/;
+  // Commands of the page have MATLAB's names: clc clears the screen, format short and format long set how numbers
+  // show, help lists what Alisti does, help name and doc name show name in the Doc tab. The worker finds them, with
+  // clear, which it runs itself. figure, close, clf and hold are statements, which the engine reads.
+  // format short or format long, as MATLAB; format alone goes back to the start, the exact text. format compact and
+  // format loose change the blank lines in MATLAB, which Alisti does not write: they do nothing.
+  const FORMAT = /^format(?:\s+(short|long|compact|loose))?$/;
+  const HELP = /^(help|doc)(?:\s+(\S+))?$/;
   const pageCommand = (command) => {
     if (command === 'clc') { log.replaceChildren(); open = null; return; }
-    if (command === 'help') { help(); return; }
+    const h = HELP.exec(command);
+    if (h) {
+      if (h[1] === 'help' && !h[2]) help();
+      else docOf(h[2] || '');
+      return;
+    }
     const f = FORMAT.exec(command);
     if (f) {
+      if (f[1] === 'compact' || f[1] === 'loose') return;
       formatShort = f[1] === 'short';
       showMemory();
       return;
     }
-    if (FIGURE.test(command)) {
-      const fig = addFigure();
-      cellOf(fig, 1);
-      redraw(fig);
-      say(fill(s.plot_done, { n: fig.n }), 'alisti__note');
-      return;
-    }
-    const k = CLOSE.exec(command);
-    if (k) closeCommand(Boolean(k[1]));
     // load opens a file, which needs a click or a key: it works from the command line only.
     if (/^load\b/.test(command)) say(s.load_line, 'alisti__note');
   };
@@ -2078,6 +2169,7 @@
       return;
     }
     // Plots go to the current axes; title, hold and the others change it. A new tab says where it is.
+    if (r.figure && !r.draw && ('open' in r.figure || 'close' in r.figure)) { figureCommand(r.figure); return; }
     if (r.draw || r.figure) {
       const made = r.draw ? draw(r.draw, r.inner) : { f: change(r.figure), fresh: true };
       if (r.figure && 'colormap' in r.figure) figs.get(current).map = r.map || null;
@@ -2132,8 +2224,7 @@
     say(rows.map((r) => r.map((cell, k) => (k === 2 ? cell.padStart(width[k]) : cell.padEnd(width[k]))).join('   ').trimEnd()).join('\n'), 'alisti__print');
   };
   // save: the file the worker wrote, as a download.
-  const savedFile = ({ file, n, missing, text }) => {
-    if (missing.length) say(fill(s.clear_missing, { text: missing.join(', ') }), 'alisti__error');
+  const savedFile = ({ file, n, text }) => {
     const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
     const a = document.createElement('a');
     a.href = url;
@@ -2142,7 +2233,7 @@
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    say(fill(s.save_done, { n, name: file }), 'alisti__note');
+    say(fill(n === 1 ? s.save_done_one : s.save_done, { n, name: file }), 'alisti__note');
   };
   // An error, with its line in a script. The column counts from the start of the line.
   const failed = (e, job) => {
@@ -2201,8 +2292,12 @@
     if (data.type === 'events') {
       for (const ev of data.events) {
         guarded(() => {
+          // The variables of a session come back with nothing shown. Its error goes to the note of the session.
+          if (job && job.session) { if (ev.e === 'error') job.error = ev; return; }
           if (ev.e === 'stmt') display(ev.r, ev.text);
           else if (ev.e === 'cmd') pageCommand(ev.text);
+          // What a solve noted, as the dependent columns of A \ b, where MATLAB warns.
+          else if (ev.e === 'note') { for (const n of ev.notes) if (s.notes[n.code]) say(fill(s.notes[n.code], n), 'alisti__note'); }
           else if (ev.e === 'clear') { if (!job || !job.quiet) cleared(ev); }
           else if (ev.e === 'who') { if (ev.vars.length) say(`${s.who}\n${ev.vars.map((v) => v.name).join('  ')}`, 'alisti__print'); }
           else if (ev.e === 'whos') whos(ev.vars);
@@ -2221,12 +2316,13 @@
       while (log.childElementCount > 2000) log.firstElementChild.remove();
       log.scrollTop = log.scrollHeight;
     } else if (data.type === 'done') {
-      if (job && job.script && data.ok) say(fill(s.run_done, { n: job.ran, name: job.script }), 'alisti__note');
+      if (job && job.script && data.ok) say(fill(job.ran === 1 ? s.run_done_one : s.run_done, { n: job.ran, name: job.script }), 'alisti__note');
       log.scrollTop = log.scrollHeight;
-      // then: what a session does once its variables are back.
+      // then: what a session does once its variables are back, or when they stopped at an error.
       const then = job && job.then;
+      const error = job && job.error;
       next();
-      if (then) then(data.ok);
+      if (then) then(data.ok, error);
     }
   };
   // Stop ends the worker and starts a new one with the variables it had at its last message, at most 100 ms old.
@@ -2281,12 +2377,12 @@
     loadInput.value = '';
     const text = file && file.size <= 8 * 1024 * 1024 ? await file.text().catch(() => null) : null;
     if (!file) return;
-    if (text === null || text.includes('\0')) { say(fill(s.open_error, { name: file.name }), 'alisti__error'); return; }
+    if (text === null || text.includes('\0')) { say(fill(s.load_error, { name: file.name }), 'alisti__error'); return; }
     submit({ echo: null, source: text, script: file.name, ran: codeLines(text) });
   });
   // Tab completes a name: a variable, a function or a command. With several, it goes as far as they agree, then
   // lists them. With nothing to complete, Tab moves on, as usual.
-  const COMMANDS = ['clc', 'clear', 'close', 'figure', 'format', 'help', 'load', 'save', 'who', 'whos'];
+  const COMMANDS = ['clc', 'clear', 'clearvars', 'doc', 'format', 'help', 'load', 'save', 'who', 'whos'];
   const allNames = () => {
     const E = Alisti.engine;
     const tables = [Alisti.functions.functions, Alisti.functions.constants, E.SPECIAL, E.DATA, E.TEXT, E.FIGURE, E.LOGIC, E.NUMERIC, E.COMPLEX, E.ARRAY, E.BITS, E.CELLS, E.STRINGS, E.FUZZY, E.NUMBERS, E.SOLVE, E.INTERP, E.SETS, E.LANGUAGE, E.STATS, E.SIGNAL, E.CONTROL, E.OPTIM, E.PATTERN, E.TYPES];
@@ -2299,12 +2395,14 @@
     if (!m) return;
     const found = allNames().filter((n) => n.startsWith(m[0]));
     if (!found.length) return;
-    e.preventDefault();
     let common = found[0];
     for (const n of found) while (!n.startsWith(common)) common = common.slice(0, -1);
+    // Tab stays in the line only when it adds letters or lists names. A word that is already whole lets it move on.
     if (common.length > m[0].length) {
+      e.preventDefault();
       input.setRangeText(common.slice(m[0].length), at, at, 'end');
     } else if (found.length > 1) {
+      e.preventDefault();
       say(found.slice(0, 40).join('  ') + (found.length > 40 ? '  …' : ''), 'alisti__note');
       log.scrollTop = log.scrollHeight;
     }
@@ -2343,6 +2441,17 @@
     for (const sec of docPanel.querySelectorAll('.alisti__doc-section')) sec.hidden = !sec.querySelector('.alisti__doc-entry:not([hidden])');
     $('alisti-doc-none').hidden = found > 0;
   });
+  // help name and doc name: the Doc tab comes to the front with name in its search, at the entry of that name. doc
+  // alone shows the whole tab.
+  const docOf = (name) => {
+    screen.show('doc');
+    docSearch.value = name;
+    docSearch.dispatchEvent(new Event('input'));
+    if (!name) return;
+    const hit = entries.find((e) => e.dataset.names.split(' ').includes(name));
+    if (hit) hit.scrollIntoView({ block: 'start' });
+    else say(fill(entries.some((e) => !e.hidden) ? s.doc_near : s.doc_missing, { name }), 'alisti__note');
+  };
   // The section links scroll the panel, and leave the address alone: #code= links use it.
   docPanel.querySelector('.alisti__doc-nav').addEventListener('click', (e) => {
     const a = e.target.closest('a');
@@ -2391,11 +2500,37 @@
     if (n !== rows) { rows = n; gutter.textContent = Array.from({ length: n }, (_, i) => i + 1).join('\n'); }
     gutter.scrollTop = code.scrollTop;
   };
+  // What the Editor has to say goes next to its buttons, and on the command line, which may be out of sight.
+  const editorStatus = $('alisti-editor-status');
+  const tell = (text, kind = 'alisti__note') => {
+    say(text, kind);
+    log.scrollTop = log.scrollHeight;
+    editorStatus.textContent = text;
+    editorStatus.className = `alisti__status ${kind}`;
+    editorStatus.hidden = false;
+  };
+  // The files stay in this browser. When it has no room, or keeps nothing, as a private window may, the Editor says so
+  // once.
+  let keepTimer = 0;
+  let keepFailed = false;
   const keepScript = () => {
+    clearTimeout(keepTimer);
     files[active].text = code.value;
     const kept = { files: files.map((f) => ({ name: f.name, code: f.text, clean: f.text === f.clean })), active };
-    try { localStorage.setItem(SCRIPT_KEY, JSON.stringify(kept)); } catch { /* private mode, or full */ }
+    try {
+      localStorage.setItem(SCRIPT_KEY, JSON.stringify(kept));
+      keepFailed = false;
+    } catch {
+      if (!keepFailed) tell(s.keep_fail, 'alisti__error');
+      keepFailed = true;
+    }
   };
+  // While the user types, the files are written a moment after the last key, and when the page goes away.
+  const keepSoon = () => {
+    clearTimeout(keepTimer);
+    keepTimer = setTimeout(keepScript, 400);
+  };
+  window.addEventListener('pagehide', () => { if (keepTimer) keepScript(); });
   const dirty = (f) => f.text !== f.clean && f.text.trim() !== '';
   const drawFiles = () => {
     fileTabs.replaceChildren(...files.map((f, i) => {
@@ -2437,12 +2572,14 @@
     return out;
   };
   // A file that comes in opens in its own tab, or in the current one when that is empty and untouched.
-  const load = (name, text) => {
+  // The text area keeps line ends as \n, so a file with \r\n comes in with \n: it opens clean, and opens once.
+  const load = (name, raw) => {
+    const text = raw.replace(/\r\n?/g, '\n');
+    files[active].text = code.value;
     const same = files.findIndex((f) => f.name === name && f.text === text);
     if (same >= 0) { showFile(same); return true; }
-    files[active].text = code.value;
     const blank = !files[active].text.trim() && files[active].clean === '';
-    if (!blank && files.length >= FILES_MAX) { say(fill(s.files_max, { n: FILES_MAX }), 'alisti__error'); return false; }
+    if (!blank && files.length >= FILES_MAX) { tell(fill(s.files_max, { n: FILES_MAX }), 'alisti__error'); return false; }
     if (blank) {
       files[active] = { name: name === files[active].name ? name : freeName(name), text, clean: text, top: 0 };
       // showFile keeps the text area in the current file first, so the text area must hold the new text.
@@ -2485,7 +2622,7 @@
   // The whole script goes to the worker, which parses it before it runs, as MATLAB.
   const runScript = () => {
     const ran = codeLines(code.value);
-    if (!ran && !syntax.lines(code.value).open) { say(s.run_empty, 'alisti__note'); return; }
+    if (!ran && !syntax.lines(code.value).open) { tell(s.run_empty); return; }
     const fileName = files[active].name;
     showLog('editor');
     submit({ echo: `› ${fill(s.run_line, { name: fileName })}`, source: code.value, script: fileName, ran });
@@ -2535,7 +2672,9 @@
   code.addEventListener('input', () => {
     const was = dirty(files[active]);
     numbers();
-    keepScript();
+    files[active].text = code.value;
+    keepSoon();
+    editorStatus.hidden = true;
     highlight();
     if (dirty(files[active]) !== was) drawFiles();
   });
@@ -2557,17 +2696,20 @@
     const bin = atob(code64.replace(/-/g, '+').replace(/_/g, '/'));
     return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(bin, (ch) => ch.charCodeAt(0)));
   };
+  // A link longer than this is cut by chat and mail tools, and then it opens half a script or nothing.
+  const LINK_MAX = 8000;
   $('alisti-share').addEventListener('click', async () => {
-    if (!code.value.trim()) { say(s.run_empty, 'alisti__note'); return; }
+    if (!code.value.trim()) { tell(s.run_empty); return; }
     const url = `${location.origin}${location.pathname}#code=${b64(code.value)}`;
-    window.history.replaceState(null, '', url);
+    if (url.length > LINK_MAX) { tell(fill(s.share_long, { n: LINK_MAX }), 'alisti__error'); return; }
+    let inBar = true;
+    try { window.history.replaceState(null, '', url); } catch { inBar = false; }
     try {
       await navigator.clipboard.writeText(url);
-      say(s.share_done, 'alisti__note');
+      tell(s.share_done);
     } catch {
-      say(s.share_bar, 'alisti__note');
+      tell(inBar ? s.share_bar : s.share_fail, inBar ? 'alisti__note' : 'alisti__error');
     }
-    log.scrollTop = log.scrollHeight;
   });
 
   // The example menu: an area first, then the scripts of that area in a second list.
@@ -2588,7 +2730,7 @@
       if (!r.ok) throw new Error(r.status);
       load(`${file.split('/').pop()}.alt`, await r.text());
     } catch {
-      say(s.example_error, 'alisti__error');
+      tell(s.example_error, 'alisti__error');
     }
   });
   $('alisti-open').addEventListener('click', () => fileInput.click());
@@ -2598,7 +2740,7 @@
     if (!file) return;
     const text = file.size <= FILE_MAX ? await file.text().catch(() => null) : null;
     // A text file has no NUL bytes.
-    if (text === null || text.includes('\0')) { say(fill(s.open_error, { name: file.name }), 'alisti__error'); return; }
+    if (text === null || text.includes('\0')) { tell(fill(s.open_error, { name: file.name }), 'alisti__error'); return; }
     load(/\.alt$/i.test(file.name) ? file.name : `${file.name}.alt`, text);
   });
   $('alisti-save').addEventListener('click', () => {
@@ -2612,6 +2754,8 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     files[active].clean = code.value;
     drawFiles();
+    // The files kept in this browser know that this one is saved.
+    keepScript();
   });
   // The last script comes back after a reload. It stays in this browser only.
   try {
@@ -2626,18 +2770,25 @@
   } catch { /* nothing kept */ }
   code.value = files[active].text;
   drawFiles();
-  // A shared link opens its script in a new file of the Editor.
-  let shared = false;
-  if (location.hash.startsWith('#code=')) {
-    let text = null;
-    try { text = unb64(location.hash.slice(6)); } catch { say(s.share_bad, 'alisti__error'); }
-    if (text !== null && load('shared.alt', text)) {
-      shared = true;
-      say(s.share_loaded, 'alisti__note');
-    }
-  }
   numbers();
   highlight();
+  // A shared link opens its script in a new file of the Editor, or shows the file that already holds that text. The
+  // link is read once: the address goes back to that of the page, so a reload does not open the script again.
+  const openShared = () => {
+    if (!location.hash.startsWith('#code=')) return false;
+    let text = null;
+    try { text = unb64(location.hash.slice(6)).replace(/\r\n?/g, '\n'); } catch { tell(s.share_bad, 'alisti__error'); }
+    try { window.history.replaceState(null, '', `${location.pathname}${location.search}`); } catch { /* the address stays */ }
+    if (text === null) return false;
+    files[active].text = code.value;
+    const same = files.findIndex((f) => f.text === text);
+    if (same >= 0) showFile(same);
+    else if (!load('shared.alt', text)) return false;
+    tell(s.share_loaded);
+    return true;
+  };
+  const shared = openShared();
+  window.addEventListener('hashchange', () => { if (openShared()) screen.show('editor'); });
 
   // ----- sessions: what a profile or a session file keeps, and how it comes back (alisti/src/session.js) -----
   const SN = Alisti.session;
@@ -2647,9 +2798,11 @@
     // The variables as the code that save writes, a line each, which gives every value back bit for bit.
     if (parts.memory) out.memory = mem.vars.map((v) => `${v.name} = ${Alisti.text.source(v.live)};\n`).join('');
     if (parts.plots) {
+      // hold is kept by each axes. The hold of the plots is that of the current axes, as sessions wrote it before.
+      const now = figs.get(current);
       out.plots = {
         current,
-        hold: holdOn,
+        hold: Boolean(now && now.axes.get(now.place) && now.axes.get(now.place).hold),
         list: [...figs.values()].sort((a, b) => a.n - b.n).map((f) => ({
           n: f.n, rows: f.rows, cols: f.cols, place: f.place, chart: Boolean(f.chart), sgtitle: f.sgtitle, sgtitleStyle: SN.encode(f.sgtitleStyle),
           cmap: SN.encode(f.cmap), map: SN.encode(f.map), axes: [...f.axes].map(([p, a]) => [p, SN.encode(a)]),
@@ -2667,12 +2820,13 @@
   // gets the numbers of the plots that could not be drawn.
   const putSession = (session, done) => {
     if (session.files) {
-      files.splice(0, files.length, ...session.files.list.map((f) => ({ name: f.name, text: f.text, clean: f.text, top: 0 })));
+      files.splice(0, files.length, ...session.files.list.map((f) => ({ name: f.name, text: f.text.replace(/\r\n?/g, '\n'), clean: f.text.replace(/\r\n?/g, '\n'), top: 0 })));
       active = session.files.active;
       code.value = files[active].text;
       showFile(active);
     }
-    const rest = () => {
+    // stopped: the error that stopped the variables, or true when Stop did.
+    const rest = (ok = true, error = null) => {
       const lost = [];
       if (session.plots) {
         for (const n of [...figs.keys()]) closePlot(n);
@@ -2680,21 +2834,29 @@
           try {
             const f = addFigure(p.rows, p.cols, p.n);
             Object.assign(f, { place: p.place, chart: p.chart, sgtitle: p.sgtitle, sgtitleStyle: SN.decode(p.sgtitleStyle), cmap: SN.decode(p.cmap), map: SN.decode(p.map) });
-            for (const [k, a] of p.axes) f.axes.set(k, SN.decode(a));
+            // An axes written before a part existed, as hold, gets it as a new axes has it.
+            for (const [k, a] of p.axes) {
+              const axes = { ...newAxes(f.cmap), ...SN.decode(a) };
+              axes.right = { ...newSide(), ...axes.right };
+              f.axes.set(k, axes);
+            }
             redraw(f);
           } catch {
             closePlot(p.n);
             lost.push(p.n);
           }
         }
-        current = figs.has(session.plots.current) ? session.plots.current : figs.size ? Math.max(...figs.keys()) : null;
-        holdOn = session.plots.hold;
+        if (figs.has(session.plots.current)) turnTo(session.plots.current);
+        // A session written when hold was one switch for the page: it goes to the current axes.
+        const now = figs.get(current);
+        if (session.plots.hold && now && now.axes.get(now.place)) now.axes.get(now.place).hold = true;
       }
       if (session.layout) screen.load(session.layout);
-      done(lost);
+      // The line counts from the first variable: clear is the line before it.
+      done(lost, ok ? null : { n: error && error.line ? error.line - 1 : 0, text: error ? Alisti.language.message(error, s.errors) : s.stopped });
     };
     if (session.memory === undefined) rest();
-    else submit({ echo: null, source: `clear\n${session.memory}`, script: null, quiet: true, then: rest });
+    else submit({ echo: null, source: `clear\n${session.memory}`, script: null, quiet: true, session: true, then: rest });
   };
   AlistiProfiles.create({
     texts: s,

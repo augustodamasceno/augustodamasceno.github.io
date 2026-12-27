@@ -190,6 +190,7 @@ Alisti with each one. The calls where MATLAB stopped with an error are in `tests
 | The sizes of `find`, `diff`, `movmean`, `extractBetween`, `conv`, `conv2` and `trapz` with one value or none | 809 | `src/data.js`, `src/engine.js`, `src/stats.js`, `src/pattern.js`, `src/numeric.js` |
 | Logical values that stay logical in `median`, `mode`, `meshgrid`, `primes`, `roots`, `accumarray` and the third output of `find`, and `mode` with `NaN` | 259 | `src/engine.js`, `src/data.js`, `src/eigen.js`, `src/numbers.js`, `src/sets.js` |
 | Rows and columns of `freqz` and `xcorr`, and `strrep` with a string | 351 | `src/signal.js`, `src/strings.js` |
+| `figure`, `close`, `clf`, `hold`, `pause`, `drawnow` and `clear`: the forms MATLAB takes, the figure that is current after `close`, `hold` kept by each axes, `axis auto` and `axis tight` with `yyaxis` | 114 | `src/engine.js`, `src/syntax.js`, and the page (`assets/js/pages/alisti.js`, `alisti-worker.js`) |
 
 ## Tests only
 

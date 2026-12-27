@@ -16,7 +16,10 @@ const out = (lo, hi) => {
 };
 const HAND = [[0, 1], [0, 6.283185307179586], [-1, 1], [0, 100], [1, 1], [0, 0], [-3, -3], [0.1, 0.3], [1e6, 3e6],
   [0, 1e-5], [123456, 123457], [-1e-300, 1e-300], [5e-324, 1e-323], [1e300, 1.7e308], [-1.7e308, 1.7e308],
-  [-Number.MAX_VALUE, Number.MAX_VALUE], [Number.MAX_VALUE, Number.MAX_VALUE], [0.999, 1.001], [-0.5, 0.25], [2, 2000]];
+  [-Number.MAX_VALUE, Number.MAX_VALUE], [Number.MAX_VALUE, Number.MAX_VALUE], [0.999, 1.001], [-0.5, 0.25], [2, 2000],
+  // A few steps of the doubles from end to end: the ticks must not repeat.
+  [1e16, 1e16 + 4], [1e15, 1e15 + 0.25], [1, 1 + 2.220446049250313e-16], [-1e16 - 4, -1e16], [4503599627370496, 4503599627370497],
+  [1e13, 1e13 + 1], [1e14, 1e14 + 1], [123456789012345, 123456789012346], [1e300, 1e300 * (1 + 4.440892098500626e-16)]];
 for (const [lo, hi] of HAND) record('axis', [enc(lo), enc(hi)], out(lo, hi));
 for (let k = 0; k < 400; k++) {
   const a = pick([Number(decimal()) * pick([1, -1]), anyDouble(), int(-1000, 1000) / pick([1, 10, 1000])]);

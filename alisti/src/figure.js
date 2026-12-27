@@ -46,10 +46,12 @@
   // An axis from lo to hi with about count ticks: { lo, hi, step, ticks }. lo and hi grow to the ticks around the
   // data, so 0 to 6.28 becomes 0 to 7. A single value v gets room around it: v - |v| / 10 to v + |v| / 10, or -1 to 1.
   // Each tick is k * step for a whole k, so its error does not add up from tick to tick.
-  // A range too small for round steps (subnormal numbers, where 10^k is 0) is treated as a single value.
+  // A range too small for round steps (subnormal numbers, where 10^k is 0) is treated as a single value. So is a range
+  // of a few steps of the doubles, such as 1e16 to 1e16 + 4: past 1e13 steps from 0 the ticks k * step would repeat,
+  // and their labels too.
   const axis = (lo, hi, count = 5) => {
     let step = roundStep(hi / 2 - lo / 2, count / 2);
-    if (lo === hi || !(step > 0) || !Number.isFinite(step) || (hi - lo) / step > 100) {
+    if (lo === hi || !(step > 0) || !Number.isFinite(step) || (hi - lo) / step > 100 || Math.max(Math.abs(lo), Math.abs(hi)) / step > 1e13) {
       const wide = Math.max(Math.abs(lo), Math.abs(hi)) / 10;
       const room = wide > 1e-300 ? wide : 1;
       lo = Math.max(lo - room, -BIG);

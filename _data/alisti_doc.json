@@ -10364,9 +10364,10 @@
      "forms": [
       "hold on",
       "hold off",
-      "hold"
+      "hold",
+      "hold all"
      ],
-     "text": "hold on draws the next plot over the current one, in the same tab. hold off goes back to a new tab for each plot.",
+     "text": "hold on keeps what the current axes show, so the next plot is drawn over it, in the same tab. hold off goes back to a new tab for each plot. hold alone switches, and hold all is hold on. Each axes has its own hold, as in MATLAB.",
      "examples": [
       {
        "code": "plot([1 2 3])\nhold on\nplot([3 2 1])\nhold off",
@@ -10733,21 +10734,29 @@
      "name": "clear",
      "forms": [
       "clear",
-      "clear a b"
+      "clear a b",
+      "clear all",
+      "clearvars",
+      "clearvars -except a b"
      ],
-     "text": "Deletes every variable, or the ones named.",
+     "text": "Deletes every variable, or the ones named. clear all, clear variables and clearvars delete every variable too. clearvars -except a b keeps a and b and deletes the rest.",
      "commands": [
       "clear",
       "clear a b"
+     ],
+     "names": [
+      "clear",
+      "clearvars"
      ]
     },
     {
      "name": "format",
      "forms": [
       "format short",
-      "format long"
+      "format long",
+      "format compact"
      ],
-     "text": "format short shows numbers with 4 decimals, as MATLAB. format long goes back to the exact value.",
+     "text": "format short shows numbers with 4 decimals, as MATLAB. format long goes back to the exact value. format compact and format loose do nothing, since Alisti writes no blank lines.",
      "commands": [
       "format short",
       "format long"
@@ -10776,7 +10785,7 @@
       "save name",
       "save name a b"
      ],
-     "text": "Writes the variables to a .alt script that gives each value back, bit for bit. It runs in MATLAB too. With a name, the file is name.alt.",
+     "text": "Writes the variables to a .alt script that gives each value back, bit for bit. It runs in MATLAB too. With a name, the file is name.alt. A name that is not in memory stops it, with no file.",
      "commands": [
       "save",
       "save name",
@@ -10796,33 +10805,76 @@
     {
      "name": "figure",
      "forms": [
-      "figure"
+      "figure",
+      "figure(n)"
      ],
-     "text": "Opens a new plot tab, which becomes the current one.",
+     "text": "Opens a new plot tab, which becomes the current one. figure(n) shows plot n, and the next plot is drawn in it. When plot n is not open, it opens with that number, from 1 to 999.",
      "commands": [
-      "figure"
+      "figure",
+      "figure(2)"
      ]
     },
     {
      "name": "close",
      "forms": [
       "close",
-      "close all"
+      "close all",
+      "close(n)"
      ],
-     "text": "close closes the current plot. close all closes every plot.",
+     "text": "close closes the current plot. close all closes every plot. close(n) closes plot n.",
      "commands": [
       "close",
       "close all"
      ]
     },
     {
+     "name": "clf",
+     "forms": [
+      "clf"
+     ],
+     "text": "Empties the current plot, which is left with no axes, no title and hold off. With no plot open, it opens one.",
+     "commands": [
+      "clf"
+     ]
+    },
+    {
+     "name": "drawnow",
+     "forms": [
+      "drawnow",
+      "drawnow limitrate"
+     ],
+     "text": "Does nothing, since Alisti shows each plot as soon as it is drawn. It is here so a script written for MATLAB runs.",
+     "commands": [
+      "drawnow"
+     ]
+    },
+    {
+     "name": "pause",
+     "forms": [
+      "pause",
+      "pause(s)"
+     ],
+     "text": "Does nothing, since Alisti does not wait. pause(s) takes the seconds as one number. It is here so a script written for MATLAB runs.",
+     "commands": [
+      "pause(0.5)"
+     ]
+    },
+    {
      "name": "help",
      "forms": [
-      "help"
+      "help",
+      "help name",
+      "doc name",
+      "doc"
      ],
-     "text": "Lists what Alisti does, in short.",
+     "text": "help lists what Alisti does, in short. help name and doc name show name in the Doc tab. doc alone shows the tab.",
      "commands": [
-      "help"
+      "help",
+      "help sin"
+     ],
+     "names": [
+      "help",
+      "doc"
      ]
     }
    ]

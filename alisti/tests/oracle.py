@@ -221,7 +221,8 @@ STATEMENTS = {"rng", "disp", "fprintf", "plot", "semilogy", "loglog", "scatter",
               "colorbar", "view", "zlabel", "semilogx", "stairs", "stem", "fill", "quiver", "contour", "contourf",
               "errorbar", "area", "polarplot", "colormap", "shading", "xlim", "ylim", "zlim", "clim", "rlim", "thetalim", "xline",
               "barh", "pie", "scatter3", "fplot", "boxplot", "patch", "xticks", "yticks", "xticklabels", "yticklabels", "xscale", "yscale", "zscale",
-              "sgtitle", "yyaxis", "yline", "error", "warning", "throw", "rethrow", "assert", "narginchk"}
+              "sgtitle", "yyaxis", "yline", "error", "warning", "throw", "rethrow", "assert", "narginchk",
+              "figure", "close", "clf", "drawnow", "pause"}
 KEYWORDS = {"end"}
 INT_MAX = 2 ** 31 - 1
 MAX = 1000000  # most values in one matrix
@@ -4323,7 +4324,10 @@ FIGURE = {"plot": (1, 27), "semilogy": (1, 27), "loglog": (1, 27), "scatter": (2
           "area": (1, 3), "polarplot": (1, 27), "colormap": (1, 1), "shading": (1, 1), "xlim": (1, 1), "ylim": (1, 1), "zlim": (1, 1),
           "clim": (1, 1), "rlim": (1, 1), "thetalim": (1, 1), "xline": (1, 3), "yline": (1, 3), "barh": (1, 2), "pie": (1, 3), "scatter3": (3, 5), "fplot": (1, 4),
           "boxplot": (1, 2), "patch": (3, 4), "xticks": (1, 1), "yticks": (1, 1), "xticklabels": (1, 1), "yticklabels": (1, 1), "xscale": (1, 1),
-          "yscale": (1, 1), "zscale": (1, 1), "sgtitle": (1, 1), "yyaxis": (1, 1)}
+          "yscale": (1, 1), "zscale": (1, 1), "sgtitle": (1, 1), "yyaxis": (1, 1),
+          "figure": (0, 1), "close": (0, 1), "clf": (0, 0), "drawnow": (0, 1), "pause": (0, 1)}
+# The most plots of the page.
+MAX_FIGURE = 999
 # The statements of plots.js (plots_ref.py). Text with a size, a weight and a color, and plots with a face color.
 NEW_PLOTS = {"pie", "fplot", "boxplot", "patch", "xticks", "yticks", "xticklabels", "yticklabels", "xscale", "yscale", "zscale", "yyaxis"}
 WRITTEN = {"title", "xlabel", "ylabel", "zlabel", "text", "sgtitle"}
@@ -4342,7 +4346,7 @@ MAX_LINES, MAX_LEVELS = 9, 100
 MAX_CELLS, MAX_FACES = 40000, 10000
 # A MATLAB line spec: a line, a marker and a color, each at most once, in any order.
 SPEC_PART = re.compile(r"(--|-\.|-|:)|([o+*.xsd^v<>ph])|([rgbcmykw])")
-COMMAND = re.compile(r"^(\s*)(hold|grid|axis|legend|colorbar|colormap|shading|xlim|ylim|zlim|clim|rlim|thetalim|warning|yyaxis|xscale|yscale|zscale|xticks|yticks|xticklabels|yticklabels)(\s+)([A-Za-z]+)(\s*;?\s*(?:%.*)?)$")
+COMMAND = re.compile(r"^(\s*)(hold|grid|axis|legend|colorbar|colormap|shading|xlim|ylim|zlim|clim|rlim|thetalim|warning|yyaxis|xscale|yscale|zscale|xticks|yticks|xticklabels|yticklabels|close|drawnow)(\s+)([A-Za-z]+)(\s*;?\s*(?:%.*)?)$")
 
 
 def command(text):
@@ -4742,7 +4746,8 @@ def quiver_of(name, values, grid):
     if factor != 1:
         with np.errstate(all="ignore"):
             u, v = u * factor, v * factor
-    return {"x": x, "y": y, "u": u.astype(np.float64), "v": v.astype(np.float64), "spec": spec}
+    return {"x": x, "y": y, "u": u.astype(np.float64), "v": v.astype(np.float64),
+            "ug": U.reshape(-1).astype(np.float64), "vg": V.reshape(-1).astype(np.float64), "spec": spec}
 
 
 def errorbars_of(name, values):
@@ -4847,6 +4852,31 @@ PLOT_NO_LOGICAL = {"xline": [0], "yline": [0], "pie": [0], "boxplot": [0], "text
                    "xticklabels": [0], "yticklabels": [0]}
 
 
+def page_call(name, values):
+    """figure, close, clf, drawnow and pause, which the page carries out. The number of a plot is one double, a whole
+    number from 1 to MAX_FIGURE, as MATLAB R2026b takes it. drawnow and pause give no value, as rng."""
+    v = values[0] if values else None
+    one = isinstance(v, (float, np.float64)) and not isinstance(v, (bool, np.bool_))
+    if name == "drawnow":
+        if values and not (is_char(v) and np.shape(v)[0] == 1 and text_of(v) == "limitrate"):
+            raise EngineError("drawnow", name)
+        return "rng", None
+    if name == "pause":
+        s = 0.0 if not values else float(plain_typed(v)) if is_typed(v) and numel(plain_typed(v)) == 1 else float(v) if one else np.nan
+        if not np.isfinite(s):
+            raise EngineError("pause", name)
+        return "rng", None
+    if name == "clf":
+        return "figure", {"clf": True}
+    if not values:
+        return "figure", {"open": None} if name == "figure" else {"close": None}
+    if name == "close" and is_char(v) and np.shape(v)[0] == 1 and text_of(v) == "all":
+        return "figure", {"close": "all"}
+    if not (one and float(v).is_integer() and 1 <= v <= MAX_FIGURE):
+        raise EngineError("fignum", name)
+    return "figure", {"open": float(v)} if name == "figure" else {"close": float(v)}
+
+
 def figure_call(node, names):
     """What engine.js gives for a figure statement: ('draw', {kind, series}) or ('figure', {key: value})."""
     name, args = node[1], node[2:]
@@ -4859,6 +4889,8 @@ def figure_call(node, names):
         values = [evaluate(a, names) for a in args]
     if any(k < len(values) and is_logical(values[k]) for k in PLOT_NO_LOGICAL.get(name, [len(values) - 1] if name == "patch" else [])):
         raise EngineError("nological", name)
+    if name in ("figure", "close", "clf", "drawnow", "pause"):
+        return page_call(name, values)
     # view takes doubles, as MATLAB: no logical value, and a single or an integer only as the one number of view(3).
     if name == "view" and (any(is_logical(v) for v in values)
                            or (any(is_typed(v) for v in values) and not (len(values) == 1 and numel(plain_typed(values[0])) == 1))):
@@ -5147,6 +5179,8 @@ def figure_draw(name, values, names):
         if not n:
             return "figure", {name: "toggle"}
         w = word(name, values[0])
+        if name == "hold" and w == "all":
+            return "figure", {"hold": True}
         if w not in ("on", "off"):
             raise EngineError("onoff", name)
         return "figure", {name: w == "on"}
@@ -5187,7 +5221,7 @@ def _run(node, names):
     with np.errstate(all="ignore"):
         if node[0] == "call" and node[1] in ("ode45", "ode23") and node[1] not in names and not user_fn(names, node[1]):
             raise EngineError("ode45out", node[1])
-        alone = node[0] == "name" and node[1] in ("hold", "grid", "colorbar", "legend")
+        alone = node[0] == "name" and node[1] in ("hold", "grid", "colorbar", "legend", "figure", "close", "clf", "drawnow", "pause")
         asks = node == ("call", "colormap")
         if (node[0] == "call" or alone) and not asks and node[1] in FIGURE and node[1] not in names and not user_fn(names, node[1]):
             return figure_call(("call", node[1]) if alone else node, names)
