@@ -300,9 +300,22 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `errorbar` takes each length with the size of `y`, or `[]` for no bar on that side. `area` takes one vector `x`.
 - The color of a value is MATLAB's scaled index. NaN cells of `imagesc` are left empty. `imagesc` draws up to 40000 cells and
   `surf` and `mesh` up to 10000 faces; MATLAB has no such limit.
-- Comparisons, `&`, `|`, `~`, `logical`, `reshape`, `repmat`, `'`, `sort`, joins and indexes give logical values. Other
-  functions give double, where MATLAB keeps logical in a few more, such as `max`, `min` and `cummax`.
-- Alisti stops where MATLAB stops, so code that runs here runs there. `tests/matlab_refused.json` has 720 calls that ended in an error
+- Comparisons, `&`, `|`, `~`, `logical`, `reshape`, `repmat`, `'`, `sort`, joins and indexes give logical values. So do `max`, `min`,
+  `cummax`, `cummin`, `median`, `mode` and `meshgrid` of logical values, the third output of `find`, `primes(true)`, and `accumarray`
+  when its function gives logical values, as MATLAB: `median([true false])` is `true`. `roots` of a logical `p` gives its roots at 0 as
+  logical values. The other functions give double.
+- `[ ]` leaves out every empty piece, whatever its size, as MATLAB: `[zeros(0,3), 5]` is `5`. When every piece is empty, the result is
+  empty, with the size MATLAB R2026b gives: `[zeros(1,0), zeros(0,3)]` is 0×3 and `[zeros(0,3), zeros(3,0)]` is 0×0. The rule was fitted
+  to 778 joins typed in MATLAB (`tests/matlab_values.json`, `emptyJoin` in `src/matrix.js`). The class counts the empty pieces too:
+  `[[] true]` is double and `[true(1,0) true]` is logical. Next to a cell array, an empty value becomes an empty cell array of its
+  size, so `[{1} '']` is `{1}`. Next to a string, a cell array becomes strings: `[{'a', 2.5} "b"]` is `["a" "2.5" "b"]`. Each cell
+  must then hold one text, one number or one string.
+- Some sizes follow MATLAB where NumPy has another one. `find(0)` and `diff(5)` are 0×0. `movmean(5, 3, 'Endpoints', 'discard')` is
+  1×0. `extractBetween` with nothing found is 0×1. `conv` and `conv2` with an empty value give zeros: `conv(zeros(1,0), [1 2])` is
+  `[0 0]`. `trapz([])` is 0. `xcorr` of one value with a vector is a column. `freqz(b, a, w)` with a row `w` gives rows.
+- `mode` counts each NaN as a value of its own that comes once, after the numbers, as MATLAB: `[m, f] = mode([NaN NaN])` gives `NaN`
+  and 1. A lane with no values gives `NaN` and 0. `strrep` gives a string when `old` or `new` is a string.
+- Alisti stops where MATLAB stops, so code that runs here runs there. `tests/matlab_refused.json` has 751 calls that ended in an error
   when typed in MATLAB R2026b, and `test_refused.py` checks that Alisti stops at every one:
   - A logical value is an error in 96 functions that work on numbers, such as `sin(true)`, `inv(true)`, `eig(true(2))` and
     `round(true, 2)`, and in `xline`, `pie`, `boxplot`, `text`, `xticks` and `view`. `double(x)` gives 0 and 1. `sum`, `any`, `find`, `+` and the others that take one in MATLAB still do.
@@ -313,6 +326,9 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
     `filter` stops when the first value of `a` is 0, NaN or Inf. `cond(A, p)` of an empty matrix that is not square is an error.
   - `error`, `warning`, `assert` and `MException` take one number or one text for each value of the format. `MException` also refuses a logical value and `[]`.
   - `optimset` checks each value when it is set: `TolX` and `TolFun` are one real number from 0 up, `MaxIter` and `MaxFunEvals` a whole number from 0 up or `Inf`.
+  - `roots` of a logical `p` with a root that is not 0 is an error, since MATLAB's `eig` takes no logical value. In `[ ]` with a string, a cell
+    that holds a matrix, `[]` or a text of several rows is an error. The fill value of `accumarray` needs the class of the result:
+    `accumarray(s, v, [], @max, true)` with numbers in `v` is an error.
   - `**`, the signs `×`, `÷` and `−`, a name that starts with `_`, `@(x, x)`, `end` outside an index and the same name twice in the header of a function are errors.
 - `switch` takes one number or one text, and `case` the same or a cell array of them. A string, or a single letter, against a
   number is an error, since MATLAB can take one for the other. With no `case` or `otherwise` it is an error too.
@@ -335,6 +351,7 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   the start of `k` do not count, as MATLAB: with `k = 0`, `b` has one value for each pole.
 - `polyder`, `deconv`, `residue(b, a)`, `gradient`, `xcorr`, `freqz`, `filtfilt`, `detrend` and `unwrap` take real values. `xcorr` takes
   vectors, and `gradient` vectors and matrices. With `'unbiased'`, `xcorr` gives 0 at the lags from the length on, as MATLAB.
+  MATLAB computes `xcorr` with an FFT, so its last bits can differ: `xcorr([1 2 3])` starts with `3.0000000000000004` there and with `3` here.
 - `butter` gives `[b, a]` or `[z, p, k]`, and not the four matrices. The order of its zeros and poles is Alisti's own. `b` and `a` lose digits
   for high orders and narrow bands, in MATLAB too.
 - `freqz` alone on a line draws, as in MATLAB. In an expression or with an output it gives the values.
@@ -628,9 +645,9 @@ against the same steps in Python (`numeric_ref.tanh1`), bit for bit.
 `linspace` and `a:s:b` must give MATLAB's doubles: `ranges.test.js` runs the 806 calls of `matlab_ranges.json`, which were typed in
 MATLAB R2026b, and `test_ranges.py` compares every value. `test_matrix.py` checks the same rule, written again in `oracle.py`, in random
 lines: each value of a range must be within 1 ULP of the exact `a + k * s` (fractions), and `linspace` within 1 ULP of `numpy.linspace`.
-`values.test.js` and `test_values.py` do the same for the other functions whose rule is MATLAB's own: 4331 sources of
-`matlab_values.json`, for `mod`, `rem`, `gradient`, `polyval`, `inv`, `cond`, `histcounts`, `lsim`, `regexp`, `rand`, the count of `linspace`, a `for` over a range and the values with `Inf` and
-`NaN`. `refused.test.js` and `test_refused.py` check the other side: the 720 sources of `matlab_refused.json` ended in an error in MATLAB R2026b, and each must end in an error in Alisti.
+`values.test.js` and `test_values.py` do the same for the other functions whose rule is MATLAB's own: 6494 sources of
+`matlab_values.json`, for `mod`, `rem`, `gradient`, `polyval`, `inv`, `cond`, `histcounts`, `lsim`, `regexp`, `rand`, the count of `linspace`, a `for` over a range, the values with `Inf` and
+`NaN`, and the sizes and classes of `[ ]` with empty pieces, `find`, `diff`, `conv`, `mode`, `median`, `freqz`, `xcorr` and `strrep`. `refused.test.js` and `test_refused.py` check the other side: the 751 sources of `matlab_refused.json` ended in an error in MATLAB R2026b, and each must end in an error in Alisti.
 Matrices are checked as 2-D NumPy arrays, value by value
 and shape by shape. `oracle.py` reads each line with a parser of its own (precedence climbing, where `syntax.js`
 uses recursive descent), and `test_syntax.py` checks it against Python's own parser on the lines both can read.

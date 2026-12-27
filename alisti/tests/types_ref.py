@@ -262,16 +262,18 @@ def join(rows):
     kind = next((k for k in kinds if k != "single"), kinds[0])
     dtype = np.float32 if kind == "single" else np.dtype(kind)
     parts = [[convert(numbers(v, "[]"), kind).v for v in items] for items in rows]
-    lines = []
-    for items in parts:
-        items = [p for p in items if p.size]
+    lines, hollow = [], []
+    for sides in parts:
+        items = [p for p in sides if p.size]
         if len({p.shape[0] for p in items}) > 1:
             fail("concat")
         if items:
             lines.append(np.hstack(items))
+        # An empty row keeps the size that its empty pieces give (oracle.empty_join).
+        hollow.append(lines[-1].shape if items else O.empty_join([p.shape for p in sides], False))
     if len({p.shape[1] for p in lines}) > 1:
         fail("concat")
-    out = np.vstack(lines) if lines else np.zeros((0, 0), dtype=dtype)
+    out = np.vstack(lines) if lines else np.zeros(O.empty_join(hollow, True), dtype=dtype)
     if out.size > O.MAX:
         fail("big")
     return Typed(out)

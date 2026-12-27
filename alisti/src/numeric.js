@@ -126,7 +126,9 @@
   // conv2(A, B) is the full 2-D convolution, (ma + mb - 1) × (na + nb - 1): value (i, j), from 0, is the sum of
   // A(p, q) B(i - p, j - q) over every p and q where both exist, p then q in order. 'same' keeps the middle part the
   // size of A, from row floor(mb / 2) and column floor(nb / 2) of the full one, as MATLAB; 'valid' the part where B
-  // fits inside A, max(ma - mb + 1, 0) × max(na - nb + 1, 0). An empty A or B gives 0×0.
+  // fits inside A, max(ma - mb + 1, 0) × max(na - nb + 1, 0). An empty A or B gives zeros, of the size MATLAB R2026b
+  // gives (tests/matlab_values.json): 'full' the largest of ma + mb - 1, ma and mb, and the same with the columns;
+  // 'same' the size of A; 'valid' max(ma - max(mb - 1, 0), 0), and the same with the columns.
   const conv2 = (a, b, shape, fail) => {
     const mm = M();
     if (shape !== 'full' && shape !== 'same' && shape !== 'valid') fail('convshape', 'conv2');
@@ -134,7 +136,12 @@
     const x = grid(a);
     const y = grid(b);
     const [ma, na, mb, nb] = [x.rows, x.cols, y.rows, y.cols];
-    if (!ma || !na || !mb || !nb) return new mm.Mat(0, 0);
+    if (!ma || !na || !mb || !nb) {
+      const [er, ec] = shape === 'full' ? [Math.max(ma + mb - 1, ma, mb), Math.max(na + nb - 1, na, nb)]
+        : shape === 'same' ? [ma, na] : [Math.max(ma - Math.max(mb - 1, 0), 0), Math.max(na - Math.max(nb - 1, 0), 0)];
+      if (er * ec > mm.MAX) fail('big', 'conv2', mm.MAX);
+      return mm.tidy(new mm.Mat(er, ec));
+    }
     let [r0, c0, rows, cols] = [0, 0, ma + mb - 1, na + nb - 1];
     if (shape === 'same') [r0, c0, rows, cols] = [Math.floor(mb / 2), Math.floor(nb / 2), ma, na];
     if (shape === 'valid') [r0, c0, rows, cols] = [mb - 1, nb - 1, Math.max(ma - mb + 1, 0), Math.max(na - nb + 1, 0)];
@@ -159,13 +166,22 @@
 
   // ----- conv: each value a Dot2 dot product -----
   // shape: 'full', or 'same' and 'valid', the parts of conv2, with the direction of u.
+  // With an empty vector (1×0 or 0×1) the result is zeros, of the length MATLAB R2026b gives (tests/matlab_values.json):
+  // 'full' the largest of nu + nv - 1, nu and nv; 'same' nu; 'valid' max(nu - max(nv - 1, 0), 0).
   const conv = (u, v, fail, shape = 'full') => {
     const mm = M();
     if (shape !== 'full' && shape !== 'same' && shape !== 'valid') fail('convshape', 'conv');
     if (!isVec(u) || !isVec(v)) fail('vector', 'conv');
+    const [nu, nv] = [mm.numel(u), mm.numel(v)];
+    if (!nu || !nv) {
+      // A column when u and v are both columns ('full'), or when u is one. 0×1 is a column here.
+      const n = shape === 'full' ? Math.max(nu + nv - 1, nu, nv) : shape === 'same' ? nu : Math.max(nu - Math.max(nv - 1, 0), 0);
+      const column = (x) => mm.isMat(x) && x.cols === 1 && x.rows !== 1;
+      const down = shape === 'full' ? column(u) && column(v) : column(u);
+      return mm.tidy(down ? new mm.Mat(n, 1) : new mm.Mat(1, n));
+    }
     if (shape !== 'full') {
       const [a, b] = [ccolValues(u), ccolValues(v)];
-      if (!a.length || !b.length) fail('convempty', 'conv');
       const whole = conv(u, v, fail);
       const all = ccolValues(whole);
       const from = shape === 'same' ? Math.floor(b.length / 2) : b.length - 1;
@@ -176,7 +192,6 @@
     }
     const a = colValues(u);
     const b = colValues(v);
-    if (!a.length || !b.length) return new mm.Mat(isCol(u) && isCol(v) ? 0 : 1, 0);
     if (mm.isComplex(u) || mm.isComplex(v)) return cconv(ccolValues(u), ccolValues(v), isCol(u) && isCol(v));
     const out = [];
     for (let k = 0; k < a.length + b.length - 1; k++) {

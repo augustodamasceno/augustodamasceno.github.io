@@ -326,8 +326,8 @@
   };
 
   // find(X): the places of the values that are not 0, counting down the columns from 1, as MATLAB. NaN is not 0.
-  // A row gives a row; any other value a column. limit: at most that many, the first ones.
-  // Returns [k, rows, cols, values], each of the same shape.
+  // A row gives a row; any other value a column. One value that is 0 gives 0×0, as MATLAB. limit: at most that many,
+  // the first ones. Returns [k, rows, cols, values], each of the same shape.
   const find = (v, limit = Infinity) => {
     const mm = M();
     const [r, c] = mm.shape(v);
@@ -336,7 +336,7 @@
     for (let p = 0; p < f.length && at.length < limit; p++) if (f[p] !== 0) at.push(p);
     const make = (g) => {
       const data = Float64Array.from(at, g);
-      if (r === 0 && c === 0) return mm.empty();
+      if ((r === 0 && c === 0) || (r === 1 && c === 1 && !at.length)) return mm.empty();
       return mm.tidy(r === 1 ? new mm.Mat(1, data.length, data) : new mm.Mat(data.length, 1, data));
     };
     return [make((p) => p + 1), make((p) => (p % r) + 1), make((p) => Math.floor(p / r) + 1), make((p) => f[p])];
@@ -649,9 +649,10 @@
 
   // ----- mode, unique, cov and corrcoef -----
   // [M, F, C] = mode(A, dim): the value that comes most often in each lane, how often, and a cell array with, for each
-  // lane, the column of every value that comes as often as M, in order. NaN is left out, as MATLAB.
+  // lane, the column of every value that comes as often as M, in order. Each NaN is a value of its own that comes
+  // once, after the numbers, as MATLAB: mode([NaN NaN]) is NaN with F = 1, and C holds both.
   // On a tie the smallest value wins. 0 and -0 are one value, and M is the first of them in the lane. A lane with no
-  // number gives NaN, with F = 0. NumPy has no mode: the reference is numpy.unique(lane, return_counts=True) with
+  // value gives NaN, with F = 0. NumPy has no mode: the reference is numpy.unique(lane, return_counts=True) with
   // numpy.argmax of the counts, which takes the first, so the smallest.
   const mode = (v, dim) => {
     const d = M().values(v);
@@ -661,11 +662,12 @@
     const ties = Array.from({ length: count }, () => []);
     for (let l = 0; l < count; l++) {
       const ks = [];
-      for (let k = 0; k < len; k++) if (!Number.isNaN(d[at(l, k)])) ks.push(k);
-      // Array.prototype.sort is stable, so equal values keep the order of the lane.
+      for (let k = 0; k < len; k++) ks.push(k);
+      // Array.prototype.sort is stable, so equal values keep the order of the lane. NaN goes last.
       ks.sort((i, j) => {
         const x = d[at(l, i)];
         const y = d[at(l, j)];
+        if (Number.isNaN(x) || Number.isNaN(y)) return (Number.isNaN(x) ? 1 : 0) - (Number.isNaN(y) ? 1 : 0);
         return x < y ? -1 : x > y ? 1 : 0;
       });
       best[l] = NaN;
@@ -681,7 +683,8 @@
         i = j;
       }
     }
-    const each = ties.map((t) => M().tidy(new (M().Mat)(t.length, 1, Float64Array.from(t))));
+    // A lane with no value has no ties: 1×0, as MATLAB.
+    const each = ties.map((t) => (t.length ? M().tidy(new (M().Mat)(t.length, 1, Float64Array.from(t))) : new (M().Mat)(1, 0)));
     return [reduce(v, dim, (l) => best[l]), reduce(v, dim, (l) => freq[l]), new (M().Cell)(dim === 1 ? 1 : count, dim === 1 ? count : 1, each)];
   };
 

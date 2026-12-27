@@ -387,7 +387,8 @@
         if (!(w.length === 1 ? Number.isInteger(w[0]) && w[0] > 0 : w.length === 2 && w.every((x) => Number.isInteger(x) && x >= 0))) bad('window');
         const [before, after] = w.length === 2 ? w : [Math.floor(w[0] / 2), Math.ceil(w[0] / 2) - 1];
         let rest = args.slice(2);
-        let dim = A.data.firstDim(a);
+        // One value counts as a row: movmean(5, 3, 'Endpoints', 'discard') is 1×0, as MATLAB.
+        let dim = mm.numel(a) === 1 ? 2 : A.data.firstDim(a);
         if (rest.length && word(rest[0]) === null) {
           dim = single(rest[0]);
           if (dim !== 1 && dim !== 2) bad('dim');

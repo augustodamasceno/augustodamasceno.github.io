@@ -52,10 +52,10 @@
     isempty: [1, 1], islogical: [1, 1],
   };
   // Functions that take a logical array as it is. Every other one takes its 0 and 1 as numbers, as double(x).
-  const LOGICAL_FIRST = new Set(['sort', 'max', 'min', 'cummax', 'cummin']);
+  const LOGICAL_FIRST = new Set(['sort', 'max', 'min', 'cummax', 'cummin', 'find', 'median', 'mode', 'roots']);
   const KEEP_LOGICAL = new Set(['size', 'numel', 'length', 'reshape', 'repmat', 'logical', 'not', 'and', 'or', 'xor',
     'isempty', 'islogical', 'string', 'any', 'all', 'fliplr', 'flipud', 'circshift', 'horzcat', 'vertcat', 'unique', 'diag',
-    'triu', 'tril']);
+    'triu', 'tril', 'meshgrid']);
   // Comparisons value by value, as NumPy's: NaN is not equal to anything, -0 equals 0.
   const COMPARE = {
     '==': (x, y) => (x === y ? 1 : 0), '~=': (x, y) => (x !== y ? 1 : 0), '<': (x, y) => (x < y ? 1 : 0),
@@ -753,12 +753,15 @@
     if (name === 'find') {
       const limit = args.length > 1 ? args[1] : Infinity;
       if (args.length > 1 && (mm.isMat(limit) || !whole(limit, 1, 2 ** 53))) throw fail('integer', node, name);
+      // The values of a logical array are logical, as MATLAB's third output.
       const [k, r, c, v] = mm.isComplex(a) ? D.cfind(a, limit) : D.find(a, limit);
-      return [k, r, c, v];
+      return [k, r, c, mm.isLogical(a) ? mm.toLogical(v) : v];
     }
     if (name === 'diff') {
       const n = args.length < 2 || isEmpty(args[1]) ? 1 : args[1];
       if (mm.isMat(n) || !whole(n, 1, 2 ** 53)) throw fail('integer', node, name);
+      // One value and no dimension: 0×0, as MATLAB. With a dimension it is 0×1 or 1×0.
+      if (args.length < 3 && mm.numel(a) === 1) return [mm.empty()];
       const [v, dim] = along(a, args[2]);
       return [mm.isComplex(v) ? D.complexOf('diff', v, dim, n) : D.diff(v, n, dim)];
     }
@@ -768,12 +771,15 @@
       const xy = args.length === 3 || (args.length === 2 && mm.isMat(args[1]));
       const [x, y, d] = xy ? args : [undefined, a, args[1]];
       if ((x !== undefined && mm.isComplex(x)) || (d !== undefined && mm.isComplex(d))) throw fail('complex', node, name);
-      const [v, dim] = along(y, d);
+      // trapz([]) is 0, as MATLAB: with no dim, [] is 0×1 there. cumtrapz([]) stays [].
+      const none = name === 'trapz' && d === undefined && mm.isMat(y) && y.rows === 0 && y.cols === 0;
+      const [v, dim] = none ? [new mm.Mat(0, 1), 1] : along(y, d);
       if (mm.isMat(x)) {
-        // x is one spacing, or a vector as long as y along dim. MATLAB takes no matrix here, also one the size of y,
-        // and trapz([0 1 3], [1 2 3], 1) is an error: along dim 1 that y has one value.
+        // x is one spacing, or a vector as long as y along dim: 1×n or n×1, so zeros(1, 0) for no values, and not [].
+        // MATLAB takes no matrix here, also one the size of y, and trapz([0 1 3], [1 2 3], 1) is an error: along dim 1
+        // that y has one value.
         const len = mm.shape(v)[dim - 1];
-        const fits = (mm.isVector(x) && mm.numel(x) === len) || (mm.numel(x) === 0 && mm.shape(x).join() === mm.shape(v).join());
+        const fits = mm.isVector(x) && mm.numel(x) === len;
         if (!fits) throw fail('trapz', node, dims(x), dims(v));
       }
       if (name === 'cumtrapz') return [mm.isComplex(v) ? D.ccumtrapz(v, dim, x) : D.cumtrapz(v, dim, x)];
@@ -864,7 +870,17 @@
       // Text stays text and logical values stay logical, as MATLAB.
       return [mm.like(a, b), k];
     }
-    if (name === 'mode') return D.mode(...along(mm.toDouble(a), args[1]));
+    // Logical values give logical values, as MATLAB: 0.5, the median of true and false, is true, and a lane with no
+    // value gives false.
+    const flags = (x) => mm.toLogical(mm.map1((t) => (Number.isNaN(t) ? 0 : t), x));
+    if (name === 'mode') {
+      const [m, f, c] = D.mode(...along(mm.toDouble(a), args[1]));
+      // The values that tie in a lane with no value are 1×0 (data.js), and 0×1 for [], as MATLAB.
+      const none = mm.isMat(a) && a.rows === 0 && a.cols === 0;
+      const ties = c.list.map((t) => (none && !mm.numel(t) ? new mm.Mat(0, 1) : t));
+      if (!mm.isLogical(a)) return [m, f, new mm.Cell(c.rows, c.cols, ties)];
+      return [flags(m), f, new mm.Cell(c.rows, c.cols, ties.map(flags))];
+    }
     if (mm.isComplex(a) && name === 'median') return [D.cmedian(...along(a, args[1]))];
     if (mm.isComplex(a) && (name === 'any' || name === 'all')) {
       // any leaves out a value with a NaN part, as it leaves NaN out.
@@ -876,6 +892,7 @@
     if (mm.isComplex(a)) return [D.complexOf(name, ...along(a, args[1]))];
     const [v, dim] = along(mm.toDouble(a), args[1]);
     const out = D[name](v, dim);
+    if (name === 'median' && mm.isLogical(a)) return [flags(out)];
     // cummax and cummin of logical values are logical, as MATLAB.
     return [name === 'any' || name === 'all' || ((name === 'cummax' || name === 'cummin') && mm.isLogical(a)) ? mm.toLogical(out) : out];
   };
@@ -1008,7 +1025,8 @@
     const mm = M();
     const list = [];
     const where = parts.map((items) => items.map((s) => {
-      const at = s.list.length ? mm.places(s, list.length) : mm.empty();
+      // An empty piece keeps its size: the size of a join of empty pieces comes from them (emptyJoin in matrix.js).
+      const at = s.list.length ? mm.places(s, list.length) : new mm.Mat(s.rows, s.cols);
       for (const x of s.list) list.push(x);
       return at;
     }));
@@ -1483,13 +1501,26 @@
     }
   };
 
-  // [a b; c d] of values: side by side, then one under the other, as numpy.block. With a string, all are strings.
-  // With a cell array, every other value goes in a cell of its own, and [] is left out, as MATLAB: [{1} 5] is {1, 5}.
+  // A cell array as strings, for [ ] with a string in it, as MATLAB: each cell must hold one text, one number, one
+  // logical value or one string. A text of several rows, a matrix, [] or a cell inside stops here.
+  const cellStr = (node, c) => {
+    const mm = M();
+    return new mm.Str(c.rows, c.cols, c.list.map((x) => {
+      const s = typeof x === 'number' || mm.isMat(x) || mm.isTyped(x) || mm.isStr(x) ? toStr(x, node) : null;
+      if (s === null || s.list.length !== 1 || (mm.isChar(x) && x.rows > 1)) throw fail('cellstring', node);
+      return s.list[0];
+    }));
+  };
+  // [a b; c d] of values: side by side, then one under the other, as numpy.block. With a string, all are strings,
+  // a cell array too. With a cell array and no string, every other value goes in a cell of its own, and an empty one
+  // becomes an empty cell array of its size, as MATLAB: [{1} 5] is {1, 5}, [{1} ''] is {1} and [zeros(0, 3) {}] is 0×3.
   // Structs join into a struct array when they have the same fields, in the order of the first.
   const joined = (node, parts) => {
     const mm = M();
     const all = parts.flat();
-    if (all.some(mm.isCell)) return joinBox(node, parts.map((items) => items.map((v) => (mm.isCell(v) ? v : isNone(v) ? new mm.Cell(0, 0, []) : new mm.Cell(1, 1, [v])))));
+    if (all.some(mm.isCell) && all.some(mm.isStr)) return joined(node, parts.map((items) => items.map((v) => (mm.isCell(v) ? cellStr(node, v) : v))));
+    const hollow = (v) => (mm.isMat(v) || mm.isTyped(v)) && mm.numel(v) === 0;
+    if (all.some(mm.isCell)) return joinBox(node, parts.map((items) => items.map((v) => (mm.isCell(v) ? v : hollow(v) ? new mm.Cell(v.rows, v.cols, []) : new mm.Cell(1, 1, [v])))));
     if (all.some(mm.isStruct)) {
       const structs = all.filter((v) => !isNone(v));
       if (structs.length > 1 && structs.some(mm.isSystem)) throw fail('systemjoin', node);

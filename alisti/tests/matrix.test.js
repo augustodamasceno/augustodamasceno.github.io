@@ -15,7 +15,8 @@ const anyValue = () => pick([anyDouble(), Number(decimal()), pick(SPECIAL), int(
 const randomMat = (rows, cols, value = anyValue) => mat(rows, cols, Array.from({ length: rows * cols }, value));
 const randomOf = ([rows, cols]) => (random() < 0.15 && rows === 1 && cols === 1 ? anyValue() : randomMat(rows, cols));
 
-// Joins: [a b], [a; b] and [a b; c d]. Empty values are left out, the rest must fit.
+// Joins: [a b], [a; b] and [a b; c d]. Empty values are left out, the rest must fit. When all are empty, the result
+// is empty, of the size MATLAB gives.
 for (let n = 0; n < 300; n++) {
   const rows = Array.from({ length: int(1, 3) }, () => Array.from({ length: int(1, 3) }, () => randomOf(pick(SHAPES))));
   record('concat', rows.map((items) => items.map(enc)), out(M.concat(rows)));

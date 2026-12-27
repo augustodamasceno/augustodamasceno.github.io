@@ -331,17 +331,21 @@ def conv(u, v, shape="full"):
     if not is_vec(u) or not is_vec(v):
         raise NumericError("vector")
     a, b = ccol_values(u), ccol_values(v)
+    if not a or not b:
+        # With an empty vector the result is zeros, of the length MATLAB R2026b gives (matlab_values.json): 'full' the
+        # largest of nu + nv - 1, nu and nv; 'same' nu; 'valid' max(nu - max(nv - 1, 0), 0). 0×1 is a column here.
+        nu, nv = len(a), len(b)
+        n = max(nu + nv - 1, nu, nv) if shape == "full" else nu if shape == "same" else max(nu - max(nv - 1, 0), 0)
+        column = lambda x: np.ndim(x) == 2 and np.shape(x)[1] == 1 and np.shape(x)[0] != 1  # noqa: E731
+        down = column(u) and column(v) if shape == "full" else column(u)
+        return np.zeros((n, 1) if down else (1, n))
     if shape != "full":
         # The part of the whole convolution that numpy.convolve gives for 'valid', and conv2 for 'same', along u.
-        if not a or not b:
-            raise NumericError("convempty")
         full = np.asarray(conv(u, v)).reshape(-1)
         start = len(b) // 2 if shape == "same" else len(b) - 1
         part = full[start:start + (len(a) if shape == "same" else max(len(a) - len(b) + 1, 0))]
         return part.reshape(-1, 1) if is_col(u) else part.reshape(1, -1)
     both = is_col(u) and is_col(v)
-    if not a or not b:
-        return np.zeros((0, 0) if both else (1, 0))
     if is_cx(u) or is_cx(v):
         out = []
         for k in range(len(a) + len(b) - 1):
@@ -369,7 +373,12 @@ def conv2(a, b, shape="full"):
             else np.array([[float(v)]]) for v in (a, b))
     (ma, na), (mb, nb) = x.shape, y.shape
     if not ma or not na or not mb or not nb:
-        return np.zeros((0, 0))
+        # An empty A or B gives zeros, of the size MATLAB R2026b gives (matlab_values.json).
+        size = ((max(ma + mb - 1, ma, mb), max(na + nb - 1, na, nb)) if shape == "full" else (ma, na) if shape == "same"
+                else (max(ma - max(mb - 1, 0), 0), max(na - max(nb - 1, 0), 0)))
+        if size[0] * size[1] > 1000000:
+            raise NumericError("big")
+        return np.zeros(size)
     r0, c0, rows, cols = 0, 0, ma + mb - 1, na + nb - 1
     if shape == "same":
         r0, c0, rows, cols = mb // 2, nb // 2, ma, na

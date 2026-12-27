@@ -518,7 +518,9 @@ def run(name, values, n):
                     r.append(0.0 if abs(lag) >= m else div(s, m - abs(lag)))
                 else:
                     r.append(s / m if scale == "biased" else div(s, over) if scale == "normalized" else s)
-            return [like(values[0], r), O.tidy(np.arange(-most, most + 1, dtype=np.float64).reshape(1, -1))]
+            # One value with a vector gives a column, as MATLAB.
+            first = O.tidy(np.array(r, dtype=np.float64).reshape(-1, 1)) if len(x) == 1 and len(y) > 1 else like(values[0], r)
+            return [first, O.tidy(np.arange(-most, most + 1, dtype=np.float64).reshape(1, -1))]
         if name in ("hann", "hamming"):
             m = one(values[0])
             if not whole(m) or m < 0:
@@ -588,7 +590,10 @@ def run(name, values, n):
             def total(p, k):
                 at = [angle(k, j) for j in range(len(p))]
                 return (dot2(p, [v[0] for v in at]), -dot2(p, [v[1] for v in at]))
-            return [pairs([cdiv(total(b, k), total(a, k)) for k in range(len(w))], True), O.tidy(np.array(w, dtype=np.float64).reshape(-1, 1))]
+            # Frequencies given in a row give rows, as MATLAB. A count of points gives columns.
+            flat = len(places) > 1 and np.shape(grid)[0] == 1
+            return [pairs([cdiv(total(b, k), total(a, k)) for k in range(len(w))], not flat),
+                    O.tidy(np.array(w, dtype=np.float64).reshape((1, -1) if flat else (-1, 1)))]
         if name == "filtfilt":
             b, a = finite(values[0]), finite(values[1])
             if a[0] == 0:

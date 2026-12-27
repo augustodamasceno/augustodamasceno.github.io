@@ -120,13 +120,13 @@ def stable_pick(a, axis, idx):
 
 def find(a, limit=None):
     """[k, rows, cols, values] = find(A, n): numpy.flatnonzero down the columns, from 1. A row gives rows, anything
-    else columns, and a 0×0 matrix gives 0×0."""
+    else columns, and a 0×0 matrix gives 0×0. One value that is 0 gives 0×0 too, as MATLAB."""
     r, c = a.shape
     k = np.flatnonzero(a.ravel(order="F"))[:limit]
     vals = [k + 1.0, k % r + 1.0, k // r + 1.0, a.ravel(order="F")[k]] if r else [k + 1.0] * 4
 
     def shape(v):
-        if r == 0 and c == 0:
+        if (r == 0 and c == 0) or (r == 1 and c == 1 and k.size == 0):
             return np.zeros((0, 0))
         return tidy(v.reshape(1, -1) if r == 1 else v.reshape(-1, 1))
     return [shape(np.asarray(v, dtype=np.float64)) for v in vals]
@@ -279,7 +279,7 @@ class Data(unittest.TestCase):
             report(self, fn, bad, len(cases))
 
     def test_mode_unique(self):
-        """mode: numpy.unique with return_counts on each lane without NaN; unique: numpy.unique(A(:), return_index,
+        """mode: numpy.unique with return_counts on each lane without NaN, and each NaN as a value that comes once; unique: numpy.unique(A(:), return_index,
         return_inverse, equal_nan=False), and in the order of ia with 'stable' (oracle.mode_ref, unique_ref)."""
         self.check("mode", lambda c: mode_ref(matrix(c["in"][1]), c["in"][2] - 1))
         self.check("unique", lambda c: unique_ref(matrix(c["in"][1]), c["in"][2]))

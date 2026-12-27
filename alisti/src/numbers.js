@@ -172,6 +172,8 @@
       case 'isprime': return mm.toLogical(shaped(args[0], Array.from(real(args[0]), (n) => (isPrime(whole(n)) ? 1 : 0))));
       case 'primes': {
         const list = primes(one(args[0], SIEVE));
+        // primes(true) has no primes, and they are logical, as MATLAB.
+        if (mm.isLogical(args[0])) return new mm.Mat(1, 0, new Float64Array(0), false, true);
         return list.length ? mm.tidy(mm.row(Float64Array.from(list))) : new mm.Mat(1, 0, new Float64Array(0));
       }
       case 'factor': return mm.tidy(mm.row(Float64Array.from(factor(one(args[0])))));

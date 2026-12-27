@@ -665,6 +665,13 @@ def roots(v):
         return croots(v)
     a = np.asarray(v, dtype=np.float64)
     c = [float(x) for x in a.reshape(-1)]
+    if isinstance(v, np.ndarray) and v.dtype == bool:
+        # A logical p, as MATLAB R2026b: when all its roots are 0, they are logical values. Any other p stops there,
+        # since eig takes no logical value.
+        ones = [i for i, x in enumerate(c) if x]
+        if ones and ones[-1] > ones[0]:
+            raise EigenError("nological")
+        return np.zeros((len(c) - 1 - ones[-1] if ones else 0, 1), dtype=bool)
     if not all(math.isfinite(x) for x in c):
         raise EigenError("finite")
     nz = [i for i, x in enumerate(c) if x != 0]

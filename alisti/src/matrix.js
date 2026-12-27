@@ -278,11 +278,39 @@
     return tidy(out);
   };
 
-  // [a b c]: side by side (horzcat). Empty values are left out, as MATLAB does with []. The rest need the same number
-  // of rows. Returns the matrix, or the error code: 'concat' or 'big'.
+  // The size of a join of pieces that are all empty, side by side, or one under the other when down. It is the rule
+  // that fits what MATLAB R2026b gives (tests/matlab_values.json, "empty pieces in [ ]"), written here for pieces side
+  // by side; one under the other is the same rule with rows and columns swapped. The pieces are read in order, and
+  // 0×0 never counts. Pieces with the same number of rows add their columns. A 1×0 or 0×1 piece gives way to a piece
+  // of any other size, and two of them that differ give 0×0, which the next piece can still replace. Two pieces with
+  // no columns keep the larger number of rows. Any other pair that does not fit gives 0×0, and that stays.
+  const emptyJoin = (sizes, down) => {
+    const slight = (r, c) => (r === 1 && c === 0) || (r === 0 && c === 1);
+    let at = null;
+    for (const size of sizes) {
+      const [r, c] = down ? [size[1], size[0]] : size;
+      if (r === 0 && c === 0) continue;
+      const weak = slight(r, c);
+      if (at === null) at = { r, c, weak, dead: false };
+      else if (at.dead) continue;
+      else if (r === at.r) {
+        at.c += c;
+        at.weak = slight(at.r, at.c);
+      } else if (weak && !at.weak) continue;
+      else if (at.weak && !weak) at = { r, c, weak: false, dead: false };
+      else if (at.weak && weak) at = { r: 0, c: 0, weak: true, dead: false };
+      else if (at.c === 0 && c === 0) at.r = Math.max(at.r, r);
+      else at = { r: 0, c: 0, weak: false, dead: true };
+    }
+    if (at === null) return [0, 0];
+    return down ? [at.c, at.r] : [at.r, at.c];
+  };
+  // [a b c]: side by side (horzcat). Empty values are left out, whatever their size, as MATLAB does. The rest need the
+  // same number of rows. When every value is empty, the result is empty, of the size emptyJoin gives. Returns the
+  // matrix, or the error code: 'concat' or 'big'.
   const hcat = (items) => {
     const parts = items.filter((v) => numel(v) > 0);
-    if (!parts.length) return empty();
+    if (!parts.length) return new Mat(...emptyJoin(items.map(shape), false));
     const r = shape(parts[0])[0];
     if (parts.some((v) => shape(v)[0] !== r)) return 'concat';
     const c = parts.reduce((sum, v) => sum + shape(v)[1], 0);
@@ -299,7 +327,7 @@
   // [a; b]: one under the other (vertcat), with the same number of columns.
   const vcat = (items) => {
     const parts = items.filter((v) => numel(v) > 0);
-    if (!parts.length) return empty();
+    if (!parts.length) return new Mat(...emptyJoin(items.map(shape), true));
     const c = shape(parts[0])[1];
     if (parts.some((v) => shape(v)[1] !== c)) return 'concat';
     const r = parts.reduce((sum, v) => sum + shape(v)[0], 0);
@@ -336,9 +364,9 @@
       const v = concat(rows.map((items) => items.map(toDouble)));
       return typeof v === 'string' ? v : toChar(v);
     }
-    // Only logical pieces give a logical array; with numbers, the result is numbers, as MATLAB. [] does not count.
-    const full = pieces.filter((v) => numel(v) > 0);
-    if (full.length && full.every(isLogical)) {
+    // Only logical pieces give a logical array; with numbers, the result is numbers, as MATLAB. An empty piece counts
+    // too: [[] true] and [zeros(1, 0) true] are numbers there, and [true(1, 0) true] is logical.
+    if (pieces.length && pieces.every(isLogical)) {
       const v = concat(rows.map((items) => items.map(toDouble)));
       return typeof v === 'string' ? v : toLogical(v);
     }

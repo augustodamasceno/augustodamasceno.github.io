@@ -186,6 +186,10 @@ Alisti with each one. The calls where MATLAB stopped with an error are in `tests
 | `string` of numbers, and `char` of an empty string | 232 | `src/engine.js`, `src/text.js` |
 | `mat2str`: zeros, complex values, text with line breaks, `'class'`, int64 and uint64 | 403 | `src/strings.js`, `src/types.js` |
 | Where MATLAB stops: a logical value or text in a function of numbers, text joined with a logical value, a string compared with a number, a size vector in a column, the values of `nthroot`, `trapz`, `optimset` and `MException`, the plots, and the forms it does not read | 720, and 67 next to them that it takes | `src/engine.js`, `src/syntax.js`, `src/program.js`, `src/solve.js`, `src/language.js`, `src/plots.js`, `src/signal.js`, `src/control.js`, `src/numeric.js`, `src/linalg.js` |
+| The size and the class of `[ ]` when pieces are empty, alone, with cell arrays and with strings | 1,179 | `src/matrix.js`, `src/engine.js` |
+| The sizes of `find`, `diff`, `movmean`, `extractBetween`, `conv`, `conv2` and `trapz` with one value or none | 809 | `src/data.js`, `src/engine.js`, `src/stats.js`, `src/pattern.js`, `src/numeric.js` |
+| Logical values that stay logical in `median`, `mode`, `meshgrid`, `primes`, `roots`, `accumarray` and the third output of `find`, and `mode` with `NaN` | 259 | `src/engine.js`, `src/data.js`, `src/eigen.js`, `src/numbers.js`, `src/sets.js` |
+| Rows and columns of `freqz` and `xcorr`, and `strrep` with a string | 351 | `src/signal.js`, `src/strings.js` |
 
 ## Tests only
 

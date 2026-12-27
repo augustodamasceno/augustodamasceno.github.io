@@ -53,18 +53,21 @@ def as2d(v):
 
 
 def hcat(items):
-    parts = [as2d(v) for v in items if np.size(v)]
+    """Side by side. Empty values are left out. When all are empty, the size is the one MATLAB gives (oracle.empty_join)."""
+    sides = [as2d(v) for v in items]
+    parts = [p for p in sides if p.size]
     if not parts:
-        return ("value", np.zeros((0, 0)))
+        return ("value", np.zeros(oracle.empty_join([p.shape for p in sides], False)))
     if len({p.shape[0] for p in parts}) > 1:
         return ("error", "concat")
     return ("value", np.hstack(parts))
 
 
 def vcat(items):
-    parts = [as2d(v) for v in items if np.size(v)]
+    sides = [as2d(v) for v in items]
+    parts = [p for p in sides if p.size]
     if not parts:
-        return ("value", np.zeros((0, 0)))
+        return ("value", np.zeros(oracle.empty_join([p.shape for p in sides], True)))
     if len({p.shape[1] for p in parts}) > 1:
         return ("error", "concat")
     return ("value", np.vstack(parts))

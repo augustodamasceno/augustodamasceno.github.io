@@ -140,7 +140,9 @@ def run(name, args):
             raise bad("samesize")
         return each(lambda a, b: special("beta", a, b), z, w)
     if name == "primes":
-        return o.tidy(primes(one(args[0], SIEVE)).reshape(1, -1))
+        found = primes(one(args[0], SIEVE)).reshape(1, -1)
+        # primes(true) has no primes, and they are logical, as MATLAB.
+        return np.zeros((1, 0), dtype=bool) if o.is_logical(args[0]) else o.tidy(found)
     if name == "factor":
         return o.tidy(np.array([factor(one(args[0]))], dtype=np.float64))
     if name == "nchoosek":

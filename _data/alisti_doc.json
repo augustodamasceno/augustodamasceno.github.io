@@ -3904,7 +3904,7 @@
       "[m, f] = mode(x)",
       "[m, f, c] = mode(x)"
      ],
-     "text": "The value that comes most often, each column by default. On a tie, the smallest one. [m, f] = mode(x) also gives how many times it comes, and c is a cell array with every value that ties, in a column. NaN is left out.",
+     "text": "The value that comes most often, each column by default. On a tie, the smallest one. [m, f] = mode(x) also gives how many times it comes, and c is a cell array with every value that ties, in a column. Each NaN counts as a value of its own, as MATLAB.",
      "examples": [
       {
        "code": "mode([1 2 2 3 3])",
@@ -5060,7 +5060,7 @@
      "forms": [
       "strrep(t, old, new)"
      ],
-     "text": "Puts new in place of every old. Matches that share letters each count, as MATLAB.",
+     "text": "Puts new in place of every old. Matches that share letters each count, as MATLAB. When old or new is a string, the result is a string.",
      "examples": [
       {
        "code": "strrep('one two', 'two', '2')",
@@ -8544,7 +8544,7 @@
       "[h, f] = freqz(b, a, n, rate)",
       "h = freqz(b, a, w)"
      ],
-     "text": "The frequency response of a digital filter at n points from 0 to pi, 512 when left out. 'whole' goes around to 2*pi. With the sample rate, the frequencies are in Hz. A vector in the place of n gives the frequencies to use. Alone on a line it draws the size in dB and the angle.",
+     "text": "The frequency response of a digital filter at n points from 0 to pi, 512 when left out. 'whole' goes around to 2*pi. With the sample rate, the frequencies are in Hz. A vector in the place of n gives the frequencies to use, and a row of them gives rows. Alone on a line it draws the size in dB and the angle.",
      "examples": [
       {
        "code": "[h, w] = freqz([1 1] / 2, 1, 4)",
@@ -8556,7 +8556,7 @@
       {
        "code": "abs(freqz([1 1] / 2, 1, [0 250 500], 1000))",
        "out": [
-        "ans = [1; 0.7071067811865476; 6.123233995736766e-17]"
+        "ans = [1 0.7071067811865476 6.123233995736766e-17]"
        ]
       }
      ]

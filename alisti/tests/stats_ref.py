@@ -331,7 +331,8 @@ def run(name, values, n):
         raise fail("window")
     before, after = (int(w[0]), int(w[1])) if w.size == 2 else (int(w[0]) // 2, (int(w[0]) + 1) // 2 - 1)
     rest = list(values[2:])
-    axis = along(np.zeros((0, 0)))[1]
+    # One value counts as a row: movmean(5, 3, 'Endpoints', 'discard') is 1×0, as MATLAB.
+    axis = 1 if a.size == 1 else along(np.zeros((0, 0)))[1]
     if rest and word(rest[0]) is None:
         if single(rest[0]) not in (1, 2):
             raise fail("dim")

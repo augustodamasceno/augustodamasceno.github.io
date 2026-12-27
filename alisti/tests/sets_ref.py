@@ -119,6 +119,8 @@ def accumarray(values, call):
     if not plain and not is_single(fill):
         raise EngineError("scalar", name)
     rest = 0.0 if plain else single(fill)
+    if not custom and O.is_logical(fill):
+        raise EngineError("accfill", name)
     # The place of each value, down the columns.
     place = s[:, 0] + (s[:, 1] * r if d == 2 else 0)
     if not custom:
@@ -126,16 +128,24 @@ def accumarray(values, call):
             out = np.bincount(place, weights=v, minlength=r * c)
         out[np.bincount(place, minlength=r * c) == 0] = rest
         return O.tidy(out.reshape(r, c, order="F"))
+    # Logical values reach fun as logical values, and when fun gives logical values so is the result, as MATLAB. fill
+    # then needs the class of the result.
     out = np.full(r * c, rest, dtype=np.float64)
+    flags = True
     for p in np.unique(place):
-        y = call(fun, [column(v[place == p])])
+        group = column(v[place == p])
+        y = call(fun, [O.to_logical(group) if O.is_logical(values[1]) else group])
         O.refuse(name, y)
         if O.is_complex(y):
             raise EngineError("realonly", name)
         if not is_single(y):
             raise EngineError("accfun", name)
+        flags = flags and O.is_logical(y)
         out[p] = single(y)
-    return O.tidy(out.reshape(r, c, order="F"))
+    if not plain and O.is_logical(fill) != flags:
+        raise EngineError("accfill", name)
+    out = out.reshape(r, c, order="F")
+    return O.to_logical(out) if flags else O.tidy(out)
 
 
 # ----- Sets -----

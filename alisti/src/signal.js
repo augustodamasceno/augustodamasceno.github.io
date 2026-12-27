@@ -528,7 +528,8 @@
           if (scale === 'unbiased') return Math.abs(m) >= len ? 0 : s / (len - Math.abs(m));
           return scale === 'biased' ? s / len : scale === 'normalized' ? s / over : s;
         });
-        return [like(args[0], r), row(lags)];
+        // One value with a vector gives a column, as MATLAB.
+        return [x.length === 1 && y.length > 1 ? column(r) : like(args[0], r), row(lags)];
       }
       case 'hann': case 'hamming': {
         const len = single(args[0]);
@@ -595,7 +596,9 @@
           const at = p.map((_, j) => angle(k, j));
           return [dot(p, at.map((v) => v[0])), -dot(p, at.map((v) => v[1]))];
         };
-        return [pairs(w.map((_, k) => cdiv(sum(b, k), sum(a, k))), true), column(w)];
+        // Frequencies given in a row give rows, as MATLAB. A count of points gives columns.
+        const flat = places.length > 1 && mm.shape(grid)[0] === 1;
+        return [pairs(w.map((_, k) => cdiv(sum(b, k), sum(a, k))), !flat), flat ? row(w) : column(w)];
       }
       case 'filtfilt': {
         const [b, a] = filter(args[0], args[1]);

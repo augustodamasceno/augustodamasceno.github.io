@@ -143,11 +143,29 @@ def matlab_rules():
         ("`string` of numbers", groups.pop("string: the text of each number"), "r = char(string(complex(1, 0)))", lambda: str(np.complex128(1))),
         ("`mat2str`", groups.pop("mat2str: the code of a value"), "r = mat2str([1+2i -0])", lambda: np.array2string(np.array([1 + 2j, -0.0]))),
     ]
+    # Sizes and classes: the rule is MATLAB's, and NumPy has another one or none.
+    rows += [
+        ("Empty pieces in `[ ]`", groups.pop("empty pieces in [ ]"), "r = size([zeros(1,0), zeros(0,3)])",
+         lambda: np.array(np.hstack([np.zeros((1, 0)), np.zeros((0, 3))]).shape, dtype=np.float64)),
+        ("Cells and strings in `[ ]`", groups.pop("cells and strings in [ ]"), "r = size([{1}, ''])", none),
+        ("`find`: sizes and classes", groups.pop("find: sizes and classes"), "r = size(find(0))",
+         lambda: np.array(np.flatnonzero(np.array([[0.0]])).reshape(1, -1).shape, dtype=np.float64)),
+        ("`diff` of one value", groups.pop("diff of one value"), "r = size(diff(5))", lambda: np.array(np.diff(np.array([[5.0]])).shape, dtype=np.float64)),
+        ("`movmean` with `'Endpoints', 'discard'`", groups.pop("movmean with Endpoints discard"), "r = size(movmean(5, 3, 'Endpoints', 'discard'))", none),
+        ("`extractBetween` with nothing found", groups.pop("extractBetween with nothing found"), "r = size(extractBetween('abc', 'x', 'y'))", none),
+        ("`conv` and `conv2` with an empty value", groups.pop("conv and conv2 with an empty value"), "r = conv(zeros(1,0), [1 2])",
+         lambda: np.convolve(np.zeros(0), np.array([1.0, 2.0]))),
+        ("`trapz` and `cumtrapz` with no values", groups.pop("trapz and cumtrapz with no values"), "r = trapz([])", lambda: np.trapezoid(np.zeros((0, 0)))),
+        ("Logical values that stay logical", groups.pop("logical values stay logical"), "r = median([true false])", lambda: np.median(np.array([True, False]))),
+        ("`mode` with `NaN`", groups.pop("mode: NaN and lanes with no value"), "[m, r] = mode([NaN NaN])", none),
+        ("`freqz` and `xcorr`: rows and columns", groups.pop("freqz and xcorr: rows and columns"), "r = size(xcorr(5, [1 2 3]))", none),
+        ("`strrep` with a string", groups.pop("strrep with a string"), "r = isstring(strrep('abc', 'b', \"X\"))", none),
+    ]
     groups.pop("next to what MATLAB refuses", None)
     rows += [(f"{name}", count, None, none) for name, count in groups.items()]
     out = ["## Values that follow MATLAB's own rule", "",
            "For these MATLAB has a rule of its own for the value, which NumPy does not share: the last bit of a range, the bins",
-           "of a histogram, what a function gives for `Inf`. Alisti follows MATLAB. Each rule was found by typing calls in MATLAB",
+           "of a histogram, what a function gives for `Inf`, the size and the class of an empty result. Alisti follows MATLAB. Each rule was found by typing calls in MATLAB",
            "R2026b and fitting a rule to what it printed. `tests/matlab_ranges.json` and `tests/matlab_values.json` hold the calls",
            "and MATLAB's answers, and `test_ranges.py` and `test_values.py` compare Alisti with every one. The references of the",
            "other tests take the same rule, so these cases are left out of the tables below. One example of each, where NumPy",

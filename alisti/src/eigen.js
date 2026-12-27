@@ -674,6 +674,14 @@
     if (mm.isMat(v) && v.rows > 1 && v.cols > 1) fail('vector', 'roots');
     if (mm.isComplex(v)) return croots(v, fail);
     let c = Array.from(mm.values(v));
+    if (mm.isLogical(v)) {
+      // A logical p, as MATLAB R2026b: when all its roots are 0, they are logical values. Any other p stops there,
+      // since eig takes no logical value.
+      const [first, last] = [c.indexOf(1), c.lastIndexOf(1)];
+      if (last > first) fail('nological', 'roots');
+      const count = first < 0 ? 0 : c.length - 1 - last;
+      return new mm.Mat(count, 1, new Float64Array(count), false, true);
+    }
     if (!c.every(Number.isFinite)) fail('finite', 'roots');
     const nz = c.map((x, i) => (x !== 0 ? i : -1)).filter((i) => i >= 0);
     if (!nz.length) return new mm.Mat(0, 1);

@@ -611,7 +611,8 @@ def run(name, args, n):
         if len(items) != 1 and size[1] > 1 and counts != {1}:
             raise bad("splitshape")
         count = counts.pop() if counts else 0
-        shape = (0, 0) if not count else (count, 1) if len(items) == 1 else size if count == 1 else (size[0], count)
+        # One text gives a column of what was found, 0×1 when nothing was. Several give a column each, n×0 with nothing.
+        shape = (count, 1) if len(items) == 1 else size if count == 1 else (size[0], count)
         return [o._back("string" if kind == "string" else "cell", shape, [x for f in found for x in f])]
     if name in ("extractBefore", "extractAfter"):
         at = number(args[1])

@@ -142,7 +142,9 @@ LOGIC_FNS = {"logical": (1, 1), "not": (1, 1), "and": (2, 2), "or": (2, 2), "xor
 # Functions that take a logical array as it is; the rest take its 0 and 1 as float64.
 KEEP_LOGICAL = {"size", "numel", "length", "reshape", "repmat", "logical", "not", "and", "or", "xor", "isempty",
                 "islogical", "string", "any", "all", "fliplr", "flipud", "circshift", "horzcat", "vertcat", "unique", "diag",
-                "triu", "tril"}
+                "triu", "tril", "meshgrid"}
+# Functions that keep their first value logical, to give logical values back.
+LOGICAL_FIRST = {"sort", "max", "min", "cummax", "cummin", "find", "median", "mode", "roots"}
 COMPARE = {"==": np.equal, "~=": np.not_equal, "<": np.less, "<=": np.less_equal, ">": np.greater, ">=": np.greater_equal}
 # Functions of numbers that take text as the codes of its letters, and those where the second value may be text too.
 TEXT_CODES = set("sin cos tan asin acos atan sinh cosh tanh asinh acosh atanh exp expm1 log log1p log2 log10 sqrt abs floor ceil round fix sign "
@@ -1700,10 +1702,13 @@ def keep(names, name, value, part=False):
 
 
 def _join_boxes(rows):
-    """[a b; c d] with a cell array or a struct in it. With a cell array, other values go in a cell and [] is left out."""
+    """[a b; c d] with a cell array or a struct in it. With a cell array, other values go in a cell, and an empty one
+    becomes an empty cell array of its size, as MATLAB."""
     every = [v for items in rows for v in items]
     if any(is_cell(v) for v in every):
-        rows = [[v if is_cell(v) else Cell(objects(1, 1, [v])) for v in items if not is_none(v)] for items in rows]
+        hollow = lambda v: (is_mat(v) or is_typed(v)) and numel(v) == 0  # noqa: E731
+        rows = [[v if is_cell(v) else Cell(objects(*shape(v), [])) if hollow(v) else Cell(objects(1, 1, [v])) for v in items]
+                for items in rows]
         like = Cell(objects(0, 0, []))
     else:
         every = [v for v in every if not is_none(v)]
@@ -1719,7 +1724,7 @@ def _join_boxes(rows):
     for items in rows:
         numbers.append([])
         for v in items:
-            numbers[-1].append(_numbered(v.v, len(pool)) if v.v.size else np.zeros((0, 0)))
+            numbers[-1].append(_numbered(v.v, len(pool)) if v.v.size else np.zeros(v.v.shape))
             pool.extend(_items(v))
     return _box_at(join_values(numbers), pool, like)
 
@@ -2059,6 +2064,8 @@ def string_call(name, values):
     if name == "strrep":
         kind, size, items = _texts(name, a)
         old, new = _single(name, values[1]), _single(name, values[2])
+        # A string among the three values makes the result strings, as MATLAB: a char array gives one string.
+        kind = "string" if is_str(values[1]) or is_str(values[2]) else kind
         return [_back(kind, size, [None if s is None else strrep_ref(s, old, new) for s in items])]
     if name == "replace":
         (kind, size, items), (_, osize, olds), (_, nsize, news) = [_texts(name, v) for v in values]
@@ -2646,20 +2653,21 @@ def _cmedian(a, axis):
 
 def _find(a, limit):
     """[k, rows, cols, values]: numpy.flatnonzero down the columns, from 1. A row gives rows, 0×0 gives 0×0, anything
-    else columns."""
+    else columns. One value that is 0 gives 0×0, as MATLAB. The values of a logical array are logical."""
     r, c = a.shape
     k = np.flatnonzero(a.ravel(order="F"))[:limit]
     flat = a.ravel(order="F")
     parts = [k + 1.0, k % r + 1.0, k // r + 1.0, flat[k]] if r else [k + 1.0] * 4
 
     def form(v):
-        if r == 0 and c == 0:
+        if (r == 0 and c == 0) or (r == 1 and c == 1 and k.size == 0):
             return np.zeros((0, 0))
         shape = (1, -1) if r == 1 else (-1, 1)
         if np.iscomplexobj(v):
             return narrow(np.asarray(v, dtype=np.complex128).reshape(shape))
         return tidy(np.asarray(v, dtype=np.float64).reshape(shape))
-    return [form(v) for v in parts]
+    out = [form(v) for v in parts]
+    return out[:3] + [to_logical(out[3])] if a.dtype == bool else out
 
 
 def _running(v, axis, up):
@@ -2772,6 +2780,9 @@ def data(name, values):
             n = 1 if n is None or empty(n) else n
             if is_mat(n) or not whole(n, 1, 2 ** 53):
                 raise EngineError("integer", name)
+            if arg(2) is None and numel(a) == 1:
+                # One value and no dimension: 0×0, as MATLAB.
+                return [np.zeros((0, 0))]
             v, axis = along(a, arg(2))
             return [narrow(np.diff(v, n=int(min(n, v.shape[axis] + 1)), axis=axis))]
         if name in ("trapz", "cumtrapz"):
@@ -2779,10 +2790,12 @@ def data(name, values):
             x, y, d = (values + [None])[:3] if xy else (None, a, arg(1))
             if (x is not None and is_complex(x)) or (d is not None and is_complex(d)):
                 raise EngineError("complex", name)
-            v, axis = along(y, d)
+            # trapz([]) is 0, as MATLAB: with no dim, [] is 0×1 there. cumtrapz([]) stays [].
+            v, axis = (np.zeros((0, 1)), 0) if name == "trapz" and d is None and empty(y) else along(y, d)
             if is_mat(x):
-                # One spacing or a vector as long as y along dim: MATLAB takes no matrix here, also one the size of y.
-                fits = (is_vector(x) and x.size == v.shape[axis]) or (x.size == 0 and x.shape == v.shape)
+                # One spacing or a vector as long as y along dim, 1×n or n×1 and so not []: MATLAB takes no matrix here,
+                # also one the size of y.
+                fits = is_vector(x) and x.shape != (0, 0) and x.size == v.shape[axis]
                 if not fits:
                     raise EngineError("trapz", name)
                 x = x.reshape(-1) if is_vector(x) else x
@@ -2862,8 +2875,11 @@ def data(name, values):
             v, axis = along(to_double(a), d)
             out, idx = _sort(v, axis, down)
             return [to_char(out) if is_char(a) else to_logical(out) if is_logical(a) else out, idx]
+        # Logical values give logical values, as MATLAB: 0.5 is true, and a lane with no value gives false.
+        flags = lambda x: to_logical(np.where(np.isnan(as2d(x)), 0.0, as2d(x)))  # noqa: E731
         if name == "mode":
-            return mode_ref(*along(to_double(a), arg(1)))
+            m, f, c = mode_ref(*along(to_double(a), arg(1)))
+            return [flags(m), f, Cell(objects(*c.v.shape, [flags(t) for t in _items(c)]))] if is_logical(a) else [m, f, c]
         if is_complex(a) and name == "median":
             return [_cmedian(*along(a, arg(1)))]
         if is_complex(a) and name in ("any", "all"):
@@ -2913,6 +2929,8 @@ def data(name, values):
         v = np.where(np.isnan(v), 0.0, v) if name == "any" else v
         out = f(v, axis=axis, keepdims=axis is not None)
         out = keep(np.asarray(out, dtype=np.float64), axis)
+        if name == "median" and is_logical(a):
+            return [flags(out)]
         # any and all give logical arrays, as MATLAB and numpy.any.
         return [to_logical(out) if name in ("any", "all") else out]
 
@@ -2963,24 +2981,28 @@ def cumtrapz_ref(y, axis, x=None, dx=1.0):
 def mode_ref(a, axis):
     """[M, F, C] = mode(A, dim): for each lane without its NaN, numpy.unique(lane, return_index=True, return_counts=True)
     and numpy.argmax of the counts, the first, so the smallest value. return_index makes the sort stable, so of 0 and
-    -0 the first in the lane stays. No numbers: NaN, F = 0. axis None (mode of []) is one lane of no values. C is an
-    object array: for each lane, the column of every value with the largest count."""
+    -0 the first in the lane stays. Each NaN is a value of its own that comes once, after the numbers, as MATLAB: a
+    lane of NaN gives NaN with F = 1. No values: NaN, F = 0. axis None (mode of []) is one lane of no values. C is an
+    object array: for each lane, the column of every value with the largest count, 1×0 for a lane with no values and
+    0×1 for []."""
     if axis is None:
         return [NAN, np.float64(0), Cell(objects(1, 1, [np.zeros((0, 1))]))]
     lanes = a.T if axis == 0 else a
     vals, freq, ties = [], [], []
     for lane in lanes:
         x = lane[~np.isnan(lane)]
+        nans = [NAN] * (lane.size - x.size)
         if x.size == 0:
             vals.append(NAN)
-            freq.append(0.0)
-            ties.append(np.zeros((0, 1)))
+            freq.append(1.0 if nans else 0.0)
+            ties.append(tidy(np.array(nans, dtype=np.float64).reshape(-1, 1)) if nans else np.zeros((1, 0)))
             continue
         u, _, counts = np.unique(x, return_index=True, return_counts=True)
         k = int(np.argmax(counts))
         vals.append(u[k])
         freq.append(float(counts[k]))
-        ties.append(tidy(u[counts == counts.max()].reshape(-1, 1)))
+        tied = list(u[counts == counts.max()]) + (nans if counts.max() == 1 else [])
+        ties.append(tidy(np.array(tied, dtype=np.float64).reshape(-1, 1)))
     shape = (1, -1) if axis == 0 else (-1, 1)
     return [tidy(np.array(vals, dtype=np.float64).reshape(shape)), tidy(np.array(freq, dtype=np.float64).reshape(shape)),
             Cell(objects(*((1, len(ties)) if axis == 0 else (len(ties), 1)), ties))]
@@ -3750,7 +3772,7 @@ def arguments_of(node, names, n):
         raise EngineError("integer", name)
     if name not in KEEP_LOGICAL:
         # sort, max, min, cummax and cummin give logical values back for logical ones, as MATLAB.
-        values = [v if (i == 0 and name in ("sort", "max", "min", "cummax", "cummin")) or (i == 1 and name in ("max", "min"))
+        values = [v if (i == 0 and name in LOGICAL_FIRST) or (i == 1 and name in ("max", "min"))
                   else plain(v) for i, v in enumerate(values)]
     if name in TEXT_CODES:
         values = [tidy(codes(v)) if is_char(v) and i <= (name in TEXT_PAIR) else v for i, v in enumerate(values)]
@@ -3988,9 +4010,60 @@ def call(name, values, names):
     return tidy(FUNCTIONS[name](*values))
 
 
+def empty_join(sizes, down):
+    """The size of a join of pieces that are all empty, side by side, or one under the other with down: emptyJoin of
+    matrix.js, the rule that fits what MATLAB R2026b gives (matlab_values.json, "empty pieces in [ ]"). The pieces are
+    read in order and 0×0 never counts. The same number of rows adds the columns. A 1×0 or 0×1 piece gives way to any
+    other size, and two of them that differ give 0×0, which the next piece can replace. Two pieces with no columns
+    keep the larger number of rows. Any other pair that does not fit gives 0×0, and that stays."""
+    slight = lambda r, c: (r, c) in ((1, 0), (0, 1))  # noqa: E731
+    at = None
+    for size in sizes:
+        r, c = (size[1], size[0]) if down else (size[0], size[1])
+        if r == 0 and c == 0:
+            continue
+        weak = slight(r, c)
+        if at is None:
+            at = [r, c, weak, False]
+        elif at[3]:
+            continue
+        elif r == at[0]:
+            at[1] += c
+            at[2] = slight(at[0], at[1])
+        elif weak and not at[2]:
+            continue
+        elif at[2] and not weak:
+            at = [r, c, False, False]
+        elif at[2] and weak:
+            at = [0, 0, True, False]
+        elif at[1] == 0 and c == 0:
+            at[0] = max(at[0], r)
+        else:
+            at = [0, 0, False, True]
+    if at is None:
+        return (0, 0)
+    return (at[1], at[0]) if down else (at[0], at[1])
+
+
+def cell_str(c):
+    """A cell array as strings, for [ ] with a string in it, as MATLAB: each cell holds one text, one number, one
+    logical value or one string. A text of several rows, a matrix, [] or a cell inside is the error cellstring."""
+    out = []
+    for x in _items(c):
+        s = None if is_cell(x) or is_struct(x) or is_fn(x) else to_str(x)
+        if s is None or s.size != 1 or (is_char(x) and x.shape[0] > 1):
+            raise EngineError("cellstring")
+        out.append(s.reshape(-1)[0])
+    return strings(*c.v.shape, out)
+
+
 def join_values(values):
     """[a b; c d] of values, as matrix.js: side by side, then one under the other. With any text the result is text,
-    and each number must be a whole code from 0 to 65535."""
+    and each number must be a whole code from 0 to 65535. Empty pieces are left out, and when every piece is empty the
+    result has the size of empty_join. With a string, a cell array becomes strings."""
+    every = [v for items in values for v in items]
+    if any(is_cell(v) for v in every) and any(is_str(v) for v in every):
+        values = [[cell_str(v) if is_cell(v) else v for v in items] for items in values]
     if any(is_cell(v) or is_struct(v) for items in values for v in items):
         return _join_boxes(values)
     # Text and logical values do not go in one [ ], as MATLAB: [true 'a'] is an error there, also with an empty piece.
@@ -4013,23 +4086,24 @@ def join_values(values):
                         for items in values for v in items):
         raise EngineError("charcode")
     rows = []
-    for parts in [[v if string else as2d(codes(v)) for v in items] for items in values]:
-        parts = [p for p in parts if p.size]
+    for sides in [[v if string else as2d(codes(v)) for v in items] for items in values]:
+        parts = [p for p in sides if p.size]
         if parts and len({p.shape[0] for p in parts}) > 1:
             raise EngineError("concat")
         if parts and parts[0].shape[0] * sum(p.shape[1] for p in parts) > MAX:
             raise EngineError("big")
-        rows.append(np.hstack(parts) if parts else np.zeros((0, 0)))
+        rows.append(np.hstack(parts) if parts else np.zeros(empty_join([p.shape for p in sides], False)))
         rows[-1] = rows[-1] if rows[-1].dtype.kind in "cU" or string else rows[-1].astype(np.float64)
+    hollow = empty_join([x.shape for x in rows], True)
     rows = [x for x in rows if x.size]
     if rows and len({x.shape[1] for x in rows}) > 1:
         raise EngineError("concat")
     if rows and sum(x.shape[0] for x in rows) * rows[0].shape[1] > MAX:
         raise EngineError("big")
-    out = tidy(np.vstack(rows)) if rows else strings(0, 0, []) if string else np.zeros((0, 0))
-    # Only logical pieces give a logical array; [] does not count.
-    full = [v for items in values for v in items if numel(v)]
-    if not string and not char and full and all(is_logical(v) for v in full):
+    out = tidy(np.vstack(rows)) if rows else strings(*hollow, []) if string else np.zeros(hollow)
+    # Only logical pieces give a logical array. An empty piece counts too: [[] true] is numbers, as MATLAB.
+    pieces = [v for items in values for v in items]
+    if not string and not char and pieces and all(is_logical(v) for v in pieces):
         return to_logical(out)
     return to_char(out) if char else out
 

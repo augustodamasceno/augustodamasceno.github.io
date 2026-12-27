@@ -410,7 +410,9 @@
       case 'strrep': {
         const t = texts(a, bad);
         const [old, next] = [single(b, bad), single(c, bad)];
-        return [back(t, t.list.map((s) => (s === null ? null : strrep(s, old, next))))];
+        // A string among the three values makes the result strings, as MATLAB: a char array gives one string.
+        const kind = mm.isStr(b) || mm.isStr(c) ? 'string' : t.kind;
+        return [back({ ...t, kind }, t.list.map((s) => (s === null ? null : strrep(s, old, next))))];
       }
       case 'replace': {
         const [t, old, next] = [a, b, c].map((v) => texts(v, bad));

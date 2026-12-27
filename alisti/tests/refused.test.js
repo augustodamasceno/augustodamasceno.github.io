@@ -9,7 +9,7 @@
 
 /* Battery of sources that MATLAB R2026b stops at with an error: a logical value or text where a function wants
  * numbers, a string compared with a number, text joined with a logical value, a size vector in a column, values a
- * function does not take, and forms MATLAB does not read. matlab_refused.json has the same sources, in the same
+ * function does not take, a cell array that cannot join a string, and forms MATLAB does not read. matlab_refused.json has the same sources, in the same
  * order, each with the identifier of MATLAB's error. Code that runs in Alisti must run in MATLAB, so Alisti stops at
  * each of them too. test_refused.py checks it. Output: refused.json. */
 const REFUSED = [
@@ -733,5 +733,36 @@ const REFUSED = [
   "e = MException('a:b', '%s', strings(0)); r = e.message;",
   "warning('off', 'all'); warning('a:b', '%d', [1 2 3]); r = lastwarn;",
   "f = @(end) 1;",
+  "r = trapz([], []);",
+  "r = cumtrapz([], []);",
+  "r = roots([true false true]);",
+  "r = class(roots([true false true]));",
+  "r = roots([true true false false]);",
+  "r = class(roots([true true false false]));",
+  "r = roots([true; false; true]);",
+  "r = class(roots([true; false; true]));",
+  "r = roots([true true]);",
+  "r = roots([true true true]);",
+  "r = class(roots([true true true]));",
+  "r = class(accumarray([1; 2; 1], true, [], @max, 1));",
+  "r = [{[1 2]}, \"b\"];",
+  "r = size([{['ab'; 'cd']}, \"b\"]);",
+  "r = size([{[]}, \"b\"]);",
+  "r = [{[]}, \"b\"];",
+  "r = [{@sin}, \"b\"];",
+  "r = [{[\"x\" \"y\"]}, \"b\"];",
+  "r = class(accumarray([1; 3; 1], [1; 2; 3], [], @max, true));",
+  "r = accumarray([1; 3; 1], [1; 2; 3], [], @max, true);",
+  "r = class(accumarray([1; 3; 1], [1; 2; 3], [], [], true));",
+  "r = accumarray([1; 3; 1], [1; 2; 3], [], [], true);",
+  "r = class(accumarray([1; 3; 1], true, [], [], true));",
+  "r = class(accumarray([1; 3; 1], true, [], @max, 0));",
+  "r = class(accumarray([1; 3; 1], true, [], @sum, true));",
+  "r = class(accumarray([1; 2], true, [], @max, 5));",
+  "r = class(accumarray([1; 2; 1], [1; 2; 3], [], @(v) v(1) > 1, 0));",
+  "r = trapz([], [], 1);",
+  "r = trapz([], zeros(1,0));",
+  "r = size(trapz(zeros(1,0), zeros(1,0), 1));",
+  "r = roots([false true true]);",
 ];
 for (const source of REFUSED) record('refused', source, () => runScript(source));

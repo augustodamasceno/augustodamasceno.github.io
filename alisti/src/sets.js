@@ -127,6 +127,8 @@
   };
   // accumarray(subs, vals, sz, fun, fill): each row of subs says where its value goes. The values that go to one place are
   // added in order, or given to fun as a column. A place with no values takes fill, 0 without it.
+  // Logical values reach fun as logical values, and when fun gives logical values so is the result, as MATLAB:
+  // accumarray(subs, true, [], @max) is logical. fill then needs the class of the result.
   const accumarray = ([S, V, size, fun, fill], bad, call) => {
     const mm = M();
     const subs = numbers(S, bad);
@@ -150,6 +152,7 @@
     const plain = fill === undefined || none(fill);
     if (!plain && !isSingle(fill)) bad('scalar');
     const rest = plain ? 0 : single(fill);
+    if (!custom && mm.isLogical(fill)) bad('accfill');
     const place = (k) => (s[k * d] - 1) * c + (d === 2 ? s[k * d + 1] - 1 : 0);
     const value = (k) => (v.length === 1 ? v[0] : v[k]);
     const out = new Float64Array(r * c);
@@ -168,12 +171,15 @@
     out.fill(rest);
     const f = call(fun, true);
     // The groups in the order of the places of the result, down the columns.
+    let flags = true;
     for (const p of [...groups.keys()].sort((a, b) => (a % c) - (b % c) || a - b)) {
-      const y = f(column(groups.get(p)));
+      const y = f(mm.isLogical(V) ? mm.toLogical(column(groups.get(p))) : column(groups.get(p)));
       if (!isSingle(y)) bad('accfun');
+      flags = flags && mm.isLogical(y);
       out[p] = single(y);
     }
-    return mm.tidy(new mm.Mat(r, c, out));
+    if (!plain && mm.isLogical(fill) !== flags) bad('accfill');
+    return flags ? mm.toLogical(new mm.Mat(r, c, out)) : mm.tidy(new mm.Mat(r, c, out));
   };
 
   // ----- Sets -----

@@ -22,6 +22,8 @@ session(["regexp('bat cat can car coat court CUT ct CAT-scan', 'c[aeiou]+t')", "
   "[val, count, errmsg, next] = sscanf('3.14159 are the first 6 digits of pi', '%f')", "sscanf('78 F 72 F 64 F 66 F 49 F', '%d %*s')", "sscanf('5.5 4 1', '%f')", 'split("10 apples", " ")', 'split(["Mary Butler"; "Santiago Marquez"; "Diana Lee"], " ")', 'split(["Mary Butler"; "Santiago Marquez"; "Diana Lee"], " ", 1)',
   'join(["Carlos" "Sada"; "Ella" "Olsen"; "Diana" "Lee"])', 'extractBetween("The quick brown fox jumps", " brown", "jumps", \'Boundaries\', \'inclusive\')', "extractBetween('mushrooms, peppers, and onions', 12, 18)", 'extractBetween("small|medium|large", 6, 13, \'Boundaries\', \'exclusive\')',
   'pad(["129.02"; "4.45"], 7, \'left\', \'0\')', "sin('a')", "max('abc')"], 'docs');
+// Nothing found: 0×1 for one text and n×0 for a column of n, as MATLAB R2026b (matlab_values.json).
+session(["extractBetween('abc', 'x', 'y')", 'extractBetween("abc", "x", "y")', 'extractBetween(["abc"; "xyz"], "q", "r")', "extractBetween({'abc'}, 'x', 'y')"], 'none');
 
 // What the rewriting takes and what it stops at.
 const EXPRS = ['a', 'a|b', '(a)|(b)', '(a|b)+', '(ab)*', '(a)(b)?', '(?:a(b))?', 'a{2}', 'a{1,}', 'a{1,2}', 'a{2,1}', 'a{', 'a{x}', 'a{,2}', '{', 'a**', 'a*?', 'a+?', 'a??', 'a++', 'a?+', '*a', '(*)', '(a', 'a)', '()', '(|a)', '[ab]', '[^ab]', '[a-c]', '[c-a]', '[]a]', '[^]a]', '[a', '[a\\]b]', '[\\w-]',

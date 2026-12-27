@@ -141,7 +141,7 @@ FORMS = [
     ("a = class(tic);", {"a": T("uint64")}, None),
     ("x = 'a';\ns = size(x([1;1]));\nt = true;\nu = size(t([1;1]));", {"s": R(2, 1), "u": R(2, 1)}, None),
     ("c = class(sort([true false]));", {"c": T("logical")}, None),
-    ("a = trapz([]);", {"a": N(0)}, "finding 27"),
+    ("a = trapz([]);", {"a": N(0)}, None),
     ("a = [1 0; 0 0; 0 0] \\ [1; 2; 3];\nb = [1 1; 1 1; 1 1] \\ [1; 2; 3];\nc = ones(2,3) / ones(2,3);\nok = norm(a - [1; 0]) < 1e-12 && norm(b - [2; 0]) < 1e-12 && norm(c - [1 0; 1 0]) < 1e-12;", {"ok": L(True)}, None),
     ("a = [1e200 1e200; 1e200 -1e200; 1e200 2e200] \\ [1e200; 2e200; 3e200];\nok = norm(a - [13/7; 3/14]) < 1e-12;", {"ok": L(True)}, None),
     ("A = zeros(2,3);\nA(1:2,1:3) = [1 2; 3 4; 5 6];", ERROR, None),

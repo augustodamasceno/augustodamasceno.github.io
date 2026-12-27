@@ -63,7 +63,7 @@ C11 Annex F fixes the result, and Alisti gives the same double as NumPy in all o
 ## Values that follow MATLAB's own rule
 
 For these MATLAB has a rule of its own for the value, which NumPy does not share: the last bit of a range, the bins
-of a histogram, what a function gives for `Inf`. Alisti follows MATLAB. Each rule was found by typing calls in MATLAB
+of a histogram, what a function gives for `Inf`, the size and the class of an empty result. Alisti follows MATLAB. Each rule was found by typing calls in MATLAB
 R2026b and fitting a rule to what it printed. `tests/matlab_ranges.json` and `tests/matlab_values.json` hold the calls
 and MATLAB's answers, and `test_ranges.py` and `test_values.py` compare Alisti with every one. The references of the
 other tests take the same rule, so these cases are left out of the tables below. One example of each, where NumPy
@@ -98,6 +98,18 @@ has the function:
 | `num2str(A, format)` | 138 | `r = num2str([1 10 100], '%d,')` | `'1, 10,100,'` | NumPy has no such function |
 | `string` of numbers | 232 | `r = char(string(complex(1, 0)))` | `'1+0i'` | `(1+0j)` |
 | `mat2str` | 403 | `r = mat2str([1+2i -0])` | `'[1+2i 0]'` | `[ 1.+2.j -0.+0.j]` |
+| Empty pieces in `[ ]` | 778 | `r = size([zeros(1,0), zeros(0,3)])` | `[0.0 3.0]` | error: ValueError |
+| Cells and strings in `[ ]` | 248 | `r = size([{1}, ''])` | `[1.0 1.0]` | NumPy has no such function |
+| `find`: sizes and classes | 81 | `r = size(find(0))` | `[0.0 0.0]` | `[1.0 0.0]` |
+| `diff` of one value | 178 | `r = size(diff(5))` | `[0.0 0.0]` | `[1.0 0.0]` |
+| `movmean` with `'Endpoints', 'discard'` | 75 | `r = size(movmean(5, 3, 'Endpoints', 'discard'))` | `[1.0 0.0]` | NumPy has no such function |
+| `extractBetween` with nothing found | 34 | `r = size(extractBetween('abc', 'x', 'y'))` | `[0.0 1.0]` | NumPy has no such function |
+| `conv` and `conv2` with an empty value | 195 | `r = conv(zeros(1,0), [1 2])` | `[0.0 0.0]` | error: ValueError |
+| `trapz` and `cumtrapz` with no values | 83 | `r = trapz([])` | `0.0` | `[]` |
+| Logical values that stay logical | 141 | `r = median([true false])` | `1.0` | `0.5` |
+| `mode` with `NaN` | 49 | `[m, r] = mode([NaN NaN])` | `1.0` | NumPy has no such function |
+| `freqz` and `xcorr`: rows and columns | 146 | `r = size(xcorr(5, [1 2 3]))` | `[5.0 1.0]` | NumPy has no such function |
+| `strrep` with a string | 155 | `r = isstring(strrep('abc', 'b', "X"))` | `1.0` | NumPy has no such function |
 
 ## Calls that MATLAB refuses
 
@@ -107,10 +119,10 @@ in MATLAB R2026b, where it ended in an error, and `test_refused.py` checks that 
 
 | What MATLAB refuses | Calls typed in MATLAB | Example | Alisti |
 |---------------------|----------------------:|---------|--------|
-| A logical value where MATLAB wants a number | 226 | `sin(true)` | error `nological` |
+| A logical value where MATLAB wants a number | 236 | `sin(true)` | error `nological` |
 | Text where MATLAB wants a number | 67 | `sin('')` | error `text` |
 | A value MATLAB does not take: nthroot | 18 | `nthroot(-27, 0)` | error `oddroot` |
-| A value MATLAB does not take: trapz | 12 | `trapz([0 1 3], [1 2i 3], 1)` | error `trapz` |
+| A value MATLAB does not take: trapz | 17 | `trapz([0 1 3], [1 2i 3], 1)` | error `trapz` |
 | A value MATLAB does not take: MException | 13 | `MException('shop:price', 'No price for %s', [])` | error `fmtone` |
 | A value MATLAB does not take: polyint | 4 | `polyint([1; 2; 3])` | error `rowvec` |
 | A value MATLAB does not take: filter | 10 | `r = filter(1, 0, [1 2 3]);` | error `filtera0` |
@@ -122,6 +134,8 @@ in MATLAB R2026b, where it ended in an error, and `test_refused.py` checks that 
 | A size vector in a column | 24 | `zeros([2; 3])` | error `sizes` |
 | Plots | 72 | `pie(true)` | error `nological` |
 | Forms MATLAB does not read | 12 | `_a = 2;` | error `namestart` |
+| A value MATLAB does not take: accumarray | 10 | `r = class(accumarray([1; 2], true, [], @max, 5));` | error `accfill` |
+| A cell array with a string in [ ] | 6 | `r = [{[]}, "b"];` | error `cellstring` |
 
 ## Conventions that follow MATLAB
 
@@ -1640,7 +1654,7 @@ The tests compare every line and every script with the reference, value by value
 it comes from a function without one right answer (`sin`, `exp`, `randn`, `gamma`, the distributions and the
 others of `INEXACT` in `tests/oracle.py`), in its own line or in a line that made a variable it reads. Every
 other value must be the same double. This table has each value that is not the double of the reference, in
-the batteries where one is: `engine.json` (17270 lines), `numbers.json` (1300 lines), `stats.json` (4228 lines), `interp.json` (23926 lines), `program.json` (619 scripts), `doc.json` (983 examples).
+the batteries where one is: `engine.json` (20408 lines), `numbers.json` (1302 lines), `stats.json` (4231 lines), `interp.json` (23926 lines), `program.json` (619 scripts), `doc.json` (983 examples).
 For the distributions and for `gamma`, `erf` and the like the reference is the exact value, rounded once.
 
 | Battery | Script, by its first line | Line | Values | Largest difference | Functions behind the value |

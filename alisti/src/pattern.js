@@ -589,7 +589,8 @@
       const count = all.length ? all[0].length : 0;
       if (all.some((x) => x.length !== count)) bad('splitcount');
       if (all.length !== 1 && t.cols > 1 && count !== 1) bad('splitshape');
-      const [rows, cols] = !count ? [0, 0] : all.length === 1 ? [count, 1] : count === 1 ? [t.rows, t.cols] : [t.rows, count];
+      // One text gives a column of what was found, 0×1 when nothing was. Several give a column each, n×0 with nothing.
+      const [rows, cols] = all.length === 1 ? [count, 1] : count === 1 ? [t.rows, t.cols] : [t.rows, count];
       return [back({ kind: kindOf(t), rows, cols }, all.flat())];
     }
 
