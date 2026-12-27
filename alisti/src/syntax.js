@@ -664,9 +664,9 @@
   };
 
   A.AlistiError = AlistiError;
-  // MATLAB's command syntax, for the figure words that take one: hold on is hold('on'). A name of these, a word of
-  // letters, then maybe ; and a comment. Other lines stay as they are.
-  const COMMAND = /^(\s*)(hold|grid|axis|legend|colorbar|colormap|shading|xlim|ylim|zlim|clim|rlim|thetalim|warning|yyaxis|xscale|yscale|zscale|xticks|yticks|xticklabels|yticklabels|close|drawnow)(\s+)([A-Za-z]+)(\s*;?\s*(?:%.*)?)$/;
+  // MATLAB's command syntax, for rng and the figure words that take one: hold on is hold('on') and rng default is
+  // rng('default'). A name of these, a word of letters, then maybe ; and a comment. Other lines stay as they are.
+  const COMMAND = /^(\s*)(rng|hold|grid|axis|legend|colorbar|colormap|shading|xlim|ylim|zlim|clim|rlim|thetalim|warning|yyaxis|xscale|yscale|zscale|xticks|yticks|xticklabels|yticklabels|close|drawnow)(\s+)([A-Za-z]+)(\s*;?\s*(?:%.*)?)$/;
   const command = (text) => {
     const m = COMMAND.exec(text);
     return m ? `${m[1]}${m[2]}('${m[4]}')${m[5]}` : text;

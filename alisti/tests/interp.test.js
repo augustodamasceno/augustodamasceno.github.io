@@ -116,3 +116,13 @@ session(['interp2([1 2; 3 NaN], 1, 1)', 'interp2([1 2; 3 Inf], 1, 1)', 'interp2(
   'interp2([1 2; 3 Inf], 1.5, 2)', 'interp2([1 2; 3 -Inf], 1.25, 1.5)', 'interp2([NaN 2; 3 4], 2, 2)', 'interp2([NaN 2; 3 4], [1 2], [1; 2])', 'interp2([1 2 3; 4 NaN 6; 7 8 9], [1 2 3], [1; 2; 3])',
   'interp2([1 2 3; 4 NaN 6; 7 8 9], 1:0.5:3, 1)', 'interp2([1 2 3; 4 NaN 6; 7 8 9], 1:0.5:3, 3)', 'interp2([1 2 3; 4 NaN 6; 7 8 9], 3, (1:0.5:3)\')',
   'interp2([Inf Inf; Inf Inf], 1.5, 1.5)', 'interp2([Inf -Inf; 1 1], 1.5, 1)', 'interp2([Inf 2; 3 4], 1, 1)', "interp2([1 2; 3 NaN], 2, 2, 'nearest')", 'interp2([-0 2; 3 NaN], 1, 1)']);
+// interp1(v, xq): the points are 1, 2 and so on. Each short form comes before the full one, which must give the same.
+for (let k = 0; k < 150; k++) {
+  const n = pick([2, 3, 4, 7, 12]);
+  const q = many(6, () => pick([int(1, n), uniform(1, n), uniform(1, n), 1 - uniform(0, 2), n + uniform(0, 2), 1.5]));
+  const m = pick(['linear', 'nearest', 'next', 'previous', 'pchip', 'spline']);
+  const full = '1:' + n + ', y, q';
+  session(['y = ' + vec(many(n, value), pick(['; ', ' '])), 'q = ' + vec(q, pick(['; ', ' '])), 'a = interp1(y, q)', 'b = interp1(' + full + ')',
+    "a = interp1(y, q, '" + m + "')", 'b = interp1(' + full + ", '" + m + "')", "a = interp1(y, q, '" + m + "', 'extrap')", 'b = interp1(' + full + ", '" + m + "', 'extrap')",
+    "a = interp1(y, q, 'linear', 0.5)", 'b = interp1(' + full + ", 'linear', 0.5)"], 'short');
+}

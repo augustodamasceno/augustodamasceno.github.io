@@ -132,6 +132,34 @@
     return reduce(v, dim, (l) => t[l] / n);
   };
   const std = (v, w, dim) => M().map1(Math.sqrt, variance(v, w, dim));
+  // var(A, w, dim, 'omitnan'), as numpy.nanvar (numpy/lib/_nanfunctions_impl.py): NaN counts as 0 in the sum of each
+  // lane, the mean is that sum over the count of the other values, d = x - mean is 0 at each NaN, and the sum of
+  // d * d is divided by that count less 1 - w. A lane with no other value gives NaN. One value is divided by 1, as
+  // MATLAB: var([NaN 5], 'omitnan') is 0.
+  const nanvariance = (v, w, dim) => {
+    const mm = M();
+    const [r, c] = mm.shape(v);
+    const d = mm.values(v);
+    const { len, at, count } = lanes(v, dim);
+    const z = Float64Array.from(d, (x) => (Number.isNaN(x) ? 0 : x));
+    const s = sums(z, r, c, dim);
+    const kept = new Float64Array(count);
+    const sq = new Float64Array(d.length);
+    for (let l = 0; l < count; l++) {
+      for (let k = 0; k < len; k++) if (!Number.isNaN(d[at(l, k)])) kept[l] += 1;
+      const m = s[l] / kept[l];
+      for (let k = 0; k < len; k++) {
+        const p = at(l, k);
+        const x = z[p] - m;
+        sq[p] = Number.isNaN(d[p]) ? 0 : x * x;
+      }
+    }
+    const t = sums(sq, r, c, dim);
+    return reduce(v, dim, (l) => {
+      const n = kept[l] === 1 ? 1 : kept[l] - (1 - w);
+      return n <= 0 ? NaN : t[l] / n;
+    });
+  };
 
   // A lane in order: NaN last, and equal values (0 and -0 too) in the order they came, as
   // numpy.sort(kind='stable') and MATLAB's sort. With down, from the largest: NaN first, equal values still in the
@@ -177,10 +205,20 @@
   // each lane in order, or of the two middle values. That mean is a sum from +0, so it is 0 + a, or (0 + a + b) / 2.
   // A zero median is therefore always +0, whatever the signs of the middle values. Any NaN gives NaN. An empty lane
   // gives NaN.
-  const median = (v, dim) => {
+  // omit, for 'omitnan': numpy.median of the values of the lane that are not NaN, which is what numpy.nanmedian does with
+  // one lane (_nanmedian1d). A lane with no other value gives NaN.
+  const median = (v, dim, omit = false) => {
     const d = M().values(v);
     const { len, at } = lanes(v, dim);
     return reduce(v, dim, (l) => {
+      if (omit) {
+        const xs = [];
+        for (let k = 0; k < len; k++) if (!Number.isNaN(d[at(l, k)])) xs.push(d[at(l, k)]);
+        if (!xs.length) return NaN;
+        xs.sort((x, y) => (x < y ? -1 : x > y ? 1 : 0));
+        const h = Math.floor(xs.length / 2);
+        return xs.length % 2 ? 0 + xs[h] : (0 + xs[h - 1] + xs[h]) / 2;
+      }
       if (len === 0) return NaN;
       for (let k = 0; k < len; k++) if (Number.isNaN(d[at(l, k)])) return NaN;
       const o = order(d, len, at, l);
@@ -328,12 +366,14 @@
   // find(X): the places of the values that are not 0, counting down the columns from 1, as MATLAB. NaN is not 0.
   // A row gives a row; any other value a column. One value that is 0 gives 0×0, as MATLAB. limit: at most that many,
   // the first ones. Returns [k, rows, cols, values], each of the same shape.
-  const find = (v, limit = Infinity) => {
+  // last: the last ones instead, still in order, as find(X, n, 'last').
+  const find = (v, limit = Infinity, last = false) => {
     const mm = M();
     const [r, c] = mm.shape(v);
     const f = mm.valuesF(v);
-    const at = [];
-    for (let p = 0; p < f.length && at.length < limit; p++) if (f[p] !== 0) at.push(p);
+    let at = [];
+    for (let p = 0; p < f.length && (last || at.length < limit); p++) if (f[p] !== 0) at.push(p);
+    if (last && at.length > limit) at = at.slice(at.length - limit);
     const make = (g) => {
       const data = Float64Array.from(at, g);
       if ((r === 0 && c === 0) || (r === 1 && c === 1 && !at.length)) return mm.empty();
@@ -565,18 +605,51 @@
     const n = len === 1 ? 1 : Math.max(len - (1 - w), 0);
     return reduce(v, dim, (l) => t[l] / n);
   };
+  // var(Z, w, dim, 'omitnan') of a complex Z, as numpy.nanvar: a value with a NaN part counts as 0 in the complex sum
+  // of its lane and is left out of the count, and its square is 0. NumPy takes the square as the real part of
+  // d * conj(d), a complex product, where numpy.var squares each part: so it is fma(x, x, y * y), as in complex.js mul.
+  const cnanvariance = (v, w, dim) => {
+    const mm = M();
+    const [r, c] = mm.shape(v);
+    const [re0, im0] = [mm.values(v), mm.imagOf(v)];
+    const out = (p) => Number.isNaN(re0[p]) || Number.isNaN(im0[p]);
+    const re = Float64Array.from(re0, (x, p) => (out(p) ? 0 : x));
+    const im = Float64Array.from(im0, (x, p) => (out(p) ? 0 : x));
+    const { len, at, count } = lanes(v, dim);
+    const [sr, si] = csums(re, im, r, c, dim);
+    const kept = new Float64Array(count);
+    const sq = new Float64Array(re.length);
+    for (let l = 0; l < count; l++) {
+      for (let k = 0; k < len; k++) if (!out(at(l, k))) kept[l] += 1;
+      const [mr, mi] = A.complex.div(sr[l], si[l], kept[l], 0);
+      for (let k = 0; k < len; k++) {
+        const p = at(l, k);
+        if (out(p)) continue;
+        const x = re[p] - mr;
+        const y = im[p] - mi;
+        sq[p] = A.complex.fma(x, x, y * y);
+      }
+    }
+    const t = sums(sq, r, c, dim);
+    return reduce(v, dim, (l) => {
+      const n = kept[l] === 1 ? 1 : kept[l] - (1 - w);
+      return n <= 0 ? NaN : t[l] / n;
+    });
+  };
   // median(Z, dim) of a complex Z, as MATLAB: the middle value in MATLAB's order (abs, then angle), or the mean of the
   // two middle values. The mean is numpy.mean's: their sum, then a complex quotient by the count. A lane with NaN
   // gives NaN + 0i, as numpy.median puts np.nan in a complex result.
-  const cmedian = (v, dim) => {
+  // omit, for 'omitnan': the values with a NaN part are left out of the lane first.
+  const cmedian = (v, dim, omit = false) => {
     const { re, im, bad, cmp } = ckeys(v);
     const { len, at } = lanes(v, dim);
     return cbuild(v, dim, 1, (l) => {
-      if (len === 0) return [NaN, 0];
-      for (let k = 0; k < len; k++) if (bad[at(l, k)]) return [NaN, 0];
-      const o = Array.from({ length: len }, (_, k) => k).sort((i, j) => cmp(at(l, i), at(l, j)));
-      const h = Math.floor(len / 2);
-      const mid = len % 2 ? [o[h]] : [o[h - 1], o[h]];
+      const all = Array.from({ length: len }, (_, k) => k);
+      const ks = omit ? all.filter((k) => !bad[at(l, k)]) : all;
+      if (ks.length === 0 || ks.some((k) => bad[at(l, k)])) return [NaN, 0];
+      const o = ks.sort((i, j) => cmp(at(l, i), at(l, j)));
+      const h = Math.floor(o.length / 2);
+      const mid = o.length % 2 ? [o[h]] : [o[h - 1], o[h]];
       const [sr, si] = cpairwise(Float64Array.from(mid, (k) => re[at(l, k)]), Float64Array.from(mid, (k) => im[at(l, k)]),
         0, mid.length, 1);
       return A.complex.div(0 + sr, 0 + si, mid.length, 0);
@@ -590,12 +663,12 @@
     return new mm.Mat(r, c, Float64Array.from(mm.values(v), (x, q) => (x !== 0 || im[q] !== 0 ? 1 : 0)));
   };
   // [k, rows, cols, values] = find(Z) of a complex Z: the places of nonzero(Z), and the complex values there.
-  const cfind = (v, limit = Infinity) => {
+  const cfind = (v, limit = Infinity, last = false) => {
     const mm = M();
     const [r, c] = mm.shape(v);
     const re = mm.values(v);
     const im = mm.imagOf(v);
-    const [k, rows, cols] = find(nonzero(v), limit);
+    const [k, rows, cols] = find(nonzero(v), limit, last);
     const at = (p) => ((p - 1) % r) * c + Math.floor((p - 1) / r);
     return [k, rows, cols, mm.cmap1((p) => [re[at(p)], im[at(p)]], k)];
   };
@@ -875,6 +948,6 @@
   A.data = {
     firstDim, pairwise, sums, sum, prod, mean, variance, std, median, sort, ssort, cumsum, cumprod, cummax, cummin, fmax, fmin, max, min, any,
     all, diff, trapz, find, cpairwise, complexOf, csort, cmax: cextreme(1), cmin: cextreme(-1), cfmax: cpick(1),
-    cfmin: cpick(-1), cvariance, cmedian, nonzero, cfind, ctrapz, cumtrapz, ccumtrapz, mode, unique, cov, corrcoef, related,
+    cfmin: cpick(-1), cvariance, cmedian, nanvariance, cnanvariance, nonzero, cfind, ctrapz, cumtrapz, ccumtrapz, mode, unique, cov, corrcoef, related,
   };
 })(globalThis.Alisti = globalThis.Alisti || {});

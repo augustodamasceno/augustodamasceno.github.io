@@ -55,6 +55,31 @@ places('mean', ['single([1 2])', '2']);
 places('find', ['int8([0 2 3])', 'int8(1)']);
 places('strfind', ["'abab'", "'a'"]);
 places('interp1', ['[1 2 3]', '[4 5 6]', 'single(1.5)']);
+// Phase 61: 'all', 'omitnan', 'includenan', cat, deal, ndims, find(X, n, 'last') and interp1(v, xq).
+places('ndims', ['int8(5)']);
+places('deal', ['int8(5)']);
+places('cat', ['1', 'int8([1 2])', 'single([3 4])']);
+places('cat', ['2', "'ab'", '[99 100]']);
+places('sum', ['single([1.5 NaN 3])', "'omitnan'"]);
+places('sum', ['int8([100 100; 3 4])', "'all'"]);
+places('prod', ['single([1.5 NaN 3])', '2', "'omitnan'"]);
+places('mean', ['int8([1 5; 3 2])', "'all'"]);
+places('mean', ['single([1.5 NaN 3])', "'all'", "'omitnan'"]);
+places('median', ['[1 NaN 3]', '2', "'omitnan'"]);
+places('var', ['[1 2 4]', '0', "'all'"]);
+places('std', ['[1 NaN 4]', '0', '2', "'omitnan'"]);
+places('cumsum', ['single([1 NaN 3])', '2', "'omitnan'"]);
+places('cumprod', ['int8([1 2 3])', "'omitnan'"]);
+places('cummax', ['single([1 NaN 3])', '2', "'includenan'"]);
+places('max', ['int8([3 9 2])', '[]', "'all'"]);
+places('max', ['single([3 NaN 2])', '[]', '2', "'includenan'"]);
+places('min', ['single([3 NaN 2])', '2', "'includenan'"]);
+places('min', ['int8([3 9 2])', 'int8(4)', "'omitnan'"]);
+places('any', ['int8([0 1; 0 0])', "'all'"]);
+places('all', ['single([1 NaN])', "'all'"]);
+places('find', ['int8([0 2 3])', '1', "'last'"]);
+places('interp1', ['[10 20 30]', '1.5']);
+places('interp1', ['[10 20 30]', '1.5', "'nearest'"]);
 for (const op of ['+', '-', '*', '/', '\\', '^', '.*', './', '.^', '==', '~=', '<', '<=', '>', '>=', '&', '|', '&&', '||', ':']) {
   for (const x of ['int8(5)', 'single(1.5)', 'uint64(7)', 'int8([1 2 3])', 'single([1 2; 3 4])']) {
     session(VALUES.flatMap((v) => [x + ' ' + op + ' ' + v, v + ' ' + op + ' ' + x]));

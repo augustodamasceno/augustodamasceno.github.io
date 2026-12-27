@@ -54,7 +54,7 @@
   // Functions that take a logical array as it is. Every other one takes its 0 and 1 as numbers, as double(x).
   const LOGICAL_FIRST = new Set(['sort', 'max', 'min', 'cummax', 'cummin', 'find', 'median', 'mode', 'roots']);
   const KEEP_LOGICAL = new Set(['size', 'numel', 'length', 'reshape', 'repmat', 'logical', 'not', 'and', 'or', 'xor',
-    'isempty', 'islogical', 'string', 'any', 'all', 'fliplr', 'flipud', 'circshift', 'horzcat', 'vertcat', 'unique', 'diag',
+    'isempty', 'islogical', 'string', 'any', 'all', 'fliplr', 'flipud', 'circshift', 'horzcat', 'vertcat', 'cat', 'unique', 'diag',
     'triu', 'tril', 'meshgrid']);
   // Comparisons value by value, as NumPy's: NaN is not equal to anything, -0 equals 0.
   const COMPARE = {
@@ -65,7 +65,7 @@
   const DATA = {
     sum: [1, 2], prod: [1, 2], mean: [1, 2], median: [1, 2], cumsum: [1, 2], cumprod: [1, 2], cummax: [1, 2], cummin: [1, 2],
     var: [1, 3], std: [1, 3],
-    max: [1, 3], min: [1, 3], sort: [1, 3], find: [1, 2], any: [1, 2], all: [1, 2], diff: [1, 3], trapz: [1, 3],
+    max: [1, 3], min: [1, 3], sort: [1, 3], find: [1, 3], any: [1, 2], all: [1, 2], diff: [1, 3], trapz: [1, 3],
     cumtrapz: [1, 3], mode: [1, 2], unique: [1, 4], cov: [1, 4], corrcoef: [1, 4],
   };
   // Reductions that MATLAB takes over all values of [] when no dim is given: sum([]) is 0, mean([]) is NaN.
@@ -84,7 +84,7 @@
     if (own(A.control.OUTPUTS, name)) return A.control.OUTPUTS[name];
     if (own(A.optim.OUTPUTS, name)) return A.optim.OUTPUTS[name];
     if (own(A.pattern.OUTPUTS, name)) return A.pattern.OUTPUTS[name];
-    if (name === 'feval') return Infinity;
+    if (name === 'feval' || name === 'deal') return Infinity;
     return { sort: 2, find: 3, eig: 2, svd: 3, meshgrid: 2, mode: 3, unique: 3, cellfun: Infinity, arrayfun: Infinity,
       structfun: Infinity, strsplit: 2,
       lu: 3, qr: 2, chol: 2 }[name] || 1;
@@ -92,13 +92,13 @@
   // Numerical methods of numeric.js: [fewest, most] values. interp1
   // and norm take a word such as 'linear' or 'fro' at the place given here.
   const NUMERIC = {
-    polyval: [2, 2], polyfit: [3, 3], interp1: [3, 5], conv: [2, 3], filter: [3, 3], det: [1, 1], inv: [1, 1],
+    polyval: [2, 2], polyfit: [3, 3], interp1: [2, 5], conv: [2, 3], filter: [3, 3], det: [1, 1], inv: [1, 1],
     norm: [1, 2], fft: [1, 3], ifft: [1, 4], eig: [1, 1], roots: [1, 1], svd: [1, 2],
     rank: [1, 2], pinv: [1, 2], expm: [1, 1], conv2: [2, 3],
     lu: [1, 2], qr: [1, 2], chol: [1, 2], cond: [1, 2], null: [1, 2], orth: [1, 2],
   };
   // Functions that build or move arrays, and the products of vectors and matrices: [fewest, most] values.
-  const ARRAY = { fliplr: [1, 1], flipud: [1, 1], circshift: [2, 3], horzcat: [1, Infinity], vertcat: [1, Infinity],
+  const ARRAY = { fliplr: [1, 1], flipud: [1, 1], circshift: [2, 3], horzcat: [1, Infinity], vertcat: [1, Infinity], cat: [1, Infinity],
     meshgrid: [1, 2], logspace: [2, 3], dot: [2, 3], cross: [2, 3], kron: [2, 2], trace: [1, 1], diag: [1, 2], triu: [1, 2],
     tril: [1, 2], gray: [0, 1], hot: [0, 1], jet: [0, 1], cool: [0, 1] };
   // Names that a script may use for its own variables and functions, as MATLAB: these came after scripts that use them.
@@ -135,19 +135,19 @@
   // last in interp1(x, v, xq, method, 'extrap') and interp2.
   const wordAt = (name, i) => WORD_AT[name] === i || ((name === 'sort' || name === 'unique') && i > 0)
     || ((name === 'cov' || name === 'corrcoef') && i > 0) || (name === 'interp1' && i === 4) || (name === 'interp2' && i > 2)
-    || (name === 'ifft' && i > 0);
+    || (name === 'ifft' && i > 0) || (name === 'find' && i === 2);
   // Functions of numbers that take text as the codes of its letters, as MATLAB: sin('a') is sin(97). In those of the second set
   // the second value may be text too.
   const TEXT_CODES = new Set(['sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'sinh', 'cosh', 'tanh', 'asinh', 'acosh', 'atanh', 'exp', 'expm1',
     'log', 'log1p', 'log2', 'log10', 'sqrt', 'abs', 'floor', 'ceil', 'round', 'fix', 'sign', 'max', 'min', 'mod', 'rem', 'any', 'all', 'diff']);
   const TEXT_PAIR = new Set(['max', 'min', 'mod', 'rem']);
-  const TEXT_ANY = new Set(['sprintf', 'fprintf', 'horzcat', 'vertcat']);
+  const TEXT_ANY = new Set(['sprintf', 'fprintf', 'horzcat', 'vertcat', 'cat']);
   // Called with no parentheses as well, as in MATLAB: rand is rand().
   const BARE = new Set(['zeros', 'ones', 'eye', 'rand', 'randn', 'true', 'false']);
   // Functions whose first value may be a cell array or a struct, and those where any value may be, beside cell.js.
   const BOX_FIRST = new Set(['size', 'numel', 'length', 'isempty', 'islogical', 'reshape', 'repmat', 'fliplr', 'flipud', 'circshift',
-    'disp', 'horzcat', 'vertcat']);
-  const BOX_ANY = new Set(['horzcat', 'vertcat']);
+    'disp', 'horzcat', 'vertcat', 'cat']);
+  const BOX_ANY = new Set(['horzcat', 'vertcat', 'cat']);
   // These take a cell array of text as their first value.
   const CELL_TEXT = new Set(['sort', 'unique', 'string', 'char', 'str2double']);
   // These give no value: they are written alone on a line.
@@ -169,7 +169,7 @@
     'floor', 'ceil', 'fft', 'ifft', 'asin', 'acos', 'atan', 'asinh', 'acosh', 'atanh', 'expm1', 'log1p', 'max', 'min',
     'sort', 'det', 'inv', 'median', 'var', 'std', 'find', 'any', 'all', 'trapz', 'hypot', 'polyval', 'polyfit',
     'interp1', 'conv', 'filter', 'norm', 'eig', 'roots', 'svd', 'linspace', 'num2str', 'string', 'sprintf',
-    'fprintf', 'sign', 'fix', 'fliplr', 'flipud', 'circshift', 'horzcat', 'vertcat', 'meshgrid', 'dot', 'cross', 'kron',
+    'fprintf', 'sign', 'fix', 'fliplr', 'flipud', 'circshift', 'horzcat', 'vertcat', 'cat', 'meshgrid', 'dot', 'cross', 'kron',
     'trace', 'cumtrapz', 'rank', 'pinv', 'expm', 'unique', 'diag', 'triu', 'tril', 'lu', 'qr', 'chol', 'cond', 'null',
     'orth', 'cov', 'corrcoef']);
   // Functions that take real numbers only, in MATLAB too.
@@ -734,11 +734,10 @@
       const w = args.length < 2 || isEmpty(args[1]) ? 0 : args[1];
       if (w !== 0 && w !== 1) throw fail('weight', node, name);
       const [v, dim] = along(a, args[2]);
-      if (mm.isComplex(v)) {
-        const t = D.cvariance(v, w, dim);
-        return [name === 'var' ? t : mm.map1(Math.sqrt, t)];
-      }
-      return [name === 'var' ? D.variance(v, w, dim) : D.std(v, w, dim)];
+      // With 'omitnan' the values that are NaN are left out of each lane (flagged).
+      const t = mm.isComplex(v) ? (node.omit ? D.cnanvariance(v, w, dim) : D.cvariance(v, w, dim))
+        : node.omit ? D.nanvariance(v, w, dim) : D.variance(v, w, dim);
+      return [name === 'var' ? t : mm.map1(Math.sqrt, t)];
     }
     // Complex values go by abs, then angle, as MATLAB (data.js ckeys).
     if (name === 'max' || name === 'min') {
@@ -762,8 +761,16 @@
     if (name === 'find') {
       const limit = args.length > 1 ? args[1] : Infinity;
       if (args.length > 1 && (mm.isMat(limit) || !whole(limit, 1, 2 ** 53))) throw fail('integer', node, name);
+      // find(X, n, 'last') gives the last n places, in order. 'first' is what find(X, n) does.
+      let last = false;
+      if (args.length > 2) {
+        const w = mm.isStr(args[2]) ? (args[2].list.length === 1 ? args[2].list[0] : null) : mm.isChar(args[2]) && args[2].rows === 1 ? mm.string(args[2]) : null;
+        const side = typeof w === 'string' ? w.toLowerCase() : null;
+        if (side !== 'first' && side !== 'last') throw fail('findside', node, name);
+        last = side === 'last';
+      }
       // The values of a logical array are logical, as MATLAB's third output.
-      const [k, r, c, v] = mm.isComplex(a) ? D.cfind(a, limit) : D.find(a, limit);
+      const [k, r, c, v] = mm.isComplex(a) ? D.cfind(a, limit, last) : D.find(a, limit, last);
       return [k, r, c, mm.isLogical(a) ? mm.toLogical(v) : v];
     }
     if (name === 'diff') {
@@ -890,7 +897,7 @@
       if (!mm.isLogical(a)) return [m, f, new mm.Cell(c.rows, c.cols, ties)];
       return [flags(m), f, new mm.Cell(c.rows, c.cols, ties.map(flags))];
     }
-    if (mm.isComplex(a) && name === 'median') return [D.cmedian(...along(a, args[1]))];
+    if (mm.isComplex(a) && name === 'median') return [D.cmedian(...along(a, args[1]), node.omit === true)];
     if (mm.isComplex(a) && (name === 'any' || name === 'all')) {
       // any leaves out a value with a NaN part, as it leaves NaN out.
       const flags = D.nonzero(a);
@@ -900,7 +907,7 @@
     }
     if (mm.isComplex(a)) return [D.complexOf(name, ...along(a, args[1]))];
     const [v, dim] = along(mm.toDouble(a), args[1]);
-    const out = D[name](v, dim);
+    const out = name === 'median' ? D.median(v, dim, node.omit === true) : D[name](v, dim);
     if (name === 'median' && mm.isLogical(a)) return [flags(out)];
     // cummax and cummin of logical values are logical, as MATLAB.
     return [name === 'any' || name === 'all' || ((name === 'cummax' || name === 'cummin') && mm.isLogical(a)) ? mm.toLogical(out) : out];
@@ -957,6 +964,188 @@
     sizes: (list) => sizeArgs(node, list),
   });
   const cellCall = (node, ws, args, n) => A.cell.run(node.name, args, n, cellCtx(node, ws));
+  // ----- 'all', 'omitnan' and 'includenan' in the data functions -----
+  // The place of the dimension in the calls that take these words: sum(A, dim), var(A, w, dim) and max(A, [], dim).
+  const FLAG_AT = { sum: 1, prod: 1, mean: 1, median: 1, mode: 1, any: 1, all: 1, cumsum: 1, cumprod: 1, cummax: 1, cummin: 1,
+    var: 2, std: 2, max: 2, min: 2 };
+  // MATLAB's words for NaN, written in full and in any case. The 'missing' ones mean the same for numbers.
+  const NAN_WORDS = { omitnan: 'omit', omitmissing: 'omit', includenan: 'include', includemissing: 'include' };
+  const NO_ALL = new Set(['cumsum', 'cumprod', 'cummax', 'cummin']);
+  const NO_NAN = new Set(['mode', 'any', 'all']);
+  // 1 where v holds NaN, in either part of a complex value, in the shape of v. null for a value of a class that has no
+  // NaN: integers, text and logical values.
+  const nanPlaces = (v) => {
+    const mm = M();
+    if (mm.isTyped(v)) return v.kind === 'single' ? mm.tidy(new mm.Mat(v.rows, v.cols, Float64Array.from(v.list, (x) => (Number.isNaN(x) ? 1 : 0)))) : null;
+    if (typeof v !== 'number' && !(mm.isMat(v) && !v.char && !v.logical)) return null;
+    const [r, c] = mm.shape(v);
+    const im = mm.imagOf(v);
+    return mm.tidy(new mm.Mat(r, c, Float64Array.from(mm.values(v), (x, k) => (Number.isNaN(x) || Number.isNaN(im[k]) ? 1 : 0))));
+  };
+  // v with x in the place of each NaN, as NumPy's _replace_nan. A complex value stays complex, so that its sum goes
+  // in the same order as NumPy's.
+  const nanFilled = (v, x) => {
+    const mm = M();
+    if (mm.isTyped(v)) return new mm.Typed(v.rows, v.cols, v.kind, v.list.map((y) => (Number.isNaN(y) ? x : y)));
+    const [r, c] = mm.shape(v);
+    if (mm.isComplex(v)) {
+      const [re, im] = [mm.values(v), mm.imagOf(v)];
+      const out = (k) => Number.isNaN(re[k]) || Number.isNaN(im[k]);
+      return mm.cplx(r, c, Float64Array.from(re, (y, k) => (out(k) ? x : y)), Float64Array.from(im, (y, k) => (out(k) ? 0 : y)));
+    }
+    return mm.tidy(new mm.Mat(r, c, Float64Array.from(mm.values(v), (y) => (Number.isNaN(y) ? x : y))));
+  };
+  // v with NaN where on, a list in the order of its values, is not 0.
+  const nanPut = (v, on) => {
+    const mm = M();
+    if (mm.isTyped(v)) return new mm.Typed(v.rows, v.cols, v.kind, v.list.map((x, k) => (on[k] ? NaN : x)));
+    const [r, c] = mm.shape(v);
+    if (mm.isComplex(v)) {
+      return mm.narrow(mm.cplx(r, c, Float64Array.from(v.data, (x, k) => (on[k] ? NaN : x)), Float64Array.from(v.imag, (x, k) => (on[k] ? 0 : x))));
+    }
+    return mm.tidy(new mm.Mat(r, c, Float64Array.from(mm.values(v), (x, k) => (on[k] ? NaN : x))));
+  };
+  // out with the value pick(k) gives, [re, im], in each place k where it gives one. For max and min with 'includenan':
+  // MATLAB gives the value that holds the NaN, so max([NaN + 1i, 3], [], 'includenan') is NaN + 1i.
+  const nanSet = (out, pick) => {
+    const mm = M();
+    if (mm.isTyped(out)) return new mm.Typed(out.rows, out.cols, out.kind, out.list.map((x, k) => (pick(k) ? NaN : x)));
+    const [r, c] = mm.shape(out);
+    const re = Float64Array.from(mm.values(out));
+    const im = Float64Array.from(mm.imagOf(out));
+    for (let k = 0; k < re.length; k++) {
+      const p = pick(k);
+      if (p) [re[k], im[k]] = p;
+    }
+    return im.some((x) => x !== 0) ? mm.narrow(mm.cplx(r, c, re, im)) : mm.tidy(new mm.Mat(r, c, re));
+  };
+  // The parts of a value, for nanSet: its size, its real parts and its imaginary parts, or null when it has none.
+  const partsOf = (v) => {
+    const mm = M();
+    if (mm.isTyped(v)) return { rows: v.rows, cols: v.cols, re: v.list, im: null };
+    const [rows, cols] = mm.shape(v);
+    return { rows, cols, re: mm.values(v), im: mm.imagOf(v) };
+  };
+  // A call of a data function with more than one value. It reads MATLAB's words and then calls the function without
+  // them, in the same steps as flagged in oracle.py.
+  // - 'all' stands in the place of the dimension, as the vector [1 2] does: the function runs along the column A(:).
+  //   max and min of an empty A then give the shapes that MATLAB R2026b shows.
+  // - 'omitnan' and 'includenan' come after the dimension, once. sum, prod and mean follow numpy.nansum, numpy.nanprod
+  //   and numpy.nanmean: NaN counts as 0 in a sum and as 1 in a product, and the mean is that sum over the count of
+  //   the other values. median, var and std leave NaN out of each lane (data.js). max, min, cummax and cummin leave
+  //   NaN out already; with 'includenan' a lane with NaN gives NaN, and max and min give its first NaN, with its place.
+  //   A value of a class with no NaN goes as it is.
+  const flagged = (node, ws, n) => {
+    const mm = M();
+    const name = node.name;
+    const place = FLAG_AT[name];
+    const extreme = name === 'max' || name === 'min';
+    const given = listAll(node.args, ws);
+    const blank = A.workspace.create();
+    const value = (v) => ({ type: 'value', value: v, pos: node.pos });
+    const call = (f, vals, count = 1, omit = false) => results({ type: 'call', name: f, args: vals.map(value), pos: node.pos, plain: true, omit }, blank, count);
+    const bad = () => { throw fail('flag', node, name); };
+    const isText = (v) => mm.isChar(v) || mm.isStr(v);
+    const wordIn = (v) => {
+      const w = mm.isStr(v) ? (v.list.length === 1 ? v.list[0] : null) : v.rows === 1 ? mm.string(v) : null;
+      return w === null ? null : w.toLowerCase();
+    };
+    const both = (v) => mm.isMat(v) && !v.char && !v.logical && !mm.isComplex(v) && v.rows === 1 && v.cols === 2 && v.data[0] === 1 && v.data[1] === 2;
+    let t = given.findIndex((v, i) => i > 0 && isText(v));
+    if (t < 0) t = given.length;
+    let head = given.slice(0, t);
+    let all = head.length === place + 1 && both(head[place]);
+    if (t === given.length && !all) return call(name, given, n);
+    if (all) head = head.slice(0, place);
+    // 'double', 'native' and 'default' of sum and prod stay for types.js.
+    const kept = [];
+    let nan = null;
+    given.slice(t).forEach((v, k) => {
+      if (!isText(v)) bad();
+      const w = wordIn(v);
+      if (w === 'all') {
+        if (k > 0 || all || NO_ALL.has(name) || t !== place) bad();
+        all = true;
+      } else if (own(NAN_WORDS, w)) {
+        if (nan !== null || NO_NAN.has(name) || (extreme && head.length < 2)) bad();
+        nan = NAN_WORDS[w];
+      } else if (name === 'sum' || name === 'prod') kept.push(v);
+      else bad();
+    });
+    if (all && extreme && !isEmpty(head[1])) bad();
+    let vals = head;
+    if (all) {
+      const a = head[0];
+      const whole = typeof a === 'number' || mm.isMat(a) || mm.isTyped(a);
+      vals = [whole ? call('reshape', [a, mm.numel(a), 1])[0] : a, ...head.slice(1), 1];
+      if (whole && extreme && mm.numel(a) === 0) {
+        if (n > 2) throw fail('outputs', node, name, 2);
+        const [r, c] = mm.shape(a);
+        const size = r === 0 && c === 0 ? [0, 0] : r === 0 ? [0, 1] : [1, 0];
+        return [call('reshape', [call(name, vals)[0], ...size])[0], new mm.Mat(...size)];
+      }
+    } else if (nan !== null && extreme && vals.length === 2 && isEmpty(vals[1])) {
+      // max(A, [], 'omitnan') runs along the first dimension that is not 1, as max(A).
+      vals = [...vals, A.data.firstDim(vals[0])];
+    }
+    const full = [...vals, ...kept];
+    if (nan === null) return call(name, full, n);
+    const a = vals[0];
+    const places = nanPlaces(a);
+    const dimOr = (d) => dimOf(node, mm.isTyped(d) ? mm.toDouble(d) : d);
+    if (nan === 'omit') {
+      if (places === null || extreme || name === 'cummax' || name === 'cummin') return call(name, full, n);
+      if (name === 'sum' || name === 'cumsum' || name === 'prod' || name === 'cumprod') {
+        return call(name, [nanFilled(a, name.endsWith('sum') ? 0 : 1), ...full.slice(1)], n);
+      }
+      if (name === 'mean' && vals.length < 3 && n < 2) {
+        if (vals.length > 1) dimOr(vals[1]);
+        const total = call('sum', [nanFilled(a, 0), ...vals.slice(1)])[0];
+        const count = call('sum', [mm.map1((x) => 1 - x, places), ...vals.slice(1)])[0];
+        return [run({ type: './', left: value(total), right: value(count), pos: node.pos }, blank)];
+      }
+      return call(name, full, n, name === 'median' || name === 'var' || name === 'std');
+    }
+    const some = (v) => v !== null && mm.values(v).some((x) => x !== 0);
+    if (name === 'cummax' || name === 'cummin') {
+      const out = call(name, full, n);
+      if (!some(places)) return out;
+      return [nanPut(out[0], mm.values(call('cumsum', [places, ...vals.slice(1)])[0]))];
+    }
+    if (extreme && vals.length === 2) {
+      // max(A, B, 'includenan'): where either value is NaN, that value, and the one of A when both are.
+      const out = call(name, full, n);
+      const other = nanPlaces(vals[1]);
+      if (!some(places) && !some(other)) return out;
+      if (nanPlaces(out[0]) === null) throw fail('typed', node, name);
+const from = [[vals[0], places], [vals[1], other]].filter(([, p]) => some(p)).map(([v, p]) => ({ ...partsOf(v), on: mm.values(p) }));
+      const wide = mm.isTyped(out[0]) ? out[0].cols : mm.shape(out[0])[1];
+      return [nanSet(out[0], (k) => {
+        const [i, j] = [Math.floor(k / wide), k % wide];
+        for (const s of from) {
+          const q = (s.rows === 1 ? 0 : i) * s.cols + (s.cols === 1 ? 0 : j);
+          if (s.on[q]) return [s.re[q], s.im ? s.im[q] : 0];
+        }
+        return null;
+      })];
+    }
+    if (extreme) {
+      const out = call(name, full, Math.max(n, 2));
+      if (!some(places)) return out;
+      const [r, c] = mm.shape(a);
+      const flat = mm.values(places);
+      const [count, len, at] = dimOr(vals[2]) === 1 ? [c, r, (l, k) => k * c + l] : [r, c, (l, k) => l * c + k];
+      const first = Array.from({ length: count }, (_, l) => {
+        for (let k = 0; k < len; k++) if (flat[at(l, k)]) return k + 1;
+        return 0;
+      });
+      const [m, i] = out;
+const src = partsOf(a);
+      const held = (l) => (first[l] ? [src.re[at(l, first[l] - 1)], src.im ? src.im[at(l, first[l] - 1)] : 0] : null);
+      return [nanSet(m, held), mm.tidy(new mm.Mat(...mm.shape(i), Float64Array.from(mm.values(i), (x, l) => first[l] || x)))];
+    }
+    return call(name, full, n);
+  };
   const results = (node, ws, n) => {
     const mm = M();
     const { functions: F } = A.functions;
@@ -975,6 +1164,7 @@
     if (!known(name)) throw fail('notfn', node, name);
     if (name === 'colormap' && !node.args.length && n < 2) return [mapNow(ws)];
     if (STATEMENTS.has(name)) throw fail('noval', node, name);
+    if (own(FLAG_AT, name) && !node.plain && node.args.length > 1) return flagged(node, ws, n);
     const { args, outs } = valuesOf(node, ws, n);
     if (outs) return outs.slice(0, n);
     const most2 = outputsOf(name, args.length);
@@ -1129,6 +1319,13 @@
     if (!lists) check(node.args.length);
     let given = listAll(node.args, ws);
     if (lists) check(given.length);
+    // interp1(v, xq) and interp1(v, xq, method, ...), as MATLAB: the points are 1, 2 and so on, one for each value of v.
+    if (name === 'interp1' && given.length < 5 && (given.length === 2 || M().isChar(given[2]) || M().isStr(given[2]))) {
+      // MATLAB takes no logical values without their points.
+      if (M().isLogical(given[0])) throw fail('nological', node, name);
+      const count = M().isVector(given[0]) ? M().numel(given[0]) : M().shape(given[0])[0];
+      given = [M().tidy(new (M().Mat)(1, count, Float64Array.from({ length: count }, (_, k) => k + 1))), ...given];
+    }
     // What MATLAB refuses for its class: a logical value, or text, where the function wants numbers.
     if (refusedAt(NO_LOGICAL, name, given, M().isLogical)) throw fail('nological', node, name);
     if (refusedAt(NO_TEXT, name, given, M().isChar)) throw fail('text', node, name);
@@ -1685,6 +1882,19 @@
           return size ? ((k % size) + size) % size : 0;
         });
         return [moved(a, r, c, (i, j) => ((i - sr + r) % r) * c + ((j - sc + c) % c))];
+      }
+      case 'cat': {
+        // cat(dim, A, B, ...): dim 1 is [A; B] and dim 2 is [A, B]. An array of Alisti has two dimensions.
+        if (a !== 1 && a !== 2) throw fail('catdim', node, name);
+        const rest = args.slice(1);
+        if (!rest.length) return [mm.empty()];
+        // Brackets leave out every empty value. cat leaves out only [], and the other size of the rest must agree, as
+        // MATLAB R2026b shows: cat(1, zeros(1, 0), [1 2]) is an error there.
+        if (rest.every((v) => typeof v === 'number' || mm.isMat(v) || mm.isTyped(v))) {
+          const sizes = rest.map((v) => mm.shape(v)).filter(([r, c]) => r !== 0 || c !== 0).map((s) => s[a === 1 ? 1 : 0]);
+          if (sizes.some((s) => s !== sizes[0])) throw fail('concat', node);
+        }
+        return [joined(node, a === 1 ? rest.map((v) => [v]) : [rest])];
       }
       case 'horzcat': return [joined(node, [args])];
       case 'vertcat': return [joined(node, args.map((v) => [v]))];
@@ -2982,7 +3192,7 @@
     const s = run(node.args[0], ws);
     refuse(node, 'rng', s);
     const word = M().isStr(s) ? (s.list.length === 1 ? s.list[0] : null) : M().isChar(s) && s.rows <= 1 ? M().string(s) : null;
-    if (word === 'default') { generator(ws).seed(5489); return; }
+    if (word !== null && word.toLowerCase() === 'default') { generator(ws).seed(5489); return; }
     if (M().isMat(s) || !whole(s, 0, 2 ** 32 - 1)) throw fail('integer', node, 'rng');
     generator(ws).seed(s === 0 ? 5489 : s);
   };

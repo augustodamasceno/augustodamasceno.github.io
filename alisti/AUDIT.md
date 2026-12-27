@@ -110,6 +110,14 @@ has the function:
 | `mode` with `NaN` | 49 | `[m, r] = mode([NaN NaN])` | `1.0` | NumPy has no such function |
 | `freqz` and `xcorr`: rows and columns | 146 | `r = size(xcorr(5, [1 2 3]))` | `[5.0 1.0]` | NumPy has no such function |
 | `strrep` with a string | 155 | `r = isstring(strrep('abc', 'b', "X"))` | `1.0` | NumPy has no such function |
+| `'all'` in the place of the dimension | 191 | `r = size(max(zeros(0, 3), [], 'all'))` | `[0.0 1.0]` | error: ValueError |
+| `'omitnan'` and `'includenan'` | 327 | `r = var([NaN 5], 'omitnan')` | `0.0` | `nan` |
+| `cat` | 35 | `r = size(cat(1, [], [1 2]))` | `[1.0 2.0]` | error: ValueError |
+| `deal` | 14 | `[a, r] = deal(7)` | `7.0` | NumPy has no such function |
+| `ndims` | 13 | `r = ndims(5)` | `2.0` | `0.0` |
+| `find(X, n, 'last')` | 64 | `r = find([0 1 1 1], 2, 'last')` | `[3.0 4.0]` | NumPy has no such function |
+| `interp1(v, xq)` | 50 | `r = interp1([10 20 30], 0)` | `nan` | `10.0` |
+| `rng default` | 12 | `rng default r = rand` | `0.8147236863931789` | `0.5488135039273248` |
 | figure, close, clf, hold, pause and drawnow | 18 |  |  | NumPy has no such function |
 | end inside a call in an index | 43 |  |  | NumPy has no such function |
 | several outputs of a handle | 20 |  |  | NumPy has no such function |
@@ -163,6 +171,14 @@ in MATLAB R2026b, where it ended in an error, and `test_refused.py` checks that 
 | For (k = 1:3) | 5 | `for (k = 1:3, s = k; end, r = s;` | error `paren` |
 | A statement after the condition, on the same line | 2 | `r = 0; switch 2 case 2 r = 1; end` | error `unexpected` |
 | More forms of the language | 4 | `r = (1:2):3;` | error `scalar` |
+| All in the place of the dimension | 29 | `r = prod('ab', 'all');` | error `text` |
+| Omitnan and includenan | 31 | `r = sum([1 NaN 3], 'nan');` | error `outtype` |
+| Cat | 14 | `r = cat();` | error `arity` |
+| Deal | 6 | `r = deal(1, 2);` | error `deal` |
+| Ndims | 3 | `r = ndims();` | error `arity` |
+| Find with first and last | 11 | `r = find([0 1 1], 0);` | error `integer` |
+| Interp1 with two values | 12 | `r = interp1(10, 1);` | error `interpfew` |
+| Rng default | 14 | `rng -1; r = 1;` | error `fn` |
 
 ## Conventions that follow MATLAB
 
@@ -1681,7 +1697,7 @@ The tests compare every line and every script with the reference, value by value
 it comes from a function without one right answer (`sin`, `exp`, `randn`, `gamma`, the distributions and the
 others of `INEXACT` in `tests/oracle.py`), in its own line or in a line that made a variable it reads. Every
 other value must be the same double. This table has each value that is not the double of the reference, in
-the batteries where one is: `engine.json` (20943 lines), `numbers.json` (1302 lines), `stats.json` (4231 lines), `interp.json` (23926 lines), `program.json` (706 scripts), `doc.json` (995 examples).
+the batteries where one is: `engine.json` (22229 lines), `numbers.json` (1302 lines), `stats.json` (4231 lines), `interp.json` (25426 lines), `program.json` (706 scripts), `doc.json` (1021 examples).
 For the distributions and for `gamma`, `erf` and the like the reference is the exact value, rounded once.
 
 | Battery | Script, by its first line | Line | Values | Largest difference | Functions behind the value |

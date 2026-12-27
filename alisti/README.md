@@ -3,7 +3,7 @@
 ![Alisti in use: a matrix and its eigenvalues on the command line, the variables in the Memory tab, two example scripts run in the Editor (a fuzzy system that brakes a car, and four solids in 3-D), their plots side by side and a profile saved](../assets/img/alisti-demo-en.gif)
 
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
-`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, errors, 406 functions and 12 commands. The command line, Memory, Editor, Doc and each plot are panels: tabs in groups, with a split to drag between two groups. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
+`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, errors, 409 functions and 12 commands. The command line, Memory, Editor, Doc and each plot are panels: tabs in groups, with a split to drag between two groups. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
 and so on, unless `hold on` or `subplot` puts it in the current one. Plots can be lines, steps, stems, bars, filled polygons, stacked areas, error bars, box plots, pies, arrows, contours, polar plots, 3-D points, lines and
 surfaces, and matrices as colored cells. An axes takes up to 9 lines. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
 runs it and stops at the first error. Lines and scripts run in a Web Worker, so the page stays free. Stop, next to the command line and next to Run in the Editor (or Ctrl+C
@@ -27,7 +27,7 @@ Functions and arrays have the same interface as MATLAB's, so code written in Ali
 lists every function, with its call forms. This file names the main ones. Names and call
 forms are MATLAB's: `nthroot(x, n)`, `round(x, n)`, `atan2(y, x)`, `pi`, `Inf`, `NaN`, `clc`, `clear a`, `clear all`, `figure(2)`, `close
 all`, `[1 2; 3 4]`, `1:0.5:3`, `A(2, :)`, `A(end)`, `A(:)`, `A(2, 3) = 5`, `A(:, 1) = []`, `A'`, `A * B`, `.*`,
-`size`, `zeros(2, 3)`, `eye(3)`, `rand`, `rng(1)`, `reshape`, `repmat`, `linspace(a, b, n)`, `sum(A)`, `sum(A, 2)`,
+`size`, `zeros(2, 3)`, `eye(3)`, `rand`, `rng(1)`, `reshape`, `repmat`, `linspace(a, b, n)`, `sum(A)`, `sum(A, 2)`, `sum(A, 'all')`, `mean(x, 'omitnan')`, `max(x, [], 'includenan')`,
 `max(A, [], 2)`, `var(x, 1)`, `trapz(x, y)`, `cumtrapz(x, y)`, `[m, f, c] = mode(x)`,
 `[c, ia, ic] = unique(x, 'stable')`, `unique(A, 'rows', 'last')`, `cov(x, y)`, `corrcoef(A)`, `find(X, n)`, `[m, i] = max(x)`, `[~, i] = sort(x)`, `sort(x, 'descend')`, `[r, c] =
 size(A)`, `'it''s'`, `"say ""hi"""`, `['ab' 'cd']`, `"a" + 1`, `["a" "bc"]`, `sprintf('%5.2f\n', x)`,
@@ -53,10 +53,10 @@ size(A)`, `'it''s'`, `"say ""hi"""`, `['ab' 'cd']`, `"a" + 1`, `["a" "bc"]`, `sp
 `xscale log`, `yyaxis right`, `sgtitle('text', 'FontSize', 14)`, `==`,
 `~=`, `<=`, `&`, `|`, `~`, `&&`, `||`, `true`, `x(x > 0)`, `xor`, `isnan`, `if`/`elseif`/`else`/`end`, `switch`/`case`/`otherwise`, `try`/`catch err`,
 `error('shop:price', 'No price for %s', name)`, `warning('Low: %d', x)`, `warning('off', id)`, `assert(cond, msg)`, `rethrow(err)`, `throw(err)`, `MException(id, msg)`,
-`nargin`, `nargout`, `narginchk(1, 3)`, `varargin`, `varargout`, `feval(f, x)`, `func2str(f)`, `str2func('sin')`, `tic`, `toc`, `t = tic`, `toc(t)`,
+`nargin`, `nargout`, `narginchk(1, 3)`, `varargin`, `varargout`, `feval(f, x)`, `[a, b] = deal(x)`, `func2str(f)`, `str2func('sin')`, `tic`, `toc`, `t = tic`, `toc(t)`,
 `for k = 1:10`, `for (k = 1:10)`, `while`, `break`, `continue`, `return`, `f = @(x) x.^2`, `@(~, y) y`, `[m, i] = f(x)` of a handle, `@sin`, `function [s, p] = f(a, b) ... end`,
 `x(floor(end / 2))`, `'a':'e'`, `A .\ B`, `[1, 2, ]`, `0x1F`, `0b101`, `1d3`, `"a" < "b"`, `s{1}` of a string, `fprintf(1, '%d\n', x)`
-at the end of a script, `A \ b`, `b / A`, `polyval(p, x)`, `polyfit(x, y, n)`, `interp1(x, v, xq, 'spline')`, `spline(x, y, xq)`, `pchip`, `interp2(X, Y, V, Xq, Yq)`, `conv(u, v, 'same')`, `[n, edges] = histcounts(x, edges)`, `cummax`, `cummin`, `nnz(A)`, `accumarray(places, values, [], @max)`, `sortrows(A, [1 -2])`, `[tf, k] = ismember(A, B)`,
+at the end of a script, `A \ b`, `b / A`, `polyval(p, x)`, `polyfit(x, y, n)`, `interp1(x, v, xq, 'spline')`, `interp1(v, xq)`, `find(X, n, 'last')`, `spline(x, y, xq)`, `pchip`, `interp2(X, Y, V, Xq, Yq)`, `conv(u, v, 'same')`, `[n, edges] = histcounts(x, edges)`, `cummax`, `cummin`, `nnz(A)`, `accumarray(places, values, [], @max)`, `sortrows(A, [1 -2])`, `[tf, k] = ismember(A, B)`,
 `union(a, b)`, `intersect`, `setdiff`, `setxor(a, b, 'stable')`, `flip(A, 2)`, `rot90(A, k)`, `sub2ind(size(A), r, c)`, `[r, c] = ind2sub(size(A), k)`,
 `randi([1 6], m, n)`, `magic(n)`, `isvector`, `isrow`, `iscolumn`, `isscalar`, `ismatrix`, `eps(x)`, `realmax`, `realmin`, `sind`, `cosd`, `tand`, `deg2rad`, `rad2deg`,
 `quantile(x, p)`, `prctile(x, [25 75])`, `iqr`, `skewness(x, 0)`, `kurtosis`, `[z, mu, sigma] = zscore(x)`, `movmean(x, 7)`, `movmean(x, [6 0], 'omitnan')`,
@@ -73,7 +73,7 @@ at the end of a script, `A \ b`, `b / A`, `polyval(p, x)`, `polyfit(x, y, n)`, `
 `[x, fx, flag] = linprog(f, A, b, Aeq, beq, lb, ub)`, `[x, fx, flag] = quadprog(H, f, A, b, Aeq, beq, lb, ub)`, `1 + 2i`, `i`,
 `abs(z)`, `angle`, `real`, `imag`, `conj`, `complex(a, b)`, `isreal`, `z'` (conjugate transpose), `z.'`, `fft(x, n)`,
 `ifft`, `roots(p)`, `eig(A)`, `[V, D] = eig(A)`, `svd(A)`, `[U, S, V] = svd(A, 'econ')`, `asin(2)`, `sort(z)`,
-`mod(x, y)`, `rem`, `sign`, `fix`, `gcd`, `lcm`, `fliplr`, `flipud`, `circshift(A, k)`, `horzcat`, `vertcat`,
+`mod(x, y)`, `rem`, `sign`, `fix`, `gcd`, `lcm`, `fliplr`, `flipud`, `circshift(A, k)`, `horzcat`, `vertcat`, `cat(dim, A, B)`, `ndims`,
 `[X, Y] = meshgrid(x, y)`, `logspace(a, b, n)`, `dot(a, b)`, `cross(a, b)`, `kron(A, B)`, `trace(A)`, `rank(A)`,
 `rank(A, tol)`, `pinv(A)`, `pinv(A, tol)`, `expm(A)`, `A ^ 2`, `2 ^ A`, `[L, U, P] = lu(A)`,
 `[Q, R] = qr(A, 'econ')`, `R = chol(A)`, `[R, p] = chol(A)`, `cond(A, p)`, `null(A)`, `orth(A)`, `diag(v, k)`, `diag(A)`, `triu(A, k)`, `tril(A, k)`,
@@ -589,6 +589,16 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   one `NaN` only.
 - `num2str` and `string` write a single by the rule of a double, on the double of the same value, as MATLAB R2026b prints it:
   `string(single(1e20))` is `1.000000020040877e+20`. On the page, a single shows the shortest text that gives it back.
+- The words `'all'`, `'omitnan'`, `'includenan'`, `'omitmissing'` and `'includemissing'` of the data functions are written in full,
+  in any case. MATLAB also takes the start of a word, as `'omit'`. `'omitnan'` gives the values of NumPy's nan functions (`numpy.nansum`,
+  `numpy.nanmean`, `numpy.nanvar`). Where MATLAB has its own rule, Alisti follows it: one value left gives a variance of 0, and a mean with
+  nothing left is `NaN` with no imaginary part. `mean`, `median`, `std`, `var`, `mode` and `find` of text are errors. So are `median`,
+  `std`, `var` and `mode` of single and integers, `mode`, `cummax` and `cummin` of complex values, and `'reverse'` in `cumsum`. MATLAB
+  takes those.
+- `cat(dim, A, B, ...)` takes `dim` 1 or 2, since a value here has rows and columns, and `ndims` is always 2. `deal` fills names, as
+  `[a, b] = deal(x)`: with `c{:}` or `s.a` on the left it is an error. `find(X, n, 'last')` takes a finite count. `interp1(v, xq)` takes
+  a vector `v` of doubles, and the methods of the full form. `rng default` and `rng('default')` are the forms of `rng` with a word:
+  `rng('shuffle')`, a generator name and `s = rng` are errors. MATLAB takes each of these.
 
 A new function takes its MATLAB name and the result of its NumPy twin. When NumPy has no twin (`nthroot`), the test
 uses the exact value. [`ROADMAP.md`](ROADMAP.md) has the plan for what comes next.

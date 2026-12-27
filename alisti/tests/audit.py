@@ -161,6 +161,21 @@ def matlab_rules():
         ("`freqz` and `xcorr`: rows and columns", groups.pop("freqz and xcorr: rows and columns"), "r = size(xcorr(5, [1 2 3]))", none),
         ("`strrep` with a string", groups.pop("strrep with a string"), "r = isstring(strrep('abc', 'b', \"X\"))", none),
     ]
+    # Words and forms of the data functions: NumPy has the nan functions, with other values where nothing is left.
+    rows += [
+        ("`'all'` in the place of the dimension", groups.pop("all in the place of the dimension"), "r = size(max(zeros(0, 3), [], 'all'))",
+         lambda: np.array(np.max(np.zeros((0, 3))).shape, dtype=np.float64)),
+        ("`'omitnan'` and `'includenan'`", groups.pop("omitnan and includenan"), "r = var([NaN 5], 'omitnan')",
+         lambda: np.nanvar(np.array([np.nan, 5.0]), ddof=1)),
+        ("`cat`", groups.pop("cat"), "r = size(cat(1, [], [1 2]))",
+         lambda: np.array(np.concatenate([np.zeros((0, 0)), np.array([[1.0, 2.0]])], axis=0).shape, dtype=np.float64)),
+        ("`deal`", groups.pop("deal"), "[a, r] = deal(7)", none),
+        ("`ndims`", groups.pop("ndims"), "r = ndims(5)", lambda: np.float64(np.ndim(5.0))),
+        ("`find(X, n, 'last')`", groups.pop("find with first and last"), "r = find([0 1 1 1], 2, 'last')", none),
+        ("`interp1(v, xq)`", groups.pop("interp1 with two values"), "r = interp1([10 20 30], 0)",
+         lambda: np.interp(0.0, np.array([1.0, 2.0, 3.0]), np.array([10.0, 20.0, 30.0]))),
+        ("`rng default`", groups.pop("rng default"), "rng default\nr = rand", lambda: np.random.RandomState(0).random_sample()),
+    ]
     groups.pop("next to what MATLAB refuses", None)
     rows += [(f"{name}", count, None, none) for name, count in groups.items()]
     out = ["## Values that follow MATLAB's own rule", "",

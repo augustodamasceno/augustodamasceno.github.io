@@ -2620,9 +2620,10 @@
      "name": "rng",
      "forms": [
       "rng(seed)",
-      "rng('default')"
+      "rng('default')",
+      "rng default"
      ],
-     "text": "Sets the seed of rand, randi and randn. The same seed gives the same numbers. rng(0) and rng('default') are seed 5489, as in MATLAB.",
+     "text": "Sets the seed of rand, randi and randn. The same seed gives the same numbers. rng(0) and rng('default') are seed 5489, as in MATLAB. rng default, the command, does the same.",
      "examples": [
       {
        "code": "rng(1);\na = rand;\nrng(1);\nb = rand;\na == b",
@@ -2632,6 +2633,12 @@
       },
       {
        "code": "rng('default');\nrand",
+       "out": [
+        "ans = 0.8147236863931789"
+       ]
+      },
+      {
+       "code": "rng default\nrand",
        "out": [
         "ans = 0.8147236863931789"
        ]
@@ -2793,6 +2800,21 @@
        "code": "numel([])",
        "out": [
         "ans = 0"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "ndims",
+     "forms": [
+      "ndims(A)"
+     ],
+     "text": "How many dimensions A has. It is 2 for every value, since each one has rows and columns.",
+     "examples": [
+      {
+       "code": "ndims(ones(3, 4))",
+       "out": [
+        "ans = 2"
        ]
       }
      ]
@@ -3029,6 +3051,27 @@
        "code": "vertcat([1 2], [3 4])",
        "out": [
         "ans = [1 2; 3 4]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "cat",
+     "forms": [
+      "cat(dim, A, B, ...)"
+     ],
+     "text": "Joins A, B... along dim. cat(1, A, B) is [A; B] and cat(2, A, B) is [A, B]. dim is 1 or 2.",
+     "examples": [
+      {
+       "code": "cat(1, [1 2], [3 4])",
+       "out": [
+        "ans = [1 2; 3 4]"
+       ]
+      },
+      {
+       "code": "cat(2, [1 2], [3 4])",
+       "out": [
+        "ans = [1 2 3 4]"
        ]
       }
      ]
@@ -3354,9 +3397,11 @@
       "sum(A)",
       "sum(A, dim)",
       "sum(x, 'native')",
-      "sum(x, dim, 'native')"
+      "sum(x, dim, 'native')",
+      "sum(A, 'all')",
+      "sum(x, 'omitnan')"
      ],
-     "text": "Sum of a vector, or of each column of a matrix. sum(A, 2) adds along each row. sum([]) is 0. Integers give a double. With 'native' the result stays in their class, and stops at its ends.",
+     "text": "Sum of a vector, or of each column of a matrix. sum(A, 2) adds along each row. sum([]) is 0. Integers give a double. With 'native' the result stays in their class, and stops at its ends. sum(A, 'all') adds every value. With 'omitnan' each NaN is left out.",
      "examples": [
       {
        "code": "sum([1 2 3])",
@@ -3387,6 +3432,18 @@
        "out": [
         "ans = 127 (int8)"
        ]
+      },
+      {
+       "code": "sum([1 2; 3 4], 'all')",
+       "out": [
+        "ans = 10"
+       ]
+      },
+      {
+       "code": "sum([1 NaN 3], 'omitnan')",
+       "out": [
+        "ans = 4"
+       ]
       }
      ]
     },
@@ -3396,9 +3453,11 @@
       "prod(x)",
       "prod(A, dim)",
       "prod(x, 'native')",
-      "prod(x, dim, 'native')"
+      "prod(x, dim, 'native')",
+      "prod(A, 'all')",
+      "prod(x, 'omitnan')"
      ],
-     "text": "Product of the values, of each column by default.",
+     "text": "Product of the values, of each column by default. 'all' takes every value. 'omitnan' leaves each NaN out.",
      "examples": [
       {
        "code": "prod([1 2 3 4])",
@@ -3411,6 +3470,12 @@
        "out": [
         "ans = [2; 12]"
        ]
+      },
+      {
+       "code": "prod([1 2; 3 4], 'all')",
+       "out": [
+        "ans = 24"
+       ]
       }
      ]
     },
@@ -3418,9 +3483,11 @@
      "name": "mean",
      "forms": [
       "mean(x)",
-      "mean(A, dim)"
+      "mean(A, dim)",
+      "mean(A, 'all')",
+      "mean(x, 'omitnan')"
      ],
-     "text": "Mean of the values, of each column by default. mean([]) is NaN.",
+     "text": "Mean of the values, of each column by default. mean([]) is NaN. 'all' takes every value. 'omitnan' leaves each NaN out.",
      "examples": [
       {
        "code": "mean([1 2 3 4])",
@@ -3433,6 +3500,18 @@
        "out": [
         "ans = [2 3]"
        ]
+      },
+      {
+       "code": "mean([1 2; 3 4], 'all')",
+       "out": [
+        "ans = 2.5"
+       ]
+      },
+      {
+       "code": "mean([1 NaN 3], 'omitnan')",
+       "out": [
+        "ans = 2"
+       ]
       }
      ]
     },
@@ -3440,9 +3519,11 @@
      "name": "median",
      "forms": [
       "median(x)",
-      "median(A, dim)"
+      "median(A, dim)",
+      "median(A, 'all')",
+      "median(x, 'omitnan')"
      ],
-     "text": "The middle value. With an even count, the mean of the two middle ones. Complex values go in order of abs, then angle, as MATLAB.",
+     "text": "The middle value. With an even count, the mean of the two middle ones. Complex values go in order of abs, then angle, as MATLAB. 'all' takes every value. 'omitnan' leaves each NaN out.",
      "examples": [
       {
        "code": "median([3 1 4 1 5])",
@@ -3461,6 +3542,12 @@
        "out": [
         "ans = 0.5"
        ]
+      },
+      {
+       "code": "median([3 NaN 1 4], 'omitnan')",
+       "out": [
+        "ans = 3"
+       ]
       }
      ]
     },
@@ -3468,9 +3555,10 @@
      "name": "cumsum",
      "forms": [
       "cumsum(x)",
-      "cumsum(A, dim)"
+      "cumsum(A, dim)",
+      "cumsum(x, 'omitnan')"
      ],
-     "text": "Running sum.",
+     "text": "Running sum. With 'omitnan' a NaN counts as 0.",
      "examples": [
       {
        "code": "cumsum(1:5)",
@@ -3483,6 +3571,12 @@
        "out": [
         "ans = [1 3; 3 7]"
        ]
+      },
+      {
+       "code": "cumsum([1 NaN 3], 'omitnan')",
+       "out": [
+        "ans = [1 1 4]"
+       ]
       }
      ]
     },
@@ -3490,14 +3584,21 @@
      "name": "cumprod",
      "forms": [
       "cumprod(x)",
-      "cumprod(A, dim)"
+      "cumprod(A, dim)",
+      "cumprod(x, 'omitnan')"
      ],
-     "text": "Running product.",
+     "text": "Running product. With 'omitnan' a NaN counts as 1.",
      "examples": [
       {
        "code": "cumprod(1:5)",
        "out": [
         "ans = [1 2 6 24 120]"
+       ]
+      },
+      {
+       "code": "cumprod([2 NaN 3], 'omitnan')",
+       "out": [
+        "ans = [2 2 6]"
        ]
       }
      ]
@@ -3506,9 +3607,10 @@
      "name": "cummax",
      "forms": [
       "cummax(x)",
-      "cummax(A, dim)"
+      "cummax(A, dim)",
+      "cummax(x, 'includenan')"
      ],
-     "text": "The largest value so far. NaN is left out, as in max.",
+     "text": "The largest value so far. NaN is left out, as in max. With 'includenan' the result is NaN from the first NaN on.",
      "examples": [
       {
        "code": "cummax([1 3 2 5 4])",
@@ -3521,6 +3623,12 @@
        "out": [
         "ans = [1 4; 3 4]"
        ]
+      },
+      {
+       "code": "cummax([1 NaN 3], 'includenan')",
+       "out": [
+        "ans = [1 NaN NaN]"
+       ]
       }
      ]
     },
@@ -3528,9 +3636,10 @@
      "name": "cummin",
      "forms": [
       "cummin(x)",
-      "cummin(A, dim)"
+      "cummin(A, dim)",
+      "cummin(x, 'includenan')"
      ],
-     "text": "The smallest value so far. NaN is left out, as in min.",
+     "text": "The smallest value so far. NaN is left out, as in min. With 'includenan' the result is NaN from the first NaN on.",
      "examples": [
       {
        "code": "cummin([5 3 4 1 2])",
@@ -3545,9 +3654,11 @@
      "forms": [
       "var(x)",
       "var(x, w)",
-      "var(A, w, dim)"
+      "var(A, w, dim)",
+      "var(A, w, 'all')",
+      "var(x, 'omitnan')"
      ],
-     "text": "Variance. It divides by n - 1, or by n when w is 1. One value gives 0, as MATLAB. For complex values it adds abs(x - mean).^2, so the result is real.",
+     "text": "Variance. It divides by n - 1, or by n when w is 1. One value gives 0, as MATLAB. For complex values it adds abs(x - mean).^2, so the result is real. 'all' takes every value. 'omitnan' leaves each NaN out.",
      "examples": [
       {
        "code": "var([2 4 4 4 5 5 7 9])",
@@ -3572,6 +3683,18 @@
        "out": [
         "ans = 3.666666666666667"
        ]
+      },
+      {
+       "code": "var([1 NaN 3], 'omitnan')",
+       "out": [
+        "ans = 2"
+       ]
+      },
+      {
+       "code": "var([1 2; 3 4], 0, 'all')",
+       "out": [
+        "ans = 1.6666666666666667"
+       ]
       }
      ]
     },
@@ -3580,9 +3703,11 @@
      "forms": [
       "std(x)",
       "std(x, w)",
-      "std(A, w, dim)"
+      "std(A, w, dim)",
+      "std(A, w, 'all')",
+      "std(x, 'omitnan')"
      ],
-     "text": "Standard deviation, the square root of var.",
+     "text": "Standard deviation, the square root of var. 'all' and 'omitnan' work as in var.",
      "examples": [
       {
        "code": "std([2 4 4 4 5 5 7 9])",
@@ -3595,6 +3720,12 @@
        "out": [
         "ans = 2"
        ]
+      },
+      {
+       "code": "std([1 NaN 3], 'omitnan')",
+       "out": [
+        "ans = 1.4142135623730951"
+       ]
       }
      ]
     },
@@ -3604,9 +3735,11 @@
       "max(x)",
       "[m, i] = max(x)",
       "max(A, [], dim)",
-      "max(A, B)"
+      "max(A, B)",
+      "max(A, [], 'all')",
+      "max(x, [], 'includenan')"
      ],
-     "text": "Largest value, of each column by default. NaN is left out. [m, i] = max(x) also gives the place of the first largest. max(A, B) takes the larger of each pair. Complex values go by abs, then by angle, as MATLAB.",
+     "text": "Largest value, of each column by default. NaN is left out. [m, i] = max(x) also gives the place of the first largest. max(A, B) takes the larger of each pair. Complex values go by abs, then by angle, as MATLAB. max(A, [], 'all') is the largest of every value. With 'includenan' a NaN is the result.",
      "examples": [
       {
        "code": "max([3 7 2])",
@@ -3650,6 +3783,18 @@
        "out": [
         "ans = -3"
        ]
+      },
+      {
+       "code": "max([1 5; 7 2], [], 'all')",
+       "out": [
+        "ans = 7"
+       ]
+      },
+      {
+       "code": "max([1 NaN 3], [], 'includenan')",
+       "out": [
+        "ans = NaN"
+       ]
       }
      ]
     },
@@ -3659,9 +3804,11 @@
       "min(x)",
       "[m, i] = min(x)",
       "min(A, [], dim)",
-      "min(A, B)"
+      "min(A, B)",
+      "min(A, [], 'all')",
+      "min(x, [], 'includenan')"
      ],
-     "text": "Smallest value, the same way as max. Complex values go by abs, then by angle.",
+     "text": "Smallest value, the same way as max. Complex values go by abs, then by angle. 'all' and 'includenan' work as in max.",
      "examples": [
       {
        "code": "min([3 7 2])",
@@ -3680,6 +3827,12 @@
        "code": "min([1 5 3], 2)",
        "out": [
         "ans = [1 2 2]"
+       ]
+      },
+      {
+       "code": "min([1 5; 7 2], [], 'all')",
+       "out": [
+        "ans = 1"
        ]
       }
      ]
@@ -3784,9 +3937,10 @@
       "find(X)",
       "find(X, n)",
       "[r, c] = find(X)",
-      "[r, c, v] = find(X)"
+      "[r, c, v] = find(X)",
+      "find(X, n, 'last')"
      ],
-     "text": "Places of the values that are not 0, counted down each column. find(X, n) gives the first n. With two outputs it gives rows and columns. A complex value is not 0 when either part is not 0.",
+     "text": "Places of the values that are not 0, counted down each column. find(X, n) gives the first n. With two outputs it gives rows and columns. A complex value is not 0 when either part is not 0. find(X, n, 'last') gives the last n.",
      "examples": [
       {
        "code": "find([0 3 0 5])",
@@ -3811,6 +3965,12 @@
        "code": "find([0 1i 0 2])",
        "out": [
         "ans = [2 4]"
+       ]
+      },
+      {
+       "code": "find([0 3 0 5 7], 2, 'last')",
+       "out": [
+        "ans = [4 5]"
        ]
       }
      ]
@@ -3840,9 +4000,10 @@
      "name": "any",
      "forms": [
       "any(x)",
-      "any(A, dim)"
+      "any(A, dim)",
+      "any(A, 'all')"
      ],
-     "text": "1 if some value is not 0, of each column by default. NaN is left out, as MATLAB. A complex value counts when either part is not 0.",
+     "text": "1 if some value is not 0, of each column by default. NaN is left out, as MATLAB. A complex value counts when either part is not 0. any(A, 'all') looks at every value.",
      "examples": [
       {
        "code": "any([0 0 1])",
@@ -3861,6 +4022,12 @@
        "out": [
         "ans = 1"
        ]
+      },
+      {
+       "code": "any([0 0; 0 1], 'all')",
+       "out": [
+        "ans = 1"
+       ]
       }
      ]
     },
@@ -3868,9 +4035,10 @@
      "name": "all",
      "forms": [
       "all(x)",
-      "all(A, dim)"
+      "all(A, dim)",
+      "all(A, 'all')"
      ],
-     "text": "1 if no value is 0, of each column by default. A complex value counts when either part is not 0.",
+     "text": "1 if no value is 0, of each column by default. A complex value counts when either part is not 0. all(A, 'all') looks at every value.",
      "examples": [
       {
        "code": "all([1 1 0])",
@@ -3882,6 +4050,12 @@
        "code": "all([1 1; 1 0], 2)",
        "out": [
         "ans = [1; 0]"
+       ]
+      },
+      {
+       "code": "all([1 1; 1 0], 'all')",
+       "out": [
+        "ans = 0"
        ]
       }
      ]
@@ -3973,9 +4147,10 @@
       "mode(x)",
       "mode(A, dim)",
       "[m, f] = mode(x)",
-      "[m, f, c] = mode(x)"
+      "[m, f, c] = mode(x)",
+      "mode(A, 'all')"
      ],
-     "text": "The value that comes most often, each column by default. On a tie, the smallest one. [m, f] = mode(x) also gives how many times it comes, and c is a cell array with every value that ties, in a column. Each NaN counts as a value of its own, as MATLAB.",
+     "text": "The value that comes most often, each column by default. On a tie, the smallest one. [m, f] = mode(x) also gives how many times it comes, and c is a cell array with every value that ties, in a column. Each NaN counts as a value of its own, as MATLAB. mode(A, 'all') takes every value.",
      "examples": [
       {
        "code": "mode([1 2 2 3 3])",
@@ -4002,6 +4177,12 @@
         "m = 2",
         "f = 2",
         "c = {[2; 3]}"
+       ]
+      },
+      {
+       "code": "mode([1 2; 2 3], 'all')",
+       "out": [
+        "ans = 2"
        ]
       }
      ]
@@ -6265,6 +6446,30 @@
      ]
     },
     {
+     "name": "deal",
+     "forms": [
+      "[a, b, ...] = deal(x)",
+      "[a, b, ...] = deal(x, y, ...)"
+     ],
+     "text": "Gives one value to every output, or one value to each output.",
+     "examples": [
+      {
+       "code": "[a, b] = deal(7)",
+       "out": [
+        "a = 7",
+        "b = 7"
+       ]
+      },
+      {
+       "code": "[a, b] = deal(1, 'x')",
+       "out": [
+        "a = 1",
+        "b = 'x'"
+       ]
+      }
+     ]
+    },
+    {
      "name": "func2str",
      "forms": [
       "func2str(f)"
@@ -7428,9 +7633,11 @@
       "interp1(x, v, xq)",
       "interp1(x, v, xq, method)",
       "interp1(x, v, xq, method, 'extrap')",
-      "interp1(x, v, xq, method, value)"
+      "interp1(x, v, xq, method, value)",
+      "interp1(v, xq)",
+      "interp1(v, xq, method)"
      ],
-     "text": "Reads v at xq between the points. The method is 'linear' (straight lines, the default), 'nearest', 'next', 'previous', 'pchip' or 'spline'. Outside x, 'spline' and 'pchip' go on and the others give NaN. 'extrap' makes 'linear' and 'nearest' go on too, and a number is the value to give there. The points of x are sorted first. v can be complex with 'linear'; x and xq are real.",
+     "text": "Reads v at xq between the points. The method is 'linear' (straight lines, the default), 'nearest', 'next', 'previous', 'pchip' or 'spline'. Outside x, 'spline' and 'pchip' go on and the others give NaN. 'extrap' makes 'linear' and 'nearest' go on too, and a number is the value to give there. The points of x are sorted first. v can be complex with 'linear'; x and xq are real. interp1(v, xq) takes 1, 2, 3 and so on as the points of x.",
      "examples": [
       {
        "code": "interp1([1 2 3], [10 20 30], 2.5)",
@@ -7466,6 +7673,12 @@
        "code": "interp1([1 2 3], [10 20 40], [0 2.5], 'linear', 0)",
        "out": [
         "ans = [0 30]"
+       ]
+      },
+      {
+       "code": "interp1([10 20 30], 2.5)",
+       "out": [
+        "ans = 25"
        ]
       }
      ]

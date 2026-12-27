@@ -18,7 +18,7 @@ follows glibc, is LGPL-2.1-or-later (text in `LICENSE.LGPL-2.1`). `src/special.j
 | GNU C Library (glibc) 2.41: `math/s_csqrt_template.c`, `s_cexp`, `s_clog`, `s_csinh`, `s_ccosh`, `s_csin`, `s_ccos`, `s_ctanh`, `s_ctan`, `s_casinh_template.c`, `k_casinh_template.c`, `s_casin`, `s_cacos`, `s_cacosh`, `s_catan`, `s_catanh`, `__x2y2m1` | LGPL-2.1-or-later | Complex `sqrt`, `exp`, `log`, `sin`, `cos`, `tan`, `sinh`, `cosh`, `tanh`, `asin`, `acos`, `atan`, `asinh`, `acosh` and `atanh` (`src/complex.js`) |
 | glibc 2.41: `sysdeps/ieee754/dbl-64/e_hypot.c` | LGPL-2.1-or-later | `hypot` (`src/complex.js`) |
 | NumPy 2.5.5: `loops_utils.h.src` (`DOUBLE_pairwise_sum`, `CDOUBLE_pairwise_sum`) | BSD-3-Clause | `sum` and every sum under `mean`, `var`, `std` (`src/data.js`, `src/numeric.js`) |
-| NumPy 2.5.5: `_methods.py`, `lib/_function_base_impl.py`, `loops_minmax.dispatch.c.src` | BSD-3-Clause | `mean`, `var`, `std`, `median`, `max`, `min` (`src/data.js`), `quantile` (`src/stats.js`), `gradient`, `unwrap`, `polydiv` (`src/signal.js`) |
+| NumPy 2.5.5: `_methods.py`, `lib/_function_base_impl.py`, `lib/_nanfunctions_impl.py` (`nansum`, `nanprod`, `nanmean`, `nanvar`, `nanmedian` of one lane, `nancumsum`, `nancumprod`), `loops_minmax.dispatch.c.src` | BSD-3-Clause | `mean`, `var`, `std`, `median`, `max`, `min`, and each of them with `'omitnan'` or `'includenan'` (`src/data.js`, `src/engine.js`), `quantile` (`src/stats.js`), `gradient`, `unwrap`, `polydiv` (`src/signal.js`) |
 | NumPy 2.5.5: `multiarray/calculation.c` | BSD-3-Clause | `round(x, n)` (`src/functions.js`) |
 | NumPy 2.5.5: `lib/_function_base_impl.py` (`cov`, `corrcoef`), `lib/_arraysetops_impl.py` (`unique`) | BSD-3-Clause | `cov`, `corrcoef`, `unique` and `mode` (`src/data.js`) |
 | SciPy: `integrate/_quadrature.py` (`cumulative_trapezoid`) | BSD-3-Clause | `cumtrapz` (`src/data.js`) |
@@ -192,6 +192,7 @@ Alisti with each one. The calls where MATLAB stopped with an error are in `tests
 | Rows and columns of `freqz` and `xcorr`, and `strrep` with a string | 351 | `src/signal.js`, `src/strings.js` |
 | Forms of the language: `end` inside a call in an index, the outputs of a handle, calls that give no value, `~` for an input that is not used, a comma that ends a row, `.\`, numbers in base 16 and 2 with their class, `1d3`, ranges of letters, `fprintf(1, ...)`, the order of strings, `s{k}`, `for (k = 1:3)` and a statement right after a condition | 451, and 131 more that Alisti refuses or that print through `evalc` | `src/engine.js`, `src/syntax.js`, `src/program.js`, `src/cell.js`, `src/types.js`, `src/literal.js` |
 | `figure`, `close`, `clf`, `hold`, `pause`, `drawnow` and `clear`: the forms MATLAB takes, the figure that is current after `close`, `hold` kept by each axes, `axis auto` and `axis tight` with `yyaxis` | 114 | `src/engine.js`, `src/syntax.js`, and the page (`assets/js/pages/alisti.js`, `alisti-worker.js`) |
+| The words `'all'`, `'omitnan'` and `'includenan'` of the data functions (where each one goes, what is left when every value is `NaN`, the sizes of `max` and `min` of an empty matrix), `cat`, `deal`, `ndims`, `find(X, n, 'last')`, `interp1(v, xq)` and `rng default` | 706, and 120 that MATLAB refuses | `src/engine.js`, `src/data.js`, `src/language.js`, `src/strings.js`, `src/syntax.js` |
 
 ## Tests only
 

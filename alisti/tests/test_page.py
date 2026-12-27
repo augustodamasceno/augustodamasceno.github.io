@@ -53,6 +53,7 @@ say('error', await last('1 +'));
 say('unknown', await last('nothing_here(1)'));
 // Forms of the language: calls that give no value show what each one did, one after the other.
 say('forms', [await last('arrayfun(@(k) disp(k), 1:2)'), await last("if 2 > 1 disp('a':'c'), end"), await last('disp(0x1F + 1d0)'), await last("cellfun(@(c) fprintf(1, '%s!\\n', c), {'x', 'y'})")]);
+say('words', [await last("disp(sum([1 NaN 3], 'omitnan'))"), await last("disp(max([1 5; 7 2], [], 'all'))"), await last('rng default'), await last('disp(rand == 0.8147236863931789)'), await last("sum([1 2], 'omit')")]);
 say('plotsBefore', plots());
 say('plot', await last('plot(x, x.^2)'));
 say('plotsAfter', plots());
@@ -269,6 +270,10 @@ class Page(unittest.TestCase):
         self.assertIn("nothing_here", said["unknown"].splitlines()[1])
         shown = [[row.strip() for row in text.splitlines()[1:] if row.strip()] for text in said["forms"]]
         self.assertEqual(shown, [["1", "2"], ["abc"], ["32"], ["x!", "y!"]], said["forms"])
+        # The words of the data functions, rng default, and the message for a word that is cut short.
+        words = [[row.strip() for row in text.splitlines()[1:] if row.strip()] for text in said["words"]]
+        self.assertEqual(words[:4], [["4"], ["7"], [], ["1"]], said["words"])
+        self.assertIn("'omitnan'", " ".join(words[4]), said["words"])
 
     def test_memory(self):
         """Memory has a row for each variable, and clear takes rows away."""

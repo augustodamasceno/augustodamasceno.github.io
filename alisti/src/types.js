@@ -30,7 +30,7 @@
   // Functions that take any kind of value: they get these as they are.
   const PASS = new Set(['iscell', 'isstruct', 'cellfun', 'arrayfun', 'structfun', 'num2cell', 'struct', 'fieldnames', 'isfield', 'rmfield',
     'class', 'isequal', 'ischar', 'isstring', 'iscellstr', 'isnumeric', 'numel', 'length', 'isempty', 'islogical', 'disp', 'sprintf', 'fprintf',
-    'string', 'horzcat', 'vertcat', 'isvector', 'isrow', 'iscolumn', 'isscalar', 'ismatrix']);
+    'string', 'horzcat', 'vertcat', 'cat', 'ndims', 'isvector', 'isrow', 'iscolumn', 'isscalar', 'ismatrix']);
   // Functions that move values: the first is as it is, and the numbers after it become double.
   const MOVES = new Set(['size', 'reshape', 'repmat', 'fliplr', 'flipud', 'circshift', 'flip', 'rot90']);
   // Functions that take these values as double, since only their size or whether they are 0 counts.

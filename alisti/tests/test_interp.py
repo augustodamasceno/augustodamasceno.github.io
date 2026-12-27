@@ -59,6 +59,18 @@ class Interp(unittest.TestCase):
                     bad.append(f"{text}: {why[:300]}")
         report(self, "lines", bad, lines, f", bit for bit, {errors} of them errors in both")
 
+    def test_short(self):
+        """interp1(v, xq) is interp1(1:n, v, xq): each pair of lines gives the same doubles, or stops with the same
+        error. The full form is checked by the other tests."""
+        rows, bad, pairs = [c for c in CASES if c["fn"] == "short"], [], 0
+        for c in rows:
+            for k in range(2, len(c["in"]), 2):
+                pairs += 1
+                a, b = ({key: v for key, v in js.items() if key != "set"} for js in c["out"][k:k + 2])
+                if a != b:
+                    bad.append(f"{c['in'][0]}, {c['in'][1]}: {c['in'][k]} gives {str(a)[:200]} and {c['in'][k + 1]} gives {str(b)[:200]}")
+        report(self, "short", bad, pairs, f" pairs in {len(rows)} sessions")
+
     def test_curves(self):
         rows, bad, worst = [c for c in CASES if c["fn"] == "curve"], [], 0.0
         for c in rows:

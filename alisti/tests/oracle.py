@@ -90,7 +90,7 @@ FUNCTIONS = {
 ARITY = {name: (1, 1) for name in FUNCTIONS} | {"round": (1, 2), "atan2": (2, 2), "hypot": (2, 2), "nthroot": (2, 2),
                                                "mod": (2, 2), "rem": (2, 2), "gcd": (2, 2), "lcm": (2, 2)}
 # Functions that build or move arrays, and products of vectors and matrices, as (fewest, most) values.
-ARRAY = {"fliplr": (1, 1), "flipud": (1, 1), "circshift": (2, 3), "horzcat": (1, np.inf), "vertcat": (1, np.inf),
+ARRAY = {"fliplr": (1, 1), "flipud": (1, 1), "circshift": (2, 3), "horzcat": (1, np.inf), "vertcat": (1, np.inf), "cat": (1, np.inf),
          "meshgrid": (1, 2), "logspace": (2, 3), "dot": (2, 3), "cross": (2, 3), "kron": (2, 2), "trace": (1, 1),
          "diag": (1, 2), "triu": (1, 2), "tril": (1, 2), "gray": (0, 1), "hot": (0, 1), "jet": (0, 1), "cool": (0, 1)}
 # The names that a script may use for its own variables and functions.
@@ -116,7 +116,7 @@ TYPES_EXTRA = {"zeros": 2, "ones": 2, "eye": 2, "eps": 0, "realmax": 2, "realmin
 FREE |= set(TYPES)
 # Data functions (data.js), as (fewest, most) values.
 DATA = {"sum": (1, 2), "prod": (1, 2), "mean": (1, 2), "median": (1, 2), "cumsum": (1, 2), "cumprod": (1, 2),
-        "cummax": (1, 2), "cummin": (1, 2), "var": (1, 3), "std": (1, 3), "max": (1, 3), "min": (1, 3), "sort": (1, 3), "find": (1, 2), "any": (1, 2),
+        "cummax": (1, 2), "cummin": (1, 2), "var": (1, 3), "std": (1, 3), "max": (1, 3), "min": (1, 3), "sort": (1, 3), "find": (1, 3), "any": (1, 2),
         "all": (1, 2), "diff": (1, 3), "trapz": (1, 3), "cumtrapz": (1, 3), "mode": (1, 2), "unique": (1, 4),
         "cov": (1, 4), "corrcoef": (1, 4)}
 # MATLAB takes these over all the values of [] when no dim is given: numpy with axis=None.
@@ -144,7 +144,7 @@ LOGIC_FNS = {"logical": (1, 1), "not": (1, 1), "and": (2, 2), "or": (2, 2), "xor
              "isfinite": (1, 1), "isempty": (1, 1), "islogical": (1, 1)}
 # Functions that take a logical array as it is; the rest take its 0 and 1 as float64.
 KEEP_LOGICAL = {"size", "numel", "length", "reshape", "repmat", "logical", "not", "and", "or", "xor", "isempty",
-                "islogical", "string", "any", "all", "fliplr", "flipud", "circshift", "horzcat", "vertcat", "unique", "diag",
+                "islogical", "string", "any", "all", "fliplr", "flipud", "circshift", "horzcat", "vertcat", "cat", "unique", "diag",
                 "triu", "tril", "meshgrid"}
 # Functions that keep their first value logical, to give logical values back.
 LOGICAL_FIRST = {"sort", "max", "min", "cummax", "cummin", "find", "median", "mode", "roots"}
@@ -153,7 +153,7 @@ COMPARE = {"==": np.equal, "~=": np.not_equal, "<": np.less, "<=": np.less_equal
 TEXT_CODES = set("sin cos tan asin acos atan sinh cosh tanh asinh acosh atanh exp expm1 log log1p log2 log10 sqrt abs floor ceil round fix sign "
                  "max min mod rem any all diff".split())
 TEXT_PAIR = {"max", "min", "mod", "rem"}
-TEXT_ANY = {"sprintf", "fprintf", "horzcat", "vertcat"}
+TEXT_ANY = {"sprintf", "fprintf", "horzcat", "vertcat", "cat"}
 # Functions of cell arrays and structs (cell.js), as (fewest, most) values, and the others that take one: as the first
 # value, or as any value.
 CELLS = {"cell": (1, 2), "iscell": (1, 1), "cellfun": (2, np.inf), "arrayfun": (2, np.inf), "structfun": (2, 4), "num2cell": (1, 1), "struct": (0, np.inf),
@@ -163,7 +163,7 @@ STRINGS = {"upper": (1, 1), "lower": (1, 1), "strtrim": (1, 1), "strcat": (1, np
            "strjoin": (1, 2), "strcmp": (2, 2), "strcmpi": (2, 2), "strncmp": (3, 3), "strfind": (2, 2), "contains": (2, 4),
            "startsWith": (2, 4), "endsWith": (2, 4), "replace": (3, 3), "int2str": (1, 1), "mat2str": (1, 3),
            "ischar": (1, 1), "isstring": (1, 1), "isnumeric": (1, 1), "iscellstr": (1, 1), "isequal": (2, np.inf),
-           "class": (1, 1)}
+           "class": (1, 1), "ndims": (1, 1)}
 # Fuzzy logic (fuzzy.js, fuzzy_ref.py), as (fewest, most) values. plotmf and gensurf draw when alone on a line.
 FUZZY = {**{name: (2, 2) for name in ("trimf", "trapmf", "gaussmf", "gauss2mf", "gbellmf", "sigmf", "dsigmf", "psigmf", "smf",
                                       "zmf", "pimf")}, "probor": (1, 1), "defuzz": (3, 3), "mamfis": (0, np.inf),
@@ -185,7 +185,7 @@ SETS = {"nnz": (1, 1), "flip": (1, 2), "rot90": (1, 2), "sub2ind": (3, 3), "ind2
         "ismatrix": (1, 1), "eps": (0, 1), "realmax": (0, 0), "realmin": (0, 0)}
 # Errors, calls and time (language.js, language_ref.py), as (fewest, most) values.
 LANGUAGE = {"error": (1, np.inf), "warning": (1, np.inf), "MException": (2, np.inf), "throw": (1, 1), "rethrow": (1, 1),
-            "assert": (1, np.inf), "nargin": (0, 0), "nargout": (0, 0), "narginchk": (2, 2), "feval": (1, np.inf),
+            "assert": (1, np.inf), "nargin": (0, 0), "nargout": (0, 0), "narginchk": (2, 2), "feval": (1, np.inf), "deal": (1, np.inf),
             "func2str": (1, 1), "str2func": (1, 1), "tic": (0, 0), "toc": (0, 1)}
 # Quantiles, moments and distributions (stats.js, stats_ref.py), as (fewest, most) values.
 STATS = {"quantile": (2, 3), "prctile": (2, 3), "iqr": (1, 2), "skewness": (1, 3), "kurtosis": (1, 3), "movmean": (2, 7), "zscore": (1, 3),
@@ -210,8 +210,8 @@ ANGLES = {"bode", "margin", "freqz"}
 DISTRIBUTIONS = {"normpdf", "normcdf", "norminv", "tcdf", "binopdf", "poisspdf"}
 ACTIONS = {"error", "warning", "throw", "rethrow", "assert", "narginchk"}  # they give no value
 BOX_FIRST = {"size", "numel", "length", "isempty", "islogical", "reshape", "repmat", "fliplr", "flipud", "circshift", "disp",
-             "horzcat", "vertcat"}
-BOX_ANY = {"horzcat", "vertcat"}
+             "horzcat", "vertcat", "cat"}
+BOX_ANY = {"horzcat", "vertcat", "cat"}
 # These take a cell array of text as their first value.
 CELL_TEXT = {"sort", "unique", "string", "char", "str2double"}
 # Words MATLAB does not take as a field name.
@@ -243,7 +243,7 @@ COMPLEX_OK = {"cov", "corrcoef", "size", "numel", "length", "reshape", "repmat",
               "log1p", "max", "min", "sort", "det", "inv", "median", "var", "std", "find", "any", "all", "trapz",
               "hypot", "polyval", "polyfit", "interp1", "conv", "filter", "norm", "eig", "roots", "svd", "linspace",
               "num2str", "string", "sprintf", "fprintf", "sign", "fix", "fliplr", "flipud", "circshift", "horzcat",
-              "vertcat", "meshgrid", "dot", "cross", "kron", "trace", "cumtrapz", "rank", "pinv", "expm",
+              "vertcat", "cat", "meshgrid", "dot", "cross", "kron", "trace", "cumtrapz", "rank", "pinv", "expm",
               "lu", "qr", "chol", "cond", "null", "orth",
               "unique", "diag", "triu", "tril"}
 # Complex versions: NumPy's ufuncs on complex128. numpy.emath gives a complex result for a negative real value.
@@ -2108,6 +2108,8 @@ def string_call(name, values):
         return [flag(class_of(a) == {"ischar": "char", "isstring": "string", "isnumeric": "double"}[name])]
     if name == "iscellstr":
         return [flag(is_cell(a) and all(is_char(x) for x in _items(a)))]
+    if name == "ndims":
+        return [np.float64(2)]
     if name == "class":
         return [_one_text(class_of(a))]
     if name == "isequal":
@@ -2725,28 +2727,35 @@ def _cpick(x, y, sign):
     return narrow(out)
 
 
-def _cmedian(a, axis):
+def _cmedian(a, axis, omit=False):
     """median(Z, dim) of a complex Z, as MATLAB: the middle value of each lane in MATLAB's order (numpy.lexsort on NaN,
     abs and angle), or numpy.mean of the two middle values. A lane with NaN gives NaN + 0i, as numpy.median."""
     m, back = _lanes(a, axis)
     out = np.zeros((m.shape[0], 1), dtype=np.complex128)
     for l in range(m.shape[0]):
-        bad, size, turn = _ckeys(m[l])
-        n = m.shape[1]
+        lane = m[l]
+        bad, size, turn = _ckeys(lane)
+        if omit:
+            # 'omitnan': the values with a NaN part are left out of the lane first.
+            lane = lane[~bad]
+            bad, size, turn = _ckeys(lane)
+        n = lane.size
         if n == 0 or bad.any():
             out[l, 0] = np.nan
             continue
         order = np.lexsort((np.arange(n), turn, size, bad))
         h = n // 2
-        out[l, 0] = np.mean(m[l, order[h:h + 1] if n % 2 else order[h - 1:h + 1]])
+        out[l, 0] = np.mean(lane[order[h:h + 1] if n % 2 else order[h - 1:h + 1]])
     return narrow(back(out))
 
 
-def _find(a, limit):
+def _find(a, limit, last=False):
     """[k, rows, cols, values]: numpy.flatnonzero down the columns, from 1. A row gives rows, 0×0 gives 0×0, anything
     else columns. One value that is 0 gives 0×0, as MATLAB. The values of a logical array are logical."""
     r, c = a.shape
-    k = np.flatnonzero(a.ravel(order="F"))[:limit]
+    k = np.flatnonzero(a.ravel(order="F"))
+    # last: the last ones, still in order, as find(X, n, 'last').
+    k = k if limit is None else k[max(k.size - limit, 0):] if last else k[:limit]
     flat = a.ravel(order="F")
     parts = [k + 1.0, k % r + 1.0, k // r + 1.0, flat[k]] if r else [k + 1.0] * 4
 
@@ -2808,8 +2817,9 @@ def cell_text(name, values):
     return [Cell(objects(*u.shape, [flat[int(i) - 1] for i in as2d(ia).reshape(-1)])), ia, ic]
 
 
-def data(name, values):
-    """Every output of a data function, with NumPy, in the same order of checks as engine.js."""
+def data(name, values, omit=False):
+    """Every output of a data function, with NumPy, in the same order of checks as engine.js. omit: 'omitnan' in median,
+    var and std (flagged)."""
     a = values[0]
     if is_cell(a):
         return cell_text(name, values)
@@ -2837,6 +2847,13 @@ def data(name, values):
             if is_mat(w) or w not in (0, 1):
                 raise EngineError("weight", name)
             v, axis = along(a, arg(2))
+            if omit:
+                # numpy.nanvar. One value that is not NaN is divided by 1, as MATLAB: var([NaN 5], 'omitnan') is 0.
+                kept = np.sum(~np.isnan(v), axis=axis, keepdims=axis is not None)
+                many = np.nanvar(v, axis=axis, ddof=1 - int(w), keepdims=axis is not None)
+                one = np.nanvar(v, axis=axis, ddof=0, keepdims=axis is not None)
+                out = np.where(kept == 1, one, many)
+                return [keep(out if name == "var" else np.sqrt(out), axis)]
             f = np.var if name == "var" else np.std
             # One value is divided by N, as MATLAB: var(5) is 0, where numpy.var(5, ddof=1) is NaN.
             ddof = 0 if (v.size if axis is None else v.shape[axis]) == 1 else 1 - int(w)
@@ -2865,7 +2882,15 @@ def data(name, values):
             limit = arg(1)
             if limit is not None and (is_mat(limit) or not whole(limit, 1, 2 ** 53)):
                 raise EngineError("integer", name)
-            return _find(A, None if limit is None else int(limit))
+            last = False
+            if len(values) > 2:
+                w = values[2]
+                w = (w.reshape(-1)[0] if w.size == 1 else None) if is_str(w) else text_of(w) if is_char(w) and w.shape[0] == 1 else None
+                side = w.lower() if isinstance(w, str) else None
+                if side not in ("first", "last"):
+                    raise EngineError("findside", name)
+                last = side == "last"
+            return _find(A, None if limit is None else int(limit), last)
         if name == "diff":
             n = arg(1)
             n = 1 if n is None or empty(n) else n
@@ -2972,7 +2997,7 @@ def data(name, values):
             m, f, c = mode_ref(*along(to_double(a), arg(1)))
             return [flags(m), f, Cell(objects(*c.v.shape, [flags(t) for t in _items(c)]))] if is_logical(a) else [m, f, c]
         if is_complex(a) and name == "median":
-            return [_cmedian(*along(a, arg(1)))]
+            return [_cmedian(*along(a, arg(1)), omit)]
         if is_complex(a) and name in ("any", "all"):
             v, axis = along(a, arg(1))
             # any leaves NaN out, as MATLAB: a value with a NaN part counts as 0.
@@ -3010,6 +3035,11 @@ def data(name, values):
                     out = numeric_ref.lined("div", total, complex(count), out)
             return [narrow(out.reshape(1, 1) if axis is None else out)]
         v, axis = along(to_double(a), arg(1))
+        if name == "median" and omit:
+            # numpy.median of the values of each lane that are not NaN, which is what numpy.nanmedian does with one lane.
+            rows = v.reshape(1, -1) if axis is None else v if axis == 1 else v.T
+            out = np.array([[np.median(x[~np.isnan(x)]) if np.any(~np.isnan(x)) else np.nan] for x in rows], dtype=np.float64).reshape(-1, 1)
+            return [tidy(out.reshape(1, 1) if axis is None else out if axis == 1 else out.T)]
         if name in ("cumsum", "cumprod"):
             return [tidy((np.cumsum if name == "cumsum" else np.cumprod)(v, axis=axis))]
         if name in ("cummax", "cummin"):
@@ -3270,7 +3300,7 @@ def related_ref(name, X, w, how):
 
 def outputs_of(name, count):
     """How many outputs a call can give, as in MATLAB."""
-    if name == "feval":
+    if name in ("feval", "deal"):
         return np.inf
     if name == "zscore":
         return 3
@@ -3291,7 +3321,186 @@ def outputs_of(name, count):
             "regexp": 7, "regexpi": 7, "sscanf": 4, "split": 2}.get(name, 1)
 
 
-def results(node, names, n):
+# ----- 'all', 'omitnan' and 'includenan' in the data functions (flagged in engine.js) -----
+# The place of the dimension in the calls that take these words: sum(A, dim), var(A, w, dim) and max(A, [], dim).
+FLAG_AT = {"sum": 1, "prod": 1, "mean": 1, "median": 1, "mode": 1, "any": 1, "all": 1, "cumsum": 1, "cumprod": 1,
+           "cummax": 1, "cummin": 1, "var": 2, "std": 2, "max": 2, "min": 2}
+NAN_WORDS = {"omitnan": "omit", "omitmissing": "omit", "includenan": "include", "includemissing": "include"}
+NO_ALL = {"cumsum", "cumprod", "cummax", "cummin"}
+NO_NAN = {"mode", "any", "all"}
+
+
+def nan_places(v):
+    """1.0 where v holds NaN (numpy.isnan: either part of a complex value), in the shape of v. None for a value of a
+    class with no NaN: integers, text and logical values."""
+    if is_typed(v):
+        return tidy(np.isnan(v.v).astype(np.float64)) if v.kind == "single" else None
+    if is_mat(v):
+        return None if v.dtype.kind not in "fc" else tidy(np.isnan(v).astype(np.float64))
+    if isinstance(v, (int, float, complex, np.number)) and not isinstance(v, bool):
+        return np.float64(np.isnan(v))
+    return None
+
+
+def nan_filled(v, x):
+    """v with x in the place of each NaN, as NumPy's _replace_nan. A complex array stays complex."""
+    if is_typed(v):
+        return Typed(np.where(np.isnan(v.v), np.float32(x), v.v))
+    a = as2d(v)
+    out = np.where(np.isnan(a), x, a)
+    return out if np.iscomplexobj(a) else tidy(out)
+
+
+def nan_put(v, on):
+    """v with NaN where on, an array of its shape, is not 0."""
+    on = as2d(on) != 0
+    if is_typed(v):
+        out = v.v.copy()
+        out[on] = np.nan
+        return Typed(out)
+    out = np.array(as2d(v))
+    if np.iscomplexobj(out):
+        out[on] = complex(np.nan, 0.0)
+        return narrow(out)
+    out[on] = np.nan
+    return tidy(out)
+
+
+def nan_from(out, on, src):
+    """out with the value of src in each place where on is true. on and src have the shape of out. For max and min
+    with 'includenan': MATLAB gives the value that holds the NaN, so max([NaN + 1i, 3], [], 'includenan') is NaN + 1i."""
+    if is_typed(out):
+        o = out.v.copy()
+        o[on] = np.nan
+        return Typed(o)
+    o, src = np.array(as2d(out)), np.asarray(src)
+    if not np.iscomplexobj(o) and not np.iscomplexobj(src):
+        o[on] = np.asarray(src, dtype=np.float64)[on]
+        return tidy(o)
+    o = o.astype(np.complex128)
+    o[on] = src.astype(np.complex128)[on]
+    return narrow(o)
+
+
+def flagged(node, names, n):
+    """A call of a data function with more than one value: MATLAB's words are read, and the function is called without
+    them. 'all', or the vector [1 2], runs it along the column A(:). 'omitnan' follows numpy.nansum, numpy.nanprod,
+    numpy.nanmean and numpy.nanvar, and numpy.median of what is not NaN. 'includenan' in max, min, cummax and cummin
+    gives NaN for a lane with NaN, as numpy.max does. The steps are those of flagged in engine.js."""
+    name = node[1]
+    place = FLAG_AT[name]
+    extreme = name in ("max", "min")
+    given = evaluate_all(node[2:], names)
+    blank = {}
+
+    def call(f, vals, count=1, omit=False):
+        return results(("call", f, *(("value", v) for v in vals)), blank, count, bare=True, omit=omit)
+
+    def bad():
+        raise EngineError("flag", name)
+    is_text = lambda v: is_char(v) or is_str(v)  # noqa: E731
+
+    def word_in(v):
+        w = (v.reshape(-1)[0] if v.size == 1 else None) if is_str(v) else text_of(v) if v.shape[0] == 1 else None
+        return None if w is None else w.lower()
+    both = lambda v: (is_mat(v) and v.dtype == np.float64 and v.shape == (1, 2)  # noqa: E731
+                      and v[0, 0] == 1 and v[0, 1] == 2)
+    t = next((i for i, v in enumerate(given) if i > 0 and is_text(v)), len(given))
+    head = given[:t]
+    whole_ = len(head) == place + 1 and both(head[place])
+    if t == len(given) and not whole_:
+        return call(name, given, n)
+    if whole_:
+        head = head[:place]
+    kept, nan = [], None
+    for k, v in enumerate(given[t:]):
+        if not is_text(v):
+            bad()
+        w = word_in(v)
+        if w == "all":
+            if k > 0 or whole_ or name in NO_ALL or t != place:
+                bad()
+            whole_ = True
+        elif w in NAN_WORDS:
+            if nan is not None or name in NO_NAN or (extreme and len(head) < 2):
+                bad()
+            nan = NAN_WORDS[w]
+        elif name in ("sum", "prod"):
+            kept.append(v)
+        else:
+            bad()
+    empty = lambda v: is_mat(v) and v.shape == (0, 0)  # noqa: E731
+    if whole_ and extreme and not empty(head[1]):
+        bad()
+    vals = list(head)
+    if whole_:
+        a = head[0]
+        array = (is_mat(a) and not is_str(a)) or is_typed(a) or (isinstance(a, (int, float, complex, np.number)) and not isinstance(a, bool))
+        vals = [call("reshape", [a, np.float64(numel(a)), np.float64(1)])[0] if array else a, *head[1:], np.float64(1)]
+        if array and extreme and numel(a) == 0:
+            if n > 2:
+                raise EngineError("outputs", name)
+            r, c = shape(a)
+            size = (0, 0) if r == 0 and c == 0 else (0, 1) if r == 0 else (1, 0)
+            return [call("reshape", [call(name, vals)[0], np.float64(size[0]), np.float64(size[1])])[0], np.zeros(size)]
+    elif nan is not None and extreme and len(vals) == 2 and empty(vals[1]):
+        vals = [*vals, np.float64(_first_dim(vals[0]) if not is_typed(vals[0]) else _first_dim(vals[0].v))]
+    full = [*vals, *kept]
+    if nan is None:
+        return call(name, full, n)
+    a = vals[0]
+    places = nan_places(a)
+    dim_or = lambda d: _dim(name, plain_typed(d))  # noqa: E731
+    if nan == "omit":
+        if places is None or extreme or name in ("cummax", "cummin"):
+            return call(name, full, n)
+        if name in ("sum", "cumsum", "prod", "cumprod"):
+            return call(name, [nan_filled(a, 0.0 if name.endswith("sum") else 1.0), *full[1:]], n)
+        if name == "mean" and len(vals) < 3 and n < 2:
+            if len(vals) > 1:
+                dim_or(vals[1])
+            total = call("sum", [nan_filled(a, 0.0), *vals[1:]])[0]
+            count = call("sum", [tidy(1.0 - as2d(places)), *vals[1:]])[0]
+            return [evaluate(("./", ("value", total), ("value", count)), blank)]
+        return call(name, full, n, omit=name in ("median", "var", "std"))
+    some = lambda v: v is not None and bool(np.any(as2d(v) != 0))  # noqa: E731
+    if name in ("cummax", "cummin"):
+        out = call(name, full, n)
+        if not some(places):
+            return out
+        return [nan_put(out[0], call("cumsum", [places, *vals[1:]])[0])]
+    if extreme and len(vals) == 2:
+        out = call(name, full, n)
+        other = nan_places(vals[1])
+        if not some(places) and not some(other):
+            return out
+        if nan_places(out[0]) is None:
+            raise EngineError("typed", name)
+        # Where either value is NaN, that value, and the one of the first when both are.
+        size_ = (out[0].v if is_typed(out[0]) else as2d(out[0])).shape
+        wide = lambda v, p: (np.broadcast_to(as2d(p) != 0, size_),  # noqa: E731
+                             np.broadcast_to(np.asarray(v.v if is_typed(v) else as2d(v), dtype=np.complex128), size_))
+        pairs = [wide(v, p) for v, p in ((vals[0], places), (vals[1], other)) if some(p)]
+        on, src = pairs[-1]
+        for on_k, src_k in reversed(pairs[:-1]):
+            on, src = on | on_k, np.where(on_k, src_k, src)
+        src = src if any(not is_typed(v) and np.iscomplexobj(as2d(v)) for v in vals[:2]) else src.real
+        return [nan_from(out[0], on, src)]
+    if extreme:
+        out = call(name, full, max(n, 2))
+        if not some(places):
+            return out
+        axis = dim_or(vals[2]) - 1
+        mask = as2d(places) != 0
+        on = mask.any(axis=axis, keepdims=True)
+        first = np.argmax(mask, axis=axis, keepdims=True) + 1.0
+        lanes = a.v if is_typed(a) else as2d(a)
+        held = np.take_along_axis(lanes, np.argmax(mask, axis=axis, keepdims=True), axis=axis)
+        return [nan_from(out[0], on, held), tidy(np.where(on, first, as2d(out[1])))]
+    return call(name, full, n)
+
+
+def results(node, names, n, bare=False, omit=False):
     """The first n outputs of a call node."""
     name, args = node[1], node[2:]
     if name in names:
@@ -3320,6 +3529,8 @@ def results(node, names, n):
         exact = types_ref().typed_whole(name, args[0])
         if exact is not None:
             return [exact]
+    if name in FLAG_AT and not bare and len(args) > 1:
+        return flagged(node, names, n)
     values, outs = arguments_of(node, names, n)
     if outs is not None:
         return outs[:n]
@@ -3372,7 +3583,7 @@ def results(node, names, n):
     if name in COMPLEX_FNS:
         return [complex_call(name, values)]
     if name in DATA:
-        out = data(name, values)
+        out = data(name, values, omit)
         return out[1:1 + n] if name == "find" and n > 1 else out[:n]
     if name == "size" and n > 1:
         return [np.float64(s) for s in shape(values[0])][:n]
@@ -3469,6 +3680,19 @@ def array_call(name, values):
         if is_box(a):
             return [_box(a, r, c, list(out.reshape(-1)))]
         return [tidy(np.ascontiguousarray(out))]
+    if name == "cat":
+        # cat(dim, A, B, ...): dim 1 is [A; B] and dim 2 is [A, B].
+        if is_mat(a) or is_box(a) or a not in (1, 2):
+            raise EngineError("catdim", name)
+        rest = values[1:]
+        if not rest:
+            return [np.zeros((0, 0))]
+        # Brackets leave out every empty value. cat leaves out only [], and the other size of the rest must agree.
+        if all(is_typed(v) or (is_mat(v) and not is_str(v)) or isinstance(v, (int, float, complex, np.number)) for v in rest):
+            sizes = [shape(v)[1 if a == 1 else 0] for v in rest if shape(v) != (0, 0)]
+            if any(s != sizes[0] for s in sizes):
+                raise EngineError("concat")
+        return [join_values([[v] for v in rest] if a == 1 else [rest])]
     if name == "horzcat":
         return [join_values([values])]
     if name == "vertcat":
@@ -3697,7 +3921,7 @@ def known(name):
 
 # Numerical methods (numeric_ref.py), as (fewest, most) values. interp1 and norm
 # take a word at the place in WORD_AT.
-NUMERIC = {"polyval": (2, 2), "polyfit": (3, 3), "interp1": (3, 5), "conv": (2, 3), "filter": (3, 3), "det": (1, 1),
+NUMERIC = {"polyval": (2, 2), "polyfit": (3, 3), "interp1": (2, 5), "conv": (2, 3), "filter": (3, 3), "det": (1, 1),
            "inv": (1, 1), "norm": (1, 2), "fft": (1, 3), "ifft": (1, 4),
            "eig": (1, 1), "roots": (1, 1), "svd": (1, 2), "rank": (1, 2), "pinv": (1, 2), "expm": (1, 1),
            "conv2": (2, 3), "lu": (1, 2), "qr": (1, 2), "chol": (1, 2), "cond": (1, 2), "null": (1, 2), "orth": (1, 2)}
@@ -3708,7 +3932,7 @@ def word_at(name, i):
     """May a word stand at place i of the call? WORD_AT, or after the first value of sort ('descend') and unique."""
     return (WORD_AT.get(name) == i or (name in ("sort", "unique") and i > 0) or (name == "interp1" and i == 4)
             or (name in ("cov", "corrcoef") and i > 0)
-            or (name == "interp2" and i > 2) or (name == "ifft" and i > 0))
+            or (name == "interp2" and i > 2) or (name == "ifft" and i > 0) or (name == "find" and i == 2))
 
 
 def numeric_call(name, values, names, n):
@@ -3837,6 +4061,12 @@ def arguments_of(node, names, n):
     values = evaluate_all(args, names)
     if late and not fewest <= len(values) <= most + extra:
         raise EngineError("arity", name)
+    if name == "interp1" and len(values) < 5 and (len(values) == 2 or is_char(values[2]) or is_str(values[2])):
+        # interp1(v, xq) and interp1(v, xq, method, ...), as MATLAB: the points are 1, 2 and so on.
+        if is_logical(values[0]):
+            raise EngineError("nological", name)
+        count = numel(values[0]) if is_vector(values[0]) else shape(values[0])[0]
+        values = [tidy(np.arange(1.0, count + 1.0).reshape(1, -1)), *values]
     if refused_at(NO_LOGICAL, name, values, is_logical):
         raise EngineError("nological", name)
     if refused_at(NO_TEXT, name, values, is_char):
@@ -4472,11 +4702,11 @@ MAX_LINES, MAX_LEVELS = 9, 100
 MAX_CELLS, MAX_FACES = 40000, 10000
 # A MATLAB line spec: a line, a marker and a color, each at most once, in any order.
 SPEC_PART = re.compile(r"(--|-\.|-|:)|([o+*.xsd^v<>ph])|([rgbcmykw])")
-COMMAND = re.compile(r"^(\s*)(hold|grid|axis|legend|colorbar|colormap|shading|xlim|ylim|zlim|clim|rlim|thetalim|warning|yyaxis|xscale|yscale|zscale|xticks|yticks|xticklabels|yticklabels|close|drawnow)(\s+)([A-Za-z]+)(\s*;?\s*(?:%.*)?)$")
+COMMAND = re.compile(r"^(\s*)(rng|hold|grid|axis|legend|colorbar|colormap|shading|xlim|ylim|zlim|clim|rlim|thetalim|warning|yyaxis|xscale|yscale|zscale|xticks|yticks|xticklabels|yticklabels|close|drawnow)(\s+)([A-Za-z]+)(\s*;?\s*(?:%.*)?)$")
 
 
 def command(text):
-    """MATLAB's command syntax for the figure words: hold on is hold('on')."""
+    """MATLAB's command syntax for rng and the figure words: hold on is hold('on'), rng default is rng('default')."""
     m = COMMAND.match(text)
     return f"{m[1]}{m[2]}('{m[4]}'){m[5]}" if m else text
 
@@ -5396,7 +5626,7 @@ def _run(node, names):
             refuse("rng", s)
             # rng(0) and rng('default') are seed 5489, as MATLAB.
             word = (s.reshape(-1)[0] if s.size == 1 else None) if is_str(s) else text_of(s) if is_char(s) and s.shape[0] <= 1 else None
-            if word == "default":
+            if isinstance(word, str) and word.lower() == "default":
                 generator(names).seed(5489)
                 return "rng", None
             if is_mat(s) or not whole(s, 0, 2 ** 32 - 1):

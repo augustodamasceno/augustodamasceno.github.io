@@ -19,7 +19,7 @@
   const M = () => A.matrix;
   const FUNCTIONS = {
     error: [1, Infinity], warning: [1, Infinity], MException: [2, Infinity], throw: [1, 1], rethrow: [1, 1], assert: [1, Infinity],
-    nargin: [0, 0], nargout: [0, 0], narginchk: [2, 2], feval: [1, Infinity], func2str: [1, 1], str2func: [1, 1], tic: [0, 0], toc: [0, 1],
+    nargin: [0, 0], nargout: [0, 0], narginchk: [2, 2], feval: [1, Infinity], deal: [1, Infinity], func2str: [1, 1], str2func: [1, 1], tic: [0, 0], toc: [0, 1],
   };
   // These give no value. tic and toc also do something else when they are alone on a line.
   const ACTIONS = ['error', 'warning', 'throw', 'rethrow', 'assert', 'narginchk'];
@@ -174,6 +174,11 @@
         if (!mm.isFn(f) && (word === null || !NAME.test(word))) bad('fnarg');
         return ctx.call(mm.isFn(f) ? f : named(word), args.slice(1), n);
       }
+      case 'deal':
+        // [a, b] = deal(x) gives x to each output, and deal(x, y) one value to each. The counts must agree, as in MATLAB.
+        if (args.length === 1) return Array.from({ length: Math.max(n, 1) }, () => args[0]);
+        if (args.length !== Math.max(n, 1)) bad('deal');
+        return args;
       case 'func2str':
         if (!mm.isFn(args[0])) bad('fnarg');
         return [mm.text(written(args[0]))];

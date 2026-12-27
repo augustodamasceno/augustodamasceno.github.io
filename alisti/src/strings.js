@@ -20,7 +20,7 @@
     upper: [1, 1], lower: [1, 1], strtrim: [1, 1], strcat: [1, Infinity], strrep: [3, 3], strsplit: [1, 4], strjoin: [1, 2],
     strcmp: [2, 2], strcmpi: [2, 2], strncmp: [3, 3], strfind: [2, 2], contains: [2, 4], startsWith: [2, 4],
     endsWith: [2, 4], replace: [3, 3], int2str: [1, 1], mat2str: [1, 3], ischar: [1, 1], isstring: [1, 1],
-    isnumeric: [1, 1], iscellstr: [1, 1], isequal: [2, Infinity], class: [1, 1],
+    isnumeric: [1, 1], iscellstr: [1, 1], isequal: [2, Infinity], class: [1, 1], ndims: [1, 1],
   };
   const flag = (yes) => new (M().Mat)(1, 1, Float64Array.of(yes ? 1 : 0), false, true);
   const flags = (rows, cols, list) => new (M().Mat)(rows, cols, Float64Array.from(list, (x) => (x ? 1 : 0)), false, true);
@@ -444,6 +444,8 @@
       case 'iscellstr': return [flag(mm.isCell(a) && a.list.every(mm.isChar))];
       // With a string array in the call, every value is read as one: isequal('a', "a", 97) is false.
       case 'isequal': return [flag(args.some(mm.isStr) ? args.slice(1).every((v) => sameStrings(asStrings(a), asStrings(v))) : args.slice(1).every((v) => isequal(a, v, bad)))];
+      // Every value of Alisti has two dimensions.
+      case 'ndims': return [2];
       default: return [mm.text(classOf(a))];
     }
   };

@@ -187,6 +187,13 @@ def run(name, values, n, names):
             raise EngineError("exceptiontext", name)
         single(name, values[2:], True)
         return [exception(ident, message if len(values) == 2 else form(values[1:]))]
+    if name == "deal":
+        # [a, b] = deal(x) gives x to each output, and deal(x, y) one value to each. The counts must agree.
+        if len(values) == 1:
+            return [values[0]] * max(n, 1)
+        if len(values) != max(n, 1):
+            raise EngineError("deal", name)
+        return list(values)
     if name == "feval":
         f = values[0]
         if not O.is_fn(f):

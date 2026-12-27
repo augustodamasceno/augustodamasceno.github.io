@@ -33,7 +33,7 @@ NUMERIC = ["double", *KINDS]
 FUNCTIONS, EXTRA = O.TYPES, O.TYPES_EXTRA
 PASS = {"iscell", "isstruct", "cellfun", "arrayfun", "structfun", "num2cell", "struct", "fieldnames", "isfield", "rmfield", "class", "isequal",
         "ischar", "isstring", "iscellstr", "isnumeric", "numel", "length", "isempty", "islogical", "disp", "sprintf", "fprintf", "string",
-        "horzcat", "vertcat", "isvector", "isrow", "iscolumn", "isscalar", "ismatrix"}
+        "horzcat", "vertcat", "cat", "ndims", "isvector", "isrow", "iscolumn", "isscalar", "ismatrix"}
 MOVES = {"size", "reshape", "repmat", "fliplr", "flipud", "circshift", "flip", "rot90"}
 AS_DOUBLE = {"double", "char", "logical", "not", "and", "or", "xor", "isnan", "isinf", "isfinite", "any", "all", "nnz", "find", "isreal", "cell",
              "rand", "randn", "true", "false", "NaN", "nan", "Inf", "inf"}

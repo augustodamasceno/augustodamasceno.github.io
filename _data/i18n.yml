@@ -45,7 +45,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. Its 406 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra, signals, control, statistics, differential equations, optimization and fuzzy logic, with 2-D and 3-D plots. The Editor loads 211 example scripts. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
+    alisti_text: "Math, science and engineering lab that runs in the browser. Its 409 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra, signals, control, statistics, differential equations, optimization and fuzzy logic, with 2-D and 3-D plots. The Editor loads 211 example scripts. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     alisti_refs: Sources and licenses
@@ -1724,7 +1724,7 @@ en:
           remzero: "rem by 0 has no integer result. Check for 0 first, or use mod."
           idivide: "idivide needs an integer value, such as int32(7), on at least one side."
           idivideopt: "The last value of idivide is 'fix', 'round', 'floor' or 'ceil'."
-          outtype: "The last text of {text} is 'default', 'double' or 'native'."
+          outtype: "The words of {text} are 'all', 'omitnan', 'includenan', 'default', 'double' and 'native'. Write each one in full."
           pievalues: "pie takes 1 to {count} finite values, none below 0, with a sum above 0."
           pieparts: "After its values, pie takes which slices to pull out, one number each, then a cell array with one text for each slice, such as pie([1 2], [0 1], {'a', 'b'})."
           fplotform: "fplot takes a function of x, or two functions of t, then an interval with the lower end first and a line style, such as fplot(@(x) sin(x), [0 5], 'r')."
@@ -1935,6 +1935,10 @@ en:
           quote: "The text at column {col} has no closing quote."
           text: "{text} does not take text. Use double(x) to get the codes of the letters."
           colontext: "A range of letters has a letter at each end and a number as the step, as in 'a':2:'k'. Use double(x) to mix letters and numbers."
+          flag: "That word does not fit this call of {text}. 'all' takes the place of the dimension. 'omitnan' or 'includenan' comes after it, once. Write each word in full."
+          findside: "The third value of find is 'first' or 'last', such as find(x, 2, 'last')."
+          catdim: "cat joins along dimension 1 or 2, such as cat(1, A, B). An array of Alisti has two dimensions."
+          deal: "deal takes one value, or as many values as outputs, such as [a, b] = deal(1, 2)."
           nological: "{text} does not take a logical value here. Use double(x) to get 0 and 1."
           charcode: "Text holds whole codes from 0 to 65535. Use char(x) with codes such as 72 or 105."
           format: "The format has a conversion that cannot be read, at {text}. Use %d %i %u %f %e %g %x %o %c %s, or %% for a %."
@@ -1993,7 +1997,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 406 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear, sinais, controle, estatística, equações diferenciais, otimização e lógica fuzzy, com gráficos 2-D e 3-D. O Editor carrega 211 scripts de exemplo. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 409 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear, sinais, controle, estatística, equações diferenciais, otimização e lógica fuzzy, com gráficos 2-D e 3-D. O Editor carrega 211 scripts de exemplo. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     alisti_refs: Fontes e licenças
@@ -3672,7 +3676,7 @@ pt:
           remzero: "rem por 0 não tem resultado inteiro. Teste se é 0 antes, ou use mod."
           idivide: "O idivide precisa de um valor inteiro, como int32(7), em pelo menos um lado."
           idivideopt: "O último valor do idivide é 'fix', 'round', 'floor' ou 'ceil'."
-          outtype: "O último texto de {text} é 'default', 'double' ou 'native'."
+          outtype: "As palavras de {text} são 'all', 'omitnan', 'includenan', 'default', 'double' e 'native'. Escreva cada uma por extenso."
           pievalues: "O pie recebe de 1 a {count} valores finitos, nenhum menor que 0, com soma maior que 0."
           pieparts: "Depois dos valores, o pie recebe quais fatias puxar para fora, um número para cada, e então um cell array com um texto por fatia, como em pie([1 2], [0 1], {'a', 'b'})."
           fplotform: "O fplot recebe uma função de x, ou duas funções de t, depois um intervalo com o extremo menor primeiro e um estilo de linha, como em fplot(@(x) sin(x), [0 5], 'r')."
@@ -3883,6 +3887,10 @@ pt:
           quote: "O texto na coluna {col} não tem as aspas de fechamento."
           text: "{text} não recebe texto. Use double(x) para pegar os códigos das letras."
           colontext: "Um intervalo de letras tem uma letra em cada ponta e um número como passo, como em 'a':2:'k'. Use double(x) para misturar letras e números."
+          flag: "Essa palavra não cabe nesta chamada de {text}. 'all' fica no lugar da dimensão. 'omitnan' ou 'includenan' vem depois, uma vez. Escreva cada palavra por extenso."
+          findside: "O terceiro valor de find é 'first' ou 'last', como find(x, 2, 'last')."
+          catdim: "cat junta na dimensão 1 ou 2, como cat(1, A, B). Uma matriz do Alisti tem duas dimensões."
+          deal: "deal recebe um valor, ou tantos valores quantas saídas, como [a, b] = deal(1, 2)."
           nological: "{text} não aceita um valor lógico aqui. Use double(x) para ter 0 e 1."
           charcode: "Um texto guarda códigos inteiros de 0 a 65535. Use char(x) com códigos como 72 ou 105."
           format: "O formato tem uma conversão que não dá para ler, em {text}. Use %d %i %u %f %e %g %x %o %c %s, ou %% para um %."

@@ -181,3 +181,5 @@ for (const lines of [["str2double('1D+3')"],
   ["mat2str(single([]))"],
   ["mat2str(int8([]))"],
   ["mat2str(zeros(3,0))"]]) session(lines);
+// ndims: 2 for every value, since a value here has rows and columns. The first lines were typed in MATLAB R2026b.
+session(["r = ndims(5);","r = ndims([]);","r = ndims([1 2; 3 4]);","r = ndims('abc');","r = ndims({1, 2});","r = ndims(struct('a', 1));","r = ndims();","r = ndims(1, 2);","r = ndims(zeros(0, 3));","r = ndims(\"ab\");","r = ndims(true);","r = ndims(@sin);","r = ndims(int8([1 2]));","r = ndims(1+2i);","r = class(ndims(5));","r = double(r);","r = ndims(zeros(2, 3, 1));","r = ndims(ones(1, 1, 1));","[a, b] = ndims(5);","r = 1;","ndims('abc')","ndims(\"abc\")","ndims({1, 2})","ndims(struct('a', 1))","ndims(@sin)","ndims(int8([1 2]))","ndims(single(1))","ndims(true)","ndims(1i)","ndims(zeros(0, 3))","ndims([])","ndims()","ndims(1, 2)","class(ndims(int8(1)))","[a, b] = ndims(1)","ndims([\"a\" \"b\"; \"c\" \"d\"])"]);

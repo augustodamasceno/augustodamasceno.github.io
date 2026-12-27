@@ -33,11 +33,12 @@ import warnings
 import numpy as np
 
 from common import Cell, load, report, tidy, value
-from oracle import ccorrcoef_ref, ccov_ref, corrcoef_ref, cov_ref, cumtrapz_ref, mode_ref, unique_ref
+from oracle import _cmedian, ccorrcoef_ref, ccov_ref, corrcoef_ref, cov_ref, cumtrapz_ref, mode_ref, narrow, unique_ref
 
 CASES = load("data")
 INPUTS = {c["in"][0]: c["out"] for c in CASES if c["fn"] == "input"}
-MULTI = {"sort", "sort_down", "max", "min", "find", "find_n", "fmax", "mode", "unique", "unique_opts"}  # outputs that are lists
+MULTI = {"sort", "sort_down", "max", "min", "find", "find_n", "fmax", "mode", "unique", "unique_opts", "max_nan", "min_nan",
+         "max_all", "min_all", "find_last"}  # outputs that are lists
 
 
 def rows(fn):
@@ -137,6 +138,20 @@ def trapz(a, axis, dx=None, x=None):
     t = quiet(lambda: np.trapezoid(a, x=x, dx=1.0 if dx is None else dx, axis=axis))
     return keep(t, axis)
 
+def nanvar(a, w, axis):
+    """var(A, w, dim, 'omitnan'): numpy.nanvar with ddof = 1 - w, and 0 where one value is not NaN, as MATLAB."""
+    kept = np.sum(~np.isnan(a), axis=axis, keepdims=True)
+    many = quiet(lambda: np.nanvar(a, axis=axis, ddof=1 - w, keepdims=True))
+    one = quiet(lambda: np.nanvar(a, axis=axis, ddof=0, keepdims=True))
+    return tidy(np.where(kept == 1, one, many))
+
+
+def nanmedian(a, axis):
+    """numpy.median of the values of each lane that are not NaN. A lane with no other value gives NaN."""
+    lanes = a if axis == 1 else a.T
+    out = np.array([[np.median(x[~np.isnan(x)]) if np.any(~np.isnan(x)) else np.nan] for x in lanes], dtype=np.float64).reshape(-1, 1)
+    return tidy(out if axis == 1 else out.T)
+
 
 class Data(unittest.TestCase):
     def check(self, fn, reference, allow=None):
@@ -234,6 +249,125 @@ class Data(unittest.TestCase):
                 return (same(js[1], want[1]) and zero_sign_only(js[0], want[0])
                         and same(js[0], stable_pick(a, axis, js[1])))
             self.check(fn, ref, tie)
+
+    def test_nan_words(self):
+        """'omitnan' is numpy.nansum, numpy.nanprod, numpy.nanmean, numpy.nancumsum, numpy.nancumprod and numpy.nanvar.
+        One value that is not NaN is divided by 1, as MATLAB: var([NaN 5], 'omitnan') is 0. The median is numpy.median
+        of the values of each lane that are not NaN, which is what numpy.nanmedian does with one lane (_nanmedian1d);
+        its other path, numpy.ma.median, gives -0 for a lane of -0."""
+        m = lambda c: matrix(c["in"][1])  # noqa: E731
+        axis = lambda c: c["in"][-1] - 1  # noqa: E731
+        for fn, f in (("nansum", np.nansum), ("nanprod", np.nanprod), ("nanmean", np.nanmean)):
+            self.check(fn, lambda c, f=f: tidy(quiet(lambda: f(m(c), axis=axis(c), keepdims=True))))
+        self.check("nancumsum", lambda c: tidy(np.nancumsum(m(c), axis=axis(c))))
+        self.check("nancumprod", lambda c: tidy(quiet(lambda: np.nancumprod(m(c), axis=axis(c)))))
+        self.check("nanvar", lambda c: nanvar(m(c), c["in"][2], axis(c)))
+        self.check("nanstd", lambda c: tidy(np.sqrt(as2d(nanvar(m(c), c["in"][2], axis(c))))))
+        self.check("nanmedian", lambda c: nanmedian(m(c), axis(c)))
+
+    def test_include_nan(self):
+        """'includenan' in max and min is numpy.max and numpy.min, which give NaN for a lane with NaN, and numpy.argmax
+        and numpy.argmin, which give the place of its first NaN. The value is the one at that place, so a tie of 0
+        and -0 keeps the first. cummax and cummin are numpy.maximum.accumulate and numpy.minimum.accumulate, where
+        only the sign of a zero is open. max(A, b, 'includenan') is numpy.maximum."""
+        for fn, f, arg in (("max_nan", np.max, np.argmax), ("min_nan", np.min, np.argmin)):
+            def ref(c, f=f, arg=arg):
+                a, axis = matrix(c["in"][1]), c["in"][2] - 1
+                if a.shape[axis] == 0:
+                    return [tidy(a), tidy(a)]
+                vals, idx = f(a, axis=axis, keepdims=True), arg(a, axis=axis, keepdims=True)
+                return [tidy(np.where(np.isnan(vals), vals, np.take_along_axis(a, idx, axis=axis))), tidy(idx + 1.0)]
+            self.check(fn, ref)
+        for fn, f in (("cummax_nan", np.maximum), ("cummin_nan", np.minimum)):
+            self.check(fn, lambda c, f=f: tidy(f.accumulate(matrix(c["in"][1]), axis=c["in"][2] - 1)),
+                       lambda c, js, want: zero_sign_only(js, want))
+        self.check("max_pair_nan", lambda c: tidy(np.maximum(matrix(c["in"][1]), 0.5)))
+
+    def test_all(self):
+        """f(A, 'all') is f along the column A(:): the values in the order of the columns, as one lane. max and min of
+        an empty A give the shapes that MATLAB R2026b shows: 0×0 for [], 0×1 for 0×n and 1×0 for n×0."""
+        col = lambda c: matrix(c["in"][1]).reshape(-1, 1, order="F")  # noqa: E731
+        col = lambda c, col=col: np.ascontiguousarray(col(c))  # noqa: E731
+        for fn, f in (("sum_all", np.sum), ("prod_all", np.prod), ("mean_all", np.mean), ("median_all", np.median),
+                      ("nansum_all", np.nansum), ("nanprod_all", np.nanprod), ("nanmean_all", np.nanmean)):
+            self.check(fn, lambda c, f=f: tidy(quiet(lambda: f(col(c), axis=0, keepdims=True))))
+        self.check("nanmedian_all", lambda c: nanmedian(col(c), 0))
+        # any and all give a logical value, 1×1.
+        self.check("any_all", lambda c: np.any(np.where(np.isnan(col(c)), 0.0, col(c)), axis=0, keepdims=True))
+        self.check("all_all", lambda c: np.all(col(c), axis=0, keepdims=True))
+
+        def var(c):
+            a, w = col(c), c["in"][2]
+            return tidy(quiet(lambda: np.var(a, axis=0, ddof=0 if a.shape[0] == 1 else 1 - w, keepdims=True)))
+        self.check("var_all", var)
+        self.check("nanvar_all", lambda c: nanvar(col(c), c["in"][2], 0))
+        for fn, nanf in (("max_all", np.nanmax), ("min_all", np.nanmin)):
+            def ref(c, nanf=nanf):
+                a = matrix(c["in"][1])
+                if a.size == 0:
+                    shape = (0, 0) if a.shape == (0, 0) else (0, 1) if a.shape[0] == 0 else (1, 0)
+                    return [np.zeros(shape), np.zeros(shape)]
+                return list(extreme(col(c), 0, nanf))
+
+            def tie(c, js, want):
+                return (same(js[1], want[1]) and zero_sign_only(js[0], want[0])
+                        and same(js[0], stable_pick(col(c), 0, js[1])))
+            self.check(fn, ref, tie)
+
+    def test_find_last(self):
+        def ref(c):
+            a, limit = matrix(c["in"][1]), c["in"][2]
+            r, cols = a.shape
+            flat = a.ravel(order="F")
+            k = np.flatnonzero(flat)
+            k = k[max(k.size - limit, 0):]
+            vals = [k + 1.0, k % r + 1.0, k // r + 1.0, flat[k]] if r else [k + 1.0] * 4
+
+            def shape(v):
+                if (r == 0 and cols == 0) or (r == 1 and cols == 1 and k.size == 0):
+                    return np.zeros((0, 0))
+                return tidy(v.reshape(1, -1) if r == 1 else v.reshape(-1, 1))
+            return [shape(np.asarray(v, dtype=np.float64)) for v in vals]
+        self.check("find_last", ref)
+
+    def test_complex_nan(self):
+        """numpy.nansum, numpy.nanmean and numpy.nanvar on complex128, where a value with a NaN part is left out. The
+        median is the one of MATLAB's order (oracle._cmedian) on what is left. The mean of a lane with nothing left is
+        NaN with no imaginary part, as MATLAB R2026b gives (matlab_values.json). max and min with 'includenan' give the
+        first value of the lane with a NaN part, itself, and its place, also as MATLAB R2026b."""
+        refs = {
+            "cnansum": lambda z, c: narrow(np.nansum(z, axis=c["in"][-1] - 1, keepdims=True)),
+            # A lane with no value left is 0 / 0: NaN + NaNi in NumPy, and NaN, with no imaginary part, in MATLAB.
+            "cnanmean": lambda z, c: narrow(np.where(np.all(np.isnan(z), axis=c["in"][-1] - 1, keepdims=True), complex(np.nan, 0.0),
+                                                     np.nanmean(z, axis=c["in"][-1] - 1, keepdims=True))),
+            "cnanmedian": lambda z, c: _cmedian(z, c["in"][-1] - 1, True),
+            "cnanvar": lambda z, c: nanvar(z, c["in"][1], c["in"][2] - 1),
+        }
+        for fn in ("cmax_nan", "cmin_nan"):
+            cases, bad = rows(fn), []
+            self.assertTrue(cases, f"no {fn} cases")
+            for c in cases:
+                z, axis = np.asarray(as2d(value(c["in"][0])), dtype=np.complex128), c["in"][1] - 1
+                (m, i), (plain_m, plain_i) = ([as2d(value(v)) for v in pair] for pair in c["out"])
+                if z.shape[axis] == 0:
+                    want_m, want_i = plain_m, plain_i
+                else:
+                    mask = np.isnan(z)
+                    on, first = mask.any(axis=axis, keepdims=True), np.argmax(mask, axis=axis, keepdims=True)
+                    want_m = np.where(on, np.take_along_axis(z, first, axis=axis), plain_m)
+                    want_i = np.where(on, first + 1.0, plain_i)
+                if not (equal_any(np.asarray(m, dtype=np.complex128), np.asarray(want_m, dtype=np.complex128)) and same(i, want_i)):
+                    bad.append(f"{fn}{c['in'][1:]} on {show(z)}: js {show(m)} at {show(i)}, want {show(want_m)} at {show(want_i)}")
+            report(self, fn, bad, len(cases))
+        for fn, ref in refs.items():
+            cases, bad = rows(fn), []
+            self.assertTrue(cases, f"no {fn} cases")
+            for c in cases:
+                z = np.asarray(as2d(value(c["in"][0])), dtype=np.complex128)
+                js, want = value(c["out"]), quiet(lambda: ref(z, c))
+                if not equal_any(as2d(js), as2d(want)):
+                    bad.append(f"{fn}{c['in'][1:]} on {show(z)}: js {show(js)}, numpy {show(want)}")
+            report(self, fn, bad, len(cases))
 
     def test_any_all(self):
         # any skips a NaN, as MATLAB (any(NaN) is false): numpy.any of the values with each NaN made 0. all is numpy.all.
