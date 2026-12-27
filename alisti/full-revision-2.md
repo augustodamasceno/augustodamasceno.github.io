@@ -132,7 +132,7 @@ Classes: **V** a different value, **R** Alisti takes what MATLAB refuses, **S** 
 - `typecast(NaN, 'uint32')` is `[0 4294443008]` in MATLAB and `[0 2146959360]` in Alisti: the sign bit of `NaN`.
 - `int64(9007199254740993)` keeps its value in MATLAB. Alisti reads the number as a double first and gives ...992.
 - `tf(1, [1 1]) - tf(1, [1 1])` is `0 / 1` in MATLAB and `[0 0 0] / [1 2 1]` in Alisti.
-- `regexp('ab', '(a)|(b)', 'tokens')` is `{{'a'}, {'b'}}` in MATLAB. Alisti adds an empty text for the group that did not match. The third output of `regexp` with no option differs too.
+- `regexp('ab', '(a)|(b)', 'tokens')` is `{ {'a'}, {'b'} }` in MATLAB. Alisti adds an empty text for the group that did not match. The third output of `regexp` with no option differs too.
 - `residue([-12; 8], [-4; -2], 0)` returns a polynomial of 2 values in MATLAB and 3 in Alisti.
 - `quadprog([1 2; 3 4], [-2 -6], A, b)`, with an `H` that is not symmetric, gives a point in MATLAB and `[]` in Alisti.
 
