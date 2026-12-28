@@ -719,7 +719,7 @@ The owner approved Phases 40 to 49 and their order on 2026-12-25.
 
 - `src/pattern.js` (new), 12 functions: `regexp`, `regexpi`, `regexprep`, `sscanf`, `split`, `join`, `extractBetween`, `extractBefore`,
   `extractAfter`, `pad`, `strip` and `erase`.
-- Functions of numbers take text: `sin('a')`, `max('abc')`. `str2double` takes a cell array.
+- Functions of numbers take text: `max('abc')`, and `sin('a')` until Phase 65. `str2double` takes a cell array.
 - 4 examples: the log of a web server, molar masses, GPS sentences and Zipf's law.
 - Decisions 108 to 111.
 
@@ -754,7 +754,7 @@ Each of Phases 40 to 49 also brought 3 to 6 examples that use its functions.
 - `src/layout.js` (new) keeps the layout as data: a tree of splits with a group of tabs in each leaf, and the hidden panels. `assets/js/pages/alisti-screen.js` (new) draws it.
 - The command line is a panel as the others. Every split can be dragged, or moved with the arrow keys.
 - A Screen menu shows and hides the command line, Memory, Editor, Doc and each plot. A panel shown again goes back beside the tabs it had.
-- Focus mode hides the header of the site and the title. Esc brings them back.
+- Focus mode hides the title and its links. Esc brings them back. It also hid the header of the site, which left the page after Phase 67.
 - Four ready arrangements: the usual one, Editor and plots, plots only, and three columns. Swap sides is in the menu too.
 - The menu is on the line of the title. The note below the lab became the About window.
 - Tests: the `layout` battery, 2,032 cases against `layout_ref.py`.
@@ -780,11 +780,113 @@ Each of Phases 40 to 49 also brought 3 to 6 examples that use its functions.
 
 ## Phase 54: demo GIF (done)
 
-- `tools/make-demo.py` records a session of 34 seconds on the page, in headless Chromium, and ffmpeg makes a GIF and an MP4 of it, in English and Portuguese, at 1200×675 and 1080×1080.
+- `tools/make-demo.py` records a session on the page, 34 seconds then and 84 since Phase 67, in headless Chromium, and ffmpeg makes a GIF and an MP4 of it, in English and Portuguese, at 1200×675 and 1080×1080.
 - The session: a matrix and its eigenvalues, the variables in the Memory tab, two examples loaded and run in the Editor (a fuzzy system that brakes a car, and four solids in 3-D), the two plots side by side from the Screen menu, and a profile saved.
-- The 1200×675 GIFs are `assets/img/alisti-demo-en.gif` and `alisti-demo-pt.gif`, about 0.65 MB each. The two READMEs show the English one. The other files go to `.preview/demo/`, which git does not keep.
+- The 1200×675 GIFs are `assets/img/alisti-demo-en.gif` and `alisti-demo-pt.gif`, about 0.65 MB each then and 1.8 MB now. The two READMEs show the English one. The other files go to `.preview/demo/`, which git does not keep.
 - `figure` followed by `subplot` now draws on the plot that `figure` opened.
 - Decisions 141 to 145.
+
+## Phase 55: hangs and crashes (done)
+
+Phases 55 to 62 fix what the first full review found: 239 findings in [`full-revision-1.md`](full-revision-1.md). Phases 63 to 67 fix the second one,
+[`full-revision-2.md`](full-revision-2.md), which compared Alisti with MATLAB R2026b call by call. They were done in this order: 55, 56, 57, 63, 64, 65, 66, 58, 59, 60, 61, 62, 67.
+
+- `eig`, `roots`, `rlocus`, `expm`, `fzero` and `binopdf` end for values near the largest and the smallest double.
+- A line with hundreds of nested brackets gives an error, and long lists no longer break `sprintf`, `regexp` and `save`.
+- The Editor has a Stop button of its own, and Ctrl+C stops a run from there.
+
+## Phase 56: a strict test bench (done)
+
+- Each JSON of a battery says which code it was made from, and a test refuses an old one. `floors.json` has the number of cases each check must see.
+- The slack follows the value. Only a value that comes from an inexact function, such as `sin` or `randn`, may differ, by 2 ULP. After a distribution, such as `binopdf`, the limit is larger.
+- Every battery runs with three seeds. The name in an error message must be the one of the reference.
+- New tests: the page in headless Chromium (`test_page.py`), bits of words, and lines run in MATLAB.
+
+## Phase 57: wrong results (done)
+
+- `A \ b` by least squares and `polyfit` use Householder QR with column pivoting, so dependent columns give a basic answer, as MATLAB.
+- Fixes in `expm`, `quadprog`, `interp2`, `xcorr`, `tcdf`, `dcgain`, `fzero`, `fft` and `A(rows, cols) = B`.
+- Conventions follow MATLAB from here on (decision 146): `round(2.5)` is 3, `var(5)` is 0, `any(NaN)` is 0.
+
+## Phase 58: the page (done)
+
+- `hold` belongs to its axes. `figure(n)`, `close(n)`, `clf`, `clear all`, `clearvars`, `pause`, `drawnow`, `help name` and `doc name` work.
+- A session takes only statements such as `a = 1` as variables, and keeps the values that a handle kept.
+- A Share link holds up to 8,000 characters. Keyboard, focus and screen reader fixes in the panels.
+
+## Phase 59: documents and wording (done)
+
+- The Doc tab is the full list of functions. The README names the main ones.
+- The files that follow code of other projects say their license in the header.
+
+## Phase 60: forms of the language (done)
+
+- `x(floor(end / 2))`, `[m, i] = f(x)` of a handle, `@(~, y) y`, `'a':'e'`, `fprintf(1, ...)`, `A .\ B`, `0x1F`, `0b101`, `1d3`, `"a" < "b"` and `s{1}` of a string.
+- 582 lines typed in MATLAB first.
+
+## Phase 61: words and flags (done)
+
+- `'all'`, `'omitnan'` and `'includenan'` in the data functions, `cat`, `deal`, `ndims`, `find(X, n, 'last')`, `interp1(v, xq)` and `rng default`. 409 functions.
+
+## Phase 62: small screens and speed (done)
+
+- A grid of subplots becomes one column on a narrow plot. Tick labels do not touch, and legends stay inside the frame. The Doc has a list of sections in a narrow panel.
+- The page sends only the variables that changed, and draws a figure once for each group of events. `gamma` and `fft` of lengths with large prime factors are faster.
+
+## Phase 63: values with MATLAB's own rule (done)
+
+- `a:s:b`, `linspace`, `for`, `mod`, `rem`, `gradient`, `histcounts`, `lsim`, `polyval`, `inv` of a singular matrix, the tokens of `regexp`, `rng(0)` and the filling of `rand`.
+- Each rule comes from calls typed in MATLAB R2026b. `tests/matlab_ranges.json` and `tests/matlab_values.json` keep the calls and the answers.
+
+## Phase 64: text rules (done)
+
+- `sprintf`, `fprintf`, `num2str`, `string` and `mat2str` write what MATLAB writes. 2,553 calls typed.
+
+## Phase 65: refuse what MATLAB refuses (done)
+
+- `sin(true)`, `sin('a')`, `[true 'a']`, `"1" == 1`, `**` and the others are errors, so code that runs here runs in MATLAB. `tests/matlab_refused.json` keeps the calls.
+
+## Phase 66: shapes and classes (done)
+
+- The size and the class of a result follow MATLAB: `find(0)` is 0×0, `[[] true]` is double, `median` of logical values is logical. 2,598 lines typed.
+
+## Phase 67: other classes of values, and plots (done)
+
+- Functions take `single`, integers, text, complex values, `NaN` and `Inf` where MATLAB does, and give the class MATLAB gives. 16,678 calls typed.
+- Plots take cell arrays as titles, sizes and colors for each point in `scatter`, and groups in `boxplot`.
+- New functions: `missing`, `ismissing` and `strings`. 412 functions. The `sweep` battery puts odd values in each place of each function.
+
+After it, the page of Alisti lost the header and the footer of the site, so the panels take the whole window (decision 159). The demo GIFs grew to 84
+seconds, with more uses of the program (decision 160).
+
+## Phase 68: what the reviews left open (done)
+
+- `A ^ p` with a `p` that is not whole is right for a matrix with too few eigenvectors, by the Schur form.
+- `log1p` of a complex number keeps its digits near 0. The sign of a zero does not choose the side of a cut.
+- `fft2` and `ifft2` of symmetric values are real. `var` and `std` take weights. `str2double` reads `0x10` and `i+1`. Only a literal `[]` deletes.
+- 2,618 calls typed in MATLAB.
+
+## Phase 69: short functions for scripts (done)
+
+- The names of the operators as functions: `plus`, `mtimes`, `eq`, `uminus`, `transpose`, `colon` and the others, 21 in all.
+- Text: `count`, `strtok`, `insertAfter`, `insertBefore`, `eraseBetween`, `reverse`, `splitlines`, `deblank`, `blanks`, `newline`, `cellstr`, `str2num`, `strncmpi`, `isspace`, `isletter`,
+  `isstrprop`, `isStringScalar`, `isvarname` and `iskeyword`.
+- Cells and structs: `cell2mat`, `getfield`, `setfield`, `orderfields`, `struct2cell` and `cell2struct`.
+- Arrays: `height`, `width`, `range`, `bounds`, `issorted`, `issymmetric`, `ishermitian`, `isdiag`, `istril`, `istriu`, `ndgrid`, `poly` and `isequaln`.
+- `missing` keeps its class in a variable, a cell, a struct and a saved session.
+- 471 functions. 2,228 calls typed in MATLAB.
+
+## Next
+
+Nothing here is started. The order waits for the owner.
+
+- Matrices: `logm`, `sqrtm`, `schur`, `hess`, `rref` and `lsqnonneg`.
+- Numerical methods: `quadgk`, `quad` and `del2`.
+- More outputs: the bins of `histcounts`, the structure of `polyfit`, the last state of `filter`, the exponent of `log2` and the p-values of `corrcoef`.
+- Forms: `single` in `A \ b` and `A ^ p`, `'reverse'` in `cumsum`, `'MissingPlacement'` in `sort` and `issorted`, `rng('shuffle')`.
+- Two findings of the first review stay as they are, and the README says so: least squares with `NaN` or `Inf` in `A` (248) and `polyfit` with the same `x` twice (250).
+
+Not planned: arrays of three dimensions, and with them `squeeze` and `permute` (decision 164).
 
 Not planned: lighting. A light changes the color of a face, and here the color says the height (decision 84).
 
@@ -799,10 +901,11 @@ steps depend on block sizes set for each machine, so Alisti keeps its own order 
 2. `std` and `var` divide by N - 1, as MATLAB, and are checked against `numpy.std(x, ddof=1)`.
 3. Memory keeps a matrix row by row, as NumPy (C order). That is the order the byte test compares. Indexes count
    down the columns, as MATLAB.
-4. `a:b` includes `b`, as MATLAB. The values are computed as `numpy.arange` computes them.
+4. `a:b` includes `b`, as MATLAB. The values are computed as `numpy.arange` computes them. Phase 63 changed the values to MATLAB's
+   (decision 148).
 5. `max` and `min` leave NaN out, as MATLAB, and are checked against `numpy.nanmax` and `numpy.nanmin`. The index is
-   the first place that holds the value, as MATLAB. `any(NaN)` is 1, as `numpy.any`.
-6. `var` and `std` of a single value give NaN, as `numpy.var(x, ddof=1)`.
+   the first place that holds the value, as MATLAB. `any(NaN)` is 1, as `numpy.any`. Since decision 146 it is 0, as MATLAB.
+6. `var` and `std` of a single value give NaN, as `numpy.var(x, ddof=1)`. Since decision 146 they give 0, as MATLAB.
 7. Text is checked against Python's `%` operator, which follows C. MATLAB's own rules for `sprintf` (format again,
    `%e` for a value that does not fit) are written on top from its documentation.
 8. A char array holds UTF-16 code units, as JavaScript and MATLAB. Memory stores each in 4 bytes, as NumPy's `<U`.
@@ -810,7 +913,7 @@ steps depend on block sizes set for each machine, so Alisti keeps its own order 
    MATLAB's color letters pick from those colors. A plot with `hold off` opens a new tab, unless the current axes is
    empty or part of a `subplot` grid. MATLAB draws over the current figure instead.
 10. `histogram(x)` uses 10 bins of the same width, as `numpy.histogram`. MATLAB picks the bin count from the data.
-    NaN and Inf are left out, as MATLAB.
+    NaN and Inf are left out, as MATLAB. Phase 63 took MATLAB's bins (decision 148).
 11. A logical value is NumPy's `bool`, 1 byte in Memory. NaN where a logical value is needed is an error, as MATLAB.
 12. A script is parsed whole before it runs, as MATLAB, and its functions go at its end. A function or a handle runs
     in a workspace of its own. A handle keeps the variables its body uses, with the values they had when it was made.
@@ -867,7 +970,8 @@ steps depend on block sizes set for each machine, so Alisti keeps its own order 
     `floor(log10(x))`, is exact here, where MATLAB takes `log10` in doubles: they differ only for numbers a hair below
     a power of ten.
 31. `str2double` reads a number with a grammar written from MATLAB's documentation, checked against Python's
-    `float()` on the same text. `str2double` of a number is an error (MATLAB gives NaN).
+    `float()` on the same text. `str2double` of a number is an error (MATLAB gives NaN). Since decision 146 it is
+    NaN, and since Phase 68 it reads the other texts MATLAB reads.
 32. `sort(..., 'descend')` keeps equal values in their order and puts NaN and `<missing>` first, as MATLAB. Strings
     go by their UTF-16 codes, as MATLAB's char codes.
 33. `mod(x, 0)` is `x`, as MATLAB defines it, where `numpy.mod` gives NaN with a warning. Every other value of `mod`
@@ -1005,7 +1109,7 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
     To check against MATLAB. Chosen without the owner.
 
 72. `histcounts(x)` and `histcounts(x, n)` have the edges of `numpy.histogram`, as `histogram` does (decision 10). MATLAB rounds the
-    edges, so its counts can differ. With `edges` the counts are the same. Chosen without the owner.
+    edges, so its counts can differ. With `edges` the counts are the same. Chosen without the owner. Phase 63 took MATLAB's edges (decision 148).
 
 73. On a tie of 0 and -0 `cummax` and `cummin` keep the first one, as `max`. `numpy.fmax.accumulate` keeps either, by the length of
     the lane. Chosen without the owner.
@@ -1090,7 +1194,7 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
     other methods are errors. Chosen without the owner.
 
 102. Where MATLAB chooses by rules its documentation does not give (the times of `step`, the gains of `rlocus`, the hold of `lsim`, a gain of 1 at
-    frequency 0 in `margin`), Alisti has its own rule and the README says so. Chosen without the owner.
+    frequency 0 in `margin`), Alisti has its own rule and the README says so. Chosen without the owner. Phase 63 found MATLAB's rule for `lsim`.
 
 103. `bode`, `margin` and `freqz` open a tab of their own, and the next plot does not draw over them. Chosen without the owner.
 
@@ -1131,7 +1235,7 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
 117. A value has its class for good, and a 1×1 single or integer is not turned into a double. Functions that do not know the classes yet give an error that asks for
     `double(x)`, instead of a double that MATLAB would not give. Chosen without the owner.
 
-118. Integers are rounded with halves away from 0 and stop at the ends, as MATLAB's documentation says, though `round(2.5)` is 2 as in NumPy. NumPy has no such
+118. Integers are rounded with halves away from 0 and stop at the ends, as MATLAB's documentation says, though `round(2.5)` was 2 as in NumPy until decision 146. NumPy has no such
     integers, so the reference uses Python's whole numbers and fractions. Chosen without the owner.
 
 119. `int64` and `uint64` with one double: the exact result is rounded once. MATLAB says it uses 80 bits. Chosen without the owner.
@@ -1160,7 +1264,7 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
 129. A run from the Editor or from the Doc tab brings the command line to the front, unless it shares its group with the panel the run came from. A command line
     that the user hid stays hidden, until a run ends in an error, which brings it back. Chosen without the owner.
 
-130. Focus mode is not kept: the page always opens with the header of the site. Chosen without the owner.
+130. Focus mode is not kept: the page always opens with the line of the title. Chosen without the owner. The header of the site left the page later (decision 159).
 
 131. Plots only hides the other four panels. With no plot open, the group says that plots open there. A layout has up to 9 groups. Chosen without the owner.
 
@@ -1194,10 +1298,10 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
     library. A dot stands for the mouse, since a headless browser shows none. Chosen without the owner.
 
 142. Each frame is a PNG of the page with the time it stays, so the GIF does not depend on how fast the machine is. The GIF has a palette of its own and writes only
-    the part of a frame that changed, which keeps 34 seconds at 1200×675 near 0.65 MB. Chosen without the owner.
+    the part of a frame that changed, which kept 34 seconds at 1200×675 near 0.65 MB. The 84 seconds of decision 160 take 1.8 MB. Chosen without the owner.
 
 143. Only the 1200×675 GIFs go in the repository. The square GIF and the MP4 files are for posts elsewhere. Guides give 5 MB as the most for a GIF in a LinkedIn
-    post, ten times what these weigh. Chosen without the owner.
+    post, more than twice what these weigh. Chosen without the owner.
 
 144. The owner saw the first demo and asked for the Memory tab, the Editor and the examples in it, then chose the example `ai/fuzzy/braking` and asked for a
     second one with 3-D plots. That one is `geometry/solids`, four surfaces in the colors of the site, chosen without the owner. The surface typed on the
@@ -1209,3 +1313,53 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
     `subplot(2, 2, 1)` left an empty plot behind. Now a plot with nothing drawn takes the grid asked, as in MATLAB. A plot with something drawn is still
     kept, and the new grid goes to a new plot. `bode` and the other plots of several parts follow the same rule. Found while recording the demo. Chosen
     without the owner.
+
+146. Where MATLAB and NumPy differ only by convention, Alisti follows MATLAB: the tie of `round`, the variance of one value, what `NaN` and `Inf` give, the size of
+    an empty result. NumPy checks the numeric values. Owner's decision, 2026-12-25, and applied to every convention on 2026-12-26.
+
+147. A form that MATLAB refuses is an error in Alisti, so code that runs here runs there. `**`, the signs × ÷ −, a name that starts with `_`, `sin(true)` and
+    `sin('a')` stopped working for this reason. Owner's decision, 2026-12-25 and 2026-12-26.
+
+148. A rule that MATLAB does not document is found by typing calls in MATLAB and fitting a rule to what it prints. Its source is never read. The calls and the
+    answers stay in the repository, and a test compares Alisti with each one. Owner's decision, 2026-12-26.
+
+149. `A \ b` with dependent columns gives a basic answer, as MATLAB, and shows a note with the rank. NumPy's `lstsq` gives the shortest answer. Owner's decision,
+    2026-12-26.
+
+150. The order of `eig`, the points of `fplot` and the numbers of `randn` and `randperm` stay Alisti's own. MATLAB picks its own algorithm there, and the README says
+    so. Owner's decision, 2026-12-26.
+
+151. Errors keep the identifiers of Alisti. A script that tests `err.identifier` of an error of MATLAB takes another branch here. Owner's decision, 2026-12-26.
+
+152. The fuzzy functions are checked against NumPy only, until a MATLAB with the Fuzzy Logic Toolbox is at hand. Owner's decision, 2026-12-26.
+
+153. `hold` belongs to its axes. `pause` and `drawnow` are taken and do nothing. Owner's decision, 2026-12-25.
+
+154. A session takes only statements `name = value` as variables, so a file from someone else cannot draw or print when it opens. A Share link holds up to 8,000
+    characters. Owner's decision, 2026-12-26.
+
+155. The Doc tab is the full list of functions, and shows results as the code that gives them back. `help` stays short. Owner's decision, 2026-12-26.
+
+156. On a narrow plot a grid of subplots becomes one column, and the sections of the Doc become a list to choose from. Owner's decision, 2026-12-26.
+
+157. Each limit of the tests comes from what was measured, and every battery runs with three seeds. Owner's decision, 2026-12-26.
+
+158. Most functions of `single` and integers work in double and round the result once. The last digit of a single can differ from MATLAB's in five functions, which
+    the README names. Chosen without the owner.
+
+159. The page of Alisti has no header and no footer of the site. The link to the apps and the link to the other language are on the line of the title. Owner's
+    decision, 2026-12-27.
+
+160. The demo shows more uses of the program, in 84 seconds. Each GIF has less than 2 MB. The owner asked for more content on 2026-12-28. What it shows was chosen
+    without the owner.
+
+161. A power of a matrix that does not exist, such as `[0 1; 0 0] ^ 0.5`, is `NaN` in every place. Where MATLAB gives a wrong value, as in `2 ^ [1 1; 0 1]`, Alisti
+    keeps the right one. Chosen without the owner.
+
+162. `missing` alone has a class of its own, and the functions of text and of sets refuse it, as MATLAB. `string(missing)` is a string, and they take it. Chosen
+    without the owner.
+
+163. `isletter`, `isstrprop` and `isspace` go by the Unicode tables of the browser. A table of Alisti's own would be large, and would get old. Chosen without the
+    owner.
+
+164. Values have two dimensions only. Arrays of three dimensions and the other modes of `format` are not planned. Owner's decision, 2026-12-26.
