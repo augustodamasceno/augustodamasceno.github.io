@@ -646,7 +646,7 @@
       const x = numbers(v);
       return mm.numel(x) === 1 ? mm.values(x)[0] : NaN;
     };
-    const none = (v) => v === undefined || (mm.isMat(v) && !mm.isChar(v) && v.rows === 0 && v.cols === 0);
+    const none = (v) => v === undefined || (mm.isMat(v) && !mm.isChar(v) && !mm.numel(v));
     const column = (x) => mm.tidy(new mm.Mat(x.length, 1, Float64Array.from(x)));
     const pairs = (x) => (x.length ? mm.narrow(mm.cplx(x.length, 1, Float64Array.from(x, (v) => v[0]), Float64Array.from(x, (v) => v[1]))) : new mm.Mat(0, 1));
     // Times from 0 in equal steps.
@@ -756,7 +756,7 @@
       case 'c2d': {
         const s = one(args[0]);
         const ts = K.single(args[1]);
-        const way = args.length > 2 ? (K.word(args[2]) || '').toLowerCase() : 'zoh';
+        const way = args.length > 2 && !((mm.isMat(args[2]) || mm.isCell(args[2])) && !mm.numel(args[2])) ? (K.word(args[2]) || '').toLowerCase() : 'zoh';
         if (s.ts) bad('alreadydiscrete');
         if (!(ts > 0)) bad('sampletime');
         if (way !== 'zoh' && way !== 'tustin') bad('c2dway');
@@ -773,7 +773,7 @@
         return [K.column(y), K.column(t)];
       }
       case 'rlocus': {
-        const { gains, branches } = locus(one(args[0]), args.length > 1 ? K.vector(args[1]) : null, bad);
+        const { gains, branches } = locus(one(args[0]), args.length > 1 && mm.numel(args[1]) ? K.vector(args[1]) : null, bad);
         const all = branches.flat();
         return [mm.narrow(mm.cplx(branches.length, gains.length, Float64Array.from(all, (p) => p[0]), Float64Array.from(all, (p) => p[1]))),
           mm.tidy(new mm.Mat(1, gains.length, Float64Array.from(gains)))];
@@ -843,7 +843,7 @@
     }
     if (name === 'rlocus') {
       const s = read(args[0], bad);
-      const { branches } = locus(s, args.length > 1 ? kit(bad).vector(args[1]) : null, bad);
+      const { branches } = locus(s, args.length > 1 && mm.numel(args[1]) ? kit(bad).vector(args[1]) : null, bad);
       const [p, z] = [poles(s, bad), zeros(s, bad)];
       const far = 4 * ([...p, ...z].reduce((m, v) => Math.max(m, size(v)), 0) || 1);
       const path = branches.flatMap((b, k) => [...(k ? [[NaN, NaN]] : []), ...b.map((v) => (size(v) <= far ? v : [NaN, NaN]))]);

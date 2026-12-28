@@ -255,7 +255,7 @@ def histcounts(args, bad):
             raise bad("histrange")
         return [row(got[0]), row(got[1])]
     edges = np.array(nr.col_values(b))
-    if not nr.is_vec(b) or edges.size < 2 or np.isnan(edges).any() or not (edges[1:] > edges[:-1]).all():
+    if not nr.is_vec(b) or edges.size < 2 or np.isnan(edges).any() or not (edges[1:] >= edges[:-1]).all():
         raise bad("edges")
     return [row(np.histogram(v[~np.isnan(v)], bins=edges)[0]), row(edges)]
 

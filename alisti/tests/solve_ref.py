@@ -142,8 +142,10 @@ WE = [k - g for k, g in zip(WK, WG)]
 
 def integral(f, a, b, abstol, reltol, ways, bad):
     """f(xs) gives a row of values for each x, as a 2-D array. The integral of each column."""
-    if math.isnan(a) or math.isnan(b) or (a == b and math.isinf(a)):
+    if a == b and math.isinf(a):
         raise bad("integrallim")
+    if math.isnan(a) or math.isnan(b):
+        return [math.nan] * f([0.0]).shape[1]  # as MATLAB
     if a == b:
         return [0.0] * f([a]).shape[1]
     if a > b:
@@ -695,9 +697,9 @@ def run(name, args, n, call):
                 if a == b:
                     return np.zeros((1, 1))
                 ys = f(np.array([xs]))
-                if not isinstance(ys, np.ndarray) or ys.dtype.kind not in "bf" or ys.shape != (1, len(xs)):
+                if o.is_fn(ys) or o.is_box(ys) or o.is_str(ys) or o.is_char(ys) or o.shape(ys) != (1, len(xs)):
                     raise bad("integralsize")
-                return ys.astype(np.float64).reshape(-1, 1)
+                return o.as2d(ys).astype(np.float64).reshape(-1, 1)
             rows = []
             for x in xs:
                 y = f(np.float64(x))

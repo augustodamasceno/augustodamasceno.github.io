@@ -2,7 +2,7 @@
   "source": "alisti/src/program.js",
   "battery": "alisti/tests/program.test.js",
   "made_by": "python3 alisti/tests/run_js.py",
-  "made_from": "9e42b331a7c2bdd5cb3ab2f2e950a5f4f717e75bc4672802d44acb5f8b3bcac4",
+  "made_from": "54fbaa5def5b0b2614fe8fd4f15064d614b1b09f6124f2fba46a672125c4c7c9",
   "seed": 20261211,
   "count": 721,
   "cases": [
@@ -231,7 +231,7 @@
     {"fn": "program", "in": "x = 1:6;\nevens = x(mod2(x) == 0)\nfunction r = mod2(v)\n  r = v - 2 * floor(v / 2);\nend", "out": {"log": [["x = 1:6;", {"quiet": true, "out": {"set": "x", "value": {"rows": 1, "cols": 6, "data": {"packed": "1 2 3 4 5 6"}}}}], ["  r = v - 2 * floor(v / 2);", {"quiet": true, "out": {"set": "r", "value": {"rows": 1, "cols": 6, "data": {"packed": "1 0 1 0 1 0"}}}}], ["evens = x(mod2(x) == 0)", {"set": "evens", "value": {"rows": 1, "cols": 3, "data": {"packed": "2 4 6"}}}]], "error": null, "vars": [["x", {"rows": 1, "cols": 6, "data": {"packed": "#0"}}], ["evens", {"rows": 1, "cols": 3, "data": {"packed": "#2"}}]]}},
     {"fn": "program", "in": "n = 0; for k = 1:1e9, n = n + 1; if n == 3, break, end, end", "out": {"log": [["n = 0;", {"quiet": true, "out": {"set": "n", "value": "0"}}], [" n = n + 1;", {"quiet": true, "out": {"set": "n", "value": "1"}}], [" n = n + 1;", {"quiet": true, "out": {"set": "n", "value": "2"}}], [" n = n + 1;", {"quiet": true, "out": {"set": "n", "value": "3"}}]], "error": null, "vars": [["n", "3"], ["k", "3"]]}},
     {"fn": "program", "in": "for k = 1:inf, if k > 2, break, end, end", "out": {"log": [], "error": {"error": "range", "line": 1}, "vars": []}},
-    {"fn": "program", "in": "for k = 1:nan, end", "out": {"log": [], "error": {"error": "range", "line": 1}, "vars": []}},
+    {"fn": "program", "in": "for k = 1:nan, end", "out": {"log": [], "error": null, "vars": [["k", "nan"]]}},
     {"fn": "program", "in": "if 1 disp(5), end", "out": {"log": [["     disp(5)", {"disp": "5"}]], "error": null, "vars": []}},
     {"fn": "program", "in": "x = 3; if x == 3 x = 4; end", "out": {"log": [["x = 3;", {"quiet": true, "out": {"set": "x", "value": "3"}}], ["           x = 4;", {"quiet": true, "out": {"set": "x", "value": "4"}}]], "error": null, "vars": [["x", "4"]]}},
     {"fn": "program", "in": "a = 1; b = 2; if a < b && b < 3, c = 1; end, c", "out": {"log": [["a = 1;", {"quiet": true, "out": {"set": "a", "value": "1"}}], [" b = 2;", {"quiet": true, "out": {"set": "b", "value": "2"}}], [" c = 1;", {"quiet": true, "out": {"set": "c", "value": "1"}}], [" c", {"set": "c", "value": "1"}]], "error": null, "vars": [["a", "1"], ["b", "2"], ["c", "1"]]}},

@@ -164,14 +164,22 @@
         const [z, w] = args.map(real);
         const [a, b] = args.map(mm.numel);
         if (z.some((x) => x < 0) || w.some((x) => x < 0)) bad('negative');
-        if (a !== 1 && b !== 1 && mm.shape(args[0]).join() !== mm.shape(args[1]).join()) bad('samesize');
+        if (a !== 1 && b !== 1 && mm.shape(args[0]).join() !== mm.shape(args[1]).join()) {
+          // A row and a column, or a vector and a matrix, go value by value, as MATLAB.
+          const wide = mm.map2(() => 0, args[0], args[1]);
+          if (wide === null) bad('distsize');
+          if (wide === 'big') bad('big', name, mm.MAX);
+          return run(name, args.map((v) => mm.map2((x, y) => y, wide, v)), bad);
+        }
         const long = a === 1 ? w : z;
         return shaped(a === 1 ? args[1] : args[0], Array.from(long, (_, k) => S.beta(z[a === 1 ? 0 : k], w[b === 1 ? 0 : k])));
       }
-      case 'factorial': return shaped(args[0], Array.from(real(args[0]), (n) => S.factorial(whole(n))));
+      case 'factorial': return shaped(args[0], Array.from(real(args[0]), (n) => (n === Infinity ? n : S.factorial(whole(n)))));
       case 'isprime': return mm.toLogical(shaped(args[0], Array.from(real(args[0]), (n) => (isPrime(whole(n)) ? 1 : 0))));
       case 'primes': {
-        const list = primes(one(args[0], SIEVE));
+        // primes(2.5) is primes(2), and below 2 there are none.
+        const top = mm.numel(args[0]) === 1 ? Math.max(Math.floor(real(args[0])[0]), 0) : NaN;
+        const list = primes(Number.isNaN(top) ? one(args[0], SIEVE) : one(top, SIEVE));
         // primes(true) has no primes, and they are logical, as MATLAB.
         if (mm.isLogical(args[0])) return new mm.Mat(1, 0, new Float64Array(0), false, true);
         return list.length ? mm.tidy(mm.row(Float64Array.from(list))) : new mm.Mat(1, 0, new Float64Array(0));
@@ -192,10 +200,11 @@
         return rows(v, choices(n, k), choose(n, k), k);
       }
       case 'perms': {
-        const n = mm.numel(args[0]);
-        if (n && !mm.isVector(args[0])) bad('vector');
+        // The values of a matrix, down its columns.
+        const v = mm.isMat(args[0]) && !mm.isVector(args[0]) && mm.numel(args[0]) ? mm.reshape(args[0], 1, mm.numel(args[0])) : args[0];
+        const n = mm.numel(v);
         if (S.factorial(n) * n > mm.MAX) bad('big', '', mm.MAX);
-        return rows(args[0], n ? orders(n) : [], S.factorial(n), n);
+        return rows(v, n ? orders(n) : [], S.factorial(n), n);
       }
       default: return shaped(args[0], Array.from(real(args[0]), S[name]));
     }

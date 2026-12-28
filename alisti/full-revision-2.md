@@ -413,7 +413,61 @@ Checked: the 40 batteries and the 41 `test_*.py` pass with the seed of the repos
 
 Not changed in this phase: findings 288 to 301, which wait for Phase 67.
 
-### Tokens and times of this work, up to 2026-12-28, 02:22 UTC
+### Phase 67: `single`, integers, text, complex and not finite values, and plots
+
+These are the calls that MATLAB takes and Alisti stopped at. The sweep of the review had 1,824 of them (findings 288, 289, 291 and 293, and finding 253 of the first review), and the plots had 407 (finding 298). For this phase about 19,500 lines were typed in MATLAB R2026b. 5,306 of them put a value of another class in the first places of each function. 11,372 do the same in the later places, and use integers near the limits of their class. The others are around them, to fit each rule. No source of MATLAB was read. `tests/matlab_values.json` has a second list now, with 4,822 calls and the class, the size and the value of each result. `tests/matlab_refused.json` has 902 new calls (1,894).
+
+| Finding | What changed |
+|---|---|
+| 288 | `single` and integer values go in where MATLAB takes them, and the result has the class MATLAB gives. `median(int8([1 2 4]))` is `int8`, `conv(int8([1 2]), [1 1])` is double, and `inv(int8(2))` is an error in both. `RULES` in `src/types.js` has one letter for each value and each output of a function. Most functions work in double, and the result goes to the class once, at the end. `trapz`, `cumtrapz`, `cross`, `diff` and `iqr` of integers go one step at a time, and each step stops at the limits of the class. |
+| 289 | Text is read as its codes in the functions where MATLAB does that. `mean('ab')` is 97.5 and `mode('aab')` is `'a'`. `LETTERS` in `src/types.js` says which places take text, and where the result is text again. |
+| 291 | `upper(5)` is 5, `strrep(5, 'a', 'b')` is 5, `strfind([1 2 3 2 3], [2 3])` is `[2 4]` and `strcat('a', 66)` is `'aB'`. |
+| 293, 253 | `eig`, `svd`, `pinv` and `cond` of a matrix with `NaN` or `Inf` give `NaN`. So do `A^p` with a `p` that is not whole, `A^NaN` and `s^A`. In a triangular matrix a `NaN` reaches only the values that depend on it: `inv([1 NaN; 0 1])` is `[1 NaN; 0 1]`. `quantile`, `prctile`, `iqr`, `skewness`, `kurtosis`, `zscore`, `movmean`, `gradient` and `xcorr` take an empty value, and `sind`, `trapz`, `sortrows`, `mode` and others take complex ones. 1,327 lines typed for the matrices alone. |
+| 298 | A number, a cell array or a char matrix is a title or a label, with one line for each text. `scatter` takes a size and a color for each point. `bar` takes a width. One value goes with a whole row. `plot([])` opens empty axes. `fplot` takes a text or a cell array of functions, `boxplot` takes groups, and `subplot(211)` works. |
+
+Three functions are new, `missing`, `ismissing` and `strings`, so Alisti has 412.
+
+What the numbers say, against the answers of MATLAB:
+
+| Calls | Same before | Same now | Only Alisti stops, before | Only Alisti stops, now | Only MATLAB stops, before | Only MATLAB stops, now |
+|---|---|---|---|---|---|---|
+| Sweep of the review, 19,450 | 17,570 | 18,940 | 1,824 | 435 | 3 | 1 |
+| Values of other classes, 5,306 | 1,843 | 4,129 | 3,304 | 583 | 8 | 0 |
+| Later places and limits of integers, 11,372 | 8,151 | 10,731 | 2,961 | 284 | 70 | 0 |
+| Plots, 2,120 | 1,688 | 2,061 | 407 | 57 | 25 | 2 |
+
+"Same" means that both stop, or that both give the same value. In the second and third lines the class, the size and every bit must agree. In the last line it means that both draw or both stop. The calls that are in no column give a value in both, and the values differ or cannot be compared by a program. They are random numbers, objects such as `tf`, vectors with the opposite sign, and last digits. In 20 of the 5,306 the class or the size differs: the time grids of `step` and `impulse`, `rlocus`, `char` of a string array, the class of `missing`, and one `quadprog`. The two plots left are `rlim` and `thetalim`, which want polar axes. The page stops at them.
+
+The calls that only MATLAB stops at were errors of Alisti. Examples are `mode(x, true)`, `pinv(A, true)`, `fft2(A, [], 3)` and `gcd([1 2], [3; 4])`. They are errors now, as MATLAB.
+
+These errors of Alisti turned up on the way and are fixed:
+
+- `xcorr` of complex values with a number of lags gave wrong values.
+- `freqz(single(2.5), 1, 4)` alone on a line stopped with an error of JavaScript.
+- `normcdf(1, 'UPPER')` read the word as five numbers.
+- `sum(x, int8([1 2]))` read only the first dimension.
+- `conv` of a column and a number gave a row.
+- `ifft(x, 'symmetric')` with a `NaN` gave complex values.
+- `beta` and `norminv` refused a row with a column, which give a matrix in MATLAB.
+
+Where Alisti stops and MATLAB gives a result, on purpose: complex or not finite coefficients in `tf` and `ss` and in what takes a system, complex values in `residue`, `filtfilt` and the distributions, arrays of three dimensions, `single` in `A \ b` and `A ^ p` of matrices, `fft` of `single`, a finite matrix to the power `Inf`, and `integral(@(x) 1./x, 1, Inf)`, which has no value. The README has the rules.
+
+Two findings are new, and they are open:
+
+| Finding | What |
+|---|---|
+| 302. V. | `A^p` with a `p` that is not whole is wrong when `A` has too few eigenvectors. `[1 1; 0 1]^0.5` is `[1 0; 0 1]` in Alisti. The right value is `[1 0.5; 0 1]`, and MATLAB gives it. The README says so. The fix is another algorithm, by the Schur form. |
+| 303. V. | `log1p` of a complex number near 0 loses digits in its real part. `log1p(1e-10 + 0.5e-10i)` has 1.00000008e-10 in Alisti, as in NumPy, and 9.99999999962e-11 in MATLAB, which is right. |
+
+The errors `charcode` and `sigmazero` are gone. Eight codes are new, in English and in Portuguese: `arity2_6`, `arity3_7`, `barwidth`, `baseint`, `charrows`, `dims2`, `floatonly` and `interpclass`.
+
+The test bench has a new battery, `sweep.test.js`. It puts 28 odd values in each place of each function, integers near their limits in the functions that add and multiply them, and matrices with `NaN` or `Inf` in `inv`, `^`, `\` and `/`. `test_sweep.py` compares its 37,725 lines with the reference in Python, which follows the same rules on its own. `test_values.py` checks the class and the size of the 4,822 calls of the second list. `test_page.py` draws the new forms of the plots and measures them.
+
+Model and configuration of this phase: Claude Opus 5.6 (`claude-opus-5-6`), effort level `xhigh` at the start and another level later, adaptive thinking, Claude Code 2.1.358, auto permission mode, no subagents. The session was summarized during the phase, when its context filled up. MATLAB R2026b ran in MATLAB Online, in headless Chromium, and every line was typed in its command window. Tokens from 2026-12-28, 02:24 to 07:04 UTC (4 h 40): 483 answers, 986 of input not cached, 3,501,471 written to the cache, 101,853,902 read from the cache, 663,609 of output. The first work on this phase was done in the second part of Phase 62 and is counted there.
+
+Checked: the 41 batteries and the 42 `test_*.py` pass with the seed of the repository and with 777 and 31337, and `audit.py` wrote AUDIT.md again. In the three seeds, 685,062 values have no inexact function behind them and none differs. Of 99,199 values after an inexact function, 105 differ, by 2 ULP at most. Of 1,848 after a distribution, 555 differ, by 242 ULP at most. The largest is `poisspdf('abc', 2)`, with values near 1e-126. They come from `exp` of about -289, and one unit in the last place of the exponent moves the result by hundreds. The batteries reach 357 error codes, and 304 of them must name what the reference names.
+
+### Tokens and times of this work, up to 2026-12-28, 07:04 UTC
 
 Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of review 1, then 67. This table adds up what each one took so far. The numbers of each line are the ones written in the note of that phase, here or in `full-revision-1.md`. They come from the usage that Claude Code records for each answer of the model, each answer counted once. The time is from the first to the last answer of the phase, with the waits for the batteries inside it.
 
@@ -430,8 +484,9 @@ Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of revie
 | Phase 61 | 2026-12-27, 12:43 to 16:47 | 4 h 04 | 186 | 378 | 699,270 | 41,084,994 | 254,647 |
 | Phase 62, first part | 2026-12-27, 16:48 to 18:13 | 1 h 25 | 150 | 308 | 407,031 | 35,826,735 | 152,851 |
 | Phase 62, second part | 2026-12-27, 18:24 to 19:50, and 2026-12-28, 02:04 to 02:22 | 1 h 44 | 149 | 310 | 1,193,607 | 28,498,695 | 230,832 |
-| Total | | 26 h 06 | 1,779 | 3,588 | 7,443,331 | 395,727,582 | 2,456,306 |
+| Phase 67 | 2026-12-28, 02:24 to 07:04 | 4 h 40 | 483 | 986 | 3,501,471 | 101,853,902 | 663,609 |
+| Total | | 30 h 46 | 2,262 | 4,574 | 10,944,802 | 497,581,484 | 3,119,915 |
 
-Every line but the last one before the total ran on Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, in Claude Code, one session that was summarized many times. The second part of Phase 62 ran on Claude Opus 5.6 (`claude-opus-5-6`), effort level `xhigh`, adaptive thinking, in Claude Code, in two sessions, with no subagent. Phase 59 also used one subagent (Claude Haiku 5.5), which is not in the table: 2 answers, 4 of input not cached, 11,798 written to the cache, 4,486 read from the cache, 1,575 of output.
+Every line but the last two before the total ran on Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, in Claude Code, one session that was summarized many times. The second part of Phase 62 ran on Claude Opus 5.6 (`claude-opus-5-6`), effort level `xhigh`, adaptive thinking, in Claude Code, in two sessions, with no subagent. Phase 67 ran on Claude Opus 5.6 too, with effort level `xhigh` at the start and another level later. Phase 59 also used one subagent (Claude Haiku 5.5), which is not in the table: 2 answers, 4 of input not cached, 11,798 written to the cache, 4,486 read from the cache, 1,575 of output.
 
-Only the first part of Phase 62 ran on Claude Fable 5.2. The owner moved the rest to another model on 2026-12-27, when the usage limit of this one was almost reached. The two notes of Phase 62 in `full-revision-1.md` say what each part did. The line of the second part also holds the first work on Phase 67, which was done while the batteries ran. Phase 67 is not finished, and the removal of the header and footer of the page of Alisti had not started.
+Only the first part of Phase 62 ran on Claude Fable 5.2. The owner moved the rest to another model on 2026-12-27, when the usage limit of this one was almost reached. The two notes of Phase 62 in `full-revision-1.md` say what each part did. The line of the second part also holds the first work on Phase 67, which was done while the batteries ran. The removal of the header and footer of the page of Alisti is the work that comes after Phase 67.

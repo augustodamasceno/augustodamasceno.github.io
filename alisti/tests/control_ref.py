@@ -945,7 +945,7 @@ def run(name, args, n):
         return [complexes([point_value(s, (float(z.real), float(z.imag)))], 1, 1)]
     if name == "c2d":
         s, ts = one(args[0]), one_number(args[1])
-        way = (word(args[2]) or "").lower() if len(args) > 2 else "zoh"
+        way = (word(args[2]) or "").lower() if len(args) > 2 and not ((O.is_mat(args[2]) or O.is_cell(args[2])) and not O.numel(args[2])) else "zoh"
         if s.ts:
             stop("alreadydiscrete")
         if not ts > 0:
@@ -963,7 +963,7 @@ def run(name, args, n):
         t, y, _, _ = driven(args)
         return [column(y), column(t)]
     if name == "rlocus":
-        gains, branches = locus(one(args[0]), vector(args[1]) if len(args) > 1 else None)
+        gains, branches = locus(one(args[0]), vector(args[1]) if len(args) > 1 and O.numel(args[1]) else None)
         return [complexes([p for b in branches for p in b], len(branches), len(gains)), O.tidy(np.array([gains], dtype=np.float64).reshape(1, -1))]
     if name == "margin":
         return [np.float64(v) for v in margins(one(args[0]))]
@@ -1036,7 +1036,7 @@ def plot(name, args):
                         "figure": {"title": TITLES[name], "xlabel": "Time (seconds)", "ylabel": "Amplitude", "legend": ["output", "input"]}}
     if name == "rlocus":
         s = read(args[0])
-        _, branches = locus(s, vector(args[1]) if len(args) > 1 else None)
+        _, branches = locus(s, vector(args[1]) if len(args) > 1 and O.numel(args[1]) else None)
         p, z = poles(s), zeros(s)
         far = 0.0
         for v in p + z:

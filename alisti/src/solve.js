@@ -142,7 +142,9 @@
   // (size above 1) stops when its worst value is within the tolerance. The result is a list of size values.
   // ways: points inside [a, b], in order, where the first intervals end.
   const integral = (f, a, b, abstol, reltol, ways, bad) => {
-    if (Number.isNaN(a) || Number.isNaN(b) || (a === b && !Number.isFinite(a))) bad('integrallim');
+    if (a === b && !Number.isFinite(a)) bad('integrallim');
+    // A limit that is NaN gives NaN, as MATLAB.
+    if (Number.isNaN(a) || Number.isNaN(b)) return new Array(f([0]).size).fill(NaN);
     if (a === b) return new Array(f([a]).size).fill(0);
     if (a > b) return integral(f, b, a, abstol, reltol, ways, bad).map((q) => -q);
     // x(t) and dx/dt on the interval of t. They bunch the points at the ends, where f may go to infinity.
@@ -715,8 +717,8 @@
       } : (xs) => {
         if (a === b) return { size: 1 };
         const y = call(new mm.Mat(1, xs.length, Float64Array.from(xs)));
-        if (!mm.isMat(y) || mm.isChar(y) || y.rows !== 1 || y.cols !== xs.length) bad('integralsize');
-        return { size: 1, data: y.data };
+        if (mm.isFn(y) || mm.isBox(y) || mm.isChar(y) || mm.shape(y).join() !== [1, xs.length].join()) bad('integralsize');
+        return { size: 1, data: mm.values(y) };
       };
       const q = integral(values, a, b, tol.AbsTol, tol.RelTol, ways, bad);
       return [arrays ? mm.tidy(new mm.Mat(shape[0], shape[1], Float64Array.from(q))) : q[0]];

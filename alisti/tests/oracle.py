@@ -90,13 +90,13 @@ FUNCTIONS = {
 ARITY = {name: (1, 1) for name in FUNCTIONS} | {"round": (1, 2), "atan2": (2, 2), "hypot": (2, 2), "nthroot": (2, 2),
                                                "mod": (2, 2), "rem": (2, 2), "gcd": (2, 2), "lcm": (2, 2)}
 # Functions that build or move arrays, and products of vectors and matrices, as (fewest, most) values.
-ARRAY = {"fliplr": (1, 1), "flipud": (1, 1), "circshift": (2, 3), "horzcat": (1, np.inf), "vertcat": (1, np.inf), "cat": (1, np.inf),
+ARRAY = {"fliplr": (1, 1), "flipud": (1, 1), "circshift": (2, 3), "horzcat": (0, np.inf), "vertcat": (0, np.inf), "cat": (1, np.inf),
          "meshgrid": (1, 2), "logspace": (2, 3), "dot": (2, 3), "cross": (2, 3), "kron": (2, 2), "trace": (1, 1),
          "diag": (1, 2), "triu": (1, 2), "tril": (1, 2), "gray": (0, 1), "hot": (0, 1), "jet": (0, 1), "cool": (0, 1)}
 # The names that a script may use for its own variables and functions.
 FREE = {"area", "colormap", "cool", "errorbar", "gray", "hot", "jet", "polarplot", "shading", "cummax", "cummin", "histcounts",
         "interp2", "spline", "pchip", "arrayfun", "structfun", "sind", "cosd", "tand", "deg2rad", "rad2deg", "deval", "xlim", "ylim",
-        "zlim", "clim", "rlim", "thetalim", "xline", "yline", "nnz", "flip", "rot90", "sub2ind", "ind2sub",
+        "zlim", "clim", "rlim", "thetalim", "xline", "yline", "strings", "missing", "ismissing", "nnz", "flip", "rot90", "sub2ind", "ind2sub",
         "accumarray", "ismember", "union", "intersect", "setdiff", "setxor", "sortrows", "randi", "magic",
         "isvector", "isrow", "iscolumn", "isscalar", "ismatrix", "eps", "realmax", "realmin",
         "error", "warning", "MException", "throw", "rethrow", "assert", "nargin", "nargout", "narginchk",
@@ -122,13 +122,24 @@ DATA = {"sum": (1, 2), "prod": (1, 2), "mean": (1, 2), "median": (1, 2), "cumsum
 # MATLAB takes these over all the values of [] when no dim is given: numpy with axis=None.
 REDUCE = {"sum", "prod", "mean", "median", "var", "std", "any", "all", "mode"}
 # Functions of the engine itself.
-SPECIAL = {"linspace": (2, 3), "size": (1, 2), "numel": (1, 1), "length": (1, 1), "zeros": (0, 2),
+SPECIAL = {"linspace": (2, 3), "size": (1, np.inf), "numel": (1, np.inf), "length": (1, 1), "zeros": (0, 2),
            "NaN": (0, 2), "nan": (0, 2), "Inf": (0, 2), "inf": (0, 2),
            "ones": (0, 2), "eye": (0, 2), "rand": (0, 2), "randn": (0, 2), "rng": (1, 1), "reshape": (2, 3),
-           "repmat": (2, 3), "true": (0, 2), "false": (0, 2), "randperm": (1, 2)}
+           "repmat": (2, 3), "true": (0, 2), "false": (0, 2), "randperm": (1, 2),
+           "strings": (0, 2), "missing": (0, 0)}
+# Functions that end in sizes, with how many values they take before a third size. Sizes of 1 after the second change
+# nothing, as MATLAB: zeros(2, 3, 1) is zeros(2, 3).
+SIZED = {**dict.fromkeys(("zeros", "ones", "NaN", "nan", "Inf", "inf", "eye", "rand", "randn", "true", "false", "strings", "cell"), 2),
+         "randi": 3, "reshape": 3, "repmat": 3}
+# Functions that are the same on the real and on the imaginary part, and the places of the values that may be complex.
+LINEAR = {"deg2rad": (0,), "rad2deg": (0,), "detrend": (0,), "gradient": (0,), "polyint": (0, 1), "polyder": (0,), "conv2": (0, 1),
+          "movmean": (0,), "accumarray": (1,), "spline": (1,), "xcorr": (0, 1)}
+# The place of the dimension in the functions that take one, beside those of FLAG_AT. trapz has it at the end.
+DIM_AT = {"sort": 1, "quantile": 2, "prctile": 2, "iqr": 1, "skewness": 2, "kurtosis": 2, "zscore": 2, "movmean": 2, "fft": 2, "ifft": 2,
+          "trapz": -1, "cumtrapz": -1}
 # Functions on text (text.js and the engine), as (fewest, most) values.
-TEXT_FNS = {"double": (1, 1), "char": (1, 1), "num2str": (1, 2), "sprintf": (1, np.inf), "fprintf": (1, np.inf),
-            "disp": (1, 1), "string": (1, 1), "strlength": (1, 1), "str2double": (1, 1)}
+TEXT_FNS = {"double": (1, 1), "char": (0, np.inf), "num2str": (1, 2), "sprintf": (1, np.inf), "fprintf": (1, np.inf),
+            "disp": (1, 1), "string": (0, 1), "strlength": (1, 1), "str2double": (1, 1)}
 # Functions whose first value may be text, and those where any value may be. Others give the error text.
 TEXT_FIRST = {"isnan", "isinf", "isfinite", "isempty", "islogical", "size", "numel", "length", "reshape", "repmat", "sum", "sort", "double", "char", "num2str", "disp",
               "string", "strlength", "str2double", "fliplr", "flipud", "circshift", "unique", "diag", "triu", "tril",
@@ -153,17 +164,17 @@ COMPARE = {"==": np.equal, "~=": np.not_equal, "<": np.less, "<=": np.less_equal
 TEXT_CODES = set("sin cos tan asin acos atan sinh cosh tanh asinh acosh atanh exp expm1 log log1p log2 log10 sqrt abs floor ceil round fix sign "
                  "max min mod rem any all diff".split())
 TEXT_PAIR = {"max", "min", "mod", "rem"}
-TEXT_ANY = {"sprintf", "fprintf", "horzcat", "vertcat", "cat"}
+TEXT_ANY = {"sprintf", "fprintf", "horzcat", "vertcat", "cat", "meshgrid", "numel"}
 # Functions of cell arrays and structs (cell.js), as (fewest, most) values, and the others that take one: as the first
 # value, or as any value.
-CELLS = {"cell": (1, 2), "iscell": (1, 1), "cellfun": (2, np.inf), "arrayfun": (2, np.inf), "structfun": (2, 4), "num2cell": (1, 1), "struct": (0, np.inf),
+CELLS = {"cell": (1, 2), "iscell": (1, 1), "cellfun": (2, np.inf), "arrayfun": (2, np.inf), "structfun": (2, 4), "num2cell": (1, 2), "struct": (0, np.inf),
          "isstruct": (1, 1), "fieldnames": (1, 1), "isfield": (2, 2), "rmfield": (2, 2)}
 # Functions on text and on the kind of a value (strings.js), as (fewest, most) values.
 STRINGS = {"upper": (1, 1), "lower": (1, 1), "strtrim": (1, 1), "strcat": (1, np.inf), "strrep": (3, 3), "strsplit": (1, 4),
            "strjoin": (1, 2), "strcmp": (2, 2), "strcmpi": (2, 2), "strncmp": (3, 3), "strfind": (2, 2), "contains": (2, 4),
            "startsWith": (2, 4), "endsWith": (2, 4), "replace": (3, 3), "int2str": (1, 1), "mat2str": (1, 3),
            "ischar": (1, 1), "isstring": (1, 1), "isnumeric": (1, 1), "iscellstr": (1, 1), "isequal": (2, np.inf),
-           "class": (1, 1), "ndims": (1, 1)}
+           "class": (1, 1), "ndims": (1, 1), "ismissing": (1, 2)}
 # Fuzzy logic (fuzzy.js, fuzzy_ref.py), as (fewest, most) values. plotmf and gensurf draw when alone on a line.
 FUZZY = {**{name: (2, 2) for name in ("trimf", "trapmf", "gaussmf", "gauss2mf", "gbellmf", "sigmf", "dsigmf", "psigmf", "smf",
                                       "zmf", "pimf")}, "probor": (1, 1), "defuzz": (3, 3), "mamfis": (0, np.inf),
@@ -179,7 +190,7 @@ SOLVE = {"integral": (3, float("inf")), "fminbnd": (3, 4), "fminsearch": (2, 3),
 # spline, interp2 and the like (interp.js, interp_ref.py), as (fewest, most) values.
 INTERP = {"spline": (3, 3), "pchip": (3, 3), "interp2": (3, 6), "histcounts": (1, 2)}
 # Arrays and sets (sets.js, sets_ref.py), as (fewest, most) values.
-SETS = {"nnz": (1, 1), "flip": (1, 2), "rot90": (1, 2), "sub2ind": (3, 3), "ind2sub": (2, 2), "accumarray": (2, 5),
+SETS = {"nnz": (1, 1), "flip": (1, 2), "rot90": (1, 2), "sub2ind": (2, np.inf), "ind2sub": (2, 2), "accumarray": (2, 5),
         "ismember": (2, 3), "union": (2, 4), "intersect": (2, 4), "setdiff": (2, 4), "setxor": (2, 4), "sortrows": (1, 3),
         "randi": (1, 3), "magic": (1, 1), "isvector": (1, 1), "isrow": (1, 1), "iscolumn": (1, 1), "isscalar": (1, 1),
         "ismatrix": (1, 1), "eps": (0, 1), "realmax": (0, 0), "realmin": (0, 0)}
@@ -213,12 +224,12 @@ BOX_FIRST = {"size", "numel", "length", "isempty", "islogical", "reshape", "repm
              "horzcat", "vertcat", "cat"}
 BOX_ANY = {"horzcat", "vertcat", "cat"}
 # These take a cell array of text as their first value.
-CELL_TEXT = {"sort", "unique", "string", "char", "str2double"}
+CELL_TEXT = {"sort", "unique", "string", "char", "str2double", "strlength", "bin2dec", "hex2dec"}
 # Words MATLAB does not take as a field name.
 RESERVED = {"if", "elseif", "else", "end", "for", "while", "break", "continue", "function", "return", "switch", "case",
             "otherwise", "try", "catch", "global", "persistent", "parfor", "spmd", "classdef"}
 DEEP = 100  # most levels of cells and structs
-BARE = {"zeros", "ones", "eye", "rand", "randn", "true", "false"}
+BARE = {"zeros", "ones", "eye", "rand", "randn", "true", "false", "strings", "missing"}
 STATEMENTS = {"rng", "disp", "fprintf", "plot", "semilogy", "loglog", "scatter", "bar", "histogram", "title",
               "xlabel", "ylabel", "legend", "grid", "hold", "axis", "subplot", "plot3", "surf", "mesh", "imagesc", "text",
               "colorbar", "view", "zlabel", "semilogx", "stairs", "stem", "fill", "quiver", "contour", "contourf",
@@ -1159,6 +1170,18 @@ def is_str(v):
     return isinstance(v, np.ndarray) and v.dtype == object
 
 
+class Absent(np.ndarray):
+    """What missing gives: a string array of <missing> that is NaN beside numbers. Its class is missing in MATLAB."""
+
+
+def absent(rows=1, cols=1):
+    return np.full((rows, cols), None, dtype=object).view(Absent)
+
+
+def is_absent(v):
+    return isinstance(v, Absent)
+
+
 # A logical array is a 2-D NumPy array of dtype bool. It stays an array even when it is 1×1.
 def is_logical(v):
     return isinstance(v, np.ndarray) and v.dtype == bool
@@ -1276,6 +1299,8 @@ def to_char(v):
     if is_char(v):
         return v
     a = as2d(v)
+    # As MATLAB, a fraction is cut, NaN and a number below 0 give char(0), and one past 65535 gives char(65535).
+    a = np.clip(np.floor(np.where(np.isnan(a), 0, a)), 0, 65535)
     return np.array([chr(int(x)) for x in a.reshape(-1)], dtype="<U1").reshape(a.shape)
 
 
@@ -1414,10 +1439,29 @@ def matmul(a, b):
     return tidy(out)
 
 
+def odd_range(a, s, b):
+    """a:s:b with a part that is not finite, or None when all are finite. As MATLAB: one NaN with a NaN and for Inf:Inf, a alone
+    with an infinite step, and an error with an infinite end. A step that goes away from b gives no value."""
+    a, s, b = float(a), float(s), float(b)
+    if np.isfinite(a) and np.isfinite(s) and np.isfinite(b):
+        return None
+    if np.isnan(a) or np.isnan(s) or np.isnan(b):
+        return np.array([[np.nan]])
+    if a != b and (s == 0 or (a > b if s > 0 else a < b)):
+        return np.zeros((1, 0))
+    if a == b and np.isinf(a):
+        # Inf:Inf is NaN, also down. Inf:Inf:Inf adds to Inf, and a step of 0 or away from it has no values.
+        return np.array([[np.nan]]) if np.isnan(a + s + b) else np.zeros((1, 0)) if s == 0 else np.array([[np.nan]])
+    if np.isfinite(a) and np.isinf(s):
+        return np.array([[a]], dtype=np.float64)
+    raise EngineError("range")
+
+
 def colon_count(a, s, b):
     """How many values a:s:b has, by the same rule as colon, with no limit: a for loop does not hold them."""
-    if not (np.isfinite(a) and np.isfinite(s) and np.isfinite(b)):
-        raise EngineError("range")
+    odd = odd_range(a, s, b)
+    if odd is not None:
+        return odd.size
     a, s, b = float(a), float(s), float(b)
     if s == 0 or (a > b if s > 0 else a < b):
         return 0
@@ -1445,8 +1489,9 @@ def colon_count(a, s, b):
 
 def colon(a, s, b):
     """a:s:b by MATLAB's rule, as matrix.js (steps): see the comment there. Plain float64 steps, one at a time."""
-    if not (np.isfinite(a) and np.isfinite(s) and np.isfinite(b)):
-        raise EngineError("range")
+    odd = odd_range(a, s, b)
+    if odd is not None:
+        return tidy(odd)
     a, s, b = float(a), float(s), float(b)
     if s == 0 or (a > b if s > 0 else a < b):
         return np.zeros((1, 0))
@@ -1514,21 +1559,28 @@ def size_args(name, values, square=True):
     if not values:
         dims = [1, 1]
     elif len(values) == 1 and is_mat(values[0]):
-        # The size vector is a row, as MATLAB asks.
-        if values[0].size != 2 or values[0].shape[0] != 1:
+        # The size vector is a row, as MATLAB asks. zeros([]) is 0x0.
+        if values[0].size and (values[0].size < 2 or values[0].shape[0] != 1):
             raise EngineError("sizes", name)
-        dims = list(values[0].reshape(-1))
+        dims = list(values[0].reshape(-1)) if values[0].size else [0, 0]
     elif len(values) == 1:
         if not square:
             raise EngineError("arity", name)
         dims = [values[0], values[0]]
     else:
-        if any(is_mat(v) for v in values):
+        # A size with no value is 0, as MATLAB: zeros([], 3) is 0x3.
+        dims = [np.float64(0) if is_mat(v) and not v.size else v for v in values]
+        if any(is_mat(v) for v in dims):
             raise EngineError("integer", name)
-        dims = list(values)
+    # A size under 0 is 0, whole or not: zeros(-2.5) is 0x0. Sizes of 1 after the second change nothing.
+    dims = [0.0 if d < 0 else d for d in dims]
     if not all(integer(d) for d in dims):
         raise EngineError("integer", name)
-    m, n = (max(0, int(d)) for d in dims)
+    while len(dims) > 2 and dims[-1] == 1:
+        dims.pop()
+    if len(dims) > 2:
+        raise EngineError("dims2", name)
+    m, n = (int(d) for d in dims)
     if m > MAX or n > MAX or m * n > MAX:
         raise EngineError("big", name)
     return m, n
@@ -1877,6 +1929,9 @@ def cell_call(name, values, names, n, acts=None):
             cells = cells[:-2]
         if name == "structfun" and len(cells) != 1:
             raise EngineError("cellfunopt", name)
+        if name == "cellfun":
+            # A string array goes as a cell array of char arrays, with '' for <missing>, as MATLAB.
+            cells = [Cell(objects(*v.shape, [_one_text(s or "") for s in v.reshape(-1)])) if is_str(v) else v for v in cells]
         if name == "cellfun" and not all(is_cell(v) for v in cells):
             raise EngineError("cellarg", name)
         if name == "arrayfun" and any(is_fn(v) for v in cells):
@@ -2119,13 +2174,79 @@ def mat2str_ref(v, digits, named=False):
 
 
 def class_of(v):
-    return (v.kind if is_typed(v) else "function_handle" if is_fn(v) else "cell" if is_cell(v) else object_of(v) or "struct" if is_struct(v) else "string" if is_str(v)
+    return (v.kind if is_typed(v) else "function_handle" if is_fn(v) else "cell" if is_cell(v) else object_of(v) or "struct" if is_struct(v) else "missing" if is_absent(v) else "string" if is_str(v)
             else "char" if is_char(v) else "logical" if is_logical(v) else "double")
+
+
+def is_codes(v):
+    """Is v numbers that can stand for the codes of letters?"""
+    return not is_box(v) and not is_fn(v) and not (is_char(v) or is_str(v) or is_logical(v) or is_complex(v))
+
+
+def is_row(v):
+    """Numbers, text or logical values, for strfind and strrep on the values of a row."""
+    return not (is_box(v) or is_fn(v) or is_str(v) or is_complex(v))
+
+
+def hits(s, part):
+    """Every place where the values of part start in s, from 0."""
+    k = len(part)
+    return [i for i in range(len(s) - k + 1) if np.array_equal(s[i:i + k], part)] if k else []
+
+
+def strcat_rows(values):
+    """strcat of char arrays, and of numbers beside them, each number the letter of that code. Rows go side by side, and one row
+    goes beside every row of the others. A char array loses the columns of white space and char(0) at its end, and numbers
+    those of 0."""
+    full = [(to_char(v), is_codes(v), as2d(v)) for v in values if numel(v)]
+    rows = max((w.shape[0] for w, _, _ in full), default=0)
+    if any(w.shape[0] not in (1, rows) for w, _, _ in full):
+        raise EngineError("cmpsize", "strcat")
+    if not rows:
+        return _one_text("")
+    kept = []
+    for w, numbers, own in full:
+        blank = own == 0 if numbers else np.isin(w, list(" \t\n\v\f\r") + [""])
+        solid = np.flatnonzero(~blank.all(axis=0))
+        kept.append(np.repeat(w[:, :solid[-1] + 1 if solid.size else 0], rows // w.shape[0], axis=0))
+    return np.hstack(kept)
+
+
+def missing_ref(v, marks, name):
+    """ismissing(A): numpy.isnan, <missing> and an empty text in a cell array. ismissing(A, marks) looks for the values of marks."""
+    if is_fn(v):
+        return np.array([[False]])
+    given = marks is not None
+    named_ = given and (is_str(marks) or is_char(marks) or is_cell(marks))
+    if is_str(v) or is_cell(v):
+        items = list(v.reshape(-1)) if is_str(v) else _items(v)
+        found = _texts(name, marks)[2] if named_ else None
+        if given and not named_:
+            raise EngineError("needtext", name)
+        if is_str(v):
+            out = [s in found if found is not None else s is None for s in items]
+        else:
+            out = [is_char(x) and (text_of(x) in found if found is not None else not x.size) for x in items]
+        return np.array(out, dtype=bool).reshape(shape(v))
+    if named_:
+        _texts(name, marks)
+    if is_struct(v):
+        return np.zeros(v.v.shape, dtype=bool)
+    if given and (is_box(marks) or is_fn(marks) or is_str(marks) or is_char(marks) != is_char(v)):
+        raise EngineError("markkind", name)
+    nan = np.isnan(as2d(v.v.astype(np.float64) if is_typed(v) else codes(v)))
+    if not given:
+        return nan
+    list_ = np.asarray(as2d(to_double(marks)), dtype=np.float64).reshape(-1)
+    x = np.real(as2d(to_double(v)))
+    return np.where(nan, np.isnan(list_).any(), np.isin(x, list_[~np.isnan(list_)]))
 
 
 def string_call(name, values):
     """The functions of strings.js, with Python's str and re, in the order of their checks."""
     a = values[0]
+    if name == "ismissing":
+        return [missing_ref(a, values[1] if len(values) > 1 else None, name)]
     flag = lambda yes: np.array([[bool(yes)]])  # noqa: E731
     fail = lambda code: EngineError(code, name)  # noqa: E731
     if name in ("ischar", "isstring", "isnumeric"):
@@ -2151,7 +2272,7 @@ def string_call(name, values):
         if is_str(a):
             return [strings(*a.shape, [None if s is None else case(s) for s in a.reshape(-1)])]
         if not is_cell(a):
-            raise fail("needtext")
+            return [a]  # upper(5) is 5, as MATLAB
         if not all(is_char(x) for x in _items(a)):
             raise fail("celltext")
         return [Cell(objects(*a.v.shape, [letters(x) if x.shape[0] else x for x in _items(a)]))]
@@ -2164,8 +2285,12 @@ def string_call(name, values):
         kind, size, items = _texts(name, a)
         return [_back(kind, size, [None if s is None else s.strip(TRIM) for s in items])]
     if name == "strcat":
+        if any(is_codes(v) for v in values) and not all(is_codes(v) or is_char(v) for v in values):
+            raise fail("needtext")
+        if all(is_codes(v) or is_char(v) for v in values) and any(is_codes(v) or v.shape[0] > 1 for v in values):
+            return [strcat_rows(values)]
         # A row of char loses the white space at its end, also beside a string array or a cell array, as MATLAB.
-        sides = [(k, s, [t[0].rstrip(" \t\n\v\f\r")] if k == "char" else t) for k, s, t in (_texts(name, v) for v in values)]
+        sides = [(k, s, [t[0].rstrip(" \t\n\v\f\r\0")] if k == "char" else t) for k, s, t in (_texts(name, v) for v in values)]
         kinds = {k for k, _, _ in sides}
         if kinds == {"char"}:
             joined = "".join(t[0] for _, _, t in sides)
@@ -2181,6 +2306,24 @@ def string_call(name, values):
         return [_back("string" if "string" in kinds else "cell", size,
                       [None if None in parts else "".join(parts) for parts in zip(*rows)])]
     if name == "strrep":
+        plain_ = [is_row(v) and not is_char(v) for v in values]
+        if plain_[0] or (any(plain_[1:]) and is_char(a) and is_row(values[1]) and is_row(values[2])):
+            # The values of a row in place of the letters. A letter among the three makes the result text.
+            a, old, new = (_one_text(_single(name, v)) if is_str(v) else v for v in values)
+            if not all(is_row(v) for v in (a, old, new)):
+                raise fail("needtext")
+            if any(shape(v)[0] > 1 for v in (old, new)):
+                raise fail("textrow")
+            s, o, w = (np.asarray(as2d(to_double(v)), dtype=np.float64).reshape(-1, order="F") for v in (a, old, new))
+            at = hits(s, o)
+            if not at:
+                return [values[0]]
+            gone = {i + k for i in at for k in range(o.size)}
+            out = [x for i in range(s.size) for x in ([*w] if i in at else []) + ([] if i in gone else [s[i]])]
+            out = np.array([out], dtype=np.float64)
+            return [to_char(out) if any(is_char(v) for v in (a, old, new)) else tidy(out)]
+        if is_str(a) and any(is_codes(v) for v in values[1:]):
+            return string_call(name, [a, *(to_char(v) if is_codes(v) else v for v in values[1:])])
         kind, size, items = _texts(name, a)
         old, new = _single(name, values[1]), _single(name, values[2])
         # A string among the three values makes the result strings, as MATLAB: a char array gives one string.
@@ -2210,10 +2353,9 @@ def string_call(name, values):
             marks = _texts(name, rest[0])[2]
             if None in marks:
                 raise fail("missing")
-            marks = [_unescape(m) for m in marks]
-            if not marks or "" in marks:
-                raise fail("emptytext")
-        parts = re.split("((?:" + "|".join(map(re.escape, marks)) + ")" + ("+" if collapse else "") + ")", s)
+            # An empty delimiter splits nothing, as MATLAB.
+            marks = [_unescape(m) for m in marks if _unescape(m)]
+        parts = [s] if not marks else re.split("((?:" + "|".join(map(re.escape, marks)) + ")" + ("+" if collapse else "") + ")", s)
         kind = "string" if is_str(a) else "cell"
         return [_back(kind, (1, len(p)), p) for p in (parts[::2], parts[1::2])]
     if name == "strjoin":
@@ -2246,9 +2388,9 @@ def string_call(name, values):
         n = None
         if name == "strncmp":
             n = values[2]
-            if is_box(n) or is_fn(n) or is_mat(n) or not integer(float(n)):
+            if is_box(n) or is_fn(n) or is_mat(n) or np.isnan(n):
                 raise fail("integer")
-            n = max(int(n), 0)
+            n = int(min(max(np.floor(n), 0), 2 ** 53))
         x, y = values[:2]
         if not all(is_char(v) or is_str(v) or is_cell(v) for v in (x, y)):
             return [flag(False)]
@@ -2279,8 +2421,14 @@ def string_call(name, values):
         wide = lambda v: list(v.reshape(-1)) * (count if v.size == 1 else 1)  # noqa: E731
         return [np.array([equal(p, q) for p, q in zip(wide(x), wide(y))], dtype=bool).reshape(size)]
     if name == "strfind":
+        b = values[1]
+        if is_row(a) and is_row(b) and not (is_char(a) and is_char(b)):
+            if any(shape(v)[0] > 1 for v in (a, b)):
+                raise fail("textrow")
+            at = hits(as2d(to_double(a)).reshape(-1), as2d(to_double(b)).reshape(-1))
+            return [tidy(np.array([at], dtype=np.float64) + 1) if at else np.zeros((0, 0))]
         kind, size, items = _texts(name, a)
-        part = _single(name, values[1])
+        part = _single(name, to_char(b) if is_codes(b) else b)
         found = [np.array([overlapping(s or "", part)], dtype=np.float64) + 1 for s in items]
         found = [tidy(f) if f.size else np.zeros((0, 0)) for f in found]
         return [found[0] if kind == "char" or (kind == "string" and len(found) == 1) else Cell(objects(*size, found))]
@@ -2298,9 +2446,10 @@ def string_call(name, values):
     # int2str and mat2str write numbers: other kinds stop with the codes of the engine.
     refuse(name, a)
     if name == "int2str":
-        if is_complex(a) or is_str(a) or is_char(a):
-            raise fail("complex" if is_complex(a) else "strop" if is_str(a) else "text")
-        x = np.asarray(numeric_ref.round_away(as2d(a).astype(np.float64))).reshape(shape(a))
+        if is_str(a):
+            raise fail("strop")
+        # Of a complex value, the real part alone, as MATLAB.
+        x = np.asarray(numeric_ref.round_away(np.real(as2d(codes(a))).astype(np.float64))).reshape(shape(a))
         if not x.size:
             return [_one_text("")]
         if x.size == 1:
@@ -2377,8 +2526,8 @@ def _pick(name, v, args, names):
 
 
 def assign(target, rhs, names, old):
-    """x(k) = v and x(i, j) = v, as engine.js. Returns the new value of x. Text stays text; numbers put in it must be
-    whole codes from 0 to 65535. A new x takes the kind of v. old: the value of x, None when there is none."""
+    """x(k) = v and x(i, j) = v, as engine.js. Returns the new value of x. Text stays text, and a number put in it is the
+    letter of that code. A new x takes the kind of v. old: the value of x, None when there is none."""
     name = target[1]
     target = (*target[:2], *spread(target[2:], names))
     if is_fn(rhs) or is_fn(old):
@@ -2393,6 +2542,9 @@ def assign(target, rhs, names, old):
         out = _place(target, rhs if remove else (_numbered(s, n) if s.size else np.zeros(s.shape)), names,
                      _numbered(base) if n else np.zeros((0, 0)))
         return _strings_at(out, list(base.reshape(-1)) + ([] if remove else list(s.reshape(-1))))
+    if is_absent(rhs) and not is_char(old) and not is_logical(old) and not (is_typed(old) and old.kind != "single"):
+        # x(k) = missing puts NaN in an array of numbers.
+        return assign(target, tidy(np.full(rhs.shape, np.nan)), names, old)
     if is_str(rhs):
         raise EngineError("strop", "()")
     if is_typed(rhs) or is_typed(old):
@@ -2410,8 +2562,8 @@ def assign(target, rhs, names, old):
     # Text takes no logical value, as MATLAB.
     if char and is_logical(rhs):
         raise EngineError("logicaltext")
-    if char and not is_char(rhs) and not all(whole(x, 0, 65535) for x in as2d(rhs).reshape(-1)):
-        raise EngineError("charcode", name)
+    if char:
+        rhs = to_char(to_double(rhs))
     logical = not char and (is_logical(rhs) if old is None else is_logical(old))
     out = _place(target, to_double(rhs), names, np.zeros((0, 0)) if old is None else to_double(old))
     return to_char(out) if char else to_logical(out) if logical else out
@@ -2578,12 +2730,29 @@ def special(name, values, names):
         r, c = shape(values[0])
         if len(values) == 1:
             return tidy(np.array([[r, c]], dtype=np.float64))
-        d = values[1]
-        if is_mat(d) or not whole(d, 1, np.inf):
+        # size(A, d), size(A, [d e ...]) and size(A, d, e, ...): 1 from the third dimension on.
+        if any(is_complex(v) for v in values[1:]):
             raise EngineError("integer", name)
-        return np.float64(r if d == 1 else c if d == 2 else 1)
+        dims = list(as2d(values[1]).reshape(-1)) if len(values) == 2 else values[1:]
+        if any(is_mat(d) or not whole(d, 1, np.inf) for d in dims):
+            raise EngineError("integer", name)
+        return tidy(np.array([[r if d == 1 else c if d == 2 else 1 for d in dims]], dtype=np.float64).reshape(1, len(dims)))
+    if name == "missing":
+        return absent()
+    if name == "strings":
+        m, n = size_args(name, values)
+        return strings(m, n, [""] * (m * n))
     if name == "numel":
-        return np.float64(numel(values[0]))
+        if len(values) == 1:
+            return np.float64(numel(values[0]))
+        # numel(A, i, j): how many values A(i, j) has, where ':' is all of them along that dimension.
+        if is_str(values[0]):
+            raise EngineError("arity", name)
+        if any(is_fn(v) or is_str(v) or (is_box(v) and not is_typed(v)) for v in values[1:]):
+            raise EngineError("integer", name)
+        r, c = shape(values[0])
+        sides = [r * c] if len(values) == 2 else [r, c] + [1] * len(values)
+        return np.float64(np.prod([side if is_char(v) and text_of(v) == ":" else numel(v) for v, side in zip(values[1:], sides)], dtype=np.float64))
     if name == "length":
         return np.float64(max(shape(values[0])) if numel(values[0]) else 0)
     if name in ("zeros", "ones"):
@@ -2596,6 +2765,8 @@ def special(name, values, names):
         return np.full(size_args(name, values), name == "true")
     if name == "randperm":
         # numpy.random.permutation(n) + 1; randperm(n, k) the first k of it (decision 46).
+        # No count, or one under 0, is 0, as MATLAB.
+        values = [np.float64(0) if (is_mat(v) and not v.size) or (not is_mat(v) and v < 0) else v for v in values]
         n = values[0]
         if is_mat(n) or not whole(n, 0, MAX):
             raise EngineError("count", name)
@@ -2614,7 +2785,7 @@ def special(name, values, names):
     r, c = A.shape
     if name == "reshape" and len(values) == 3:
         # One size may be []: numpy.reshape finds it with -1.
-        none = [is_mat(v) and v.shape == (0, 0) and not is_char(v) and not is_str(v) for v in values[1:]]
+        none = [is_mat(v) and not v.size and not is_char(v) and not is_str(v) for v in values[1:]]
         if none[0] != none[1]:
             size = values[2 if none[0] else 1]
             if is_mat(size) or not whole(size, 1, MAX):
@@ -2624,7 +2795,7 @@ def special(name, values, names):
             if not A.size:
                 return np.zeros((0, int(size)) if none[0] else (int(size), 0))
             return tidy(np.reshape(A, (-1, int(size)) if none[0] else (int(size), -1), order="F"))
-    m, n = size_args(name, values[1:], square=name == "repmat")
+    m, n = size_args(name, [plain(v) for v in values[1:]], square=name == "repmat")
     if name == "reshape":
         if m * n != r * c:
             raise EngineError("reshape", name)
@@ -2863,13 +3034,14 @@ def data(name, values, omit=False):
         return tidy(np.reshape(x, (1, 1)) if axis is None else x)
     arg = lambda i: values[i] if len(values) > i else None  # noqa: E731
     empty = lambda v: is_mat(v) and v.shape == (0, 0)  # noqa: E731
+    hollow = lambda v: is_mat(v) and not v.size  # noqa: E731
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         if name in ("var", "std"):
             if any(is_complex(x) for x in values[1:]):
                 raise EngineError("complex", name)
             w = arg(1)
-            w = 0 if w is None or empty(w) else w
+            w = 0 if w is None or hollow(w) else w
             if is_mat(w) or w not in (0, 1):
                 raise EngineError("weight", name)
             v, axis = along(a, arg(2))
@@ -2895,7 +3067,7 @@ def data(name, values, omit=False):
                     return [_cpick(a, values[1], 1 if name == "max" else -1)]
                 out = tidy((np.fmax if name == "max" else np.fmin)(a, values[1]))
                 return [to_logical(out) if logical else out]
-            if len(values) == 3 and not empty(values[1]):
+            if len(values) == 3 and not hollow(values[1]):
                 raise EngineError("empty2", name)
             if len(values) == 3 and is_complex(values[2]):
                 raise EngineError("complex", name)
@@ -2906,6 +3078,7 @@ def data(name, values, omit=False):
             return [to_logical(best) if logical else best, where]
         if name == "find":
             limit = arg(1)
+            limit = None if limit is not None and not is_mat(limit) and limit == np.inf else limit
             if limit is not None and (is_mat(limit) or not whole(limit, 1, 2 ** 53)):
                 raise EngineError("integer", name)
             last = False
@@ -2919,7 +3092,7 @@ def data(name, values, omit=False):
             return _find(A, None if limit is None else int(limit), last)
         if name == "diff":
             n = arg(1)
-            n = 1 if n is None or empty(n) else n
+            n = 1 if n is None or hollow(n) else n
             if is_mat(n) or not whole(n, 1, 2 ** 53):
                 raise EngineError("integer", name)
             if arg(2) is None and numel(a) == 1:
@@ -2946,6 +3119,9 @@ def data(name, values, omit=False):
                 return [narrow(t) if np.iscomplexobj(t) else tidy(t)]
             t = trapz_ref(v, axis, x=x if is_mat(x) else None, dx=1.0 if x is None or is_mat(x) else x)
             t = np.expand_dims(t, axis)
+            if x is not None and not is_mat(x) and not np.isfinite(x) and not v.shape[axis] and not (d is None and empty(y)):
+                # With no value in a lane the sum is 0, and MATLAB multiplies it by the spacing: NaN and Inf give NaN.
+                t = np.full(t.shape, np.nan)
             return [narrow(t) if np.iscomplexobj(t) else tidy(t)]
         if name in ("cov", "corrcoef"):
             # A second value that is the single number 0 or 1 is w; a vector is one variable; [] is one variable with
@@ -3001,8 +3177,10 @@ def data(name, values, omit=False):
         if name == "sort":
             rest, down = list(values[1:]), False
             if rest and (is_char(rest[-1]) or is_str(rest[-1])):
-                w = word(name, rest[-1])
-                if w not in ("ascend", "descend"):
+                # The first letters are enough, in any case, as MATLAB: sort(x, 'd').
+                start = word(name, rest[-1]).lower()
+                w = next((full for full in ("ascend", "descend") if start and full.startswith(start)), None)
+                if w is None:
                     raise EngineError("sortdir", name)
                 down, rest = w == "descend", rest[:-1]
             if rest and (is_char(rest[0]) or is_str(rest[0])):
@@ -3341,7 +3519,7 @@ def outputs_of(name, count):
     return {"sort": 2, "find": 3, "eig": 2, "svd": 3, "meshgrid": 2, "mode": 3,
             "unique": 3, "cellfun": np.inf, "arrayfun": np.inf, "structfun": np.inf, "histcounts": 2, "strsplit": 2, "evalfis": 5, "plotmf": 2, "gensurf": 3, "lu": 3, "qr": 2, "chol": 2,
             "fminbnd": 4, "fminsearch": 4, "ode45": 2, "ode23": 2, "fzero": 4, "deval": 2,
-            "ind2sub": 2, "ismember": 2, "union": 3, "intersect": 3, "setdiff": 2, "setxor": 3, "sortrows": 2,
+            "ind2sub": np.inf, "ismember": 2, "union": 3, "intersect": 3, "setdiff": 2, "setxor": 3, "sortrows": 2,
             "step": 2, "impulse": 2, "lsim": 2, "rlocus": 2, "margin": 4, "deconv": 2, "gradient": 2, "xcorr": 2, "freqz": 2, "butter": 3,
             "ode15s": 2, "fsolve": 5, "lsqcurvefit": 5, "linprog": 4, "quadprog": 4,
             "regexp": 7, "regexpi": 7, "sscanf": 4, "split": 2}.get(name, 1)
@@ -3408,6 +3586,31 @@ def nan_from(out, on, src):
     return narrow(o)
 
 
+def again(name, values, names, n=1, bare=False, omit=False):
+    """The outputs of another call on these values."""
+    return results(("call", name, *(("value", v) for v in values)), names, n, bare, omit)
+
+
+def beyond(name, given, place, go):
+    """A call along a dimension past the second, where an array has size 1: what the call gives down the columns of the same
+    values in one row, back in the size of the array. The array is the first value, or the one before the last in
+    trapz(x, y, dim). go: the call on other values."""
+    q = 1 if name.endswith("trapz") and len(given) > 2 else 0
+    r, c = shape(given[q])
+
+    def sized(v, rows, cols):
+        if numel(v) != rows * cols:
+            raise EngineError("dims2", name)
+        return again("reshape", [v, np.float64(rows), np.float64(cols)], {})[0]
+    outs = go([sized(v, 1, r * c) if i == q else np.float64(1) if i == place else v for i, v in enumerate(given)])
+    return [sized(v, r, c) for v in outs]
+
+
+def third(d):
+    """Is this value a dimension past the second?"""
+    return not (is_mat(d) or is_box(d) or is_fn(d)) and whole(d, 3, np.inf)
+
+
 def flagged(node, names, n):
     """A call of a data function with more than one value: MATLAB's words are read, and the function is called without
     them. 'all', or the vector [1 2], runs it along the column A(:). 'omitnan' follows numpy.nansum, numpy.nanprod,
@@ -3426,18 +3629,45 @@ def flagged(node, names, n):
         raise EngineError("flag", name)
     is_text = lambda v: is_char(v) or is_str(v)  # noqa: E731
 
+    reduces = name in ("sum", "prod")
+
     def word_in(v):
+        """The first letters of a word are enough, as MATLAB, when they fit one meaning: 'a' is 'all', 'o' is 'omitnan'."""
         w = (v.reshape(-1)[0] if v.size == 1 else None) if is_str(v) else text_of(v) if v.shape[0] == 1 else None
-        return None if w is None else w.lower()
-    both = lambda v: (is_mat(v) and v.dtype == np.float64 and v.shape == (1, 2)  # noqa: E731
-                      and v[0, 0] == 1 and v[0, 1] == 2)
+        if not w:
+            return None
+        w = w.lower()
+        fits = [x for x in ("all", *NAN_WORDS, *(("default", "double", "native") if reduces else ())) if x.startswith(w)]
+        return fits[0] if len({NAN_WORDS.get(x, x) for x in fits}) == 1 else w
+
+    def dim_list(v):
+        """MATLAB's vecdim: whole numbers from 1 up, each one once, or none in a 1x0. None for any other value."""
+        if not (is_mat(v) and v.dtype == np.float64 and 1 in v.shape):
+            return None
+        d = list(v.reshape(-1))
+        return d if all(whole(x, 1, np.inf) for x in d) and len(set(d)) == len(d) else None
     t = next((i for i, v in enumerate(given) if i > 0 and is_text(v)), len(given))
     head = given[:t]
-    whole_ = len(head) == place + 1 and both(head[place])
+    whole_ = False
+    if len(head) == place + 1:
+        d = head[place]
+        if name == "mode" and is_logical(d):
+            raise EngineError("dim", name)
+        if is_typed(d) or (is_logical(d) and d.size == 1):
+            d = to_double(d)
+        dims = None if name in NO_ALL else dim_list(d)
+        head = [*head[:place], d]
+        if dims is not None:
+            # An array has two dimensions here. The others have size 1, and nothing changes along them.
+            near = [x for x in dims if x < 3]
+            whole_ = len(near) == 2
+            head = head[:place] if whole_ else [*head[:place], near[0] if near else np.float64(3)]
+        elif reduces and is_mat(d) and not d.size:
+            head = head[:place]
+        if len(head) > place and third(head[place]):
+            return beyond(name, [*head, *given[t:]], place, lambda vals: again(name, vals, blank, n))
     if t == len(given) and not whole_:
-        return call(name, given, n)
-    if whole_:
-        head = head[:place]
+        return call(name, head, n)
     kept, nan = [], None
     for k, v in enumerate(given[t:]):
         if not is_text(v):
@@ -3451,12 +3681,12 @@ def flagged(node, names, n):
             if nan is not None or name in NO_NAN or (extreme and len(head) < 2):
                 bad()
             nan = NAN_WORDS[w]
-        elif name in ("sum", "prod"):
-            kept.append(v)
+        elif reduces:
+            kept.append(text_value(w) if w else v)
         else:
             bad()
-    empty = lambda v: is_mat(v) and v.shape == (0, 0)  # noqa: E731
-    if whole_ and extreme and not empty(head[1]):
+    empty = lambda v: not is_fn(v) and numel(v) == 0  # noqa: E731
+    if whole_ and extreme and not (len(head) > 1 and empty(head[1])):
         bad()
     vals = list(head)
     if whole_:
@@ -3557,7 +3787,13 @@ def results(node, names, n, bare=False, omit=False):
             return [exact]
     if name in FLAG_AT and not bare and len(args) > 1:
         return flagged(node, names, n)
-    values, outs = arguments_of(node, names, n)
+    if name in DIM_AT and not bare and len(args) > 1:
+        given = evaluate_all(args, names)
+        place = len(given) - 1 if DIM_AT[name] < 0 else DIM_AT[name]
+        go = lambda vals: again(name, vals, names, n, bare=True)  # noqa: E731
+        far = place and place < len(given) and third(plain_typed(given[place]))
+        return beyond(name, given, place, go) if far else go(given)
+    values, outs = arguments_of(node, names, n, bare, omit)
     if outs is not None:
         return outs[:n]
     if n > outputs_of(name, len(values)):
@@ -3669,7 +3905,8 @@ def array_call(name, values):
     """fliplr, flipud, circshift, horzcat, vertcat, meshgrid, logspace, dot, cross, kron and trace, with NumPy, in the
     order of the checks of engine.js."""
     if name in MAPS:
-        m = values[0] if values else np.float64(256)
+        # A letter counts as its code, as MATLAB.
+        m = to_double(values[0]) if values and not is_cell(values[0]) and not is_struct(values[0]) else np.float64(np.nan if values else 256)
         if is_mat(m) or not whole(m, 0, 100000):
             raise EngineError("integer", name)
         return [tidy(MAPS[name](int(m)))]
@@ -3685,14 +3922,17 @@ def array_call(name, values):
         if is_complex(b):
             raise EngineError("shift", name)
         if len(values) == 3:
-            dim = _dim(name, values[2])
             if is_mat(b) or not integer(b):
                 raise EngineError("shift", name)
+            if third(values[2]):
+                return [a]
+            dim = _dim(name, values[2])
             shifts = (b, 0) if dim == 1 else (0, b)
         elif is_mat(b):
-            if b.size != 2 or not all(integer(x) for x in b.reshape(-1)):
+            # Shifts after the second move nothing.
+            if b.size < 2 or not is_vector(b) or not all(integer(x) for x in b.reshape(-1)):
                 raise EngineError("shift", name)
-            shifts = tuple(b.reshape(-1))
+            shifts = tuple(b.reshape(-1)[:2])
         else:
             if not integer(b):
                 raise EngineError("shift", name)
@@ -3724,13 +3964,11 @@ def array_call(name, values):
     if name == "vertcat":
         return [join_values([[v] for v in values])]
     if name == "meshgrid":
+        # A matrix gives its values down the columns, as MATLAB.
         y = b if len(values) > 1 else a
-        for v in (a, y):
-            if not is_vector(v) and numel(v):
-                raise EngineError("vector", name)
         if numel(a) * numel(y) > MAX:
             raise EngineError("big")
-        x_grid, y_grid = np.meshgrid(as2d(a).reshape(-1), as2d(y).reshape(-1))
+        x_grid, y_grid = np.meshgrid(as2d(a).reshape(-1, order="F"), as2d(y).reshape(-1, order="F"))
         return [tidy(np.ascontiguousarray(x_grid)), tidy(np.ascontiguousarray(y_grid))]
     if name == "logspace":
         if is_mat(a) or is_mat(b):
@@ -3743,8 +3981,8 @@ def array_call(name, values):
             # numpy.logspace is numpy.power(10, numpy.linspace(...)): here with the power of arithmetic.js.
             return [tidy(numeric_ref.powers(10.0, linspace_ref(a, top, int(n))).reshape(1, -1))]
     if name in ("diag", "triu", "tril"):
-        k = values[1] if len(values) > 1 else np.float64(0)
-        if is_mat(k) or is_complex(k) or not integer(k):
+        k = plain(values[1]) if len(values) > 1 else np.float64(0)
+        if is_mat(k) or is_complex(k) or not (integer(k) or (name != "diag" and np.isinf(k))):
             raise EngineError("integer", name)
         m = as2d(to_double(a))
         # A k past every corner gives the same as one just past it, and keeps NumPy from huge ranges. diag of a vector
@@ -3787,10 +4025,14 @@ def array_call(name, values):
         if numel(a) != numel(b):
             raise EngineError("samesize", name)
     else:
+        if name == "cross" and len(values) < 3 and numel(a) == numel(b) == 3 and is_vector(a) and is_vector(b) and shape(a) != shape(b):
+            # A row and a column of 3 values each: a row, as MATLAB.
+            return array_call(name, [as2d(v).reshape(1, 3) for v in (a, b)])
         if shape(a) != shape(b):
             raise EngineError("samesize", name)
         if len(values) > 2:
-            dim = _dim(name, values[2])
+            # A dimension above 2 has one place in every array here, so each value of dot is a product.
+            dim = 3 if name == "dot" and third(values[2]) else _dim(name, values[2])
     x, y = as2d(a), as2d(b)
     if name == "cross":
         if dim is None:
@@ -3804,6 +4046,8 @@ def array_call(name, values):
         lanes, out_shape = [(x.reshape(-1), y.reshape(-1))], (1, 1)
     elif dim is None and r == 0 and c == 0:
         lanes, out_shape = [([], [])], (1, 1)
+    elif dim == 3:
+        lanes, out_shape = [([p], [q]) for p, q in zip(x.reshape(-1), y.reshape(-1))], x.shape
     else:
         d = dim or _first_dim(a)
         if d == 1:
@@ -3830,9 +4074,16 @@ def bits_call(name, values):
     if name in ("bin2dec", "hex2dec"):
         base = 2 if name == "bin2dec" else 16
         v = values[0]
+        if base == 16 and is_mat(v) and not is_complex(v) and not v.size:
+            return np.zeros((0, 0))  # hex2dec([]) is [], as MATLAB
+        if is_cell(v):
+            # A cell array of texts gives a column.
+            v = texts_of(name, v).reshape(-1, 1, order="F")
         if is_str(v):
             if any(t is None for t in v.reshape(-1)):
                 raise EngineError("missing", name)
+            if v.size == 1 and not v[0, 0]:
+                return np.zeros((0, 0))
             items, shp = list(v.reshape(-1)), v.shape
         elif is_char(v):
             items = ["".join(ch or "\0" for ch in row) for row in v]
@@ -3849,18 +4100,32 @@ def bits_call(name, values):
         return tidy(np.array(out, dtype=np.float64).reshape(shp))
     if name in ("dec2bin", "dec2hex"):
         d = values[0]
-        if not ok(d):
-            raise EngineError("bitint", name)
-        if len(values) > 1 and (is_mat(values[1]) or not whole(values[1], 0, 1000)):
+        # dec2bin rounds down, and dec2hex asks for whole numbers. A count that is not whole is rounded down too.
+        count = values[1] if len(values) > 1 else np.float64(0)
+        count = count if is_mat(count) else np.floor(count)
+        if is_mat(count) or not whole(count, 0, 1000):
             raise EngineError("integer", name)
-        vals = [int(x) for x in np.asarray(as2d(d), dtype=np.float64).flatten(order="F")]
+        vals = as2d(d).flatten(order="F")
+        if is_complex(d) or not np.all(np.isfinite(vals)):
+            raise EngineError("baseint", name)
+        vals = np.floor(vals) if name == "dec2bin" else vals
+        if not all(integer(x) and x >= -2.0 ** 63 for x in vals):
+            raise EngineError("baseint", name)
+        vals = [int(x) for x in vals]
         if not vals:
             return np.zeros((0, 0), dtype="<U1")
-        texts = [np.binary_repr(x) if name == "dec2bin" else np.base_repr(x, 16) for x in vals]
-        width = max([int(values[1]) if len(values) > 1 else 0] + [len(t) for t in texts])
+        # With a negative number, every one takes the bits of the smallest signed integer class that holds it.
+        low = min(vals)
+        bits = next(k for k in (8, 16, 32, 64) if low >= -2 ** (k - 1)) if low < 0 else 0
+        plus = [x if x >= 0 else x + 2 ** bits for x in vals]
+        texts = [format(x, "b" if name == "dec2bin" else "X").rjust(bits if name == "dec2bin" else bits // 4, "0") for x in plus]
+        assert all(x > 2 ** 63 - 1 or t.lstrip("0") == (np.binary_repr(x) if name == "dec2bin" else np.base_repr(x, 16)).lstrip("0")
+                   for t, x in zip(texts, plus)), name
+        width = max([int(count)] + [len(t) for t in texts])
         if len(vals) * width > MAX:
             raise EngineError("big")
-        return text_rows([t.rjust(width, "0") for t in texts], width)
+        fill = "1" if name == "dec2bin" else "F"
+        return text_rows([t.rjust(width, fill if x < 0 else "0") for t, x in zip(texts, vals)], width)
     a, b = values
     if not ok(a):
         raise EngineError("bitint", name)
@@ -3981,6 +4246,8 @@ def numeric_call(name, values, names, n):
             raise EngineError(e.code, name) from None
         return [tidy(x) for x in out]
     if name in ("lu", "qr", "chol"):
+        if len(values) > 1 and is_mat(values[1]) and not is_char(values[1]) and not is_str(values[1]):
+            raise EngineError(name + "opt", name)
         try:
             out = getattr(linalg_ref, name)(values[0], n, word(values[1]) if len(values) > 1 else None)
         except linalg_ref.LinalgError as e:
@@ -4009,6 +4276,8 @@ def numeric_call(name, values, names, n):
             import interp_ref
             out = interp_ref.interp1(v[0], v[1], v[2], word(v[3]) if len(values) > 3 else "linear",
                                      word(values[4]) if len(values) > 4 else None, lambda code: EngineError(code, name))
+        elif name in ("conv", "conv2") and len(values) > 2 and is_mat(v[2]) and not is_char(v[2]) and not is_str(v[2]):
+            raise EngineError("convshape", name)
         elif name == "conv":
             out = numeric_ref.conv(v[0], v[1], word(v[2]) if len(values) > 2 else "full")
         elif name == "conv2":
@@ -4021,14 +4290,18 @@ def numeric_call(name, values, names, n):
             out = numeric_ref.inv(v[0])
         else:
             p = word(v[1]) if len(values) > 1 else None
+            if is_complex(p):
+                raise EngineError("complex", name)
+            if is_mat(p):
+                raise EngineError("normp", name)
             out = numeric_ref.norm(v[0], float(p) if p is not None and not isinstance(p, str) else p)
     except numeric_ref.NumericError as e:
         raise EngineError(e.code, name) from None
     return [_numeric_out(out)]
 
 
-def arguments(node, names):
-    return arguments_of(node, names, 1)[0]
+def arguments(node, names, draws=False):
+    return arguments_of(node, names, 1, draws=draws)[0]
 
 
 # Where MATLAB R2026b stops with a logical value, and with text (matlab_refused.json). Each name has its places, from
@@ -4041,15 +4314,18 @@ NO_LOGICAL = {
     "log10": ["0"], "log2": ["0"], "log1p": ["0"], "sqrt": ["0"], "round": ["1", "2:0"], "hypot": ["0", "1"],
     "eps": ["0"], "gamma": ["0"], "gammaln": ["0"], "beta": ["0", "1"], "erf": ["0"], "erfc": ["0"], "erfinv": ["0"],
     "factorial": ["0"], "isprime": ["0"], "randperm": ["1"], "circshift": ["2:1"], "sort": ["1"], "sortrows": ["1"],
-    "zscore": ["0"], "normpdf": ["2"], "norminv": ["0", "2"], "char": ["0"], "pad": ["1"], "join": ["1"],
-    "sscanf": ["2"], "extractBefore": ["1"], "extractAfter": ["1"], "cell": ["1:0"],
+    "zscore": ["0"], "normpdf": ["2"], "norminv": ["0", "2"], "char": ["0"], "pad": ["1"], "join": ["1", "2"],
+    "sscanf": ["2"], "extractBefore": ["1"], "extractAfter": ["1"], "extractBetween": ["1", "2"], "cell": ["1:0"],
     "bitshift": ["0", "1"], "dec2bin": ["1"], "dec2hex": ["1"], "polyval": ["0", "1"], "residue": ["3:1a"],
-    "interp1": ["2"], "spline": ["2"], "pchip": ["2"], "interp2": ["1", "2"], "det": ["0"], "inv": ["0"],
-    "norm": ["0", "1"], "eig": ["0"], "svd": ["0"], "rank": ["0", "1"], "pinv": ["0"], "expm": ["0"], "lu": ["0"],
-    "qr": ["0"], "chol": ["0"], "cond": ["0", "1"], "null": ["0"], "orth": ["0"], "fzero": ["1"], "fsolve": ["1"],
-    "fminbnd": ["1", "2"], "fminsearch": ["1"], "quadprog": ["1"], "integral": ["1", "2"], "butter": ["0", "3:1"],
+    "quantile": ["2"], "prctile": ["2"], "iqr": ["1"], "dot": ["2"], "split": ["2"], "lsim": ["3"], "linprog": ["5", "6"],
+    "lsqcurvefit": ["1", "4", "5"],
+    "interp1": ["2"], "spline": ["2"], "pchip": ["2"], "interp2": ["3:1", "3:2", "4:1", "4:2", "5:0", "5:1", "5:3", "5:4", "6:0", "6:1", "6:3", "6:4"],
+    "ode45": ["1"], "ode23": ["1"], "det": ["0"], "inv": ["0"],
+    "norm": ["0", "1"], "eig": ["0"], "svd": ["0"], "rank": ["0", "1"], "pinv": ["0", "1"], "expm": ["0"], "lu": ["0"],
+    "qr": ["0"], "chol": ["0"], "cond": ["0", "1"], "null": ["0", "1"], "orth": ["0", "1"], "fzero": ["1"], "fsolve": ["1"],
+    "fminbnd": ["1", "2"], "fminsearch": ["1"], "quadprog": ["1", "6", "7", "8"], "integral": ["1", "2"], "butter": ["0", "3:1"],
     "freqz": ["0", "1", "2"], "filtfilt": ["0", "1"], "xcorr": ["2", "2:1s", "3:1"], "hann": ["0"], "hamming": ["0"],
-    "detrend": ["0"], "unwrap": ["0"], "tf": ["0", "1", "2"], "ss": ["2"], "feedback": ["1"], "series": ["0", "1"],
+    "detrend": ["0"], "unwrap": ["0", "2"], "tf": ["0", "1", "2"], "ss": ["2"], "feedback": ["0", "1"], "series": ["0", "1"],
     "parallel": ["0", "1"], "evalfr": ["1"], "c2d": ["1"], "step": ["1"], "impulse": ["1"],
 }
 NO_TEXT = {
@@ -4072,9 +4348,231 @@ def refused_at(table, name, values, kind):
     return False
 
 
-def arguments_of(node, names, n):
-    """(values, None) of a call, after its count is checked, or (None, outputs) when types_ref.py has them. Text only goes where
-    the function takes it."""
+def refused_for(name, given):
+    """Where MATLAB R2026b stops for the size of a value or for a text that others take: the error, or None. MATLAB takes []
+    in many places where it stops at zeros(0, 3)."""
+    a, b = (list(given) + [None, None])[:2]
+    n, last = len(given), given[-1] if given else None
+
+    def flat(v):
+        return is_mat(v) and 1 not in v.shape
+
+    def odd(v):
+        return flat(v) and v.size == 0 and v.shape != (0, 0)
+
+    def blank(v):
+        return is_char(v) and v.shape == (0, 0)
+
+    def whole(v):
+        x = to_double(v)
+        return not isinstance(x, (int, float)) or float(x).is_integer()
+
+    def integers(v):
+        return is_typed(v) and v.v.dtype.kind in "iu"
+
+    def below(v):
+        x = to_double(v)
+        return isinstance(x, (int, float)) and x < 0
+
+    stops = {
+        "median": lambda: is_char(a) and a.size == 0 and "text",
+        "cov": lambda: blank(a) and "text",
+        "var": lambda: n < 3 and blank(a) and "text",
+        "trapz": lambda: n < 3 and any(map(blank, given)) and "text",
+        "meshgrid": lambda: any(map(blank, given)) and "text",
+        "randperm": lambda: n > 1 and ("text" if is_char(a) else (numel(b) == 0 or below(b)) and "count"),
+        "repmat": lambda: n > 1 and any(numel(v) == 0 or not whole(v) for v in given[1:]) and "integer",
+        "size": lambda: n == 2 and flat(b) and b.shape != (0, 0) and "vector",
+        "diff": lambda: is_char(b) and b.size > 0 and "integer",
+        "cell": lambda: n == 1 and is_char(a) and a.size > 0 and "text",
+        "normcdf": lambda: n > 1 and is_char(last) and text_of(last).lower() != "upper" and "upperopt",
+        "strfind": lambda: "nological" if is_logical(b) else odd(b) and "textrow",
+        "dec2hex": lambda: n > 1 and not whole(b) and "integer",
+        "quantile": lambda: n > 2 and numel(given[2]) == 0 and "dim",
+        "iqr": lambda: n > 1 and numel(b) == 0 and "dim",
+        "integral": lambda: any(i > 3 and is_logical(v) and is_char(given[i - 1]) and text_of(given[i - 1]).lower() in ("abstol", "reltol")
+                                for i, v in enumerate(given)) and "nological",
+        "accumarray": lambda: n > 4 and (is_str(given[4]) or is_fn(given[4]) or is_struct(given[4])) and "accfill",
+        "fft2": lambda: n > 2 and any(numel(v) == 0 for v in given[1:]) and "fft2size",
+        "ismember": lambda: any(map(is_logical, (a, b))) and any(map(is_char, (a, b))) and "setkind",
+        # No row with a column here: the two are of one size, or one of them is a number.
+        "gcd": lambda: n == 2 and numel(a) != 1 and numel(b) != 1 and shape(a) != shape(b) and "distsize",
+        "polyint": lambda: is_mat(a) and a.shape[0] == 0 and a.shape[1] > 0 and "rowvec",
+        "deconv": lambda: ("vector" if odd(a) else "text" if is_char(a) and a.size and a.size >= numel(b)
+                           else integers(a) and numel(a) < numel(b) and "floatonly"),
+        "gradient": lambda: any(integers(v) and numel(v) == 1 for v in given[1:]) and "intmix",
+        "freqz": lambda: odd(b) and "vector",
+        "xcorr": lambda: (n > 1 and numel(b) != 1 and not is_char(b) and not is_str(b)
+                          and any(flat(v) and v.size == 0 for v in (a, b)) and "vector"),
+    }
+    same = {"lcm": "gcd", "bitshift": "gcd", "complex": "gcd", "prctile": "quantile", "zscore": "quantile", "integral2": "integral", "ifft2": "fft2", "mode": "median", "corrcoef": "cov", "std": "var", "skewness": "var", "kurtosis": "var"}
+    test = stops.get(same.get(name, name))
+    return (test and test()) or None
+
+
+def shorter(name, given):
+    """The values of a function that ends in sizes, without the sizes of 1 after the second."""
+    end = next((i for i, v in enumerate(given) if i > 0 and (is_char(v) or is_str(v))), len(given))
+    sizes, most = given[:end], SIZED[name]
+    lone = lambda v: not (is_mat(v) or is_box(v) or is_fn(v))  # noqa: E731
+    while len(sizes) > most and lone(sizes[-1]) and sizes[-1] == 1:
+        sizes = sizes[:-1]
+    if len(sizes) > most and all(lone(v) for v in sizes[most:]):
+        raise EngineError("dims2", name)
+    return [*sizes, *given[end:]]
+
+
+def char_rows(given):
+    """char(a, b, ...): each value a row, or its rows, with spaces after the short ones. '' is a row of spaces."""
+    rows = []
+    for v in given:
+        v = plain_typed(v)
+        if is_fn(v) or is_box(v) or is_str(v) or is_logical(v) or is_complex(v):
+            raise EngineError("charrows")
+        w = to_char(v)
+        rows += [text_of(row.reshape(1, -1)) for row in w] if w.size else [""]
+    cols = max(len(s) for s in rows)
+    return text_rows([s.ljust(cols) for s in rows], cols) if cols else np.zeros((len(rows), 0), dtype="<U1")
+
+
+def degrees(name, z):
+    """sind, cosd and tand of a complex angle: sind(a + bi) = sind(a) cosh(b) + i cosd(a) sinh(b), with b in radians."""
+    b = z.imag * np.pi / 180
+    s, c = as2d(FUNCTIONS["sind"](z.real)), as2d(FUNCTIONS["cosd"](z.real))
+    with np.errstate(all="ignore"):
+        sine, cosine = pack_complex(s * np.cosh(b), c * np.sinh(b)), pack_complex(c * np.cosh(b), -(s * np.sinh(b)))
+        return narrow(sine if name == "sind" else cosine if name == "cosd" else sine / cosine)
+
+
+def by_size(a):
+    """Complex values by their order, the absolute value and then the angle: (ranks from 1 in the shape of a, NaN where a part
+    is NaN, and the first value of each rank)."""
+    flat = a.reshape(-1)
+    keys = np.stack([abs_ref(flat), angle_ref(flat)], axis=1) + 0.0
+    good = ~np.isnan(keys[:, 0])
+    ranks, firsts = np.full(flat.size, np.nan), np.zeros(0, dtype=np.complex128)
+    if good.any():
+        _, first, back = np.unique(keys[good], axis=0, return_index=True, return_inverse=True)
+        ranks[good], firsts = back.reshape(-1) + 1.0, flat[good][first]
+    return ranks.reshape(a.shape), firsts
+
+
+def simple(name, given, names, n, bare, omit):
+    """The outputs of a call that needs no more than a look at its values, as simple of engine.js, or None: calls with no value, a
+    function handle, a cell array with no texts, and complex values in the functions made of real ones."""
+    call_ = lambda vals, f=name, count=1: again(f, vals, names, count, bare, omit)  # noqa: E731
+    if not given:
+        return {"horzcat": [np.zeros((0, 0))], "vertcat": [np.zeros((0, 0))], "char": [np.zeros((0, 0), dtype="<U1")],
+                "string": [strings(1, 1, [""])]}.get(name)
+    a = given[0]
+    if name == "isreal" and len(given) == 1:
+        return [np.array([[not is_fn(a) and not is_str(a) and (is_typed(a) or not is_box(a)) and not is_complex(a)]])]
+    if is_fn(a):
+        # A function handle is one value.
+        if name in ("fliplr", "flipud", "flip"):
+            return [a]
+        if name in ("size", "numel", "length", "isempty", "islogical"):
+            return call_([np.float64(0), *given[1:]], count=n)
+        if name == "char":
+            return call_([a], "func2str")
+        if name == "num2cell" and len(given) == 1:
+            return [Cell(objects(1, 1, [a]))]
+    if name == "char" and len(given) > 1:
+        return [char_rows(given)]
+    if is_cell(a) and not numel(a):
+        if name == "num2str":
+            return [text_value("")]
+        if name == "strlength" and len(given) == 1:
+            return [np.zeros(shape(a))]
+        if name in ("bin2dec", "hex2dec") and len(given) == 1:
+            return [np.zeros((0, 0))]
+    if name == "num2str" and is_str(a) and not is_absent(a) and a.size < 2:
+        return [text_value((a.reshape(-1)[0] if a.size else None) or "")]
+    if name == "num2cell" and len(given) > 1 and not is_fn(a):
+        if (is_box(given[1]) and not is_typed(given[1])) or is_fn(given[1]) or is_str(given[1]) or is_char(given[1]) or is_complex(given[1]):
+            raise EngineError("dim", name)
+        # num2cell(A, 1) gives a cell for each column, num2cell(A, 2) one for each row, and num2cell(A, [1 2]) one in all.
+        dims = list(as2d(plain_typed(given[1])).reshape(-1))
+        if (not dims or 1 not in shape(given[1]) or len(set(dims)) < len(dims)
+                or not all(whole(d, 1, np.inf) for d in dims)):
+            raise EngineError("dim", name)
+        m = a.v if is_box(a) else as2d(a)
+        back = lambda v: _box(a, *v.shape, list(v.reshape(-1))) if is_box(a) else v if is_str(a) else tidy(v)  # noqa: E731
+        down = [slice(None)] if 1 in dims else [slice(i, i + 1) for i in range(m.shape[0])]
+        across = [slice(None)] if 2 in dims else [slice(j, j + 1) for j in range(m.shape[1])]
+        return [Cell(objects(len(down), len(across), [back(np.array(m[i, j])) for i in down for j in across]))]
+    if not any(is_complex(v) for v in given):
+        return None
+    letters = lambda v: text_of(v).lower() if is_char(v) else ""  # noqa: E731
+    if name in ("cummax", "cummin", "mode") and n < 3 and is_complex(a):
+        # The function runs on the places of the values in their order.
+        ranks, firsts = by_size(a)
+        out, *more = call_([tidy(ranks), *given[1:]], count=n)
+        at = as2d(out)
+        found = np.array([complex(np.nan, 0) if np.isnan(k) else firsts[int(k) - 1] for k in at.reshape(-1)], dtype=np.complex128)
+        gone = np.isnan(at.reshape(-1))
+        return [narrow(pack_complex(found.real, np.where(gone, np.nan, found.imag)).reshape(at.shape)), *more]
+    if name == "deconv" and len(given) == 2:
+        y, h = given
+        if is_vector(y) and is_vector(h) and numel(h) and as2d(h).reshape(-1)[0] != 0:
+            if numel(y) < numel(h):
+                return [np.float64(0), y]
+            one = np.zeros((1, numel(y) - numel(h) + 1))
+            one[0, 0] = 1
+            q = call_([y, h, tidy(one)], "filter")[0]
+            return [q, evaluate(("-", ("value", y), ("value", call_([h, q], "conv")[0])), {})]
+        return None
+    if name in ("sind", "cosd", "tand") and len(given) == 1:
+        return [degrees(name, a)]
+    if name == "eps" and len(given) == 1:
+        return call_([tidy(abs_ref(a))])
+    if name == "logspace":
+        with np.errstate(all="ignore"):
+            return [narrow(np.power(np.complex128(10), as2d(call_(given, "linspace")[0]).astype(np.complex128)))]
+    if name == "polyder" and len(given) == 2 and n < 2:
+        return call_(call_(given, "conv"))
+    if name == "sortrows" and is_complex(a):
+        # By absolute value and then by angle, as sort: each column gives these two.
+        keys = np.empty((a.shape[0], 2 * a.shape[1]))
+        keys[:, 0::2], keys[:, 1::2] = abs_ref(a), angle_ref(a)
+        cols = [v if is_char(v) or is_str(v) else tidy(np.array([[t for j in as2d(v).reshape(-1) for t in (np.sign(j) * (2 * abs(j) - 1), 2 * j)]]))
+                for v in given[1:]]
+        at = call_([tidy(keys), *cols], count=2)[1]
+        return [a[as2d(at).reshape(-1).astype(int) - 1, :], at]
+    if name not in LINEAR or (name == "accumarray" and len(given) > 3 and not is_none(given[3])):
+        return None
+    if name == "xcorr":
+        # Always as x, y and the most lags: one number after x is the lags, and never a second array.
+        word_ = word_of(given[-1]) if len(given) > 1 else None
+        nums = given if word_ is None else given[:-1]
+        if len(nums) > 3 or not any(is_complex(v) for v in given) or re.match("nor|c", (word_ or "").lower()):
+            return None
+        pair = len(nums) == 3 or (len(nums) == 2 and numel(nums[1]) != 1)
+        x, y, lags = (*nums, None)[:3] if pair else (a, a, nums[1] if len(nums) > 1 else None)
+        if min(shape(x)) > 1 or is_complex(lags):
+            return None
+        if len(nums) < 3:
+            return call_([x, y, np.float64(max(numel(x), numel(y)) - 1) if lags is None else lags, *given[len(nums):]], count=n)
+    at = next((i for i in LINEAR[name] if i < len(given) and is_complex(given[i])), None)
+    if at is None:
+        return None
+    # A constant in polyint is a value of its own, 0 beside the other part.
+    zero = lambda v: tidy(np.zeros(shape(v)))  # noqa: E731
+    parts = [call_([tidy(part.copy()) if i == at else zero(w) if k and name == "polyint" else w for i, w in enumerate(given)], count=n)
+             for k, part in enumerate((given[at].real, given[at].imag))]
+    turn = -1 if name == "xcorr" and at == 1 else 1  # xcorr takes the conjugate of its second value
+
+    def total(x, y):
+        """x + y i, or x - y i."""
+        x, y = as2d(x), as2d(y)
+        yr, yi = np.real(y), np.imag(y)
+        return narrow(pack_complex(np.where(yi != 0, np.real(x) - turn * yi, np.real(x)), np.imag(x) + turn * yr))
+    return [x if name == "xcorr" and k else total(x, y) for k, (x, y) in enumerate(zip(*parts))]
+
+
+def arguments_of(node, names, n, bare=False, omit=False, draws=False):
+    """(values, None) of a call, after its count is checked, or (None, outputs) when simple or types_ref.py has them. Text only goes
+    where the function takes it."""
     name, args = node[1], node[2:]
     fewest, most = (SPECIAL.get(name) or DATA.get(name) or TEXT_FNS.get(name) or LOGIC_FNS.get(name) or NUMERIC.get(name)
                     or COMPLEX_FNS.get(name) or ARRAY.get(name) or BITS.get(name) or CELLS.get(name) or STRINGS.get(name) or FUZZY.get(name)
@@ -4082,11 +4580,17 @@ def arguments_of(node, names, n):
     extra = TYPES_EXTRA.get(name, 0)
     # c{:} may give any number of values: with one, the count is checked after the values.
     late = any(a[0] == "get" for a in args)
-    if not late and not fewest <= len(args) <= most + extra:
+    long = name in SIZED and len(args) > SIZED[name]
+    if not late and not long and not fewest <= len(args) <= most + extra:
         raise EngineError("arity", name)
     values = evaluate_all(args, names)
-    if late and not fewest <= len(values) <= most + extra:
+    if long:
+        values = shorter(name, values)
+    if (late or long) and not fewest <= len(values) <= most + extra:
         raise EngineError("arity", name)
+    quick = simple(name, values, names, n, bare, omit)
+    if quick is not None:
+        return None, quick
     if name == "interp1" and len(values) < 5 and (len(values) == 2 or is_char(values[2]) or is_str(values[2])):
         # interp1(v, xq) and interp1(v, xq, method, ...), as MATLAB: the points are 1, 2 and so on.
         if is_logical(values[0]):
@@ -4097,6 +4601,9 @@ def arguments_of(node, names, n):
         raise EngineError("nological", name)
     if refused_at(NO_TEXT, name, values, is_char):
         raise EngineError("text", name)
+    stop = refused_for(name, values)
+    if stop:
+        raise EngineError(stop, name)
     # An option of optimset takes no logical value here: MATLAB keeps it logical.
     if name == "optimset" and any(is_logical(v) for v in values[1:]):
         raise EngineError("optvalue", name)
@@ -4106,7 +4613,7 @@ def arguments_of(node, names, n):
 
         def arity():
             raise EngineError("arity", name)
-        what, got = types_ref().run(name, values, n, arity)
+        what, got = types_ref().run(name, values, n, arity, names, bare, omit, draws)
         if what == "outs":
             return None, got
         values = got
@@ -4224,8 +4731,6 @@ def text(name, values):
             if len(items) == 1 and not cols:
                 return np.zeros((0, 0), dtype="<U1")  # char("") is 0 x 0, as MATLAB
             return text_rows([s.ljust(cols) for s in items], cols)
-        if not all(whole(x, 0, 65535) for x in as2d(a).reshape(-1)):
-            raise EngineError("charcode", name)
         return to_char(a)
 
     def form(fmt, rest, passes=None):
@@ -4254,10 +4759,14 @@ def text(name, values):
         return a
 
     def digits(n):
-        """n of num2str(x, n): a whole number from 0 to 100."""
-        if is_mat(n) or not whole(n, 0, 100):
+        """n of num2str(x, n), rounded: a number up to 100. As MATLAB, [] is 0 and a number below 0 is the 6 digits of %g."""
+        if is_mat(n) and not is_char(n) and not is_str(n) and not n.size and numel(a) == 1:
+            return 0
+        if is_mat(n) or not np.floor(n + 0.5) <= 100:
             raise EngineError("integer", name)
-        return int(n)
+        return 6 if n < 0 else int(np.floor(n + 0.5))
+    if len(values) > 1 and not is_mat(values[1]) and (np.isnan(values[1]) or values[1] == np.inf):
+        return np.zeros((0, 0), dtype="<U1")
     if is_complex(a) and a.size == 1:
         z = a.reshape(-1)[0]
         if len(values) == 1:
@@ -4406,13 +4915,21 @@ def cell_str(c):
 
 def join_values(values):
     """[a b; c d] of values, as matrix.js: side by side, then one under the other. With any text the result is text,
-    and each number must be a whole code from 0 to 65535. Empty pieces are left out, and when every piece is empty the
+    and each number is the letter of that code. Empty pieces are left out, and when every piece is empty the
     result has the size of empty_join. With a string, a cell array becomes strings."""
     every = [v for items in values for v in items]
     if any(is_cell(v) for v in every) and any(is_str(v) for v in every):
         values = [[cell_str(v) if is_cell(v) else v for v in items] for items in values]
     if any(is_cell(v) or is_struct(v) for items in values for v in items):
         return _join_boxes(values)
+    # missing is <missing> beside strings and NaN beside numbers. It goes with no letters, logical values or integers.
+    if any(is_absent(v) for v in every) and not any(is_str(v) and not is_absent(v) for v in every):
+        rest = [v for v in every if not is_absent(v) and numel(v)]
+        if any(is_char(v) or is_logical(v) or (is_typed(v) and v.kind != "single") for v in rest):
+            raise EngineError("missing", "[]")
+        if rest:
+            return join_values([[tidy(np.full(v.shape, np.nan)) if is_absent(v) else v for v in items] for items in values])
+        return join_values([[np.array(v, dtype=object) for v in items if is_absent(v)] for items in values]).view(Absent)
     # Text and logical values do not go in one [ ], as MATLAB: [true 'a'] is an error there, also with an empty piece.
     if (not any(is_str(v) for items in values for v in items) and any(is_char(v) for items in values for v in items)
             and any(is_logical(v) for items in values for v in items)):
@@ -4429,9 +4946,8 @@ def join_values(values):
     char = not string and any(is_char(v) for items in values for v in items)
     if char and any(is_complex(v) for items in values for v in items):
         raise EngineError("complextext")
-    if char and not all(is_char(v) or all(whole(x, 0, 65535) for x in as2d(v).reshape(-1))
-                        for items in values for v in items):
-        raise EngineError("charcode")
+    if char:
+        values = [[to_char(v) for v in items] for items in values]
     rows = []
     for sides in [[v if string else as2d(codes(v)) for v in items] for items in values]:
         parts = [p for p in sides if p.size]
@@ -4542,8 +5058,7 @@ def evaluate(node, names, end=None):
     if kind == "all":
         raise EngineError("colon")
     if kind == "matrix":
-        # Every value first, then the joins, as matrix.js. With any text the result is text, and each number must be
-        # a whole code from 0 to 65535.
+        # Every value first, then the joins, as matrix.js. With any text the result is text.
         values = [evaluate_all(items, names, end) for items in node[1:]]
         if any(is_fn(v) for items in values for v in items):
             raise EngineError("fnop", "[]")
@@ -4624,6 +5139,8 @@ def evaluate(node, names, end=None):
         if is_str(a) or is_str(b):
             # A string compares with text only, as MATLAB: "1" == 1 is an error there, and so is a char matrix.
             other = b if is_str(a) else a
+            if (is_absent(a) or is_absent(b)) and not is_box(other) and not is_str(other) and kind in ("==", "~="):
+                return np.full(shape(other), kind == "~=")  # missing == 1 is false, as MATLAB
             if not is_str(other) and not (is_char(other) and other.shape[0] <= 1):
                 raise EngineError("strcompare", kind)
             sa, sb = to_str(a), to_str(b)
@@ -4651,6 +5168,8 @@ def evaluate(node, names, end=None):
         # + joins strings, each pair with NumPy broadcasting; <missing> with anything is <missing>.
         if kind != "+":
             raise EngineError("strop", kind)
+        if any(is_absent(v) and not is_str(w) for v, w in ((a, b), (b, a))):
+            raise EngineError("missing", kind)
         sa, sb = to_str(a), to_str(b)
         broadcast(sa, sb)
         join = np.frompyfunc(lambda x, y: None if x is None or y is None else x + y, 2, 1)
@@ -4698,13 +5217,13 @@ def evaluate(node, names, end=None):
 
 
 # Figure statements, as (fewest, most) values. They give no value: ('draw', what) or ('figure', change).
-FIGURE = {"plot": (1, 27), "semilogy": (1, 27), "loglog": (1, 27), "scatter": (2, 4), "bar": (1, 2), "histogram": (1, 2),
+FIGURE = {"plot": (1, 27), "semilogy": (1, 27), "loglog": (1, 27), "scatter": (2, 6), "bar": (1, 3), "histogram": (1, 2),
           "title": (1, 1), "xlabel": (1, 1), "ylabel": (1, 1), "legend": (0, np.inf), "grid": (0, 1), "hold": (0, 1),
-          "axis": (1, 1), "subplot": (3, 3), "plot3": (3, 36), "surf": (1, 3), "mesh": (1, 3), "imagesc": (1, 4),
+          "axis": (1, 1), "subplot": (1, 3), "plot3": (3, 36), "surf": (1, 4), "mesh": (1, 4), "imagesc": (1, 4),
           "text": (3, 4), "colorbar": (0, 1), "view": (1, 2), "zlabel": (1, 1), "semilogx": (1, 27), "stairs": (1, 3),
           "stem": (1, 3), "fill": (3, 3), "quiver": (2, 6), "contour": (1, 4), "contourf": (1, 4), "errorbar": (2, 6),
           "area": (1, 3), "polarplot": (1, 27), "colormap": (1, 1), "shading": (1, 1), "xlim": (1, 1), "ylim": (1, 1), "zlim": (1, 1),
-          "clim": (1, 1), "rlim": (1, 1), "thetalim": (1, 1), "xline": (1, 3), "yline": (1, 3), "barh": (1, 2), "pie": (1, 3), "scatter3": (3, 5), "fplot": (1, 4),
+          "clim": (1, 1), "rlim": (1, 1), "thetalim": (1, 1), "xline": (1, 3), "yline": (1, 3), "barh": (1, 3), "pie": (1, 3), "scatter3": (3, 7), "fplot": (1, 5),
           "boxplot": (1, 2), "patch": (3, 4), "xticks": (1, 1), "yticks": (1, 1), "xticklabels": (1, 1), "yticklabels": (1, 1), "xscale": (1, 1),
           "yscale": (1, 1), "zscale": (1, 1), "sgtitle": (1, 1), "yyaxis": (1, 1),
           "figure": (0, 1), "close": (0, 1), "clf": (0, 0), "drawnow": (0, 1), "pause": (0, 1)}
@@ -4765,14 +5284,58 @@ def word(name, v):
     return text_of(v)
 
 
+def in_label(x):
+    """A number as %g writes it, with 6 digits, as MATLAB writes the numbers of a label."""
+    return "NaN" if math.isnan(x) else ("-Inf" if x < 0 else "Inf") if math.isinf(x) else "%g" % (x + 0.0)
+
+
+def lines_in(name, v, inside=False):
+    """The lines of a label, as MATLAB: the rows of a char array, the strings of an array, the numbers of a row or column (a matrix of
+    them has no text), or those of each part of a cell array."""
+    v = plain_typed(v)
+    if is_str(v):
+        return [s or "" for s in v.reshape(-1, order="F")]
+    if is_char(v):
+        return [text_of(row) for row in v] if v.size else [""]
+    if is_cell(v) and not inside:
+        return [line for part in _items_f(v) for line in lines_in(name, part, True)]
+    if is_box(v) or is_fn(v) or is_logical(v):
+        raise EngineError("needtext", name)
+    return [in_label(float(x)) for x in np.real(as2d(v)).reshape(-1)] if numel(v) and is_vector(v) else [""]
+
+
+def label_of(name, v):
+    return "\n".join(lines_in(name, v))
+
+
+def labels_of(name, v, n):
+    """The labels of n places: one for all, or a list with one for each, when v is a cell array, a string array or, for text, a char
+    array with as many parts as places."""
+    parts = numel(v) if is_cell(v) or is_str(v) else v.shape[0] if is_char(v) else 1
+    if n == 1 or parts <= 1 or (is_char(v) and name != "text"):
+        return {"label": label_of(name, v)}
+    if parts != n:
+        raise EngineError("size", name)
+    return {"label": "", "labels": ["\n".join(lines_in(name, p, True)) for p in _items_f(v)] if is_cell(v) else lines_in(name, v)}
+
+
 def vector(name, v):
     if is_char(v) or is_str(v):
         raise EngineError("text", name)
     if is_complex(v):
         raise EngineError("complexplot" if name in PLOTS else "complex", name)
-    if not is_vector(v):
+    if not is_vector(v) and numel(v):
         raise EngineError("plotvec", name)
     return as2d(v).reshape(-1).astype(np.float64)
+
+
+def points_of(name, values):
+    """The coordinates of points: a single value goes with every point, as MATLAB."""
+    at = [vector(name, v) for v in values]
+    try:
+        return [v.copy() for v in np.broadcast_arrays(*at)]
+    except ValueError:
+        raise EngineError("size", name) from None
 
 
 def drawable(name, v):
@@ -4781,8 +5344,6 @@ def drawable(name, v):
         raise EngineError("text", name)
     if is_complex(v):
         raise EngineError("complexplot" if name in PLOTS else "complex", name)
-    if is_mat(v) and v.size == 0 and not is_vector(v):
-        raise EngineError("plotvec", name)
     return v
 
 
@@ -4849,20 +5410,21 @@ def levels_of(name, z, v):
     """The levels of contour and contourf, as engine.js levelsOf (decision 48)."""
     fin = z[np.isfinite(z)]
     lo, hi = (float(fin.min()), float(fin.max())) if fin.size else (math.nan, math.nan)
-    if v is None:
+    if v is None or ((is_char(v) or is_str(v)) and not v.size):
         if not lo < hi:
             return np.zeros(0)
         return np.array([t for t in axis_ticks(lo, hi, 10) if lo < t < hi], dtype=np.float64)
     t = None if is_char(v) or is_str(v) or is_complex(v) or is_fn(v) else [float(x) for x in as2d(to_double(v)).reshape(-1)]
-    # The levels are one number or a vector, as MATLAB: a matrix is an error.
-    if not t or (is_mat(v) and min(v.shape) > 1) or not all(math.isfinite(x) for x in t):
+    # The levels are one number or a vector, as MATLAB: a matrix is an error. [] gives none.
+    if t is None or (is_mat(v) and min(v.shape) > 1) or not all(math.isfinite(x) for x in t):
         raise EngineError("levels", name)
     if len(t) == 1:
-        if not whole(t[0], 1, MAX_LEVELS):
+        count = math.floor(t[0])
+        if not 0 <= count <= MAX_LEVELS:
             raise EngineError("levels", name)
         if not lo < hi:
             return np.zeros(0)
-        return np.linspace(lo, hi, int(t[0]) + 2)[1:-1].copy()
+        return np.linspace(lo, hi, count + 2)[1:-1].copy()
     out = []
     for x in sorted(t):
         if not out or x != out[-1]:
@@ -4904,7 +5466,7 @@ def text_options(name, values):
     """The values of title, text and the like without their options, and the style, or None."""
     k = 1
     if name == "text":
-        k = next((i + 1 for i, v in enumerate(values) if i >= 2 and (is_char(v) or is_str(v))), len(values))
+        k = next((i + 1 for i, v in enumerate(values) if i >= 2 and (is_char(v) or is_str(v) or is_cell(v))), len(values))
     pairs, style = values[k:], {}
     if not pairs:
         return values, None
@@ -4957,21 +5519,36 @@ def fill_options(name, values):
 
 def bars_of(name, values, stacked):
     """bar and barh: one series for each column. Stacked, each goes from y0 to y."""
+    more = {}
+    if len(values) == 3 or (len(values) == 2 and numel(values[1]) == 1 and numel(values[0]) != 1):
+        # One more number at the end is the width of the bars.
+        w = as2d(to_double(drawable(name, values[-1]))).reshape(-1)
+        if w.size != 1 or not 0 <= w[0] < np.inf:
+            raise EngineError("barwidth", name)
+        more, values = {"wide": float(w[0])}, values[:-1]
     y = as2d(drawable(name, values[-1])).astype(np.float64)
-    if is_vector(values[-1]):
+    if len(values) == 1 and y.shape == (0, 0):
+        return []
+    # bar(x, y) with one x and a row y is one group.
+    lone = is_vector(values[-1]) and not (len(values) == 2 and numel(values[0]) == 1 and y.shape[0] == 1 and y.shape[1] > 1)
+    if lone:
         y = y.reshape(-1, 1)
     x = vector(name, values[0]) if len(values) == 2 else np.arange(1, y.shape[0] + 1, dtype=np.float64)
-    if x.size != y.shape[0]:
+    if x.size != y.shape[0] or not y.shape[1]:
         raise EngineError("size", name)
-    if not (np.all(np.isfinite(x)) and np.all(np.diff(x) > 0)):
+    # The bars go from the left to the right, each at its own x. One with an x that is NaN or Inf is not drawn.
+    at = np.flatnonzero(np.isfinite(x))
+    at = at[np.argsort(x[at], kind="stable")]
+    x, y = x[at], y[at]
+    if np.any(np.diff(x) == 0):
         raise EngineError("barx", name)
     if y.shape[1] > 3:
         raise EngineError("lines3", name)
     spec = {"line": "none", "marker": "none", "color": None}
-    if is_vector(values[-1]):
-        return [{"x": x, "y": y[:, 0], "spec": spec}]
+    if lone:
+        return [{"x": x, "y": y[:, 0], "spec": spec, **more}]
     if not stacked:
-        return [{"x": x, "y": y[:, j], "spec": spec, "group": [j, y.shape[1]]} for j in range(y.shape[1])]
+        return [{"x": x, "y": y[:, j], "spec": spec, "group": [j, y.shape[1]], **more} for j in range(y.shape[1])]
     # The bars above 0 add up, and so do those below.
     out = []
     for j in range(y.shape[1]):
@@ -4979,7 +5556,7 @@ def bars_of(name, values, stacked):
         low = np.zeros(x.size)
         for t in before.T:
             low = np.where(np.where(v < 0, t < 0, t >= 0), low + t, low)
-        out.append({"x": x, "y": low + v, "y0": low, "v": v, "spec": spec})
+        out.append({"x": x, "y": low + v, "y0": low, "v": v, "spec": spec, **more})
     return out
 
 
@@ -5228,6 +5805,19 @@ def real_call(name, f, v, names):
     return out
 
 
+def formula(name, text, names):
+    """The function of a text of fplot, such as 'x^2', in the one variable it has, or one with that name, such as 'sin'. None for a
+    text that is not one."""
+    if re.fullmatch(r"[A-Za-z]\w*", text, re.ASCII) and ((known(text) and text not in FREE) or text in KEYWORDS):
+        return Fn(name=text, text="@" + text)
+    found = {w for w in re.findall(r"(?<![\w.])[A-Za-z]\w*(?![\w(])", text, re.ASCII)
+             if w not in ("pi", "i", "j", "Inf", "inf", "NaN", "nan", "eps")}
+    if len(found) > 1 or not text.strip():
+        return None
+    made = tree(f"@({next(iter(found), 'x')}) {text}")
+    return evaluate(made, names) if made and made[0] == "lambda" else None
+
+
 # Where MATLAB R2026b stops with a logical value in a plot (matlab_refused.json). patch stops at a logical color, its
 # last value.
 PLOT_NO_LOGICAL = {"xline": [0], "yline": [0], "pie": [0], "boxplot": [0], "text": [0, 1], "xticks": [0], "yticks": [0],
@@ -5265,7 +5855,7 @@ def figure_call(node, names):
     fewest, most = FIGURE[name]
     values = evaluate_all(args, names) if any(a[0] == "get" for a in args) else None
     n = len(args) if values is None else len(values)
-    if not fewest <= n <= most + 10 * (name in LINED) + EXTRA.get(name, 0) or (name in ("surf", "mesh") and n == 2):
+    if not fewest <= n <= most + 10 * (name in LINED) + EXTRA.get(name, 0) or (name == "subplot" and n == 2):
         raise EngineError("arity", name)
     if values is None:
         values = [evaluate(a, names) for a in args]
@@ -5280,19 +5870,25 @@ def figure_call(node, names):
     values = [plain_typed(v) for v in values]
     if name == "legend":
         return "figure", {"legend": legend_of(name, values)}
-    if name not in NEW_PLOTS:
+    if name not in NEW_PLOTS and name not in WRITTEN and name not in ("xline", "yline"):
         refuse(name, *values)
+    if name == "subplot" and n == 3 and any(is_logical(v) for v in values[:2]):
+        raise EngineError("nological", name)
     if name in WRITTEN:
         values, style = text_options(name, values)
         if not fewest <= len(values) <= most:
             raise EngineError("arity", name)
         if name == "text":
-            label = word(name, values[-1])
+            # The text of text is text or a cell array, as MATLAB: a number alone is an error there.
+            last = values[-1]
+            if not is_char(last) and not is_str(last) and not is_cell(last):
+                raise EngineError("needtext", name)
+            refuse(name, *values[:-1])
             at = [vector(name, v) for v in values[:-1]]
             if any(v.size != at[0].size for v in at):
                 raise EngineError("size", name)
-            return "draw", {"kind": name, "series": [{**dict(zip("xyz", at)), "label": label, **({"style": style} if style else {})}]}
-        return "figure", {name: word(name, values[0]), **({name + "Style": style} if style else {})}
+            return "draw", {"kind": name, "series": [{**dict(zip("xyz", at)), **labels_of(name, last, at[0].size), **({"style": style} if style else {})}]}
+        return "figure", {name: label_of(name, values[0]), **({name + "Style": style} if style else {})}
     if name in FILLED:
         values, look = fill_options(name, values)
         if not fewest <= len(values) <= most:
@@ -5319,37 +5915,58 @@ def figure_draw(name, values, names):
     text = lambda v: is_char(v) or is_str(v)  # noqa: E731
     if name in NEW_PLOTS:
         import plots_ref
-        return plots_ref.run(name, values, lambda f, v: real_call(name, f, v, names))
+        return plots_ref.run(name, values, lambda f, v: real_call(name, f, v, names), lambda text: formula(name, text, names))
     if name in LIMITS:
         return "figure", {"limits": [LIMITS[name], limits_of(name, values[0])]}
     if name in ("xline", "yline"):
+        refuse(name, *values[:2])
         at = vector(name, values[0])
-        if not at.size or not np.all(np.isfinite(at)):
+        if not at.size:
             raise EngineError("crossat", name)
         spec = line_spec(word(name, values[1]) if n > 1 else "")
         if spec is None or spec["marker"] != "none":
             raise EngineError("linespec2", name)
-        return "draw", {"kind": name, "series": [{"at": at, "spec": spec, "label": word(name, values[2]) if n > 2 else ""}]}
+        return "draw", {"kind": name, "series": [{"at": at, "spec": spec, **(labels_of(name, values[2], at.size) if n > 2 else {"label": ""})}]}
     if name in ("scatter", "scatter3"):
         k = 2 if name == "scatter" else 3
-        at = [vector(name, v) for v in values[:k]]
-        if any(v.size != at[0].size for v in at):
-            raise EngineError("size", name)
+        at = points_of(name, values[:k])
+        rest, more, color = list(values[k:]), {}, None
+
+        def bad():
+            raise EngineError("scatteropt", name)
+        # The size of the markers, in points squared: one for all, one for each, or []. Then their color, or a value for each.
+        if rest and not text(rest[0]):
+            v = rest.pop(0)
+            size = None if is_complex(v) else as2d(to_double(v)).reshape(-1).astype(np.float64)
+            if size is None or size.size not in (0, 1, at[0].size) or not np.all(np.isnan(size) | ((size > 0) & np.isfinite(size))):
+                bad()
+            if size.size:
+                more["size"] = size
+            if rest and not text(rest[0]):
+                tone = rest.pop(0)
+                color = color_of(tone)
+                if color is None:
+                    if is_complex(tone) or not numel(tone) or numel(tone) != at[0].size:
+                        bad()
+                    more["c"] = as2d(to_double(tone)).reshape(-1).astype(np.float64)
         mark, filled = None, {}
-        for v in values[k:]:
+        for v in rest:
             if not text(v):
-                raise EngineError("scatteropt", name)
+                bad()
             w = word(name, v)
             if w == "filled" and not filled:
                 filled = {"filled": True}
                 continue
+            if w in COLOR_WORDS and not color and "c" not in more:
+                color = COLOR_WORDS[w]
+                continue
             spec = line_spec(w) if w and not re.search("[-:]", w) else None
-            if spec is None or mark:
-                raise EngineError("scatteropt", name)
+            if spec is None or mark or (spec["color"] and (color or "c" in more)):
+                bad()
             mark = spec
         mark = mark or {"marker": "none", "color": None}
-        spec = {"line": "none", "marker": mark["marker"] if mark["marker"] != "none" else "o", "color": mark["color"]}
-        return "draw", {"kind": name, "series": [{**dict(zip("xyz", at)), "spec": spec, **filled}]}
+        spec = {"line": "none", "marker": mark["marker"] if mark["marker"] != "none" else "o", "color": color or mark["color"]}
+        return "draw", {"kind": name, "series": [{**dict(zip("xyz", at)), "spec": spec, **filled, **more}]}
     if name in PLOTS or name in ("stairs", "stem"):
         series, i = [], 0
         while i < n:
@@ -5394,10 +6011,16 @@ def figure_draw(name, values, names):
         if is_complex(values[0]):
             raise EngineError("complex", name)
         bins = values[1] if n > 1 else None
-        if bins is not None and (is_mat(bins) or not whole(bins, 1, 1000)):
-            raise EngineError("bins", name)
+        if bins is not None:
+            # A count of bins, or their edges.
+            t = np.zeros(0) if is_complex(bins) or not is_vector(bins) else as2d(to_double(bins)).reshape(-1).astype(np.float64)
+            rising = 1 < t.size <= 1001 and np.all(np.isfinite(t)) and np.all(np.diff(t) >= 0)
+            if not rising and not (t.size == 1 and whole(t[0], 1, 1000)):
+                raise EngineError("bins", name)
+            bins = t if rising else int(t[0])
         v = as2d(to_double(values[0])).reshape(-1)
-        got = numeric_ref.histogram(v, None if bins is None else int(bins))  # the edges by MATLAB's rule
+        got = (np.histogram(v[np.isfinite(v)], bins=bins) if isinstance(bins, np.ndarray)
+               else numeric_ref.histogram(v, bins))  # the edges by MATLAB's rule
         if got is None:
             raise EngineError("histrange", name)
         counts, edges = got
@@ -5435,9 +6058,11 @@ def figure_draw(name, values, names):
     def grid(v):
         drawable(name, v)
         return as2d(to_double(v)).astype(np.float64)
-    if name in ("surf", "mesh"):
-        Z = grid(values[-1])
+    def surfaced(Z, values, tone):
+        """The grid of surf, mesh and contour. tone: the values that give the colors, or None."""
         rows, cols = Z.shape
+        if tone is not None and tone.shape != Z.shape:
+            raise EngineError("size", name)
         if rows < 2 or cols < 2:
             raise EngineError("surfsize", name)
         if (rows - 1) * (cols - 1) > MAX_FACES:
@@ -5453,39 +6078,29 @@ def figure_draw(name, values, names):
             if t.size != (cols if along == "x" else rows):
                 raise EngineError("size", name)
             return (np.tile(t, rows) if along == "x" else np.repeat(t, cols)).astype(np.float64)
-        if n == 3:
+        if len(values) == 3:
             x, y = axis_grid(values[0], "x"), axis_grid(values[1], "y")
         else:
             x = np.tile(np.arange(1, cols + 1, dtype=np.float64), rows)
             y = np.repeat(np.arange(1, rows + 1, dtype=np.float64), cols)
-        return "draw", {"kind": name, "series": [{"x": x, "y": y, "z": Z.reshape(-1), "rows": rows, "cols": cols}]}
+        return {"x": x, "y": y, "z": Z.reshape(-1), "rows": rows, "cols": cols, **({} if tone is None else {"c": tone.reshape(-1)})}
+    if name in ("surf", "mesh"):
+        # An even count of values has the values that give the colors at the end, as many as Z.
+        toned = n % 2 == 0
+        inner = values[:-1] if toned else values
+        Z = grid(inner[-1])
+        if Z.shape == (0, 0):
+            return "draw", {"kind": name, "series": []}
+        return "draw", {"kind": name, "series": [surfaced(Z, inner, grid(values[-1]) if toned else None)]}
     if name in ("contour", "contourf"):
         # The grid as surf takes it, then the levels (levels_of).
-        Z = grid(values[2] if n >= 3 else values[0])
-        rows, cols = Z.shape
-        if rows < 2 or cols < 2:
-            raise EngineError("surfsize", name)
-        if (rows - 1) * (cols - 1) > MAX_FACES:
-            raise EngineError("cells", name)
-
-        def axis_grid2(v, along):
-            if is_mat(v) and not is_vector(v):
-                g = grid(v)
-                if g.shape != Z.shape:
-                    raise EngineError("size", name)
-                return g.reshape(-1)
-            t = vector(name, v)
-            if t.size != (cols if along == "x" else rows):
-                raise EngineError("size", name)
-            return (np.tile(t, rows) if along == "x" else np.repeat(t, cols)).astype(np.float64)
-        if n >= 3:
-            x, y = axis_grid2(values[0], "x"), axis_grid2(values[1], "y")
-        else:
-            x = np.tile(np.arange(1, cols + 1, dtype=np.float64), rows)
-            y = np.repeat(np.arange(1, rows + 1, dtype=np.float64), cols)
+        inner = values[:3] if n >= 3 else values[:1]
+        Z = grid(inner[-1])
+        if Z.shape == (0, 0) or (n < 3 and not Z.size):
+            return "draw", {"kind": name, "series": []}
+        out = surfaced(Z, inner, None)
         levels = levels_of(name, Z.reshape(-1), values[-1] if n in (2, 4) else None)
-        return "draw", {"kind": name, "series": [{"x": x, "y": y, "z": Z.reshape(-1), "rows": rows, "cols": cols,
-                                                  "levels": levels}]}
+        return "draw", {"kind": name, "series": [{**out, "levels": levels}]}
     if name == "quiver":
         return "draw", {"kind": name, "series": [quiver_of(name, values, grid)]}
     if name == "errorbar":
@@ -5516,6 +6131,8 @@ def figure_draw(name, values, names):
         return "figure", {"shading": w}
     if name == "imagesc":
         C = grid(values[2 if n >= 3 else 0])
+        if C.shape == (0, 0):
+            return "draw", {"kind": name, "series": []}
         if C.size > MAX_CELLS:
             raise EngineError("cells", name)
 
@@ -5554,6 +6171,11 @@ def figure_draw(name, values, names):
             ae = list(nums[0])
         elif n == 1 and nums[0] is not None and nums[0].size == 1 and nums[0][0] in (2, 3):
             ae = [0.0, 90.0] if nums[0][0] == 2 else [-37.5, 30.0]
+        elif n == 1 and nums[0] is not None and nums[0].size == 3 and np.any(nums[0] != 0):
+            # view([x y z]) looks from that point to the center.
+            x, y, z = (float(t) for t in nums[0])
+            turn = math.atan2(y, x) * 180 / math.pi + 90
+            ae = [(turn - 360 if turn > 180 else turn) if x or y else 0.0, math.atan2(z, math.sqrt(x * x + y * y)) * 180 / math.pi]
         if ae is None or not all(np.isfinite(t) for t in ae):
             raise EngineError("view", name)
         return "figure", {"view": [float(t) for t in ae]}
@@ -5573,12 +6195,21 @@ def figure_draw(name, values, names):
             if w not in ("tight", "auto", "equal", "square", "normal", "on", "off"):
                 raise EngineError("axis", name)
             return "figure", {"axis": w}
+        # [] and one number leave the axes as they are, as MATLAB.
+        if not is_complex(v) and numel(v) < 2 and not np.isnan(as2d(v)).any():
+            return "rng", None
         lim = as2d(v).reshape(-1) if is_mat(v) and not is_complex(v) and v.size in (4, 6) else None
         if lim is None or not np.all(np.isfinite(lim)) or not np.all(lim[::2] < lim[1::2]):
             raise EngineError("axis", name)
         return "figure", {"axis": [float(x) for x in lim]}
-    m, k, place = values
-    if any(is_mat(v) for v in values) or not (whole(m, 1, 4) and whole(k, 1, 4) and whole(place, 1, m * k)):
+    if n == 1:
+        # subplot(mnp) takes the three as one number, such as 211, or as that text.
+        v = values[0]
+        digits = word(name, v) if text(v) else printf.num2str(as2d(to_double(v))[0, 0]) if numel(v) == 1 and not is_complex(v) else ""
+        m, k, place = (np.float64(int(t)) for t in (digits if re.fullmatch("[0-9]{3}", digits, re.ASCII) else "000"))
+    else:
+        m, k, place = (np.float64(0) if text(v) or is_complex(v) or numel(v) != 1 else np.float64(as2d(to_double(v))[0, 0]) for v in values)
+    if not (whole(m, 1, 4) and whole(k, 1, 4) and whole(place, 1, m * k)):
         raise EngineError("subplot", name)
     return "figure", {"subplot": [float(m), float(k), float(place)]}
 
@@ -5608,11 +6239,11 @@ def _run(node, names):
         if (node[0] == "call" or alone) and not asks and node[1] in FIGURE and node[1] not in names and not user_fn(names, node[1]):
             return figure_call(("call", node[1]) if alone else node, names)
         if node[0] == "call" and node[1] in FUZZY_PLOTS and node[1] not in names and not user_fn(names, node[1]):
-            return fuzzy_ref().draw(node[1], arguments(node, names))
+            return fuzzy_ref().draw(node[1], arguments(node, names, True))
         if node[0] == "call" and node[1] in CONTROL_PLOTS and node[1] not in names and not user_fn(names, node[1]):
             if node[1] in ANGLES:
                 _used.add(node[1])
-            return named(node[1], control_ref().plot, node[1], arguments(node, names))
+            return named(node[1], control_ref().plot, node[1], arguments(node, names, True))
         if node[0] == "call" and node[1] in ("disp", "fprintf") and node[1] not in names and not user_fn(names, node[1]):
             values = arguments(node, names)
             if node[1] == "disp":
@@ -6012,7 +6643,8 @@ def loop_values(node, names):
         node = node[1][0]
     if node[0] == "range":
         parts = [plain(evaluate(n, names)) for n in node[1:]]
-        if all(not is_mat(p) and not is_str(p) and not is_fn(p) and not is_box(p) for p in parts):
+        # With NaN or Inf in it the loop takes the values of the row: k is NaN in for k = 1:NaN, as MATLAB.
+        if all(not is_mat(p) and not is_str(p) and not is_fn(p) and not is_box(p) and np.isfinite(p) for p in parts):
             a, s, b = parts if len(parts) == 3 else (parts[0], np.float64(1), parts[1])
             count = colon_count(a, s, b)
             return count, lambda i: a if i == 0 else a + i * s

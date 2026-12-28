@@ -247,7 +247,7 @@ class Linalg(unittest.TestCase):
             if c["fn"] != "pinv" or not GOOD(c):
                 continue
             a = ref.prepare(args_of(c)[0])[1]
-            if not a.size:
+            if not a.size or not np.isfinite(a).all():  # every value is NaN when A holds a NaN or an Inf
                 continue
             got = matrix(value(c["out"][0]))
             s_alisti = [float(x) for x in np.asarray(ref.eigen_ref.svd(ref.prepare(args_of(c)[0])[0], 1)[0]).reshape(-1)]

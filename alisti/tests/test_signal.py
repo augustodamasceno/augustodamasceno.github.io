@@ -137,7 +137,7 @@ class Signal(unittest.TestCase):
             with self.subTest(name):
                 def rows(name=name, f=f):
                     for v, r in calls(name):
-                        n = int(flat(v[0])[0])
+                        n = math.floor(flat(v[0])[0] + 0.5)
                         if n > 1:
                             yield v, r[0], f(n + 1)[:-1] if len(v) > 1 and oracle.text_of(v[1]) == "periodic" else f(n)
                 self.close(name, rows(), 4 * EPS)
@@ -279,7 +279,7 @@ class Signal(unittest.TestCase):
         bad, count, worst = [], 0, 0.0
         for name in ("hann", "hamming"):
             for v, r in calls(name):
-                n = int(flat(v[0])[0])
+                n = math.floor(flat(v[0])[0] + 0.5)  # the length is rounded
                 if n < 2:
                     continue
                 over = n if len(v) > 1 and oracle.text_of(v[1]) == "periodic" else n - 1

@@ -418,7 +418,11 @@
     const s = single(args[0], bad);
     const list = formatOf(A.strings.unescape(single(args[1], bad)), bad);
     const fields = list.filter((x) => x.type);
-    if (!fields.length) bad('scanformat', '');
+    // A format with no field reads nothing: '', and 0 as the count.
+    if (!fields.length) {
+      if (n > 2) bad('scantext');
+      return [mm.text(''), 0].slice(0, Math.max(n, 1));
+    }
     const isText = (x) => 'sc['.includes(x.type);
     const words = fields.every(isText);
     let rows = Infinity;
@@ -500,10 +504,34 @@
     const dimOf = (v) => { if (v !== 1 && v !== 2) bad('textdim'); return v; };
     const whole = (v) => typeof v === 'number' && Number.isInteger(v);
     const kindOf = (t) => (t.kind === 'string' ? 'string' : 'cell');
-    if (name === 'regexp' || name === 'regexpi') return regexp(name, args, n, bad);
+    if (name === 'regexp' || name === 'regexpi') {
+      // A list of texts, of expressions or of both, which go one with one: a cell for each. With 'once', a list of strings
+      // gives strings.
+      const [t, p] = args.slice(0, 2).map((v) => (mm.isCell(v) || (mm.isStr(v) && v.list.length !== 1) ? texts(v, bad) : null));
+      if (!t && !p) return regexp(name, args, n, bad);
+      if (t && p && (t.rows !== p.rows || t.cols !== p.cols)) bad('cmpsize');
+      const shape = t || p;
+      const pick = (all, v, k) => (all ? (all.kind === 'string' ? mm.str(all.list[k]) : mm.text(all.list[k])) : v);
+      const all = Array.from({ length: shape.list.length }, (_, k) => regexp(name, [pick(t, args[0], k), pick(p, args[1], k), ...args.slice(2)], n, bad));
+      const count = all.length ? Math.max(...all.map((x) => x.length)) : Math.max(n, 1);
+      return Array.from({ length: count }, (_, j) => {
+        const list = all.map((x) => x[j]);
+        if (list.length && list.every((v) => mm.isStr(v) && v.list.length === 1)) return new mm.Str(shape.rows, shape.cols, list.map((v) => v.list[0]));
+        return new mm.Cell(shape.rows, shape.cols, list);
+      });
+    }
     if (name === 'regexprep') return [regexprep(args, bad)];
     if (name === 'sscanf') return sscanf(args, n, bad);
     const t = texts(args[0], bad);
+    // Places in a text, given as numbers: one for all the texts, or one for each. Gives the place of text k, or null
+    // when v is not a number.
+    const placesOf = (v, least = 1) => {
+      if (mm.isFn(v) || mm.isBox(v) || mm.isChar(v) || mm.isStr(v)) return null;
+      const list = Array.from(mm.values(v));
+      if (mm.isLogical(v) || mm.isComplex(v) || !list.every((x) => whole(x) && x >= least)) bad('extractpos');
+      if (list.length !== 1 && mm.shape(v).join() !== [t.rows, t.cols].join()) bad('cmpsize');
+      return (k) => list[list.length === 1 ? 0 : k];
+    };
 
     if (name === 'split') {
       if (t.list.includes(null)) bad('missing');
@@ -541,11 +569,17 @@
     if (name === 'join') {
       let rest = args.slice(1);
       let dim = t.cols > 1 ? 2 : 1;
-      if (rest.length && typeof rest[rest.length - 1] === 'number') { dim = dimOf(rest[rest.length - 1]); rest = rest.slice(0, -1); }
+      let given = false;
+      if (rest.length && typeof rest[rest.length - 1] === 'number') { dim = dimOf(rest[rest.length - 1]); given = true; rest = rest.slice(0, -1); }
       if (rest.length > 1) bad('onetext');
       const mark = rest.length ? single(rest[0], bad) : ' ';
       if (t.kind === 'char') return [args[0]];
-      if (!t.list.length) bad('emptytext');
+      // No texts: the dimension that joins gets size 1, as MATLAB. What it holds is <missing>, or '' in a cell array.
+      if (!t.list.length) {
+        if (!given) dim = t.cols === 1 ? 1 : 2;
+        const [r, c] = dim === 1 ? [1, t.cols] : [t.rows, 1];
+        return [back({ kind: t.kind, rows: r, cols: c }, new Array(r * c).fill(t.kind === 'string' ? null : ''))];
+      }
       const [rows, cols] = dim === 1 ? [1, t.cols] : [t.rows, 1];
       return [back({ kind: t.kind, rows, cols }, Array.from({ length: rows * cols }, (_, i) => {
         const list = t.list.filter((_x, k) => (dim === 1 ? k % t.cols : Math.floor(k / t.cols)) === i);
@@ -563,13 +597,23 @@
       }
       if (t.list.includes(null)) bad('missing');
       const [a, b] = [args[1], args[2]];
+      const [first, last] = [placesOf(a), placesOf(b, 0)];
       let cut;
-      if (typeof a === 'number' || typeof b === 'number') {
-        if (!whole(a) || !whole(b)) bad('extractpos');
-        const inside = edge === false ? 1 : 0;
-        cut = (s) => {
-          if (a < 1 || b > s.length || a > b) bad('extractpos');
-          return [s.slice(a - 1 + inside, Math.max(b - inside, a - 1 + inside))];
+      if (first || last) {
+        // A place counts its own letter, and a text does not, unless 'Boundaries' says it for both.
+        const [from, to] = [first ? null : single(a, bad), last ? null : single(b, bad)];
+        if (from === '' || to === '') bad('emptytext');
+        const [inA, inB] = [edge === null ? Boolean(first) : edge, edge === null ? Boolean(last) : edge];
+        cut = (s, k) => {
+          const [p, q] = [first && first(k), last && last(k)];
+          if ((q !== null && q > s.length) || (p !== null && p > s.length + 1)) bad('extractpos');
+          if (p !== null && q !== null && p > q + (edge === false ? -1 : 1)) bad('extractpos');
+          // The text that starts goes before the place that ends, and the text that ends goes after the place that starts.
+          const i = p !== null ? p - 1 : s.indexOf(from);
+          const j = i < 0 ? -1 : q !== null ? q : s.indexOf(to, i + (p !== null && !inA ? 1 : 0));
+          const start = i + (inA ? 0 : p !== null ? 1 : from.length);
+          const end = q !== null ? q - (inB ? 0 : 1) : j + (inB ? to.length : 0);
+          return [i < 0 || j < 0 || (from !== null && i + from.length > q) ? (t.kind === 'string' ? null : '') : s.slice(start, Math.max(start, end))];
         };
       } else {
         const [from, to] = [single(a, bad), single(b, bad)];
@@ -594,18 +638,19 @@
       return [back({ kind: kindOf(t), rows, cols }, all.flat())];
     }
 
-    const each = (f) => [back(t, t.list.map((s) => (s === null ? null : f(s))))];
+    const each = (f) => [back(t, t.list.map((s, k) => (s === null ? null : f(s, k))))];
     if (name === 'extractBefore' || name === 'extractAfter') {
-      const v = args[1];
       const before = name === 'extractBefore';
-      if (typeof v === 'number') {
-        return each((s) => {
-          if (!whole(v) || v < 1 || v > s.length) bad('extractpos');
+      const at = placesOf(args[1], before ? 1 : 0);
+      if (at) {
+        return each((s, k) => {
+          const v = at(k);
+          if (v > s.length) bad('extractpos');
           return before ? s.slice(0, v - 1) : s.slice(v);
         });
       }
-      const part = single(v, bad);
-      if (!part) bad('emptytext');
+      // '' stands at the start of the text, as MATLAB.
+      const part = single(args[1], bad);
       return each((s) => {
         const i = s.indexOf(part);
         if (i < 0) return t.kind === 'string' ? null : '';
@@ -647,7 +692,7 @@
 
     // erase
     const part = single(args[1], bad);
-    if (!part) bad('emptytext');
+    if (!part) return [args[0]];
     return each((s) => s.split(part).join(''));
   };
 

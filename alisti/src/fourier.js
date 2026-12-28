@@ -265,8 +265,8 @@
       }
       const real = li.every((t) => t === 0);
       if (symmetric) half(lr, li, n);
-      let even = sign === 1 && li[0] === 0;
-      for (let k = 1; k < n && even; k++) if (lr[k] !== lr[n - k] || li[k] !== -li[n - k]) even = false;
+      let even = symmetric || (sign === 1 && li[0] === 0);
+      for (let k = 1; k < n && even && !symmetric; k++) if (lr[k] !== lr[n - k] || li[k] !== -li[n - k]) even = false;
       const [fr, fi] = transform(lr, li, sign);
       if (sign === -1 && real) half(fr, fi, n);
       // ifft of a real lane: the sum of the lane, and the sum with every other sign, are real, as in fft. Their

@@ -174,7 +174,7 @@ class Eigen(unittest.TestCase):
             if c["fn"] != "eig" or c["in"]["n"] != 1 or not GOOD(c):
                 continue
             a = matrix(c)
-            if not a.size or not hermitian(a):
+            if not a.size or not np.all(np.isfinite(a)) or not hermitian(a):
                 continue
             count += 1
             got = outputs(c)[0].reshape(-1)
@@ -187,6 +187,21 @@ class Eigen(unittest.TestCase):
                 bad.append(f"eig({a.tolist()}) = {got}, exact {exact}")
         report(self, "symmetric eig", bad, count)
 
+    def test_not_finite(self):
+        """eig and svd of an A with NaN or Inf: NaN for every value, as MATLAB."""
+        bad, count = [], 0
+        for c in CASES:
+            if c["fn"] not in ("eig", "svd") or c["in"]["n"] != 1 or not GOOD(c):
+                continue
+            a = matrix(c)
+            if np.all(np.isfinite(a)):
+                continue
+            count += 1
+            got = outputs(c)[0]
+            if got.shape != (min(a.shape), 1) or not np.all(np.isnan(got)):
+                bad.append(f"{c['fn']}({a.tolist()}) = {got}")
+        report(self, "eig and svd of NaN and Inf", bad, count)
+
     def test_general(self):
         """eig of any other A, and roots: each value is exact for a matrix within 8 n eps ||A||_F of A."""
         bad, count = [], 0
@@ -195,7 +210,7 @@ class Eigen(unittest.TestCase):
                 continue
             if c["fn"] == "eig":
                 a = matrix(c)
-                if not a.size or hermitian(a):
+                if not a.size or not np.all(np.isfinite(a)) or hermitian(a):
                     continue
             else:
                 p = [complex(x) for x in np.asarray(value(c["in"]["args"][0])).reshape(-1)]

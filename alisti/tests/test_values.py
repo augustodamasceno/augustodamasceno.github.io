@@ -23,15 +23,17 @@ __license__ = "BSD-2-Clause"
 
 import json
 import math
+import re
 import unittest
 from pathlib import Path
 
 import numpy as np
 
-from common import load, report, value
+from common import Typed, load, report, value
 
 CASES = load("values")
-MATLAB = json.loads((Path(__file__).parent / "matlab_values.json").read_text(encoding="utf-8"))["cases"]
+FILE = json.loads((Path(__file__).parent / "matlab_values.json").read_text(encoding="utf-8"))
+MATLAB = FILE["cases"]
 WORDS = {"Inf": math.inf, "-Inf": -math.inf, "NaN": math.nan}
 NEAR = {"lsim: hold or lines": 16}
 
@@ -45,6 +47,34 @@ def printed(text):
         return np.zeros((0, 0))
     rows = [[WORDS[w] if w in WORDS else float(w) for w in row.split()] for row in text.strip("[]").split(";")]
     return np.array(rows, dtype=np.float64)
+
+
+def in_class(kind, size, text):
+    """What MATLAB printed for a value of this class and size, as a list, row by row."""
+    if 0 in size:
+        return []
+    if kind == "string":
+        return text.split("|")
+    if kind == "char":
+        return [c for row in re.findall(r"'((?:[^']|'')*)'", text) for c in row.replace("''", "'")]
+    text = re.sub(r"1i\*(Inf|NaN)", r"\1i", text)  # mat2str writes 0+NaNi as 0+1i*NaN
+    number = r"[+-]?(?:Inf|NaN|[\d.]+(?:e[+-]?\d+)?)"
+    items = [re.fullmatch(rf"({number})(?:([+-](?:Inf|NaN|[\d.]+(?:e[+-]?\d+)?))\*?i)?", w) or w for w in re.split("[ ;]", text.strip("[]"))]
+    return [complex(w == "true") if isinstance(w, str) else complex(float(w[1]), float(w[2] or 0)) for w in items]
+
+
+def with_class(v):
+    """The class, the size and the values of a value of Alisti, row by row."""
+    kind = v.kind if isinstance(v, Typed) else None
+    v = np.atleast_2d(np.asarray(v.v if kind else v))
+    kind = kind or {"O": "string", "U": "char", "b": "logical"}.get(v.dtype.kind, "double")
+    return kind, v.shape, [x if kind in ("string", "char") else complex(x) for x in v.reshape(-1)]
+
+
+def alike(x, y):
+    if isinstance(x, complex) and isinstance(y, complex):
+        return all(a == b or (math.isnan(a) and math.isnan(b)) for a, b in ((x.real, y.real), (x.imag, y.imag)))
+    return x == y
 
 
 def same(got, want, signs, ulps=0):
@@ -64,9 +94,10 @@ def same(got, want, signs, ulps=0):
 
 class Values(unittest.TestCase):
     def test_values(self):
-        self.assertEqual([c["in"] for c in CASES], [m[1] for m in MATLAB], "values.test.js and matlab_values.json must list the same expressions in the same order")
+        cases = [c for c in CASES if c["fn"] == "value"]
+        self.assertEqual([c["in"] for c in cases], [m[1] for m in MATLAB], "values.test.js and matlab_values.json must list the same expressions in the same order")
         bad, total = {}, {}
-        for c, (group, source, text) in zip(CASES, MATLAB, strict=True):
+        for c, (group, source, text) in zip(cases, MATLAB, strict=True):
             total[group] = total.get(group, 0) + 1
             bad.setdefault(group, [])
             if c["out"]["error"]:
@@ -78,6 +109,25 @@ class Values(unittest.TestCase):
         for group in total:
             with self.subTest(group):
                 report(self, group + " as MATLAB R2026b", bad[group], total[group])
+
+    def test_classes(self):
+        """The second list: the class and the size of r too, which mat2str(r, 17) alone does not tell."""
+        cases = [c for c in CASES if c["fn"] == "class"]
+        self.assertEqual([c["in"] for c in cases], [m[1] for m in FILE["classes"]], "values.test.js and matlab_values.json must list the same sources in the same order")
+        bad, total = {}, {}
+        for c, (group, source, kind, size, text) in zip(cases, FILE["classes"], strict=True):
+            total[group] = total.get(group, 0) + 1
+            bad.setdefault(group, [])
+            size = tuple(int(x) for x in size.split())
+            if c["out"]["error"]:
+                bad[group].append(f"{source}: error {c['out']['error']}, MATLAB {kind} {text}")
+                continue
+            got, want = with_class(value(dict(c["out"]["vars"])["r"])), in_class(kind, size, text)
+            if got[:2] != (kind, size) or len(got[2]) != len(want) or not all(map(alike, got[2], want)):
+                bad[group].append(f"{source}: {got}, MATLAB {kind} {size} {text}")
+        for group in total:
+            with self.subTest(group):
+                report(self, "class, size and value, " + group + ", as MATLAB R2026b", bad[group], total[group])
 
 
 if __name__ == "__main__":

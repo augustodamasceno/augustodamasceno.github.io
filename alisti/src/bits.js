@@ -28,7 +28,8 @@
     return Number(k >= 0 ? (BigInt(x) << BigInt(k)) & MASK : BigInt(x) >> BigInt(-k));
   };
   // The digits of x in base 2 or 16, with no leading zeros (0 is '0'). Hex letters are capitals, as MATLAB.
-  const toBase = (x, base) => BigInt(x).toString(base).toUpperCase();
+  // The digits of a negative number are its two's complement in 8, 16, 32 or 64 bits.
+  const toBase = (x, base, bits = 0) => (x < 0 ? (1n << BigInt(bits)) + BigInt(x) : BigInt(x)).toString(base).toUpperCase();
   // The value of binary or hex digits, or null when the text is not 1 to 64 bits of digits. Spaces are skipped, so
   // the rows of a char matrix padded with spaces work. 0 and 1 only for base 2; 0-9, A-F and a-f for base 16.
   const fromBase = (text, base) => {

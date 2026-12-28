@@ -15,6 +15,8 @@ __license__ = "BSD-2-Clause"
 
 # The functions of alisti/src/sets.js with NumPy, in the same order of checks. oracle.py calls run().
 
+import math
+
 import numpy as np
 
 import oracle as O
@@ -51,7 +53,7 @@ def moved(v, turn):
 
 
 def no_value(v):
-    return O.is_mat(v) and not O.is_char(v) and not O.is_str(v) and v.shape == (0, 0)
+    return O.is_mat(v) and not O.is_char(v) and not O.is_str(v) and not v.size
 
 
 def column(items):
@@ -69,40 +71,76 @@ def size_pair(name, v):
     return tuple(int(x) for x in a.reshape(-1))
 
 
+def sizes_for(name, v, count):
+    """The sizes of an array of two dimensions or more, seen with count subscripts: the last one runs over all the
+    dimensions left, and a dimension past the last has size 1, as MATLAB."""
+    a = numbers(name, v, text=True)
+    if a.size < 2 or 1 not in a.shape or not whole(a, 0, 2.0 ** 53):
+        raise EngineError("sizes", name)
+    dims = [int(x) for x in a.reshape(-1)]
+    if count < len(dims):
+        return [*dims[:count - 1], math.prod(dims[count - 1:])]
+    return dims + [1] * (count - len(dims))
+
+
 def sub2ind(values):
-    size = size_pair("sub2ind", values[0])
-    a, b = numbers("sub2ind", values[1]), numbers("sub2ind", values[2])
-    if a.shape != b.shape:
-        raise EngineError("samesize", "sub2ind")
-    if not whole(a, 1, size[0]) or not whole(b, 1, size[1]):
-        raise EngineError("subrange", "sub2ind")
-    if not a.size:
-        return O.tidy(np.zeros(a.shape))
-    return O.tidy(np.ravel_multi_index((a.astype(int) - 1, b.astype(int) - 1), size, order="F") + 1.0)
+    name = "sub2ind"
+    dims = sizes_for(name, values[0], len(values) - 1)
+    subs = [numbers(name, v) for v in values[1:]]
+    size = next((v.shape for v in subs if v.size != 1), subs[0].shape)
+    if any(v.size != 1 and v.shape != size for v in subs):
+        raise EngineError("samesize", name)
+    if not all(((v >= 1) & (v <= d)).all() for v, d in zip(subs, dims)):
+        raise EngineError("subrange", name)
+    subs = [np.broadcast_to(v, size) for v in subs]
+    if not subs[0].size:
+        return O.tidy(np.zeros(size))
+    if all((v == np.floor(v)).all() for v in subs) and math.prod(dims) < 2 ** 53:
+        return O.tidy(np.ravel_multi_index([v.astype(int) - 1 for v in subs], dims, order="F") + 1.0)
+    # A subscript with a fraction goes through the same sum, as MATLAB.
+    out, step = np.zeros(size), 1.0
+    for d, v in enumerate(subs):
+        out, step = out + ((v - 1) * step if d else v), step * dims[d]
+    return O.tidy(out)
 
 
 def ind2sub(values, n):
-    size = size_pair("ind2sub", values[0])
+    dims = sizes_for("ind2sub", values[0], max(n, 1))
     a = numbers("ind2sub", values[1])
-    if not whole(a, 1, size[0] * size[1]):
-        raise EngineError("subrange", "ind2sub")
     if n < 2:
-        return [O.tidy(a)]
+        return [O.tidy(a)]  # as it is, with no look at the size, as MATLAB
+    if not whole(a, 1, math.prod(dims)):
+        raise EngineError("subrange", "ind2sub")
     if not a.size:
-        return [O.tidy(np.zeros(a.shape)), O.tidy(np.zeros(a.shape))]
-    return [O.tidy(x + 1.0) for x in np.unravel_index(a.astype(int) - 1, size, order="F")]
+        return [O.tidy(np.zeros(a.shape)) for _ in dims]
+    return [O.tidy(x + 1.0) for x in np.unravel_index(a.astype(int) - 1, dims, order="F")]
+
+
+def alike(first, items, size, kind):
+    """The array of these single values, all of the class kind."""
+    if O.is_typed(first):
+        return O._box(first, *size, [x.v[0, 0] for x in items])
+    if kind == "cell":
+        return O.Cell(O.objects(*size, [x.v[0, 0] for x in items]))
+    a = np.array([O.as2d(O.to_double(x))[0, 0] for x in items]).reshape(size)
+    return O.to_char(a) if kind == "char" else a != 0 if kind == "logical" else O.narrow(a) if np.iscomplexobj(a) else O.tidy(a)
 
 
 def accumarray(values, call):
     name = "accumarray"
-    subs, vals = numbers(name, values[0]), numbers(name, values[1])
+    subs, vals = numbers(name, values[0]), values[1]
     size, fun, fill = (values[k] if len(values) > k else None for k in (2, 3, 4))
+    custom = fun is not None and not no_value(fun)
+    if custom and not O.is_fn(fun):
+        raise EngineError("accfun", name)
+    if not custom or O.is_str(vals) or O.is_cell(vals) or O.is_struct(vals) or O.is_fn(vals):
+        vals = numbers(name, vals)
     n, d = subs.shape
     if n == 0 or not 1 <= d <= 2 or not whole(subs, 1, O.MAX):
         raise EngineError("accsubs", name)
-    if vals.size != 1 and (vals.size != n or 1 not in vals.shape):
+    count = O.numel(vals)
+    if count != 1 and (count != n or 1 not in O.shape(vals)):
         raise EngineError("accvals", name)
-    v = np.broadcast_to(vals.reshape(-1), n)
     s = subs.astype(int) - 1
     r, c = int(s[:, 0].max()) + 1, int(s[:, 1].max()) + 1 if d == 2 else 1
     if size is not None and not no_value(size):
@@ -112,40 +150,40 @@ def accumarray(values, call):
         r, c = m, w
     if r * c > O.MAX:
         raise EngineError("big")
-    custom = fun is not None and not no_value(fun)
-    if custom and not O.is_fn(fun):
-        raise EngineError("accfun", name)
     plain = fill is None or no_value(fill)
-    if not plain and not is_single(fill):
-        raise EngineError("scalar", name)
-    rest = 0.0 if plain else single(fill)
-    if not custom and O.is_logical(fill):
-        raise EngineError("accfill", name)
     # The place of each value, down the columns.
     place = s[:, 0] + (s[:, 1] * r if d == 2 else 0)
     if not custom:
+        if not plain and not is_single(fill):
+            raise EngineError("scalar", name)
+        rest = 0.0 if plain else single(fill)
+        if O.is_logical(fill):
+            raise EngineError("accfill", name)
         with np.errstate(all="ignore"):
-            out = np.bincount(place, weights=v, minlength=r * c)
+            out = np.bincount(place, weights=np.broadcast_to(vals.reshape(-1), n), minlength=r * c)
         out[np.bincount(place, minlength=r * c) == 0] = rest
         return O.tidy(out.reshape(r, c, order="F"))
-    # Logical values reach fun as logical values, and when fun gives logical values so is the result, as MATLAB. fill
-    # then needs the class of the result.
-    out = np.full(r * c, rest, dtype=np.float64)
-    flags = True
+    # fun gets the values in their own class, and the result has the class that fun gives, as MATLAB: max of logical values
+    # is logical, and a cell from fun gives a cell array. The groups go in the order of their places in the result.
+    out, first = [None] * (r * c), None
     for p in np.unique(place):
-        group = column(v[place == p])
-        y = call(fun, [O.to_logical(group) if O.is_logical(values[1]) else group])
-        O.refuse(name, y)
-        if O.is_complex(y):
-            raise EngineError("realonly", name)
-        if not is_single(y):
+        at = np.flatnonzero(place == p) if count != 1 else np.zeros(int((place == p).sum()), dtype=int)
+        y = call(fun, [moved(vals if O.is_box(vals) else O.as2d(vals), lambda m: m.reshape(-1, 1)[at])])  # noqa: B023
+        if O.is_fn(y) or O.is_str(y) or O.is_struct(y) or O.numel(y) != 1:
             raise EngineError("accfun", name)
-        flags = flags and O.is_logical(y)
-        out[p] = single(y)
-    if not plain and O.is_logical(fill) != flags:
+        first = y if first is None else first
+        if O.class_of(first) != O.class_of(y):
+            raise EngineError("accfun", name)
+        out[p] = y
+    # max and min of letters give the letter here, as MATLAB, where max('abc') alone is its code.
+    kind = "char" if O.is_char(vals) and fun.name in ("max", "min") else O.class_of(first)
+    if not plain and (O.numel(fill) != 1 or O.class_of(fill) != kind):
         raise EngineError("accfill", name)
-    out = out.reshape(r, c, order="F")
-    return O.to_logical(out) if flags else O.tidy(out)
+    # A place that no row of subs names: fill, or the 0 of the class, or [] in a cell array.
+    rest = (fill if not plain else O._box(first, 1, 1, [first.v.dtype.type(0)]) if O.is_typed(first)
+            else O.Cell(O.objects(1, 1, [np.zeros((0, 0))])) if kind == "cell" else np.float64(0))
+    out = [rest if y is None else y for y in out]
+    return alike(first, [out[i + r * j] for i in range(r) for j in range(c)], (r, c), kind)
 
 
 # ----- Sets -----
@@ -175,12 +213,16 @@ def as_text(name, s):
     return "text", O.strings(1, 1, [O.text_of(a)])
 
 
-def sides(name, a, b, strict):
+def sides(name, a, b, strict, first=False):
     x, y = side(name, a), side(name, b)
     if x[0] in ("string", "cell") or y[0] in ("string", "cell"):
         x, y = as_text(name, x), as_text(name, y)
     elif strict and x[0] != y[0]:
-        raise EngineError("setkind", name)
+        if "char" in (x[0], y[0]):
+            raise EngineError("setkind", name)
+        # Logical values beside numbers are numbers, as MATLAB, and setdiff keeps the class of its first value.
+        if not first:
+            x, y = ("double", x[1]), ("double", y[1])
     return x, y
 
 
@@ -244,7 +286,7 @@ def ismember(values):
 
 def set_call(name, values):
     rows, stable = options(name, values[2:], ("rows", "order"))
-    x, y = sides(name, values[0], values[1], True)
+    x, y = sides(name, values[0], values[1], True, name == "setdiff")
     fit(name, x, y, rows)
     ux, uy = lines(x[1], rows), lines(y[1], rows)
     # The first of each value; one that equals nothing is always its own first.
@@ -287,12 +329,22 @@ def set_call(name, values):
 
 def sortrows(values):
     name = "sortrows"
-    a = numbers(name, values[0], text=True)
+    a = values[0]
+    if O.is_str(a) or O.is_cell(a):
+        # Texts by their place among all the texts of the array, <missing> last.
+        items = list(a.reshape(-1)) if O.is_str(a) else [O.word_of(x) if O.is_char(x) else None for x in O._items(a)]
+        if O.is_cell(a) and None in items:
+            raise EngineError("celltext", name)
+        place = {s: k for k, s in enumerate(sorted({s for s in items if s is not None}))}
+        a = np.array([place.get(s, np.nan) for s in items], dtype=np.float64).reshape(O.shape(a))
+    else:
+        a = numbers(name, a, text=True)
     r, c = a.shape
     rest, turn = list(values[1:]), None
     if rest and (O.is_char(rest[-1]) or O.is_str(rest[-1])):
-        turn = O.word_of(rest.pop())
-        if turn not in ("ascend", "descend"):
+        start = (O.word_of(rest.pop()) or "").lower()
+        turn = next((w for w in ("ascend", "descend") if start and w.startswith(start)), None)
+        if turn is None:
             raise EngineError("sortdir", name)
     if len(rest) > 1:
         raise EngineError("sortdir", name)
@@ -300,7 +352,7 @@ def sortrows(values):
     if rest:
         w = numbers(name, rest[0])
         cols = w.reshape(-1)
-        if not cols.size or 1 not in w.shape or not whole(np.abs(cols), 1, c) or (turn and np.any(cols < 0)):
+        if (cols.size and 1 not in w.shape) or not whole(np.abs(cols), 1, c) or (turn and np.any(cols < 0)):
             raise EngineError("rowcols", name)
     keys = []
     for j in cols:
@@ -359,6 +411,9 @@ def run(name, values, n, names, call):
     if name == "nnz":
         return [np.float64(np.count_nonzero(numbers(name, a, real=False)))]
     if name in ("flip", "rot90"):
+        # A dimension past 2 has one place, so the values stay.
+        if name == "flip" and len(values) > 1 and is_single(values[1]) and single(values[1]) >= 3 and O.integer(single(values[1])):
+            return [a]
         if O.is_fn(a):
             raise EngineError("fnop", name)
         if name == "flip":
@@ -383,7 +438,9 @@ def run(name, values, n, names, call):
     if name == "randi":
         return [randi(values, names)]
     if name == "magic":
-        k, most = single(a), int(np.sqrt(O.MAX))
+        # A side that is not whole loses its fraction, and one below 0 is 0, as MATLAB.
+        k, most = np.floor(single(a)), int(np.sqrt(O.MAX))
+        k = np.float64(0) if k < 0 else k
         if not whole(k, 0, most):
             raise EngineError("magicside", name)
         return [O.tidy(square(int(k)).astype(np.float64).reshape(int(k), int(k)))]

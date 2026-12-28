@@ -244,7 +244,7 @@
       return [row(h.counts), row(h.edges)];
     }
     const edges = down(b);
-    if (!isVec(b) || edges.length < 2 || !edges.every((x, i) => x === x && (!i || x > edges[i - 1]))) bad('edges');
+    if (!isVec(b) || edges.length < 2 || !edges.every((x, i) => x === x && (!i || x >= edges[i - 1]))) bad('edges');
     const counts = new Array(edges.length - 1).fill(0);
     for (const x of v) if (x >= edges[0] && x <= edges[edges.length - 1]) counts[place(edges, x)]++;
     return [row(counts), row(edges)];

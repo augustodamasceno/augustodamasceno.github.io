@@ -345,7 +345,7 @@ def conv(u, v, shape="full"):
         start = len(b) // 2 if shape == "same" else len(b) - 1
         part = full[start:start + (len(a) if shape == "same" else max(len(a) - len(b) + 1, 0))]
         return part.reshape(-1, 1) if is_col(u) else part.reshape(1, -1)
-    both = is_col(u) and is_col(v)
+    both = is_col(u) and (is_col(v) or len(b) == 1) or is_col(v) and len(a) == 1
     if is_cx(u) or is_cx(v):
         out = []
         for k in range(len(a) + len(b) - 1):
@@ -551,6 +551,60 @@ def det(v):
     return d
 
 
+def triangle(a):
+    """'lower' (a diagonal matrix too) or 'upper' for a triangular NumPy matrix, else None. With a NaN or an Inf, MATLAB
+    R2026b goes through the triangle alone (matlab_values.json)."""
+    if a.shape[0] < 2:
+        return None
+    if not np.any(a[np.triu_indices_from(a, 1)] != 0):
+        return "lower"
+    return None if np.any(a[np.tril_indices_from(a, -1)] != 0) else "upper"
+
+
+def steps(cx):
+    """(add, mul, div, minus, zero, one) for numbers, or for pairs."""
+    if cx:
+        return (lambda x, y: (x[0] + y[0], x[1] + y[1])), cmul, cdiv, (lambda x: (-x[0], -x[1])), (0.0, 0.0), (1.0, 0.0)
+    return (lambda x, y: x + y), (lambda x, y: x * y), div, (lambda x: -x), 0.0, 1.0
+
+
+def triangle_inv(rows, side, cx):
+    """The inverse of a triangular matrix by columns, as LAPACK's dtrtri: column j is -inv(before) a(:, j) / a(j, j)."""
+    add, mul, over, minus, zero, one = steps(cx)
+    n = len(rows)
+    order = range(n) if side == "upper" else range(n - 1, -1, -1)
+    x = [[zero] * n for _ in range(n)]
+    diagonal = all((rows[i][j] == (0, 0) if cx else rows[i][j] == 0) for i in range(n) for j in range(n) if i != j)
+    done = []
+    for j in order:
+        x[j][j] = over(one, rows[j][j])
+        if diagonal:
+            continue
+        c = {i: rows[i][j] for i in done}
+        for at, k in enumerate(done):
+            t = c[k]
+            for i in done[:at]:
+                c[i] = add(c[i], mul(t, x[i][k]))
+            c[k] = mul(t, x[k][k])
+        for i in done:
+            x[i][j] = mul(c[i], minus(x[j][j]))
+        done.append(j)
+    return x
+
+
+def triangle_solve(rows, side, b, cx):
+    """rows \\ b for a triangular matrix, one value of x after the other, as BLAS's dtrsm."""
+    add, mul, over, minus, _, _ = steps(cx)
+    n = len(rows)
+    x = [r[:] for r in b]
+    for q in range(len(b[0])):
+        for j in (range(n) if side == "lower" else range(n - 1, -1, -1)):
+            x[j][q] = over(x[j][q], rows[j][j])
+            for i in (range(j + 1, n) if side == "lower" else range(j)):
+                x[i][q] = add(x[i][q], minus(mul(rows[i][j], x[j][q])))
+    return x
+
+
 def inv(v):
     rows = square(v)
     if not isinstance(v, np.ndarray):
@@ -558,6 +612,9 @@ def inv(v):
     if not rows:
         return np.zeros((0, 0))
     n = len(rows)
+    side = None if np.any(np.diagonal(v) == 0) or np.isfinite(v).all() else triangle(v)
+    if side:
+        return (cmat if is_cx(v) else mat)(triangle_inv(rows, side, is_cx(v)))
     if is_cx(v):
         f = clu(crows_of(v))
         eye = [[(1.0 if i == j else 0.0, 0.0) for j in range(n)] for i in range(n)]
@@ -679,14 +736,17 @@ def singular(rows, pivots):
     the diagonal has Inf in its triangle and 0 in the other; any other one with a pivot 0 is all Inf. None otherwise."""
     pair = isinstance(rows[0][0], tuple)
     zero = (lambda t: t[0] == 0 and t[1] == 0) if pair else (lambda t: t == 0)
-    inf, none = ((math.inf, 0.0), (0.0, 0.0)) if pair else (math.inf, 0.0)
+    big, none = ((math.inf, 0.0), (0.0, 0.0)) if pair else (math.inf, 0.0)
     n = len(rows)
+    # With a NaN in the matrix, each Inf of the last two is a NaN.
+    spoiled = np.isnan(np.array(rows, dtype=np.float64)).any()
+    inf = ((math.nan, 0.0) if pair else math.nan) if spoiled else big
     upper = all(zero(rows[i][j]) for i in range(n) for j in range(i))
     lower = all(zero(rows[i][j]) for i in range(n) for j in range(i + 1, n))
     flat = any(zero(rows[i][i]) for i in range(n))
     if upper and lower and flat:
         one = (lambda d: cdiv((1.0, 0.0), d)) if pair else (lambda d: div(1.0, d))
-        return [[none if i != j else inf if zero(rows[i][i]) else one(rows[i][i]) for j in range(n)] for i in range(n)]
+        return [[none if i != j else big if zero(rows[i][i]) else one(rows[i][i]) for j in range(n)] for i in range(n)]
     if (upper or lower) and flat:
         return [[inf if (j >= i if upper else j <= i) else none for j in range(n)] for i in range(n)]
     return [[inf] * n for _ in range(n)] if any(zero(t) for t in pivots) else None
@@ -1002,7 +1062,7 @@ def is_cx(v):
     return np.iscomplexobj(v)
 
 
-def mldivide(a, b):
+def mldivide(a, b, turn=False):
     if not isinstance(a, np.ndarray):
         if is_cx(b):
             return each(b, lambda t: cdiv(t, (float(a), 0.0)))
@@ -1015,6 +1075,18 @@ def mldivide(a, b):
         return np.zeros((ca, cb))
     complex_ = is_cx(a) or is_cx(b)
     if ra == ca:
+        spoiled = not np.isfinite(a).all() or not np.isfinite(b).all()
+        if spoiled and complex_ and not is_cx(a):
+            # A real A takes the real and the imaginary parts of b apart.
+            out = np.zeros((ca, cb), dtype=np.complex128)
+            out.real, out.imag = (mldivide(a, np.array(part), turn) for part in (b.real, b.imag))
+            return out
+        side = triangle(a) if spoiled else None
+        if side:
+            # b / A of a diagonal A takes its values from the last to the first.
+            side = "upper" if turn and not np.any(a[~np.eye(ra, dtype=bool)]) else side
+            rows = crows_of if complex_ else rows_of
+            return (cmat if complex_ else mat)(triangle_solve(rows(a), side, rows(b), complex_), ca, cb)
         rows = None if complex_ else rows_of(a)
         # A lower triangular matrix with a 0 on its diagonal: down the rows, as MATLAB R2026b (numeric.js mldivide).
         if rows and all(rows[i][j] == 0 for i in range(ra) for j in range(i + 1, ra)) and any(rows[i][i] == 0 for i in range(ra)):
@@ -1045,7 +1117,7 @@ def mrdivide(a, b):
             return each(a, lambda t: cdiv(t, (float(b), 0.0)))
         return each(a, lambda t: div(t, b))
     t = lambda v: v.T.copy() if isinstance(v, np.ndarray) else v  # noqa: E731
-    return t(mldivide(t(b), t(a)))
+    return t(mldivide(t(b), t(a), True))
 
 
 def polyfit(x, y, n):
@@ -1123,7 +1195,10 @@ def norm(v, p=None):
             return m
         if kind == 1:
             return 0.0 + pairwise([abs(t) for t in xs])
-        if isinstance(kind, float) and kind > 0:
+        if kind == 0:
+            # p = 0 counts nothing, as MATLAB: n^(1/0) is Inf, or 1 for one value. numpy.linalg.norm(x, 0) counts the values that are not 0.
+            return math.nan if any(math.isnan(t) for t in xs) else 1.0 if len(xs) == 1 else math.inf
+        if isinstance(kind, float):
             with np.errstate(all="ignore"):
                 return float(power(0.0 + pairwise([float(power(abs(t), kind)) for t in xs]), 1 / kind))
         raise NumericError("normp")

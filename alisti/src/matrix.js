@@ -172,6 +172,13 @@
   const isStr = (v) => v instanceof Str;
   // "text" as a 1×1 string array.
   const str = (s) => new Str(1, 1, [s]);
+  // missing, as MATLAB: a value of a class of its own, <missing>. Here it is a string array of <missing> with a mark.
+  const absent = (v = str(null)) => {
+    const w = new Str(v.rows, v.cols, v.list);
+    w.absent = true;
+    return w;
+  };
+  const isAbsent = (v) => v instanceof Str && v.absent === true;
   // The strings of v as numbers from first + 1, in the same shape: a 1×1 one is a number, as any 1×1 matrix.
   const places = (v, first = 0) => tidy(new Mat(v.rows, v.cols, Float64Array.from(v.list, (_, i) => first + i + 1)));
   // A value of the kind of like (strings when there is none), rows×cols, with these items.
@@ -221,7 +228,10 @@
   };
   const isChar = (v) => v instanceof Mat && v.char;
   // v as a char array: a number becomes 1×1.
-  const toChar = (v) => (isMat(v) ? (v.char ? v : new Mat(v.rows, v.cols, v.data, true)) : new Mat(1, 1, Float64Array.of(v), true));
+  // A code is a whole number from 0 to 65535. As MATLAB, the fraction goes away, NaN and what is below 0 are 0, and what
+  // is above 65535 is 65535.
+  const code = (x) => (x >= 0 ? Math.min(Math.floor(x), 65535) : 0);
+  const toChar = (v) => (isMat(v) ? (v.char ? v : new Mat(v.rows, v.cols, v.data.map(code), true)) : new Mat(1, 1, Float64Array.of(code(v)), true));
   const isLogical = (v) => v instanceof Mat && v.logical;
   // v as numbers: a char array becomes its codes, as MATLAB's double, and a logical array its 0 and 1. A Typed gives each
   // value as a double: the nearest one for a value of int64 or uint64 past 2^53.
@@ -341,8 +351,7 @@
     return out;
   };
   // [a b; c d]: each row side by side, then the rows one under the other, as numpy.block.
-  // If any piece is text, so is the result, as in MATLAB: ['a' 66] is 'aB'. Then each number must be a whole code
-  // from 0 to 65535, or the result is the error 'charcode'. A logical piece in text is its code, 0 or 1.
+  // If any piece is text, so is the result, as in MATLAB: ['a' 66] is 'aB'. A logical piece in text is its code, 0 or 1.
   // With a complex piece the result is complex: the real parts and the imaginary parts are joined the same way.
   // Text and complex numbers do not mix: 'complex'.
   const concat = (rows) => {
@@ -359,8 +368,6 @@
       return cplx(r, c, Float64Array.from(values(re)), Float64Array.from(values(im)));
     }
     if (pieces.some(isChar)) {
-      const ok = (x) => Number.isInteger(x) && x >= 0 && x <= 65535;
-      if (pieces.some((v) => !isChar(v) && !values(v).every(ok))) return 'charcode';
       const v = concat(rows.map((items) => items.map(toDouble)));
       return typeof v === 'string' ? v : toChar(v);
     }
@@ -565,8 +572,12 @@
   // plain: every value is a + i * s, which is what MATLAB gives a for loop over a range (found by typing loops in MATLAB
   // R2026b). The count is the same.
   const steps = (a, s, b, plain = false) => {
-    if (!Number.isFinite(a) || !Number.isFinite(s) || !Number.isFinite(b)) return 'range';
+    // As MATLAB: NaN in any of the three gives one NaN, and so does Inf:Inf. A step of Inf gives a alone.
+    if (Number.isNaN(a + s + b) && (Number.isNaN(a) || Number.isNaN(s) || Number.isNaN(b) || a === b)) return { n: 1, at: () => NaN };
     if (s === 0 || (s > 0 ? a > b : a < b)) return { n: 0, at: () => NaN };
+    if (a === b && !Number.isFinite(a)) return { n: 1, at: () => NaN };
+    if (Number.isFinite(a) && !Number.isFinite(s)) return { n: 1, at: () => a };
+    if (!Number.isFinite(a) || !Number.isFinite(s) || !Number.isFinite(b)) return 'range';
     const whole = Number.isInteger(a) && Number.isInteger(s) && Math.abs(a) < 2 ** 53 && Math.abs(s) < 2 ** 53;
     if (whole && s === 1) {
       const m = Math.floor(b - a);
@@ -710,7 +721,7 @@
   };
 
   A.matrix = {
-    MAX, WORK, DEEP, Mat, Str, Cell, Struct, Typed, LISTS, isTyped, Fn, isFn, isCell, isStruct, EXCEPTION, TF, SS, objectOf, isException, isSystem, isBox, boxed, listF, setField, withFields, weigh, pack, unpack, dot2, steps, isMat, isStr, str, places, fromPlaces, isChar, toChar, toDouble, isLogical, toLogical, like, codes, text, string, letters, shape, numel, isVector, values, tidy, row, empty, get, getF, valuesF, fromF,
+    MAX, WORK, DEEP, Mat, Str, Cell, Struct, Typed, LISTS, isTyped, Fn, isFn, isCell, isStruct, EXCEPTION, TF, SS, objectOf, isException, isSystem, isBox, boxed, listF, setField, withFields, weigh, pack, unpack, dot2, steps, isMat, isStr, str, absent, isAbsent, places, fromPlaces, isChar, toChar, toDouble, isLogical, toLogical, like, codes, text, string, letters, shape, numel, isVector, values, tidy, row, empty, get, getF, valuesF, fromF,
     hcat, vcat, concat, map1, map2, transpose, matmul, colon, linspace, linspaceNp, clinspace, filled, eye, reshape, repmat,
     isComplex, cplx, imagOf, realOf, toComplex, narrow, numbered, gather, viaPlaces, ctranspose, cmap1, cmap2,
   };

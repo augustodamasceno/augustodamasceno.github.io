@@ -136,11 +136,20 @@ def run(name, args):
         z, w = real(args[0]), real(args[1])
         if np.any(z < 0) or np.any(w < 0):
             raise bad("negative")
-        if z.size != 1 and w.size != 1 and z.shape != w.shape:
-            raise bad("samesize")
+        try:
+            shape = np.broadcast_shapes(z.shape, w.shape)
+        except ValueError:
+            raise bad("distsize") from None
+        if shape[0] * shape[1] > o.MAX:
+            raise bad("big")
+        z, w = np.broadcast_to(z, shape), np.broadcast_to(w, shape)
         return each(lambda a, b: special("beta", a, b), z, w)
     if name == "primes":
-        found = primes(one(args[0], SIEVE)).reshape(1, -1)
+        # primes(2.5) is primes(2), and below 2 there are none.
+        top = args[0]
+        if not o.is_char(top) and not o.is_complex(top) and o.numel(top) == 1 and not np.isnan(o.as2d(top)).any():
+            top = np.float64(max(np.floor(np.float64(o.as2d(top)[0, 0])), 0))
+        found = primes(one(top, SIEVE)).reshape(1, -1)
         # primes(true) has no primes, and they are logical, as MATLAB.
         return np.zeros((1, 0), dtype=bool) if o.is_logical(args[0]) else o.tidy(found)
     if name == "factor":
@@ -159,15 +168,15 @@ def run(name, args):
             raise bad("big")
         return pick(args[0], list(itertools.combinations(range(v.size), k)) if count else [], count, k)
     if name == "perms":
-        n = np.asarray(o.as2d(args[0])).size
-        if n and not o.is_vector(args[0]):
-            raise bad("vector")
+        # The values of a matrix, down its columns.
+        v = np.asarray(o.as2d(args[0])).reshape(1, -1, order="F")
+        n = v.size
         if math.factorial(n) * n > o.MAX:
             raise bad("big")
-        return pick(args[0], list(itertools.permutations(range(n)))[::-1], math.factorial(n), n)
+        return pick(v, list(itertools.permutations(range(n)))[::-1], math.factorial(n), n)
     x = real(args[0])
     if name == "factorial":
-        return each(lambda n: as_double(math.factorial(min(whole(n), 200))), x)
+        return each(lambda n: INF if n == INF else as_double(math.factorial(min(whole(n), 200))), x)
     if name == "isprime":
         return np.array([gmpy2.is_prime(whole(float(t))) for t in x.reshape(-1)], dtype=bool).reshape(x.shape)
     if name == "gammaln" and np.any(x < 0):

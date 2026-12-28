@@ -2,7 +2,7 @@
   "source": "alisti/src/fourier.js",
   "battery": "alisti/tests/fourier.test.js",
   "made_by": "python3 alisti/tests/run_js.py",
-  "made_from": "df0c80e861a47d6e90c406992b71a04d9567df8b315136de698612ea8998043f",
+  "made_from": "6d7a53fa0ea647abb202d8a8754345270c399b1ac7c10dfa350f3cbf56be4acb",
   "seed": 20261211,
   "count": 5349,
   "cases": [
@@ -5350,7 +5350,7 @@
     {"fn": "call", "in": {"name": "ifft", "args": ["3"]}, "out": "3"},
     {"fn": "call", "in": {"name": "ifft", "args": ["3", {"rows": 1, "cols": 9, "data": ["115", "121", "109", "109", "101", "116", "114", "105", "99"], "char": true}]}, "out": "3"},
     {"fn": "call", "in": {"name": "ifft", "args": [{"rows": 0, "cols": 0, "data": []}, {"rows": 1, "cols": 9, "data": ["115", "121", "109", "109", "101", "116", "114", "105", "99"], "char": true}]}, "out": {"rows": 0, "cols": 0, "data": []}},
-    {"fn": "call", "in": {"name": "ifft", "args": [{"rows": 1, "cols": 3, "data": ["nan", "nan", "nan"]}, {"rows": 1, "cols": 9, "data": ["115", "121", "109", "109", "101", "116", "114", "105", "99"], "char": true}]}, "out": {"rows": 1, "cols": 3, "data": ["nan", "nan", "nan"], "imag": ["0", "nan", "nan"]}},
+    {"fn": "call", "in": {"name": "ifft", "args": [{"rows": 1, "cols": 3, "data": ["nan", "nan", "nan"]}, {"rows": 1, "cols": 9, "data": ["115", "121", "109", "109", "101", "116", "114", "105", "99"], "char": true}]}, "out": {"rows": 1, "cols": 3, "data": ["nan", "nan", "nan"]}},
     {"fn": "call", "in": {"name": "ifft", "args": [{"rows": 1, "cols": 3, "data": ["nan", "1", "1"]}]}, "out": {"rows": 1, "cols": 3, "data": ["nan", "nan", "nan"]}},
     {"fn": "call", "in": {"name": "ifft", "args": [{"rows": 1, "cols": 3, "data": ["1", "inf", "inf"]}]}, "out": {"rows": 1, "cols": 3, "data": ["inf", "nan", "nan"]}},
     {"fn": "call", "in": {"name": "fft", "args": [{"rows": 1, "cols": 4, "data": ["1", "2", "3", "4"]}, {"rows": 1, "cols": 9, "data": ["115", "121", "109", "109", "101", "116", "114", "105", "99"], "char": true}]}, "out": {"error": "integer", "pos": 0, "text": ""}},

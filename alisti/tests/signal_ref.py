@@ -66,7 +66,7 @@ def divide(u, v):
         w[k:k + len(v)] -= d * np.array(v, dtype=np.float64)
     w[:len(u) - len(v) + 1] = 0
     if len(r) and len(v) > 1:
-        assert np.array_equal(w[len(w) - len(r):], r) or np.array_equal(r, [0]) or len(r) >= len(v), "polydiv"
+        assert np.array_equal(w[len(w) - len(r):], r, equal_nan=True) or np.array_equal(r, [0]) or len(r) >= len(v), "polydiv"
     return [float(x) for x in q], [float(x) for x in w]
 
 
@@ -304,19 +304,60 @@ def flatten(x, degree):
     return out
 
 
-def gradient(f, g, axis):
+def rises(f, g, axis, kind="double", step="double"):
     """gradient along an axis by MATLAB's rule, found by typing calls in MATLAB R2026b (matlab_values.json): at a point
     inside, the rise between its two neighbours over the distance between them, and at each end the rise to its one
     neighbour over that distance. A distance h stands for the places h * (1:n). numpy.gradient gives the same where
-    the places are evenly 1 apart (test_signal.py checks it), and weighs the two sides by their gaps otherwise."""
+    the places are evenly 1 apart (test_signal.py checks it), and weighs the two sides by their gaps otherwise.
+    kind and step are the classes of the values and of the spacing: a difference stays in the class of its values, and
+    with single in either the result is a single."""
     f = np.moveaxis(np.asarray(f, dtype=np.float64), axis, -1)
     n = f.shape[-1]
-    x = np.asarray(g, dtype=np.float64) if np.ndim(g) else np.float64(g) * np.arange(1.0, n + 1.0)
+    near = lambda v, on: v.astype(np.float32).astype(np.float64) if on else v  # noqa: E731
     lo = np.maximum(np.arange(n) - 1, 0)
     hi = np.minimum(np.arange(n) + 1, n - 1)
     with np.errstate(all="ignore"):
-        out = (f[..., hi] - f[..., lo]) / (x[hi] - x[lo])
+        x = np.asarray(g, dtype=np.float64) if np.ndim(g) else near(np.float64(g) * np.arange(1.0, n + 1.0), step == "single")
+        up = near(f[..., hi] - f[..., lo], kind == "single")
+        if kind not in ("double", "single"):
+            up = np.clip(up, float(np.iinfo(kind).min), float(np.iinfo(kind).max))
+        out = near(up / near(x[hi] - x[lo], step == "single"), "single" in (kind, step))
     return np.moveaxis(out, -1, axis)
+
+
+def gradient(values, n=2):
+    """gradient(f), (f, h) and (f, hx, hy), with the class of each value."""
+    def fail(code):
+        return EngineError(code, "gradient")
+    kinds = [v.kind if O.is_typed(v) else "double" for v in values]
+    f = numbers("gradient", values[0])
+    if not f.size and len(values) == 1 and n < 2:
+        return [values[0] if isinstance(values[0], np.ndarray) and values[0].dtype == np.float64 else O.tidy(f)]
+    if not f.size:
+        raise fail("novalues")
+    flat = 1 in f.shape
+    if flat and len(values) > 2:
+        raise fail("spacing")
+    if flat and n > 1:
+        raise fail("gradflat")
+
+    def spacing(k, m):
+        x = numbers("gradient", values[k])
+        if x.size and 1 not in x.shape:
+            raise fail("vector")
+        if x.size not in (1, m):
+            raise fail("spacing")
+        return float(x[0, 0]) if x.size == 1 else x.reshape(-1)
+
+    def slopes(g, axis, step):
+        return O.tidy(rises(f, g, axis, kinds[0], step)) if f.shape[axis] > 1 else O.tidy(np.zeros(f.shape))
+    across, down = (1, len(values) - 1) if len(values) > 1 else (None, None)
+    if flat:
+        return [slopes(spacing(1, f.size) if across else 1.0, 1 if f.shape[0] == 1 else 0, kinds[1] if across else "double")]
+    if len(values) == 2 and O.numel(values[1]) != 1:
+        raise fail("spacing")
+    gaps = [(spacing(k, f.shape[axis]), axis, kinds[k]) if k else (1.0, axis, "double") for k, axis in ((across, 1), (down, 0))]
+    return [slopes(*g) for g in gaps]
 
 
 def run(name, values, n):
@@ -362,6 +403,11 @@ def run(name, values, n):
             raise fail("dim")
         return int(d)
 
+    def above(v):
+        # A dimension above 2 has one place in every array here, so there is nothing to move or to unwrap.
+        d = one(v)
+        return d > 2 and float(d).is_integer()
+
     def lanes(v, dim, f):
         out = np.array(v, dtype=np.float64)
         for k in range(v.shape[2 - dim]):
@@ -372,18 +418,31 @@ def run(name, values, n):
         return O.tidy(out)
 
     NAN = math.nan
+    def word_in(v, allowed):
+        """The one word of a list that starts with these letters, as MATLAB takes them. None for none, or for two."""
+        start = (word(v) or "").lower()
+        found = [full for full in allowed if start and full.startswith(start)]
+        return found[0] if len(found) == 1 or start in found else None
     arg = lambda k: values[k] if len(values) > k else np.zeros((0, 0))  # noqa: E731
     first = lambda v: 1 if v.shape[0] != 1 else 2  # noqa: E731
     lower = lambda v: (word(v) or "").lower()  # noqa: E731
     whole = lambda v: math.isfinite(v) and v == math.floor(v)  # noqa: E731
     with np.errstate(all="ignore"):
         if name == "polyder":
-            a = finite(values[0])
-            if len(values) == 1:
-                return [O.tidy(np.array([strip(derivative(a))]))]
-            b = finite(values[1])
+            # A matrix gives its values down the columns, as MATLAB.
+            a, *more = ([float(t) for t in real(v).reshape(-1, order="F")] for v in values)
+            b = more[0] if more else [1.0]
+            if not a or not b:
+                if n > 1:
+                    raise fail("novalues")
+                return [0.0]
             if n < 2:
-                return [O.tidy(np.array([strip(derivative(times(a, b)))]))]
+                if all(map(math.isfinite, a + b)):
+                    return [O.tidy(np.array([strip(derivative(times(a, b)))]))]
+                # a' b + a b', where the derivative of a constant is 0, and 0 times NaN or Inf is NaN.
+                m = max(1, len(a) + len(b) - 2)
+                p, q = (([0.0] * m + v)[-m:] for v in (times(derivative(a) or [0.0], b), times(a, derivative(b) or [0.0])))
+                return [O.tidy(np.array([strip([x + y for x, y in zip(p, q)])]))]
             x, y = times(derivative(a) or [0.0], b), times(a, derivative(b) or [0.0])
             m, d = max(len(x), len(y)), times(b, b)
             if not any(d):
@@ -391,18 +450,24 @@ def run(name, values, n):
             q = np.subtract([0.0] * (m - len(x)) + x, [0.0] * (m - len(y)) + y)
             return [O.tidy(np.array([strip(list(q))])), O.tidy(np.array([strip(d)]))]
         if name == "polyint":
-            p = [] if none(values[0]) else finite(values[0])
+            p = vector(values[0])
             # The polynomial is a row, as MATLAB asks.
             if len(p) > 1 and O.as2d(values[0]).shape[0] != 1:
                 raise fail("rowvec")
             k = one(values[1]) if len(values) > 1 else 0.0
-            if not math.isfinite(k):
+            if len(values) > 1 and O.numel(values[1]) > 1:
                 raise fail("polyconst")
-            return [O.tidy(np.polyint(np.array(p, dtype=np.float64), k=k).reshape(1, -1) if p else np.array([[k]]))]
+            out = np.polyint(np.array(p, dtype=np.float64), k=k).reshape(1, -1) if p else np.array([[k]])
+            # [] as the constant leaves its place out, as MATLAB.
+            return [O.tidy(out[:, :-1] if len(values) > 1 and none(values[1]) else out)]
         if name == "deconv":
-            y, h = finite(values[0]), finite(values[1])
+            y, h = vector(values[0]), vector(values[1])
+            if not h:
+                raise fail("novalues")
             if h[0] == 0:
                 raise fail("firstzero")
+            if not math.isfinite(h[0]):
+                raise fail("finite")
             return [like(values[0], x) for x in divide(y, h)]
         if name == "residue":
             if len(values) == 3:
@@ -440,36 +505,15 @@ def run(name, values, n):
             empty = np.zeros((0, 0))
             return [pairs(r, True) if r else empty, pairs(p, True) if p else empty, O.tidy(np.array([k])) if k else empty]
         if name == "gradient":
-            f = real(values[0])
-            if not f.size and len(values) == 1 and n < 2:
-                return [values[0] if isinstance(values[0], np.ndarray) and values[0].dtype == np.float64 else O.tidy(f)]
-            if not f.size:
-                raise fail("novalues")
-            flat = 1 in f.shape
-            if flat and len(values) > 2:
-                raise fail("spacing")
-            if flat and n > 1:
-                raise fail("gradflat")
-
-            def spacing(v, m):
-                x = vector(v)
-                if len(x) not in (1, m):
-                    raise fail("spacing")
-                return x[0] if len(x) == 1 else np.array(x)
-
-            def slopes(g, axis):
-                return O.tidy(gradient(f, g, axis)) if f.shape[axis] > 1 else O.tidy(np.zeros(f.shape))
-            if flat:
-                g = spacing(values[1], f.size) if len(values) > 1 else 1.0
-                return [slopes(g, 1 if f.shape[0] == 1 else 0)]
-            if len(values) == 2 and real(values[1]).size != 1:
-                raise fail("spacing")
-            across = spacing(values[1], f.shape[1]) if len(values) > 1 else 1.0
-            down = spacing(values[-1], f.shape[0]) if len(values) > 1 else 1.0
-            return [slopes(across, 1), slopes(down, 0)]
+            return gradient(values, n)
         if name in ("fftshift", "ifftshift"):
-            x = values[0] if O.is_logical(values[0]) else any_number(values[0])
+            x = values[0] if O.is_logical(values[0]) or O.is_str(values[0]) else values[0].v if O.is_box(values[0]) else any_number(values[0])
+            if len(values) > 1 and above(values[1]):
+                return [values[0]]
             axes = (dimension(values[1]) - 1,) if len(values) > 1 else (0, 1)
+            if O.is_box(values[0]) or O.is_str(values[0]):
+                import sets_ref
+                return [sets_ref.moved(values[0], lambda m: getattr(np.fft, name)(m, axes=axes))]
             return [O.tidy(getattr(np.fft, name)(x, axes=axes)) if x.size else values[0]]
         if name in ("fft2", "ifft2"):
             x = any_number(values[0])
@@ -487,21 +531,31 @@ def run(name, values, n):
         if name == "xcorr":
             rest, scale = list(values[1:]), "none"
             if rest and word(rest[-1]) is not None:
-                scale = word(rest.pop()).lower()
+                scale = word_in(rest.pop(), ("none", "biased", "unbiased", "normalized", "coeff"))
             scale = "normalized" if scale == "coeff" else scale
-            if scale not in ("none", "biased", "unbiased", "normalized") or len(rest) > 2:
+            if scale is None or len(rest) > 2:
                 raise fail("corropt")
+            wide = real(values[0])
+            if min(wide.shape) > 1:
+                # Every column with every column, each pair in a column of the result.
+                if len(rest) > 1 or (rest and real(rest[0]).size != 1):
+                    raise fail("corropt")
+                height, width = wide.shape
+                if width * width * (2 * height - 1) > MAX:
+                    raise fail("big")
+                pairs_ = [run(name, [wide[:, [i]], wide[:, [j]], *rest, O._one_text(scale)], 2) for i in range(width) for j in range(width)]
+                return [O.tidy(np.hstack([O.as2d(r) for r, _ in pairs_])), pairs_[0][1]]
             x = vector(values[0])
             y = x
             if rest and (len(rest) == 2 or real(rest[0]).size != 1):
                 y = vector(rest.pop(0))
-            elif rest and len(x) == 1:
-                raise fail("corropt")
-            if not x or not y:
+            if not x and len(values) == 1:
+                return [values[0], np.zeros((0, 0))]
+            if not x and not y:
                 raise fail("novalues")
             m = max(len(x), len(y))
-            most = one(rest[0]) if rest else m - 1
-            if not whole(most) or most < 0:
+            most = abs(one(rest[0])) if rest else m - 1
+            if not whole(most):
                 raise fail("maxlag")
             most = int(most)
             if scale != "none" and len(x) != len(y):
@@ -514,23 +568,26 @@ def run(name, values, n):
                 start = max(0, -lag)
                 stop = max(start, min(len(y), len(x) - lag))
                 s = dot2(x[start + lag:stop + lag], y[start:stop]) if stop > start else 0.0
-                if scale == "unbiased":
-                    r.append(0.0 if abs(lag) >= m else div(s, m - abs(lag)))
+                if abs(lag) >= m:
+                    r.append(0.0)
+                elif scale == "unbiased":
+                    r.append(div(s, m - abs(lag)))
                 else:
                     r.append(s / m if scale == "biased" else div(s, over) if scale == "normalized" else s)
             # One value with a vector gives a column, as MATLAB.
-            first = O.tidy(np.array(r, dtype=np.float64).reshape(-1, 1)) if len(x) == 1 and len(y) > 1 else like(values[0], r)
+            first = O.tidy(np.array(r, dtype=np.float64).reshape(-1, 1)) if len(x) == 1 and len(r) > 1 else like(values[0], r)
             return [first, O.tidy(np.arange(-most, most + 1, dtype=np.float64).reshape(1, -1))]
         if name in ("hann", "hamming"):
-            m = one(values[0])
-            if not whole(m) or m < 0:
+            # The length is rounded, and [] is 0, as MATLAB.
+            m = 0.0 if none(values[0]) else one(values[0])
+            if not math.isfinite(m) or m < 0:
                 raise fail("winlen")
+            m = math.floor(m + 0.5)
             if m > MAX:
                 raise fail("big")
-            how = lower(values[1]) if len(values) > 1 else "symmetric"
-            if how not in ("symmetric", "periodic"):
+            how = "symmetric" if none(arg(1)) or O.is_char(arg(1)) and not O.numel(arg(1)) else word_in(values[1], ("symmetric", "periodic"))
+            if how is None:
                 raise fail("winopt")
-            m = int(m)
             over = m if how == "periodic" else m - 1
             if m == 1:
                 return [1.0]
@@ -556,11 +613,18 @@ def run(name, values, n):
                 return [O.tidy(np.array([f["b"]])), O.tidy(np.array([f["a"]]))]
             return [pairs(f["z"], True) if f["z"] else np.zeros((0, 1)), pairs(f["p"], True), f["k"]]
         if name == "freqz":
-            b, a, rest = finite(values[0]), finite(values[1]), list(values[2:])
+            def coefficients(v):
+                x = any_number(v)
+                if x.size and 1 not in x.shape:
+                    raise fail("vector")
+                if np.isinf(x.real).any():
+                    raise fail("finite")
+                return [complex(t) for t in x.reshape(-1)], O.is_complex(v)
+            (b, bi), (a, ai), rest = coefficients(values[0]), coefficients(values[1]), list(values[2:])
             grid = rest.pop(0) if rest and word(rest[0]) is None else np.zeros((0, 0))
             circle_ = False
             if rest and word(rest[0]) is not None:
-                if word(rest.pop(0)).lower() != "whole":
+                if word_in(rest.pop(0), ("whole",)) is None:
                     raise fail("freqopt")
                 circle_ = True
             rate = one(rest.pop(0)) if rest else None
@@ -587,14 +651,20 @@ def run(name, values, n):
             if len(w) * (len(a) + len(b)) > WORK / 10:
                 raise fail("big")
 
-            def total(p, k):
+            def total(p, k, both):
                 at = [angle(k, j) for j in range(len(p))]
-                return (dot2(p, [v[0] for v in at]), -dot2(p, [v[1] for v in at]))
+                c, s, x, y = [v[0] for v in at], [v[1] for v in at], [v.real for v in p], [v.imag for v in p]
+                out = (dot2(x, c), -dot2(x, s))
+                return (out[0] + dot2(y, s), out[1] + dot2(y, c)) if both else out
             # Frequencies given in a row give rows, as MATLAB. A count of points gives columns.
             flat = len(places) > 1 and np.shape(grid)[0] == 1
-            return [pairs([cdiv(total(b, k), total(a, k)) for k in range(len(w))], not flat),
+            return [pairs([cdiv(total(b, k, bi), total(a, k, ai)) for k in range(len(w))], not flat),
                     O.tidy(np.array(w, dtype=np.float64).reshape((1, -1) if flat else (-1, 1)))]
         if name == "filtfilt":
+            if any(O.is_char(v) for v in values):
+                raise fail("text")
+            if any(none(v) for v in values):
+                return [np.zeros((0, 0))]
             b, a = finite(values[0]), finite(values[1])
             if a[0] == 0:
                 raise fail("firstzero")
@@ -617,9 +687,14 @@ def run(name, values, n):
                 raise fail("detrendn")
             return [lanes(x, first(x), lambda v: flatten(v, int(degree)) if v else v)]
         x = real(values[0])
-        jump = math.pi if none(arg(1)) else one(arg(1))
+        # NaN counts as pi, as MATLAB.
+        given = arg(1)
+        jump = math.pi if none(given) or (O.is_char(given) and not given.size) else one(given)
+        jump = math.pi if math.isnan(jump) and O.numel(given) == 1 else jump
         if math.isnan(jump):
             raise fail("jump")
+        if len(values) > 2 and above(values[2]):
+            return [O.tidy(x)]
         dim = dimension(values[2]) if len(values) > 2 else first(x)
         # A value that is not finite stays, and numpy.unwrap takes the others of its lane, as MATLAB's unwrap does.
         def lane(v):

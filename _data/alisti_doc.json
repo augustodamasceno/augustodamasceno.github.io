@@ -697,7 +697,7 @@
       "s1 < s2",
       "s{k}"
      ],
-     "text": "Double quotes make a string, one piece of text. + joins strings, and a number joins as its text. [\"a\" \"bc\"] is an array of 2 strings. <, <=, > and >= compare two strings by the codes of their characters, so \"B\" comes before \"a\". s{k} is the text of string k as a row of characters.",
+     "text": "Double quotes make a string, one piece of text. + joins strings, and a number joins as its text. [\"a\" \"bc\"] is an array of 2 strings. <, <=, > and >= compare two strings by the codes of their characters, so \"B\" comes before \"a\". s{k} is the text of string k as a row of characters. missing is a string with no text.",
      "examples": [
       {
        "code": "\"a\" + \"b\"",
@@ -1190,7 +1190,7 @@
      "forms": [
       "sind(x)"
      ],
-     "text": "Sine of an angle in degrees. It is exact where the value is 0, 0.5 or 1, so sind(180) is 0.",
+     "text": "Sine of an angle in degrees. It is exact where the value is 0, 0.5 or 1, so sind(180) is 0. It takes complex angles too.",
      "examples": [
       {
        "code": "sind(30)",
@@ -2144,7 +2144,7 @@
      "forms": [
       "beta(z, w)"
      ],
-     "text": "The beta function, gamma(z) gamma(w) / gamma(z + w), for values from 0 up. Both have the same size, or one is a single number.",
+     "text": "The beta function, gamma(z) gamma(w) / gamma(z + w), for values from 0 up. z and w have the same size, or one is a single number. A row and a column give a matrix.",
      "examples": [
       {
        "code": "beta(2, 3)",
@@ -2512,7 +2512,7 @@
       "zeros(m, n, 'int8')",
       "zeros(m, n, 'like', x)"
      ],
-     "text": "A matrix of zeros. zeros(n) is n×n. The name of a class at the end sets it.",
+     "text": "A matrix of zeros. zeros(n) is n×n. The name of a class at the end sets it. Sizes of 1 after the second change nothing.",
      "examples": [
       {
        "code": "zeros(2, 3)",
@@ -2758,9 +2758,10 @@
      "forms": [
       "size(A)",
       "size(A, dim)",
-      "[r, c] = size(A)"
+      "[r, c] = size(A)",
+      "size(A, [1 2])"
      ],
-     "text": "Rows and columns of A. size(A, 1) gives the rows and size(A, 2) the columns.",
+     "text": "Rows and columns of A. size(A, 1) gives the rows and size(A, 2) the columns. With several dimensions it gives a size for each one. From the third on, the size is 1.",
      "examples": [
       {
        "code": "size([1 2 3; 4 5 6])",
@@ -2786,9 +2787,10 @@
     {
      "name": "numel",
      "forms": [
-      "numel(A)"
+      "numel(A)",
+      "numel(A, i, ':')"
      ],
-     "text": "How many values A holds.",
+     "text": "How many values A holds. numel(A, i, ':') is how many values A(i, :) has.",
      "examples": [
       {
        "code": "numel(ones(3, 4))",
@@ -2800,6 +2802,12 @@
        "code": "numel([])",
        "out": [
         "ans = 0"
+       ]
+      },
+      {
+       "code": "numel(ones(3, 4), 1, ':')",
+       "out": [
+        "ans = 4"
        ]
       }
      ]
@@ -3082,7 +3090,7 @@
       "[X, Y] = meshgrid(x, y)",
       "[X, Y] = meshgrid(x)"
      ],
-     "text": "Grids for a function of two variables: X repeats x in each row, Y repeats y in each column, as numpy.meshgrid. meshgrid(x) is meshgrid(x, x).",
+     "text": "Grids for a function of two variables: X repeats x in each row, Y repeats y in each column, as numpy.meshgrid. meshgrid(x) is meshgrid(x, x). A matrix x gives its values down the columns. Text stays text.",
      "examples": [
       {
        "code": "[X, Y] = meshgrid(1:3, 4:5)",
@@ -3399,9 +3407,10 @@
       "sum(x, 'native')",
       "sum(x, dim, 'native')",
       "sum(A, 'all')",
-      "sum(x, 'omitnan')"
+      "sum(x, 'omitnan')",
+      "sum(A, [1 2])"
      ],
-     "text": "Sum of a vector, or of each column of a matrix. sum(A, 2) adds along each row. sum([]) is 0. Integers give a double. With 'native' the result stays in their class, and stops at its ends. sum(A, 'all') adds every value. With 'omitnan' each NaN is left out.",
+     "text": "Sum of a vector, or of each column of a matrix. sum(A, 2) adds along each row. sum([]) is 0. Integers give a double. With 'native' the result stays in their class, and stops at its ends. sum(A, 'all') and sum(A, [1 2]) add every value. With 'omitnan' each NaN is left out. The first letters of a word are enough, as in sum(x, 'o').",
      "examples": [
       {
        "code": "sum([1 2 3])",
@@ -3610,7 +3619,7 @@
       "cummax(A, dim)",
       "cummax(x, 'includenan')"
      ],
-     "text": "The largest value so far. NaN is left out, as in max. With 'includenan' the result is NaN from the first NaN on.",
+     "text": "The largest value so far. NaN is left out, as in max. With 'includenan' the result is NaN from the first NaN on. Complex values go by abs, then by angle.",
      "examples": [
       {
        "code": "cummax([1 3 2 5 4])",
@@ -3847,7 +3856,7 @@
       "[y, i] = sort(x)",
       "sort(c)"
      ],
-     "text": "Values in increasing order, each column by default, or from the largest with 'descend'. [y, i] = sort(x) also gives where each one came from. NaN goes last, or first with 'descend'. Equal values keep their order. Complex values go by abs, then by angle, as MATLAB. Strings go by the codes of their letters, with <missing> last. A cell array of text, as a row or a column, sorts the same way, up only.",
+     "text": "Values in increasing order, each column by default, or from the largest with 'descend'. [y, i] = sort(x) also gives where each one came from. NaN goes last, or first with 'descend'. Equal values keep their order. Complex values go by abs, then by angle, as MATLAB. Strings go by the codes of their letters, with <missing> last. A cell array of text, as a row or a column, sorts the same way, up only. sort(x, 'd') is enough for 'descend'.",
      "examples": [
       {
        "code": "sort([3 1 2])",
@@ -4328,7 +4337,7 @@
       "histcounts(x, edges)",
       "[n, edges] = histcounts(x, ...)"
      ],
-     "text": "How many values fall in each bin. The n bins have MATLAB's edges: the first on a round number at or under the smallest value, and a round width. Without n the bins are MATLAB's choice: one for each whole number when the values are whole and at most 50 apart, and Scott's rule with a round width in any other case. With edges, a bin takes its left edge, and the last bin its right edge too. NaN, Inf and values outside the edges are left out.",
+     "text": "How many values fall in each bin. The n bins have MATLAB's edges: the first on a round number at or under the smallest value, and a round width. Without n the bins are MATLAB's choice: one for each whole number when the values are whole and at most 50 apart, and Scott's rule with a round width in any other case. With edges, a bin takes its left edge, and the last bin its right edge too. NaN, Inf and values outside the edges are left out. Two edges may be equal.",
      "examples": [
       {
        "code": "histcounts([1 2 2 3 5], 0:2:6)",
@@ -4367,7 +4376,7 @@
       "accumarray(places, values, size, f)",
       "accumarray(places, values, size, f, fill)"
      ],
-     "text": "Groups values by place and adds each group. places is a column of numbers, or two columns with a row and a column. One value, such as 1, counts. f gets each group as a column and gives one number, such as @max. A place with no values gets 0, or fill. [] stands for a size, f or fill left out.",
+     "text": "Groups values by place and adds each group. places is a column of numbers, or two columns with a row and a column. One value, such as 1, counts. f gets each group as a column and gives one value, such as @max. The result has the class that f gives, and it may be a cell. A place with no values gets 0, or fill, which has the class of the result. [] stands for a size, f or fill left out.",
      "examples": [
       {
        "code": "accumarray([1; 2; 1; 4], [10; 20; 30; 40])",
@@ -4397,6 +4406,12 @@
        "code": "accumarray([1; 3], [10; 20], [4 1], @sum, NaN)",
        "out": [
         "ans = [10; NaN; 20; NaN]"
+       ]
+      },
+      {
+       "code": "accumarray([1; 2; 1], [10; 20; 30], [], @(v) {v})",
+       "out": [
+        "ans = {[10; 30]; 20}"
        ]
       }
      ]
@@ -4880,9 +4895,10 @@
      "forms": [
       "char(codes)",
       "char(s)",
-      "char(c)"
+      "char(c)",
+      "char(a, b, ...)"
      ],
-     "text": "The letters of the codes, or the text of a string. A cell array of text gives a row for each cell, with spaces at the end of the short ones.",
+     "text": "The letters of the codes, or the text of a string. A cell array of text gives a row for each cell, with spaces at the end of the short ones. char(a, b) gives a row for each text or number.",
      "examples": [
       {
        "code": "char([72 105])",
@@ -4901,6 +4917,12 @@
        "out": [
         "ans = ['a  '; 'bcd']"
        ]
+      },
+      {
+       "code": "char('a', 'bcd')",
+       "out": [
+        "ans = ['a  '; 'bcd']"
+       ]
       }
      ]
     },
@@ -4912,7 +4934,7 @@
       "num2str(A)",
       "num2str(A, format)"
      ],
-     "text": "A number as text with 4 decimals at most, as MATLAB. A whole number shows all its digits up to 2^53. num2str(x, n) keeps n significant digits. A complex number gives a+bi, each part written the same way. A matrix gives a char matrix with a row of text for each row, in columns of one width set by the largest value, as MATLAB's num2str. num2str(A, format) writes each row with the format, and lines up on the right the text of each pass of the format.",
+     "text": "A number as text with 4 decimals at most, as MATLAB. A whole number shows all its digits up to 2^53. num2str(x, n) keeps n significant digits. A complex number gives a+bi, each part written the same way. A matrix gives a char matrix with a row of text for each row, in columns of one width set by the largest value, as MATLAB's num2str. num2str(A, format) writes each row with the format, and lines up on the right the text of each pass of the format. The text of a string stays as it is.",
      "examples": [
       {
        "code": "num2str(pi)",
@@ -5083,7 +5105,7 @@
       "string(A)",
       "string(c)"
      ],
-     "text": "A string from a number or from a char array. A number gets 5 significant digits at most, as MATLAB. Each value of a matrix gives its own string, and NaN gives <missing>. A complex number gives a+bi, as num2str, and keeps a zero imaginary part. A cell array gives a string for each cell, which must hold one text or one number.",
+     "text": "A string from a number or from a char array. A number gets 5 significant digits at most, as MATLAB. Each value of a matrix gives its own string, and NaN gives <missing>. A complex number gives a+bi, as num2str, and keeps a zero imaginary part. A cell array gives a string for each cell, which must hold one text or one number. string(missing) is <missing>.",
      "examples": [
       {
        "code": "string(pi)",
@@ -5124,11 +5146,96 @@
      ]
     },
     {
+     "name": "strings",
+     "forms": [
+      "strings(n)",
+      "strings(m, n)",
+      "strings([m n])"
+     ],
+     "text": "A string array of empty strings, to fill later. strings(n) is n×n. strings alone gives one.",
+     "examples": [
+      {
+       "code": "strings(1, 2)",
+       "out": [
+        "ans = [\"\" \"\"]"
+       ]
+      },
+      {
+       "code": "s = strings(1, 2);\ns(2) = \"b\"",
+       "out": [
+        "s = [\"\" \"b\"]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "missing",
+     "forms": [
+      "missing"
+     ],
+     "text": "A value that is not there. Among strings it is <missing>, and among double or single numbers it is NaN. It equals nothing, itself included.",
+     "examples": [
+      {
+       "code": "[\"a\" missing]",
+       "out": [
+        "ans = [\"a\" string(NaN)]"
+       ]
+      },
+      {
+       "code": "[1 missing 3]",
+       "out": [
+        "ans = [1 NaN 3]"
+       ]
+      },
+      {
+       "code": "missing == missing",
+       "out": [
+        "ans = 0"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "ismissing",
+     "forms": [
+      "ismissing(x)",
+      "ismissing(x, v)"
+     ],
+     "text": "1 where a value is missing: NaN among numbers, <missing> among strings and '' in a cell array of texts. With v, the values equal to v are the missing ones.",
+     "examples": [
+      {
+       "code": "ismissing([1 NaN 3])",
+       "out": [
+        "ans = [0 1 0]"
+       ]
+      },
+      {
+       "code": "ismissing([\"a\" missing])",
+       "out": [
+        "ans = [0 1]"
+       ]
+      },
+      {
+       "code": "ismissing({'a', ''})",
+       "out": [
+        "ans = [0 1]"
+       ]
+      },
+      {
+       "code": "ismissing([1 -99 3], -99)",
+       "out": [
+        "ans = [0 1 0]"
+       ]
+      }
+     ]
+    },
+    {
      "name": "strlength",
      "forms": [
-      "strlength(s)"
+      "strlength(s)",
+      "strlength(c)"
      ],
-     "text": "Letters in each string, or in a char array.",
+     "text": "Letters in each string, in a char array, or in each text of a cell array.",
      "examples": [
       {
        "code": "strlength(\"hello\")",
@@ -5720,7 +5827,7 @@
       "sscanf(t, format, size)",
       "[A, n, message, next] = sscanf(...)"
      ],
-     "text": "Reads the values of a text by a format, over and over until the text ends or does not match. The result is a column, or an array of the size given, filled down the columns. %d reads whole numbers, %f any number, %x hexadecimal, %s text and %*d skips one. n is how many it read, and next the place where it stopped.",
+     "text": "Reads the values of a text by a format, over and over until the text ends or does not match. The result is a column, or an array of the size given, filled down the columns. %d reads whole numbers, %f any number, %x hexadecimal, %s text and %*d skips one. n is how many it read, and next the place where it stopped. A format with no conversion reads nothing.",
      "examples": [
       {
        "code": "sscanf('3 4.5 1e2', '%f')",
@@ -5764,7 +5871,7 @@
       "extractBetween(t, from, to)",
       "extractBetween(t, first, last, 'Boundaries', 'inclusive')"
      ],
-     "text": "Gives each part of the text between first and last, or the letters from one position to another. A row of char gives a cell array. 'Boundaries', 'inclusive' keeps first and last.",
+     "text": "Gives each part of the text between first and last. Each of the two is a text or a position. A letter at a position given goes in. A row of char gives a cell array. 'Boundaries', 'inclusive' keeps first and last.",
      "examples": [
       {
        "code": "extractBetween(\"<a><b>\", \"<\", \">\")",
@@ -5777,6 +5884,12 @@
        "out": [
         "ans = {'peppers'}"
        ]
+      },
+      {
+       "code": "extractBetween(\"abcdef\", 2, 'e')",
+       "out": [
+        "ans = \"bcd\""
+       ]
       }
      ]
     },
@@ -5786,7 +5899,7 @@
       "extractBefore(t, part)",
       "extractBefore(t, position)"
      ],
-     "text": "The text before the first place where part is, or before a position. Without part in it, a string gives <missing> and a row of char gives ''.",
+     "text": "The text before the first place where part is, or before a position. Without part in it, a string gives <missing> and a row of char gives ''. An array of texts takes one position, or one for each text.",
      "examples": [
       {
        "code": "extractBefore('photo.old.png', '.')",
@@ -6122,9 +6235,10 @@
     {
      "name": "num2cell",
      "forms": [
-      "num2cell(A)"
+      "num2cell(A)",
+      "num2cell(A, dim)"
      ],
-     "text": "A cell array the size of A, with one value of A in each place.",
+     "text": "A cell array the size of A, with one value of A in each place. num2cell(A, 1) puts each column in a cell, and num2cell(A, 2) each row.",
      "examples": [
       {
        "code": "num2cell([1 2; 3 4])",
@@ -6136,6 +6250,12 @@
        "code": "num2cell('ab')",
        "out": [
         "ans = {'a', 'b'}"
+       ]
+      },
+      {
+       "code": "num2cell([1 2; 3 4], 1)",
+       "out": [
+        "ans = {[1; 3], [2; 4]}"
        ]
       }
      ]
@@ -7014,9 +7134,10 @@
      "name": "cast",
      "forms": [
       "cast(x, 'int8')",
-      "cast(x, 'like', y)"
+      "cast(x, 'like', y)",
+      "cast(x, 'char')"
      ],
-     "text": "x in the class of that name, or in the class of y.",
+     "text": "x in the class of that name, or in the class of y. 'char' and 'logical' are classes too.",
      "examples": [
       {
        "code": "cast(3.7, 'int8')",
@@ -7028,6 +7149,12 @@
        "code": "cast(5, 'like', single(1))",
        "out": [
         "ans = 5 (single)"
+       ]
+      },
+      {
+       "code": "cast([72 105], 'char')",
+       "out": [
+        "ans = 'Hi'"
        ]
       }
      ]
@@ -7316,7 +7443,7 @@
       "dec2bin(d)",
       "dec2bin(d, n)"
      ],
-     "text": "The binary digits of d, as text. With n, at least n digits, with zeros in front. For an array, one row for each value, all as wide as the widest.",
+     "text": "The binary digits of d, as text. With n, at least n digits, with zeros in front. For an array, one row for each value, all as wide as the widest. A number below 0 is written in two's complement, with 8, 16, 32 or 64 digits. dec2bin rounds down.",
      "examples": [
       {
        "code": "dec2bin(10)",
@@ -7335,6 +7462,12 @@
        "out": [
         "ans = ['001'; '010'; '111']"
        ]
+      },
+      {
+       "code": "dec2bin(-3)",
+       "out": [
+        "ans = '11111101'"
+       ]
       }
      ]
     },
@@ -7343,7 +7476,7 @@
      "forms": [
       "bin2dec(text)"
      ],
-     "text": "The number written in binary in the text. Spaces are skipped. A char matrix gives one number for each row.",
+     "text": "The number written in binary in the text. Spaces are skipped. A char matrix gives one number for each row. A cell array of texts gives a column.",
      "examples": [
       {
        "code": "bin2dec('1010')",
@@ -7365,7 +7498,7 @@
       "dec2hex(d)",
       "dec2hex(d, n)"
      ],
-     "text": "The hexadecimal digits of d, as text, with capital letters. With n, at least n digits.",
+     "text": "The hexadecimal digits of d, as text, with capital letters. With n, at least n digits. A number below 0 is written in two's complement, with 2, 4, 8 or 16 digits.",
      "examples": [
       {
        "code": "dec2hex(255)",
@@ -7378,6 +7511,12 @@
        "out": [
         "ans = '000A'"
        ]
+      },
+      {
+       "code": "dec2hex(-1)",
+       "out": [
+        "ans = 'FF'"
+       ]
       }
      ]
     },
@@ -7386,7 +7525,7 @@
      "forms": [
       "hex2dec(text)"
      ],
-     "text": "The number written in hexadecimal in the text. Letters can be small or capital.",
+     "text": "The number written in hexadecimal in the text. Letters can be small or capital. A cell array of texts gives a column.",
      "examples": [
       {
        "code": "hex2dec('FF')",
@@ -7497,7 +7636,7 @@
       "polyder(a, b)",
       "[q, d] = polyder(a, b)"
      ],
-     "text": "The derivative of a polynomial, given by its coefficients. With two polynomials it derives a times b, or a over b when you ask for two outputs. First zeros are left out.",
+     "text": "The derivative of a polynomial, given by its coefficients. With two polynomials it derives a times b, or a over b when you ask for two outputs. First zeros are left out. A matrix gives the derivative of each column.",
      "examples": [
       {
        "code": "polyder([1 0 -3 2])",
@@ -7726,7 +7865,7 @@
       "interp2(V, Xq, Yq)",
       "interp2(X, Y, V, Xq, Yq, 'nearest')"
      ],
-     "text": "Reads a table V at any place between its points, along straight lines, or at the nearest point with 'nearest'. V has a column for each x and a row for each y. X and Y are vectors, or matrices from meshgrid. Without them they are 1, 2, 3 and so on. A row Xq and a column Yq make a grid. Outside the table it gives NaN.",
+     "text": "Reads a table V at any place between its points, along straight lines, or at the nearest point with 'nearest'. V has a column for each x and a row for each y. X and Y are vectors, or matrices from meshgrid. Without them they are 1, 2, 3 and so on. A row Xq and a column Yq make a grid. Outside the table it gives NaN. It takes double or single values. The result has the class of V.",
      "examples": [
       {
        "code": "interp2([1 2; 3 4], 1.5, 1.5)",
@@ -7749,7 +7888,7 @@
       "conv(u, v, 'same')",
       "conv(u, v, 'valid')"
      ],
-     "text": "Convolution, which also multiplies polynomials. It gives a row unless both inputs are columns. 'same' keeps the middle part, with the size of u, and 'valid' only the values where v fits whole inside u. u and v can be complex.",
+     "text": "Convolution, which also multiplies polynomials. Two columns, or a column and a number, give a column. The other cases give a row. 'same' keeps the middle part, with the size of u, and 'valid' only the values where v fits whole inside u. u and v can be complex.",
      "examples": [
       {
        "code": "conv([1 1], [1 -1])",
@@ -7891,7 +8030,7 @@
       "norm(A, inf)",
       "norm(A, 'fro')"
      ],
-     "text": "Length of a vector, or the p-norm. For a matrix, norm(A) is the 2-norm, its largest singular value. The 1, inf and Frobenius norms work too. x and A can be complex; p is real.",
+     "text": "Length of a vector, or the p-norm. For a matrix, norm(A) is the 2-norm, its largest singular value. The 1, inf and Frobenius norms work too. x and A can be complex; p is real. As in MATLAB, norm(x, 0) is Inf for a vector of two or more values.",
      "examples": [
       {
        "code": "norm([3 4])",
@@ -9906,9 +10045,11 @@
       "fplot(f, [a b])",
       "fplot(fx, fy)",
       "fplot(fx, fy, [a b])",
-      "fplot(..., spec)"
+      "fplot(..., spec)",
+      "fplot('x^2')",
+      "fplot({f, g})"
      ],
-     "text": "Draws the function f from -5 to 5, or from a to b. It takes more points where the curve bends and leaves a gap where it jumps. Two functions of t draw a curve. It takes the options of plot.",
+     "text": "Draws the function f from -5 to 5, or from a to b. It takes more points where the curve bends and leaves a gap where it jumps. Two functions of t draw a curve. It takes the options of plot. The function may be a text such as 'x^2'. A cell array of functions draws one line for each.",
      "examples": [
       {
        "code": "fplot(@(x) sin(x) ./ x, [-20 20])",
@@ -9927,6 +10068,12 @@
        "out": [
         "% draws a plot"
        ]
+      },
+      {
+       "code": "fplot({@(x) sin(x), 'x / 5'}, [0 10])",
+       "out": [
+        "% draws a plot"
+       ]
       }
      ]
     },
@@ -9935,9 +10082,12 @@
      "forms": [
       "scatter(x, y)",
       "scatter(x, y, spec)",
-      "scatter(x, y, 'filled')"
+      "scatter(x, y, 'filled')",
+      "scatter(x, y, size)",
+      "scatter(x, y, size, color)",
+      "scatter(x, y, size, values)"
      ],
-     "text": "Draws points with no line. spec sets the marker and the color, such as 'xr' or 's'. 'filled' fills the marker.",
+     "text": "Draws points with no line. size is the area of the markers in square points, one for all or one for each. It is 36 when left out or []. color is a letter or [r g b]. With a value for each point, the color map gives the colors. spec sets the marker and the color, such as 'xr' or 's'. 'filled' fills the marker.",
      "examples": [
       {
        "code": "rng(0);\nscatter(rand(1, 20), rand(1, 20))",
@@ -9947,6 +10097,18 @@
       },
       {
        "code": "scatter(1:5, [2 4 3 6 5], 'sg', 'filled')",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "x = linspace(0, 10, 40);\nscatter(x, sin(x), 60, x, 'filled')\ncolorbar",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "scatter(1:5, [2 4 3 6 5], [20 60 120 240 480])",
        "out": [
         "% draws a plot"
        ]
@@ -9961,9 +10123,10 @@
       "bar(Y)",
       "bar(x, Y)",
       "bar(Y, 'stacked')",
-      "bar(..., 'FaceColor', c)"
+      "bar(..., 'FaceColor', c)",
+      "bar(Y, width)"
      ],
-     "text": "Draws bars. A matrix Y gives a group of bars for each row, with a bar for each column, up to 3 columns, as MATLAB. 'stacked' puts the bars of a group on top of each other, those below 0 going down. 'FaceColor' sets the color, and 'DisplayName' the name in the legend.",
+     "text": "Draws bars. A matrix Y gives a group of bars for each row, with a bar for each column, up to 3 columns, as MATLAB. 'stacked' puts the bars of a group on top of each other, those below 0 going down. 'FaceColor' sets the color, and 'DisplayName' the name in the legend. width is 0.8 when left out. With 1, the bars of a group and the groups touch.",
      "examples": [
       {
        "code": "bar([3 5 2])",
@@ -9994,6 +10157,12 @@
        "out": [
         "% draws a plot"
        ]
+      },
+      {
+       "code": "bar([3 5 2], 1)",
+       "out": [
+        "% draws a plot"
+       ]
       }
      ]
     },
@@ -10003,7 +10172,8 @@
       "barh(y)",
       "barh(x, y)",
       "barh(Y, 'stacked')",
-      "barh(..., 'FaceColor', c)"
+      "barh(..., 'FaceColor', c)",
+      "barh(Y, width)"
      ],
      "text": "Draws lying bars, with x going up and y to the right. It takes what bar takes.",
      "examples": [
@@ -10177,9 +10347,10 @@
      "forms": [
       "histogram(x)",
       "histogram(x, n)",
-      "histogram(..., 'FaceColor', c)"
+      "histogram(..., 'FaceColor', c)",
+      "histogram(x, edges)"
      ],
-     "text": "Counts the values of x in bins of the same width: n of them, or the bins MATLAB chooses from the data.",
+     "text": "Counts the values of x in n bins of the same width, or in the bins MATLAB chooses from the data. With edges, each bin goes from one edge to the next.",
      "examples": [
       {
        "code": "rng(0);\nhistogram(randn(1, 500))",
@@ -10189,6 +10360,12 @@
       },
       {
        "code": "histogram([1 2 2 3 3 3], 3)",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "histogram([1 2 2 3 3 3 7], [0 1 2 4 8])",
        "out": [
         "% draws a plot"
        ]
@@ -10204,7 +10381,7 @@
       "boxplot(..., 'Labels', c)",
       "boxplot(..., 'Whisker', w)"
      ],
-     "text": "Draws a box from the first to the third quartile, with a line at the median. Whiskers reach the last values within w times the height of the box, 1.5 unless given, and each value past them is a +. A matrix gives a box for each column. g names the group of each value.",
+     "text": "Draws a box from the first to the third quartile, with a line at the median. Whiskers reach the last values within w times the height of the box, 1.5 unless given, and each value past them is a +. A matrix gives a box for each column. g names the group of each value. g may also have one name for each column.",
      "examples": [
       {
        "code": "rng(0);\nboxplot(randn(50, 3))",
@@ -10271,12 +10448,20 @@
      "forms": [
       "scatter3(x, y, z)",
       "scatter3(x, y, z, spec)",
-      "scatter3(x, y, z, 'filled')"
+      "scatter3(x, y, z, 'filled')",
+      "scatter3(x, y, z, size)",
+      "scatter3(x, y, z, size, values)"
      ],
-     "text": "Draws points in 3-D. It takes the options of scatter.",
+     "text": "Draws points in 3-D. It takes the options of scatter, with the size and the colors of the markers.",
      "examples": [
       {
        "code": "rng(0);\nscatter3(rand(1, 50), rand(1, 50), rand(1, 50), 'filled')",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "t = 0:0.3:12;\nscatter3(cos(t), sin(t), t, 30, t, 'filled')",
        "out": [
         "% draws a plot"
        ]
@@ -10287,9 +10472,11 @@
      "name": "surf",
      "forms": [
       "surf(Z)",
-      "surf(X, Y, Z)"
+      "surf(X, Y, Z)",
+      "surf(X, Y, Z, C)",
+      "surf(Z, C)"
      ],
-     "text": "Draws the surface of heights Z in 3-D, each face colored by its height: dark for low, light for high. X and Y come from meshgrid, or are vectors as long as Z's columns and rows. NaN leaves a hole.",
+     "text": "Draws the surface of heights Z in 3-D, each face colored by its height: dark for low, light for high. X and Y come from meshgrid, or are vectors as long as Z's columns and rows. NaN leaves a hole. C gives the value that colors each point, in place of the height.",
      "examples": [
       {
        "code": "[X, Y] = meshgrid(-2:0.2:2);\nsurf(X, Y, X .* exp(-X.^2 - Y.^2))",
@@ -10302,6 +10489,12 @@
        "out": [
         "% draws a plot"
        ]
+      },
+      {
+       "code": "[X, Y] = meshgrid(-2:0.2:2);\nsurf(X, Y, X.^2 - Y.^2, X)\ncolorbar",
+       "out": [
+        "% draws a plot"
+       ]
       }
      ]
     },
@@ -10309,7 +10502,8 @@
      "name": "mesh",
      "forms": [
       "mesh(Z)",
-      "mesh(X, Y, Z)"
+      "mesh(X, Y, Z)",
+      "mesh(X, Y, Z, C)"
      ],
      "text": "Draws the grid lines of a surface, each colored by its height. It takes the same values as surf.",
      "examples": [
@@ -10352,7 +10546,7 @@
       "contour(Z, levels)",
       "contour(X, Y, Z, n)"
      ],
-     "text": "Lines where Z has the same height, colored by height: dark for low, light for high. With n, n levels evenly spaced; with a vector, those levels. X and Y come from meshgrid, or are vectors, as for surf. The lines are found by marching squares.",
+     "text": "Lines where Z has the same height, colored by height: dark for low, light for high. With n, n levels evenly spaced; with a vector, those levels. X and Y come from meshgrid, or are vectors, as for surf. The lines are found by marching squares. n may be 0.",
      "examples": [
       {
        "code": "[X, Y] = meshgrid(-2:0.1:2);\ncontour(X, Y, X.^2 + 2*Y.^2)",
@@ -10519,7 +10713,7 @@
       "text(x, y, z, txt)",
       "text(..., 'HorizontalAlignment', 'center')"
      ],
-     "text": "Writes txt on the current plot, starting at the point (x, y). Vectors x and y write it at each point. It does not change the limits. It takes the options of title too, and 'HorizontalAlignment', which is 'left', 'center' or 'right'.",
+     "text": "Writes txt on the current plot, starting at the point (x, y). Vectors x and y write it at each point. A cell array of texts, or a string array, with one text for each point, writes each one at its own. It does not change the limits. It takes the options of title too, and 'HorizontalAlignment', which is 'left', 'center' or 'right'.",
      "examples": [
       {
        "code": "plot(1:5, [1 4 2 5 3])\ntext(4, 5, 'top')",
@@ -10532,6 +10726,12 @@
        "out": [
         "% draws a plot"
        ]
+      },
+      {
+       "code": "plot(1:3, [2 5 3], 'o')\ntext([1.1 2.1 2.9], [2.2 5 3.2], {'a', 'b', 'c'})\nylim([0 6])",
+       "out": [
+        "% draws a plot"
+       ]
       }
      ]
     },
@@ -10541,7 +10741,7 @@
       "title(text)",
       "title(text, 'FontSize', 14)"
      ],
-     "text": "Names the current plot. 'FontSize' sets the size in points, 'FontWeight' is 'normal' or 'bold', and 'Color' takes a color.",
+     "text": "Names the current plot. 'FontSize' sets the size in points, 'FontWeight' is 'normal' or 'bold', and 'Color' takes a color. A cell array of texts, or a string array, gives one line for each.",
      "examples": [
       {
        "code": "plot([1 4 9])\ntitle('Squares')",
@@ -10551,6 +10751,12 @@
       },
       {
        "code": "plot([1 4 9])\ntitle('Squares', 'FontSize', 16, 'Color', [1 0.6 0])",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "plot([1 4 9])\ntitle({'Squares', 'of 1, 2 and 3'})",
        "out": [
         "% draws a plot"
        ]
@@ -10848,7 +11054,7 @@
       "xticklabels(c)",
       "xticklabels auto"
      ],
-     "text": "Writes the texts of the cell array c at the ticks of the x axis, in order. Ticks past the last text have none.",
+     "text": "Writes the texts of the cell array c at the ticks of the x axis, in order. A string array or a row of numbers works too. Ticks past the last text have none.",
      "examples": [
       {
        "code": "bar([12 9 15])\nxticklabels({'Jan', 'Feb', 'Mar'})",
@@ -10945,10 +11151,16 @@
       "xline(x, spec)",
       "xline(x, spec, label)"
      ],
-     "text": "Draws a vertical line across the plot at each value of x. spec sets the line and the color, such as '--r'. label is written next to it.",
+     "text": "Draws a vertical line across the plot at each value of x. spec sets the line and the color, such as '--r'. label is written next to it. A cell array gives a label for each line.",
      "examples": [
       {
        "code": "x = 0:0.1:10;\nplot(x, exp(-x/3))\nxline(3, '--', 'time constant')",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "plot(1:10)\nxline([3 6], '-', {'start', 'end'})",
        "out": [
         "% draws a plot"
        ]
@@ -10978,9 +11190,10 @@
       "view(az, el)",
       "view([az el])",
       "view(2)",
-      "view(3)"
+      "view(3)",
+      "view([x y z])"
      ],
-     "text": "Turns a 3-D plot. az turns it around the z axis and el raises the eye, both in degrees. view(2) looks from above. view(3) is the start view, az = -37.5 and el = 30.",
+     "text": "Turns a 3-D plot. az turns it around the z axis and el raises the eye, both in degrees. view(2) looks from above. view(3) is the start view, az = -37.5 and el = 30. view([x y z]) looks from that point to the center.",
      "examples": [
       {
        "code": "[X, Y] = meshgrid(1:10);\nsurf(X, Y, X + Y)\nview(60, 20)",
@@ -10999,9 +11212,10 @@
     {
      "name": "subplot",
      "forms": [
-      "subplot(m, n, p)"
+      "subplot(m, n, p)",
+      "subplot(211)"
      ],
-     "text": "Splits the plot into m rows and n columns, and makes place p the current one. Places count across each row.",
+     "text": "Splits the plot into m rows and n columns, and makes place p the current one. Places count across each row. subplot(211) is subplot(2, 1, 1).",
      "examples": [
       {
        "code": "subplot(2, 1, 1)\nplot([1 2 3])\nsubplot(2, 1, 2)\nplot([3 2 1])",

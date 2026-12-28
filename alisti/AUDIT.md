@@ -153,7 +153,7 @@ in MATLAB R2026b, where it ended in an error, and `test_refused.py` checks that 
 | Text with a logical value | 32 | `[true 'a']` | error `logicaltext` |
 | A string compared with a number | 69 | `"a" == 1` | error `strcompare` |
 | A size vector in a column | 24 | `zeros([2; 3])` | error `sizes` |
-| Plots | 72 | `pie(true)` | error `nological` |
+| Plots | 244 | `pie(true)` | error `nological` |
 | Forms MATLAB does not read | 12 | `_a = 2;` | error `namestart` |
 | A value MATLAB does not take: accumarray | 10 | `r = class(accumarray([1; 2], true, [], @max, 5));` | error `accfill` |
 | A cell array with a string in [ ] | 6 | `r = [{[]}, "b"];` | error `cellstring` |
@@ -179,6 +179,15 @@ in MATLAB R2026b, where it ended in an error, and `test_refused.py` checks that 
 | Find with first and last | 11 | `r = find([0 1 1], 0);` | error `integer` |
 | Interp1 with two values | 12 | `r = interp1(10, 1);` | error `interpfew` |
 | Rng default | 14 | `rng -1; r = 1;` | error `fn` |
+| Single and integer values in each place | 160 | `r = cos(int8(0));` | error `typed` |
+| An output that does not exist | 18 | `[r] = log2(int8([1 2 3]));` | error `typed` |
+| Complex values in each place | 111 | `r = mod((7)*(1+0.5i), 3);` | error `realonly` |
+| Accumarray, sort and others with other classes | 16 | `r = num2str({1});` | error `cellop` |
+| Logical values in each place | 1 | `r = residue([-12; 8], true, []);` | error `polecount` |
+| Missing | 2 | `r = ismissing();` | error `arity` |
+| Values that were taken by mistake | 125 | `randperm('a', 3)` | error `text` |
+| The later places | 151 | `r = iqr([1 2; 3 10], []);` | error `dim` |
+| Single and integer values in the later places | 146 | `r = cumtrapz(true, int8([1 4 9]));` | error `intmix` |
 
 ## Conventions that follow MATLAB
 
@@ -1697,7 +1706,7 @@ The tests compare every line and every script with the reference, value by value
 it comes from a function without one right answer (`sin`, `exp`, `randn`, `gamma`, the distributions and the
 others of `INEXACT` in `tests/oracle.py`), in its own line or in a line that made a variable it reads. Every
 other value must be the same double. This table has each value that is not the double of the reference, in
-the batteries where one is: `engine.json` (22374 lines), `numbers.json` (1302 lines), `stats.json` (4231 lines), `interp.json` (25426 lines), `program.json` (706 scripts), `doc.json` (1021 examples).
+the batteries where one is: `engine.json` (22374 lines), `numbers.json` (1302 lines), `stats.json` (4231 lines), `interp.json` (25426 lines), `program.json` (706 scripts), `doc.json` (1048 examples).
 For the distributions and for `gamma`, `erf` and the like the reference is the exact value, rounded once.
 
 | Battery | Script, by its first line | Line | Values | Largest difference | Functions behind the value |
@@ -1759,6 +1768,7 @@ For the distributions and for `gamma`, `erf` and the like the reference is the e
 | stats |  | `normcdf([-1 1])` | 1 | 1 ULP | normcdf |
 | stats |  | `normpdf([-1 0 1])` | 1 | 1 ULP | normpdf |
 | stats |  | `normpdf([1 2; 3 4], 2, [1 2; 3 4])` | 1 | 1 ULP | normpdf |
+| stats |  | `normpdf([1 2], [1; 2])` | 1 | 1 ULP | normpdf |
 | stats |  | `normpdf(true)` | 1 | 1 ULP | normpdf |
 | stats |  | `poisspdf(0:3, 2)` | 1 | 1 ULP | poisspdf |
 | stats |  | `poisspdf(2, [1 2; 3 4])` | 1 | 1 ULP | poisspdf |

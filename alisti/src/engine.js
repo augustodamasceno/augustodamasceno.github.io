@@ -41,11 +41,18 @@
   const ARITH = { '+': 'add', '-': 'sub', '*': 'mul', '/': 'div', '^': 'pow', '.*': 'mul', './': 'div', '.^': 'pow' };
   // Functions of the engine itself, beside the math functions of functions.js: [fewest, most] values.
   const SPECIAL = {
-    linspace: [2, 3], size: [1, 2], numel: [1, 1], length: [1, 1], zeros: [0, 2], ones: [0, 2],
+    linspace: [2, 3], size: [1, Infinity], numel: [1, Infinity], length: [1, 1], zeros: [0, 2], ones: [0, 2],
     NaN: [0, 2], nan: [0, 2], Inf: [0, 2], inf: [0, 2],
     eye: [0, 2], rand: [0, 2], randn: [0, 2], rng: [1, 1], reshape: [2, 3], repmat: [2, 3], true: [0, 2], false: [0, 2],
-    randperm: [1, 2],
+    randperm: [1, 2], strings: [0, 2], missing: [0, 0],
   };
+  // Functions that end in sizes, with how many values they take before a third size. Sizes of 1 after the second change
+  // nothing, as MATLAB: zeros(2, 3, 1) is zeros(2, 3).
+  const SIZED = { zeros: 2, ones: 2, NaN: 2, nan: 2, Inf: 2, inf: 2, eye: 2, rand: 2, randn: 2, true: 2, false: 2, strings: 2, cell: 2, randi: 3,
+    reshape: 3, repmat: 3 };
+  // Functions that are the same on the real and on the imaginary part, and the places of the values that may be complex.
+  const LINEAR = { deg2rad: [0], rad2deg: [0], detrend: [0], gradient: [0], polyint: [0, 1], polyder: [0], conv2: [0, 1], movmean: [0], accumarray: [1],
+    spline: [1], xcorr: [0, 1] };
   // Logic functions: [fewest, most] values. They give logical arrays, as MATLAB.
   const LOGIC = {
     logical: [1, 1], not: [1, 1], and: [2, 2], or: [2, 2], xor: [2, 2], isnan: [1, 1], isinf: [1, 1], isfinite: [1, 1],
@@ -98,14 +105,14 @@
     lu: [1, 2], qr: [1, 2], chol: [1, 2], cond: [1, 2], null: [1, 2], orth: [1, 2],
   };
   // Functions that build or move arrays, and the products of vectors and matrices: [fewest, most] values.
-  const ARRAY = { fliplr: [1, 1], flipud: [1, 1], circshift: [2, 3], horzcat: [1, Infinity], vertcat: [1, Infinity], cat: [1, Infinity],
+  const ARRAY = { fliplr: [1, 1], flipud: [1, 1], circshift: [2, 3], horzcat: [0, Infinity], vertcat: [0, Infinity], cat: [1, Infinity],
     meshgrid: [1, 2], logspace: [2, 3], dot: [2, 3], cross: [2, 3], kron: [2, 2], trace: [1, 1], diag: [1, 2], triu: [1, 2],
     tril: [1, 2], gray: [0, 1], hot: [0, 1], jet: [0, 1], cool: [0, 1] };
   // Names that a script may use for its own variables and functions, as MATLAB: these came after scripts that use them.
   const FREE = new Set(['area', 'colormap', 'cool', 'errorbar', 'gray', 'hot', 'jet', 'polarplot', 'shading', 'cummax', 'cummin',
     'histcounts', 'interp2', 'spline', 'pchip', 'arrayfun', 'structfun', 'sind', 'cosd', 'tand', 'deg2rad', 'rad2deg',
     'deval', 'xlim', 'ylim', 'zlim', 'clim', 'rlim', 'thetalim', 'xline', 'yline',
-    'nnz', 'flip', 'rot90', 'sub2ind', 'ind2sub', 'accumarray', 'ismember', 'union', 'intersect', 'setdiff', 'setxor',
+    'strings', 'missing', 'ismissing', 'nnz', 'flip', 'rot90', 'sub2ind', 'ind2sub', 'accumarray', 'ismember', 'union', 'intersect', 'setdiff', 'setxor',
     'sortrows', 'randi', 'magic', 'isvector', 'isrow', 'iscolumn', 'isscalar', 'ismatrix', 'eps', 'realmax', 'realmin',
     'error', 'warning', 'MException', 'throw', 'rethrow', 'assert', 'nargin', 'nargout', 'narginchk', 'feval', 'func2str', 'str2func', 'tic', 'toc',
     'quantile', 'prctile', 'iqr', 'skewness', 'kurtosis', 'movmean', 'zscore', 'normpdf', 'normcdf', 'norminv', 'tcdf', 'binopdf', 'poisspdf',
@@ -121,8 +128,8 @@
     bin2dec: [1, 1], hex2dec: [1, 1] };
   // Functions on text: [fewest, most] values. disp and fprintf write text and give no value.
   const TEXT = {
-    double: [1, 1], char: [1, 1], num2str: [1, 2], sprintf: [1, Infinity], fprintf: [1, Infinity], disp: [1, 1],
-    string: [1, 1], strlength: [1, 1], str2double: [1, 1],
+    double: [1, 1], char: [0, Infinity], num2str: [1, 2], sprintf: [1, Infinity], fprintf: [1, Infinity], disp: [1, 1],
+    string: [0, 1], strlength: [1, 1], str2double: [1, 1],
   };
   // Functions whose first value may be text, and those where any value may be.
   const TEXT_FIRST = new Set(['size', 'numel', 'length', 'reshape', 'repmat', 'sum', 'sort', 'double', 'char', 'num2str', 'disp',
@@ -141,15 +148,15 @@
   const TEXT_CODES = new Set(['sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'sinh', 'cosh', 'tanh', 'asinh', 'acosh', 'atanh', 'exp', 'expm1',
     'log', 'log1p', 'log2', 'log10', 'sqrt', 'abs', 'floor', 'ceil', 'round', 'fix', 'sign', 'max', 'min', 'mod', 'rem', 'any', 'all', 'diff']);
   const TEXT_PAIR = new Set(['max', 'min', 'mod', 'rem']);
-  const TEXT_ANY = new Set(['sprintf', 'fprintf', 'horzcat', 'vertcat', 'cat']);
+  const TEXT_ANY = new Set(['sprintf', 'fprintf', 'horzcat', 'vertcat', 'cat', 'meshgrid', 'numel']);
   // Called with no parentheses as well, as in MATLAB: rand is rand().
-  const BARE = new Set(['zeros', 'ones', 'eye', 'rand', 'randn', 'true', 'false']);
+  const BARE = new Set(['zeros', 'ones', 'eye', 'rand', 'randn', 'true', 'false', 'strings', 'missing']);
   // Functions whose first value may be a cell array or a struct, and those where any value may be, beside cell.js.
   const BOX_FIRST = new Set(['size', 'numel', 'length', 'isempty', 'islogical', 'reshape', 'repmat', 'fliplr', 'flipud', 'circshift',
     'disp', 'horzcat', 'vertcat', 'cat']);
   const BOX_ANY = new Set(['horzcat', 'vertcat', 'cat']);
   // These take a cell array of text as their first value.
-  const CELL_TEXT = new Set(['sort', 'unique', 'string', 'char', 'str2double']);
+  const CELL_TEXT = new Set(['sort', 'unique', 'string', 'char', 'str2double', 'strlength', 'bin2dec', 'hex2dec']);
   // These give no value: they are written alone on a line.
   const STATEMENTS = new Set(['rng', 'disp', 'fprintf', 'plot', 'semilogy', 'loglog', 'scatter', 'bar', 'histogram',
     'title', 'xlabel', 'ylabel', 'legend', 'grid', 'hold', 'axis', 'subplot', 'plot3', 'surf', 'mesh', 'imagesc', 'text',
@@ -356,6 +363,8 @@
       const out = place(node, ws, n ? mm.places(base) : mm.empty(), remove ? rhs : s.list.length ? mm.places(s, n) : new mm.Mat(s.rows, s.cols, new Float64Array(0)));
       return mm.fromPlaces(out, remove ? base.list : [...base.list, ...s.list]);
     }
+    // x(k) = missing puts NaN in an array of numbers.
+    if (mm.isAbsent(rhs) && !mm.isChar(old) && !mm.isLogical(old) && !(mm.isTyped(old) && old.kind !== 'single')) return assign(at, ws, mm.filled(...mm.shape(rhs), NaN), old);
     if (mm.isStr(rhs)) throw fail('strop', node, '()');
     // Single and integer values: x keeps its class, and the new values are put in it (types.js). [] deletes.
     if (mm.isTyped(rhs) || mm.isTyped(old)) {
@@ -379,9 +388,6 @@
     const char = old === null ? mm.isChar(rhs) : mm.isChar(old);
     // Text takes no logical value, as MATLAB: x = 'abc'; x(2) = true is an error there.
     if (char && mm.isLogical(rhs)) throw fail('logicaltext', node);
-    if (char && !mm.isChar(rhs) && !Array.from(mm.values(rhs)).every((x) => whole(x, 0, 65535))) {
-      throw fail('charcode', node);
-    }
     // A logical array takes values as logical, 1 where they are not 0, as MATLAB and NumPy's bool.
     const logical = !char && (old === null ? mm.isLogical(rhs) : mm.isLogical(old));
     const out = place(node, ws, old === null ? mm.empty() : mm.toDouble(old), mm.toDouble(rhs));
@@ -606,18 +612,23 @@
     let list;
     if (!args.length) list = [1, 1];
     else if (args.length === 1 && mm.isMat(args[0])) {
-      // The size vector is a row, as MATLAB asks: zeros([2; 3]) is an error.
-      if (mm.numel(args[0]) !== 2 || args[0].rows !== 1) throw fail('sizes', node, node.name);
-      list = Array.from(args[0].data);
+      // The size vector is a row, as MATLAB asks: zeros([2; 3]) is an error. zeros([]) is 0×0.
+      if (mm.numel(args[0]) && (mm.numel(args[0]) < 2 || args[0].rows !== 1)) throw fail('sizes', node, node.name);
+      list = mm.numel(args[0]) ? Array.from(args[0].data) : [0, 0];
     } else if (args.length === 1) {
       if (!square) throw fail('arity', node, node.name, '2_3');
       list = [args[0], args[0]];
     } else {
-      if (args.some(mm.isMat)) throw fail('integer', node, node.name);
-      list = args;
+      // A size with no value is 0, as MATLAB: zeros([], 3) is 0×3.
+      list = args.map((v) => (mm.isMat(v) && !mm.numel(v) ? 0 : v));
+      if (list.some(mm.isMat)) throw fail('integer', node, node.name);
     }
+    // A size under 0 is 0, whole or not, as MATLAB: zeros(-2.5) is 0×0. Sizes of 1 after the second change nothing.
+    list = list.map((x) => (x < 0 ? 0 : x));
     if (!list.every(Number.isInteger)) throw fail('integer', node, node.name);
-    const [m, n] = list.map((x) => Math.max(0, x));
+    while (list.length > 2 && list[list.length - 1] === 1) list = list.slice(0, -1);
+    if (list.length > 2) throw fail('dims2', node, node.name);
+    const [m, n] = list;
     if (m > mm.MAX || n > mm.MAX || m * n > mm.MAX) throw fail('big', node, '', mm.MAX);
     return [m, n];
   };
@@ -658,11 +669,29 @@
     if (name === 'size') {
       const [r, c] = mm.shape(args[0]);
       if (args.length === 1) return mm.row(Float64Array.of(r, c));
-      const d = args[1];
-      if (mm.isMat(d) || !whole(d, 1, Infinity)) throw fail('integer', node, name);
-      return d === 1 ? r : d === 2 ? c : 1;
+      // size(A, d), size(A, [d e ...]) and size(A, d, e, ...): the size along each dimension, 1 from the third on.
+      const list = args.length === 2 ? Array.from(mm.values(args[1])) : args.slice(1);
+      if (args.some((v, i) => i && mm.isComplex(v))) throw fail('integer', node, name);
+      if (!list.every((d) => typeof d === 'number' && whole(d, 1, Infinity))) throw fail('integer', node, name);
+      const at = list.map((d) => (d === 1 ? r : d === 2 ? c : 1));
+      return at.length === 1 ? at[0] : mm.tidy(new mm.Mat(1, at.length, Float64Array.from(at)));
     }
-    if (name === 'numel') return mm.numel(args[0]);
+    if (name === 'missing') return mm.absent();
+    if (name === 'strings') {
+      const [r, c] = sizeArgs(node, args);
+      if (r * c > mm.MAX) throw fail('big', node, '', mm.MAX);
+      return new mm.Str(r, c, new Array(r * c).fill(''));
+    }
+    if (name === 'numel') {
+      // numel(A, i, j): how many values A(i, j) has, where ':' is all of them along that dimension.
+      if (args.length === 1) return mm.numel(args[0]);
+      if (mm.isStr(args[0])) throw fail('arity', node, name, 1);
+      const [r, c] = mm.shape(args[0]);
+      const at = args.slice(1);
+      if (at.some((v) => mm.isFn(v) || (mm.isBox(v) && !mm.isTyped(v)))) throw fail('integer', node, name);
+      const along = (k) => (at.length === 1 ? r * c : k === 0 ? r : k === 1 ? c : 1);
+      return at.reduce((n, v, k) => n * (mm.isChar(v) && mm.string(v) === ':' ? along(k) : mm.numel(v)), 1);
+    }
     if (name === 'length') return mm.numel(args[0]) ? Math.max(...mm.shape(args[0])) : 0;
     if (name === 'zeros' || name === 'ones') return mm.filled(...sizeArgs(node, args), name === 'ones' ? 1 : 0);
     // NaN(m, n) and Inf(m, n): a matrix filled with it.
@@ -673,7 +702,8 @@
       // randperm(n): 1 to n in random order, from numpy.random.permutation(n) + 1 on the same generator.
       // randperm(n, k): the first k of those, as permutation(n)[:k] + 1. MATLAB picks k values another way, so its
       // values differ for the same seed (decision 46).
-      const [n, k] = args;
+      // No count, or one under 0, is 0, as MATLAB.
+      const [n, k] = args.map((v) => (mm.isMat(v) && !mm.numel(v) || v < 0 ? 0 : v));
       if (mm.isMat(n) || !whole(n, 0, mm.MAX)) throw fail('count', node, name, mm.MAX);
       if (args.length > 1 && (mm.isMat(k) || !whole(k, 0, n))) throw fail('count', node, name, n);
       const p = generator(ws).permutation(n);
@@ -692,7 +722,7 @@
     const [r, c] = mm.shape(args[0]);
     // reshape(A, [], n) and reshape(A, m, []): the size left out is the one that takes every value.
     if (name === 'reshape' && args.length === 3) {
-      const none = args.slice(1).map((v) => mm.isMat(v) && !mm.isChar(v) && !mm.isStr(v) && v.rows === 0 && v.cols === 0);
+      const none = args.slice(1).map((v) => mm.isMat(v) && !mm.isChar(v) && !mm.isStr(v) && !mm.numel(v));
       if (none[0] !== none[1]) {
         const known_ = args[none[0] ? 2 : 1];
         if (mm.isMat(known_) || !whole(known_, 1, mm.MAX)) throw fail('integer', node, name);
@@ -701,7 +731,7 @@
         return mm.reshape(args[0], none[0] ? other : known_, none[0] ? known_ : other);
       }
     }
-    const [m, n] = sizeArgs(node, args.slice(1), name === 'repmat');
+    const [m, n] = sizeArgs(node, args.slice(1).map(plain), name === 'repmat');
     if (name === 'reshape') {
       if (m * n !== r * c) throw fail('reshape', node, `${r}×${c}`, `${m}×${n}`);
       return mm.reshape(args[0], m, n);
@@ -760,7 +790,7 @@
     };
     if (name === 'var' || name === 'std') {
       if (args.slice(1).some(mm.isComplex)) throw fail('complex', node, name);
-      const w = args.length < 2 || isEmpty(args[1]) ? 0 : args[1];
+      const w = args.length < 2 || !mm.numel(args[1]) ? 0 : args[1];
       if (w !== 0 && w !== 1) throw fail('weight', node, name);
       const [v, dim] = along(a, args[2]);
       // With 'omitnan' the values that are NaN are left out of each lane (flagged).
@@ -781,7 +811,7 @@
         if (out === 'big') throw fail('big', node, '', mm.MAX);
         return [logical ? mm.toLogical(out) : out];
       }
-      if (args.length === 3 && !isEmpty(y)) throw fail('empty2', node, name);
+      if (args.length === 3 && mm.numel(y)) throw fail('empty2', node, name);
       if (args.length === 3 && mm.isComplex(args[2])) throw fail('complex', node, name);
       if (mm.isComplex(x)) return D[name === 'max' ? 'cmax' : 'cmin'](...along(x, args[2]));
       const [best, where] = D[name](...along(x, args[2]));
@@ -789,7 +819,7 @@
     }
     if (name === 'find') {
       const limit = args.length > 1 ? args[1] : Infinity;
-      if (args.length > 1 && (mm.isMat(limit) || !whole(limit, 1, 2 ** 53))) throw fail('integer', node, name);
+      if (args.length > 1 && limit !== Infinity && (mm.isMat(limit) || !whole(limit, 1, 2 ** 53))) throw fail('integer', node, name);
       // find(X, n, 'last') gives the last n places, in order. 'first' is what find(X, n) does.
       let last = false;
       if (args.length > 2) {
@@ -803,7 +833,7 @@
       return [k, r, c, mm.isLogical(a) ? mm.toLogical(v) : v];
     }
     if (name === 'diff') {
-      const n = args.length < 2 || isEmpty(args[1]) ? 1 : args[1];
+      const n = args.length < 2 || !mm.numel(args[1]) ? 1 : args[1];
       if (mm.isMat(n) || !whole(n, 1, 2 ** 53)) throw fail('integer', node, name);
       // One value and no dimension: 0×0, as MATLAB. With a dimension it is 0×1 or 1×0.
       if (args.length < 3 && mm.numel(a) === 1) return [mm.empty()];
@@ -828,6 +858,8 @@
         if (!fits) throw fail('trapz', node, dims(x), dims(v));
       }
       if (name === 'cumtrapz') return [mm.isComplex(v) ? D.ccumtrapz(v, dim, x) : D.cumtrapz(v, dim, x)];
+      // With no value in a lane the sum is 0, and MATLAB multiplies it by the spacing: NaN and Inf give NaN.
+      if (typeof x === 'number' && !Number.isFinite(x) && !none && !mm.shape(v)[dim - 1]) return [mm.map1(() => NaN, D.trapz(v, dim))];
       return [mm.isComplex(v) ? D.ctrapz(v, dim, x) : D.trapz(v, dim, x)];
     }
     if (name === 'cov' || name === 'corrcoef') {
@@ -900,8 +932,10 @@
       let down = false;
       const last = rest[rest.length - 1];
       if (rest.length && (mm.isChar(last) || mm.isStr(last))) {
-        const w = wordOf(node, name, last);
-        if (w !== 'ascend' && w !== 'descend') throw fail('sortdir', node, name);
+        // The first letters are enough, in any case, as MATLAB: sort(x, 'd').
+        const start = wordOf(node, name, last).toLowerCase();
+        const w = start && ['ascend', 'descend'].find((full) => full.startsWith(start));
+        if (!w) throw fail('sortdir', node, name);
         down = w === 'descend';
         rest = rest.slice(0, -1);
       }
@@ -1065,6 +1099,28 @@
   //   the other values. median, var and std leave NaN out of each lane (data.js). max, min, cummax and cummin leave
   //   NaN out already; with 'includenan' a lane with NaN gives NaN, and max and min give its first NaN, with its place.
   //   A value of a class with no NaN goes as it is.
+  // A call along a dimension past the second, where an array has size 1. It gives what the call gives down the columns
+  // of the same values in one row, back in the size of the array. The array is the first value, or the one before the
+  // last in trapz(x, y, dim).
+  const far = (given, place, again, node) => {
+    const mm = M();
+    const q = node.name.endsWith('trapz') && given.length > 2 ? 1 : 0;
+    const [r, c] = mm.shape(given[q]);
+    const sized = (v, rows, cols) => {
+      if (mm.numel(v) !== rows * cols) throw fail('dims2', node, node.name);
+      return results({ type: 'call', name: 'reshape', args: [v, rows, cols].map((x) => ({ type: 'value', value: x, pos: node.pos })), pos: node.pos }, A.workspace.create(), 1)[0];
+    };
+    return again(given.map((v, i) => (i === q ? sized(v, 1, r * c) : i === place ? 1 : v))).map((v) => sized(v, r, c));
+  };
+  // The place of the dimension in the other functions that take one. trapz has it at the end.
+  const DIM_AT = { sort: 1, quantile: 2, prctile: 2, iqr: 1, skewness: 2, kurtosis: 2, zscore: 2, movmean: 2, fft: 2, ifft: 2, trapz: -1, cumtrapz: -1 };
+  const beyond = (node, ws, n) => {
+    const given = listAll(node.args, ws);
+    const again = (vals) => results({ type: 'call', name: node.name, args: vals.map((value) => ({ type: 'value', value, pos: node.pos })), pos: node.pos, plain: true }, ws, n);
+    const place = DIM_AT[node.name] < 0 ? given.length - 1 : DIM_AT[node.name];
+    const d = place && place < given.length && M().isTyped(given[place]) ? M().toDouble(given[place]) : given[place];
+    return place && typeof d === 'number' && whole(d, 3, Infinity) ? far(given, place, again, node) : again(given);
+  };
   const flagged = (node, ws, n) => {
     const mm = M();
     const name = node.name;
@@ -1076,17 +1132,40 @@
     const call = (f, vals, count = 1, omit = false) => results({ type: 'call', name: f, args: vals.map(value), pos: node.pos, plain: true, omit }, blank, count);
     const bad = () => { throw fail('flag', node, name); };
     const isText = (v) => mm.isChar(v) || mm.isStr(v);
+    const reduces = name === 'sum' || name === 'prod';
+    // The first letters of a word are enough, as MATLAB, when they fit one meaning: 'a' is 'all' and 'o' is 'omitnan'.
     const wordIn = (v) => {
-      const w = mm.isStr(v) ? (v.list.length === 1 ? v.list[0] : null) : v.rows === 1 ? mm.string(v) : null;
-      return w === null ? null : w.toLowerCase();
+      const s = mm.isStr(v) ? (v.list.length === 1 ? v.list[0] : null) : v.rows === 1 ? mm.string(v) : null;
+      if (!s) return null;
+      const w = s.toLowerCase();
+      const fits = ['all', ...Object.keys(NAN_WORDS), ...(reduces ? ['default', 'double', 'native'] : [])].filter((x) => x.startsWith(w));
+      return new Set(fits.map((x) => NAN_WORDS[x] || x)).size === 1 ? fits[0] : w;
     };
-    const both = (v) => mm.isMat(v) && !v.char && !v.logical && !mm.isComplex(v) && v.rows === 1 && v.cols === 2 && v.data[0] === 1 && v.data[1] === 2;
+    // The dimensions in a vector, as MATLAB's vecdim: whole numbers from 1 up, each one once, or none in a 1×0. null
+    // for any other value.
+    const dimList = (v) => {
+      if (!mm.isMat(v) || v.char || v.logical || mm.isComplex(v) || !(mm.isVector(v) || (v.rows === 1 && !v.cols))) return null;
+      const list = Array.from(v.data);
+      return list.every((d) => whole(d, 1, Infinity)) && new Set(list).size === list.length ? list : null;
+    };
     let t = given.findIndex((v, i) => i > 0 && isText(v));
     if (t < 0) t = given.length;
     let head = given.slice(0, t);
-    let all = head.length === place + 1 && both(head[place]);
-    if (t === given.length && !all) return call(name, given, n);
-    if (all) head = head.slice(0, place);
+    let all = false;
+    if (head.length === place + 1) {
+      if (name === 'mode' && mm.isLogical(head[place])) throw fail('dim', node, name);
+      const d = mm.isTyped(head[place]) || (mm.isLogical(head[place]) && mm.numel(head[place]) === 1) ? mm.toDouble(head[place]) : head[place];
+      const list = NO_ALL.has(name) ? null : dimList(d);
+      head = [...head.slice(0, place), d];
+      if (list) {
+        // An array has two dimensions here. The others have size 1, and nothing changes along them.
+        const near = list.filter((x) => x < 3);
+        all = near.length === 2;
+        head = all ? head.slice(0, place) : [...head.slice(0, place), near.length ? near[0] : 3];
+      } else if (reduces && mm.isMat(d) && !mm.numel(d)) head = head.slice(0, place);
+      if (whole(head[place], 3, Infinity)) return far([...head, ...given.slice(t)], place, (vals) => results({ type: 'call', name, args: vals.map(value), pos: node.pos, omit: node.omit }, blank, n), node);
+    }
+    if (t === given.length && !all) return call(name, head, n);
     // 'double', 'native' and 'default' of sum and prod stay for types.js.
     const kept = [];
     let nan = null;
@@ -1099,10 +1178,10 @@
       } else if (own(NAN_WORDS, w)) {
         if (nan !== null || NO_NAN.has(name) || (extreme && head.length < 2)) bad();
         nan = NAN_WORDS[w];
-      } else if (name === 'sum' || name === 'prod') kept.push(v);
+      } else if (reduces) kept.push(w ? mm.text(w) : v);
       else bad();
     });
-    if (all && extreme && !isEmpty(head[1])) bad();
+    if (all && extreme && !(head.length > 1 && mm.numel(head[1]) === 0)) bad();
     let vals = head;
     if (all) {
       const a = head[0];
@@ -1114,7 +1193,7 @@
         const size = r === 0 && c === 0 ? [0, 0] : r === 0 ? [0, 1] : [1, 0];
         return [call('reshape', [call(name, vals)[0], ...size])[0], new mm.Mat(...size)];
       }
-    } else if (nan !== null && extreme && vals.length === 2 && isEmpty(vals[1])) {
+    } else if (nan !== null && extreme && vals.length === 2 && mm.numel(vals[1]) === 0) {
       // max(A, [], 'omitnan') runs along the first dimension that is not 1, as max(A).
       vals = [...vals, A.data.firstDim(vals[0])];
     }
@@ -1198,6 +1277,7 @@ const src = partsOf(a);
     if (name === 'colormap' && !node.args.length && n < 2) return [mapNow(ws)];
     if (STATEMENTS.has(name)) throw fail('noval', node, name);
     if (own(FLAG_AT, name) && !node.plain && node.args.length > 1) return flagged(node, ws, n);
+    if (own(DIM_AT, name) && !node.plain && node.args.length > 1) return beyond(node, ws, n);
     const { args, outs } = valuesOf(node, ws, n);
     if (outs) return outs.slice(0, n);
     const most2 = outputsOf(name, args.length);
@@ -1221,7 +1301,8 @@ const src = partsOf(a);
     if (own(OPTIM, name)) return A.optim.run(name, args.map(plain), n, badOf(node), caller(node, ws)).slice(0, n);
     if (own(LANGUAGE, name)) return A.language.run(name, args, n, languageCall(node, ws)).slice(0, n);
     if (own(SETS, name)) {
-      return A.sets.run(name, args, n, badOf(node), { moved, sizes: (list) => sizeArgs(node, list), rand: () => generator(ws).rand(), call: caller(node, ws) }).slice(0, n);
+      return A.sets.run(name, args, n, badOf(node), { moved, sizes: (list) => sizeArgs(node, list), rand: () => generator(ws).rand(),
+        call: (fn) => (...vals) => callFn(fn, { name: node.name, pos: node.pos, args: vals.map((value) => ({ type: 'value', value, pos: node.pos })) }, ws, 1)[0] }).slice(0, n);
     }
     if (own(DATA, name)) {
       const out = data(node, args);
@@ -1271,6 +1352,7 @@ const src = partsOf(a);
   // a + b with a string: each pair joined, with NumPy broadcasting. <missing> with anything is <missing>.
   const plusStr = (node, a, b) => {
     const mm = M();
+    if ([[a, b], [b, a]].some(([v, w]) => mm.isAbsent(v) && !mm.isStr(w))) throw fail('missing', node, '+');
     const sa = toStr(a, node);
     const sb = toStr(b, node);
     const list = [];
@@ -1280,8 +1362,8 @@ const src = partsOf(a);
       list.push(x === null || y === null ? null : x + y);
       return list.length;
     };
-    const pa = sa.list.length ? mm.places(sa) : mm.empty();
-    const pb = sb.list.length ? mm.places(sb) : mm.empty();
+    const pa = mm.places(sa);
+    const pb = mm.places(sb);
     const out = mm.map2(join, pa, pb);
     if (out === null) throw fail('size', node, dims(a), dims(b));
     if (out === 'big') throw fail('big', node, '', mm.MAX);
@@ -1308,14 +1390,15 @@ const src = partsOf(a);
     sqrt: ['0'], round: ['1', '2:0'], hypot: ['0', '1'], eps: ['0'], gamma: ['0'], gammaln: ['0'], beta: ['0', '1'],
     erf: ['0'], erfc: ['0'], erfinv: ['0'], factorial: ['0'], isprime: ['0'], randperm: ['1'], circshift: ['2:1'],
     sort: ['1'], sortrows: ['1'], zscore: ['0'], normpdf: ['2'], norminv: ['0', '2'], char: ['0'], pad: ['1'],
-    join: ['1'], sscanf: ['2'], extractBefore: ['1'], extractAfter: ['1'], cell: ['1:0'],
-    bitshift: ['0', '1'], dec2bin: ['1'], dec2hex: ['1'], polyval: ['0', '1'], residue: ['3:1a'], interp1: ['2'],
-    spline: ['2'], pchip: ['2'], interp2: ['1', '2'], det: ['0'], inv: ['0'], norm: ['0', '1'], eig: ['0'],
-    svd: ['0'], rank: ['0', '1'], pinv: ['0'], expm: ['0'], lu: ['0'], qr: ['0'], chol: ['0'], cond: ['0', '1'],
-    null: ['0'], orth: ['0'], fzero: ['1'], fsolve: ['1'], fminbnd: ['1', '2'], fminsearch: ['1'], quadprog: ['1'],
-    integral: ['1', '2'], butter: ['0', '3:1'], freqz: ['0', '1', '2'], filtfilt: ['0', '1'],
-    xcorr: ['2', '2:1s', '3:1'], hann: ['0'], hamming: ['0'], detrend: ['0'], unwrap: ['0'], tf: ['0', '1', '2'],
-    ss: ['2'], feedback: ['1'], series: ['0', '1'], parallel: ['0', '1'], evalfr: ['1'], c2d: ['1'], step: ['1'],
+    join: ['1', '2'], sscanf: ['2'], extractBefore: ['1'], extractAfter: ['1'], extractBetween: ['1', '2'], cell: ['1:0'],
+    bitshift: ['0', '1'], dec2bin: ['1'], dec2hex: ['1'], polyval: ['0', '1'], residue: ['3:1a'], interp1: ['2'], quantile: ['2'], prctile: ['2'],
+    iqr: ['1'], dot: ['2'], split: ['2'], lsim: ['3'], linprog: ['5', '6'], lsqcurvefit: ['1', '4', '5'],
+    spline: ['2'], pchip: ['2'], interp2: ['3:1', '3:2', '4:1', '4:2', '5:0', '5:1', '5:3', '5:4', '6:0', '6:1', '6:3', '6:4'], det: ['0'], inv: ['0'], norm: ['0', '1'], eig: ['0'],
+    svd: ['0'], rank: ['0', '1'], pinv: ['0', '1'], expm: ['0'], lu: ['0'], qr: ['0'], chol: ['0'], cond: ['0', '1'],
+    null: ['0', '1'], orth: ['0', '1'], fzero: ['1'], fsolve: ['1'], fminbnd: ['1', '2'], fminsearch: ['1'], quadprog: ['1', '6', '7', '8'],
+    integral: ['1', '2'], ode45: ['1'], ode23: ['1'], butter: ['0', '3:1'], freqz: ['0', '1', '2'], filtfilt: ['0', '1'],
+    xcorr: ['2', '2:1s', '3:1'], hann: ['0'], hamming: ['0'], detrend: ['0'], unwrap: ['0', '2'], tf: ['0', '1', '2'],
+    ss: ['2'], feedback: ['0', '1'], series: ['0', '1'], parallel: ['0', '1'], evalfr: ['1'], c2d: ['1'], step: ['1'],
     impulse: ['1'],
   };
   const NO_TEXT = {
@@ -1329,7 +1412,216 @@ const src = partsOf(a);
     return (!count || Number(count) === values.length) && v !== undefined && is(v) && (!only || (only === 's') === (M().numel(v) === 1));
   });
 
-  const valuesOf = (node, ws, n) => {
+  // The n of randperm(n, k), for the text of its error.
+  const countOf = (v) => { const n = M().toDouble(v); return typeof n === 'number' && n >= 0 ? n : M().MAX; };
+  // Where MATLAB R2026b stops for the size of a value or for a text that others take: the error, or null. The calls are
+  // in tests/matlab_refused.json too. MATLAB takes [] in many places where it stops at zeros(0, 3).
+  const refusedFor = (name, given) => {
+    const mm = M();
+    const [a, b] = given;
+    const wide = (v) => mm.isMat(v) && v.rows === 0 && v.cols > 0;
+    const flat = (v) => mm.isMat(v) && v.rows !== 1 && v.cols !== 1;
+    const odd = (v) => flat(v) && !mm.numel(v) && v.rows + v.cols > 0;
+    const blank = (v) => mm.isChar(v) && v.rows + v.cols === 0;
+    const written = (v) => mm.isChar(v) && mm.numel(v) > 0;
+    const whole = (v) => { const x = mm.toDouble(v); return typeof x !== 'number' || Number.isInteger(x); };
+    const integers = (v) => mm.isTyped(v) && v.kind !== 'single';
+    switch (name) {
+      case 'median': case 'mode': return mm.isChar(a) && !mm.numel(a) ? 'text' : null;
+      case 'cov': case 'corrcoef': return blank(a) ? 'text' : null;
+      case 'var': case 'std': case 'skewness': case 'kurtosis': return given.length < 3 && blank(a) ? 'text' : null;
+      case 'trapz': return given.length < 3 && given.some(blank) ? 'text' : null;
+      case 'meshgrid': return given.some(blank) ? 'text' : null;
+      case 'randperm': return given.length < 2 ? null : mm.isChar(a) ? 'text' : !mm.numel(b) || mm.toDouble(b) < 0 ? 'count' : null;
+      case 'repmat': return given.length > 1 && given.slice(1).some((v) => !mm.numel(v) || !whole(v)) ? 'integer' : null;
+      case 'size': return given.length === 2 && flat(b) && b.rows + b.cols > 0 ? 'vector' : null;
+      case 'diff': return written(b) ? 'integer' : null;
+      case 'cell': return given.length === 1 && written(a) ? 'text' : null;
+      case 'normcdf': {
+        const last = given[given.length - 1];
+        return given.length > 1 && mm.isChar(last) && mm.string(last).toLowerCase() !== 'upper' ? 'upperopt' : null;
+      }
+      case 'strfind': return mm.isLogical(b) ? 'nological' : odd(b) ? 'textrow' : null;
+      case 'dec2hex': return given.length > 1 && !whole(b) ? 'integer' : null;
+      case 'quantile': case 'prctile': case 'zscore': return given.length > 2 && !mm.numel(given[2]) ? 'dim' : null;
+      case 'iqr': return given.length > 1 && !mm.numel(b) ? 'dim' : null;
+      case 'integral': case 'integral2': return given.some((v, i) => i > 3 && mm.isLogical(v) && mm.isChar(given[i - 1]) && /^(abs|rel)tol$/i.test(mm.string(given[i - 1]))) ? 'nological' : null;
+      case 'accumarray': return given.length > 4 && [mm.isStr, mm.isFn, mm.isStruct].some((is) => is(given[4])) ? 'accfill' : null;
+      case 'fft2': case 'ifft2': return given.length > 2 && given.slice(1).some((v) => !mm.numel(v)) ? 'fft2size' : null;
+      case 'ismember': return [a, b].some(mm.isLogical) && [a, b].some(mm.isChar) ? 'setkind' : null;
+      case 'gcd': case 'lcm': case 'bitshift': case 'complex': {
+        // No row with a column here: the two are of one size, or one of them is a number.
+        const apart = given.length === 2 && mm.numel(a) !== 1 && mm.numel(b) !== 1 && mm.shape(a).join() !== mm.shape(b).join();
+        return apart ? 'distsize' : null;
+      }
+      case 'polyint': return wide(a) ? 'rowvec' : null;
+      case 'deconv': {
+        if (odd(a)) return 'vector';
+        const longer = mm.numel(a) >= mm.numel(b);
+        return mm.isChar(a) && longer && mm.numel(a) ? 'text' : integers(a) && !longer ? 'floatonly' : null;
+      }
+      case 'gradient': return given.slice(1).some((v) => integers(v) && mm.numel(v) === 1) ? 'intmix' : null;
+      case 'freqz': return odd(b) ? 'vector' : null;
+      case 'xcorr': {
+        const pair = given.length > 1 && mm.numel(b) !== 1 && !mm.isChar(b) && !mm.isStr(b);
+        return pair && [a, b].some((v) => flat(v) && !mm.numel(v)) ? 'vector' : null;
+      }
+      default: return null;
+    }
+  };
+
+  // The values of a function that ends in sizes, without the sizes of 1 after the second.
+  const shorter = (node, given) => {
+    const mm = M();
+    const word = given.findIndex((v, i) => i > 0 && (mm.isChar(v) || mm.isStr(v)));
+    const end = word < 0 ? given.length : word;
+    const sizes = given.slice(0, end);
+    const most = SIZED[node.name];
+    while (sizes.length > most && sizes[sizes.length - 1] === 1) sizes.pop();
+    if (sizes.length > most && sizes.slice(most).every((v) => typeof v === 'number')) throw fail('dims2', node, node.name);
+    return [...sizes, ...given.slice(end)];
+  };
+  // char(a, b, ...): each value a row, or its rows, with spaces after the short ones. '' is a row of spaces. A number is the
+  // letter of that code. Strings and cell arrays go alone, as MATLAB.
+  const charRows = (node, given) => {
+    const mm = M();
+    const rows = given.map((v) => (mm.isTyped(v) ? mm.toDouble(v) : v)).flatMap((v) => {
+      if (!mm.isChar(v) && (typeof v !== 'number') && !(mm.isMat(v) && !v.logical && !v.imag)) throw fail('charrows', node);
+      const w = mm.toChar(v);
+      return mm.numel(w) ? Array.from({ length: w.rows }, (_, i) => mm.letters(Array.from(w.data.subarray(i * w.cols, (i + 1) * w.cols)))) : [''];
+    });
+    const cols = Math.max(...rows.map((s) => s.length));
+    return new mm.Mat(rows.length, cols, mm.codes(rows.map((s) => s.padEnd(cols, ' ')).join('')), true);
+  };
+  // sin, cos and tan of a complex angle in degrees: sind(a + bi) = sind(a) cosh(b) + i cosd(a) sinh(b), with b in radians.
+  const degrees = (name, v) => {
+    const { sind, cosd } = A.functions.functions;
+    const { sinh, cosh } = A.functions.functions;
+    const parts = (re, im) => {
+      const b = (im * Math.PI) / 180;
+      return [[sind(re) * cosh(b), cosd(re) * sinh(b)], [cosd(re) * cosh(b), -(sind(re) * sinh(b))]];
+    };
+    return M().cmap1((re, im) => {
+      const [s, c] = parts(re, im);
+      return name === 'sind' ? s : name === 'cosd' ? c : A.complex.div(s[0], s[1], c[0], c[1]);
+    }, v);
+  };
+  // The outputs of another call on these values, from the place of node.
+  const again_ = (node, ws, vals, name = node.name, count = 1) => results({ type: 'call', name, args: vals.map((value) => ({ type: 'value', value, pos: node.pos })), pos: node.pos, plain: node.plain, omit: node.omit }, ws, count);
+  // Calls that need no more than a look at their values: { outputs } or null for the others.
+  const simple = (node, given, ws, n) => {
+    const mm = M();
+    const { name } = node;
+    const [a] = given;
+    if (!given.length) {
+      if (name === 'horzcat' || name === 'vertcat') return [mm.empty()];
+      if (name === 'char') return [new mm.Mat(0, 0, undefined, true)];
+      if (name === 'string') return [mm.str('')];
+      return null;
+    }
+    if (name === 'isreal' && given.length === 1) return [mm.toLogical(!mm.isFn(a) && (mm.isTyped(a) || !mm.isBox(a)) && !mm.isComplex(a) ? 1 : 0)];
+    // A function handle is one value.
+    if (mm.isFn(a)) {
+      if (['fliplr', 'flipud', 'flip'].includes(name)) return [a];
+      if (['size', 'numel', 'length', 'isempty', 'islogical'].includes(name)) return results({ ...node, args: given.map((value, i) => ({ type: 'value', value: i ? value : 0, pos: node.pos })) }, ws, n);
+      if (name === 'char') return again_(node, ws, [a], 'func2str');
+      if (name === 'num2cell' && given.length === 1) return [new mm.Cell(1, 1, [a])];
+    }
+    if (name === 'char' && given.length > 1) return [charRows(node, given)];
+    // A cell array with no texts, as MATLAB, and num2str of one string: its text.
+    if (mm.isCell(a) && !mm.numel(a)) {
+      if (name === 'num2str') return [mm.text('')];
+      if (name === 'strlength' && given.length === 1) return [new mm.Mat(...mm.shape(a))];
+      if ((name === 'bin2dec' || name === 'hex2dec') && given.length === 1) return [mm.empty()];
+    }
+    if (name === 'num2str' && mm.isStr(a) && !mm.isAbsent(a) && mm.numel(a) < 2) return [mm.text(a.list[0] || '')];
+    // num2cell(A, 1) gives a cell for each column, num2cell(A, 2) one for each row, and num2cell(A, [1 2]) one in all.
+    if (name === 'num2cell' && given.length > 1 && !mm.isFn(a)) {
+      const dims = Array.from(mm.values(plainTyped(given[1])));
+      if (!dims.length || !mm.shape(given[1]).includes(1) || mm.isChar(given[1]) || mm.isComplex(given[1]) || new Set(dims).size < dims.length || !dims.every((d) => whole(d, 1, Infinity))) throw fail('dim', node, name);
+      const [r, c] = mm.shape(a);
+      const [h, w] = [dims.includes(1) ? r : 1, dims.includes(2) ? c : 1];
+      const [down, across] = [dims.includes(1) ? 1 : r, dims.includes(2) ? 1 : c];
+      return [new mm.Cell(down, across, Array.from({ length: down * across }, (_, k) => {
+        const [i0, j0] = [Math.floor(k / across), k % across];
+        const v = moved(a, h, w, (i, j) => (i0 + i) * c + j0 + j);
+        return mm.isMat(v) && mm.numel(v) === 1 && !v.char && !v.logical && !v.imag ? mm.values(v)[0] : v;
+      }))];
+    }
+    if (!given.some(mm.isComplex)) return null;
+    const again = (vals, name2 = name, count = 1) => again_(node, ws, vals, name2, count);
+    // Complex values in their order, by absolute value and then by angle: the function runs on their places in it.
+    if ((name === 'cummax' || name === 'cummin' || name === 'mode') && n < 3 && mm.isComplex(a)) {
+      const [size, angle] = ['abs', 'angle'].map((f) => mm.values(again([a], f)[0]));
+      const order = Array.from(size, (_, k) => k).filter((k) => !Number.isNaN(size[k])).sort((p, q) => size[p] - size[q] || angle[p] - angle[q]);
+      const rank = new Float64Array(size.length).fill(NaN);
+      const firsts = [];
+      order.forEach((k, i) => {
+        const last = i ? order[i - 1] : -1;
+        if (last < 0 || size[k] !== size[last] || angle[k] !== angle[last]) firsts.push(k);
+        rank[k] = firsts.length;
+      });
+      const [out, ...more] = again([mm.tidy(new mm.Mat(a.rows, a.cols, rank)), ...given.slice(1)], name, n);
+      const [r, c] = mm.shape(out);
+      const from = (data) => Float64Array.from(mm.values(out), (x) => (Number.isNaN(x) ? NaN : data[firsts[x - 1]]));
+      return [mm.narrow(mm.cplx(r, c, from(a.data), from(a.imag))), ...more];
+    }
+    if (name === 'deconv' && given.length === 2) {
+      const [y, h] = given;
+      const [ny, nh] = [mm.numel(y), mm.numel(h)];
+      if (!mm.isVector(y) || !mm.isVector(h) || !nh || (mm.realOf(h).data ? mm.realOf(h).data[0] : mm.realOf(h)) === 0 && mm.imagOf(h)[0] === 0) return null;
+      if (ny < nh) return [0, y];
+      const one = mm.row(Float64Array.from({ length: ny - nh + 1 }, (_, k) => (k ? 0 : 1)));
+      const [q] = again([y, h, one], 'filter');
+      const [back] = again([h, q], 'conv');
+      return [q, mm.cmap2((p, s, t, u) => [p - t, s - u], y, back)];
+    }
+    if (['sind', 'cosd', 'tand'].includes(name) && given.length === 1) return [degrees(name, a)];
+    if (name === 'eps' && given.length === 1) return again([again([a], 'abs')[0]]);
+    if (name === 'logspace') return [mm.cmap1((re, im) => A.complex.pow(10, 0, re, im), again(given, 'linspace')[0])];
+    // (a b)' of complex polynomials, from their product.
+    if (name === 'polyder' && given.length === 2 && n < 2) return again(again(given, 'conv'));
+    if (name === 'sortrows' && mm.isComplex(a)) {
+      // By absolute value and then by angle, as sort: each column gives these two.
+      const [r, c] = mm.shape(a);
+      const [size, angle] = ['abs', 'angle'].map((f) => mm.values(again([a], f)[0]));
+      const keys = mm.tidy(new mm.Mat(r, 2 * c, Float64Array.from({ length: 2 * r * c }, (_, k) => (k % 2 ? angle : size)[(k - (k % 2)) / 2])));
+      const rest = given.slice(1).map((v) => (mm.isChar(v) || mm.isStr(v) ? v
+        : mm.row(Float64Array.from(Array.from(mm.values(v)).flatMap((j) => [Math.sign(j) * (2 * Math.abs(j) - 1), 2 * j])))));
+      const [, at] = again([keys, ...rest], 'sortrows', 2);
+      const rows = mm.values(at);
+      return [moved(a, r, c, (i, j) => (rows[i] - 1) * c + j), at];
+    }
+    if (!own(LINEAR, name) || (name === 'accumarray' && given.length > 3 && !isNone(given[3]))) return null;
+    // A constant in polyint is a value of its own, 0 beside the other part when it is not given.
+    if (name === 'xcorr') {
+      // Always as x, y and the most lags: one number after x is the lags, and never a second array.
+      const word = given.length > 1 ? A.cell.wordOf(given[given.length - 1]) : null;
+      const nums = word === null ? given : given.slice(0, -1);
+      if (nums.length > 3 || !given.some(mm.isComplex) || /^(nor|c)/i.test(word || '')) return null;
+      const pair = nums.length === 3 || (nums.length === 2 && mm.numel(nums[1]) !== 1);
+      const [x, y, lags] = pair ? nums : [a, a, nums[1]];
+      if (Math.min(...mm.shape(x)) > 1 || (lags !== undefined && mm.isComplex(lags))) return null;
+      if (nums.length < 3) return again([x, y, lags === undefined ? Math.max(mm.numel(x), mm.numel(y)) - 1 : lags, ...given.slice(nums.length)], name, n);
+    }
+    const at = LINEAR[name].find((i) => i < given.length && mm.isComplex(given[i]));
+    if (at === undefined) return null;
+    const v = given[at];
+    const imag = mm.tidy(new mm.Mat(v.rows, v.cols, Float64Array.from(mm.imagOf(v))));
+    const zero = (w) => (mm.isMat(w) ? mm.tidy(new mm.Mat(w.rows, w.cols)) : 0);
+    const [re, im] = [mm.realOf(v), imag].map((part, k) => again(given.map((w, i) => (i === at ? part : k && name === 'polyint' ? zero(w) : w)), name, n));
+    // xcorr takes the conjugate of its second value.
+    const turn = name === 'xcorr' && at === 1 ? [0, -1] : [0, 1];
+    const sum = (x, y) => {
+      const [r, c] = mm.shape(x);
+      const [xr, xi, yr, yi] = [mm.values(mm.realOf(x)), mm.imagOf(x), mm.values(mm.realOf(y)), mm.imagOf(y)];
+      return mm.narrow(mm.cplx(r, c, Float64Array.from(xr, (t, k) => (yi[k] ? t - turn[1] * yi[k] : t)), Float64Array.from(xi, (t, k) => t + turn[1] * yr[k])));
+    };
+    // The lags of xcorr are the same for both parts.
+    return re.map((x, k) => (name === 'xcorr' && k ? x : sum(x, im[k])));
+  };
+
+  const valuesOf = (node, ws, n, draws = false) => {
     const name = node.name;
     const table = own(SPECIAL, name) ? SPECIAL : own(DATA, name) ? DATA : own(TEXT, name) ? TEXT : own(LOGIC, name) ? LOGIC
       : own(NUMERIC, name) ? NUMERIC : own(COMPLEX, name) ? COMPLEX : own(ARRAY, name) ? ARRAY : own(BITS, name) ? BITS
@@ -1349,9 +1641,13 @@ const src = partsOf(a);
     if (exact) return { outs: [exact] };
     // c{:} may give any number of values, so with a list the count is known only after them.
     const lists = node.args.some((arg) => arg.type === 'get');
-    if (!lists) check(node.args.length);
+    const long = own(SIZED, name) && node.args.length > SIZED[name];
+    if (!lists && !long) check(node.args.length);
     let given = listAll(node.args, ws);
-    if (lists) check(given.length);
+    if (long) given = shorter(node, given);
+    if (lists || long) check(given.length);
+    const quick = simple(node, given, ws, n);
+    if (quick) return { outs: quick };
     // interp1(v, xq) and interp1(v, xq, method, ...), as MATLAB: the points are 1, 2 and so on, one for each value of v.
     if (name === 'interp1' && given.length < 5 && (given.length === 2 || M().isChar(given[2]) || M().isStr(given[2]))) {
       // MATLAB takes no logical values without their points.
@@ -1362,6 +1658,8 @@ const src = partsOf(a);
     // What MATLAB refuses for its class: a logical value, or text, where the function wants numbers.
     if (refusedAt(NO_LOGICAL, name, given, M().isLogical)) throw fail('nological', node, name);
     if (refusedAt(NO_TEXT, name, given, M().isChar)) throw fail('text', node, name);
+    const stop = refusedFor(name, given);
+    if (stop) throw fail(stop, node, name, stop === 'count' ? countOf(given[0]) : undefined);
     // An option of optimset takes no logical value here: MATLAB keeps it logical, and solve.js gets it as a number.
     if (name === 'optimset') {
       const at = given.findIndex((v, i) => i > 0 && M().isLogical(v));
@@ -1371,9 +1669,12 @@ const src = partsOf(a);
       const most2 = outputsOf(name, given.length);
       if (n > most2) throw fail('outputs', node, name, most2);
       const got = A.types.run(name, given, n, {
+        draws,
         bad: badOf(node),
         arity: () => { throw fail('arity', node, name, fewest === most ? `${fewest}` : `${fewest}_${most}`); },
         call: (f, vals, count) => results({ type: 'call', name: f, args: vals.map((value) => ({ type: 'value', value, pos: node.pos })), pos: node.pos }, A.workspace.create(), count),
+        // The same call in the workspace of the caller, for functions that call a function of the user.
+        here: (f, vals, count) => results({ type: 'call', name: f, args: vals.map((value) => ({ type: 'value', value, pos: node.pos })), pos: node.pos, plain: node.plain, omit: node.omit }, ws, count),
       });
       if (got.outs) return got;
       given = got.args;
@@ -1468,7 +1769,6 @@ const src = partsOf(a);
         const flat = list.map((s) => s.padEnd(cols, ' ')).join('');
         return new mm.Mat(list.length, cols, mm.codes(flat), true);
       }
-      if (!Array.from(mm.values(a)).every((x) => whole(x, 0, 65535))) throw fail('charcode', node);
       return mm.toChar(a);
     }
     const format = (fmt, list, passes) => {
@@ -1487,11 +1787,14 @@ const src = partsOf(a);
     // num2str(x), num2str(x, n) with n digits, num2str(x, format). A complex number gives a+bi; a format would need
     // MATLAB's own rules for the two parts, so it is an error.
     if (mm.isChar(a)) return a;
-    // n of num2str(x, n): a whole number from 0 to 100. A logical value is not one, as in MATLAB.
+    // n of num2str(x, n): a number up to 100. As MATLAB, [] is 0 and a number below 0 is the 6 digits of %g. A logical
+    // value is not a number of digits there.
     const digits = (n) => {
-      if (mm.isMat(n) || mm.isLogical(n) || !whole(n, 0, 100)) throw fail('integer', node, name);
-      return n;
+      if (mm.isMat(n) && !n.logical && !n.char && !mm.numel(n) && mm.numel(a) === 1) return 0;
+      if (mm.isMat(n) || mm.isLogical(n) || !(Math.round(n) <= 100)) throw fail('integer', node, name);
+      return n < 0 ? 6 : Math.round(n);
     };
+    if (args.length > 1 && (Number.isNaN(args[1]) || args[1] === Infinity)) return new mm.Mat(0, 0, undefined, true);
     if (mm.isComplex(a) && mm.numel(a) === 1) {
       if (args.length === 1) return row(T.cnum2str(a.data[0], a.imag[0]));
       const n = args[1];
@@ -1549,6 +1852,10 @@ const src = partsOf(a);
     if (mm.isStr(a) || mm.isStr(b)) {
       // A string compares with text only, as MATLAB: "1" == 1 is an error there, and so is a char matrix.
       const other = mm.isStr(a) ? b : a;
+      // missing == 1 is false, as MATLAB.
+      if ((mm.isAbsent(a) || mm.isAbsent(b)) && !mm.isBox(other) && !mm.isFn(other) && (node.type === '==' || node.type === '~=')) {
+        return mm.toLogical(mm.filled(...mm.shape(other), node.type === '~=' ? 1 : 0));
+      }
       if (!mm.isStr(other) && !(mm.isChar(other) && mm.shape(other)[0] <= 1)) throw fail('strcompare', node, node.type);
       const sa = toStr(a, node);
       const sb = toStr(b, node);
@@ -1561,7 +1868,7 @@ const src = partsOf(a);
         if (x === null || y === null) return node.type === '~=' ? 1 : 0;
         return ORDER[node.type](x, y) ? 1 : 0;
       };
-      out = mm.map2(same, sa.list.length ? mm.places(sa) : mm.empty(), sb.list.length ? mm.places(sb) : mm.empty());
+      out = mm.map2(same, mm.places(sa), mm.places(sb));
     } else if (mm.isTyped(a) || mm.isTyped(b)) {
       return A.types.compare(node.type, a, b, badOf({ ...node, name: node.type }));
     } else if (mm.isComplex(a) || mm.isComplex(b)) {
@@ -1820,6 +2127,13 @@ const src = partsOf(a);
       };
       return joinBox(node, parts.map((items) => items.filter((v) => !isNone(v)).map(same)));
     }
+    // missing is <missing> beside strings and NaN beside numbers. It goes with no letters, logical values or integers.
+    if (all.some(mm.isAbsent) && !all.some((v) => mm.isStr(v) && !mm.isAbsent(v))) {
+      const rest = all.filter((v) => !mm.isAbsent(v) && mm.numel(v));
+      if (!rest.length) return mm.absent(joinStr(node, parts.map((items) => items.filter(mm.isAbsent))));
+      if (rest.some((v) => mm.isChar(v) || mm.isLogical(v) || (mm.isTyped(v) && v.kind !== 'single'))) throw fail('missing', node, '[]');
+      return joined(node, parts.map((items) => items.map((v) => (mm.isAbsent(v) ? mm.filled(...mm.shape(v), NaN) : v))));
+    }
     if (parts.some((items) => items.some(mm.isStr))) return joinStr(node, parts);
     // Text and logical values do not go in one [ ], as MATLAB: [true 'a'] is an error there, also with an empty piece.
     if (all.some(mm.isChar) && all.some(mm.isLogical)) throw fail('logicaltext', node);
@@ -1832,7 +2146,6 @@ const src = partsOf(a);
     }
     const v = mm.concat(parts);
     if (v === 'concat') throw fail('concat', node);
-    if (v === 'charcode') throw fail('charcode', node);
     if (v === 'complex') throw fail('complextext', node);
     if (v === 'big') throw fail('big', node, '', mm.MAX);
     return v;
@@ -1882,7 +2195,8 @@ const src = partsOf(a);
     const [a, b] = args;
     // gray(m), hot(m), jet(m) and cool(m): a color map of m rows, 256 without m.
     if (own(A.figure.maps, name)) {
-      const m = args.length ? a : A.figure.MAP_SIZE;
+      // A letter counts as its code, as MATLAB.
+      const m = args.length ? (mm.isBox(a) && !mm.isTyped(a) ? NaN : mm.toDouble(a)) : A.figure.MAP_SIZE;
       if (mm.isMat(m) || !whole(m, 0, 100000)) throw fail('integer', node, name);
       return [mm.tidy(new mm.Mat(m, 3, Float64Array.from(A.figure.maps[name](m).flat())))];
     }
@@ -1900,12 +2214,14 @@ const src = partsOf(a);
         if (mm.isComplex(b)) throw fail('shift', node, name);
         let shifts;
         if (args.length === 3) {
-          const dim = dimOf(node, args[2]);
           if (mm.isMat(b) || !int(b)) throw fail('shift', node, name);
+          if (whole(args[2], 3, Infinity)) return [a];
+          const dim = dimOf(node, args[2]);
           shifts = dim === 1 ? [b, 0] : [0, b];
         } else if (mm.isMat(b)) {
-          if (mm.numel(b) !== 2 || !Array.from(b.data).every(int)) throw fail('shift', node, name);
-          shifts = Array.from(b.data);
+          // Shifts after the second move nothing.
+          if (mm.numel(b) < 2 || !mm.isVector(b) || !Array.from(b.data).every(int)) throw fail('shift', node, name);
+          shifts = Array.from(b.data).slice(0, 2);
         } else {
           if (!int(b)) throw fail('shift', node, name);
           shifts = r !== 1 ? [b, 0] : [0, b];
@@ -1934,13 +2250,13 @@ const src = partsOf(a);
       case 'meshgrid': {
         // [X, Y] = meshgrid(x, y): X repeats x in each of numel(y) rows, Y repeats y in each of numel(x) columns, as
         // numpy.meshgrid. meshgrid(x) is meshgrid(x, x).
+        // A matrix gives its values down the columns, as MATLAB.
         const y = args.length > 1 ? b : a;
-        if (!mm.isVector(a) && mm.numel(a)) throw fail('vector', node, name);
-        if (!mm.isVector(y) && mm.numel(y)) throw fail('vector', node, name);
         const nx = mm.numel(a);
         const ny = mm.numel(y);
         if (nx * ny > mm.MAX) throw fail('big', node, '', mm.MAX);
-        return [moved(a, ny, nx, (i, j) => j), moved(y, ny, nx, (i) => i)];
+        const at = (v) => { const [p, q] = mm.shape(v); return (k) => (k % p) * q + Math.floor(k / p); };
+        return [moved(a, ny, nx, (i, j) => at(a)(j)), moved(y, ny, nx, (i) => at(y)(i))];
       }
       case 'logspace': {
         // 10 .^ linspace(a, b, n), as numpy.logspace; n is 50 when not given. logspace(a, pi) ends at pi, as MATLAB.
@@ -1954,7 +2270,7 @@ const src = partsOf(a);
         // diag(v, k) of a vector: a square matrix of size n + |k| with v on diagonal k, 0 elsewhere. diag(A, k) of a
         // matrix: a column of its diagonal k, empty when k is past its corner. As numpy.diag, with MATLAB's column.
         // k > 0 is above the main diagonal. diag([]) is [], as MATLAB. Text stays text and logical values stay logical.
-        const k = args.length > 1 ? b : 0;
+        const k = args.length > 1 ? plain(b) : 0;
         if (mm.isMat(k) || mm.isComplex(k) || !Number.isInteger(k)) throw fail('integer', node, name);
         const w = mm.isMat(a) ? a : new mm.Mat(1, 1, Float64Array.of(a));
         if (r === 0 && c === 0) return [placed(w, 0, 0, () => -1)];
@@ -1973,8 +2289,8 @@ const src = partsOf(a);
       case 'tril': {
         // The values on and above diagonal k (triu), or on and below it (tril), 0 elsewhere, as numpy.triu and
         // numpy.tril. A NaN outside becomes 0.
-        const k = args.length > 1 ? b : 0;
-        if (mm.isMat(k) || mm.isComplex(k) || !Number.isInteger(k)) throw fail('integer', node, name);
+        const k = args.length > 1 ? plain(b) : 0;
+        if (mm.isMat(k) || mm.isComplex(k) || !(Number.isInteger(k) || Math.abs(k) === Infinity)) throw fail('integer', node, name);
         const w = mm.isMat(a) ? a : new mm.Mat(1, 1, Float64Array.of(a));
         const keep = name === 'triu' ? (i, j) => j - i >= k : (i, j) => j - i <= k;
         return [placed(w, r, c, (i, j) => (keep(i, j) ? i * c + j : -1))];
@@ -2016,8 +2332,11 @@ const src = partsOf(a);
       // Two vectors: one value, whatever their orientation, as MATLAB.
       if (mm.numel(a) !== mm.numel(b)) throw fail('samesize', node, name);
     } else {
+      // A row and a column of 3 values each: a row, as MATLAB.
+      if (name === 'cross' && args.length < 3 && [a, b].every((v) => mm.isVector(v) && mm.numel(v) === 3) && r !== mm.shape(b)[0]) return arrayCall(node, [a, b].map((v) => mm.reshape(v, 1, 3)));
       same();
-      if (args.length > 2) dim = dimOf(node, args[2]);
+      // A dim above 2 has one place in every array here, so each value of dot is a product.
+      if (args.length > 2) dim = name === 'dot' && args[2] > 2 && Number.isInteger(args[2]) ? 3 : dimOf(node, args[2]);
     }
     const complex = mm.isComplex(a) || mm.isComplex(b);
     const x = complex ? mm.toComplex(a) : mm.isMat(a) ? a : new mm.Mat(1, 1, Float64Array.of(a));
@@ -2055,6 +2374,7 @@ const src = partsOf(a);
       // dot([], []) is 0, as sum([]).
       if (dim === undefined && !r && !c) return [[[]], 1, 1];
       const d = dim === undefined ? D.firstDim(a) : dim;
+      if (d === 3) return [Array.from({ length: r * c }, (_, k) => [k]), r, c];
       if (d === 1) return [Array.from({ length: c }, (_, j) => Array.from({ length: r }, (_, i) => i * c + j)), 1, c];
       return [Array.from({ length: r }, (_, i) => Array.from({ length: c }, (_, j) => i * c + j)), r, 1];
     };
@@ -2084,11 +2404,20 @@ const src = partsOf(a);
     if (name === 'bin2dec' || name === 'hex2dec') {
       const base = name === 'bin2dec' ? 2 : 16;
       const a = args[0];
+      // An array with no values gives [], as MATLAB: hex2dec([]).
+      if (base === 16 && mm.isMat(a) && !mm.isComplex(a) && !mm.numel(a)) return mm.empty();
+      // A cell array of texts gives a column.
+      if (mm.isCell(a)) {
+        const s = textsOf(node, name, a);
+        const column = Array.from({ length: s.list.length }, (_, k) => s.list[(k % s.rows) * s.cols + Math.floor(k / s.rows)]);
+        return bitsCall(node, [new mm.Str(column.length, 1, column)]);
+      }
       if (!mm.isChar(a) && !mm.isStr(a)) throw fail('needtext', node, name);
       let texts;
       let shape;
       if (mm.isStr(a)) {
         if (a.list.includes(null)) throw fail('missing', node, name);
+        if (a.list.length === 1 && !a.list[0]) return mm.empty();
         texts = a.list;
         shape = [a.rows, a.cols];
       } else {
@@ -2101,17 +2430,21 @@ const src = partsOf(a);
       return mm.tidy(new mm.Mat(shape[0], shape[1], Float64Array.from(out)));
     }
     if (name === 'dec2bin' || name === 'dec2hex') {
-      const [d, n] = args;
-      if (!ok(d)) throw fail('bitint', node, name);
+      const [d, count] = args;
+      // dec2bin rounds down, and dec2hex asks for whole numbers. A count that is not whole is rounded down too.
+      const n = typeof count === 'number' ? Math.floor(count) : count;
       if (args.length > 1 && (mm.isMat(n) || !whole(n, 0, 1000))) throw fail('integer', node, name);
       const w = mm.isMat(d) ? d : new mm.Mat(1, 1, Float64Array.of(d));
-      const vals = [];
-      for (let j = 0; j < w.cols; j++) for (let i = 0; i < w.rows; i++) vals.push(w.data[i * w.cols + j]);
+      const vals = Array.from(mm.valuesF(w), name === 'dec2bin' ? Math.floor : (x) => x);
+      if (mm.isComplex(d) || !vals.every((x) => Number.isInteger(x) && x >= -(2 ** 63))) throw fail('baseint', node, name);
       if (!vals.length) return new mm.Mat(0, 0, undefined, true);
-      const texts = vals.map((x) => B.toBase(x, name === 'dec2bin' ? 2 : 16));
+      // With a negative number, every one takes the bits of the smallest signed integer class that holds it.
+      const low = vals.reduce((a, b) => Math.min(a, b), 0);
+      const bits = low < 0 ? [8, 16, 32, 64].find((k) => low >= -(2 ** (k - 1))) : 0;
+      const texts = vals.map((x) => B.toBase(x, name === 'dec2bin' ? 2 : 16, bits));
       const width = texts.reduce((most, t) => Math.max(most, t.length), args.length > 1 ? n : 0);
       if (vals.length * width > mm.MAX) throw fail('big', node, '', mm.MAX);
-      const s = texts.map((t) => t.padStart(width, '0')).join('');
+      const s = texts.map((t, k) => t.padStart(width, vals[k] < 0 ? (name === 'dec2bin' ? '1' : 'F') : '0')).join('');
       return new mm.Mat(vals.length, width, Float64Array.from(s, (ch) => ch.charCodeAt(0)), true);
     }
     const [a, b] = args;
@@ -2368,13 +2701,13 @@ const src = partsOf(a);
   // Figure statements: [fewest, most] values. They give no value: { draw } adds lines or bars to a plot, { figure }
   // changes the current one (title, labels, legend, grid, hold, axis, subplot). The page keeps the figures.
   const FIGURE = {
-    plot: [1, 27], semilogy: [1, 27], loglog: [1, 27], scatter: [2, 4], bar: [1, 2], histogram: [1, 2], title: [1, 1],
-    xlabel: [1, 1], ylabel: [1, 1], legend: [0, Infinity], grid: [0, 1], hold: [0, 1], axis: [1, 1], subplot: [3, 3],
-    plot3: [3, 36], surf: [1, 3], mesh: [1, 3], imagesc: [1, 4], text: [3, 4], colorbar: [0, 1], view: [1, 2], zlabel: [1, 1],
+    plot: [1, 27], semilogy: [1, 27], loglog: [1, 27], scatter: [2, 6], bar: [1, 3], histogram: [1, 2], title: [1, 1],
+    xlabel: [1, 1], ylabel: [1, 1], legend: [0, Infinity], grid: [0, 1], hold: [0, 1], axis: [1, 1], subplot: [1, 3],
+    plot3: [3, 36], surf: [1, 4], mesh: [1, 4], imagesc: [1, 4], text: [3, 4], colorbar: [0, 1], view: [1, 2], zlabel: [1, 1],
     semilogx: [1, 27], stairs: [1, 3], stem: [1, 3], fill: [3, 3], quiver: [2, 6], contour: [1, 4], contourf: [1, 4],
     errorbar: [2, 6], area: [1, 3], polarplot: [1, 27], colormap: [1, 1], shading: [1, 1],
     xlim: [1, 1], ylim: [1, 1], zlim: [1, 1], clim: [1, 1], rlim: [1, 1], thetalim: [1, 1], xline: [1, 3], yline: [1, 3],
-    barh: [1, 2], figure: [0, 1], close: [0, 1], clf: [0, 0], drawnow: [0, 1], pause: [0, 1], ...A.plots.FUNCTIONS,
+    barh: [1, 3], figure: [0, 1], close: [0, 1], clf: [0, 0], drawnow: [0, 1], pause: [0, 1], ...A.plots.FUNCTIONS,
   };
   // Where MATLAB R2026b stops with a logical value in a plot (tests/matlab_refused.json): the place of a line or of a
   // text, the data of pie and boxplot, ticks and their labels. patch stops at a logical color, its last value.
@@ -2438,22 +2771,54 @@ const src = partsOf(a);
     if (v.rows > 1) throw fail('textrow', node, name);
     return mm.string(v);
   };
-  // The values of a vector, for x and y.
+  // A number as %g writes it, with 6 digits, as MATLAB writes the numbers of a label.
+  const inLabel = (x) => (Number.isNaN(x) ? 'NaN' : Math.abs(x) === Infinity ? (x < 0 ? '-Inf' : 'Inf') : (x < 0 ? '-' : '') + A.text.general(Math.abs(x), 6, false));
+  // The lines of a label, as MATLAB: the rows of a char array, the strings of an array, the numbers of a row or column (a
+  // matrix of them has no text), or those of each part of a cell array.
+  const linesIn = (node, name, v, inside = false) => {
+    const mm = M();
+    if (mm.isTyped(v)) v = mm.toDouble(v);
+    const down = (list, rows, cols) => Array.from({ length: list.length }, (_, p) => list[(p % rows) * cols + Math.floor(p / rows)]);
+    if (mm.isStr(v)) return down(v.list, v.rows, v.cols).map((s) => s ?? '');
+    if (mm.isChar(v)) return mm.numel(v) ? Array.from({ length: v.rows }, (_, i) => mm.letters(v.data.subarray(i * v.cols, (i + 1) * v.cols))) : [''];
+    if (mm.isCell(v) && !inside) return down(v.list, v.rows, v.cols).flatMap((c) => linesIn(node, name, c, true));
+    if (mm.isBox(v) || mm.isFn(v) || mm.isLogical(v)) throw fail('needtext', node, name);
+    return mm.numel(v) && mm.isVector(v) ? Array.from(mm.values(v), inLabel) : [''];
+  };
+  const labelOf = (node, name, v) => linesIn(node, name, v).join('\n');
+  // The labels of n places: one for all, as a text, or a list with one for each. A row of a char array, a string or a part of a
+  // cell array is a label when there are as many as places.
+  const labelsOf = (node, name, v, n) => {
+    const mm = M();
+    const parts = mm.isCell(v) || mm.isStr(v) ? v.list.length : mm.isChar(v) ? v.rows : 1;
+    if (n === 1 || parts <= 1 || (mm.isChar(v) && name !== 'text')) return { label: labelOf(node, name, v) };
+    if (parts !== n) throw fail('size', node, `${n}`, parts);
+    const labels = mm.isCell(v) ? Array.from({ length: n }, (_, p) => linesIn(node, name, v.list[(p % v.rows) * v.cols + Math.floor(p / v.rows)], true).join('\n')) : linesIn(node, name, v);
+    return { label: '', labels };
+  };
+  // The values of a vector, for x and y. [] has none.
   const vectorOf = (node, name, v) => {
     const mm = M();
     if (mm.isChar(v) || mm.isStr(v)) throw fail('text', node, name);
     // plot(x, y) of complex values: MATLAB drops the imaginary parts with a warning. Alisti asks for real values,
     // or plot(z) alone.
     if (mm.isComplex(v)) throw fail(PLOTS.has(name) ? 'complexplot' : 'complex', node, name);
-    if (!mm.isVector(v)) throw fail('plotvec', node, name);
+    if (!mm.isVector(v) && mm.numel(v)) throw fail('plotvec', node, name);
     return mm.values(v).slice();
+  };
+  // The coordinates of points, as vectors of one length: a single value goes with every point, as MATLAB.
+  const pointsOf = (node, name, vals) => {
+    const all = vals.map((v) => vectorOf(node, name, v));
+    const n = (all.find((v) => v.length !== 1) || all[0]).length;
+    const odd = all.find((v) => v.length !== 1 && v.length !== n);
+    if (odd) throw fail('size', node, `${n}`, odd.length);
+    return all.map((v) => (v.length === n ? v : new Float64Array(n).fill(v[0])));
   };
   // A real value to draw: text and complex values give an error, as in vectorOf.
   const drawable = (node, name, v) => {
     const mm = M();
     if (mm.isChar(v) || mm.isStr(v)) throw fail('text', node, name);
     if (mm.isComplex(v)) throw fail(PLOTS.has(name) ? 'complexplot' : 'complex', node, name);
-    if (mm.isMat(v) && !mm.numel(v) && !mm.isVector(v)) throw fail('plotvec', node, name);
     return v;
   };
   const isVec = (v) => !M().isMat(v) || M().isVector(v);
@@ -2567,11 +2932,21 @@ const src = partsOf(a);
   };
   // surf(Z), surf(X, Y, Z), and the same for mesh: { x, y, z, rows, cols }, each a full grid row by row. Without X and
   // Y, x is the column and y the row, from 1. As MATLAB, X and Y may be vectors: X as long as Z has columns, Y as
-  // long as Z has rows.
-  const surfaceOf = (node, name, args) => {
+  // long as Z has rows. surf(Z, C) and surf(X, Y, Z, C) take the values that give the colors, c, as many as Z has. null for a Z
+  // with no values, which draws nothing.
+  const surfaceOf = (node, name, given) => {
     const mm = M();
+    const toned = given.length % 2 === 0;
+    const args = toned ? given.slice(0, -1) : given;
     const Z = gridOf(node, name, args[args.length - 1]);
     const { rows, cols } = Z;
+    if (!rows && !cols) return null;
+    let c = null;
+    if (toned) {
+      const C = gridOf(node, name, given[given.length - 1]);
+      if (C.rows !== rows || C.cols !== cols) throw fail('size', node, `${C.rows}×${C.cols}`, `${rows}×${cols}`);
+      c = C.data;
+    }
     if (rows < 2 || cols < 2) throw fail('surfsize', node, name);
     if ((rows - 1) * (cols - 1) > MAX_FACES) throw fail('cells', node, name, MAX_FACES);
     const axisGrid = (v, along) => {
@@ -2586,15 +2961,16 @@ const src = partsOf(a);
     };
     const x = args.length === 3 ? axisGrid(args[0], 'x') : Float64Array.from({ length: rows * cols }, (_, k) => (k % cols) + 1);
     const y = args.length === 3 ? axisGrid(args[1], 'y') : Float64Array.from({ length: rows * cols }, (_, k) => Math.floor(k / cols) + 1);
-    return { x, y, z: Z.data, rows, cols };
+    return { x, y, z: Z.data, ...(c && { c }), rows, cols };
   };
   // imagesc(C), imagesc(C, [cmin cmax]), imagesc(x, y, C) and imagesc(x, y, C, [cmin cmax]): { c, rows, cols, x, y,
   // clim }. x and y are the centers of the first and last columns and rows: MATLAB takes the first and last values of
-  // vectors x and y. clim is the color limits, or null for those of C.
+  // vectors x and y. clim is the color limits, or null for those of C. [] draws nothing.
   const imageOf = (node, name, args) => {
     const n = args.length;
     const at = n >= 3 ? 2 : 0;
     const C = gridOf(node, name, args[at]);
+    if (!C.rows && !C.cols) return null;
     if (C.rows * C.cols > MAX_CELLS) throw fail('cells', node, name, MAX_CELLS);
     const ends = (v, count) => {
       if (v === undefined) return Float64Array.of(1, Math.max(count, 1));
@@ -2614,27 +2990,28 @@ const src = partsOf(a);
     return { c: C.data, rows: C.rows, cols: C.cols, x, y, clim };
   };
   // The levels of contour and contourf from Z (finite values lo to hi) and the optional value after Z, as MATLAB's
-  // call forms: a whole number n gives n levels evenly spaced between lo and hi, numpy.linspace(lo, hi, n + 2)
+  // call forms: a number n gives floor(n) levels evenly spaced between lo and hi, numpy.linspace(lo, hi, n + 2)
   // without its ends; a vector gives its own levels, sorted, each once (contour(Z, [v v]) draws the one level v);
-  // none gives round levels, the ticks of an axis from lo to hi with about 10 steps, inside (lo, hi) (decision 48).
+  // [] gives none; no value, or '', gives round levels, the ticks of an axis from lo to hi with about 10 steps, inside (lo, hi) (decision 48).
   // A Z with no finite value, or with lo = hi, has no levels unless a vector names them.
   const levelsOf = (node, name, z, v) => {
     const mm = M();
     const fin = Array.from(z).filter(Number.isFinite);
     const lo = fin.length ? fin.reduce((a, b) => Math.min(a, b)) : NaN;
     const hi = fin.length ? fin.reduce((a, b) => Math.max(a, b)) : NaN;
-    if (v === undefined) {
+    if (v === undefined || ((mm.isChar(v) || mm.isStr(v)) && !mm.numel(v))) {
       if (!(lo < hi)) return new Float64Array(0);
       return Float64Array.from(A.figure.axis(lo, hi, 10).ticks.filter((t) => t > lo && t < hi));
     }
     const t = mm.isChar(v) || mm.isStr(v) || mm.isComplex(v) || mm.isFn(v) ? null : Array.from(mm.values(mm.toDouble(v)));
     // The levels are one number or a vector, as MATLAB: a matrix is an error.
     const grid = mm.isMat(v) && mm.shape(v)[0] > 1 && mm.shape(v)[1] > 1;
-    if (!t || !t.length || grid || !t.every(Number.isFinite)) throw fail('levels', node, name, MAX_LEVELS);
+    if (!t || grid || !t.every(Number.isFinite)) throw fail('levels', node, name, MAX_LEVELS);
     if (t.length === 1) {
-      if (!whole(t[0], 1, MAX_LEVELS)) throw fail('levels', node, name, MAX_LEVELS);
-      if (!(lo < hi)) return new Float64Array(0);
-      return mm.values(mm.linspaceNp(lo, hi, t[0] + 2)).slice(1, t[0] + 1);
+      const count = Math.floor(t[0]);
+      if (!(count >= 0 && count <= MAX_LEVELS)) throw fail('levels', node, name, MAX_LEVELS);
+      if (!(lo < hi) || !count) return new Float64Array(0);
+      return mm.values(mm.linspaceNp(lo, hi, count + 2)).slice(1, count + 1);
     }
     const sorted = Float64Array.from(t).sort();
     const out = sorted.filter((x, k) => k === 0 || x !== sorted[k - 1]);
@@ -2870,7 +3247,7 @@ const src = partsOf(a);
     const mm = M();
     const at = name === 'text' ? 3 : 1;
     let k = args.length;
-    if (name === 'text') { k = args.findIndex((v, i) => i >= 2 && (mm.isChar(v) || mm.isStr(v))) + 1; if (!k) return { args, style: null }; } else if (args.length > 1) k = 1;
+    if (name === 'text') { k = args.findIndex((v, i) => i >= 2 && (mm.isChar(v) || mm.isStr(v) || mm.isCell(v))) + 1; if (!k) return { args, style: null }; } else if (args.length > 1) k = 1;
     const pairs = args.slice(k);
     if (!pairs.length) return { args, style: null };
     const bad = () => fail('fontopt', node, name, MAX_FONT);
@@ -2976,43 +3353,67 @@ const src = partsOf(a);
     }
     return names;
   };
-  // xline(x), xline(x, spec) and xline(x, spec, label), and the same for yline: a line across the axes at each value.
+  // xline(x), xline(x, spec) and xline(x, spec, label), and the same for yline: a line across the axes at each value. NaN and Inf
+  // draw none.
   const crossOf = (node, name, args) => {
+    refuse(node, name, ...args.slice(0, 2));
     const at = vectorOf(node, name, args[0]);
-    if (!at.length || !at.every(Number.isFinite)) throw fail('crossat', node, name);
+    if (!at.length) throw fail('crossat', node, name);
     const text = args.length > 1 ? wordOf(node, name, args[1]) : '';
     const spec = A.figure.lineSpec(text);
     if (!spec || spec.marker !== 'none') throw fail('linespec2', node, name);
-    return { at, spec, label: args.length > 2 ? wordOf(node, name, args[2]) : '' };
+    return { at, spec, ...(args.length > 2 ? labelsOf(node, name, args[2], at.length) : { label: '' }) };
   };
   // bar(y), bar(x, y), and bar(Y) of a matrix: a group of bars for each row, one bar for each column, as MATLAB. Stacked, the
   // bars of a group stand on each other from y0 to y, those below 0 going down, and v has their values. barh is the same.
-  const barsOf = (node, name, args, stacked) => {
+  // One more number at the end is the width of the bars, 0.8 of the place of each when it is left out. bar(x, y) with one x
+  // and a row y is one group.
+  const barsOf = (node, name, given, stacked) => {
+    const mm = M();
+    const single = (v) => mm.numel(v) === 1;
+    let args = given;
+    let more = {};
+    if (args.length === 3 || (args.length === 2 && single(args[1]) && !single(args[0]))) {
+      const w = mm.values(mm.toDouble(drawable(node, name, args[args.length - 1])));
+      if (w.length !== 1 || !(w[0] >= 0 && w[0] < Infinity)) throw fail('barwidth', node, name);
+      more = { wide: w[0] };
+      args = args.slice(0, -1);
+    }
     const n = args.length;
     const m = drawable(node, name, args[n - 1]);
-    const one = isVec(m);
-    const cols = one ? [vectorOf(node, name, m)] : columns(m);
-    const x = n === 2 ? vectorOf(node, name, args[0]) : Float64Array.from(cols[0], (_, k) => k + 1);
-    if (x.length !== cols[0].length) throw one ? fail('size', node, `${x.length}`, cols[0].length) : fail('size', node, dims(args[0]), dims(m));
-    // Bars stand at finite x, each right of the one before.
-    if (!x.every((v, k) => Number.isFinite(v) && (k === 0 || v > x[k - 1]))) throw fail('barx', node, name);
+    if (n === 1 && mm.isMat(m) && !m.rows && !m.cols) return [];
+    const group = n === 2 && single(args[0]) && mm.isMat(m) && m.rows === 1 && m.cols > 1;
+    const one = isVec(m) && !group;
+    let cols = one ? [vectorOf(node, name, m)] : columns(m);
+    let x = n === 2 ? vectorOf(node, name, args[0]) : Float64Array.from(cols[0], (_, k) => k + 1);
+    if (!cols.length || x.length !== cols[0].length) throw one ? fail('size', node, `${x.length}`, cols[0].length) : fail('size', node, dims(args[0]), dims(m));
+    // The bars go from the left to the right, each at its own x. One with an x that is NaN or Inf is not drawn.
+    const places = Array.from(x.keys()).filter((k) => Number.isFinite(x[k])).sort((p, q) => x[p] - x[q]);
+    if (places.some((k, i) => i > 0 && x[k] === x[places[i - 1]])) throw fail('barx', node, name);
+    if (places.length < x.length || places.some((k, i) => k !== i)) [x, ...cols] = [x, ...cols].map((v) => Float64Array.from(places, (k) => v[k]));
     if (cols.length > 3) throw fail('lines3', node, name, cols.length);
     const spec = { line: 'none', marker: 'none', color: null };
-    if (one) return [{ x, y: cols[0], spec }];
-    if (!stacked) return cols.map((y, k) => ({ x, y, spec, group: [k, cols.length] }));
+    if (one) return [{ x, y: cols[0], spec, ...more }];
+    if (!stacked) return cols.map((y, k) => ({ x, y, spec, group: [k, cols.length], ...more }));
     const [up, down] = [new Float64Array(x.length), new Float64Array(x.length)];
     return cols.map((v) => {
       const y0 = v.map((t, i) => (t < 0 ? down[i] : up[i]));
       const y = v.map((t, i) => y0[i] + t);
       v.forEach((t, i) => { if (Number.isFinite(t)) (t < 0 ? down : up)[i] = y[i]; });
-      return { x, y, y0, v, spec };
+      return { x, y, y0, v, spec, ...more };
     });
   };
+  // histogram(x), histogram(x, n) with n bins, and histogram(x, edges) with bins from each edge to the next, as MATLAB.
   const histogramOf = (node, name, args) => {
     const mm = M();
     if (mm.isComplex(args[0])) throw fail('complex', node, name);
-    const bins = args.length > 1 ? args[1] : null;
-    if (bins !== null && (mm.isMat(bins) || !whole(bins, 1, 1000))) throw fail('bins', node, name);
+    let bins = args.length > 1 ? args[1] : null;
+    if (bins !== null) {
+      const v = mm.isComplex(bins) || !mm.isVector(bins) ? [] : mm.values(mm.toDouble(bins));
+      const rising = v.length > 1 && v.length <= 1001 && v.every((t, k) => Number.isFinite(t) && (k === 0 || t >= v[k - 1]));
+      if (!rising && !(v.length === 1 && whole(v[0], 1, 1000))) throw fail('bins', node, name);
+      bins = rising ? Float64Array.from(v) : v[0];
+    }
     const h = A.figure.histogram(mm.values(args[0]), bins);
     if (!h) throw fail('histrange', node, name);
     const x = Float64Array.from(h.counts, (_, k) => h.edges[k] / 2 + h.edges[k + 1] / 2);
@@ -3021,12 +3422,16 @@ const src = partsOf(a);
   // text(x, y, 'label') and text(x, y, z, 'label'): the label at each point, as MATLAB. It does not change the
   // limits of the axes, and a plot with hold off clears it.
   const textAt = (node, name, args, style) => {
+    const mm = M();
     const n = args.length;
-    const label = wordOf(node, name, args[n - 1]);
+    const last = args[n - 1];
+    // The text of text is text or a cell array, as MATLAB: a number alone is an error there.
+    if (!mm.isChar(last) && !mm.isStr(last) && !mm.isCell(last)) throw fail('needtext', node, name);
+    refuse(node, name, ...args.slice(0, n - 1));
     const at = args.slice(0, n - 1).map((v) => vectorOf(node, name, v));
     if (at.some((v) => v.length !== at[0].length)) throw fail('size', node, `${at[0].length}`, at.find((v) => v.length !== at[0].length).length);
     const [x, y, z] = at;
-    return { draw: { kind: name, series: [{ x, y, ...(z && { z }), label, ...(style && { style }) }] } };
+    return { draw: { kind: name, series: [{ x, y, ...(z && { z }), ...labelsOf(node, name, last, x.length), ...(style && { style }) }] } };
   };
   // figure, close, clf, drawnow and pause, with MATLAB's forms. The page keeps the plots, so it is the page that opens
   // and closes them: { figure: { open: n } }, with null for the first free number, { figure: { close: n } }, with null
@@ -3064,7 +3469,7 @@ const src = partsOf(a);
     // c{:} may give any number of values, so with a list the count is known only after them.
     const given = node.args.some((arg) => arg.type === 'get') ? listAll(node.args, ws) : null;
     const n = given ? given.length : node.args.length;
-    const forms = name === 'surf' || name === 'mesh' ? n !== 2 : true;
+    const forms = name !== 'subplot' || n !== 2;
     if (n < fewest || n > most + (LINED.has(name) || WRITTEN.has(name) ? 10 : FILLED.has(name) ? 6 : name === 'boxplot' ? 4 : 0) || !forms) {
       const count = FORMS[name] || (most === Infinity ? `${fewest}+` : fewest === most ? `${fewest}` : `${fewest}_${most}`);
       throw fail('arity', node, name, count);
@@ -3081,13 +3486,16 @@ const src = partsOf(a);
     const isText = (v) => mm.isChar(v) || mm.isStr(v);
     // plots.js takes handles, cell arrays and options, and checks them.
     const plots = own(A.plots.FUNCTIONS, name) && name !== 'scatter3' && name !== 'sgtitle';
-    if (!plots) refuse(node, name, ...every);
+    // A label may be a cell array: labelOf reads it.
+    const labelled = WRITTEN.has(name) || name === 'xline' || name === 'yline';
+    if (!plots && !labelled) refuse(node, name, ...every);
+    if (name === 'subplot' && n === 3 && raw.slice(0, 2).some(mm.isLogical)) throw fail('nological', node, name);
     const { args, options } = LINED.has(name) ? lineOptions(node, name, every) : { args: every, options: null };
     if (WRITTEN.has(name)) {
       const { args: said, style } = textOptions(node, name, args);
       if (said.length < fewest || said.length > most) throw fail('arity', node, name, FORMS[name] || `${fewest}`);
       if (name === 'text') return textAt(node, name, said, style);
-      return { figure: { [name]: wordOf(node, name, said[0]), ...(style && { [`${name}Style`]: style }) } };
+      return { figure: { [name]: labelOf(node, name, said[0]), ...(style && { [`${name}Style`]: style }) } };
     }
     if (FILLED.has(name)) {
       const { args: data, options: look } = fillOptions(node, name, args);
@@ -3104,6 +3512,18 @@ const src = partsOf(a);
         word: (v) => wordOf(node, name, v),
         drawable: (v) => { refuse(node, name, v); return drawable(node, name, v); },
         spec: (v) => { const text = wordOf(node, name, v); const spec = A.figure.lineSpec(text); if (!spec) throw fail('linespec', node, text); return spec; },
+        label: (v) => linesIn(node, name, v),
+        written: inLabel,
+        // The function of a text such as 'x^2', in the one variable it has, or one with that name, such as 'sin'. null for a
+        // text that is not one.
+        formula: (word) => {
+          if (/^[A-Za-z]\w*$/.test(word) && reserved(word)) return new mm.Fn({ name: word, text: `@${word}` });
+          const found = new Set((word.match(/(?<![\w.])[A-Za-z]\w*(?![\w(])/g) || []).filter((w) => !['pi', 'i', 'j', 'Inf', 'inf', 'NaN', 'nan', 'eps'].includes(w)));
+          if (found.size > 1 || !word.trim()) return null;
+          let tree;
+          try { tree = parseLine(`@(${[...found][0] || 'x'}) ${word}`); } catch { return null; }
+          return tree.type === 'lambda' && !tree.quiet ? run(tree, ws) : null;
+        },
         // A cell array of texts, a string array or one text, as a list down the columns.
         texts: (v) => {
           if (mm.isChar(v)) return [wordOf(node, name, v)];
@@ -3119,23 +3539,41 @@ const src = partsOf(a);
     if (name === 'xline' || name === 'yline') return drawn([crossOf(node, name, args)]);
     if (PLOTS.has(name)) return drawn(linesOf(node, name, args));
     if (name === 'scatter' || name === 'scatter3') {
-      // scatter(x, y) or scatter3(x, y, z), then a marker with a color and 'filled', in any order.
-      const at = args.slice(0, fewest).map((v) => vectorOf(node, name, v));
-      const [x, y, z] = at;
-      const odd = at.find((v) => v.length !== x.length);
-      if (odd) throw fail('size', node, `${x.length}`, odd.length);
+      // scatter(x, y) or scatter3(x, y, z), then the size of the markers, in points squared, one for all or one for each, or []
+      // for the usual 36. Then their color, as [r g b] or a letter, or a value for each, which takes its color from the map. Then
+      // a marker with a color and 'filled', in any order.
+      const [x, y, z] = pointsOf(node, name, args.slice(0, fewest));
+      const rest = args.slice(fewest);
+      const bad = () => fail('scatteropt', node, name);
+      const list = (v) => (mm.isComplex(v) ? null : mm.values(mm.toDouble(v)));
+      const more = {};
+      let color = null;
+      if (rest.length && !isText(rest[0])) {
+        const v = rest.shift();
+        const size = list(v);
+        if (!size || ![0, 1, x.length].includes(size.length) || !size.every((t) => Number.isNaN(t) || (t > 0 && t < Infinity))) throw bad();
+        if (size.length) more.size = Float64Array.from(size);
+        if (rest.length && !isText(rest[0])) {
+          const tone = rest.shift();
+          const c = list(tone);
+          color = colorOf(tone);
+          if (!color && (!c || !c.length || c.length !== x.length)) throw bad();
+          if (!color) more.c = Float64Array.from(c);
+        }
+      }
       let mark = null;
       let filled = false;
-      for (const v of args.slice(fewest)) {
-        if (!isText(v)) throw fail('scatteropt', node, name);
+      for (const v of rest) {
+        if (!isText(v)) throw bad();
         const w = wordOf(node, name, v);
         if (w === 'filled' && !filled) { filled = true; continue; }
+        if (own(COLOR_WORDS, w) && !color && !more.c) { color = COLOR_WORDS[w]; continue; }
         const spec = /[-:]/.test(w) || !w ? null : A.figure.lineSpec(w);
-        if (!spec || mark) throw fail('scatteropt', node, name);
+        if (!spec || mark || (spec.color && (color || more.c))) throw bad();
         mark = spec;
       }
-      const spec = { line: 'none', marker: mark && mark.marker !== 'none' ? mark.marker : 'o', color: mark ? mark.color : null };
-      return { draw: { kind: name, series: [{ x, y, ...(z && { z }), spec, ...(filled && { filled }) }] } };
+      const spec = { line: 'none', marker: mark && mark.marker !== 'none' ? mark.marker : 'o', color: color || (mark ? mark.color : null) };
+      return { draw: { kind: name, series: [{ x, y, ...(z && { z }), spec, ...(filled && { filled }), ...more }] } };
     }
     if (name === 'plot3') return drawn(lines3Of(node, name, args));
     // stairs and stem take one pair at most, as MATLAB: (y), (x, y), and a spec after them. A matrix gives a series
@@ -3169,12 +3607,15 @@ const src = partsOf(a);
     }
     if (name === 'contour' || name === 'contourf') {
       // contour(Z), contour(Z, levels), contour(X, Y, Z) and contour(X, Y, Z, levels).
-      const grid = surfaceOf(node, name, n >= 3 ? args.slice(0, 3) : args.slice(0, 1));
+      const grid = n < 3 && !isText(args[0]) && !mm.numel(args[0]) ? null : surfaceOf(node, name, n >= 3 ? args.slice(0, 3) : args.slice(0, 1));
+      if (!grid) return { draw: { kind: name, series: [] } };
       const levels = levelsOf(node, name, grid.z, n === 2 || n === 4 ? args[n - 1] : undefined);
       return { draw: { kind: name, series: [{ ...grid, levels }] } };
     }
-    if (name === 'surf' || name === 'mesh') return { draw: { kind: name, series: [surfaceOf(node, name, args)] } };
-    if (name === 'imagesc') return { draw: { kind: name, series: [imageOf(node, name, args)] } };
+    if (name === 'surf' || name === 'mesh' || name === 'imagesc') {
+      const sr = name === 'imagesc' ? imageOf(node, name, args) : surfaceOf(node, name, args);
+      return { draw: { kind: name, series: sr ? [sr] : [] } };
+    }
     if (name === 'colorbar') {
       if (!n) return { figure: { colorbar: true } };
       const w = wordOf(node, name, args[0]);
@@ -3182,12 +3623,18 @@ const src = partsOf(a);
       return { figure: { colorbar: w === 'on' } };
     }
     if (name === 'view') {
-      // view(az, el), view([az el]), view(2) from above and view(3), MATLAB's default 3-D view.
+      // view(az, el), view([az el]), view(2) from above and view(3), MATLAB's default 3-D view. view([x y z]) looks from that
+      // point to the center.
       const nums = args.map((v) => (isText(v) || mm.isComplex(v) || mm.isFn(v) ? null : Array.from(mm.values(mm.toDouble(v)))));
       let ae = null;
       if (n === 2 && nums.every((v) => v && v.length === 1)) ae = [nums[0][0], nums[1][0]];
       else if (n === 1 && nums[0] && nums[0].length === 2 && mm.shape(args[0])[0] === 1) ae = nums[0]; // [az el] is a row
       else if (n === 1 && nums[0] && nums[0].length === 1 && (nums[0][0] === 2 || nums[0][0] === 3)) ae = nums[0][0] === 2 ? A.figure.VIEW2 : A.figure.VIEW3;
+      else if (n === 1 && nums[0] && nums[0].length === 3 && nums[0].some((t) => t !== 0)) {
+        const [x, y, z] = nums[0];
+        const turn = (Math.atan2(y, x) * 180) / Math.PI + 90;
+        ae = [x || y ? (turn > 180 ? turn - 360 : turn) : 0, (Math.atan2(z, Math.sqrt(x * x + y * y)) * 180) / Math.PI];
+      }
       if (!ae || !ae.every(Number.isFinite)) throw fail('view', node, name);
       return { figure: { view: [ae[0], ae[1]] } };
     }
@@ -3206,15 +3653,19 @@ const src = partsOf(a);
         if (!['tight', 'auto', 'equal', 'square', 'normal', 'on', 'off'].includes(w)) throw fail('axis', node, name);
         return { figure: { axis: w } };
       }
+      // [] and one number leave the axes as they are, as MATLAB.
+      if (!mm.isComplex(v) && mm.numel(v) < 2 && !Array.from(mm.values(v)).some(Number.isNaN)) return { none: true };
       const lim = mm.isMat(v) && !mm.isComplex(v) && [4, 6].includes(mm.numel(v)) ? Array.from(mm.values(v)) : null;
       if (!lim || !lim.every(Number.isFinite) || !lim.every((t, k) => k % 2 === 0 || lim[k - 1] < t)) throw fail('axis', node, name);
       return { figure: { axis: lim } };
     }
-    // subplot(m, n, p): an m×n grid, up to 4×4, and place p counting along the rows, as MATLAB.
-    const [m, k, place] = args;
-    if (args.some((v) => mm.isMat(v) || isText(v)) || !whole(m, 1, 4) || !whole(k, 1, 4) || !whole(place, 1, m * k)) {
-      throw fail('subplot', node, name);
-    }
+    // subplot(m, n, p): an m×n grid, up to 4×4, and place p counting along the rows, as MATLAB. subplot(mnp) takes them as one
+    // number, such as 211, or as that text.
+    const digits = n === 1 ? (isText(args[0]) ? wordOf(node, name, args[0]) : mm.numel(args[0]) === 1 && !mm.isComplex(args[0]) ? String(mm.values(args[0])[0]) : '') : '';
+    const at = n === 1 ? (/^\d{3}$/.test(digits) ? Array.from(digits, Number) : [0, 0, 0])
+      : args.map((v) => (isText(v) || mm.isComplex(v) || mm.numel(v) !== 1 ? 0 : mm.values(mm.toDouble(v))[0]));
+    const [m, k, place] = at;
+    if (!whole(m, 1, 4) || !whole(k, 1, 4) || !whole(place, 1, m * k)) throw fail('subplot', node, name);
     return { figure: { subplot: [m, k, place] } };
   };
 
@@ -3251,9 +3702,9 @@ const src = partsOf(a);
     const asks = tree.name === 'colormap' && tree.type === 'call' && !tree.args.length;
     if ((tree.type === 'call' || alone) && !asks && own(FIGURE, tree.name) && !ws.has(tree.name) && !userFn(ws, tree.name)) return { ...figureCall(alone ? { ...tree, args: [] } : tree, ws), quiet };
     // plotmf and gensurf alone on a line draw. With outputs they give the points.
-    if (tree.type === 'call' && A.fuzzy.PLOTS.has(tree.name) && !ws.has(tree.name) && !userFn(ws, tree.name)) return { ...A.fuzzy.plot(tree.name, values(tree, ws), badOf(tree)), quiet };
+    if (tree.type === 'call' && A.fuzzy.PLOTS.has(tree.name) && !ws.has(tree.name) && !userFn(ws, tree.name)) return { ...A.fuzzy.plot(tree.name, valuesOf(tree, ws, 1, true).args, badOf(tree)), quiet };
     // step, bode and the like draw too. With outputs, step(G) gives the values.
-    if (tree.type === 'call' && A.control.PLOTS.has(tree.name) && !ws.has(tree.name) && !userFn(ws, tree.name)) return { ...A.control.plot(tree.name, values(tree, ws), badOf(tree)), quiet };
+    if (tree.type === 'call' && A.control.PLOTS.has(tree.name) && !ws.has(tree.name) && !userFn(ws, tree.name)) return { ...A.control.plot(tree.name, valuesOf(tree, ws, 1, true).args, badOf(tree)), quiet };
     // disp(x) shows x without its name; fprintf(fmt, ...) writes text. Neither gives a value.
     if (tree.type === 'call' && (tree.name === 'disp' || tree.name === 'fprintf') && !ws.has(tree.name) && !userFn(ws, tree.name)) {
       let args = values(tree, ws);

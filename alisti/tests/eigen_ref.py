@@ -623,6 +623,9 @@ def eig(v, nout=1):
         raise EigenError("square")
     rows = rows_of(v) if np.size(v) else []
     if not finite(rows):
+        # Every eigenvalue is NaN, as MATLAB, where NumPy stops. The vectors are an error in both.
+        if nout < 2:
+            return [np.full((len(rows), 1), np.nan)]
         raise EigenError("finite")
     n = len(rows)
     if nout < 2:
@@ -808,14 +811,17 @@ def svd(v, nout=1, option=None):
     shape = np.atleast_2d(np.asarray(v)).shape if np.size(v) else np.shape(v)
     cx = np.iscomplexobj(v)
     rows, imag = crows_of(v) if cx else (rows_of(v) if np.size(v) else [], None)
-    if not finite(rows) or (cx and not finite(imag)):
-        raise EigenError("finite")
     econ = False
     if option is not None:
         if isinstance(option, str) and option == "econ" or not isinstance(option, (str, np.ndarray)) and option == 0:
             econ = option == "econ" or (shape[0] > shape[1] if len(shape) == 2 else False)
         else:
             raise EigenError("svdopt")
+    if not finite(rows) or (cx and not finite(imag)):
+        # Every value is NaN, as MATLAB. The vectors are an error there.
+        if nout > 1:
+            raise EigenError("finite")
+        return [np.full((min(shape), 1), np.nan)]
     if nout < 2:
         s = csingular(rows, imag) if cx else singular(rows)
         return [np.array(s).reshape(-1, 1) if s else np.zeros((0, 1))]
@@ -1339,6 +1345,8 @@ def ceig(v, nout):
     if len(re) != len(re[0]):
         raise EigenError("square")
     if not finite(re) or not finite(im):
+        if nout < 2:
+            return [np.full((len(re), 1), np.nan)]
         raise EigenError("finite")
     n = len(re)
     if nout < 2:

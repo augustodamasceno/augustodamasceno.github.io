@@ -15,7 +15,7 @@
   const M = () => A.matrix;
   // [fewest, most] values of each function.
   const FUNCTIONS = {
-    cell: [1, 2], iscell: [1, 1], cellfun: [2, Infinity], arrayfun: [2, Infinity], structfun: [2, 4], num2cell: [1, 1], struct: [0, Infinity], isstruct: [1, 1],
+    cell: [1, 2], iscell: [1, 1], cellfun: [2, Infinity], arrayfun: [2, Infinity], structfun: [2, 4], num2cell: [1, 2], struct: [0, Infinity], isstruct: [1, 1],
     fieldnames: [1, 1], isfield: [2, 2], rmfield: [2, 2],
   };
   // A field name has letters, digits and _, starts with a letter and is not a keyword, as MATLAB.
@@ -56,6 +56,21 @@
     return new mm.Struct(r, c, fields, Array.from({ length: r * c }, (_, k) => values.map((v) => at(v, k))));
   };
 
+  // The class of a value: 'double', 'char', 'logical', 'cell' or one of single and the integers.
+  const kindOf = (v) => {
+    const mm = M();
+    return mm.isTyped(v) ? v.kind : mm.isCell(v) ? 'cell' : mm.isChar(v) ? 'char' : mm.isLogical(v) ? 'logical' : 'double';
+  };
+  // An array from its values, one by one and row by row, all of the class kind.
+  const gather = (list, rows, cols, kind) => {
+    const mm = M();
+    if (list.length && mm.isTyped(list[0])) return mm.boxed(list[0], rows, cols, list.map((v) => v.list[0]));
+    if (kind === 'cell') return new mm.Cell(rows, cols, list.map((v) => v.list[0]));
+    const re = Float64Array.from(list, (v) => mm.values(v)[0]);
+    if (list.some(mm.isComplex)) return mm.narrow(mm.cplx(rows, cols, re, Float64Array.from(list, (v) => mm.imagOf(v)[0])));
+    return mm.tidy(new mm.Mat(rows, cols, re, kind === 'char', kind === 'logical'));
+  };
+
   // cellfun(f, C1, C2, ...) and cellfun(f, C1, ..., 'UniformOutput', false): f on the values at each place, counting
   // down the columns. Each output is an array of the size of C1, whose values must be single and of one kind (numbers,
   // logical or text), as MATLAB; with false, a cell array. call(f, values, n) gives the first n outputs of f.
@@ -76,6 +91,8 @@
       cells = cells.slice(0, -2);
     }
     if (name === 'structfun' && cells.length !== 1) bad('cellfunopt');
+    // cellfun takes a string array as a cell array of char arrays, with '' for <missing>, as MATLAB.
+    if (name === 'cellfun') cells = cells.map((c) => (mm.isStr(c) ? new mm.Cell(c.rows, c.cols, c.list.map((s) => mm.text(s || ''))) : c));
     if (name === 'cellfun' && !cells.every(mm.isCell)) bad('cellarg');
     if (name === 'arrayfun' && cells.some(mm.isFn)) bad('fnop');
     if (name === 'structfun' && !(mm.isStruct(cells[0]) && !mm.objectOf(cells[0]) && cells[0].list.length === 1)) bad('structone');
@@ -84,7 +101,6 @@
     if (cells.some((c) => !fields && mm.shape(c).join() !== [rows, cols].join())) bad('cellsize');
     const take = (c, k) => (fields ? c.list[0][k] : name === 'cellfun' ? c.list[k] : at(c, k));
     const count = Math.max(n, 1);
-    const kindOf = (v) => (mm.isTyped(v) ? v.kind : mm.isChar(v) ? 'char' : mm.isLogical(v) ? 'logical' : 'double');
     const outs = Array.from({ length: count }, () => new Array(rows * cols));
     const kinds = new Array(count).fill(null);
     // With 'UniformOutput' false each output is a cell array or a struct, which holds as many values as a matrix may
@@ -114,12 +130,7 @@
     }
     if (n === 0 && (silent || !(rows * cols))) return [];
     if (!uniform) return outs.map((list) => (fields ? new mm.Struct(1, 1, fields, [list]) : new mm.Cell(rows, cols, list)));
-    return outs.map((list, j) => {
-      if (list.length && mm.isTyped(list[0])) return mm.boxed(list[0], rows, cols, list.map((v) => v.list[0]));
-      const re = Float64Array.from(list, (v) => mm.values(v)[0]);
-      if (list.some(mm.isComplex)) return mm.narrow(mm.cplx(rows, cols, re, Float64Array.from(list, (v) => mm.imagOf(v)[0])));
-      return mm.tidy(new mm.Mat(rows, cols, re, kinds[j] === 'char', kinds[j] === 'logical'));
-    });
+    return outs.map((list, j) => gather(list, rows, cols, kinds[j]));
   };
 
   // The outputs of a call. ctx: { bad(code, text), call(f, values, n), one(v, k): the value of v at place k, row by row,
@@ -164,5 +175,5 @@
     }
   };
 
-  A.cell = { FUNCTIONS, isName, wordOf, run };
+  A.cell = { FUNCTIONS, isName, wordOf, kindOf, gather, run };
 })(globalThis.Alisti = globalThis.Alisti || {});

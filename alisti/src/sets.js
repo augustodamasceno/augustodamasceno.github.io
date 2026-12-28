@@ -20,12 +20,12 @@
   'use strict';
   const M = () => A.matrix;
   const FUNCTIONS = {
-    nnz: [1, 1], flip: [1, 2], rot90: [1, 2], sub2ind: [3, 3], ind2sub: [2, 2], accumarray: [2, 5], ismember: [2, 3],
+    nnz: [1, 1], flip: [1, 2], rot90: [1, 2], sub2ind: [2, Infinity], ind2sub: [2, 2], accumarray: [2, 5], ismember: [2, 3],
     union: [2, 4], intersect: [2, 4], setdiff: [2, 4], setxor: [2, 4], sortrows: [1, 3], randi: [1, 3], magic: [1, 1],
     isvector: [1, 1], isrow: [1, 1], iscolumn: [1, 1], isscalar: [1, 1], ismatrix: [1, 1],
     eps: [0, 1], realmax: [0, 0], realmin: [0, 0],
   };
-  const OUTPUTS = { ind2sub: 2, ismember: 2, union: 3, intersect: 3, setdiff: 2, setxor: 3, sortrows: 2 };
+  const OUTPUTS = { ind2sub: Infinity, ismember: 2, union: 3, intersect: 3, setdiff: 2, setxor: 3, sortrows: 2 };
   // These also work with no parentheses.
   const BARE = new Set(['eps', 'realmax', 'realmin']);
   const own = (table, name) => Object.prototype.hasOwnProperty.call(table, name);
@@ -54,7 +54,7 @@
   };
   // The place in the row-major data of the value k of A(:), from 0.
   const down = (r, c) => (k) => (k % r) * c + Math.floor(k / r);
-  const none = (v) => M().isMat(v) && !M().isChar(v) && v.rows === 0 && v.cols === 0;
+  const none = (v) => M().isMat(v) && !M().isChar(v) && !M().numel(v);
   // The text of one row of char or of one string, or null.
   const word = (v) => {
     const mm = M();
@@ -104,40 +104,66 @@
     if (mm.numel(a) !== 2 || !mm.values(a).every((x) => whole(x, 0, mm.MAX))) bad('sizes');
     return Array.from(mm.values(a));
   };
-  const sub2ind = ([size, R, C], bad) => {
+  // The sizes of an array of two dimensions or more, seen with count subscripts: the last one runs over all the dimensions
+  // left, and a dimension past the last has size 1, as MATLAB.
+  const sizesFor = (v, count, bad) => {
     const mm = M();
-    const [m, n] = sizePair(size, bad);
-    const [a, b] = [numbers(R, bad), numbers(C, bad)];
-    const [r, c] = mm.shape(a);
-    if (mm.shape(b).join() !== [r, c].join()) bad('samesize');
-    const [x, y] = [mm.values(a), mm.values(b)];
-    if (!x.every((t) => whole(t, 1, m)) || !y.every((t) => whole(t, 1, n))) bad('subrange', `${m}×${n}`);
-    return mm.tidy(new mm.Mat(r, c, Float64Array.from(x, (t, k) => (y[k] - 1) * m + t)));
+    const list = Array.from(mm.values(numbers(v, bad, { text: true })));
+    if (list.length < 2 || !mm.isVector(v) || !list.every((x) => whole(x, 0, 2 ** 53))) bad('sizes');
+    const kept = list.slice(0, count);
+    if (count < list.length) kept[count - 1] = list.slice(count - 1).reduce((p, x) => p * x, 1);
+    while (kept.length < count) kept.push(1);
+    return kept;
+  };
+  const sub2ind = ([size, ...subs], bad) => {
+    const mm = M();
+    const dims = sizesFor(size, subs.length, bad);
+    const list = subs.map((v) => numbers(v, bad));
+    // One number goes with an array of any size.
+    const big = list.find((v) => mm.numel(v) !== 1) || list[0];
+    const [r, c] = mm.shape(big);
+    if (list.some((v) => mm.numel(v) !== 1 && mm.shape(v).join() !== [r, c].join())) bad('samesize');
+    const vals = list.map((v) => mm.values(v));
+    vals.forEach((x, d) => { if (!x.every((t) => t >= 1 && t <= dims[d])) bad('subrange', dims.join('×')); });
+    const out = new Float64Array(r * c);
+    let step = 1;
+    vals.forEach((x, d) => {
+      for (let k = 0; k < out.length; k++) out[k] += d ? (x[x.length === 1 ? 0 : k] - 1) * step : x[x.length === 1 ? 0 : k];
+      step *= dims[d];
+    });
+    return mm.tidy(new mm.Mat(r, c, out));
   };
   const ind2sub = ([size, I], n, bad) => {
     const mm = M();
-    const [rows, cols] = sizePair(size, bad);
+    const dims = sizesFor(size, Math.max(n, 1), bad);
     const a = numbers(I, bad);
-    const [r, c] = mm.shape(a);
-    const x = mm.values(a);
-    if (!x.every((t) => whole(t, 1, rows * cols))) bad('subrange', `${rows}×${cols}`);
+    // With one output the index comes back as it is, with no look at the size, as MATLAB.
     if (n < 2) return [a];
-    const made = (f) => mm.tidy(new mm.Mat(r, c, Float64Array.from(x, f)));
-    return [made((t) => ((t - 1) % rows) + 1), made((t) => Math.floor((t - 1) / rows) + 1)];
+    const [r, c] = mm.shape(a);
+    let left = Float64Array.from(mm.values(a), (t) => t - 1);
+    if (!left.every((t) => whole(t, 0, dims.reduce((p, x) => p * x, 1) - 1))) bad('subrange', dims.join('×'));
+    return dims.map((d, j) => {
+      const now = left;
+      left = now.map((t) => Math.floor(t / d));
+      return mm.tidy(new mm.Mat(r, c, now.map((t) => (j < dims.length - 1 ? t % d : t) + 1)));
+    });
   };
   // accumarray(subs, vals, sz, fun, fill): each row of subs says where its value goes. The values that go to one place are
   // added in order, or given to fun as a column. A place with no values takes fill, 0 without it.
-  // Logical values reach fun as logical values, and when fun gives logical values so is the result, as MATLAB:
-  // accumarray(subs, true, [], @max) is logical. fill then needs the class of the result.
-  const accumarray = ([S, V, size, fun, fill], bad, call) => {
+  // fun gets the values in their own class, and the result has the class that fun gives, as MATLAB: accumarray(subs, true,
+  // [], @max) is logical, and with 'abc' it is text. A cell from fun gives a cell array. fill then needs the class of the result.
+  const accumarray = ([S, V, size, fun, fill], bad, { call, moved }) => {
     const mm = M();
     const subs = numbers(S, bad);
-    const vals = numbers(V, bad);
+    const custom = fun !== undefined && !none(fun);
+    if (custom && !mm.isFn(fun)) bad('accfun');
+    if (custom && (mm.isStr(V) || mm.isCell(V) || mm.isStruct(V) || mm.isFn(V))) numbers(V, bad);
+    const vals = custom ? V : numbers(V, bad);
     const [n, d] = mm.shape(subs);
     const s = mm.values(subs);
     if (n === 0 || d < 1 || d > 2 || !s.every((x) => whole(x, 1, mm.MAX))) bad('accsubs');
-    const v = mm.values(vals);
-    if (v.length !== 1 && (v.length !== n || !mm.shape(vals).includes(1))) bad('accvals');
+    const count = mm.numel(vals);
+    if (count !== 1 && (count !== n || !mm.shape(vals).includes(1))) bad('accvals');
     const top = [1, 1];
     for (let k = 0; k < n; k++) for (let j = 0; j < d; j++) top[j] = Math.max(top[j], s[k * d + j]);
     let [r, c] = top;
@@ -147,16 +173,15 @@
       [r, c] = [m, w];
     }
     if (r * c > mm.MAX) bad('big', '', mm.MAX);
-    const custom = fun !== undefined && !none(fun);
-    if (custom && !mm.isFn(fun)) bad('accfun');
     const plain = fill === undefined || none(fill);
-    if (!plain && !isSingle(fill)) bad('scalar');
-    const rest = plain ? 0 : single(fill);
-    if (!custom && mm.isLogical(fill)) bad('accfill');
     const place = (k) => (s[k * d] - 1) * c + (d === 2 ? s[k * d + 1] - 1 : 0);
-    const value = (k) => (v.length === 1 ? v[0] : v[k]);
-    const out = new Float64Array(r * c);
     if (!custom) {
+      if (!plain && !isSingle(fill)) bad('scalar');
+      const rest = plain ? 0 : single(fill);
+      if (mm.isLogical(fill)) bad('accfill');
+      const v = mm.values(vals);
+      const value = (k) => (count === 1 ? v[0] : v[k]);
+      const out = new Float64Array(r * c);
       const seen = new Uint8Array(r * c);
       for (let k = 0; k < n; k++) { out[place(k)] += value(k); seen[place(k)] = 1; }
       if (rest !== 0) for (let p = 0; p < out.length; p++) if (!seen[p]) out[p] = rest;
@@ -166,20 +191,29 @@
     for (let k = 0; k < n; k++) {
       const p = place(k);
       if (!groups.has(p)) groups.set(p, []);
-      groups.get(p).push(value(k));
+      groups.get(p).push(count === 1 ? 0 : k);
     }
-    out.fill(rest);
-    const f = call(fun, true);
+    const f = call(fun);
+    const { kindOf, gather } = A.cell;
+    const out = new Array(r * c).fill(null);
+    let first = null;
     // The groups in the order of the places of the result, down the columns.
-    let flags = true;
     for (const p of [...groups.keys()].sort((a, b) => (a % c) - (b % c) || a - b)) {
-      const y = f(mm.isLogical(V) ? mm.toLogical(column(groups.get(p))) : column(groups.get(p)));
-      if (!isSingle(y)) bad('accfun');
-      flags = flags && mm.isLogical(y);
-      out[p] = single(y);
+      const ks = groups.get(p);
+      const y = f(moved(vals, ks.length, 1, (i) => ks[i]));
+      if (mm.isFn(y) || mm.isStr(y) || mm.isStruct(y) || mm.numel(y) !== 1) bad('accfun');
+      if (first === null) first = y;
+      else if (kindOf(first) !== kindOf(y)) bad('accfun');
+      out[p] = y;
     }
-    if (!plain && mm.isLogical(fill) !== flags) bad('accfill');
-    return flags ? mm.toLogical(new mm.Mat(r, c, out)) : mm.tidy(new mm.Mat(r, c, out));
+    // max and min of letters give the letter here, as MATLAB, where max('abc') alone is its code.
+    const letters = mm.isChar(vals) && (fun.name === 'max' || fun.name === 'min');
+    const kind = letters ? 'char' : kindOf(first);
+    if (!plain && (mm.numel(fill) !== 1 || kindOf(fill) !== kind)) bad('accfill');
+    // The value of a place that no row of subs names: fill, or the 0 of the class, or [] in a cell array.
+    const rest = !plain ? fill : mm.isTyped(first) ? mm.boxed(first, 1, 1, [typeof first.list[0] === 'bigint' ? 0n : 0])
+      : kind === 'cell' ? new mm.Cell(1, 1, [mm.empty()]) : 0;
+    return gather(out.map((y) => (y === null ? rest : y)), r, c, kind);
   };
 
   // ----- Sets -----
@@ -204,10 +238,14 @@
     if (s.r > 1) bad('textrow');
     return { kind: 'text', r: 1, c: 1, texts: [M().string(s.v)], items: [s.v] };
   };
-  const sides = (a, b, bad, strict) => {
+  const sides = (a, b, bad, strict, first = false) => {
     let [x, y] = [side(a, bad), side(b, bad)];
     if (x.texts || y.texts) [x, y] = [asText(x, bad), asText(y, bad)];
-    else if (strict && x.kind !== y.kind) bad('setkind');
+    // Logical values beside numbers are numbers, as MATLAB, and setdiff keeps the class of its first value.
+    else if (strict && x.kind !== y.kind) {
+      if (x.kind === 'char' || y.kind === 'char') bad('setkind');
+      if (!first) [x, y] = [{ ...x, kind: 'double' }, { ...y, kind: 'double' }];
+    }
     return [x, y];
   };
   // The units of a side: its values down the columns, or its rows. Each has a key, equal for equal units, or null for one
@@ -263,7 +301,7 @@
   const setCall = (name, args, bad) => {
     const mm = M();
     const { rows, stable } = setOptions(args.slice(2), bad, ['rows', 'order']);
-    const [x, y] = sides(args[0], args[1], bad, true);
+    const [x, y] = sides(args[0], args[1], bad, true, name === 'setdiff');
     rowsFit(x, y, rows, bad);
     const [kx, ky] = [unitsOf(x, rows), unitsOf(y, rows)];
     const [fx, fy] = [firsts(kx), firsts(ky)];
@@ -310,21 +348,30 @@
   // order; NaN goes last, or first going down, as in sort.
   const sortrows = (args, bad, moved) => {
     const mm = M();
-    const a = numbers(args[0], bad, { text: true });
+    // Texts are ordered by their place among all the texts of the array, <missing> last.
+    const ranked = (v) => {
+      const list = v.list.map((x) => (mm.isStr(v) ? x : mm.isChar(x) && x.rows <= 1 ? mm.string(x) : bad('celltext')));
+      const place = new Map([...new Set(list.filter((s) => s !== null))].sort((s, t) => (s < t ? -1 : s > t ? 1 : 0)).map((s, k) => [s, k]));
+      return new mm.Mat(v.rows, v.cols, Float64Array.from(list, (s) => (s === null ? NaN : place.get(s))));
+    };
+    const a = mm.isStr(args[0]) || mm.isCell(args[0]) ? ranked(args[0]) : numbers(args[0], bad, { text: true });
     const [r, c] = mm.shape(a);
     const f = mm.values(a);
     const rest = args.slice(1);
     let turn = null;
     if (rest.length && (mm.isChar(rest[rest.length - 1]) || mm.isStr(rest[rest.length - 1]))) {
-      turn = word(rest.pop());
-      if (turn !== 'ascend' && turn !== 'descend') bad('sortdir');
+      // The first letters are enough, as in sort.
+      const start = (word(rest.pop()) || '').toLowerCase();
+      turn = (start && ['ascend', 'descend'].find((full) => full.startsWith(start))) || null;
+      if (!turn) bad('sortdir');
     }
     if (rest.length > 1) bad('sortdir');
     let cols = Array.from({ length: c }, (_, j) => j + 1);
     if (rest.length) {
       const w = numbers(rest[0], bad);
       cols = Array.from(mm.values(w));
-      if (!cols.length || !mm.shape(w).includes(1) || !cols.every((j) => whole(Math.abs(j), 1, c)) || (turn && cols.some((j) => j < 0))) bad('rowcols', undefined, c);
+      // No columns: the rows stay as they are, as MATLAB.
+      if ((cols.length && !mm.shape(w).includes(1)) || !cols.every((j) => whole(Math.abs(j), 1, c)) || (turn && cols.some((j) => j < 0))) bad('rowcols', undefined, c);
     }
     const idx = Array.from({ length: r }, (_, i) => i).sort((p, q) => {
       for (const j of cols) {
@@ -382,7 +429,8 @@
   };
   const magic = (v, bad) => {
     const mm = M();
-    const n = single(v);
+    // A side that is not whole loses its fraction, and one below 0 is 0, as MATLAB.
+    const n = Math.max(Math.floor(single(v)), 0);
     const most = Math.floor(Math.sqrt(mm.MAX));
     if (!whole(n, 0, most)) bad('magicside', undefined, most);
     return mm.tidy(new mm.Mat(n, n, Float64Array.from(square(n).flat())));
@@ -404,17 +452,18 @@
     return d;
   };
 
-  // tools: moved(v, rows, cols, from) of engine.js, sizes(list) for the last values of randi, rand() and call(fn, real).
+  // tools: moved(v, rows, cols, from) of engine.js, sizes(list) for the last values of randi, rand() and call(fn), a handle as a function of values.
   const run = (name, args, n, bad, tools) => {
     const mm = M();
     if (own(SHAPES, name)) return [flag(SHAPES[name](...shapeOf(args[0])))];
     switch (name) {
       case 'nnz': return [nnz(args[0], bad)];
-      case 'flip': return [flip(args[0], args[1], bad, tools.moved)];
+      // A dimension past 2 has one place, so the values stay.
+      case 'flip': return args.length > 1 && whole(mm.isTyped(args[1]) || mm.isBox(args[1]) || mm.isFn(args[1]) ? NaN : single(args[1]), 3, Infinity) ? [args[0]] : [flip(args[0], args[1], bad, tools.moved)];
       case 'rot90': return [rot90(args[0], args[1], bad, tools.moved)];
       case 'sub2ind': return [sub2ind(args, bad)];
       case 'ind2sub': return ind2sub(args, n, bad);
-      case 'accumarray': return [accumarray(args, bad, tools.call)];
+      case 'accumarray': return [accumarray(args, bad, tools)];
       case 'ismember': return ismember(args, bad);
       case 'sortrows': return sortrows(args, bad, tools.moved);
       case 'randi': return [randi(args, bad, tools)];

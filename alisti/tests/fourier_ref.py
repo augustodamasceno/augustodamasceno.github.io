@@ -186,7 +186,7 @@ def lane(re, im, inverse, symmetric=False):
     real = all(t == 0 for t in im)
     if symmetric:
         half(re, im)
-    even = inverse and n > 0 and im[0] == 0 and all(re[k] == re[n - k] and im[k] == -im[n - k] for k in range(1, n))
+    even = symmetric or (inverse and n > 0 and im[0] == 0 and all(re[k] == re[n - k] and im[k] == -im[n - k] for k in range(1, n)))
     fr, fi = (list(part) for part in transform(re, im, 1 if inverse else -1))
     if not inverse and real:
         half(fr, fi)

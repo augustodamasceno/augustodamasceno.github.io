@@ -111,10 +111,10 @@ def build(re, im, r, c, complex_):
 
 def pinv(v, tol=None):
     v, a = prepare(v)
-    if not finite(a):
-        raise LinalgError("finite")
     t = None if tol is None else tol_of(tol)
     m, n = a.shape
+    if m and n and not finite(a):
+        return np.full((n, m), np.nan)  # as MATLAB
     if not m or not n:
         return np.zeros((n, m))
     U, S, V = eigen_ref.svd(v, 3, "econ")
@@ -532,15 +532,17 @@ def mpower(a, b):
     if not x.size:
         return np.zeros((0, 0))
     s = complex(np.asarray(s).reshape(-1)[0])
-    if not np.isfinite(s):
-        raise LinalgError("finite")
+    cx = np.iscomplexobj(x)
     if up and s == 0 and np.isnan(x).any():
         return np.full(x.shape, np.nan)
     if up and s.imag == 0 and s.real.is_integer():
         return whole_power(x, s.real)
-    if not finite(x):
+    # A NaN or an Inf in the matrix, or a NaN as the number, leaves NaN in every place, as MATLAB. Inf is an error.
+    if not finite(x) or math.isnan(s.real) or math.isnan(s.imag):
+        wide = s.imag != 0 or (cx and finite(x))
+        return np.full(x.shape, complex(math.nan, math.nan)) if wide else np.full(x.shape, np.nan)
+    if not np.isfinite(s):
         raise LinalgError("finite")
-    cx = np.iscomplexobj(x)
     n = x.shape[0]
     with np.errstate(all="ignore"):
         if up:

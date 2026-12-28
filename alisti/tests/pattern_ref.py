@@ -280,6 +280,26 @@ class Finder:
         return out
 
 
+def regexp_all(name, args, n, bad):
+    """regexp of a list of texts, of expressions or of both, which go one with one: a cell for each, as MATLAB. With 'once',
+    a list of strings gives strings."""
+    many = [o._texts(name, v) if o.is_cell(v) or (o.is_str(v) and v.size != 1) else None for v in args[:2]]
+    if many == [None, None]:
+        return regexp(name, args, n, bad)
+    if None not in many and many[0][1] != many[1][1]:
+        raise bad("cmpsize")
+    size, count = next((m[1], len(m[2])) for m in many if m)
+    pick = lambda m, v, k: v if m is None else o.strings(1, 1, [m[2][k]]) if m[0] == "string" else o._one_text(m[2][k])  # noqa: E731
+    each = [regexp(name, [*(pick(m, v, k) for m, v in zip(many, args)), *args[2:]], n, bad) for k in range(count)]
+    out = []
+    for items in list(zip(*each)) if each else [()] * max(n, 1):
+        if items and all(o.is_str(v) and v.size == 1 for v in items):
+            out.append(o.strings(*size, [v[0, 0] for v in items]))
+        else:
+            out.append(Cell(objects(*size, list(items))))
+    return out
+
+
 def regexp(name, args, n, bad):
     v, pattern = args[0], o._single(name, args[1])
     options, wanted = {"fold": name == "regexpi"}, []
@@ -334,13 +354,7 @@ def regexp(name, args, n, bad):
             edges = [0, *(k for m in found for k in m.span()), len(s)]
             return texts([s[a:b] for a, b in zip(edges[::2], edges[1::2])])
         return [get(key) for key in keys]
-    if not o.is_cell(v):
-        return outputs(o._single(name, v), o.is_str(v))
-    items = o._items(v)
-    if not all(o.is_char(x) for x in items):
-        raise bad("celltext")
-    each = [outputs(o._single(name, x), False) for x in items]
-    return [Cell(objects(*v.v.shape, [e[k] for e in each])) for k in range(len(keys))]
+    return outputs(o._single(name, v), o.is_str(v))
 
 
 def replacement(text, names, bad):
@@ -425,7 +439,10 @@ def sscanf(name, args, n, bad):
     fields = fields_of(fmt, bad)
     kinds = [f[1] for f in fields if f[0] == "field"]
     if not kinds:
-        raise bad("scanformat")
+        # A format with no field reads nothing: '', and 0 as the count.
+        if n > 2:
+            raise bad("scantext")
+        return [o._one_text(""), np.float64(0)][:max(n, 1)]
     words = [k in "sc[" for k in kinds]
     size, most = None, math.inf
     if len(args) > 2:
@@ -531,7 +548,7 @@ def run(name, args, n):
     def bad(code):
         return o.EngineError(code, name)
     if name in ("regexp", "regexpi"):
-        return regexp(name, args, n, bad)
+        return regexp_all(name, args, n, bad)
     if name == "regexprep":
         return regexprep(name, args, bad)
     if name == "sscanf":
@@ -546,6 +563,18 @@ def run(name, args, n):
         if number(v) not in (1.0, 2.0):
             raise bad("textdim")
         return int(number(v))
+
+    def places_of(v, least=1):
+        """Places in a text, given as numbers: one for all the texts, or one for each. A function of the place of the text,
+        or None when v is not a number."""
+        if o.is_fn(v) or o.is_box(v) or o.is_char(v) or o.is_str(v):
+            return None
+        table = np.atleast_2d(np.asarray(v))
+        if o.is_logical(v) or o.is_complex(v) or not all(whole(float(x)) and x >= least for x in table.reshape(-1)):
+            raise bad("extractpos")
+        if table.size != 1 and table.shape != tuple(size):
+            raise bad("cmpsize")
+        return lambda k: int(table.reshape(-1)[0 if table.size == 1 else k])
     if name == "split":
         if None in items:
             raise bad("missing")
@@ -568,8 +597,8 @@ def run(name, args, n):
         return [grid(kind, [c[k::2] for c in cuts], dim) if len(cuts[0][k::2]) else
                 o._back("string" if kind == "string" else "cell", (0, len(cuts)) if dim == 1 else (len(cuts), 0), []) for k in (0, 1)]
     if name == "join":
-        dim = 2 if size[1] > 1 else 1
-        if rest and number(rest[-1]) is not None:
+        dim, given = 2 if size[1] > 1 else 1, bool(rest) and number(rest[-1]) is not None
+        if given:
             dim, rest = dim_of(rest[-1]), rest[:-1]
         if len(rest) > 1:
             raise bad("onetext")
@@ -577,7 +606,10 @@ def run(name, args, n):
         if kind == "char":
             return [args[0]]
         if not items:
-            raise bad("emptytext")
+            # The dimension that joins gets size 1, as MATLAB. What it holds is <missing>, or '' in a cell array.
+            dim = dim if given else 1 if size[1] == 1 else 2
+            r, c = (1, size[1]) if dim == 1 else (size[0], 1)
+            return [o._back(kind, (r, c), [None if kind == "string" else ""] * (r * c))]
         table = [items[i * size[1]:(i + 1) * size[1]] for i in range(size[0])]
         lines = table if dim == 2 else [list(c) for c in zip(*table)]
         return [o._back(kind, (len(lines), 1) if dim == 2 else (1, len(lines)), [None if None in x else mark.join(x) for x in lines])]
@@ -591,14 +623,31 @@ def run(name, args, n):
                 raise bad("textopt")
         if None in items:
             raise bad("missing")
-        a, b = map(number, args[1:3])
-        if a is not None or b is not None:
-            if not whole(a) or not whole(b):
-                raise bad("extractpos")
-            if any(a < 1 or b > len(s) or a > b for s in items):
-                raise bad("extractpos")
-            a, b = int(a), int(b)
-            found = [[s[a - 1:b] if edge != "exclusive" else s[a:b - 1] if b - 1 > a else ""] for s in items]
+        first, last = places_of(args[1]), places_of(args[2], 0)
+        if first or last:
+            # A place counts its own letter, and a text does not, unless 'Boundaries' says it for both.
+            a, b = None if first else o._single(name, args[1]), None if last else o._single(name, args[2])
+            if "" in (a, b):
+                raise bad("emptytext")
+            in_a, in_b = (bool(first), bool(last)) if edge is None else (edge == "inclusive",) * 2
+
+            def cut(s, k):
+                p, q = first(k) if first else None, last(k) if last else None
+                if (q is not None and q > len(s)) or (p is not None and p > len(s) + 1):
+                    raise bad("extractpos")
+                if first and last:
+                    if p > q + (-1 if edge == "exclusive" else 1):
+                        raise bad("extractpos")
+                    return s[p - in_a:max(q - (not in_b), p - in_a)]
+                if first:  # to the first b after the place, or at it when the place itself is out
+                    end = s.find(b, p - in_a)
+                    return None if end < 0 else s[p - in_a:end + len(b) * in_b]
+                start = s.find(a)
+                if start < 0 or start + len(a) > q:
+                    return None
+                return s[start + len(a) * (not in_a):max(q - (not in_b), start + len(a) * (not in_a))]
+            found = [[cut(s, k)] for k, s in enumerate(items)]
+            found = [["" if x is None and kind != "string" else x for x in f] for f in found]
         else:
             first, last = o._single(name, args[1]), o._single(name, args[2])
             if not first or not last:
@@ -615,14 +664,14 @@ def run(name, args, n):
         shape = (count, 1) if len(items) == 1 else size if count == 1 else (size[0], count)
         return [o._back("string" if kind == "string" else "cell", shape, [x for f in found for x in f])]
     if name in ("extractBefore", "extractAfter"):
-        at = number(args[1])
-        if at is not None:
-            if any(s is not None and (not whole(at) or not 1 <= at <= len(s)) for s in items):
+        at = places_of(args[1], 1 if name == "extractBefore" else 0)
+        if at:
+            if any(s is not None and at(k) > len(s) for k, s in enumerate(items)):
                 raise bad("extractpos")
-            return each(lambda s: s[:int(at) - 1] if name == "extractBefore" else s[int(at):])
+            return [o._back(kind, size, [None if s is None else s[:at(k) - 1] if name == "extractBefore" else s[at(k):] for k, s in enumerate(items)])]
         part = o._single(name, args[1])
-        if not part:
-            raise bad("emptytext")
+        if not part:  # '' stands at the start of the text, as MATLAB
+            return each(lambda s: "" if name == "extractBefore" else s)
         side = 0 if name == "extractBefore" else 2
         return each(lambda s: s.partition(part)[side] if part in s else None if kind == "string" else "")
     if name in ("pad", "strip"):
@@ -648,6 +697,4 @@ def run(name, args, n):
         return each({"left": lambda s: s.rjust(width, fill), "right": lambda s: s.ljust(width, fill),
                      "both": lambda s: s.rjust(len(s) + max(width - len(s), 0) // 2, fill).ljust(width, fill)}[side])
     part = o._single(name, args[1])  # erase
-    if not part:
-        raise bad("emptytext")
-    return each(lambda s: s.replace(part, ""))
+    return each(lambda s: s.replace(part, "")) if part else [args[0]]

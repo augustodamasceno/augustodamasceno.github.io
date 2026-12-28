@@ -192,7 +192,9 @@
     }
     const a = colValues(u);
     const b = colValues(v);
-    if (mm.isComplex(u) || mm.isComplex(v)) return cconv(ccolValues(u), ccolValues(v), isCol(u) && isCol(v));
+    // A row, unless both are columns, as MATLAB since R2026a. One number goes with a column too.
+    const down = (isCol(u) && (isCol(v) || nv === 1)) || (isCol(v) && nu === 1);
+    if (mm.isComplex(u) || mm.isComplex(v)) return cconv(ccolValues(u), ccolValues(v), down);
     const out = [];
     for (let k = 0; k < a.length + b.length - 1; k++) {
       const xs = [];
@@ -200,8 +202,7 @@
       for (let i = Math.max(0, k - b.length + 1); i <= Math.min(k, a.length - 1); i++) { xs.push(a[i]); ys.push(b[k - i]); }
       out.push(mm.dot2(xs, ys));
     }
-    // A row, unless both are columns, as MATLAB since R2026a.
-    return isCol(u) && isCol(v) ? col(out) : row(out);
+    return down ? col(out) : row(out);
   };
 
   // ----- filter: direct form II transposed, as scipy.signal.lfilter -----
@@ -309,23 +310,77 @@
   // a diagonal one has 1 / d on the diagonal, so Inf where d is 0, and 0 elsewhere; a triangular one with a 0 on the
   // diagonal has Inf in its triangle and 0 in the other; any other one whose LU factors have a pivot 0 is all Inf.
   // rows: numbers, or pairs for complex values. null when the matrix is not singular in this way.
+  // With a NaN in the matrix, each of these Inf is a NaN.
   const singular = (rows, pivots) => {
     const pair = Array.isArray(rows[0][0]);
     const zero = (t) => (pair ? t[0] === 0 && t[1] === 0 : t === 0);
-    const [inf, none] = pair ? [[Infinity, 0], [0, 0]] : [Infinity, 0];
+    const top = rows.some((r) => r.some((t) => (pair ? t.some(Number.isNaN) : Number.isNaN(t)))) ? NaN : Infinity;
+    const [inf, none] = pair ? [[top, 0], [0, 0]] : [top, 0];
     const upper = rows.every((r, i) => r.every((t, j) => j >= i || zero(t)));
     const lower = rows.every((r, i) => r.every((t, j) => j <= i || zero(t)));
     const flat = rows.some((r, i) => zero(r[i]));
     if (upper && lower && flat) {
-      return rows.map((r, i) => r.map((_, j) => (i !== j ? none : zero(r[i]) ? inf : pair ? C().div(1, 0, r[i][0], r[i][1]) : 1 / r[i])));
+      return rows.map((r, i) => r.map((_, j) => (i !== j ? none : zero(r[i]) ? (pair ? [Infinity, 0] : Infinity) : pair ? C().div(1, 0, r[i][0], r[i][1]) : 1 / r[i])));
     }
     if ((upper || lower) && flat) return rows.map((r, i) => r.map((_, j) => ((upper ? j >= i : j <= i) ? inf : none)));
     return pivots().some(zero) ? rows.map((r) => r.map(() => inf)) : null;
+  };
+  // A triangular matrix with a NaN or an Inf in it, or beside such a b: MATLAB R2026b goes through the triangle alone, so a
+  // value that does not depend on the NaN stays (tests/matlab_values.json). The steps for numbers, and for pairs.
+  const REAL = { add: (x, y) => x + y, mul: (x, y) => x * y, div: (x, y) => x / y, minus: (x) => -x, zero: 0, one: 1, is0: (x) => x === 0, fine: Number.isFinite };
+  const PAIR = {
+    add: (x, y) => [x[0] + y[0], x[1] + y[1]], mul: (x, y) => cmul(x, y), div: (x, y) => cdiv(x, y), minus: ([x, y]) => [-x, -y],
+    zero: [0, 0], one: [1, 0], is0: ([x, y]) => x === 0 && y === 0, fine: (x) => x.every(Number.isFinite),
+  };
+  // The triangle of rows: 'lower', which a diagonal matrix is too, 'upper', or null.
+  const triangle = (rows, op) => {
+    if (rows.length < 2) return null;
+    if (rows.every((r, i) => r.every((t, j) => j <= i || op.is0(t)))) return 'lower';
+    return rows.every((r, i) => r.every((t, j) => j >= i || op.is0(t))) ? 'upper' : null;
+  };
+  // The rows from the last to the first, and so the columns: a lower triangle becomes an upper one.
+  const turned = (rows) => rows.map((r) => r.slice().reverse()).reverse();
+  // The inverse by columns, as LAPACK's dtrtri. A diagonal matrix has 1 / d on the diagonal, and 0 elsewhere.
+  const triangleInv = (rows, side, op) => {
+    if (side === 'lower') {
+      if (rows.every((r, i) => r.every((t, j) => i === j || op.is0(t)))) return rows.map((r, i) => r.map((t, j) => (i === j ? op.div(op.one, t) : op.zero)));
+      return turned(triangleInv(turned(rows), 'upper', op));
+    }
+    const x = rows.map((r) => r.map(() => op.zero));
+    for (let j = 0; j < rows.length; j++) {
+      x[j][j] = op.div(op.one, rows[j][j]);
+      const c = rows.slice(0, j).map((r) => r[j]);
+      for (let k = 0; k < j; k++) {
+        const t = c[k];
+        for (let i = 0; i < k; i++) c[i] = op.add(c[i], op.mul(t, x[i][k]));
+        c[k] = op.mul(t, x[k][k]);
+      }
+      c.forEach((t, i) => { x[i][j] = op.mul(t, op.minus(x[j][j])); });
+    }
+    return x;
+  };
+  // x with rows x = b, one value of x after the other, as BLAS's dtrsm.
+  const triangleSolve = (rows, side, b, op) => {
+    const n = rows.length;
+    const x = b.map((r) => r.slice());
+    for (let step = 0; step < n; step++) {
+      const j = side === 'lower' ? step : n - 1 - step;
+      for (let q = 0; q < x[j].length; q++) {
+        x[j][q] = op.div(x[j][q], rows[j][j]);
+        for (let i = side === 'lower' ? j + 1 : 0; i < (side === 'lower' ? n : j); i++) x[i][q] = op.add(x[i][q], op.minus(op.mul(rows[i][j], x[j][q])));
+      }
+    }
+    return x;
   };
   const inv = (v, fail) => {
     const rows = square(v, 'inv', fail);
     if (!M().isMat(v)) return 1 / v;
     if (!rows.length) return new (M().Mat)(0, 0);
+    const complex = M().isComplex(v);
+    const all = complex ? crowsOf(v) : rows;
+    const op = complex ? PAIR : REAL;
+    const side = all.every((r) => r.every(op.fine)) || all.some((r, i) => op.is0(r[i])) ? null : triangle(all, op);
+    if (side) return (complex ? fromCRows : fromRows)(triangleInv(all, side, op));
     if (M().isComplex(v)) {
       const f = clu(crowsOf(v));
       const eye = identity(rows.length).map((r) => r.map((t) => [t, 0]));
@@ -572,7 +627,7 @@
 
   // A \ B: LU for a square A, least squares for more rows than columns, as MATLAB. A number on the left divides.
   // With more rows than columns and dependent columns the answer is a basic one (lstsq).
-  const mldivide = (a, b, fail) => {
+  const mldivide = (a, b, fail, turn = false) => {
     const mm = M();
     const [ra, ca] = shapeOf(a);
     const [rb, cb] = shapeOf(b);
@@ -581,6 +636,17 @@
     if (!ra || !ca || !cb) return new mm.Mat(ca, cb);
     const complex = mm.isComplex(a) || mm.isComplex(b);
     if (ra === ca) {
+      const spoiled = [a, b].some((v) => [mm.values(v), mm.imagOf(v)].some((part) => !part.every(Number.isFinite)));
+      if (spoiled && complex && !mm.isComplex(a)) {
+        // A real A takes the real and the imaginary parts of b apart.
+        const [re, im] = [mm.realOf(b), mm.isMat(b) ? new mm.Mat(rb, cb, mm.imagOf(b)) : mm.imagOf(b)[0]].map((part) => mldivide(a, part, fail, turn));
+        return mm.narrow(mm.cplx(ca, cb, re.data, im.data));
+      }
+      const op = complex ? PAIR : REAL;
+      const all = complex ? crowsOf(a) : rowsOf(a);
+      let side = spoiled ? triangle(all, op) : null;
+      if (side && turn && all.every((r, i) => r.every((t, j) => i === j || op.is0(t)))) side = 'upper';
+      if (side) return (complex ? fromCRows : fromRows)(triangleSolve(all, side, complex ? crowsOf(b) : rowsOf(b), op), ca, cb);
       // A lower triangular matrix with a 0 on its diagonal: MATLAB R2026b goes down the rows, x(i) = (b(i) - sum) /
       // a(i, i), so zeros(2) \ [1; 2] is [Inf; NaN] (tests/matlab_values.json).
       const rows = complex ? null : rowsOf(a);
@@ -608,7 +674,7 @@
     const mm = M();
     if (!mm.isMat(b)) return mm.isComplex(a) ? mm.cmap2(C().div, a, b) : each(a, (t) => t / b);
     const t = (v) => (mm.isMat(v) ? mm.transpose(v) : v);
-    return t(mldivide(t(b), t(a), (code) => fail(code === 'solve' ? 'solve' : code, '/')));
+    return t(mldivide(t(b), t(a), (code) => fail(code === 'solve' ? 'solve' : code, '/'), true));
   };
 
   // ----- complex values in polyval, interp1, conv and filter -----
@@ -772,7 +838,10 @@
       if (kind === Infinity || kind === 'inf' || kind === 'Inf') return xs.reduce((m, t) => (Number.isNaN(t) || Number.isNaN(m) ? NaN : Math.max(m, Math.abs(t))), 0);
       if (kind === -Infinity) return xs.reduce((m, t) => (Number.isNaN(t) || Number.isNaN(m) ? NaN : Math.min(m, Math.abs(t))), Infinity);
       if (kind === 1) return sumPairwise(xs.map(Math.abs));
-      if (typeof kind === 'number' && kind > 0) return A.arithmetic.pow(sumPairwise(xs.map((t) => A.arithmetic.pow(Math.abs(t), kind))), 1 / kind);
+      // p = 0 counts nothing, as MATLAB: n^(1/0) is Inf, or 1 for one value.
+      if (kind === 0) return xs.some(Number.isNaN) ? NaN : xs.length === 1 ? 1 : Infinity;
+      // Any other p, below 0 too. NaN gives NaN.
+      if (typeof kind === 'number') return A.arithmetic.pow(sumPairwise(xs.map((t) => A.arithmetic.pow(Math.abs(t), kind))), 1 / kind);
       fail('normp', 'norm');
     }
     const rows = complex ? crowsOf(v).map((r) => r.map(([q, t]) => C().abs(q, t))) : rowsOf(v);

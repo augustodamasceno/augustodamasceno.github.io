@@ -92,10 +92,10 @@
   const pinv = (v, tol, fail) => {
     const mm = M();
     const a = mm.toDouble(v);
-    if (!finite(a)) fail('finite', 'pinv');
     const t = tol === undefined ? undefined : tolOf(tol, 'pinv', fail);
     const [m, n] = mm.shape(a);
     if (!m || !n) return new mm.Mat(n, m);
+    if (!finite(a)) return mm.tidy(new mm.Mat(n, m, new Float64Array(m * n).fill(NaN)));
     const [U, S, V] = A.eigen.svd(a, 3, 'econ', fail);
     const k = Math.min(m, n);
     const s = Array.from({ length: k }, (_, i) => (mm.isMat(S) ? S.data[i * S.cols + i] : S));
@@ -509,11 +509,17 @@
     if (!r) return new mm.Mat(0, 0);
     const sr = mm.values(s)[0];
     const si = mm.imagOf(s)[0];
+    // A NaN or an Inf in the matrix, or a NaN as the number, leaves NaN in every place, as MATLAB. The Inf of a finite matrix
+    // is an error: there MATLAB gives what the last bits of the eigenvectors leave.
+    const odd = !finite(x) && !(up && si === 0 && Number.isInteger(sr));
+    if (odd || Number.isNaN(sr) || Number.isNaN(si)) {
+      const nan = () => new Float64Array(r * r).fill(NaN);
+      return si !== 0 || (!odd && mm.isComplex(x)) ? mm.cplx(r, r, nan(), nan()) : new mm.Mat(r, r, nan());
+    }
     if (!finite(s)) fail('finite', '^');
     // A^0 is the identity, but every value is NaN when A holds a NaN, as MATLAB.
     if (up && sr === 0 && si === 0 && (mm.values(x).some(Number.isNaN) || mm.imagOf(x).some(Number.isNaN))) return new mm.Mat(r, r, new Float64Array(r * r).fill(NaN));
     if (up && si === 0 && Number.isInteger(sr)) return wholePower(x, sr, fail);
-    if (!finite(x)) fail('finite', '^');
     if (up) {
       const { X, d } = viaEig(x, (p, q) => power(p, q, sr, si), fail);
       // The principal power of a real A is real when no eigenvalue is negative: what is left there is rounding.

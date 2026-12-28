@@ -30,16 +30,51 @@
   // Functions that take any kind of value: they get these as they are.
   const PASS = new Set(['iscell', 'isstruct', 'cellfun', 'arrayfun', 'structfun', 'num2cell', 'struct', 'fieldnames', 'isfield', 'rmfield',
     'class', 'isequal', 'ischar', 'isstring', 'iscellstr', 'isnumeric', 'numel', 'length', 'isempty', 'islogical', 'disp', 'sprintf', 'fprintf',
-    'string', 'horzcat', 'vertcat', 'cat', 'ndims', 'isvector', 'isrow', 'iscolumn', 'isscalar', 'ismatrix']);
+    'string', 'horzcat', 'vertcat', 'cat', 'ndims', 'isvector', 'isrow', 'iscolumn', 'isscalar', 'ismatrix', 'ismissing', 'strcmp', 'strcmpi', 'upper',
+    'lower']);
   // Functions that move values: the first is as it is, and the numbers after it become double.
   const MOVES = new Set(['size', 'reshape', 'repmat', 'fliplr', 'flipud', 'circshift', 'flip', 'rot90']);
   // Functions that take these values as double, since only their size or whether they are 0 counts.
   const AS_DOUBLE = new Set(['double', 'char', 'logical', 'not', 'and', 'or', 'xor', 'isnan', 'isinf', 'isfinite', 'any', 'all', 'nnz', 'find', 'isreal',
-    'cell', 'rand', 'randn', 'true', 'false', 'NaN', 'nan', 'Inf', 'inf']);
+    'cell', 'rand', 'randn', 'true', 'false', 'strings', 'NaN', 'nan', 'Inf', 'inf']);
   // Functions of single: the double result, rounded to single.
   const OF_SINGLE = new Set(['sqrt', 'exp', 'expm1', 'log', 'log1p', 'log2', 'log10', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'sinh', 'cosh',
     'tanh', 'asinh', 'acosh', 'atanh', 'atan2', 'hypot', 'mod', 'rem']);
   const ORDERED = new Set(['sort', 'unique', 'cummax', 'cummin']);
+  // What the other functions do with single and integer values, as MATLAB R2026b showed for each one (tests/matlab_values.json).
+  // One letter for each value: k, the result takes its class. f, the result is single with a single, and an integer stops with
+  // an error. s, as f, and an integer is read as double. d, it is read as double. g, as d, and an integer stops with an error.
+  // After a space, one letter for each output, r when there are none: r, the class of the result. d, double. 1 or 2, the class
+  // of that value. h, the class of the edges of histcounts. The function works in double, and its result goes to the class at the end.
+  const RULES = {
+    sind: 'f', cosd: 'f', tand: 'f', deg2rad: 'f', rad2deg: 'f', nthroot: 'ff', gcd: 'kk', lcm: 'kk', gamma: 'f', gammaln: 'f', beta: 'ff',
+    erf: 'f', erfc: 'f', erfinv: 'f', factorial: 'k', nchoosek: 'kk', primes: 'k', isprime: 'd d', factor: 'k', perms: 'k',
+    randperm: 'dd d', randi: 'dddd d', linspace: 'ffd', logspace: 'ffd', meshgrid: 'dd 12', diag: 'kd', triu: 'kd', tril: 'kd', magic: 'd d',
+    sub2ind: 'ddd d', ind2sub: 'dd dd', round: 'fd', diff: 'kdd', trapz: 'ssd', cumtrapz: 'kkd', median: 'kd', mode: 'kd rdr', var: 'sdd', std: 'sdd',
+    cov: 'ffd', corrcoef: 'ff', histcounts: 'dd dhd', accumarray: 'dsddd', quantile: 'ksd', prctile: 'ksd', iqr: 'kd', skewness: 'fdd', kurtosis: 'fdd',
+    strfind: 'dd d', strcat: 'd d', strrep: 'kdd', str2double: 'd', zscore: 'fdd', movmean: 'sdd', sortrows: 'kd rd', ismember: 'dd dd', union: 'kk rdd', intersect: 'kk rdd', setdiff: 'kd rd', setxor: 'kk rdd',
+    normpdf: 'fff', normcdf: 'fff', norminv: 'fkk', tcdf: 'ff', binopdf: 'sss', poisspdf: 'kf',
+    polyval: 'ff', polyfit: 'ffd', polyder: 'ss r2', polyint: 'fk', deconv: 'ss', residue: 'ffd r2d', roots: 'f', gradient: 'kd', interp1: 'fffdd',
+    interp2: 'k', spline: 'fff', pchip: 'fff', conv: 'ss', conv2: 'ss', filter: 'sss', dot: 'ffd', cross: 'kkd', kron: 'kk', trace: 's', det: 'f',
+    inv: 'f', pinv: 'fd', norm: 'fd', cond: 'fd', rank: 'gd d', eig: 'f', svd: 'f', lu: 'f', qr: 'f', chol: 'f rd', null: 'fd', orth: 'fd', expm: 'f',
+    fft: 'sdd', ifft: 'sdd', fft2: 'sdd', ifft2: 'sdd', fftshift: 'kd', ifftshift: 'kd', filtfilt: 'fff', freqz: 'ffdd', xcorr: 'ssd rd', hann: 'd d',
+    hamming: 'd d', butter: 'dd d', detrend: 'fd', unwrap: 'fdd', step: 'dd d', impulse: 'dd d', lsim: 'ddd', rlocus: 'dg d2', bode: 'dd d', nyquist: 'dd d', fzero: 'df',
+    optimset: 'd d', odeset: 'd d', integral: 'dffg', integral2: 'dffffg', split: 'ddd d', join: 'ddd d', strncmp: 'ddd d', strncmpi: 'ddd d', cell: 'dd', find: 'kd ddr', cat: 'd', ode45: 'dffd', ode23: 'dffd', pad: 'dd', sscanf: 'ddd', extractBefore: 'dd', extractAfter: 'dd', extractBetween: 'ddd',
+    gray: 'd d', hot: 'd d', jet: 'd d', cool: 'd d', tf: 'ddd d', ss: 'ddddd d', feedback: 'ddd d', series: 'dd d', parallel: 'dd d', c2d: 'ddd d', evalfr: 'df d',
+  };
+  // Text read as its codes in these functions, one letter for each value: d, as double. c, the result is text. -, it stays text.
+  const LETTERS = {
+    nthroot: 'dd', gcd: 'dd', lcm: 'dd', primes: 'd', factor: 'c', real: 'd', imag: 'd', conj: 'd', angle: 'd', complex: 'dd', randperm: 'd',
+    linspace: 'ddd', logspace: 'ddd', diag: '-d', triu: '-d', tril: '-d', magic: 'd', sub2ind: 'ddd', ind2sub: 'dd', mean: 'd',
+    median: 'c', var: 'd', std: 'd', find: 'd', nnz: 'd', diff: '-d', trapz: 'dd', cumtrapz: 'd', mode: 'c', cov: 'd', corrcoef: 'd', accumarray: '-d', quantile: 'd',
+    prctile: 'd', iqr: 'd', skewness: 'd', kurtosis: 'd', normpdf: 'ddd', normcdf: 'ddd', norminv: '-dd', tcdf: 'dd', binopdf: 'ddd', poisspdf: 'dd',
+    int2str: 'd', cell: 'dd', logical: 'd', not: 'd', and: 'dd', or: 'dd', xor: 'dd', dec2bin: 'dd', dec2hex: 'dd', polyint: 'd', deconv: 'd',
+    residue: 'dd', gradient: 'dd', dot: 'dd', cross: 'dd', kron: 'dd', trace: 'd', fftshift: 'c', ifftshift: 'c', rot90: '-d',
+    union: 'cc', intersect: 'cc', setdiff: 'cd', setxor: 'cc', gray: 'd', hot: 'd', jet: 'd', cool: 'd',
+  };
+  const SETS = new Set(['union', 'intersect', 'setdiff', 'setxor']);
+  // Of two values of these functions, an integer goes with its own class or with one double, as with an operator.
+  const PAIRED = new Set(['gcd', 'lcm', 'norminv', 'kron']);
   const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
   const isBig = (kind) => kind === 'int64' || kind === 'uint64';
   const bitsOf = (kind) => Number(kind.replace(/\D+/, ''));
@@ -253,6 +288,9 @@
     if (kinds.size > 1) bad('intmix');
     const [kind] = kinds;
     const all = list.map((v) => items(v)[0]);
+    // In single the end may be a fraction: 1:single(2.5) is [1 2].
+    const end = all[all.length - 1];
+    if (kind === 'single' && Number.isFinite(end)) all[all.length - 1] = (all.length === 3 ? all[1] : 1) < 0 ? Math.ceil(end) : Math.floor(end);
     if (all.some((x) => typeof x === 'number' && !Number.isInteger(x))) bad(kind === 'single' ? 'typed' : 'integer');
     const [a, s, b] = (all.length === 3 ? all : [all[0], 1, all[1]]).map(BigInt);
     const inside = (x) => (kind === 'single' ? x >= -16777216n && x <= 16777216n : BigInt(one(x, kind)) === x);
@@ -422,8 +460,10 @@
     return typed(...shape, kind, list);
   };
   // mod and rem of integers. The remainder of a division by 0 is not clear for rem.
-  const remainder = (name, a, b, bad) => {
+  const remainder = (name, a, b, bad, call) => {
     const kind = pairOf(a, b, bad);
+    // With a double, the remainder is that of the doubles, and it goes to the class at the end: mod(int8(-7), 200) is 127.
+    if (!isBig(kind) && !(M().isTyped(a) && M().isTyped(b))) return convert(call(name, [double(a), double(b)], 1)[0], kind);
     const [x, y] = [a, b].map((v) => fitting(v, kind, bad));
     return paired((p, q) => {
       if (Number(q) === 0) return name === 'mod' ? p : bad('remzero');
@@ -435,17 +475,15 @@
   const bits = (name, a, b, bad) => {
     const put = (x, kind) => { const n = bitsOf(kind); const y = kind[0] === 'u' ? BigInt.asUintN(n, x) : BigInt.asIntN(n, x); return isBig(kind) ? y : Number(y); };
     if (name === 'bitshift') {
-      if (!M().isTyped(a)) return null;
+      // As in MATLAB, a single is neither the value nor the count of places of a double.
+      if (!M().isTyped(a)) return b.kind === 'single' ? bad('typed') : null;
       if (a.kind === 'single') bad('typed');
       const { kind } = a;
       const k = double(numbers(b, bad));
       if (!Array.from(M().values(k)).every(Number.isInteger)) bad('integer');
       return paired((x, s) => {
         const by = BigInt(Math.max(-64, Math.min(64, s)));
-        const out = by < 0n ? BigInt(x) >> -by : BigInt(x) << by;
-        // A signed value that leaves its class to the left: the sign bit is not clear.
-        if (kind[0] !== 'u' && by > 0n && BigInt(one(out, kind)) !== out) bad('intrange');
-        return put(out, kind);
+        return put(by < 0n ? BigInt(x) >> -by : BigInt(x) << by, kind);
       }, a, k, kind, bad);
     }
     const kind = pairOf(a, b, bad);
@@ -467,6 +505,11 @@
     const kind = pairOf(a, b, bad);
     // MATLAB takes no double beside 64 bits here.
     if (isBig(kind) && !(mm.isTyped(a) && mm.isTyped(b))) bad('intmix');
+    // With a double, the division is that of the doubles: idivide(int32(7), 2.5) is 2.
+    if (!(mm.isTyped(a) && mm.isTyped(b)) && ![a, b].every((v) => mm.isTyped(v) || Number(one(v, kind)) === v)) {
+      const cut = { fix: Math.trunc, round: nearest, floor: Math.floor, ceil: Math.ceil }[how];
+      return paired((p, q) => one(cut(p / q), kind), a, b, kind, bad);
+    }
     const [x, y] = [a, b].map((v) => fitting(v, kind, bad));
     return paired((p, q) => {
       const [n, d] = [BigInt(p), BigInt(q)];
@@ -509,9 +552,10 @@
     const mm = M();
     numbers(x, bad);
     if (!NUMERIC.includes(kind)) bad('classname');
-    if (mm.isChar(x) || mm.isLogical(x)) bad('typed');
+    if ((mm.isChar(x) && mm.numel(x)) || mm.isLogical(x)) bad('typed');
     const [r, c] = mm.shape(x);
-    if ((r !== 1 && c !== 1) || !(r * c)) bad('vector');
+    if (!(r * c)) return kind === 'double' ? new mm.Mat(r, c) : typed(r, c, kind, []);
+    if (r !== 1 && c !== 1) bad('vector');
     const from = mm.isTyped(x) ? x.list : mm.values(x);
     const List = kind === 'double' ? Float64Array : mm.LISTS[kind];
     const bytes = from.length * from.BYTES_PER_ELEMENT;
@@ -529,6 +573,7 @@
     const { bad, call } = ctx;
     const [a] = args;
     const classOf = () => mm.string(call('class', [a], 1)[0]);
+    if (name === 'single' && mm.isAbsent(a)) return typed(...mm.shape(a), 'single', a.list.map(() => NaN));
     if (KINDS.includes(name)) return convert(numbers(a, bad), name);
     switch (name) {
       case 'isinteger': return flag(mm.isTyped(a) && a.kind !== 'single');
@@ -539,8 +584,12 @@
         return flag(own(GROUPS, w) ? GROUPS[w].includes(classOf()) : classOf() === w);
       }
       case 'cast': {
-        const { args: rest, kind } = asked(args, bad, NUMERIC);
-        if (kind === null || rest.length !== 1) bad('classname');
+        // cast(x, 'char') and cast(x, 'logical'), and with 'like' a value of that class.
+        const like = args.length === 3 && isText(args[1]) && String(wordOf(args[1])).toLowerCase() === 'like' ? args[2] : null;
+        const to = like !== null ? (mm.isChar(like) ? 'char' : mm.isLogical(like) ? 'logical' : null) : args.length === 2 ? wordOf(args[1]) : null;
+        if (to === 'char' || to === 'logical') return ctx.call(to, [to === 'char' && mm.isTyped(a) ? double(a) : a], 1)[0];
+        const { args: rest, kind } = asked(args.slice(1), bad, NUMERIC);
+        if (kind === null || rest.length) bad('classname');
         numbers(a, bad);
         return kind === 'double' ? double(a) : convert(a, kind);
       }
@@ -555,8 +604,232 @@
       }
     }
   };
+  // Is value i of the call text that is read as its codes? 'upper' is a word of normcdf and tcdf. The functions of sets.js
+  // read text as text when both values are text.
+  const asCodes = (name, list, i) => {
+    const mm = M();
+    const v = list[i];
+    if (!mm.isChar(v) || !own(LETTERS, name) || !'cd'.includes(LETTERS[name][i] || '-')) return false;
+    // cumtrapz takes text as x and not as y.
+    if (name === 'cumtrapz') return i === 0 && list.length > 1 && !isText(list[1]) && mm.numel(list[1]) !== 1;
+    if (SETS.has(name)) return i < 2 && list.length > 1 && [list[1 - i]].every((w) => typeof w === 'number' || mm.isTyped(w) || (mm.isMat(w) && !w.char));
+    return !(i && name.endsWith('cdf') && String(wordOf(v)).toLowerCase() === 'upper');
+  };
+  // The quantiles of integers of 8 and 16 bits go through single before their class, as MATLAB R2026b: a value just below a
+  // half becomes the half, and quantile(int16([-32000 5]), 0.3) is -28800.
+  const QUANTILES = new Set(['quantile', 'prctile', 'iqr']);
+  // Integers one operation at a time, as MATLAB R2026b: each sum, product and half is rounded and held at the limits of the
+  // class (binary). A double beside an array of integers must be one number, as with the operators.
+  // The values of v at these places, as an array of its class.
+  const taken = (v, rows, cols, places) => {
+    const from = items(v);
+    const list = places.map((k) => from[k]);
+    return M().isTyped(v) ? typed(rows, cols, v.kind, list) : M().tidy(new (M().Mat)(rows, cols, Float64Array.from(list)));
+  };
+  // cross(a, b) with integers: c0 = a1 b2 - a2 b1 and so on. [r, c] is the size of the result, with 3 values along dim.
+  const crossed = (a, b, [r, c], dim, bad) => {
+    if ([a, b].some(M().isLogical)) bad('intmix');
+    const lanes = dim === 1 ? c : r;
+    const at = (k, l) => (dim === 1 ? k * c + l : l * c + k);
+    const part = (v, k) => taken(v, 1, lanes, Array.from({ length: lanes }, (_, l) => at(k, l)));
+    const times = (p, i, q, j) => binary('mul', part(p, i), part(q, j), bad);
+    const parts = [[1, 2], [2, 0], [0, 1]].map(([u, v]) => binary('sub', times(a, u, b, v), times(a, v, b, u), bad));
+    const list = new Array(r * c);
+    parts.forEach((p, k) => p.list.forEach((x, l) => { list[at(k, l)] = x; }));
+    return typed(r, c, parts[0].kind, list);
+  };
+  // The sums of two neighbors of y along dim, y of 2 values or more there: one row for each pair and one column for each lane.
+  const neighbors = (y, dim, bad) => {
+    const [r, c] = M().shape(y);
+    const [len, lanes] = dim === 1 ? [r, c] : [c, r];
+    const n = (len - 1) * lanes;
+    const from = (first) => taken(y, len - 1, lanes, Array.from({ length: n }, (_, k) => {
+      const [i, l] = [first + Math.floor(k / lanes), k % lanes];
+      return dim === 1 ? i * c + l : l * c + i;
+    }));
+    if (M().isTyped(y)) return binary('add', from(0), from(1), bad);
+    return n === 1 ? from(0) + from(1) : bad('intmix');
+  };
+  // cumtrapz(x, y) with integers, x a vector, one spacing or undefined. With a vector, half of each step times the sums is
+  // added up. With one spacing the sums are added up first, and then come the spacing and the half.
+  const cumulated = (x, y, dim, bad) => {
+    const mm = M();
+    const sums = neighbors(y, dim, bad);
+    const len = mm.shape(y)[dim - 1];
+    let all;
+    if (x !== undefined && mm.numel(x) > 1) {
+      const from = (first) => taken(x, len - 1, 1, Array.from({ length: len - 1 }, (_, k) => first + k));
+      const half = mm.isTyped(x) ? binary('div', binary('sub', from(1), from(0), bad), 2, bad)
+        : mm.map2((p, q) => (p - q) / 2, from(1), from(0));
+      all = running('cumsum', binary('mul', half, sums, bad), 1, bad);
+    } else {
+      if (x !== undefined && mm.isLogical(x)) bad('intmix');
+      all = mm.isTyped(sums) ? running('cumsum', sums, 1, bad) : sums;
+      if (x !== undefined) all = binary('mul', x, all, bad);
+      all = binary('div', all, 2, bad);
+    }
+    const [r, c] = mm.shape(y);
+    const lanes = dim === 1 ? c : r;
+    return typed(r, c, all.kind, Array.from({ length: r * c }, (_, k) => {
+      const [i, l] = dim === 1 ? [Math.floor(k / c), k % c] : [k % c, Math.floor(k / c)];
+      return i ? all.list[(i - 1) * lanes + l] : one(0, all.kind);
+    }));
+  };
+  // trapz(y) of integers: half of the sum of those sums, as a double. With half false, the sums alone. y can be of doubles.
+  const halved = (y, dim, bad, half = true) => {
+    const mm = M();
+    const [r, c] = mm.shape(y);
+    const lanes = dim === 1 ? c : r;
+    const total = new Float64Array(lanes);
+    if (!mm.numel(y)) total.fill(0);
+    else if (mm.isTyped(y)) neighbors(y, dim, bad).list.forEach((x, k) => { total[k % lanes] += Number(x); });
+    else {
+      const d = mm.values(y);
+      const at = (i, l) => (dim === 1 ? i * c + l : l * c + i);
+      for (let i = 1; i < mm.shape(y)[dim - 1]; i++) for (let l = 0; l < lanes; l++) total[l] += d[at(i - 1, l)] + d[at(i, l)];
+    }
+    return mm.tidy(new mm.Mat(dim === 1 ? 1 : lanes, dim === 1 ? lanes : 1, half ? total.map((x) => x / 2) : total));
+  };
+  // trapz(x, y) with integers. One spacing multiplies the sums as doubles, and the class of the spacing is the class of the
+  // result. Two points give one step, which multiplies the sums in their class. With more points MATLAB stops, since the
+  // product of a row and a matrix takes no integers.
+  const spanned = (x, y, dim, bad) => {
+    const mm = M();
+    if (mm.isComplex(x) || mm.isComplex(y)) bad('typedcomplex');
+    if (mm.numel(x) === 1) {
+      if (mm.isTyped(x) && x.kind !== 'single' && mm.isTyped(y) && y.kind === 'single') bad('intmix');
+      const sums = halved(y, dim, bad, false);
+      if (mm.isTyped(x)) return binary('div', binary('mul', x, sums, bad), 2, bad);
+      return mm.map1((v) => (double(x) * v) / 2, sums);
+    }
+    if (mm.numel(x) !== 2) bad('intmix');
+    const [from, to] = [taken(x, 1, 1, [0]), taken(x, 1, 1, [1])];
+    const step = mm.isTyped(x) ? binary('sub', to, from, bad) : to - from;
+    const sums = mm.isTyped(y) ? neighbors(y, dim, bad) : halved(y, dim, bad, false);
+    const out = binary('div', binary('mul', step, sums, bad), 2, bad);
+    return typed(dim === 1 ? 1 : out.list.length, dim === 1 ? out.list.length : 1, out.kind, out.list);
+  };
+  // A call by its letters in RULES and LETTERS: { args } when the class of the result does not change or when the call
+  // draws (ctx.draws), else { outs }.
+  const ruled = (name, list, n, ctx) => {
+    const mm = M();
+    const { bad, here } = ctx;
+    // The functions of sets take integers and single beside doubles, and not beside text or logical values.
+    if (SETS.has(name) || name === 'ismember') {
+      const two = list.slice(0, 2);
+      if (two.some(mm.isLogical) && two.some((v) => mm.isChar(v) || mm.isTyped(v))) bad('setkind');
+      if (two.some(mm.isTyped) && two.some(mm.isChar)) bad('setkind');
+      if (two.every(mm.isTyped) && two.length > 1 && two[0].kind !== two[1].kind) bad('intmix');
+    }
+    let text = false;
+    const read = list.map((v, i) => {
+      if (!asCodes(name, list, i)) return v;
+      if (LETTERS[name][i] === 'c') text = true;
+      return double(v);
+    });
+    const [places, ends = 'r'] = own(RULES, name) ? RULES[name].split(' ') : ['', 'r'];
+    const kinds = [];
+    // In interp2 the values of the surface give the class, and the two of the grid are of one class, single or double, and so are the two of the points.
+    const surface = list.filter((v) => !isText(v)).length > 3 ? 2 : 0;
+    if (name === 'interp2') {
+      const points = list.filter((v, i) => i !== surface && !isText(v)).map((v) => (mm.isTyped(v) ? v.kind : 'double'));
+      if (points.some((k, i) => (k !== 'single' && k !== 'double') || k !== points[i - (i % 2)])) bad('interpclass');
+    }
+    read.forEach((v, i) => {
+      if (!mm.isTyped(v)) return;
+      if (!places) bad('typed');
+      if (isBig(v.kind) && Array.from(v.list).some((x) => BigInt(Number(x)) !== x || Math.abs(Number(x)) > 2 ** 53)) bad('typed');
+      // The second value of trapz(y, dim) is the dimension. The third value of xcorr is a count. The points of 'Waypoints' give
+      // their class to the result of integral, and the tolerances do not.
+      const how = name === 'trapz' && i === 1 && list.length === 2 && mm.numel(v) === 1 ? 'd'
+        : name === 'integral' && i > 3 && wordOf(list[i - 1]) === 'Waypoints' ? 'f' : name === 'polyder' && list.length === 1 ? 'f'
+        : name === 'xcorr' && i === 1 && mm.numel(v) === 1 ? 'd' : name === 'residue' && i === 2 && mm.numel(v) ? 'f'
+          : name === 'interp2' && i !== surface ? 'd' : places[Math.min(i, places.length - 1)];
+      const single = v.kind === 'single';
+      if (!single && 'fg'.includes(how)) bad('floatonly');
+      // nchoosek(v, k) of a list takes the class of the list.
+      if (name === 'nchoosek' && i === 1 && mm.numel(read[0]) > 1) return;
+      if (how === 'k' || (single && 'fs'.includes(how))) kinds.push(v.kind);
+    });
+    if (PAIRED.has(name) && kinds.some((k) => k !== 'single')) {
+      const vals = read.filter((v) => mm.isTyped(v) || mm.numel(v) !== 1);
+      if (vals.some((v) => !mm.isTyped(v)) || new Set(kinds.filter((k) => k !== 'single')).size > 1) bad('intmix');
+      // A single or a logical value goes with no integer here.
+      if (name !== 'norminv' && (kinds.includes('single') || list.some(mm.isLogical))) bad('intmix');
+      const [lo, hi] = LIMITS[kinds.find((k) => k !== 'single')].map(Number);
+      if (name === 'gcd' || name === 'lcm') {
+        if (list.some(mm.isChar)) bad('intmix');
+        if (read.some((v) => typeof v === 'number' && (v < lo || v > hi))) bad('intrange');
+      }
+    }
+    const kind = kinds.find((k) => k !== 'single') || kinds[0] || null;
+    if ((name === 'var' || name === 'std') && mm.isTyped(read[0]) && isBig(read[0].kind)) bad('floatonly');
+    const doubles = read.map((v) => (mm.isTyped(v) ? double(v) : v));
+    // cumtrapz of an empty double is a double, whatever the class of x.
+    if (name === 'cumtrapz' && read.length > 1 && mm.isTyped(read[0]) && !mm.isTyped(read[1]) && !mm.numel(read[1])) return { args: doubles };
+    const own2 = (i) => (mm.isTyped(read[i]) ? read[i].kind : null);
+    const edges = () => {
+      const [x, e] = [own2(0), read.length > 1 && mm.numel(read[1]) > 1 ? own2(1) : null];
+      return e && e !== 'single' ? e : e || (x === 'single' ? x : null);
+    };
+    const classOf = (letter) => ({ r: () => kind, d: () => null, h: edges, 1: () => own2(0), 2: () => own2(read.length > 1 && !isText(read[1]) ? 1 : 0) }[letter]());
+    const to = Array.from({ length: Math.max(n, 1) }, (_, k) => classOf(ends[Math.min(k, ends.length - 1)]));
+    const put = (v, k) => {
+      if (mm.isCell(v)) return new mm.Cell(v.rows, v.cols, v.list.map((x) => put(x, k)));
+      if (typeof v !== 'number' && !(mm.isMat(v) && !v.char && !v.logical)) return v;
+      if (k === null || (name === 'fzero' && Number.isNaN(v))) return v;
+      if (mm.isComplex(v)) bad('typedcomplex');
+      if (isBig(k) && Array.from(mm.values(v)).some((x) => Number.isFinite(x) && Math.abs(x) > 2 ** 53)) bad('typed');
+      return convert(QUANTILES.has(name) && /^u?int(8|16)$/.test(k) ? convert(v, 'single') : v, k);
+    };
+    if (name === 'gradient' && read.some(mm.isTyped)) {
+      // The class of the values and of the spacing counts at each step of gradient. MATLAB divides an array of integers by an
+      // array of doubles when a row or a column has more than 3, and that is an error.
+      const [f] = read;
+      if (own2(0) && own2(0) !== 'single' && (Math.max(f.rows, f.cols) > 3 || (mm.numel(f) > 1 && read.slice(1).some((v, i) => own2(i + 1) === 'single')))) bad('intmix');
+      const outs = A.signal.run(name, read.map((v, i) => (i && own2(i) && own2(i) !== 'single' ? double(v) : v)), Math.max(n, 1), bad);
+      return { outs: outs.map((v) => put(v, own2(0))) };
+    }
+    // The remainder of [q, r] = deconv(b, a) takes b, a double, with the integers of a.
+    if (name === 'deconv' && n > 1 && own2(1) && own2(1) !== 'single' && !own2(0)) bad('intmix');
+    if (name === 'evalfr' && own2(1) === 'single') {
+      const near = (v) => Float64Array.from(v, Math.fround);
+      return { outs: here(name, doubles, 1).map((v) => (mm.isComplex(v) ? mm.cplx(v.rows, v.cols, near(mm.values(mm.realOf(v))), near(mm.imagOf(v))) : mm.map1(Math.fround, v))) };
+    }
+    if (ctx.draws || (!text && to.every((k) => k === null) && !(name === 'trapz' && read.slice(0, 2).some((v) => mm.isTyped(v))))) return { args: doubles };
+    const outs = here(name, doubles, Math.max(n, 1));
+    const integers = read.some((v) => mm.isTyped(v) && v.kind !== 'single');
+    if (integers && name === 'cross') {
+      const [r, c] = mm.shape(outs[0]);
+      const line = [read[0], read[1]].every((v) => mm.shape(v).includes(1));
+      return { outs: [crossed(read[0], read[1], [r, c], read.length > 2 && !line ? double(read[2]) : r === 3 ? 1 : 2, bad)] };
+    }
+    if (integers && name.endsWith('trapz')) {
+      const xy = read.length === 3 || (read.length === 2 && mm.numel(read[1]) !== 1);
+      const [x, y, d] = xy ? read : [undefined, ...read];
+      const dim = d === undefined ? A.data.firstDim(mm.isMat(y) || mm.isTyped(y) ? y : { rows: 1, cols: 1 }) : double(d);
+      if (name === 'trapz' && d === undefined && mm.isTyped(y) && !y.rows && !y.cols) return { outs: [typed(1, 1, y.kind, [one(0, y.kind)])] };
+      const len = dim === 1 || dim === 2 ? mm.shape(y)[dim - 1] : 1;
+      // With no value in a lane, the spacing times 0 still has the class of the spacing.
+      const many = (mm.numel(y) > 1 && len > 1) || (name === 'trapz' && !len && mm.shape(y).some((k) => k) && mm.isTyped(x === undefined ? 0 : x) && mm.numel(x) === 1);
+      if (many) return { outs: [name === 'cumtrapz' ? cumulated(x, y, dim, bad) : x === undefined ? halved(y, dim, bad) : spanned(x, y, dim, bad)] };
+      if (name === 'trapz' || (!mm.numel(y) && !mm.isTyped(y))) return { outs };
+    }
+    // iqr of integers: the two quantiles go to the class before the difference.
+    if (integers && name === 'iqr') {
+      const [lo, hi] = [0.25, 0.75].map((p) => put(here('quantile', [doubles[0], p, ...doubles.slice(1)], 1)[0], kind));
+      return { outs: [binary('sub', hi, lo, bad)] };
+    }
+    // Two values that are one in the class of the result count once, in the order of that class: union(int8(127), 300) is 127.
+    if ((name === 'union' || name === 'setxor') && kind !== null) {
+      const all = put(outs[0], kind);
+      const [once] = here('unique', [all, ...list.slice(2)], 1);
+      if (once.list.length !== all.list.length || once.list.some((x, k) => x !== all.list[k])) return n > 1 ? bad('typed') : { outs: [once] };
+    }
+    return { outs: outs.slice(0, to.length).map((v, k) => (text && !k && kind === null ? mm.toChar(v) : put(v, to[k]))) };
+  };
   // Does this file look at the call first? For its own functions, for a typed value, and for the name of a class.
-  const asks = (name, list) => own(FUNCTIONS, name) || list.some(M().isTyped)
+  const asks = (name, list) => own(FUNCTIONS, name) || list.some(M().isTyped) || list.some((v, i) => asCodes(name, list, i))
     || (own(EXTRA, name) && list.some((v, i) => isText(v) && (i > 0 || !['sum', 'prod'].includes(name))));
   // Looks at a call: { outs }, its outputs, or { args }, the values that the function itself then takes.
   // ctx: { bad(code, text, count), call(name, args, n), arity() }.
@@ -564,17 +837,19 @@
     const mm = M();
     const { bad, call } = ctx;
     if (own(FUNCTIONS, name)) return { outs: [mine(name, list, ctx)] };
+    // accumarray with a function gives it the values in their own class.
+    if (name === 'accumarray' && list.length > 3 && mm.isFn(list[3])) return { args: list.map((v, i) => (mm.isTyped(v) && (i === 0 || i === 2) ? double(v) : v)) };
+    if (name === 'cat') return { args: [mm.isTyped(list[0]) ? double(list[0]) : list[0], ...list.slice(1)] };
     if (PASS.has(name) || own(A.language.FUNCTIONS, name)) return { args: list };
+    if (!list.some(mm.isTyped) && !(own(EXTRA, name) && list.some(isText))) return ruled(name, list, n, ctx);
     if (own(EXTRA, name)) {
       list.forEach((v) => (isText(v) ? v : numbers(v, bad)));
       return classed(name, list, ctx);
     }
     const doubles = (vals) => vals.map((v) => (mm.isTyped(v) ? double(v) : v));
     if (MOVES.has(name)) return { args: [list[0], ...doubles(list.slice(1))] };
-    if (AS_DOUBLE.has(name)) {
-      if (name === 'find' && n > 2) bad('typed');
-      return { args: doubles(list) };
-    }
+    if (AS_DOUBLE.has(name) && !(name === 'find' && n > 2)) return { args: doubles(list) };
+    if (own(RULES, name) && name !== 'diff' && !(name === 'round' && list.length === 1)) return ruled(name, list, n, ctx);
     const [a, b] = list;
     const words = ORDERED.has(name) || name === 'mat2str' || name === 'num2str';
     list.forEach((v, i) => { if (!(words && i > 0 && isText(v))) numbers(v, bad); });
@@ -611,8 +886,14 @@
       return { outs: [name === 'mean' ? reduced(name, a, d, bad) : running(name, a, d, bad)] };
     }
     if (name === 'diff' && t && !isBig(kind)) {
-      if (count > 1 && double(b) !== 1 && mm.numel(b)) bad('typed');
-      return { outs: [convert(call(name, doubles(list), 1)[0], kind)] };
+      // An integer is held at the limits of its class after each difference.
+      const rest = doubles(list.slice(1));
+      const steps = rest.length && mm.numel(rest[0]) ? rest[0] : 1;
+      if (kind === 'single' || !(steps > 1) || (rest.length < 2 && mm.numel(a) === 1)) return ruled(name, list, n, ctx);
+      const along = rest.length > 1 ? rest[1] : A.data.firstDim(a);
+      let out = a;
+      for (let k = 0; k < steps && (k === 0 || out.list.length); k++) out = convert(call(name, [double(out), 1, along], 1)[0], kind);
+      return { outs: [out] };
     }
     if (count === 1 && ['abs', 'sign', 'round', 'floor', 'ceil', 'fix', 'real', 'conj', 'imag'].includes(name)) {
       if (name === 'imag') return { outs: [typed(a.rows, a.cols, kind, Array.from(a.list, () => one(0, kind)))] };
@@ -621,7 +902,7 @@
       if (name === 'sign') return { outs: [typed(a.rows, a.cols, kind, Array.from(a.list, (x) => one(x > 0 ? 1 : x < 0 ? -1 : 0, kind)))] };
       return { outs: [a] };
     }
-    if ((name === 'mod' || name === 'rem') && pairOf(a, b, bad) !== 'single') return { outs: [remainder(name, a, b, bad)] };
+    if ((name === 'mod' || name === 'rem') && pairOf(a, b, bad) !== 'single') return { outs: [remainder(name, a, b, bad, call)] };
     if (OF_SINGLE.has(name) && list.every((v) => !mm.isTyped(v) || v.kind === 'single')) {
       // mod and rem of a single and a double are computed in double and rounded at the end, as MATLAB R2026b shows.
       const mixed = (name === 'mod' || name === 'rem') && !list.every((v) => mm.isTyped(v));
@@ -671,7 +952,7 @@
       if (wide) bad('typed');
       return { args: doubles(list) };
     }
-    return bad('typed');
+    return own(RULES, name) ? ruled(name, list, n, ctx) : bad('typed');
   };
 
   // A whole number of int64 or uint64 as %.{n}g writes it, from its exact digits: all of them when they are n or

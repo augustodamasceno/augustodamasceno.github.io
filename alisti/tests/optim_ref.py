@@ -720,6 +720,10 @@ def run(name, args, n, call):
 
     def pair(v, b):
         if none(v) and none(b):
+            # MATLAB counts the rows of an empty A, and quadprog its columns too: zeros(1, 0) has one row, and b has no value.
+            rows, cols = (0, 0) if v is None else o.shape(v)
+            if rows or (quad and cols not in (0, size)):
+                raise bad("lpsizes")
             return [], []
         if v is None or b is None:
             raise bad("lpsizes")

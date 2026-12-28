@@ -3871,18 +3871,18 @@ New findings of this note:
 
 | Finding | State | What |
 |---|---|---|
-| 253 | Open | A NaN or an Inf in a matrix is the error `finite` in `eig`, `svd`, `cond`, `pinv`, `A^p` with a `p` that is not whole, `A^NaN`, `A^Inf` and `s^A`. MATLAB gives NaN in every place, and `[1 2; 3 4]^Inf` is all Inf. `[1 NaN; 0 1]^-1` is `[1 NaN; 0 1]` in MATLAB and all NaN in Alisti. The README said "an error, as MATLAB" for `eig` and `svd`. It is corrected. |
-| 254 | Open | `linspace` and `logspace` with a count that is not whole or is negative are the error `count`. MATLAB floors it: `linspace(1, 2, 2.5)` is `[1 2]` and `linspace(1, 2, -1)` is 1×0. With an infinite end MATLAB gives `linspace(1, Inf, 3)` as `[1 Inf Inf]` and `linspace(-Inf, Inf, 3)` as `[-Inf 0 Inf]`. Alisti gives `[NaN Inf Inf]` and `[NaN NaN Inf]`, as `numpy.linspace`. |
+| 253 | Fixed in Phase 67 | A NaN or an Inf in a matrix is the error `finite` in `eig`, `svd`, `cond`, `pinv`, `A^p` with a `p` that is not whole, `A^NaN`, `A^Inf` and `s^A`. MATLAB gives NaN in every place, and `[1 2; 3 4]^Inf` is all Inf. `[1 NaN; 0 1]^-1` is `[1 NaN; 0 1]` in MATLAB and all NaN in Alisti. The README said "an error, as MATLAB" for `eig` and `svd`. It is corrected. A finite matrix to the power `Inf` is still the error `finite`. |
+| 254 | Fixed in Phase 63 | `linspace` and `logspace` with a count that is not whole or is negative are the error `count`. MATLAB floors it: `linspace(1, 2, 2.5)` is `[1 2]` and `linspace(1, 2, -1)` is 1×0. With an infinite end MATLAB gives `linspace(1, Inf, 3)` as `[1 Inf Inf]` and `linspace(-Inf, Inf, 3)` as `[-Inf 0 Inf]`. Alisti gives `[NaN Inf Inf]` and `[NaN NaN Inf]`, as `numpy.linspace`. |
 | 255 | Open | `corrcoef(5, 7)` is 1 in MATLAB. Alisti gives a 2×2 of NaN. |
 | 256 | Open | `var(x, w)` with a vector of weights is the error `weight`. `var([1 2 3], [1 1 1])` is 0.6667 in MATLAB. |
 | 257 | Open | `str2double` gives NaN for texts that MATLAB reads: hexadecimal (`'0x10'` is 16, `'0x1p3'` is 8), the imaginary part first or with `*` (`'i+1'`, `'2*i'`, `'1+i*2'`), a space before `i` (`'2 i'`), and a comma in any place (`',1'` is 1, `'1e1,0'` is 1e10). |
 | 258 | Open | `imag(log(complex(-0, 0)))` is pi and `imag(log(complex(-0, -0)))` is -pi, as `numpy.log`. MATLAB gives 0 for both, as its `angle`. |
-| 259 | Open | `strcat` with a char matrix is the error `textrow`. MATLAB joins row by row: `strcat(['a'; 'b'], ['c'; 'd'])` is `['ac'; 'bd']`. |
+| 259 | Fixed in Phase 67 | `strcat` with a char matrix is the error `textrow`. MATLAB joins row by row: `strcat(['a'; 'b'], ['c'; 'd'])` is `['ac'; 'bd']`. |
 | 260 | Open | `isequal("abc", ['a'; 'b'; 'c'])` is true in MATLAB and false in Alisti. |
-| 261 | Open | `mat2str(x, 'class')` of an empty double or logical array leaves the class out. MATLAB writes `double([])`, `double(zeros(0,3))` and `logical(zeros(0,3))`. An empty char array that is not 0×0 is `zeros(0,3)` in MATLAB and `''` in Alisti. |
+| 261 | Fixed in Phase 64 | `mat2str(x, 'class')` of an empty double or logical array leaves the class out. MATLAB writes `double([])`, `double(zeros(0,3))` and `logical(zeros(0,3))`. An empty char array that is not 0×0 is `zeros(0,3)` in MATLAB and `''` in Alisti. |
 | 262 | Open | Only a literal `[]` deletes in MATLAB. `e = []; A(:, 1) = e` and `A(2) = zeros(0, 0)` are errors there. Alisti deletes with any 0×0 value. |
-| 263 | Open | `max('a', 'b')` and `max(true, 'a')` are errors in MATLAB, which reads a second value of char as an option. Alisti compares the codes. |
-| 264 | Open | `strings(m, n)`, `logm`, `poly` and `power` do not exist. They join finding 231. |
+| 263 | Fixed in Phase 65 | `max('a', 'b')` and `max(true, 'a')` are errors in MATLAB, which reads a second value of char as an option. Alisti compares the codes. |
+| 264 | Open | `strings(m, n)`, `logm`, `poly` and `power` do not exist. They join finding 231. `strings` came in Phase 67. |
 
 Model and configuration of this note: Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, Claude Code 2.1.358, no subagents. MATLAB R2026b ran in MATLAB Online, in headless Chromium. Tokens from the last test of Phase 57 to the last run of `audit.py` of this note (2026-12-26, 13:56 to 17:01 UTC): 192 answers, 392 of input not cached, 685,291 written to the cache, 44,945,484 read from the cache, 227,612 of output.
 

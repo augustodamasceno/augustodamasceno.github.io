@@ -96,7 +96,7 @@
     // Below 1e-290 the density is too small for the step.
     return p < 1e-290 ? z : z - (below(z, 0) - p) / density(z, 0);
   };
-  const norminv = (p, mu, sigma) => (sigma < 0 ? NaN : mu + sigma * inverse(p));
+  const norminv = (p, mu, sigma) => (sigma > 0 ? mu + sigma * inverse(p) : NaN);
 
   // ----- Student's t -----
   // gamma(a + 1/2) / gamma(a).
@@ -299,10 +299,16 @@
       // Arrays of one size, and single numbers with any of them.
       const big = vs.find((v) => mm.numel(v) !== 1) || vs[0];
       const [r, c] = mm.shape(big);
-      if (vs.some((v) => mm.numel(v) !== 1 && mm.shape(v).join() !== [r, c].join())) bad('distsize');
+      if (vs.some((v) => mm.numel(v) !== 1 && mm.shape(v).join() !== [r, c].join())) {
+        // Of these six, normpdf and norminv alone take sizes that broadcast, as MATLAB.
+        if (name !== 'normpdf' && name !== 'norminv') bad('distsize');
+        const wide = vs.reduce((z, v) => (typeof z === 'string' || z === null ? z : mm.map2(() => 0, z, v)), 0);
+        if (wide === null) bad('distsize');
+        if (wide === 'big') bad('big', name, mm.MAX);
+        return run(name, vs.map((v) => mm.map2((x, y) => y, wide, v)), bad);
+      }
       const lists = vs.map((v) => mm.values(v));
       const get = (j, k, other) => (j < lists.length ? lists[j][lists[j].length === 1 ? 0 : k] : other);
-      if (name === 'norminv' && vs.length === 3 && Array.from(lists[2]).includes(0)) bad('sigmazero');
       const f = {
         normpdf: (k) => normpdf(get(0, k), get(1, k, 0), get(2, k, 1)),
         normcdf: (k) => normcdf(get(0, k), get(1, k, 0), get(2, k, 1), upper),
@@ -315,12 +321,13 @@
     }
 
     const a = numbers(args[0]);
-    if (!mm.numel(a)) bad('novalues');
-    const none = (v) => v === undefined || (mm.isMat(v) && !mm.isChar(v) && v.rows === 0 && v.cols === 0);
+    // A value that is not given, or that holds nothing: [], '' and {}.
+    const none = (v) => v === undefined || ((mm.isMat(v) || mm.isCell(v)) && !mm.numel(v));
     const single = (v) => (!mm.isFn(v) && !mm.isBox(v) && !mm.isStr(v) && !mm.isChar(v) && !mm.isComplex(v) && mm.numel(v) === 1 ? mm.values(mm.toDouble(v))[0] : NaN);
     // The array and the dimension it is read along: 1, 2, or 'all' for all of it as one column.
+    // [] is one column with no value, except where the result has the size of the array.
     const along = (d) => {
-      if (none(d)) return [a, A.data.firstDim(a)];
+      if (none(d)) return mm.isMat(a) && !a.rows && !a.cols && !['zscore', 'movmean'].includes(name) ? [new mm.Mat(0, 1), 1] : [a, A.data.firstDim(a)];
       if (word(d) === 'all') {
         const [r, c] = mm.shape(a);
         const x = mm.values(a);
@@ -349,13 +356,16 @@
         const most = name === 'quantile' ? 1 : 100;
         const p = numbers(args[1]);
         const [pr, pc] = mm.shape(p);
-        const qs = Array.from(mm.values(p));
-        if ((pr !== 1 && pc !== 1) || !qs.length || !qs.every((q) => q >= 0 && q <= most)) bad('probs', name, most);
+        // quantile(x, n) with a whole n from 2 up is at n points between the ends: (1:n) / (n + 1), as MATLAB. NaN gives NaN.
+        const spread = name === 'quantile' && mm.numel(p) === 1 && Number.isInteger(mm.values(p)[0]) && mm.values(p)[0] > 1;
+        if (spread && mm.values(p)[0] > mm.MAX) bad('probs', name, most);
+        const qs = spread ? Array.from({ length: mm.values(p)[0] }, (_, k) => (k + 1) / (mm.values(p)[0] + 1)) : Array.from(mm.values(p));
+        if ((pr !== 1 && pc !== 1) || !qs.length || !qs.every((q) => Number.isNaN(q) || (q >= 0 && q <= most))) bad('probs', name, most);
         const [v, dim, all] = along(args[2]);
         const out = lanes(v, dim, qs.length, (x) => quantiles(x, qs.map((q) => q / most)));
         // For a vector with no dim, the result has the shape of p.
         const [r, c] = mm.shape(a);
-        if (all || (args.length < 3 && (r === 1 || c === 1))) return [mm.tidy(new mm.Mat(pr, pc, Float64Array.from(mm.values(out))))];
+        if (all || (args.length < 3 && (r === 1 || c === 1 || !(r + c)))) return [mm.tidy(new mm.Mat(spread ? 1 : pr, spread ? qs.length : pc, Float64Array.from(mm.values(out))))];
         return [out];
       }
       case 'iqr': {
@@ -384,8 +394,9 @@
       default: {
         // movmean(x, k), (x, [before after]), then a dimension, 'omitnan' and 'Endpoints'.
         const w = Array.from(mm.values(numbers(args[1])));
-        if (!(w.length === 1 ? Number.isInteger(w[0]) && w[0] > 0 : w.length === 2 && w.every((x) => Number.isInteger(x) && x >= 0))) bad('window');
-        const [before, after] = w.length === 2 ? w : [Math.floor(w[0] / 2), Math.ceil(w[0] / 2) - 1];
+        if (!(w.length === 1 ? w[0] > 0 && w[0] < Infinity : w.length === 2 && w.every((x) => x >= 0 && x < Infinity))) bad('window');
+        // A window that is not a whole number takes the values within half of it on each side, as MATLAB.
+        const [before, after] = w.length === 2 ? w.map(Math.floor) : [Math.floor(w[0] / 2), Number.isInteger(w[0]) ? Math.ceil(w[0] / 2) - 1 : Math.floor(w[0] / 2)];
         let rest = args.slice(2);
         // One value counts as a row: movmean(5, 3, 'Endpoints', 'discard') is 1×0, as MATLAB.
         let dim = mm.numel(a) === 1 ? 2 : A.data.firstDim(a);

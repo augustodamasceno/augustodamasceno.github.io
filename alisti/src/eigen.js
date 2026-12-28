@@ -628,6 +628,9 @@
   const eig = (v, n, fail) => {
     const mm = M();
     if (mm.isComplex(v)) return ceig(v, n, fail);
+    // NaN or Inf in A: every eigenvalue is NaN, as MATLAB. The vectors are an error there.
+    const [r, c] = mm.shape(v);
+    if (r === c && n < 2 && !finite(rowsOf(v))) return [mm.tidy(new mm.Mat(r, 1, new Float64Array(r).fill(NaN)))];
     const rows = square(v, 'eig', fail);
     const size = rows.length;
     if (n < 2) {
@@ -843,11 +846,16 @@
     const rows = rowsOf(v);
     const complex = mm.isComplex(v);
     const imag = complex ? crowsOf(v)[1] : null;
-    if (!finite(rows) || (complex && !finite(imag))) fail('finite', 'svd');
     let econ = false;
     if (option !== undefined) {
       if (option === 'econ' || option === 0) econ = option === 'econ' || mm.shape(v)[0] > mm.shape(v)[1];
       else fail('svdopt', 'svd');
+    }
+    // NaN or Inf in A: every value is NaN, as MATLAB. The vectors are an error there.
+    if (!finite(rows) || (complex && !finite(imag))) {
+      if (n > 1) fail('finite', 'svd');
+      const s = Math.min(...mm.shape(v));
+      return [mm.tidy(new mm.Mat(s, 1, new Float64Array(s).fill(NaN)))];
     }
     if (n < 2) {
       const s = complex ? csingular(rows, imag) : singular(rows);
@@ -1446,7 +1454,10 @@
     const [r, c] = mm.shape(v);
     if (r !== c) fail('square', 'eig');
     const [re, im] = crowsOf(v);
-    if (!finite(re) || !finite(im)) fail('finite', 'eig');
+    if (!finite(re) || !finite(im)) {
+      if (n > 1) fail('finite', 'eig');
+      return [mm.tidy(new mm.Mat(r, 1, new Float64Array(r).fill(NaN)))];
+    }
     if (n < 2) {
       const out = ceigenvalues(re, im);
       if (!out) fail('converge', 'eig');

@@ -33,13 +33,62 @@ NUMERIC = ["double", *KINDS]
 FUNCTIONS, EXTRA = O.TYPES, O.TYPES_EXTRA
 PASS = {"iscell", "isstruct", "cellfun", "arrayfun", "structfun", "num2cell", "struct", "fieldnames", "isfield", "rmfield", "class", "isequal",
         "ischar", "isstring", "iscellstr", "isnumeric", "numel", "length", "isempty", "islogical", "disp", "sprintf", "fprintf", "string",
-        "horzcat", "vertcat", "cat", "ndims", "isvector", "isrow", "iscolumn", "isscalar", "ismatrix"}
+        "horzcat", "vertcat", "cat", "ndims", "isvector", "isrow", "iscolumn", "isscalar", "ismatrix", "ismissing", "strcmp", "strcmpi",
+        "upper", "lower"}
 MOVES = {"size", "reshape", "repmat", "fliplr", "flipud", "circshift", "flip", "rot90"}
 AS_DOUBLE = {"double", "char", "logical", "not", "and", "or", "xor", "isnan", "isinf", "isfinite", "any", "all", "nnz", "find", "isreal", "cell",
-             "rand", "randn", "true", "false", "NaN", "nan", "Inf", "inf"}
+             "rand", "randn", "true", "false", "strings", "NaN", "nan", "Inf", "inf"}
 OF_SINGLE = {"sqrt", "exp", "expm1", "log", "log1p", "log2", "log10", "sin", "cos", "tan", "asin", "acos", "atan", "sinh", "cosh", "tanh", "asinh",
              "acosh", "atanh", "atan2", "hypot", "mod", "rem"}
 ORDERED = {"sort", "unique", "cummax", "cummin"}
+
+# What the other functions do with single and integer values, found by typing calls in MATLAB R2026b (tests/matlab_values.json).
+# One letter for each value: k, the result takes its class. f, the result is single with a single, and an integer is an error.
+# s, as f, and an integer is read as double. d, it is read as double. g, as d, and an integer is an error. After a space, one
+# letter for each output, r when there are none: r, the class of the result. d, double. 1 or 2, the class of that value. h, the
+# class of the edges of histcounts.
+RULES = {
+    "sind": "f", "cosd": "f", "tand": "f", "deg2rad": "f", "rad2deg": "f", "nthroot": "ff", "gcd": "kk", "lcm": "kk",
+    "gamma": "f", "gammaln": "f", "beta": "ff", "erf": "f", "erfc": "f", "erfinv": "f", "factorial": "k",
+    "nchoosek": "kk", "primes": "k", "isprime": "d d", "factor": "k", "perms": "k", "randperm": "dd d",
+    "randi": "dddd d", "linspace": "ffd", "logspace": "ffd", "meshgrid": "dd 12", "diag": "kd", "triu": "kd",
+    "tril": "kd", "magic": "d d", "sub2ind": "ddd d", "ind2sub": "dd dd", "round": "fd", "diff": "kdd",
+    "trapz": "ssd", "cumtrapz": "kkd", "median": "kd", "mode": "kd rdr", "var": "sdd", "std": "sdd", "cov": "ffd",
+    "corrcoef": "ff", "histcounts": "dd dhd", "accumarray": "dsddd", "quantile": "ksd", "prctile": "ksd", "iqr": "kd",
+    "skewness": "fdd", "kurtosis": "fdd", "strfind": "dd d", "strcat": "d d", "strrep": "kdd", "str2double": "d",
+    "zscore": "fdd", "movmean": "sdd", "sortrows": "kd rd", "ismember": "dd dd", "union": "kk rdd",
+    "intersect": "kk rdd", "setdiff": "kd rd", "setxor": "kk rdd", "normpdf": "fff", "normcdf": "fff",
+    "norminv": "fkk", "tcdf": "ff", "binopdf": "sss", "poisspdf": "kf", "polyval": "ff", "polyfit": "ffd",
+    "polyder": "ss r2", "polyint": "fk", "deconv": "ss", "residue": "ffd r2d", "roots": "f", "gradient": "kd",
+    "interp1": "fffdd", "interp2": "k", "spline": "fff", "pchip": "fff", "conv": "ss", "conv2": "ss", "filter": "sss",
+    "dot": "ffd", "cross": "kkd", "kron": "kk", "trace": "s", "det": "f", "inv": "f", "pinv": "fd", "norm": "fd",
+    "cond": "fd", "rank": "gd d", "eig": "f", "svd": "f", "lu": "f", "qr": "f", "chol": "f rd", "null": "fd",
+    "orth": "fd", "expm": "f", "fft": "sdd", "ifft": "sdd", "fft2": "sdd", "ifft2": "sdd", "fftshift": "kd",
+    "ifftshift": "kd", "filtfilt": "fff", "freqz": "ffdd", "xcorr": "ssd rd", "hann": "d d", "hamming": "d d",
+    "butter": "dd d", "detrend": "fd", "unwrap": "fdd", "step": "dd d", "impulse": "dd d", "lsim": "ddd",
+    "rlocus": "dg d2", "bode": "dd d", "nyquist": "dd d", "fzero": "df", "optimset": "d d", "odeset": "d d", "integral": "dffg", "integral2": "dffffg",
+    "split": "ddd d", "join": "ddd d", "strncmp": "ddd d",
+    "strncmpi": "ddd d", "cell": "dd", "find": "kd ddr", "cat": "d", "ode45": "dffd", "ode23": "dffd", "pad": "dd",
+    "sscanf": "ddd", "extractBefore": "dd", "extractAfter": "dd", "extractBetween": "ddd", "gray": "d d",
+    "hot": "d d", "jet": "d d", "cool": "d d", "tf": "ddd d", "ss": "ddddd d", "feedback": "ddd d", "series": "dd d",
+    "parallel": "dd d", "c2d": "ddd d", "evalfr": "df d",
+}
+# Text read as its codes in these functions, one letter for each value: d, as double. c, the result is text. -, it stays text.
+LETTERS = {
+    "nthroot": "dd", "gcd": "dd", "lcm": "dd", "primes": "d", "factor": "c", "real": "d", "imag": "d", "conj": "d",
+    "angle": "d", "complex": "dd", "randperm": "d", "linspace": "ddd", "logspace": "ddd", "diag": "-d", "triu": "-d",
+    "tril": "-d", "magic": "d", "sub2ind": "ddd", "ind2sub": "dd", "mean": "d", "median": "c", "var": "d", "std": "d",
+    "find": "d", "nnz": "d", "diff": "-d", "trapz": "dd", "cumtrapz": "d", "mode": "c", "cov": "d", "corrcoef": "d",
+    "accumarray": "-d", "quantile": "d", "prctile": "d", "iqr": "d", "skewness": "d", "kurtosis": "d",
+    "normpdf": "ddd", "normcdf": "ddd", "norminv": "-dd", "tcdf": "dd", "binopdf": "ddd", "poisspdf": "dd",
+    "int2str": "d", "cell": "dd", "logical": "d", "not": "d", "and": "dd", "or": "dd", "xor": "dd", "dec2bin": "dd",
+    "dec2hex": "dd", "polyint": "d", "deconv": "d", "residue": "dd", "gradient": "dd", "dot": "dd", "cross": "dd",
+    "kron": "dd", "trace": "d", "fftshift": "c", "ifftshift": "c", "rot90": "-d", "union": "cc", "intersect": "cc",
+    "setdiff": "cd", "setxor": "cc", "gray": "d", "hot": "d", "jet": "d", "cool": "d",
+}
+TEXT_SETS = {"union", "intersect", "setdiff", "setxor"}
+# Of two values of these functions, an integer goes with its own class or with one double, as with an operator.
+PAIRED = {"gcd", "lcm", "norminv", "kron"}
 
 
 def fail(code, name=""):
@@ -77,7 +126,7 @@ def one(x, kind):
         if math.isnan(x):
             return 0
         if math.isinf(x):
-            return limits(kind)[x > 0]
+            return limits(kind)[int(x > 0)]
         x = Fraction(float(x))
     return held(away(Fraction(x)), kind)
 
@@ -312,6 +361,10 @@ def colon(parts):
         fail("intmix", ":")
     (kind,) = kinds
     ends = [exact(v)[0] for v in parts]
+    if kind == "single" and math.isfinite(ends[-1]):
+        # In single the end may be a fraction: 1:single(2.5) is [1 2].
+        down = len(ends) == 3 and ends[1] < 0
+        ends[-1] = float(math.ceil(ends[-1]) if down else math.floor(ends[-1]))
     if any(isinstance(x, float) and not x.is_integer() for x in ends):
         fail("typed" if kind == "single" else "integer", ":")
     a, s, b = (int(x) for x in (ends if len(ends) == 3 else (ends[0], 1, ends[1])))
@@ -345,9 +398,13 @@ def assign(args, rhs, names, old, name):
     return O._box_at(out, O._items(base) + O._items(value), base)
 
 
-def called(name, values, n):
-    """The first n outputs of a function on values."""
-    return O.results(("call", name, *(("name", f"#{i}") for i in range(len(values)))), {f"#{i}": v for i, v in enumerate(values)}, n)
+def called(name, values, n, names=None, bare=False, omit=False):
+    """The first n outputs of a function on values. names: the workspace of the call, for the functions of a script and the
+    random generator."""
+    w = {f"#{i}": v for i, v in enumerate(values)}
+    if names is not None:
+        w |= {O.RNG: O.generator(names), O.SCOPE: O.scope_of(names)}
+    return O.results(("call", name, *(("name", f"#{i}") for i in range(len(values)))), w, n, bare, omit)
 
 
 def asked(values, name, allowed):
@@ -478,7 +535,8 @@ def remainder(name, a, b):
 def bits(name, a, b):
     if name == "bitshift":
         if not is_typed(a):
-            return None
+            # A single is not the count of places of a double, as MATLAB.
+            return fail("typed", name) if b.kind == "single" else None
         if a.kind == "single":
             fail("typed", name)
         k = double(numbers(b, name))
@@ -488,10 +546,8 @@ def bits(name, a, b):
 
         def shifted(x, s):
             s = int(max(-64, min(64, s)))
-            out = x * 2 ** s if s > 0 else x // 2 ** -s
-            if lo == 0:
-                return out % (hi + 1)
-            return out if lo <= out <= hi else fail("intrange", name)
+            # To the left, the bits past the class are lost: numpy.left_shift on the two's complement of x.
+            return ((x * 2 ** s if s > 0 else x // 2 ** -s) - lo) % (hi - lo + 1) + lo
         return paired(shifted, a, k, a.kind, name)
     kind = pair(a, b, name)
     if kind == "single":
@@ -514,6 +570,12 @@ def idivide(values):
     kind = pair(a, b, name)
     if kind in ("int64", "uint64") and not (is_typed(a) and is_typed(b)):
         fail("intmix", name)
+    if any(not is_typed(v) and one(v, kind) != v for v in (a, b)):
+        # With a double that the class does not hold, the division is that of the doubles: idivide(int32(7), 2.5) is 2.
+        cut = {"fix": np.trunc, "round": O.numeric_ref.round_away, "floor": np.floor, "ceil": np.ceil}[how]
+        with np.errstate(all="ignore"):
+            q = np.asarray(cut(O.as2d(double(a)) / O.as2d(double(b))))
+        return make([one(float(x), kind) for x in q.reshape(-1)], q.shape, kind)
     a, b = fitting(a, kind, name), fitting(b, kind, name)
 
     def go(x, y):
@@ -529,10 +591,12 @@ def typecast(x, kind):
     numbers(x, name)
     if kind not in NUMERIC:
         fail("classname", name)
-    if O.is_char(x) or O.is_logical(x):
+    if (O.is_char(x) and x.size) or O.is_logical(x):
         fail("typed", name)
     r, c = O.shape(x)
-    if (r != 1 and c != 1) or not r * c:
+    if not r * c:
+        return np.zeros((r, c)) if kind == "double" else make([], (r, c), kind)
+    if r != 1 and c != 1:
         fail("vector", name)
     raw = (x.v if is_typed(x) else O.as2d(x)).tobytes()
     dtype = np.dtype({"single": "float32", "double": "float64"}.get(kind, kind))
@@ -546,6 +610,8 @@ def typecast(x, kind):
 def mine(name, values):
     flag = lambda yes: np.array([[bool(yes)]])  # noqa: E731
     a = values[0] if values else None
+    if name == "single" and O.is_absent(a):
+        return Typed(np.full(a.shape, np.nan, dtype=np.float32))
     if name in KINDS:
         return convert(numbers(a, name), name)
     if name == "isinteger":
@@ -559,8 +625,13 @@ def mine(name, values):
         groups = {"integer": INTS, "float": ["double", "single"], "numeric": NUMERIC}
         return flag(O.class_of(a) in groups.get(w, [w]))
     if name == "cast":
-        rest, kind = asked(values, name, NUMERIC)
-        if kind is None or len(rest) != 1:
+        # cast(x, 'char') and cast(x, 'logical'), and with 'like' a value of that class.
+        like = values[2] if len(values) == 3 and is_text(values[1]) and str(O.word_of(values[1])).lower() == "like" else None
+        to = O.word_of(values[1]) if len(values) == 2 else "char" if O.is_char(like) else "logical" if O.is_logical(like) else None
+        if to in ("char", "logical"):
+            return called(to, [double(a) if to == "char" and is_typed(a) else a], 1)[0]
+        rest, kind = asked(values[1:], name, NUMERIC)
+        if kind is None or rest:
             fail("classname", name)
         numbers(a, name)
         return double(a) if kind == "double" else convert(a, kind)
@@ -577,17 +648,293 @@ def mine(name, values):
     return make([limits(kind)[name == "intmax"]], (1, 1), kind)
 
 
+def as_codes(name, values, i):
+    """Is value i of the call text that is read as its codes? 'upper' is a word of normcdf and tcdf. union and the like read
+    text as text when both values are text."""
+    v = values[i]
+    letters = LETTERS.get(name, "")
+    if not O.is_char(v) or i >= len(letters) or letters[i] == "-":
+        return False
+    if name == "cumtrapz":
+        # Text is x here, and not y.
+        return i == 0 and len(values) > 1 and not is_text(values[1]) and O.numel(values[1]) != 1
+    if name in TEXT_SETS:
+        if i > 1 or len(values) < 2:
+            return False
+        other = values[1 - i]
+        return is_typed(other) or not (is_text(other) or O.is_box(other) or O.is_fn(other))
+    return not (i and name.endswith("cdf") and str(O.word_of(v)).lower() == "upper")
+
+
+def finer(name, v, kind):
+    """The quantiles of integers of 8 and 16 bits go through single before their class, as MATLAB R2026b: a value just below a
+    half becomes the half."""
+    if name in ("quantile", "prctile", "iqr") and kind in ("int8", "int16", "uint8", "uint16"):
+        return Typed(O.as2d(v).astype(np.float32))
+    return v
+
+
+# Integers one operation at a time, as MATLAB R2026b: each sum, product and half goes through binary, which rounds it and holds
+# it at the limits of the class. A double beside an array of integers must be one number.
+def crossed(a, b, shape, axis, name):
+    """cross(a, b) with integers. shape: that of the result, with 3 values along axis."""
+    if O.is_logical(a) or O.is_logical(b):
+        fail("intmix", name)
+    flat = 1 in O.shape(a) and 1 in O.shape(b)
+
+    def line(v, k):
+        m = v.v if is_typed(v) else O.as2d(double(v))
+        m = np.take(m.reshape(shape) if flat else m, [k % 3], axis=axis)
+        return Typed(m) if is_typed(v) else O.tidy(m)
+    times = lambda i, j: binary("mul", line(a, i), line(b, j), name)  # noqa: E731
+    out = [binary("sub", times(k + 1, k + 2), times(k + 2, k + 1), name) for k in range(3)]
+    return Typed(np.concatenate([p.v for p in out], axis=axis))
+
+
+def neighbors(y, axis, name):
+    """The sums of two neighbors of y along axis, moved to the first axis."""
+    m = np.moveaxis(y.v if is_typed(y) else O.as2d(double(y)), axis, 0)
+    if is_typed(y):
+        return binary("add", Typed(m[:-1]), Typed(m[1:]), name)
+    if m.size != 2:
+        fail("intmix", name)
+    return np.float64(m.sum())
+
+
+def cumulated(x, y, axis, name):
+    """cumtrapz with integers. x: a vector, one spacing or None."""
+    one_, two = np.float64(1), np.float64(2)
+    sums = neighbors(y, axis, name)
+    if x is not None and O.numel(x) > 1:
+        if is_typed(x):
+            line = x.v.reshape(-1, 1)
+            half = binary("div", binary("sub", Typed(line[1:]), Typed(line[:-1]), name), two, name)
+        else:
+            half = O.tidy(np.diff(O.as2d(double(x)).reshape(-1, 1), axis=0) / 2)
+        total = running("cumsum", binary("mul", half, sums, name), one_)
+    else:
+        if x is not None and O.is_logical(x):
+            fail("intmix", name)
+        total = running("cumsum", sums, one_) if is_typed(sums) else sums
+        total = binary("div", total if x is None else binary("mul", x, total, name), two, name)
+    out = np.concatenate([np.zeros((1, total.v.shape[1]), dtype=total.v.dtype), total.v])
+    return Typed(np.moveaxis(out, 0, axis))
+
+
+def halved(y, axis, name, half=True):
+    """trapz(y) of integers: half of the sum of those sums, as a double. half: False for the sums alone. y can be of doubles."""
+    if not O.numel(y):
+        totals = np.zeros(O.shape(y)[1 - axis])
+    elif is_typed(y):
+        sums = neighbors(y, axis, name).v
+        totals = np.array([float(sum(int(t) for t in sums[:, j])) for j in range(sums.shape[1])])
+    else:
+        m = np.moveaxis(O.as2d(double(y)), axis, 0)
+        totals = np.cumsum(m[:-1] + m[1:], axis=0)[-1]
+    return O.tidy((totals / 2 if half else totals).reshape((1, -1) if axis == 0 else (-1, 1)))
+
+
+def spanned(x, y, axis, name):
+    """trapz(x, y) with integers. One spacing multiplies the sums as doubles. Two points give one step, which multiplies the sums
+    in their class. More points are an error of MATLAB, whose product of a row and a matrix takes no integers."""
+    two = np.float64(2)
+    if O.is_complex(x) or O.is_complex(y):
+        fail("typedcomplex", name)
+    if O.numel(x) == 1:
+        if is_typed(x) and x.kind != "single" and is_typed(y) and y.kind == "single":
+            fail("intmix", name)
+        sums = halved(y, axis, name, half=False)
+        if is_typed(x):
+            return binary("div", binary("mul", x, sums, name), two, name)
+        with np.errstate(all="ignore"):
+            return O.tidy(O.as2d(double(x))[0, 0] * O.as2d(sums) / 2)
+    if O.numel(x) != 2:
+        fail("intmix", name)
+    if is_typed(x):
+        first, last = (Typed(x.v.reshape(-1)[k:k + 1].reshape(1, 1)) for k in (0, 1))
+        step = binary("sub", last, first, name)
+    else:
+        step = np.float64(np.diff(O.as2d(double(x)).reshape(-1))[0])
+    sums = neighbors(y, axis, name) if is_typed(y) else halved(y, axis, name, half=False)
+    out = binary("div", binary("mul", step, sums, name), two, name)
+    return Typed(out.v.reshape((1, -1) if axis == 0 else (-1, 1)))
+
+
+def stepped(name, read, doubles, outs, call):
+    """The calls with integers that go one operation at a time: the outputs, or None for the others."""
+    if name == "cross":
+        size = O.shape(outs[0])
+        flat = 1 in O.shape(read[0]) and 1 in O.shape(read[1])
+        axis = int(double(read[2])) - 1 if len(read) > 2 and not flat else 0 if size[0] == 3 else 1
+        return [crossed(read[0], read[1], size, axis, name)]
+    if name in ("trapz", "cumtrapz"):
+        x, y, d = read if len(read) == 3 else (*read, None) if len(read) == 2 and O.numel(read[1]) != 1 else (None, *read, None)[:3]
+        size = O.shape(y)
+        if name == "trapz" and d is None and is_typed(y) and size == (0, 0):
+            return [make([0], (1, 1), y.kind)]
+        dim = double(d) if d is not None else 2 if size[0] == 1 else 1
+        length = size[int(dim) - 1] if dim in (1, 2) else 1
+        # With no value in a lane, the spacing times 0 still has the class of the spacing.
+        bare_step = name == "trapz" and not length and any(size) and is_typed(x) and O.numel(x) == 1
+        if (O.numel(y) > 1 and length > 1) or bare_step:
+            axis = int(dim) - 1
+            return [cumulated(x, y, axis, name) if name == "cumtrapz" else halved(y, axis, name) if x is None else spanned(x, y, axis, name)]
+        return outs if name == "trapz" or (O.numel(y) == 0 and not is_typed(y)) else None
+    if name == "iqr":
+        quarter = lambda p: call("quantile", [doubles[0], np.float64(p), *doubles[1:]])  # noqa: E731
+        low, high = (convert(finer(name, quarter(p), read[0].kind), read[0].kind) for p in (0.25, 0.75))
+        return [binary("sub", high, low, name)]
+    return None
+
+
+def ruled(name, values, n, names, bare, omit, draws=False):
+    """A call by its letters in RULES and LETTERS: the function works in double, and its outputs go to the class at the end.
+    ("args", values) when no output changes its class or when the call draws, else ("outs", outputs)."""
+    if name in TEXT_SETS or name == "ismember":
+        # The functions of sets take one class, or a double beside it.
+        two = values[:2]
+        if any(map(O.is_logical, two)) and any(O.is_char(v) or is_typed(v) for v in two):
+            fail("setkind", name)
+        if any(map(is_typed, two)) and any(map(O.is_char, two)):
+            fail("setkind", name)
+        if len(two) == 2 and all(map(is_typed, two)) and two[0].kind != two[1].kind:
+            fail("intmix", name)
+    as_text = [as_codes(name, values, i) for i in range(len(values))]
+    text = any(yes and LETTERS[name][i] == "c" for i, yes in enumerate(as_text))
+    read = [O.to_double(v) if yes else v for v, yes in zip(values, as_text)]
+    places, ends = (RULES[name].split(" ") + ["r"])[:2] if name in RULES else ("", "r")
+    kind_of = lambda i: read[i].kind if i < len(read) and is_typed(read[i]) else None  # noqa: E731
+    counted = [v for v in values if not is_text(v)]
+    surface = 2 if len(counted) > 3 else 0
+    if name == "interp2":
+        # The two of the grid are of one class, single or double, and so are the two of the points.
+        points = [v.kind if is_typed(v) else "double" for i, v in enumerate(values) if i != surface and not is_text(v)]
+        if any(k not in ("single", "double") for k in points) or any(p != q for p, q in zip(points[::2], points[1::2])):
+            fail("interpclass", name)
+    kinds = []
+    for i, v in enumerate(read):
+        if not is_typed(v):
+            continue
+        if not places:
+            fail("typed", name)
+        if v.kind in ("int64", "uint64") and any(abs(x) > 2 ** 53 for x in exact(v)):
+            fail("typed", name)
+        how = places[min(i, len(places) - 1)]
+        if name == "trapz" and i == 1 and len(values) == 2 and O.numel(v) == 1:
+            how = "d"  # the dimension of trapz(y, dim)
+        elif name == "integral" and i > 3 and O.word_of(values[i - 1]) == "Waypoints":
+            how = "f"
+        elif name == "polyder" and len(values) == 1:
+            how = "f"
+        elif name == "xcorr" and i == 1 and O.numel(v) == 1:
+            how = "d"  # a count of lags
+        elif name == "residue" and i == 2 and O.numel(v):
+            how = "f"
+        elif name == "interp2" and i != surface:
+            how = "d"
+        if v.kind != "single" and how in "fg":
+            fail("floatonly", name)
+        if name == "nchoosek" and i == 1 and O.numel(read[0]) > 1:
+            continue  # nchoosek(v, k) of a list takes the class of the list
+        if how == "k" or (v.kind == "single" and how in "fs"):
+            kinds.append(v.kind)
+    whole_kinds = [k for k in kinds if k != "single"]
+    if name in PAIRED and whole_kinds:
+        if len(set(whole_kinds)) > 1 or any(not is_typed(v) and O.numel(v) != 1 for v in read):
+            fail("intmix", name)
+        # A single or a logical value goes with no integer here.
+        if name != "norminv" and ("single" in kinds or any(O.is_logical(v) for v in values)):
+            fail("intmix", name)
+        low, high = limits(whole_kinds[0])
+        if name in ("gcd", "lcm"):
+            if any(O.is_char(v) for v in values):
+                fail("intmix", name)
+            if any(isinstance(v, (int, float)) and (v < low or v > high) for v in read):
+                fail("intrange", name)
+    kind = whole_kinds[0] if whole_kinds else kinds[0] if kinds else None
+    doubles = [double(v) if is_typed(v) else v for v in read]
+
+    def edges():
+        """histcounts gives its edges in the class of the edges given, or in single when x is single."""
+        given = kind_of(1) if len(read) > 1 and O.numel(read[1]) > 1 else None
+        return given or ("single" if kind_of(0) == "single" else None)
+
+    def put(v, k):
+        if O.is_cell(v):
+            return O.Cell(O.objects(*v.v.shape, [put(x, k) for x in v.v.reshape(-1)]))
+        if O.is_fn(v) or O.is_box(v) or is_text(v) or O.is_logical(v) or k is None:
+            return v
+        if O.is_complex(v):
+            fail("typedcomplex", name)
+        a = O.as2d(v)
+        if name == "fzero" and np.isnan(a).all():
+            return v
+        if k in ("int64", "uint64") and np.any(np.isfinite(a) & (np.abs(a) > 2 ** 53)):
+            fail("typed", name)
+        return convert(finer(name, v, k), k)
+
+    second = 1 if len(read) > 1 and not is_text(read[1]) else 0
+    class_of = {"r": lambda: kind, "d": lambda: None, "h": edges, "1": lambda: kind_of(0), "2": lambda: kind_of(second)}
+    to = [class_of[ends[min(k, len(ends) - 1)]]() for k in range(max(n, 1))]
+    if name == "gradient" and any(is_typed(v) for v in read):
+        import signal_ref
+        f = read[0]
+        # MATLAB divides an array of integers by an array of doubles when a row or a column has more than 3: an error. A
+        # single beside integers is one too.
+        if kind_of(0) not in (None, "single") and (max(f.v.shape) > 3 or (f.v.size > 1 and any(kind_of(i) == "single" for i in range(1, len(read))))):
+            fail("intmix", name)
+        whole_double = lambda i, v: double(v) if i and kind_of(i) not in (None, "single") else v  # noqa: E731
+        return "outs", [put(v, kind_of(0)) for v in signal_ref.gradient([whole_double(i, v) for i, v in enumerate(read)], max(n, 1))]
+    if name == "deconv" and n > 1 and kind_of(1) not in (None, "single") and kind_of(0) is None:
+        fail("intmix", name)  # the remainder takes b, a double, with the integers of a
+    if name == "evalfr" and kind_of(1) == "single":
+        rounded = lambda x: np.asarray(x, dtype=np.float64).astype(np.float32).astype(np.float64)  # noqa: E731
+        out = called(name, doubles, 1, names, bare, omit)[0]
+        a = O.as2d(out)
+        return "outs", [O.pack_complex(rounded(a.real), rounded(a.imag)) if O.is_complex(out) else O.tidy(rounded(a))]
+    if name == "cumtrapz" and len(read) > 1 and is_typed(read[0]) and not is_typed(read[1]) and not O.numel(read[1]):
+        return "args", doubles  # an empty double, whatever the class of x
+    if name in ("var", "std") and kind_of(0) in ("int64", "uint64"):
+        fail("floatonly", name)
+    integers = any(is_typed(v) and v.kind != "single" for v in read)
+    if draws or not text and all(k is None for k in to) and not (name == "trapz" and any(map(is_typed, read[:2]))):
+        return "args", doubles
+    outs = called(name, doubles, max(n, 1), names, bare, omit)
+    if integers:
+        got = stepped(name, read, doubles, outs, lambda f, vals: called(f, vals, 1, names, bare, omit)[0])
+        if got is not None:
+            return "outs", got
+    if name in ("union", "setxor") and kind is not None:
+        # Two values that are one in the class of the result count once, in the order of that class.
+        every = put(outs[0], kind)
+        once = called("unique", [every, *values[2:]], 1, names, bare, omit)[0]
+        if once.v.size != every.v.size or not np.array_equal(once.v.reshape(-1), every.v.reshape(-1), equal_nan=kind == "single"):
+            if n > 1:
+                fail("typed", name)
+            return "outs", [once]
+    return "outs", [O.to_char(v) if text and not k and kind is None else put(v, to[k]) for k, v in enumerate(outs[:len(to)])]
+
+
 def asks(name, values):
-    return name in FUNCTIONS or any(is_typed(v) for v in values) or (
+    return name in FUNCTIONS or any(is_typed(v) for v in values) or any(as_codes(name, values, i) for i in range(len(values))) or (
         name in EXTRA and any(is_text(v) for v in (values[1:] if name in ("sum", "prod") else values)))
 
 
-def run(name, values, n, arity):
-    """('outs', outputs) or ('args', values) for the function itself, as run of types.js."""
+def run(name, values, n, arity, names=None, bare=False, omit=False, draws=False):
+    """('outs', outputs) or ('args', values) for the function itself, as run of types.js. names: the workspace of the call.
+    omit: the call leaves out NaN (oracle.flagged)."""
     if name in FUNCTIONS:
         return "outs", [mine(name, values)]
+    if name == "accumarray" and len(values) > 3 and O.is_fn(values[3]):
+        # A function gets the values in their own class.
+        return "args", [double(v) if is_typed(v) and i in (0, 2) else v for i, v in enumerate(values)]
+    if name == "cat":
+        return "args", [double(values[0]) if is_typed(values[0]) else values[0], *values[1:]]
     if name in PASS or name in O.LANGUAGE:
         return "args", values
+    typed = any(is_typed(v) for v in values)
+    if not typed and not (name in EXTRA and any(is_text(v) for v in values)):
+        return ruled(name, values, n, names, bare, omit, draws)
     if name in EXTRA:
         for v in values:
             if not is_text(v):
@@ -596,10 +943,10 @@ def run(name, values, n, arity):
     doubles = lambda vals: [double(v) if is_typed(v) else v for v in vals]  # noqa: E731
     if name in MOVES:
         return "args", [values[0], *doubles(values[1:])]
-    if name in AS_DOUBLE:
-        if name == "find" and n > 2:
-            fail("typed", name)
+    if name in AS_DOUBLE and not (name == "find" and n > 2):
         return "args", doubles(values)
+    if name in RULES and name != "diff" and not (name == "round" and len(values) == 1):
+        return ruled(name, values, n, names, bare, omit, draws)
     worded = name in ORDERED or name in ("mat2str", "num2str")
     for i, v in enumerate(values):
         if not (worded and i > 0 and is_text(v)):
@@ -661,10 +1008,18 @@ def run(name, values, n, arity):
         d = double(b) if count > 1 else None
         return "outs", [reduced(name, a, d) if name == "mean" else running(name, a, d)]
     if name == "diff" and kind is not None and kind not in ("int64", "uint64"):
-        if count > 1 and O.numel(b) and (O.is_mat(double(b)) or double(b) != 1):
-            fail("typed", name)
-        out = called(name, doubles(values), 1)[0]
-        return "outs", [convert(out, kind)]
+        rest = doubles(values[1:])
+        steps = rest[0] if rest and O.numel(rest[0]) else 1
+        if kind == "single" or O.is_mat(steps) or not steps > 1 or (len(rest) < 2 and a.v.size == 1):
+            return ruled(name, values, n, names, bare, omit, draws)
+        along = rest[1] if len(rest) > 1 else np.float64(O._first_dim(a.v))
+        # An integer is held at the limits of its class after each difference.
+        out = a
+        for _ in range(int(min(steps, a.v.size + 1))):
+            out = convert(called(name, [double(out), np.float64(1), along], 1)[0], kind)
+            if not out.v.size:
+                break
+        return "outs", [out]
     if count == 1 and name in ("abs", "sign", "round", "floor", "ceil", "fix", "real", "conj", "imag"):
         if kind == "single":
             f = {"abs": np.abs, "sign": np.sign, "round": O.numeric_ref.round_away, "floor": np.floor, "ceil": np.ceil, "fix": np.trunc,
@@ -673,6 +1028,10 @@ def run(name, values, n, arity):
         f = {"abs": abs, "sign": lambda x: (x > 0) - (x < 0), "imag": lambda x: 0}.get(name, lambda x: x)
         return "outs", [make([held(f(x), kind) for x in exact(a)], a.v.shape, kind)]
     if name in ("mod", "rem") and pair(a, b, name) != "single":
+        k = pair(a, b, name)
+        if k not in ("int64", "uint64") and not (is_typed(a) and is_typed(b)):
+            # With a double, the remainder is that of the doubles, and it goes to the class at the end.
+            return "outs", [convert(called(name, [double(a), double(b)], 1)[0], k)]
         return "outs", [remainder(name, a, b)]
     if name in OF_SINGLE and all(not is_typed(v) or v.kind == "single" for v in values):
         # mod and rem of a single and a double are computed in double and rounded at the end, as MATLAB R2026b shows.
@@ -716,7 +1075,7 @@ def run(name, values, n, arity):
         if wide:
             fail("typed", name)
         return "args", doubles(values)
-    return fail("typed", name)
+    return ruled(name, values, n, names, bare, omit, draws) if name in RULES else fail("typed", name)
 
 
 def whole_g(x, n):

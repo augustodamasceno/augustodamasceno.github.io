@@ -20,7 +20,7 @@
     upper: [1, 1], lower: [1, 1], strtrim: [1, 1], strcat: [1, Infinity], strrep: [3, 3], strsplit: [1, 4], strjoin: [1, 2],
     strcmp: [2, 2], strcmpi: [2, 2], strncmp: [3, 3], strfind: [2, 2], contains: [2, 4], startsWith: [2, 4],
     endsWith: [2, 4], replace: [3, 3], int2str: [1, 1], mat2str: [1, 3], ischar: [1, 1], isstring: [1, 1],
-    isnumeric: [1, 1], iscellstr: [1, 1], isequal: [2, Infinity], class: [1, 1], ndims: [1, 1],
+    isnumeric: [1, 1], iscellstr: [1, 1], isequal: [2, Infinity], class: [1, 1], ndims: [1, 1], ismissing: [1, 2],
   };
   const flag = (yes) => new (M().Mat)(1, 1, Float64Array.of(yes ? 1 : 0), false, true);
   const flags = (rows, cols, list) => new (M().Mat)(rows, cols, Float64Array.from(list, (x) => (x ? 1 : 0)), false, true);
@@ -70,13 +70,14 @@
     }
     return out;
   };
-  // A char array of any shape, a string array or a cell array of text in the other case.
+  // A char array of any shape, a string array or a cell array of text in the other case. What has no letters comes back
+  // as it is, as MATLAB: upper(5) is 5.
   const recase = (v, up, bad) => {
     const mm = M();
+    if (!mm.isChar(v) && !mm.isStr(v) && !mm.isCell(v)) return v;
     const letters = (x) => new mm.Mat(x.rows, x.cols, mm.codes(cased(mm.string(x), up)), true);
     if (mm.isChar(v)) return letters(v);
     if (mm.isStr(v)) return new mm.Str(v.rows, v.cols, v.list.map((s) => (s === null ? null : cased(s, up))));
-    if (!mm.isCell(v)) bad('needtext');
     if (!v.list.every(mm.isChar)) bad('celltext');
     return new mm.Cell(v.rows, v.cols, v.list.map(letters));
   };
@@ -113,9 +114,37 @@
   // array, whose own texts lose nothing, as MATLAB: strcat({'a '}, 'b ') is {'a b'}. The result is a string array when
   // one is in the call, or else a cell array, or else char. When nothing is left of rows of char it is 1 × 0, and
   // 0 × 0 when every one was 0 × 0.
-  const strcat = (args, bad) => {
+  const strcat = (values, bad) => {
     const mm = M();
-    const all = args.map((v) => texts(v, bad)).map((t) => (t.kind === 'char' ? { ...t, list: [t.list[0].replace(/[ \t\n\v\f\r]+$/, '')] } : t));
+    // Beside char arrays alone, a number is the letter of that code: strcat('a', 66) is 'aB', and its spaces stay.
+    const codes = values.map(isCodes);
+    if (codes.includes(true) && !values.every((v, k) => codes[k] || mm.isChar(v))) bad('needtext');
+    const args = values.map((v, k) => (codes[k] ? mm.toChar(v) : v));
+    // Char arrays with the same count of rows go side by side. One row goes beside every row of the others.
+    if (args.every(mm.isChar) && (codes.includes(true) || args.some((v) => v.rows > 1))) {
+      const full = args.map((v, k) => ({ v, own: values[k], cut: !codes[k] })).filter(({ v }) => mm.numel(v));
+      const rows = full.reduce((most, { v }) => Math.max(most, v.rows), 0);
+      if (full.some(({ v }) => v.rows !== 1 && v.rows !== rows)) bad('cmpsize');
+      const line = ({ v, cut }, i) => {
+        const at = v.rows === 1 ? 0 : i;
+        const s = mm.letters(Array.from(v.data.subarray(at * v.cols, (at + 1) * v.cols)));
+        return cut ? s.padEnd(v.cols) : s;
+      };
+      // The columns of white space and of char(0) that every row of a char array ends in go away. Numbers lose only the
+      // columns of 0 at the end: strcat('a', [66 0]) is 'aB'.
+      const kept = full.map((one) => {
+        const lines = Array.from({ length: one.v.rows }, (_, i) => line(one, i));
+        const at = one.cut ? null : mm.values(one.own);
+        let width = one.v.cols;
+        if (one.cut) width = Math.max(...lines.map((s) => s.replace(/[ \t\n\v\f\r\0]+$/, '').length));
+        else while (width && lines.every((_, i) => at[i * one.v.cols + width - 1] === 0)) width -= 1;
+        return lines.map((s) => s.slice(0, width));
+      });
+      const made = Array.from({ length: rows }, (_, i) => kept.map((lines) => lines[lines.length === 1 ? 0 : i]).join(''));
+      if (!rows) return mm.text('');
+      return new mm.Mat(rows, made[0].length, mm.codes(made.join('')), true);
+    }
+    const all = args.map((v) => texts(v, bad)).map((t) => (t.kind === 'char' ? { ...t, list: [t.list[0].replace(/[ \t\n\v\f\r\0]+$/, '')] } : t));
     if (all.every((t) => t.kind === 'char')) {
       const s = all.map((t) => t.list[0]).join('');
       return s || !args.some((v) => v.rows > 0) ? mm.text(s) : new mm.Mat(1, 0, undefined, true);
@@ -129,6 +158,16 @@
     }));
   };
 
+  // Whether v is numbers that can stand for the codes of letters.
+  const isCodes = (v) => typeof v === 'number' || (M().isMat(v) && !v.char && !v.logical && !v.imag);
+  // strfind and strrep on numbers, as MATLAB: a row of values in place of the letters. NaN is equal to nothing.
+  const isRow = (v) => typeof v === 'number' || (M().isMat(v) && !v.imag);
+  const listOf = (v) => Array.from(M().values(v));
+  const hits = (s, part) => {
+    const at = [];
+    if (part.length) for (let i = 0; i + part.length <= s.length; i++) if (part.every((x, k) => x === s[i + k])) at.push(i);
+    return at;
+  };
   // Every place where part starts in s, also inside another match, from 0. None for an empty part.
   const places = (s, part) => {
     const at = [];
@@ -176,8 +215,8 @@
     if (rest.length) {
       marks = texts(rest[0], bad).list;
       if (marks.includes(null)) bad('missing');
-      marks = marks.map(unescape);
-      if (!marks.length || marks.includes('')) bad('emptytext');
+      // An empty delimiter splits nothing, as MATLAB.
+      marks = marks.map(unescape).filter((m) => m);
     }
     // At each place the first delimiter of the list that matches is taken. With collapse, those in a row are one.
     const pieces = [];
@@ -274,9 +313,9 @@
   // int2str(x): num2str of x rounded with the round of functions.js, ties away from 0.
   const int2str = (v, bad) => {
     const mm = M();
-    refuse(v, bad, false);
+    // Of a complex value, the real part alone, as MATLAB.
+    refuse(v, bad, true);
     if (mm.isStr(v)) bad('strop');
-    if (mm.isChar(v)) bad('text');
     const [rows, cols] = mm.shape(v);
     const x = Array.from(mm.values(v), (y) => A.functions.functions.round(y));
     if (!x.length) return mm.text('');
@@ -394,9 +433,33 @@
     if (mm.isFn(v)) return 'function_handle';
     if (mm.isCell(v)) return 'cell';
     if (mm.isStruct(v)) return mm.objectOf(v) || 'struct';
-    if (mm.isStr(v)) return 'string';
+    if (mm.isStr(v)) return mm.isAbsent(v) ? 'missing' : 'string';
     if (mm.isTyped(v)) return v.kind;
     return mm.isChar(v) ? 'char' : mm.isLogical(v) ? 'logical' : 'double';
+  };
+
+  // ismissing(A): NaN, <missing> and an empty text in a cell array. ismissing(A, marks) looks for the values of marks instead.
+  const missing = (v, marks, bad) => {
+    const mm = M();
+    if (mm.isFn(v)) return flag(false);
+    const [rows, cols] = mm.shape(v);
+    const words = marks === undefined || !(mm.isStr(marks) || mm.isChar(marks) || mm.isCell(marks)) ? null : texts(marks, bad).list;
+    if (mm.isStr(v)) {
+      if (marks !== undefined && !words) bad('needtext');
+      return flags(rows, cols, v.list.map((s) => (words ? words.includes(s) : s === null)));
+    }
+    if (mm.isCell(v)) {
+      if (marks !== undefined && !words) bad('needtext');
+      return flags(rows, cols, v.list.map((x) => mm.isChar(x) && (words ? words.includes(mm.string(x)) : !mm.numel(x))));
+    }
+    if (mm.isStruct(v)) return flags(rows, cols, v.list.map(() => false));
+    if (marks !== undefined && (mm.isBox(marks) || mm.isFn(marks) || mm.isChar(marks) !== mm.isChar(v))) bad('markkind');
+    const list = marks === undefined ? null : Array.from(mm.values(mm.toDouble(marks)));
+    const im = mm.isComplex(v) ? v.imag : null;
+    return flags(rows, cols, Array.from(mm.values(mm.toDouble(v)), (x, k) => {
+      const nan = x !== x || (im !== null && im[k] !== im[k]);
+      return list ? list.some((m) => (nan ? m !== m : m === x)) : nan;
+    }));
   };
 
   // The outputs of a call. bad(code) stops with that error.
@@ -408,6 +471,27 @@
       case 'strtrim': return [strtrim(a, bad)];
       case 'strcat': return [strcat(args, bad)];
       case 'strrep': {
+        const plain = [a, b, c].map((v) => isRow(v) && !mm.isChar(v));
+        if (plain[0] || ((plain[1] || plain[2]) && mm.isChar(a) && isRow(b) && isRow(c))) {
+          const word = (v) => (mm.isStr(v) ? mm.text(single(v, bad)) : v);
+          const all = [a, b, c].map(word);
+          if (!all.every(isRow)) bad('needtext');
+          if (all.slice(1).some((v) => mm.shape(v)[0] > 1)) bad('textrow');
+          const [s, old, next] = [mm.isMat(a) ? Array.from(mm.valuesF(a)) : [a], listOf(all[1]), listOf(all[2])];
+          const at = hits(s, old);
+          // No match gives the first value back as it came. A letter among the three makes the result text.
+          if (!at.length) return [a];
+          const out = [];
+          let done = 0;
+          for (const i of at) {
+            out.push(...s.slice(Math.min(done, i), i), ...next);
+            done = i + old.length;
+          }
+          out.push(...s.slice(done));
+          const row = new mm.Mat(1, out.length, Float64Array.from(out));
+          return [all.some(mm.isChar) ? mm.toChar(row) : mm.tidy(row)];
+        }
+        if (mm.isStr(a) && [b, c].some(isCodes)) return run(name, [a, ...[b, c].map((v) => (isCodes(v) ? mm.toChar(v) : v))], bad);
         const t = texts(a, bad);
         const [old, next] = [single(b, bad), single(c, bad)];
         // A string among the three values makes the result strings, as MATLAB: a char array gives one string.
@@ -425,11 +509,17 @@
       case 'strjoin': return [strjoin(args, bad)];
       case 'strcmp': case 'strcmpi': return [compare(args, bad, name === 'strcmpi')];
       case 'strncmp':
-        if (typeof c !== 'number' || !Number.isInteger(c)) bad('integer');
-        return [compare([a, b], bad, false, Math.max(c, 0))];
+        if (typeof c !== 'number' || Number.isNaN(c)) bad('integer');
+        // Two texts are the same up to n letters when both have them. A fraction goes away.
+        return [compare([a, b], bad, false, Math.max(Math.floor(c), 0))];
       case 'strfind': {
+        if (isRow(a) && isRow(b) && !(mm.isChar(a) && mm.isChar(b))) {
+          if ([a, b].some((v) => mm.shape(v)[0] > 1)) bad('textrow');
+          const at = hits(listOf(a), listOf(b));
+          return [at.length ? mm.row(Float64Array.from(at, (i) => i + 1)) : mm.empty()];
+        }
         const t = texts(a, bad);
-        const part = single(b, bad);
+        const part = single(isCodes(b) ? mm.toChar(b) : b, bad);
         const found = t.list.map((s) => {
           const at = s === null ? [] : places(s, part);
           return at.length ? mm.row(Float64Array.from(at, (i) => i + 1)) : mm.empty();
@@ -439,6 +529,7 @@
       case 'contains': case 'startsWith': case 'endsWith': return [search(name, args, bad)];
       case 'int2str': return [int2str(a, bad)];
       case 'mat2str': return [mat2str(args, bad)];
+      case 'ismissing': return [missing(a, b, bad)];
       case 'ischar': case 'isstring': return [flag(classOf(a) === (name === 'ischar' ? 'char' : 'string'))];
       case 'isnumeric': return [flag(classOf(a) === 'double' || mm.isTyped(a))];
       case 'iscellstr': return [flag(mm.isCell(a) && a.list.every(mm.isChar))];

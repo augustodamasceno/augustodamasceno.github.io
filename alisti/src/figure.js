@@ -241,12 +241,14 @@
       const s = A.data.std(new A.matrix.Mat(1, list.length, Float64Array.from(list)), 0, 2);
       return typeof s === 'number' ? s : A.matrix.values(s)[0];
     };
-    const edges = binEdges(v, n, deviation);
+    const given = n !== null && typeof n !== 'number';
+    const edges = given ? n : binEdges(v, n, deviation);
     if (!edges) return null;
     const bins = edges.length - 1;
-    for (let i = 0; i < bins; i++) if (!(edges[i] < edges[i + 1])) return null;
+    if (!given) for (let i = 0; i < bins; i++) if (!(edges[i] < edges[i + 1])) return null;
     const counts = new Float64Array(bins);
     for (const x of v) {
+      if (given && (x < edges[0] || x > edges[bins])) continue;
       let [a, b] = [0, bins]; // a: the last edge at or under x
       while (b - a > 1) {
         const m = (a + b) >> 1;

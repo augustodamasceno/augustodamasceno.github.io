@@ -20,7 +20,6 @@ import math
 import numpy as np
 
 import oracle as o
-import printf
 import stats_ref
 
 NO_LINE = {"line": "none", "marker": "none", "color": None}
@@ -40,7 +39,7 @@ def text(v):
     return o.is_char(v) or o.is_str(v)
 
 
-def run(name, args, call):
+def run(name, args, call, formula):
     def bad(code):
         return o.EngineError(code, name)
 
@@ -73,7 +72,7 @@ def run(name, args, call):
         if not 1 <= x.size <= 100 or not np.all(np.isfinite(x) & (x >= 0)):
             raise bad("pievalues")
         total = float(np.add.accumulate(x)[-1])
-        if not 0 < total < math.inf:
+        if not total < math.inf:
             raise bad("pievalues")
         rest, push, labels = list(args[1:]), np.zeros(x.size), None
         if rest and not text(rest[0]) and not o.is_cell(rest[0]):
@@ -81,9 +80,10 @@ def run(name, args, call):
             # NaN is neither out nor in: MATLAB stops there.
             if np.isnan(out).any():
                 raise bad("pieparts")
-            push = (out != 0).astype(int)
-            if push.size != x.size:
+            # [] pulls no slice out.
+            if out.size not in (0, x.size):
                 raise bad("pieparts")
+            push = (out != 0).astype(int) if out.size else push
         if rest:
             labels = texts(rest[0])
             if len(labels) != x.size or len(rest) > 1:
@@ -92,11 +92,12 @@ def run(name, args, call):
         ends = np.concatenate([[0.0], np.add.accumulate(parts)])
         percent = [math.floor(p * 100 + 0.5) for p in parts]
         return draw([{"x": np.array([k + 1.0]), "y": x[k:k + 1], "from": float(ends[k]), "to": float(ends[k + 1]), "push": int(push[k]),
-                      "label": labels[k] if labels else "< 1%" if percent[k] < 1 else f"{percent[k]}%", "spec": NO_LINE} for k in range(x.size)])
+                      "label": labels[k] if labels else "< 1%" if percent[k] < 1 and x[k] else f"{percent[k]}%", "spec": NO_LINE} for k in range(x.size)])
     if name == "fplot":
-        return draw(fplot(args, bad, name, call))
+        return draw(fplot(args, bad, name, call, formula))
     if name == "boxplot":
-        return draw([boxes(args, bad, name, real, texts)])
+        found = boxes(args, bad, name, real, texts)
+        return draw([found] if found else [])
     if name == "patch":
         grids = []
         for v in args[:-1]:
@@ -117,6 +118,8 @@ def run(name, args, call):
         return draw([out])
     if name in ("xticks", "yticks"):
         v = args[0]
+        if (o.is_char(v) or o.is_cell(v)) and not o.numel(v):
+            return "figure", {"ticks": [name[0], []]}
         if text(v):
             if o.word(name, v) != "auto":
                 raise bad("ticks")
@@ -125,33 +128,51 @@ def run(name, args, call):
             raise bad("ticks")
         at = flat(v)
         # A row or a column, as MATLAB: a matrix is an error.
-        if (o.is_mat(v) and min(v.shape) > 1) or at.size > 100 or not np.all(np.isfinite(at)) or np.any(np.diff(at) <= 0):
+        if (o.is_mat(v) and min(v.shape) > 1) or at.size > 100 or (at.size > 1 and not np.all(at[1:] > at[:-1])):
+            # The ends may be -Inf and Inf, and one NaN is no tick, as MATLAB.
             raise bad("ticks")
-        return "figure", {"ticks": [name[0], at.tolist()]}
+        # JSON writes a tick that is not finite as null.
+        return "figure", {"ticks": [name[0], [t if math.isfinite(t) else None for t in at.tolist()]]}
     if name in ("xticklabels", "yticklabels"):
         v = args[0]
-        if o.is_char(v) or (o.is_str(v) and v.size == 1 and v[0, 0] == "auto"):
-            if o.word(name, v) != "auto":
-                raise bad("ticklabels")
+        if o.lower_of(v) == "auto":
             names = "auto"
-        elif o.is_str(v) or o.is_cell(v):
-            names = texts(v)
-        elif o.is_box(v) or o.is_fn(v) or o.is_complex(v):
+        elif o.is_struct(v) or o.is_fn(v):
             raise bad("ticklabels")
         else:
-            names = [printf.num2str(t) for t in flat(v)]
+            # The lines of a label, one for each tick.
+            names = [] if o.is_mat(v) and not o.is_char(v) and not v.size else o.lines_in(name, v)
         return "figure", {"ticklabels": [name[0], names]}
     if name.endswith("scale"):
         return "figure", {"scale": [name[0], one_of(("linear", "log"), "scale")]}
     return "figure", {"yyaxis": one_of(("left", "right"), "yyaxis")}
 
 
-def fplot(args, bad, name, call):
-    args, fns = list(args), []
-    while args and o.is_fn(args[0]) and len(fns) < 2:
-        fns.append(args.pop(0))
-    if not fns:
+def functions_of(v, bad, name, call, formula, inside=False):
+    """The functions of fplot: a handle, a text, read one point at a time, the numbers of a matrix, or a cell array of handles and texts.
+    Each is (f, whether it takes one point at a time)."""
+    if o.is_fn(v):
+        return [(lambda at: call(v, at), False)]
+    if o.is_cell(v) and not inside:
+        return [f for part in o._items_f(v) for f in functions_of(part, bad, name, call, formula, True)]
+    if text(v):
+        f = formula(o.word(name, v))
+        if f is None:
+            raise bad("fplotform")
+        return [(lambda at: call(f, at), True)]
+    if inside or o.is_box(v) or o.is_str(v) or o.is_logical(v) or o.is_complex(v):
         raise bad("fplotform")
+    return [(lambda at, c=c: np.full(o.shape(at), c), False) for c in down(v)]
+
+
+def fplot(args, bad, name, call, formula):
+    args = list(args)
+    curves = [[f] for f in functions_of(args.pop(0), bad, name, call, formula)]
+    if args and o.is_fn(args[0]):
+        fy = functions_of(args.pop(0), bad, name, call, formula)[0]
+        curves = [[fx, fy] for fx, in curves]
+    if len(curves) > 9:
+        raise bad("lines9")
     a, b = -5.0, 5.0
     if args and not text(args[0]):
         v = args.pop(0)
@@ -159,6 +180,8 @@ def fplot(args, bad, name, call):
         if len(v) != 2 or not np.all(np.isfinite(v)) or not v[0] < v[1]:
             raise bad("fplotform")
         a, b = v
+        if args and not (text(args[0]) or o.is_fn(args[0]) or o.is_box(args[0]) or o.is_complex(args[0])) and o.numel(args[0]) == 1:
+            args.pop(0)  # the count of points MATLAB starts with
     spec = o.line_spec("")
     if args and text(args[0]):
         spec = o.line_spec(o.word(name, args.pop(0)))
@@ -166,16 +189,22 @@ def fplot(args, bad, name, call):
             raise bad("linespec")
     if args:
         raise bad("fplotform")
+    return [curve(fns, a, b, spec, bad) for fns in curves]
 
+
+def curve(fns, a, b, spec, bad):
+    """One line of fplot: f against x, or fy against fx, from a to b."""
     def value(f, at):
-        got = call(f, o.tidy(at.copy()))
-        if text(got) or o.is_box(got):
-            raise bad("fplotvalue")
-        if o.as2d(got).shape == (1, at.size):
-            return flat(got)
+        f, each = f
+        if not each:
+            got = f(o.tidy(at.reshape(1, -1).copy()))
+            if text(got) or o.is_box(got):
+                raise bad("fplotvalue")
+            if o.as2d(got).shape == (1, at.size):
+                return flat(got)
         out = []
         for t in at:
-            one = call(f, np.float64(t))
+            one = f(np.float64(t))
             if text(one) or o.is_box(one) or o.numel(one) != 1:
                 raise bad("fplotvalue")
             out.append(flat(one)[0])
@@ -221,7 +250,7 @@ def fplot(args, bad, name, call):
         lo, hi = v[math.floor(0.05 * (v.size - 1))], v[math.ceil(0.95 * (v.size - 1))]
         if v[-1] > hi + (hi - lo) or v[0] < lo - (hi - lo):
             out["room"] = [float(lo), float(hi)]
-    return [out]
+    return out
 
 
 def boxes(args, bad, name, real, texts):
@@ -239,20 +268,31 @@ def boxes(args, bad, name, real, texts):
             labels = texts(v)
         else:
             raise bad("boxform")
+    none = lambda v: (o.is_cell(v) or (o.is_mat(v) and not o.is_str(v) and not o.is_complex(v))) and not o.numel(v)  # noqa: E731
+    if none(data[0]) and (len(data) > 1 or o.shape(data[0]) == (0, 0)):
+        return None
     X = o.as2d(o.to_double(real(data[0]))).astype(np.float64)
     samples = [X.reshape(-1)] if 1 in X.shape or X.size == 0 and o.is_vector(X) else [X[:, j] for j in range(X.shape[1])]
     names = [str(j + 1) for j in range(len(samples))]
-    if len(data) == 2:
-        if len(samples) != 1:
-            raise bad("boxform")
+    if len(data) == 2 and not none(data[1]):
+        # A group for each value, for each column of X, or one for all.
         g = data[1]
         said = text(g) or o.is_cell(g)
-        keys = texts(g) if said else flat(real(g)).tolist()
-        if len(keys) != samples[0].size:
-            raise bad("boxform")
+        keys = [s.rstrip() for s in o.lines_in(name, g)] if o.is_char(g) else texts(g) if said else down(real(g)).tolist()
+        x = np.concatenate(samples)
+        if len(samples) > 1 and len(keys) == 1 and not said:
+            return boxes([data[0], *pairs], bad, name, real, texts)  # one number leaves the columns as they are
+        if len(keys) != x.size:
+            if len(keys) == 1 and len(samples) == 1:
+                keys = keys * x.size
+            elif len(keys) == len(samples):
+                keys = [key for key, s in zip(keys, samples) for _ in range(s.size)]
+            else:
+                raise bad("boxform")
+        samples = [x]
         kinds = list(dict.fromkeys(keys)) if said else sorted({t + 0.0 for t in keys if t == t})
         samples = [samples[0][[t == kind for t in keys]] for kind in kinds]
-        names = [kind if said else printf.num2str(kind) for kind in kinds]
+        names = [kind if said else o.in_label(kind) for kind in kinds]
     if not 1 <= len(samples) <= 100:
         raise bad("boxes")
     if labels is not None and len(labels) != len(samples):

@@ -330,13 +330,18 @@
   // the distance between them, (f[k+1] - f[k-1]) / (x[k+1] - x[k-1]), and a distance h stands for the places
   // h * (1:n). So gradient([1 4 9 16], 0.1) has 39.99999999999999, and gradient(y, Inf) is NaN.
   // numpy.gradient weighs the two sides by their gaps when the places are uneven, which gives other values.
-  const slopes = (f, at) => {
+  // kind and step are the classes of the values and of the spacing. As MATLAB, a difference stays in the class of its
+  // values, and with single in either the result is rounded to single.
+  const slopes = (f, at, kind = 'double', step = 'double') => {
     const n = f.length;
     if (n < 2) return f.map(() => 0);
-    const x = Array.isArray(at) ? at : f.map((_, k) => at * (k + 1));
+    const near = kind === 'single' || step === 'single' ? Math.fround : (v) => v;
+    const fit = (v) => (kind === 'double' ? v : kind === 'single' ? Math.fround(v) : Number(A.types.convert(v, kind).list[0]));
+    const gap = step === 'single' ? Math.fround : (v) => v;
+    const x = Array.isArray(at) ? at : f.map((_, k) => gap(at * (k + 1)));
     return f.map((_, k) => {
       const [lo, hi] = [Math.max(k - 1, 0), Math.min(k + 1, n - 1)];
-      return (f[hi] - f[lo]) / (x[hi] - x[lo]);
+      return near(fit(f[hi] - f[lo]) / gap(x[hi] - x[lo]));
     });
   };
 
@@ -370,7 +375,13 @@
       const x = numbers(v);
       return mm.numel(x) === 1 ? mm.values(x)[0] : NaN;
     };
-    const none = (v) => v === undefined || (mm.isMat(v) && !mm.isChar(v) && v.rows === 0 && v.cols === 0);
+    const none = (v) => v === undefined || (mm.isMat(v) && !mm.numel(v));
+    // The one word of a list that starts with these letters, as MATLAB takes them. null for none, or for two.
+    const wordIn = (v, list) => {
+      const start = (word(v) || '').toLowerCase();
+      const found = start ? list.filter((full) => full.startsWith(start)) : [];
+      return found.length === 1 || found.includes(start) ? found[0] : null;
+    };
     const isColumn = (v) => mm.shape(v)[1] === 1 && mm.shape(v)[0] > 1;
     const row = (x) => mm.tidy(new mm.Mat(1, x.length, Float64Array.from(x)));
     const column = (x) => mm.tidy(new mm.Mat(x.length, 1, Float64Array.from(x)));
@@ -381,6 +392,8 @@
       if (d !== 1 && d !== 2) bad('dim');
       return d;
     };
+    // A dim above 2 has one place in every array here, so there is nothing to move or to unwrap.
+    const above = (v) => v !== undefined && Number.isInteger(single(v)) && single(v) > 2;
     // f over each lane of v along dim, each list as long as it was.
     const lanes = (v, dim, f) => {
       const [r, c] = mm.shape(v);
@@ -404,10 +417,23 @@
 
     switch (name) {
       case 'polyder': {
-        const a = list(args[0]);
-        if (args.length === 1) return [row(strip(derivative(a)))];
-        const b = list(args[1]);
-        if (n < 2) return [row(strip(derivative(times(a, b))))];
+        // A matrix gives its values down the columns, as MATLAB.
+        const down = (v) => { const x = numbers(v); const [r, c] = mm.shape(x); const w = mm.values(x); return Array.from(w, (_, k) => w[(k % r) * c + Math.floor(k / r)]); };
+        const a = down(args[0]);
+        const b = args.length > 1 ? down(args[1]) : [1];
+        // As MATLAB, a' b + a b' with each of the two products as long as the other. The derivative of a constant is 0,
+        // and 0 times NaN or Inf is NaN there: polyder([1 Inf 3]) is [NaN Inf].
+        if (!a.length || !b.length) {
+          if (n > 1) bad('novalues');
+          return [0];
+        }
+        if (n < 2) {
+          if (a.concat(b).every(Number.isFinite)) return [row(strip(derivative(times(a, b))))];
+          const [p, q] = [times(a.length > 1 ? derivative(a) : [0], b), times(a, b.length > 1 ? derivative(b) : [0])];
+          const size = Math.max(1, a.length + b.length - 2);
+          const from = (v, k) => (k < size - v.length ? 0 : v[k - size + v.length]);
+          return [row(strip(Array.from({ length: size }, (_, k) => from(p, k) + from(q, k))))];
+        }
         // (a / b)' = (a' b - a b') / b^2
         const [x, y] = [times(derivative(a).concat(a.length > 1 ? [] : [0]), b), times(a, derivative(b).concat(b.length > 1 ? [] : [0]))];
         const len = Math.max(x.length, y.length);
@@ -417,16 +443,20 @@
         return [row(strip(Array.from({ length: len }, (_, k) => at(x, k) - at(y, k)))), row(strip(d))];
       }
       case 'polyint': {
-        const p = none(args[0]) ? [] : list(args[0]);
+        const p = vector(args[0]);
         // The polynomial is a row, as MATLAB asks: polyint of a column is an error there.
         if (p.length > 1 && M().shape(args[0])[0] !== 1) bad('rowvec');
         const k = args.length > 1 ? single(args[1]) : 0;
-        if (!Number.isFinite(k)) bad('polyconst');
+        if (args.length > 1 && mm.numel(args[1]) > 1) bad('polyconst');
+        // [] as the constant leaves its place out, as MATLAB.
+        if (args.length > 1 && none(args[1])) return [row(p.map((v, j) => v / (p.length - j)))];
         return [row([...p.map((v, j) => v / (p.length - j)), k])];
       }
       case 'deconv': {
-        const [y, h] = [list(args[0]), list(args[1])];
+        const [y, h] = [vector(args[0]), vector(args[1])];
+        if (!h.length) bad('novalues');
         if (h[0] === 0) bad('firstzero');
+        if (!Number.isFinite(h[0])) bad('finite');
         const [q, r] = divide(y, h);
         return [q, r].map((x) => like(args[0], x));
       }
@@ -459,6 +489,8 @@
         return [r.length ? pairs(r, true) : none_(), p.length ? pairs(p, true) : none_(), k.length ? row(k) : none_()];
       }
       case 'gradient': {
+        const kindOf = (v) => (mm.isTyped(v) ? v.kind : 'double');
+        const kind = kindOf(args[0]);
         const f = numbers(args[0]);
         const [r, c] = mm.shape(f);
         // No values: the empty array as it came, as MATLAB.
@@ -470,19 +502,21 @@
         // The spacing along a dimension with len values: one number, or a place for each value.
         const spacing = (v, len) => {
           if (v === undefined) return 1;
-          const x = vector(v);
+          const x = mm.isTyped(v) ? Array.from(v.list) : vector(v);
           if (x.length !== 1 && x.length !== len) bad('spacing');
           return x.length === 1 ? x[0] : x;
         };
-        if (flat) return [lanes(f, r === 1 ? 2 : 1, (x) => slopes(x, spacing(args[1], r * c)))];
-        if (args.length === 2 && mm.numel(numbers(args[1])) !== 1) bad('spacing');
+        if (flat) return [lanes(f, r === 1 ? 2 : 1, (x) => slopes(x, spacing(args[1], r * c), kind, kindOf(args[1])))];
+        if (args.length === 2 && mm.numel(args[1]) !== 1) bad('spacing');
         const across = spacing(args[1], c);
         const down = spacing(args.length > 2 ? args[2] : args[1], r);
-        return [lanes(f, 2, (x) => slopes(x, across)), lanes(f, 1, (x) => slopes(x, down))];
+        const steps = [args[1], args.length > 2 ? args[2] : args[1]].map(kindOf);
+        return [lanes(f, 2, (x) => slopes(x, across, kind, steps[0])), lanes(f, 1, (x) => slopes(x, down, kind, steps[1]))];
       }
       case 'fftshift': case 'ifftshift': {
-        const x = mm.isLogical(args[0]) ? args[0] : numbers(args[0], true);
+        const x = mm.isLogical(args[0]) || mm.isBox(args[0]) ? args[0] : numbers(args[0], true);
         const [r, c] = mm.shape(x);
+        if (above(args[1])) return [x];
         const dim = args.length > 1 ? dimension(args[1]) : 0;
         const by = (len, d) => (dim && dim !== d ? 0 : name === 'fftshift' ? Math.ceil(len / 2) : Math.floor(len / 2));
         const [sr, sc] = [by(r, 1), by(c, 2)];
@@ -501,19 +535,31 @@
       case 'xcorr': {
         const rest = args.slice(1);
         let scale = 'none';
-        if (rest.length && word(rest[rest.length - 1]) !== null) scale = word(rest.pop()).toLowerCase();
+        // The first letters of a word are enough, as MATLAB.
+        if (rest.length && word(rest[rest.length - 1]) !== null) scale = wordIn(rest.pop(), ['none', 'biased', 'unbiased', 'normalized', 'coeff']);
         if (scale === 'coeff') scale = 'normalized';
-        if (!['none', 'biased', 'unbiased', 'normalized'].includes(scale) || rest.length > 2) bad('corropt');
+        if (!scale || rest.length > 2) bad('corropt');
+        // Of a matrix: every column with every column, each pair in a column of the result.
+        const wide = numbers(args[0]);
+        const [height, width] = mm.shape(wide);
+        if (height > 1 && width > 1) {
+          if (rest.length > 1 || (rest.length && mm.numel(numbers(rest[0])) !== 1)) bad('corropt');
+          if (width * width * (2 * height - 1) > mm.MAX) bad('big', name, mm.MAX);
+          const lane = (j) => column(Array.from({ length: height }, (_, i) => wide.data[i * width + j]));
+          const all = Array.from({ length: width * width }, (_, k) => run(name, [lane(Math.floor(k / width)), lane(k % width), ...rest, mm.text(scale)], 2, bad, moved));
+          const long = mm.numel(all[0][0]);
+          return [mm.tidy(new mm.Mat(long, all.length, Float64Array.from({ length: long * all.length }, (_, k) => mm.values(all[k % all.length][0])[Math.floor(k / all.length)]))), all[0][1]];
+        }
         const x = vector(args[0]);
         let y = x;
         let most;
         if (rest.length && (rest.length === 2 || mm.numel(numbers(rest[0])) !== 1)) y = vector(rest.shift());
-        else if (rest.length && x.length === 1) bad('corropt');
-        if (!x.length || !y.length) bad('novalues');
+        if (!x.length && args.length === 1) return [args[0], mm.empty()];
+        if (!x.length && !y.length) bad('novalues');
         const len = Math.max(x.length, y.length);
         if (rest.length) {
-          most = single(rest[0]);
-          if (!Number.isInteger(most) || most < 0) bad('maxlag');
+          most = Math.abs(single(rest[0]));
+          if (!Number.isInteger(most)) bad('maxlag');
         } else most = len - 1;
         if (scale !== 'none' && x.length !== y.length) bad('corrlen');
         if (2 * most + 1 > mm.MAX) bad('big', name, mm.MAX);
@@ -524,19 +570,21 @@
           const from = Math.max(0, -m);
           const to = Math.max(from, Math.min(y.length, x.length - m));
           const s = dot(x.slice(from + m, to + m), y.slice(from, to));
-          // A lag from the length on has no pair of values: 0, as with the other scales, and not 0 / 0.
-          if (scale === 'unbiased') return Math.abs(m) >= len ? 0 : s / (len - Math.abs(m));
+          // A lag from the length on has no pair of values: 0 with every scale, and not 0 / 0.
+          if (Math.abs(m) >= len) return 0;
+          if (scale === 'unbiased') return s / (len - Math.abs(m));
           return scale === 'biased' ? s / len : scale === 'normalized' ? s / over : s;
         });
         // One value with a vector gives a column, as MATLAB.
-        return [x.length === 1 && y.length > 1 ? column(r) : like(args[0], r), row(lags)];
+        return [x.length === 1 && r.length > 1 ? column(r) : like(args[0], r), row(lags)];
       }
       case 'hann': case 'hamming': {
-        const len = single(args[0]);
-        if (!Number.isInteger(len) || len < 0) bad('winlen');
+        // The length is rounded, and [] is 0, as MATLAB.
+        const len = none(args[0]) ? 0 : Math.round(single(args[0]));
+        if (!Number.isInteger(len) || single(args[0]) < 0) bad('winlen');
         if (len > mm.MAX) bad('big', name, mm.MAX);
-        const how = args.length > 1 ? (word(args[1]) || '').toLowerCase() : 'symmetric';
-        if (how !== 'symmetric' && how !== 'periodic') bad('winopt');
+        const how = none(args[1]) ? 'symmetric' : wordIn(args[1], ['symmetric', 'periodic']);
+        if (!how) bad('winopt');
         const over = how === 'periodic' ? len : len - 1;
         if (len === 1) return [1];
         return [column(Array.from({ length: len }, (_, k) => {
@@ -562,12 +610,20 @@
         return [f.z.length ? pairs(f.z, true) : new mm.Mat(0, 1), pairs(f.p, true), f.k];
       }
       case 'freqz': {
-        const [b, a] = [list(args[0]), list(args[1])];
+        // Real or complex coefficients, as pairs of lists: the real and the imaginary parts.
+        const parts = (v) => {
+          const x = numbers(v, true);
+          const [r, c] = mm.shape(x);
+          if (r * c && r !== 1 && c !== 1) bad('vector');
+          if (Array.from(mm.values(mm.realOf(x))).some((v_) => Math.abs(v_) === Infinity)) bad('finite');
+          return { length: r * c, re: Array.from(mm.values(mm.realOf(x))), im: mm.isComplex(x) ? Array.from(mm.imagOf(x)) : null };
+        };
+        const [b, a] = [parts(args[0]), parts(args[1])];
         const rest = args.slice(2);
         const grid = rest.length && word(rest[0]) === null ? rest.shift() : new mm.Mat(0, 0);
         let whole = false;
         if (rest.length && word(rest[0]) !== null) {
-          if (word(rest.shift()).toLowerCase() !== 'whole') bad('freqopt');
+          if (wordIn(rest.shift(), ['whole']) === null) bad('freqopt');
           whole = true;
         }
         const rate = rest.length ? single(rest.shift()) : null;
@@ -593,14 +649,18 @@
         }
         if (w.length * (a.length + b.length) > mm.WORK / 10) bad('big', name, mm.MAX);
         const sum = (p, k) => {
-          const at = p.map((_, j) => angle(k, j));
-          return [dot(p, at.map((v) => v[0])), -dot(p, at.map((v) => v[1]))];
+          const at = p.re.map((_, j) => angle(k, j));
+          const [co, si] = [at.map((v) => v[0]), at.map((v) => v[1])];
+          const real = [dot(p.re, co), -dot(p.re, si)];
+          return p.im ? [real[0] + dot(p.im, si), real[1] + dot(p.im, co)] : real;
         };
         // Frequencies given in a row give rows, as MATLAB. A count of points gives columns.
         const flat = places.length > 1 && mm.shape(grid)[0] === 1;
         return [pairs(w.map((_, k) => cdiv(sum(b, k), sum(a, k))), !flat), flat ? row(w) : column(w)];
       }
       case 'filtfilt': {
+        if (args.some(mm.isChar)) bad('text');
+        if (args.some((v) => none(v))) return [mm.empty()];
         const [b, a] = filter(args[0], args[1]);
         const x = numbers(args[2]);
         const dim = A.data.firstDim(x);
@@ -619,8 +679,10 @@
       default: {
         // unwrap(P, tol, dim)
         const x = numbers(args[0]);
-        const jump = none(args[1]) ? Math.PI : single(args[1]);
+        // NaN counts as pi, as MATLAB.
+        const jump = none(args[1]) || Number.isNaN(args[1]) ? Math.PI : single(args[1]);
         if (Number.isNaN(jump)) bad('jump');
+        if (above(args[2])) return [x];
         const dim = args.length > 2 ? dimension(args[2]) : A.data.firstDim(x);
         return [lanes(x, dim, (v) => unwrapped(v, Math.max(jump, Math.PI)))];
       }

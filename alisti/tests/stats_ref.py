@@ -19,6 +19,7 @@ __license__ = "BSD-2-Clause"
 
 import functools
 import math
+import warnings
 
 import gmpy2
 import mpmath as mp
@@ -148,7 +149,7 @@ def distribution(name, args, upper=False):
         return float(to_double(normal_exact("upper" if upper else name, *args)))
     if name == "norminv":
         p, mu, sigma = args
-        if sigma < 0 or not 0 <= p <= 1:
+        if not sigma > 0 or not 0 <= p <= 1:
             return NAN
         if p in (0, 1):
             return INF if p else -INF
@@ -222,14 +223,22 @@ def single(v):
 
 
 def none(v):
-    return O.is_mat(v) and not O.is_char(v) and not O.is_str(v) and v.shape == (0, 0)
+    """An array of numbers with no value."""
+    return O.is_mat(v) and not O.is_char(v) and not O.is_str(v) and not v.size
+
+
+def nothing(v):
+    """What a function of stats.js takes as a value that is not given: [], '' and {}."""
+    return none(v) or ((O.is_char(v) or O.is_cell(v)) and not O.numel(v))
 
 
 def quantiles(x, q):
-    """x is one sample. NaN goes out, and the sort is stable with -0 before 0, as in JavaScript."""
-    x = x[~np.isnan(x)]
+    """x is one sample. NaN goes out, and the sort is stable with -0 before 0, as in JavaScript. A NaN in q gives NaN."""
+    x, q = x[~np.isnan(x)], np.asarray(q, dtype=np.float64)
     if not x.size:
         return np.full(len(q), NAN)
+    if np.isnan(q).any():
+        return np.where(np.isnan(q), NAN, quantiles(x, np.where(np.isnan(q), 0, q)))
     s = x[np.lexsort((~np.signbit(x), x))]
     if np.isinf(s).any():
         # With an infinite value numpy.quantile gives NaN (inf - inf, inf * 0). MATLAB documents the quantile as the
@@ -273,21 +282,28 @@ def run(name, values, n):
         vs = [numbers(name, v) for v in given]
         shape = next((v.shape for v in vs if v.size != 1), (1, 1))
         if any(v.size != 1 and v.shape != shape for v in vs):
-            raise fail("distsize")
+            # Of these six, normpdf and norminv alone take sizes that broadcast, as MATLAB.
+            if name not in ("normpdf", "norminv"):
+                raise fail("distsize")
+            try:
+                shape = np.broadcast_shapes(*(v.shape for v in vs))
+            except ValueError:
+                raise fail("distsize") from None
+            if shape[0] * shape[1] > O.MAX:
+                raise fail("big")
         if name.startswith("norm"):
             vs += [np.array([[x]]) for x in (0.0, 1.0)][len(vs) - 1:]
-        if name == "norminv" and len(given) == 3 and (vs[2] == 0).any():
-            raise fail("sigmazero")
         rows = zip(*(np.broadcast_to(v, shape).reshape(-1) for v in vs))
         return [O.tidy(np.array([distribution(name, r, upper) for r in rows], dtype=np.float64).reshape(shape))]
 
     a = numbers(name, values[0])
-    if not a.size:
-        raise fail("novalues")
     arg = lambda k: values[k] if len(values) > k else np.zeros((0, 0))  # noqa: E731
 
     def along(d):
-        if none(d):
+        if nothing(d):
+            # [] is one column with no value, except where the result has the size of the array.
+            if a.shape == (0, 0) and name not in ("zscore", "movmean"):
+                return np.zeros((0, 1)), 0
             return a, 0 if a.shape[0] != 1 or a.shape[1] == 1 else 1
         if word(d) == "all":
             return a.reshape(-1, 1, order="F"), 0
@@ -296,40 +312,49 @@ def run(name, values, n):
         return a, int(single(d)) - 1
 
     def lanes(v, axis, f):
-        out = np.array([f(x) for x in (v.T if axis == 0 else v)], dtype=np.float64).reshape(v.shape[1 - axis], -1)
+        rows = [f(x) for x in (v.T if axis == 0 else v)]
+        wide = len(rows[0] if rows else f(np.zeros(v.shape[axis])))
+        out = np.array(rows, dtype=np.float64).reshape(v.shape[1 - axis], wide)
         return out.T.copy() if axis == 0 else out
     if name in ("quantile", "prctile"):
         most = 1 if name == "quantile" else 100
         p = numbers(name, values[1])
-        if 1 not in p.shape or not p.size or not ((p >= 0) & (p <= most)).all():
+        # quantile(x, n) with a whole n from 2 up is at n points between the ends: (1:n) / (n + 1), as MATLAB.
+        if most == 1 and p.size == 1 and p[0, 0] > 1 and O.integer(p[0, 0]) and p[0, 0] <= O.MAX:
+            p = np.arange(1.0, p[0, 0] + 1).reshape(1, -1) / (p[0, 0] + 1)
+        if 1 not in p.shape or not p.size or not (np.isnan(p) | ((p >= 0) & (p <= most))).all():
             raise fail("probs")
         v, axis = along(arg(2))
         out = lanes(v, axis, lambda x: quantiles(x, np.true_divide(p.reshape(-1), most)))
-        if (len(values) > 2 and word(values[2]) == "all") or (len(values) < 3 and 1 in a.shape):
+        if (len(values) > 2 and word(values[2]) == "all") or (len(values) < 3 and (1 in a.shape or a.shape == (0, 0))):
             out = out.reshape(p.shape)
         return [O.tidy(out)]
     if name == "iqr":
         v, axis = along(arg(1))
         return [O.tidy(lanes(v, axis, lambda x: [np.subtract(*quantiles(x, np.array([0.25, 0.75]))[::-1])]))]
     if name in ("skewness", "kurtosis"):
-        flag = 1 if none(arg(1)) else single(arg(1))
+        flag = 1 if nothing(arg(1)) else single(arg(1))
         if flag not in (0, 1):
             raise fail("biasflag")
         v, axis = along(arg(2))
         return [O.tidy(lanes(v, axis, lambda x: [moment(x, name == "kurtosis", flag == 0)]))]
     if name == "zscore":
-        flag = 0 if none(arg(1)) else single(arg(1))
+        flag = 0 if nothing(arg(1)) else single(arg(1))
         if flag not in (0, 1):
             raise fail("weight")
         v, axis = along(arg(2))
-        mu = np.mean(v, axis=axis, keepdims=True)
-        # One value has no n - 1: its deviation is 0, as MATLAB's std gives.
-        sigma = np.sqrt(np.var(v, axis=axis, ddof=0 if v.shape[axis] == 1 else 1 - int(flag), keepdims=True))
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)  # NumPy warns that the mean of no values is NaN
+            mu = np.mean(v, axis=axis, keepdims=True)
+            # One value has no n - 1: its deviation is 0, as MATLAB's std gives.
+            sigma = np.sqrt(np.var(v, axis=axis, ddof=0 if v.shape[axis] == 1 else 1 - int(flag), keepdims=True))
         return [O.tidy((a - mu) / np.where(sigma == 0, 1, sigma)), O.tidy(mu), O.tidy(sigma)]
     w = numbers(name, values[1]).reshape(-1)
-    if not ((w.size == 1 and O.integer(w[0]) and w[0] > 0) or (w.size == 2 and all(O.integer(x) and x >= 0 for x in w))):
+    if not ((w.size == 1 and 0 < w[0] < INF) or (w.size == 2 and all(0 <= x < INF for x in w))):
         raise fail("window")
-    before, after = (int(w[0]), int(w[1])) if w.size == 2 else (int(w[0]) // 2, (int(w[0]) + 1) // 2 - 1)
+    # A window that is not a whole number takes the values within half of it on each side, as MATLAB.
+    half = math.floor(w[0] / 2)
+    before, after = (math.floor(w[0]), math.floor(w[1])) if w.size == 2 else (half, math.ceil(w[0] / 2) - 1 if O.integer(w[0]) else half)
     rest = list(values[2:])
     # One value counts as a row: movmean(5, 3, 'Endpoints', 'discard') is 1×0, as MATLAB.
     axis = 1 if a.size == 1 else along(np.zeros((0, 0)))[1]

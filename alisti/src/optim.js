@@ -617,7 +617,12 @@
     if (!cost.length || (quad && cost.length !== H.length)) bad('lpsizes');
     const size = cost.length;
     const pairOf = (v, b) => {
-      if (none(v) && none(b)) return [[], []];
+      if (none(v) && none(b)) {
+        // MATLAB counts the rows of an empty A, and quadprog its columns too: zeros(1, 0) has one row, and b has no value.
+        const [rows, cols] = v === undefined ? [0, 0] : mm.shape(v);
+        if (rows || (quad && cols && cols !== size)) bad('lpsizes');
+        return [[], []];
+      }
       if (v === undefined || b === undefined) bad('lpsizes');
       const list = rowsOf(finite(v));
       const ends = reals(finite(b));

@@ -50,7 +50,7 @@ SYNTAX = {"char", "unexpected", "end", "paren", "bracket", "brace", "quote", "na
 # build, or not in every case. They are 53 of the 332 codes the batteries reach, measured with ALISTI_TEXTS (below). For
 # every other code the name in the message must be the one of the reference.
 OWN_TEXT = {
-    "accsize", "assign", "big", "cellassign", "cellone", "charcode", "converge", "delete", "dims", "exceptionset",
+    "accsize", "assign", "big", "cellassign", "cellone", "converge", "delete", "dims", "exceptionset",
     "fieldname", "fields", "fnargs", "format", "formatid", "formatstar", "fuzzyinput", "fuzzyname", "fuzzytwice",
     "grow", "index", "index2", "inner", "interp2method", "linespec", "list", "method", "mfparams", "mftype",
     "nofield", "notcell", "notstruct", "optname", "optvalue", "outputs", "range", "regexback", "regexbad",
@@ -68,7 +68,7 @@ MARKS = [
     ("[a, b] = 5", 9, "5"), ("[pi, i] = max([1 2])", 1, "pi"), ("[m, sum] = max([1 2])", 4, "sum"), ("[m, i] = max([1 2]", 12, "("),
     ("'a':'ef'", 3, ":"), ('"a" - "b"', 4, "-"), ("nan & 1", 4, "&"), ("0 & nan", 2, "&"), ("[1 1] && 1", 6, "&&"), ("y = hold", 4, "hold"),
     ("det(magic)", 4, "magic"), ("[1 2 3] \\ 4", 8, "\\"), ("[t, y] = ode45(1, [0 1], 0)", 9, "ode45"), ("1i:3", 2, ":"),
-    ("[1 2; 3 4] ^ NaN", 11, "^"),
+    ("1i ^ [1 2]", 3, "^"),
 ]
 
 

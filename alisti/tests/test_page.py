@@ -54,7 +54,7 @@ say('error', await last('1 +'));
 say('unknown', await last('nothing_here(1)'));
 // Forms of the language: calls that give no value show what each one did, one after the other.
 say('forms', [await last('arrayfun(@(k) disp(k), 1:2)'), await last("if 2 > 1 disp('a':'c'), end"), await last('disp(0x1F + 1d0)'), await last("cellfun(@(c) fprintf(1, '%s!\\n', c), {'x', 'y'})")]);
-say('words', [await last("disp(sum([1 NaN 3], 'omitnan'))"), await last("disp(max([1 5; 7 2], [], 'all'))"), await last('rng default'), await last('disp(rand == 0.8147236863931789)'), await last("sum([1 2], 'omit')")]);
+say('words', [await last("disp(sum([1 NaN 3], 'omitnan'))"), await last("disp(max([1 5; 7 2], [], 'all'))"), await last('rng default'), await last('disp(rand == 0.8147236863931789)'), await last("cumsum([1 2], 'reverse')")]);
 say('plotsBefore', plots());
 say('plot', await last('plot(x, x.^2)'));
 say('plotsAfter', plots());
@@ -128,6 +128,24 @@ await nap(200);
 say('exportNone', [...$('alisti-log').children].slice(exportAt).map((e) => e.innerText));
 await run('close all');
 say('rank', await last('[1 1; 1 1; 1 1] \\ [1; 2; 3]'));
+// Texts with more than one line, points with their own size and color, the width of bars and a plot with nothing to draw.
+const inPlot = (pick, get) => [...d.querySelectorAll('#alisti-plot-1 ' + pick)].map(get);
+const boxOf = (e) => { const b = e.getBBox(); return [b.width, b.height]; };
+await run("plot(1:3)"); await run("title({'Heat of the plate', 'at t = 2'})");
+say('titleLines', inPlot('.alisti__title', (e) => [e.textContent, Number(e.getAttribute('y'))]));
+await run('close all');
+await run('scatter([1 2 3], [1 2 3], [36 144 324], [1 2 2])');
+say('points', inPlot('path.alisti__mark', (e) => [e.getAttribute('stroke') || e.getAttribute('fill'), (e.getAttribute('d').match(/M/g) || []).length, boxOf(e)]));
+await run('close all');
+// The bars are one path, with a part M x base V ... H ... Q right for each bar.
+const widths = () => inPlot('.alisti__bar', (e) => (e.getAttribute('d').match(/M[^M]+/g) || []).map((part) => { const at = part.match(/-?[\d.]+/g).map(Number); return at[8] - at[0]; })).flat();
+await run('bar([1 2 3], 0.4)');
+const thin = widths();
+await run('close all');
+await run('bar([1 2 3])');
+say('bars', [thin, widths()]);
+await run('close all');
+say('emptyPlot', [await last('plot([])'), figsOpen(), d.querySelectorAll('#alisti-plot-1 .alisti__axes').length, await last('close all')]);
 // Tab moves on when the word is whole, and completes when it is not.
 const tab = (text) => { $('alisti-input').value = text; $('alisti-input').setSelectionRange(text.length, text.length); const e = new W.KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }); $('alisti-input').dispatchEvent(e); return [e.defaultPrevented, $('alisti-input').value]; };
 say('tab', [tab('clc'), tab('linsp'), tab('zzzz')]);
@@ -514,6 +532,24 @@ class Page(unittest.TestCase):
         self.assertIn("rank is 1, with 2 columns", said["rank"])
         self.assertEqual(said["rank"].splitlines()[-2:], ["2", "0"])
 
+    def test_drawn_forms(self):
+        """A title of two lines has a text element for each. scatter draws one path for each color, and a point of size
+        144 is twice as wide as one of 36. bar(y, 0.4) has bars half as wide as bar(y). plot([]) opens empty axes."""
+        said = self.said
+        (one, y1), (two, y2) = said["titleLines"]
+        self.assertEqual((one, two), ("Heat of the plate", "at t = 2"))
+        self.assertGreater(y2, y1 + 12)
+        points = said["points"]
+        self.assertEqual([p[1] for p in points], [1, 2], points)
+        self.assertNotEqual(points[0][0], points[1][0])
+        self.assertAlmostEqual(points[0][2][0], 9, delta=0.1)
+        thin, usual = said["bars"]
+        self.assertEqual((len(thin), len(usual)), (3, 3))
+        for a, b in zip(thin, usual, strict=True):
+            self.assertAlmostEqual(a / b, 0.5, delta=0.02)
+        self.assertNotIn("Error", said["emptyPlot"][0])
+        self.assertEqual(said["emptyPlot"][1:3], [[1], 1])
+
     def test_tab(self):
         """Tab moves on when the word is whole or unknown, and completes a word that is not."""
         self.assertEqual(self.said["tab"], [[False, "clc"], [True, "linspace"], [False, "zzzz"]])
@@ -563,8 +599,8 @@ class Page(unittest.TestCase):
         self.assertEqual(tops, sorted(set(tops)), "each axes below the one before")
         for box in one:
             left, top, right, bottom = box["axes"]
-            self.assertGreaterEqual(right - left, 200)
-            self.assertGreaterEqual(bottom - top, 200)
+            self.assertGreaterEqual(round(right - left, 6), 200)
+            self.assertGreaterEqual(round(bottom - top, 6), 200)
         for box in (*wide, *one, said["legend"]):
             self.assertGreaterEqual(len(box["ticks"]), 4)
             self.assertGreaterEqual(box["lines"], 8, "a tick with no label keeps its line")

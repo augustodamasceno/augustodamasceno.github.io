@@ -57,7 +57,7 @@
   const single = (values, bad, strict) => {
     const mm = M();
     for (const v of values) {
-      if (mm.isChar(v) || mm.isFn(v) || (mm.isBox(v) && !mm.isStr(v))) continue;
+      if (mm.isChar(v) || mm.isFn(v) || mm.isCell(v) || mm.isStruct(v)) continue;
       const n = mm.isStr(v) ? v.list.length : mm.numel(v);
       if (mm.isStr(v) ? n !== 1 : n > 1 || (strict && (n === 0 || mm.isLogical(v)))) bad('fmtone');
     }
