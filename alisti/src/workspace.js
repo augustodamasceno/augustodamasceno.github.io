@@ -92,7 +92,7 @@
     };
 
     const has = (name) => slots.has(name);
-    const read = ({ address, rows, cols, matrix, char, logical, complex, k, lengths, fn, fields, kids, kind }) => {
+    const read = ({ address, rows, cols, matrix, char, logical, complex, k, lengths, absent, fn, fields, kids, kind }) => {
       if (fn) return fn;
       if (kind) {
         const n = rows * cols;
@@ -105,12 +105,13 @@
         return new A.matrix.Struct(rows, cols, fields, Array.from({ length: rows * cols }, (_, i) => kids.slice(i * n, (i + 1) * n).map(read)));
       }
       if (lengths) {
-        return new A.matrix.Str(rows, cols, lengths.map((n, i) => {
+        const strs = new A.matrix.Str(rows, cols, lengths.map((n, i) => {
           if (n === null) return null;
           let s = '';
           for (let j = 0; j < n; j++) s += String.fromCharCode(view.getUint32(address + (i * k + j) * CHAR, true));
           return s;
         }));
+        return absent ? A.matrix.absent(strs) : strs;
       }
       if (!matrix) return view.getFloat64(address, true);
       if (complex) {
@@ -187,7 +188,7 @@
       const [rows, cols] = A.matrix.shape(value);
       const lengths = strs && strs.map((s) => (s === null ? null : s.length));
       const k = strs ? lengths.reduce((most, n) => Math.max(most, n ?? 0), 1) : 0;
-      return { rows, cols, matrix, char, logical, complex, k, lengths, fn: null, kind };
+      return { rows, cols, matrix, char, logical, complex, k, lengths, absent: A.matrix.isAbsent(value), fn: null, kind };
     };
     // Writes the bytes of value at the address of its slot, in a new block when it has none yet. Returns the slot.
     const fill = (slot, value) => {

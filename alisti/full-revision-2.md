@@ -512,7 +512,7 @@ Where the two differ on purpose:
 - `A(1) = [,]` is an error of syntax here. `A(1) = ""` of numbers is an error too, where MATLAB puts `NaN`.
 - `A([]) = single([])` and `A([]) = strings(0, 0)` are errors here, and change nothing in MATLAB.
 - `corrcoef(true, false)` is 1 here and an error in MATLAB.
-- Four of the calls of `isequal` use `isequaln`, which Alisti does not have yet.
+- Four of the calls of `isequal` use `isequaln`, which came in Phase 69.
 
 One error code is new, `weights`, in English and in Portuguese. The number of functions is the same, 412. `matlab_values.json` has 1,313 more calls and `matlab_refused.json` 184 more. `engine.test.js` has 2,400 more statements around these rules.
 
@@ -520,9 +520,51 @@ Model and configuration of this phase: Claude Opus 5.6 (`claude-opus-5-6`), adap
 
 Checked: the 41 batteries and the 42 `test_*.py` pass with the seed of the repository and with 777 and 31337, and `audit.py` wrote AUDIT.md again. In the three seeds, 690,514 values have no inexact function behind them and none differs. Of 100,063 values after an inexact function, 105 differ, by 2 ULP at most. Of 1,848 after a distribution, 555 differ, by 242 ULP at most, all as in Phase 67.
 
-### Tokens and times of this work, up to 2026-12-28, 09:02 UTC
+### Phase 69: short functions for scripts
 
-Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of review 1, then 67. Phase 68 took what was left open. This table adds up what each one took so far. The numbers of each line are the ones written in the note of that phase, here or in `full-revision-1.md`. They come from the usage that Claude Code records for each answer of the model, each answer counted once. The time is from the first to the last answer of the phase, with the waits for the batteries inside it.
+Finding 297 listed the functions that scripts of MATLAB use and Alisti did not have, and finding 264 had `poly` and `power`. The short ones are in now, 59 in all, so Alisti has 471 functions. 2,228 calls were typed in MATLAB R2026b to find what each one gives for odd values. No source of MATLAB was read.
+
+| Family | Functions |
+|---|---|
+| Names of the operators, 21 | `plus`, `minus`, `times`, `rdivide`, `ldivide`, `power`, `mtimes`, `mrdivide`, `mldivide`, `mpower`, `uminus`, `uplus`, `transpose`, `ctranspose`, `eq`, `ne`, `lt`, `le`, `gt`, `ge` and `colon`. They run the code of the operator, so the value and the error are the same. |
+| Text, 19 | `count`, `strtok`, `insertAfter`, `insertBefore`, `eraseBetween`, `reverse`, `splitlines`, `deblank`, `blanks`, `newline`, `cellstr`, `str2num`, `strncmpi`, `isspace`, `isletter`, `isstrprop`, `isStringScalar`, `isvarname` and `iskeyword` |
+| Cells and structs, 6 | `cell2mat`, `getfield`, `setfield`, `orderfields`, `struct2cell` and `cell2struct` |
+| Arrays, 13 | `height`, `width`, `range`, `bounds`, `issorted`, `issymmetric`, `ishermitian`, `isdiag`, `istril`, `istriu`, `ndgrid`, `poly` and `isequaln` |
+
+They are in `src/helpers.js`, but for `strncmpi` and `isequaln`, which are next to `strncmp` and `isequal` in `src/strings.js`. `tests/helpers_ref.py` has the same functions in Python, written on their own.
+
+Three differences that turned up on the way are fixed:
+
+| Finding | What changed |
+|---|---|
+| 304. V. | `missing` became a string once it was in a variable. It keeps its class now, in a variable, a cell, a struct, the copy the page gets and the file of `save`. A variable that holds it takes only another `missing`. The functions of text and of sets refuse it, and take `string(missing)`, as MATLAB. 337 of the calls are about this. |
+| 305. V. | `1:[]` was an error. It is a row of size 1×0, as MATLAB. |
+| 306. V. | `zeros(1, 0) / zeros(1, 0)` gave a matrix of size 1×1, which some functions did not take as a number. It is the number 0. |
+
+What the numbers say, against the answers of MATLAB: of the 2,228 calls, 2,101 are the same, 654 of them errors in both. No call works here and stops in MATLAB. 41 stop only here. In 8 the Unicode tables of the browser are newer than those of MATLAB: `isletter` is true for 48,981 codes here and 48,973 there. The other 78 give values that the program cannot compare, such as `<missing>`, and one real difference, `str2num(',1')`, which is 1 in MATLAB and `[]` here.
+
+Where Alisti stops and MATLAB gives a result, on purpose:
+
+- Results of three dimensions: `struct2cell` of a row of structs, `splitlines` of a row of texts, `ndgrid` with three vectors.
+- `[1 2 3] \ 2`, with fewer equations than unknowns, as before this phase.
+- The options `'MissingPlacement'` and `'ComparisonMethod'` of `issorted`, and `'Evaluation'` of `str2num`.
+- `cell2struct` with a word of the language as a name, such as `for`.
+- `strrep`, `replace`, `split` and others with `string(missing)` as the text to look for.
+- `poly` of complex values in `single`.
+
+`logm`, `sqrtm`, `schur`, `hess`, `quadgk`, `quad`, `rref`, `lsqnonneg`, `del2`, `squeeze`, `permute` and the others of finding 297 wait. The roadmap has them.
+
+Eleven error codes are new, in English and in Portuguese: `cellfields`, `cellfirst`, `cellmat`, `fieldorder`, `fieldsteps`, `letterkind`, `missingset`, `polyarg`, `skewopt`, `sortedopt` and `thirddim`. The Doc tab has a new section, Operators by name, and 96 new examples.
+
+The test bench has a new battery, `helpers.test.js`, with 6,851 sessions. `test_helpers.py` compares them with the reference in Python. It also checks each name of an operator against the operator, `cell2mat` against `numpy.block`, the letters against `unicodedata` of Python, and `poly` against the exact coefficients in fractions. `matlab_values.json` has 1,231 more calls and `matlab_refused.json` 627 more.
+
+Model and configuration of this phase: Claude Opus 5.6 (`claude-opus-5-6`), adaptive thinking, Claude Code 2.1.358, auto permission mode, no subagents. The session was summarized during the phase, when its context filled up. MATLAB R2026b ran in MATLAB Online, in headless Chromium, and every line was typed in its command window. From 09:02 to 10:47 UTC the model gave 144 answers, with 294 input tokens, 836,181 tokens written to the cache, 33,188,150 read from it and 192,775 output tokens. This includes the last checks and the commit of Phase 68.
+
+Checked: the 42 batteries and the 43 `test_*.py` pass with the seed of the repository and with 777 and 31337, and `audit.py` wrote AUDIT.md again. The third seed first failed in `test_helpers.py`: the reference of `count` did not have the case of a text that comes after `''` in the list. The reference has it now, and the engine did not change. In the three seeds, 847,484 values have no inexact function behind them and none differs. Of 100,063 values after an inexact function, 105 differ, by 2 ULP at most. Of 1,848 after a distribution, 555 differ, by 242 ULP at most, all as in Phase 68. The batteries reach 369 error codes, and 316 of them must name what the reference names.
+
+### Tokens and times of this work, up to 2026-12-28, 10:47 UTC
+
+Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of review 1, then 67. Phase 68 took what was left open, and Phase 69 the short functions of finding 297. This table adds up what each one took so far. The numbers of each line are the ones written in the note of that phase, here or in `full-revision-1.md`. They come from the usage that Claude Code records for each answer of the model, each answer counted once. The time is from the first to the last answer of the phase, with the waits for the batteries inside it.
 
 | Work | When (UTC) | Time | Answers | Input, not cached | Written to the cache | Read from the cache | Output |
 |---|---|---|---|---|---|---|---|
@@ -541,8 +583,9 @@ Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of revie
 | Header and footer | 2026-12-28, 07:04 to 07:20 | 0 h 16 | 21 | 44 | 65,722 | 4,599,336 | 15,479 |
 | Longer demo | 2026-12-28, 07:21 to 08:00 | 0 h 40 | 31 | 66 | 202,994 | 8,265,983 | 33,414 |
 | Phase 68 | 2026-12-28, 08:01 to 09:02 | 1 h 01 | 128 | 258 | 923,081 | 27,565,142 | 242,057 |
-| Total | | 32 h 43 | 2,442 | 4,942 | 12,136,599 | 538,011,945 | 3,410,865 |
+| Phase 69 | 2026-12-28, 09:02 to 10:47 | 1 h 45 | 144 | 294 | 836,181 | 33,188,150 | 192,775 |
+| Total | | 34 h 28 | 2,586 | 5,236 | 12,972,780 | 571,200,095 | 3,603,640 |
 
-Every line but the last five before the total ran on Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, in Claude Code, one session that was summarized many times. The second part of Phase 62 ran on Claude Opus 5.6 (`claude-opus-5-6`), effort level `xhigh`, adaptive thinking, in Claude Code, in two sessions, with no subagent. Phase 67, the work on the header and footer, the demo and Phase 68 ran on Claude Opus 5.6 too, with effort level `xhigh` at the start and another level later. The line of the header and footer also has the commit of Phase 67. Phase 59 also used one subagent (Claude Haiku 5.5), which is not in the table: 2 answers, 4 of input not cached, 11,798 written to the cache, 4,486 read from the cache, 1,575 of output.
+Every line but the last six before the total ran on Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, in Claude Code, one session that was summarized many times. The second part of Phase 62 ran on Claude Opus 5.6 (`claude-opus-5-6`), effort level `xhigh`, adaptive thinking, in Claude Code, in two sessions, with no subagent. Phase 67, the work on the header and footer, the demo and Phases 68 and 69 ran on Claude Opus 5.6 too, with effort level `xhigh` at the start and another level later. The line of the header and footer also has the commit of Phase 67. Phase 59 also used one subagent (Claude Haiku 5.5), which is not in the table: 2 answers, 4 of input not cached, 11,798 written to the cache, 4,486 read from the cache, 1,575 of output.
 
 Only the first part of Phase 62 ran on Claude Fable 5.2. The owner moved the rest to another model on 2026-12-27, when the usage limit of this one was almost reached. The two notes of Phase 62 in `full-revision-1.md` say what each part did. The line of the second part also holds the first work on Phase 67, which was done while the batteries ran.

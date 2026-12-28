@@ -86,6 +86,7 @@
     if (own(A.solve.OUTPUTS, name)) return A.solve.OUTPUTS[name];
     if (own(A.interp.OUTPUTS, name)) return A.interp.OUTPUTS[name];
     if (own(A.sets.OUTPUTS, name)) return A.sets.OUTPUTS[name];
+    if (own(A.helpers.OUTPUTS, name)) return A.helpers.OUTPUTS[name];
     if (own(A.stats.OUTPUTS, name)) return A.stats.OUTPUTS[name];
     if (own(A.signal.FUNCTIONS, name)) return A.signal.outputs(name, count);
     if (own(A.control.OUTPUTS, name)) return A.control.OUTPUTS[name];
@@ -121,7 +122,7 @@
     'integral2', 'ode15s', 'fsolve', 'lsqcurvefit', 'linprog', 'quadprog',
     'regexp', 'regexpi', 'regexprep', 'sscanf', 'split', 'join', 'extractBetween', 'extractBefore', 'extractAfter', 'pad', 'strip', 'erase',
     'barh', 'pie', 'scatter3', 'fplot', 'boxplot', 'patch', 'xticks', 'yticks', 'xticklabels', 'yticklabels', 'xscale', 'yscale', 'zscale', 'sgtitle', 'yyaxis',
-    ...Object.keys(A.types.FUNCTIONS)]);
+    ...Object.keys(A.types.FUNCTIONS), ...Object.keys(A.helpers.FUNCTIONS), 'strncmpi', 'isequaln']);
   const WORD_AT = { interp1: 3, norm: 1, svd: 1, conv: 2, conv2: 2, lu: 1, qr: 1, chol: 1, cond: 1 };
   // Bits and bases of whole numbers (bits.js): [fewest, most] values.
   const BITS = { bitand: [2, 2], bitor: [2, 2], bitxor: [2, 2], bitshift: [2, 2], dec2bin: [1, 2], dec2hex: [1, 2],
@@ -138,6 +139,9 @@
   // Functions whose first value may be a string array.
   const STR_FIRST = new Set(['size', 'numel', 'length', 'reshape', 'repmat', 'char', 'disp', 'string', 'strlength', 'isempty',
     'islogical', 'sort', 'double', 'str2double', 'fliplr', 'flipud', 'circshift', 'unique', 'bin2dec', 'hex2dec']);
+  // Functions for which missing alone is no text, in any place, as MATLAB. string(missing) is a string, and they take it.
+  const NO_ABSENT = new Set(('sort unique sortrows union intersect setdiff setxor ismember strtrim strip pad contains startsWith endsWith strcat join '
+    + 'strjoin split strsplit replace erase extractBefore extractAfter extractBetween eraseBetween regexp regexpi regexprep').split(' '));
   // A word such as 'descend' may stand at this place of the call: WORD_AT, or after the first value of sort and unique, or
   // last in interp1(x, v, xq, method, 'extrap') and interp2.
   const wordAt = (name, i) => WORD_AT[name] === i || ((name === 'sort' || name === 'unique') && i > 0)
@@ -383,12 +387,14 @@
     if ([rhs, old].some((v) => mm.isCell(v) || mm.isStruct(v))) return assignBox(node, ws, rhs, old);
     // Strings: x(k) = "b", 'b' or 5 puts one string; [] deletes. A new place left between is <missing>.
     if (old === null ? mm.isStr(rhs) : mm.isStr(old)) {
-      const base = old === null ? new mm.Str(0, 0, []) : old;
+      const base = old === null ? mm.boxed(rhs, 0, 0, []) : old;
       const remove = rhs === mm.NOTHING;
+      // A variable that holds missing takes nothing else, as MATLAB.
+      if (mm.isAbsent(base) && !remove && !mm.isAbsent(rhs)) throw fail('missingset', node, node.name);
       const s = remove ? null : toStr(rhs, node);
       const n = base.list.length;
       const out = place(node, ws, n ? mm.places(base) : mm.empty(), remove ? rhs : s.list.length ? mm.places(s, n) : new mm.Mat(s.rows, s.cols, new Float64Array(0)));
-      return mm.fromPlaces(out, remove ? base.list : [...base.list, ...s.list]);
+      return mm.fromPlaces(out, remove ? base.list : [...base.list, ...s.list], base);
     }
     // x(k) = missing puts NaN in an array of numbers.
     if (mm.isAbsent(rhs) && !mm.isChar(old) && !mm.isLogical(old) && !(mm.isTyped(old) && old.kind !== 'single')) return assign(at, ws, mm.filled(...mm.shape(rhs), NaN), old);
@@ -1033,6 +1039,8 @@
   // spline, pchip, interp2 and histcounts are in interp.js.
   const INTERP = A.interp.FUNCTIONS;
   const SETS = A.sets.FUNCTIONS;
+  // plus, colon, count, cell2mat, range and the like are in helpers.js.
+  const HELPERS = A.helpers.FUNCTIONS;
   const LANGUAGE = A.language.FUNCTIONS;
   const STATS = A.stats.FUNCTIONS;
   const SIGNAL = A.signal.FUNCTIONS;
@@ -1042,6 +1050,53 @@
   const PATTERN = A.pattern.FUNCTIONS;
   // single, int8, idivide and the like are in types.js, with what the other functions do with such values.
   const TYPES = A.types.FUNCTIONS;
+  // What helpers.js needs from a call. op, range, get and put work on values as the same code typed in a line would.
+  const helperCall = (node, ws) => {
+    const { name, pos } = node;
+    const value = (v) => ({ type: 'value', value: v, pos });
+    const none = () => A.workspace.create();
+    const step = (s) => (s.kind === '.' ? { kind: '.', field: s.field } : { kind: s.kind, args: s.list.map((v) => (M().isChar(v) && M().string(v) === ':' ? { type: 'all', pos } : value(v))) });
+    return {
+      name, moved,
+      bad: badOf(node),
+      op: (type, ...vals) => run(vals.length > 1 ? { type, left: value(vals[0]), right: value(vals[1]), pos } : { type, arg: value(vals[0]), pos }, none()),
+      range: (vals) => {
+        const [start, stop, last] = vals.map(value);
+        return run(last ? { type: 'range', start, step: stop, stop: last, pos } : { type: 'range', start, stop, pos }, none());
+      },
+      join: (rows) => joined({ ...node, name: '[]' }, rows),
+      // Another function of Alisti. An error in it names this call.
+      call: (f, vals, count) => {
+        try {
+          return results({ type: 'call', name: f, args: vals.map(value), pos }, none(), count);
+        } catch (e) {
+          if (e instanceof A.AlistiError && e.text === f) e.text = name;
+          throw e;
+        }
+      },
+      get: (v, steps) => {
+        const w = none();
+        w.set(name, v);
+        return reach({ type: 'get', name, steps: steps.map(step), pos }, w, 1);
+      },
+      put: (v, steps, rhs) => put(node, v, steps.map(step), none(), rhs, name),
+      // The value of a line of code, with no variables of the caller. null when it stops, or when it is no value.
+      value: (text) => {
+        try {
+          const tree = A.syntax.parse(text);
+          const w = child(ws, node);
+          if (tree.type !== 'matrix') return null;
+          // A handle alone goes through [ ] as it is.
+          const [first] = tree.rows;
+          const one = tree.rows.length === 1 && first.length === 1 ? listAll(first, w) : [];
+          return one.length === 1 && M().isFn(one[0]) ? one[0] : one.length ? joined(tree, [one]) : run(tree, w);
+        } catch (e) {
+          if (e instanceof A.AlistiError) return null;
+          throw e;
+        }
+      },
+    };
+  };
   // What language.js needs from a call.
   const languageCall = (node, ws) => ({
     bad: badOf(node),
@@ -1347,6 +1402,7 @@ const src = partsOf(a);
     if (own(CONTROL, name)) return A.control.run(name, args, n, badOf(node)).slice(0, n);
     if (own(OPTIM, name)) return A.optim.run(name, args.map(plain), n, badOf(node), caller(node, ws)).slice(0, n);
     if (own(LANGUAGE, name)) return A.language.run(name, args, n, languageCall(node, ws)).slice(0, n);
+    if (own(HELPERS, name)) return A.helpers.run(name, args, n, helperCall(node, ws)).slice(0, n);
     if (own(SETS, name)) {
       return A.sets.run(name, args, n, badOf(node), { moved, sizes: (list) => sizeArgs(node, list), rand: () => generator(ws).rand(),
         call: (fn) => (...vals) => callFn(fn, { name: node.name, pos: node.pos, args: vals.map((value) => ({ type: 'value', value, pos: node.pos })) }, ws, 1)[0] }).slice(0, n);
@@ -1364,7 +1420,7 @@ const src = partsOf(a);
   // matrix its own num2str text, NaN <missing>, a complex one a+bi; logical values "true" and "false".
   const toStr = (v, node) => {
     const mm = M();
-    if (mm.isStr(v)) return v;
+    if (mm.isStr(v)) return mm.isAbsent(v) ? new mm.Str(v.rows, v.cols, v.list) : v;
     if (mm.isTyped(v)) return new mm.Str(v.rows, v.cols, Array.from(v.list, (x) => A.types.textOf(x, v.kind)));
     // A complex number with a NaN part is <missing>, as a NaN is.
     if (mm.isComplex(v)) return new mm.Str(v.rows, v.cols, Array.from(v.data, (re, k) => (Number.isNaN(re) || Number.isNaN(v.imag[k]) ? null : A.text.cnum2str(re, v.imag[k], undefined, true))));
@@ -1399,7 +1455,7 @@ const src = partsOf(a);
   // a + b with a string: each pair joined, with NumPy broadcasting. <missing> with anything is <missing>.
   const plusStr = (node, a, b) => {
     const mm = M();
-    if ([[a, b], [b, a]].some(([v, w]) => mm.isAbsent(v) && !mm.isStr(w))) throw fail('missing', node, '+');
+    if (mm.isAbsent(a) || mm.isAbsent(b)) throw fail('missing', node, '+');
     const sa = toStr(a, node);
     const sb = toStr(b, node);
     const list = [];
@@ -1421,7 +1477,7 @@ const src = partsOf(a);
     || own(FIGURE, name) || own(LOGIC, name) || own(NUMERIC, name) || own(COMPLEX, name) || own(ARRAY, name) || own(BITS, name)
     || own(CELLS, name) || own(STRINGS, name) || own(FUZZY, name) || own(NUMBERS, name) || own(SOLVE, name) || own(INTERP, name)
     || own(SETS, name) || own(LANGUAGE, name) || own(STATS, name) || own(SIGNAL, name) || own(CONTROL, name) || own(OPTIM, name)
-    || own(PATTERN, name) || own(TYPES, name);
+    || own(PATTERN, name) || own(TYPES, name) || own(HELPERS, name);
   const reserved = (name) => (known(name) && !FREE.has(name)) || KEYWORDS.has(name);
   // The values of a call, after its count is checked, as { args }, or { outs }, the outputs, when types.js has them: for single
   // and integer values. Text only goes where the function takes it.
@@ -1674,7 +1730,8 @@ const src = partsOf(a);
       : own(NUMERIC, name) ? NUMERIC : own(COMPLEX, name) ? COMPLEX : own(ARRAY, name) ? ARRAY : own(BITS, name) ? BITS
         : own(CELLS, name) ? CELLS : own(STRINGS, name) ? STRINGS : own(FUZZY, name) ? FUZZY : own(NUMBERS, name) ? NUMBERS
           : own(SOLVE, name) ? SOLVE : own(INTERP, name) ? INTERP : own(SETS, name) ? SETS : own(LANGUAGE, name) ? LANGUAGE : own(STATS, name) ? STATS
-            : own(SIGNAL, name) ? SIGNAL : own(CONTROL, name) ? CONTROL : own(OPTIM, name) ? OPTIM : own(PATTERN, name) ? PATTERN : own(TYPES, name) ? TYPES : null;
+            : own(SIGNAL, name) ? SIGNAL : own(CONTROL, name) ? CONTROL : own(OPTIM, name) ? OPTIM : own(PATTERN, name) ? PATTERN : own(TYPES, name) ? TYPES
+              : own(HELPERS, name) ? HELPERS : null;
     const [fewest, most] = table ? table[name] : A.functions.arity(name);
     // zeros, sum and the like take the name of a class too.
     const extra = own(A.types.EXTRA, name) ? A.types.EXTRA[name] : 0;
@@ -1726,9 +1783,11 @@ const src = partsOf(a);
       if (got.outs) return got;
       given = got.args;
     } else if (extra) check(given.length, most);
-    // cell.js, strings.js, fuzzy.js, numbers.js, solve.js, sets.js, language.js, stats.js, signal.js, control.js, optim.js and pattern.js take any kind of value, and check their own.
+    if (NO_ABSENT.has(name) && given.some(M().isAbsent) && !(name === 'ismember' && given.every(M().isAbsent))) throw fail('needtext', node, name);
+    // cell.js, strings.js, fuzzy.js, numbers.js, solve.js, sets.js, language.js, stats.js, signal.js, control.js, optim.js,
+    // pattern.js and helpers.js take any kind of value, and check their own.
     if ((own(CELLS, name) && name !== 'cell') || own(STRINGS, name) || own(FUZZY, name) || own(NUMBERS, name) || own(SOLVE, name) || own(SETS, name)
-      || own(LANGUAGE, name) || own(STATS, name) || own(SIGNAL, name) || own(CONTROL, name) || own(OPTIM, name) || own(PATTERN, name)) return { args: given };
+      || own(LANGUAGE, name) || own(STATS, name) || own(SIGNAL, name) || own(CONTROL, name) || own(OPTIM, name) || own(PATTERN, name) || own(HELPERS, name)) return { args: given };
     const codes = (v, i) => (M().isChar(v) && TEXT_CODES.has(name) && (i === 0 || (i === 1 && TEXT_PAIR.has(name))) ? M().toDouble(v) : v);
     // sort, max, min, cummax and cummin keep their first value logical, to give logical values back; max and min of
     // two values keep the second too.
@@ -1801,9 +1860,10 @@ const src = partsOf(a);
       return read([downText(a)], 1, 1, true);
     }
     if (mm.isCell(a)) return name === 'string' ? textsOf(node, name, a) : textCall(node, [textsOf(node, name, a)]);
+    // string(missing) is a string with no text. missing alone has a class of its own.
     if (name === 'string') return toStr(a, node);
     if (name === 'strlength') {
-      if (mm.isStr(a)) return mm.tidy(new mm.Mat(a.rows, a.cols, Float64Array.from(a.list, (s) => (s === null ? NaN : s.length))));
+      if (mm.isStr(a) && !mm.isAbsent(a)) return mm.tidy(new mm.Mat(a.rows, a.cols, Float64Array.from(a.list, (s) => (s === null ? NaN : s.length))));
       if (!mm.isChar(a)) throw fail('needtext', node, name);
       if (a.rows > 1) throw fail('textrow', node, name);
       return a.cols * a.rows;
@@ -1904,9 +1964,10 @@ const src = partsOf(a);
       // A string compares with text only, as MATLAB: "1" == 1 is an error there, and so is a char matrix.
       const other = mm.isStr(a) ? b : a;
       // missing == 1 is false, as MATLAB.
-      if ((mm.isAbsent(a) || mm.isAbsent(b)) && !mm.isBox(other) && !mm.isFn(other) && (node.type === '==' || node.type === '~=')) {
+      if ((mm.isAbsent(a) || mm.isAbsent(b)) && !mm.isBox(other) && !mm.isFn(other) && !mm.isChar(other) && (node.type === '==' || node.type === '~=')) {
         return mm.toLogical(mm.filled(...mm.shape(other), node.type === '~=' ? 1 : 0));
       }
+      if ((mm.isAbsent(a) || mm.isAbsent(b)) && mm.isChar(other)) throw fail('strcompare', node, node.type);
       if (!mm.isStr(other) && !(mm.isChar(other) && mm.shape(other)[0] <= 1)) throw fail('strcompare', node, node.type);
       const sa = toStr(a, node);
       const sb = toStr(b, node);
@@ -2164,6 +2225,7 @@ const src = partsOf(a);
   const joined = (node, parts) => {
     const mm = M();
     const all = parts.flat();
+    if (all.some(mm.isCell) && all.some(mm.isAbsent)) throw fail('missing', node, '[]');
     if (all.some(mm.isCell) && all.some(mm.isStr)) return joined(node, parts.map((items) => items.map((v) => (mm.isCell(v) ? cellStr(node, v) : v))));
     const hollow = (v) => (mm.isMat(v) || mm.isTyped(v)) && mm.numel(v) === 0;
     if (all.some(mm.isCell)) return joinBox(node, parts.map((items) => items.map((v) => (mm.isCell(v) ? v : hollow(v) ? new mm.Cell(v.rows, v.cols, []) : new mm.Cell(1, 1, [v])))));
@@ -2608,7 +2670,7 @@ const src = partsOf(a);
         if (BARE.has(node.name)) return special(node, ws, []);
         if (own(A.figure.maps, node.name)) return arrayCall(node, [])[0];
         if (node.name === 'colormap') return mapNow(ws);
-        if (A.sets.BARE.has(node.name) || A.language.BARE.has(node.name) || A.types.BARE.has(node.name)) return results({ ...node, type: 'call', args: [] }, ws, 1)[0];
+        if (A.sets.BARE.has(node.name) || A.helpers.BARE.has(node.name) || A.language.BARE.has(node.name) || A.types.BARE.has(node.name)) return results({ ...node, type: 'call', args: [] }, ws, 1)[0];
         if (node.name === 'struct') return cellCall({ ...node, args: [] }, ws, [], 1)[0];
         if (node.name === 'mamfis' || node.name === 'sugfis') return A.fuzzy.run(node.name, [], 1, badOf(node))[0];
         if (missing(ws, node.name)) throw fail('fewargs', node, node.name);
@@ -2636,6 +2698,11 @@ const src = partsOf(a);
         const parts = [node.start, node.step, node.stop].filter(Boolean).map((n) => run(n, ws, end));
         refuse(node, ':', ...parts);
         if (parts.some(mm.isStr)) throw fail('strop', node, ':');
+        // With an empty value in it, a range has no values, and the class it would have: 1:[] is 1 × 0.
+        if (parts.some((v) => !mm.numel(v)) && !parts.some(mm.isComplex) && parts.some(mm.isChar) === (mm.isChar(parts[0]) && mm.isChar(parts[parts.length - 1]))) {
+          const like = parts.map((v) => (mm.numel(v) ? v : mm.isTyped(v) ? A.types.convert(1, v.kind) : mm.isChar(v) ? mm.text('a') : 1));
+          return moved(run({ ...node, ...Object.fromEntries((like.length === 3 ? ['start', 'step', 'stop'] : ['start', 'stop']).map((key, i) => [key, { type: 'value', value: like[i], pos: node.pos }])) }, ws), 1, 0);
+        }
         if (parts.some(mm.isTyped)) return A.types.colon(parts, badOf({ ...node, name: ':' }));
         // 'a':'e' and 'a':2:'k' are text, as MATLAB R2026b (tests/matlab_values.json): both ends one char each, and
         // the step, if any, a whole double. A char with a number at the other end is an error there too.
@@ -3860,6 +3927,6 @@ const src = partsOf(a);
   A.engine = {
     evaluate, parseLine, execute, setMap, condition, chosen, matches, loop, bind, child, value: (tree, ws) => run(tree, ws), SPECIAL, DATA, TEXT,
     readonly: (name) => reserved(name) || own(A.functions.constants, name),
-    FIGURE, LOGIC, NUMERIC, COMPLEX, ARRAY, BITS, CELLS, STRINGS, FUZZY, NUMBERS, SOLVE, INTERP, SETS, LANGUAGE, STATS, SIGNAL, CONTROL, OPTIM, PATTERN, TYPES, UNITS: [...UNITS], BARE, enter, counted, variadic, KEYWORDS: ['try', 'catch', 'if', 'elseif', 'else', 'end', 'for', 'while', 'break', 'continue', 'function', 'return', 'switch', 'case', 'otherwise'],
+    FIGURE, LOGIC, NUMERIC, COMPLEX, ARRAY, BITS, CELLS, STRINGS, FUZZY, NUMBERS, SOLVE, INTERP, SETS, LANGUAGE, STATS, SIGNAL, CONTROL, OPTIM, PATTERN, TYPES, HELPERS, UNITS: [...UNITS], BARE, enter, counted, variadic, KEYWORDS: ['try', 'catch', 'if', 'elseif', 'else', 'end', 'for', 'while', 'break', 'continue', 'function', 'return', 'switch', 'case', 'otherwise'],
   };
 })(globalThis.Alisti = globalThis.Alisti || {});

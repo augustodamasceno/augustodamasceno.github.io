@@ -2100,6 +2100,353 @@
    ]
   },
   {
+   "id": "operators",
+   "title": "Operators by name",
+   "text": "Each operator as a function, for cellfun, arrayfun and handles.",
+   "entries": [
+    {
+     "name": "plus",
+     "forms": [
+      "plus(a, b)"
+     ],
+     "text": "a + b as a function. Each operator has a name like this. Use it where a function goes, as in cellfun.",
+     "examples": [
+      {
+       "code": "plus(2, 3)",
+       "out": [
+        "ans = 5"
+       ]
+      },
+      {
+       "code": "cellfun(@plus, {1, 2}, {10, 20})",
+       "out": [
+        "ans = [11 22]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "minus",
+     "forms": [
+      "minus(a, b)"
+     ],
+     "text": "a - b as a function.",
+     "examples": [
+      {
+       "code": "minus([5 6], 1)",
+       "out": [
+        "ans = [4 5]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "times",
+     "forms": [
+      "times(a, b)"
+     ],
+     "text": "a .* b as a function. It multiplies value by value.",
+     "examples": [
+      {
+       "code": "times([1 2 3], [4 5 6])",
+       "out": [
+        "ans = [4 10 18]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "rdivide",
+     "forms": [
+      "rdivide(a, b)"
+     ],
+     "text": "a ./ b as a function. It divides a by b, value by value.",
+     "examples": [
+      {
+       "code": "rdivide([2 9], [4 3])",
+       "out": [
+        "ans = [0.5 3]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "ldivide",
+     "forms": [
+      "ldivide(a, b)"
+     ],
+     "text": "a .\\ b as a function. It divides b by a, value by value.",
+     "examples": [
+      {
+       "code": "ldivide([2 4], 8)",
+       "out": [
+        "ans = [4 2]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "power",
+     "forms": [
+      "power(a, b)"
+     ],
+     "text": "a .^ b as a function. It works value by value.",
+     "examples": [
+      {
+       "code": "power([1 2 3], 2)",
+       "out": [
+        "ans = [1 4 9]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "mtimes",
+     "forms": [
+      "mtimes(A, B)"
+     ],
+     "text": "A * B as a function, the matrix product.",
+     "examples": [
+      {
+       "code": "mtimes([1 2; 3 4], [5; 6])",
+       "out": [
+        "ans = [17; 39]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "mrdivide",
+     "forms": [
+      "mrdivide(B, A)"
+     ],
+     "text": "B / A as a function. It gives the X with X * A = B.",
+     "examples": [
+      {
+       "code": "mrdivide([4 6], 2)",
+       "out": [
+        "ans = [2 3]"
+       ]
+      },
+      {
+       "code": "mrdivide([5 6], [1 0; 0 2])",
+       "out": [
+        "ans = [5 3]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "mldivide",
+     "forms": [
+      "mldivide(A, b)"
+     ],
+     "text": "A \\ b as a function. It gives the x with A * x = b.",
+     "examples": [
+      {
+       "code": "mldivide([2 0; 0 4], [2; 8])",
+       "out": [
+        "ans = [1; 2]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "mpower",
+     "forms": [
+      "mpower(A, p)"
+     ],
+     "text": "A ^ p as a function, the power of a matrix.",
+     "examples": [
+      {
+       "code": "mpower([1 1; 0 1], 3)",
+       "out": [
+        "ans = [1 3; 0 1]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "uminus",
+     "forms": [
+      "uminus(a)"
+     ],
+     "text": "-a as a function.",
+     "examples": [
+      {
+       "code": "uminus([1 -2])",
+       "out": [
+        "ans = [-1 2]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "uplus",
+     "forms": [
+      "uplus(a)"
+     ],
+     "text": "+a as a function. Text becomes its codes.",
+     "examples": [
+      {
+       "code": "uplus('A')",
+       "out": [
+        "ans = 65"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "transpose",
+     "forms": [
+      "transpose(A)"
+     ],
+     "text": "A.' as a function. Rows become columns.",
+     "examples": [
+      {
+       "code": "transpose([1 2; 3 4])",
+       "out": [
+        "ans = [1 3; 2 4]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "ctranspose",
+     "forms": [
+      "ctranspose(A)"
+     ],
+     "text": "A' as a function. Rows become columns, and complex values are conjugated.",
+     "examples": [
+      {
+       "code": "ctranspose([1+2i 3])",
+       "out": [
+        "ans = [1 - 2i; 3 - 0i]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "eq",
+     "forms": [
+      "eq(a, b)"
+     ],
+     "text": "a == b as a function.",
+     "examples": [
+      {
+       "code": "eq([1 2 3], 2)",
+       "out": [
+        "ans = [0 1 0]"
+       ]
+      },
+      {
+       "code": "eq(\"a\", [\"a\" \"b\"])",
+       "out": [
+        "ans = [1 0]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "ne",
+     "forms": [
+      "ne(a, b)"
+     ],
+     "text": "a ~= b as a function.",
+     "examples": [
+      {
+       "code": "ne([1 2 3], 2)",
+       "out": [
+        "ans = [1 0 1]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "lt",
+     "forms": [
+      "lt(a, b)"
+     ],
+     "text": "a < b as a function.",
+     "examples": [
+      {
+       "code": "lt([1 2 3], 2)",
+       "out": [
+        "ans = [1 0 0]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "le",
+     "forms": [
+      "le(a, b)"
+     ],
+     "text": "a <= b as a function.",
+     "examples": [
+      {
+       "code": "le([1 2 3], 2)",
+       "out": [
+        "ans = [1 1 0]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "gt",
+     "forms": [
+      "gt(a, b)"
+     ],
+     "text": "a > b as a function.",
+     "examples": [
+      {
+       "code": "gt([1 2 3], 2)",
+       "out": [
+        "ans = [0 0 1]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "ge",
+     "forms": [
+      "ge(a, b)"
+     ],
+     "text": "a >= b as a function.",
+     "examples": [
+      {
+       "code": "ge([1 2 3], 2)",
+       "out": [
+        "ans = [0 1 1]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "colon",
+     "forms": [
+      "colon(a, b)",
+      "colon(a, s, b)"
+     ],
+     "text": "a:b and a:s:b as a function.",
+     "examples": [
+      {
+       "code": "colon(1, 4)",
+       "out": [
+        "ans = [1 2 3 4]"
+       ]
+      },
+      {
+       "code": "colon(0, 0.5, 2)",
+       "out": [
+        "ans = [0 0.5 1 1.5 2]"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
    "id": "special",
    "title": "Special functions and whole numbers",
    "entries": [
@@ -2791,6 +3138,36 @@
      ]
     },
     {
+     "name": "height",
+     "forms": [
+      "height(A)"
+     ],
+     "text": "The number of rows of A, as size(A, 1).",
+     "examples": [
+      {
+       "code": "height(ones(2, 5))",
+       "out": [
+        "ans = 2"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "width",
+     "forms": [
+      "width(A)"
+     ],
+     "text": "The number of columns of A, as size(A, 2).",
+     "examples": [
+      {
+       "code": "width(ones(2, 5))",
+       "out": [
+        "ans = 5"
+       ]
+      }
+     ]
+    },
+    {
      "name": "numel",
      "forms": [
       "numel(A)",
@@ -3114,6 +3491,23 @@
      ]
     },
     {
+     "name": "ndgrid",
+     "forms": [
+      "[X, Y] = ndgrid(x, y)",
+      "[X, Y] = ndgrid(x)"
+     ],
+     "text": "Grids for a function of two variables, as meshgrid with rows and columns the other way. X repeats x in each column, and Y repeats y in each row.",
+     "examples": [
+      {
+       "code": "[X, Y] = ndgrid(1:3, 4:5)",
+       "out": [
+        "X = [1 1; 2 2; 3 3]",
+        "Y = [4 5; 4 5; 4 5]"
+       ]
+      }
+     ]
+    },
+    {
      "name": "diag",
      "forms": [
       "diag(v)",
@@ -3351,6 +3745,95 @@
      "examples": [
       {
        "code": "ismatrix([1 2; 3 4])",
+       "out": [
+        "ans = 1"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "issymmetric",
+     "forms": [
+      "issymmetric(A)",
+      "issymmetric(A, 'skew')"
+     ],
+     "text": "True when A is the same as A.'. With 'skew', true when A is -A.'.",
+     "examples": [
+      {
+       "code": "issymmetric([1 2; 2 5])",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "issymmetric([0 2; -2 0], 'skew')",
+       "out": [
+        "ans = 1"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "ishermitian",
+     "forms": [
+      "ishermitian(A)",
+      "ishermitian(A, 'skew')"
+     ],
+     "text": "True when A is the same as A', which conjugates complex values. With 'skew', true when A is -A'.",
+     "examples": [
+      {
+       "code": "ishermitian([1 2i; -2i 5])",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "issymmetric([1 2i; -2i 5])",
+       "out": [
+        "ans = 0"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "isdiag",
+     "forms": [
+      "isdiag(A)"
+     ],
+     "text": "True when every value of A off its main diagonal is 0.",
+     "examples": [
+      {
+       "code": "isdiag([1 0; 0 2])",
+       "out": [
+        "ans = 1"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "istril",
+     "forms": [
+      "istril(A)"
+     ],
+     "text": "True when every value of A above its main diagonal is 0.",
+     "examples": [
+      {
+       "code": "istril([1 0; 3 2])",
+       "out": [
+        "ans = 1"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "istriu",
+     "forms": [
+      "istriu(A)"
+     ],
+     "text": "True when every value of A below its main diagonal is 0.",
+     "examples": [
+      {
+       "code": "istriu([1 3; 0 2])",
        "out": [
         "ans = 1"
        ]
@@ -3870,6 +4353,61 @@
      ]
     },
     {
+     "name": "range",
+     "forms": [
+      "range(x)",
+      "range(A, dim)",
+      "range(A, 'all')"
+     ],
+     "text": "The largest value less the smallest, of each column. NaN is left out.",
+     "examples": [
+      {
+       "code": "range([3 9 4])",
+       "out": [
+        "ans = 6"
+       ]
+      },
+      {
+       "code": "range([1 5; 4 7])",
+       "out": [
+        "ans = [3 2]"
+       ]
+      },
+      {
+       "code": "range([1 5; 4 7], 2)",
+       "out": [
+        "ans = [4; 3]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "bounds",
+     "forms": [
+      "[lo, hi] = bounds(x)",
+      "[lo, hi] = bounds(A, dim)",
+      "[lo, hi] = bounds(A, 'all')",
+      "[lo, hi] = bounds(x, 'includenan')"
+     ],
+     "text": "The smallest and the largest value of each column. NaN is left out.",
+     "examples": [
+      {
+       "code": "[lo, hi] = bounds([3 9 4])",
+       "out": [
+        "lo = 3",
+        "hi = 9"
+       ]
+      },
+      {
+       "code": "[lo, hi] = bounds([1 5; 4 7], 'all')",
+       "out": [
+        "lo = 1",
+        "hi = 7"
+       ]
+      }
+     ]
+    },
+    {
      "name": "sort",
      "forms": [
       "sort(x)",
@@ -3959,6 +4497,42 @@
        "out": [
         "B = [3 1; 2 0; 1 2]",
         "k = [1; 3; 2]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "issorted",
+     "forms": [
+      "issorted(x)",
+      "issorted(A, dim)",
+      "issorted(x, 'descend')",
+      "issorted(A, 'rows')"
+     ],
+     "text": "True when x is in order, from the smallest to the largest. 'descend' asks for the other way and 'monotonic' for either one. 'strictascend', 'strictdescend' and 'strictmonotonic' take no value twice. 'rows' reads whole rows, as sortrows.",
+     "examples": [
+      {
+       "code": "issorted([1 2 2 5])",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "issorted([1 2 2 5], 'strictascend')",
+       "out": [
+        "ans = 0"
+       ]
+      },
+      {
+       "code": "issorted([\"a\" \"b\" \"c\"])",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "issorted([1 9; 2 1; 2 3], 'rows')",
+       "out": [
+        "ans = 1"
        ]
       }
      ]
@@ -5320,6 +5894,35 @@
      ]
     },
     {
+     "name": "str2num",
+     "forms": [
+      "str2num(t)",
+      "[x, ok] = str2num(t)"
+     ],
+     "text": "Runs t as code and gives its value. Gives [] when t does not run, and ok says if it did. str2double reads only a number.",
+     "examples": [
+      {
+       "code": "str2num('[1 2; 3 4]')",
+       "out": [
+        "ans = [1 2; 3 4]"
+       ]
+      },
+      {
+       "code": "str2num('2 * pi')",
+       "out": [
+        "ans = 6.283185307179586"
+       ]
+      },
+      {
+       "code": "[x, ok] = str2num('1 +')",
+       "out": [
+        "x = []",
+        "ok = 0"
+       ]
+      }
+     ]
+    },
+    {
      "name": "upper",
      "forms": [
       "upper(t)"
@@ -5372,6 +5975,63 @@
        "code": "strtrim({' x', 'y '})",
        "out": [
         "ans = {'x', 'y'}"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "deblank",
+     "forms": [
+      "deblank(t)"
+     ],
+     "text": "Takes the spaces off the end of t. strtrim takes them off both ends.",
+     "examples": [
+      {
+       "code": "['[' deblank('  ab  ') ']']",
+       "out": [
+        "ans = '[  ab]'"
+       ]
+      },
+      {
+       "code": "deblank([\"a  \" \" b \"])",
+       "out": [
+        "ans = [\"a\" \" b\"]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "blanks",
+     "forms": [
+      "blanks(n)"
+     ],
+     "text": "A text of n spaces.",
+     "examples": [
+      {
+       "code": "['[' blanks(3) ']']",
+       "out": [
+        "ans = '[   ]'"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "newline",
+     "forms": [
+      "newline"
+     ],
+     "text": "The letter that ends a line, char(10).",
+     "examples": [
+      {
+       "code": "['one' newline 'two']",
+       "out": [
+        "ans = char([111 110 101 10 116 119 111])"
+       ]
+      },
+      {
+       "code": "double(newline)",
+       "out": [
+        "ans = 10"
        ]
       }
      ]
@@ -5625,6 +6285,51 @@
      ]
     },
     {
+     "name": "splitlines",
+     "forms": [
+      "splitlines(t)"
+     ],
+     "text": "The lines of t, one in each row. A char array gives a cell array, and a string gives strings.",
+     "examples": [
+      {
+       "code": "splitlines(sprintf('a\\nb'))",
+       "out": [
+        "ans = {'a'; 'b'}"
+       ]
+      },
+      {
+       "code": "splitlines(\"one\" + newline + \"two\")",
+       "out": [
+        "ans = [\"one\"; \"two\"]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "strtok",
+     "forms": [
+      "strtok(t)",
+      "strtok(t, marks)",
+      "[first, rest] = strtok(t, marks)"
+     ],
+     "text": "The first piece of t, up to a space or to one of the letters in marks. Marks at the start are skipped. rest is what comes after the piece.",
+     "examples": [
+      {
+       "code": "strtok('hello world')",
+       "out": [
+        "ans = 'hello'"
+       ]
+      },
+      {
+       "code": "[name, rest] = strtok('x=3', '=')",
+       "out": [
+        "name = 'x'",
+        "rest = '=3'"
+       ]
+      }
+     ]
+    },
+    {
      "name": "strcmp",
      "forms": [
       "strcmp(a, b)"
@@ -5676,6 +6381,21 @@
      ]
     },
     {
+     "name": "strncmpi",
+     "forms": [
+      "strncmpi(a, b, n)"
+     ],
+     "text": "strncmp that takes a capital and a small letter as the same.",
+     "examples": [
+      {
+       "code": "strncmpi('Kansas City', 'KANSAS', 6)",
+       "out": [
+        "ans = 1"
+       ]
+      }
+     ]
+    },
+    {
      "name": "strfind",
      "forms": [
       "strfind(t, part)"
@@ -5692,6 +6412,34 @@
        "code": "strfind({'aa', 'b'}, 'a')",
        "out": [
         "ans = {[1 2], []}"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "count",
+     "forms": [
+      "count(t, part)",
+      "count(t, part, 'IgnoreCase', true)"
+     ],
+     "text": "How many times part is in t. With several parts it adds them up. Gives one number for each text of t.",
+     "examples": [
+      {
+       "code": "count('banana', 'an')",
+       "out": [
+        "ans = 2"
+       ]
+      },
+      {
+       "code": "count([\"aba\" \"b\"], [\"a\" \"b\"])",
+       "out": [
+        "ans = [3 1]"
+       ]
+      },
+      {
+       "code": "count('Aa', 'a', 'IgnoreCase', true)",
+       "out": [
+        "ans = 2"
        ]
       }
      ]
@@ -5982,6 +6730,99 @@
      ]
     },
     {
+     "name": "eraseBetween",
+     "forms": [
+      "eraseBetween(t, a, b)",
+      "eraseBetween(t, a, b, 'Boundaries', 'inclusive')"
+     ],
+     "text": "Takes out the text between a and b, which are texts or places. 'inclusive' takes out a and b too.",
+     "examples": [
+      {
+       "code": "eraseBetween('f(x) + g(y)', '(', ')')",
+       "out": [
+        "ans = 'f() + g()'"
+       ]
+      },
+      {
+       "code": "eraseBetween('f(x) + 1', '(', ')', 'Boundaries', 'inclusive')",
+       "out": [
+        "ans = 'f + 1'"
+       ]
+      },
+      {
+       "code": "eraseBetween('abcdef', 2, 4)",
+       "out": [
+        "ans = 'aef'"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "insertAfter",
+     "forms": [
+      "insertAfter(t, mark, new)",
+      "insertAfter(t, k, new)"
+     ],
+     "text": "Puts new after each mark in t, or after letter k.",
+     "examples": [
+      {
+       "code": "insertAfter('a,b', ',', ' ')",
+       "out": [
+        "ans = 'a, b'"
+       ]
+      },
+      {
+       "code": "insertAfter('2026', 2, '-')",
+       "out": [
+        "ans = '20-26'"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "insertBefore",
+     "forms": [
+      "insertBefore(t, mark, new)",
+      "insertBefore(t, k, new)"
+     ],
+     "text": "Puts new before each mark in t, or before letter k.",
+     "examples": [
+      {
+       "code": "insertBefore('10kg', 'kg', ' ')",
+       "out": [
+        "ans = '10 kg'"
+       ]
+      },
+      {
+       "code": "insertBefore('2026', 3, '-')",
+       "out": [
+        "ans = '20-26'"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "reverse",
+     "forms": [
+      "reverse(t)"
+     ],
+     "text": "The letters of each text from the last to the first.",
+     "examples": [
+      {
+       "code": "reverse('abc')",
+       "out": [
+        "ans = 'cba'"
+       ]
+      },
+      {
+       "code": "reverse([\"ab\" \"cde\"])",
+       "out": [
+        "ans = [\"ba\" \"edc\"]"
+       ]
+      }
+     ]
+    },
+    {
      "name": "int2str",
      "forms": [
       "int2str(x)",
@@ -6114,6 +6955,142 @@
       },
       {
        "code": "iscellstr({'a', 1})",
+       "out": [
+        "ans = 0"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "isStringScalar",
+     "forms": [
+      "isStringScalar(x)"
+     ],
+     "text": "True when x is one string, and no array of several.",
+     "examples": [
+      {
+       "code": "isStringScalar(\"ab\")",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "isStringScalar('ab')",
+       "out": [
+        "ans = 0"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "cellstr",
+     "forms": [
+      "cellstr(t)"
+     ],
+     "text": "A cell array with one text in each place, from a string array or from the rows of a char matrix. The spaces at the end of each row go away.",
+     "examples": [
+      {
+       "code": "cellstr([\"ab\" \"c\"])",
+       "out": [
+        "ans = {'ab', 'c'}"
+       ]
+      },
+      {
+       "code": "cellstr(['ab '; 'cde'])",
+       "out": [
+        "ans = {'ab'; 'cde'}"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "isspace",
+     "forms": [
+      "isspace(t)"
+     ],
+     "text": "True for each letter of t that is a space, a tab or the end of a line.",
+     "examples": [
+      {
+       "code": "isspace('a b c')",
+       "out": [
+        "ans = [0 1 0 1 0]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "isletter",
+     "forms": [
+      "isletter(t)"
+     ],
+     "text": "True for each place of t that has a letter of any alphabet.",
+     "examples": [
+      {
+       "code": "isletter('a1é-')",
+       "out": [
+        "ans = [1 0 1 0]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "isstrprop",
+     "forms": [
+      "isstrprop(t, kind)"
+     ],
+     "text": "True for each place of t that has that kind of letter: 'alpha', 'alphanum', 'digit', 'lower', 'upper', 'punct', 'wspace', 'cntrl', 'graphic', 'print' or 'xdigit'.",
+     "examples": [
+      {
+       "code": "isstrprop('Ab 12', 'digit')",
+       "out": [
+        "ans = [0 0 0 1 1]"
+       ]
+      },
+      {
+       "code": "isstrprop('Ab 12', 'upper')",
+       "out": [
+        "ans = [1 0 0 0 0]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "isvarname",
+     "forms": [
+      "isvarname(t)"
+     ],
+     "text": "True when t can be the name of a variable. It starts with a letter, holds letters, digits and _, has 2048 of them at most, and is no word of the language such as for.",
+     "examples": [
+      {
+       "code": "isvarname('x_1')",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "isvarname('1x')",
+       "out": [
+        "ans = 0"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "iskeyword",
+     "forms": [
+      "iskeyword(t)",
+      "iskeyword"
+     ],
+     "text": "True when t is a word of the language, such as for or end. Alone it gives the list of those words.",
+     "examples": [
+      {
+       "code": "iskeyword('while')",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "iskeyword('sum')",
        "out": [
         "ans = 0"
        ]
@@ -6290,6 +7267,27 @@
      ]
     },
     {
+     "name": "cell2mat",
+     "forms": [
+      "cell2mat(c)"
+     ],
+     "text": "Joins the arrays in the places of c into one. All of them have the same class.",
+     "examples": [
+      {
+       "code": "cell2mat({1, 2; 3, 4})",
+       "out": [
+        "ans = [1 2; 3 4]"
+       ]
+      },
+      {
+       "code": "cell2mat({[1 2], 3; [4 5], 6})",
+       "out": [
+        "ans = [1 2 3; 4 5 6]"
+       ]
+      }
+     ]
+    },
+    {
      "name": "struct",
      "forms": [
       "struct(name, value, ...)",
@@ -6387,6 +7385,105 @@
        "code": "s = struct('a', 1, 'b', 2); rmfield(s, 'a')",
        "out": [
         "ans = struct('b', 2)"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "struct2cell",
+     "forms": [
+      "struct2cell(s)"
+     ],
+     "text": "The values of the fields of s, in a cell array with one column.",
+     "examples": [
+      {
+       "code": "struct2cell(struct('a', 1, 'b', 'x'))",
+       "out": [
+        "ans = {1; 'x'}"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "cell2struct",
+     "forms": [
+      "cell2struct(c, names, dim)",
+      "cell2struct(c, names)"
+     ],
+     "text": "Makes structs from the values in c. names has one name for each place of c along dim, which is 1 when left out.",
+     "examples": [
+      {
+       "code": "cell2struct({1; 'x'}, {'a'; 'b'})",
+       "out": [
+        "ans = struct('a', 1, 'b', 'x')"
+       ]
+      },
+      {
+       "code": "s = cell2struct({1, 2; 3, 4}, {'a', 'b'}, 2); s(2)",
+       "out": [
+        "ans = struct('a', 3, 'b', 4)"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "getfield",
+     "forms": [
+      "getfield(s, name)",
+      "getfield(s, {k}, name, {i})"
+     ],
+     "text": "The value of a field, s.(name). Indexes go inside { }.",
+     "examples": [
+      {
+       "code": "getfield(struct('a', [5 6]), 'a')",
+       "out": [
+        "ans = [5 6]"
+       ]
+      },
+      {
+       "code": "getfield(struct('a', [5 6]), 'a', {2})",
+       "out": [
+        "ans = 6"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "setfield",
+     "forms": [
+      "setfield(s, name, value)",
+      "setfield(s, {k}, name, {i}, value)"
+     ],
+     "text": "s with a new value in a field. s itself does not change.",
+     "examples": [
+      {
+       "code": "setfield(struct('a', 1), 'b', 2)",
+       "out": [
+        "ans = struct('a', 1, 'b', 2)"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "orderfields",
+     "forms": [
+      "orderfields(s)",
+      "orderfields(s, order)",
+      "[t, k] = orderfields(s)"
+     ],
+     "text": "s with its fields in the order of the letters, capitals first. order can be another struct, a list of names or a list of places. k holds where each field was.",
+     "examples": [
+      {
+       "code": "orderfields(struct('b', 1, 'a', 2))",
+       "out": [
+        "ans = struct('a', 2, 'b', 1)"
+       ]
+      },
+      {
+       "code": "[t, k] = orderfields(struct('b', 1, 'a', 2), {'b', 'a'})",
+       "out": [
+        "t = struct('b', 1, 'a', 2)",
+        "k = [1; 2]"
        ]
       }
      ]
@@ -6899,6 +7996,28 @@
        "code": "isequal({1, 'a'}, {1, 'a'})",
        "out": [
         "ans = 1"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "isequaln",
+     "forms": [
+      "isequaln(a, b)",
+      "isequaln(a, b, c, ...)"
+     ],
+     "text": "isequal that takes NaN as equal to NaN, and <missing> as equal to <missing>.",
+     "examples": [
+      {
+       "code": "isequaln([1 NaN], [1 NaN])",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "isequal([1 NaN], [1 NaN])",
+       "out": [
+        "ans = 0"
        ]
       }
      ]
@@ -7633,6 +8752,34 @@
        "code": "roots([1 2i 1])",
        "out": [
         "ans = [0 - 2.414213562373095i; 0 + 0.414213562373095i]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "poly",
+     "forms": [
+      "poly(r)",
+      "poly(A)"
+     ],
+     "text": "The coefficients of the polynomial with roots r, highest power first. For a square matrix they are the ones of its characteristic polynomial, with the eigenvalues as roots.",
+     "examples": [
+      {
+       "code": "poly([1 2])",
+       "out": [
+        "ans = [1 -3 2]"
+       ]
+      },
+      {
+       "code": "poly([2 0; 0 3])",
+       "out": [
+        "ans = [1 -5 6]"
+       ]
+      },
+      {
+       "code": "roots(poly([4 1]))",
+       "out": [
+        "ans = [4; 1]"
        ]
       }
      ]

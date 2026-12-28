@@ -29,7 +29,7 @@
   const EXTRA = { zeros: 2, ones: 2, eye: 2, eps: 0, realmax: 2, realmin: 2, sum: 1, prod: 1 };
   // Functions that take any kind of value: they get these as they are.
   const PASS = new Set(['iscell', 'isstruct', 'cellfun', 'arrayfun', 'structfun', 'num2cell', 'struct', 'fieldnames', 'isfield', 'rmfield',
-    'class', 'isequal', 'ischar', 'isstring', 'iscellstr', 'isnumeric', 'numel', 'length', 'isempty', 'islogical', 'disp', 'sprintf', 'fprintf',
+    'class', 'isequal', 'isequaln', 'ischar', 'isstring', 'iscellstr', 'isnumeric', 'numel', 'length', 'isempty', 'islogical', 'disp', 'sprintf', 'fprintf',
     'string', 'horzcat', 'vertcat', 'cat', 'ndims', 'isvector', 'isrow', 'iscolumn', 'isscalar', 'ismatrix', 'ismissing', 'strcmp', 'strcmpi', 'upper',
     'lower']);
   // Functions that move values: the first is as it is, and the numbers after it become double.
@@ -266,11 +266,12 @@
     return new (M().Mat)(...shape, Float64Array.from(list, Number), false, true);
   };
   // isequal of two arrays of the same size, one of them typed.
-  const same = (a, b, bad) => {
+  const same = (a, b, bad, nan = false) => {
     if (M().isComplex(a) || M().isComplex(b)) return bad('typedcomplex');
     const [x, y] = [items(a), items(b)];
     const f = comparer('==', a, b, bad);
-    return Array.from(x).every((v, k) => f(v, y[k]));
+    // nan: NaN is equal to NaN, for isequaln.
+    return Array.from(x).every((v, k) => f(v, y[k]) || (nan && Number.isNaN(v) && Number.isNaN(y[k])));
   };
   // The class of [a b; c d]: the first integer class, or single. With letters in it the result is text.
   const joinKind = (list) => {
@@ -834,7 +835,8 @@
     return { outs: outs.slice(0, to.length).map((v, k) => (text && !k && kind === null ? mm.toChar(v) : put(v, to[k]))) };
   };
   // Does this file look at the call first? For its own functions, for a typed value, and for the name of a class.
-  const asks = (name, list) => own(FUNCTIONS, name) || list.some(M().isTyped) || list.some((v, i) => asCodes(name, list, i))
+  // The functions of helpers.js take these values themselves.
+  const asks = (name, list) => own(A.helpers.FUNCTIONS, name) ? false : own(FUNCTIONS, name) || list.some(M().isTyped) || list.some((v, i) => asCodes(name, list, i))
     || (own(EXTRA, name) && list.some((v, i) => isText(v) && (i > 0 || !['sum', 'prod'].includes(name))));
   // Looks at a call: { outs }, its outputs, or { args }, the values that the function itself then takes.
   // ctx: { bad(code, text, count), call(name, args, n), arity() }.

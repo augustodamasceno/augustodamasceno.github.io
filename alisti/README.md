@@ -3,7 +3,7 @@
 ![Alisti in use: a matrix, its eigenvalues and a linear system on the command line, the variables in the Memory tab, an error with its reason, a plot, an example run from the Doc tab, a script typed in the Editor, five example scripts (a fuzzy system that brakes a car, four solids in 3-D, PID control, k-means and a terrain), the six plots in a grid and a profile saved](../assets/img/alisti-demo-en.gif)
 
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
-`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, errors, 412 functions and 12 commands. The command line, Memory, Editor, Doc and each plot are panels: tabs in groups, with a split to drag between two groups. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
+`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, errors, 471 functions and 12 commands. The command line, Memory, Editor, Doc and each plot are panels: tabs in groups, with a split to drag between two groups. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
 and so on, unless `hold on` or `subplot` puts it in the current one. Plots can be lines, steps, stems, bars, filled polygons, stacked areas, error bars, box plots, pies, arrows, contours, polar plots, 3-D points, lines and
 surfaces, and matrices as colored cells. An axes takes up to 9 lines. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
 runs it and stops at the first error. Lines and scripts run in a Web Worker, so the page stays free. Stop, next to the command line and next to Run in the Editor (or Ctrl+C
@@ -34,13 +34,15 @@ size(A)`, `'it''s'`, `"say ""hi"""`, `['ab' 'cd']`, `"a" + 1`, `["a" "bc"]`, `sp
 `fprintf`, `disp`, `num2str(pi, 8)`, `num2str(A)`, `double('Hi')`, `str2double('1.5')`, `char(72)`, `string(pi)`, `strlength`,
 `{1, 'a'; [1 2], "s"}`, `c{2}`, `c(2)`, `c{:}`, `c{end+1} = 5`, `c(2) = []`, `s.a = 1`, `s.a.b`, `s.(name)`, `s(2).a = 5`,
 `[s.a]`, `struct('a', 1, 'b', 'x')`, `cell(2, 3)`, `cellfun(@numel, c)`, `cellfun(f, c, 'UniformOutput', false)`, `arrayfun(f, A)`, `structfun(f, s)`, `num2cell`,
-`fieldnames(s)`, `isfield(s, 'a')`, `rmfield(s, 'a')`, `iscell`, `isstruct`,
+`fieldnames(s)`, `isfield(s, 'a')`, `rmfield(s, 'a')`, `getfield(s, 'a', {2})`, `setfield`, `[t, k] = orderfields(s)`, `struct2cell`, `cell2struct(c, names, 2)`, `cell2mat`, `iscell`, `isstruct`,
 `upper(t)`, `lower`, `strtrim`, `strcat(a, b)`, `strrep(t, old, new)`, `replace`, `[c, m] = strsplit(t, ',')`, `strjoin(c, ', ')`,
 `[tok, m] = regexp(t, '(\w+)=(\d+)', 'tokens', 'match')`, `regexp(t, '(?<day>\d+)', 'names')`, `regexpi`, `regexprep(t, '(\w+) (\w+)', '$2 $1')`,
 `sscanf(t, '%d,', [2 Inf])`, `[p, m] = split(t, ["," ";"])`, `join(s, ', ', 1)`, `extractBetween(t, '<', '>', 'Boundaries', 'inclusive')`, `extractBefore(t, '.')`, `extractAfter`,
 `pad(t, 8, 'left', '0')`, `strip(t, 'right', '0')`, `erase(t, ',')`, `mean('ab')`, `max('abc')`, `str2double({'1', '2'})`,
-`strcmp(a, b)`, `strcmpi`, `strncmp(a, b, n)`, `strfind(t, part)`, `contains(t, part, 'IgnoreCase', true)`, `startsWith`, `endsWith`,
-`strings(2, 3)`, `missing`, `ismissing(x, -1)`, `int2str(x)`, `mat2str(A, 17)`, `class(x)`, `isequal(a, b)`, `ischar`, `isstring`, `isnumeric`, `iscellstr`,
+`strcmp(a, b)`, `strcmpi`, `strncmp(a, b, n)`, `strncmpi`, `strfind(t, part)`, `count(t, part)`, `insertAfter(t, mark, new)`, `insertBefore`, `eraseBetween(t, '(', ')')`, `reverse`,
+`[first, rest] = strtok(t, ',')`, `splitlines`, `newline`, `blanks(3)`, `deblank`, `cellstr`, `isspace`, `isletter`, `isstrprop(t, 'digit')`, `[x, ok] = str2num('[1 2]')`,
+`isStringScalar`, `isvarname`, `iskeyword`, `contains(t, part, 'IgnoreCase', true)`, `startsWith`, `endsWith`,
+`strings(2, 3)`, `missing`, `ismissing(x, -1)`, `int2str(x)`, `mat2str(A, 17)`, `class(x)`, `isequal(a, b)`, `isequaln`, `ischar`, `isstring`, `isnumeric`, `iscellstr`,
 `format short`, `plot(x, y, '--o')`, `plot(x, Y)` (a line for each column), `bar(Y)` (groups), `semilogy`, `semilogx`, `loglog`, `stairs`, `stem(x, y)`, `fill(x, y, 'g')`,
 `quiver(X, Y, U, V)`, `contour(X, Y, Z, n)`, `contourf`, `axis equal`, `axis square`, `scatter`, `bar`, `histogram(x, n)`, `title`, `xlabel`, `ylabel`,
 `plot(x, y, 'LineWidth', 2, 'DisplayName', 'a')`, `scatter(x, y, sizes, c, 'filled')`, `bar(y, 0.5)`, `title({'line 1', 'line 2'})`, `quiver(X, Y, U, V, 0, 'w')`, `legend('a', 'b')`, `legend show`,
@@ -53,12 +55,12 @@ size(A)`, `'it''s'`, `"say ""hi"""`, `['ab' 'cd']`, `"a" + 1`, `["a" "bc"]`, `sp
 `xscale log`, `yyaxis right`, `sgtitle('text', 'FontSize', 14)`, `==`,
 `~=`, `<=`, `&`, `|`, `~`, `&&`, `||`, `true`, `x(x > 0)`, `xor`, `isnan`, `if`/`elseif`/`else`/`end`, `switch`/`case`/`otherwise`, `try`/`catch err`,
 `error('shop:price', 'No price for %s', name)`, `warning('Low: %d', x)`, `warning('off', id)`, `assert(cond, msg)`, `rethrow(err)`, `throw(err)`, `MException(id, msg)`,
-`nargin`, `nargout`, `narginchk(1, 3)`, `varargin`, `varargout`, `feval(f, x)`, `[a, b] = deal(x)`, `func2str(f)`, `str2func('sin')`, `tic`, `toc`, `t = tic`, `toc(t)`,
+`nargin`, `nargout`, `narginchk(1, 3)`, `varargin`, `varargout`, `feval(f, x)`, `plus(a, b)`, `cellfun(@times, a, b)` and a name for each other operator, `[a, b] = deal(x)`, `func2str(f)`, `str2func('sin')`, `tic`, `toc`, `t = tic`, `toc(t)`,
 `for k = 1:10`, `for (k = 1:10)`, `while`, `break`, `continue`, `return`, `f = @(x) x.^2`, `@(~, y) y`, `[m, i] = f(x)` of a handle, `@sin`, `function [s, p] = f(a, b) ... end`,
 `x(floor(end / 2))`, `'a':'e'`, `A .\ B`, `[1, 2, ]`, `0x1F`, `0b101`, `1d3`, `"a" < "b"`, `s{1}` of a string, `fprintf(1, '%d\n', x)`
 at the end of a script, `A \ b`, `b / A`, `polyval(p, x)`, `polyfit(x, y, n)`, `interp1(x, v, xq, 'spline')`, `interp1(v, xq)`, `find(X, n, 'last')`, `spline(x, y, xq)`, `pchip`, `interp2(X, Y, V, Xq, Yq)`, `conv(u, v, 'same')`, `[n, edges] = histcounts(x, edges)`, `cummax`, `cummin`, `nnz(A)`, `accumarray(places, values, [], @max)`, `sortrows(A, [1 -2])`, `[tf, k] = ismember(A, B)`,
 `union(a, b)`, `intersect`, `setdiff`, `setxor(a, b, 'stable')`, `flip(A, 2)`, `rot90(A, k)`, `sub2ind(size(A), r, c)`, `[r, c] = ind2sub(size(A), k)`, `ind2sub([2 3 4], k)`,
-`randi([1 6], m, n)`, `magic(n)`, `isvector`, `isrow`, `iscolumn`, `isscalar`, `ismatrix`, `eps(x)`, `realmax`, `realmin`, `sind`, `cosd`, `tand`, `deg2rad`, `rad2deg`,
+`randi([1 6], m, n)`, `magic(n)`, `isvector`, `isrow`, `iscolumn`, `isscalar`, `ismatrix`, `issymmetric(A, 'skew')`, `ishermitian`, `isdiag`, `istril`, `istriu`, `height`, `width`, `issorted(x, 'descend')`, `range(x)`, `[lo, hi] = bounds(x)`, `eps(x)`, `realmax`, `realmin`, `sind`, `cosd`, `tand`, `deg2rad`, `rad2deg`,
 `quantile(x, p)`, `quantile(x, 4)`, `prctile(x, [25 75])`, `iqr`, `skewness(x, 0)`, `kurtosis`, `[z, mu, sigma] = zscore(x)`, `movmean(x, 7)`, `movmean(x, [6 0], 'omitnan')`,
 `normpdf(x, mu, sigma)`, `normcdf(x, mu, sigma, 'upper')`, `norminv(p)`, `tcdf(t, nu)`, `binopdf(k, n, p)`, `poisspdf(k, lambda)`,
 `polyder(a, b)`, `polyint(p, k)`, `[x, r] = deconv(y, h)`, `[r, p, k] = residue(b, a)`, `[FX, FY] = gradient(F, hx, hy)`, `fft2`, `ifft2`, `fftshift`, `ifftshift`,
@@ -72,9 +74,9 @@ at the end of a script, `A \ b`, `b / A`, `polyval(p, x)`, `polyfit(x, y, n)`, `
 `[t, y] = ode15s(f, tspan, y0)`, `integral2(f, x0, x1, y0, @(x) 1 - x)`, `[x, fx, flag, out, J] = fsolve(f, x0)`, `[p, res, r] = lsqcurvefit(f, p0, x, y, lb, ub)`,
 `[x, fx, flag] = linprog(f, A, b, Aeq, beq, lb, ub)`, `[x, fx, flag] = quadprog(H, f, A, b, Aeq, beq, lb, ub)`, `1 + 2i`, `i`,
 `abs(z)`, `angle`, `real`, `imag`, `conj`, `complex(a, b)`, `isreal`, `z'` (conjugate transpose), `z.'`, `fft(x, n)`,
-`ifft`, `roots(p)`, `eig(A)`, `[V, D] = eig(A)`, `svd(A)`, `[U, S, V] = svd(A, 'econ')`, `asin(2)`, `sort(z)`,
+`ifft`, `roots(p)`, `poly(r)`, `poly(A)`, `eig(A)`, `[V, D] = eig(A)`, `svd(A)`, `[U, S, V] = svd(A, 'econ')`, `asin(2)`, `sort(z)`,
 `mod(x, y)`, `rem`, `sign`, `fix`, `gcd`, `lcm`, `fliplr`, `flipud`, `circshift(A, k)`, `horzcat`, `vertcat`, `cat(dim, A, B)`, `ndims`,
-`[X, Y] = meshgrid(x, y)`, `logspace(a, b, n)`, `dot(a, b)`, `cross(a, b)`, `kron(A, B)`, `trace(A)`, `rank(A)`,
+`[X, Y] = meshgrid(x, y)`, `ndgrid`, `logspace(a, b, n)`, `dot(a, b)`, `cross(a, b)`, `kron(A, B)`, `trace(A)`, `rank(A)`,
 `rank(A, tol)`, `pinv(A)`, `pinv(A, tol)`, `expm(A)`, `A ^ 2`, `2 ^ A`, `[L, U, P] = lu(A)`,
 `[Q, R] = qr(A, 'econ')`, `R = chol(A)`, `[R, p] = chol(A)`, `cond(A, p)`, `null(A)`, `orth(A)`, `diag(v, k)`, `diag(A)`, `triu(A, k)`, `tril(A, k)`,
 `randperm(n, k)`, `conv2(A, B, 'same')`, `bitand`, `bitor`, `bitxor`, `bitshift(a, k)`, `dec2bin(d, n)`, `bin2dec`,
@@ -256,7 +258,8 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `string(A)` writes each value of a matrix on its own, as `num2str` writes one number. Joins such as `["a" [1 2]]` and
   `"x" + [1 2]` do the same. `string(NaN)` is `<missing>`, and so is a complex number with a NaN part. `string(1+0i)`
   keeps the `+0i`. `char("")` is 0×0. Checked with 232 calls typed in MATLAB R2026b.
-- `missing` is `<missing>` beside strings and `NaN` beside numbers, as MATLAB. `char` of a string array with several texts gives rows,
+- `missing` is `<missing>` beside strings and `NaN` beside numbers, as MATLAB. Alone it has a class of its own, `missing`, also in a
+  variable. A variable that holds it takes only another `missing`: after `x = missing`, `x(2) = 5` is an error. `char` of a string array with several texts gives rows,
   where MATLAB gives an array of three dimensions.
 - `double` of a string array reads the number each text holds, or NaN: digits with a point, an exponent after `e` or `E`, a
   sign, `Inf` and `NaN` in any case, commas between the digits before the point, and `a + bi`. `str2double` reads more, as
@@ -339,7 +342,7 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   `[0 0]`. `trapz([])` is 0. `xcorr` of one value with a vector is a column. `freqz(b, a, w)` with a row `w` gives rows.
 - `mode` counts each NaN as a value of its own that comes once, after the numbers, as MATLAB: `[m, f] = mode([NaN NaN])` gives `NaN`
   and 1. A lane with no values gives `NaN` and 0. `strrep` gives a string when `old` or `new` is a string.
-- Alisti stops where MATLAB stops, so code that runs here runs there. `tests/matlab_refused.json` has 2078 calls that ended in an error
+- Alisti stops where MATLAB stops, so code that runs here runs there. `tests/matlab_refused.json` has 2705 calls that ended in an error
   when typed in MATLAB R2026b, and `test_refused.py` checks that Alisti stops at every one:
   - A logical value is an error in 96 functions that work on numbers, such as `sin(true)`, `inv(true)`, `eig(true(2))` and
     `round(true, 2)`, and in `xline`, `pie`, `boxplot`, `text`, `xticks` and `view`. `double(x)` gives 0 and 1. `sum`, `any`, `find`, `+` and the others that take one in MATLAB still do.
@@ -593,7 +596,7 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   double array.
 - A function takes single and integers where MATLAB does, and the result has the class MATLAB gives: `conv(int8([1 2]), [1 1])` is double, and
   `median(int8([1 2 4]))` is `int8`. The rules come from 16,678 calls typed in MATLAB R2026b, with `single`, `int8`, complex, logical, text and empty values in
-  each place of each function, and with integers near the limits of their class (`RULES` and `LETTERS` in `src/types.js`). The class is the same in every call that Alisti takes, but for `missing` alone, which is a string here. A single result is the
+  each place of each function, and with integers near the limits of their class (`RULES` and `LETTERS` in `src/types.js`). The class is the same in every call that Alisti takes. A single result is the
   double result rounded once, so its last digit can differ from MATLAB's in `pinv`, `polyfit`, `xcorr`, `detrend` and `rlocus`.
 - `trapz`, `cumtrapz`, `cross`, `diff` and `iqr` of integers work one step at a time, as MATLAB. Each step is rounded and stops at the limits of the
   class: `cumtrapz(int8([100 120 100]))` is `[0 64 64]`. `quantile` of a class of 8 or 16 bits goes through single first.
@@ -619,6 +622,17 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   `[a, b] = deal(x)`: with `c{:}` or `s.a` on the left it is an error. `find(X, n, 'last')` takes a finite count. `interp1(v, xq)` takes
   a vector `v`, and the methods of the full form. `rng default` and `rng('default')` are the forms of `rng` with a word:
   `rng('shuffle')`, a generator name and `s = rng` are errors. MATLAB takes each of these.
+- The names of the operators, such as `plus` and `mtimes`, run the code of the operator, so the result and the errors are the same.
+- The functions of `src/helpers.js` follow 2,228 calls typed in MATLAB R2026b. `isletter`, `isstrprop` and `isspace` go by the Unicode
+  tables of the browser, so a letter that is new in Unicode can give another answer than MATLAB. A letter that takes two UTF-16 codes is none.
+- `deblank`, `cellstr` and `strtok` take off or skip the white space of MATLAB, which has the codes 28 to 31 and leaves out the spaces that
+  do not break a line, 160, 8199 and 8239. `deblank` and `cellstr` take off `char(0)` too.
+- `str2num(t)` runs `t` as code, as MATLAB, and gives `[]` when `t` stops with an error. `str2double` reads a number and runs nothing.
+  `str2num(t, 'Evaluation', 'restricted')` is an error.
+- `poly(A)` takes the eigenvalues of `A`, so its last digits are theirs. The roots go in one at a time, as MATLAB's documentation shows.
+- `ndgrid` takes one or two vectors, and `cell2struct` a dim of 1 or 2. `struct2cell` of a struct array takes a column. `issorted` takes a
+  dim, `'rows'` and a direction, and no `'MissingPlacement'` or `'ComparisonMethod'`. MATLAB takes these forms, some of them with
+  arrays of three dimensions.
 
 A new function takes its MATLAB name and the result of its NumPy twin. When NumPy has no twin (`nthroot`), the test
 uses the exact value. [`ROADMAP.md`](ROADMAP.md) has the plan for what comes next.
@@ -652,6 +666,7 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `src/solve.js`                | `integral`, `fminbnd`, `fminsearch`, `ode45`, `ode23`, `deval`, `odeset`, `optimset`, the options of `fzero` |
 | `src/interp.js`               | `spline`, `pchip`, `interp2`, `histcounts`, the methods of `interp1` |
 | `src/sets.js`                 | `union`, `ismember`, `accumarray`, `sortrows`, `flip`, `randi`, `magic`, `eps`... |
+| `src/helpers.js`              | `plus`, `colon`, `count`, `strtok`, `cell2mat`, `getfield`, `issorted`, `ndgrid`, `poly`... |
 | `src/stats.js`                | `quantile`, `skewness`, `movmean`, `zscore`, `normcdf`, `norminv`, `tcdf`, `binopdf`... |
 | `src/signal.js`               | `polyder`, `deconv`, `residue`, `gradient`, `fft2`, `xcorr`, `butter`, `freqz`, `filtfilt`... |
 | `src/control.js`              | `tf`, `ss`, `feedback`, `step`, `lsim`, `bode`, `nyquist`, `rlocus`, `margin`, `c2d`... |
@@ -684,6 +699,7 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `tests/solve_ref.py`          | The steps of `solve.js` again, in Python doubles                   |
 | `tests/interp_ref.py`         | The steps of `interp.js` again, in Python doubles or in fractions  |
 | `tests/sets_ref.py`           | The functions of `sets.js` with NumPy                              |
+| `tests/helpers_ref.py`        | The functions of `helpers.js` in Python, with NumPy and `re`       |
 | `tests/stats_ref.py`          | Quantiles and moments with NumPy, and exact distributions          |
 | `tests/signal_ref.py`         | Polynomials, filters and spectra, with NumPy or step by step       |
 | `tests/control_ref.py`        | The steps of `control.js` again, in Python doubles                 |
@@ -716,7 +732,7 @@ MATLAB R2026b, and `test_ranges.py` compares every value. `test_matrix.py` check
 lines: each value of a range must be within 1 ULP of the exact `a + k * s` (fractions), and `linspace` within 1 ULP of `numpy.linspace`.
 `values.test.js` and `test_values.py` do the same for the other functions whose rule is MATLAB's own: 7578 sources of
 `matlab_values.json`, for `mod`, `rem`, `gradient`, `polyval`, `inv`, `cond`, `histcounts`, `lsim`, `regexp`, `rand`, the count of `linspace`, a `for` over a range, the values with `Inf` and
-`NaN`, and the sizes and classes of `[ ]` with empty pieces, `find`, `diff`, `conv`, `mode`, `median`, `freqz`, `xcorr` and `strrep`, and 360 lines with the forms of the language, such as `x(floor(end / 2))`, `'a':'e'` and `0x1F`. The second list of that file has 6135 calls with `single`, integer, complex, logical, text and empty values in each place of a function, and there the class and the size of the result must be MATLAB's too. `refused.test.js` and `test_refused.py` check the other side: the 2078 sources of `matlab_refused.json` ended in an error in MATLAB R2026b, and each must end in an error in Alisti.
+`NaN`, and the sizes and classes of `[ ]` with empty pieces, `find`, `diff`, `conv`, `mode`, `median`, `freqz`, `xcorr` and `strrep`, and 360 lines with the forms of the language, such as `x(floor(end / 2))`, `'a':'e'` and `0x1F`. The second list of that file has 7366 calls with `single`, integer, complex, logical, text and empty values in each place of a function, and there the class and the size of the result must be MATLAB's too. `refused.test.js` and `test_refused.py` check the other side: the 2705 sources of `matlab_refused.json` ended in an error in MATLAB R2026b, and each must end in an error in Alisti.
 `sweep.test.js` and `test_sweep.py` put odd values in each place of each function: an empty matrix, `NaN`, text, a cell array, a handle, a `single`, a complex number. It also has matrices with `NaN` and `Inf` in `inv`, `^`, `\` and `/`. It has integers near the limits of their class too. The 37,725 lines must give the value or the error of the Python reference.
 Matrices are checked as 2-D NumPy arrays, value by value
 and shape by shape. `oracle.py` reads each line with a parser of its own (precedence climbing, where `syntax.js`
@@ -888,6 +904,10 @@ numbers. `sets_ref.py` takes them to NumPy (`isin`, `unique`, `lexsort`, `bincou
 be the same, bit for bit. `test_sets.py` also compares the sets with `numpy.union1d` and the like and with Python's own sets, takes each
 result back from its places, and checks the sums of 29 magic squares.
 
+`helpers.test.js` runs 6851 sessions: odd values in each place of the 59 functions, and random numbers, texts, cells and structs in all of them.
+`helpers_ref.py` gives the same values in Python. `test_helpers.py` also checks each name of an operator against the operator, `cell2mat` against
+`numpy.block`, the letters of `isstrprop` against Python's `unicodedata`, and `poly` against the exact coefficients, worked out with fractions.
+
 `stats.test.js` runs 5795 cases. Quantiles (`numpy.quantile` with `method='hazen'`), moments, moving means and z-scores must be NumPy's, bit for
 bit. The distributions are checked against the exact value, from mpmath at 400 bits and checked by MPFR or SciPy: `normpdf` and `normcdf` within
 4 ULP and `norminv` within 3, over the whole range. `tcdf`, `binopdf` and `poisspdf` go through `exp`, so their error grows with the size
@@ -938,10 +958,10 @@ functions made it, in its own line or in an earlier line that made a variable it
 one of them has no single right answer: the transcendental functions, `randn`, the special functions and the
 distributions (`INEXACT` in `oracle.py`). Such a value may differ by 2 ULP, or by 32 after a distribution. `binopdf` and `poisspdf` of
 values near 1e-124 come from `exp` of about -285, so `sweep.test.js` lets these two differ by up to 1,000. Every other
-value must be the same double. In three seeds that is 685,062 values, and none differs. Of the 99,199 values after an
+value must be the same double. In three seeds that is 847,484 values, and none differs. Of the 100,063 values after an
 inexact function, 105 differ, by 2 ULP at most. Of the 1,848 after a distribution, 555 differ, by 242 ULP at most.
 
-An error must have the same code as the reference. For 305 of the 358 codes that the batteries reach, the message
+An error must have the same code as the reference. For 316 of the 369 codes that the batteries reach, the message
 must also name the same function or operator. The other 53 show a size or a piece of the line, which `oracle.py`
 does not build. `test_engine.py` has 35 lines with the column where the mark of the error goes.
 
@@ -967,7 +987,7 @@ missing, so a battery that died cannot pass. `floors.json` has the number of cas
 sees fewer fails. `ALISTI_FLOORS=write` writes the file again after a battery changes, and the diff shows what
 changed. `run_js.py --seed 777` writes the batteries of another seed to `tests/seed-777/`, which is not committed,
 and `ALISTI_SEED=777` makes the tests read them, with half of each floor. Every limit of the tests was set from
-three seeds: the one of the repository, 777 and 31337. All 42 tests pass with each. The largest batteries, `matrix` and
+three seeds: the one of the repository, 777 and 31337. All 43 tests pass with each. The largest batteries, `matrix` and
 `complex`, need more than 1.1 GB of memory and ran here under a cap of 3 GB. Each test ran under 1.5 GB.
 
 Why each result differs from NumPy, with the source code and the standards behind it, is written as comments

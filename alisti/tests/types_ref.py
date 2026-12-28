@@ -31,7 +31,7 @@ INTS = ["int8", "int16", "int32", "int64", "uint8", "uint16", "uint32", "uint64"
 KINDS = ["single", *INTS]
 NUMERIC = ["double", *KINDS]
 FUNCTIONS, EXTRA = O.TYPES, O.TYPES_EXTRA
-PASS = {"iscell", "isstruct", "cellfun", "arrayfun", "structfun", "num2cell", "struct", "fieldnames", "isfield", "rmfield", "class", "isequal",
+PASS = {"iscell", "isstruct", "cellfun", "arrayfun", "structfun", "num2cell", "struct", "fieldnames", "isfield", "rmfield", "class", "isequal", "isequaln",
         "ischar", "isstring", "iscellstr", "isnumeric", "numel", "length", "isempty", "islogical", "disp", "sprintf", "fprintf", "string",
         "horzcat", "vertcat", "cat", "ndims", "isvector", "isrow", "iscolumn", "isscalar", "ismatrix", "ismissing", "strcmp", "strcmpi",
         "upper", "lower"}
@@ -315,12 +315,13 @@ def compare(op, a, b):
     return np.array(out, dtype=bool).reshape(size)
 
 
-def same(a, b):
+def same(a, b, nan=False):
     if O.is_complex(a) or O.is_complex(b):
-        fail("typedcomplex", "isequal")
-    go = comparer(a, b, "isequal")
+        fail("typedcomplex", "isequaln" if nan else "isequal")
+    go = comparer(a, b, "isequaln" if nan else "isequal")
     for x, y in zip(exact(a), exact(b)):
-        if not go("==", x, y):
+        # nan: isequaln, for which NaN is equal to NaN.
+        if not go("==", x, y) and not (nan and x != x and y != y):
             return False
     return True
 
@@ -923,6 +924,8 @@ def ruled(name, values, n, names, bare, omit, draws=False):
 
 
 def asks(name, values):
+    if name in O.HELPERS:  # helpers_ref.py takes these values itself
+        return False
     return name in FUNCTIONS or any(is_typed(v) for v in values) or any(as_codes(name, values, i) for i in range(len(values))) or (
         name in EXTRA and any(is_text(v) for v in (values[1:] if name in ("sum", "prod") else values)))
 

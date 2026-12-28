@@ -49,7 +49,7 @@ def moved(v, turn):
     if O.is_box(v):
         out = turn(v.v)
         return O._box(v, *out.shape, list(out.reshape(-1)))
-    return O.tidy(np.ascontiguousarray(turn(v))) if O.is_mat(v) else v
+    return O.tidy(O.packed(turn(v), v)) if O.is_mat(v) else v
 
 
 def no_value(v):

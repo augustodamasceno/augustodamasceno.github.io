@@ -175,5 +175,5 @@
     }
   };
 
-  A.cell = { FUNCTIONS, isName, wordOf, kindOf, gather, run };
+  A.cell = { FUNCTIONS, KEYWORDS, isName, wordOf, kindOf, gather, run };
 })(globalThis.Alisti = globalThis.Alisti || {});

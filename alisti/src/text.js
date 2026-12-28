@@ -655,6 +655,7 @@
       if (v.list.every((x) => typeof x === 'number' || BigInt.asIntN(54, x) === x)) return all(String);
       return `(${all((x) => String(x >> 32n))} * 4294967296 + ${all((x) => String(x & 0xffffffffn))})`;
     }
+    if (mm.isAbsent(v)) return v.list.length === 1 ? 'missing' : `repmat(missing, ${v.rows}, ${v.cols})`;
     if (mm.isStr(v)) {
       if (!v.list.length) return v.rows || v.cols ? `reshape(string([]), ${v.rows}, ${v.cols})` : 'string([])';
       const one = (s) => {

@@ -7,7 +7,7 @@
   SPDX-License-Identifier: BSD-2-Clause
 */
 /* Functions on text: upper, strtrim, strcat, strrep, strsplit, strjoin, strcmp, strfind, contains, replace, int2str,
- * mat2str... and the kind of a value: ischar, isstring, isnumeric, iscellstr, class and isequal. Call forms are
+ * mat2str... and the kind of a value: ischar, isstring, isnumeric, iscellstr, class, isequal and isequaln. Call forms are
  * MATLAB's. Needs matrix.js, text.js and cell.js. engine.js checks the number of values and calls these.
  * Text is one row of char, a string array, or a cell array of rows of char. The result has the kind and the shape of
  * the first text. Every position counts UTF-16 code units, as MATLAB.
@@ -18,9 +18,9 @@
   // [fewest, most] values of each function.
   const FUNCTIONS = {
     upper: [1, 1], lower: [1, 1], strtrim: [1, 1], strcat: [1, Infinity], strrep: [3, 3], strsplit: [1, 4], strjoin: [1, 2],
-    strcmp: [2, 2], strcmpi: [2, 2], strncmp: [3, 3], strfind: [2, 2], contains: [2, 4], startsWith: [2, 4],
+    strcmp: [2, 2], strcmpi: [2, 2], strncmp: [3, 3], strncmpi: [3, 3], strfind: [2, 2], contains: [2, 4], startsWith: [2, 4],
     endsWith: [2, 4], replace: [3, 3], int2str: [1, 1], mat2str: [1, 3], ischar: [1, 1], isstring: [1, 1],
-    isnumeric: [1, 1], iscellstr: [1, 1], isequal: [2, Infinity], class: [1, 1], ndims: [1, 1], ismissing: [1, 2],
+    isnumeric: [1, 1], iscellstr: [1, 1], isequal: [2, Infinity], isequaln: [2, Infinity], class: [1, 1], ndims: [1, 1], ismissing: [1, 2],
   };
   const flag = (yes) => new (M().Mat)(1, 1, Float64Array.of(yes ? 1 : 0), false, true);
   const flags = (rows, cols, list) => new (M().Mat)(rows, cols, Float64Array.from(list, (x) => (x ? 1 : 0)), false, true);
@@ -77,6 +77,7 @@
     if (!mm.isChar(v) && !mm.isStr(v) && !mm.isCell(v)) return v;
     const letters = (x) => new mm.Mat(x.rows, x.cols, mm.codes(cased(mm.string(x), up)), true);
     if (mm.isChar(v)) return letters(v);
+    if (mm.isAbsent(v)) return v;
     if (mm.isStr(v)) return new mm.Str(v.rows, v.cols, v.list.map((s) => (s === null ? null : cased(s, up))));
     if (!v.list.every(mm.isChar)) bad('celltext');
     return new mm.Cell(v.rows, v.cols, v.list.map(letters));
@@ -257,7 +258,7 @@
     return t.kind === 'string' ? mm.str(out) : mm.text(out);
   };
 
-  // strcmp, strcmpi and strncmp. What is not text is equal to nothing, as MATLAB. n: the first n letters only.
+  // strcmp, strcmpi, strncmp and strncmpi. What is not text is equal to nothing, as MATLAB. n: the first n letters only.
   const compare = (args, bad, fold, n = null) => {
     const mm = M();
     const read = (v) => {
@@ -277,7 +278,7 @@
       const tall = [x, y].some((v) => typeof v !== 'string' && v.rows > 1);
       if (n !== null) {
         if (tall) bad('textrow');
-        return s.slice(0, n) === t.slice(0, n);
+        return fold ? cased(s.slice(0, n), false) === cased(t.slice(0, n), false) : s.slice(0, n) === t.slice(0, n);
       }
       // Two char arrays must have the same size too; one string and one row of char, the same letters.
       if (typeof x !== 'string' && typeof y !== 'string' ? x.rows !== y.rows || x.cols !== y.cols : tall) return false;
@@ -406,13 +407,20 @@
     if (mm.isCell(v) && v.list.every((x) => mm.isChar(x) && x.rows <= 1)) return { rows: v.rows, cols: v.cols, list: v.list.map((x) => mm.string(x)) };
     return null;
   };
-  const sameStrings = (p, q) => p !== null && q !== null && p.rows === q.rows && p.cols === q.cols && p.list.every((s, k) => s !== null && s === q.list[k]);
+  const sameStrings = (p, q, nan = false) => p !== null && q !== null && p.rows === q.rows && p.cols === q.cols
+    && p.list.every((s, k) => (nan || s !== null) && s === q.list[k]);
   // isequal of two values: the same size and the same values. Numbers, logical values and letters compare as numbers;
   // NaN and <missing> are equal to nothing; the fields of a struct may be in any order. As measured in MATLAB: a handle
   // made with @(x) is equal to itself and to its copies, and to no other handle, though the text be the same; a
   // string array is equal to the same texts as a row of char or as a cell array of rows of char, and to no other kind.
-  const isequal = (a, b, bad) => {
+  // nan: isequaln, for which NaN is equal to NaN and <missing> to <missing>. missing alone is a NaN beside numbers.
+  const isequal = (a, b, bad, nan = false) => {
     const mm = M();
+    if (nan) {
+      const number = (v) => (mm.isMat(v) && !mm.isChar(v) && !mm.isLogical(v)) || typeof v === 'number' || (mm.isTyped(v) && v.kind === 'single');
+      if (mm.isAbsent(a) && number(b)) return isequal(mm.filled(...mm.shape(a), NaN), b, bad, nan);
+      if (mm.isAbsent(b) && number(a)) return isequal(a, mm.filled(...mm.shape(b), NaN), bad, nan);
+    }
     const either = (is) => is(a) || is(b);
     const both = (is) => is(a) && is(b);
     const size = () => {
@@ -420,17 +428,18 @@
       return p[0] === q[0] && p[1] === q[1];
     };
     if (either(mm.isFn)) return both(mm.isFn) && (a === b || (a.name !== null && a.name === b.name));
-    if (either(mm.isStr)) return sameStrings(asStrings(a, true), asStrings(b, true));
+    if (either(mm.isStr)) return sameStrings(asStrings(a, true), asStrings(b, true), nan);
     if (either(mm.isStruct)) {
       if (!both(mm.isStruct) || !size() || a.fields.length !== b.fields.length || !a.fields.every((f) => b.fields.includes(f))) return false;
-      return a.list.every((rec, k) => a.fields.every((f, j) => isequal(rec[j], b.list[k][b.fields.indexOf(f)], bad)));
+      return a.list.every((rec, k) => a.fields.every((f, j) => isequal(rec[j], b.list[k][b.fields.indexOf(f)], bad, nan)));
     }
-    if (either(mm.isCell)) return both(mm.isCell) && size() && a.list.every((x, k) => isequal(x, b.list[k], bad));
+    if (either(mm.isCell)) return both(mm.isCell) && size() && a.list.every((x, k) => isequal(x, b.list[k], bad, nan));
     if (!size()) return false;
-    if (either(mm.isTyped)) return A.types.same(a, b, bad);
+    if (either(mm.isTyped)) return A.types.same(a, b, bad, nan);
     const [x, y] = [mm.values(a), mm.values(b)];
     const [p, q] = [mm.imagOf(a), mm.imagOf(b)];
-    return x.every((_, k) => x[k] === y[k] && p[k] === q[k]);
+    const equal = (s, t) => s === t || (nan && s !== s && t !== t);
+    return x.every((_, k) => equal(x[k], y[k]) && equal(p[k], q[k]));
   };
 
   const classOf = (v) => {
@@ -447,6 +456,8 @@
   const missing = (v, marks, bad) => {
     const mm = M();
     if (mm.isFn(v)) return flag(false);
+    // missing as a mark is NaN for numbers.
+    if (mm.isAbsent(marks) && (typeof v === 'number' || (mm.isMat(v) && !mm.isChar(v) && !mm.isLogical(v)) || (mm.isTyped(v) && v.kind === 'single'))) return missing(v, NaN, bad);
     const [rows, cols] = mm.shape(v);
     const words = marks === undefined || !(mm.isStr(marks) || mm.isChar(marks) || mm.isCell(marks)) ? null : texts(marks, bad).list;
     if (mm.isStr(v)) {
@@ -513,10 +524,10 @@
       case 'strsplit': return strsplit(args, bad);
       case 'strjoin': return [strjoin(args, bad)];
       case 'strcmp': case 'strcmpi': return [compare(args, bad, name === 'strcmpi')];
-      case 'strncmp':
+      case 'strncmp': case 'strncmpi':
         if (typeof c !== 'number' || Number.isNaN(c)) bad('integer');
         // Two texts are the same up to n letters when both have them. A fraction goes away.
-        return [compare([a, b], bad, false, Math.max(Math.floor(c), 0))];
+        return [compare([a, b], bad, name === 'strncmpi', Math.max(Math.floor(c), 0))];
       case 'strfind': {
         if (isRow(a) && isRow(b) && !(mm.isChar(a) && mm.isChar(b))) {
           if ([a, b].some((v) => mm.shape(v)[0] > 1)) bad('textrow');
@@ -539,7 +550,11 @@
       case 'isnumeric': return [flag(classOf(a) === 'double' || mm.isTyped(a))];
       case 'iscellstr': return [flag(mm.isCell(a) && a.list.every(mm.isChar))];
       // With a string array in the call, every value is read as one: isequal('a', "a", 97) is false.
-      case 'isequal': return [flag(args.length > 2 && args.some(mm.isStr) ? args.slice(1).every((v) => sameStrings(asStrings(a), asStrings(v))) : args.slice(1).every((v) => isequal(a, v, bad)))];
+      case 'isequal': case 'isequaln': {
+        const nan = name === 'isequaln';
+        const asText = args.length > 2 && args.some(mm.isStr) && !(nan && args.some(mm.isAbsent));
+        return [flag(args.slice(1).every((v) => (asText ? sameStrings(asStrings(a), asStrings(v), nan) : isequal(a, v, bad, nan))))];
+      }
       // Every value of Alisti has two dimensions.
       case 'ndims': return [2];
       default: return [mm.text(classOf(a))];

@@ -197,6 +197,7 @@ Alisti with each one. The calls where MATLAB stopped with an error are in `tests
 | The words `'all'`, `'omitnan'` and `'includenan'` of the data functions (where each one goes, what is left when every value is `NaN`, the sizes of `max` and `min` of an empty matrix), `cat`, `deal`, `ndims`, `find(X, n, 'last')`, `interp1(v, xq)` and `rng default` | 706, and 120 that MATLAB refuses | `src/engine.js`, `src/data.js`, `src/language.js`, `src/strings.js`, `src/syntax.js` |
 | The class of each result with `single`, integers, text, complex, logical and empty values in each place of a function, and integers near the limits of their class | 16,678 | `src/types.js`, `src/engine.js` |
 | Matrices to a power that is not whole, logarithms and cuts with a zero part, symmetric transforms, weights of `var` and `std`, the texts of `str2double`, `isequal` of strings, and what deletes in `A(k) = []` | 2,618 | `src/linalg.js`, `src/complex.js`, `src/fourier.js`, `src/data.js`, `src/text.js`, `src/strings.js`, `src/engine.js` |
+| The 59 functions of `src/helpers.js` and `src/strings.js` that scripts use around the main ones: what each odd value gives, the white space of `deblank` and `strtok`, the letters of `isstrprop`, the order of `orderfields`, `missing` alone in each place | 2,228 | `src/helpers.js`, `src/strings.js`, `src/engine.js` |
 
 ## Tests only
 

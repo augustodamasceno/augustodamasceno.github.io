@@ -633,7 +633,7 @@
     const [rb, cb] = shapeOf(b);
     if (!mm.isMat(a)) return mm.isComplex(b) ? mm.cmap2(C().div, b, a) : each(b, (t) => t / a);
     if (ra !== rb) fail('solve', '\\');
-    if (!ra || !ca || !cb) return new mm.Mat(ca, cb);
+    if (!ra || !ca || !cb) return mm.tidy(new mm.Mat(ca, cb));
     const complex = mm.isComplex(a) || mm.isComplex(b);
     if (ra === ca) {
       const spoiled = [a, b].some((v) => [mm.values(v), mm.imagOf(v)].some((part) => !part.every(Number.isFinite)));

@@ -45,7 +45,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. Its 412 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra, signals, control, statistics, differential equations, optimization and fuzzy logic, with 2-D and 3-D plots. The Editor loads 211 example scripts. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
+    alisti_text: "Math, science and engineering lab that runs in the browser. Its 471 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra, signals, control, statistics, differential equations, optimization and fuzzy logic, with 2-D and 3-D plots. The Editor loads 211 example scripts. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     alisti_refs: Sources and licenses
@@ -1760,6 +1760,17 @@ en:
           splitshape: "The result of {text} would need three dimensions. Give it one text or a column of them."
           splitcount: "Every text given to {text} must give the same number of parts."
           extractpos: "The positions of {text} are whole numbers inside the text, the lower first."
+          missingset: "{text} holds missing, which takes nothing else there. Start with a string, such as {text} = string(missing)."
+          letterkind: "{text} takes one of these words: alpha, alphanum, cntrl, digit, graphic, lower, print, punct, upper, wspace or xdigit."
+          cellfirst: "{text} takes a cell array as its first value."
+          cellmat: "{text} joins arrays of numbers, letters or logical values, and structs. Their sizes must fit together, and a cell or a handle does not go in."
+          fieldsteps: "{text} takes field names as text and indexes in cells, such as {text}(s, 'a', {2}, ...). Give at least one name and no empty cell."
+          fieldorder: "The order of {text} has every field once: another struct with the same fields, their names, or their places such as [2 1]."
+          thirddim: "The result of {text} would need three dimensions. Give it one struct or a column of them."
+          cellfields: "{text} takes one field name for each row of the cell array, or for each column when the dimension is 2. The names are text."
+          skewopt: "The option of {text} is 'skew' or 'nonskew'."
+          sortedopt: "{text} takes a direction: ascend, descend, monotonic, strictascend, strictdescend or strictmonotonic. 'rows' goes alone."
+          polyarg: "{text} takes a vector of roots or a square matrix."
           padcount: "The length for pad is a whole number from 0 to 100000."
           padside: "{text} takes 'left', 'right' or 'both', and then one letter."
           stiffout: "Write [t, y] = ode15s(f, tspan, y0). Alisti does not have sol = ode15s(...)."
@@ -2004,7 +2015,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 412 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear, sinais, controle, estatística, equações diferenciais, otimização e lógica fuzzy, com gráficos 2-D e 3-D. O Editor carrega 211 scripts de exemplo. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 471 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear, sinais, controle, estatística, equações diferenciais, otimização e lógica fuzzy, com gráficos 2-D e 3-D. O Editor carrega 211 scripts de exemplo. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     alisti_refs: Fontes e licenças
@@ -3719,6 +3730,17 @@ pt:
           splitshape: "O resultado de {text} precisaria de três dimensões. Dê um texto ou uma coluna deles."
           splitcount: "Todos os textos dados a {text} precisam dar o mesmo número de partes."
           extractpos: "As posições em {text} são números inteiros dentro do texto, a menor primeiro."
+          missingset: "{text} guarda missing, que não recebe outra coisa ali. Comece com uma string, como {text} = string(missing)."
+          letterkind: "{text} recebe uma destas palavras: alpha, alphanum, cntrl, digit, graphic, lower, print, punct, upper, wspace ou xdigit."
+          cellfirst: "{text} recebe um cell array como primeiro valor."
+          cellmat: "{text} junta arrays de números, letras ou valores lógicos, e structs. Os tamanhos precisam encaixar, e cell ou handle não entram."
+          fieldsteps: "{text} recebe nomes de campo como texto e índices em cells, como {text}(s, 'a', {2}, ...). Dê pelo menos um nome e nenhuma cell vazia."
+          fieldorder: "A ordem em {text} tem cada campo uma vez: outra struct com os mesmos campos, os nomes deles, ou as posições, como [2 1]."
+          thirddim: "O resultado de {text} precisaria de três dimensões. Dê uma struct ou uma coluna delas."
+          cellfields: "{text} recebe um nome de campo para cada linha do cell array, ou para cada coluna quando a dimensão é 2. Os nomes são textos."
+          skewopt: "A opção de {text} é 'skew' ou 'nonskew'."
+          sortedopt: "{text} recebe uma direção: ascend, descend, monotonic, strictascend, strictdescend ou strictmonotonic. 'rows' vai sozinho."
+          polyarg: "{text} recebe um vetor de raízes ou uma matriz quadrada."
           padcount: "O comprimento no pad é um número inteiro de 0 a 100000."
           padside: "{text} recebe 'left', 'right' ou 'both', e depois uma letra."
           stiffout: "Escreva [t, y] = ode15s(f, tspan, y0). O Alisti não tem sol = ode15s(...)."

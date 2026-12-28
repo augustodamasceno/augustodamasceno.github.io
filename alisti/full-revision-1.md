@@ -3882,7 +3882,7 @@ New findings of this note:
 | 261 | Fixed in Phase 64 | `mat2str(x, 'class')` of an empty double or logical array leaves the class out. MATLAB writes `double([])`, `double(zeros(0,3))` and `logical(zeros(0,3))`. An empty char array that is not 0×0 is `zeros(0,3)` in MATLAB and `''` in Alisti. |
 | 262 | Fixed in Phase 68 | Only a literal `[]` deletes in MATLAB. `e = []; A(:, 1) = e` and `A(2) = zeros(0, 0)` are errors there. Alisti deletes with any 0×0 value. Alisti does the same now. |
 | 263 | Fixed in Phase 65 | `max('a', 'b')` and `max(true, 'a')` are errors in MATLAB, which reads a second value of char as an option. Alisti compares the codes. |
-| 264 | Open | `strings(m, n)`, `logm`, `poly` and `power` do not exist. They join finding 231. `strings` came in Phase 67. |
+| 264 | Fixed in Phase 69, but for `logm` | `strings(m, n)`, `logm`, `poly` and `power` do not exist. They join finding 231. `strings` came in Phase 67, `poly` and `power` in Phase 69. |
 
 Model and configuration of this note: Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, Claude Code 2.1.358, no subagents. MATLAB R2026b ran in MATLAB Online, in headless Chromium. Tokens from the last test of Phase 57 to the last run of `audit.py` of this note (2026-12-26, 13:56 to 17:01 UTC): 192 answers, 392 of input not cached, 685,291 written to the cache, 44,945,484 read from the cache, 227,612 of output.
 

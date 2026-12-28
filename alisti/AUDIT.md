@@ -191,6 +191,13 @@ in MATLAB R2026b, where it ended in an error, and `test_refused.py` checks that 
 | Weights of var and std, and corrcoef of two numbers | 71 | `r=corrcoef("a",1);` | error `strop` |
 | Symmetric transforms | 11 | `r=ifft([1 2 3],'');` | error `ifftopt` |
 | Deleting with a literal [] | 102 | `A=1:4; e=[]; A(1)=e; r=A;` | error `assign` |
+| Names of the operators | 111 | `r=plus(5);` | error `arity` |
+| Ranges and logic operators with odd values | 9 | `r=1:"";` | error `strop` |
+| Helpers of text | 154 | `r=deblank();` | error `arity` |
+| Helpers of cells and structs | 89 | `r=cell2mat();` | error `arity` |
+| Order, extent and shape of an array | 121 | `r=issymmetric();` | error `arity` |
+| Values compared by isequaln | 2 | `r=isequaln();` | error `arity` |
+| Missing in a variable | 141 | `r=sum(missing);` | error `strop` |
 
 ## Conventions that follow MATLAB
 
@@ -1709,7 +1716,7 @@ The tests compare every line and every script with the reference, value by value
 it comes from a function without one right answer (`sin`, `exp`, `randn`, `gamma`, the distributions and the
 others of `INEXACT` in `tests/oracle.py`), in its own line or in a line that made a variable it reads. Every
 other value must be the same double. This table has each value that is not the double of the reference, in
-the batteries where one is: `engine.json` (24774 lines), `numbers.json` (1302 lines), `stats.json` (4231 lines), `interp.json` (25426 lines), `program.json` (706 scripts), `doc.json` (1052 examples).
+the batteries where one is: `engine.json` (24774 lines), `numbers.json` (1302 lines), `stats.json` (4231 lines), `interp.json` (25426 lines), `program.json` (706 scripts), `doc.json` (1148 examples).
 For the distributions and for `gamma`, `erf` and the like the reference is the exact value, rounded once.
 
 | Battery | Script, by its first line | Line | Values | Largest difference | Functions behind the value |

@@ -151,7 +151,7 @@ for (const code of ["MException('a:b', 'text')", "MException('', 'x')", "MExcept
     else if (table && typeof table === 'object') for (const n of Object.keys(table)) names.add(n);
   };
   for (const table of [E.SPECIAL, E.DATA, E.TEXT, E.FIGURE, E.LOGIC, E.NUMERIC, E.COMPLEX, E.ARRAY, E.BITS, E.CELLS, E.STRINGS, E.FUZZY,
-    E.NUMBERS, E.SOLVE, E.INTERP, E.SETS, E.LANGUAGE, E.STATS, E.SIGNAL, E.CONTROL, E.OPTIM, E.PATTERN, E.TYPES, Alisti.functions.functions,
+    E.NUMBERS, E.SOLVE, E.INTERP, E.SETS, E.HELPERS, E.LANGUAGE, E.STATS, E.SIGNAL, E.CONTROL, E.OPTIM, E.PATTERN, E.TYPES, Alisti.functions.functions,
     Alisti.plots.FUNCTIONS]) take(table);
   const counts = {};
   const crashes = [];

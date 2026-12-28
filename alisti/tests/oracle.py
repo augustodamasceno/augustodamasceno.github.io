@@ -171,9 +171,9 @@ CELLS = {"cell": (1, 2), "iscell": (1, 1), "cellfun": (2, np.inf), "arrayfun": (
          "isstruct": (1, 1), "fieldnames": (1, 1), "isfield": (2, 2), "rmfield": (2, 2)}
 # Functions on text and on the kind of a value (strings.js), as (fewest, most) values.
 STRINGS = {"upper": (1, 1), "lower": (1, 1), "strtrim": (1, 1), "strcat": (1, np.inf), "strrep": (3, 3), "strsplit": (1, 4),
-           "strjoin": (1, 2), "strcmp": (2, 2), "strcmpi": (2, 2), "strncmp": (3, 3), "strfind": (2, 2), "contains": (2, 4),
+           "strjoin": (1, 2), "strcmp": (2, 2), "strcmpi": (2, 2), "strncmp": (3, 3), "strncmpi": (3, 3), "strfind": (2, 2), "contains": (2, 4),
            "startsWith": (2, 4), "endsWith": (2, 4), "replace": (3, 3), "int2str": (1, 1), "mat2str": (1, 3),
-           "ischar": (1, 1), "isstring": (1, 1), "isnumeric": (1, 1), "iscellstr": (1, 1), "isequal": (2, np.inf),
+           "ischar": (1, 1), "isstring": (1, 1), "isnumeric": (1, 1), "iscellstr": (1, 1), "isequal": (2, np.inf), "isequaln": (2, np.inf),
            "class": (1, 1), "ndims": (1, 1), "ismissing": (1, 2)}
 # Fuzzy logic (fuzzy.js, fuzzy_ref.py), as (fewest, most) values. plotmf and gensurf draw when alone on a line.
 FUZZY = {**{name: (2, 2) for name in ("trimf", "trapmf", "gaussmf", "gauss2mf", "gbellmf", "sigmf", "dsigmf", "psigmf", "smf",
@@ -189,6 +189,20 @@ SOLVE = {"integral": (3, float("inf")), "fminbnd": (3, 4), "fminsearch": (2, 3),
          "odeset": (0, float("inf")), "optimset": (0, float("inf"))}
 # spline, interp2 and the like (interp.js, interp_ref.py), as (fewest, most) values.
 INTERP = {"spline": (3, 3), "pchip": (3, 3), "interp2": (3, 6), "histcounts": (1, 2)}
+# plus, count, cell2mat, range and the like (helpers.js, helpers_ref.py), as (fewest, most) values.
+HELPERS = {**{name: (2, 2) for name in ("plus", "minus", "times", "rdivide", "ldivide", "power", "mtimes", "mrdivide", "mldivide", "mpower",
+                                        "eq", "ne", "lt", "gt", "le", "ge")},
+           "uminus": (1, 1), "uplus": (1, 1), "transpose": (1, 1), "ctranspose": (1, 1), "colon": (2, 3),
+           "deblank": (1, 1), "blanks": (1, 1), "newline": (0, 0), "splitlines": (1, 1), "count": (2, 4), "insertAfter": (3, 3),
+           "insertBefore": (3, 3), "eraseBetween": (3, 5), "reverse": (1, 1), "isspace": (1, 1), "isletter": (1, 1), "isstrprop": (2, 2),
+           "strtok": (1, 2), "str2num": (1, 1), "isStringScalar": (1, 1), "cellstr": (1, 1), "isvarname": (1, 1), "iskeyword": (0, 1),
+           "cell2mat": (1, 1), "getfield": (2, np.inf), "setfield": (3, np.inf), "orderfields": (1, 2), "struct2cell": (1, 1),
+           "cell2struct": (2, 3), "height": (1, 1), "width": (1, 1), "range": (1, 2), "bounds": (1, 3), "issorted": (1, 3),
+           "issymmetric": (1, 2), "ishermitian": (1, 2), "isdiag": (1, 1), "istril": (1, 1), "istriu": (1, 1), "ndgrid": (1, 2), "poly": (1, 1)}
+FREE |= {*HELPERS, "strncmpi", "isequaln"}
+# Functions for which missing alone is no text, in any place, as MATLAB. string(missing) is a string, and they take it.
+NO_ABSENT = set(("sort unique sortrows union intersect setdiff setxor ismember strtrim strip pad contains startsWith endsWith strcat join "
+                 "strjoin split strsplit replace erase extractBefore extractAfter extractBetween eraseBetween regexp regexpi regexprep").split())
 # Arrays and sets (sets.js, sets_ref.py), as (fewest, most) values.
 SETS = {"nnz": (1, 1), "flip": (1, 2), "rot90": (1, 2), "sub2ind": (2, np.inf), "ind2sub": (2, 2), "accumarray": (2, 5),
         "ismember": (2, 3), "union": (2, 4), "intersect": (2, 4), "setdiff": (2, 4), "setxor": (2, 4), "sortrows": (1, 3),
@@ -1201,6 +1215,12 @@ def absent(rows=1, cols=1):
     return np.full((rows, cols), None, dtype=object).view(Absent)
 
 
+def packed(x, like):
+    """x in one piece of memory, still missing when like is."""
+    out = np.ascontiguousarray(x)
+    return out.view(Absent) if is_absent(like) else out
+
+
 def is_absent(v):
     return isinstance(v, Absent)
 
@@ -1269,7 +1289,7 @@ def to_str(v):
     """MATLAB's string(v): a char array gives one string a row ('' gives ""); each number its own num2str text, NaN
     <missing>, a complex one a+bi (<missing> with a NaN part); logical values "true" and "false"."""
     if is_str(v):
-        return v
+        return np.array(v, dtype=object) if is_absent(v) else v
     if is_typed(v):
         return strings(*v.v.shape, [types_ref().text_one(x) for x in v.v.reshape(-1)])
     if is_complex(v):
@@ -1291,6 +1311,8 @@ def to_str(v):
 def tidy(x):
     """common.tidy, but text and strings stay as they are. The result is in C order, row by row, as Alisti keeps every
     matrix: NumPy adds a matrix in column order in another order, and the last bit of a sum may change."""
+    if is_absent(x):
+        return np.ascontiguousarray(x).view(Absent)
     if isinstance(x, np.ndarray) and x.ndim == 2:
         x = np.ascontiguousarray(x)
     if is_complex(x):
@@ -1635,10 +1657,11 @@ def _numbered(v, first=0):
     return tidy(np.arange(first + 1, first + v.size + 1, dtype=np.float64).reshape(v.shape))
 
 
-def _strings_at(k, items):
-    """Numbers from _numbered back to strings of items; 0, a place made by growing, is <missing>."""
+def _strings_at(k, items, like):
+    """Numbers from _numbered back to strings of items; 0, a place made by growing, is <missing>. missing keeps its class."""
     k = as2d(k)
-    return strings(k.shape[0], k.shape[1], [items[int(i) - 1] if i else None for i in k.reshape(-1)])
+    out = strings(k.shape[0], k.shape[1], [items[int(i) - 1] if i else None for i in k.reshape(-1)])
+    return out.view(Absent) if is_absent(like) else out
 
 
 def _items(v):
@@ -2147,26 +2170,35 @@ def as_strings(v, down=False):
     return None
 
 
-def same_strings(p, q):
-    return p is not None and q is not None and p[0] == q[0] and None not in p[1] and p[1] == q[1]
+def same_strings(p, q, nan=False):
+    return p is not None and q is not None and p[0] == q[0] and (nan or None not in p[1]) and p[1] == q[1]
 
 
-def same_value(a, b):
-    """MATLAB's isequal of two values, with numpy.array_equal for numbers, logical values and letters."""
+def same_value(a, b, nan=False):
+    """MATLAB's isequal of two values, with numpy.array_equal for numbers, logical values and letters. nan: isequaln, for
+    which NaN is equal to NaN and <missing> to <missing>. missing alone is a NaN beside numbers."""
+    if nan and is_absent(a) != is_absent(b):
+        gone, other = (a, b) if is_absent(a) else (b, a)
+        if class_of(other) in ("double", "single"):
+            return same_value(np.full(gone.shape, np.nan), other, True)
     if is_fn(a) or is_fn(b):
         # A handle made with @(x) is equal to itself and its copies only; a named one to the same name.
         return is_fn(a) and is_fn(b) and (a is b or (a.name is not None and a.name == b.name))
     if is_str(a) or is_str(b):
-        return same_strings(as_strings(a, True), as_strings(b, True))
+        return same_strings(as_strings(a, True), as_strings(b, True), nan)
     if is_struct(a) or is_struct(b):
         if not (is_struct(a) and is_struct(b)) or a.v.shape != b.v.shape or set(a.fields) != set(b.fields):
             return False
-        return all(same_value(x[f], y[f]) for x, y in zip(_items(a), _items(b)) for f in a.fields)
+        return all(same_value(x[f], y[f], nan) for x, y in zip(_items(a), _items(b)) for f in a.fields)
     if is_cell(a) or is_cell(b):
-        return is_cell(a) and is_cell(b) and a.v.shape == b.v.shape and all(map(same_value, _items(a), _items(b)))
+        return is_cell(a) and is_cell(b) and a.v.shape == b.v.shape and all(same_value(x, y, nan) for x, y in zip(_items(a), _items(b)))
     if is_typed(a) or is_typed(b):
-        return shape(a) == shape(b) and types_ref().same(a, b)
-    return bool(np.array_equal(as2d(codes(a)), as2d(codes(b))))
+        return shape(a) == shape(b) and types_ref().same(a, b, nan)
+    a, b = as2d(codes(a)), as2d(codes(b))
+    if nan:
+        # Part by part: NaN + 1i is not NaN + 2i.
+        return all(np.array_equal(f(a), f(b), equal_nan=True) for f in (np.real, np.imag))
+    return bool(np.array_equal(a, b))
 
 
 BREAKS = (0, 10, 11, 12, 13)  # the codes that mat2str takes out of the quotes, as char(10)
@@ -2263,6 +2295,8 @@ def missing_ref(v, marks, name):
     if is_fn(v):
         return np.array([[False]])
     given = marks is not None
+    if given and is_absent(marks) and not (is_cell(v) or is_struct(v) or is_str(v) or is_char(v) or is_logical(v)) and not (is_typed(v) and v.kind != "single"):
+        marks = np.float64(np.nan)  # missing as a mark is NaN for numbers
     named_ = given and (is_str(marks) or is_char(marks) or is_cell(marks))
     if is_str(v) or is_cell(v):
         items = list(v.reshape(-1)) if is_str(v) else _items(v)
@@ -2305,11 +2339,12 @@ def string_call(name, values):
         return [np.float64(2)]
     if name == "class":
         return [_one_text(class_of(a))]
-    if name == "isequal":
+    if name in ("isequal", "isequaln"):
         # With a string array in the call, every value is read as one: isequal('a', "a", 97) is false.
-        if len(values) > 2 and any(is_str(v) for v in values):
-            return [flag(all(same_strings(as_strings(a), as_strings(v)) for v in values[1:]))]
-        return [flag(all(same_value(a, v) for v in values[1:]))]
+        nan = name == "isequaln"
+        if len(values) > 2 and any(is_str(v) for v in values) and not (nan and any(is_absent(v) for v in values)):
+            return [flag(all(same_strings(as_strings(a), as_strings(v), nan) for v in values[1:]))]
+        return [flag(all(same_value(a, v, nan) for v in values[1:]))]
     if name in ("upper", "lower"):
         case = _upper if name == "upper" else _lower
         letters = lambda x: text_rows([case(text_of(x[i:i + 1])) for i in range(x.shape[0])], x.shape[1])  # noqa: E731
@@ -2430,9 +2465,9 @@ def string_call(name, values):
         else:
             out = "".join(s + g for s, g in zip(items, [*gaps, ""]))
         return [strings(1, 1, [out]) if kind == "string" else _one_text(out)]
-    if name in ("strcmp", "strcmpi", "strncmp"):
+    if name in ("strcmp", "strcmpi", "strncmp", "strncmpi"):
         n = None
-        if name == "strncmp":
+        if name.startswith("strn"):
             n = values[2]
             if is_box(n) or is_fn(n) or is_mat(n) or np.isnan(n):
                 raise fail("integer")
@@ -2455,7 +2490,7 @@ def string_call(name, values):
             if n is not None:
                 if rows > 1:
                     raise fail("textrow")
-                return s[:n] == t[:n]
+                return s[:n] == t[:n] if name == "strncmp" else _lower(s[:n]) == _lower(t[:n])
             if isinstance(p, str) or isinstance(q, str):
                 if rows > 1:
                     return False
@@ -2538,7 +2573,7 @@ def index(name, v, args, names):
     if is_box(v):
         return _box_at(_pick(name, _numbered(v.v), args, names), _items(v), v)
     if is_str(v):
-        return _strings_at(_pick(name, _numbered(v), args, names), list(v.reshape(-1)))
+        return _strings_at(_pick(name, _numbered(v), args, names), list(v.reshape(-1)), v)
     out = _pick(name, codes(v), args, names)
     if is_complex(v):
         return out if out.size else np.zeros(out.shape)
@@ -2583,13 +2618,16 @@ def assign(target, rhs, names, old):
     if any(is_cell(v) or is_struct(v) for v in (rhs, old)):
         return assign_box(target[2:], rhs, names, old)
     if is_str(rhs) if old is None else is_str(old):
-        base = strings(0, 0, []) if old is None else old
+        base = (rhs[:0, :0] if is_absent(rhs) else strings(0, 0, [])) if old is None else old
         remove = rhs is NOTHING
+        # A variable that holds missing takes nothing else, as MATLAB.
+        if is_absent(base) and not remove and not is_absent(rhs):
+            raise EngineError("missingset", name)
         s = None if remove else to_str(rhs)
         n = base.size
         out = _place(target, rhs if remove else (_numbered(s, n) if s.size else np.zeros(s.shape)), names,
                      _numbered(base) if n else np.zeros((0, 0)))
-        return _strings_at(out, list(base.reshape(-1)) + ([] if remove else list(s.reshape(-1))))
+        return _strings_at(out, list(base.reshape(-1)) + ([] if remove else list(s.reshape(-1))), base)
     if is_absent(rhs) and not is_char(old) and not is_logical(old) and not (is_typed(old) and old.kind != "single"):
         # x(k) = missing puts NaN in an array of numbers.
         return assign(target, tidy(np.full(rhs.shape, np.nan)), names, old)
@@ -3582,7 +3620,8 @@ def outputs_of(name, count):
             "ind2sub": np.inf, "ismember": 2, "union": 3, "intersect": 3, "setdiff": 2, "setxor": 3, "sortrows": 2,
             "step": 2, "impulse": 2, "lsim": 2, "rlocus": 2, "margin": 4, "deconv": 2, "gradient": 2, "xcorr": 2, "freqz": 2, "butter": 3,
             "ode15s": 2, "fsolve": 5, "lsqcurvefit": 5, "linprog": 4, "quadprog": 4,
-            "regexp": 7, "regexpi": 7, "sscanf": 4, "split": 2}.get(name, 1)
+            "regexp": 7, "regexpi": 7, "sscanf": 4, "split": 2,
+            "strtok": 2, "str2num": 2, "orderfields": 2, "bounds": 2, "ndgrid": 2}.get(name, 1)
 
 
 # ----- 'all', 'omitnan' and 'includenan' in the data functions (flagged in engine.js) -----
@@ -3903,6 +3942,9 @@ def results(node, names, n, bare=False, omit=False):
         return named(name, control_ref().run, name, values, n)[:n]
     if name in LANGUAGE:
         return language_ref().run(name, values, n, names)[:n]
+    if name in HELPERS:
+        import helpers_ref
+        return helpers_ref.run(name, values, n, names)[:n]
     if name in SETS:
         import sets_ref
         return sets_ref.run(name, values, n, names, lambda f, vals: call_fn(f, vals, names, 1)[0])[:n]
@@ -3981,7 +4023,7 @@ def array_call(name, values):
         turn = np.fliplr if name == "fliplr" else np.flipud
         if is_box(a):
             return [_box(a, r, c, list(turn(a.v).reshape(-1)))]
-        return [tidy(np.ascontiguousarray(turn(a))) if is_mat(a) else a]
+        return [tidy(packed(turn(a), a)) if is_mat(a) else a]
     if name == "circshift":
         if is_complex(b):
             raise EngineError("shift", name)
@@ -4009,7 +4051,7 @@ def array_call(name, values):
                 out = np.roll(out, int(k), axis=axis)
         if is_box(a):
             return [_box(a, r, c, list(out.reshape(-1)))]
-        return [tidy(np.ascontiguousarray(out))]
+        return [tidy(packed(out, a))]
     if name == "cat":
         # cat(dim, A, B, ...): dim 1 is [A; B] and dim 2 is [A, B].
         if is_mat(a) or is_box(a) or a not in (1, 2):
@@ -4279,7 +4321,7 @@ def known(name):
             or name in NUMERIC or name in COMPLEX_FNS or name in ARRAY or name in BITS
             or name in CELLS or name in STRINGS or name in FUZZY or name in NUMBERS or name in SOLVE or name in INTERP
             or name in SETS or name in LANGUAGE or name in STATS or name in SIGNAL or name in CONTROL or name in OPTIM or name in PATTERN
-            or name in TYPES)
+            or name in TYPES or name in HELPERS)
 
 
 # Numerical methods (numeric_ref.py), as (fewest, most) values. interp1 and norm
@@ -4648,7 +4690,7 @@ def arguments_of(node, names, n, bare=False, omit=False, draws=False):
     name, args = node[1], node[2:]
     fewest, most = (SPECIAL.get(name) or DATA.get(name) or TEXT_FNS.get(name) or LOGIC_FNS.get(name) or NUMERIC.get(name)
                     or COMPLEX_FNS.get(name) or ARRAY.get(name) or BITS.get(name) or CELLS.get(name) or STRINGS.get(name) or FUZZY.get(name)
-                    or NUMBERS.get(name) or SOLVE.get(name) or INTERP.get(name) or SETS.get(name) or LANGUAGE.get(name) or STATS.get(name) or SIGNAL.get(name) or CONTROL.get(name) or OPTIM.get(name) or PATTERN.get(name) or TYPES.get(name) or ARITY[name])
+                    or NUMBERS.get(name) or SOLVE.get(name) or INTERP.get(name) or SETS.get(name) or LANGUAGE.get(name) or STATS.get(name) or SIGNAL.get(name) or CONTROL.get(name) or OPTIM.get(name) or PATTERN.get(name) or TYPES.get(name) or HELPERS.get(name) or ARITY[name])
     extra = TYPES_EXTRA.get(name, 0)
     # c{:} may give any number of values: with one, the count is checked after the values.
     late = any(a[0] == "get" for a in args)
@@ -4691,7 +4733,9 @@ def arguments_of(node, names, n, bare=False, omit=False, draws=False):
         values = got
     elif len(values) > most:
         raise EngineError("arity", name)
-    if (name in CELLS and name != "cell") or name in STRINGS or name in FUZZY or name in NUMBERS or name in SOLVE or name in SETS or name in LANGUAGE or name in STATS or name in SIGNAL or name in CONTROL or name in OPTIM or name in PATTERN:
+    if name in NO_ABSENT and any(is_absent(v) for v in values) and not (name == "ismember" and all(is_absent(v) for v in values)):
+        raise EngineError("needtext", name)
+    if (name in CELLS and name != "cell") or name in STRINGS or name in FUZZY or name in NUMBERS or name in SOLVE or name in SETS or name in LANGUAGE or name in STATS or name in SIGNAL or name in CONTROL or name in OPTIM or name in PATTERN or name in HELPERS:
         return values, None
     if name == "num2str" and len(values) > 1 and is_logical(values[1]):
         # The n of num2str(x, n) is a number: MATLAB refuses a logical value there.
@@ -4783,9 +4827,10 @@ def text(name, values):
         s = texts_of(name, a)
         return s if name == "string" else text(name, [s])
     if name == "string":
+        # string(missing) is a string with no text. missing alone has a class of its own.
         return to_str(a)
     if name == "strlength":
-        if is_str(a):
+        if is_str(a) and not is_absent(a):
             return tidy(np.array([[np.nan if s is None else len(s) for s in row] for row in a], dtype=np.float64)
                         .reshape(a.shape))
         if not is_char(a):
@@ -4991,6 +5036,8 @@ def join_values(values):
     and each number is the letter of that code. Empty pieces are left out, and when every piece is empty the
     result has the size of empty_join. With a string, a cell array becomes strings."""
     every = [v for items in values for v in items]
+    if any(is_cell(v) for v in every) and any(is_absent(v) for v in every):
+        raise EngineError("missing", "[]")
     if any(is_cell(v) for v in every) and any(is_str(v) for v in every):
         values = [[cell_str(v) if is_cell(v) else v for v in items] for items in values]
     if any(is_cell(v) or is_struct(v) for items in values for v in items):
@@ -5119,7 +5166,7 @@ def evaluate(node, names, end=None):
             return array_call(name, [])[0]
         if name == "colormap":
             return map_now(names)
-        if name in ("eps", "realmax", "realmin", "nargin", "nargout", "tic", "toc", "intmax", "intmin", "flintmax"):
+        if name in ("eps", "realmax", "realmin", "nargin", "nargout", "tic", "toc", "intmax", "intmin", "flintmax", "newline", "iskeyword"):
             return results(("call", name), names, 1)[0]
         if name in ("mamfis", "sugfis"):
             return fuzzy_ref().run(name, [], 1)[0]
@@ -5141,6 +5188,11 @@ def evaluate(node, names, end=None):
         refuse(":", *parts)
         if any(is_str(p) for p in parts):
             raise EngineError("strop", ":")
+        # With an empty value in it, a range has no values: 1:[] is 1 × 0, in the class it would have.
+        if any(numel(p) == 0 for p in parts) and not any(is_complex(p) for p in parts) and any(is_char(p) for p in parts) == (is_char(parts[0]) and is_char(parts[-1])):
+            one = lambda p: _box(p, 1, 1, [1]) if is_typed(p) else text_value("a") if is_char(p) else np.float64(1)  # noqa: E731
+            out = evaluate(("range", *(("value", p if numel(p) else one(p)) for p in parts)), names)
+            return _box(out, 1, 0, []) if is_typed(out) else as2d(out)[:1, :0].reshape(1, 0)
         if any(is_typed(p) for p in parts):
             return types_ref().colon(parts)
         # 'a':'e' and 'a':2:'k' are text: both ends one char each, and the step, if any, a whole double.
@@ -5212,9 +5264,9 @@ def evaluate(node, names, end=None):
         if is_str(a) or is_str(b):
             # A string compares with text only, as MATLAB: "1" == 1 is an error there, and so is a char matrix.
             other = b if is_str(a) else a
-            if (is_absent(a) or is_absent(b)) and not is_box(other) and not is_str(other) and kind in ("==", "~="):
+            if (is_absent(a) or is_absent(b)) and not is_box(other) and not is_str(other) and not is_char(other) and kind in ("==", "~="):
                 return np.full(shape(other), kind == "~=")  # missing == 1 is false, as MATLAB
-            if not is_str(other) and not (is_char(other) and other.shape[0] <= 1):
+            if not is_str(other) and not (is_char(other) and other.shape[0] <= 1) or is_char(other) and (is_absent(a) or is_absent(b)):
                 raise EngineError("strcompare", kind)
             sa, sb = to_str(a), to_str(b)
             broadcast(sa, sb)
@@ -5241,7 +5293,7 @@ def evaluate(node, names, end=None):
         # + joins strings, each pair with NumPy broadcasting; <missing> with anything is <missing>.
         if kind != "+":
             raise EngineError("strop", kind)
-        if any(is_absent(v) and not is_str(w) for v, w in ((a, b), (b, a))):
+        if is_absent(a) or is_absent(b):
             raise EngineError("missing", kind)
         sa, sb = to_str(a), to_str(b)
         broadcast(sa, sb)

@@ -113,7 +113,7 @@
   // number stays a number. The data of a matrix is copied as it is, every bit.
   const pack = (v) => {
     if (v instanceof Mat) return { mat: [v.rows, v.cols, v.data, v.char, v.logical, v.imag] };
-    if (v instanceof Str) return { str: [v.rows, v.cols, v.list] };
+    if (v instanceof Str) return { str: [v.rows, v.cols, v.list], absent: isAbsent(v) };
     if (v instanceof Typed) return { typed: [v.rows, v.cols, v.kind, v.list] };
     if (v instanceof Cell) return { cell: [v.rows, v.cols, v.list.map(pack)] };
     if (v instanceof Struct) return { struct: [v.rows, v.cols, v.fields, v.list.map((rec) => rec.map(pack))], object: objectOf(v) };
@@ -123,7 +123,7 @@
   const unpack = (o) => {
     if (!o || typeof o !== 'object') return o;
     if (o.mat) return new Mat(...o.mat);
-    if (o.str) return new Str(...o.str);
+    if (o.str) return o.absent ? absent(new Str(...o.str)) : new Str(...o.str);
     if (o.typed) return new Typed(...o.typed);
     if (o.cell) return new Cell(o.cell[0], o.cell[1], o.cell[2].map(unpack));
     if (o.struct) return new Struct(o.struct[0], o.struct[1], [...OBJECTS.keys()].find((f) => OBJECTS.get(f) === o.object) || o.struct[2], o.struct[3].map((rec) => rec.map(unpack)));
@@ -185,7 +185,9 @@
   const boxed = (like, rows, cols, items) => {
     if (isTyped(like)) return new Typed(rows, cols, like.kind, LISTS[like.kind].from(items));
     if (isCell(like)) return new Cell(rows, cols, items);
-    return isStruct(like) ? new Struct(rows, cols, like.fields, items) : new Str(rows, cols, items);
+    if (isStruct(like)) return new Struct(rows, cols, like.fields, items);
+    const strs = new Str(rows, cols, items);
+    return isAbsent(like) ? absent(strs) : strs;
   };
   // Numbers from places() back to the items of list, in a value of the kind of like: strings, cells, structs or a Typed. 0, a
   // place filled in by growing, is <missing> (null) for strings, [] for a cell, [] in every field for a struct and 0 for a Typed.
