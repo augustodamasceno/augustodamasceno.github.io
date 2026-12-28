@@ -343,7 +343,7 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   `[0 0]`. `trapz([])` is 0. `xcorr` of one value with a vector is a column. `freqz(b, a, w)` with a row `w` gives rows.
 - `mode` counts each NaN as a value of its own that comes once, after the numbers, as MATLAB: `[m, f] = mode([NaN NaN])` gives `NaN`
   and 1. A lane with no values gives `NaN` and 0. `strrep` gives a string when `old` or `new` is a string.
-- Alisti stops where MATLAB stops, so code that runs here runs there. `tests/matlab_refused.json` has 3529 calls that ended in an error
+- Alisti stops where MATLAB stops, so code that runs here runs there. `tests/matlab_refused.json` has 4121 calls that ended in an error
   when typed in MATLAB R2026b, and `test_refused.py` checks that Alisti stops at every one:
   - A logical value is an error in 96 functions that work on numbers, such as `sin(true)`, `inv(true)`, `eig(true(2))` and
     `round(true, 2)`, and in `xline`, `pie`, `boxplot`, `text`, `xticks` and `view`. `double(x)` gives 0 and 1. `sum`, `any`, `find`, `+` and the others that take one in MATLAB still do.
@@ -461,7 +461,9 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   another one than MATLAB's, and then the basic answer is another one too. A NaN or Inf in `A` gives NaN, where MATLAB's
   values depend on the place of that value: `[Inf 0; 0 1; 0 0] \ [1; 2; 3]` is `[0; 0]` there. `polyfit` with the same `x`
   more than once gives a basic answer too, `polyfit([1 1 1], [1 2 3], 1)` is `[2 0]`, where MATLAB warns and gives two huge
-  values. An `A` with fewer rows than columns is an error. MATLAB gives one of the many answers. `b / A` follows the same rules.
+  values. An `A` with fewer rows than columns has many answers. Alisti gives the basic one, as MATLAB, by the same QR with column
+  pivoting: `[1 2 3; 4 5 6] \ [1; 2]` has a 0 in the middle. NumPy's `lstsq` gives the shortest answer. A NaN or Inf in such an `A` gives NaN in every
+  place, where MATLAB keeps the zeros. `b / A` follows the same rules.
 - `A(rows, cols) = B` takes a `B` of the same shape, once the sizes of 1 are left out, or one number, as MATLAB:
   `A(1:2, 1:3) = [1 2; 3 4; 5 6]` is an error.
 - `clear`, `who`, `whos` and `save` inside a function see the variables of that function, as MATLAB.
@@ -607,7 +609,10 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `int64` and `uint64` are exact: the exact result is rounded once. MATLAB says it uses 80 bits, so a division may differ in rare cases.
 - A single and a double give a single: the double is rounded to single first, as NumPy does with a Python number. A comparison uses the
   exact values, as MATLAB: `single(0.1) == 0.1` is `0`.
-- A single or integer value cannot be complex, so `fft` of a single is an error unless its result is real. The product of matrices takes single and not integers, and `A \ B` and `A ^ p` of matrices take doubles only.
+- A single or integer value cannot be complex, so `fft` of a single is an error unless its result is real. The product of matrices takes single and not integers.
+- `A \ B`, `A / B` and `A ^ p` take single matrices. Alisti works in double and rounds the result once, so the last digits can differ from MATLAB's, which works
+  in single. A single matrix with no inverse can give other values too: `single(magic(4)) ^ -1` has large numbers in both, but other ones. A complex result of
+  singles is an error, and so is `A ^ Inf`.
 - `sum` and `prod` of integers give a double, and `'native'` keeps the class. `cumsum` and `cumprod` keep it. A total that passes the end of the class stops
   there at each step. `sum` and `mean` of single are `numpy.sum` and `numpy.mean` of float32, so the last bits can differ from MATLAB's.
 - `x(k) = v` keeps the class of `x`, as MATLAB: `x = 1:3; x(2) = int8(7)` stays double, and `x(2) = "5"` puts the number 5. An empty `[]` takes the
@@ -632,12 +637,14 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   `string(single(1e20))` is `1.000000020040877e+20`. On the page, a single shows the shortest text that gives it back.
 - `'omitnan'` gives the values of NumPy's nan functions (`numpy.nansum`,
   `numpy.nanmean`, `numpy.nanvar`). Where MATLAB has its own rule, Alisti follows it: one value left gives a variance of 0, and a mean with
-  nothing left is `NaN` with no imaginary part. `'reverse'` in `cumsum` is an error. MATLAB takes it.
+  nothing left is `NaN` with no imaginary part. `cumsum`, `cumprod`, `cummax` and `cummin` take `'forward'` and `'reverse'`.
 - `strings`, `meshgrid` and the others give arrays of two dimensions only: `zeros(2, 3, 4)` is an error. Sizes of 1 after the second do nothing, as in `zeros(2, 3, 1)`.
 - `cat(dim, A, B, ...)` takes `dim` 1 or 2, since a value here has rows and columns, and `ndims` is always 2. `deal` fills names, as
   `[a, b] = deal(x)`: with `c{:}` or `s.a` on the left it is an error. `find(X, n, 'last')` takes a finite count. `interp1(v, xq)` takes
-  a vector `v`, and the methods of the full form. `rng default` and `rng('default')` are the forms of `rng` with a word:
-  `rng('shuffle')`, a generator name and `s = rng` are errors. MATLAB takes each of these.
+  a vector `v`, and the methods of the full form.
+- `s = rng` gives the settings of the generator, `Type`, `Seed` and the 625 numbers of `State`, and `rng(s)` puts them back. `rng('shuffle')` takes a seed
+  from the clock. The only generator is `'twister'`, and MATLAB has others. `State` is MATLAB's after `rand` and `randi`. After `randn` and `randperm` it is
+  another one, since Alisti draws them its own way. A seed that is not whole, such as `rng(1.5)`, is an error.
 - The names of the operators, such as `plus` and `mtimes`, run the code of the operator, so the result and the errors are the same.
 - The functions of `src/helpers.js` follow 2,228 calls typed in MATLAB R2026b. `isletter`, `isstrprop` and `isspace` go by the Unicode
   tables of the browser, so a letter that is new in Unicode can give another answer than MATLAB. A letter that takes two UTF-16 codes is none.
@@ -647,8 +654,9 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   `str2num(t, 'Evaluation', 'restricted')` is an error.
 - `poly(A)` takes the eigenvalues of `A`, so its last digits are theirs. The roots go in one at a time, as MATLAB's documentation shows.
 - `ndgrid` takes one or two vectors, and `cell2struct` a dim of 1 or 2. `struct2cell` of a struct array takes a column. `issorted` takes a
-  dim, `'rows'` and a direction, and no `'MissingPlacement'` or `'ComparisonMethod'`. MATLAB takes these forms, some of them with
-  arrays of three dimensions.
+  dim, `'rows'` and a direction. MATLAB takes these forms with arrays of three dimensions too.
+- `sort`, `sortrows` and `issorted` take `'MissingPlacement'` (`'auto'`, `'first'` or `'last'`) and `'ComparisonMethod'` (`'auto'`, `'real'` or `'abs'`).
+  `max` and `min` take `'ComparisonMethod'`. The rules come from calls typed in MATLAB R2026b.
 
 A new function takes its MATLAB name and the result of its NumPy twin. When NumPy has no twin (`nthroot`), the test
 uses the exact value. [`ROADMAP.md`](ROADMAP.md) has the plan for what comes next.
@@ -750,7 +758,7 @@ MATLAB R2026b, and `test_ranges.py` compares every value. `test_matrix.py` check
 lines: each value of a range must be within 1 ULP of the exact `a + k * s` (fractions), and `linspace` within 1 ULP of `numpy.linspace`.
 `values.test.js` and `test_values.py` do the same for the other functions whose rule is MATLAB's own: 7578 sources of
 `matlab_values.json`, for `mod`, `rem`, `gradient`, `polyval`, `inv`, `cond`, `histcounts`, `lsim`, `regexp`, `rand`, the count of `linspace`, a `for` over a range, the values with `Inf` and
-`NaN`, and the sizes and classes of `[ ]` with empty pieces, `find`, `diff`, `conv`, `mode`, `median`, `freqz`, `xcorr` and `strrep`, and 360 lines with the forms of the language, such as `x(floor(end / 2))`, `'a':'e'` and `0x1F`. The second list of that file has 9737 calls with `single`, integer, complex, logical, text and empty values in each place of a function, with `switch`, `sscanf`, a value put in an array of another class or in an empty one, `schur`, `sqrtm`, `logm`, `lsqnonneg`, `quadgk`, `quad`, `del2`, `filter` and the errors of `polyfit`, and there the class and the size of the result must be MATLAB's too. `refused.test.js` and `test_refused.py` check the other side: the 3529 sources of `matlab_refused.json` ended in an error in MATLAB R2026b, and each must end in an error in Alisti.
+`NaN`, and the sizes and classes of `[ ]` with empty pieces, `find`, `diff`, `conv`, `mode`, `median`, `freqz`, `xcorr` and `strrep`, and 360 lines with the forms of the language, such as `x(floor(end / 2))`, `'a':'e'` and `0x1F`. The second list of that file has 11393 calls with `single`, integer, complex, logical, text and empty values in each place of a function, with `switch`, `sscanf`, a value put in an array of another class or in an empty one, `schur`, `sqrtm`, `logm`, `lsqnonneg`, `quadgk`, `quad`, `del2`, `filter`, the errors of `polyfit`, `sort` and `issorted` with their options and `rng`, and there the class and the size of the result must be MATLAB's too. `refused.test.js` and `test_refused.py` check the other side: the 4121 sources of `matlab_refused.json` ended in an error in MATLAB R2026b, and each must end in an error in Alisti.
 `sweep.test.js` and `test_sweep.py` put odd values in each place of each function: an empty matrix, `NaN`, text, a cell array, a handle, a `single`, a complex number. It also has matrices with `NaN` and `Inf` in `inv`, `^`, `\` and `/`. It has integers near the limits of their class too. The 37,725 lines must give the value or the error of the Python reference.
 Matrices are checked as 2-D NumPy arrays, value by value
 and shape by shape. `oracle.py` reads each line with a parser of its own (precedence climbing, where `syntax.js`
@@ -923,7 +931,7 @@ in Python and must give the same bits. `test_solve.py` also checks each
 result against the exact answer, and against the numbers printed in MATLAB's documentation: the values, the steps of
 `ode45` and `ode23`, and the iterations of `fminbnd` and `fminsearch`.
 
-`sets.test.js` runs 2275 sessions with sets of numbers, texts, complex values and rows, groups, indexes, turns and random whole
+`sets.test.js` runs 24865 lines with sets of numbers, texts, complex values and rows, groups, indexes, turns and random whole
 numbers. `sets_ref.py` takes them to NumPy (`isin`, `unique`, `lexsort`, `bincount`, `ravel_multi_index`, `rot90`, `spacing`) and the results must
 be the same, bit for bit. `test_sets.py` also compares the sets with `numpy.union1d` and the like and with Python's own sets, takes each
 result back from its places, and checks the sums of 29 magic squares.
@@ -958,7 +966,7 @@ its tolerance of the true solution, and is 8 times at most. Two stiff problems a
 `plots.test.js` runs 10322 lines, and `plots_ref.py` gives what each one draws. The slices of a pie are checked again with exact fractions, the quartiles of a
 box with `numpy.interp`, stacked bars with sums, and the points of `fplot` against NumPy's functions. How the page draws them is checked by eye.
 
-`types.test.js` runs 33906 lines and 17 scripts: each kind of value in each place of each function and operator, and random values close to the ends of each class.
+`types.test.js` runs 39017 lines and 17 scripts: each kind of value in each place of each function and operator, and random values close to the ends of each class.
 `types_ref.py` works out integers with Python's whole numbers and fractions, and single with NumPy's float32. The results and the errors must be the same. Conversions
 and arithmetic are checked again with NumPy's own integers, and the functions of single must be within 4 ULP of single from NumPy's. The largest distance is 1.
 12 results are those that MATLAB's documentation prints.

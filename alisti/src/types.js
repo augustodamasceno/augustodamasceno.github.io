@@ -221,10 +221,22 @@
     const { shape, list } = pairs(f, a, b, bad);
     return typed(...shape, kind, list.map((x) => one(x, kind)));
   };
-  // The operators + - * / \ ^ and those with a dot. * / \ and ^ of two arrays: only the product of single values.
-  const NAMES = { '+': 'add', '-': 'sub', '*': 'mul', '/': 'div', '^': 'pow', '.*': 'mul', './': 'div', '.^': 'pow' };
-  const operate = (op, a, b, bad) => {
+  // A \ b, A / B, A ^ p and p ^ A with matrices of singles: worked out in double, and each value then goes to single once. The
+  // rank of a matrix with more rows than columns goes by the eps of single.
+  const solved = (op, a, b, bad) => {
     const mm = M();
+    const [x, y] = [a, b].map((v) => double(convert(v, 'single')));
+    const mat = (v) => (mm.isMat(v) || mm.isComplex(v) ? v : new mm.Mat(1, 1, Float64Array.of(v)));
+    const out = op === '\\' ? A.numeric.mldivide(mat(x), y, bad, false, 2 ** -23) : op === '/' ? A.numeric.mrdivide(x, mat(y), bad, 2 ** -23) : A.linalg.mpower(x, y, bad);
+    if (mm.isComplex(out)) bad('typedcomplex');
+    return convert(out, 'single');
+  };
+  // The operators + - * / \ ^ and those with a dot. Of two arrays, integers have only the ones with a dot.
+  const NAMES = { '+': 'add', '-': 'sub', '*': 'mul', '/': 'div', '^': 'pow', '.*': 'mul', './': 'div', '.^': 'pow' };
+  const operate = (op, left, right, bad) => {
+    const mm = M();
+    // One letter counts as its code, also beside an integer, as MATLAB.
+    const [a, b] = [left, right].map((v) => (mm.isChar(v) && mm.numel(v) === 1 ? mm.toDouble(v) : v));
     const kind = pairOf(a, b, bad);
     const [p, q] = [mm.numel(a) === 1, mm.numel(b) === 1];
     if (op === '*' && !p && !q) {
@@ -235,8 +247,8 @@
       if (out === 'big') bad('big', '', mm.MAX);
       return convert(out, kind);
     }
-    if (op === '\\') return p ? binary('div', b, a, bad) : bad('typed');
-    if ((op === '/' && !q) || (op === '^' && !(p && q))) bad('typed');
+    if (op === '\\') return p ? binary('div', b, a, bad) : kind === 'single' ? solved(op, a, b, bad) : bad('typed');
+    if ((op === '/' && !q) || (op === '^' && !(p && q))) return kind === 'single' ? solved(op, a, b, bad) : bad('typed');
     return binary(NAMES[op], a, b, bad);
   };
   const negate = (v) => {

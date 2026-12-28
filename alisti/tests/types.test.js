@@ -174,3 +174,22 @@ session(["mat2str(intmax('uint64'))", "mat2str(intmax('int64'), 20)", "mat2str(i
   "sprintf('%+d|% d|%05d', int8(5), int8(5), int8(-5))", "sprintf('%.0d|%#x|%+x', uint8(0), uint8(0), uint8(255))", "sprintf('%d', single(2.5))", "sprintf('%s', single([72 105]))",
   "num2str(int8([1 2; 30 4]), '%d ')", "num2str(int8([1 22; 33 4]), '%-2d')", "num2str(int8(5), true)", "num2str(single(2.5), 0)", "num2str(int64(9007199254740993))",
   "num2str([intmax('int64') 1])", "string(intmax('uint64'))", "string(single(1e16))", "string(single([1.5 NaN]))"], 'text of whole numbers');
+
+// Phase 73: A \ b, A / B, A ^ p and p ^ A with matrices of singles, and one letter beside an integer.
+{
+  const M = (r, c, f) => '[' + Array.from({ length: r }, () => Array.from({ length: c }, f).join(' ')).join('; ') + ']';
+  const whole = () => int(-5, 5);
+  const part = () => (random() < 0.5 ? whole() : Number((random() * 8 - 4).toPrecision(4)));
+  const cast = (s, on = random() < 0.6) => (on ? `single(${s})` : s);
+  for (let k = 0; k < 260; k++) {
+    const f = pick([whole, part]);
+    const [m, n] = pick([[2, 2], [2, 2], [3, 3], [4, 4], [3, 2], [4, 3], [2, 3], [1, 3], [3, 1], [5, 2]]);
+    const one = random() < 0.5;
+    const p = pick(['2', '3', '-1', '0', '-2', '5', '0.5', '1i', '[1 2]', 'single(3)', "'a'", 'true', 'NaN', 'int8(2)']);
+    session([`A = ${cast(M(m, n, f), one)};`, `b = ${cast(M(m, int(1, 2), f), !one)};`, `c = ${cast(M(int(1, 2), n, f), !one)};`, 'x = A \\ b', 'x = c / A', `y = A ^ ${p}`, `y = ${pick(['2', 'single(3)', '0', '-1', '1i', '0.5'])} ^ A`]);
+  }
+  session(['single([1 2; 2 4; 3 6]) \\ [1; 2; 3]', 'single([1 1; 1 1 + 2 ^ -22; 1 1]) \\ [1; 2; 3]', '[1 1; 1 1 + 2 ^ -22; 1 1] \\ single([1; 2; 3])', 'single(zeros(2)) \\ [1; 2]', 'single([1 2; 2 4]) \\ [1; 2]', 'single([]) \\ single([])', 'single([]) ^ 2',
+    'single(zeros(0, 2)) \\ zeros(0, 1)', 'single([NaN 1; 1 1]) \\ [1; 2]', 'single([Inf 1; 1 1]) ^ 2', 'single([1e30 0; 0 1]) ^ 2', 'int8([4 2; 1 3]) \\ [2; 1]', 'int8([4 2; 1 3]) ^ 2', '[2 1] / int8([4 2; 1 3])', 'single([4 2; 1 3]) \\ int8([2; 1])',
+    "single([4 2; 1 3]) \\ 'ab'", "single([4 2; 1 3]) \\ 'ab''", 'single([4 2; 1 3]) \\ {1}', 'single([4 2; 1 3]) \\ [1 2 3]', 'single([4 2; 1 3]) / [1 2 3]', 'mldivide(single([4 2; 1 3]), [2; 1])', 'mrdivide([2 1], single([4 2; 1 3]))', 'mpower(single([4 2; 1 3]), 2)']);
+  for (const op of ['+', '-', '*', '.*', '/', './', '^', '.^', '\\', '.\\', '==', '<']) session([`int8(2) ${op} 'a'`, `'a' ${op} int8(2)`, `int8([1 2]) ${op} 'a'`, `'a' ${op} uint8([1 200])`, `int8([1 2]) ${op} 'ab'`, `int8(1) ${op} ''`, `single(2) ${op} 'a'`]);
+}

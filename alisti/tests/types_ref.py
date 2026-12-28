@@ -270,8 +270,33 @@ def binary(op, a, b, name):
     return Typed({"add": np.add, "sub": np.subtract, "mul": np.multiply, "div": np.divide}[op](x, y))
 
 
+def solved(op, a, b):
+    """A \\ b, A / B, A ^ p and p ^ A with matrices of singles: in double, and each value then goes to single once."""
+    x, y = (double(convert(v, "single")) for v in (a, b))
+    if op == "^":
+        import linalg_ref
+        try:
+            out = linalg_ref.mpower(x, y)
+        except linalg_ref.LinalgError as e:
+            fail(e.code, op)
+    else:
+        import numeric_ref
+        try:
+            with np.errstate(all="ignore"):
+                out = numeric_ref.mldivide(O.as2d(x), O.as2d(y), eps=2.0**-23) if op == "\\" else numeric_ref.mrdivide(O.as2d(x), O.as2d(y), eps=2.0**-23)
+        except numeric_ref.NumericError as e:
+            fail(e.code, op)
+    if np.iscomplexobj(out):
+        out = O.narrow(out)
+        if np.iscomplexobj(out):
+            fail("typedcomplex", op)
+    return convert(O.tidy(np.asarray(out, dtype=np.float64)), "single")
+
+
 def operate(kind, a, b):
     """The operators + - * / \\ ^ and those with a dot."""
+    # One letter counts as its code, also beside an integer, as MATLAB.
+    a, b = (O.to_double(v) if O.is_char(v) and O.numel(v) == 1 else v for v in (a, b))
     k = pair(a, b, kind)
     lone, other = O.numel(a) == 1, O.numel(b) == 1
     if kind == "*" and not lone and not other:
@@ -279,9 +304,9 @@ def operate(kind, a, b):
             fail("intmatmul", kind)
         return convert(O.matmul(O.as2d(double(convert(a, k))), O.as2d(double(convert(b, k)))), k)
     if kind == "\\":
-        return binary("div", b, a, kind) if lone else fail("typed", kind)
+        return binary("div", b, a, kind) if lone else solved(kind, a, b) if k == "single" else fail("typed", kind)
     if (kind == "/" and not other) or (kind == "^" and not (lone and other)):
-        fail("typed", kind)
+        return solved(kind, a, b) if k == "single" else fail("typed", kind)
     return binary({"+": "add", "-": "sub", "*": "mul", "/": "div", "^": "pow"}[kind[-1]], a, b, kind)
 
 
@@ -979,7 +1004,7 @@ def run(name, values, n, arity, names=None, bare=False, omit=False, draws=False)
             return "args", doubles(values)
         if kind in ("int64", "uint64"):
             # NumPy's own argmax keeps the first of equal values, on the integers themselves.
-            if count == 3 and not (O.is_mat(b) and b.shape == (0, 0)):
+            if count == 3 and O.numel(b):
                 fail("empty2", name)
             v, axis = lanes(a, double(values[2]) if count == 3 else None, name)
             if axis is None or not v.shape[axis]:

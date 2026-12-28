@@ -901,11 +901,18 @@ seconds, with more uses of the program (decision 160).
 - `@(x)'a'` is read as text: the `)` of the inputs of a handle does not make the quote a transpose.
 - 1,345 calls typed in MATLAB. The rule of `del2` and the limits of `integral` and `quad` come from them.
 
+## Phase 73: forms that were missing (done)
+
+- `single` matrices in `A \ b`, `A / B` and `A ^ p`.
+- `A \ b` with fewer rows than columns gives a basic answer, as MATLAB.
+- `'reverse'` in `cumsum`, `cumprod`, `cummax` and `cummin`. `'MissingPlacement'` and `'ComparisonMethod'` in `sort`, `sortrows` and `issorted`. `'ComparisonMethod'` in `max` and `min`.
+- `s = rng`, `rng(s)`, `rng('shuffle')` and `rng(s, 'twister')`.
+- 2,338 calls typed in MATLAB. No new function, so the count stays at 482.
+
 ## Next
 
 Nothing here is started. The order waits for the owner.
 
-- Forms: `single` in `A \ b` and `A ^ p`, `'reverse'` in `cumsum`, `'MissingPlacement'` in `sort` and `issorted`, `rng('shuffle')`.
 - Assignments: a list of places, as in `[c{:}] = deal(0)` and `[s.a] = deal(0)`, and complex values in arrays of singles.
 - Plots: `axis xy` and `axis ij`, `r = xlim` to read a limit, and handles such as `h = plot(x, y)`.
 - Language: `eval`, and `err.stack`.

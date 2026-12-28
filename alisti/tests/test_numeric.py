@@ -271,13 +271,13 @@ class Numeric(unittest.TestCase):
                 continue
             noted += bool(got)
             A = args[0] if fn == "mldivide" else np.asarray(args[1]).T
-            if isinstance(A, np.ndarray) and A.ndim == 2 and A.shape[0] > A.shape[1] > 0 and np.all(np.isfinite(A)):
+            if isinstance(A, np.ndarray) and A.ndim == 2 and A.shape[0] != A.shape[1] and A.size and np.all(np.isfinite(A)):
                 top = float(np.abs(np.concatenate([A.real.ravel(), A.imag.ravel()])).max())
                 e = math.frexp(top)[1] if top else 0
                 As = (np.ldexp(A.real, -e) + 1j * np.ldexp(A.imag, -e)) if np.iscomplexobj(A) else np.ldexp(A, -e)
                 rank = int(np.linalg.matrix_rank(As)) if np.any(As) else 0
                 compared += 1
-                same += (got[0]["n"] if got else A.shape[1]) == rank
+                same += (got[0]["n"] if got else min(A.shape)) == rank
         self.assertGreater(noted, 20, "the battery must have solves with dependent columns")
         self.assertGreater(len(rows) - noted, 20, "the battery must have solves with nothing to note")
         self.assertGreater(same, compared * 0.9, "the rank noted must be numpy.linalg.matrix_rank in most cases")
@@ -362,6 +362,8 @@ class Numeric(unittest.TestCase):
                         why = f"value ({i}, {j}): {g}, exact {float(e)}"
             elif fn in ("det", "inv", "mldivide") and isinstance(args[0], np.ndarray) and args[0].size:
                 A = args[0]
+                if A.shape[0] < A.shape[1]:
+                    continue  # a basic answer, in test_dependent
                 cond = np.linalg.cond(A)
                 if not np.isfinite(cond) or cond > 1e12:
                     continue
@@ -423,7 +425,7 @@ class Numeric(unittest.TestCase):
         by_function(self, "against the exact value", bad, checked)
 
     def test_dependent(self):
-        """A \\ b with more rows than columns, real and complex, columns that depend on each other included. The answer
+        """A \\ b with more or fewer rows than columns, real and complex, columns that depend on each other included. The answer
         is a basic one: (1) it has no more values other than 0 than numpy.linalg.matrix_rank gives, (2) its residual
         is the least one, that of numpy.linalg.lstsq, and (3) on the columns where it is not 0 it is the least squares
         answer of those columns alone (numpy.linalg.lstsq on them), within a bound set by their condition number.
@@ -436,7 +438,7 @@ class Numeric(unittest.TestCase):
             if fn != "mldivide" or (isinstance(js, dict) and "error" in js):
                 continue
             A, b = (arg(x) for x in c["in"]["args"])
-            if not isinstance(A, np.ndarray) or A.ndim != 2 or A.shape[0] <= A.shape[1] or not A.shape[1]:
+            if not isinstance(A, np.ndarray) or A.ndim != 2 or A.shape[0] == A.shape[1] or not A.size:
                 continue
             b = np.asarray(b).reshape(A.shape[0], -1)
             got = np.asarray(value(js)).reshape(A.shape[1], -1)
@@ -457,7 +459,7 @@ class Numeric(unittest.TestCase):
                 continue
             xs = scale(got, ea - eb)
             rank = int(np.linalg.matrix_rank(As)) if np.any(As) else 0
-            deficient += rank < n
+            deficient += rank < min(m, n)
             least = np.linalg.lstsq(As, bs, rcond=None)[0]
             order = scipy.linalg.qr(As, pivoting=True)[2][:rank]
             for k in range(bs.shape[1]):
@@ -504,7 +506,7 @@ class Numeric(unittest.TestCase):
             if not np.all(np.isfinite(A)) or not np.all(np.isfinite(got)):
                 continue
             cond = np.linalg.cond(A)
-            if not np.isfinite(cond) or cond > 1e12:
+            if not np.isfinite(cond) or cond > 1e12 or A.shape[0] < A.shape[1]:
                 continue
             n = A.shape[1]
             bound = 100 * n * EPS * cond * (cond if A.shape[0] != A.shape[1] else 1)

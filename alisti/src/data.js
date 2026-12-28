@@ -1017,8 +1017,35 @@
     return outI.some((x) => x !== 0) ? mm.narrow(mm.cplx(p, p, outR, outI)) : mm.tidy(new mm.Mat(p, p, outR));
   };
 
+  // The place of each value of v in MATLAB's order of all of them, from 0, as a matrix of doubles. Equal values get the same
+  // number, and NaN and <missing> give NaN. method: 'abs' goes by absolute value and then by angle, 'real' by the real part
+  // and then by the imaginary part. 'auto' is 'abs' for complex values and 'real' for the others.
+  const ranks = (v, method = 'auto') => {
+    const mm = M();
+    const [r, c] = mm.shape(v);
+    const n = r * c;
+    const order = (x, y) => (x < y ? -1 : x > y ? 1 : 0);
+    let cmp;
+    let gone;
+    if (mm.isComplex(v) && method !== 'real') {
+      const keys = ckeys(v);
+      ({ cmp } = keys);
+      gone = (k) => keys.bad[k] === 1;
+    } else {
+      const list = mm.isStr(v) || mm.isTyped(v) ? v.list : mm.values(v);
+      const im = mm.isComplex(v) ? mm.imagOf(v) : null;
+      const size = method === 'abs' ? Array.from(list, (x) => (x < 0 ? -x : x)) : list;
+      cmp = (p, q) => order(size[p], size[q]) || (im ? order(im[p], im[q]) : method === 'abs' ? (list[p] < 0) - (list[q] < 0) : 0);
+      gone = (k) => list[k] === null || list[k] !== list[k] || (im !== null && im[k] !== im[k]);
+    }
+    const places = Array.from({ length: n }, (_, k) => k).filter((k) => !gone(k)).sort(cmp);
+    const out = new Float64Array(n).fill(NaN);
+    places.forEach((k, i) => { out[k] = i && cmp(places[i - 1], k) === 0 ? out[places[i - 1]] : i; });
+    return new mm.Mat(r, c, out);
+  };
+
   A.data = {
-    firstDim, pairwise, sums, sum, prod, mean, variance, std, median, sort, ssort, cumsum, cumprod, cummax, cummin, fmax, fmin, max, min, any,
+    firstDim, ranks, pairwise, sums, sum, prod, mean, variance, std, median, sort, ssort, cumsum, cumprod, cummax, cummin, fmax, fmin, max, min, any,
     all, diff, trapz, find, cpairwise, complexOf, csort, cmax: cextreme(1), cmin: cextreme(-1), cfmax: cpick(1),
     cfmin: cpick(-1), cvariance, cmedian, laneMean, weighted, nanvariance, cnanvariance, nonzero, cfind, ctrapz, cumtrapz, ccumtrapz, mode, unique, cov, corrcoef, related, tested,
   };

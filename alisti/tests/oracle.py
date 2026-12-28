@@ -24,6 +24,7 @@ import functools
 import math
 import operator
 import re
+import time
 import warnings
 from fractions import Fraction
 
@@ -1039,6 +1040,16 @@ def language_ref():
     return module
 
 
+def sets_ref():
+    import sets_ref as module
+    return module
+
+
+def helpers_ref():
+    import helpers_ref as module
+    return module
+
+
 def control_ref():
     import control_ref as module
     return module
@@ -1593,10 +1604,86 @@ def colon(a, s, b):
     return tidy(y)
 
 
+class Twister(np.random.RandomState):
+    """NumPy's generator, with the seed that rng took."""
+    named = 0
+
+    def __deepcopy__(self, memo):
+        """The copy that audit.py makes of a workspace keeps the seed too."""
+        g = Twister()
+        g.set_state(self.get_state())
+        g.named = self.named
+        return g
+
+
 def generator(names):
     if RNG not in names:
-        names[RNG] = np.random.RandomState(5489)  # as MATLAB starts, and as rng(0) and rng('default') leave it
+        names[RNG] = Twister(5489)  # as MATLAB starts, and as rng(0) and rng('default') leave it
     return names[RNG]
+
+
+# The second number of a pair of randn, for each state that s = rng gave while it waited.
+WAITING = {}
+
+
+def rng(node, names, wanted=False):
+    """rng(s), rng('default'), rng('shuffle'), rng(settings) and s = rng, on the state of numpy.random.RandomState. MATLAB's
+    struct has the 624 words and the place of the next one. The place is 625 more when a number of randn waits."""
+    g, before = generator(names), None
+    if wanted:
+        _, words, pos, waits, spare = g.get_state()
+        state = np.append(words, pos + 625 * waits).astype(np.uint32)
+        if waits:
+            WAITING[state.tobytes()] = spare
+        rec = {"Type": text_value("twister"), "Seed": Typed(np.array([[g.named]], dtype=np.uint32)), "State": Typed(state.reshape(-1, 1))}
+        before = Struct(list(rec), objects(1, 1, [rec]))
+    args = evaluate_all(node[2:], names)
+    if not args:
+        return before
+    if len(args) > 2:
+        raise EngineError("arity", "rng")
+
+    def lower(v):
+        w = word_of(v) if is_char(v) or is_str(v) else None
+        return None if w is None else w.lower()
+
+    def start(s):
+        g.named = s
+        g.seed(s or 5489)
+        return before
+    s = args[0]
+    if is_struct(s) and len(args) == 1:
+        if s.v.size != 1 or sorted(s.fields) != ["Seed", "State", "Type"]:
+            raise EngineError("rngstate", "rng")
+        rec = s.v.reshape(-1)[0]
+        seed, state = plain_typed(rec["Seed"]), rec["State"]
+        fits = lower(rec["Type"]) == "twister" and not is_mat(seed) and not is_box(seed) and not is_fn(seed) and whole(seed, 0, 2 ** 32 - 1)
+        if not fits or not is_typed(state) or state.kind != "uint32" or state.v.size != 625 or 1 not in state.v.shape:
+            raise EngineError("rngstate", "rng")
+        words = state.v.reshape(-1).copy()
+        waits = int(words[624] > 625)
+        spare = WAITING.get(words.tobytes()) if waits else None
+        place = int(words[624]) - 625 * waits
+        if not 1 <= place <= 624:
+            raise EngineError("rngstate", "rng")
+        g.named = int(seed)
+        g.set_state(("MT19937", words[:624], place, int(spare is not None), spare or 0.0))
+        return before
+    w = lower(s)
+    if len(args) > 1 and (lower(args[1]) != "twister" or w in ("default", "twister")):
+        raise EngineError("rngtype", "rng")
+    if w is not None:
+        if w in ("default", "twister"):
+            return start(0)
+        if w == "shuffle":
+            return start(int(time.time() * 100) % (2 ** 31 - 1))
+        raise EngineError("rngtype", "rng")
+    refuse("rng", *(v for v in args if not is_typed(v)))
+    if is_typed(s) and numel(s) == 1:
+        s = to_double(s)
+    if is_mat(s) or is_box(s) or not whole(s, 0, 2 ** 32 - 1):
+        raise EngineError("integer", "rng")
+    return start(int(s))
 
 
 def map_now(names):
@@ -3715,6 +3802,10 @@ FLAG_AT = {"sum": 1, "prod": 1, "mean": 1, "median": 1, "mode": 1, "any": 1, "al
 NAN_WORDS = {"omitnan": "omit", "omitmissing": "omit", "includenan": "include", "includemissing": "include"}
 NO_ALL = {"cumsum", "cumprod", "cummax", "cummin"}
 NO_NAN = {"mode", "any", "all"}
+TURNS = ("forward", "reverse")
+# The options of sort, sortrows, issorted, max and min, after the dimension and the direction.
+ORDERS = {"missingplacement": ("first", "last", "auto"), "comparisonmethod": ("abs", "real", "auto")}
+ORDERING = {"sort", "sortrows", "issorted", "max", "min"}
 
 
 def nan_places(v):
@@ -3794,6 +3885,221 @@ def third(d):
     return not (is_mat(d) or is_box(d) or is_fn(d)) and whole(d, 3, np.inf)
 
 
+def order_keys(v, method):
+    """MATLAB's order of the values as arrays for numpy.lexsort: which ones are NaN or <missing>, and two keys for the others."""
+    rank = lambda x: np.unique(x, return_inverse=True)[1].reshape(x.shape).astype(np.float64)  # noqa: E731
+    if is_str(v):
+        gone = np.array([s is None for s in v.reshape(-1)], dtype=bool).reshape(v.shape)
+        place = {s: float(k) for k, s in enumerate(sorted({s for s in v.reshape(-1) if s is not None}))}
+        return gone, np.array([place.get(s, 0.0) for s in v.reshape(-1)]).reshape(v.shape), np.zeros(v.shape)
+    x = v.v if is_typed(v) else as2d(to_double(v))
+    if np.iscomplexobj(x) and method != "real":
+        return _ckeys(x)
+    gone = np.isnan(x)
+    if np.iscomplexobj(x):
+        return gone, np.where(gone, 0.0, x.real), np.where(gone, 0.0, x.imag)
+    if method != "abs":
+        return gone, rank(np.where(gone, x.dtype.type(0), x)), np.zeros(x.shape)
+    whole_numbers = x.dtype.kind in "iu"
+    size = np.array([0 if g else abs(int(t)) if whole_numbers else abs(float(t)) for t, g in zip(x.reshape(-1), gone.reshape(-1))], dtype=object)
+    return gone, rank(size.reshape(x.shape)) if x.size else np.zeros(x.shape), np.where(x < 0, 1.0, 0.0)
+
+
+def order_of(keys, down, place):
+    """The places of the values of one lane in order, by numpy.lexsort. NaN goes last upwards and first downwards, or where
+    place says. Equal values keep their order."""
+    gone, first, second = keys
+    last = place == "last" or (place == "auto" and not down)
+    way = -1.0 if down else 1.0
+    return np.lexsort((np.arange(gone.size), way * second, way * first, gone if last else ~gone))
+
+
+def ordered(node, names, n):
+    """sort, sortrows, issorted, max and min with 'MissingPlacement' and 'ComparisonMethod', MATLAB's words for where NaN goes
+    and for what is compared. The errors of the dimension and of the direction are those of the call on zeros of the same size."""
+    name = node[1]
+    extreme = name in ("max", "min")
+    given = evaluate_all(node[2:], names)
+    blank = {}
+    is_text = lambda v: is_char(v) or is_str(v)  # noqa: E731
+
+    def lower(v):
+        w = word_of(v) if is_text(v) else None
+        return None if w is None else w.lower()
+
+    def option(v):
+        w = lower(v)
+        return next((x for x in ORDERS if w and x.startswith(w) and (not extreme or x[0] == "c")), None)
+
+    def call(values, count=1):
+        return results(("call", name, *(("value", v) for v in values)), blank, count, listed=True)
+
+    def plain(values):
+        return results(("call", name, *(("value", v) for v in values)), names, n, listed=True)
+    if extreme:
+        at = next((i for i, v in enumerate(given) if i and option(v)), -1)
+    else:
+        at = next((i for i, v in enumerate(given) if i and is_text(v)), -1)
+        w = lower(given[at]) if at > 0 else None
+        ways = (*helpers_ref().DIRECTIONS, "rows") if name == "issorted" else ("ascend", "descend")
+        fits = [x for x in ways if w and x.startswith(w)]
+        if fits:
+            at += 1
+            if at < len(given) and (fits == ["rows"] or len(fits) > 1):
+                raise EngineError("sortedopt", name)
+    if at < 1 or at >= len(given) or not option(given[at]) or (at == len(given) - 1 and not extreme):
+        return plain(given)
+    if extreme and at < 2:
+        raise EngineError("flag", name)
+    v = given[0]
+    if is_cell(v):
+        raise EngineError({"sort": "cellsort", "issorted": "sortedopt"}.get(name, "ordertype"), name)
+    chosen = {"missingplacement": "auto", "comparisonmethod": "auto"}
+    for k in range(at, len(given), 2):
+        key = option(given[k])
+        w = lower(given[k + 1]) if k + 1 < len(given) else None
+        fits = [x for x in ORDERS.get(key, ()) if w and x.startswith(w)]
+        if len(fits) != 1:
+            raise EngineError("orderopt", name)
+        if (is_char(v) and key[0] == "m") or (is_str(v) and key[0] == "c"):
+            raise EngineError("ordertype", name)
+        chosen[key] = fits[0]
+    place, method = chosen["missingplacement"], chosen["comparisonmethod"]
+    head = given[:at]
+    pair = extreme and not (not is_fn(head[1]) and numel(head[1]) == 0)
+    matters = any(method != "auto" and (method == "real") == is_complex(x) for x in given[:2 if extreme else 1])
+    if place == "auto" and not matters:
+        if pair and not any(is_fn(x) or is_struct(x) or is_absent(x) for x in given[:2]):
+            # Of two equal zeros the first one, as MATLAB. NumPy picks either.
+            return ordered_pair(name, head, "abs" if any(is_complex(x) for x in given[:2]) else "real", call)
+        return plain(head[:1] if extreme and len(head) == 2 and not pair else head)
+    if is_fn(v) or is_struct(v) or is_absent(v):
+        return call(head, n)
+    if pair:
+        return ordered_pair(name, head, method, call)
+    size = shape(v)
+    if extreme and len(head) == 2:
+        head = head[:1]
+    dims = [w for w in head[2:] if not is_text(w)]
+    if extreme and dims and numel(dims[0]) != 1:
+        if n > 1:
+            raise EngineError("outputs", name)
+        near = [d for d in as2d(plain_typed(dims[0])).reshape(-1) if d < 3]
+        call(head)
+        along = text_value("all") if len(near) == 2 else np.float64(near[0] if near else 3)
+        return ordered(("call", name, *(("value", x) for x in (v, head[1], along, *head[3:], text_value("ComparisonMethod"), text_value(method)))), names, 1)
+    stand = call([np.zeros(size), *head[1:]], max(n, 2) if extreme else 1 if name == "issorted" else 2)
+    keys = order_keys(v, method)
+    lane = lambda axis, l: [np.take(k, l, axis=1 - axis) for k in keys]  # noqa: E731
+    texts = [lower(w) for w in head[1:] if is_text(w)]
+    if extreme:
+        every = any(w.startswith("a") for w in texts)
+        axis = 0 if every else int(as2d(plain_typed(dims[0]))[0, 0]) - 1 if dims else _first_dim(np.zeros(size)) - 1
+        where = as2d(stand[1]).copy()
+        lanes = [[np.reshape(k, -1, order="F") for k in keys]] if every else [lane(axis, l) for l in range(size[1 - axis])] if axis < 2 else []
+        for l, (gone, first, second) in enumerate(lanes):
+            if not gone.size:
+                break
+            good = [k for k in range(gone.size) if not gone[k]]
+            best = (max if name == "max" else min)([(first[k], second[k]) for k in good]) if good else None
+            k = next((k for k in good if (first[k], second[k]) == best), 0)
+            if gone.any() and any(w.startswith("i") for w in texts):
+                k = int(np.argmax(gone))
+            where.reshape(-1)[l] = k + 1
+
+        def pick(m):
+            if not where.size:
+                return m.reshape(-1)[:0].reshape(where.shape)
+            if every:
+                return m.reshape(-1, order="F")[where.astype(int) - 1]
+            return m if axis > 1 else np.take_along_axis(m, where.astype(int) - 1, axis=axis)
+        best = sets_ref().moved(to_double(v) if is_char(v) else v, pick)
+        return [narrow(best) if is_complex(best) else best, tidy(where)]
+    word = texts[0] if texts else "ascend"
+    if name == "issorted":
+        if not numel(v):
+            return stand
+        strict, base = word.startswith("s"), word.removeprefix("strict")
+        ways = ("ascend", "descend") if "monotonic".startswith(base) else ("descend",) if "descend".startswith(base) else ("ascend",)
+        d = head[1] if len(head) > 1 and not is_text(head[1]) else None
+        axis = (_first_dim(np.zeros(size)) if d is None else int(as2d(plain_typed(d))[0, 0])) - 1
+        if axis > 1:
+            return stand
+
+        def fits_way(way, l):
+            gone, first, second = lane(axis, l)
+            steps = np.arange(gone.size)
+            if strict and (gone.any() or len(set(zip(first, second))) < gone.size):
+                return False
+            return np.array_equal(order_of((gone, first, second), way == "descend", place), steps)
+        return [np.array([[any(all(fits_way(way, l) for l in range(size[1 - axis])) for way in ways)]])]
+    down = bool(word) and "descend".startswith(word)
+    if name == "sort":
+        d = head[1] if len(head) > 1 and not is_text(head[1]) else None
+        axis = (_first_dim(np.zeros(size)) if d is None else int(as2d(plain_typed(d))[0, 0])) - 1
+        if axis > 1:
+            return [v, stand[1]]
+        places = np.zeros(size, dtype=np.int64)
+        for l in range(size[1 - axis]):
+            at_ = order_of(lane(axis, l), down, place)
+            if axis:
+                places[l, :] = at_
+            else:
+                places[:, l] = at_
+        return [sets_ref().moved(v, lambda m: np.take_along_axis(m, places, axis=axis)), tidy(places + 1.0)]
+    cols = as2d(plain_typed(head[1])).reshape(-1) if len(head) > 1 and not is_text(head[1]) else np.arange(1.0, size[1] + 1)
+    every = [np.arange(size[0])]
+    for j in reversed(cols):
+        gone, first, second = lane(0, int(abs(j)) - 1)
+        turn = down or j < 0
+        last = place == "last" or (place == "auto" and not turn)
+        every += [(-1.0 if turn else 1.0) * second, (-1.0 if turn else 1.0) * first, gone if last else ~gone]
+    rows = np.lexsort(every)
+    return [sets_ref().moved(v, lambda m: m[rows]), tidy(rows.reshape(-1, 1) + 1.0)]
+
+
+def ordered_pair(name, head, method, call):
+    """max(x, y) and min(x, y) with 'ComparisonMethod': value by value, the one that MATLAB's order puts last or first."""
+    out = call(head)[0]
+    # Both in the class of the result.
+    a, b = (types_ref().convert(v, out.kind) if is_typed(out) else v for v in head[:2])
+    include = any(word_of(w).lower().startswith("i") for w in head[2:])
+    lists = [list(v.v.reshape(-1)) if is_typed(v) else list(as2d(to_double(v)).reshape(-1)) for v in (a, b)]
+    if any(is_typed(v) for v in (a, b)):
+        lists = [[int(t) if isinstance(t, np.integer) else float(t) for t in x] for x in lists]
+        gone = [[t != t for t in x] for x in lists]
+        keys = [[(abs(t), t < 0) if method == "abs" else (t, False) for t in x] for x in lists]
+    elif is_complex(a) or is_complex(b):
+        gone, keys = [], []
+        for x in lists:
+            z = np.array(x, dtype=np.complex128)
+            bad, size, turn = _ckeys(z)
+            gone.append(list(bad))
+            keys.append(list(zip(z.real, z.imag)) if method == "real" else list(zip(size, turn)))
+    else:
+        gone = [[bool(np.isnan(t)) for t in x] for x in lists]
+        keys = [[(abs(t), t < 0) if method == "abs" else (t, False) for t in x] for x in lists]
+    # A NaN beside integers is left out too.
+    for k, v in enumerate(head[:2]):
+        if is_typed(out) and not is_typed(v):
+            gone[k] = [g or bool(np.isnan(t)) for g, t in zip(gone[k], as2d(to_double(v)).reshape(-1))]
+    i, j = np.broadcast_arrays(*(np.arange(len(x)).reshape(shape(v)) for x, v in zip(lists, (a, b))))
+
+    def one(p, q):
+        x, y = lists[0][p], lists[1][q]
+        if gone[0][p] or gone[1][q]:
+            first = gone[0][p] if include else not gone[0][p] or gone[1][q]
+            return x if first else y
+        k, m = keys[0][p], keys[1][q]
+        return x if (k >= m if name == "max" else k <= m) else y
+    picked = [one(p, q) for p, q in zip(i.reshape(-1), j.reshape(-1))]
+    if is_typed(out):
+        return [Typed(np.array(picked, dtype=out.v.dtype).reshape(out.v.shape))]
+    if is_logical(out):
+        return [to_logical(np.array(picked, dtype=np.float64).reshape(i.shape))]
+    return [narrow(np.array(picked).reshape(i.shape)) if any(np.iscomplexobj(t) for t in picked) else tidy(np.array(picked, dtype=np.float64).reshape(i.shape))]
+
+
 def flagged(node, names, n):
     """A call of a data function with more than one value: MATLAB's words are read, and the function is called without
     them. 'all', or the vector [1 2], runs it along the column A(:). 'omitnan' follows numpy.nansum, numpy.nanprod,
@@ -3820,7 +4126,7 @@ def flagged(node, names, n):
         if not w:
             return None
         w = w.lower()
-        fits = [x for x in ("all", *NAN_WORDS, *(("default", "double", "native") if reduces else ())) if x.startswith(w)]
+        fits = [x for x in ("all", *NAN_WORDS, *(("default", "double", "native") if reduces else ()), *(TURNS if name in NO_ALL else ())) if x.startswith(w)]
         return fits[0] if len({NAN_WORDS.get(x, x) for x in fits}) == 1 else w
 
     def dim_list(v):
@@ -3844,6 +4150,8 @@ def flagged(node, names, n):
             # An array has two dimensions here. The others have size 1, and nothing changes along them.
             near = [x for x in dims if x < 3]
             whole_ = len(near) == 2
+            if extreme and n > 1 and len(dims) != 1:
+                raise EngineError("outputs", name)
             head = head[:place] if whole_ else [*head[:place], near[0] if near else np.float64(3)]
         elif reduces and is_mat(d) and not d.size:
             head = head[:place]
@@ -3853,7 +4161,7 @@ def flagged(node, names, n):
         raise EngineError("weights", name)
     if t == len(given) and not whole_:
         return call(name, head, n)
-    kept, nan = [], None
+    kept, nan, turn = [], None, None
     for k, v in enumerate(given[t:]):
         if not is_text(v):
             bad()
@@ -3866,10 +4174,24 @@ def flagged(node, names, n):
             if nan is not None or name in NO_NAN or (extreme and len(head) < 2):
                 bad()
             nan = NAN_WORDS[w]
+        elif w in TURNS and name in NO_ALL:
+            if turn is not None:
+                bad()
+            turn = w
         elif reduces:
             kept.append(text_value(w) if w else v)
         else:
             bad()
+    if turn is not None:
+        # From the last value to the first: numpy.flip before and after.
+        words = [] if nan is None else [text_value("omitnan" if nan == "omit" else "includenan")]
+        a = head[0]
+        if turn == "reverse" and not (is_str(a) or is_char(a) or is_cell(a) or is_fn(a) or is_struct(a) or is_absent(a)):
+            axis = head[1] if len(head) > 1 else _first_dim(a.v if is_typed(a) else a)
+            if not is_mat(axis) and not is_box(axis) and axis in (1, 2):
+                flip = lambda v: sets_ref().moved(v, lambda m: np.flip(m, axis=int(axis) - 1))  # noqa: E731
+                return [flip(v) for v in again(name, [flip(a), np.float64(axis), *words], blank, n)]
+        return again(name, [*head, *words], blank, n)
     empty = lambda v: not is_fn(v) and numel(v) == 0  # noqa: E731
     if whole_ and extreme and not (len(head) > 1 and empty(head[1])):
         bad()
@@ -3943,7 +4265,7 @@ def flagged(node, names, n):
     return call(name, full, n)
 
 
-def results(node, names, n, bare=False, omit=False):
+def results(node, names, n, bare=False, omit=False, listed=False):
     """The first n outputs of a call node."""
     name, args = node[1], node[2:]
     if name in names:
@@ -3966,12 +4288,18 @@ def results(node, names, n, bare=False, omit=False):
         _used.add(name)
     if name == "colormap" and not args and n < 2:
         return [map_now(names)]
+    if name == "rng":
+        if n > 1:
+            raise EngineError("outputs", name)
+        return [rng(node, names, True)]
     if name in STATEMENTS:
         raise EngineError("noval", name)
     if name in ("int64", "uint64") and len(args) == 1 and n < 2:
         exact = types_ref().typed_whole(name, args[0])
         if exact is not None:
             return [exact]
+    if name in ORDERING and not bare and not listed and len(args) > 1:
+        return ordered(node, names, n)[:n]
     if name in FLAG_AT and not bare and len(args) > 1:
         return flagged(node, names, n)
     if name in DIM_AT and not bare and len(args) > 1:
@@ -5052,7 +5380,7 @@ def call(name, values, names):
         return _box_at(special(name, [_numbered(values[0].v), *values[1:]], names), _items(values[0]), values[0])
     if name in ("reshape", "repmat") and is_str(values[0]):
         v = values[0]
-        m, n = shape(special(name, [np.zeros(v.shape), *values[1:]], names)) if v.size else (0, 0)
+        m, n = shape(special(name, [np.zeros(v.shape), *values[1:]], names))
         if name == "reshape":
             return np.reshape(v, (m, n), order="F")
         return np.tile(v, (m // v.shape[0], n // v.shape[1])) if v.size else strings(m, n, [])
@@ -5290,6 +5618,8 @@ def evaluate(node, names, end=None):
             return array_call(name, [])[0]
         if name == "colormap":
             return map_now(names)
+        if name == "rng":
+            return rng(("call", name), names, True)
         if name in ("eps", "realmax", "realmin", "nargin", "nargout", "tic", "toc", "intmax", "intmin", "flintmax", "newline", "iskeyword"):
             return results(("call", name), names, 1)[0]
         if name in ("mamfis", "sugfis"):
@@ -6525,19 +6855,8 @@ def _run(node, names):
                 return kind, what
             keep(names, "ans", what)
             return "ans", what
-        if node[0] == "call" and node[1] == "rng":
-            if len(node) != 3:
-                raise EngineError("arity", "rng")
-            s = evaluate(node[2], names)
-            refuse("rng", s)
-            # rng(0) and rng('default') are seed 5489, as MATLAB.
-            word = (s.reshape(-1)[0] if s.size == 1 else None) if is_str(s) else text_of(s) if is_char(s) and s.shape[0] <= 1 else None
-            if isinstance(word, str) and word.lower() == "default":
-                generator(names).seed(5489)
-                return "rng", None
-            if is_mat(s) or not whole(s, 0, 2 ** 32 - 1):
-                raise EngineError("integer", "rng")
-            generator(names).seed(int(s) or 5489)
+        if node[0] == "call" and node[1] == "rng" and len(node) > 2:
+            rng(node, names)
             return "rng", None
         if node[0] == "multi":
             _, targets, value, paren = node

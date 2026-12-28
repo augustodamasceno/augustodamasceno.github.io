@@ -163,3 +163,63 @@ for (const lines of [["size(intersect({}, {'a'}))"],
   ["size(unique([1 2; 3 4], 'rows'))"],
   ["size(unique(zeros(0,3), 'rows'))"],
   ["size(union([1 2], [1 2; 3 4]))"]]) session(lines);
+
+// Phase 73: 'MissingPlacement' and 'ComparisonMethod' in sort, sortrows, issorted, max and min, 'reverse' in cumsum, cumprod, cummax
+// and cummin, and the settings of rng. The words are whole, cut short, in capitals or in a string.
+{
+  const word = (w) => pick([`'${w}'`, `'${w}'`, `'${w}'`, `'${w.slice(0, int(1, w.length))}'`, `"${w}"`, `'${w.toUpperCase()}'`]);
+  const small = () => pick([int(-3, 3), int(-3, 3), int(-3, 3), 0, -0, NaN, NaN, Infinity, -2.5]);
+  const makes = {
+    double: (r, c) => mat(r, c, small),
+    complex: (r, c) => (r && c ? `complex(${mat(r, c, () => pick([int(-2, 2), NaN, 0]))}, ${mat(r, c, () => pick([int(-2, 2), int(-2, 2), 0]))})` : 'zeros(0, 2)'),
+    single: (r, c) => `single(${mat(r, c, small)})`,
+    int8: (r, c) => `int8(${mat(r, c, () => int(-9, 9))})`,
+    int64: (r, c) => `int64(${mat(r, c, () => int(-3, 3))}) * 9007199254740993`,
+    uint8: (r, c) => `uint8(${mat(r, c, () => int(0, 9))})`,
+    logical: (r, c) => `${mat(r, c, () => int(0, 1))} > 0`,
+    string: (r, c) => (r && c ? '[' + many(r, () => many(c, () => pick(['"a"', '"b"', '"B"', '""', 'missing', '"ab"'])).join(' ')).join('; ') + ']' : 'strings(0, 2)'),
+    char: () => pick(["'cab'", "['ba'; 'ab']", "''"]),
+    cell: () => "{'b', 'a'; 'c', 'a'}",
+  };
+  const KINDS = ['double', 'double', 'double', 'complex', 'complex', 'single', 'int8', 'int64', 'uint8', 'logical', 'string', 'string', 'char', 'cell'];
+  const missing = () => `${word('MissingPlacement')}, ${word(pick(['first', 'last', 'auto']))}`;
+  const method = () => `${word('ComparisonMethod')}, ${word(pick(['abs', 'real', 'auto']))}`;
+  const options = () => pick([missing, method, () => `${missing()}, ${method()}`, () => `${method()}, ${missing()}`])();
+  for (let k = 0; k < 700; k++) {
+    const kind = pick(KINDS);
+    const [r, c] = shape();
+    const x = `x = ${makes[kind](r, c)};`;
+    const dim = () => pick(['', '', '1, ', '2, ', '2, ', '3, ']);
+    const way = (list) => (random() < 0.5 ? '' : `${word(pick(list))}, `);
+    const cols = () => (random() < 0.5 || !c ? '' : `[${many(int(1, 2), () => int(1, c) * pick([1, -1])).join(' ')}], `);
+    session([x, `[b, i] = sort(x, ${dim()}${way(['ascend', 'descend'])}${options()})`, `b = sort(x, ${way(['ascend', 'descend'])}${options()})`,
+      `[b, i] = sortrows(x, ${cols()}${options()})`, `[b, i] = sortrows(x, ${way(['ascend', 'descend'])}${options()})`,
+      `t = issorted(x, ${dim()}${way(['ascend', 'descend', 'monotonic', 'strictascend', 'strictdescend', 'strictmonotonic'])}${options()})`,
+      `t = issorted(sort(x, ${missing()}), ${missing()})`], 'ordered');
+    const f = pick(['max', 'min']);
+    const words = () => pick(['', '', "'omitnan', ", "'includenan', "]);
+    session([x, `[b, i] = ${f}(x, [], ${pick(['', '1, ', '2, ', "'all', ", '3, '])}${words()}${method()})`, `b = ${f}(x, [], ${pick(['[1 2], ', '[1 3], ', ''])}${method()})`,
+      `b = ${f}(x, ${pick(['0', '-2', 'x', '-x', '2i', 'NaN', '[]'])}, ${words()}${method()})`, `b = ${f}(-2, x, ${words()}${method()})`], 'compared');
+  }
+  for (let k = 0; k < 400; k++) {
+    const kind = pick(['double', 'double', 'complex', 'single', 'int8', 'uint8', 'logical', 'char']);
+    const [r, c] = shape();
+    const f = pick(['cumsum', 'cumprod', 'cummax', 'cummin']);
+    const turn = () => word(pick(['reverse', 'reverse', 'forward']));
+    const nan = () => pick(["'omitnan'", "'includenan'"]);
+    session([`x = ${makes[kind](r, c)};`, `y = ${f}(x, ${turn()})`, `y = ${f}(x, ${int(1, 3)}, ${turn()})`, `y = ${f}(x, ${pick([1, 2])}, ${turn()}, ${nan()})`,
+      `y = ${f}(x, ${nan()}, ${turn()})`, `y = ${f}(x, ${turn()}, ${turn()})`], 'reverse');
+  }
+  // The settings of rng: the words of the state, and the same numbers after they are put back, in the middle of a pair of randn too.
+  for (let k = 0; k < 60; k++) {
+    const use = () => pick(['a = rand;', `a = rand(1, ${int(1, 700)});`, 'a = randn;', `a = randn(1, ${int(1, 5)});`, 'a = randi(9, 1, 3);', 'a = randperm(5);']);
+    session([`rng(${pick([int(0, 9), `uint32(${int(0, 9)})`, int(0, 9) + ", 'twister'", "'default'", "'twister'"])})`, use(), use(), 's = rng;', 's.Type', 's.Seed', 's.State(625)', 'w = s.State([1 2 300 624])',
+      'x = randn(1, 3)', 'y = rand(1, 2)', 'rng(s)', 'x = randn(1, 3) - x', 'y = rand(1, 2) - y', `t = rng(${int(1, 9)});`, 't.State(625)', 't.Seed', 'rng(t)', 'z = rand', 's.Seed = 7;', 'rng(s)', 'r = rng;', 'r.Seed',
+      'r.State(300)'], 'settings');
+  }
+  // The clock sets the seed, so nothing that depends on it is kept.
+  session(["rng('shuffle')", "getfield(rng, 'Type')", "getfield(rng, 'Seed') > 0", 'isequal(rand(1, 3), rand(1, 3))', 'all(rand(1, 9) < 1)', 'rng(1)', "s = rng('SHUFFLE', 'twister');", 's.Seed']);
+  session(['rng', 'rng()', '[a, b] = rng', "rng(1, 'philox')", "rng('default', 'twister')", "rng('twister', 1)", 'rng(1, 2)', "rng(1, 'twister', 3)", "rng('shuf')", "rng('1')", "rng('')", 'rng([])', 'rng({1})', 'rng(@sin)', 'rng([1 2])',
+    'rng(NaN)', 'rng(1i)', 'rng(true)', "rng(struct('a', 1))", 's = rng(3);', "rng(s, 'twister')", 'rng([s s])', 't = s; t.x = 1;', 'rng(t)', "t = s; t.Type = 'abc';", 'rng(t)', 't = s; t.State = double(s.State);', 'rng(t)', "t = s; t.State = s.State';", 'rng(t)', 'rand',
+    't = s; t.State(625) = 0;', 'rng(t)', 't = s; t.State = t.State(1:5);', 'rng(t)', "t = s; t.Seed = 'a';", 'rng(t)', 'c = {s};', 'rng(c{1})', 'rand', 'rng(s.Seed)', 'isstruct(rng)', 'rng = 3', 'x = rng + 1']);
+}

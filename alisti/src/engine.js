@@ -275,6 +275,11 @@
   // One random generator for the command line and every call made from it, as MATLAB's, made on first use. It starts
   // as MATLAB's does, and as rng(0) and rng('default') leave it: the Mersenne Twister with seed 5489.
   const generators = new WeakMap();
+  // The seed that rng took, for s.Seed.
+  const seeds = new WeakMap();
+  // The second number of a pair of randn, for each state that s = rng gave while it waited.
+  const waiting = new Map();
+  const waitKey = (words) => [0, 1, 311, 622, 623, 624].map((k) => words[k]).join();
   const generator = (ws) => {
     const root = scopeOf(ws).root;
     if (!generators.has(root)) generators.set(root, A.random.create(5489));
@@ -1176,6 +1181,8 @@
   // MATLAB's words for NaN, written in full and in any case. The 'missing' ones mean the same for numbers.
   const NAN_WORDS = { omitnan: 'omit', omitmissing: 'omit', includenan: 'include', includemissing: 'include' };
   const NO_ALL = new Set(['cumsum', 'cumprod', 'cummax', 'cummin']);
+  // The two directions of these four functions.
+  const TURNS = ['forward', 'reverse'];
   const NO_NAN = new Set(['mode', 'any', 'all']);
   // 1 where v holds NaN, in either part of a complex value, in the shape of v. null for a value of a class that has no
   // NaN: integers, text and logical values.
@@ -1262,6 +1269,143 @@
     const d = place && place < given.length && M().isTyped(given[place]) ? M().toDouble(given[place]) : given[place];
     return place && typeof d === 'number' && whole(d, 3, Infinity) ? far(given, place, again, node) : again(given);
   };
+  // ----- 'MissingPlacement' and 'ComparisonMethod' -----
+  // sort, sortrows and issorted take these two pairs after the dimension and the direction, and max and min take
+  // 'ComparisonMethod' at the end. Each value gives way to its place in that order (ranks of data.js), NaN and <missing> to a
+  // place before or after all of them, and the function itself then runs on these numbers.
+  const ORDERS = { missingplacement: ['first', 'last', 'auto'], comparisonmethod: ['abs', 'real', 'auto'] };
+  const ordered = (node, ws, n) => {
+    const mm = M();
+    const name = node.name;
+    const extreme = name === 'max' || name === 'min';
+    const given = listAll(node.args, ws);
+    const value = (v) => ({ type: 'value', value: v, pos: node.pos });
+    const blank = A.workspace.create();
+    const call = (f, vals, count = 1) => results({ type: 'call', name: f, args: vals.map(value), pos: node.pos, listed: true }, blank, count);
+    const bad = (code = 'orderopt') => { throw fail(code, node, name); };
+    const lower = (v) => { const s = A.cell.wordOf(v); return s === null ? null : s.toLowerCase(); };
+    const isText = (v) => mm.isChar(v) || mm.isStr(v);
+    // The option whose name starts with the text v, or undefined.
+    const option = (v) => { const s = isText(v) ? lower(v) : null; return s ? Object.keys(ORDERS).find((w) => w.startsWith(s) && (!extreme || w[0] === 'c')) : undefined; };
+    let at = given.findIndex((v, i) => i > 0 && isText(v));
+    if (at > 0 && !extreme) {
+      const s = lower(given[at]);
+      const ways = name === 'issorted' ? ['ascend', 'descend', 'monotonic', 'strictascend', 'strictdescend', 'strictmonotonic', 'rows'] : ['ascend', 'descend'];
+      const fits = s ? ways.filter((w) => w.startsWith(s)) : [];
+      if (fits.length) {
+        at += 1;
+        if (at < given.length && fits.length > 1) bad('sortedopt');
+        if (at < given.length && 'rows'.startsWith(s)) bad('sortedopt');
+      }
+    } else if (extreme) at = given.findIndex((v, i) => i > 0 && option(v) !== undefined);
+    const plain = () => results({ ...node, args: given.map(value), listed: true }, ws, n);
+    if (at < 1 || at >= given.length || option(given[at]) === undefined || (at === given.length - 1 && !extreme)) return plain();
+    if (extreme && at < 2) bad('flag');
+    const v = given[0];
+    if (mm.isCell(v)) bad(name === 'sort' ? 'cellsort' : name === 'issorted' ? 'sortedopt' : 'ordertype');
+    let place = 'auto';
+    let method = 'auto';
+    for (let k = at; k < given.length; k += 2) {
+      const word = option(given[k]);
+      if (word === undefined || k + 1 === given.length) bad();
+      const s = isText(given[k + 1]) ? lower(given[k + 1]) : null;
+      const fits = s ? ORDERS[word].filter((w) => w.startsWith(s)) : [];
+      if (fits.length !== 1) bad();
+      if (mm.isChar(v) && word[0] === 'm') bad('ordertype');
+      if (mm.isStr(v) && word[0] === 'c') bad('ordertype');
+      if (word[0] === 'm') [place] = fits;
+      else [method] = fits;
+    }
+    const head = given.slice(0, at);
+    const matters = (x) => method !== 'auto' && (method === 'real') === mm.isComplex(x);
+    if (place === 'auto' && !given.slice(0, extreme ? 2 : 1).some(matters)) {
+      if (extreme && head.length === 2 && !mm.numel(head[1])) head.pop();
+      return results({ ...node, args: head.map(value), listed: true }, ws, n);
+    }
+    if (mm.isFn(v) || mm.isStruct(v) || mm.isAbsent(v)) return call(name, head, n);
+    const D = A.data;
+    const count = mm.numel(v);
+    // The numbers that stand for the values: NaN goes first or last in a column that goes down or up.
+    const keys = (down) => {
+      const k = D.ranks(v, method);
+      const [, c] = mm.shape(v);
+      return mm.tidy(place === 'auto' ? k : new mm.Mat(k.rows, k.cols, k.data.map((x, p) => (Number.isNaN(x) ? ((place === 'first') === down(p % c) ? count : -1) : x))));
+    };
+    const [r, c] = mm.shape(v);
+    if (extreme && mm.numel(head[1])) {
+      // max(x, y): the places of the values of both in one order.
+      const out = call(name, head)[0];
+      // Both in the class of the result.
+      const [a, b] = head.slice(0, 2).map((x) => (mm.isTyped(out) ? call(out.kind, [x])[0] : x));
+      // A NaN beside integers is left out too.
+      const lost = head.slice(0, 2).flatMap((x) => (mm.isTyped(x) ? new Array(mm.numel(x)).fill(false) : Array.from(mm.values(x), Number.isNaN)));
+      const [na, nb] = [mm.numel(a), mm.numel(b)];
+      const parts = [a, b].map((x) => ({ re: Array.from(mm.isTyped(x) ? x.list : mm.values(x)), im: mm.isTyped(x) ? new Array(mm.numel(x)).fill(0) : Array.from(mm.imagOf(x)) }));
+      const [re, im] = ['re', 'im'].map((p) => [...parts[0][p], ...parts[1][p]]);
+      const both = mm.isTyped(out) ? new mm.Typed(1, na + nb, out.kind, re) : mm.cplx(1, na + nb, Float64Array.from(re), Float64Array.from(im));
+      const k = mm.values(D.ranks(both, [a, b].some(mm.isComplex) && method !== 'real' ? 'abs' : method));
+      const include = head.slice(2).some((w) => isText(w) && lower(w).startsWith('i'));
+      const way = name === 'max' ? 1 : -1;
+      const picks = [];
+      mm.map2((i, j) => {
+        const [p, q] = [i - 1, na + j - 1];
+        const [gp, gq] = [p, q].map((s) => Number.isNaN(k[s]) || lost[s]);
+        picks.push(gp || gq ? (gp === include || (gp && gq) ? (gp && !gq && !include ? q : p) : q) : way * (k[p] - k[q]) >= 0 ? p : q);
+        return 0;
+      }, mm.numbered(a), mm.numbered(b));
+      const size = mm.shape(out);
+      if (mm.isTyped(out)) return [new mm.Typed(...size, out.kind, mm.LISTS[out.kind].from(picks, (p) => re[p]))];
+      const best = mm.narrow(mm.cplx(...size, Float64Array.from(picks, (p) => re[p]), Float64Array.from(picks, (p) => im[p])));
+      return [mm.isLogical(out) ? mm.toLogical(best) : best];
+    }
+    if (extreme) {
+      // max(x, [], 'ComparisonMethod', 'abs') runs as max(x).
+      if (head.length === 2) head.pop();
+      const dims = head.slice(2).filter((w) => !isText(w));
+      if (dims.length && mm.numel(dims[0]) !== 1) {
+        // The dimensions in a vector: both, one or none of the two that an array has here.
+        if (n > 1) throw fail('outputs', node, name, 1);
+        const near = Array.from(mm.values(mm.toDouble(dims[0]))).filter((d) => d < 3);
+        call(name, [v, ...head.slice(1)]);
+        const given2 = near.length === 2 ? mm.text('all') : near.length ? near[0] : 3;
+        return ordered({ ...node, args: [v, head[1], given2, ...head.slice(3), mm.text('ComparisonMethod'), mm.text(method)].map(value) }, ws, 1);
+      }
+      const out = call(name, [keys(() => false), ...head.slice(1)], Math.max(n, 2));
+      const [rows, cols] = mm.shape(out[1]);
+      const spot = mm.values(out[1]);
+      const whole2 = head.slice(2).some((w) => isText(w) && lower(w).startsWith('a'));
+      const dim = dims.length ? mm.values(mm.toDouble(dims[0]))[0] : D.firstDim(v);
+      const from = (i, j) => { const q = spot[i * cols + j] - 1; return whole2 ? (q % r) * c + Math.floor(q / r) : dim === 1 ? q * c + j : dim === 2 ? i * c + q : i * c + j; };
+      const best = moved(mm.isChar(v) ? mm.toDouble(v) : v, rows, cols, from);
+      return [mm.isComplex(best) ? mm.narrow(best) : best, out[1]];
+    }
+    const words = head.filter((w, i) => i > 0 && isText(w));
+    const way = words.length ? lower(words[0]) : 'ascend';
+    if (name === 'issorted') {
+      const strict = way.startsWith('strict') || way.startsWith('s');
+      const base = way.replace(/^strict/, '');
+      const rest = head.slice(1).filter((w) => !isText(w));
+      const tries = 'monotonic'.startsWith(base) ? ['ascend', 'descend'] : ['descend'.startsWith(base) ? 'descend' : 'ascend'];
+      const isDown = (w) => w === 'descend';
+      return [mm.toLogical(tries.some((w) => mm.values(call(name, [strict ? D.ranks(v, method) : keys(() => isDown(w)), ...rest, mm.text(strict ? `strict${w}` : w)])[0])[0] === 1) ? 1 : 0)];
+    }
+    const down = Boolean(way) && 'descend'.startsWith(way);
+    if (name === 'sort') {
+      const dim = head.length > 1 && !isText(head[1]) ? head[1] : null;
+      const at2 = call(name, [keys(() => down), ...head.slice(1)], 2)[1];
+      const d = dim === null ? D.firstDim(v) : mm.values(mm.toDouble(dim))[0];
+      const spot = mm.values(at2);
+      return [moved(v, r, c, (i, j) => (d === 1 ? (spot[i * c + j] - 1) * c + j : d === 2 ? i * c + spot[i * c + j] - 1 : i * c + j)), at2];
+    }
+    const cols = head.length > 1 && !isText(head[1]) ? mm.values(mm.toDouble(head[1])) : [];
+    // Where a column comes twice, only its first place counts.
+    const once = Array.from(cols).filter((j, k, all) => all.findIndex((q) => Math.abs(q) === Math.abs(j)) === k);
+    const turned = new Set(once.filter((j) => j < 0).map((j) => -j - 1));
+    const at2 = call(name, [keys((j) => down || turned.has(j)), ...head.slice(1)], 2)[1];
+    const rows = mm.values(at2);
+    return [moved(v, r, c, (i, j) => (rows[i] - 1) * c + j), at2];
+  };
+  const ORDERING = new Set(['sort', 'sortrows', 'issorted', 'max', 'min']);
   const flagged = (node, ws, n) => {
     const mm = M();
     const name = node.name;
@@ -1279,7 +1423,7 @@
       const s = mm.isStr(v) ? (v.list.length === 1 ? v.list[0] : null) : v.rows === 1 ? mm.string(v) : null;
       if (!s) return null;
       const w = s.toLowerCase();
-      const fits = ['all', ...Object.keys(NAN_WORDS), ...(reduces ? ['default', 'double', 'native'] : [])].filter((x) => x.startsWith(w));
+      const fits = ['all', ...Object.keys(NAN_WORDS), ...(reduces ? ['default', 'double', 'native'] : []), ...(NO_ALL.has(name) ? TURNS : [])].filter((x) => x.startsWith(w));
       return new Set(fits.map((x) => NAN_WORDS[x] || x)).size === 1 ? fits[0] : w;
     };
     // The dimensions in a vector, as MATLAB's vecdim: whole numbers from 1 up, each one once, or none in a 1×0. null
@@ -1298,6 +1442,8 @@
       const d = mm.isTyped(head[place]) || (mm.isLogical(head[place]) && mm.numel(head[place]) === 1) ? mm.toDouble(head[place]) : head[place];
       const list = NO_ALL.has(name) ? null : dimList(d);
       head = [...head.slice(0, place), d];
+      // MATLAB gives the place of the largest value of several dimensions only with 'linear'.
+      if (extreme && n > 1 && list && list.length !== 1) throw fail('outputs', node, name, 1);
       if (list) {
         // An array has two dimensions here. The others have size 1, and nothing changes along them.
         const near = list.filter((x) => x < 3);
@@ -1312,6 +1458,7 @@
     // 'double', 'native' and 'default' of sum and prod stay for types.js.
     const kept = [];
     let nan = null;
+    let turn = null;
     given.slice(t).forEach((v, k) => {
       if (!isText(v)) bad();
       const w = wordIn(v);
@@ -1321,9 +1468,22 @@
       } else if (own(NAN_WORDS, w)) {
         if (nan !== null || NO_NAN.has(name) || (extreme && head.length < 2)) bad();
         nan = NAN_WORDS[w];
+      } else if (TURNS.includes(w) && NO_ALL.has(name)) {
+        if (turn !== null) bad();
+        turn = w;
       } else if (reduces) kept.push(w ? mm.text(w) : v);
       else bad();
     });
+    if (turn !== null) {
+      // From the last value to the first: the call on the values turned around, turned back.
+      const words = nan === null ? [] : [mm.text(nan === 'omit' ? 'omitnan' : 'includenan')];
+      const again = (vals) => results({ type: 'call', name, args: [...vals, ...words].map(value), pos: node.pos }, blank, n);
+      if (turn === 'forward' || mm.isStr(head[0]) || mm.isChar(head[0]) || mm.isCell(head[0]) || mm.isFn(head[0]) || mm.isStruct(head[0]) || mm.isAbsent(head[0])) return again(head);
+      const dim = head.length > 1 ? head[1] : A.data.firstDim(head[0]);
+      if (dim !== 1 && dim !== 2) return again(head);
+      const flip = (x) => call(dim === 1 ? 'flipud' : 'fliplr', [x])[0];
+      return again([flip(head[0]), dim]).map(flip);
+    }
     if (all && extreme && !(head.length > 1 && mm.numel(head[1]) === 0)) bad();
     // Weights go along one dimension.
     if (all && (name === 'var' || name === 'std') && head.length > 1 && mm.numel(head[1]) && !(mm.numel(head[1]) === 1 && [0, 1].includes(mm.toDouble(head[1])))) throw fail('weights', node, name);
@@ -1420,7 +1580,12 @@ const src = partsOf(a);
     if (missing(ws, name)) throw fail('fewargs', node, name);
     if (!known(name)) throw fail('notfn', node, name);
     if (name === 'colormap' && !node.args.length && n < 2) return [mapNow(ws)];
+    if (name === 'rng') {
+      if (n > 1) throw fail('outputs', node, name, 1);
+      return [rng(node, ws, true)];
+    }
     if (STATEMENTS.has(name)) throw fail('noval', node, name);
+    if (ORDERING.has(name) && !node.plain && !node.listed && node.args.length > 1) return ordered(node, ws, n).slice(0, n);
     if (own(FLAG_AT, name) && !node.plain && node.args.length > 1) return flagged(node, ws, n);
     if (own(DIM_AT, name) && !node.plain && node.args.length > 1) return beyond(node, ws, n);
     const { args, outs } = valuesOf(node, ws, n);
@@ -2743,6 +2908,7 @@ const src = partsOf(a);
         if (BARE.has(node.name)) return special(node, ws, []);
         if (own(A.figure.maps, node.name)) return arrayCall(node, [])[0];
         if (node.name === 'colormap') return mapNow(ws);
+        if (node.name === 'rng') return rng({ ...node, args: [] }, ws, true);
         if (A.sets.BARE.has(node.name) || A.helpers.BARE.has(node.name) || A.language.BARE.has(node.name) || A.types.BARE.has(node.name)) return results({ ...node, type: 'call', args: [] }, ws, 1)[0];
         if (node.name === 'struct') return cellCall({ ...node, args: [] }, ws, [], 1)[0];
         if (node.name === 'mamfis' || node.name === 'sugfis') return A.fuzzy.run(node.name, [], 1, badOf(node))[0];
@@ -3859,15 +4025,56 @@ const src = partsOf(a);
   };
 
   // rng(s): the seed of the random numbers, a whole number from 0 to 2^32 - 1, as numpy.random.seed. rng(0) and
-  // rng('default') are seed 5489, as MATLAB: its rand then starts 0.8147, 0.9058, 0.1270.
-  const rng = (node, ws) => {
-    if (node.args.length !== 1) throw fail('arity', node, 'rng', '1');
-    const s = run(node.args[0], ws);
-    refuse(node, 'rng', s);
-    const word = M().isStr(s) ? (s.list.length === 1 ? s.list[0] : null) : M().isChar(s) && s.rows <= 1 ? M().string(s) : null;
-    if (word !== null && word.toLowerCase() === 'default') { generator(ws).seed(5489); return; }
-    if (M().isMat(s) || !whole(s, 0, 2 ** 32 - 1)) throw fail('integer', node, 'rng');
-    generator(ws).seed(s === 0 ? 5489 : s);
+  // rng('default') are seed 5489, as MATLAB: its rand then starts 0.8147, 0.9058, 0.1270. rng('shuffle') takes a seed from the
+  // clock. s = rng gives the settings as MATLAB's struct, and rng(s) puts them back. s = rng(2) gives the ones from before.
+  const rng = (node, ws, wanted = false) => {
+    const mm = M();
+    const g = generator(ws);
+    const root = scopeOf(ws).root;
+    const before = wanted ? (() => {
+      const { words, gauss } = g.state();
+      const state = new mm.Typed(625, 1, 'uint32', words);
+      // randn makes its numbers in pairs. When the second one still waits, the last value of the state is 625 more, and
+      // the number stays here, since MATLAB's state has no place for it.
+      if (gauss !== null) {
+        words[624] += 625;
+        if (waiting.size > 1000) waiting.clear();
+        waiting.set(waitKey(words), gauss);
+      }
+      return new mm.Struct(1, 1, ['Type', 'Seed', 'State'], [[mm.text('twister'), new mm.Typed(1, 1, 'uint32', Uint32Array.of(seeds.get(root) || 0)), state]]);
+    })() : null;
+    const args = listAll(node.args, ws);
+    if (!args.length) return before;
+    if (args.length > 2) throw fail('arity', node, 'rng', '0_2');
+    const bad = (code) => { throw fail(code, node, 'rng'); };
+    const word = (v) => { const w = mm.isChar(v) || mm.isStr(v) ? A.cell.wordOf(v) : null; return w === null ? null : w.toLowerCase(); };
+    const start = (s) => { seeds.set(root, s); g.seed(s === 0 ? 5489 : s); return before; };
+    const [s, type] = args;
+    if (mm.isStruct(s) && args.length === 1) {
+      const at = ['Type', 'Seed', 'State'].map((f) => s.fields.indexOf(f));
+      const [kind, seed, state] = s.list.length === 1 && s.fields.length === 3 && !at.includes(-1) ? at.map((k) => s.list[0][k]) : bad('rngstate');
+      const from = mm.isTyped(seed) && mm.numel(seed) === 1 ? mm.toDouble(seed) : seed;
+      if (word(kind) !== 'twister' || !whole(from, 0, 2 ** 32 - 1) || !mm.isTyped(state) || state.kind !== 'uint32' || state.list.length !== 625 || !mm.isVector(state)) bad('rngstate');
+      const words = Uint32Array.from(state.list);
+      const paired = words[624] > 625;
+      const gauss = paired ? waiting.get(waitKey(words)) : null;
+      if (paired) words[624] -= 625;
+      if (!(words[624] >= 1 && words[624] <= 624)) bad('rngstate');
+      seeds.set(root, from);
+      g.restore(words, gauss === undefined ? null : gauss);
+      return before;
+    }
+    const w = word(s);
+    if (args.length > 1 && (word(type) !== 'twister' || w === 'default' || w === 'twister')) bad('rngtype');
+    if (w !== null) {
+      if (w === 'default' || w === 'twister') return start(0);
+      // Hundredths of a second.
+      return w === 'shuffle' ? start(Math.floor(Date.now() / 10) % (2 ** 31 - 1)) : bad('rngtype');
+    }
+    refuse(node, 'rng', ...args.filter((v) => !mm.isTyped(v)));
+    const n = mm.isTyped(s) && mm.numel(s) === 1 ? mm.toDouble(s) : s;
+    if (mm.isMat(n) || !whole(n, 0, 2 ** 32 - 1)) throw fail('integer', node, 'rng');
+    return start(n);
   };
 
   // Runs one line in a workspace (workspace.js). An expression goes to ans; name = expr goes to name.
@@ -3928,7 +4135,7 @@ const src = partsOf(a);
       keep(tree, ws, 'ans', r.value);
       return { name: 'ans', value: r.value, quiet };
     }
-    if (tree.type === 'call' && tree.name === 'rng') {
+    if (tree.type === 'call' && tree.name === 'rng' && tree.args.length) {
       rng(tree, ws);
       return { none: true, quiet };
     }

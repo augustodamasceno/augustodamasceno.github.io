@@ -100,7 +100,14 @@
       return a;
     };
     reseed(seed);
-    return { seed: reseed, rand, randn, next32, permutation };
+    // The 624 words, the place of the next one and the normal number that waits, if any. restore puts them back.
+    const state = () => ({ words: Uint32Array.of(...mt, index), gauss });
+    const restore = (words, g = null) => {
+      mt.set(words.subarray(0, N));
+      index = words[N];
+      gauss = g;
+    };
+    return { seed: reseed, rand, randn, next32, permutation, state, restore };
   };
 
   A.random = { create };

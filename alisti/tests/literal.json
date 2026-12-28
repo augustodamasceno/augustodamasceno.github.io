@@ -2,7 +2,7 @@
   "source": "alisti/src/literal.js",
   "battery": "alisti/tests/literal.test.js",
   "made_by": "python3 alisti/tests/run_js.py",
-  "made_from": "4fc58aa5b97b3c5f38d297b31dee65e104957b0260546a426c0e26e6d9dd3bbe",
+  "made_from": "fb2304768db6efe38d6a27f22d6af6842b3da4d4be1d866fca90abbd7f67e2c9",
   "seed": 20261211,
   "count": 3432,
   "cases": [

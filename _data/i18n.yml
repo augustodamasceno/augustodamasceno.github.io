@@ -1247,7 +1247,7 @@ en:
           - { name: ".* ./ .^", text: "Value by value. A number, a row or a column on one side spreads over the other side" }
           - { name: "size numel", text: "size(A) gives rows and columns. numel(A) the count of values. Also length" }
           - { name: "zeros ones eye", text: "zeros(2, 3) is a 2×3 matrix of zeros. ones fills with 1. eye(3) is the 3×3 identity" }
-          - { name: "rand randn rng", text: "Random numbers, uniform from 0 to 1 or normal. rng(1) sets the seed, as numpy.random.seed" }
+          - { name: "rand randn rng", text: "Random numbers, uniform from 0 to 1 or normal. rng(1) sets the seed, as numpy.random.seed. s = rng keeps the state and rng(s) puts it back" }
           - { name: "randperm", text: "randperm(n) gives 1 to n in a random order. randperm(n, k) gives k of them, all different" }
           - { name: "reshape repmat", text: "reshape(A, m, n) puts the values of A in m rows and n columns. repmat(A, m, n) repeats A" }
           - { name: "linspace", text: "linspace(a, b, n) makes n values from a to b. n is 100 if left out" }
@@ -1431,7 +1431,7 @@ en:
         session_stopped_any: "Not every variable came back. {text}"
         notes:
           quadtol: "The integral stopped before it met its tolerance. The area may be infinite, or f changes too fast at some point. Check the result."
-          rankdef: "The columns of the matrix depend on each other. Its rank is {n}, with {count} columns. The answer has 0 for the columns left out, as in MATLAB."
+          rankdef: "The rank of the matrix is {n}, and it could be {count}. The answer has 0 for the columns left out, as in MATLAB."
         load_line: "load opens a file, so it works on the command line only."
         share_done: "Link copied. It holds the script itself, so anyone with the link can read it."
         share_bar: "The link is in the address bar. It holds the script itself, so anyone with the link can read it."
@@ -1560,7 +1560,10 @@ en:
           filterzi: "The start of filter needs {count} values for each column or row that it runs along. Use [] to start from 0."
           square: "{text} needs a square matrix, with as many rows as columns."
           solve: "A \\ b needs as many rows in A as in b. For b / A, as many columns."
-          underdetermined: "A has fewer rows than columns, so A \\ b has many answers. Alisti does not pick one yet."
+          orderopt: "{text} does not take these options here. 'MissingPlacement' takes 'auto', 'first' or 'last', and 'ComparisonMethod' takes 'auto', 'real' or 'abs'."
+          ordertype: "{text} does not take this option with a value of this type. 'MissingPlacement' needs values that can be missing, and 'ComparisonMethod' needs numbers."
+          rngstate: "rng takes back only the settings that s = rng gives, with the fields Type, Seed and State."
+          rngtype: "rng takes a seed, 'default', 'shuffle' or the settings of s = rng. The only generator is 'twister'."
           polyfew: "polyfit of degree n needs at least n + 1 points."
           polymu: "mu in polyval has two values, the mean and the standard deviation of x. Get it from [p, S, mu] = polyfit(x, y, n)."
           polys: "S in polyval comes from [p, S] = polyfit(x, y, n), with the same p."
@@ -3221,7 +3224,7 @@ pt:
           - { name: ".* ./ .^", text: "Valor a valor. Um número, uma linha ou uma coluna de um lado se repete sobre o outro lado" }
           - { name: "size numel", text: "size(A) dá as linhas e as colunas. numel(A) dá quantos valores A tem. Também length" }
           - { name: "zeros ones eye", text: "zeros(2, 3) é uma matriz 2×3 de zeros. ones preenche com 1. eye(3) é a identidade 3×3" }
-          - { name: "rand randn rng", text: "Números aleatórios, uniformes de 0 a 1 ou normais. rng(1) fixa a semente, como numpy.random.seed" }
+          - { name: "rand randn rng", text: "Números aleatórios, uniformes de 0 a 1 ou normais. rng(1) fixa a semente, como numpy.random.seed. s = rng guarda o estado e rng(s) o põe de volta" }
           - { name: "randperm", text: "randperm(n) dá os números de 1 a n numa ordem aleatória. randperm(n, k) dá k deles, todos diferentes" }
           - { name: "reshape repmat", text: "reshape(A, m, n) põe os valores de A em m linhas e n colunas. repmat(A, m, n) repete A" }
           - { name: "linspace", text: "linspace(a, b, n) cria n valores de a até b. Sem o n, são 100" }
@@ -3405,7 +3408,7 @@ pt:
         session_stopped_any: "Nem todas as variáveis voltaram. {text}"
         notes:
           quadtol: "A integral parou antes de atingir a tolerância. A área pode ser infinita, ou f muda rápido demais em algum ponto. Confira o resultado."
-          rankdef: "As colunas da matriz dependem umas das outras. O posto é {n}, com {count} colunas. A resposta tem 0 nas colunas que sobram, como no MATLAB."
+          rankdef: "O posto da matriz é {n}, e podia ser {count}. A resposta tem 0 nas colunas que sobram, como no MATLAB."
         load_line: "O load abre um arquivo, então só funciona na linha de comando."
         share_done: "Link copiado. Ele leva o próprio script, então quem tiver o link consegue lê-lo."
         share_bar: "O link está na barra de endereço. Ele leva o próprio script, então quem tiver o link consegue lê-lo."
@@ -3534,7 +3537,10 @@ pt:
           filterzi: "O começo do filter precisa de {count} valores para cada coluna ou linha que ele percorre. Use [] para começar do 0."
           square: "{text} precisa de uma matriz quadrada, com tantas linhas quanto colunas."
           solve: "A \\ b pede que A e b tenham o mesmo número de linhas. Em b / A, o mesmo número de colunas."
-          underdetermined: "A tem menos linhas que colunas, então A \\ b tem muitas respostas. O Alisti ainda não escolhe uma."
+          orderopt: "{text} não recebe essas opções aqui. 'MissingPlacement' recebe 'auto', 'first' ou 'last', e 'ComparisonMethod' recebe 'auto', 'real' ou 'abs'."
+          ordertype: "{text} não recebe essa opção com um valor desse tipo. 'MissingPlacement' precisa de valores que podem faltar, e 'ComparisonMethod' precisa de números."
+          rngstate: "rng só recebe de volta a configuração que s = rng dá, com os campos Type, Seed e State."
+          rngtype: "rng recebe uma semente, 'default', 'shuffle' ou a configuração de s = rng. O único gerador é 'twister'."
           polyfew: "O polyfit de grau n precisa de pelo menos n + 1 pontos."
           polymu: "O mu do polyval tem dois valores, a média e o desvio padrão de x. Ele vem de [p, S, mu] = polyfit(x, y, n)."
           polys: "O S do polyval vem de [p, S] = polyfit(x, y, n), com o mesmo p."

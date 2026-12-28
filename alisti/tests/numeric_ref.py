@@ -794,9 +794,9 @@ def take_notes():
     return out
 
 
-def lstsq(rows, b):
+def lstsq(rows, b, eps=EPS):
     """Least squares by Householder QR with column pivoting, step by step as numeric.js lstsq: the scale, the column
-    with the largest norm first, the rank from the diagonal of R, a basic answer."""
+    with the largest norm first, the rank from the diagonal of R, a basic answer. eps: the one of the class of A."""
     m, n = len(rows), len(rows[0])
     nb = len(b[0])
     big, finite = 0.0, True
@@ -832,11 +832,15 @@ def lstsq(rows, b):
             for r in a:
                 r[k], r[p] = r[p], r[k]
             perm[k], perm[p] = perm[p], perm[k]
-        norm = math.sqrt(best)
+        # The last row has one value left in its column, and needs no reflector.
+        norm = abs(a[k][k]) if k == m - 1 else math.sqrt(best)
         if k == 0:
-            tol = max(m, n) * EPS * norm
+            tol = max(m, n) * eps * norm
         if not norm > tol:
             break
+        if k == m - 1:
+            diag.append(a[k][k])
+            continue
         alpha = -norm if a[k][k] > 0 else norm
         v = [a[i][k] for i in range(k, m)]
         v[0] -= alpha
@@ -1066,7 +1070,7 @@ def is_cx(v):
     return np.iscomplexobj(v)
 
 
-def mldivide(a, b, turn=False):
+def mldivide(a, b, turn=False, eps=EPS):
     if not isinstance(a, np.ndarray):
         if is_cx(b):
             return each(b, lambda t: cdiv(t, (float(a), 0.0)))
@@ -1080,8 +1084,8 @@ def mldivide(a, b, turn=False):
     complex_ = is_cx(a) or is_cx(b)
     if ra == ca:
         spoiled = not np.isfinite(a).all() or not np.isfinite(b).all()
-        if spoiled and complex_ and not is_cx(a):
-            # A real A takes the real and the imaginary parts of b apart.
+        if complex_ and not is_cx(a) and (spoiled or any(r[i] == 0 for i, r in enumerate(lu(rows_of(a))[0]))):
+            # A real A that is singular, or a value that is not finite, takes the real and the imaginary parts of b apart.
             out = np.zeros((ca, cb), dtype=np.complex128)
             out.real, out.imag = (mldivide(a, np.array(part), turn) for part in (b.real, b.imag))
             return out
@@ -1107,21 +1111,19 @@ def mldivide(a, b, turn=False):
         if complex_:
             return cmat(clu_solve(clu(crows_of(a)), crows_of(b)), ca, cb)
         return mat(lu_solve(lu(rows_of(a)), rows_of(b)), ca, cb)
-    if ra < ca:
-        raise NumericError("underdetermined")
-    x = cmat(clstsq(crows_of(a), crows_of(b)), ca, cb) if complex_ else mat(lstsq(rows_of(a), rows_of(b)), ca, cb)
-    if LAST_RANK[0] < ca and len(NOTES) < 20:
-        NOTES.append({"code": "rankdef", "n": LAST_RANK[0], "count": ca})
+    x = cmat(clstsq(crows_of(a), crows_of(b)), ca, cb) if complex_ else mat(lstsq(rows_of(a), rows_of(b), eps), ca, cb)
+    if LAST_RANK[0] < min(ra, ca) and len(NOTES) < 20:
+        NOTES.append({"code": "rankdef", "n": LAST_RANK[0], "count": min(ra, ca)})
     return x
 
 
-def mrdivide(a, b):
+def mrdivide(a, b, eps=EPS):
     if not isinstance(b, np.ndarray):
         if is_cx(a):
             return each(a, lambda t: cdiv(t, (float(b), 0.0)))
         return each(a, lambda t: div(t, b))
     t = lambda v: v.T.copy() if isinstance(v, np.ndarray) else v  # noqa: E731
-    return t(mldivide(t(b), t(a), True))
+    return t(mldivide(t(b), t(a), True, eps))
 
 
 def vandermonde(xs, n):

@@ -503,7 +503,7 @@
     notes = [];
     return out;
   };
-  const lstsq = (rows, b) => {
+  const lstsq = (rows, b, eps = EPS) => {
     const m = rows.length;
     const n = rows[0].length;
     const nb = b[0].length;
@@ -534,10 +534,12 @@
         for (const r of a) { const t = r[k]; r[k] = r[p]; r[p] = t; }
         const t = perm[k]; perm[k] = perm[p]; perm[p] = t;
       }
-      const norm = Math.sqrt(best);
-      if (k === 0) tol = Math.max(m, n) * EPS * norm;
+      // The last row has one value left in its column, and needs no reflector.
+      const norm = k === m - 1 ? Math.abs(a[k][k]) : Math.sqrt(best);
+      if (k === 0) tol = Math.max(m, n) * eps * norm;
       // The columns left depend on the ones taken: the rank is k.
       if (!(norm > tol)) break;
+      if (k === m - 1) { diag.push(a[k][k]); continue; }
       // The reflector that sends column k below the diagonal to one value.
       const alpha = a[k][k] > 0 ? -norm : norm;
       const v = [];
@@ -702,9 +704,10 @@
     return x;
   };
 
-  // A \ B: LU for a square A, least squares for more rows than columns, as MATLAB. A number on the left divides.
-  // With more rows than columns and dependent columns the answer is a basic one (lstsq).
-  const mldivide = (a, b, fail, turn = false) => {
+  // A \ B: LU for a square A, and least squares by QR for the others, as MATLAB. A number on the left divides.
+  // With dependent columns, or fewer rows than columns, the answer is a basic one (lstsq).
+  // eps: the one of the class of A, for the rank.
+  const mldivide = (a, b, fail, turn = false, eps = EPS) => {
     const mm = M();
     const [ra, ca] = shapeOf(a);
     const [rb, cb] = shapeOf(b);
@@ -714,8 +717,8 @@
     const complex = mm.isComplex(a) || mm.isComplex(b);
     if (ra === ca) {
       const spoiled = [a, b].some((v) => [mm.values(v), mm.imagOf(v)].some((part) => !part.every(Number.isFinite)));
-      if (spoiled && complex && !mm.isComplex(a)) {
-        // A real A takes the real and the imaginary parts of b apart.
+      if (complex && !mm.isComplex(a) && (spoiled || lu(rowsOf(a)).lu.some((r, i) => r[i] === 0))) {
+        // A real A that is singular, or a value that is not finite, takes the real and the imaginary parts of b apart.
         const [re, im] = [mm.realOf(b), mm.isMat(b) ? new mm.Mat(rb, cb, mm.imagOf(b)) : mm.imagOf(b)[0]].map((part) => mldivide(a, part, fail, turn));
         return mm.narrow(mm.cplx(ca, cb, re.data, im.data));
       }
@@ -741,17 +744,16 @@
       }
       return complex ? fromCRows(cluSolve(clu(crowsOf(a)), crowsOf(b)), ca, cb) : fromRows(luSolve(lu(rowsOf(a)), rowsOf(b)), ca, cb);
     }
-    if (ra < ca) fail('underdetermined', '\\');
-    const x = complex ? fromCRows(clstsq(crowsOf(a), crowsOf(b)), ca, cb) : fromRows(lstsq(rowsOf(a), rowsOf(b)), ca, cb);
-    if (lastRank < ca) note('rankdef', lastRank, ca);
+    const x = complex ? fromCRows(clstsq(crowsOf(a), crowsOf(b)), ca, cb) : fromRows(lstsq(rowsOf(a), rowsOf(b), eps), ca, cb);
+    if (lastRank < Math.min(ra, ca)) note('rankdef', lastRank, Math.min(ra, ca));
     return x;
   };
   // A / B = (B' \ A')', as MATLAB. A number below divides.
-  const mrdivide = (a, b, fail) => {
+  const mrdivide = (a, b, fail, eps = EPS) => {
     const mm = M();
     if (!mm.isMat(b)) return mm.isComplex(a) ? mm.cmap2(C().div, a, b) : each(a, (t) => t / b);
     const t = (v) => (mm.isMat(v) ? mm.transpose(v) : v);
-    return t(mldivide(t(b), t(a), (code) => fail(code === 'solve' ? 'solve' : code, '/'), true));
+    return t(mldivide(t(b), t(a), (code) => fail(code === 'solve' ? 'solve' : code, '/'), true, eps));
   };
 
   // ----- complex values in polyval, interp1, conv and filter -----

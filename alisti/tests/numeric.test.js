@@ -320,6 +320,27 @@ for (const text of LINES) {
     const b = random() < 0.5 ? mat(m, 1, () => int(-9, 9)) : cmat(m, int(1, 2));
     left(A, b);
   }
+  // Phase 73: fewer rows than columns, with a basic answer too. The first ones by hand, then random ones of each rank.
+  for (const rows of [[[1, 2, 3]], [[3, 2, 1]], [[1, 1, 1]], [[0, 0, 0]], [[-2, 2]], [[1, 2, 3], [4, 5, 6]], [[1, 2, 3], [2, 4, 6]], [[3, 0, 0], [0, 2, 0]], [[0, 1, 0], [1, 0, 0]], [[1, 2, 3], [1, 2, 3 + 2 ** -40]],
+    [[1, 2, 3], [1, 2, 3 + 2 ** -51]], [[1, NaN, 3]], [[1, Infinity, 3]], [[1, NaN, 3], [4, 5, 6]], [[1e300, 1e-300, 1]], [[5e-324, 0, 0], [0, 5e-324, 5e-324]]]) {
+    const A = M2(rows);
+    left(A, M2(rows.map((_, i) => [i + 1])));
+    left(A, M2(rows.map((_, i) => [i === 0 ? Infinity : i, i - 1])));
+    right(M2([rows.map((_, i) => 2 * i - 1)]), Alisti.matrix.transpose(A));
+  }
+  for (let i = 0; i < 250; i++) {
+    const m = int(1, 5);
+    const n = m + int(1, 4);
+    const r = int(0, 3) ? m : int(0, m);
+    const B = Array.from({ length: m }, () => Array.from({ length: r }, () => int(-4, 4)));
+    const K = Array.from({ length: r }, () => Array.from({ length: n }, () => int(-3, 3)));
+    const scale = pick([1, 1, 1, 0.1, 2 ** 665, 2 ** -665, 2 ** -1000, 2 ** 1000]);
+    const A = M2(B.map((row) => Array.from({ length: n }, (_, j) => row.reduce((s, t, k) => s + t * K[k][j], 0) * scale)));
+    left(A, mat(m, int(1, 2), () => (random() < 0.5 ? int(-9, 9) : Number((random() * 4 - 2).toPrecision(5)))));
+    if (i % 3 === 0) left(cmat(m, n), random() < 0.5 ? mat(m, 1, () => int(-9, 9)) : cmat(m, int(1, 2)));
+  }
+  // A real A that is singular takes the two parts of a complex b apart.
+  for (const rows of [[[1, 1], [1, 1]], [[1, 2], [2, 4]], [[0, 1], [0, 2]], [[1, 2, 3], [4, 5, 6], [7, 8, 9]], [[2, 0, 0], [0, 0, 0], [0, 0, 1]]]) left(M2(rows), C2x(rows.map((_, i) => [[i, 1 - i]])));
   const fit = (xs, ys, d) => { const x = M2([xs]); const y = M2([ys]); run('polyfit', [x, y, d], () => N.polyfit(x, y, d, 1, fail)[0]); };
   fit([1e80, 2e80, 3e80, 4e80], [1, 2, 3, 5], 2);
   fit([1, 1, 2], [1, 2, 3], 2);

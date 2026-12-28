@@ -178,7 +178,7 @@ in MATLAB R2026b, where it ended in an error, and `test_refused.py` checks that 
 | Ndims | 3 | `r = ndims();` | error `arity` |
 | Find with first and last | 11 | `r = find([0 1 1], 0);` | error `integer` |
 | Interp1 with two values | 12 | `r = interp1(10, 1);` | error `interpfew` |
-| Rng default | 14 | `rng -1; r = 1;` | error `fn` |
+| Rng default | 14 | `rng -1; r = 1;` | error `structop` |
 | Single and integer values in each place | 160 | `r = cos(int8(0));` | error `typed` |
 | An output that does not exist | 18 | `[r] = log2(int8([1 2 3]));` | error `typed` |
 | Complex values in each place | 111 | `r = mod((7)*(1+0.5i), 3);` | error `realonly` |
@@ -217,6 +217,15 @@ in MATLAB R2026b, where it ended in an error, and `test_refused.py` checks that 
 | Log2 | 25 | `[f,e]=log2(1i); r=f;` | error `realonly` |
 | Corrcoef | 45 | `[R,P,RL,RU]=corrcoef([1 2 3 4]*1i,[1 3 2 5]); r=R;` | error `realonly` |
 | Integral2 | 1 | `r=integral2(@(x,y)x>y,0,1,0,1);` | error `integralclass` |
+| Single matrices | 265 | `r=single([4 2;1 3])\3;` | error `solve` |
+| Fewer rows than columns | 20 | `r=true(2)\3;` | error `solve` |
+| One letter and an integer | 7 | `r='a'/int8([1 2]);` | error `typed` |
+| Reverse | 42 | `r=cumsum({1},'reverse');` | error `cellop` |
+| Sort and sortrows | 52 | `r=sort('cab','MissingPlacement','last');` | error `ordertype` |
+| Issorted | 54 | `r=issorted('cab','MissingPlacement','last');` | error `ordertype` |
+| Rng | 23 | `rng(-1); r=1;` | error `integer` |
+| ComparisonMethod | 114 | `r=sort(["b" "a"],'ComparisonMethod','abs');` | error `ordertype` |
+| Max and min | 15 | `r=max([1+1i -2;NaN 2],[],2,'C','a');` | error `orderopt` |
 
 ## Conventions that follow MATLAB
 
@@ -1735,7 +1744,7 @@ The tests compare every line and every script with the reference, value by value
 it comes from a function without one right answer (`sin`, `exp`, `randn`, `gamma`, the distributions and the
 others of `INEXACT` in `tests/oracle.py`), in its own line or in a line that made a variable it reads. Every
 other value must be the same double. This table has each value that is not the double of the reference, in
-the batteries where one is: `engine.json` (24774 lines), `numbers.json` (1302 lines), `stats.json` (4231 lines), `interp.json` (25833 lines), `program.json` (706 scripts), `doc.json` (1195 examples).
+the batteries where one is: `engine.json` (24776 lines), `numbers.json` (1302 lines), `stats.json` (4231 lines), `interp.json` (25833 lines), `program.json` (706 scripts), `doc.json` (1211 examples).
 For the distributions and for `gamma`, `erf` and the like the reference is the exact value, rounded once.
 
 | Battery | Script, by its first line | Line | Values | Largest difference | Functions behind the value |

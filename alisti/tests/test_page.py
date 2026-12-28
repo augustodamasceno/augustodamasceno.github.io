@@ -64,7 +64,7 @@ say('error', await last('1 +'));
 say('unknown', await last('nothing_here(1)'));
 // Forms of the language: calls that give no value show what each one did, one after the other.
 say('forms', [await last('arrayfun(@(k) disp(k), 1:2)'), await last("if 2 > 1 disp('a':'c'), end"), await last('disp(0x1F + 1d0)'), await last("cellfun(@(c) fprintf(1, '%s!\\n', c), {'x', 'y'})")]);
-say('words', [await last("disp(sum([1 NaN 3], 'omitnan'))"), await last("disp(max([1 5; 7 2], [], 'all'))"), await last('rng default'), await last('disp(rand == 0.8147236863931789)'), await last("cumsum([1 2], 'reverse')")]);
+say('words', [await last("disp(sum([1 NaN 3], 'omitnan'))"), await last("disp(max([1 5; 7 2], [], 'all'))"), await last('rng default'), await last('disp(rand == 0.8147236863931789)'), await last("cumsum([1 2], 'nothing')")]);
 say('plotsBefore', plots());
 say('plot', await last('plot(x, x.^2)'));
 say('plotsAfter', plots());
@@ -561,7 +561,7 @@ class Page(unittest.TestCase):
         said = self.said
         self.assertEqual(said["quiver"][1], ["1", "10", "1", "5"])
         self.assertTrue(any("no axes to save" in line for line in said["exportNone"]), said["exportNone"])
-        self.assertIn("rank is 1, with 2 columns", said["rank"])
+        self.assertIn("rank of the matrix is 1, and it could be 2", said["rank"])
         self.assertEqual(said["rank"].splitlines()[-2:], ["2", "0"])
 
     def test_drawn_forms(self):

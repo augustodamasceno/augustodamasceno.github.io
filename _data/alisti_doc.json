@@ -456,7 +456,7 @@
       "A ^ p",
       "s ^ A"
      ],
-     "text": "The power of a square matrix. A^2 is A * A, and A^-1 is inv(A). For a whole p, Alisti squares and multiplies in the order of numpy.linalg.matrix_power, each product by Dot2. For any other p it goes through the eigenvalues, [V, D] = eig(A), or through the Schur form when A has too few eigenvectors. s^A is e^(log(s) A). Use .^ to go value by value.",
+     "text": "The power of a square matrix. A^2 is A * A, and A^-1 is inv(A). For a whole p, Alisti squares and multiplies in the order of numpy.linalg.matrix_power, each product by Dot2. For any other p it goes through the eigenvalues, [V, D] = eig(A), or through the Schur form when A has too few eigenvectors. s^A is e^(log(s) A). Use .^ to go value by value. With a single, Alisti works in double and rounds the answer once.",
      "examples": [
       {
        "code": "[1 1; 1 0] ^ 10",
@@ -486,6 +486,12 @@
        "code": "[1 1; 0 1] ^ 0.5",
        "out": [
         "ans = [1 0.5; 0 1]"
+       ]
+      },
+      {
+       "code": "single([1 2; 3 4]) ^ 2",
+       "out": [
+        "ans = [7 10; 15 22] (single)"
        ]
       }
      ]
@@ -540,7 +546,7 @@
       "A \\ b",
       "b / A"
      ],
-     "text": "A \\ b solves A x = b. A square A uses LU with partial pivoting. With more rows than columns it gives the least squares fit, by Householder QR. b / A solves x A = b. A and b can be complex.",
+     "text": "A \\ b solves A x = b. A square A uses LU with partial pivoting. With more rows than columns it gives the least squares fit, by Householder QR. With fewer rows than columns it gives one of the many answers, with 0 in the columns it leaves out. b / A solves x A = b. A and b can be complex. With a single, Alisti works in double and rounds the answer once.",
      "examples": [
       {
        "code": "[2 1; 1 3] \\ [3; 5]",
@@ -564,6 +570,18 @@
        "code": "[1 1i; 2 3] \\ [1; 1i]",
        "out": [
         "ans = [0.9230769230769231 + 0.6153846153846154i; -0.6153846153846154 - 0.07692307692307691i]"
+       ]
+      },
+      {
+       "code": "[2 0 0; 0 4 0] \\ [2; 8]",
+       "out": [
+        "ans = [1; 2; 0]"
+       ]
+      },
+      {
+       "code": "single([2 1; 1 3]) \\ [3; 5]",
+       "out": [
+        "ans = [0.8; 1.4] (single)"
        ]
       }
      ]
@@ -2982,9 +3000,13 @@
      "forms": [
       "rng(seed)",
       "rng('default')",
-      "rng default"
+      "rng default",
+      "rng('shuffle')",
+      "rng(seed, 'twister')",
+      "s = rng",
+      "rng(s)"
      ],
-     "text": "Sets the seed of rand, randi and randn. The same seed gives the same numbers. rng(0) and rng('default') are seed 5489, as in MATLAB. rng default, the command, does the same.",
+     "text": "Sets the seed of rand, randi and randn. The same seed gives the same numbers. rng(0) and rng('default') are seed 5489, as in MATLAB. rng default, the command, does the same. rng('shuffle') takes the seed from the clock. s = rng gives the settings, a struct with Type, Seed and State, and rng(s) puts them back, so the same numbers come again. The only generator is 'twister'.",
      "examples": [
       {
        "code": "rng(1);\na = rand;\nrng(1);\nb = rand;\na == b",
@@ -3002,6 +3024,18 @@
        "code": "rng default\nrand",
        "out": [
         "ans = 0.8147236863931789"
+       ]
+      },
+      {
+       "code": "rng(1);\ns = rng;\na = rand;\nrng(s);\nb = rand;\na == b",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "rng(7);\ns = rng;\ns.Seed",
+       "out": [
+        "ans = 7 (uint32)"
        ]
       }
      ]
@@ -4062,9 +4096,10 @@
      "forms": [
       "cumsum(x)",
       "cumsum(A, dim)",
-      "cumsum(x, 'omitnan')"
+      "cumsum(x, 'omitnan')",
+      "cumsum(x, 'reverse')"
      ],
-     "text": "Running sum. With 'omitnan' a NaN counts as 0.",
+     "text": "Running sum. With 'omitnan' a NaN counts as 0. 'reverse' starts from the last value.",
      "examples": [
       {
        "code": "cumsum(1:5)",
@@ -4083,6 +4118,12 @@
        "out": [
         "ans = [1 1 4]"
        ]
+      },
+      {
+       "code": "cumsum(1:5, 'reverse')",
+       "out": [
+        "ans = [15 14 12 9 5]"
+       ]
       }
      ]
     },
@@ -4091,9 +4132,10 @@
      "forms": [
       "cumprod(x)",
       "cumprod(A, dim)",
-      "cumprod(x, 'omitnan')"
+      "cumprod(x, 'omitnan')",
+      "cumprod(x, 'reverse')"
      ],
-     "text": "Running product. With 'omitnan' a NaN counts as 1.",
+     "text": "Running product. With 'omitnan' a NaN counts as 1. 'reverse' starts from the last value.",
      "examples": [
       {
        "code": "cumprod(1:5)",
@@ -4106,6 +4148,12 @@
        "out": [
         "ans = [2 2 6]"
        ]
+      },
+      {
+       "code": "cumprod(1:5, 'reverse')",
+       "out": [
+        "ans = [120 120 60 20 5]"
+       ]
       }
      ]
     },
@@ -4114,9 +4162,10 @@
      "forms": [
       "cummax(x)",
       "cummax(A, dim)",
-      "cummax(x, 'includenan')"
+      "cummax(x, 'includenan')",
+      "cummax(x, 'reverse')"
      ],
-     "text": "The largest value so far. NaN is left out, as in max. With 'includenan' the result is NaN from the first NaN on. Complex values go by abs, then by angle.",
+     "text": "The largest value so far. NaN is left out, as in max. With 'includenan' the result is NaN from the first NaN on. Complex values go by abs, then by angle. 'reverse' starts from the last value.",
      "examples": [
       {
        "code": "cummax([1 3 2 5 4])",
@@ -4135,6 +4184,12 @@
        "out": [
         "ans = [1 NaN NaN]"
        ]
+      },
+      {
+       "code": "cummax([1 3 2 5 4], 'reverse')",
+       "out": [
+        "ans = [5 5 5 5 4]"
+       ]
       }
      ]
     },
@@ -4143,14 +4198,21 @@
      "forms": [
       "cummin(x)",
       "cummin(A, dim)",
-      "cummin(x, 'includenan')"
+      "cummin(x, 'includenan')",
+      "cummin(x, 'reverse')"
      ],
-     "text": "The smallest value so far. NaN is left out, as in min. With 'includenan' the result is NaN from the first NaN on.",
+     "text": "The smallest value so far. NaN is left out, as in min. With 'includenan' the result is NaN from the first NaN on. 'reverse' starts from the last value.",
      "examples": [
       {
        "code": "cummin([5 3 4 1 2])",
        "out": [
         "ans = [5 3 3 1 1]"
+       ]
+      },
+      {
+       "code": "cummin([5 3 4 1 2], 'reverse')",
+       "out": [
+        "ans = [1 1 1 1 2]"
        ]
       }
      ]
@@ -4260,9 +4322,10 @@
       "max(A, [], dim)",
       "max(A, B)",
       "max(A, [], 'all')",
-      "max(x, [], 'includenan')"
+      "max(x, [], 'includenan')",
+      "max(x, [], 'ComparisonMethod', 'abs')"
      ],
-     "text": "Largest value, of each column by default. NaN is left out. [m, i] = max(x) also gives the place of the first largest. max(A, B) takes the larger of each pair. Complex values go by abs, then by angle, as MATLAB. max(A, [], 'all') is the largest of every value. With 'includenan' a NaN is the result.",
+     "text": "Largest value, of each column by default. NaN is left out. [m, i] = max(x) also gives the place of the first largest. max(A, B) takes the larger of each pair. Complex values go by abs, then by angle, as MATLAB. max(A, [], 'all') is the largest of every value. With 'includenan' a NaN is the result. 'ComparisonMethod' compares by 'abs' or by 'real', as in sort.",
      "examples": [
       {
        "code": "max([3 7 2])",
@@ -4318,6 +4381,18 @@
        "out": [
         "ans = NaN"
        ]
+      },
+      {
+       "code": "max([-5 3 4], [], 'ComparisonMethod', 'abs')",
+       "out": [
+        "ans = -5"
+       ]
+      },
+      {
+       "code": "max([1+5i 2], [], 'ComparisonMethod', 'real')",
+       "out": [
+        "ans = 2"
+       ]
       }
      ]
     },
@@ -4329,9 +4404,10 @@
       "min(A, [], dim)",
       "min(A, B)",
       "min(A, [], 'all')",
-      "min(x, [], 'includenan')"
+      "min(x, [], 'includenan')",
+      "min(x, [], 'ComparisonMethod', 'abs')"
      ],
-     "text": "Smallest value, the same way as max. Complex values go by abs, then by angle. 'all' and 'includenan' work as in max.",
+     "text": "Smallest value, the same way as max. Complex values go by abs, then by angle. 'all' and 'includenan' work as in max. 'ComparisonMethod' works as in max.",
      "examples": [
       {
        "code": "min([3 7 2])",
@@ -4356,6 +4432,12 @@
        "code": "min([1 5; 7 2], [], 'all')",
        "out": [
         "ans = 1"
+       ]
+      },
+      {
+       "code": "min([-5 3 4], [], 'ComparisonMethod', 'abs')",
+       "out": [
+        "ans = 3"
        ]
       }
      ]
@@ -4423,9 +4505,11 @@
       "sort(x, 'descend')",
       "sort(A, dim, 'descend')",
       "[y, i] = sort(x)",
-      "sort(c)"
+      "sort(c)",
+      "sort(x, 'MissingPlacement', 'first')",
+      "sort(x, 'ComparisonMethod', 'abs')"
      ],
-     "text": "Values in increasing order, each column by default, or from the largest with 'descend'. [y, i] = sort(x) also gives where each one came from. NaN goes last, or first with 'descend'. Equal values keep their order. Complex values go by abs, then by angle, as MATLAB. Strings go by the codes of their letters, with <missing> last. A cell array of text sorts the same way, up only, each column of a matrix on its own. sort(x, 'd') is enough for 'descend'.",
+     "text": "Values in increasing order, each column by default, or from the largest with 'descend'. [y, i] = sort(x) also gives where each one came from. NaN goes last, or first with 'descend'. Equal values keep their order. Complex values go by abs, then by angle, as MATLAB. Strings go by the codes of their letters, with <missing> last. A cell array of text sorts the same way, up only, each column of a matrix on its own. sort(x, 'd') is enough for 'descend'. 'MissingPlacement' says where the NaN go: 'first', 'last' or 'auto', the default. 'ComparisonMethod' compares by 'abs' or by 'real', the real part and then the imaginary one. 'auto' uses 'real' for real numbers and 'abs' for complex ones.",
      "examples": [
       {
        "code": "sort([3 1 2])",
@@ -4481,6 +4565,18 @@
        "out": [
         "ans = {'c', 'a'; 'd', 'b'}"
        ]
+      },
+      {
+       "code": "sort([2 NaN 1], 'MissingPlacement', 'first')",
+       "out": [
+        "ans = [NaN 1 2]"
+       ]
+      },
+      {
+       "code": "sort([-3 1 2], 'ComparisonMethod', 'abs')",
+       "out": [
+        "ans = [1 2 -3]"
+       ]
       }
      ]
     },
@@ -4490,9 +4586,11 @@
       "sortrows(A)",
       "sortrows(A, columns)",
       "sortrows(A, 'descend')",
-      "[B, k] = sortrows(A, columns)"
+      "[B, k] = sortrows(A, columns)",
+      "sortrows(A, 'MissingPlacement', 'first')",
+      "sortrows(A, 'ComparisonMethod', 'abs')"
      ],
-     "text": "Puts the rows in order: by the first column, then by the next one where they are equal. columns says which columns to use. A negative one goes from the largest to the smallest. k holds where each row was, so B = A(k, :).",
+     "text": "Puts the rows in order: by the first column, then by the next one where they are equal. columns says which columns to use. A negative one goes from the largest to the smallest. k holds where each row was, so B = A(k, :). 'MissingPlacement' and 'ComparisonMethod' work as in sort.",
      "examples": [
       {
        "code": "sortrows([3 1; 1 2; 1 1])",
@@ -4512,6 +4610,12 @@
         "B = [3 1; 2 0; 1 2]",
         "k = [1; 3; 2]"
        ]
+      },
+      {
+       "code": "sortrows([2 1; NaN 5; 1 3], 'MissingPlacement', 'first')",
+       "out": [
+        "ans = [NaN 5; 1 3; 2 1]"
+       ]
       }
      ]
     },
@@ -4521,9 +4625,11 @@
       "issorted(x)",
       "issorted(A, dim)",
       "issorted(x, 'descend')",
-      "issorted(A, 'rows')"
+      "issorted(A, 'rows')",
+      "issorted(x, 'MissingPlacement', 'first')",
+      "issorted(x, 'ComparisonMethod', 'abs')"
      ],
-     "text": "True when x is in order, from the smallest to the largest. 'descend' asks for the other way and 'monotonic' for either one. 'strictascend', 'strictdescend' and 'strictmonotonic' take no value twice. 'rows' reads whole rows, as sortrows.",
+     "text": "True when x is in order, from the smallest to the largest. 'descend' asks for the other way and 'monotonic' for either one. 'strictascend', 'strictdescend' and 'strictmonotonic' take no value twice. 'rows' reads whole rows, as sortrows. 'MissingPlacement' and 'ComparisonMethod' work as in sort.",
      "examples": [
       {
        "code": "issorted([1 2 2 5])",
@@ -4545,6 +4651,12 @@
       },
       {
        "code": "issorted([1 9; 2 1; 2 3], 'rows')",
+       "out": [
+        "ans = 1"
+       ]
+      },
+      {
+       "code": "issorted([1 -2 3], 'ComparisonMethod', 'abs')",
        "out": [
         "ans = 1"
        ]

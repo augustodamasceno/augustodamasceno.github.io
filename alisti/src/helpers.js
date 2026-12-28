@@ -613,7 +613,9 @@
       case 'cell2struct': return [cell2struct(args, bad)];
       case 'height': case 'width': return [mm.isFn(a) ? 1 : mm.shape(a)[name === 'height' ? 0 : 1]];
       case 'range': return [ctx.op('-', beside('max', args.slice(1)), beside('min', args.slice(1)))];
-      case 'bounds': return ['min', 'max'].slice(0, Math.max(n, 1)).map((f) => beside(f, args.slice(1)));
+      case 'bounds':
+        if (args.slice(1).some((w) => starts(w, 'comparisonmethod'))) bad('flag');
+        return ['min', 'max'].slice(0, Math.max(n, 1)).map((f) => beside(f, args.slice(1)));
       case 'issorted': return [flag(issorted(args, ctx))];
       case 'issymmetric': case 'ishermitian': return [flag(mirrored(args, name === 'ishermitian', bad))];
       case 'isdiag': return [flag(clear(a, (i, j) => i !== j, bad))];
