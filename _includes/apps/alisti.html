@@ -63,6 +63,13 @@
             <a href="#alisti-doc-{{ sec.id }}" lang="en">{{ sec.title }}</a>
             {%- endfor %}
           </nav>
+          {%- comment %} In a narrow panel, as on a phone, this list takes the place of the links above. {% endcomment %}
+          <select class="select alisti__doc-pick" id="alisti-doc-pick" aria-label="{{ a.doc_sections }}">
+            <option value="">{{ a.doc_sections }}</option>
+            {%- for sec in site.data.alisti_doc.sections %}
+            <option value="alisti-doc-{{ sec.id }}" lang="en">{{ sec.title }}</option>
+            {%- endfor %}
+          </select>
         </div>
         <p class="alisti__note">{{ a.doc_note }}</p>
         <p class="alisti__note" id="alisti-doc-none" hidden>{{ a.doc_none }}</p>

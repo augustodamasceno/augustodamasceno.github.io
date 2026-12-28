@@ -1748,6 +1748,27 @@ def assign_box(args, rhs, names, old):
     return _box_at(out, _items(base) + ([] if remove else _items(rhs)), base)
 
 
+def weight(value):
+    """How many values a value holds, as weigh of matrix.js: one for each array, cell or struct, plus the values of
+    each array. The count stops past MAX."""
+    total = [0]
+
+    def go(x, depth):
+        if total[0] > MAX:
+            return
+        total[0] += 1
+        if depth > DEEP:
+            return
+        if is_cell(x) or is_struct(x):
+            for item in _items(x):
+                for y in item.values() if is_struct(x) else [item]:
+                    go(y, depth + 1)
+        else:
+            total[0] += numel(x)
+    go(value, 0)
+    return total[0]
+
+
 def keep(names, name, value, part=False):
     """Puts a value in a variable. A cell or a struct has a limit of values and of levels, as engine.js. part: the
     statement changed only some values of the variable."""
@@ -1876,6 +1897,7 @@ def cell_call(name, values, names, n, acts=None):
         count = max(n, 1)
         outs = [np.empty(size, dtype=object) for _ in range(count)]
         kinds = [set() for _ in range(count)]
+        weights = [1] * count
         # n is 0 for a call alone on its line: then f may give no value, and what it did goes to acts. A value from
         # some calls and none from others is an error.
         silent = done = 0
@@ -1901,6 +1923,10 @@ def cell_call(name, values, names, n, acts=None):
                         kinds[q].add(v.kind if is_typed(v) else "char" if is_char(v) else "logical" if is_logical(v) else "number")
                         if len(kinds[q]) > 1:
                             raise EngineError("uniform", name)
+                    else:
+                        weights[q] += weight(v)
+                        if weights[q] > MAX:
+                            raise EngineError("big")
                     outs[q][i, j] = v
         if not n and (silent or not outs[0].size):
             return []

@@ -31,6 +31,11 @@ def flat(v):
     return o.as2d(o.to_double(v)).astype(np.float64).reshape(-1)
 
 
+def down(v):
+    """The values of v down its columns, as v(:) in MATLAB."""
+    return o.as2d(o.to_double(v)).astype(np.float64).flatten("F")
+
+
 def text(v):
     return o.is_char(v) or o.is_str(v)
 
@@ -64,7 +69,7 @@ def run(name, args, call):
         return "draw", {"kind": name, "series": series}
 
     if name == "pie":
-        x = flat(real(args[0]))
+        x = down(real(args[0]))
         if not 1 <= x.size <= 100 or not np.all(np.isfinite(x) & (x >= 0)):
             raise bad("pievalues")
         total = float(np.add.accumulate(x)[-1])
@@ -72,7 +77,7 @@ def run(name, args, call):
             raise bad("pievalues")
         rest, push, labels = list(args[1:]), np.zeros(x.size), None
         if rest and not text(rest[0]) and not o.is_cell(rest[0]):
-            out = flat(real(rest.pop(0)))
+            out = down(real(rest.pop(0)))
             # NaN is neither out nor in: MATLAB stops there.
             if np.isnan(out).any():
                 raise bad("pieparts")

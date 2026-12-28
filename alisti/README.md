@@ -8,7 +8,7 @@ and so on, unless `hold on` or `subplot` puts it in the current one. Plots can b
 surfaces, and matrices as colored cells. An axes takes up to 9 lines. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
 runs it and stops at the first error. Lines and scripts run in a Web Worker, so the page stays free. Stop, next to the command line and next to Run in the Editor (or Ctrl+C
 in either one), ends a run that takes too long, and the variables keep the values of the last update, at most
-100 ms old. The Editor
+100 ms old, or up to 2 s old when they are large. The Editor
 opens and saves `.alt` files, which are plain text, and loads the 211 example scripts in `examples/`, one folder per area (math, geometry, combinatorics, numerical methods, computer engineering, machine learning, neural networks, language models, search and games, fuzzy logic, FPGA design,
 signals, circuits, mechanics, electromagnetism, waves, quantum physics, materials, statistics, optimization, control), from a sine wave to PID control with anti-windup, an RC filter on log axes,
 a resistor network, the heat of a plate in 3-D, Gaussian elimination, Runge-Kutta, the simplex method, a Hamming code, CRC-8, RSA, a cache simulation, the orbit of a planet, the field of two charges, a plucked string, the levels of a finite well, a measured X-ray pattern, the Platonic solids, the birthday problem, k-means, a decision tree, a network that learns XOR, the attention of a language model, Q-learning, a CORDIC and a UART receiver. It holds up to 12
@@ -172,7 +172,8 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   text, one row each. `string` takes cells with one number too.
 - `c{:}` alone on a line shows each value as `ans`, and `ans` keeps the last. A list such as `c{:}` or `s.a` of a struct
   array works in a call, in `[ ]`, in `{ }` and in an index. Anywhere else it must have one value.
-- A cell array or a struct holds up to 1000000 values in all, those inside it too, and goes up to 100 levels deep.
+- A cell array or a struct holds up to 1000000 values in all, those inside it too, and goes up to 100 levels deep. With
+  `'UniformOutput', false`, `cellfun`, `arrayfun` and `structfun` stop at the call that passes this limit.
 - `dec2bin` and `dec2hex` give up to 1000000 letters in all. A longer result is an error.
 - MATLAB lets a variable hide any function. Alisti lets it hide only the names in the list `FREE` of `src/engine.js`,
   such as `area`, `step`, `zero`, `pole`, `series`, `split`, `join`, `eps`, `tic`, `error` and `int8`. The older
@@ -273,6 +274,9 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   markers. With `hold on`, a 10th line is left out with a note, and the script goes on. Color letters such as `'r'` pick from those
   colors. `plot(x, Y)` of a matrix draws a line for each column, or for each row when only its rows match `x`, as
   MATLAB. `bar(Y)` of a matrix draws a group of bars for each row, with up to 3 columns.
+- `subplot(m, n, p)` takes `m` and `n` from 1 to 4 and one place `p`. MATLAB takes larger grids, and a `p` with several
+  places. The page draws a grid as one column when each axes would be less than 220 pixels wide, as on a phone. It leaves
+  out the tick labels that would touch, and keeps their marks.
 - The plots made of lines take `'LineWidth'`, `'LineStyle'`, `'Marker'`, `'Color'` and `'DisplayName'` after their data. Other options are errors. A
   color as `[r g b]` or `'#rrggbb'` is drawn as it is, while a letter or a name picks from the colors of the page. A line of width 0.5, MATLAB's default, is 2 pixels wide.
 - `bar`, `barh`, `area` and `histogram` take `'FaceColor'` and `'DisplayName'`, and `bar` and `barh` also `'stacked'`, `'grouped'` and a color. They take no

@@ -25,6 +25,7 @@ __license__ = "BSD-2-Clause"
 # read by NumPy, must give every value at its address. A small Python model of the workspace replays each step: same
 # names, values, addresses, sizes, results.
 
+import json
 import unittest
 
 import numpy as np
@@ -418,6 +419,60 @@ class Workspace(unittest.TestCase):
         report(self, "workspace", bad, steps, f" in {len(rows)} cases, {vectors} matrices ({kind('char')} text, "
                                               f"{kind('strings')} strings, {kind('logical')} logical), every byte as "
                                               "NumPy float64, complex128, bool, <U1 or <Uk")
+
+
+    def test_fresh(self):
+        """touched, list(names), plain, one and put, against a model that keeps each value as the battery wrote it:
+        a put changes one number of its list, row by row, and nothing else."""
+        rows = [c for c in CASES if c["fn"] == "fresh"]
+        names_all = ["a", "b", "c", "x", "y", "z", "ans", "v1", "v2", "long_name_1"]
+
+        def plain(x):
+            numbers = isinstance(x, dict) and "data" in x and not any(k in x for k in ("char", "logical", "imag", "typed"))
+            return [x["rows"], x["cols"]] if numbers and x["rows"] * x["cols"] else None
+
+        bad, steps, puts, ones, lists, kept = [], 0, 0, 0, 0, 0
+        for n, c in enumerate(rows):
+            values, touched = {}, set()
+            for (op, name, x, y), out in zip(c["in"], c["out"]):
+                steps += 1
+                where = f"case {n}, {op} {name}"
+                if op == "set":
+                    values[name] = json.loads(json.dumps(x))
+                    touched.add(name)
+                elif op == "remove":
+                    values.pop(name, None)
+                elif op == "clear":
+                    values.clear()
+                elif op == "put":
+                    puts += 1
+                    values[name]["data"][x] = y
+                    touched.add(name)
+                elif op == "one":
+                    ones += 1
+                    if out["result"] != values[name]["data"][x]:
+                        bad.append(f"{where}: place {x} gave {out['result']}, the model has {values[name]['data'][x]}")
+                else:
+                    lists += 1
+                    got = out["result"]
+                    if got["names"] != sorted(touched):
+                        bad.append(f"{where}: touched gave {got['names']}, the model {sorted(touched)}")
+                    if [v[0] for v in got["rows"]] != [v[0] for v in got["all"]] or sorted(v[0] for v in got["all"]) != sorted(values):
+                        bad.append(f"{where}: the names of the lists differ from the model")
+                        continue
+                    for (name_, some), (_, whole) in zip(got["rows"], got["all"]):
+                        kept += some is None
+                        if (some is None) != (name_ not in touched):
+                            bad.append(f"{where}: {name_} came {'with no' if some is None else 'with a'} value, touched is {sorted(touched)}")
+                        if some is not None and some != whole:
+                            bad.append(f"{where}: {name_} is {some} in the short list and {whole} in the whole one")
+                        if whole != values[name_]:
+                            bad.append(f"{where}: {name_} is {whole}, the model has {values[name_]}")
+                    touched = set()
+                want = [plain(values.get(v)) for v in names_all]
+                if out["plain"] != want:
+                    bad.append(f"{where}: plain gave {out['plain']}, the model {want}")
+        report(self, "fresh", bad, steps, f" in {len(rows)} cases: {puts} put, {ones} one, {lists} lists with {kept} values left out")
 
 
 if __name__ == "__main__":

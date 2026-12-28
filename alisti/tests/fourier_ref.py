@@ -101,7 +101,7 @@ def transform(re, im, sign):
     if n <= 1:
         return list(re), list(im)
     p = smallest_prime(n)
-    if p == n and n > 32:
+    if p > 32:
         return bluestein(re, im, sign)
     m = n // p
     parts = [transform([re[j * p + r] for j in range(m)], [im[j * p + r] for j in range(m)], sign) for r in range(p)]

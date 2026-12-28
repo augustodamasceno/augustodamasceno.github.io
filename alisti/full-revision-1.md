@@ -4010,3 +4010,48 @@ Model and configuration of this phase: Claude Fable 5.2 (`claude-fable-5-2`), ef
 Checked: the 40 batteries and the 41 `test_*.py` pass with the seed of the repository and with 777 and 31337, twice, the second time after the fix above. `audit.py` wrote AUDIT.md again. In the three seeds, 637,538 values have no inexact function behind them and none differs. Of 84,426 values after an inexact function, 57 differ, each by 1 ULP. Of 450 after `binopdf`, `poisspdf`, `tcdf`, `normcdf` or `normpdf`, 201 differ, by 30 ULP at most. The batteries reach 352 error codes, and 298 of them must name what the reference names. `test_page.py` types five lines with the new forms in the page itself and reads what it shows. The preview board of the home page and of the page of Alisti is clean.
 
 Not changed in this phase: `strncmpi`, the function forms of the operators, `erfcinv`, `erfcx`, `filter` with initial conditions, the outputs of `polyfit`, option names in any case, the control and fuzzy forms, the third output of `size`, `cumsum(x, 'reverse')` and `rng('shuffle')`. These run in MATLAB and are errors in Alisti: a word cut short, as `'omit'`, `mean`, `median`, `std`, `var`, `mode` and `find` of text, `median`, `std`, `var` and `mode` of single and integers, `mode`, `cummax` and `cummin` of complex values, `cat` along a third dimension, `deal` with `c{:}` or `s.a` on the left, `find(X, Inf)`, and `interp1` with a matrix `v` or a method in capitals. Each is in "Differences from MATLAB" of the README. Three values differ from MATLAB because they follow NumPy: the last bit of `var([1+2i NaN 3], 'omitnan')`, and `randn` and `randperm` after `rng default`. The demo GIF was not recorded again, since the page looks the same.
+
+### Phase 62: small screens and improvements (first part)
+
+This phase ran in two parts, on two models. This note covers the first part, which ran on Claude Fable 5.2. On 2026-12-27 the owner moved the rest to another model, because the usage limit of this one was almost reached. The note of the second part comes next. Both parts are in one commit.
+
+| Finding | What changed in the first part |
+|---|---|
+| 44, D15 | A grid of `subplot` becomes one column when each axes would be less than 220 px wide, as two side by side on a phone. D15 said "below about 600 px". The plot panel of the usual desktop layout is 533 px wide, so that rule would also undo a 2 by 2 grid there. The rule by the width of each axes keeps it. Tick labels that would overlap are left out, one in every two or more, and the marks and the grid lines stay. A legend name wider than the axes is cut with an ellipsis, and the legend ends inside the frame. |
+| 62, 81, D15 | In a Doc panel under 600 px the 20 section links become one list. The header that stays on top went from 328 px to 121 px at 375 px. The page measures it, so a section stops 8 px below it. In the Editor, the colored copy of the text stopped 10 px short at the end of a long script. It now follows the text to the end. |
+| 60 | Several lines pasted in the command line run in order. What comes after the last line break stays in the line. |
+| 64 | A worker that breaks outside a run is told once, and the page is free again with its variables. |
+| 72 | `pie` of a matrix reads it down the columns, as MATLAB R2026b: `pie([1 2; 3 4])` draws 10%, 30%, 20%, 40%. |
+| 74, 75, 78 | The line being typed comes back after ArrowUp and ArrowDown. The Doc search puts the function with the name typed first. With every panel hidden, the screen says how to show one. |
+| 77 | `x(k)` and `x(i, j)` with one place of a matrix of numbers are read and written at their address in memory, with no copy of `x`. A figure that several events change is drawn once for each group of events. On the page, `computing/queue` went from 13.1 s to 0.43 s and `numerical/terrain` from 4.4 s to 0.67 s. `ai/neural/regularization` went from 3.8 s to 2.6 s and is still the slowest. |
+| 79 | The worker sends the values of the variables that a statement set, and the page keeps its copy of the others. A loop of 2,000,000 steps with three matrices of 1000 by 1000 in memory went from 5.1 s to 3.4 s. With an empty memory it takes 3.5 s. |
+| 230, partly | With `'UniformOutput', false`, `arrayfun`, `cellfun` and `structfun` stop with the error `big` when the cell array passes the limit of values, in place of using up the memory. The tick inside the loop was not added: Stop ends the worker in any case. |
+| 233 | `gamma` of 1,000,000 values went from 9.6 s to 2.1 s. The product is the same steps in plain numbers. A hash of the bits of 320,017 results is the same before and after. |
+| 236 | `fft` sends a length to Bluestein when its smallest prime factor is above 32, prime or not. The battery has three such lengths now: 1369, 1517 and 2738. |
+
+Measured on the 211 examples, on the page, before and after. At 375 px: tick labels that overlap in 38 examples, then in 2 (the boxes of the labels touch by a few pixels in a 3-D plot and in a polar plot). Legends that left the frame in 12, then in none. Axes side by side in 53, then in none. At 1280 px: overlaps in 6, then in 1. Legends in 2, then in none. Grids that stay side by side: 53, then 52.
+
+Checked in the first part: the batteries and the tests of `workspace`, `engine`, `plots`, `fourier` and `cell` pass with the seed of the repository, with the new cases (a model of the new calls of the workspace in Python, a session of about 150 lines for the places read and written one by one, `pie` of a matrix, the new lengths of `fft`). The second part checked the rest.
+
+Not changed, and not planned for this phase: the rest of findings 231, 232 and 235 and the functions `erfcinv` and `erfcx` (234), which need new functions or lines typed in MATLAB. The size of the marker in `scatter3` and a message of its own for `sgtitle` (82). Finding 237: `AUDIT.md` already counts the differences of each function, and a limit of 0 ULP would fail on a CPU where NumPy takes another path. Finding 238, which the README states. Finding 239 was already gone since the rewrite of the histogram. Finding 80 was not reproduced.
+
+Model and configuration of the first part: Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, Claude Code, auto permission mode. No subagent. MATLAB was not run. Tokens from the end of Phase 61 to the writing of this note (2026-12-27, 16:48 to 18:13 UTC, 1 h 25): 150 answers, 308 of input not cached, 407,031 written to the cache, 35,826,735 read from the cache, 152,851 of output.
+
+### Phase 62: small screens and improvements (second part)
+
+This part ran on Claude Opus 5.6. It ended the phase: tests of the page, fixes they led to, texts and the full check.
+
+| Finding | What changed in the second part |
+|---|---|
+| 64 | A worker that never loads is told once too, and the page stays free. The next line typed starts a new worker and is told if that one breaks. An error with no text of its own names the file `alisti-worker.js`. When the last message of a run cannot be sent, the next one takes every variable again. |
+| 230, 82 | The README says where `cellfun`, `arrayfun` and `structfun` stop with `'UniformOutput', false`. It also says that `subplot` takes grids up to 4 by 4 and one place, and that a grid becomes one column on a narrow plot. |
+| 79 | The README says that, after Stop, large variables can be up to 2 s old. |
+| 236 | The comment at the top of `fourier.js` says which lengths go to Bluestein. |
+
+`test_page.py` has 8 new tests, 24 in all. They read the page at 1280 px and at 375 px for the grid of `subplot`, the tick labels and the Doc list. They also cover the order of the Doc search, the line kept while walking in the history, the pasted lines, a figure drawn once for a group of events, the variables sent in parts, a worker that breaks or never loads, and the screen with every panel hidden.
+
+Checked: the 40 batteries and the 41 `test_*.py` pass with the seed of the repository and with 777 and 31337. In the run of the first seed `test_page.py` failed, because of a quote inside its own story. It was fixed and passed alone, and then in the runs of the other two seeds. In the three seeds, 637,643 values have no inexact function behind them and none differs. Of 84,582 values after an inexact function, 57 differ, each by 1 ULP. Of 450 after `binopdf`, `poisspdf`, `tcdf`, `normcdf` or `normpdf`, 201 differ, by 30 ULP at most. The batteries reach 352 error codes, and 298 of them must name what the reference names. `audit.py` wrote AUDIT.md again, where only a count of lines changed. The preview board of the home page and of the page of Alisti is clean. The home page is the same image as before. The machine went down during the texts and the preview board. Both ran again from the start after it came back, and every battery file was checked against the source it came from.
+
+In `floors.json` one number went down: the cases of `ifft of symmetric lanes`, from 1718 to 1688. The new lengths of `fft` moved the random draw of the battery. The number of `fft` and `ifft` calls is the same.
+
+Model and configuration of the second part: Claude Opus 5.6 (`claude-opus-5-6`), effort level `xhigh`, adaptive thinking, Claude Code, auto permission mode. No subagent. MATLAB R2026b was run in this time, but only to prepare Phase 67. Tokens from 2026-12-27, 18:24 to 19:50, and 2026-12-28, 02:04 to 02:22 UTC (1 h 44): 149 answers, 310 of input not cached, 1,193,607 written to the cache, 28,498,695 read from the cache, 230,832 of output. This count also holds the first work on Phase 67, done while the batteries ran, and the time spent on why the machine went down.

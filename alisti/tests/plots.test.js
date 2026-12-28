@@ -67,3 +67,5 @@ session(Array.from({ length: 200 }, () => {
 }), 'boxes');
 session(Array.from({ length: 120 }, () => { const [r, c] = [int(2, 6), int(2, 3)]; return pick(['bar', 'barh']) + '([' + Array.from({ length: r }, () => Array.from({ length: c }, value).join(' ')).join('; ') + "], 'stacked')"; }), 'stacks');
 session(Array.from({ length: 80 }, () => "plot(1:2, 'Color', " + nums(3, () => random().toFixed(4)) + ')'), 'colors');
+// pie of a matrix takes its values down the columns, as x(:) in MATLAB R2026b, which draws 10%, 30%, 20%, 40% here.
+session(['pie([1 2; 3 4])', "pie([1 2; 3 4]')", 'pie([1 2; 3 4], [0 1; 0 0])', "pie([1 2; 3 4], {'a', 'b', 'c', 'd'})", 'pie([1 2 3; 4 5 6], [1 0 0; 0 0 1])', 'pie([0.1 0.2; 0.3 0.1])', 'pie([1 2; 3 4], [0 1 0])'], 'pie of a matrix');

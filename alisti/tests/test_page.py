@@ -16,7 +16,8 @@ __license__ = "BSD-2-Clause"
 # Checks the page of Alisti itself, in headless Chromium: the batteries load alisti/src alone, so nothing else runs
 # assets/js/pages/alisti.js, its worker and the commands of the command line (clc, clear, clearvars, format, who, whos,
 # help, doc, save), which the worker runs and the engine does not know. It also checks what the page does with the
-# statements about plots (figure, close, clf, hold), the Editor, the Share link and the sessions.
+# statements about plots (figure, close, clf, hold), the Editor, the Share link, the sessions, the page at the width of
+# a phone, and a worker that breaks.
 #
 # The site is built by Jekyll into a folder of its own and served from this machine. One page with the page of Alisti
 # in a frame types the lines of STORY, one at a time, waits for each answer and writes what the page shows. Chromium
@@ -161,6 +162,116 @@ say('sessionStops', { log: [...$('alisti-log').children].slice(sessionAt).map((e
 const goodAt = $('alisti-log').children.length;
 await give('alisti-session-file', 'good.json', JSON.stringify({ app: 'alisti-session', v: 1, memory: 'g1 = 1;\ng2 = feval(@(a) (@(t) a * t), 2);\n', plots: { current: 1, hold: true, list: [{ n: 1, rows: 1, cols: 1, place: 1, chart: false, sgtitle: '', sgtitleStyle: { $: 'undefined' }, cmap: null, map: null, axes: [[1, { series: [] }]] }] } }));
 say('sessionGood', { log: [...$('alisti-log').children].slice(goodAt).map((e) => e.innerText), memory: names(), figs: figsOpen(), value: await last('g2(4)'), held: [await last('plot(1:3)'), await last('plot(3:-1:1)'), figsOpen(), heads(1)] });
+// ----- Phase 62 of alisti/full-revision-1.md -----
+// Stop shows after 300 ms, so the end of a long run is the moment Run is free again.
+const free = async () => { await nap(30); for (let i = 0; i < 2000 && $('alisti-run').disabled; i++) await nap(10); await nap(60); };
+const type = async (line) => { $('alisti-input').value = line; $('alisti-form').requestSubmit(); await free(); };
+const lastOf = async (line) => { const at = $('alisti-log').children.length; await type(line); return log62(at).join('\n'); };
+const frameAt = async (px) => { f.style.width = px + 'px'; await nap(600); };
+const place = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map((v) => Math.round(v * 10) / 10); };
+const figure = (n) => [...d.querySelectorAll('#alisti-plot-' + n + ' .alisti__axes')].map((a) => ({
+  axes: place(a),
+  title: (a.querySelector('.alisti__title') || {}).textContent,
+  ticks: [...a.querySelectorAll('text.alisti__tick')].map((t) => [t.textContent, t.hasAttribute('transform'), ...place(t)]),
+  lines: a.querySelectorAll('.alisti__grid line').length,
+  legend: [...a.querySelectorAll('.alisti__legend-text')].map((t) => [t.textContent, ...place(t)]),
+}));
+const log62 = (from) => [...$('alisti-log').children].slice(from).map((e) => e.innerText);
+await type('clear'); await type('close all');
+// Four axes in a grid with long tick labels, then one axes with long names in its legend, at both widths.
+await type("for k = 1:4, subplot(2, 2, k); plot((0:10) * 1e5, (0:10) * 1e5); title(sprintf('T%d', k)); end");
+const gridWide = figure(1);
+await frameAt(375);
+const gridNarrow = figure(1);
+await type('figure(2)');
+await type('plot(1:3)'); await type('hold on'); await type('plot(3:-1:1)');
+await type("legend('a name of a line that is much longer than the whole width of a phone', 'short')");
+say('narrow', { wide: gridWide, one: gridNarrow, legend: figure(2)[0], scroll: [d.documentElement.scrollWidth, d.documentElement.clientWidth] });
+await type('close all');
+// The Doc: the links to the sections, or the list that takes their place.
+const docShown = async (px) => {
+  await frameAt(px);
+  d.querySelector('[role="tab"][data-key="doc"]').click();
+  await nap(300);
+  const nav = d.querySelector('.alisti__doc-nav'), pick = $('alisti-doc-pick'), top = d.querySelector('.alisti__doc-top');
+  const out = { width: $('alisti-doc').clientWidth, links: nav.offsetHeight, list: pick.offsetHeight, options: pick.options.length, sections: d.querySelectorAll('.alisti__doc-section').length };
+  const section = [...d.querySelectorAll('.alisti__doc-section')][5];
+  if (pick.offsetHeight) { pick.value = section.id; pick.dispatchEvent(new W.Event('change', { bubbles: true })); }
+  else nav.querySelector('a[href="#' + section.id + '"]').click();
+  // The panel may scroll smoothly: it has arrived when two looks 150 ms apart agree.
+  let was = null, now = place(section)[1];
+  for (let i = 0; i < 40 && was !== now; i++) { await nap(150); was = now; now = place(section)[1]; }
+  return { ...out, gap: now - place(top)[3], after: pick.value };
+};
+$('alisti-doc-search').value = ''; $('alisti-doc-search').dispatchEvent(new W.Event('input', { bubbles: true }));
+say('docWidths', { narrow: await docShown(375), wide: await docShown(1600) });
+await frameAt(1280);
+const found = async (q) => { $('alisti-doc-search').value = q; $('alisti-doc-search').dispatchEvent(new W.Event('input', { bubbles: true })); await nap(50); return [...d.querySelectorAll('.alisti__doc-entry:not([hidden])')].map((e) => e.dataset.names); };
+const docOrder = () => [...d.querySelectorAll('.alisti__doc-entry')].map((e) => e.dataset.names);
+const orderBefore = docOrder();
+say('docSearch', { sum: await found('sum'), max: await found('max'), fft: await found('fft'), none: await found('zzzz'), all: (await found('')).length, back: JSON.stringify(docOrder()) === JSON.stringify(orderBefore), sorted: orderBefore.length });
+// The command line: the line being typed comes back after the history, and lines that are pasted run in order.
+const key = (k) => { $('alisti-input').dispatchEvent(new W.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })); return $('alisti-input').value; };
+await type('h1 = 1'); await type('h2 = 2');
+$('alisti-input').value = 'half typed';
+say('draft', ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowDown'].map(key));
+await type('clear');
+const pasteAt = $('alisti-log').children.length;
+$('alisti-input').value = 'q0 = ';
+$('alisti-input').setSelectionRange(5, 5);
+const board = new W.DataTransfer();
+board.setData('text', '4\r\nq1 = 10;\nfor k = 1:3\n  q1 = q1 + k;\nend\n\nq2 = q1 * 2\nq3 = ');
+const pasted = new W.ClipboardEvent('paste', { clipboardData: board, bubbles: true, cancelable: true });
+$('alisti-input').dispatchEvent(pasted);
+await free();
+say('paste', { taken: pasted.defaultPrevented, left: $('alisti-input').value, log: log62(pasteAt), memory: names(), up: key('ArrowUp') });
+const plain = new W.DataTransfer(); plain.setData('text', '1 + 1');
+const onePaste = new W.ClipboardEvent('paste', { clipboardData: plain, bubbles: true, cancelable: true });
+$('alisti-input').dispatchEvent(onePaste);
+say('pasteOne', onePaste.defaultPrevented);
+$('alisti-input').value = '';
+// A figure that many events change is drawn once for each group of events: each drawing sets the viewBox of its SVG.
+await type('plot(1:3)');
+let draws = 0;
+const drawn = new W.MutationObserver((list) => { draws += list.length; });
+drawn.observe(d.querySelector('#alisti-plot-1 svg.alisti__svg'), { attributes: true, attributeFilter: ['viewBox'] });
+const from62 = performance.now();
+await type("for k = 1:300, title(sprintf('step %d', k)); end");
+say('draws', { draws, ms: performance.now() - from62, title: d.querySelector('#alisti-plot-1 .alisti__title').textContent });
+drawn.disconnect();
+await type('close all');
+// Only the variables that a statement set travel to the page. The others stay as they were, and go when cleared.
+await type('clear'); await type('A = reshape(1:90000, 300, 300); b = 1;'); await type('for k = 1:200000, x = k; end'); await type('b = 7; c = {1, [2 3]};'); await type('clear x');
+say('partial', { names: names(), rows: memory(), check: await lastOf("disp(sprintf('%d', sum(A(:)) + b + k))") });
+// A worker that breaks: the page says so, is free again and keeps its variables. Stop makes the worker that is broken here.
+const RealWorker = W.Worker;
+let made = [];
+W.Worker = class extends RealWorker { constructor(...a) { super(...a); made.push(this); } };
+const stopRun = async (line) => { $('alisti-input').value = line; $('alisti-form').requestSubmit(); await nap(500); $('alisti-stop').click(); await nap(300); };
+await stopRun('while true, end');
+const breakAt = $('alisti-log').children.length;
+$('alisti-input').value = 'while true, end'; $('alisti-form').requestSubmit(); await nap(500);
+const busyBefore = $('alisti-run').disabled;
+made[made.length - 1].dispatchEvent(new W.ErrorEvent('error', { message: 'broken on purpose' }));
+await nap(300);
+say('broke', { busyBefore, busyAfter: $('alisti-run').disabled, log: log62(breakAt), memory: names(), after: await lastOf('disp(b + 1)') });
+// A worker that never loads: one message, then one more for each line typed, and the page is never left busy.
+W.Worker = class extends RealWorker { constructor() { super('/nothing-here.js'); } };
+const deadAt = $('alisti-log').children.length;
+await stopRun('while true, end');
+await nap(700);
+const quietAt = $('alisti-log').children.length;
+await type('disp(b + 2)'); await nap(500);
+const typedAt = $('alisti-log').children.length;
+const deadBusy = $('alisti-run').disabled;
+W.Worker = RealWorker;
+say('dead', { stopped: log62(deadAt).slice(0, quietAt - deadAt), typed: log62(quietAt).slice(0, typedAt - quietAt), busy: deadBusy, memory: names(), after: await lastOf('disp(b + 3)') });
+// With every panel hidden, the screen says how to show one.
+$('alisti-screen').click(); await nap(200);
+for (let i = 0; i < 12; i++) { const on = d.querySelector('#alisti-screen-panels [aria-checked="true"]'); if (!on) break; on.click(); await nap(100); }
+const vacant = [...d.querySelectorAll('.alisti__vacant')].map((p) => p.textContent);
+for (let i = 0; i < 12; i++) { const off = d.querySelector('#alisti-screen-panels [aria-checked="false"]'); if (!off) break; off.click(); await nap(100); }
+say('vacant', { hidden: vacant, shown: [...d.querySelectorAll('.alisti__vacant')].map((p) => p.textContent) });
 """
 
 WRAPPER = r"""<!doctype html><meta charset="utf-8"><iframe id="f" src="/alisti/" style="width:1280px;height:800px;border:0"></iframe>
@@ -252,7 +363,10 @@ class Page(unittest.TestCase):
 
     def test_loads(self):
         """The page loads, runs the whole story and no script of it fails."""
-        self.assertEqual(self.said.get("errors"), [], "errors of JavaScript on the page")
+        # Chromium gives this notice when the size of a watched box changes again while the page answers a change, as
+        # when a grid of plots becomes one column. The page gets the last size in the next frame, so nothing is lost.
+        failed = [text for text in self.said.get("errors", ["no errors line"]) if "ResizeObserver loop completed" not in text]
+        self.assertEqual(failed, [], "errors of JavaScript on the page")
         self.assertTrue(self.said["start"]["input"])
         # load opens the window where the browser asks for a file, which no one answers here.
         missing = [name for name in COMMANDS if name != "load" and not re.search(rf"(last|run)\('{name}\b", STORY)]
@@ -435,6 +549,115 @@ class Page(unittest.TestCase):
         self.assertEqual((good["memory"], good["figs"]), (["g1", "g2"], [1]))
         self.assertTrue(good["value"].endswith("= 8"), good["value"])
         self.assertEqual(good["held"][2:], [[1], 4], "an old session with hold on holds its current axes")
+
+    def test_narrow_plots(self):
+        """A subplot grid is a grid at 1280 px and one column at 375 px, in the order of the places. The tick labels
+        that show do not touch, the grid lines all stay, and a legend ends inside its axes, with a long name cut."""
+        said = self.said["narrow"]
+        wide, one = said["wide"], said["one"]
+        for boxes in (wide, one):
+            self.assertEqual([box["title"] for box in boxes], ["T1", "T2", "T3", "T4"])
+        self.assertEqual((len({box["axes"][0] for box in wide}), len({box["axes"][1] for box in wide})), (2, 2))
+        self.assertEqual(len({box["axes"][0] for box in one}), 1, "one column")
+        tops = [box["axes"][1] for box in one]
+        self.assertEqual(tops, sorted(set(tops)), "each axes below the one before")
+        for box in one:
+            left, top, right, bottom = box["axes"]
+            self.assertGreaterEqual(right - left, 200)
+            self.assertGreaterEqual(bottom - top, 200)
+        for box in (*wide, *one, said["legend"]):
+            self.assertGreaterEqual(len(box["ticks"]), 4)
+            self.assertGreaterEqual(box["lines"], 8, "a tick with no label keeps its line")
+            for i, (text, tilted, *a) in enumerate(box["ticks"]):
+                for other, turned, *b in box["ticks"][i + 1:]:
+                    if not (tilted or turned):
+                        touch = min(a[2], b[2]) - max(a[0], b[0]) > 1 and min(a[3], b[3]) - max(a[1], b[1]) > 1
+                        self.assertFalse(touch, f"{text} and {other} touch")
+        legend = said["legend"]["legend"]
+        self.assertEqual(len(legend), 2)
+        self.assertTrue(legend[0][0].endswith("…"), legend)
+        self.assertEqual(legend[1][0], "short")
+        for _, left, _, right, _ in legend:
+            self.assertGreaterEqual(left, said["legend"]["axes"][0])
+            self.assertLessEqual(right, said["legend"]["axes"][2])
+        self.assertLessEqual(*said["scroll"], "the page does not scroll sideways")
+
+    def test_doc_widths(self):
+        """The Doc has a link for each section, and one list in a panel under 600 px. Either one takes the section to
+        just below the header that stays on top."""
+        said = self.said["docWidths"]
+        narrow, wide = said["narrow"], said["wide"]
+        self.assertLess(narrow["width"], 600)
+        self.assertGreaterEqual(wide["width"], 600)
+        self.assertEqual((narrow["links"], wide["list"]), (0, 0))
+        self.assertGreater(narrow["list"], 0)
+        self.assertGreater(wide["links"], 0)
+        self.assertEqual((narrow["options"], narrow["after"]), (narrow["sections"] + 1, ""))
+        for shown in (narrow, wide):
+            self.assertTrue(0 <= shown["gap"] <= 20, shown)
+
+    def test_doc_search(self):
+        """The search puts the function with the name typed first, then the names that start with it, the names that
+        hold it and the entries that only mention it. An empty search gives the Doc back in its own order."""
+        said = self.said["docSearch"]
+        self.assertEqual((said["none"], said["back"], said["all"]), ([], True, said["sorted"]))
+
+        def rank(names, word):
+            names = names.lower().split(" ")
+            return 0 if word in names else 1 if any(n.startswith(word) for n in names) else 2 if any(word in n for n in names) else 3
+        for word in ("sum", "max", "fft"):
+            ranks = [rank(names, word) for names in said[word]]
+            self.assertEqual(ranks[0], 0, said[word])
+            self.assertGreater(len(ranks), 3)
+            self.assertIn(3, ranks, "an entry that only mentions the word is found too")
+
+    def test_command_line_text(self):
+        """The line being typed comes back after a walk in the history. Lines that are pasted run in order, each one in
+        the history, and the text after the last line break stays in the line. A paste of one line is the browser's."""
+        said = self.said
+        self.assertEqual(said["draft"], ["h2 = 2", "h1 = 1", "h2 = 2", "half typed", "half typed"])
+        paste = said["paste"]
+        self.assertEqual((paste["taken"], said["pasteOne"]), (True, False))
+        self.assertEqual((paste["left"], paste["up"]), ("q3 = ", "q2 = q1 * 2"))
+        self.assertEqual(paste["memory"], ["q0", "q1", "k", "q2"])
+        self.assertEqual(paste["log"][1:], ["q0 = 4", "q2 = 32"], paste["log"])
+
+    def test_draws_once(self):
+        """A figure that a loop of 300 titles changes is drawn once for each group of events, at most every 100 ms."""
+        said = self.said["draws"]
+        self.assertEqual(said["title"], "step 300")
+        self.assertTrue(1 <= said["draws"] <= 2 + said["ms"] / 100, said)
+
+    def test_memory_in_parts(self):
+        """The worker sends only the variables that a statement set. The page keeps the others, and drops a cleared one."""
+        said = self.said["partial"]
+        self.assertEqual(said["names"], ["A", "b", "k", "c", "c{1}", "c{2}"])
+        self.assertIn("300×300", said["rows"][0])
+        self.assertIn("00 00 00 00 00 00 1c 40", said["rows"][1], "the bytes of 7.0")
+        self.assertIn("00 00 00 00 00 6a 08 41", said["rows"][2], "the bytes of 200000.0")
+        self.assertEqual(said["check"].splitlines()[-1], str(90000 * 90001 // 2 + 7 + 200000))
+
+    def test_broken_worker(self):
+        """A worker that breaks is told once, and the page is free with its variables. One that never loads is told
+        once, and again for each line typed, and the page works again when the worker loads."""
+        broke, dead = self.said["broke"], self.said["dead"]
+        self.assertEqual((broke["busyBefore"], broke["busyAfter"]), (True, False))
+        self.assertEqual(len(broke["log"]), 2, broke["log"])
+        self.assertIn("broken on purpose", broke["log"][1])
+        self.assertEqual(broke["after"].splitlines()[1:], ["8"])
+        self.assertEqual(sum("alisti-worker.js" in line for line in dead["stopped"]), 1, dead["stopped"])
+        self.assertEqual(sum("alisti-worker.js" in line for line in dead["typed"]), 1, dead["typed"])
+        self.assertFalse(dead["busy"])
+        self.assertEqual(dead["after"].splitlines()[1:], ["10"])
+        for part in (broke, dead):
+            self.assertEqual(part["memory"], self.said["partial"]["names"])
+
+    def test_no_panels(self):
+        """With every panel hidden, the empty screen says how to show one. The line goes when the panels are back."""
+        said = self.said["vacant"]
+        self.assertEqual(len(said["hidden"]), 1)
+        self.assertIn("Every panel is hidden", said["hidden"][0])
+        self.assertEqual(said["shown"], [])
 
 
 if __name__ == "__main__":

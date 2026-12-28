@@ -28,7 +28,12 @@ let dirty = false;
 // The names set since the last message, for the page to mark them in Memory.
 let changed = new Set();
 let last = 0;
+// A message goes each 100 ms of a run, or less often when the memory is large: the time between two of them is 10
+// times what the last one took to make, up to 2 s, so sending takes about a tenth of the run.
 const FLUSH_MS = 100;
+let wait = FLUSH_MS;
+// The names the page has a copy of. Their values travel again only when a statement sets them.
+let known = new Set();
 
 const pack = (v) => Alisti.matrix.pack(v);
 // What engine.execute gave, as plain data.
@@ -40,20 +45,28 @@ const packResult = (r) => {
   if (r.outputs) out.outputs = r.outputs.map((o) => ({ name: o.name, value: pack(o.value) }));
   return out;
 };
-const memory = () => ({
-  // A cell or a struct also has parts, the values inside it.
-  vars: ws.list().map((v) => ({ ...v, value: pack(v.value), ...(v.parts && { parts: v.parts.map((p) => ({ ...p, value: pack(p.value) })) }) })),
-  used: ws.used(),
-  size: ws.size(),
-});
+const memory = () => {
+  const set = ws.touched();
+  for (const name of known) if (!ws.has(name)) known.delete(name);
+  const rows = ws.list(new Set([...set, ...ws.list(new Set()).map((v) => v.name).filter((name) => !known.has(name))]));
+  for (const v of rows) known.add(v.name);
+  return {
+    // A cell or a struct also has parts, the values inside it. A row with same has no value: the page keeps its own.
+    vars: rows.map((v) => (v.same ? v : { ...v, value: pack(v.value), ...(v.parts && { parts: v.parts.map((p) => ({ ...p, value: pack(p.value) })) }) })),
+    used: ws.used(),
+    size: ws.size(),
+  };
+};
 const flush = () => {
+  const from = performance.now();
   self.postMessage({ type: 'events', events, memory: dirty ? memory() : null, changed: [...changed] });
   events = [];
   dirty = false;
   changed = new Set();
   last = performance.now();
+  wait = Math.min(2000, Math.max(FLUSH_MS, 10 * (last - from)));
 };
-const tick = () => { if (performance.now() - last > FLUSH_MS) flush(); };
+const tick = () => { if (performance.now() - last > wait) flush(); };
 
 // What the solves of a statement noted, as the dependent columns of A \ b, where MATLAB warns. A run sends 20 at most.
 let notes = 0;
@@ -130,7 +143,17 @@ const run = ({ id, source, map }) => {
     if (e instanceof Alisti.AlistiError) events.push({ e: 'error', code: e.code, pos: e.pos, text: e.text, count: e.count, line: e.line, at: e.at });
     else events.push({ e: 'error', code: 'internal', pos: 0, text: String(e && e.message), count: 0, line: e && e.line, at: 0 });
   }
-  flush();
+  // The page is told that the run ended even when the last message cannot be made, as with a value that cannot travel.
+  try {
+    flush();
+  } catch (e) {
+    ok = false;
+    self.postMessage({ type: 'events', events: [{ e: 'error', code: 'internal', pos: 0, text: String(e && e.message), count: 0, at: 0 }], memory: null, changed: [] });
+    events = [];
+    // What that message had did not arrive: the next one takes every variable.
+    known = new Set();
+    dirty = true;
+  }
   self.postMessage({ type: 'done', id, ok });
 };
 

@@ -270,6 +270,71 @@
     if (e > 1023) return Infinity;
     return e >= -1022 ? y * 2 ** e : e < -1080 ? 0 : (y * 2 ** (e + 100)) * 2 ** -100;
   };
+  // The product of the factors of gamma's recurrence, up to 186 of them, as [h, l, e, sign]. Going up the factors are
+  // x - 1, x - 2 ... x - n, each exact. Going down they are |x|, |x + 1| ... |x + n - 1|, each with the error of its
+  // sum, and sign is -1 when an odd number of them is negative. Each step is ddMul(product, scaled(factor)), written
+  // out in plain numbers and in the same order, so the bits are the same and no array is made at each factor: with
+  // them gamma of a million values took 12 s.
+  const TINY = 2 ** -1022;
+  const HALVES = [1, 0.5, 0.25, 0.125, 0.0625, 0.03125, 0.015625, 0.0078125];
+  const chain = (x, n, up) => {
+    let ph = 1;
+    let pl = 0;
+    let pe = 0;
+    let sign = 1;
+    for (let k = up ? 1 : 0; up ? k <= n : k < n; k++) {
+      let h = x - k;
+      let l = 0;
+      if (!up) {
+        // twoSum(x, k).
+        const s = x + k;
+        const v = s - x;
+        h = s;
+        l = (x - (s - v)) + (k - v);
+        if (h < 0) {
+          sign = -sign;
+          h = -h;
+          l = -l;
+        }
+      }
+      // scaled: h = bh 2^be with 1 <= bh < 2, as frexp gives it. Most factors are from 1 to 256, where the power of 2
+      // comes from a few comparisons, and a product by a power of 2 is exact.
+      let bh;
+      let be;
+      if (h >= 1 && h < 256) {
+        be = h < 16 ? (h < 4 ? (h < 2 ? 0 : 1) : (h < 8 ? 2 : 3)) : (h < 64 ? (h < 32 ? 4 : 5) : (h < 128 ? 6 : 7));
+        bh = h * HALVES[be];
+      } else {
+        let y = h;
+        let shift = 0;
+        if (y < TINY) { y *= 2 ** 64; shift = 64; }
+        view.setFloat64(0, y);
+        const hi = view.getUint32(0);
+        view.setUint32(0, (hi & 0x800fffff) | (1023 << 20));
+        bh = view.getFloat64(0);
+        be = ((hi >>> 20) & 0x7ff) - 1023 - shift;
+      }
+      const bl = be < -1000 ? 0 : l === 0 ? l : l / 2 ** be;
+      // twoProduct(ph, bh), with Dekker's split of each side.
+      const p = ph * bh;
+      const ca = 134217729 * ph;
+      const ah = ca - (ca - ph);
+      const al = ph - ah;
+      const cb = 134217729 * bh;
+      const bhh = cb - (cb - bh);
+      const bhl = bh - bhh;
+      const err = ((ah * bhh - p) + ah * bhl + al * bhh) + al * bhl;
+      // twoSum(p, err + (ph bl + pl bh)).
+      const b = err + (ph * bl + pl * bh);
+      const s = p + b;
+      const v = s - p;
+      ph = s;
+      pl = (p - (s - v)) + (b - v);
+      pe += be;
+      if (ph >= 2) { ph /= 2; pl /= 2; pe += 1; }
+    }
+    return [ph, pl, pe, sign];
+  };
   // |gamma(x)| in that form and its sign, for a finite x that is not 0 or a negative whole number.
   const wide = (x) => {
     let [t, c] = [x, 0];
@@ -277,18 +342,15 @@
     let up = [1, 0, 0];
     let down = [1, 0, 0];
     if (x >= LEFT + 1) {
-      // gamma(x) = (x - 1) (x - 2)... gamma(t). Each x - k is exact.
+      // gamma(x) = (x - 1) (x - 2)... gamma(t).
       const n = Math.floor(x - LEFT);
-      for (let k = 1; k <= n; k++) up = ddMul(up, scaled(x - k));
+      up = chain(x, n, true);
       t = x - n;
     } else if (x < LEFT) {
       // gamma(x) = gamma(t) / (x (x + 1)...).
       const n = Math.ceil(LEFT - x);
-      for (let k = 0; k < n; k++) {
-        const [h, l] = twoSum(x, k);
-        if (h < 0) sign = -sign;
-        down = ddMul(down, h < 0 ? scaled(-h, -l) : scaled(h, l));
-      }
+      down = chain(x, n, false);
+      sign = down[3];
       [t, c] = twoSum(x, n);
     }
     let g = [1, 0, 0];

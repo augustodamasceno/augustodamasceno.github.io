@@ -158,7 +158,8 @@ window.AlistiScreen = (() => {
         p.panel.hidden = key !== leaf.on;
         body.append(p.panel);
       }
-      if (!leaf.tabs.length) body.append(el('p', 'alisti__note alisti__vacant', texts.plots_here));
+      // The empty place of the plots. With every panel hidden it is all that is left, so it says how to show one.
+      if (!leaf.tabs.length) body.append(el('p', 'alisti__note alisti__vacant', L.keys(state.tree).length ? texts.plots_here : texts.no_panels));
       bar.append(list);
       if (leaf.tabs.length) {
         const more = el('button', 'alisti__more', '⋮');

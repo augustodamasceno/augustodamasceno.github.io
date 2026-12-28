@@ -61,7 +61,7 @@
   // logical or text), as MATLAB; with false, a cell array. call(f, values, n) gives the first n outputs of f.
   // arrayfun(f, A1, A2, ...) is the same over the values of arrays of any kind, each as a 1×1 array. structfun(f, s) goes over
   // the fields of one struct and gives a column, or with false a struct with the same fields.
-  const mapped = (name, args, n, { bad, call, one: at }) => {
+  const mapped = (name, args, n, { bad, big, call, one: at }) => {
     const mm = M();
     const [f] = args;
     let cells = args.slice(1);
@@ -87,6 +87,9 @@
     const kindOf = (v) => (mm.isTyped(v) ? v.kind : mm.isChar(v) ? 'char' : mm.isLogical(v) ? 'logical' : 'double');
     const outs = Array.from({ length: count }, () => new Array(rows * cols));
     const kinds = new Array(count).fill(null);
+    // With 'UniformOutput' false each output is a cell array or a struct, which holds as many values as a matrix may
+    // have. The count goes on at each call, so arrayfun(@(n) 1:n, 1:1e6, ...) stops at the limit, with the memory it has.
+    const weights = new Array(count).fill(1);
     // n is 0 for a call alone on its line: then f may give no value, as disp, and the result is no value at all. A
     // value from some calls and none from others is an error, as MATLAB.
     let silent = 0;
@@ -102,6 +105,9 @@
           if ((mm.isBox(v) && !mm.isTyped(v)) || mm.isFn(v) || mm.numel(v) !== 1) bad('uniform');
           if (kinds[j] !== null && kinds[j] !== kindOf(v)) bad('uniform');
           kinds[j] = kindOf(v);
+        } else {
+          weights[j] += mm.weigh(v).n;
+          if (weights[j] > mm.MAX) big();
         }
         outs[j][k] = v;
       }

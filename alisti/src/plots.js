@@ -28,10 +28,11 @@
   const isText = (v) => M().isChar(v) || M().isStr(v);
 
   // pie(x), pie(x, explode), pie(x, labels) and pie(x, explode, labels). With a sum of 1 or less, the values are the parts of the
-  // circle; otherwise each is divided by the sum. Without labels a slice shows its percentage.
+  // circle; otherwise each is divided by the sum. Without labels a slice shows its percentage. A matrix gives its
+  // values down the columns, as x(:) in MATLAB R2026b: pie([1 2; 3 4]) draws 10%, 30%, 20%, 40%.
   const pie = (args, t) => {
     const mm = M();
-    const x = mm.values(mm.toDouble(t.drawable(args[0])));
+    const x = mm.valuesF(mm.toDouble(t.drawable(args[0])));
     const n = x.length;
     if (!n || n > MAX_SLICES || !Array.from(x).every((v) => Number.isFinite(v) && v >= 0)) t.bad('pievalues', undefined, MAX_SLICES);
     let sum = 0;
@@ -40,7 +41,7 @@
     const rest = args.slice(1);
     let push = null;
     if (rest.length && !isText(rest[0]) && !mm.isCell(rest[0])) {
-      const out = Array.from(mm.values(mm.toDouble(t.drawable(rest.shift()))));
+      const out = Array.from(mm.valuesF(mm.toDouble(t.drawable(rest.shift()))));
       // NaN is neither out nor in: MATLAB stops there.
       if (out.some(Number.isNaN)) t.bad('pieparts');
       push = out.map((v) => (v !== 0 ? 1 : 0));

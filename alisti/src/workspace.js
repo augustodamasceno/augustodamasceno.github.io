@@ -43,6 +43,7 @@
   const create = () => {
     let buffer, view, top; // top: first address never used
     const slots = new Map(); // name -> { address, rows, cols, matrix }; rows×cols values
+    let fresh = new Set(); // the names set since the last call of touched
     let free = []; // free blocks below top, [address, bytes], by address, never touching each other
     // Deletes every variable: memory goes back to 8 empty slots, as when it was made. MATLAB's clear.
     const clear = () => {
@@ -116,12 +117,15 @@
         const n = rows * cols;
         const re = new Float64Array(n);
         const im = new Float64Array(n);
+        const both = n ? new Float64Array(buffer, address, 2 * n) : re;
         for (let i = 0; i < n; i++) {
-          re[i] = view.getFloat64(address + i * CPLX, true);
-          im[i] = view.getFloat64(address + i * CPLX + BYTES, true);
+          re[i] = both[2 * i];
+          im[i] = both[2 * i + 1];
         }
         return A.matrix.cplx(rows, cols, re, im);
       }
+      // Numbers are copied as a block, byte by byte: their address is a multiple of 8, so the block is read in place.
+      if (!char && !logical && address !== null) return new A.matrix.Mat(rows, cols, new Float64Array(buffer, address, rows * cols).slice());
       const out = new A.matrix.Mat(rows, cols, undefined, char, logical);
       for (let i = 0; i < out.data.length; i++) {
         if (logical) out.data[i] = view.getUint8(address + i * BOOL);
@@ -154,6 +158,7 @@
     // Writes the value (a number, a matrix or a char array) and returns its address. Same number of bytes: in place.
     const set = (name, value) => {
       const old = slots.get(name);
+      fresh.add(name);
       if (A.matrix.isFn(value) || A.matrix.isCell(value) || A.matrix.isStruct(value) || (old && old.kids)) {
         remove(name);
         const slot = store(value);
@@ -203,6 +208,11 @@
         });
         return slot;
       }
+      // Numbers go as a block, with the bits they have.
+      if (length && !complex && !logical && !char) {
+        new Float64Array(buffer, slot.address, length).set(data);
+        return slot;
+      }
       for (let i = 0; i < length; i++) {
         if (complex) {
           view.setFloat64(slot.address + i * CPLX, data[i], true);
@@ -247,8 +257,11 @@
       }
       return out;
     };
-    const list = () => [...slots]
+    // list(names) reads the values of those names alone: the others come as { name, address, same: true }. A page that
+    // keeps the last list has their rows already, and a large matrix that did not change is not read again.
+    const list = (names) => [...slots]
       .map(([name, s]) => {
+        if (names && !names.has(name)) return { name, address: s.address, same: true };
         if (!s.kids) return row(name, s);
         const some = parts(name, s);
         return { ...row(name, s), parts: some, more: inside(s).length - 1 - some.length };
@@ -260,7 +273,27 @@
     // Every byte from address 0 to the last one ever used.
     const dump = () => Array.from(new Uint8Array(buffer, 0, top));
 
-    return { has, get, set, remove, clear, list, used, size, dump };
+    // [rows, cols] of a variable that is a matrix of plain numbers (double, real, not text, not logical) with at least
+    // one value, and null for any other. one and put read and write one number of such a matrix where it is in memory,
+    // at place p counted along the rows from 0, so a loop over x(k) does not copy x at each step.
+    const plain = (name) => {
+      const s = slots.get(name);
+      const numbers = s && s.matrix && s.address !== null && !s.fn && !s.kind && !s.kids && !s.lengths && !s.char && !s.logical && !s.complex;
+      return numbers ? [s.rows, s.cols] : null;
+    };
+    const one = (name, p) => view.getFloat64(slots.get(name).address + p * BYTES, true);
+    const put = (name, p, x) => {
+      fresh.add(name);
+      view.setFloat64(slots.get(name).address + p * BYTES, x, true);
+    };
+    // The names set since the last call, as a Set. It starts again empty.
+    const touched = () => {
+      const names = fresh;
+      fresh = new Set();
+      return names;
+    };
+
+    return { has, get, set, remove, clear, list, touched, plain, one, put, used, size, dump };
   };
 
   // A row of whos for a variable of list(): its size, MATLAB's class, and its bytes as NumPy counts them

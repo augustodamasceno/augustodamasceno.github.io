@@ -22,9 +22,10 @@ for (let k = 0; k < 3000; k++) {
   record('turn', [num, den], F.turn(num, den).map(enc));
 }
 
-// Lanes: every length up to 70, lengths around powers of 2, and primes that go through Bluestein.
+// Lanes: every length up to 70, lengths around powers of 2, primes that go through Bluestein, and products of two
+// primes above 32 (1369 = 37 × 37, 1517 = 37 × 41), which go through it too, alone or after a split in two (2738).
 const LENGTHS = [...Array.from({ length: 70 }, (_, i) => i + 1), 96, 100, 121, 127, 128, 129, 243, 255, 256, 257, 343, 500,
-  512, 1000, 1009, 1024, 2048, 2187, 4096];
+  512, 1000, 1009, 1024, 1369, 1517, 2048, 2187, 2738, 4096];
 for (const n of LENGTHS) {
   for (const real of [true, false]) {
     const value = () => (random() < 0.8 ? uniform(-1, 1) : pick([0, -0, 1, -1, 0.5, 1e10, 1e-10]));

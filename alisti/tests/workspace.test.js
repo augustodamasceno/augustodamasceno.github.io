@@ -158,6 +158,60 @@ for (let n = 0; n < 60; n++) {
   record('whos', enc(x), Alisti.workspace.whos(ws.list()[0]));
   record('pack', enc(x), enc(Alisti.matrix.unpack(structuredClone(Alisti.matrix.pack(x)))));
 }
+// touched, list(names), plain, one and put: what the page and the engine use so that a large matrix is not copied at
+// each message or at each x(k) of a loop. After every step the case tells what plain says of each name. A touched
+// step tells the names set since the last one, the list with the values of those names alone, and the whole list.
+const fresh = (list) => {
+  const ws = create();
+  const out = list.map(([op, name, x, y]) => {
+    let result = null;
+    if (op === 'set') ws.set(name, x);
+    else if (op === 'remove') ws.remove(name);
+    else if (op === 'clear') ws.clear();
+    else if (op === 'put') ws.put(name, x, y);
+    else if (op === 'one') result = enc(ws.one(name, x));
+    else {
+      const names = ws.touched();
+      result = { names: [...names].sort(), rows: ws.list(names).map((v) => [v.name, v.same ? null : enc(v.value)]), all: ws.list().map((v) => [v.name, enc(v.value)]) };
+    }
+    return { result, plain: NAMES.map((n) => ws.plain(n)) };
+  });
+  record('fresh', list.map(([op, name, x, y]) => [op, name ?? null, x === undefined ? null : op === 'set' ? enc(x) : x, y === undefined ? null : enc(y)]), out);
+};
+for (let n = 0; n < 150; n++) {
+  // The sizes of the matrices of numbers the case has, to pick a place for one and put.
+  const sizes = new Map();
+  const list = [];
+  const count = int(4, 24);
+  for (let k = 0; k < count; k++) {
+    const r = random();
+    const name = pick(NAMES);
+    const held = [...sizes.keys()];
+    if (r < 0.3) {
+      const x = randomMat();
+      list.push(['set', name, x]);
+      if (x.rows * x.cols) sizes.set(name, x.rows * x.cols);
+      else sizes.delete(name);
+    } else if (r < 0.45) {
+      list.push(['set', name, pick([randomText, randomBools, randomTyped, randomLeaf, () => anyDouble(), () => cell(1, 2, randomMat(), 3)])()]);
+      sizes.delete(name);
+    } else if (r < 0.52) {
+      list.push(['remove', name]);
+      sizes.delete(name);
+    } else if (r < 0.54) {
+      list.push(['clear']);
+      sizes.clear();
+    } else if (r < 0.74 && held.length) {
+      const to = pick(held);
+      list.push(['put', to, int(0, sizes.get(to) - 1), pick([anyDouble(), Number(decimal()), pick(SPECIAL)])]);
+    } else if (r < 0.86 && held.length) {
+      const from = pick(held);
+      list.push(['one', from, int(0, sizes.get(from) - 1)]);
+    } else list.push(['touched']);
+  }
+  list.push(['touched']);
+  fresh(list);
+}
 const ws1 = create();
 ws1.set('f', new Alisti.matrix.Fn({ params: ['x'], text: '@(x) x' }));
 record('whos_fn', null, Alisti.workspace.whos(ws1.list()[0]));

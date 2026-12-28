@@ -13,7 +13,8 @@
  * algorithm, written step by step, so a run gives the same bits everywhere; fourier_ref.py runs the same steps in
  * Python and test_fourier.py checks both against the exact sums.
  * - Mixed radix, decimation in time: n splits by its smallest prime p into p transforms of n / p, joined by sums of
- *   p terms. A prime above 32 goes through Bluestein's chirp, with transforms whose length is a power of 2.
+ *   p terms. When p is above 32, the whole length goes through Bluestein's chirp, prime or not, with transforms whose
+ *   length is a power of 2.
  * - Each twiddle factor exp(-2 pi i k / n) comes from k / n by exact symmetries down to an angle up to pi / 4, then
  *   from fdlibm's sine and cosine polynomials. So the factors do not depend on the browser's Math.sin.
  * - Complex products are plain: (a c - b d) + (a d + b c) i. ifft divides each sum by n. */
@@ -108,7 +109,8 @@
     const n = re.length;
     if (n <= 1) return [Float64Array.from(re), Float64Array.from(im)];
     const p = smallestPrime(n);
-    if (p === n && n > 32) return bluestein(re, im, sign);
+    // No prime factor up to 32: the sums below would take n p steps, most of a minute for the square of a large prime.
+    if (p > 32) return bluestein(re, im, sign);
     const m = n / p;
     // The p transforms of x[j p + r], j = 0 .. m - 1.
     const parts = [];

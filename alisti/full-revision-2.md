@@ -412,3 +412,26 @@ Model and configuration of this phase: Claude Fable 5.2 (`claude-fable-5-2`), ef
 Checked: the 40 batteries and the 41 `test_*.py` pass with the seed of the repository and with 777 and 31337. In the three seeds, 624,747 values have no inexact function behind them and none differs. Of 83,667 values after an inexact function, 57 differ, each by 1 ULP. Of 483 after a distribution, 201 differ, by 30 ULP at most. The batteries reach 340 error codes, and 286 of them must name what the reference names.
 
 Not changed in this phase: findings 288 to 301, which wait for Phase 67.
+
+### Tokens and times of this work, up to 2026-12-28, 02:22 UTC
+
+Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of review 1, then 67. This table adds up what each one took so far. The numbers of each line are the ones written in the note of that phase, here or in `full-revision-1.md`. They come from the usage that Claude Code records for each answer of the model, each answer counted once. The time is from the first to the last answer of the phase, with the waits for the batteries inside it.
+
+| Work | When (UTC) | Time | Answers | Input, not cached | Written to the cache | Read from the cache | Output |
+|---|---|---|---|---|---|---|---|
+| The review itself | 2026-12-26, 17:07 to 19:10 | 2 h 03 | 100 | 200 | 519,042 | 23,802,815 | 210,592 |
+| Phase 63 | 2026-12-26, 19:46 to 23:22 | 3 h 36 | 308 | 618 | 1,218,022 | 71,548,971 | 510,440 |
+| Phase 64 | 2026-12-26, 23:22, to 2026-12-27, 01:44 | 2 h 22 | 145 | 290 | 657,172 | 33,207,779 | 267,950 |
+| Phase 65 | 2026-12-27, 01:44 to 04:00 | 2 h 16 | 140 | 280 | 592,985 | 30,008,651 | 167,125 |
+| Phase 66 | 2026-12-27, 04:00 to 06:32 | 2 h 32 | 157 | 314 | 639,848 | 34,269,194 | 197,485 |
+| Phase 58 | 2026-12-27, 06:32 to 08:51 | 2 h 19 | 214 | 428 | 769,367 | 46,979,567 | 228,421 |
+| Phase 59 | 2026-12-27, 08:52 to 10:24 | 1 h 32 | 54 | 110 | 110,587 | 13,959,832 | 40,296 |
+| Phase 60 | 2026-12-27, 10:25 to 12:38 | 2 h 13 | 176 | 352 | 636,400 | 36,540,349 | 195,667 |
+| Phase 61 | 2026-12-27, 12:43 to 16:47 | 4 h 04 | 186 | 378 | 699,270 | 41,084,994 | 254,647 |
+| Phase 62, first part | 2026-12-27, 16:48 to 18:13 | 1 h 25 | 150 | 308 | 407,031 | 35,826,735 | 152,851 |
+| Phase 62, second part | 2026-12-27, 18:24 to 19:50, and 2026-12-28, 02:04 to 02:22 | 1 h 44 | 149 | 310 | 1,193,607 | 28,498,695 | 230,832 |
+| Total | | 26 h 06 | 1,779 | 3,588 | 7,443,331 | 395,727,582 | 2,456,306 |
+
+Every line but the last one before the total ran on Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, in Claude Code, one session that was summarized many times. The second part of Phase 62 ran on Claude Opus 5.6 (`claude-opus-5-6`), effort level `xhigh`, adaptive thinking, in Claude Code, in two sessions, with no subagent. Phase 59 also used one subagent (Claude Haiku 5.5), which is not in the table: 2 answers, 4 of input not cached, 11,798 written to the cache, 4,486 read from the cache, 1,575 of output.
+
+Only the first part of Phase 62 ran on Claude Fable 5.2. The owner moved the rest to another model on 2026-12-27, when the usage limit of this one was almost reached. The two notes of Phase 62 in `full-revision-1.md` say what each part did. The line of the second part also holds the first work on Phase 67, which was done while the batteries ran. Phase 67 is not finished, and the removal of the header and footer of the page of Alisti had not started.

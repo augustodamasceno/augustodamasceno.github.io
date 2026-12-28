@@ -35,6 +35,7 @@
   })();
   const keepHistory = () => { try { localStorage.setItem(HISTORY_KEY, JSON.stringify(history.slice(-200))); } catch { /* private mode */ } };
   let back = history.length;
+  let draft = ''; // the line being typed when ArrowUp went into the history
 
   const el = (tag, className, text) => {
     const node = document.createElement(tag);
@@ -491,7 +492,9 @@
     const lined = a.series.filter((sr) => sr.k >= 0);
     const shown = a.legend !== null && (a.legend === 'show' || Array.isArray(a.legend) || (lined.length > 1 && !a.pie));
     const named = Array.isArray(a.legend) ? lined.slice(0, a.legend.length) : lined;
-    const entries = shown ? named.map((sr) => ({ sr, name: nameOf(sr, sr.k, a), w: 28 + measure(nameOf(sr, sr.k, a), 'alisti__legend-text') })) : [];
+    // A name wider than the room is cut, with … at its end.
+    const cut = (name) => (32 + measure(name, 'alisti__legend-text') > room ? fitted(measure, name, 'alisti__legend-text', 0, (32 - room) / 2, (room - 32) / 2).text : name);
+    const entries = shown ? named.map((sr) => cut(nameOf(sr, sr.k, a))).map((name, i) => ({ sr: named[i], name, w: 28 + measure(name, 'alisti__legend-text') })) : [];
     const rows = [];
     let used = Infinity;
     for (const e of entries) {
@@ -568,6 +571,17 @@
 
   // Text centered at mid that stays between lo and hi: it moves when it would pass an end, and is cut with ... when it is
   // longer than the room.
+  // Of the ticks of an axis, the ones that show their label: every k-th one, with the smallest k that leaves gap px
+  // between two labels. at(v) is the place of a tick along the axis and size(v) the room its label takes there. The
+  // mark and the grid line of every tick stay, so a short axis, as on a phone, keeps its scale.
+  const labelled = (list, at, size, gap) => {
+    for (let k = 1; k < list.length; k++) {
+      let clear = true;
+      for (let i = k; i < list.length && clear; i += k) clear = Math.abs(at(list[i]) - at(list[i - k])) >= (size(list[i]) + size(list[i - k])) / 2 + gap;
+      if (clear) return new Set(list.filter((_, i) => i % k === 0));
+    }
+    return new Set(list.slice(0, 1));
+  };
   const fitted = (measure, value, cls, mid, lo, hi, look) => {
     const room = hi - lo;
     let w = measure(value, cls, look);
@@ -733,22 +747,31 @@
     if (a.title) inRow(a.title, 'alisti__title', top - 6, a.titleStyle);
     const gx = a.grid === true;
     const gy = a.grid !== false;
-    for (const { t, text: label } of xTicks.filter((v) => v.t >= rx.lo && v.t <= rx.hi)) {
+    // A tilted label takes 14 px along the axis, and one that lies flat takes its width. A label of the y axis takes a line of text.
+    const xShown = xTicks.filter((v) => v.t >= rx.lo && v.t <= rx.hi);
+    const xNamed = labelled(xShown, (v) => px(v.t), (v) => (tilt ? 14 : measure(v.text, 'alisti__tick')), tilt ? 0 : 6);
+    const yNamed = labelled(yLabels, (v) => py(v.t), () => 14, 2);
+    const yNamed2 = labelled(yLabels2, (v) => py2(v.t), () => 14, 2);
+    for (const v of xShown) {
+      const { t, text: label } = v;
       const x = px(t).toFixed(1);
       if (gx) frame.append(svg('line', { x1: x, x2: x, y1: pad.top, y2: H - pad.bottom }));
       else frame.append(svg('line', { x1: x, x2: x, y1: H - pad.bottom, y2: H - pad.bottom + 4 }));
+      if (!xNamed.has(v)) continue;
       if (tilt) text(fitted(measure, label, 'alisti__tick', 0, -55, 55).text, { class: 'alisti__tick', x, y: H - pad.bottom + 14, 'text-anchor': 'end', transform: `rotate(-40 ${x} ${H - pad.bottom + 14})` });
       else text(label, { class: 'alisti__tick', x, y: H - pad.bottom + 20, 'text-anchor': 'middle' });
     }
-    for (const { t, text: label } of yLabels) {
+    for (const v of yLabels) {
+      const { t, text: label } = v;
       const y = py(t).toFixed(1);
       if (gy) frame.append(svg('line', { x1: pad.left, x2: W - pad.right, y1: y, y2: y }));
-      text(label, { class: 'alisti__tick', x: pad.left - 8, y, 'text-anchor': 'end', 'dominant-baseline': 'middle', ...(R && { style: `fill: ${COLORS[0]}` }) });
+      if (yNamed.has(v)) text(label, { class: 'alisti__tick', x: pad.left - 8, y, 'text-anchor': 'end', 'dominant-baseline': 'middle', ...(R && { style: `fill: ${COLORS[0]}` }) });
     }
-    for (const { t, text: label } of yLabels2) {
+    for (const v of yLabels2) {
+      const { t, text: label } = v;
       const y = py2(t).toFixed(1);
       frame.append(svg('line', { x1: W - pad.right, x2: W - pad.right + 4, y1: y, y2: y }));
-      text(label, { class: 'alisti__tick', x: W - pad.right + 8, y, 'dominant-baseline': 'middle', style: `fill: ${COLORS[1]}` });
+      if (yNamed2.has(v)) text(label, { class: 'alisti__tick', x: W - pad.right + 8, y, 'dominant-baseline': 'middle', style: `fill: ${COLORS[1]}` });
     }
     frame.append(svg('line', { class: 'alisti__base', x1: pad.left, x2: W - pad.right, y1: H - pad.bottom, y2: H - pad.bottom }));
     if (a.xlabel) inRow(a.xlabel, 'alisti__label', H - 8, a.xlabelStyle);
@@ -1016,7 +1039,10 @@
         marks.append(n);
       }
     }
-    const legend = drawLegend(rows, a, atEdge ? 4 : pad.left);
+    // The rows were split for the usual y axis. With wide labels there, or with the axes in the middle of the cell, as
+    // axis equal puts them, the legend moves left so that its longest row ends inside the cell.
+    const widest = Math.max(0, ...rows.map((row) => row.reduce((sum, e) => sum + e.w + 16, -16)));
+    const legend = drawLegend(rows, a, atEdge ? 4 : Math.max(4, Math.min(pad.left, W - 4 - widest)));
     drawTexts(a, marks, (x, y, z, t) => [px(x), sideOf(t).py(y)]);
     // Crosshair and a dot per series for the hover layer.
     const cross = svg('line', { class: 'alisti__cross', y1: pad.top, y2: H - pad.bottom, visibility: 'hidden' });
@@ -1790,7 +1816,7 @@
     head.style.display = 'none';
     box.append(tools, head, grid, details);
     panel.append(box);
-    const f = { n, name, rows: m, cols: k, place: 1, axes: new Map(), cells: new Map(), cmap: null, map: null, sgtitle: '', sgtitleStyle: undefined, head, panel, box, grid, details, tables, W: 0, room: 0 };
+    const f = { n, name, rows: m, cols: k, place: 1, axes: new Map(), cells: new Map(), cmap: null, map: null, sgtitle: '', sgtitleStyle: undefined, head, panel, box, grid, details, tables, W: 0, room: 0, narrow: false };
     for (const kind of ['svg', 'pdf', 'png', 'jpg']) {
       const b = el('button', 'btn btn--ghost btn--sm', kind.toUpperCase());
       b.type = 'button';
@@ -1820,12 +1846,22 @@
     screen.add(L.plotKey(n), name, panel, fill(s.close, { name }));
     return f;
   };
-  // The cell of axes p, made on first use. Places count along the rows, as in MATLAB.
+  // Where each cell of a figure goes. Places count along the rows, as in MATLAB. When the axes of a grid would be
+  // less than SLIM px wide each, as two side by side on a phone, the grid becomes one column, in the order of the
+  // places. A grid of two columns in a panel of 500 px stays a grid.
+  const SLIM = 220;
+  const place = (f) => {
+    f.grid.style.gridTemplateColumns = `repeat(${f.narrow ? 1 : f.cols}, minmax(0, 1fr))`;
+    const order = [...f.cells.keys()].sort((a, b) => a - b);
+    for (const [p, cell] of f.cells) {
+      cell.div.style.gridRow = String(f.narrow ? order.indexOf(p) + 1 : Math.floor((p - 1) / f.cols) + 1);
+      cell.div.style.gridColumn = String(f.narrow ? 1 : ((p - 1) % f.cols) + 1);
+    }
+  };
+  // The cell of axes p, made on first use.
   const cellOf = (f, p) => {
     if (f.cells.has(p)) return f.cells.get(p);
     const div = el('div', 'alisti__axes');
-    div.style.gridRow = String(Math.floor((p - 1) / f.cols) + 1);
-    div.style.gridColumn = String(((p - 1) % f.cols) + 1);
     const root = svg('svg', { role: 'img', class: 'alisti__svg', tabindex: '0' });
     const tip = el('div', 'alisti__tip');
     tip.hidden = true;
@@ -1833,15 +1869,23 @@
     f.grid.append(div);
     const cell = { div, svg: root, tip };
     f.cells.set(p, cell);
+    place(f);
     if (!f.axes.has(p)) f.axes.set(p, newAxes(f.cmap));
     hover({ get series() { return f.axes.get(p).series; }, get legend() { return f.axes.get(p).legend; } }, cell);
     return cell;
   };
   // The panel height left below the tools and the data, split among the rows: each axes 160 px or more, and at most
-  // 0.8 of its width.
+  // 0.8 of its width. In one column, as on a phone, each axes is 200 px or more and the panel scrolls.
   const fit = (f, force = false) => {
     const width = f.grid.clientWidth;
     if (!width || f.panel.hidden) return;
+    const narrow = f.cols > 1 && (width - 16 * (f.cols - 1)) / f.cols < SLIM;
+    if (narrow !== f.narrow) {
+      f.narrow = narrow;
+      place(f);
+      force = true;
+    }
+    const rows = narrow ? Math.max(1, f.cells.size) : f.rows;
     if (f.sgtitle) {
       const tall = Math.max(30, Math.ceil(sizeOf(f.sgtitleStyle, 16) * 1.25 + 10));
       f.head.style.display = 'block';
@@ -1862,17 +1906,25 @@
     const gap = 16;
     for (const [p, cell] of f.cells) {
       const W = Math.round(cell.div.clientWidth);
-      const each = (room - gap * (f.rows - 1)) / f.rows;
+      const each = (room - gap * (rows - 1)) / rows;
       // A plot in a small group, as when the plots are shared, goes down to 96 px, so it fits with no scroll.
-      const H = Math.round(Math.max(f.rows > 1 ? 160 : 96, Math.min(W * 0.8, each)));
+      const H = Math.round(Math.max(narrow ? 200 : rows > 1 ? 160 : 96, Math.min(W * 0.8, each)));
       if (cell.hide) cell.hide();
       drawAxes(f.axes.get(p), cell, W, H, f.name);
     }
   };
-  const redraw = (f) => {
-    for (const p of f.axes.keys()) cellOf(f, p);
+  // A run sends its events in groups, and the screen shows nothing before a group ends. So a figure that several
+  // events of a group change is drawn once, at the end of the group: later holds the figures to draw then, and is
+  // null outside a group, when a figure is drawn at once.
+  let later = null;
+  const redrawNow = (f) => {
     dataTables(f);
     fit(f, true);
+  };
+  const redraw = (f) => {
+    for (const p of f.axes.keys()) cellOf(f, p);
+    if (later) later.add(f);
+    else redrawNow(f);
   };
   // The current axes, or a new figure with one when there is none.
   const currentAxes = () => {
@@ -1992,7 +2044,7 @@
       for (const cell of f.cells.values()) cell.div.remove();
       f.cells.clear();
       f.axes.clear();
-      Object.assign(f, { rows: 1, cols: 1, place: 1, chart: false, sgtitle: '', sgtitleStyle: undefined, W: 0, again: false });
+      Object.assign(f, { rows: 1, cols: 1, place: 1, chart: false, sgtitle: '', sgtitleStyle: undefined, W: 0, again: false, narrow: false });
       f.grid.style.gridTemplateColumns = 'repeat(1, minmax(0, 1fr))';
       f.head.style.display = 'none';
       showPlot(f);
@@ -2012,7 +2064,7 @@
         for (const cell of f.cells.values()) cell.div.remove();
         f.cells.clear();
         f.axes.clear();
-        Object.assign(f, { rows: m, cols: k, W: 0 });
+        Object.assign(f, { rows: m, cols: k, W: 0, narrow: false });
         f.grid.style.gridTemplateColumns = `repeat(${k}, minmax(0, 1fr))`;
         // hold on before bode or margin, on an empty figure, holds their two plots.
         if (c.chart && held) for (let q = 1; q <= m * k; q++) f.axes.set(q, { ...newAxes(f.cmap), hold: true });
@@ -2251,13 +2303,22 @@
   const stopButtons = [$('alisti-stop'), $('alisti-stop-editor')];
   const runButton = $('alisti-run');
   let worker = null;
+  let crashed = null; // set below: what the page does when the worker breaks
   const queue = []; // jobs not sent yet: { echo, source, script, ran }
   let job = null; // the job the worker runs
   let shown = null; // the timer that shows Stop
   const start = () => {
     const w = new Worker(root.dataset.worker);
     // Messages of a worker that Stop ended are dropped.
-    w.onmessage = ({ data }) => { if (w === worker) receive(data); };
+    w.onmessage = ({ data }) => { if (w === worker) { broken = 0; receive(data); } };
+    // A worker that cannot load a file of the engine, or that breaks outside a run, would leave the page busy for good.
+    const broke = (e) => {
+      if (e && e.preventDefault) e.preventDefault();
+      // A file that is not found gives an error with no message: the name of the worker says where it was.
+      if (w === worker) crashed(String((e && e.message) || 'alisti-worker.js'));
+    };
+    w.onerror = broke;
+    w.onmessageerror = broke;
     w.postMessage({ type: 'init', scripts, errors: s.errors });
     worker = w;
   };
@@ -2274,6 +2335,7 @@
     if (!job) { busy(false); return; }
     busy(true);
     if (job.echo) say(job.echo, 'alisti__echo');
+    if (!worker) begin();
     worker.postMessage({ type: 'run', source: job.source, map: figs.has(current) ? figs.get(current).map : null });
   };
   const submit = (j) => {
@@ -2290,6 +2352,7 @@
   };
   const receive = (data) => {
     if (data.type === 'events') {
+      later = new Set();
       for (const ev of data.events) {
         guarded(() => {
           // The variables of a session come back with nothing shown. Its error goes to the note of the session.
@@ -2305,10 +2368,15 @@
           else if (ev.e === 'error') failed(ev, job);
         });
       }
+      const drawn = later;
+      later = null;
+      for (const f of drawn) if (figs.get(f.n) === f) guarded(() => redrawNow(f));
       if (data.memory) {
         guarded(() => {
           const live = (v) => ({ ...v, live: matrix.unpack(v.value), ...(v.parts && { parts: v.parts.map(live) }) });
-          mem = { ...data.memory, vars: data.memory.vars.map(live) };
+          // A variable that did not change comes with no value: the row the page has stays.
+          const had = new Map(mem.vars.map((v) => [v.name, v]));
+          mem = { ...data.memory, vars: data.memory.vars.map((v) => (v.same ? had.get(v.name) : live(v))).filter(Boolean) };
           showMemory(data.changed);
         });
       }
@@ -2325,19 +2393,45 @@
       if (then) then(data.ok, error);
     }
   };
-  // Stop ends the worker and starts a new one with the variables it had at its last message, at most 100 ms old.
-  // Lines waiting to run are dropped.
-  const stop = (from) => {
-    if (!job) return;
+  // A new worker, with the variables the page has.
+  const begin = () => {
+    start();
+    if (mem.vars.length) worker.postMessage({ type: 'restore', vars: mem.vars.map((v) => [v.name, v.value]) });
+  };
+  // Ends the worker and what waits for it, and starts a new one.
+  const restart = () => {
     worker.terminate();
-    const waiting = [job, ...queue].filter((j) => j.then);
+    const waiting = [job, ...queue].filter((j) => j && j.then);
     queue.length = 0;
     job = null;
     busy(false);
     open = null;
+    begin();
+    return waiting;
+  };
+  // The worker broke: the page says so and is free again. When the new worker breaks too, as when a file of the engine
+  // does not load, the page is left with none, and says nothing more. The next line typed starts one, and is told if
+  // that one breaks.
+  let broken = 0;
+  crashed = (text) => {
+    const typed = job !== null;
+    broken += 1;
+    if (broken > 2 && !typed) {
+      worker.terminate();
+      worker = null;
+      return;
+    }
+    const waiting = restart();
+    if (broken === 1 || typed) failed({ code: 'internal', pos: 0, text, count: 0, at: 0 }, null);
+    for (const j of waiting) j.then(false);
+    log.scrollTop = log.scrollHeight;
+  };
+  // Stop ends the worker and starts a new one with the variables it had at its last message, 100 ms old at most, or up
+  // to 2 s old when they are large. Lines waiting to run are dropped.
+  const stop = (from) => {
+    if (!job) return;
+    const waiting = restart();
     say(s.stopped, 'alisti__error');
-    start();
-    if (mem.vars.length) worker.postMessage({ type: 'restore', vars: mem.vars.map((v) => [v.name, v.value]) });
     for (const j of waiting) j.then(false);
     log.scrollTop = log.scrollHeight;
     // The focus stays where Stop was asked: in the Editor, or on the command line.
@@ -2358,6 +2452,7 @@
     if (history[history.length - 1] !== text) history.push(text);
     keepHistory();
     back = history.length;
+    draft = '';
     input.value = '';
     // load opens a file now, while the key press allows it, then runs it as a script.
     if (LOAD.test(text)) {
@@ -2366,6 +2461,23 @@
       return;
     }
     run(text);
+  });
+  // Several lines pasted run in order, as in the command window of MATLAB: each one joins the history, and what comes
+  // after the last line break stays in the line. An input holds one line, so without this they would become one.
+  input.addEventListener('paste', (e) => {
+    const text = e.clipboardData ? e.clipboardData.getData('text') : '';
+    if (!/[\r\n]/.test(text)) return;
+    e.preventDefault();
+    const lines = (input.value.slice(0, input.selectionStart) + text + input.value.slice(input.selectionEnd)).split(/\r\n|\r|\n/);
+    const rest = lines.pop();
+    const whole = lines.filter((line) => line.trim());
+    for (const line of whole) if (history[history.length - 1] !== line) history.push(line);
+    keepHistory();
+    back = history.length;
+    draft = '';
+    input.value = rest;
+    input.setSelectionRange(rest.length, rest.length);
+    if (whole.length) run(whole.join('\n'));
   });
   // The lines of a script with something to run.
   const codeLines = (text) => syntax.lines(text).list.reduce((n, l) => n + l.code, 0);
@@ -2418,8 +2530,10 @@
     const step = { ArrowUp: -1, ArrowDown: 1 }[e.key];
     if (!step || !history.length) return;
     e.preventDefault();
+    // The line being typed is kept, and comes back below the last line of the history.
+    if (back === history.length) draft = input.value;
     back = Math.max(0, Math.min(history.length, back + step));
-    input.value = history[back] ?? '';
+    input.value = history[back] ?? draft;
     input.setSelectionRange(input.value.length, input.value.length);
   });
   // A click on the console goes to the input, unless it selects text.
@@ -2430,15 +2544,32 @@
   const docPanel = $('alisti-doc');
   const entries = [...docPanel.querySelectorAll('.alisti__doc-entry')];
   // Every word typed must be somewhere in the entry: its name, call forms or text.
+  // The entry with the name typed comes first, then the names that start with it, the names that hold it, and the
+  // entries that only mention it. A section goes up with its best entry. With nothing typed the Doc is in its own order.
+  const docList = $('alisti-doc-list');
+  const sections = [...docPanel.querySelectorAll('.alisti__doc-section')].map((node) => ({ node, entries: [...node.querySelectorAll('.alisti__doc-entry')] }));
+  const rankOf = (e, q) => {
+    const names = e.dataset.names.toLowerCase().split(' ');
+    return !q ? 0 : names.includes(q) ? 0 : names.some((n) => n.startsWith(q)) ? 1 : names.some((n) => n.includes(q)) ? 2 : 3;
+  };
   docSearch.addEventListener('input', () => {
     const words = docSearch.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const q = words.join(' ');
     let found = 0;
-    for (const e of entries) {
-      const on = words.every((w) => e.dataset.search.includes(w));
-      e.hidden = !on;
-      found += on;
+    for (const sec of sections) {
+      sec.best = 4;
+      for (const e of sec.entries) {
+        const on = words.every((w) => e.dataset.search.includes(w));
+        e.hidden = !on;
+        found += on;
+        e.rank = on ? rankOf(e, q) : 4;
+        sec.best = Math.min(sec.best, e.rank);
+      }
+      sec.node.hidden = sec.best === 4;
+      // sort keeps the order of the Doc among entries of the same rank.
+      sec.node.append(...[...sec.entries].sort((a, b) => a.rank - b.rank));
     }
-    for (const sec of docPanel.querySelectorAll('.alisti__doc-section')) sec.hidden = !sec.querySelector('.alisti__doc-entry:not([hidden])');
+    docList.append(...[...sections].sort((a, b) => a.best - b.best).map((sec) => sec.node));
     $('alisti-doc-none').hidden = found > 0;
   });
   // help name and doc name: the Doc tab comes to the front with name in its search, at the entry of that name. doc
@@ -2453,15 +2584,28 @@
     else say(fill(entries.some((e) => !e.hidden) ? s.doc_near : s.doc_missing, { name }), 'alisti__note');
   };
   // The section links scroll the panel, and leave the address alone: #code= links use it.
+  const toSection = (id) => {
+    const target = $(id);
+    target.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    target.querySelector('h2').setAttribute('tabindex', '-1');
+    target.querySelector('h2').focus({ preventScroll: true });
+  };
   docPanel.querySelector('.alisti__doc-nav').addEventListener('click', (e) => {
     const a = e.target.closest('a');
     if (!a) return;
     e.preventDefault();
-    const target = $(a.getAttribute('href').slice(1));
-    target.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-    target.querySelector('h2').setAttribute('tabindex', '-1');
-    target.querySelector('h2').focus({ preventScroll: true });
+    toSection(a.getAttribute('href').slice(1));
   });
+  // In a narrow panel the sections are a list. It goes back to its first line, which names it, after each choice.
+  const docPick = $('alisti-doc-pick');
+  docPick.addEventListener('change', () => {
+    const id = docPick.value;
+    docPick.value = '';
+    if (id && !$(id).hidden) toSection(id);
+  });
+  // The header of the Doc stays on top, and its height changes with the width: sections and entries stop below it.
+  const docTop = docPanel.querySelector('.alisti__doc-top');
+  new ResizeObserver(() => { if (docTop.offsetHeight) docPanel.style.setProperty('--doc-top', `${docTop.offsetHeight}px`); }).observe(docTop);
   // Run: a line goes through the command line, as if typed, so it joins the history. A block of lines runs as a
   // script. On a phone the command line is above the tabs, so it comes into view.
   docPanel.addEventListener('click', (e) => {
@@ -2655,6 +2799,15 @@
     }
     return html + (body.length < line.length ? span('c', line.slice(body.length)) : '');
   };
+  // The colored copy scrolls with the text. The text area loses the size of its scrollbars and the copy has none, so
+  // the copy gets that much more padding: without it, it stops short at the end of a long script and the colors sit
+  // some pixels away from the text.
+  const follow = () => {
+    hl.style.setProperty('--bar-right', `${code.offsetWidth - code.clientWidth}px`);
+    hl.style.setProperty('--bar-bottom', `${code.offsetHeight - code.clientHeight}px`);
+    hl.scrollTop = code.scrollTop;
+    hl.scrollLeft = code.scrollLeft;
+  };
   const highlight = () => {
     // The lines from %{ to %} are comments; they can hold other such blocks.
     let depth = 0;
@@ -2666,8 +2819,7 @@
       return span('c', line);
     };
     hl.innerHTML = `${code.value.split('\n').map(one).join('\n')}\n`;
-    hl.scrollTop = code.scrollTop;
-    hl.scrollLeft = code.scrollLeft;
+    follow();
   };
   code.addEventListener('input', () => {
     const was = dirty(files[active]);
@@ -2680,8 +2832,7 @@
   });
   code.addEventListener('scroll', () => {
     gutter.scrollTop = code.scrollTop;
-    hl.scrollTop = code.scrollTop;
-    hl.scrollLeft = code.scrollLeft;
+    follow();
   });
 
   // Share: a link with the script in its address, after #code=, so no server keeps it. The page opens it in the

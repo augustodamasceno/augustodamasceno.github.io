@@ -457,7 +457,7 @@ div.bit { display: grid; place-items: center; }
 .alisti__edit .alisti__text { color: transparent; }
 .alisti__hl {
   margin: 0;
-  padding: var(--space-2);
+  padding: var(--space-2) calc(var(--space-2) + var(--bar-right, 0px)) calc(var(--space-2) + var(--bar-bottom, 0px)) var(--space-2);
   border: 0;
   border-radius: 0;
   background: none;
@@ -481,7 +481,7 @@ div.bit { display: grid; place-items: center; }
 .alisti__panel--editor .alisti__status.alisti__note { color: var(--color-text); }
 .alisti__panel--plot { padding: var(--space-4); }
 /* Doc: a search box and the sections stay on top while the entries scroll. */
-.alisti__panel--doc { padding-top: 0; font-family: var(--font-body); line-height: 1.55; }
+.alisti__panel--doc { padding-top: 0; font-family: var(--font-body); line-height: 1.55; container: alisti-doc / inline-size; }
 .alisti__doc-top {
   position: sticky;
   top: 0;
@@ -495,7 +495,14 @@ div.bit { display: grid; place-items: center; }
 }
 .alisti__doc-nav { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); font-size: .8rem; }
 .alisti__doc-nav a { display: inline-block; padding-block: 4px; }
-.alisti__doc-section { scroll-margin-top: 7.5rem; }
+/* In a panel under 600px wide, the 20 links would take half of it: a list takes their place. */
+.alisti__doc-pick { display: none; }
+@container alisti-doc (max-width: 599.98px) {
+  .alisti__doc-nav { display: none; }
+  .alisti__doc-pick { display: block; }
+}
+/* --doc-top is the height of the sticky header, which the page measures: a section or an entry stops right below it. */
+.alisti__doc-section, .alisti__doc-entry { scroll-margin-top: calc(var(--doc-top, 7.5rem) + var(--space-2)); }
 .alisti__doc-section + .alisti__doc-section { margin-top: var(--space-5); }
 .alisti__doc-section h2 { margin: 0 0 var(--space-1); font-size: 1.15rem; }
 .alisti__doc-entry { padding: var(--space-3) 0; border-top: 1px solid var(--color-border); }

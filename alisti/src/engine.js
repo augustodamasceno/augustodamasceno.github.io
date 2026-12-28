@@ -276,6 +276,35 @@
     if (!node.args.some((arg) => arg.type === 'get')) return node;
     return { ...node, args: node.args.flatMap((arg) => (arg.type === 'get' ? reach(arg, ws, 1).map((value) => ({ type: 'value', value, pos: arg.pos })) : [arg])) };
   };
+  // A subscript made of numbers, variables, end and operators alone. Running it changes nothing, so it may run twice.
+  const calm = (node, ws) => {
+    if (node.type === 'num') return true;
+    if (node.type === 'name') return KEYWORDS.has(node.name) || ws.has(node.name);
+    if (node.type === 'neg' || node.type === 'pos') return calm(node.arg, ws);
+    return Boolean(node.left && node.right) && calm(node.left, ws) && calm(node.right, ws);
+  };
+  // The place of x(k) or x(i, j) in a variable that is a matrix of plain numbers, when each subscript is one whole
+  // number inside it: the place counted along the rows, from 0, for one and put of the workspace. undefined for
+  // anything else, which goes the long way and gives its values and its errors there. This is the line of most loops,
+  // and the long way copies the whole matrix at each step.
+  const onePlace = (node, ws, name) => {
+    const size = ws.plain(name);
+    const count = node.args.length;
+    if (!size || count < 1 || count > 2 || !node.args.every((arg) => calm(arg, ws))) return undefined;
+    const [r, c] = size;
+    try {
+      if (count === 1) {
+        const k = run(node.args[0], ws, r * c);
+        return typeof k === 'number' && whole(k, 1, r * c) ? ((k - 1) % r) * c + Math.floor((k - 1) / r) : undefined;
+      }
+      const i = run(node.args[0], ws, r);
+      const j = run(node.args[1], ws, c);
+      return typeof i === 'number' && typeof j === 'number' && whole(i, 1, r) && whole(j, 1, c) ? (i - 1) * c + (j - 1) : undefined;
+    } catch (e) {
+      if (e instanceof A.AlistiError) return undefined;
+      throw e;
+    }
+  };
   // x(k) or x(i, j) of a value v. Text stays text, and a cell array or a struct array stays one.
   const index = (at, ws, v) => {
     const mm = M();
@@ -292,8 +321,8 @@
     if (node.args.length > 2) throw fail('dims', node, node.name);
     if (node.args.length === 1) {
       const k = subscript(node.args[0], ws, n);
-      const list = places(k, n, () => fail('index', node, node.name, n)) || all(n);
-      const data = Float64Array.from(list, (p) => mm.getF(v, p));
+      const list = places(k, n, () => fail('index', node, node.name, n));
+      const data = list ? Float64Array.from(list, (p) => mm.getF(v, p)) : mm.valuesF(v);
       if (k === null) return mm.tidy(new mm.Mat(n, 1, data));
       if (!mm.isMat(k)) return data[0];
       // A vector picked from a vector keeps its direction. Otherwise the result has the shape of k: so does one value,
@@ -956,6 +985,7 @@
   // A call of cell.js. Its errors point to the call.
   const cellCtx = (node, ws) => ({
     bad: (code, text = node.name) => { throw fail(code, node, text); },
+    big: () => { throw fail('big', node, '', M().MAX); },
     call: (f, vals, count) => {
       const at = { name: node.name, pos: node.pos, args: vals.map((value) => ({ type: 'value', value, pos: node.pos })) };
       return callFn(f, at, ws, count);
@@ -1151,9 +1181,12 @@ const src = partsOf(a);
     const { functions: F } = A.functions;
     const name = node.name;
     if (ws.has(name)) {
-      if (mm.isFn(ws.get(name))) return callFn(ws.get(name), node, ws, n);
+      const at = n > 1 ? undefined : onePlace(node, ws, name);
+      if (at !== undefined) return [ws.one(name, at)];
+      const v = ws.get(name);
+      if (mm.isFn(v)) return callFn(v, node, ws, n);
       if (n > 1) throw fail('outputs', node, name, 1);
-      return [index(node, ws, ws.get(name))];
+      return [index(node, ws, v)];
     }
     if (userFn(ws, name)) {
       const outs = scopeOf(ws).invoke(name, listAll(node.args, ws), n, node, ws);
@@ -3301,6 +3334,13 @@ const src = partsOf(a);
     if (tree.type === 'set' || tree.type === 'setindex' || tree.type === 'setget') {
       if (readonly(tree.name)) throw fail('readonly', tree, tree.name);
       const rhs = run(tree.value, ws);
+      // x(k) = v with one number at one place that x has: the number goes to its place in memory. With ; the value of
+      // x is read only if something asks for it.
+      const at = tree.type === 'setindex' && typeof rhs === 'number' && ws.has(tree.name) ? onePlace(tree, ws, tree.name) : undefined;
+      if (at !== undefined) {
+        ws.put(tree.name, at, rhs);
+        return quiet ? { name: tree.name, get value() { return ws.get(tree.name); }, quiet } : { name: tree.name, value: ws.get(tree.name), quiet };
+      }
       const old = tree.type !== 'set' && ws.has(tree.name) ? ws.get(tree.name) : null;
       const value = tree.type === 'set' ? rhs : tree.type === 'setindex' ? assign(tree, ws, rhs, old)
         : put(tree, old, tree.steps, ws, rhs, tree.name);
