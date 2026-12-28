@@ -247,17 +247,25 @@ def histcounts(args, bad):
     v = o.as2d(args[0]).reshape(-1)
     b = args[1] if len(args) > 1 else None
     row = lambda t: o.tidy(np.asarray(t, dtype=np.float64).reshape(1, -1))  # noqa: E731
+
+    def bins(edges):
+        """The number of the bin of each value, by numpy.searchsorted, and 0 for a value in none."""
+        e = np.asarray(edges, dtype=np.float64).reshape(-1)
+        at = np.searchsorted(e, v, side="right")
+        # The last bin takes its right edge too: the last bin that starts at or before it.
+        at = np.where(v == e[-1], e.size - 1, at)
+        return o.tidy(np.where((v >= e[0]) & (v <= e[-1]), at, 0).astype(np.float64).reshape(o.as2d(args[0]).shape))
     if b is None or not o.is_mat(b):
         if b is not None and not o.whole(b, 1, 1000):
             raise bad("bins")
         got = nr.histogram(v, None if b is None else int(b))  # the edges by MATLAB's rule
         if got is None:
             raise bad("histrange")
-        return [row(got[0]), row(got[1])]
+        return [row(got[0]), row(got[1]), bins(got[1])]
     edges = np.array(nr.col_values(b))
     if not nr.is_vec(b) or edges.size < 2 or np.isnan(edges).any() or not (edges[1:] >= edges[:-1]).all():
         raise bad("edges")
-    return [row(np.histogram(v[~np.isnan(v)], bins=edges)[0]), row(edges)]
+    return [row(np.histogram(v[~np.isnan(v)], bins=edges)[0]), row(edges), bins(edges)]
 
 
 def run(name, args):

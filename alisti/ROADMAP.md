@@ -893,12 +893,18 @@ seconds, with more uses of the program (decision 160).
 - An empty array with a shape keeps it when values go in, and a lone `:` is the whole side also when the side has size 0, as in 561 calls typed in MATLAB.
 - The battery `data` is now two, `data` and `datawords`. Its file had passed 50 MB, the size at which GitHub gives a warning.
 
+## Phase 72: integrals and more outputs (done)
+
+- New functions: `quadgk`, `quad`, `quadl` and `quadv`, in `src/solve.js`, and `del2`, in `src/signal.js`. 482 functions.
+- `integral` and `quadgk` take complex values and paths. They give the value they have, with a note, when they stop before the tolerance.
+- More outputs: the bins of `histcounts`, `[p, S, mu] = polyfit` with `[y, delta] = polyval`, the state of `filter`, `[f, e] = log2(x)`, and `P`, `RL` and `RU` of `corrcoef`.
+- `@(x)'a'` is read as text: the `)` of the inputs of a handle does not make the quote a transpose.
+- 1,345 calls typed in MATLAB. The rule of `del2` and the limits of `integral` and `quad` come from them.
+
 ## Next
 
 Nothing here is started. The order waits for the owner.
 
-- Numerical methods: `quadgk`, `quad` and `del2`.
-- More outputs: the bins of `histcounts`, the structure of `polyfit`, the last state of `filter`, the exponent of `log2` and the p-values of `corrcoef`.
 - Forms: `single` in `A \ b` and `A ^ p`, `'reverse'` in `cumsum`, `'MissingPlacement'` in `sort` and `issorted`, `rng('shuffle')`.
 - Assignments: a list of places, as in `[c{:}] = deal(0)` and `[s.a] = deal(0)`, and complex values in arrays of singles.
 - Plots: `axis xy` and `axis ij`, `r = xlim` to read a limit, and handles such as `h = plot(x, y)`.

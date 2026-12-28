@@ -20,7 +20,7 @@
   'use strict';
   const M = () => A.matrix;
   const FUNCTIONS = { spline: [3, 3], pchip: [3, 3], interp2: [3, 6], histcounts: [1, 2] };
-  const OUTPUTS = { histcounts: 2 };
+  const OUTPUTS = { histcounts: 3 };
   const METHODS = ['linear', 'nearest', 'next', 'previous', 'pchip', 'spline'];
   const row = (list) => M().tidy(new (M().Mat)(1, list.length, Float64Array.from(list)));
   // The values of v, down the columns.
@@ -231,23 +231,25 @@
     return mm.tidy(new mm.Mat(qy.length, qx.length, out));
   };
 
-  // [N, edges] = histcounts(x), histcounts(x, n) and histcounts(x, edges). A bin takes its left edge, and the last one its
-  // right edge too. The edges of the first two forms follow MATLAB's rule (figure.js), as in histogram.
+  // [N, edges, bin] = histcounts(x), histcounts(x, n) and histcounts(x, edges). A bin takes its left edge, and the last one its
+  // right edge too. The edges of the first two forms follow MATLAB's rule (figure.js), as in histogram. bin has the number of
+  // the bin of each value, and 0 for a value in none.
   const histcounts = (args, bad) => {
     const mm = M();
     const v = down(args[0]);
+    const bins = (edges) => each(args[0], (x) => (x >= edges[0] && x <= edges[edges.length - 1] ? place(edges, x) + 1 : 0));
     const b = args.length > 1 ? args[1] : null;
     if (b === null || !mm.isMat(b)) {
       if (b !== null && (!Number.isInteger(b) || b < 1 || b > 1000)) bad('bins');
       const h = A.figure.histogram(v, b);
       if (!h) bad('histrange');
-      return [row(h.counts), row(h.edges)];
+      return [row(h.counts), row(h.edges), bins(h.edges)];
     }
     const edges = down(b);
     if (!isVec(b) || edges.length < 2 || !edges.every((x, i) => x === x && (!i || x >= edges[i - 1]))) bad('edges');
     const counts = new Array(edges.length - 1).fill(0);
     for (const x of v) if (x >= edges[0] && x <= edges[edges.length - 1]) counts[place(edges, x)]++;
-    return [row(counts), row(edges)];
+    return [row(counts), row(edges), bins(edges)];
   };
 
   const run = (name, args, n, bad) => {

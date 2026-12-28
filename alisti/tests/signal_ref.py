@@ -360,6 +360,73 @@ def gradient(values, n=2):
     return [slopes(*g) for g in gaps]
 
 
+def bends(f, g, axis, kind="double", step="double"):
+    """del2 along an axis: half of the second derivative at each point, by MATLAB's rule, found by typing calls in MATLAB
+    R2026b (matlab_values.json). At a point inside it is the change of the slope over the distance between its two
+    neighbours, and an end lies on the straight line through the two next to it. The rest as in rises."""
+    f = np.moveaxis(np.asarray(f, dtype=np.float64), axis, -1)
+    n = f.shape[-1]
+    if n < 3:
+        return np.zeros(np.moveaxis(f, -1, axis).shape)
+    near, fit, gap = (lambda v, on=on: v.astype(np.float32).astype(np.float64) if on else v
+                      for on in ("single" in (kind, step), kind == "single", step == "single"))
+    with np.errstate(all="ignore"):
+        x = np.asarray(g, dtype=np.float64) if np.ndim(g) else gap(np.float64(g) * np.arange(1.0, n + 1.0))
+        h = gap(np.diff(x))
+        slope = near(fit(np.diff(f)) / h)
+        out = np.zeros(f.shape)
+        out[..., 1:-1] = near(near(np.diff(slope)) / gap(h[1:] + h[:-1]))
+
+        def end(a, b, g, w):
+            return near(near(near(a * gap(g + w)) / w) - near(near(b * g) / w))
+        if n == 3:
+            out[..., 0] = out[..., 2] = out[..., 1]
+        else:
+            out[..., 0] = end(out[..., 1], out[..., 2], h[0], h[1])
+            out[..., -1] = end(out[..., -2], out[..., -3], h[-1], h[-2])
+    return np.moveaxis(out, -1, axis)
+
+
+def del2(values):
+    """del2(U), (U, h) and (U, hx, hy): the mean of the bends along the two axes."""
+    def fail(code):
+        return EngineError(code, "del2")
+    kinds = [v.kind if O.is_typed(v) else "double" for v in values]
+    f = np.atleast_2d(values[0]) if O.is_complex(values[0]) else numbers("del2", values[0])
+    if not f.size:
+        raise fail("novalues")
+    flat = 1 in f.shape
+    if not flat and len(values) == 2 and O.numel(values[1]) != 1:
+        raise fail("spacing")
+
+    def spacing(k, m):
+        if k >= len(values):
+            return 1.0, "double"
+        x = numbers("del2", values[k])
+        if x.size and 1 not in x.shape:
+            raise fail("vector")
+        if x.size not in (1, m):
+            raise fail("spacing")
+        return (float(x[0, 0]) if x.size == 1 else x.reshape(-1)), kinds[k]
+    across = spacing(1, f.size if flat else f.shape[1])
+    down = across if flat else spacing(2 if len(values) > 2 else 1, f.shape[0])
+
+    def quarter(v):
+        if flat:
+            axis = 1 if f.shape[0] == 1 else 0
+            return bends(v, across[0], axis, kinds[0], across[1]) / 2
+        out = bends(v, down[0], 0, kinds[0], down[1]) + bends(v, across[0], 1, kinds[0], across[1])
+        single = "single" in (kinds[0], across[1], down[1])
+        near = (lambda t: t.astype(np.float32).astype(np.float64)) if single else (lambda t: t)
+        with np.errstate(all="ignore"):
+            return near(near(out) / 2)
+    if not np.iscomplexobj(f):
+        return [O.tidy(quarter(f))]
+    out = np.zeros(f.shape, dtype=np.complex128)
+    out.real, out.imag = quarter(f.real), quarter(f.imag)
+    return [O.narrow(out)]
+
+
 def run(name, values, n):
     def fail(code):
         return EngineError(code, name)
@@ -506,6 +573,8 @@ def run(name, values, n):
             return [pairs(r, True) if r else empty, pairs(p, True) if p else empty, O.tidy(np.array([k])) if k else empty]
         if name == "gradient":
             return gradient(values, n)
+        if name == "del2":
+            return del2(values)
         if name in ("fftshift", "ifftshift"):
             x = values[0] if O.is_logical(values[0]) or O.is_str(values[0]) else values[0].v if O.is_box(values[0]) else any_number(values[0])
             if len(values) > 1 and above(values[1]):

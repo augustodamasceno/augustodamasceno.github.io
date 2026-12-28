@@ -70,10 +70,11 @@ session(['V = magic3 = 3', 'V = [1 2; 3 4]', 'interp2(V)', 'interp2(V, 1)', 'int
 for (let k = 0; k < 400; k++) {
   const x = many(int(0, 30), () => pick([int(0, 9), uniform(0, 10), int(0, 20) / 4, pick([NaN, Infinity, -Infinity, 3, 3])]));
   const edges = grid(int(2, 7));
-  session(['x = ' + vec(x, pick([' ', '; '])), 'histcounts(x)', 'n = histcounts(x, ' + int(1, 12) + ')', '[n, e] = histcounts(x, ' + int(1, 9) + ')', '[n, e] = histcounts(x, ' + vec(edges) + ')', 'n = histcounts(x, [-Inf 2 5 Inf])', '[n, e] = histcounts(x, 0:2:10)']);
+  session(['x = ' + vec(x, pick([' ', '; '])), 'histcounts(x)', 'n = histcounts(x, ' + int(1, 12) + ')', '[n, e] = histcounts(x, ' + int(1, 9) + ')', '[n, e] = histcounts(x, ' + vec(edges) + ')', 'n = histcounts(x, [-Inf 2 5 Inf])', '[n, e, b] = histcounts(x, 0:2:10)', '[n, e, b] = histcounts(x)']);
 }
 session(['histcounts([1 2 3], 0)', 'histcounts([1 2 3], 2.5)', 'histcounts([1 2 3], 1001)', 'histcounts([1 2 3], NaN)', 'histcounts([1 2 3], [])', 'histcounts([1 2 3], [2 1])', 'histcounts([1 2 3], [1 1 2])', 'histcounts([1 2 3], [1 NaN])', 'histcounts([1 2 3], [1 2; 3 4])', 'histcounts([1e308 -1e308], 3)', 'histcounts([1 1+1e-16], 10)', 'histcounts([1 2i])',
-  "histcounts('abc')", "histcounts([1 2], 'BinWidth')", "histcounts([1 2], 'BinWidth', 1)", 'histcounts({1})', 'histcounts(true)', 'histcounts([], 3)', '[a, b, c] = histcounts([1 2])', 'histcounts([1 2 3; 4 5 6], 3)']);
+  "histcounts('abc')", "histcounts([1 2], 'BinWidth')", "histcounts([1 2], 'BinWidth', 1)", 'histcounts({1})', 'histcounts(true)', 'histcounts([], 3)', '[a, b, c] = histcounts([1 2])', '[a, b, c, d] = histcounts([1 2])',
+  '[n, e, b] = histcounts([1 2 3; 4 5 6], 3)', '[n, e, b] = histcounts([1 5 2 9 NaN Inf 3], [1 2 3])', '[n, e, b] = histcounts([1 2 2 3], [1 2 2 3])', '[n, e, b] = histcounts([1 2 2 3], [1 2 2])', '[n, e, b] = histcounts([], 3)', '[n, e, b] = histcounts(single([1 2 2.5]), 2)', 'histcounts([1 2 3; 4 5 6], 3)']);
 
 // conv with a shape.
 for (let k = 0; k < 300; k++) {

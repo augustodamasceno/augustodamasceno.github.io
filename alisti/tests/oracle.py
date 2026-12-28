@@ -106,7 +106,7 @@ FREE = {"area", "colormap", "cool", "errorbar", "gray", "hot", "jet", "polarplot
         "polyder", "polyint", "deconv", "residue", "gradient", "fftshift", "ifftshift", "fft2", "ifft2", "xcorr", "hann", "hamming",
         "butter", "freqz", "filtfilt", "detrend", "unwrap",
         "tf", "ss", "feedback", "series", "parallel", "pole", "zero", "dcgain", "evalfr", "c2d", "step", "impulse", "lsim", "bode", "nyquist", "rlocus", "margin",
-        "integral2", "ode15s", "fsolve", "lsqcurvefit", "lsqnonneg", "linprog", "quadprog",
+        "integral2", "quadgk", "quad", "quadl", "quadv", "del2", "ode15s", "fsolve", "lsqcurvefit", "lsqnonneg", "linprog", "quadprog",
         "hess", "schur", "sqrtm", "logm", "rref",
         "regexp", "regexpi", "regexprep", "sscanf", "split", "join", "extractBetween", "extractBefore", "extractAfter", "pad", "strip", "erase",
         "barh", "pie", "scatter3", "fplot", "boxplot", "patch", "xticks", "yticks", "xticklabels", "yticklabels", "xscale", "yscale", "zscale", "sgtitle", "yyaxis"}
@@ -119,7 +119,7 @@ FREE |= set(TYPES)
 DATA = {"sum": (1, 2), "prod": (1, 2), "mean": (1, 2), "median": (1, 2), "cumsum": (1, 2), "cumprod": (1, 2),
         "cummax": (1, 2), "cummin": (1, 2), "var": (1, 3), "std": (1, 3), "max": (1, 3), "min": (1, 3), "sort": (1, 3), "find": (1, 3), "any": (1, 2),
         "all": (1, 2), "diff": (1, 3), "trapz": (1, 3), "cumtrapz": (1, 3), "mode": (1, 2), "unique": (1, 4),
-        "cov": (1, 4), "corrcoef": (1, 4)}
+        "cov": (1, 4), "corrcoef": (1, 6)}
 # MATLAB takes these over all the values of [] when no dim is given: numpy with axis=None.
 REDUCE = {"sum", "prod", "mean", "median", "var", "std", "any", "all", "mode"}
 # Functions of the engine itself.
@@ -186,7 +186,7 @@ FUZZY_PLOTS = ("plotmf", "gensurf")
 NUMBERS = {"gamma": (1, 1), "gammaln": (1, 1), "beta": (2, 2), "erf": (1, 1), "erfc": (1, 1), "erfinv": (1, 1),
            "factorial": (1, 1), "nchoosek": (2, 2), "primes": (1, 1), "isprime": (1, 1), "factor": (1, 1), "perms": (1, 1)}
 # integral, fminbnd, ode45 and the like (solve.js, solve_ref.py), as (fewest, most) values.
-SOLVE = {"integral": (3, float("inf")), "fminbnd": (3, 4), "fminsearch": (2, 3), "fzero": (2, 3), "deval": (2, 3), "ode45": (3, 4), "ode23": (3, 4),
+SOLVE = {**{name: (3, float("inf")) for name in ("integral", "quadgk", "quad", "quadl", "quadv")}, "fminbnd": (3, 4), "fminsearch": (2, 3), "fzero": (2, 3), "deval": (2, 3), "ode45": (3, 4), "ode23": (3, 4),
          "odeset": (0, float("inf")), "optimset": (0, float("inf"))}
 # spline, interp2 and the like (interp.js, interp_ref.py), as (fewest, most) values.
 INTERP = {"spline": (3, 3), "pchip": (3, 3), "interp2": (3, 6), "histcounts": (1, 2)}
@@ -217,7 +217,7 @@ LANGUAGE = {"error": (1, np.inf), "warning": (1, np.inf), "MException": (2, np.i
 STATS = {"quantile": (2, 3), "prctile": (2, 3), "iqr": (1, 2), "skewness": (1, 3), "kurtosis": (1, 3), "movmean": (2, 7), "zscore": (1, 3),
          "normpdf": (1, 3), "normcdf": (1, 4), "norminv": (1, 3), "tcdf": (2, 3), "binopdf": (3, 3), "poisspdf": (2, 2)}
 # Polynomials and signals (signal.js, signal_ref.py), as (fewest, most) values.
-SIGNAL = {"polyder": (1, 2), "polyint": (1, 2), "deconv": (2, 2), "residue": (2, 3), "gradient": (1, 3), "fftshift": (1, 2), "ifftshift": (1, 2),
+SIGNAL = {"polyder": (1, 2), "polyint": (1, 2), "deconv": (2, 2), "residue": (2, 3), "gradient": (1, 3), "del2": (1, 3), "fftshift": (1, 2), "ifftshift": (1, 2),
           "fft2": (1, 3), "ifft2": (1, 4), "xcorr": (1, 4), "hann": (1, 2), "hamming": (1, 2), "butter": (2, 4), "freqz": (2, 5),
           "filtfilt": (3, 3), "detrend": (1, 2), "unwrap": (1, 3)}
 # Control systems (control.js, control_ref.py), as (fewest, most) values.
@@ -239,7 +239,9 @@ DISTRIBUTIONS = {"normpdf", "normcdf", "norminv", "tcdf", "binopdf", "poisspdf"}
 ACTIONS = {"error", "warning", "throw", "rethrow", "assert", "narginchk"}  # they give no value
 BOX_FIRST = {"size", "numel", "length", "isempty", "islogical", "reshape", "repmat", "fliplr", "flipud", "circshift", "disp",
              "horzcat", "vertcat", "cat"}
-BOX_ANY = {"horzcat", "vertcat", "cat"}
+BOX_ANY = {"horzcat", "vertcat", "cat", "polyval"}
+# These take a function by its name or as text.
+QUADS = {"quad", "quadl", "quadv"}
 # These take a cell array of text as their first value.
 CELL_TEXT = {"sort", "unique", "string", "char", "str2double", "strlength", "bin2dec", "hex2dec"}
 # Words MATLAB does not take as a field name.
@@ -395,7 +397,8 @@ def texts(text):
             spans.append((i, end))
             before, i = c, end
             continue
-        before = "" if c.isspace() else c
+        # The ) of the inputs of a handle ends no value: @(x)'a' has a text.
+        before = "" if c.isspace() or (c == ")" and re.search(r"@\s*\([\w\s,~]*$", text[:i], re.ASCII)) else c
         i += 1
     return spans
 
@@ -570,7 +573,7 @@ def tokens(text):
             out.append(["'", two, utf16(text, i)])
             i += 2
             last_end = i
-        elif after and text[i] == "'":
+        elif after and inputs != len(out) - 1 and text[i] == "'":
             out.append(["'", "'", utf16(text, i)])
             i += 1
             last_end = i
@@ -3137,7 +3140,7 @@ def cell_text(name, values):
     return [Cell(objects(*u.shape, [flat[int(i) - 1] for i in as2d(ia).reshape(-1)])), ia, ic]
 
 
-def data(name, values, omit=False):
+def data(name, values, omit=False, n=1):
     """Every output of a data function, with NumPy, in the same order of checks as engine.js. omit: 'omitnan' in median,
     var and std (flagged)."""
     a = values[0]
@@ -3260,19 +3263,30 @@ def data(name, values, omit=False):
             # A second value that is the single number 0 or 1 is w; a vector is one variable; [] is one variable with
             # no values. The words come last. As engine.js.
             is_word = lambda x: is_char(x) or is_str(x)  # noqa: E731
-            how = "all"
+            how, alpha = "all", 0.05
             if name == "cov" and len(values) > 1 and is_word(values[-1]):
                 how = {"includenan": "all", "omitrows": "complete", "partialrows": "pairwise"}.get(word(name, values[-1]))
                 if how is None:
                     raise EngineError("covrows", name)
                 values = values[:-1]
-            elif name == "corrcoef" and any(is_word(x) for x in values[1:]):
-                if len(values) < 3 or not is_word(values[-2]) or word(name, values[-2]).lower() != "rows" or not is_word(values[-1]):
+            elif name == "corrcoef":
+                first = next((i for i, x in enumerate(values) if i and is_word(x)), len(values))
+                values, pairs = values[:first], values[first:]
+                if len(pairs) % 2:
                     raise EngineError("corrrows", name)
-                how = word(name, values[-1])
-                if how not in ("all", "complete", "pairwise"):
-                    raise EngineError("corrrows", name)
-                values = values[:-2]
+                for key, x in zip(pairs[::2], pairs[1::2]):
+                    key = word(name, key).lower() if is_word(key) else ""
+                    key = next((w for w in ("rows", "alpha") if key and w.startswith(key)), None)
+                    if key == "rows" and is_word(x):
+                        how = word(name, x)
+                        if how not in ("all", "complete", "pairwise"):
+                            raise EngineError("corrrows", name)
+                    elif key == "alpha" and not is_word(x):
+                        if is_mat(x) or is_complex(x) or not 0 < x < 1:
+                            raise EngineError("corralpha", name)
+                        alpha = float(x)
+                    else:
+                        raise EngineError("corrrows", name)
             if any(is_word(x) for x in values[1:]):
                 raise EngineError("covrows" if name == "cov" else "corrrows", name)
             if len(values) > (3 if name == "cov" else 2):
@@ -3293,7 +3307,12 @@ def data(name, values, omit=False):
             else:
                 a0 = to_double(a)
                 X = as2d(a0).ravel(order="F").reshape(-1, 1) if is_vector(a0) or empty(a0) else as2d(a0)
-            return [related_ref(name, X, int(w), how)]
+            R = related_ref(name, X, int(w), how)
+            if name == "cov" or n < 2:
+                return [R]
+            if is_complex(X):
+                raise EngineError("realonly", name)
+            return [R, *tested_ref(R, X, how, alpha)]
         if name == "unique":
             group = {"sorted": "order", "stable": "order", "first": "place", "last": "place", "rows": "rows"}
             seen = {}
@@ -3616,6 +3635,33 @@ def ccorrcoef_ref(X):
         return narrow(pack_complex(re, im))
 
 
+def tested_ref(R, X, how, alpha):
+    """[P, RL, RU] of MATLAB's corrcoef: the chance of an r at least this far from 0 when there is no relation, from
+    Student's t, and the interval that holds the true value with confidence 1 - alpha, from Fisher's z."""
+    import numbers_ref
+    import stats_ref
+    _used.update(("erfinv", "log", "tcdf", "tanh"))
+    r, seen = as2d(R), ~np.isnan(X)
+    p = X.shape[1]
+    whole = int(seen.all(axis=1).sum()) if how == "complete" else X.shape[0]
+    width = -float(numbers_ref.run("erfinv", [np.float64(alpha - 1)])) * math.sqrt(2)
+    out = np.zeros((3, p, p))
+    with np.errstate(all="ignore"):
+        for i in range(p):
+            for j in range(p):
+                v = np.float64(r[i, j])
+                if i == j:
+                    out[:, i, j] = v
+                    continue
+                rows = int((seen[:, i] & seen[:, j]).sum()) if how == "pairwise" else whole
+                z = 0.5 * np.log((1 + v) / (1 - v))
+                around = width / math.sqrt(rows - 3) if rows > 3 else math.nan
+                t = v * np.sqrt((rows - 2) / (1 - v * v)) if rows > 2 else math.nan
+                below = float(stats_ref.run("tcdf", [np.float64(-abs(t)), np.float64(rows - 2)], 1)[0]) if rows > 2 else math.nan
+                out[:, i, j] = 2 * below, numeric_ref.tanh(z - around), numeric_ref.tanh(z + around)
+    return [tidy(x) for x in out]
+
+
 def related_ref(name, X, w, how):
     """cov or corrcoef after the rows with NaN are left out: 'complete' for all columns, 'pairwise' for each pair."""
     def f(Y):
@@ -3652,7 +3698,7 @@ def outputs_of(name, count):
     if name == "size":
         return 2 if count == 1 else 1
     return {"sort": 2, "var": 2, "std": 2, "find": 3, "eig": 2, "svd": 3, "meshgrid": 2, "mode": 3,
-            "unique": 3, "cellfun": np.inf, "arrayfun": np.inf, "structfun": np.inf, "histcounts": 2, "strsplit": 2, "evalfis": 5, "plotmf": 2, "gensurf": 3, "lu": 3, "qr": 2, "chol": 2,
+            "unique": 3, "cellfun": np.inf, "arrayfun": np.inf, "structfun": np.inf, "histcounts": 3, "polyval": 2, "polyfit": 3, "filter": 2, "log2": 2, "corrcoef": 4, "quadgk": 2, "quad": 2, "quadl": 2, "quadv": 2, "strsplit": 2, "evalfis": 5, "plotmf": 2, "gensurf": 3, "lu": 3, "qr": 2, "chol": 2,
             "fminbnd": 4, "fminsearch": 4, "ode45": 2, "ode23": 2, "fzero": 4, "deval": 2,
             "ind2sub": np.inf, "ismember": 2, "union": 3, "intersect": 3, "setdiff": 2, "setxor": 3, "sortrows": 2,
             "step": 2, "impulse": 2, "lsim": 2, "rlocus": 2, "margin": 4, "deconv": 2, "gradient": 2, "xcorr": 2, "freqz": 2, "butter": 3,
@@ -3995,7 +4041,7 @@ def results(node, names, n, bare=False, omit=False):
     if name in COMPLEX_FNS:
         return [complex_call(name, values)]
     if name in DATA:
-        out = data(name, values, omit)
+        out = data(name, values, omit, n)
         return out[1:1 + n] if name == "find" and n > 1 else out[:n]
     if name == "size" and n > 1:
         return [np.float64(s) for s in shape(values[0])][:n]
@@ -4370,7 +4416,7 @@ def known(name):
 
 # Numerical methods (numeric_ref.py), as (fewest, most) values. interp1 and norm
 # take a word at the place in WORD_AT.
-NUMERIC = {"polyval": (2, 2), "polyfit": (3, 3), "interp1": (2, 5), "conv": (2, 3), "filter": (3, 3), "det": (1, 1),
+NUMERIC = {"polyval": (2, 4), "polyfit": (3, 3), "interp1": (2, 5), "conv": (2, 3), "filter": (3, 5), "det": (1, 1),
            "inv": (1, 1), "norm": (1, 2), "fft": (1, 3), "ifft": (1, 4),
            "eig": (1, 1), "roots": (1, 1), "svd": (1, 2), "rank": (1, 2), "pinv": (1, 2), "expm": (1, 1),
            "conv2": (2, 3), "lu": (1, 2), "qr": (1, 2), "chol": (1, 2), "cond": (1, 2), "null": (1, 2), "orth": (1, 2)}
@@ -4427,10 +4473,20 @@ def numeric_call(name, values, names, n):
         return [tidy(out) if isinstance(out, np.ndarray) else np.float64(out)]
     try:
         if name == "polyval":
-            out = numeric_ref.polyval(v[0], v[1])
-        elif name == "polyfit":
-            out = numeric_ref.polyfit(v[0], v[1], v[2])
-        elif name == "interp1":
+            refuse(name, v[1], *([v[3]] if len(values) > 3 else []))
+            if len(values) > 3 and not numel(v[3]):
+                raise EngineError("polymu", name)
+            fields = {k: plain_typed(x) for k, x in v[2].v.reshape(-1)[0].items()} if is_struct(v[2]) and v[2].v.size == 1 else None
+            return [_numeric_out(x) for x in numeric_ref.polyval_all(v[0], v[1], fields, v[3], n)]
+        if name == "polyfit":
+            def column(f):
+                return lambda x: float(np.asarray(again(f, [tidy(x)], names, 1, False, False)[0]).reshape(-1)[0])
+            out = numeric_ref.polyfit_all(v[0], v[1], v[2], n, column("mean"), column("std"), lambda V: np.asarray(linalg_ref.qr(V, 2, 0.0)[1]))
+            if n > 1:
+                import solve_ref
+                out[1] = solve_ref.one(**{k: _numeric_out(x) for k, x in out[1].items()})
+            return [x if is_struct(x) else _numeric_out(x) for x in out]
+        if name == "interp1":
             import interp_ref
             out = interp_ref.interp1(v[0], v[1], v[2], word(v[3]) if len(values) > 3 else "linear",
                                      word(values[4]) if len(values) > 4 else None, lambda code: EngineError(code, name))
@@ -4441,7 +4497,8 @@ def numeric_call(name, values, names, n):
         elif name == "conv2":
             out = numeric_ref.conv2(v[0], v[1], word(v[2]) if len(values) > 2 else "full")
         elif name == "filter":
-            out = numeric_ref.filter_(v[0], v[1], v[2])
+            out = numeric_ref.filter_(v[0], v[1], v[2], v[3], values[4] if len(values) > 4 else None)
+            return [narrow(x) if np.iscomplexobj(x) else _numeric_out(x) for x in out][:max(n, 1)]
         elif name == "det":
             out = numeric_ref.det(v[0])
         elif name == "inv":
@@ -4474,7 +4531,7 @@ NO_LOGICAL = {
     "factorial": ["0"], "isprime": ["0"], "randperm": ["1"], "circshift": ["2:1"], "sort": ["1"], "sortrows": ["1"],
     "zscore": ["0"], "normpdf": ["2"], "norminv": ["0", "2"], "char": ["0"], "pad": ["1"], "join": ["1", "2"],
     "sscanf": ["2"], "extractBefore": ["1"], "extractAfter": ["1"], "extractBetween": ["1", "2"], "cell": ["1:0"],
-    "bitshift": ["0", "1"], "dec2bin": ["1"], "dec2hex": ["1"], "polyval": ["0", "1"], "residue": ["3:1a"],
+    "bitshift": ["0", "1"], "dec2bin": ["1"], "dec2hex": ["1"], "polyval": ["0", "1", "3"], "residue": ["3:1a"],
     "quantile": ["2"], "prctile": ["2"], "iqr": ["1"], "dot": ["2"], "split": ["2"], "lsim": ["3"], "linprog": ["5", "6"],
     "lsqcurvefit": ["1", "4", "5"], "lsqnonneg": ["0", "1"],
     "hess": ["0"], "schur": ["0"], "sqrtm": ["0"], "logm": ["0"], "rref": ["0"],
@@ -4482,7 +4539,7 @@ NO_LOGICAL = {
     "ode45": ["1"], "ode23": ["1"], "det": ["0"], "inv": ["0"],
     "norm": ["0", "1"], "eig": ["0"], "svd": ["0"], "rank": ["0", "1"], "pinv": ["0", "1"], "expm": ["0"], "lu": ["0"],
     "qr": ["0"], "chol": ["0"], "cond": ["0", "1"], "null": ["0", "1"], "orth": ["0", "1"], "fzero": ["1"], "fsolve": ["1"],
-    "fminbnd": ["1", "2"], "fminsearch": ["1"], "quadprog": ["1", "6", "7", "8"], "integral": ["1", "2"], "butter": ["0", "3:1"],
+    "fminbnd": ["1", "2"], "fminsearch": ["1"], "quadprog": ["1", "6", "7", "8"], "integral": ["1", "2"], "quadgk": ["1", "2"], "del2": ["0"], "polyfit": ["0", "1"], "butter": ["0", "3:1"],
     "freqz": ["0", "1", "2"], "filtfilt": ["0", "1"], "xcorr": ["2", "2:1s", "3:1"], "hann": ["0"], "hamming": ["0"],
     "detrend": ["0"], "unwrap": ["0", "2"], "tf": ["0", "1", "2"], "ss": ["2"], "feedback": ["0", "1"], "series": ["0", "1"],
     "parallel": ["0", "1"], "evalfr": ["1"], "c2d": ["1"], "step": ["1"], "impulse": ["1"],
@@ -4551,6 +4608,8 @@ def refused_for(name, given):
         "iqr": lambda: n > 1 and numel(b) == 0 and "dim",
         "integral": lambda: any(i > 3 and is_logical(v) and is_char(given[i - 1]) and text_of(given[i - 1]).lower() in ("abstol", "reltol")
                                 for i, v in enumerate(given)) and "nological",
+        "quadgk": lambda: any(i > 3 and is_logical(v) and is_char(given[i - 1]) and text_of(given[i - 1]).lower() in ("abstol", "reltol")
+                              for i, v in enumerate(given)) and "nological",
         "accumarray": lambda: n > 4 and (is_str(given[4]) or is_fn(given[4]) or is_struct(given[4])) and "accfill",
         "fft2": lambda: n > 2 and any(numel(v) == 0 for v in given[1:]) and "fft2size",
         "ismember": lambda: any(map(is_logical, (a, b))) and any(map(is_char, (a, b))) and "setkind",
@@ -4624,6 +4683,18 @@ def simple(name, given, names, n, bare, omit):
         return {"horzcat": [np.zeros((0, 0))], "vertcat": [np.zeros((0, 0))], "char": [np.zeros((0, 0), dtype="<U1")],
                 "string": [strings(1, 1, [""])]}.get(name)
     a = given[0]
+    if name == "log2" and n == 2 and len(given) == 1:
+        # [f, e] = log2(x): x is f .* 2.^e, with the size of f from 0.5 to 1. e is 0 for 0, NaN and Inf.
+        single = is_typed(a) and a.kind == "single"
+        for stop, code in ((is_typed(a) and not single, "floatonly"), (is_logical(a), "nological"), (is_char(a), "text"), (is_str(a), "strop")):
+            if stop:
+                raise EngineError(code, name)
+        refuse(name, a)
+        if is_complex(a):
+            raise EngineError("realonly", name)
+        f, e = np.frexp(as2d(plain_typed(a)))
+        out = [tidy(f), tidy(e.astype(np.float64))]
+        return [types_ref().convert(x, "single") for x in out] if single else out
     if name == "isreal" and len(given) == 1:
         return [np.array([[not is_fn(a) and not is_str(a) and (is_typed(a) or not is_box(a)) and not is_complex(a)]])]
     if is_fn(a):
@@ -4750,6 +4821,14 @@ def arguments_of(node, names, n, bare=False, omit=False, draws=False):
     quick = simple(name, values, names, n, bare, omit)
     if quick is not None:
         return None, quick
+    if name in QUADS and (is_char(values[0]) or (is_str(values[0]) and values[0].size == 1)):
+        # quad('sin', a, b) and quad('x.^2', a, b), as MATLAB: the name of a function, or an expression in x, or in the one
+        # name that it has.
+        said = word(name, values[0]).strip()
+        if not re.fullmatch(r"[A-Za-z]\w*", said, re.ASCII):
+            own = [w for w in re.findall(r"(?<![\w.])[A-Za-z]\w*(?!\w|\s*\()", said, re.ASCII) if not known(w) and w not in UNITS and w not in CONSTANTS]
+            said = f"@({'x' if 'x' in own or not own else own[0]}) {said}"
+        values = [again("str2func", [text_value(said)], names, 1, bare, omit)[0], *values[1:]]
     if name == "interp1" and len(values) < 5 and (len(values) == 2 or is_char(values[2]) or is_str(values[2])):
         # interp1(v, xq) and interp1(v, xq, method, ...), as MATLAB: the points are 1, 2 and so on.
         if is_logical(values[0]):

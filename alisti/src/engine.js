@@ -73,7 +73,7 @@
     sum: [1, 2], prod: [1, 2], mean: [1, 2], median: [1, 2], cumsum: [1, 2], cumprod: [1, 2], cummax: [1, 2], cummin: [1, 2],
     var: [1, 3], std: [1, 3],
     max: [1, 3], min: [1, 3], sort: [1, 3], find: [1, 3], any: [1, 2], all: [1, 2], diff: [1, 3], trapz: [1, 3],
-    cumtrapz: [1, 3], mode: [1, 2], unique: [1, 4], cov: [1, 4], corrcoef: [1, 4],
+    cumtrapz: [1, 3], mode: [1, 2], unique: [1, 4], cov: [1, 4], corrcoef: [1, 6],
   };
   // Reductions that MATLAB takes over all values of [] when no dim is given: sum([]) is 0, mean([]) is NaN.
   const REDUCE = new Set(['sum', 'prod', 'mean', 'median', 'var', 'std', 'any', 'all', 'mode']);
@@ -96,12 +96,12 @@
     if (name === 'feval' || name === 'deal') return Infinity;
     return { sort: 2, var: 2, std: 2, find: 3, eig: 2, svd: 3, meshgrid: 2, mode: 3, unique: 3, cellfun: Infinity, arrayfun: Infinity,
       structfun: Infinity, strsplit: 2,
-      lu: 3, qr: 2, chol: 2 }[name] || 1;
+      lu: 3, qr: 2, chol: 2, polyval: 2, polyfit: 3, filter: 2, log2: 2, corrcoef: 4 }[name] || 1;
   };
   // Numerical methods of numeric.js: [fewest, most] values. interp1
   // and norm take a word such as 'linear' or 'fro' at the place given here.
   const NUMERIC = {
-    polyval: [2, 2], polyfit: [3, 3], interp1: [2, 5], conv: [2, 3], filter: [3, 3], det: [1, 1], inv: [1, 1],
+    polyval: [2, 4], polyfit: [3, 3], interp1: [2, 5], conv: [2, 3], filter: [3, 5], det: [1, 1], inv: [1, 1],
     norm: [1, 2], fft: [1, 3], ifft: [1, 4], eig: [1, 1], roots: [1, 1], svd: [1, 2],
     rank: [1, 2], pinv: [1, 2], expm: [1, 1], conv2: [2, 3],
     lu: [1, 2], qr: [1, 2], chol: [1, 2], cond: [1, 2], null: [1, 2], orth: [1, 2],
@@ -120,7 +120,7 @@
     'quantile', 'prctile', 'iqr', 'skewness', 'kurtosis', 'movmean', 'zscore', 'normpdf', 'normcdf', 'norminv', 'tcdf', 'binopdf', 'poisspdf',
     'polyder', 'polyint', 'deconv', 'residue', 'gradient', 'fftshift', 'ifftshift', 'fft2', 'ifft2', 'xcorr', 'hann', 'hamming', 'butter', 'freqz', 'filtfilt', 'detrend', 'unwrap',
     'tf', 'ss', 'feedback', 'series', 'parallel', 'pole', 'zero', 'dcgain', 'evalfr', 'c2d', 'step', 'impulse', 'lsim', 'bode', 'nyquist', 'rlocus', 'margin',
-    'integral2', 'ode15s', 'fsolve', 'lsqcurvefit', 'lsqnonneg', 'linprog', 'quadprog',
+    'integral2', 'quadgk', 'quad', 'quadl', 'quadv', 'del2', 'ode15s', 'fsolve', 'lsqcurvefit', 'lsqnonneg', 'linprog', 'quadprog',
     'regexp', 'regexpi', 'regexprep', 'sscanf', 'split', 'join', 'extractBetween', 'extractBefore', 'extractAfter', 'pad', 'strip', 'erase',
     'barh', 'pie', 'scatter3', 'fplot', 'boxplot', 'patch', 'xticks', 'yticks', 'xticklabels', 'yticklabels', 'xscale', 'yscale', 'zscale', 'sgtitle', 'yyaxis',
     ...Object.keys(A.types.FUNCTIONS), ...Object.keys(A.helpers.FUNCTIONS), 'strncmpi', 'isequaln']);
@@ -159,7 +159,9 @@
   // Functions whose first value may be a cell array or a struct, and those where any value may be, beside cell.js.
   const BOX_FIRST = new Set(['size', 'numel', 'length', 'isempty', 'islogical', 'reshape', 'repmat', 'fliplr', 'flipud', 'circshift',
     'disp', 'horzcat', 'vertcat', 'cat']);
-  const BOX_ANY = new Set(['horzcat', 'vertcat', 'cat']);
+  const BOX_ANY = new Set(['horzcat', 'vertcat', 'cat', 'polyval']);
+  // These take a function by its name or as text.
+  const QUADS = new Set(['quad', 'quadl', 'quadv']);
   // These take a cell array of text as their first value.
   const CELL_TEXT = new Set(['sort', 'unique', 'string', 'char', 'str2double', 'strlength', 'bin2dec', 'hex2dec']);
   // These give no value: they are written alone on a line.
@@ -939,22 +941,34 @@
       // cov(A), cov(A, w), cov(x, y), cov(x, y, w); corrcoef(A), corrcoef(x, y). A second value that is the single
       // number 0 or 1 is w. A vector is one variable; x and y are two, with as many values. [] is one variable with
       // no values, so cov([]) is NaN, as MATLAB.
-      // The words come last: cov(..., 'omitrows') or 'partialrows', and corrcoef(..., 'Rows', 'complete') or 'pairwise'.
+      // The words come last: cov(..., 'omitrows') or 'partialrows', and corrcoef(..., 'Rows', 'complete') or 'pairwise', and
+      // corrcoef(..., 'Alpha', 0.01).
       const isWord = (v) => mm.isChar(v) || mm.isStr(v);
       let how = 'all';
+      let alpha = 0.05;
       if (name === 'cov' && args.length > 1 && isWord(args[args.length - 1])) {
         how = { includenan: 'all', omitrows: 'complete', partialrows: 'pairwise' }[wordOf(node, name, args[args.length - 1])];
         if (!how) throw fail('covrows', node, name);
         args = args.slice(0, -1);
-      } else if (name === 'corrcoef' && args.slice(1).some(isWord)) {
-        const [key, v] = args.slice(-2);
-        if (args.length < 3 || !isWord(key) || wordOf(node, name, key).toLowerCase() !== 'rows' || !isWord(v)) throw fail('corrrows', node, name);
-        how = wordOf(node, name, v);
-        if (!['all', 'complete', 'pairwise'].includes(how)) throw fail('corrrows', node, name);
-        args = args.slice(0, -2);
+      } else if (name === 'corrcoef') {
+        const from = args.findIndex((v, i) => i > 0 && isWord(v));
+        const pairs = from < 0 ? [] : args.slice(from);
+        if (pairs.length % 2) throw fail('corrrows', node, name);
+        for (let k = 0; k < pairs.length; k += 2) {
+          // The first letters of a name will do, as MATLAB.
+          const [key, v] = [isWord(pairs[k]) && wordOf(node, name, pairs[k]) ? ['rows', 'alpha'].find((w) => w.startsWith(wordOf(node, name, pairs[k]).toLowerCase())) : '', pairs[k + 1]];
+          if (key === 'rows' && isWord(v)) {
+            how = wordOf(node, name, v);
+            if (!['all', 'complete', 'pairwise'].includes(how)) throw fail('corrrows', node, name);
+          } else if (key === 'alpha' && !isWord(v)) {
+            if (typeof v !== 'number' || !(v > 0 && v < 1)) throw fail('corralpha', node, name);
+            alpha = v;
+          } else throw fail('corrrows', node, name);
+        }
+        if (from > 0) args = args.slice(0, from);
       }
       if (args.slice(1).some(isWord)) throw fail(name === 'cov' ? 'covrows' : 'corrrows', node, name);
-      if (args.length > (name === 'cov' ? 3 : 2)) throw fail('arity', node, name, '1_4');
+      if (args.length > (name === 'cov' ? 3 : 2)) throw fail('arity', node, name, name === 'cov' ? '1_4' : '1_6');
       const lone = (v) => !mm.isMat(v) && (v === 0 || v === 1);
       const two = name === 'cov' ? args.length === 3 || (args.length === 2 && !lone(args[1])) : args.length === 2;
       const w = name === 'cov' && args.length === (two ? 3 : 2) ? args[args.length - 1] : 0;
@@ -979,7 +993,10 @@
         const a0 = mm.toDouble(a);
         X = mm.isVector(a0) || !mm.isMat(a0) || isEmpty(a0) ? column(a0) : a0;
       }
-      return [D.related(name, X, w, how)];
+      const R = D.related(name, X, w, how);
+      if (name === 'cov' || n < 2) return [R];
+      if (mm.isComplex(X)) throw fail('realonly', node, name);
+      return [R, ...D.tested(R, X, how, alpha)];
     }
     // A cell array of text is sorted as the strings it holds. Its cells keep their values.
     if (mm.isCell(a)) return cellText(node, name, args);
@@ -1521,13 +1538,13 @@ const src = partsOf(a);
     erf: ['0'], erfc: ['0'], erfinv: ['0'], factorial: ['0'], isprime: ['0'], randperm: ['1'], circshift: ['2:1'],
     sort: ['1'], sortrows: ['1'], zscore: ['0'], normpdf: ['2'], norminv: ['0', '2'], char: ['0'], pad: ['1'],
     join: ['1', '2'], sscanf: ['2'], extractBefore: ['1'], extractAfter: ['1'], extractBetween: ['1', '2'], cell: ['1:0'],
-    bitshift: ['0', '1'], dec2bin: ['1'], dec2hex: ['1'], polyval: ['0', '1'], residue: ['3:1a'], interp1: ['2'], quantile: ['2'], prctile: ['2'],
+    bitshift: ['0', '1'], dec2bin: ['1'], dec2hex: ['1'], polyval: ['0', '1', '3'], residue: ['3:1a'], interp1: ['2'], quantile: ['2'], prctile: ['2'],
     iqr: ['1'], dot: ['2'], split: ['2'], lsim: ['3'], linprog: ['5', '6'], lsqcurvefit: ['1', '4', '5'], lsqnonneg: ['0', '1'],
     spline: ['2'], pchip: ['2'], interp2: ['3:1', '3:2', '4:1', '4:2', '5:0', '5:1', '5:3', '5:4', '6:0', '6:1', '6:3', '6:4'], det: ['0'], inv: ['0'], norm: ['0', '1'], eig: ['0'],
     svd: ['0'], rank: ['0', '1'], pinv: ['0', '1'], expm: ['0'], lu: ['0'], qr: ['0'], chol: ['0'], cond: ['0', '1'],
     hess: ['0'], schur: ['0'], sqrtm: ['0'], logm: ['0'], rref: ['0'],
     null: ['0', '1'], orth: ['0', '1'], fzero: ['1'], fsolve: ['1'], fminbnd: ['1', '2'], fminsearch: ['1'], quadprog: ['1', '6', '7', '8'],
-    integral: ['1', '2'], ode45: ['1'], ode23: ['1'], butter: ['0', '3:1'], freqz: ['0', '1', '2'], filtfilt: ['0', '1'],
+    integral: ['1', '2'], quadgk: ['1', '2'], del2: ['0'], polyfit: ['0', '1'], ode45: ['1'], ode23: ['1'], butter: ['0', '3:1'], freqz: ['0', '1', '2'], filtfilt: ['0', '1'],
     xcorr: ['2', '2:1s', '3:1'], hann: ['0'], hamming: ['0'], detrend: ['0'], unwrap: ['0', '2'], tf: ['0', '1', '2'],
     ss: ['2'], feedback: ['0', '1'], series: ['0', '1'], parallel: ['0', '1'], evalfr: ['1'], c2d: ['1'], step: ['1'],
     impulse: ['1'],
@@ -1576,7 +1593,7 @@ const src = partsOf(a);
       case 'dec2hex': return given.length > 1 && !whole(b) ? 'integer' : null;
       case 'quantile': case 'prctile': case 'zscore': return given.length > 2 && !mm.numel(given[2]) ? 'dim' : null;
       case 'iqr': return given.length > 1 && !mm.numel(b) ? 'dim' : null;
-      case 'integral': case 'integral2': return given.some((v, i) => i > 3 && mm.isLogical(v) && mm.isChar(given[i - 1]) && /^(abs|rel)tol$/i.test(mm.string(given[i - 1]))) ? 'nological' : null;
+      case 'integral': case 'integral2': case 'quadgk': return given.some((v, i) => i > 3 && mm.isLogical(v) && mm.isChar(given[i - 1]) && /^(abs|rel)tol$/i.test(mm.string(given[i - 1]))) ? 'nological' : null;
       case 'accumarray': return given.length > 4 && [mm.isStr, mm.isFn, mm.isStruct].some((is) => is(given[4])) ? 'accfill' : null;
       case 'fft2': case 'ifft2': return given.length > 2 && given.slice(1).some((v) => !mm.numel(v)) ? 'fft2size' : null;
       case 'ismember': return [a, b].some(mm.isLogical) && [a, b].some(mm.isChar) ? 'setkind' : null;
@@ -1639,6 +1656,16 @@ const src = partsOf(a);
   };
   // The outputs of another call on these values, from the place of node.
   const again_ = (node, ws, vals, name = node.name, count = 1) => results({ type: 'call', name, args: vals.map((value) => ({ type: 'value', value, pos: node.pos })), pos: node.pos, plain: node.plain, omit: node.omit }, ws, count);
+  // x as [f, e], with x = f * 2^e and |f| from 0.5 to 1.
+  const halves = (x) => {
+    if (x === 0 || !Number.isFinite(x)) return [x, 0];
+    let [f, e] = [x, 0];
+    while (Math.abs(f) >= 2 ** 60) { f *= 2 ** -60; e += 60; }
+    while (Math.abs(f) < 2 ** -60) { f *= 2 ** 60; e -= 60; }
+    while (Math.abs(f) >= 1) { f /= 2; e += 1; }
+    while (Math.abs(f) < 0.5) { f *= 2; e -= 1; }
+    return [f, e];
+  };
   // Calls that need no more than a look at their values: { outputs } or null for the others.
   const simple = (node, given, ws, n) => {
     const mm = M();
@@ -1651,6 +1678,18 @@ const src = partsOf(a);
       return null;
     }
     if (name === 'isreal' && given.length === 1) return [mm.toLogical(!mm.isFn(a) && (mm.isTyped(a) || !mm.isBox(a)) && !mm.isComplex(a) ? 1 : 0)];
+    // [f, e] = log2(x): x is f .* 2.^e, with the size of f from 0.5 to 1, as numpy.frexp. e is 0 for 0, NaN and Inf.
+    if (name === 'log2' && n === 2 && given.length === 1) {
+      const single = mm.isTyped(a) && a.kind === 'single';
+      if (mm.isTyped(a) && !single) throw fail('floatonly', node, name);
+      if (mm.isLogical(a)) throw fail('nological', node, name);
+      if (mm.isChar(a)) throw fail('text', node, name);
+      if (mm.isStr(a)) throw fail('strop', node, name);
+      refuse(node, name, a);
+      if (mm.isComplex(a)) throw fail('realonly', node, name);
+      const x = single ? mm.toDouble(a) : a;
+      return [0, 1].map((k) => { const v = mm.map1((t) => halves(t)[k], x); return single ? A.types.convert(v, 'single') : v; });
+    }
     // A function handle is one value.
     if (mm.isFn(a)) {
       if (['fliplr', 'flipud', 'flip'].includes(name)) return [a];
@@ -1780,6 +1819,14 @@ const src = partsOf(a);
     if (lists || long) check(given.length);
     const quick = simple(node, given, ws, n);
     if (quick) return { outs: quick };
+    // quad('sin', a, b) and quad('x.^2', a, b), as MATLAB: the name of a function, or an expression in x, or in the
+    // one name that it has.
+    if (QUADS.has(name) && (M().isChar(given[0]) || (M().isStr(given[0]) && M().numel(given[0]) === 1))) {
+      const text = wordOf(node, name, given[0]).trim();
+      const names = (text.match(/(?<![\w.])[A-Za-z]\w*(?!\w|\s*\()/g) || []).filter((w) => !known(w) && !UNITS.has(w) && !own(A.functions.constants, w));
+      const isName = /^[A-Za-z]\w*$/.test(text);
+      given = [again_(node, ws, [M().text(isName ? text : `@(${names.includes('x') || !names.length ? 'x' : names[0]}) ${text}`)], 'str2func')[0], ...given.slice(1)];
+    }
     // interp1(v, xq) and interp1(v, xq, method, ...), as MATLAB: the points are 1, 2 and so on, one for each value of v.
     if (name === 'interp1' && given.length < 5 && (given.length === 2 || M().isChar(given[2]) || M().isStr(given[2]))) {
       // MATLAB takes no logical values without their points.
@@ -2209,12 +2256,15 @@ const src = partsOf(a);
     const word = (v) => (mm.isStr(v) ? v.list[0] : mm.isChar(v) ? mm.string(v) : v);
     const [a, b, c, d] = args;
     switch (node.name) {
-      case 'polyval': return [N.polyval(a, b, bad)];
-      case 'polyfit': return [N.polyfit(a, b, c, bad)];
+      case 'polyval':
+        refuse(node, node.name, b, ...(args.length > 3 ? [d] : []));
+        if (args.length > 3 && !mm.numel(d)) bad('polymu');
+        return N.polyval(a, b, c, d, n, bad);
+      case 'polyfit': return N.polyfit(a, b, c, n, bad, (name, vals, count = 1) => again_(node, ws, vals, name, count));
       case 'interp1': return [A.interp.interp1(a, b, c, args.length > 3 ? word(d) : 'linear', args.length > 4 ? word(args[4]) : undefined, bad)];
       case 'conv': return [N.conv(a, b, bad, args.length > 2 ? word(c) : 'full')];
       case 'conv2': return [N.conv2(a, b, args.length > 2 ? word(c) : 'full', bad)];
-      case 'filter': return [N.filter(a, b, c, bad)];
+      case 'filter': return N.filter(a, b, c, d, args[4], bad).slice(0, n);
       case 'fft': case 'ifft': return [A.fourier.fourier(node.name, args, bad)];
       case 'eig': return A.eigen.eig(a, n, bad);
       case 'roots': return [A.eigen.roots(a, bad)];

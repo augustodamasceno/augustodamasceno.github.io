@@ -589,7 +589,11 @@
         tol[key] = mm.values(v)[0];
       }
       const row = (list) => mm.tidy(new mm.Mat(1, list.length, Float64Array.from(list)));
+      let near = null;
       const same = (v, size, code) => {
+        // The function gives double or single values, as in MATLAB. One of class single makes the result single.
+        if (code === 'integral2size' && (mm.isLogical(v) || (mm.isTyped(v) && v.kind !== 'single'))) bad('integralclass');
+        if (code === 'integral2size' && mm.isTyped(v)) { near = 'single'; v = mm.toDouble(v); }
         if (mm.isStr(v) || mm.isChar(v) || (typeof v !== 'number' && !mm.isMat(v)) || mm.shape(v).join() !== '1,' + size) bad(code);
         return mm.values(v);
       };
@@ -599,7 +603,8 @@
           lows[k], highs[k], tol.AbsTol / 10, tol.RelTol / 10, [], bad)[0]);
         return { size: 1, data };
       };
-      return [integral(lines, a, b, tol.AbsTol, tol.RelTol, [], bad)[0]];
+      const [q] = integral(lines, a, b, tol.AbsTol, tol.RelTol, [], bad);
+      return [near ? A.types.convert(q, near) : q];
     }
 
     if (name === 'ode15s') {

@@ -95,6 +95,22 @@ class Solve(unittest.TestCase):
                 bad.append(f"{c['in']}: {got}, exact {float(exact)}")
         report(self, "integrals against the exact value", bad, len(rows) + len(polys))
 
+    def test_quadratures(self):
+        """quadgk, quad, quadl and quadv, and integral of complex values, against the exact answers. The tolerance of the last
+        three is 1e-6 for each interval they split, so they get 1e-5."""
+        cubic = mp.quad(lambda x: 1 / (x ** 3 - 2 * x - 5), [0, 1, 2])
+        z = mp.mpc(1, 1)
+        want = [[9], [2], [mp.sqrt(mp.pi)], [-1], [0.29], [2j * mp.pi], [-1j * mp.pi], [mp.mpc(mp.sin(1), 1 - mp.cos(1))], [4.5, 9j], [z ** 3 / 3],
+                [cubic], [cubic], [3, 4.5, 9], [2], [mp.e - 1], [2j], [-1], [mp.mpf(2) / 3]]
+        rows, bad = self.lines_of("exact_quad"), []
+        self.assertEqual(len(rows), len(want))
+        for (text, js), q in zip(rows, want):
+            got = np.asarray(outputs(js)["ans"]).reshape(-1)
+            near = 1e-6 if text.startswith(("quadgk", "integral")) else 1e-5
+            if len(got) != len(q) or any(abs(complex(g) - complex(x)) > near * max(1, abs(x)) for g, x in zip(got, q)):
+                bad.append(f"{text}: {got}, exact {[complex(x) for x in q]}")
+        report(self, "quadgk, quad, quadl and quadv against the exact value", bad, len(rows))
+
     def test_options(self):
         """integral with 'ArrayValued' and 'Waypoints', and the roots of fzero, against the exact values."""
         e = mp.e

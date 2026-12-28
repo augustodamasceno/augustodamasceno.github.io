@@ -207,6 +207,16 @@ in MATLAB R2026b, where it ended in an error, and `test_refused.py` checks that 
 | Matrix functions | 144 | `r=logm('a');` | error `text` |
 | Lsqnonneg | 21 | `r=lsqnonneg("a",1);` | error `strop` |
 | An empty array that takes values | 190 | `x=zeros(0,3); x(:,4)=[]; r=size(x);` | error `index2` |
+| Quadgk | 47 | `[q,e]=quadgk(@(x)5,0,1); r=q;` | error `integralsize` |
+| Quad, quadl and quadv | 65 | `[q,n]=quad(@(x)5,0,1); r=q;` | error `integralsize` |
+| Integral | 10 | `r=integral(@(x)x>0.5,0,1);` | error `integralclass` |
+| Del2 | 27 | `r=del2([]);` | error `novalues` |
+| Histcounts | 2 | `[n,e,b]=histcounts('abc',2); r=b;` | error `text` |
+| Polyfit and polyval | 36 | `r=polyval([1 2],3,[],[]);` | error `polymu` |
+| Filter | 29 | `[a,b,c]=filter(1,1,1); r=1;` | error `outputs` |
+| Log2 | 25 | `[f,e]=log2(1i); r=f;` | error `realonly` |
+| Corrcoef | 45 | `[R,P,RL,RU]=corrcoef([1 2 3 4]*1i,[1 3 2 5]); r=R;` | error `realonly` |
+| Integral2 | 1 | `r=integral2(@(x,y)x>y,0,1,0,1);` | error `integralclass` |
 
 ## Conventions that follow MATLAB
 
@@ -1725,11 +1735,13 @@ The tests compare every line and every script with the reference, value by value
 it comes from a function without one right answer (`sin`, `exp`, `randn`, `gamma`, the distributions and the
 others of `INEXACT` in `tests/oracle.py`), in its own line or in a line that made a variable it reads. Every
 other value must be the same double. This table has each value that is not the double of the reference, in
-the batteries where one is: `engine.json` (24774 lines), `numbers.json` (1302 lines), `stats.json` (4231 lines), `interp.json` (25426 lines), `program.json` (706 scripts), `doc.json` (1174 examples).
+the batteries where one is: `engine.json` (24774 lines), `numbers.json` (1302 lines), `stats.json` (4231 lines), `interp.json` (25833 lines), `program.json` (706 scripts), `doc.json` (1195 examples).
 For the distributions and for `gamma`, `erf` and the like the reference is the exact value, rounded once.
 
 | Battery | Script, by its first line | Line | Values | Largest difference | Functions behind the value |
 |---------|---------------------------|------|-------:|-------------------:|----------------------------|
+| doc | `[R, P, RL, RU] = corrcoef([1 2 3 4 5 6], [2 3 5 4 6 8])` | `P, at the end of the script` | 1 | 4 ULP | erfinv, log, tanh, tcdf |
+| doc | `[R, P, RL, RU] = corrcoef([1 2 3 4 5 6], [2 3 5 4 6 8])` | `[R, P, RL, RU] = corrcoef([1 2 3 4 5 6], [2 3 5 4 6 8])` | 1 | 4 ULP | erfinv, log, tanh, tcdf |
 | doc | `binopdf(0:4, 4, 0.5)` | `ans, at the end of the script` | 1 | 1 ULP | binopdf |
 | doc | `binopdf(0:4, 4, 0.5)` | `binopdf(0:4, 4, 0.5)` | 1 | 1 ULP | binopdf |
 | doc | `erfc(10)` | `ans, at the end of the script` | 1 | 1 ULP | erfc |

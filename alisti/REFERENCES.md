@@ -63,8 +63,10 @@ follows glibc, is LGPL-2.1-or-later (text in `LICENSE.LGPL-2.1`). `src/special.j
 | F. N. Fritsch and J. Butland, "A method for constructing local monotone piecewise cubic interpolants", SIAM Journal on Scientific and Statistical Computing 5(2), 300–304, 1984 | The slopes of `pchip` (`src/interp.js`) |
 | J. R. Dormand and P. J. Prince, "A family of embedded Runge-Kutta formulae", Journal of Computational and Applied Mathematics 6(1), 19–26, 1980 | `ode45` (`src/solve.js`) |
 | P. Bogacki and L. F. Shampine, "A 3(2) pair of Runge-Kutta formulas", Applied Mathematics Letters 2(4), 321–325, 1989 | `ode23` (`src/solve.js`) |
-| L. F. Shampine, "Vectorized adaptive quadrature in MATLAB", Journal of Computational and Applied Mathematics 211(2), 131–140, 2008 | `integral` (`src/solve.js`) |
-| A. S. Kronrod, Nodes and Weights of Quadrature Formulas, Consultants Bureau, 1965 (the rule of 7 and 15 points) | `integral` (`src/solve.js`) |
+| L. F. Shampine, "Vectorized adaptive quadrature in MATLAB", Journal of Computational and Applied Mathematics 211(2), 131–140, 2008 | `integral` and `quadgk` (`src/solve.js`) |
+| A. S. Kronrod, Nodes and Weights of Quadrature Formulas, Consultants Bureau, 1965 (the rule of 7 and 15 points) | `integral` and `quadgk` (`src/solve.js`) |
+| W. Gander and W. Gautschi, "Adaptive quadrature, revisited", BIT Numerical Mathematics 40(1), 84–101, 2000 | `quad`, `quadl` and `quadv` (`src/solve.js`): the rules of Simpson, and of Lobatto and Kronrod, on intervals that split |
+| R. A. Fisher, "On the 'probable error' of a coefficient of correlation deduced from a small sample", Metron 1, 3–32, 1921 | The intervals `RL` and `RU` of `corrcoef` (`src/data.js`) |
 | J. C. Lagarias, J. A. Reeds, M. H. Wright and P. E. Wright, "Convergence properties of the Nelder-Mead simplex method in low dimensions", SIAM Journal on Optimization 9(1), 112–147, 1998 | `fminsearch` (`src/solve.js`) |
 | L. F. Shampine and M. W. Reichelt, "The MATLAB ODE Suite", SIAM Journal on Scientific Computing 18(1), 1–22, 1997 | The step control and output points of `ode45` and `ode23`, and `deval` (`src/solve.js`). The formulas, coefficients and step control of `ode15s` (`src/optim.js`) |
 | J. J. Moré, "The Levenberg-Marquardt algorithm: implementation and theory", Numerical Analysis, Lecture Notes in Mathematics 630, 105–116, 1978 | The scaling in `fsolve` and `lsqcurvefit` (`src/optim.js`) |
@@ -206,6 +208,7 @@ Alisti with each one. The calls where MATLAB stopped with an error are in `tests
 | The class of each result with `single`, integers, text, complex, logical and empty values in each place of a function, and integers near the limits of their class | 16,678 | `src/types.js`, `src/engine.js` |
 | Matrices to a power that is not whole, logarithms and cuts with a zero part, symmetric transforms, weights of `var` and `std`, the texts of `str2double`, `isequal` of strings, and what deletes in `A(k) = []` | 2,618 | `src/linalg.js`, `src/complex.js`, `src/fourier.js`, `src/data.js`, `src/text.js`, `src/strings.js`, `src/engine.js` |
 | The 59 functions of `src/helpers.js` and `src/strings.js` that scripts use around the main ones: what each odd value gives, the white space of `deblank` and `strtok`, the letters of `isstrprop`, the order of `orderfields`, `missing` alone in each place | 2,228 | `src/helpers.js`, `src/strings.js`, `src/engine.js` |
+| The rule of `del2`, how far `integral` goes and how it takes x near the ends, the first points and the limits of `quad`, `quadl` and `quadv`, and the values that the new outputs of `filter`, `polyfit`, `polyval`, `corrcoef`, `histcounts` and `log2` take and give | 1,345 | `src/signal.js`, `src/solve.js`, `src/numeric.js`, `src/data.js`, `src/interp.js`, `src/engine.js` |
 
 ## Tests only
 

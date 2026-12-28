@@ -28,7 +28,7 @@ import numpy as np
 from scipy import signal as scipy_signal
 
 import oracle
-from common import load, report
+from common import load, report, value
 from test_engine import check, expected
 
 CASES = load("signal")
@@ -52,6 +52,8 @@ def off(got, want):
 def runs():
     """The tree, the values before it and the outputs in the reference of each call that gives values."""
     for c in CASES:
+        if c["fn"] != "session":
+            continue
         names = {}
         for text, js in zip(c["in"], c["out"], strict=True):
             node = oracle.tree(oracle.command(text))
@@ -78,12 +80,35 @@ def calls(name):
         yield [oracle.to_double(v) if oracle.is_logical(v) else v for v in values], oracle.results(call, before, n)
 
 
+# An end of the interval of corrcoef is tanh(z - w). Where z and w nearly cancel, few digits are left, so the distance is
+# a part of 1, the scale of r, and not of the end itself. The largest one measured is 2.25 * 2^-53.
+END = 2.0 ** -50
+
+
+def ends(text, js, want, node):
+    """Why [R, P, L, U] = corrcoef(X) is wrong, or None. R and P go by check, L and U by END."""
+    quiet = "out" in js
+    got = (js["out"] if quiet else js).get("outputs", [])
+    if [n for n, _ in got] != [n for n, _ in want[2]]:
+        return check(text, js, want, node)
+    first = {"outputs": got[:2]}
+    why = check(text, {**js, "out": first} if quiet else first, oracle.Result((*want[:2], want[2][:2]), want.used), node)
+    for (_, g), (_, w) in zip(got[2:], want[2][2:]):
+        a, b = flat(value(g)), flat(w)
+        if a.shape != b.shape or not np.all((np.isnan(a) & np.isnan(b)) | (np.abs(a - b) <= END)):
+            why = why or f"js {js!r}, numpy {want!r}"
+    return why
+
+
 class Signal(unittest.TestCase):
     def test_lines(self):
         bad, errors = [], 0
         for text, js, node, want, _ in ALL:
             errors += want[0] != "value"
             why = check(text, js, want, node)
+            call = node[1] if node[0] == "quiet" else node
+            if why and want[0] == "value" and call[0] == "multi" and call[2][:2] == ("call", "corrcoef") and isinstance(js, dict) and "error" not in js:
+                why = ends(text, js, want, node)
             if why:
                 bad.append(f"{text}: {why[:300]}")
         report(self, "lines", bad, len(ALL), f", {errors} of them errors in both")
@@ -221,6 +246,12 @@ class Signal(unittest.TestCase):
         most = np.quantile(seen, 0.99)
         self.assertLess(most, 1e-6)
         report(self, "residue", bad, len(seen), f", 99 in 100 within {most:.0e}, the rest within {max(seen):.0e}")
+
+    def test_del2(self):
+        """del2 of a x^2 + b y^2 on whole x and y is (a + b) / 2 in every place, with every bit."""
+        rows = [c for c in CASES if c["fn"] == "quadric"]
+        bad = [f"{c['in']}: {c['out']}" for c in rows if not np.all(value(c["out"]) == sum(c["in"]) / 2)]
+        report(self, "del2 of a quadric", bad, len(rows))
 
     def test_exact(self):
         bad, count, worst = [], 0, 0.0

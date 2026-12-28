@@ -61,9 +61,49 @@
   // ----- polyval: Horner's rule, y = y * x + p(k) from y = p(1) -----
   // It starts at p(1), as MATLAB, so polyval([1 0 -1], Inf) is Inf. numpy.polyval starts at 0, and 0 * Inf is NaN; at a
   // finite x the two give the same double. No coefficients: 0 for each x, as MATLAB.
-  const polyval = (p, x, fail) => {
-    const none = M().isMat(p) && !M().isChar(p) && M().numel(p) === 0;
+  // [y, delta] = polyval(p, x, S, mu). mu: x goes to (x - mu(1)) / mu(2) first. delta is the standard error of a new value at x,
+  // normr / sqrt(df) * sqrt(1 + e e') with e the row of x in the Vandermonde matrix over R, from the S of polyfit.
+  const polyval = (p, x, S, mu, n, fail) => {
+    const mm = M();
+    const none = mm.isMat(p) && !mm.isChar(p) && mm.numel(p) === 0;
     if (!none && !isVec(p)) fail('vector', 'polyval');
+    if (mu !== undefined) {
+      if (mm.isComplex(x) || mm.isComplex(mu)) fail('realonly', 'polyval');
+      const [m, s] = colValues(mu);
+      if (s === undefined) fail('polymu', 'polyval');
+      x = each(x, (t) => (t - m) / s);
+    }
+    const y = polyvalAt(p, x, none);
+    if (n < 2) return [y];
+    const fields = mm.isStruct(S) && S.list.length === 1 ? ['R', 'df', 'normr'].map((k) => S.fields.indexOf(k)) : [-1];
+    if (fields.some((k) => k < 0)) fail('polys', 'polyval');
+    const [R, df, normr] = fields.map((k) => { const v = S.list[0][k]; return mm.isTyped(v) ? mm.toDouble(v) : v; });
+    const count = none ? 0 : mm.numel(p);
+    if ([R, df, normr].some((v) => (typeof v !== 'number' && !mm.isMat(v)) || mm.isChar(v) || mm.isComplex(v)) || shapeOf(R).some((k) => k !== count) || [df, normr].some((v) => mm.numel(v) !== 1)) fail('polys', 'polyval');
+    if (mm.isComplex(x) || mm.isComplex(p)) fail('realonly', 'polyval');
+    const [r, c] = shapeOf(x);
+    if (!(r * c) || !count) return [y, new mm.Mat(r, c)];
+    // No spare points: nothing says how large the errors are.
+    if (df === 0) return [y, mm.tidy(new mm.Mat(r, c, new Float64Array(r * c).fill(Infinity)))];
+    const e = rowsOf(mrdivide(fromRows(vandermonde(colValues(x), count - 1)), R, fail));
+    const list = e.map((t) => (normr / Math.sqrt(df)) * Math.sqrt(1 + t.reduce((s, v) => s + v * v, 0)));
+    let k = 0;
+    return [y, viaColumns(r, c, () => list[k++])];
+  };
+  // The r by c matrix whose values, down the columns, are next().
+  const viaColumns = (r, c, next) => {
+    const out = new (M().Mat)(r, c);
+    for (let j = 0; j < c; j++) for (let i = 0; i < r; i++) out.data[i * c + j] = next();
+    return M().tidy(out);
+  };
+  // The powers n to 0 of each x.
+  const vandermonde = (xs, n) => xs.map((t) => {
+    const r = new Array(n + 1);
+    let p = 1;
+    for (let k = n; k >= 0; k--) { r[k] = p; p *= t; }
+    return r;
+  });
+  const polyvalAt = (p, x, none) => {
     if (!none && (M().isComplex(p) || M().isComplex(x))) return cpolyval(p, x);
     const ps = none ? [0] : colValues(p);
     return each(x, (xv) => {
@@ -206,41 +246,76 @@
   };
 
   // ----- filter: direct form II transposed, as scipy.signal.lfilter -----
-  const filter = (b, a, x, fail) => {
+  // [y, zf] = filter(b, a, x, zi, dim). zi and zf are what the filter keeps between two values: one value less than the
+  // longer of b and a, for each column (or row) that it runs along. b, a, x and zi may be complex.
+  const filter = (b, a, x, zi, dim, fail) => {
     const mm = M();
     if (!isVec(b) || !isVec(a)) fail('vector', 'filter');
-    if (mm.isComplex(b) || mm.isComplex(a) || mm.isComplex(x)) return cfilter(b, a, x, fail);
-    let bs = colValues(b);
-    let as = colValues(a);
+    const cx = [b, a, x, zi].some((v) => v !== undefined && mm.isComplex(v));
+    const all = cx ? ccolValues : colValues;
+    let bs = all(b);
+    let as = all(a);
     if (!bs.length || !as.length) fail('filterab', 'filter');
     // The first value of a divides the others: MATLAB stops at 0, NaN and Inf.
-    if (as[0] === 0 || !Number.isFinite(as[0])) fail('filtera0', 'filter');
+    const [first] = as;
+    if (cx ? (first[0] === 0 && first[1] === 0) || !first.every(Number.isFinite) : first === 0 || !Number.isFinite(first)) fail('filtera0', 'filter');
     const n = Math.max(bs.length, as.length);
-    while (bs.length < n) bs.push(0);
-    while (as.length < n) as.push(0);
-    if (as[0] !== 1) {
-      const a0 = as[0];
-      bs = bs.map((t) => t / a0);
-      as = as.map((t) => t / a0);
+    // With one value in a the result does not go back into the filter, so a NaN in x stays in the values it touches, as MATLAB.
+    const back = as.length > 1;
+    while (bs.length < n) bs.push(cx ? [0, 0] : 0);
+    while (as.length < n) as.push(cx ? [0, 0] : 0);
+    if (cx ? !(first[0] === 1 && first[1] === 0) : first !== 1) {
+      bs = bs.map((t) => (cx ? cdiv(t, first) : t / first));
+      as = as.map((t) => (cx ? cdiv(t, first) : t / first));
     }
-    const run = (xs) => {
-      const z = new Array(n).fill(0);
-      return xs.map((xn) => {
-        if (n === 1) return xn * bs[0];
-        const yn = z[0] + bs[0] * xn;
-        for (let k = 0; k < n - 2; k++) z[k] = z[k + 1] + xn * bs[k + 1] - yn * as[k + 1];
-        z[n - 2] = xn * bs[n - 1] - yn * as[n - 1];
-        return yn;
+    const [r, c] = shapeOf(x);
+    // Along the columns, or along the row when x is one, as MATLAB.
+    const side = dim === undefined ? (r === 1 ? 2 : 1) : dim;
+    if (side !== 1 && side !== 2) fail('dim', 'filter');
+    const [len, count] = side === 1 ? [r, c] : [c, r];
+    const given = all(x);
+    // The values of x along lane j, and the place of value k of lane j down the columns.
+    const at = (j, k) => (side === 1 ? j * r + k : k * r + j);
+    // zi: a vector with a value for each state, the same for every lane, or a matrix with a column for each lane, as MATLAB.
+    const start = zi === undefined || !mm.numel(zi) ? null : all(zi);
+    const same = start && isVec(zi) && start.length === n - 1;
+    if (start && !same && shapeOf(zi).join() !== [n - 1, count].join()) fail('filterzi', 'filter', n - 1);
+    const zero = cx ? [0, 0] : 0;
+    const out = new Array(r * c);
+    const end = [];
+    const run = cx ? crunFilter : runFilter;
+    for (let j = 0; j < count; j++) {
+      const z = Array.from({ length: n }, (_, k) => (!start || k === n - 1 ? zero : start[(same ? 0 : j * (n - 1)) + k]));
+      run(bs, as, Array.from({ length: len }, (_, k) => given[at(j, k)]), z, back).forEach((y, k) => { out[at(j, k)] = y; });
+      end.push(...z.slice(0, n - 1));
+    }
+    const matrix = (list, rows, cols) => {
+      const v = new mm.Mat(rows, cols);
+      const im = cx ? new Float64Array(rows * cols) : null;
+      list.forEach((y, p) => {
+        const to = (p % rows) * cols + Math.floor(p / rows);
+        v.data[to] = cx ? y[0] : y;
+        if (cx) im[to] = y[1];
       });
+      return cx && rows * cols ? mm.narrow(mm.cplx(rows, cols, v.data, im)) : mm.tidy(v);
     };
-    // A vector as it is; a matrix column by column, as MATLAB.
-    if (isVec(x)) return each(x, ((ys) => { let i = 0; return () => ys[i++]; })(run(colValues(x))));
-    const out = new mm.Mat(x.rows, x.cols);
-    for (let j = 0; j < x.cols; j++) {
-      const ys = run(Array.from({ length: x.rows }, (_, i) => x.data[i * x.cols + j]));
-      ys.forEach((y, i) => { out.data[i * x.cols + j] = y; });
-    }
-    return out;
+    return [matrix(out, r, c), matrix(end, n - 1, count)];
+  };
+  // The filter along one lane. z, the states, keeps the last ones.
+  const runFilter = (bs, as, xs, z, back) => {
+    const n = bs.length;
+    return xs.map((xn) => {
+      if (n === 1) return xn * bs[0];
+      const yn = z[0] + bs[0] * xn;
+      if (!back) {
+        for (let k = 0; k < n - 2; k++) z[k] = z[k + 1] + xn * bs[k + 1];
+        z[n - 2] = xn * bs[n - 1];
+        return yn;
+      }
+      for (let k = 0; k < n - 2; k++) z[k] = z[k + 1] + xn * bs[k + 1] - yn * as[k + 1];
+      z[n - 2] = xn * bs[n - 1] - yn * as[n - 1];
+      return yn;
+    });
   };
 
   // ----- LU with partial pivoting, as LAPACK's dgetf2 without blocks -----
@@ -418,9 +493,11 @@
   };
   // What a solve has to say besides its answer: [{ code, n, count }]. A \ b with dependent columns notes rankdef, with
   // the rank n and the count of columns, where MATLAB warns of a rank deficient matrix. The page shows the notes.
-  // takeNotes gives the list and empties it. At most 20 are kept between two reads.
+  // An integral that stops before its tolerance notes quadtol (solve.js). takeNotes gives the list and empties it. At most 20
+  // are kept between two reads.
   let notes = [];
   let lastRank = 0;
+  const note = (code, n = 0, count = 0) => { if (notes.length < 20) notes.push({ code, n, count }); };
   const takeNotes = () => {
     const out = notes;
     notes = [];
@@ -666,7 +743,7 @@
     }
     if (ra < ca) fail('underdetermined', '\\');
     const x = complex ? fromCRows(clstsq(crowsOf(a), crowsOf(b)), ca, cb) : fromRows(lstsq(rowsOf(a), rowsOf(b)), ca, cb);
-    if (lastRank < ca && notes.length < 20) notes.push({ code: 'rankdef', n: lastRank, count: ca });
+    if (lastRank < ca) note('rankdef', lastRank, ca);
     return x;
   };
   // A / B = (B' \ A')', as MATLAB. A number below divides.
@@ -744,47 +821,47 @@
     }
     return both ? fromCRows(out.map((t) => [t])) : fromCRows([out]);
   };
-  // filter with complex values: the steps of the real filter on pairs, with plain products, Smith's quotients by a(1)
-  // when it is not 1, and complex sums.
+  // The filter along one lane of complex values: the steps of the real one on pairs, with plain products, Smith's quotients by
+  // a(1) when it is not 1, and complex sums.
   const cadd = (x, y) => [x[0] + y[0], x[1] + y[1]];
-  const cfilter = (b, a, x, fail) => {
-    const mm = M();
-    let bs = ccolValues(b);
-    let as = ccolValues(a);
-    if (!bs.length || !as.length) fail('filterab', 'filter');
-    if ((as[0][0] === 0 && as[0][1] === 0) || !Number.isFinite(as[0][0]) || !Number.isFinite(as[0][1])) fail('filtera0', 'filter');
-    const n = Math.max(bs.length, as.length);
-    while (bs.length < n) bs.push([0, 0]);
-    while (as.length < n) as.push([0, 0]);
-    if (!(as[0][0] === 1 && as[0][1] === 0)) {
-      const a0 = as[0];
-      bs = bs.map((t) => cdiv(t, a0));
-      as = as.map((t) => cdiv(t, a0));
-    }
-    const run = (xs) => {
-      const z = Array.from({ length: n }, () => [0, 0]);
-      return xs.map((xn) => {
-        if (n === 1) return cmul(xn, bs[0]);
-        const yn = cadd(z[0], cmul(bs[0], xn));
-        for (let k = 0; k < n - 2; k++) z[k] = csub(cadd(z[k + 1], cmul(xn, bs[k + 1])), cmul(yn, as[k + 1]));
-        z[n - 2] = csub(cmul(xn, bs[n - 1]), cmul(yn, as[n - 1]));
-        return yn;
-      });
-    };
-    const [r, c] = shapeOf(x);
-    const out = Array.from({ length: r }, () => new Array(c));
-    // A vector as it is; a matrix column by column, as MATLAB.
-    const cols = isVec(x) ? [ccolValues(x)] : Array.from({ length: c }, (_, j) => crowsOf(x).map((row) => row[j]));
-    cols.forEach((xs, j) => run(xs).forEach((y, k) => {
-      if (isVec(x)) out[r === 1 ? 0 : k][r === 1 ? k : 0] = y;
-      else out[k][j] = y;
-    }));
-    return r && c ? fromCRows(out, r, c) : new mm.Mat(r, c);
+  const crunFilter = (bs, as, xs, z, back) => {
+    const n = bs.length;
+    return xs.map((xn) => {
+      if (n === 1) return cmul(xn, bs[0]);
+      const yn = cadd(z[0], cmul(bs[0], xn));
+      const less = (v, k) => (back ? csub(v, cmul(yn, as[k])) : v);
+      for (let k = 0; k < n - 2; k++) z[k] = less(cadd(z[k + 1], cmul(xn, bs[k + 1])), k + 1);
+      z[n - 2] = less(cmul(xn, bs[n - 1]), n - 1);
+      return yn;
+    });
   };
 
   // ----- polyfit: least squares on the Vandermonde matrix, coefficients from the highest power -----
-  const polyfit = (x, y, n, fail) => {
-    if (!isVec(x) || !isVec(y)) fail('vector', 'polyfit');
+  // [p, S, mu] = polyfit(x, y, n). S has what polyval needs for its errors: R of the QR of the Vandermonde matrix, df, the count
+  // of spare points, normr, the norm of what the fit leaves, and rsquared. mu is [mean(x); std(x)], and with it the fit takes
+  // (x - mu(1)) / mu(2). The values of a matrix go down its columns, as MATLAB. call(name, values, n) is a call of another function of Alisti.
+  const polyfit = (x, y, n, outs, fail, call) => {
+    const mm = M();
+    if (outs < 2) return [fitted(x, y, n, fail)];
+    if (mm.isComplex(x) || mm.isComplex(y)) fail('realonly', 'polyfit');
+    let xs = colValues(x);
+    const ys = colValues(y);
+    let mu = null;
+    if (xs.length !== ys.length) fail('interplen', 'polyfit');
+    if (outs > 2) {
+      mu = [call('mean', [col(xs)])[0], call('std', [col(xs)])[0]];
+      xs = xs.map((t) => (t - mu[0]) / mu[1]);
+    }
+    const p = fitted(col(xs), y, n, fail);
+    const V = fromRows(vandermonde(xs, n));
+    const ps = colValues(p);
+    const normr = norm2(ys.map((v, k) => v - mm.dot2(rowsOf(V)[k], ps)));
+    const middle = call('mean', [col(ys)])[0];
+    const share = normr / norm2(ys.map((v) => v - middle));
+    const S = new mm.Struct(1, 1, ['R', 'df', 'normr', 'rsquared'], [[call('qr', [V, 0], 2)[1], ys.length - (n + 1), normr, 1 - share * share]]);
+    return [p, S, ...(mu ? [col(mu)] : [])];
+  };
+  const fitted = (x, y, n, fail) => {
     const xs = colValues(x);
     const ys = colValues(y);
     if (xs.length !== ys.length) fail('interplen', 'polyfit');
@@ -799,13 +876,7 @@
       });
       return fromCRows([clstsq(crows, ccolValues(y).map((t) => [t])).map((r) => r[0])]);
     }
-    const rows = xs.map((t) => {
-      const r = new Array(n + 1);
-      let p = 1;
-      for (let k = n; k >= 0; k--) { r[k] = p; p *= t; }
-      return r;
-    });
-    return row(lstsq(rows, ys.map((t) => [t])).map((r) => r[0]));
+    return row(lstsq(vandermonde(xs, n), ys.map((t) => [t])).map((r) => r[0]));
   };
 
   // ----- norm -----
@@ -988,6 +1059,6 @@
   };
   A.numeric = {
     polyval, polyfit, interp1, conv, conv2, filter, det, inv, mldivide, mrdivide, norm, fzero, lu, luSolve, lstsq, root5, epsOf,
-    clu, cluSolve, rowsOf, fromRows, crowsOf, fromCRows, norm2, takeNotes, rankOf: () => lastRank,
+    clu, cluSolve, rowsOf, fromRows, crowsOf, fromCRows, norm2, note, takeNotes, rankOf: () => lastRank,
   };
 })(globalThis.Alisti = globalThis.Alisti || {});

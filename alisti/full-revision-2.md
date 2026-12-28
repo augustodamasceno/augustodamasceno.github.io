@@ -624,9 +624,42 @@ Checked: the 44 batteries and the 44 `test_*.py` pass with the seed of the repos
 
 Model and configuration of this phase: Claude Opus 5.6 (`claude-opus-5-6`), adaptive thinking, Claude Code 2.1.358, auto permission mode, no subagents. The session was summarized during the phase, when its context filled up. MATLAB R2026b ran in MATLAB Online, in headless Chromium, and every line was typed in its command window. To 18:33 UTC it took 146 answers, with 310 input tokens, 900,304 tokens written to the cache, 32,988,488 read from the cache and 238,311 output tokens. More than half of the time went to the three-seed runs.
 
-### Tokens and times of this work, up to 2026-12-28, 18:33 UTC
+### Phase 72: integrals and more outputs
 
-Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of review 1, then 67. Phase 68 took what was left open, Phase 69 the short functions of finding 297, Phase 70 the decisions to check in MATLAB, and Phase 71 the functions of matrices. This table adds up what each one took so far. The numbers of each line are the ones written in the note of that phase, here or in `full-revision-1.md`. They come from the usage that Claude Code records for each answer of the model, each answer counted once. The time is from the first to the last answer of the phase, with the waits for the batteries inside it.
+This phase opens the section Next of the roadmap, which the owner asked to go on with on 2026-12-28. Five functions are new, so Alisti has 482. 1,345 calls were typed in MATLAB R2026b for them. No source of MATLAB was read.
+
+| Function | What it does |
+|---|---|
+| `quadgk` | The integral of a function, with the bound of the error as a second output. It takes infinite ends, waypoints and paths in the complex plane. |
+| `quad`, `quadl`, `quadv` | The older integrals of MATLAB, with the tolerance as a number and the count of points as a second output. `quadv` takes a function that gives an array. |
+| `del2` | The discrete Laplacian of a vector or a matrix, with one spacing or the place of each value. |
+
+Functions that were there have more to give:
+
+- `integral` takes complex values, complex ends and complex waypoints. When it stops before the tolerance it gives the value it has, with a note. It was an error before.
+- `histcounts` gives the bin of each value, `polyfit` the structure and the scaling, with `delta` in `polyval`, `filter` its last state, `log2` the exponent, and `corrcoef` the p-values and the interval of each r.
+
+The calls gave the rules that MATLAB does not document: `del2` near the ends, the limit of 65536 intervals of `integral`, and the first points and the limits of `quad`, `quadl` and `quadv`. `integral(@(x) 1 ./ x, 0, 1)` is 73.69 in both.
+
+Where MATLAB gives something else:
+
+- The last digits of `quad`, `quadl` and `quadv`, since MATLAB multiplies and adds with one rounding. The count of points is the same.
+- The bound of the error of `quadgk`, when it is near the rounding error. Only its first digits are the same.
+- The sign of a row of `S.R` in `[p, S] = polyfit`. `delta` does not change.
+
+An old bug came up in the language: `@(x)'a'` was read as a transpose. The quote starts a text now, as in MATLAB.
+
+Eight error codes are new, in English and in Portuguese: `corralpha`, `filterzi`, `integralclass`, `integralpath`, `polymu`, `polys`, `quadtol` and `quadtrace`. `integrallim` is gone.
+
+The other two seeds found two faults of the test bench. The reference of `integral` stopped on a complex function with the two ends equal. An end of the interval of `corrcoef` is `tanh(z - w)`, which has few digits left near 0, so it now has a limit of its own, 2^-50, as a part of 1. The largest distance measured is 2.25 * 2^-53. Alisti gave MATLAB's value in both.
+
+Checked: the 44 batteries and the 44 `test_*.py` pass with the seed of the repository and with 777 and 31337, and `audit.py` wrote AUDIT.md again. The tests that failed in the first run of the seeds ran again, alone, after the fixes above. In the three seeds, 945,344 values have no inexact function behind them and none differs. Of 102,158 values after an inexact function, 105 differ, by 2 ULP at most. Of 1,848 after a distribution, 555 differ, by 242 ULP at most, as before. Of 3,776 in the lines with the p-values of `corrcoef`, 761 differ. The batteries reach 370 error codes, and 321 of them must name what the reference names.
+
+Model and configuration of this phase: Claude Opus 5.6 (`claude-opus-5-6`), adaptive thinking, Claude Code 2.1.358, auto permission mode, no subagents. The session was summarized during the phase, when its context filled up. MATLAB R2026b ran in MATLAB Online, in headless Chromium, and every line was typed in its command window. The work of this phase ran from 19:18 to 20:02 UTC, and from 21:16 to 21:42 UTC. Phases 73 and 74 began between the two, while the batteries ran. It took 123 answers, with 248 input tokens, 816,583 tokens written to the cache, 26,899,957 read from the cache and 205,790 output tokens.
+
+### Tokens and times of this work, up to 2026-12-28, 21:42 UTC
+
+Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of review 1, then 67. Phase 68 took what was left open, Phase 69 the short functions of finding 297, Phase 70 the decisions to check in MATLAB, Phase 71 the functions of matrices, and Phase 72 the integrals and the outputs that were missing. This table adds up what each one took so far. The numbers of each line are the ones written in the note of that phase, here or in `full-revision-1.md`. They come from the usage that Claude Code records for each answer of the model, each answer counted once. The time is from the first to the last answer of the phase, with the waits for the batteries inside it.
 
 | Work | When (UTC) | Time | Answers | Input, not cached | Written to the cache | Read from the cache | Output |
 |---|---|---|---|---|---|---|---|
@@ -648,8 +681,9 @@ Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of revie
 | Phase 69 | 2026-12-28, 09:02 to 10:47 | 1 h 45 | 144 | 294 | 836,181 | 33,188,150 | 192,775 |
 | Phase 70 | 2026-12-28, 10:47 to 15:26, and 16:25 to 16:57 | 5 h 11 | 167 | 354 | 1,156,861 | 34,618,695 | 218,199 |
 | Phase 71 | 2026-12-28, 15:26 to 16:25, and 16:57 to 18:33 | 2 h 35 | 146 | 310 | 900,304 | 32,988,488 | 238,311 |
-| Total | | 42 h 14 | 2,899 | 5,900 | 15,029,945 | 638,807,278 | 4,060,150 |
+| Phase 72 | 2026-12-28, 19:18 to 20:02, and 21:16 to 21:42 | 1 h 10 | 123 | 248 | 816,583 | 26,899,957 | 205,790 |
+| Total | | 43 h 24 | 3,022 | 6,148 | 15,846,528 | 665,707,235 | 4,265,940 |
 
-Every line but the last eight before the total ran on Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, in Claude Code, one session that was summarized many times. The second part of Phase 62 ran on Claude Opus 5.6 (`claude-opus-5-6`), effort level `xhigh`, adaptive thinking, in Claude Code, in two sessions, with no subagent. Phase 67, the work on the header and footer, the demo and Phases 68 to 71 ran on Claude Opus 5.6 too, with effort level `xhigh` at the start and another level later. The line of the header and footer also has the commit of Phase 67. Phase 59 also used one subagent (Claude Haiku 5.5), which is not in the table: 2 answers, 4 of input not cached, 11,798 written to the cache, 4,486 read from the cache, 1,575 of output.
+Every line but the last nine before the total ran on Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, in Claude Code, one session that was summarized many times. The second part of Phase 62 ran on Claude Opus 5.6 (`claude-opus-5-6`), effort level `xhigh`, adaptive thinking, in Claude Code, in two sessions, with no subagent. Phase 67, the work on the header and footer, the demo and Phases 68 to 72 ran on Claude Opus 5.6 too, with effort level `xhigh` at the start and another level later. The line of the header and footer also has the commit of Phase 67. Phase 59 also used one subagent (Claude Haiku 5.5), which is not in the table: 2 answers, 4 of input not cached, 11,798 written to the cache, 4,486 read from the cache, 1,575 of output.
 
 Only the first part of Phase 62 ran on Claude Fable 5.2. The owner moved the rest to another model on 2026-12-27, when the usage limit of this one was almost reached. The two notes of Phase 62 in `full-revision-1.md` say what each part did. The line of the second part also holds the first work on Phase 67, which was done while the batteries ran.

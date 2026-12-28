@@ -3,7 +3,7 @@
 ![Alisti in use: a matrix, its eigenvalues and a linear system on the command line, the variables in the Memory tab, an error with its reason, a plot, an example run from the Doc tab, a script typed in the Editor, five example scripts (a fuzzy system that brakes a car, four solids in 3-D, PID control, k-means and a terrain), the six plots in a grid and a profile saved](../assets/img/alisti-demo-en.gif)
 
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
-`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, errors, 477 functions and 12 commands. The command line, Memory, Editor, Doc and each plot are panels: tabs in groups, with a split to drag between two groups. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
+`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, errors, 482 functions and 12 commands. The command line, Memory, Editor, Doc and each plot are panels: tabs in groups, with a split to drag between two groups. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
 and so on, unless `hold on` or `subplot` puts it in the current one. Plots can be lines, steps, stems, bars, filled polygons, stacked areas, error bars, box plots, pies, arrows, contours, polar plots, 3-D points, lines and
 surfaces, and matrices as colored cells. An axes takes up to 9 lines or groups of bars. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
 runs it and stops at the first error. Lines and scripts run in a Web Worker, so the page stays free. Stop, next to the command line and next to Run in the Editor (or Ctrl+C
@@ -29,7 +29,7 @@ forms are MATLAB's: `nthroot(x, n)`, `round(x, n)`, `atan2(y, x)`, `pi`, `Inf`, 
 all`, `[1 2; 3 4]`, `1:0.5:3`, `A(2, :)`, `A(end)`, `A(:)`, `A(2, 3) = 5`, `A(:, 1) = []`, `A'`, `A * B`, `.*`,
 `size`, `zeros(2, 3)`, `eye(3)`, `rand`, `rng(1)`, `reshape`, `repmat`, `linspace(a, b, n)`, `sum(A)`, `sum(A, 2)`, `sum(A, 'all')`, `mean(x, 'omitnan')`, `max(x, [], 'includenan')`,
 `max(A, [], 2)`, `var(x, 1)`, `trapz(x, y)`, `cumtrapz(x, y)`, `[m, f, c] = mode(x)`,
-`[c, ia, ic] = unique(x, 'stable')`, `unique(A, 'rows', 'last')`, `cov(x, y)`, `corrcoef(A)`, `find(X, n)`, `[m, i] = max(x)`, `[~, i] = sort(x)`, `sort(x, 'descend')`, `[r, c] =
+`[c, ia, ic] = unique(x, 'stable')`, `unique(A, 'rows', 'last')`, `cov(x, y)`, `[R, P, RL, RU] = corrcoef(A)`, `find(X, n)`, `[m, i] = max(x)`, `[~, i] = sort(x)`, `sort(x, 'descend')`, `[r, c] =
 size(A)`, `'it''s'`, `"say ""hi"""`, `['ab' 'cd']`, `"a" + 1`, `["a" "bc"]`, `sprintf('%5.2f\n', x)`,
 `fprintf`, `disp`, `num2str(pi, 8)`, `num2str(A)`, `double('Hi')`, `str2double('1.5')`, `char(72)`, `string(pi)`, `strlength`,
 `{1, 'a'; [1 2], "s"}`, `c{2}`, `c(2)`, `c{:}`, `c{end+1} = 5`, `c(2) = []`, `s.a = 1`, `s.a.b`, `s.(name)`, `s(2).a = 5`,
@@ -58,19 +58,19 @@ size(A)`, `'it''s'`, `"say ""hi"""`, `['ab' 'cd']`, `"a" + 1`, `["a" "bc"]`, `sp
 `nargin`, `nargout`, `narginchk(1, 3)`, `varargin`, `varargout`, `feval(f, x)`, `plus(a, b)`, `cellfun(@times, a, b)` and a name for each other operator, `[a, b] = deal(x)`, `func2str(f)`, `str2func('sin')`, `tic`, `toc`, `t = tic`, `toc(t)`,
 `for k = 1:10`, `for (k = 1:10)`, `while`, `break`, `continue`, `return`, `f = @(x) x.^2`, `@(~, y) y`, `[m, i] = f(x)` of a handle, `@sin`, `function [s, p] = f(a, b) ... end`,
 `x(floor(end / 2))`, `'a':'e'`, `A .\ B`, `[1, 2, ]`, `0x1F`, `0b101`, `1d3`, `"a" < "b"`, `s{1}` of a string, `fprintf(1, '%d\n', x)`
-at the end of a script, `A \ b`, `b / A`, `polyval(p, x)`, `polyfit(x, y, n)`, `interp1(x, v, xq, 'spline')`, `interp1(v, xq)`, `find(X, n, 'last')`, `spline(x, y, xq)`, `pchip`, `interp2(X, Y, V, Xq, Yq)`, `conv(u, v, 'same')`, `[n, edges] = histcounts(x, edges)`, `cummax`, `cummin`, `nnz(A)`, `accumarray(places, values, [], @max)`, `sortrows(A, [1 -2])`, `[tf, k] = ismember(A, B)`,
+at the end of a script, `A \ b`, `b / A`, `[y, delta] = polyval(p, x, S, mu)`, `[p, S, mu] = polyfit(x, y, n)`, `interp1(x, v, xq, 'spline')`, `interp1(v, xq)`, `find(X, n, 'last')`, `spline(x, y, xq)`, `pchip`, `interp2(X, Y, V, Xq, Yq)`, `conv(u, v, 'same')`, `[n, edges, bin] = histcounts(x, edges)`, `cummax`, `cummin`, `nnz(A)`, `accumarray(places, values, [], @max)`, `sortrows(A, [1 -2])`, `[tf, k] = ismember(A, B)`,
 `union(a, b)`, `intersect`, `setdiff`, `setxor(a, b, 'stable')`, `flip(A, 2)`, `rot90(A, k)`, `sub2ind(size(A), r, c)`, `[r, c] = ind2sub(size(A), k)`, `ind2sub([2 3 4], k)`,
 `randi([1 6], m, n)`, `magic(n)`, `isvector`, `isrow`, `iscolumn`, `isscalar`, `ismatrix`, `issymmetric(A, 'skew')`, `ishermitian`, `isdiag`, `istril`, `istriu`, `height`, `width`, `issorted(x, 'descend')`, `range(x)`, `[lo, hi] = bounds(x)`, `eps(x)`, `realmax`, `realmin`, `sind`, `cosd`, `tand`, `deg2rad`, `rad2deg`,
 `quantile(x, p)`, `quantile(x, 4)`, `prctile(x, [25 75])`, `iqr`, `skewness(x, 0)`, `kurtosis`, `[z, mu, sigma] = zscore(x)`, `movmean(x, 7)`, `movmean(x, [6 0], 'omitnan')`,
 `normpdf(x, mu, sigma)`, `normcdf(x, mu, sigma, 'upper')`, `norminv(p)`, `tcdf(t, nu)`, `binopdf(k, n, p)`, `poisspdf(k, lambda)`,
-`polyder(a, b)`, `polyint(p, k)`, `[x, r] = deconv(y, h)`, `[r, p, k] = residue(b, a)`, `[FX, FY] = gradient(F, hx, hy)`, `fft2`, `ifft2`, `fftshift`, `ifftshift`,
+`polyder(a, b)`, `polyint(p, k)`, `[x, r] = deconv(y, h)`, `[r, p, k] = residue(b, a)`, `[FX, FY] = gradient(F, hx, hy)`, `del2(U, h)`, `fft2`, `ifft2`, `fftshift`, `ifftshift`,
 `[r, lags] = xcorr(x, y, maxlag, 'normalized')`, `hann(n, 'periodic')`, `hamming(n)`, `[b, a] = butter(n, [w1 w2], 'stop')`, `[z, p, k] = butter(n, w)`,
 `[h, f] = freqz(b, a, n, rate)`, `filtfilt(b, a, x)`, `detrend(x, n)`, `unwrap(p)`,
 `G = tf(num, den, Ts)`, `s = tf('s')`, `S = ss(A, B, C, D)`, `10 / (s^2 + 2*s + 10)`, `feedback(G, H, 1)`, `series(G, H)`, `parallel(G, H)`, `pole(G)`, `zero(G)`,
 `dcgain(G)`, `evalfr(G, 2i)`, `c2d(G, Ts, 'tustin')`, `step(G, H, 5)`, `[y, t] = step(G)`, `impulse(G, t)`, `y = lsim(S, u, t, x0, 'zoh')`, `bode(G, H)`, `nyquist(G, w)`,
 `[r, k] = rlocus(G)`, `[Gm, Pm, Wcg, Wcp] = margin(G)`,
-`filter(b, a, x)`, `det`, `inv`, `norm(x, 1)`, `norm(A)`, `[x, fx, flag] = fzero(f, x0)`, `[t, y] = ode45(f, tspan, y0)`, `ode23`, `deval(sol, t)`,
-`odeset('RelTol', 1e-6)`, `integral(f, a, b)`, `[x, fx] = fminbnd(f, a, b)`, `fminsearch(f, x0)`, `optimset('TolX', 1e-8)`,
+`[y, zf] = filter(b, a, x, zi, dim)`, `det`, `inv`, `norm(x, 1)`, `norm(A)`, `[x, fx, flag] = fzero(f, x0)`, `[t, y] = ode45(f, tspan, y0)`, `ode23`, `deval(sol, t)`,
+`odeset('RelTol', 1e-6)`, `integral(f, a, b)`, `[q, err] = quadgk(f, a, b)`, `[q, count] = quad(f, a, b, tol)`, `quadl`, `quadv`, `[x, fx] = fminbnd(f, a, b)`, `fminsearch(f, x0)`, `optimset('TolX', 1e-8)`,
 `[t, y] = ode15s(f, tspan, y0)`, `integral2(f, x0, x1, y0, @(x) 1 - x)`, `[x, fx, flag, out, J] = fsolve(f, x0)`, `[p, res, r] = lsqcurvefit(f, p0, x, y, lb, ub)`, `x = lsqnonneg(C, d)`,
 `[x, fx, flag] = linprog(f, A, b, Aeq, beq, lb, ub)`, `[x, fx, flag] = quadprog(H, f, A, b, Aeq, beq, lb, ub)`, `1 + 2i`, `i`,
 `abs(z)`, `angle`, `real`, `imag`, `conj`, `complex(a, b)`, `isreal`, `z'` (conjugate transpose), `z.'`, `fft(x, n)`,
@@ -343,7 +343,7 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   `[0 0]`. `trapz([])` is 0. `xcorr` of one value with a vector is a column. `freqz(b, a, w)` with a row `w` gives rows.
 - `mode` counts each NaN as a value of its own that comes once, after the numbers, as MATLAB: `[m, f] = mode([NaN NaN])` gives `NaN`
   and 1. A lane with no values gives `NaN` and 0. `strrep` gives a string when `old` or `new` is a string.
-- Alisti stops where MATLAB stops, so code that runs here runs there. `tests/matlab_refused.json` has 3242 calls that ended in an error
+- Alisti stops where MATLAB stops, so code that runs here runs there. `tests/matlab_refused.json` has 3529 calls that ended in an error
   when typed in MATLAB R2026b, and `test_refused.py` checks that Alisti stops at every one:
   - A logical value is an error in 96 functions that work on numbers, such as `sin(true)`, `inv(true)`, `eig(true(2))` and
     `round(true, 2)`, and in `xline`, `pie`, `boxplot`, `text`, `xticks` and `view`. `double(x)` gives 0 and 1. `sum`, `any`, `find`, `+` and the others that take one in MATLAB still do.
@@ -371,6 +371,8 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   them. `numpy.gradient` weighs the two sides by their gaps when the distances are uneven, which gives other values. A distance `h`
   stands for the points `h * (1:n)`, so `gradient([1 4 9 16], 0.1)` has 39.99999999999999, as in MATLAB. The rule comes from 32 calls
   typed in MATLAB R2026b.
+- `del2` follows MATLAB's rule too, found the same way. A point inside takes the change of the slope over the distance between its two
+  neighbours, and an end lies on the straight line through the two values next to it. The spacing is one number, or one place for each value.
 - `unwrap` is `numpy.unwrap` on the finite angles. A NaN or an Inf stays where it is, as MATLAB: after a NaN, `numpy.unwrap` gives NaN to the end.
 - `polyder` leaves out the zeros at the start of its result, where `numpy.polyder` keeps them.
 - `residue` finds the poles with `roots`. A pole that comes 3 times or more loses digits there, and the fractions may be off in the third
@@ -505,9 +507,15 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   `MaxStep`, `InitialStep` and `Refine`, and `TolX`, `TolFun`, `MaxIter`, `MaxFunEvals` and `Display` (`'off'`, `'none'` or
   `'notify'`, which all write nothing). Any other option is an error. The `message` of the fourth output of `fminbnd` and
   `fminsearch` has Alisti's own words.
-- `integral` takes real ends and real values. It gives an error when it cannot meet its tolerance, where MATLAB warns. With
-  `'ArrayValued'` it stops when the worst value is within the tolerance. `'Waypoints'` must be real and between the ends. Not yet:
-  complex values and complex paths. `fminbnd` with the lower end above the upper one gives `[]` and the flag -2, as
+- `integral` and `quadgk` take complex values, complex ends and complex waypoints. When they stop before the tolerance they give the value they
+  have, with a note, where MATLAB warns. `integral` goes on for up to 65536 intervals at once, a limit found by typing calls in MATLAB, so
+  `integral(@(x) 1 ./ x, 0, 1)` is 73.69 in both. With `'ArrayValued'` it stops when the worst value is within the tolerance. `integral2` still gives an error there.
+- `quad`, `quadl` and `quadv` ask f for the same points as MATLAB, so the second output, how many points f got, is the same. The last digits of the value can
+  differ, since MATLAB multiplies and adds with one rounding (FMA). They have no trace: `[]` or 0 goes in its place. As text, f may use one name of its own: `quad('exp(t)', 0, 1)`.
+- The second output of `quadgk`, the bound of the error, has only a few digits in common with MATLAB's when it is near the rounding error.
+- `[p, S] = polyfit(x, y, n)` takes real values. A row of `S.R` can have the other sign in MATLAB, and `delta` of `polyval` is the same.
+- `corrcoef` with `P`, `RL` and `RU` takes real values.
+- `fminbnd` with the lower end above the upper one gives `[]` and the flag -2, as
   MATLAB.
 - Complex numbers are NumPy's complex128. A result whose imaginary parts are all 0 becomes real after arithmetic and
   after any function, as MATLAB does after arithmetic. MATLAB keeps the result of `fft` complex; Alisti makes
@@ -625,8 +633,6 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `'omitnan'` gives the values of NumPy's nan functions (`numpy.nansum`,
   `numpy.nanmean`, `numpy.nanvar`). Where MATLAB has its own rule, Alisti follows it: one value left gives a variance of 0, and a mean with
   nothing left is `NaN` with no imaginary part. `'reverse'` in `cumsum` is an error. MATLAB takes it.
-- Some outputs of MATLAB are missing here, and asking for one is an error: the bins of `histcounts`, the structure and the scaling of
-  `polyfit`, the last state of `filter`, the exponent of `log2` and the p-values of `corrcoef`.
 - `strings`, `meshgrid` and the others give arrays of two dimensions only: `zeros(2, 3, 4)` is an error. Sizes of 1 after the second do nothing, as in `zeros(2, 3, 1)`.
 - `cat(dim, A, B, ...)` takes `dim` 1 or 2, since a value here has rows and columns, and `ndims` is always 2. `deal` fills names, as
   `[a, b] = deal(x)`: with `c{:}` or `s.a` on the left it is an error. `find(X, n, 'last')` takes a finite count. `interp1(v, xq)` takes
@@ -673,12 +679,12 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `src/program.js`              | Runs a script: `if`, `for`, `while`, `try`, and functions at its end |
 | `src/complex.js`              | Complex arithmetic and functions, as NumPy's `complex128`          |
 | `src/numeric.js`              | `polyfit`, `interp1`, `conv`, `conv2`, `filter`, LU, QR, `fzero`   |
-| `src/solve.js`                | `integral`, `fminbnd`, `fminsearch`, `ode45`, `ode23`, `deval`, `odeset`, `optimset`, the options of `fzero` |
+| `src/solve.js`                | `integral`, `quadgk`, `quad`, `quadl`, `quadv`, `fminbnd`, `fminsearch`, `ode45`, `ode23`, `deval`, `odeset`, `optimset`, the options of `fzero` |
 | `src/interp.js`               | `spline`, `pchip`, `interp2`, `histcounts`, the methods of `interp1` |
 | `src/sets.js`                 | `union`, `ismember`, `accumarray`, `sortrows`, `flip`, `randi`, `magic`, `eps`... |
 | `src/helpers.js`              | `plus`, `colon`, `count`, `strtok`, `cell2mat`, `getfield`, `issorted`, `ndgrid`, `poly`... |
 | `src/stats.js`                | `quantile`, `skewness`, `movmean`, `zscore`, `normcdf`, `norminv`, `tcdf`, `binopdf`... |
-| `src/signal.js`               | `polyder`, `deconv`, `residue`, `gradient`, `fft2`, `xcorr`, `butter`, `freqz`, `filtfilt`... |
+| `src/signal.js`               | `polyder`, `deconv`, `residue`, `gradient`, `del2`, `fft2`, `xcorr`, `butter`, `freqz`, `filtfilt`... |
 | `src/control.js`              | `tf`, `ss`, `feedback`, `step`, `lsim`, `bode`, `nyquist`, `rlocus`, `margin`, `c2d`... |
 | `src/pattern.js`              | `regexp`, `regexprep`, `sscanf`, `split`, `join`, `extractBetween`, `pad`... |
 | `src/types.js`                | `single`, `int8` to `uint64`, `cast`, `typecast`, `idivide`, `intmax`, and their arithmetic |
@@ -744,7 +750,7 @@ MATLAB R2026b, and `test_ranges.py` compares every value. `test_matrix.py` check
 lines: each value of a range must be within 1 ULP of the exact `a + k * s` (fractions), and `linspace` within 1 ULP of `numpy.linspace`.
 `values.test.js` and `test_values.py` do the same for the other functions whose rule is MATLAB's own: 7578 sources of
 `matlab_values.json`, for `mod`, `rem`, `gradient`, `polyval`, `inv`, `cond`, `histcounts`, `lsim`, `regexp`, `rand`, the count of `linspace`, a `for` over a range, the values with `Inf` and
-`NaN`, and the sizes and classes of `[ ]` with empty pieces, `find`, `diff`, `conv`, `mode`, `median`, `freqz`, `xcorr` and `strrep`, and 360 lines with the forms of the language, such as `x(floor(end / 2))`, `'a':'e'` and `0x1F`. The second list of that file has 8911 calls with `single`, integer, complex, logical, text and empty values in each place of a function, with `switch`, `sscanf`, a value put in an array of another class or in an empty one, `schur`, `sqrtm`, `logm` and `lsqnonneg`, and there the class and the size of the result must be MATLAB's too. `refused.test.js` and `test_refused.py` check the other side: the 3242 sources of `matlab_refused.json` ended in an error in MATLAB R2026b, and each must end in an error in Alisti.
+`NaN`, and the sizes and classes of `[ ]` with empty pieces, `find`, `diff`, `conv`, `mode`, `median`, `freqz`, `xcorr` and `strrep`, and 360 lines with the forms of the language, such as `x(floor(end / 2))`, `'a':'e'` and `0x1F`. The second list of that file has 9737 calls with `single`, integer, complex, logical, text and empty values in each place of a function, with `switch`, `sscanf`, a value put in an array of another class or in an empty one, `schur`, `sqrtm`, `logm`, `lsqnonneg`, `quadgk`, `quad`, `del2`, `filter` and the errors of `polyfit`, and there the class and the size of the result must be MATLAB's too. `refused.test.js` and `test_refused.py` check the other side: the 3529 sources of `matlab_refused.json` ended in an error in MATLAB R2026b, and each must end in an error in Alisti.
 `sweep.test.js` and `test_sweep.py` put odd values in each place of each function: an empty matrix, `NaN`, text, a cell array, a handle, a `single`, a complex number. It also has matrices with `NaN` and `Inf` in `inv`, `^`, `\` and `/`. It has integers near the limits of their class too. The 37,725 lines must give the value or the error of the Python reference.
 Matrices are checked as 2-D NumPy arrays, value by value
 and shape by shape. `oracle.py` reads each line with a parser of its own (precedence climbing, where `syntax.js`
@@ -912,7 +918,7 @@ A least squares answer with dependent columns has three checks more, on 715 syst
 residual is the one of `numpy.linalg.lstsq`, and its values are those of `numpy.linalg.lstsq` on the columns it picked. 289 of the systems have
 dependent columns and 156 have values far from 1, up to 2^±1000. `scipy.linalg.qr` with pivoting picks the same columns in 967 answers.
 
-`solve.test.js` runs `integral`, `fzero`, `fminbnd`, `fminsearch`, `ode45`, `ode23` and `deval` line by line. `solve_ref.py` takes the same steps
+`solve.test.js` runs `integral`, `quadgk`, `quad`, `quadl`, `quadv`, `fzero`, `fminbnd`, `fminsearch`, `ode45`, `ode23` and `deval` line by line. `solve_ref.py` takes the same steps
 in Python and must give the same bits. `test_solve.py` also checks each
 result against the exact answer, and against the numbers printed in MATLAB's documentation: the values, the steps of
 `ode45` and `ode23`, and the iterations of `fminbnd` and `fminsearch`.
@@ -931,8 +937,8 @@ bit. The distributions are checked against the exact value, from mpmath at 400 b
 4 ULP and `norminv` within 3, over the whole range. `tcdf`, `binopdf` and `poisspdf` go through `exp`, so their error grows with the size
 of the exponent: up to 8 ULP and 3 more for each unit of `log(p)`, or 16 and 4 for `tcdf`. SciPy's own functions must agree as well.
 
-`signal.test.js` runs 13338 lines. `polyder`, `polyint`, `deconv`, `fftshift` and `unwrap` must be NumPy's, bit for bit. `gradient` must give MATLAB's rule, written in `signal_ref.py` and checked against MATLAB by `test_values.py`. It is
-`numpy.gradient` where the points are 1 apart. The others take
+`signal.test.js` runs 18065 lines. `polyder`, `polyint`, `deconv`, `fftshift` and `unwrap` must be NumPy's, bit for bit. `gradient` must give MATLAB's rule, written in `signal_ref.py` and checked against MATLAB by `test_values.py`. It is
+`numpy.gradient` where the points are 1 apart. `del2` of `a x^2 + b y^2` must be `(a + b) / 2` in every place, bit for bit. The others take
 the same steps in `signal_ref.py`, with the same bits, and these values are checked again: `fft2`, `xcorr` and the windows against NumPy, `butter`,
 `freqz`, `filtfilt` and `detrend` against SciPy, within 1e-11 of the largest value or less. The coefficients of `butter` must be within 1e-12 of the
 exact ones, from mpmath. The fractions of `residue` must give `b / a` back: 99 points in 100 within 1e-6 and the others within 10%. The others

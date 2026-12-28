@@ -2,7 +2,7 @@
   "source": "alisti/src/engine.js",
   "battery": "alisti/tests/engine.test.js",
   "made_by": "python3 alisti/tests/run_js.py",
-  "made_from": "4c8fb8b6485ee935440a096e3670962dd2483524be8fbe87e261f8902e5015b1",
+  "made_from": "5d523296f5df3ecd3728e42e46efa756ecdabf9f4079854c8cbdc73504759797",
   "seed": 20261211,
   "count": 15292,
   "cases": [
@@ -12408,7 +12408,7 @@
     {"fn": "evaluate", "in": ["corrcoef('abc', 'Rows', ['ab'; 'cd'])", null], "out": {"error": "textrow", "pos": 0, "text": "corrcoef"}},
     {"fn": "evaluate", "in": ["corrcoef('abc', 'abc', ['ab'; 'cd'])", null], "out": {"error": "corrrows", "pos": 0, "text": "corrcoef"}},
     {"fn": "evaluate", "in": ["corrcoef('abc', 1, ['ab'; 'cd'])", null], "out": {"error": "corrrows", "pos": 0, "text": "corrcoef"}},
-    {"fn": "evaluate", "in": ["corrcoef('abc', 'abc', 'rows', ['ab'; 'cd'])", null], "out": {"error": "textrow", "pos": 0, "text": "corrcoef"}},
+    {"fn": "evaluate", "in": ["corrcoef('abc', 'abc', 'rows', ['ab'; 'cd'])", null], "out": {"error": "corrrows", "pos": 0, "text": "corrcoef"}},
     {"fn": "evaluate", "in": ["cov('abc', 'abc', 1, 'omitrows')", null], "out": {"error": "covrows", "pos": 0, "text": "cov"}},
     {"fn": "evaluate", "in": ["cov('abc', 'abc', 1, 'partialrows')", null], "out": {"error": "covrows", "pos": 0, "text": "cov"}},
     {"fn": "evaluate", "in": ["cov('abc', 'abc', 1, 1)", null], "out": {"error": "covrows", "pos": 0, "text": "cov"}},

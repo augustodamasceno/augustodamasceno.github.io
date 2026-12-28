@@ -25,7 +25,7 @@
   'use strict';
   const M = () => A.matrix;
   const FUNCTIONS = {
-    polyder: [1, 2], polyint: [1, 2], deconv: [2, 2], residue: [2, 3], gradient: [1, 3], fftshift: [1, 2], ifftshift: [1, 2],
+    polyder: [1, 2], polyint: [1, 2], deconv: [2, 2], residue: [2, 3], gradient: [1, 3], del2: [1, 3], fftshift: [1, 2], ifftshift: [1, 2],
     fft2: [1, 3], ifft2: [1, 4], xcorr: [1, 4], hann: [1, 2], hamming: [1, 2], butter: [2, 4], freqz: [2, 5], filtfilt: [3, 3],
     detrend: [1, 2], unwrap: [1, 3],
   };
@@ -345,6 +345,25 @@
     });
   };
 
+  // del2 along one lane: half of the second derivative at each point, from the slopes on its two sides, and at the two ends the
+  // straight line through the two values next to it. at, kind and step: as in slopes. Fewer than 3 points have none.
+  const bends = (f, at, kind, step) => {
+    const n = f.length;
+    if (n < 3) return f.map(() => 0);
+    const round = (single) => (single ? Math.fround : (v) => v);
+    const [near, fit, gap] = [round(kind === 'single' || step === 'single'), round(kind === 'single'), round(step === 'single')];
+    const x = Array.isArray(at) ? at : f.map((_, k) => gap(at * (k + 1)));
+    const h = x.slice(1).map((v, k) => gap(v - x[k]));
+    const slope = f.slice(1).map((v, k) => near(fit(v - f[k]) / h[k]));
+    const out = f.map((_, k) => (k && k < n - 1 ? near(near(slope[k] - slope[k - 1]) / gap(h[k] + h[k - 1])) : 0));
+    if (n === 3) return [out[1], out[1], out[1]];
+    // From the value next to the end, a, and the one after it, b, with the gaps g and w.
+    const end = (a, b, g, w) => near(near(near(a * gap(g + w)) / w) - near(near(b * g) / w));
+    out[0] = end(out[1], out[2], h[0], h[1]);
+    out[n - 1] = end(out[n - 2], out[n - 3], h[n - 2], h[n - 3]);
+    return out;
+  };
+
   // bad(code, text, count) throws an error. moved(v, r, c, f): the r by c array of the values of v at the places f(i, j).
   const run = (name, args, n, bad, moved) => {
     const mm = M();
@@ -512,6 +531,33 @@
         const down = spacing(args.length > 2 ? args[2] : args[1], r);
         const steps = [args[1], args.length > 2 ? args[2] : args[1]].map(kindOf);
         return [lanes(f, 2, (x) => slopes(x, across, kind, steps[0])), lanes(f, 1, (x) => slopes(x, down, kind, steps[1]))];
+      }
+      case 'del2': {
+        // A quarter of the Laplacian: the sum of the second derivatives along the columns and along the rows, over 4. The rule
+        // is MATLAB's, found by typing calls in MATLAB R2026b (tests/matlab_values.json).
+        const f = numbers(args[0], true);
+        const [r, c] = mm.shape(f);
+        if (!(r * c)) bad('novalues');
+        const spacing = (v, len) => {
+          if (v === undefined) return 1;
+          const x = vector(v);
+          if (x.length !== 1 && x.length !== len) bad('spacing');
+          return x.length === 1 ? x[0] : x;
+        };
+        const kindOf = (v) => (mm.isTyped(v) ? v.kind : 'double');
+        const kinds = [args[0], args[1], args.length > 2 ? args[2] : args[1]].map(kindOf);
+        const near = kinds.includes('single') ? Math.fround : (v) => v;
+        const flat = r === 1 || c === 1;
+        if (!flat && args.length === 2 && mm.numel(args[1]) !== 1) bad('spacing');
+        const across = spacing(args[1], flat ? r * c : c);
+        const down = flat ? across : spacing(args.length > 2 ? args[2] : args[1], r);
+        const quarter = (v) => {
+          if (flat) return mm.map1((x) => x / 2, lanes(v, r === 1 ? 2 : 1, (x) => bends(x, across, kinds[0], kinds[1])));
+          return mm.map2((x, y) => near(near(x + y) / 2), lanes(v, 1, (x) => bends(x, down, kinds[0], kinds[2])), lanes(v, 2, (x) => bends(x, across, kinds[0], kinds[1])));
+        };
+        if (!mm.isComplex(f)) return [quarter(f)];
+        const [re, im] = [mm.realOf(f), mm.cmap1((x, y) => y, f)].map((v) => mm.values(quarter(v)));
+        return [mm.narrow(mm.cplx(r, c, Float64Array.from(re), Float64Array.from(im)))];
       }
       case 'fftshift': case 'ifftshift': {
         const x = mm.isLogical(args[0]) || mm.isBox(args[0]) ? args[0] : numbers(args[0], true);

@@ -51,16 +51,16 @@
     erf: 'f', erfc: 'f', erfinv: 'f', factorial: 'k', nchoosek: 'kk', primes: 'k', isprime: 'd d', factor: 'k', perms: 'k',
     randperm: 'dd d', randi: 'dddd d', linspace: 'ffd', logspace: 'ffd', meshgrid: 'dd 12', diag: 'kd', triu: 'kd', tril: 'kd', magic: 'd d',
     sub2ind: 'ddd d', ind2sub: 'dd dd', round: 'fd', diff: 'kdd', trapz: 'ssd', cumtrapz: 'kkd', median: 'kd', mode: 'kd rdr', var: 'sdd', std: 'sdd',
-    cov: 'ffd', corrcoef: 'ff', histcounts: 'dd dhd', accumarray: 'dsddd', quantile: 'ksd', prctile: 'ksd', iqr: 'kd', skewness: 'fdd', kurtosis: 'fdd',
+    cov: 'ffd', corrcoef: 'ffd', histcounts: 'dd dhd', accumarray: 'dsddd', quantile: 'ksd', prctile: 'ksd', iqr: 'kd', skewness: 'fdd', kurtosis: 'fdd',
     strfind: 'dd d', strcat: 'd d', strrep: 'kdd', str2double: 'd', zscore: 'fdd', movmean: 'sdd', sortrows: 'kd rd', ismember: 'dd dd', union: 'kk rdd', intersect: 'kk rdd', setdiff: 'kd rd', setxor: 'kk rdd',
     normpdf: 'fff', normcdf: 'fff', norminv: 'fkk', tcdf: 'ff', binopdf: 'sss', poisspdf: 'kf',
-    polyval: 'ff', polyfit: 'ffd', polyder: 'ss r2', polyint: 'fk', deconv: 'ss', residue: 'ffd r2d', roots: 'f', gradient: 'kd', interp1: 'fffdd',
+    polyval: 'ff', polyfit: 'ffd rr1', polyder: 'ss r2', polyint: 'fk', deconv: 'ss', residue: 'ffd r2d', roots: 'f', gradient: 'kd', interp1: 'fffdd',
     interp2: 'k', spline: 'fff', pchip: 'fff', conv: 'ss', conv2: 'ss', filter: 'sss', dot: 'ffd', cross: 'kkd', kron: 'kk', trace: 's', det: 'f',
     inv: 'f', pinv: 'fd', norm: 'fd', cond: 'fd', rank: 'gd d', eig: 'f', svd: 'f', lu: 'f', qr: 'f', chol: 'f rd', null: 'fd', orth: 'fd', expm: 'f',
     hess: 'f', schur: 'f', sqrtm: 'f', logm: 'f rd', rref: 'fd rd',
     fft: 'sdd', ifft: 'sdd', fft2: 'sdd', ifft2: 'sdd', fftshift: 'kd', ifftshift: 'kd', filtfilt: 'fff', freqz: 'ffdd', xcorr: 'ssd rd', hann: 'd d',
     hamming: 'd d', butter: 'dd d', detrend: 'fd', unwrap: 'fdd', step: 'dd d', impulse: 'dd d', lsim: 'ddd', rlocus: 'dg d2', bode: 'dd d', nyquist: 'dd d', fzero: 'df',
-    optimset: 'd d', odeset: 'd d', integral: 'dffg', integral2: 'dffffg', split: 'ddd d', join: 'ddd d', strncmp: 'ddd d', strncmpi: 'ddd d', cell: 'dd', find: 'kd ddr', cat: 'd', ode45: 'dffd', ode23: 'dffd', pad: 'dd', sscanf: 'ddd', extractBefore: 'dd', extractAfter: 'dd', extractBetween: 'ddd',
+    optimset: 'd d', odeset: 'd d', integral: 'dffg', quadgk: 'dffg', quad: 'dffddf rd', quadl: 'dffddf rd', quadv: 'dffddf rd', del2: 'ff', integral2: 'dffffg', split: 'ddd d', join: 'ddd d', strncmp: 'ddd d', strncmpi: 'ddd d', cell: 'dd', find: 'kd ddr', cat: 'd', ode45: 'dffd', ode23: 'dffd', pad: 'dd', sscanf: 'ddd', extractBefore: 'dd', extractAfter: 'dd', extractBetween: 'ddd',
     gray: 'd d', hot: 'd d', jet: 'd d', cool: 'd d', tf: 'ddd d', ss: 'ddddd d', feedback: 'ddd d', series: 'dd d', parallel: 'dd d', c2d: 'ddd d', evalfr: 'df d',
   };
   // Text read as its codes in these functions, one letter for each value: d, as double. c, the result is text. -, it stays text.
@@ -734,7 +734,7 @@
       // The second value of trapz(y, dim) is the dimension. The third value of xcorr is a count. The points of 'Waypoints' give
       // their class to the result of integral, and the tolerances do not.
       const how = name === 'trapz' && i === 1 && list.length === 2 && mm.numel(v) === 1 ? 'd'
-        : name === 'integral' && i > 3 && wordOf(list[i - 1]) === 'Waypoints' ? 'f' : name === 'polyder' && list.length === 1 ? 'f'
+        : (name === 'integral' || name === 'quadgk') && i > 3 && /^waypoints$/i.test(wordOf(list[i - 1]) || '') ? 'f' : name === 'polyder' && list.length === 1 ? 'f'
         : name === 'xcorr' && i === 1 && mm.numel(v) === 1 ? 'd' : (name === 'var' || name === 'std') && i === 1 && mm.numel(v) > 1 ? 's' : name === 'residue' && i === 2 && mm.numel(v) ? 'f'
           : name === 'interp2' && i !== surface ? 'd' : places[Math.min(i, places.length - 1)];
       const single = v.kind === 'single';
@@ -773,12 +773,15 @@
     const to = Array.from({ length: Math.max(n, 1) }, (_, k) => classOf(ends[Math.min(k, ends.length - 1)]));
     const put = (v, k) => {
       if (mm.isCell(v)) return new mm.Cell(v.rows, v.cols, v.list.map((x) => put(x, k)));
+      // The struct of [p, S] = polyfit has its fields in the class of p, but for df, a count.
+      if (name === 'polyfit' && mm.isStruct(v)) return new mm.Struct(v.rows, v.cols, v.fields, v.list.map((record) => record.map((x, i) => (v.fields[i] === 'df' ? x : put(x, k)))));
       if (typeof v !== 'number' && !(mm.isMat(v) && !v.char && !v.logical)) return v;
       if (k === null || (name === 'fzero' && Number.isNaN(v))) return v;
       if (mm.isComplex(v)) bad('typedcomplex');
       if (isBig(k) && Array.from(mm.values(v)).some((x) => Number.isFinite(x) && Math.abs(x) > 2 ** 53)) bad('typed');
       return convert(QUANTILES.has(name) && /^u?int(8|16)$/.test(k) ? convert(v, 'single') : v, k);
     };
+    if (name === 'del2' && read.some(mm.isTyped)) return { outs: A.signal.run(name, read, 1, bad).map((v) => put(v, own2(0))) };
     if (name === 'gradient' && read.some(mm.isTyped)) {
       // The class of the values and of the spacing counts at each step of gradient. MATLAB divides an array of integers by an
       // array of doubles when a row or a column has more than 3, and that is an error.

@@ -407,3 +407,52 @@ for (const lines of [["unwrap([0 NaN 7], [], 2)"],
   ["unwrap([0 Inf 7])"],
   ["unwrap([0 7 Inf 14])"],
   ["unwrap([0 NaN; 7 7])"]]) session(lines);
+
+// Phase 72: del2, the states of filter, the errors of polyfit and polyval, [f, e] = log2(x), and the tests of corrcoef.
+const row = (n, f, sep = ' ') => '[' + Array.from({ length: n }, f).join(sep) + ']';
+const grid = (r, c, f) => '[' + Array.from({ length: r }, () => Array.from({ length: c }, f).join(' ')).join('; ') + ']';
+const whole = () => int(-9, 9);
+const part = () => pick([int(-9, 9), int(-40, 40) / 8, Number(between(-5, 5).toPrecision(6))]);
+const ANY = ['3', '0', '-1', '2.5', 'NaN', 'Inf', '[]', 'zeros(1, 0)', '[1 2; 3 4]', '[3 1 2]', 'true', '2i', '[1+2i 3]', "'a'", "'abc'", '"ab"', '{1}', 'struct()', '@sin', 'single(2)', 'int8(2)', 'single([1 2 4])', 'missing'];
+session(ANY.flatMap((v) => ['del2(' + v + ')', 'del2(magic(4), ' + v + ')', 'del2(magic(4), 1, ' + v + ')', 'del2([1 4 9 17 5], ' + v + ')', '[f, e] = log2(' + v + ')',
+  '[y, z] = filter(' + v + ', 1, 1:4)', '[y, z] = filter([1 2], ' + v + ', 1:4)', '[y, z] = filter([1 2], [1 0.5], ' + v + ')', '[y, z] = filter([1 2], [1 0.5], 1:4, ' + v + ')', '[y, z] = filter([1 2], [1 0.5], [1 2; 3 4], [], ' + v + ')',
+  '[p, S] = polyfit(' + v + ', [1 2 3], 1)', '[p, S, mu] = polyfit([1 2 3], ' + v + ', 1)', '[p, S] = polyfit([1 2 3], [2 3 9], ' + v + ')', '[y, d] = polyval(' + v + ", 2, struct('R', 1, 'df', 1, 'normr', 1))",
+  "[y, d] = polyval([1 2], " + v + ", struct('R', [1 2; 0 1], 'df', 1, 'normr', 1))", '[y, d] = polyval([1 2], 1:3, ' + v + ')', 'polyval([1 2], 1:3, [], ' + v + ')', 'polyval([1 2], 1:3, ' + v + ', [1 2])',
+  '[y, d] = polyval([1 2], 1:3, struct(' + "'R', {" + v + "}, 'df', 1, 'normr', 1))", "[R, P] = corrcoef(" + v + ')', '[R, P, L, U] = corrcoef([1 2; 3 1; 2 5; 4 4], ' + v + ')', "[R, P, L, U] = corrcoef([1 2; 3 1; 2 5; 4 4], 'Alpha', " + v + ')', "corrcoef([1 2; 3 1; 2 5; 4 4], 'Rows', " + v + ')', '[R, P, L, U] = corrcoef([1 2; 3 1; 2 5; 4 4], ' + v + ', 0.1)']));
+session(['del2', 'del2()', 'del2(1, 2, 3, 4)', '[a, b] = del2(1:4)', 'del2 = 4', 'filter([1 2], 1, 1:3, 1, 2, 3)', '[a, b, c] = filter(1, 1, 1)', '[a, b, c, d] = polyfit(1:3, 1:3, 1)', '[a, b, c] = polyval(1, 1)', 'polyval(1, 2, 3, 4, 5)', '[a, b, c] = log2(1)', '[f, e] = log2(8, 2)', '[a, b, c, d, e] = corrcoef(1:3)',
+  "corrcoef([1 2; 3 1; 2 5], 'Rows')", "[R, P] = corrcoef([1 2; 3 1; 2 5; NaN 4], 'Alpha', 0.1, 'Rows', 'complete')", "[R, P, L] = corrcoef([1 2; 3 1; 2 5; NaN 4; 1 1; 7 2], 'rows', 'pairwise', 'alpha', 0.2)", "corrcoef([1 2; 3 1; 2 5; 4 4], 'Al', 0.1)", "corrcoef([1 2; 3 1; 2 5; 4 4], '', 0.1)", "corrcoef([1 2; 3 1; 2 5; 4 4], 'Alpha', 0.1, 'Beta', 1)", '[R, P, L, U] = corrcoef([1 2; 2 4; 3 6; 4 8])', '[R, P, L, U] = corrcoef([1 2; 2 3])', '[R, P, L, U] = corrcoef([1 2; 2 3; 5 1])', '[R, P] = corrcoef([1i 2; 3 4; 5 6])',
+  '[f, e] = log2([1 2 4 8 0.5 0.3 -5 0 -0 Inf NaN 1e300 5e-324 realmax realmin])', '[f, e] = log2(single([1 0.1 -7 0 Inf NaN 1e-42]))', 'class(f)', '[p, S] = polyfit(single(1:4), [1 3 2 5], 1)', 'class(S.R)', '[p, S, mu] = polyfit(1:4, single([1 3 2 5]), 1)', 'class(mu)', '[p, S, mu] = polyfit([1 2; 3 4], [1 2; 3 5], 1)', '[p, S] = polyfit(1:3, [2 4 9], 2)', '[y, d] = polyval(p, 4, S)', '[p, S] = polyfit(1:2, 1:3, 1)', '[p, S] = polyfit([1 1 1], 1:3, 1)', '[p, S] = polyfit(1:3, 1i*(1:3), 1)',
+  "@(x)'a'", "f = @(x)'a' + x", 'f(1)', "f = @()'abc'", 'f()', "f = @(x, y)'a'", 'f(1, 2)', "g = [1 2]'", "h = g'", "k = (1:3)'", "f = @(x) (x)'", 'f([1 2])', "cellfun(@(x)'z', {1, 2})"]);
+for (let n = 0; n < 160; n++) {
+  const [r, c] = [int(1, 6), int(1, 6)];
+  const cls = pick(['', '', '', 'single']);
+  const wrap = (s, k = cls) => (k ? k + '(' + s + ')' : s);
+  const steps = (m) => { let x = int(-4, 4); return row(m, () => (x += pick([1, 0.5, 2, 0.1]))); };
+  const some = r === 1 || c === 1 ? pick(['', ', 0.5', ', ' + steps(r * c)]) : pick(['', ', 0.1', ', 0.5, 2', ', ' + steps(c) + ', ' + steps(r), ', 1, ' + steps(r), ', single(0.3)']);
+  session(['U = ' + wrap(grid(r, c, part)), 'L = del2(U' + some + ')', 'L = del2(U + 1i*fliplr(U)' + some + ')']);
+}
+for (let n = 0; n < 240; n++) {
+  const [k, m] = [int(1, 4), int(1, 4)];
+  const states = Math.max(k, m) - 1;
+  const cx = n % 6 === 0 ? '1i*' : '';
+  const a = '[' + pick([1, 1, 2, -0.5]) + ' ' + row(m - 1, () => int(-8, 8) / 8).slice(1);
+  const [r, c] = pick([[1, int(0, 7)], [int(1, 7), 1], [int(1, 5), int(1, 4)]]);
+  const d = pick(['', ', 1', ', 2']);
+  const count = d === ', 1' ? c : d === ', 2' ? r : r === 1 ? 1 : c;
+  const zi = pick(['[]', '[]', row(states, part, pick([' ', '; '])), grid(states, count, part), 'z']);
+  session(['b = ' + cx + row(k, part), 'a = ' + a, 'x = ' + pick(['', '', 'single(']) + grid(r, c, part), '[y, z] = filter(b, a, x)', '[y, z] = filter(b, a, x, ' + zi + (d || '') + ')', '[y, z] = filter(b, a, x, z' + (d || '') + ')'].map((s) => (s.startsWith('x = single(') ? s + ')' : s)));
+}
+for (let n = 0; n < 200; n++) {
+  const count = int(2, 9);
+  const deg = int(0, Math.min(4, count - 1));
+  let at = whole();
+  const x = row(count, () => (at += pick([1, 0.5, 2, 0.3])));
+  const cls = pick(['', '', '', 'single(']);
+  session(['x = ' + (cls ? cls + x + ')' : x), 'y = ' + row(count, part), '[p, S] = polyfit(x, y, ' + deg + ')', '[v, d] = polyval(p, ' + grid(int(1, 3), int(1, 3), part) + ', S)', '[p, S, mu] = polyfit(x, y, ' + deg + ')', '[v, d] = polyval(p, x, S, mu)', 'v = polyval(p, x, [], mu)']);
+  session(['X = ' + grid(int(2, 9), int(2, 4), () => (random() < 0.05 ? 'NaN' : part())), '[R, P, L, U] = corrcoef(X' + pick(['', ", 'Alpha', 0.1", ", 'Rows', 'complete'", ", 'Rows', 'pairwise', 'Alpha', 0.01"]) + ')', '[f, e] = log2(X)', '[R, P] = corrcoef(X(:, 1), X(:, 2))']);
+}
+// del2 of a*x^2 + b*y^2 is (a + b) / 2 in every place, the ends too. test_signal.py checks it.
+for (let n = 0; n < 40; n++) {
+  const [a, b] = [whole(), whole()];
+  record('quadric', [a, b], () => enc(evaluate('del2(' + a + ' * (1:' + int(4, 9) + ').^2 + ' + b + " * ((1:" + int(4, 9) + ")').^2)", Alisti.workspace.create()).value));
+}

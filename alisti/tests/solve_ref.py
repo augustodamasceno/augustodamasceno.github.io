@@ -23,6 +23,7 @@ import numpy as np
 
 import numeric_ref as nr
 import oracle as o
+import types_ref
 from common import Cell, Struct, objects
 from numeric_ref import cabs, div, eps_of, jmax, jmin, sign
 
@@ -140,97 +141,251 @@ WG = WG + [0.417959183673469387755102040816327] + WG[::-1]
 WE = [k - g for k, g in zip(WK, WG)]
 
 
-def integral(f, a, b, abstol, reltol, ways, bad):
-    """f(xs) gives a row of values for each x, as a 2-D array. The integral of each column."""
-    if a == b and math.isinf(a):
-        raise bad("integrallim")
-    if math.isnan(a) or math.isnan(b):
-        return [math.nan] * f([0.0]).shape[1]  # as MATLAB
-    if a == b:
-        return [0.0] * f([a]).shape[1]
-    if a > b:
-        return [-q for q in integral(f, b, a, abstol, reltol, ways, bad)]
-    if math.isinf(a) and math.isinf(b):
-        lo, hi = -1.0, 1.0
+def largest(xs):
+    m = 0.0
+    for x in xs:
+        m = jmax(m, abs(x))
+    return m
 
+
+def sizes(xs, pair):
+    """The size of each value: |x|, or |x + yi| of its two parts side by side."""
+    return [float(np.hypot(x, y)) for x, y in zip(xs[::2], xs[1::2])] if pair else [abs(x) for x in xs]
+
+
+def adaptive(f, change, stops, tols, most, exact):
+    """The adaptive Gauss-Kronrod rule of solve.js on t. f(xs) gives (data, pair): a row of values for each x, with the two
+    parts of each side by side when pair. Returns (q, e, pair, why)."""
+    width = stops[-1] - stops[0]
+    each = math.ceil(10 / (len(stops) - 1))
+    parts = np.array([(p + ((r - p) * k) / each, p + ((r - p) * (k + 1)) / each) for p, r in zip(stops, stops[1:]) for k in range(each)])
+    nodes = np.array(XK)
+    pair, sum_ok, err_ok, last = False, None, None, None
+
+    def wide(xs):
+        return np.stack([xs, np.zeros_like(xs)], axis=-1).reshape(*xs.shape[:-1], -1)
+    while True:
+        half = (parts[:, 1] - parts[:, 0]) / 2
+        x, w = change(nodes * half[:, None] + ((parts[:, 1] + parts[:, 0]) / 2)[:, None])
+        if (np.abs(np.diff(x, axis=1)) <= 100 * EPS * np.maximum(np.abs(x[:, 1:]), np.abs(x[:, :-1]))).any():
+            return *(last or ([math.nan], math.nan, pair)), "integraltol"
+        ys, cx = f([float(v) for v in x.reshape(-1)])
+        if sum_ok is None:
+            sum_ok, err_ok, pair = np.zeros(ys.shape[1]), np.zeros(ys.shape[1]), cx
+        if cx and not pair:
+            pair, sum_ok, err_ok = True, wide(sum_ok), wide(err_ok)
+        if pair and not cx:
+            ys = wide(ys)
+        ys = ys.reshape(len(parts), 15, -1) * w[:, :, None]
+        s = e = np.zeros((len(parts), ys.shape[2]))
+        for j in range(15):
+            s = s + WK[j] * ys[:, j, :]
+            e = e + WE[j] * ys[:, j, :]
+        s, e = s * half[:, None], e * half[:, None]
+        # One sum after the other, as the loop of solve.js.
+        q = [float(v) for v in np.cumsum(np.vstack([sum_ok, s]), axis=0)[-1]]
+        abstol, reltol = tols()
+        tol = jmax(abstol, reltol * largest(sizes(q, pair)))
+        top = np.array([largest(sizes(row, pair)) for row in e.tolist()])
+        good = top <= 2 / width * half * tol
+        sum_ok = np.cumsum(np.vstack([sum_ok, s[good]]), axis=0)[-1]
+        err_ok = np.cumsum(np.vstack([err_ok, e[good]]), axis=0)[-1]
+        rest = [0.0] * (len(q) // 2 if pair else len(q))
+        for row in e[~good].tolist():
+            rest = [a + b for a, b in zip(rest, sizes(row, pair))]
+        bounds = [a + b for a, b in zip(sizes(err_ok.tolist(), pair), rest)]
+        before, last = last, (q, bounds[0] if bounds else math.nan, pair)
+        if not all(map(math.isfinite, q)):
+            return *(before if exact and before else last), "integralnan"
+        if good.all() or all(b <= tol for b in bounds):
+            return *last, None
+        if 2 * int((~good).sum()) > most:
+            return *last, "integraltol"
+        parts = np.array([h for p, r in parts[~good].tolist() for h in ((p, (p + r) / 2), ((p + r) / 2, r))])
+
+
+def area(f, a, b, ways, tols, most, exact):
+    """The integral from a to b, two real numbers, with the change of variable of solve.js."""
+    blank = math.isnan(a) or math.isnan(b) or (a == b and math.isinf(a))
+    if blank or a == b:
+        ys, cx = f([0.0 if blank else a])
+        v = math.nan if blank else 0.0  # as MATLAB
+        return [v] * (ys.shape[1] // (2 if cx else 1)), v, False, None
+    if a > b:
+        q, e, pair, why = area(f, b, a, ways, tols, most, exact)
+        return [-x for x in q], e, pair, why
+    lo, hi = -1.0, 1.0
+    if math.isinf(a) and math.isinf(b):
         def change(t):
             u = 1 - t * t
-            return div(t, u), div(1 + t * t, u * u)
+            return t / u, (1 + t * t) / (u * u)
     elif math.isinf(b):
-        lo, hi = 0.0, 1.0
+        lo = 0.0
 
         def change(t):
             u = 1 - t
-            s = div(t, u)
-            return a + s * s, div(2 * s, u * u)
+            s = t / u
+            return a + s * s, (2 * s) / (u * u)
     elif math.isinf(a):
-        lo, hi = -1.0, 0.0
+        hi = 0.0
 
         def change(t):
             u = 1 + t
-            s = div(t, u)
-            return b - s * s, div(-2 * s, u * u)
+            s = t / u
+            return b - s * s, (-2 * s) / (u * u)
+    elif exact:
+        def change(t):
+            c = (b - a) / 4
+            return np.where(t < 0, c * (t + 1) * (t + 1) * (2 - t) + a, b - c * (1 - t) * (1 - t) * (2 + t)), c * 3 * (1 - t) * (1 + t)
     else:
-        lo, hi = -1.0, 1.0
-
         def change(t):
             c = (b - a) / 4
             return c * t * (3 - t * t) + (b + a) / 2, c * 3 * (1 - t * t)
-    width = hi - lo
 
     def place(x):
         p, q = lo, hi
         for _ in range(60):
             mid = (p + q) / 2
-            if change(mid)[0] < x:
+            if change(np.float64(mid))[0] < x:
                 p = mid
             else:
                 q = mid
         return (p + q) / 2
-    stops = [lo, *(place(x) for k, x in enumerate(ways) if a < x < b and not (k and x == ways[k - 1])), hi]
-    each = math.ceil(10 / (len(stops) - 1))
-    parts = [(p + ((r - p) * k) / each, p + ((r - p) * (k + 1)) / each) for p, r in zip(stops, stops[1:]) for k in range(each)]
-    if len(parts) > 650:
-        raise bad("integralways")
-    sum_ok = err_ok = None
-    while True:
-        points = [[change(x * ((q - p) / 2) + (q + p) / 2) for x in XK] for p, q in parts]
-        for row in points:
-            if any(abs(y[0] - x[0]) <= 100 * EPS * max(abs(x[0]), abs(y[0])) for x, y in zip(row, row[1:])):
-                raise bad("integraltol")
-        ys = f([x for row in points for x, _ in row])
-        size = range(ys.shape[1])
-        if sum_ok is None:
-            sum_ok, err_ok = [0.0 for _ in size], [0.0 for _ in size]
-        ys = ys.tolist()
-        q, left, err_left, good = sum_ok[:], [], [0.0 for _ in size], []
-        for k, (p, r) in enumerate(parts):
-            half, ss, es = (r - p) / 2, [], []
-            for i in size:
-                s = e = 0.0
-                for j in range(15):
-                    y = ys[15 * k + j][i] * points[k][j][1]
-                    s += WK[j] * y
-                    e += WE[j] * y
-                ss.append(s * half)
-                es.append(e * half)
-                q[i] += s * half
-            good.append((ss, es, half))
-        if not all(math.isfinite(x) for x in q):
-            raise bad("integralnan")
-        tol = max(abstol, reltol * max(abs(x) for x in q))
-        for part, (s, e, half) in zip(parts, good):
-            if max(abs(x) for x in e) <= 2 / width * half * tol:
-                err_ok = [x + y for x, y in zip(err_ok, e)]
-                sum_ok = [x + y for x, y in zip(sum_ok, s)]
-            else:
-                err_left = [x + abs(y) for x, y in zip(err_left, e)]
-                left.append(part)
-        if not left or all(abs(x) + y <= tol for x, y in zip(err_ok, err_left)):
+    with np.errstate(all="ignore"):
+        return adaptive(f, change, [lo, *(place(x) for x in sorted({x for x in ways if a < x < b})), hi], tols, most, exact)
+
+
+def along(f, points, tols, most, exact):
+    """The integral along straight lines between complex points. f(xs, ys) gives the values at x + yi."""
+    lines, t = [], 0.0
+    for (x, y), (u, v) in zip(points, points[1:]):
+        size = float(np.hypot(u - x, v - y))
+        if size:
+            lines.append((t, x, y, (u - x) / size, (v - y) / size))
+            t += size
+    if not lines:
+        ys, cx = f([points[0][0]], [points[0][1]])
+        return [0.0] * (ys.shape[1] // (2 if cx else 1)), 0.0, False, None
+
+    def at(ts):
+        on = [next(line for line in reversed(lines) if line[0] <= s or line is lines[0]) for s in ts]
+        ys, cx = f([x + (s - t0) * dx for s, (t0, x, _, dx, _) in zip(ts, on)], [y + (s - t0) * dy for s, (t0, _, y, _, dy) in zip(ts, on)])
+        re, im = (ys[:, ::2], ys[:, 1::2]) if cx else (ys, np.zeros_like(ys))
+        dx, dy = (np.array([line[k] for line in on])[:, None] for k in (3, 4))
+        return np.stack([re * dx - im * dy, re * dy + im * dx], axis=-1).reshape(len(ts), -1), True
+    with np.errstate(all="ignore"):
+        return adaptive(at, lambda s: (s, np.ones_like(s)), [*(line[0] for line in lines), t], tols, most, exact)
+
+
+def integral(f, a, b, abstol, reltol, ways, bad):
+    """f(xs) gives a row of values for each x, as a 2-D array. The integral of each column, for integral2."""
+    q, _, _, why = area(lambda xs: (f(xs), False), a, b, ways, lambda: (abstol, reltol), 650, True)
+    if why:
+        raise bad(why)
+    return q
+
+
+# ----- quad, quadl and quadv -----
+class Quadrature:
+    """What the rules share. f(xs) gives a flat list of the parts re, im of the values for each x."""
+
+    def __init__(self, f, xs, cx):
+        self.f, self.cx, self.calls, self.fine = f, cx, len(xs), True
+        a, b = xs[0], xs[-1]
+        self.least = EPS / 1024 * abs(b - a)
+        ys = f(xs)
+        if not self.finite(ys[0]):
+            ys[0] = f([a + EPS * (b - a)])[0]
+            self.calls += 1
+        if not self.finite(ys[-1]):
+            ys[-1] = f([b - EPS * (b - a)])[0]
+            self.calls += 1
+        self.ys = ys
+
+    def finite(self, y):
+        return all((k % 2 and not self.cx()) or math.isfinite(v) for k, v in enumerate(y))
+
+    def top(self, y):
+        return largest(float(np.hypot(*z)) if self.cx() else z[0] for z in zip(y[::2], y[1::2]))
+
+    def stop(self, q):
+        self.fine = False
+        return q
+
+
+def simpson(f, a, b, tol, cx):
+    s = 0.13579 * (b - a)
+    xs = [a, a + s, a + 2 * s, (a + b) / 2, b - 2 * s, b - s, b]
+    run = Quadrature(f, xs, cx)
+
+    def step(lo, hi, y0, ym, y1):
+        h, c = hi - lo, (lo + hi) / 2
+        yd, ye = f([(lo + c) / 2, (c + hi) / 2])
+        run.calls += 2
+        two = [(h / 12) * (v + 4 * d + 2 * m + 4 * e + w) for v, d, m, e, w in zip(y0, yd, ym, ye, y1)]
+        q = [t + (t - (h / 6) * (v + 4 * m + w)) / 15 for t, v, m, w in zip(two, y0, ym, y1)]
+        if not run.finite(q) or run.calls > 10000 or abs(h) < run.least or c in (lo, hi):
+            return q if lo == hi and run.finite(q) else run.stop(q)
+        if run.top([t - v for t, v in zip(two, q)]) <= tol:
             return q
-        if 2 * len(left) > 650:
-            raise bad("integraltol")
-        parts = [half for p, r in left for half in ((p, (p + r) / 2), ((p + r) / 2, r))]
+        left = step(lo, c, y0, yd, ym)
+        return [v + w for v, w in zip(left, step(c, hi, ym, ye, y1))]
+    p, q, r = (step(xs[k], xs[k + 2], *run.ys[k:k + 3]) for k in (0, 2, 4))
+    return run, [u + v + w for u, v, w in zip(p, q, r)]
+
+
+NEAR = [0.942882415695480, math.sqrt(2 / 3), 0.641853342345781, 1 / math.sqrt(5), 0.236383199662150]
+LOBATTO = [0.0158271919734802, 0.0942738402188500, 0.155071987336585, 0.188821573960182, 0.199773405226859, 0.224926465333340, 0.242611071901408]
+
+
+def lobatto(f, a, b, abstol, cx):
+    mid, half = (a + b) / 2, (b - a) / 2
+    xs = [a, *(mid - half * t for t in NEAR), mid, *(mid + half * t for t in reversed(NEAR)), b]
+    run = Quadrature(f, xs, cx)
+    ys = run.ys
+
+    def four(h, y0, y, y1):
+        return [(h / 6) * (v + 5 * (p + r) + w) for v, p, r, w in zip(y0, y[1], y[3], y1)]
+
+    def seven(h, y0, y, y1):
+        return [(h / 1470) * (77 * v + 432 * t[0] + 625 * t[1] + 672 * t[2] + 625 * t[3] + 432 * t[4] + 77 * w) for v, t, w in zip(y0, zip(*y), y1)]
+    five = ys[2:11:2]
+    whole = []
+    for k in range(len(ys[0])):
+        s = 0.0
+        for i, w in enumerate(LOBATTO[:6]):
+            s += w * (ys[i][k] + ys[12 - i][k])
+        whole.append(half * (s + LOBATTO[6] * ys[6][k]))
+
+    def off(q):
+        return run.top([v - w for v, w in zip(q, whole)])
+    gain = div(off(seven(half, ys[0], five, ys[12])), off(four(half, ys[0], five, ys[12])))
+    tol = abstol / gain if 0 < gain < 1 else abstol
+
+    def step(lo, hi, y0, y1):
+        h, c = (hi - lo) / 2, (lo + hi) / 2
+
+        def ends():
+            return [h * (v + w) for v, w in zip(y0, y1)]
+        if abs(h) < run.least or c in (lo, hi):
+            return ends() if lo == hi else run.stop(ends())
+        at = [c - NEAR[1] * h, c - NEAR[3] * h, c, c + NEAR[3] * h, c + NEAR[1] * h]
+        y = f(at)
+        run.calls += 5
+        if run.calls > 10000:
+            return run.stop(ends())
+        q = seven(h, y0, y, y1)
+        if not run.finite(q):
+            return run.stop(q)
+        if run.top([v - w for v, w in zip(four(h, y0, y, y1), q)]) <= tol:
+            return q
+        x, v = [lo, *at, hi], [y0, *y, y1]
+        total = None
+        for k in range(6):
+            part = step(x[k], x[k + 1], v[k], v[k + 1])
+            total = part if total is None else [s + t for s, t in zip(total, part)]
+        return total
+    return run, step(a, b, ys[0], ys[12])
 
 
 # ----- fminbnd and fminsearch -----
@@ -616,6 +771,163 @@ def deval(args, bad):
     return [matrix(values, len(rows)), matrix(slopes, len(rows))]
 
 
+AREAS = {"integral", "quadgk", "quad", "quadl", "quadv"}
+
+
+def parts_of(v):
+    """The values of v down the columns, each as (re, im)."""
+    return [(z.real, z.imag) for z in np.asarray(o.as2d(v)).astype(np.complex128).reshape(-1, order="F").tolist()]
+
+
+def areas(name, args, n, call, scalar, bad):
+    """integral, quadgk, quad, quadl and quadv."""
+    single = seen = cx = arrays = False
+    shape = (1, 1)
+
+    def run_f(*values):
+        out = call(args[0], list(values))
+        o.refuse(name, out)
+        return out
+
+    def taken(y):
+        """(the values as pairs, is it complex, the shape). One of class single makes the result single."""
+        nonlocal single
+        if o.is_typed(y) and y.v.dtype == np.float32:
+            single, y = True, o.plain_typed(y)
+        if o.is_box(y) or o.is_char(y) or o.is_str(y) or o.is_logical(y):
+            raise bad("integralclass")
+        return parts_of(y), o.is_complex(y), o.shape(y)
+
+    def line(xs, im=None):
+        z = np.array([xs]) if im is None or not any(im) else np.array([[complex(*p) for p in zip(xs, im)]])
+        return o.tidy(z)
+
+    def made(flat, pair, size):
+        z = [complex(*p) for p in zip(flat[::2], flat[1::2])] if pair else flat
+        v = np.array(z, dtype=np.complex128 if pair else np.float64).reshape(size, order="F")
+        v = o.narrow(v) if pair else o.tidy(np.ascontiguousarray(v))
+        if single and o.is_complex(v):
+            raise bad("typedcomplex")
+        return types_ref.convert(v, "single") if single else v
+
+    def same(size):
+        nonlocal shape, seen
+        if not seen:
+            shape, seen = size, True
+        if size != shape:
+            raise bad("integralarray")
+
+    def warn():
+        if len(nr.NOTES) < 20:
+            nr.NOTES.append({"code": "quadtol", "n": 0, "count": 0})
+    if name in ("integral", "quadgk"):
+        def one_of(v):
+            if o.numel(v) != 1:
+                raise bad("scalar")
+            return parts_of(v)[0]
+        a, b = one_of(args[1]), one_of(args[2])
+        known = ["AbsTol", "RelTol", "Waypoints", "ArrayValued" if name == "integral" else "MaxIntervalCount"]
+        full = {"AbsoluteTolerance": "AbsTol", "RelativeTolerance": "RelTol"} if name == "integral" else {}
+        if len(args) % 2 == 0:
+            raise bad("optpairs")
+        given, ways = {}, []
+        for key, v in zip(args[3::2], args[4::2]):
+            key = word(key)
+            if key is None:
+                raise bad("optpairs")
+            close = [full[key]] if key in full else [k for k in known if key and k.lower().startswith(key.lower())]
+            if len(close) != 1:
+                raise bad("optname")
+            what = close[0]
+            if what == "Waypoints":
+                if o.is_fn(v) or o.is_box(v) or o.is_char(v) or o.is_str(v):
+                    raise bad("integralways")
+                ways = parts_of(v)
+                if not all(math.isfinite(x) for z in ways for x in z):
+                    raise bad("integralways")
+                continue
+            d = numbers(v) if not o.is_box(v) else None
+            x = d[0] if d is not None and len(d) == 1 else math.nan
+            fine = x in (0, 1) if what == "ArrayValued" else count(x) or x == math.inf if what == "MaxIntervalCount" else 0 <= x < math.inf
+            if not fine:
+                raise bad("optvalue")
+            if what == "ArrayValued":
+                arrays = x == 1
+            else:
+                given[what] = x
+
+        def values(xs, im=None):
+            if not arrays:
+                y = run_f(line(xs, im))
+                if o.shape(y) != (1, len(xs)):
+                    raise bad("integralsize")
+                got, pair, _ = taken(y)
+                return np.array(got) if pair else np.array([[p[0]] for p in got]), pair
+            rows, pair = [], False
+            for k, x in enumerate(xs):
+                y = run_f(line([x], None if im is None else [im[k]]))
+                if o.is_str(y) or o.is_char(y) or not o.numel(y):
+                    raise bad("integralarray")
+                got, own, size = taken(y)
+                same(size)
+                pair = pair or own
+                rows.append(got)
+            return np.array([[v for p in r for v in (p if pair else p[:1])] for r in rows]), pair
+
+        def tols():
+            return given.get("AbsTol", 1e-5 if single else 1e-10), given.get("RelTol", 1e-4 if single else 1e-6)
+        most = 65536 if name == "integral" and not arrays else given.get("MaxIntervalCount", 650)
+        if len(ways) > 600:
+            raise bad("integralways")
+        points = [a, *ways, b]
+        if any(z[1] for z in points):
+            if not all(math.isfinite(x) for z in points for x in z):
+                raise bad("integralpath")
+            q, e, pair, why = along(values, points, tols, most, name == "integral")
+        else:
+            q, e, pair, why = area(values, a[0], b[0], [z[0] for z in ways], tols, most, name == "integral")
+        if why:
+            warn()
+        return [made(q, pair, shape), made([e], False, (1, 1))][:n]
+    a, b = scalar(args[1]), scalar(args[2])
+
+    def none(k):
+        return len(args) <= k or (not o.is_fn(args[k]) and not o.is_box(args[k]) and not o.numel(args[k]))
+
+    def plain(k):
+        d = None if o.is_box(args[k]) else numbers(args[k])
+        if d is None or len(d) != 1:
+            raise bad("scalar")
+        return d[0]
+    tol = 1e-6 if none(3) else plain(3)
+    if not none(4) and plain(4) != 0:
+        raise bad("quadtrace")
+
+    def point(y):
+        nonlocal cx
+        got, pair, size = taken(o.to_double(y) if o.is_logical(y) else y)
+        cx = cx or pair
+        return got, size
+
+    def f(xs):
+        if name == "quadv":
+            out = []
+            for x in xs:
+                got, size = point(run_f(np.float64(x), *args[5:]))
+                same(size)
+                out.append([v for p in got for v in p])
+            return out
+        got, size = point(run_f(line(xs), *args[5:]))
+        if len(got) != len(xs) or 1 not in size:
+            raise bad("integralsize")
+        return [list(p) for p in got]
+    with np.errstate(all="ignore"):
+        run_, q = (lobatto if name == "quadl" else simpson)(f, a, b, tol, lambda: cx)
+    if not run_.fine:
+        warn()
+    return [made(q if cx else q[::2], cx, shape), np.float64(run_.calls)][:n]
+
+
 def run(name, args, n, call):
     """The outputs of a call. call(f, args) runs a handle."""
     def bad(code):
@@ -629,7 +941,7 @@ def run(name, args, n, call):
     if any(o.is_fn(v) for v in main[1:]):
         raise bad("fnop")
     o.refuse(name, *(v for v in main if not o.is_fn(v)))
-    if not is_ode and any(o.is_complex(v) for v in main):
+    if not is_ode and name not in ("integral", "quadgk") and any(o.is_complex(v) for v in main):
         raise bad("realonly")
     if any(o.is_str(v) for v in main):
         raise bad("strop")
@@ -668,56 +980,8 @@ def run(name, args, n, call):
         if o.is_str(y) or np.asarray(y).size != 1:
             raise bad("fzeroval")
         return float(np.asarray(o.codes(y), dtype=np.float64).reshape(-1)[0])
-    if name == "integral":
-        a, b = scalar(main[1]), scalar(main[2])
-        if len(args) % 2 == 0:
-            raise bad("optpairs")
-        tol = {"Abs": 1e-10, "Rel": 1e-6}
-        ways, arrays = [], False
-        for key, v in zip(args[3::2], args[4::2]):
-            key = word(key)
-            if key is None:
-                raise bad("optpairs")
-            d = numbers(v)
-            if key == "Waypoints":
-                if d is None or not all(math.isfinite(x) and min(a, b) <= x <= max(a, b) for x in d):
-                    raise bad("integralways")
-                ways = sorted(d)
-                continue
-            if key == "ArrayValued":
-                if d is None or len(d) != 1 or d[0] not in (0, 1):
-                    raise bad("optvalue")
-                arrays = d[0] == 1
-                continue
-            if key not in ("AbsTol", "RelTol", "AbsoluteTolerance", "RelativeTolerance"):
-                raise bad("optname")
-            if d is None or len(d) != 1 or not 0 <= d[0] < math.inf:
-                raise bad("optvalue")
-            tol[key[:3]] = d[0]
-        shape = None
-
-        def values(xs):
-            nonlocal shape
-            if not arrays:
-                if a == b:
-                    return np.zeros((1, 1))
-                ys = f(np.array([xs]))
-                if o.is_fn(ys) or o.is_box(ys) or o.is_str(ys) or o.is_char(ys) or o.shape(ys) != (1, len(xs)):
-                    raise bad("integralsize")
-                return o.as2d(ys).astype(np.float64).reshape(-1, 1)
-            rows = []
-            for x in xs:
-                y = f(np.float64(x))
-                if o.is_str(y) or o.is_char(y) or not o.as2d(y).size:
-                    raise bad("integralarray")
-                y = o.as2d(y)
-                shape = shape or y.shape
-                if y.shape != shape:
-                    raise bad("integralarray")
-                rows.append(y.astype(np.float64).reshape(-1))
-            return np.array(rows)
-        q = integral(values, a, b, tol["Abs"], tol["Rel"], ways, bad)
-        return [o.tidy(np.array(q).reshape(shape)) if arrays else np.float64(q[0])]
+    if name in AREAS:
+        return areas(name, args, n, call, scalar, bad)
     opts = Options("optimset", args[len(main)] if len(args) > len(main) else None, bad)
     if "Display" in opts.got and word(opts.got["Display"]) not in ("off", "none", "notify"):
         raise bad("optdisplay")

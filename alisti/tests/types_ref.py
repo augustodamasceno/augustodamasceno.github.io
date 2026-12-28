@@ -54,11 +54,11 @@ RULES = {
     "randi": "dddd d", "linspace": "ffd", "logspace": "ffd", "meshgrid": "dd 12", "diag": "kd", "triu": "kd",
     "tril": "kd", "magic": "d d", "sub2ind": "ddd d", "ind2sub": "dd dd", "round": "fd", "diff": "kdd",
     "trapz": "ssd", "cumtrapz": "kkd", "median": "kd", "mode": "kd rdr", "var": "sdd", "std": "sdd", "cov": "ffd",
-    "corrcoef": "ff", "histcounts": "dd dhd", "accumarray": "dsddd", "quantile": "ksd", "prctile": "ksd", "iqr": "kd",
+    "corrcoef": "ffd", "histcounts": "dd dhd", "accumarray": "dsddd", "quantile": "ksd", "prctile": "ksd", "iqr": "kd",
     "skewness": "fdd", "kurtosis": "fdd", "strfind": "dd d", "strcat": "d d", "strrep": "kdd", "str2double": "d",
     "zscore": "fdd", "movmean": "sdd", "sortrows": "kd rd", "ismember": "dd dd", "union": "kk rdd",
     "intersect": "kk rdd", "setdiff": "kd rd", "setxor": "kk rdd", "normpdf": "fff", "normcdf": "fff",
-    "norminv": "fkk", "tcdf": "ff", "binopdf": "sss", "poisspdf": "kf", "polyval": "ff", "polyfit": "ffd",
+    "norminv": "fkk", "tcdf": "ff", "binopdf": "sss", "poisspdf": "kf", "polyval": "ff", "polyfit": "ffd rr1",
     "polyder": "ss r2", "polyint": "fk", "deconv": "ss", "residue": "ffd r2d", "roots": "f", "gradient": "kd",
     "interp1": "fffdd", "interp2": "k", "spline": "fff", "pchip": "fff", "conv": "ss", "conv2": "ss", "filter": "sss",
     "dot": "ffd", "cross": "kkd", "kron": "kk", "trace": "s", "det": "f", "inv": "f", "pinv": "fd", "norm": "fd",
@@ -66,7 +66,8 @@ RULES = {
     "orth": "fd", "expm": "f", "hess": "f", "schur": "f", "sqrtm": "f", "logm": "f rd", "rref": "fd rd", "fft": "sdd", "ifft": "sdd", "fft2": "sdd", "ifft2": "sdd", "fftshift": "kd",
     "ifftshift": "kd", "filtfilt": "fff", "freqz": "ffdd", "xcorr": "ssd rd", "hann": "d d", "hamming": "d d",
     "butter": "dd d", "detrend": "fd", "unwrap": "fdd", "step": "dd d", "impulse": "dd d", "lsim": "ddd",
-    "rlocus": "dg d2", "bode": "dd d", "nyquist": "dd d", "fzero": "df", "optimset": "d d", "odeset": "d d", "integral": "dffg", "integral2": "dffffg",
+    "rlocus": "dg d2", "bode": "dd d", "nyquist": "dd d", "fzero": "df", "optimset": "d d", "odeset": "d d", "integral": "dffg", "quadgk": "dffg", "quad": "dffddf rd", "quadl": "dffddf rd",
+    "quadv": "dffddf rd", "del2": "ff", "integral2": "dffffg",
     "split": "ddd d", "join": "ddd d", "strncmp": "ddd d",
     "strncmpi": "ddd d", "cell": "dd", "find": "kd ddr", "cat": "d", "ode45": "dffd", "ode23": "dffd", "pad": "dd",
     "sscanf": "ddd", "extractBefore": "dd", "extractAfter": "dd", "extractBetween": "ddd", "gray": "d d",
@@ -807,7 +808,7 @@ def ruled(name, values, n, names, bare, omit, draws=False):
         how = places[min(i, len(places) - 1)]
         if name == "trapz" and i == 1 and len(values) == 2 and O.numel(v) == 1:
             how = "d"  # the dimension of trapz(y, dim)
-        elif name == "integral" and i > 3 and O.word_of(values[i - 1]) == "Waypoints":
+        elif name in ("integral", "quadgk") and i > 3 and (O.word_of(values[i - 1]) or "").lower() == "waypoints":
             how = "f"
         elif name == "polyder" and len(values) == 1:
             how = "f"
@@ -849,6 +850,9 @@ def ruled(name, values, n, names, bare, omit, draws=False):
     def put(v, k):
         if O.is_cell(v):
             return O.Cell(O.objects(*v.v.shape, [put(x, k) for x in v.v.reshape(-1)]))
+        if name == "polyfit" and O.is_struct(v):
+            # The struct of [p, S] = polyfit has its fields in the class of p, but for df, a count.
+            return O.Struct(v.fields, O.objects(*v.v.shape, [{f: x if f == "df" else put(x, k) for f, x in r.items()} for r in v.v.reshape(-1)]))
         if O.is_fn(v) or O.is_box(v) or is_text(v) or O.is_logical(v) or k is None:
             return v
         if O.is_complex(v):
@@ -863,6 +867,9 @@ def ruled(name, values, n, names, bare, omit, draws=False):
     second = 1 if len(read) > 1 and not is_text(read[1]) else 0
     class_of = {"r": lambda: kind, "d": lambda: None, "h": edges, "1": lambda: kind_of(0), "2": lambda: kind_of(second)}
     to = [class_of[ends[min(k, len(ends) - 1)]]() for k in range(max(n, 1))]
+    if name == "del2" and any(is_typed(v) for v in read):
+        import signal_ref
+        return "outs", [put(v, kind_of(0)) for v in signal_ref.del2(read)]
     if name == "gradient" and any(is_typed(v) for v in read):
         import signal_ref
         f = read[0]

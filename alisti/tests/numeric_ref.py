@@ -399,86 +399,90 @@ def conv2(a, b, shape="full"):
     return out
 
 
-def cfilter(b, a, x):
-    bs, as_ = ccol_values(b), ccol_values(a)
+def filter_(b, a, x, zi=None, dim=None):
+    """[y, zf] of MATLAB's filter: zi and zf are what the filter keeps between two values, one value less than the longer of b
+    and a for each lane."""
+    if not is_vec(b) or not is_vec(a):
+        raise NumericError("vector")
+    cx = any(v is not None and is_cx(v) for v in (b, a, x, zi))
+
+    def pairs(v):
+        return ccol_values(v) if cx else [(t, 0.0) for t in col_values(v)]
+    bs, as_ = pairs(b), pairs(a)
     if not bs or not as_:
         raise NumericError("filterab")
+    # The first value of a divides the others: MATLAB stops at 0, NaN and Inf.
     if as_[0] == (0.0, 0.0) or not all(math.isfinite(t) for t in as_[0]):
         raise NumericError("filtera0")
     n = max(len(bs), len(as_))
+    back = len(as_) > 1
     bs += [(0.0, 0.0)] * (n - len(bs))
     as_ += [(0.0, 0.0)] * (n - len(as_))
     if as_[0] != (1.0, 0.0):
         a0 = as_[0]
-        bs = [cdiv(t, a0) for t in bs]
-        as_ = [cdiv(t, a0) for t in as_]
+        bs = [cdiv(t, a0) if cx else (div(t[0], a0[0]), 0.0) for t in bs]
+        as_ = [cdiv(t, a0) if cx else (div(t[0], a0[0]), 0.0) for t in as_]
+    X = np.atleast_2d(np.asarray(x))
+    r, c = X.shape
+    side = (2 if r == 1 else 1) if dim is None else dim
+    if isinstance(side, np.ndarray) or side not in (1, 2):
+        raise NumericError("dim")
+    lanes = X.T if side == 1 else X
+    count = lanes.shape[0]
+    start = None if zi is None or not np.size(zi) else np.atleast_2d(np.asarray(zi))
+    if start is not None:
+        if 1 in start.shape and start.size == n - 1:
+            start = np.tile(start.reshape(-1, 1), (1, count))
+        elif start.shape != (n - 1, count):
+            raise NumericError("filterzi")
+    out, end = np.zeros((count, lanes.shape[1]), dtype=np.complex128), np.zeros((n - 1, count), dtype=np.complex128)
+    for j, lane in enumerate(lanes):
+        z = [0.0 if cx is False else (0.0, 0.0)] * n
+        if start is not None:
+            z[:n - 1] = [(float(np.real(t)), float(np.imag(t))) if cx else float(t) for t in start[:, j]]
+        xs = [(float(np.real(t)), float(np.imag(t))) if cx else float(t) for t in lane]
+        ys = cfilter(bs, as_, xs, z, back) if cx else rfilter([t[0] for t in bs], [t[0] for t in as_], xs, z, back)
+        for into, vals in ((out[j], ys), (end[:, j], z[:n - 1])):
+            for k, y in enumerate(vals):
+                into.real[k], into.imag[k] = y if cx else (y, 0.0)
+    out = out.T if side == 1 else out
+    return [v.copy() if cx else v.real.copy() for v in (out, end)]
+
+
+def rfilter(bs, as_, xs, z, back):
+    """The filter along one lane. z, the states, keeps the last ones. With one value in a nothing goes back into the filter."""
+    n, out = len(bs), []
+    for xn in xs:
+        if n == 1:
+            out.append(xn * bs[0])
+            continue
+        yn = z[0] + bs[0] * xn
+        for k in range(n - 2):
+            z[k] = z[k + 1] + xn * bs[k + 1]
+            if back:
+                z[k] -= yn * as_[k + 1]
+        z[n - 2] = xn * bs[n - 1] - yn * as_[n - 1] if back else xn * bs[n - 1]
+        out.append(yn)
+    return out
+
+
+def cfilter(bs, as_, xs, z, back):
+    n, out = len(bs), []
 
     def add(x, y):
         return (x[0] + y[0], x[1] + y[1])
 
-    def run(xs):
-        z = [(0.0, 0.0)] * n
-        out = []
-        for xn in xs:
-            if n == 1:
-                out.append(cmul(xn, bs[0]))
-                continue
-            yn = add(z[0], cmul(bs[0], xn))
-            for k in range(n - 2):
-                z[k] = csub(add(z[k + 1], cmul(xn, bs[k + 1])), cmul(yn, as_[k + 1]))
-            z[n - 2] = csub(cmul(xn, bs[n - 1]), cmul(yn, as_[n - 1]))
-            out.append(yn)
-        return out
-    shape = np.shape(x) if isinstance(x, np.ndarray) else (1, 1)
-    out = np.zeros(shape, dtype=np.complex128)
-    if is_vec(x):
-        for k, y in enumerate(run(ccol_values(x))):
-            out.real.flat[k], out.imag.flat[k] = y
-        return out
-    for j in range(shape[1]):
-        for k, y in enumerate(run(ccol_values(x[:, j]))):
-            out.real[k, j], out.imag[k, j] = y
-    return out
-
-
-def filter_(b, a, x):
-    if not is_vec(b) or not is_vec(a):
-        raise NumericError("vector")
-    if is_cx(b) or is_cx(a) or is_cx(x):
-        return cfilter(b, a, x)
-    bs, as_ = col_values(b), col_values(a)
-    if not bs or not as_:
-        raise NumericError("filterab")
-    # The first value of a divides the others: MATLAB stops at 0, NaN and Inf.
-    if as_[0] == 0 or not math.isfinite(as_[0]):
-        raise NumericError("filtera0")
-    n = max(len(bs), len(as_))
-    bs += [0.0] * (n - len(bs))
-    as_ += [0.0] * (n - len(as_))
-    if as_[0] != 1:
-        a0 = as_[0]
-        bs = [div(t, a0) for t in bs]
-        as_ = [div(t, a0) for t in as_]
-
-    def run(xs):
-        z = [0.0] * n
-        out = []
-        for xn in xs:
-            if n == 1:
-                out.append(xn * bs[0])
-                continue
-            yn = z[0] + bs[0] * xn
-            for k in range(n - 2):
-                z[k] = z[k + 1] + xn * bs[k + 1] - yn * as_[k + 1]
-            z[n - 2] = xn * bs[n - 1] - yn * as_[n - 1]
-            out.append(yn)
-        return out
-    if is_vec(x):
-        ys = run(col_values(x))
-        return np.array(ys).reshape(np.shape(x)) if isinstance(x, np.ndarray) else ys[0]
-    out = np.empty(x.shape)
-    for j in range(x.shape[1]):
-        out[:, j] = run([float(t) for t in x[:, j]])
+    def less(v, yn, k):
+        return csub(v, cmul(yn, as_[k])) if back else v
+    for xn in xs:
+        if n == 1:
+            out.append(cmul(xn, bs[0]))
+            continue
+        yn = add(z[0], cmul(bs[0], xn))
+        for k in range(n - 2):
+            z[k] = less(add(z[k + 1], cmul(xn, bs[k + 1])), yn, k + 1)
+        z[n - 2] = less(cmul(xn, bs[n - 1]), yn, n - 1)
+        out.append(yn)
     return out
 
 
@@ -1120,9 +1124,79 @@ def mrdivide(a, b):
     return t(mldivide(t(b), t(a), True))
 
 
+def vandermonde(xs, n):
+    rows = []
+    for t in xs:
+        r, p = [0.0] * (n + 1), 1.0
+        for k in range(n, -1, -1):
+            r[k] = p
+            p *= t
+        rows.append(r)
+    return rows
+
+
+def polyfit_all(x, y, n, outs, mean, std, qr):
+    """[p, S, mu] of MATLAB's polyfit. S is a dict of its fields. mean, std and qr are those of the oracle."""
+    if outs < 2:
+        return [polyfit(x, y, n)]
+    if is_cx(x) or is_cx(y):
+        raise NumericError("realonly")
+    xs, ys = col_values(x), col_values(y)
+    if len(xs) != len(ys):
+        raise NumericError("interplen")
+    column = lambda v: np.array(v, dtype=np.float64).reshape(-1, 1)  # noqa: E731
+    mu = None
+    if outs > 2:
+        mu = [mean(column(xs)), std(column(xs))]
+        xs = [div(t - mu[0], mu[1]) for t in xs]
+    p = polyfit(column(xs), y, n)
+    n = int(n)
+    V, ps = vandermonde(xs, n), col_values(p)
+    normr = norm2([v - dot2(r, ps) for v, r in zip(ys, V)])
+    middle = mean(column(ys))
+    share = div(normr, norm2([v - middle for v in ys]))
+    S = {"R": qr(np.array(V).reshape(len(xs), n + 1)), "df": float(len(ys) - (n + 1)), "normr": normr, "rsquared": 1 - share * share}
+    return [p, S] + ([column(mu)] if mu else [])
+
+
+def polyval_all(p, x, S, mu, n):
+    """[y, delta] of MATLAB's polyval. S is a dict, or None when it is not what polyfit gives."""
+    none = isinstance(p, np.ndarray) and p.size == 0
+    if mu is not None:
+        if is_cx(x) or is_cx(mu):
+            raise NumericError("realonly")
+        m = col_values(mu)
+        if len(m) < 2:
+            raise NumericError("polymu")
+        x = each(x, lambda t: div(t - m[0], m[1]))
+    y = polyval(p, x)
+    if n < 2:
+        return [y]
+    count = 0 if none else int(np.size(p))
+    fields = [S.get(k) for k in ("R", "df", "normr")] if S else [None]
+    if any(v is None or not (isinstance(v, (int, float)) or (isinstance(v, np.ndarray) and v.dtype.kind in "fb")) for v in fields):
+        raise NumericError("polys")
+    R, df, normr = fields
+    if np.shape(np.atleast_2d(R)) != (count, count) or np.size(df) != 1 or np.size(normr) != 1:
+        raise NumericError("polys")
+    if is_cx(x) or is_cx(p):
+        raise NumericError("realonly")
+    size = np.shape(np.atleast_2d(np.asarray(x)))
+    if not np.size(x) or not count:
+        return [y, np.zeros(size)]
+    if df == 0:
+        return [y, np.full(size, math.inf)]
+    e = np.atleast_2d(mrdivide(np.array(vandermonde(col_values(x), count - 1)), R)).tolist()
+    out = []
+    for row in e:
+        s = 0.0
+        for v in row:
+            s += v * v
+        out.append(div(normr, math.sqrt(df)) * math.sqrt(1 + s))
+    return [y, np.array(out).reshape(size, order="F").copy()]
+
+
 def polyfit(x, y, n):
-    if not is_vec(x) or not is_vec(y):
-        raise NumericError("vector")
     xs, ys = ([t[0] for t in ccol_values(w)] for w in (x, y))
     if len(xs) != len(ys):
         raise NumericError("interplen")
@@ -1141,15 +1215,7 @@ def polyfit(x, y, n):
                 p = cmul(p, t)
             crows.append(r)
         return cmat([[r[0] for r in clstsq(crows, [[t] for t in ccol_values(y)])]])
-    rows = []
-    for t in xs:
-        r = [0.0] * (n + 1)
-        p = 1.0
-        for k in range(n, -1, -1):
-            r[k] = p
-            p *= t
-        rows.append(r)
-    return mat([[r[0] for r in lstsq(rows, [[t] for t in ys])]])
+    return mat([[r[0] for r in lstsq(vandermonde(xs, n), [[t] for t in ys])]])
 
 
 def norm2(xs):

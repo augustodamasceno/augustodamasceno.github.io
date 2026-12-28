@@ -24,6 +24,7 @@ import eigen_ref as er
 import numeric_ref as nr
 import oracle as o
 import solve_ref as sr
+import types_ref
 from common import Struct
 from numeric_ref import div, eps_of, jmax, jmin, sign
 
@@ -687,7 +688,14 @@ def run(name, args, n, call):
         def row(xs):
             return o.tidy(np.array([xs], dtype=np.float64))
 
+        single_out = False
+
         def same(v, size, code):
+            nonlocal single_out
+            if code == "integral2size" and (o.is_logical(v) or (o.is_typed(v) and v.kind != "single")):
+                raise bad("integralclass")
+            if code == "integral2size" and o.is_typed(v):
+                single_out, v = True, o.plain_typed(v)
             if is_text(v) or o.as2d(v).shape != (1, size):
                 raise bad(code)
             return down(v)
@@ -699,7 +707,8 @@ def run(name, args, n, call):
                 inner = lambda ys: np.array(same(f(row([x] * len(ys)), row(ys)), len(ys), "integral2size")).reshape(-1, 1)  # noqa: E731, B023
                 out.append(sr.integral(inner, lo, hi, tol["AbsTol"] / 10, tol["RelTol"] / 10, [], bad)[0])
             return np.array(out).reshape(-1, 1)
-        return [np.float64(sr.integral(lines, a, b, tol["AbsTol"], tol["RelTol"], [], bad)[0])]
+        q = np.float64(sr.integral(lines, a, b, tol["AbsTol"], tol["RelTol"], [], bad)[0])
+        return [types_ref.convert(q, "single") if single_out else q]
 
     if name == "ode15s":
         if n < 2:

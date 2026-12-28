@@ -28,10 +28,10 @@ const run = (fn, args, f) => record(fn, { args: args.map(enc) }, attempt(() => e
 for (let i = 0; i < 400; i++) {
   const p = random() < 0.1 ? mat(int(0, 1), 0, num) : vec(int(1, 7), random() < 0.7 ? small : num);
   const x = random() < 0.4 ? num() : mat(int(1, 3), int(1, 4), num);
-  run('polyval', [p, x], () => N.polyval(p, x, fail));
+  run('polyval', [p, x], () => N.polyval(p, x, undefined, undefined, 1, fail)[0]);
 }
 const P2 = mat(2, 2, small);
-run('polyval', [P2, 1], () => N.polyval(P2, 1, fail));
+run('polyval', [P2, 1], () => N.polyval(P2, 1, undefined, undefined, 1, fail)[0]);
 
 for (let i = 0; i < 400; i++) {
   const n = int(2, 9);
@@ -74,7 +74,7 @@ for (let i = 0; i < 400; i++) {
   const a = random() < 0.05 ? vec(int(1, 3), () => 0) : vec(int(1, 4), () => small() / 4);
   if (Alisti.matrix.isMat(a)) a.data[0] = pick([1, 1, 1, 2, -0.5, 0.75]);
   const x = random() < 0.3 ? mat(int(2, 6), int(2, 3), small) : random() < 0.1 ? num() : vec(int(1, 20), random() < 0.9 ? small : num);
-  run('filter', [b, a, x], () => N.filter(b, a, x, fail));
+  run('filter', [b, a, x], () => N.filter(b, a, x, undefined, undefined, fail)[0]);
 }
 
 // Square matrices: random, whole numbers, nearly singular, singular, with Inf.
@@ -138,7 +138,7 @@ for (let i = 0; i < 300; i++) {
   const x = random() < 0.5 ? mat(1, m, (k) => xs[k]) : mat(m, 1, (k) => xs[k]);
   const y = vec(m, () => Number((random() * 4 - 2).toPrecision(6)));
   const d = random() < 0.05 ? 1.5 : deg;
-  run('polyfit', [x, y, d], () => N.polyfit(x, y, d, fail));
+  run('polyfit', [x, y, d], () => N.polyfit(x, y, d, 1, fail)[0]);
 }
 
 const vectorNorm = () => {
@@ -168,7 +168,7 @@ for (let i = 0; i < 400; i++) {
   const n = int(1, 7);
   const p = maybe(() => cvec(n, random() < 0.7 ? small : num), () => vec(n, small));
   const x = random() < 0.4 ? maybe(() => cplxOf(1, 1, num), num) : maybe(() => cplxOf(int(1, 3), int(1, 4), num), () => mat(int(1, 3), int(1, 4), num));
-  run('polyval', [p, x], () => N.polyval(p, x, fail));
+  run('polyval', [p, x], () => N.polyval(p, x, undefined, undefined, 1, fail)[0]);
 }
 for (let i = 0; i < 300; i++) {
   const n = int(2, 9);
@@ -195,7 +195,7 @@ for (let i = 0; i < 300; i++) {
   if (Alisti.matrix.isMat(a) && random() < 0.6) { a.data[0] = pick([1, 1, 2, -0.5]); if (a.imag) a.imag[0] = pick([0, 0, 0.5]); }
   if (random() < 0.03) a = cplxOf(1, 2, () => 0);
   const x = random() < 0.25 ? cplxOf(int(2, 6), int(2, 3), small) : random() < 0.1 ? cplxOf(1, 1, small) : maybe(() => cvec(int(1, 20), small), () => vec(int(1, 20), small));
-  run('filter', [b, a, x], () => N.filter(b, a, x, fail));
+  run('filter', [b, a, x], () => N.filter(b, a, x, undefined, undefined, fail)[0]);
 }
 for (let i = 0; i < 200; i++) {
   const m = int(1, 9);
@@ -203,7 +203,7 @@ for (let i = 0; i < 200; i++) {
   const xs = Array.from({ length: m }, (_, k) => k + small() / 8);
   const x = random() < 0.5 ? mat(1, m, (k) => xs[k]) : cplxOf(1, m, (k) => xs[k] / 2);
   const y = random() < 0.8 ? cvec(m, () => Number((random() * 4 - 2).toPrecision(6))) : vec(m, () => Number((random() * 4 - 2).toPrecision(6)));
-  run('polyfit', [x, y, deg], () => N.polyfit(x, y, deg, fail));
+  run('polyfit', [x, y, deg], () => N.polyfit(x, y, deg, 1, fail)[0]);
 }
 for (let i = 0; i < 400; i++) {
   const scale = pick([1, 1, 1e-200, 1e200, 1e-310, 1e300]);
@@ -320,7 +320,7 @@ for (const text of LINES) {
     const b = random() < 0.5 ? mat(m, 1, () => int(-9, 9)) : cmat(m, int(1, 2));
     left(A, b);
   }
-  const fit = (xs, ys, d) => { const x = M2([xs]); const y = M2([ys]); run('polyfit', [x, y, d], () => N.polyfit(x, y, d, fail)); };
+  const fit = (xs, ys, d) => { const x = M2([xs]); const y = M2([ys]); run('polyfit', [x, y, d], () => N.polyfit(x, y, d, 1, fail)[0]); };
   fit([1e80, 2e80, 3e80, 4e80], [1, 2, 3, 5], 2);
   fit([1, 1, 2], [1, 2, 3], 2);
   fit([1e-120, 2e-120, 3e-120], [1, 2, 4], 2);

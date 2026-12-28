@@ -117,7 +117,8 @@
         i = j + 1;
         continue;
       }
-      before = /\s/.test(c) ? '' : c;
+      // The ) of the inputs of a handle ends no value: @(x)'a' has a text.
+      before = /\s/.test(c) || (c === ')' && /@\s*\([\w\s,~]*$/.test(text.slice(0, i))) ? '' : c;
       i++;
     }
     return inside;
@@ -334,7 +335,7 @@
       const dot = ['.*', './', '.^', '.\\'].find((d) => text.startsWith(d, i));
       if (dot) { tokens.push({ type: dot, text: dot, pos: i }); i += 2; continue; }
       if (after && text.startsWith(".'", i)) { tokens.push({ type: "'", text: ".'", pos: i }); i += 2; continue; }
-      if (after && text[i] === "'") { tokens.push({ type: "'", text: "'", pos: i }); i += 1; continue; }
+      if (after && !last.inputs && text[i] === "'") { tokens.push({ type: "'", text: "'", pos: i }); i += 1; continue; }
       // A text: up to the closing quote, where two quotes in a row are one.
       if (text[i] === '"' || text[i] === "'") {
         const q = text[i];

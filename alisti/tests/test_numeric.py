@@ -62,7 +62,7 @@ def out_of(r):
 
 def expected(fn, args):
     """What numeric.js must give: ('value', x) or ('error', code)."""
-    f = {"polyval": ref.polyval, "interp1": ref.interp1, "conv": ref.conv, "conv2": ref.conv2, "filter": ref.filter_, "det": ref.det,
+    f = {"polyval": ref.polyval, "interp1": ref.interp1, "conv": ref.conv, "conv2": ref.conv2, "filter": lambda *v: ref.filter_(*v)[0], "det": ref.det,
          "inv": ref.inv, "mldivide": ref.mldivide, "mrdivide": ref.mrdivide, "polyfit": ref.polyfit, "norm": ref.norm}[fn]
     if fn == "norm" and len(args) > 1 and not isinstance(args[1], str) and not np.iscomplexobj(args[1]):
         args = [args[0], float(args[1])]

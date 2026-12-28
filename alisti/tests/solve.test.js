@@ -6,7 +6,7 @@
 
   SPDX-License-Identifier: BSD-2-Clause
 */
-/* Battery for alisti/src/solve.js: integral, fminbnd, fminsearch, ode45, ode23, odeset and optimset, line by line.
+/* Battery for alisti/src/solve.js: integral, quadgk, quad, quadl, quadv, fminbnd, fminsearch, ode45, ode23, odeset and optimset, line by line.
  * Output: solve.json. Checked by test_solve.py. */
 const { evaluate } = Alisti.engine;
 const uniform = (lo, hi) => lo + random() * (hi - lo);
@@ -33,7 +33,7 @@ session(['q1 = integral(@(x) exp(-x.^2).*log(x).^2, 0, Inf)', 'q2 = integral(@(x
 // Integrals, minimums and equations with a known answer: test_solve.py has the answers in the same order.
 session(['integral(@(x) x.^2, 0, 3)', 'integral(@(x) x.^7 - 3*x.^2, -1, 2)', 'integral(@(x) sqrt(x), 0, 1)', 'integral(@(x) 1./sqrt(x), 0, 1)', 'integral(@(x) sin(x), 0, pi)', 'integral(@(x) exp(-x.^2), -Inf, Inf)',
   'integral(@(x) exp(x), -Inf, 1)', 'integral(@(x) 1./(1 + x.^2), 0, Inf)', 'integral(@(x) 1./(1 + x.^2), -Inf, 0)', 'integral(@(x) 1./(1 + x.^2), Inf, -Inf)', 'integral(@(x) x, 3, 1)', 'integral(@(x) x, 2, 2)',
-  'integral(@(x) abs(x - 0.3), 0, 1)', 'integral(@(x) 1./(1e-4 + x.^2), -1, 1)', 'integral(@(x) cos(50*x), 0, 1)', 'integral(@(x) x > 0.5, 0, 1)'], 'exact_integral');
+  'integral(@(x) abs(x - 0.3), 0, 1)', 'integral(@(x) 1./(1e-4 + x.^2), -1, 1)', 'integral(@(x) cos(50*x), 0, 1)', 'integral(@(x) double(x > 0.5), 0, 1)'], 'exact_integral');
 session(['[x, f, e] = fminbnd(@(x) (x - 2).^2, 0, 5)', '[x, f, e] = fminbnd(@(x) x.^4 - 3*x.^3 + 2, 0, 4)', '[x, f, e] = fminbnd(@(x) cos(x), 0, 6)', '[x, f, e] = fminbnd(@(x) abs(x - 1), -3, 4)',
   '[x, f, e] = fminbnd(@(x) x, 1, 2)', '[x, f, e] = fminbnd(@(x) -x, 1, 2)', "[x, f, e] = fminbnd(@(x) (x - 2).^2, 0, 5, optimset('TolX', 1e-8))", '[x, f, e] = fminbnd(@(x) exp(x) - 2*x, -1, 3)'], 'exact_fminbnd');
 session(['[x, f, e] = fminsearch(@(x) (x - 2)^2, 0)', '[x, f, e] = fminsearch(@(x) (x(1) - 1)^2 + 4*(x(2) + 2)^2, [0; 0])', '[x, f, e] = fminsearch(@(x) sum((x - [1 2; 3 4]).^2, 1) * [1; 1], zeros(2))',
@@ -77,6 +77,30 @@ for (let n = 0; n < 250; n++) {
   const k = int(1, 4);
   session(['c = ' + coefs(k), 'w = [' + Array.from({ length: k }, () => int(1, 9)).join(' ') + ']', '[x, f, e, o] = fminsearch(@(x) sum(w .* (x - c).^2), ' + coefs(k) + pick([')', ", optimset('TolX', 1e-8, 'TolFun', 1e-8))", ", optimset('MaxIter', 30))"])], 'bowl');
   session(['A = [' + Array.from({ length: 2 }, () => coefs(2, 3).slice(1, -1)).join('; ') + ']', '[t, y] = ' + pick(['ode45', 'ode23']) + '(@(t, y) A * y + [t; 1], [0 ' + int(1, 12) / 4 + '], ' + coefs(2) + pick([')', ", odeset('RelTol', 1e-5))", ", odeset('AbsTol', [1e-3 1e-5], 'MaxStep', 0.1))"])]);
+}
+
+// quadgk, quad, quadl and quadv, and integral with complex values. exact_quad: test_solve.py has the exact value of each.
+session(['quadgk(@(x) x.^2, 0, 3)', 'quadgk(@(x) 1./sqrt(x), 0, 1)', 'quadgk(@(x) exp(-x.^2), -Inf, Inf)', 'quadgk(@(x) log(x), 0, 1)', "quadgk(@(x) abs(x - 0.3), 0, 1, 'Waypoints', 0.3)",
+  "quadgk(@(z) 1./z, 1, 1, 'Waypoints', [1i -1 -1i])", "integral(@(z) 1./(2*z - 1), 0, 0, 'Waypoints', [1+1i 1-1i])", 'integral(@(x) exp(1i*x), 0, 1)', "integral(@(x) [x 1i*x^2], 0, 3, 'ArrayValued', true)", 'integral(@(z) z.^2, 0, 1+1i)',
+  'quad(@(x) 1./(x.^3 - 2*x - 5), 0, 2)', 'quadl(@(x) 1./(x.^3 - 2*x - 5), 0, 2)', 'quadv(@(x) [1 x x^2], 0, 3)', "quad('sin', 0, pi)", "quadl('exp(t)', 0, 1)", 'quadv(@(x) exp(1i*x), 0, pi)', 'quad(@(x) log(x), 0, 1, 1e-8)', 'quadl(@(x) x.^0.5, 0, 1)'], 'exact_quad');
+const QUADS = ['quadgk', 'quad', 'quadl', 'quadv'];
+for (const name of QUADS) {
+  session(KINDS.flatMap((v) => [name + '(@(x) x, 0, ' + v + ')', '[q, e] = ' + name + '(@(x) x, ' + v + ', 1)', name + '(' + v + ', 0, 1)', '[q, e] = ' + name + '(@(x) ' + (v.startsWith('@') ? '{' + v + '}' : v) + ', 0, 1)',
+    ...(name === 'quadgk' ? ["AbsTol", "RelTol", "Waypoints", "MaxIntervalCount"].map((o) => "quadgk(@(x) x.^2, 0, 1, '" + o + "', " + v + ')') : [name + '(@(x) x.^2, 0, 1, ' + v + ')', name + '(@(x) x.^2, 0, 1, [], ' + v + ')', name + '(@(x, k) x.^2 + k, 0, 1, [], [], ' + v + ')'])]));
+  session([name + '(@(x) x)', name + '(@(x) x, 0)', '[a, b, c] = ' + name + '(@(x) x, 0, 1)', name + '(@(x) x, 2, 2)', '[q, e] = ' + name + '(@(x) single(x), 0, 1)', '[q, e] = ' + name + '(@(x) x, single(0), 1)', 'class(ans)', name + "(@(x) int8(x), 0, 1)", name + '(@(x) x > 0.5, 0, 1)',
+    '[q, e] = ' + name + '(@(x) 1./x, 0, 1)', '[q, e] = ' + name + '(@(x) 1./x, -1, 1)', '[q, e] = ' + name + '(@(x) nan*x, 0, 1)', '[q, e] = ' + name + '(@(x) 1./(x - 0.3).^2, 0, 1)', '[q, e] = ' + name + '(@(x) sin(50*x), 0, 3)', name + '(@(x) (x.*x)*1i, 0, 1)', name + '(@(x) x, NaN, 1)', name + '(@(x) x, Inf, Inf)', name + ' = 3', name]);
+}
+session(["quad('x.^2', 0, 1)", "quad('t.^2 + 1', 0, 1)", "quad('cos', 0, 1)", "quad('x', 0, 1)", "quad('', 0, 1)", "quad('pi*r.^2', 0, 1)", "quadv('[y 2*y]', 0, 1)", "quadl(\"u.^3\", 0, 1)", "quad('x.^', 0, 1)", "quad('a*b', 0, 1)", "quad('nosuch', 0, 1)", "quad('2', 0, 1)",
+  'quad(@(x, a, b) a*x.^2 + b, 0, 1, [], [], 3, 4)', 'quadl(@(x, a) a*x, 0, 1, 1e-3, 0, 5)', 'quadv(@(x) ones(1, 1 + (x > 0.5)), 0, 1)', 'quadv(@(x) zeros(0, 2), 0, 1)', 'quadv(@(x) [x 1/x], 0, 1)', "quad(@(x) x', 0, 1)", "quad(@(x) x.^2', 0, 1)", 'quad(@(x) 3, 0, 1)', 'quadgk(@(x) 3, 0, 1)', 'quad(@(x) x.^2, 0, 1, 1e-9, 1)',
+  "quadgk(@(x) x, 0, 1, 'MaxI', 5)", "[q, e] = quadgk(@(x) sin(1./x), 0, 1, 'MaxIntervalCount', 20)", "quadgk(@(x) x, 0, 1, 'M')", "quadgk(@(x) x, 0, 1, 'ArrayValued', true)", "quadgk(@(x) x, 0, 1, 'abstol', 1e-3, 'RELTOL', 0)", "integral(@(x) x, 0, 1, 'Rel', 1)", "integral(@(x) x, 0, 1, 'A', 1)", "integral(@(x) x, 0, 1, '', 1)", "integral(@(x) x, 0, 1, 'absolutetolerance', 1)",
+  "integral(@(z) z, 0, 1, 'Waypoints', [1i Inf])", "integral(@(z) z, 0, Inf, 'Waypoints', 1i)", 'integral(@(z) z, 1i, 1i)', "quadgk(@(z) z.^2, 0, 0, 'Waypoints', [1 1i])", "[q, e] = quadgk(@(z) exp(z), 0, 1+2i)", "integral(@(z) [z; 1], 0, 1i, 'ArrayValued', true)", "integral(@(x) x, 0, 1, 'Waypoints', 5)", "integral(@(x) single(x.^2), 0, 1)", "integral(@(x) {x}, 0, 1)", "integral(@(x) 'a' + 0*x, 0, 1)", 'integral(@(x) x.^2, single(0), 1)',
+  'integral(@(x) x.*0 + Inf, 0, 1)', "[q, e] = quadgk(@(x) x.*0 + Inf, 0, 1)", 'integral(@(x) x.^-0.9, 0, 1)', 'integral(@(x) (1 - x).^-0.9, 0, 1)', 'quadgk(@(x) x.^-0.9, 0, 1)', 'quadgk(@(x) (1 - x).^-0.9, 0, 1)', 'integral(@(x) (x - 2).^-0.9, 2, 5)', 'integral(@(x) 1./x.^2, 0, 1)', 'integral(@(x) 1./sqrt(5 - x), 2, 5)']);
+for (let n = 0; n < 300; n++) {
+  const a = int(-20, 20) / 4;
+  const name = QUADS[n % 4];
+  const last = name === 'quadgk' ? pick([')', ", 'RelTol', 1e-10)", ", 'AbsTol', 1e-3, 'Waypoints', " + (a + 0.3) + ')', ", 'MaxIntervalCount', 15)"]) : pick([')', ', 1e-9)', ', 1e-2)']);
+  const body = name === 'quadv' ? pick(['p * [x*x*x; x*x; x; 1]', 'p .* x', 'p * abs(x - 1)']) : pick(['polyval(p, x)', 'p(1)*abs(x - p(2)) + p(3)', 'p(1)./(1 + x.*x) + p(4)*x', '(p(1) + 1i*p(2)) * x.*x + p(3)']);
+  session(['p = ' + coefs(4), '[q, e] = ' + name + '(@(x) ' + body + ', ' + a + ', ' + (a + int(-12, 12) / 4) + last], 'quad');
 }
 
 // The options of integral, fzero with its flag and record, and the struct of ode45 and ode23 with deval.

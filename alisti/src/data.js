@@ -965,6 +965,31 @@
   };
   // cov or corrcoef with rows left out when they hold NaN: 'all' keeps every row, 'complete' drops a row with any NaN, and
   // 'pairwise' drops, for each pair of columns, the rows with a NaN in one of the two.
+  // [R, P, RL, RU] = corrcoef(X, ..., 'Alpha', a). P is the chance of an r at least this far from 0 when the two columns have no
+  // relation, from Student's t with n - 2 degrees of freedom. RL and RU are the ends of the interval that holds the true value
+  // with confidence 1 - a: Fisher's z = atanh(r), whose standard error is 1 / sqrt(n - 3). They need more than 3 rows.
+  const tested = (R, X, how, alpha) => {
+    const mm = M();
+    const [n, p] = mm.shape(X);
+    const d = mm.values(X);
+    const full = (cols) => { let k = 0; for (let i = 0; i < n; i++) if (cols.every((j) => !Number.isNaN(d[i * p + j]))) k++; return k; };
+    const all = Array.from({ length: p }, (_, j) => j);
+    const whole = how === 'complete' ? full(all) : n;
+    const r = mm.values(R);
+    const out = [0, 1, 2].map(() => new Float64Array(p * p));
+    const width = -A.special.erfinv(alpha - 1) * Math.SQRT2;
+    for (let i = 0; i < p; i++) {
+      for (let j = 0; j < p; j++) {
+        const [k, v] = [i * p + j, r[i * p + j]];
+        const rows = how === 'pairwise' ? full([i, j]) : whole;
+        const z = 0.5 * Math.log((1 + v) / (1 - v));
+        const around = rows > 3 ? width / Math.sqrt(rows - 3) : NaN;
+        const t = v * Math.sqrt((rows - 2) / (1 - v * v));
+        [out[0][k], out[1][k], out[2][k]] = i === j ? [v, v, v] : [rows > 2 ? 2 * A.stats.tcdf(-Math.abs(t), rows - 2, false) : v * NaN, A.special.tanh(z - around), A.special.tanh(z + around)];
+      }
+    }
+    return out.map((list) => mm.tidy(new mm.Mat(p, p, list)));
+  };
   const related = (name, X, w, how) => {
     const mm = M();
     // Y may lose its complex values with the rows left out: X says which way to go.
@@ -995,6 +1020,6 @@
   A.data = {
     firstDim, pairwise, sums, sum, prod, mean, variance, std, median, sort, ssort, cumsum, cumprod, cummax, cummin, fmax, fmin, max, min, any,
     all, diff, trapz, find, cpairwise, complexOf, csort, cmax: cextreme(1), cmin: cextreme(-1), cfmax: cpick(1),
-    cfmin: cpick(-1), cvariance, cmedian, laneMean, weighted, nanvariance, cnanvariance, nonzero, cfind, ctrapz, cumtrapz, ccumtrapz, mode, unique, cov, corrcoef, related,
+    cfmin: cpick(-1), cvariance, cmedian, laneMean, weighted, nanvariance, cnanvariance, nonzero, cfind, ctrapz, cumtrapz, ccumtrapz, mode, unique, cov, corrcoef, related, tested,
   };
 })(globalThis.Alisti = globalThis.Alisti || {});
