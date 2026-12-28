@@ -129,10 +129,15 @@ div.bit { display: grid; place-items: center; }
 /* The lead takes the room between the title and the menu, on one line. What does not fit is cut. */
 .page--wide .app .lead { flex: 1 1 0; min-width: 12rem; margin: 0; max-width: none; overflow: hidden; font-size: .85rem; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 599.98px) { .page--wide .app .lead { display: none; } }
+/* bare: true leaves out the header and the footer of the site. The link to the other language goes on the line of the title. */
+.page--bare { --header-h: 0px; }
+.page--bare .app .lang-switch { align-self: center; margin-left: auto; }
+/* The panels end 12px above the end of the window, so the page does not scroll. */
+@media (min-width: 900px) { .page--bare .section.app { padding-bottom: 12px; } }
 
 /* Alisti: its panels are tabs in groups, with splits between the groups (alisti-screen.js draws them from the layout
    of alisti/src/layout.js). On a phone the groups stack, each with most of the screen. From 900px they share the
-   window below the header and the title, and a split between two of them can be dragged. */
+   window below the title, and a split between two of them can be dragged. */
 .alisti {
   /* Line colors, checked for color vision deficiency on the dark surface, in this order. */
   --chart-1: #b069ff;
@@ -283,7 +288,7 @@ div.bit { display: grid; place-items: center; }
 .alisti-about .alisti-profiles__status--bad { color: var(--color-warning); }
 .alisti-profiles__file { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 /* Focus mode: only the menu and the panels. */
-.alisti-focus .site-header, .alisti-focus .site-footer, .alisti-focus .app__back, .alisti-focus .app h1, .alisti-focus .app .lead { display: none; }
+.alisti-focus .app__back, .alisti-focus .app h1, .alisti-focus .app .lead, .alisti-focus .app .lang-switch { display: none; }
 .alisti-focus.page--wide .section.app { padding-block: var(--space-1) var(--space-2); }
 .alisti__log:focus-visible, .alisti__panel:focus-visible { outline-offset: -3px; border-radius: var(--radius-lg); }
 .alisti__log p, .alisti__panel p { margin: 0 0 var(--space-3); }

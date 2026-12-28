@@ -467,7 +467,11 @@ Model and configuration of this phase: Claude Opus 5.6 (`claude-opus-5-6`), effo
 
 Checked: the 41 batteries and the 42 `test_*.py` pass with the seed of the repository and with 777 and 31337, and `audit.py` wrote AUDIT.md again. In the three seeds, 685,062 values have no inexact function behind them and none differs. Of 99,199 values after an inexact function, 105 differ, by 2 ULP at most. Of 1,848 after a distribution, 555 differ, by 242 ULP at most. The largest is `poisspdf('abc', 2)`, with values near 1e-126. They come from `exp` of about -289, and one unit in the last place of the exponent moves the result by hundreds. The batteries reach 357 error codes, and 304 of them must name what the reference names.
 
-### Tokens and times of this work, up to 2026-12-28, 07:04 UTC
+### After Phase 67: the page without the header and the footer of the site
+
+The owner asked for it. `bare: true` in the front matter leaves both out, and only the page of Alisti uses it. The line of the title has the link to the apps, the link to the other language and the menu. From 900 px the panels take the rest of the window, and the page does not scroll. Focus hides the title and its links. `test_page.py` has two new tests, 27 in all: one reads the pages of both languages and four other pages, and one uses Focus. The images of the other pages did not change, but for the clock of the page of time. The demo of the README was recorded again.
+
+### Tokens and times of this work, up to 2026-12-28, 07:20 UTC
 
 Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of review 1, then 67. This table adds up what each one took so far. The numbers of each line are the ones written in the note of that phase, here or in `full-revision-1.md`. They come from the usage that Claude Code records for each answer of the model, each answer counted once. The time is from the first to the last answer of the phase, with the waits for the batteries inside it.
 
@@ -485,8 +489,9 @@ Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of revie
 | Phase 62, first part | 2026-12-27, 16:48 to 18:13 | 1 h 25 | 150 | 308 | 407,031 | 35,826,735 | 152,851 |
 | Phase 62, second part | 2026-12-27, 18:24 to 19:50, and 2026-12-28, 02:04 to 02:22 | 1 h 44 | 149 | 310 | 1,193,607 | 28,498,695 | 230,832 |
 | Phase 67 | 2026-12-28, 02:24 to 07:04 | 4 h 40 | 483 | 986 | 3,501,471 | 101,853,902 | 663,609 |
-| Total | | 30 h 46 | 2,262 | 4,574 | 10,944,802 | 497,581,484 | 3,119,915 |
+| Header and footer | 2026-12-28, 07:04 to 07:20 | 0 h 16 | 21 | 44 | 65,722 | 4,599,336 | 15,479 |
+| Total | | 31 h 02 | 2,283 | 4,618 | 11,010,524 | 502,180,820 | 3,135,394 |
 
-Every line but the last two before the total ran on Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, in Claude Code, one session that was summarized many times. The second part of Phase 62 ran on Claude Opus 5.6 (`claude-opus-5-6`), effort level `xhigh`, adaptive thinking, in Claude Code, in two sessions, with no subagent. Phase 67 ran on Claude Opus 5.6 too, with effort level `xhigh` at the start and another level later. Phase 59 also used one subagent (Claude Haiku 5.5), which is not in the table: 2 answers, 4 of input not cached, 11,798 written to the cache, 4,486 read from the cache, 1,575 of output.
+Every line but the last three before the total ran on Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, in Claude Code, one session that was summarized many times. The second part of Phase 62 ran on Claude Opus 5.6 (`claude-opus-5-6`), effort level `xhigh`, adaptive thinking, in Claude Code, in two sessions, with no subagent. Phase 67 and the work on the header and footer ran on Claude Opus 5.6 too, with effort level `xhigh` at the start and another level later. The line of the header and footer also has the commit of Phase 67. Phase 59 also used one subagent (Claude Haiku 5.5), which is not in the table: 2 answers, 4 of input not cached, 11,798 written to the cache, 4,486 read from the cache, 1,575 of output.
 
-Only the first part of Phase 62 ran on Claude Fable 5.2. The owner moved the rest to another model on 2026-12-27, when the usage limit of this one was almost reached. The two notes of Phase 62 in `full-revision-1.md` say what each part did. The line of the second part also holds the first work on Phase 67, which was done while the batteries ran. The removal of the header and footer of the page of Alisti is the work that comes after Phase 67.
+Only the first part of Phase 62 ran on Claude Fable 5.2. The owner moved the rest to another model on 2026-12-27, when the usage limit of this one was almost reached. The two notes of Phase 62 in `full-revision-1.md` say what each part did. The line of the second part also holds the first work on Phase 67, which was done while the batteries ran.

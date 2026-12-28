@@ -20,7 +20,7 @@ gives each value back, bit for bit, and runs in MATLAB too; `load` opens such a 
 panel, has four ready arrangements (the usual one, Editor and plots, plots only, three columns) and swaps the two
 sides. A tab dragged to another group joins it, and a tab dropped on an edge of a group, or of the whole layout, opens
 a new group there. The ⋮ of each group, or a right click on a tab, lists the same moves for the keyboard and for
-touch. The menu also shares the open plots among groups of their own: side by side, stacked or in a grid. Profiles saves the layout, the variables, the plots and the Editor files under a name, in this browser, and opens them again. It also writes them to `alisti-session.json` and reads them from it. Focus hides the header of the site and the title, and Esc brings them back. The page keeps the layout and the
+touch. The menu also shares the open plots among groups of their own: side by side, stacked or in a grid. Profiles saves the layout, the variables, the plots and the Editor files under a name, in this browser, and opens them again. It also writes them to `alisti-session.json` and reads them from it. The page has no header and no footer of the site. The link to the apps and the link to the other language are on the line of the title. Focus hides the title and these links, and Esc brings them back. The page keeps the layout and the
 open files in the browser (`localStorage`).
 
 Functions and arrays have the same interface as MATLAB's, so code written in Alisti runs in MATLAB. The Doc tab of the page
@@ -949,7 +949,7 @@ page of Alisti in headless Chromium. It types lines and reads what the page show
 Memory, the plots, and the commands that the worker runs (`clc`, `clear`, `clearvars`, `doc`, `format`, `help`, `save`,
 `who`, `whos`), also inside a function of a script run from the Editor. It also checks what the page does with
 `figure(n)`, `close(n)`, `clf` and `hold`, the data of a plot, Tab, a file with CRLF, the Share link and three session
-files. No script of the page may fail. `load` opens the file window of the browser, so it is not typed.
+files. The page has no header and no footer of the site, and Focus hides the title and its links. No script of the page may fail. `load` opens the file window of the browser, so it is not typed.
 
 Each JSON file says what it was made from. `made_from` is the SHA-256 of `src/`, `harness.js` and its battery, and
 `seed` is the seed of its random cases. A test refuses a file made from other code, from another seed or with cases

@@ -78,13 +78,17 @@
 
   {% include analytics.html %}
 </head>
-<body{% if page.wide %} class="page--wide"{% endif %}>
+<body{% if page.wide %} class="page--wide{% if page.bare %} page--bare{% endif %}"{% endif %}>
   <a class="skip-link" href="#main">{{ t.skip }}</a>
+  {%- unless page.bare %}
   {% include header.html %}
+  {%- endunless %}
   <main id="main">
     {{ content }}
   </main>
+  {%- unless page.bare %}
   {% include footer.html %}
+  {%- endunless %}
   <script src="{% include asset.html path='/assets/js/site.js' %}" defer></script>
   {%- if page.js %}
   <script src="{% include asset.html path=page.js %}" defer></script>

@@ -46,6 +46,16 @@ const last = async (line) => { const before = $('alisti-log').children.length; a
 const memory = () => [...d.querySelectorAll('#alisti-vars > li')].map((li) => li.innerText.replace(/\s+/g, ' ').trim());
 const plots = () => d.querySelectorAll('.alisti__plot, .alisti__figure, #alisti-part-plots svg').length;
 say('start', { log: $('alisti-log').children.length, input: !!$('alisti-input') });
+const links = () => ['.app__back', '.app h1', '.app .lang-switch'].map((q) => { const e = d.querySelector(q); return !!e && e.getClientRects().length > 0; });
+const titleLine = { before: links(), menu: $('alisti-focus').getClientRects().length > 0, top: Math.round(d.querySelector('.alisti__dock').getBoundingClientRect().top) };
+$('alisti-focus').click();
+await nap(80);
+titleLine.focus = links();
+titleLine.focusTop = Math.round(d.querySelector('.alisti__dock').getBoundingClientRect().top);
+d.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+await nap(80);
+titleLine.after = links();
+say('titleLine', titleLine);
 say('matrix', await last('A = [4 -2; 1 1]'));
 say('quiet', await last('x = linspace(0, 1, 5);'));
 say('memory', memory());
@@ -694,6 +704,30 @@ class Page(unittest.TestCase):
         self.assertEqual(len(said["hidden"]), 1)
         self.assertIn("Every panel is hidden", said["hidden"][0])
         self.assertEqual(said["shown"], [])
+
+
+    def test_no_header(self):
+        """The page of Alisti has no header and no footer of the site, in both languages. The line of the title has the
+        links to the apps and to the other language. The other pages keep the header and the footer."""
+        site = Path(self.folder) / "site"
+        read = lambda path: (site / path / "index.html").read_text(encoding="utf-8")
+        for path, apps, other in (("alisti", "/apps/", "/pt/alisti/"), ("pt/alisti", "/pt/apps/", "/alisti/")):
+            text = read(path)
+            self.assertNotIn("site-header", text)
+            self.assertNotIn("site-footer", text)
+            self.assertRegex(text, rf'<a class="app__back" href="{apps}"')
+            self.assertEqual(re.findall(r'<a class="lang-switch" href="([^"]*)"', text), [other])
+        for path in ("", "apps", "ieee754", "pt/ieee754"):
+            text = read(path)
+            for part in ('<header class="site-header"', '<footer class="site-footer"', '<a class="lang-switch"'):
+                self.assertEqual(text.count(part), 1, f"{part} in /{path}")
+
+    def test_focus(self):
+        """Focus hides the title and its links and gives their room to the panels. Esc brings them back."""
+        said = self.said["titleLine"]
+        self.assertEqual((said["before"], said["focus"], said["after"]), ([True] * 3, [False] * 3, [True] * 3))
+        self.assertTrue(said["menu"])
+        self.assertLessEqual(said["focusTop"], said["top"])
 
 
 if __name__ == "__main__":

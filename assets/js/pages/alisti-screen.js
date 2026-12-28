@@ -117,7 +117,7 @@ window.AlistiScreen = (() => {
       for (const f of listeners) f();
     };
 
-    // The room below the header and the title, on a wide screen.
+    // The room below the title, on a wide screen.
     const fit = () => {
       if (!wide.matches) { root.style.removeProperty('--alisti-h'); return; }
       const top = dock.getBoundingClientRect().top + window.scrollY;
@@ -603,7 +603,7 @@ window.AlistiScreen = (() => {
     });
     screen.watch(() => { if (!list.hidden) fillChecks(); });
 
-    // Focus mode: the header of the site and the title go, so the panels take the window. Esc brings them back.
+    // Focus mode: the title goes, so the panels take the window. Esc brings it back.
     const focusButton = $('alisti-focus');
     const about = $('alisti-about');
     const focusMode = (on) => {
