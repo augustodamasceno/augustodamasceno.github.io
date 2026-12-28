@@ -13,7 +13,7 @@ __version__ = "0.1"
 __copyright__ = "Copyright (c) 2026, Augusto Damasceno."
 __license__ = "BSD-2-Clause"
 
-# Records the demo of Alisti: a session of about 34 seconds on the page, typed and clicked by this script in headless
+# Records the demo of Alisti: a session on the page, typed and clicked by this script in headless
 # Chromium, frame by frame. ffmpeg makes a GIF and an MP4 of the frames, in English and in Portuguese, in two sizes:
 # 1200x675 and 1080x1080. The 1200x675 GIF of each language also goes to assets/img/alisti-demo-<lang>.gif, which
 # the READMEs show. The other files go to .preview/demo/, which git does not keep: they are to post elsewhere.
@@ -49,18 +49,39 @@ SIZES = {"wide": (1200, 675), "square": (1080, 1080)}
 WEB_BYTES = 3 * 1024 * 1024
 BACKGROUND = "0x0e0b16"
 
-# What is typed on the command line, with the seconds each result stays on the screen.
+# What is typed on the command line, with the seconds each result stays on the screen: a matrix, its eigenvalues, a
+# linear system, integers that stop at the limit of their class, and a text.
 LINES = [
-    ("A = [4 -2; 1 1]", 0.9),
+    ("A = [4 -2; 1 1]", 0.7),
     ("[V, D] = eig(A)", 1.1),
+    ("x = A \\ [2; 3]", 1.0),
+    ("n = int8([100 120]) + 20", 1.1),
+    ("s = sprintf('x is %.2f', x(1))", 1.0),
 ]
+# An error says what is wrong and where. Then a plot of its own.
+WRONG = ("A * [1 2 3]", 1.9)
+CURVES = [
+    ("t = linspace(0, 4*pi, 300);", 0.3),
+    ("plot(t, sin(t), t, exp(-t/4) .* cos(3*t))", 0.8),
+]
+TITLE = {"en": "title('Two waves')", "pt": "title('Duas ondas')"}
+# What is searched in the Doc, whose first example is then run.
+SEARCH = "fft"
+# The script typed in the Editor.
+SCRIPT = {
+    "en": "% Roots of cos(x) = x / 4\nf = @(x) cos(x) - x / 4;\nfor a = [1 -2 -4]\n  r = fzero(f, a);\n  fprintf('root near %2d: %.6f\\n', a, r)\nend",
+    "pt": "% Raízes de cos(x) = x / 4\nf = @(x) cos(x) - x / 4;\nfor a = [1 -2 -4]\n  r = fzero(f, a);\n  fprintf('raiz perto de %2d: %.6f\\n', a, r)\nend",
+}
 # The example scripts that the Editor loads and runs: the folder in alisti/examples/, the file, and the seconds that
 # the code and then its plot stay on the screen.
 EXAMPLES = [
-    ("ai/fuzzy", "braking", 1.9, 2.2),
-    ("geometry", "solids", 1.4, 2.4),
+    ("ai/fuzzy", "braking", 1.5, 2.0),
+    ("geometry", "solids", 1.1, 2.2),
+    ("control", "pi_pd_pid", 1.1, 2.0),
+    ("ai/learning", "kmeans", 1.1, 2.0),
+    ("numerical", "terrain", 1.1, 2.2),
 ]
-PROFILE = {"en": "Fuzzy brakes and solids", "pt": "Freio fuzzy e sólidos"}
+PROFILE = {"en": "Demo with six plots", "pt": "Demo com seis gráficos"}
 
 # Helpers that run in the page: typing, the wait for a run to end, and a dot that stands for the mouse.
 HELPERS = r"""
@@ -279,17 +300,34 @@ class Browser:
 
 
 def story(b, lang, tile):
-    """The session of the demo: a matrix and its eigenvalues, the Memory tab, two example scripts loaded and run in
-    the Editor, each in its figure, their plots shared by the Screen menu, and a profile saved."""
+    """The session of the demo: a matrix, its eigenvalues and a linear system, integers and text, the Memory tab, an
+    error, a plot, a search in the Doc and one of its examples, a script typed in the Editor, five example scripts
+    loaded and run, each in its figure, the plots shared by the Screen menu, Focus, and a profile saved."""
     b.hold(0.8)
     for text, stay in LINES:
         b.enter(text, stay)
-    b.click("#alisti-tab-memory", 1.7)
-    for n, (folder, name, read, look) in enumerate(EXAMPLES):
-        # A script draws on the current plot, so each one after the first gets a new figure.
-        if n:
-            b.enter("figure", 0.5)
-        b.click("#alisti-tab-editor", 0.6)
+    b.move("#alisti-vars > li:nth-last-child(2)", 1.4)
+    b.enter(*WRONG)
+    for text, stay in CURVES:
+        b.enter(text, stay)
+    b.enter(TITLE[lang], 1.6)
+    b.click("#alisti-tab-doc", 0.6)
+    b.type("alisti-doc-search", SEARCH)
+    b.run("__demo.settle()")
+    b.hold(1.4)
+    b.click(".alisti__doc-entry:not([hidden]) .alisti__doc-run", 0)
+    b.run("__demo.idle()")
+    b.hold(1.6)
+    b.click("#alisti-tab-editor", 0.4)
+    b.type("alisti-code", SCRIPT[lang])
+    b.hold(0.5)
+    b.click("#alisti-run", 0)
+    b.run("__demo.idle()")
+    b.hold(1.8)
+    for folder, name, read, look in EXAMPLES:
+        # A script draws on the current plot, so each one gets a new figure.
+        b.enter("figure", 0.3)
+        b.click("#alisti-tab-editor", 0.4)
         before = b.run("__demo.code()")
         b.choose("#alisti-area", b.run(f"__demo.area({json.dumps(folder)})"), 0.6)
         b.choose("#alisti-examples", f"{folder}/{name}", 0)
@@ -302,7 +340,9 @@ def story(b, lang, tile):
     b.click("#alisti-screen", 0.6)
     b.click('#alisti-screen-list [data-preset="plots"]', 0.8)
     b.click("#alisti-screen", 0.5)
-    b.click(f'#alisti-screen-list [data-tile="{tile}"]', 2.4)
+    b.click(f'#alisti-screen-list [data-tile="{tile}"]', 2.6)
+    b.click("#alisti-focus", 2.0)
+    b.click("#alisti-focus", 0.5)
     b.click("#alisti-profiles-open", 0.7)
     b.type("alisti-profile-name", PROFILE[lang])
     b.hold(0.3)
@@ -331,9 +371,12 @@ def encode(frames, folder, name, width, height):
 
 
 def gif(listing, path, fps):
-    """A GIF with a palette of its own. Only the part of each frame that changed is written."""
-    graph = f"fps={fps},split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle"
-    sh(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(listing), "-filter_complex", graph,
+    """A GIF with a palette of its own. Only the part of each frame that changed is written. The palette is made first
+    and apart: in one graph with split, ffmpeg would keep every frame in memory, more than 3 GB of them."""
+    frames = ["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(listing)]
+    palette = listing.parent / "palette.png"
+    sh([*frames, "-vf", f"fps={fps},palettegen=max_colors=128:stats_mode=diff", "-frames:v", "1", "-update", "1", str(palette)])
+    sh([*frames, "-i", str(palette), "-filter_complex", f"[0:v]fps={fps}[v];[v][1:v]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle",
         "-map_metadata", "-1", "-fflags", "+bitexact", str(path)])
 
 
@@ -359,8 +402,7 @@ def main():
                 b = Browser(width, height)
                 try:
                     b.open(base + PAGES[lang])
-                    # Side by side in the wide frame, stacked in the square one, where the plots get the whole width.
-                    story(b, lang, "row" if width > height else "col")
+                    story(b, lang, "grid")
                 finally:
                     b.close()
                 name = f"alisti-demo-{lang}-{width}x{height}"

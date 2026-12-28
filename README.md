@@ -23,7 +23,7 @@ Alisti is a math, science and engineering lab that runs in the browser. Its code
 [`alisti/`](alisti/README.md). Its functions and arrays have the same interface as MATLAB's, so code written in
 Alisti runs in MATLAB. Every function is tested against NumPy.
 
-[![Alisti in use: a matrix and its eigenvalues on the command line, the variables in the Memory tab, two example scripts run in the Editor (a fuzzy system that brakes a car, and four solids in 3-D), their plots side by side and a profile saved](assets/img/alisti-demo-en.gif)](https://augustodamasceno.org/alisti/)
+[![Alisti in use: a matrix, its eigenvalues and a linear system on the command line, the variables in the Memory tab, an error with its reason, a plot, an example run from the Doc tab, a script typed in the Editor, five example scripts (a fuzzy system that brakes a car, four solids in 3-D, PID control, k-means and a terrain), the six plots in a grid and a profile saved](assets/img/alisti-demo-en.gif)](https://augustodamasceno.org/alisti/)
 
 `tools/make-demo.py` records this GIF on the page itself, in English and in Portuguese.
 
