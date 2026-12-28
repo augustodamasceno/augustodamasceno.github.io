@@ -188,6 +188,9 @@ in MATLAB R2026b, where it ended in an error, and `test_refused.py` checks that 
 | Values that were taken by mistake | 125 | `randperm('a', 3)` | error `text` |
 | The later places | 151 | `r = iqr([1 2; 3 10], []);` | error `dim` |
 | Single and integer values in the later places | 146 | `r = cumtrapz(true, int8([1 4 9]));` | error `intmix` |
+| Weights of var and std, and corrcoef of two numbers | 71 | `r=corrcoef("a",1);` | error `strop` |
+| Symmetric transforms | 11 | `r=ifft([1 2 3],'');` | error `ifftopt` |
+| Deleting with a literal [] | 102 | `A=1:4; e=[]; A(1)=e; r=A;` | error `assign` |
 
 ## Conventions that follow MATLAB
 
@@ -1706,7 +1709,7 @@ The tests compare every line and every script with the reference, value by value
 it comes from a function without one right answer (`sin`, `exp`, `randn`, `gamma`, the distributions and the
 others of `INEXACT` in `tests/oracle.py`), in its own line or in a line that made a variable it reads. Every
 other value must be the same double. This table has each value that is not the double of the reference, in
-the batteries where one is: `engine.json` (22374 lines), `numbers.json` (1302 lines), `stats.json` (4231 lines), `interp.json` (25426 lines), `program.json` (706 scripts), `doc.json` (1048 examples).
+the batteries where one is: `engine.json` (24774 lines), `numbers.json` (1302 lines), `stats.json` (4231 lines), `interp.json` (25426 lines), `program.json` (706 scripts), `doc.json` (1052 examples).
 For the distributions and for `gamma`, `erf` and the like the reference is the exact value, rounded once.
 
 | Battery | Script, by its first line | Line | Values | Largest difference | Functions behind the value |

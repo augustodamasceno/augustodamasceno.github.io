@@ -335,7 +335,7 @@
           const s = mm.letters(it.vals);
           if (p.type === 's') out += padText(cut(s), forText);
           else if (p.type === 'c' && it.vals.length === 1) out += padText(s, forText);
-          else if ('feEgG'.includes(p.type)) out += number(str2double(s)[0], p);
+          else if ('feEgG'.includes(p.type)) out += number(textNumber(s)[0], p);
           else stop('strnum', '%' + p.type);
           continue;
         }
@@ -502,15 +502,15 @@
     return strtrim(strvcat(lines));
   };
 
-  // The number a text holds, as MATLAB's str2double: [re, im], or [NaN, 0] when the text is not one number. White
-  // space around it is left out. A number is digits with a point, an exponent after e or E, and commas between
+  // The number a text of a string array holds, for double and sprintf: [re, im], or [NaN, 0] when the text is not one
+  // number. White space around it is left out. A number is digits with a point, an exponent after e or E, and commas between
   // the digits before the point, which are left out; or Inf or NaN in any case. An exponent after d or D is not read:
-  // str2double('1d3') is NaN. A sign may lead. The imaginary part
+  // double("1d3") is NaN. A sign may lead. The imaginary part
   // ends with i or j, and its number may be left out (i is 1i): 2i, -i, 1 - 2.5j. The value of the digits is the
   // nearest double, as JavaScript's Number reads them.
   const NUM = '(?:(\\d[\\d,]*(?:\\.\\d*)?|\\.\\d+)(?:[eE]([+-]?\\d+))?|(inf|nan))';
   const PARSE = new RegExp(`^([+-]?)(?:${NUM}(?:[ \\t\\n\\v\\f\\r]*([+-])[ \\t\\n\\v\\f\\r]*${NUM}?([ij]))?|${NUM}?([ij]))$`, 'i');
-  const str2double = (text) => {
+  const textNumber = (text) => {
     const m = PARSE.exec(text.replace(/^[ \t\n\v\f\r]+|[ \t\n\v\f\r]+$/g, ''));
     if (!m) return [NaN, 0];
     const value = (mant, exp, word) => {
@@ -525,6 +525,64 @@
     const re = sign(m[1], value(m[2], m[3], m[4]));
     if (m[5] === undefined) return [re, 0];
     return [re, sign(m[5], value(m[6], m[7], m[8]))];
+  };
+
+  // MATLAB's str2double of one text, by rules found by typing texts in MATLAB R2026b (tests/matlab_values.json): [re, im,
+  // two], or [NaN, 0, false] when the text is not one number. two: the text has both parts, so the value stays complex
+  // when im is 0. Every comma is left out, and so is the white space around the text. A number is decimal digits with a
+  // point and an exponent after e or E, or 0x and hexadecimal digits with a point and an exponent of 2 after p, or Inf or
+  // NaN in any case. A hexadecimal number that ends in the digit e is not read before white space or at the end. An imaginary part is a number before i or
+  // j, with or without *, or i alone, or i * a number. The two parts come in any order with + or - between them, and the
+  // number of the second one can have its own sign: 1--2i is 1+2i. No white space goes between a sign and its number.
+  const SPACE = '[ \\t\\n\\v\\f\\r]*';
+  const ONE = '(?:0[xX](?=\\.?[\\da-fA-F])[\\da-fA-F]*\\.?[\\da-fA-F]*(?:[pP][+-]?\\d+)?|(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?|[iI][nN][fF]|[nN][aA][nN])';
+  const UNIT = '[ij]';
+  // The groups of a part: the number, the sign and the number of i * number, and i alone.
+  const part = (lead) => `(?:([+-]?${ONE})(?:${SPACE}(?:\\*${SPACE})?(${UNIT}))?|${lead}${UNIT}(?:${SPACE}\\*${SPACE}([+-]?${ONE}))?)`;
+  const TWO = new RegExp(`^${part(`([+-]?)${SPACE}`)}(?:${SPACE}([+-])${SPACE}${part('()')})?$`);
+  // n 2^e as the nearest double, for a whole BigInt n: n is cut to 53 bits, or to fewer near 0, with a tie to even.
+  const scaled = (n, e) => {
+    const bits = n.toString(2).length;
+    if (n === 0n || bits + e < -1100) return 0;
+    if (bits + e > 1100) return Infinity;
+    const drop = Math.max(bits - 53, -1074 - e, 0);
+    let q = n >> BigInt(drop);
+    if (drop) {
+      const rest = n - (q << BigInt(drop));
+      const middle = 1n << BigInt(drop - 1);
+      if (rest > middle || (rest === middle && q % 2n === 1n)) q += 1n;
+    }
+    const by = Math.trunc((e + drop) / 2);
+    return Number(q) * 2 ** by * 2 ** (e + drop - by);
+  };
+  const digitsOf = (s) => {
+    const sign = s[0] === '-' ? -1 : 1;
+    const t = s.replace(/^[+-]/, '').toLowerCase();
+    if (t === 'inf') return sign * Infinity;
+    if (t === 'nan') return NaN;
+    if (!t.startsWith('0x')) return sign * Number(t);
+    const [, whole_, , rest = '', , p = '0'] = /^0x([\da-f]*)(\.([\da-f]*))?(p([+-]?\d+))?$/.exec(t);
+    // The nearest double: the digits as one whole number, rounded once by BigInt, then a power of 2.
+    return sign * scaled(BigInt(`0x0${whole_}${rest}`), Number(p) - 4 * rest.length);
+  };
+  const str2double = (text) => {
+    const none = [NaN, 0, false];
+    const t = text.replace(/,/g, '').replace(/^[ \t\n\v\f\r]+|[ \t\n\v\f\r]+$/g, '');
+    const m = /0x[\da-f.]*e([ \t\n\v\f\r]|$)/i.test(t) ? null : TWO.exec(t);
+    if (!m) return none;
+    // [value, imaginary] of the part whose groups start at k.
+    const read = (k) => {
+      const [number, unit, sign, times] = m.slice(k, k + 4);
+      if (number !== undefined) return [digitsOf(number), unit !== undefined];
+      const x = times === undefined ? 1 : digitsOf(times);
+      return [sign === '-' ? -x : x, true];
+    };
+    const [x, imaginary] = read(1);
+    if (m[5] === undefined) return imaginary && x !== 0 ? [0, x, false] : [x, 0, false];
+    const [y, other] = read(6);
+    if (imaginary === other) return none;
+    const second = m[5] === '-' ? -y : y;
+    return imaginary ? [second, x, true] : [x, second, true];
   };
 
   // MATLAB's format short, for one number.
@@ -624,7 +682,7 @@
   };
 
   A.text = {
-    exact, round, fixed, expo, general, parseFormat, sprintf, num2str, whole, cnum2str, num2strRows, num2strFormat, str2double,
+    exact, round, fixed, expo, general, parseFormat, sprintf, num2str, whole, cnum2str, num2strRows, num2strFormat, str2double, textNumber,
     number, short, source, complexText,
   };
 })(globalThis.Alisti = globalThis.Alisti || {});

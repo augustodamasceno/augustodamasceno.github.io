@@ -92,7 +92,7 @@
     if (own(A.optim.OUTPUTS, name)) return A.optim.OUTPUTS[name];
     if (own(A.pattern.OUTPUTS, name)) return A.pattern.OUTPUTS[name];
     if (name === 'feval' || name === 'deal') return Infinity;
-    return { sort: 2, find: 3, eig: 2, svd: 3, meshgrid: 2, mode: 3, unique: 3, cellfun: Infinity, arrayfun: Infinity,
+    return { sort: 2, var: 2, std: 2, find: 3, eig: 2, svd: 3, meshgrid: 2, mode: 3, unique: 3, cellfun: Infinity, arrayfun: Infinity,
       structfun: Infinity, strsplit: 2,
       lu: 3, qr: 2, chol: 2 }[name] || 1;
   };
@@ -195,9 +195,27 @@
   const ZERO_SIDE = { asin: (x) => (x > 1 ? -0 : 0), acos: (x) => (x >= -1 ? -0 : 0), atanh: (x) => (x < -1 ? -0 : 0) };
   // A NaN with no imaginary part gives NaN + 0i in every complex function, as MATLAB: asin([2 NaN]) has NaN + 0i.
   const plainNaN = (f) => (x, y) => (Number.isNaN(x) && y === 0 ? [NaN, 0] : f(x, y));
-  // A complex product, quotient or power with a part that is not finite follows MATLAB's rule (arithmetic.js, lined).
-  const complexOp = (op) => (op === 'mul' || op === 'div' || op === 'pow' ? A.arithmetic.lined(op, A.complex[op]) : A.complex[op]);
   const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+  // On a branch cut the sign of a zero part does not choose the side in MATLAB, as it does in C and NumPy: log of -3 - 0i
+  // is that of -3. On the imaginary axis atan(2i) has the real part -pi/2 and asinh(2i) the real part 1.317, and at -2i
+  // both change sign. The log of any zero is -Inf + 0i.
+  const LOGS = new Set(['log', 'log2', 'log10']);
+  const oneSide = (name, f) => (x, y) => {
+    if (y === 0) {
+      if (x === 0 && LOGS.has(name)) return [-Infinity, 0];
+      if (own(OUTSIDE, name) && OUTSIDE[name](x)) return f(x, own(ZERO_SIDE, name) ? ZERO_SIDE[name](x) : 0);
+    }
+    if (x === 0 && y !== 0 && (name === 'atan' || name === 'asinh')) return f((name === 'atan' ? y > 1 : y < -1) ? -0 : 0, y);
+    return f(x, y);
+  };
+  // A complex product, quotient or power with a part that is not finite follows MATLAB's rule (arithmetic.js, lined). A
+  // negative real base takes the upper side of the cut, unless the power is whole and so has no cut.
+  const complexOp = (op) => {
+    if (op !== 'mul' && op !== 'div' && op !== 'pow') return A.complex[op];
+    const f = A.arithmetic.lined(op, A.complex[op]);
+    if (op !== 'pow') return f;
+    return (x, y, p, q) => f(x, y === 0 && x < 0 && !(q === 0 && Number.isInteger(p)) ? 0 : y, p, q);
+  };
   const fail = (code, node, text = '', count = 0) => new A.AlistiError(code, node.pos || 0, text, count);
   const whole = (x, lo, hi) => Number.isInteger(x) && x >= lo && x <= hi;
   const M = () => A.matrix;
@@ -347,17 +365,26 @@
     return mm.tidy(out);
   };
 
+  // NOTHING for a literal [] or [[]], NOTEXT for '' or [''], else null.
+  const emptyLiteral = (node) => {
+    if (node.type === 'char') return node.value === '' ? M().NOTEXT : null;
+    if (node.type !== 'matrix') return null;
+    if (!node.rows.length) return M().NOTHING;
+    return node.rows.length === 1 && node.rows[0].length === 1 ? emptyLiteral(node.rows[0][0]) : null;
+  };
   // x(k) = v and x(i, j) = v. Returns the new value of x. Text stays text, and numbers put in it must be codes, as
-  // MATLAB: s(1) = 66 makes the letter B. A new x takes the kind of v.
-  const assign = (at, ws, rhs, old) => {
+  // MATLAB: s(1) = 66 makes the letter B. A new x takes the kind of v. NOTHING and NOTEXT, from a literal [] or '', delete
+  // the places. In a string array '' puts "".
+  const assign = (at, ws, given, old) => {
     const mm = M();
     const node = spread(at, ws);
+    const rhs = given === mm.NOTEXT && !mm.isStr(old) ? mm.NOTHING : given;
     if (mm.isFn(rhs) || mm.isFn(old)) throw fail('fnop', node, '()');
     if ([rhs, old].some((v) => mm.isCell(v) || mm.isStruct(v))) return assignBox(node, ws, rhs, old);
     // Strings: x(k) = "b", 'b' or 5 puts one string; [] deletes. A new place left between is <missing>.
     if (old === null ? mm.isStr(rhs) : mm.isStr(old)) {
       const base = old === null ? new mm.Str(0, 0, []) : old;
-      const remove = mm.isMat(rhs) && !mm.isChar(rhs) && rhs.rows === 0 && rhs.cols === 0;
+      const remove = rhs === mm.NOTHING;
       const s = remove ? null : toStr(rhs, node);
       const n = base.list.length;
       const out = place(node, ws, n ? mm.places(base) : mm.empty(), remove ? rhs : s.list.length ? mm.places(s, n) : new mm.Mat(s.rows, s.cols, new Float64Array(0)));
@@ -368,11 +395,11 @@
     if (mm.isStr(rhs)) throw fail('strop', node, '()');
     // Single and integer values: x keeps its class, and the new values are put in it (types.js). [] deletes.
     if (mm.isTyped(rhs) || mm.isTyped(old)) {
-      const remove = mm.isTyped(old) && isNone(rhs);
+      const remove = mm.isTyped(old) && rhs === mm.NOTHING;
       const [base, value] = remove ? [old, rhs] : A.types.forAssign(old, rhs, badOf({ ...node, name: node.name }));
       if (!mm.isTyped(base)) return place(node, ws, base, value);
       const n = base.list.length;
-      const out = place(node, ws, n ? mm.places(base) : mm.empty(), remove ? rhs : value.list.length ? mm.places(value, n) : new mm.Mat(value.rows || 1, value.cols, new Float64Array(0)));
+      const out = place(node, ws, n ? mm.places(base) : mm.empty(), remove ? rhs : value.list.length ? mm.places(value, n) : new mm.Mat(value.rows, value.cols));
       const from = mm.LISTS[base.kind].from({ length: n + (remove ? 0 : value.list.length) }, (_, i) => (i < n ? base.list[i] : value.list[i - n]));
       return mm.fromPlaces(out, from, base);
     }
@@ -380,7 +407,7 @@
     if (mm.isComplex(rhs) || (old !== null && mm.isComplex(old))) {
       if (old !== null && (mm.isChar(old) || mm.isLogical(old))) throw fail('complex', node, mm.isChar(old) ? 'char' : 'logical');
       const base = old === null ? mm.empty() : old;
-      const remove = mm.isMat(rhs) && !mm.isChar(rhs) && rhs.rows === 0 && rhs.cols === 0;
+      const remove = rhs === mm.NOTHING;
       const n = mm.numel(base);
       const out = place(node, ws, n ? mm.numbered(base) : mm.empty(), remove ? rhs : mm.numel(rhs) ? mm.numbered(rhs, n) : new mm.Mat(rhs.rows, rhs.cols, new Float64Array(0)));
       return mm.gather(out, base, mm.toDouble(rhs));
@@ -394,7 +421,7 @@
     if (char) return mm.toChar(out);
     return logical ? truth(node, out) : out;
   };
-  // [], which deletes places and which any kind of value may grow from.
+  // [], which any kind of value may grow from.
   const isNone = (v) => M().isMat(v) && !v.char && !v.logical && v.rows === 0 && v.cols === 0;
   // x(k) = v of a cell array, with a cell array v, or of a struct array, with a struct v of the same fields. [] deletes.
   // A new x, or [], takes the kind of v. A place made by growing holds [].
@@ -402,7 +429,7 @@
     const mm = M();
     const fresh = old === null || isNone(old);
     const base = fresh ? mm.boxed(rhs, 0, 0, []) : old;
-    const remove = isNone(rhs);
+    const remove = rhs === mm.NOTHING;
     if (!mm.isCell(base) && !mm.isStruct(base)) refuse(node, '()', rhs);
     let value = rhs;
     if (!remove && mm.isCell(base) && (!mm.isCell(rhs) || !rhs.list.length)) throw fail('cellassign', node, node.name);
@@ -525,7 +552,7 @@
     if (!node.args.length) throw fail('assign', node, '0', mm.numel(rhs));
     if (node.args.length > 2) throw fail('dims', node, node.name);
     const scalar = !mm.isMat(rhs);
-    const remove = mm.isMat(rhs) && rhs.rows === 0 && rhs.cols === 0;
+    const remove = rhs === mm.NOTHING;
     const [rr, rc] = mm.shape(rhs);
     const oldF = mm.valuesF(old);
     const rhsF = mm.valuesF(rhs);
@@ -747,12 +774,17 @@
     return d;
   };
 
+  // The letters of a char array read down its columns, as MATLAB's x(:)'.
+  const downText = (v) => {
+    const s = M().string(v);
+    return v.rows < 2 ? s : Array.from({ length: s.length }, (_, k) => s[(k % v.rows) * v.cols + Math.floor(k / v.rows)]).join('');
+  };
   // The texts of a cell array for sort, unique, string and char: each cell holds one row of text, or for string one number too.
   const textsOf = (node, name, c) => {
     const mm = M();
     return new mm.Str(c.rows, c.cols, c.list.map((v) => {
-      // str2double of a cell that does not hold one row of char is NaN, as MATLAB: str2double({'1', 2}) is [1 NaN].
-      if (name === 'str2double' && !(mm.isChar(v) && v.rows <= 1)) return null;
+      // str2double of a cell that does not hold char is NaN, as MATLAB: str2double({'1', 2}) is [1 NaN].
+      if (name === 'str2double') return mm.isChar(v) ? downText(v) : null;
       const one = mm.isBox(v) && !mm.isStr(v) ? null : mm.isFn(v) ? null : mm.isChar(v) || mm.isStr(v) ? v : name === 'string' && mm.numel(v) === 1 ? v : null;
       if (one === null || (mm.isChar(one) && one.rows > 1) || (mm.isStr(one) && (name !== 'string' || one.list.length !== 1))) throw fail('celltext', node, name);
       return toStr(one, node).list[0];
@@ -777,7 +809,7 @@
   };
 
   // Every output of a data function, in MATLAB's call forms. Each check runs in this order in oracle.py too.
-  const data = (node, args) => {
+  const data = (node, args, n = 1) => {
     const mm = M();
     const D = A.data;
     const name = node.name;
@@ -791,12 +823,22 @@
     if (name === 'var' || name === 'std') {
       if (args.slice(1).some(mm.isComplex)) throw fail('complex', node, name);
       const w = args.length < 2 || !mm.numel(args[1]) ? 0 : args[1];
-      if (w !== 0 && w !== 1) throw fail('weight', node, name);
       const [v, dim] = along(a, args[2]);
+      const len = mm.shape(v)[dim - 1];
+      const spread = (t) => (name === 'var' ? t : mm.map1(Math.sqrt, t));
+      // Any other number than 0 and 1 is the weight of the one value of each lane.
+      if (mm.isMat(w) || (w !== 0 && w !== 1)) {
+        const list = Array.from(mm.values(w));
+        if (!mm.isMat(w) && len !== 1) throw fail('weight', node, name);
+        const good = (mm.numel(w) === 1 || mm.isVector(w)) && !mm.isBox(w) && !mm.isLogical(w) && !mm.isChar(w) && list.every((x) => x >= 0);
+        if (!good || list.length !== len) throw fail('weights', node, name);
+        const [t, m] = D.weighted(v, list, dim, node.omit === true);
+        return [spread(t), m];
+      }
       // With 'omitnan' the values that are NaN are left out of each lane (flagged).
       const t = mm.isComplex(v) ? (node.omit ? D.cnanvariance(v, w, dim) : D.cvariance(v, w, dim))
         : node.omit ? D.nanvariance(v, w, dim) : D.variance(v, w, dim);
-      return [name === 'var' ? t : mm.map1(Math.sqrt, t)];
+      return n > 1 ? [spread(t), D.laneMean(v, dim, node.omit === true)] : [spread(t)];
     }
     // Complex values go by abs, then angle, as MATLAB (data.js ckeys).
     if (name === 'max' || name === 'min') {
@@ -900,7 +942,8 @@
         if (mm.numel(x) !== mm.numel(y)) throw fail('samesize', node, name);
         const [fx, fy] = [flat(x), flat(y)];
         const both = (q) => fx[q].flatMap((v, k) => [v, fy[q][k]]);
-        X = made(fx[0].length, 2, both(0), both(1));
+        // Two single numbers are the two values of one variable in corrcoef, as MATLAB: corrcoef(5, 7) is 1.
+        X = name === 'corrcoef' && fx[0].length === 1 ? made(2, 1, both(0), both(1)) : made(fx[0].length, 2, both(0), both(1));
       } else {
         const a0 = mm.toDouble(a);
         X = mm.isVector(a0) || !mm.isMat(a0) || isEmpty(a0) ? column(a0) : a0;
@@ -1165,6 +1208,8 @@
       } else if (reduces && mm.isMat(d) && !mm.numel(d)) head = head.slice(0, place);
       if (whole(head[place], 3, Infinity)) return far([...head, ...given.slice(t)], place, (vals) => results({ type: 'call', name, args: vals.map(value), pos: node.pos, omit: node.omit }, blank, n), node);
     }
+    // Weights are no logical values.
+    if ((name === 'var' || name === 'std') && head.length > 1 && mm.isLogical(head[1]) && mm.numel(head[1]) > 1) throw fail('weights', node, name);
     if (t === given.length && !all) return call(name, head, n);
     // 'double', 'native' and 'default' of sum and prod stay for types.js.
     const kept = [];
@@ -1182,6 +1227,8 @@
       else bad();
     });
     if (all && extreme && !(head.length > 1 && mm.numel(head[1]) === 0)) bad();
+    // Weights go along one dimension.
+    if (all && (name === 'var' || name === 'std') && head.length > 1 && mm.numel(head[1]) && !(mm.numel(head[1]) === 1 && [0, 1].includes(mm.toDouble(head[1])))) throw fail('weights', node, name);
     let vals = head;
     if (all) {
       const a = head[0];
@@ -1305,7 +1352,7 @@ const src = partsOf(a);
         call: (fn) => (...vals) => callFn(fn, { name: node.name, pos: node.pos, args: vals.map((value) => ({ type: 'value', value, pos: node.pos })) }, ws, 1)[0] }).slice(0, n);
     }
     if (own(DATA, name)) {
-      const out = data(node, args);
+      const out = data(node, args, n);
       // find gives k alone, or rows, columns and values.
       return name === 'find' && n > 1 ? out.slice(1, 1 + n) : out.slice(0, n);
     }
@@ -1737,17 +1784,21 @@ const src = partsOf(a);
     const row = (s) => (s ? mm.text(s) : new mm.Mat(1, 0, undefined, true));
     // double of a string array and str2double read the number each text holds, NaN when there is none, as MATLAB.
     if (name === 'double' || name === 'str2double') {
-      const read = (texts) => {
-        const pairs = texts.map((t) => (t === null ? [NaN, 0] : T.str2double(t)));
-        return [Float64Array.from(pairs, (p) => p[0]), Float64Array.from(pairs, (p) => p[1])];
+      // A text with both parts, such as '1+0i', makes the result of a char array or a cell array complex, as MATLAB.
+      const read = (texts, rows, cols, keep) => {
+        const pairs = texts.map((t) => (t === null ? [NaN, 0] : name === 'double' ? T.textNumber(t) : T.str2double(t)));
+        const out = mm.cplx(rows, cols, Float64Array.from(pairs, (p) => p[0]), Float64Array.from(pairs, (p) => p[1]));
+        return keep && pairs.some((p) => p[2]) ? out : mm.narrow(out);
       };
-      if (mm.isCell(a)) return textCall(node, [textsOf(node, name, a)]);
-      if (mm.isStr(a)) return mm.narrow(mm.cplx(a.rows, a.cols, ...read(a.list)));
+      if (mm.isCell(a)) {
+        const s = textsOf(node, name, a);
+        return read(s.list, s.rows, s.cols, true);
+      }
+      if (mm.isStr(a)) return read(a.list, a.rows, a.cols, false);
       if (name === 'double') return mm.toDouble(a);
       // str2double of a value that is not text is NaN, as MATLAB: str2double(5) is NaN.
       if (!mm.isChar(a)) return NaN;
-      if (a.rows > 1) throw fail('textrow', node, name);
-      return mm.narrow(mm.cplx(1, 1, ...read([mm.string(a)])));
+      return read([downText(a)], 1, 1, true);
     }
     if (mm.isCell(a)) return name === 'string' ? textsOf(node, name, a) : textCall(node, [textsOf(node, name, a)]);
     if (name === 'string') return toStr(a, node);
@@ -2490,9 +2541,9 @@ const src = partsOf(a);
         const [r, c] = mm.shape(args[0]);
         const re = Float64Array.from(mm.values(args[0]));
         const side = ZERO_SIDE[name] || (() => 0);
-        return mm.cmap1(plainNaN(A.complex[CFN[name]]), mm.cplx(r, c, re, re.map(side)));
+        return mm.cmap1(plainNaN(oneSide(name, A.complex[CFN[name]])), mm.cplx(r, c, re, re.map(side)));
       }
-      if (own(CFN, name)) return mm.cmap1(plainNaN(A.complex[CFN[name]]), args[0]);
+      if (own(CFN, name)) return mm.cmap1(plainNaN(oneSide(name, A.complex[CFN[name]])), args[0]);
       if (name === 'round' && args.length === 2 && (mm.isMat(args[1]) || A.functions.checkArgs('round', args) >= 0)) {
         throw fail('integer', node, name);
       }
@@ -3784,7 +3835,8 @@ const src = partsOf(a);
     }
     if (tree.type === 'set' || tree.type === 'setindex' || tree.type === 'setget') {
       if (readonly(tree.name)) throw fail('readonly', tree, tree.name);
-      const rhs = run(tree.value, ws);
+      const rhs = (tree.type === 'setindex' || (tree.type === 'setget' && tree.steps[tree.steps.length - 1].kind === '()')) && emptyLiteral(tree.value)
+        || run(tree.value, ws);
       // x(k) = v with one number at one place that x has: the number goes to its place in memory. With ; the value of
       // x is read only if something asks for it.
       const at = tree.type === 'setindex' && typeof rhs === 'number' && ws.has(tree.name) ? onePlace(tree, ws, tree.name) : undefined;

@@ -379,7 +379,7 @@ def colon(parts):
 
 def assign(args, rhs, names, old, name):
     """x(k) = v with a typed value on one side. x keeps its class. args: the target of oracle._place."""
-    if is_typed(old) and O.is_none(rhs):
+    if is_typed(old) and rhs is O.NOTHING:
         numbered = O._numbered(old.v) if old.v.size else np.zeros((0, 0))
         return O._box_at(O._place(args, rhs, names, numbered), O._items(old), old)
     if old is None:
@@ -394,7 +394,7 @@ def assign(args, rhs, names, old, name):
         base = old
     value = convert(rhs, base.kind)
     n = base.v.size
-    out = O._place(args, O._numbered(value.v, n) if value.v.size else np.zeros((value.v.shape[0] or 1, value.v.shape[1])), names, O._numbered(base.v) if n else np.zeros((0, 0)))
+    out = O._place(args, O._numbered(value.v, n) if value.v.size else np.zeros(value.v.shape), names, O._numbered(base.v) if n else np.zeros((0, 0)))
     return O._box_at(out, O._items(base) + O._items(value), base)
 
 
@@ -828,6 +828,8 @@ def ruled(name, values, n, names, bare, omit, draws=False):
             how = "f"
         elif name == "xcorr" and i == 1 and O.numel(v) == 1:
             how = "d"  # a count of lags
+        elif name in ("var", "std") and i == 1 and O.numel(v) > 1:
+            how = "s"  # weights
         elif name == "residue" and i == 2 and O.numel(v):
             how = "f"
         elif name == "interp2" and i != surface:
@@ -894,8 +896,13 @@ def ruled(name, values, n, names, bare, omit, draws=False):
         return "outs", [O.pack_complex(rounded(a.real), rounded(a.imag)) if O.is_complex(out) else O.tidy(rounded(a))]
     if name == "cumtrapz" and len(read) > 1 and is_typed(read[0]) and not is_typed(read[1]) and not O.numel(read[1]):
         return "args", doubles  # an empty double, whatever the class of x
-    if name in ("var", "std") and kind_of(0) in ("int64", "uint64"):
-        fail("floatonly", name)
+    if name in ("var", "std"):
+        if kind_of(0) in ("int64", "uint64"):
+            fail("floatonly", name)
+        # Weights are of class double or single, and go with no integers.
+        weights = len(read) > 1 and O.numel(read[1]) and not (O.numel(read[1]) == 1 and double(read[1]) in (0, 1))
+        if weights and any(kind_of(i) not in (None, "single") for i in (0, 1)):
+            fail("weights", name)
     integers = any(is_typed(v) and v.kind != "single" for v in read)
     if draws or not text and all(k is None for k in to) and not (name == "trapz" and any(map(is_typed, read[:2]))):
         return "args", doubles

@@ -636,6 +636,53 @@
       return n <= 0 ? NaN : t[l] / n;
     });
   };
+  // The mean that var and std take, [~, m] = var(A): numpy.mean, or numpy.nanmean with 'omitnan'.
+  const laneMean = (v, dim, omit) => {
+    const mm = M();
+    const [r, c] = mm.shape(v);
+    const [re0, im0] = [mm.values(v), mm.imagOf(v)];
+    const out = (p) => omit && (Number.isNaN(re0[p]) || Number.isNaN(im0[p]));
+    const re = Float64Array.from(re0, (x, p) => (out(p) ? 0 : x));
+    const im = Float64Array.from(im0, (x, p) => (out(p) ? 0 : x));
+    const { len, at, count } = lanes(v, dim);
+    const kept = Array.from({ length: count }, (_, l) => { let n = 0; for (let k = 0; k < len; k++) if (!out(at(l, k))) n += 1; return n; });
+    const size = dim === 1 ? [1, c] : [r, 1];
+    if (!mm.isComplex(v)) return mm.tidy(new mm.Mat(...size, sums(re, r, c, dim).map((x, l) => x / kept[l])));
+    const [sr, si] = csums(re, im, r, c, dim);
+    for (let l = 0; l < count; l++) [sr[l], si[l]] = A.complex.div(sr[l], si[l], kept[l], 0);
+    return mm.narrow(mm.cplx(...size, sr, si));
+  };
+  // var(A, w, dim) with a vector w, one weight for each value of a lane: [variance, mean]. m = sum(w x) / sum(w), as
+  // numpy.average, then sum(w |x - m|^2) / sum(w), each sum in the order of sum. The parts of a complex value go one by
+  // one. w is first scaled by a power of 2 to have its largest weight near 1, so no sum of weights overflows. With omit, a
+  // NaN has the weight 0.
+  const weighted = (v, w, dim, omit) => {
+    const mm = M();
+    const [r, c] = mm.shape(v);
+    const parts = mm.isComplex(v) ? [mm.values(v), mm.imagOf(v)] : [mm.values(v)];
+    const out = (p) => omit && parts.some((d) => Number.isNaN(d[p]));
+    const { len, at, count } = lanes(v, dim);
+    const top = w.reduce((x, y) => Math.max(x, y), 0);
+    const e = top > 0 && top < Infinity ? -Math.floor(Math.log2(top)) : 0;
+    const near = w.map((x) => x * 2 ** Math.floor(e / 2) * 2 ** (e - Math.floor(e / 2)));
+    const W = new Float64Array(r * c);
+    for (let l = 0; l < count; l++) for (let k = 0; k < len; k++) W[at(l, k)] = out(at(l, k)) ? 0 : near[k];
+    const total = sums(W, r, c, dim);
+    const X = parts.map((d) => Float64Array.from(d, (x, p) => (out(p) ? 0 : x)));
+    const means = X.map((d) => sums(d.map((x, p) => x * W[p]), r, c, dim).map((s, l) => s / total[l]));
+    const sq = new Float64Array(r * c);
+    for (let l = 0; l < count; l++) {
+      for (let k = 0; k < len; k++) {
+        const p = at(l, k);
+        const d = X.map((x, q) => x[p] - means[q][l]);
+        sq[p] = d.reduce((s, x) => s + x * x, 0) * W[p];
+      }
+    }
+    const size = dim === 1 ? [1, c] : [r, 1];
+    const matrix = (d) => mm.tidy(new mm.Mat(...size, d));
+    return [matrix(sums(sq, r, c, dim).map((s, l) => s / total[l])),
+      means.length > 1 ? mm.narrow(mm.cplx(...size, ...means)) : matrix(means[0])];
+  };
   // median(Z, dim) of a complex Z, as MATLAB: the middle value in MATLAB's order (abs, then angle), or the mean of the
   // two middle values. The mean is numpy.mean's: their sum, then a complex quotient by the count. A lane with NaN
   // gives NaN + 0i, as numpy.median puts np.nan in a complex result.
@@ -948,6 +995,6 @@
   A.data = {
     firstDim, pairwise, sums, sum, prod, mean, variance, std, median, sort, ssort, cumsum, cumprod, cummax, cummin, fmax, fmin, max, min, any,
     all, diff, trapz, find, cpairwise, complexOf, csort, cmax: cextreme(1), cmin: cextreme(-1), cfmax: cpick(1),
-    cfmin: cpick(-1), cvariance, cmedian, nanvariance, cnanvariance, nonzero, cfind, ctrapz, cumtrapz, ccumtrapz, mode, unique, cov, corrcoef, related,
+    cfmin: cpick(-1), cvariance, cmedian, laneMean, weighted, nanvariance, cnanvariance, nonzero, cfind, ctrapz, cumtrapz, ccumtrapz, mode, unique, cov, corrcoef, related,
   };
 })(globalThis.Alisti = globalThis.Alisti || {});

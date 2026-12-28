@@ -502,13 +502,204 @@ def power(x, y):
     return complex(np.power(np.array([[x]], dtype=np.complex128), np.array([[y]], dtype=np.complex128))[0, 0])
 
 
-def via_eig(a, f):
-    """V f(D) V^-1 from [V, D] = eig(A), with V' for V^-1 when A = A'. Gives the result and the eigenvalues."""
+# Above this cond(V, 1) the eigenvectors are too near dependent for A^p, which then comes from the Schur form.
+VDEPEND = 1000.0
+NEAR = 0.25
+
+
+def times(x, y):
+    return eigen_ref.mulplain(x[0], x[1], y[0], y[1])
+
+
+def over(x, y):
+    return eigen_ref.smith(x[0], x[1], y[0], y[1])
+
+
+def plus(x, y):
+    return x[0] + y[0], x[1] + y[1]
+
+
+def less(x, y):
+    return x[0] - y[0], x[1] - y[1]
+
+
+def upper(n, f):
+    return [[(0.0, 0.0) if j < i else f(i, j) for j in range(n)] for i in range(n)]
+
+
+def as_pairs(a):
+    a = as2d(a)
+    return [[(float(np.real(z)), float(np.imag(z))) for z in r] for r in a]
+
+
+def as_matrix(rows):
+    return as2d(oracle.narrow(pairs(rows, len(rows), len(rows[0]))))
+
+
+def rows_product(x, y):
+    return as_pairs(mul(as_matrix(x), as_matrix(y)))
+
+
+def back_solve(U, B):
+    """X with U X = B, U upper triangular."""
+    X = [[(0.0, 0.0)] * len(r) for r in B]
+    for j in range(len(B[0]) if B else 0):
+        for i in range(len(U) - 1, -1, -1):
+            s = B[i][j]
+            for k in range(i + 1, len(U)):
+                s = less(s, times(U[i][k], X[k][j]))
+            X[i][j] = over(s, U[i][i])
+    return X
+
+
+def root_of(T):
+    """The square root of an upper triangular matrix, column by column."""
+    n = len(T)
+    R = upper(n, lambda i, j: (0.0, 0.0))
+    for j in range(n):
+        R[j][j] = eigen_ref.csqrt(*T[j][j])
+        for i in range(j - 1, -1, -1):
+            s = T[i][j]
+            for k in range(i + 1, j):
+                s = less(s, times(R[i][k], R[k][j]))
+            R[i][j] = over(s, plus(R[i][i], R[j][j]))
+    return R
+
+
+def pade_of(X, p):
+    """(I - X)^p by its continued fraction of degree 7, from the bottom up (Higham and Lin 2011)."""
+    n, (pr, pi) = len(X), p
+
+    def c(i):
+        j = i // 2
+        if i == 1:
+            return -pr, -pi
+        den = 2 * (2 * j + 1) if i % 2 else 2 * (2 * j - 1)
+        return ((-j - pr) / den, -pi / den) if i % 2 else ((pr - j) / den, pi / den)
+
+    def with_one(Y):
+        return upper(n, lambda i, j: (1 + Y[i][j][0], Y[i][j][1]) if i == j else Y[i][j])
+
+    Y = upper(n, lambda i, j: times(c(14), X[i][j]))
+    for i in range(13, 0, -1):
+        Y = back_solve(with_one(Y), upper(n, lambda a, b: times(c(i), X[a][b])))
+    return with_one(Y)
+
+
+def power_of(T, p):
+    """T^p of an upper triangular T with no 0 on its diagonal: square roots until T is near I, pade_of, squarings."""
+    n, (pr, pi) = len(T), p
+    if not n:
+        return []
+    if n == 1:
+        z = power(complex(*T[0][0]), complex(pr, pi))
+        return [[(z.real, z.imag)]]
+    if pr >= 1:
+        whole = as_pairs(whole_power(as_matrix(T), float(math.floor(pr))))
+        if pr == math.floor(pr) and pi == 0:
+            return whole
+        return rows_product(whole, power_of(T, (pr - math.floor(pr), pi)))
+    up = 0
+    while eigen_ref.cabs(pr, pi) / 2.0 ** up >= 1:
+        up += 1
+
+    def rest(R):
+        return upper(n, lambda i, j: ((1.0 if i == j else 0.0) - R[i][j][0], 0.0 - R[i][j][1]))
+
+    R, roots = T, 0
+    while norm1(as_matrix(rest(R))) > NEAR and roots < 1100:
+        R, roots = root_of(R), roots + 1
+    F = pade_of(rest(R), (pr / 2.0 ** up, pi / 2.0 ** up))
+    for step in range(roots, -up - 1, -1):
+        if step < roots:
+            F = rows_product(F, F)
+        by = 2.0 ** -(step + up)
+
+        def diagonal(i):
+            z = power(complex(*T[i][i]), complex(pr * by, pi * by))
+            return z.real, z.imag
+
+        F = upper(n, lambda i, j: diagonal(i) if i == j else F[i][j])
+    return F
+
+
+def zeros_last(T, Z):
+    """Takes the zeros of the diagonal of T to the end, by rotations that go into Z too. Gives how many there are."""
+    n, zero = len(T), (0.0, 0.0)
+
+    def conj(x):
+        return x[0], -x[1]
+
+    for _ in range(n):
+        for k in range(n - 1):
+            a, b, c = T[k][k], T[k][k + 1], T[k + 1][k + 1]
+            if a != zero or c == zero:
+                continue
+            size = eigen_ref.hyp(eigen_ref.cabs(*b), eigen_ref.cabs(*c))
+            u = [(x[0] / size, x[1] / size) for x in (b, c)]
+            w = [(-u[1][0], u[1][1]), (u[0][0], -u[0][1])]
+            for rows in (T, Z):
+                for row in rows:
+                    x, y = row[k], row[k + 1]
+                    row[k], row[k + 1] = plus(times(x, u[0]), times(y, u[1])), plus(times(x, w[0]), times(y, w[1]))
+            for j in range(n):
+                x, y = T[k][j], T[k + 1][j]
+                T[k][j] = plus(times(conj(u[0]), x), times(conj(u[1]), y))
+                T[k + 1][j] = plus(times(conj(w[0]), x), times(conj(w[1]), y))
+            T[k][k], T[k + 1][k], T[k + 1][k + 1] = c, zero, zero
+    return sum(T[i][i] == zero for i in range(n))
+
+
+def via_schur(a, p):
+    """A^p of an A whose eigenvectors are nearly dependent, from its Schur form, as linalg.js viaSchur."""
+    form = eigen_ref.schur_form(a)
+    if form is None:
+        raise LinalgError("converge")
+    T, Z = form
+    n, zero = len(T), (0.0, 0.0)
+    small = n * 2.0 ** -52 * norm1(as_matrix(T))
+    count = zeros_last(T, Z)
+    k = n - count
+    d = [complex(*T[i][i]) for i in range(n)]
+    if not count:
+        F = power_of(T, p)
+    else:
+        N = [[zero if eigen_ref.cabs(*x) <= small else x for x in r[k:]] for r in T[k:]]
+        m, Q = 1, N
+        while any(x != zero for r in Q for x in r):
+            m, Q = m + 1, rows_product(Q, N)
+        if not p[0] > m - 1:
+            wide = p[1] != 0 or np.iscomplexobj(a)
+            return np.full((n, n), complex(math.nan, math.nan)) if wide else np.full((n, n), math.nan), d
+        F = upper(n, lambda i, j: zero)
+        P = [r[:k] for r in T[:k]]
+        top = power_of(P, p)
+        side = rows_product(top, [r[k:] for r in T[:k]]) if k else []
+        for i in range(k):
+            F[i][:k] = top[i]
+        for j in range(count):
+            right = []
+            for i in range(k):
+                s = side[i][j]
+                for t in range(j):
+                    s = plus(s, times(F[i][k + t], N[t][j]))
+                right.append([s])
+            for i, r in enumerate(back_solve(P, right)):
+                F[i][k + j] = r[0]
+    back = [[(r[i][0], -r[i][1]) for r in Z] for i in range(n)]
+    return as_matrix(rows_product(rows_product(Z, F), back)), d
+
+
+def via_eig(a, f, limit=math.inf):
+    """V f(D) V^-1 from [V, D] = eig(A), with V' for V^-1 when A = A'. Gives the result and the eigenvalues, or None when
+    cond(V, 1) is above the limit."""
     n = a.shape[0]
     try:
         V, D = (as2d(x) for x in eigen_ref.eig(a, 2))
     except eigen_ref.EigenError as err:
         raise LinalgError(err.code) from None
+    if limit < math.inf and not np.array_equal(a, a.conj().T) and not cond(V, 1.0) <= limit:
+        return None
     d = [complex(D[j, j]) for j in range(n)]
     w = [f(z) for z in d]
     left = np.zeros((n, n), dtype=np.complex128)
@@ -546,7 +737,7 @@ def mpower(a, b):
     n = x.shape[0]
     with np.errstate(all="ignore"):
         if up:
-            X, d = via_eig(x, lambda z: power(z, s))
+            X, d = via_eig(x, lambda z: power(z, s), VDEPEND) or via_schur(x, (s.real, s.imag))
             real = not cx and s.imag == 0 and all(z.imag != 0 or z.real >= 0 for z in d)
             return oracle.tidy(np.array(X.real)) if real else X
         off = x.copy()

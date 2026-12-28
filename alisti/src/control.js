@@ -196,7 +196,8 @@
     const mm = M();
     const list = strip(p);
     if (list.length < 2) return [];
-    const r = A.eigen.roots(mm.tidy(new mm.Mat(1, list.length, Float64Array.from(list))), bad);
+    // An error names the function of the line, and not roots.
+    const r = A.eigen.roots(mm.tidy(new mm.Mat(1, list.length, Float64Array.from(list))), (code) => bad(code));
     const im = mm.imagOf(r);
     return Array.from(mm.values(r), (v, k) => [v, im[k]]);
   };

@@ -16,7 +16,7 @@ __license__ = "BSD-2-Clause"
 # Checks alisti/src/text.js, case by case, from text.json.
 #
 # The reference is printf.py: Python's % operator with MATLAB's rules on top, the layouts of num2str for numbers and
-# matrices, and a regular expression with float() for str2double.
+# matrices, and float() and float.fromhex for str2double and for double of a string.
 
 import unittest
 
@@ -24,7 +24,7 @@ import numpy as np
 
 from common import dec, load, report
 from printf import (FormatError, IdError, LeftError, Missing, StarError, StrNum, cnum2str, num2str, num2str_format, num2str_rows, short,
-                    sprintf, str2double, whole)
+                    sprintf, str2double, text_number, whole)
 
 CASES = load("text")
 
@@ -96,15 +96,18 @@ class Text(unittest.TestCase):
 
     def test_str2double(self):
         def same(js, want):
+            if len(js) != len(want) or len(js) == 3 and js[2] is not want[2]:
+                return False
+
             def one(j, w):
                 j, w = np.float64(dec(j)), np.float64(w)
                 return (np.isnan(j) and np.isnan(w)) or (j == w and np.signbit(j) == np.signbit(w))
-            return all(one(j, w) for j, w in zip(js, want))
-        rows = [c for c in CASES if c["fn"] == "str2double"]
-        self.assertTrue(rows)
-        bad = [f"str2double({c['in']!r}): js {c['out']!r}, python {str2double(c['in'])!r}" for c in rows
-               if not same(c["out"], str2double(c["in"]))]
-        report(self, "str2double", bad, len(rows))
+            return all(one(j, w) for j, w in zip(js[:2], want[:2]))
+        for name, read in (("str2double", str2double), ("text_number", text_number)):
+            rows = [c for c in CASES if c["fn"] == name]
+            self.assertTrue(rows)
+            bad = [f"{name}({c['in']!r}): js {c['out']!r}, python {read(c['in'])!r}" for c in rows if not same(c["out"], read(c["in"]))]
+            report(self, name, bad, len(rows))
 
     def test_format_short(self):
         self.check("short", short)

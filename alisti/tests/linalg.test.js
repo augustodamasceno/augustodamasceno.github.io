@@ -213,3 +213,56 @@ for (const a of [M(2, 2, NaN, 1, 0, 1), M(2, 2, Infinity, 1, 0, 1), M(2, 2, 1, 1
   run('expm', [a]);
   run('mpower', [a, 0]);
 }
+
+// A^p with p not whole and the eigenvectors nearly dependent, or fewer than the columns of A: the power comes from the
+// Schur form. Triangular matrices with equal or near values on the diagonal, Jordan blocks (also of a conjugate pair)
+// moved by whole row and column steps, which keep every value exact, and zeros among the eigenvalues.
+const moved = (rows, steps) => {
+  const n = rows.length;
+  const a = rows.map((r) => r.slice());
+  for (let k = 0; k < steps; k++) {
+    const [i, j, t] = [int(0, n - 1), int(0, n - 1), pick([-1, 1, 2])];
+    if (i === j) continue;
+    for (let c = 0; c < n; c++) a[i][c] += t * a[j][c];
+    for (let r = 0; r < n; r++) a[r][j] -= t * a[r][i];
+  }
+  return a;
+};
+const jordan = (n, values) => {
+  let at = 0;
+  const rows = Array.from({ length: n }, () => new Array(n).fill(0));
+  while (at < n) {
+    const size = Math.min(int(1, 3), n - at);
+    const x = pick(values);
+    for (let k = 0; k < size; k++) { rows[at + k][at + k] = x; if (k) rows[at + k - 1][at + k] = 1; }
+    at += size;
+  }
+  return rows;
+};
+const FRACTIONS = [0.5, -0.5, 1 / 3, 1.5, 2.5, 0.1, -1.25, 5.5, 20.5, -3.5, complexOf(0, 1), complexOf(0.5, 0.5), complexOf(-2.3, 1), complexOf(1, 2)];
+for (let k = 0; k < 480; k++) {
+  const n = pick([2, 2, 3, 3, 4, 5, 6]);
+  const flat = (rows) => mat(n, n, (i) => rows[Math.floor(i / n)][i % n]);
+  const part = (diagonal, off) => (i) => { const [p, q] = [Math.floor(i / n), i % n]; return p === q ? diagonal() : q > p ? off() : 0; };
+  const kind = k % 8;
+  const same = pick([1, 2, 0.5, 4, 1e-3, 1e5]);
+  let a;
+  if (kind === 0) a = mat(n, n, part(() => int(1, 3), () => int(-3, 3)));
+  else if (kind === 1) a = mat(n, n, part(() => same, () => value() * 2 ** int(-10, 20)));
+  else if (kind === 2) { const e = 10 ** -int(3, 15); a = mat(n, n, part(() => same * (1 + e * int(-3, 3)), value)); }
+  else if (kind === 3) a = cmat(n, n, part(() => int(1, 2), () => int(-2, 2)), part(() => int(-1, 1), () => int(-1, 1)));
+  else if (kind === 4) a = flat(moved(jordan(n, [1, 2, 3, 4, 9]), 2 * n));
+  else if (kind === 5) {
+    const pair = [[0, 0, 1, 0], [0, 0, 0, 1], [0, 0, 0, 0], [0, 0, 0, 0]];
+    const [x, y] = [int(-2, 3), int(1, 3)];
+    for (const t of [0, 2]) { pair[t][t] = x; pair[t + 1][t + 1] = x; pair[t][t + 1] = y; pair[t + 1][t] = -y; }
+    a = mat(4, 4, ((rows) => (i) => rows[Math.floor(i / 4)][i % 4])(moved(pair, 5)));
+  } else if (kind === 6) a = mat(n, n, part(() => pick([0, 0, 1, 1, 2]), () => int(-2, 2)));
+  else a = flat(jordan(n, [0, 0, 1, 4]));
+  run('mpower', [a, pick(FRACTIONS)]);
+}
+for (const p of FRACTIONS) {
+  for (const a of [M(2, 2, 1, 1, 0, 1), M(2, 2, 3, 1, -1, 1), M(2, 2, -1, 1, 0, -1), M(2, 2, 0, 1, 0, 0), M(3, 3, 0, 0, 0, 0, 1, 1, 0, 0, 1), M(3, 3, 0, 1, 0, 0, 0, 0, 0, 0, 1),
+    M(2, 2, 1, 1e10, 0, 1), M(2, 2, 1, 1, 0, 1 + 1e-10), M(2, 2, 1e-300, 1, 0, 1e-300), M(2, 2, 1e300, 1e300, 0, 1e300), CM(2, 2, [0, 1, 0, 0], [0, 1, 0, 0]),
+    M(4, 4, 5, 4, 2, 1, 0, 1, -1, -1, -1, -1, 3, 0, 1, 1, -1, 2), M(3, 3, 0, 1, 0, 0, 0, 1, 0, 0, 0)]) run('mpower', [a, p]);
+}

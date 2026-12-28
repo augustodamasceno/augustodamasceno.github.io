@@ -55,7 +55,10 @@ def phi(z):
 def cdf(z):
     v = mp.erfc(-z / mp.sqrt(2)) / 2
     text = mp.nstr(z, 125, strip_zeros=False)
-    return agree(v, mpfr(lambda x: gmpy2.erfc(-x / gmpy2.sqrt(gmpy2.mpfr(2))) / 2, text), "cdf", (text[:30],))
+    second = mpfr(lambda x: gmpy2.erfc(-x / gmpy2.sqrt(gmpy2.mpfr(2))) / 2, text)
+    if mp.mpf(second) == 0 and v < mp.mpf(2) ** (1 - 10 ** 9):
+        return v  # below the exponents of MPFR, and far below the smallest double
+    return agree(v, second, "cdf", (text[:30],))
 
 
 def normal_exact(name, x, mu, sigma):

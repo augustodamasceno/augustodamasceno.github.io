@@ -180,13 +180,13 @@ def half(lr, li):
 
 def lane(re, im, inverse, symmetric=False):
     """fft or ifft of one lane, as fourier.js: ifft divides each sum by n. fft of a real lane is made conjugate
-    symmetric, and ifft of a conjugate symmetric lane is real."""
+    symmetric, and fft and ifft of a conjugate symmetric lane are real."""
     re, im = [float(x) for x in re], [float(x) for x in im]
     n = len(re)
     real = all(t == 0 for t in im)
     if symmetric:
         half(re, im)
-    even = symmetric or (inverse and n > 0 and im[0] == 0 and all(re[k] == re[n - k] and im[k] == -im[n - k] for k in range(1, n)))
+    even = symmetric or (n > 0 and im[0] == 0 and all(re[k] == re[n - k] and im[k] == -im[n - k] for k in range(1, n)))
     fr, fi = (list(part) for part in transform(re, im, 1 if inverse else -1))
     if not inverse and real:
         half(fr, fi)
@@ -197,7 +197,7 @@ def lane(re, im, inverse, symmetric=False):
             fi[n // 2] = 0.0
     if inverse:
         return [x / n for x in fr], [0.0 if even else x / n for x in fi]
-    return fr, fi
+    return fr, [0.0] * n if even else fi
 
 
 class FourierError(Exception):
@@ -213,9 +213,10 @@ def fourier(name, args):
     last = args[-1]
     if name == "ifft" and len(args) > 1 and isinstance(last, np.ndarray) and last.dtype.kind in "UO":
         word = "".join(last.reshape(-1)) if last.dtype.kind == "U" else last.reshape(-1)[0]
-        if word not in ("symmetric", "nonsymmetric"):
+        found = [full for full in ("symmetric", "nonsymmetric") if word and full.startswith(str(word).lower())]
+        if not found:
             raise FourierError("ifftopt")
-        symmetric = word == "symmetric"
+        symmetric = found[0] == "symmetric"
         args = args[:-1]
     if len(args) > 3:
         raise FourierError("ifftopt")

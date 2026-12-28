@@ -203,7 +203,7 @@ STATS = {"quantile": (2, 3), "prctile": (2, 3), "iqr": (1, 2), "skewness": (1, 3
          "normpdf": (1, 3), "normcdf": (1, 4), "norminv": (1, 3), "tcdf": (2, 3), "binopdf": (3, 3), "poisspdf": (2, 2)}
 # Polynomials and signals (signal.js, signal_ref.py), as (fewest, most) values.
 SIGNAL = {"polyder": (1, 2), "polyint": (1, 2), "deconv": (2, 2), "residue": (2, 3), "gradient": (1, 3), "fftshift": (1, 2), "ifftshift": (1, 2),
-          "fft2": (1, 3), "ifft2": (1, 3), "xcorr": (1, 4), "hann": (1, 2), "hamming": (1, 2), "butter": (2, 4), "freqz": (2, 5),
+          "fft2": (1, 3), "ifft2": (1, 4), "xcorr": (1, 4), "hann": (1, 2), "hamming": (1, 2), "butter": (2, 4), "freqz": (2, 5),
           "filtfilt": (3, 3), "detrend": (1, 2), "unwrap": (1, 3)}
 # Control systems (control.js, control_ref.py), as (fewest, most) values.
 CONTROL = {"tf": (1, 3), "ss": (1, 5), "feedback": (2, 3), "series": (2, 2), "parallel": (2, 2), "pole": (1, 1), "zero": (1, 1), "dcgain": (1, 1),
@@ -261,7 +261,7 @@ COMPLEX_OK = {"cov", "corrcoef", "size", "numel", "length", "reshape", "repmat",
 CFN = {"sqrt": np.sqrt, "exp": np.exp, "log": np.log, "log10": np.log10, "log2": np.log2, "sin": np.sin, "cos": np.cos,
        "tan": np.tan, "sinh": np.sinh, "cosh": np.cosh, "tanh": np.tanh, "asin": np.arcsin, "acos": np.arccos,
        "atan": np.arctan, "asinh": np.arcsinh, "acosh": np.arccosh, "atanh": np.arctanh, "expm1": np.expm1,
-       "log1p": np.log1p, "sign": np.sign}
+       "log1p": numeric_ref.clog1p, "sign": np.sign}
 # A real value out of these domains gives a complex result, as numpy.emath: the value + 0i, through the complex ufunc.
 OUTSIDE = {"sqrt": lambda x: x < 0, "log": lambda x: x < 0, "log10": lambda x: x < 0, "log2": lambda x: x < 0,
            "log1p": lambda x: x < -1, "asin": lambda x: abs(x) > 1, "acos": lambda x: abs(x) > 1,
@@ -270,6 +270,29 @@ OUTSIDE = {"sqrt": lambda x: x < 0, "log": lambda x: x < 0, "log10": lambda x: x
 # its imaginary part is +0.
 # atanh below -1 takes the lower side too: atanh(-2.5) is -0.4236 - 1.5708i in MATLAB.
 ZERO_SIDE = {"asin": lambda x: x > 1, "acos": lambda x: x >= -1, "atanh": lambda x: x < -1}
+
+
+def one_side(name, z):
+    """z with the signs of its zeros that put it on MATLAB's side of a branch cut. MATLAB gives one value there, whatever
+    the sign of the zero part. With a zero imaginary part it is the value of the real number. On the imaginary axis atan
+    has the real part of -0 above 1i, and asinh under -1i."""
+    re, im = z.real.copy(), z.imag.copy()
+    if name in OUTSIDE:
+        for k in np.ndindex(z.shape):
+            if im[k] == 0 and OUTSIDE[name](float(re[k])):
+                im[k] = -0.0 if name in ZERO_SIDE and ZERO_SIDE[name](float(re[k])) else 0.0
+    if name in ("atan", "asinh"):
+        re = np.where((re == 0) & (im != 0), np.where(im > 1 if name == "atan" else im < -1, -0.0, 0.0), re)
+    return pack_complex(re, im)
+
+
+def complex_fn(name, z):
+    """A function of a complex value: NumPy on complex128, on MATLAB's side of a branch cut. The log of any zero is
+    -Inf + 0i, as MATLAB."""
+    out = np.array(CFN[name](one_side(name, z)), dtype=np.complex128)
+    if name in ("log", "log2", "log10"):
+        out[z == 0] = complex(-np.inf, 0.0)
+    return plain_nan(z, out)
 
 
 def plain_nan(z, out):
@@ -1323,6 +1346,11 @@ def text_of(v):
     return "".join(ch or "\0" for ch in v.reshape(-1))
 
 
+def down_text(v):
+    """The letters of a char array read down its columns, as MATLAB's x(:)'."""
+    return text_of(v.ravel(order="F"))
+
+
 def literal(text):
     """The value of a char literal from its source text: no outer quotes, '' as one quote."""
     return text[1:-1].replace("''", "'")
@@ -1638,8 +1666,25 @@ def _box_at(k, items, like):
     return _box(like, k.shape[0], k.shape[1], [items[int(i) - 1] if i else none() for i in k.reshape(-1)])
 
 
+# What a literal [] and a literal '' put on the right of x(k) = . Only these two objects delete places: a variable that holds
+# [] does not, as MATLAB. NOTEXT puts "" in a string array.
+NOTHING = np.zeros((0, 0))
+NOTEXT = np.zeros((0, 0), dtype="<U1")
+
+
+def empty_literal(node):
+    """NOTHING for a literal [] or [[]], NOTEXT for '' or [''], else None."""
+    if node == ("char", "''"):
+        return NOTEXT
+    if node[0] != "matrix" or len(node) > 2:
+        return None
+    if len(node) == 1:
+        return NOTHING
+    return empty_literal(node[1][0]) if len(node[1]) == 1 else None
+
+
 def is_none(v):
-    """[]: a real 0×0 array of numbers, which deletes places and which any kind of value may grow from."""
+    """[]: a real 0×0 array of numbers, which any kind of value may grow from."""
     return is_mat(v) and not is_char(v) and not is_str(v) and not is_logical(v) and v.shape == (0, 0)
 
 
@@ -1781,7 +1826,7 @@ def put(old, steps, rhs, names):
 def assign_box(args, rhs, names, old):
     """x(args) = rhs of a cell array or a struct array, as assignBox of engine.js."""
     base = _box(rhs, 0, 0, []) if old is None or is_none(old) else old
-    remove = is_none(rhs)
+    remove = rhs is NOTHING
     if not is_cell(base) and not is_struct(base):
         refuse("()", rhs)
     if not remove and is_cell(base) and not (is_cell(rhs) and rhs.v.size):
@@ -2089,13 +2134,14 @@ def strrep_ref(s, old, new):
     return "".join((new if i in at else "") + ("" if i in gone else c) for i, c in enumerate(s))
 
 
-def as_strings(v):
+def as_strings(v, down=False):
     """A value as (shape, texts) beside a string array in isequal: a string array, one row of char as one string, or
-    a cell array of rows of char. None for any other value, which is equal to no string."""
+    a cell array of rows of char. None for any other value, which is equal to no string. down: a char array of more rows
+    is one string too, read down its columns, as MATLAB does in a call with two values."""
     if is_str(v):
         return v.shape, list(v.reshape(-1))
     if is_char(v):
-        return ((1, 1), [text_of(v)]) if v.shape[0] <= 1 else None
+        return ((1, 1), [down_text(v)]) if v.shape[0] <= 1 or down else None
     if is_cell(v) and all(is_char(x) and x.shape[0] <= 1 for x in _items(v)):
         return v.v.shape, [text_of(x) for x in _items(v)]
     return None
@@ -2111,7 +2157,7 @@ def same_value(a, b):
         # A handle made with @(x) is equal to itself and its copies only; a named one to the same name.
         return is_fn(a) and is_fn(b) and (a is b or (a.name is not None and a.name == b.name))
     if is_str(a) or is_str(b):
-        return same_strings(as_strings(a), as_strings(b))
+        return same_strings(as_strings(a, True), as_strings(b, True))
     if is_struct(a) or is_struct(b):
         if not (is_struct(a) and is_struct(b)) or a.v.shape != b.v.shape or set(a.fields) != set(b.fields):
             return False
@@ -2261,7 +2307,7 @@ def string_call(name, values):
         return [_one_text(class_of(a))]
     if name == "isequal":
         # With a string array in the call, every value is read as one: isequal('a', "a", 97) is false.
-        if any(is_str(v) for v in values):
+        if len(values) > 2 and any(is_str(v) for v in values):
             return [flag(all(same_strings(as_strings(a), as_strings(v)) for v in values[1:]))]
         return [flag(all(same_value(a, v) for v in values[1:]))]
     if name in ("upper", "lower"):
@@ -2530,13 +2576,15 @@ def assign(target, rhs, names, old):
     letter of that code. A new x takes the kind of v. old: the value of x, None when there is none."""
     name = target[1]
     target = (*target[:2], *spread(target[2:], names))
+    if rhs is NOTEXT and not is_str(old):
+        rhs = NOTHING
     if is_fn(rhs) or is_fn(old):
         raise EngineError("fnop", "()")
     if any(is_cell(v) or is_struct(v) for v in (rhs, old)):
         return assign_box(target[2:], rhs, names, old)
     if is_str(rhs) if old is None else is_str(old):
         base = strings(0, 0, []) if old is None else old
-        remove = is_mat(rhs) and not is_char(rhs) and not is_str(rhs) and rhs.shape == (0, 0)
+        remove = rhs is NOTHING
         s = None if remove else to_str(rhs)
         n = base.size
         out = _place(target, rhs if remove else (_numbered(s, n) if s.size else np.zeros(s.shape)), names,
@@ -2553,7 +2601,7 @@ def assign(target, rhs, names, old):
     if is_complex(rhs) or (old is not None and is_complex(old)):
         if old is not None and (is_char(old) or is_logical(old)):
             raise EngineError("complex", "char" if is_char(old) else "logical")
-        value = to_double(rhs)
+        value = rhs if rhs is NOTHING else to_double(rhs)
         if is_complex(value) and value.size == 1:
             value = value[0, 0]
         out = _place(target, value, names, np.zeros((0, 0)) if old is None else old, np.complex128)
@@ -2562,10 +2610,10 @@ def assign(target, rhs, names, old):
     # Text takes no logical value, as MATLAB.
     if char and is_logical(rhs):
         raise EngineError("logicaltext")
-    if char:
+    if char and rhs is not NOTHING:
         rhs = to_char(to_double(rhs))
     logical = not char and (is_logical(rhs) if old is None else is_logical(old))
-    out = _place(target, to_double(rhs), names, np.zeros((0, 0)) if old is None else to_double(old))
+    out = _place(target, rhs if rhs is NOTHING else to_double(rhs), names, np.zeros((0, 0)) if old is None else to_double(old))
     return to_char(out) if char else to_logical(out) if logical else out
 
 
@@ -2579,7 +2627,7 @@ def _place(target, rhs, names, old, dtype=np.float64):
     if len(args) > 2:
         raise EngineError("dims", name)
     scalar = not is_mat(rhs)
-    remove = is_mat(rhs) and rhs.shape == (0, 0)
+    remove = rhs is NOTHING
     R = as2d(rhs)
     if len(args) == 1:
         k = subscript(args[0], names, np.float64(n))
@@ -2987,9 +3035,9 @@ def texts_of(name, c):
     """The texts of a cell array for sort, unique, string and char, as a string array."""
     out = []
     for v in _items(c):
-        # str2double of a cell that does not hold one row of char is NaN, as MATLAB.
-        if name == "str2double" and not (is_char(v) and v.shape[0] <= 1):
-            out.append(None)
+        # str2double of a cell that does not hold char is NaN, as MATLAB.
+        if name == "str2double":
+            out.append(down_text(v) if is_char(v) else None)
             continue
         ok = is_char(v) or is_str(v) or (name == "string" and not is_fn(v) and not is_box(v) and numel(v) == 1)
         if not ok or (is_char(v) and v.shape[0] > 1) or (is_str(v) and (name != "string" or v.size != 1)):
@@ -3042,20 +3090,30 @@ def data(name, values, omit=False):
                 raise EngineError("complex", name)
             w = arg(1)
             w = 0 if w is None or hollow(w) else w
-            if is_mat(w) or w not in (0, 1):
-                raise EngineError("weight", name)
             v, axis = along(a, arg(2))
+            length = v.size if axis is None else v.shape[axis]
+            if is_mat(w) or w not in (0, 1):
+                if not is_mat(w) and length != 1:
+                    raise EngineError("weight", name)
+                each = as2d(w).reshape(-1).astype(np.float64)
+                if 1 not in as2d(w).shape or not np.all(each >= 0) or each.size != length:
+                    raise EngineError("weights", name)
+                out, m = numeric_ref.weighted(v, each, 0 if axis is None else axis, omit)
+                return [tidy(out if name == "var" else np.sqrt(out)), narrow(m) if np.iscomplexobj(m) else tidy(m)]
+            # The second output is the mean of each lane. A complex sum is divided by a complex count.
+            m = np.asarray((np.nanmean if omit else np.mean)(v, axis=axis, keepdims=axis is not None))
+            m = keep(m, axis) if not np.iscomplexobj(m) else narrow(np.reshape(m, (1, 1)) if axis is None else m)
             if omit:
                 # numpy.nanvar. One value that is not NaN is divided by 1, as MATLAB: var([NaN 5], 'omitnan') is 0.
                 kept = np.sum(~np.isnan(v), axis=axis, keepdims=axis is not None)
                 many = np.nanvar(v, axis=axis, ddof=1 - int(w), keepdims=axis is not None)
                 one = np.nanvar(v, axis=axis, ddof=0, keepdims=axis is not None)
                 out = np.where(kept == 1, one, many)
-                return [keep(out if name == "var" else np.sqrt(out), axis)]
+                return [keep(out if name == "var" else np.sqrt(out), axis), m]
             f = np.var if name == "var" else np.std
             # One value is divided by N, as MATLAB: var(5) is 0, where numpy.var(5, ddof=1) is NaN.
             ddof = 0 if (v.size if axis is None else v.shape[axis]) == 1 else 1 - int(w)
-            return [keep(f(v, axis=axis, ddof=ddof, keepdims=axis is not None), axis)]
+            return [keep(f(v, axis=axis, ddof=ddof, keepdims=axis is not None), axis), m]
         if name in ("max", "min"):
             # Logical values stay logical: max of a logical array, and of two values when both are logical.
             logical = is_logical(a) and (len(values) != 2 or is_logical(values[1]))
@@ -3155,6 +3213,8 @@ def data(name, values, omit=False):
                 if numel(x) != numel(y):
                     raise EngineError("samesize", name)
                 X = np.column_stack([as2d(x).ravel(order="F"), as2d(y).ravel(order="F")])
+                if name == "corrcoef" and X.shape[0] == 1:
+                    X = X.T  # two single numbers are the two values of one variable, as MATLAB
             else:
                 a0 = to_double(a)
                 X = as2d(a0).ravel(order="F").reshape(-1, 1) if is_vector(a0) or empty(a0) else as2d(a0)
@@ -3516,7 +3576,7 @@ def outputs_of(name, count):
         return 1 if count == 2 else 2
     if name == "size":
         return 2 if count == 1 else 1
-    return {"sort": 2, "find": 3, "eig": 2, "svd": 3, "meshgrid": 2, "mode": 3,
+    return {"sort": 2, "var": 2, "std": 2, "find": 3, "eig": 2, "svd": 3, "meshgrid": 2, "mode": 3,
             "unique": 3, "cellfun": np.inf, "arrayfun": np.inf, "structfun": np.inf, "histcounts": 2, "strsplit": 2, "evalfis": 5, "plotmf": 2, "gensurf": 3, "lu": 3, "qr": 2, "chol": 2,
             "fminbnd": 4, "fminsearch": 4, "ode45": 2, "ode23": 2, "fzero": 4, "deval": 2,
             "ind2sub": np.inf, "ismember": 2, "union": 3, "intersect": 3, "setdiff": 2, "setxor": 3, "sortrows": 2,
@@ -3666,6 +3726,8 @@ def flagged(node, names, n):
             head = head[:place]
         if len(head) > place and third(head[place]):
             return beyond(name, [*head, *given[t:]], place, lambda vals: again(name, vals, blank, n))
+    if name in ("var", "std") and len(head) > 1 and is_logical(head[1]) and numel(head[1]) > 1:
+        raise EngineError("weights", name)
     if t == len(given) and not whole_:
         return call(name, head, n)
     kept, nan = [], None
@@ -3688,6 +3750,8 @@ def flagged(node, names, n):
     empty = lambda v: not is_fn(v) and numel(v) == 0  # noqa: E731
     if whole_ and extreme and not (len(head) > 1 and empty(head[1])):
         bad()
+    if whole_ and name in ("var", "std") and len(head) > 1 and numel(head[1]) and not (numel(head[1]) == 1 and to_double(head[1]) in (0, 1)):
+        raise EngineError("weights", name)
     vals = list(head)
     if whole_:
         a = head[0]
@@ -4155,6 +4219,14 @@ def bits_call(name, values):
         y = np.asarray(b, dtype=np.float64).astype(np.uint64)
         out = {"bitand": np.bitwise_and, "bitor": np.bitwise_or, "bitxor": np.bitwise_xor}[name](x, y).astype(np.float64)
     return tidy(out) if is_mat(a) or is_mat(b) else np.float64(out)
+
+
+def upper_side(x, y):
+    """The bases x of x ^ y: a negative real one takes the upper side of the cut, whatever the sign of its zero
+    imaginary part, unless the power is whole."""
+    cut = (x.imag == 0) & (x.real < 0) & ~((y.imag == 0) & (y.real == np.floor(y.real)))
+    x = np.broadcast_to(x, cut.shape)
+    return pack_complex(x.real, np.where(cut, 0.0, x.imag))
 
 
 def cpower_ref(x, y):
@@ -4688,14 +4760,17 @@ def text(name, values):
     a = values[0]
     if name in ("double", "str2double"):
         # The number each text holds, NaN when none, as MATLAB's str2double; double of a char array gives its codes.
-        def read(texts, shape):
-            pairs = [(math.nan, 0.0) if t is None else printf.str2double(t) for t in texts]
+        # A text with both parts, such as '1+0i', makes the result of a char array or a cell array complex, as MATLAB.
+        def read(texts, shape, keep=False):
+            one = printf.text_number if name == "double" else printf.str2double
+            pairs = [(math.nan, 0.0) if t is None else one(t) for t in texts]
             z = np.zeros(shape, dtype=np.complex128)
             z.real = np.array([p[0] for p in pairs], dtype=np.float64).reshape(shape)
             z.imag = np.array([p[1] for p in pairs], dtype=np.float64).reshape(shape)
-            return narrow(z)
+            return z if keep and any(p[2:] == (True,) for p in pairs) else narrow(z)
         if is_cell(a):
             a = texts_of(name, a)
+            return read(list(a.reshape(-1)), a.shape, True)
         if is_str(a):
             return read(list(a.reshape(-1)), a.shape)
         if name == "double":
@@ -4703,9 +4778,7 @@ def text(name, values):
         if not is_char(a):
             # str2double of a value that is not text is NaN, as MATLAB.
             return np.float64(np.nan)
-        if a.shape[0] > 1:
-            raise EngineError("textrow", name)
-        return read([text_of(a)], (1, 1))
+        return read([down_text(a)], (1, 1), True)
     if is_cell(a):
         s = texts_of(name, a)
         return s if name == "string" else text(name, [s])
@@ -4837,7 +4910,7 @@ def call(name, values, names):
                          dtype=bool).reshape(re.shape)
         with np.errstate(all="ignore"):
             z = pack_complex(re, np.where(lower, -0.0, 0.0))
-            return narrow(plain_nan(z, CFN[name](z)))
+            return narrow(complex_fn(name, z))
     if is_complex(values[0]):
         if name == "round" and len(values) == 2 and (is_mat(values[1]) or not whole(values[1], -INT_MAX, INT_MAX)):
             raise EngineError("integer", name)
@@ -4846,7 +4919,7 @@ def call(name, values, names):
                 return tidy(abs_ref(values[0]))
             if name in CFN:
                 z = as2d(values[0]).astype(np.complex128)
-                return narrow(plain_nan(z, CFN[name](z)))
+                return narrow(complex_fn(name, z))
             z = values[0]
             f = (lambda x: numeric_ref.round_away(x, values[1])) if name == "round" and len(values) == 2 else FUNCTIONS[name]
             return narrow(pack_complex(f(z.real), f(z.imag)))
@@ -5211,6 +5284,8 @@ def evaluate(node, names, end=None):
         op = {"*": "mul", ".*": "mul", "/": "div", "./": "div", "^": "pow", ".^": "pow"}.get(kind)
         with np.errstate(all="ignore"):
             x, y = as2d(a).astype(np.complex128), as2d(b).astype(np.complex128)
+            if op == "pow":
+                x = upper_side(x, y)
             out = f(x, y)
             return narrow(numeric_ref.lined(op, x, y, out, numeric_ref.powers) if op else out)
     return tidy(ARITHMETIC[kind](a, b))
@@ -6330,7 +6405,10 @@ def _run(node, names):
             name = node[1] if node[0] == "set" else node[1][1]
             if readonly(name):
                 raise EngineError("readonly", name)
-            rhs = evaluate(node[2], names)
+            to_places = node[0] == "setindex" or node[0] == "setget" and node[1][-1][0] == "()"
+            rhs = empty_literal(node[2]) if to_places else None
+            if rhs is None:
+                rhs = evaluate(node[2], names)
             old = names.get(name)
             value = (rhs if node[0] == "set" else assign(node[1], rhs, names, old) if node[0] == "setindex"
                      else put(old, node[1][2:], rhs, names))

@@ -367,7 +367,7 @@
       "x(k) = v",
       "A(i, :) = []"
      ],
-     "text": "An index on the left changes those values. A place past the end grows the matrix and fills the gap with zeros. = [] deletes rows, columns or values.",
+     "text": "An index on the left changes those values. A place past the end grows the matrix and fills the gap with zeros. = [] deletes rows, columns or values. Only [] typed in the line deletes, not a variable that holds it.",
      "examples": [
       {
        "code": "x = zeros(1, 3);\nx(2) = 7",
@@ -456,7 +456,7 @@
       "A ^ p",
       "s ^ A"
      ],
-     "text": "The power of a square matrix. A^2 is A * A, and A^-1 is inv(A). For a whole p, Alisti squares and multiplies in the order of numpy.linalg.matrix_power, each product by Dot2. For any other p it goes through the eigenvalues, [V, D] = eig(A), and an A without enough eigenvectors gives a poor result, as in MATLAB. s^A is e^(log(s) A). Use .^ to go value by value.",
+     "text": "The power of a square matrix. A^2 is A * A, and A^-1 is inv(A). For a whole p, Alisti squares and multiplies in the order of numpy.linalg.matrix_power, each product by Dot2. For any other p it goes through the eigenvalues, [V, D] = eig(A), or through the Schur form when A has too few eigenvectors. s^A is e^(log(s) A). Use .^ to go value by value.",
      "examples": [
       {
        "code": "[1 1; 1 0] ^ 10",
@@ -480,6 +480,12 @@
        "code": "2 ^ [1 0; 0 3]",
        "out": [
         "ans = [2 0; 0 8]"
+       ]
+      },
+      {
+       "code": "[1 1; 0 1] ^ 0.5",
+       "out": [
+        "ans = [1 0.5; 0 1]"
        ]
       }
      ]
@@ -3663,11 +3669,13 @@
      "forms": [
       "var(x)",
       "var(x, w)",
+      "var(x, weights)",
       "var(A, w, dim)",
       "var(A, w, 'all')",
-      "var(x, 'omitnan')"
+      "var(x, 'omitnan')",
+      "[v, m] = var(x)"
      ],
-     "text": "Variance. It divides by n - 1, or by n when w is 1. One value gives 0, as MATLAB. For complex values it adds abs(x - mean).^2, so the result is real. 'all' takes every value. 'omitnan' leaves each NaN out.",
+     "text": "Variance. It divides by n - 1, or by n when w is 1. With one weight for each value it divides by the sum of the weights. [v, m] gives the mean too. One value gives 0, as MATLAB. For complex values it adds abs(x - mean).^2, so the result is real. 'all' takes every value. 'omitnan' leaves each NaN out.",
      "examples": [
       {
        "code": "var([2 4 4 4 5 5 7 9])",
@@ -3704,6 +3712,19 @@
        "out": [
         "ans = 1.6666666666666667"
        ]
+      },
+      {
+       "code": "var([1 2 3], [1 1 2])",
+       "out": [
+        "ans = 0.6875"
+       ]
+      },
+      {
+       "code": "[v, m] = var([2 4 9])",
+       "out": [
+        "v = 13",
+        "m = 5"
+       ]
       }
      ]
     },
@@ -3712,11 +3733,13 @@
      "forms": [
       "std(x)",
       "std(x, w)",
+      "std(x, weights)",
       "std(A, w, dim)",
       "std(A, w, 'all')",
-      "std(x, 'omitnan')"
+      "std(x, 'omitnan')",
+      "[s, m] = std(x)"
      ],
-     "text": "Standard deviation, the square root of var. 'all' and 'omitnan' work as in var.",
+     "text": "Standard deviation, the square root of var. Weights, the second output, 'all' and 'omitnan' work as in var.",
      "examples": [
       {
        "code": "std([2 4 4 4 5 5 7 9])",
@@ -5256,7 +5279,7 @@
      "forms": [
       "str2double(t)"
      ],
-     "text": "The number a text holds, or NaN when it holds no number, as MATLAB. It reads digits with a point, an exponent such as e3, a sign, Inf and NaN, commas between the digits before the point, and a complex number such as 1 + 2i. White space around the number is left out. A cell array of texts gives an array of numbers.",
+     "text": "The number a text holds, or NaN when it holds no number, as MATLAB. It reads digits with a point, an exponent such as e3, a sign, Inf and NaN, commas between digits, a hexadecimal number such as 0x1F, and a complex number such as 1 + 2i. White space around the number is left out. A cell array of texts gives an array of numbers.",
      "examples": [
       {
        "code": "str2double('3.25')",
@@ -5286,6 +5309,12 @@
        "code": "str2double({'1', '2.5'})",
        "out": [
         "ans = [1 2.5]"
+       ]
+      },
+      {
+       "code": "str2double('0x1F')",
+       "out": [
+        "ans = 31"
        ]
       }
      ]
@@ -9096,9 +9125,10 @@
      "name": "ifft2",
      "forms": [
       "ifft2(Y)",
-      "ifft2(Y, m, n)"
+      "ifft2(Y, m, n)",
+      "ifft2(Y, 'symmetric')"
      ],
-     "text": "The inverse of fft2.",
+     "text": "The inverse of fft2. 'symmetric' reads only the first half of the columns, takes the rest as its conjugate and gives real values.",
      "examples": [
       {
        "code": "ifft2([10 -2; -4 0])",

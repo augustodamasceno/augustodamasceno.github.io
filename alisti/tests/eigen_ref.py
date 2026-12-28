@@ -1213,6 +1213,60 @@ def ceigenvectors(re, im):
     return cols, [x / unit / first for x in out[0]], [x / unit / first for x in out[1]]
 
 
+def schur_form(a):
+    """A = Z T Z' as eigen.js schurForm: [T, Z] as rows of pairs (re, im), or None. A real A by hqr and one rotation for
+    the block of each pair."""
+    n = a.shape[0]
+    if np.iscomplexobj(a):
+        re, im = crows_of(a)
+        first, unit = prescale(re + im)
+        hr, hi = [[x * first * unit for x in r] for r in re], [[x * first * unit for x in r] for r in im]
+        Zr, Zi = identity(n), zeros(n)
+        chessenberg(hr, hi, Zr, Zi)
+        if cschur(hr, hi, Zr, Zi) is None:
+            return None
+        return ([[(0.0, 0.0) if j < i else (hr[i][j] / unit / first, hi[i][j] / unit / first) for j in range(n)] for i in range(n)],
+                [[(Zr[i][j], Zi[i][j]) for j in range(n)] for i in range(n)])
+    rows = rows_of(a)
+    first, unit = prescale(rows)
+    h = [[x * first * unit for x in r] for r in rows]
+    V = zeros(n)
+    orthes(h, V)
+    out = hqr(h, V)
+    if out is None:
+        return None
+    d, e, _ = out
+    T = [[(0.0 if j < i else h[i][j], 0.0) for j in range(n)] for i in range(n)]
+    Z = [[(x, 0.0) for x in r] for r in V]
+    for i in range(n):
+        if e[i] == 0:
+            T[i][i] = (d[i], 0.0)
+    for k in range(n - 1):
+        if not e[k] > 0:
+            continue
+        low = h[k + 1][k]
+        mu = d[k] - T[k + 1][k + 1][0]
+        size = math.sqrt(mu * mu + e[k] * e[k] + low * low)
+        cr, ci, s = mu / size, e[k] / size, low / size
+
+        def near(x, y, t):
+            return cr * x[0] - t * x[1] + s * y[0], cr * x[1] + t * x[0] + s * y[1]
+
+        def far(x, y, t):
+            return cr * y[0] - t * y[1] - s * x[0], cr * y[1] + t * y[0] - s * x[1]
+
+        T[k + 1][k] = (low, 0.0)
+        for j in range(k, n):
+            x, y = T[k][j], T[k + 1][j]
+            T[k][j], T[k + 1][j] = near(x, y, -ci), far(x, y, ci)
+        for part, most in ((T, k + 2), (Z, n)):
+            for i in range(most):
+                x, y = part[i][k], part[i][k + 1]
+                part[i][k], part[i][k + 1] = near(x, y, ci), far(x, y, -ci)
+        T[k][k], T[k + 1][k + 1], T[k + 1][k] = (d[k], e[k]), (d[k], -e[k]), (0.0, 0.0)
+    return [[(x / unit / first, y / unit / first) for x, y in r] for r in T], Z
+
+
 def cone_sided(cr, ci, m, n, vectors):
     first, scale = scale_of(cr + ci)
     ur = [[x * first * scale for x in col] for col in cr]

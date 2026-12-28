@@ -516,18 +516,53 @@ def run(name, values, n):
                 return [sets_ref.moved(values[0], lambda m: getattr(np.fft, name)(m, axes=axes))]
             return [O.tidy(getattr(np.fft, name)(x, axes=axes)) if x.size else values[0]]
         if name in ("fft2", "ifft2"):
+            values, how = list(values), "nonsymmetric"
+            if name == "ifft2" and len(values) > 1 and (O.is_char(values[-1]) or O.is_str(values[-1])):
+                how = word_in(values.pop(), ("symmetric", "nonsymmetric"))
+                if how is None:
+                    raise fail("ifftopt")
             x = any_number(values[0])
             if len(values) == 2:
                 raise fail("fft2size")
+            if len(values) > 3:
+                raise fail("ifftopt")
             if len(values) == 3:
                 values[1:] = [O.tidy(real(v)) for v in values[1:]]
             elif not x.size:
                 return [O.tidy(x)]
             m, k = values[1:] if len(values) == 3 else x.shape
+            if any(O.is_mat(v) or not float(v).is_integer() or not 1 <= v <= O.MAX for v in (m, k)):
+                raise fail("integer")
+            if m * k > O.MAX:
+                raise fail("big")
+            m, k = int(m), int(k)
+            z = np.zeros((m, k), dtype=np.complex128)
+            r, c = min(m, x.shape[0]), min(k, x.shape[1])
+            z[:r, :c] = O.pack_complex(np.real(x), np.imag(x))[:r, :c]
+
+            def twin(a):
+                """The conjugate of the value at (-i, -j), counted round the ends, in the place (i, j)."""
+                turned = a[(-np.arange(m)) % m][:, (-np.arange(k)) % k]
+                return O.pack_complex(turned.real, -turned.imag)
+
+            def halve(a):
+                """The second value of each pair, down the columns, from the first one, conjugated."""
+                place = np.arange(m)[:, None] + m * np.arange(k)[None, :]
+                other = place[(-np.arange(m)) % m][:, (-np.arange(k)) % k]
+                out = np.where(place <= other, a, twin(a))
+                return O.pack_complex(out.real, np.where(place == other, 0.0, out.imag))
+            if how == "symmetric":
+                z = halve(z)
+            real_input = not np.any(z.imag != 0)
+            other = twin(z)
+            even = how == "symmetric" or bool(np.all((z.real == other.real) & (z.imag == other.imag)))
             try:
-                return [O.tidy(fourier_ref.fourier(name[:-1], [fourier_ref.fourier(name[:-1], [x, m, 1]), k, 2]))]
+                first = fourier_ref.fourier(name[:-1], [z, m, 1])
+                out = np.atleast_2d(np.asarray(fourier_ref.fourier(name[:-1], [first, k, 2]), dtype=np.complex128))
             except fourier_ref.FourierError as e:
                 raise fail(e.code) from e
+            out = halve(out) if real_input else out
+            return [O.tidy(out.real.copy()) if even else O.narrow(out)]
         if name == "xcorr":
             rest, scale = list(values[1:]), "none"
             if rest and word(rest[-1]) is not None:

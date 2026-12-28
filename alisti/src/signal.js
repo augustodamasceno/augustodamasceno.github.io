@@ -26,7 +26,7 @@
   const M = () => A.matrix;
   const FUNCTIONS = {
     polyder: [1, 2], polyint: [1, 2], deconv: [2, 2], residue: [2, 3], gradient: [1, 3], fftshift: [1, 2], ifftshift: [1, 2],
-    fft2: [1, 3], ifft2: [1, 3], xcorr: [1, 4], hann: [1, 2], hamming: [1, 2], butter: [2, 4], freqz: [2, 5], filtfilt: [3, 3],
+    fft2: [1, 3], ifft2: [1, 4], xcorr: [1, 4], hann: [1, 2], hamming: [1, 2], butter: [2, 4], freqz: [2, 5], filtfilt: [3, 3],
     detrend: [1, 2], unwrap: [1, 3],
   };
   // How many outputs a call with count values can give.
@@ -523,14 +523,58 @@
         return [r * c ? moved(x, r, c, (i, j) => ((i + sr) % r) * c + ((j + sc) % c)) : x];
       }
       case 'fft2': case 'ifft2': {
-        const x = numbers(args[0], true);
-        if (args.length === 2) bad('fft2size');
+        // ifft2 takes 'symmetric' or 'nonsymmetric' as its last value.
+        const given = args.slice();
+        let how = 'nonsymmetric';
+        if (name === 'ifft2' && args.length > 1 && (mm.isChar(args[args.length - 1]) || mm.isStr(args[args.length - 1]))) {
+          how = wordIn(given.pop(), ['symmetric', 'nonsymmetric']);
+          if (!how) bad('ifftopt');
+        }
+        const x = numbers(given[0], true);
+        if (given.length === 2) bad('fft2size');
+        if (given.length > 3) bad('ifftopt');
+        const [r, c] = mm.shape(x);
+        const [rows, cols] = given.length > 2 ? given.slice(1).map((v) => numbers(v)) : [r, c];
+        if (given.length < 3 && !(rows * cols)) return [x];
+        for (const size of [rows, cols]) if (mm.isMat(size) || !Number.isInteger(size) || size < 1 || size > mm.MAX) bad('integer');
+        if (rows * cols > mm.MAX) bad('big');
+        const [re, im] = [mm.values(x), mm.imagOf(x)].map((d) => {
+          const out = new Float64Array(rows * cols);
+          for (let i = 0; i < Math.min(r, rows); i++) for (let j = 0; j < Math.min(c, cols); j++) out[i * cols + j] = d[i * c + j];
+          return out;
+        });
+        // Conjugate symmetry in two dimensions: the value at (-i, -j), counted round the ends, is the conjugate of the one
+        // at (i, j). halve writes the second of each pair, down the columns, from the first one.
+        const twin = (i, j) => [(rows - i) % rows, (cols - j) % cols];
+        const halve = (a, b) => {
+          for (let j = 0; j < cols; j++) {
+            for (let i = 0; i < rows; i++) {
+              const [p, q] = twin(i, j);
+              const [from, to] = [i * cols + j, p * cols + q];
+              if (from === to) b[to] = 0;
+              else if (j < q || (j === q && i < p)) { a[to] = a[from]; b[to] = -b[from]; }
+            }
+          }
+        };
+        const same = () => {
+          for (let i = 0; i < rows; i++) {
+            for (let j = 0; j < cols; j++) {
+              const [p, q] = twin(i, j);
+              if (re[i * cols + j] !== re[p * cols + q] || im[i * cols + j] !== -im[p * cols + q]) return false;
+            }
+          }
+          return true;
+        };
+        if (how === 'symmetric') halve(re, im);
+        // As fft and ifft: of a real x the result is conjugate symmetric, and of a conjugate symmetric x it is real.
+        const real = im.every((t) => t === 0);
+        const even = how === 'symmetric' || same();
         const one = name === 'fft2' ? 'fft' : 'ifft';
-        const [rows, cols] = args.length > 2 ? args.slice(1).map((v) => numbers(v)) : mm.shape(x);
-        if (args.length < 3 && !(rows * cols)) return [x];
-        // An error names fft2 or ifft2, which the line has, and not fft.
-        const mine = (code) => bad(code);
-        return [A.fourier.fourier(one, [A.fourier.fourier(one, [x, rows, 1], mine), cols, 2], mine)];
+        const out = A.fourier.fourier(one, [A.fourier.fourier(one, [mm.cplx(rows, cols, re, im), rows, 1], bad), cols, 2], bad);
+        const [outR, outI] = [Float64Array.from(mm.values(out)), Float64Array.from(mm.imagOf(out))];
+        if (real) halve(outR, outI);
+        if (even) outI.fill(0);
+        return [mm.narrow(mm.cplx(rows, cols, outR, outI))];
       }
       case 'xcorr': {
         const rest = args.slice(1);

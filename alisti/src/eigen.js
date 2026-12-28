@@ -1299,6 +1299,63 @@
     return [cols, out[0].map((x) => x / unit / first), out[1].map((x) => x / unit / first)];
   };
 
+  // The Schur form, A = Z T Z' with T upper triangular and Z unitary: [T, Z] as rows of pairs [re, im], or null when QR
+  // does not converge. A real A goes through the real QR (hqr), so a real eigenvalue stays real and a pair stays a
+  // conjugate pair. A rotation of a complex c and a real s then makes the 2 × 2 block of each pair triangular, as
+  // MATLAB's rsf2csf. The matrix is not balanced: that would leave Z with columns that are not orthogonal.
+  const schurForm = (v) => {
+    const n = v.rows;
+    if (M().isComplex(v)) {
+      const [re, im] = crowsOf(v);
+      const [first, unit] = prescale([...re, ...im]);
+      const [hr, hi] = [re, im].map((part) => part.map((r) => r.map((x) => x * first * unit)));
+      const Zr = identity(n);
+      const Zi = zeros(n);
+      chessenberg(hr, hi, Zr, Zi);
+      if (!cschur(hr, hi, Zr, Zi)) return null;
+      return [hr.map((r, i) => r.map((x, j) => (j < i ? [0, 0] : [x / unit / first, hi[i][j] / unit / first]))),
+        Zr.map((r, i) => r.map((x, j) => [x, Zi[i][j]]))];
+    }
+    const rows = rowsOf(v);
+    const [first, unit] = prescale(rows);
+    const h = rows.map((r) => r.map((x) => x * first * unit));
+    const V = zeros(n);
+    orthes(h, V);
+    const out = hqr(h, V);
+    if (!out) return null;
+    const [d, e] = out;
+    const T = h.map((r, i) => r.map((x, j) => [j < i ? 0 : x, 0]));
+    const Z = V.map((r) => r.map((x) => [x, 0]));
+    for (let i = 0; i < n; i++) if (e[i] === 0) T[i][i] = [d[i], 0];
+    for (let k = 0; k < n - 1; k++) {
+      if (!(e[k] > 0)) continue;
+      const low = h[k + 1][k];
+      const re = d[k] - T[k + 1][k + 1][0];
+      const size = Math.sqrt(re * re + e[k] * e[k] + low * low);
+      const [cr, ci, s] = [re / size, e[k] / size, low / size];
+      // (c x + s y) with the sign of ci for c or its conjugate, and (c y - s x).
+      const near = (x, y, ti) => [cr * x[0] - ti * x[1] + s * y[0], cr * x[1] + ti * x[0] + s * y[1]];
+      const far = (x, y, ti) => [cr * y[0] - ti * y[1] - s * x[0], cr * y[1] + ti * y[0] - s * x[1]];
+      T[k + 1][k] = [low, 0];
+      for (let j = k; j < n; j++) {
+        const [x, y] = [T[k][j], T[k + 1][j]];
+        T[k][j] = near(x, y, -ci);
+        T[k + 1][j] = far(x, y, ci);
+      }
+      for (const [rowsOfIt, most] of [[T, k + 2], [Z, n]]) {
+        for (let i = 0; i < most; i++) {
+          const [x, y] = [rowsOfIt[i][k], rowsOfIt[i][k + 1]];
+          rowsOfIt[i][k] = near(x, y, ci);
+          rowsOfIt[i][k + 1] = far(x, y, -ci);
+        }
+      }
+      T[k][k] = [d[k], e[k]];
+      T[k + 1][k + 1] = [d[k], -e[k]];
+      T[k + 1][k] = [0, 0];
+    }
+    return [T.map((r) => r.map(([x, y]) => [x / unit / first, y / unit / first])), Z];
+  };
+
   // svd of a complex matrix: one-sided Jacobi on complex columns. Each rotation on (p, q) first turns
   // gamma = u_p' u_q real (u_q times conj(w), w = gamma / |gamma|), then rotates as in the real case. V gets the same.
   const coneSided = (cr, ci, m, n, vectors) => {
@@ -1518,5 +1575,5 @@
   };
 
   A.eigen = { eig, roots, svd, norm2, eigenvalues, singular, jacobiEig, balance, cbalance, orthes, hqr, decompose, ceigenvalues,
-    ceigenvectors, csingular, cdecompose };
+    ceigenvectors, csingular, cdecompose, schurForm };
 })(globalThis.Alisti = globalThis.Alisti || {});

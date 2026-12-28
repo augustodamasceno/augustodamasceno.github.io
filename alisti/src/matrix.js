@@ -720,8 +720,13 @@
     return tidy(out);
   };
 
+  // What a literal [] and a literal '' put on the right of x(k) = . Only these two objects delete places: a variable that
+  // holds [] does not, as MATLAB.
+  const NOTHING = new Mat(0, 0);
+  const NOTEXT = new Mat(0, 0, undefined, true);
+
   A.matrix = {
-    MAX, WORK, DEEP, Mat, Str, Cell, Struct, Typed, LISTS, isTyped, Fn, isFn, isCell, isStruct, EXCEPTION, TF, SS, objectOf, isException, isSystem, isBox, boxed, listF, setField, withFields, weigh, pack, unpack, dot2, steps, isMat, isStr, str, absent, isAbsent, places, fromPlaces, isChar, toChar, toDouble, isLogical, toLogical, like, codes, text, string, letters, shape, numel, isVector, values, tidy, row, empty, get, getF, valuesF, fromF,
+    NOTHING, NOTEXT, MAX, WORK, DEEP, Mat, Str, Cell, Struct, Typed, LISTS, isTyped, Fn, isFn, isCell, isStruct, EXCEPTION, TF, SS, objectOf, isException, isSystem, isBox, boxed, listF, setField, withFields, weigh, pack, unpack, dot2, steps, isMat, isStr, str, absent, isAbsent, places, fromPlaces, isChar, toChar, toDouble, isLogical, toLogical, like, codes, text, string, letters, shape, numel, isVector, values, tidy, row, empty, get, getF, valuesF, fromF,
     hcat, vcat, concat, map1, map2, transpose, matmul, colon, linspace, linspaceNp, clinspace, filled, eye, reshape, repmat,
     isComplex, cplx, imagOf, realOf, toComplex, narrow, numbered, gather, viaPlaces, ctranspose, cmap1, cmap2,
   };

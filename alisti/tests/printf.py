@@ -25,8 +25,8 @@ __license__ = "BSD-2-Clause"
 # num2str of a number is %d for a whole one under 2^53 and %.16g past it, else %.{n}g with n = floor(log10(|x|)) + 5,
 # from 5 to 16, where log10 is rounded to a double as MATLAB's is (tens). A complex number is a+bi, each part written
 # that way with n from |z| (cnum2str). A matrix takes the two layouts of num2str_rows, also fitted to MATLAB's
-# output, which tests/matlab_values.json keeps. str2double reads a number with a regular expression
-# and float().
+# output, which tests/matlab_values.json keeps. text_number reads a number with a regular expression and float(), and
+# str2double one token at a time, with float() and float.fromhex.
 
 import math
 import re
@@ -269,7 +269,7 @@ def sprintf(fmt, args, passes=None):
                 elif kind == "c" and len(vals) == 1:
                     out += pad_text(letters(vals), tflags, width)
                 elif kind in "feEgG":
-                    out += convert(str2double(letters(vals))[0], flags, width, precision, kind)
+                    out += convert(text_number(letters(vals))[0], flags, width, precision, kind)
                 else:
                     raise StrNum("%" + kind)
                 continue
@@ -404,9 +404,9 @@ _WS = r"[ \t\n\v\f\r]*"
 _PARSE = re.compile(rf"([+-]?)(?:{_NUM}(?:{_WS}([+-]){_WS}{_NUM}?([ij]))?|{_NUM}?([ij]))", re.IGNORECASE)
 
 
-def str2double(text):
-    """MATLAB's str2double of one text: (re, im), or (nan, 0) when it is not one number. White space around it is
-    left out; commas between the digits before the point are left out; e or E starts an exponent (d and D do not:
+def text_number(text):
+    """The number a text of a string array holds, for double and sprintf: (re, im), or (nan, 0) when it is not one number.
+    White space around it is left out; commas between the digits before the point are left out; e or E starts an exponent (d and D do not:
     '1d3' is NaN); Inf and NaN in any case; i or j ends an imaginary part, whose number may be left out."""
     m = _PARSE.fullmatch(text.strip(" \t\n\v\f\r"))
     if not m:
@@ -428,6 +428,97 @@ def str2double(text):
     if g[4] is None:
         return re_, 0.0
     return re_, signed(g[4], value(g[5], g[6], g[7]))
+
+
+_BLANK = " \t\n\v\f\r"
+_REAL = re.compile(r"0x(?=\.?[0-9a-f])[0-9a-f]*\.?[0-9a-f]*(?:p[+-]?[0-9]+)?|(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:e[+-]?[0-9]+)?|inf|nan", re.IGNORECASE)
+
+
+def str2double(text):
+    """MATLAB's str2double of one text: (re, im, two), or (nan, 0, False) when it is not one number. two: it has both
+    parts. The rules of text.js str2double, read here one token at a time."""
+    s = text.replace(",", "").strip(_BLANK)
+    at, none = 0, (math.nan, 0.0, False)
+
+    def blanks():
+        nonlocal at
+        while at < len(s) and s[at] in _BLANK:
+            at += 1
+
+    def number():
+        """The number that starts here, with its own sign, or None."""
+        nonlocal at
+        start = at + (s[at:at + 1] in ("+", "-") and at < len(s))
+        m = _REAL.match(s, start)
+        if not m:
+            return None
+        t, sign = m.group().lower(), -1.0 if s[at] == "-" else 1.0
+        at = m.end()
+        if not t.startswith("0x"):
+            return sign * float(t)
+        if t.endswith("e") and "p" not in t and (at == len(s) or s[at] in _BLANK):
+            return None
+        try:
+            return sign * float.fromhex(t)
+        except OverflowError:
+            return sign * math.inf
+
+    def times():
+        """Goes past * with white space around it."""
+        nonlocal at
+        keep = at
+        blanks()
+        if s[at:at + 1] != "*":
+            at = keep
+            return False
+        at += 1
+        blanks()
+        return True
+
+    def part(first):
+        """(value, imaginary) of the part that starts here, or None. i alone or i * a number has a sign only when first."""
+        nonlocal at
+        keep = at
+        sign = 1.0
+        if first and s[at:at + 1] in ("+", "-") and at < len(s):
+            sign = -1.0 if s[at] == "-" else 1.0
+            at += 1
+            blanks()
+        if s[at:at + 1] in ("i", "j") and at < len(s) and s[at:at + 3].lower() != "inf":
+            at += 1
+            if not times():
+                return sign, True
+            x = number()
+            return None if x is None else (sign * x, True)
+        at = keep
+        x = number()
+        if x is None:
+            return None
+        keep = at
+        if not times():
+            blanks()
+        if s[at:at + 1] in ("i", "j") and at < len(s):
+            at += 1
+            return x, True
+        at = keep
+        return x, False
+    one = part(True)
+    if one is None:
+        return none
+    blanks()
+    if at == len(s):
+        x, imaginary = one
+        return (0.0, x, False) if imaginary and x != 0 else (x, 0.0, False)
+    if s[at] not in "+-":
+        return none
+    sign = -1.0 if s[at] == "-" else 1.0
+    at += 1
+    blanks()
+    two = part(False)
+    if two is None or at != len(s) or one[1] == two[1]:
+        return none
+    second = sign * two[0]
+    return (second, one[0], True) if one[1] else (one[0], second, True)
 
 
 def cnum2str(re, im, digits=None, keep=False):

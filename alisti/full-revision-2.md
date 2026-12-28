@@ -452,7 +452,7 @@ These errors of Alisti turned up on the way and are fixed:
 
 Where Alisti stops and MATLAB gives a result, on purpose: complex or not finite coefficients in `tf` and `ss` and in what takes a system, complex values in `residue`, `filtfilt` and the distributions, arrays of three dimensions, `single` in `A \ b` and `A ^ p` of matrices, `fft` of `single`, a finite matrix to the power `Inf`, and `integral(@(x) 1./x, 1, Inf)`, which has no value. The README has the rules.
 
-Two findings are new, and they are open:
+Two findings are new. Phase 68 fixed both:
 
 | Finding | What |
 |---|---|
@@ -471,9 +471,58 @@ Checked: the 41 batteries and the 42 `test_*.py` pass with the seed of the repos
 
 The owner asked for it. `bare: true` in the front matter leaves both out, and only the page of Alisti uses it. The line of the title has the link to the apps, the link to the other language and the menu. From 900 px the panels take the rest of the window, and the page does not scroll. Focus hides the title and its links. `test_page.py` has two new tests, 27 in all: one reads the pages of both languages and four other pages, and one uses Focus. The images of the other pages did not change, but for the clock of the page of time. The demo of the README was recorded again.
 
-### Tokens and times of this work, up to 2026-12-28, 07:20 UTC
+### After Phase 67: a longer demo
 
-Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of review 1, then 67. This table adds up what each one took so far. The numbers of each line are the ones written in the note of that phase, here or in `full-revision-1.md`. They come from the usage that Claude Code records for each answer of the model, each answer counted once. The time is from the first to the last answer of the phase, with the waits for the batteries inside it.
+The owner asked for more uses in the two GIFs. `tools/make-demo.py` now records 84 s in place of 34 s, at 1.81 MB in English and 1.83 MB in Portuguese. The demo shows an error with its reason, an example of the Doc tab, a script typed in the Editor, five example scripts, the six plots in a grid and a profile.
+
+### Phase 68: what the reviews left open
+
+These are the findings that no phase had taken, and the two that Phase 67 added. 2,618 calls were typed in MATLAB R2026b to find or to check each rule. No source of MATLAB was read.
+
+| Finding | What changed |
+|---|---|
+| 302 | `A^p` with a `p` that is not whole goes through the Schur form when the eigenvectors are too few or almost the same. `[1 1; 0 1]^0.5` is `[1 0.5; 0 1]`. The method is the one of Higham and Lin (2011), with the square root of Björck and Hammarling (1983), written in `src/linalg.js`. `test_linalg.py` checks it against the exact power, worked out with 400 digits. |
+| 303 | `log1p` of a complex number keeps its digits near 0. `test_complex.py` compares 4,482 values with the exact ones, and the largest difference is 2 ULP. |
+| 258 | The sign of a zero does not choose the side of a cut. `log(complex(-1, -0))` is `0 + pi i`, as MATLAB, and `log(complex(-0, 0))` has angle 0. |
+| 252 | `fft2` and `ifft2` of conjugate symmetric values are real, and `ifft2` takes `'symmetric'` and `'nonsymmetric'`. |
+| 257 | `str2double` reads `'0x10'`, `'i+1'`, `'2*i'` and commas in any place. |
+| 256 | `var(x, w)` and `std(x, w)` take a vector of weights, and `[v, m] = var(x)` gives the mean. |
+| 255 | `corrcoef(5, 7)` is 1. |
+| 260 | `isequal("abc", ['a'; 'b'; 'c'])` is true. |
+| 262 | Only `[]` or `''` typed in the line deletes. `e = []; A(1) = e` is an error. |
+| 244, 251 | The error of `rlocus` names `rlocus`, and the reference of `tcdf` takes values below the range of MPFR. |
+
+What the numbers say, against the answers of MATLAB:
+
+| Calls | Same before | Same now | Only Alisti stops, now | Only MATLAB stops, before | Only MATLAB stops, now |
+|---|---|---|---|---|---|
+| Powers of matrices, `var`, `std` and `corrcoef`, 522 | 232 | 427 | 3 | 1 | 1 |
+| Logarithms and cuts, 437 | 347 | 430 | 2 | 0 | 0 |
+| Symmetric transforms, 155 | 49 | 144 | 1 | 0 | 0 |
+| `str2double`, 791 | 528 | 775 | 0 | 0 | 0 |
+| `isequal`, 63 | 54 | 59 | 4 | 0 | 0 |
+| What deletes, 650 | 448 | 607 | 43 | 131 | 0 |
+
+"Same" means that both stop, or that both give the same value within a part in 1e12, of the same class and size. The other calls give a value in both. The program could not compare 35 of them, and in the others the values differ. Most are powers that do not exist, such as `[0 1; 0 0]^0.5`, or that MATLAB gets wrong.
+
+Where the two differ on purpose:
+
+- A power that does not exist is `NaN` in every place. MATLAB mixes `0`, `Inf` and `NaN`.
+- `[1 2; 0 1]^(1 + 2i)` and `2^[1 1; 0 1]` have the right value here. MATLAB leaves out the part off the diagonal.
+- `A(1) = [,]` is an error of syntax here. `A(1) = ""` of numbers is an error too, where MATLAB puts `NaN`.
+- `A([]) = single([])` and `A([]) = strings(0, 0)` are errors here, and change nothing in MATLAB.
+- `corrcoef(true, false)` is 1 here and an error in MATLAB.
+- Four of the calls of `isequal` use `isequaln`, which Alisti does not have yet.
+
+One error code is new, `weights`, in English and in Portuguese. The number of functions is the same, 412. `matlab_values.json` has 1,313 more calls and `matlab_refused.json` 184 more. `engine.test.js` has 2,400 more statements around these rules.
+
+Model and configuration of this phase: Claude Opus 5.6 (`claude-opus-5-6`), adaptive thinking, Claude Code 2.1.358, auto permission mode, no subagents. MATLAB R2026b ran in MATLAB Online, in headless Chromium, and every line was typed in its command window. Tokens from 2026-12-28, 08:01 to 09:02 UTC (1 h 01): 128 answers, 258 of input not cached, 923,081 written to the cache, 27,565,142 read from the cache, 242,057 of output. The first calls of Phase 69 were typed in this time too, while the batteries ran. The last checks and the commit of this phase were done during Phase 69 and are counted there.
+
+Checked: the 41 batteries and the 42 `test_*.py` pass with the seed of the repository and with 777 and 31337, and `audit.py` wrote AUDIT.md again. In the three seeds, 690,514 values have no inexact function behind them and none differs. Of 100,063 values after an inexact function, 105 differ, by 2 ULP at most. Of 1,848 after a distribution, 555 differ, by 242 ULP at most, all as in Phase 67.
+
+### Tokens and times of this work, up to 2026-12-28, 09:02 UTC
+
+Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of review 1, then 67. Phase 68 took what was left open. This table adds up what each one took so far. The numbers of each line are the ones written in the note of that phase, here or in `full-revision-1.md`. They come from the usage that Claude Code records for each answer of the model, each answer counted once. The time is from the first to the last answer of the phase, with the waits for the batteries inside it.
 
 | Work | When (UTC) | Time | Answers | Input, not cached | Written to the cache | Read from the cache | Output |
 |---|---|---|---|---|---|---|---|
@@ -490,8 +539,10 @@ Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of revie
 | Phase 62, second part | 2026-12-27, 18:24 to 19:50, and 2026-12-28, 02:04 to 02:22 | 1 h 44 | 149 | 310 | 1,193,607 | 28,498,695 | 230,832 |
 | Phase 67 | 2026-12-28, 02:24 to 07:04 | 4 h 40 | 483 | 986 | 3,501,471 | 101,853,902 | 663,609 |
 | Header and footer | 2026-12-28, 07:04 to 07:20 | 0 h 16 | 21 | 44 | 65,722 | 4,599,336 | 15,479 |
-| Total | | 31 h 02 | 2,283 | 4,618 | 11,010,524 | 502,180,820 | 3,135,394 |
+| Longer demo | 2026-12-28, 07:21 to 08:00 | 0 h 40 | 31 | 66 | 202,994 | 8,265,983 | 33,414 |
+| Phase 68 | 2026-12-28, 08:01 to 09:02 | 1 h 01 | 128 | 258 | 923,081 | 27,565,142 | 242,057 |
+| Total | | 32 h 43 | 2,442 | 4,942 | 12,136,599 | 538,011,945 | 3,410,865 |
 
-Every line but the last three before the total ran on Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, in Claude Code, one session that was summarized many times. The second part of Phase 62 ran on Claude Opus 5.6 (`claude-opus-5-6`), effort level `xhigh`, adaptive thinking, in Claude Code, in two sessions, with no subagent. Phase 67 and the work on the header and footer ran on Claude Opus 5.6 too, with effort level `xhigh` at the start and another level later. The line of the header and footer also has the commit of Phase 67. Phase 59 also used one subagent (Claude Haiku 5.5), which is not in the table: 2 answers, 4 of input not cached, 11,798 written to the cache, 4,486 read from the cache, 1,575 of output.
+Every line but the last five before the total ran on Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, in Claude Code, one session that was summarized many times. The second part of Phase 62 ran on Claude Opus 5.6 (`claude-opus-5-6`), effort level `xhigh`, adaptive thinking, in Claude Code, in two sessions, with no subagent. Phase 67, the work on the header and footer, the demo and Phase 68 ran on Claude Opus 5.6 too, with effort level `xhigh` at the start and another level later. The line of the header and footer also has the commit of Phase 67. Phase 59 also used one subagent (Claude Haiku 5.5), which is not in the table: 2 answers, 4 of input not cached, 11,798 written to the cache, 4,486 read from the cache, 1,575 of output.
 
 Only the first part of Phase 62 ran on Claude Fable 5.2. The owner moved the rest to another model on 2026-12-27, when the usage limit of this one was almost reached. The two notes of Phase 62 in `full-revision-1.md` say what each part did. The line of the second part also holds the first work on Phase 67, which was done while the batteries ran.

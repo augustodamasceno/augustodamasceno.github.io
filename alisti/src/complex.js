@@ -32,7 +32,8 @@
  *   no fused multiply-add, so fma() below gives the same double in software. angle is atan2, as numpy.angle.
  * - asin, acos, atan, asinh, acosh and atanh are glibc's casin, cacos, catan, casinh, cacosh and catanh
  *   (math/s_casinh_template.c, k_casinh_template.c and the others, glibc 2.41), which NumPy calls.
- * - expm1 and log1p are NumPy's own (numpy/_core/src/umath/funcs.inc.src, nc_expm1 and nc_log1p). */
+ * - expm1 is NumPy's own (numpy/_core/src/umath/funcs.inc.src, nc_expm1). log1p takes the real part from
+ *   |1 + z|^2 - 1, summed with no rounding, where NumPy's log(|1 + z|) loses the digits of a small z. */
 (function (A) {
   'use strict';
   const MAX = Number.MAX_VALUE;
@@ -808,14 +809,34 @@
     if (Math.abs(re) >= 16 / EPS || Math.abs(im) >= 16 / EPS) return [copysign(PI / 2, re), farPart(im, re)];
     return [0.5 * Math.atan2(2 * re, oneMinus(re, im)), quarterLog(im, re)];
   };
-  // NumPy's nc_expm1 and nc_log1p.
+  // NumPy's nc_expm1.
   const expm1 = (re, im) => {
     const a = Math.sin(im / 2);
     return [Math.expm1(re) * Math.cos(im) - 2 * a * a, Math.exp(re) * Math.sin(im)];
   };
+  // log(1 + z). With |1 + z| from 1/2 to 2 the real part is log1p(s) / 2 with s = |1 + z|^2 - 1 = 2 re + re^2 + im^2.
+  // The five terms (each square is two doubles) can cancel, so they go into a list whose exact sum is theirs, each
+  // addition with its error kept, and the list is added up from its smallest value.
   const log1p = (re, im) => {
+    const angle = Math.atan2(im, re + 1);
     const l = hypot(re + 1, im);
-    return [Math.log(l), Math.atan2(im, re + 1)];
+    if (l === Infinity) return [log(re, im)[0], angle];
+    if (!(l >= 0.5 && l <= 2)) return [Math.log(l), angle];
+    if (re === 0 && im === 0) return [re, angle];
+    let parts = [];
+    for (const term of [...mulSplit(re, re), ...mulSplit(im, im), 2 * re]) {
+      let sum = term;
+      const rest = [];
+      for (const p of parts) {
+        const next = sum + p;
+        const seen = next - sum;
+        const error = (sum - (next - seen)) + (p - seen);
+        if (error !== 0) rest.push(error);
+        sum = next;
+      }
+      parts = [...rest, sum];
+    }
+    return [Math.log1p(parts.reduce((s, p) => s + p, 0)) / 2, angle];
   };
 
   A.complex = { hypot, add, sub, mul, mulPlain, div, pow, sqrt, exp, log, log10, log2, sin, cos, tan, sinh, cosh, tanh, abs, angle, sign,

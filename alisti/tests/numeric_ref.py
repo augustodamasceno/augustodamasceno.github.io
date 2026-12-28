@@ -1338,6 +1338,71 @@ def _halves(a):
     return hi, a - hi
 
 
+def weighted(v, w, axis, omit=False):
+    """var(A, w, dim) with a vector w: (variance, mean) as data.js weighted. numpy.average of each lane with the weights w,
+    then of |x - m|^2, on w scaled by a power of 2 to have its largest weight near 1. The parts of a complex value go one
+    by one. omit: a NaN has the weight 0."""
+    v = np.asarray(v)
+    parts = [v.real, v.imag] if np.iscomplexobj(v) else [np.asarray(v, dtype=np.float64)]
+    out = np.isnan(v) if omit else np.zeros(v.shape, dtype=bool)
+    top = float(np.max(w, initial=0.0))
+    e = -math.floor(float(np.log2(top))) if 0 < top < math.inf else 0
+    near = w * 2.0 ** math.floor(e / 2) * 2.0 ** (e - math.floor(e / 2))
+    W = np.where(out, 0.0, np.broadcast_to(near.reshape(-1, 1) if axis == 0 else near.reshape(1, -1), v.shape))
+    total = np.sum(W, axis=axis, keepdims=True)
+    X = [np.where(out, 0.0, d) for d in parts]
+    means = [np.sum(d * W, axis=axis, keepdims=True) / total for d in X]
+    square = np.zeros(v.shape)
+    for d, m in zip(X, means):
+        square = square + (d - m) * (d - m)
+    m = means[0]
+    if len(means) > 1:
+        m = np.empty(means[0].shape, dtype=np.complex128)
+        m.real, m.imag = means
+    return np.sum(square * W, axis=axis, keepdims=True) / total, m
+
+
+def _clog1p1(z):
+    re, im = float(z.real), float(z.imag)
+    x = re + 1.0
+    angle = float(np.arctan2(np.float64(im), np.float64(x)))
+    size = float(np.hypot(np.float64(x), np.float64(im)))
+    if size == math.inf:
+        return float(np.log(z).real), angle
+    if not 0.5 <= size <= 2.0:
+        return float(np.log(np.float64(size))), angle
+    if re == 0 and im == 0:
+        return re, angle
+    parts = []
+    squares = []
+    for t in (re, im):
+        hi = t * t
+        th, tl = _halves(t)
+        squares += [hi, ((th * th - hi) + th * tl + tl * th) + tl * tl]
+    for term in [*squares, 2 * re]:
+        total, rest = term, []
+        for p in parts:
+            after = total + p
+            seen = after - total
+            error = (total - (after - seen)) + (p - seen)
+            if error != 0:
+                rest.append(error)
+            total = after
+        parts = [*rest, total]
+    return float(np.log1p(np.float64(sum(parts, 0.0)))) / 2, angle
+
+
+def clog1p(z):
+    """log(1 + z) of complex values, by the steps of complex.js: near |1 + z| = 1 the real part is log1p(s) / 2, with
+    s = 2 re + re^2 + im^2 from an exact sum. numpy.log1p takes log(|1 + z|), which loses the digits of a small z."""
+    z = np.asarray(z, dtype=np.complex128)
+    out = np.empty(z.shape, dtype=np.complex128)
+    with np.errstate(all="ignore"):
+        for k in np.ndindex(z.shape):
+            out.real[k], out.imag[k] = _clog1p1(z[k])
+    return out if z.shape else out[()]
+
+
 def tanh1(x):
     """tanh of one real double, by the steps of special.js: t = expm1(2 |x|) from the C library, as Math.expm1 gives,
     then t / (t + 2) with the sum in two doubles and the quotient corrected by its exact remainder."""

@@ -21,7 +21,10 @@
  *   No log2 or power is taken: each test d_k <= theta becomes ||A^k||_1 <= theta^k, with theta^k rounded once, and
  *   each ceil(log2(x)) a search over powers of 2. So the steps give the same bits everywhere.
  * - A^p: for a whole p, repeated squaring in the order of numpy.linalg.matrix_power, each product by Dot2, and A^-p is
- *   inv(A)^p. For any other p, V * D^p / V from [V, D] = eig(A) (V * D^p * V' when A = A'). s^A is expm(log(s) * A).
+ *   inv(A)^p. For any other p, V * D^p / V from [V, D] = eig(A) (V * D^p * V' when A = A'). When the columns of V are
+ *   nearly dependent (cond(V, 1) above 1000), as for [1 1; 0 1], which has one eigenvector, the power comes from the
+ *   Schur form, by the method of Higham and Lin (2011): square roots of T until it is near I, a Padé approximant of
+ *   (I - X)^p, and squarings, with the powers of the diagonal written again after each one. s^A is expm(log(s) * A).
  * - lu(A): the LU with partial pivoting of A \ b (numeric.js), for any size.
  * - qr(A): Householder reflectors with LAPACK's signs (dgeqr2, dlarfg), as MATLAB and numpy.linalg.qr: R(k, k) has the
  *   sign opposite to the value it replaces, and a column already 0 below the diagonal stays as it is. The length of
@@ -480,11 +483,12 @@
     return true;
   };
   // V f(D) V^-1 from [V, D] = eig(A). f takes an eigenvalue as (re, im) and gives [re, im]. V^-1 is V' for A = A'.
-  // { X, d }: the result, and the eigenvalues.
-  const viaEig = (a, f, fail) => {
+  // { X, d }: the result, and the eigenvalues. With a limit, null when cond(V, 1) is above it.
+  const viaEig = (a, f, fail, limit = Infinity) => {
     const mm = M();
     const n = a.rows;
     const [V, D] = A.eigen.eig(a, 2, (code) => fail(code, 'eig'));
+    if (limit < Infinity && !hermitian(a) && !(cond(V, 1, fail) <= limit)) return null;
     const di = mm.imagOf(D);
     const d = Array.from({ length: n }, (_, j) => [D.data[j * n + j], di[j * n + j]]);
     const w = d.map(([x, y]) => f(x, y));
@@ -499,6 +503,157 @@
   // x^y of two numbers, as .^ : real when it can be, else NumPy's complex power.
   const power = (xr, xi, yr, yi) => (xi === 0 && yi === 0 && (!(xr < 0) || Number.isInteger(yr))
     ? [A.arithmetic.pow(xr, yr), 0] : C().pow(xr, xi, yr, yi));
+  // ----- A^p from the Schur form -----
+  // Matrices here are rows of pairs [re, im], upper triangular.
+  const VDEPEND = 1000;
+  // The Padé approximant of degree 7 of (1 - x)^p is within one rounding for |p| < 1 and |x| up to 0.27.
+  const NEAR = 0.25;
+  const cadd = (x, y) => [x[0] + y[0], x[1] + y[1]];
+  const csub = (x, y) => [x[0] - y[0], x[1] - y[1]];
+  const is0 = (x) => x[0] === 0 && x[1] === 0;
+  const upper = (n, f) => Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (j < i ? [0, 0] : f(i, j))));
+  const cproduct = (x, y, fail) => {
+    const mm = M();
+    const matrixOf = (rows) => {
+      const v = A.numeric.fromCRows(rows);
+      return mm.isMat(v) ? v : new mm.Mat(1, 1, Float64Array.of(v));
+    };
+    return A.numeric.crowsOf(product(matrixOf(x), matrixOf(y), fail));
+  };
+  // X with U X = B, for the upper triangular U, by back substitution.
+  const backSolve = (U, B) => {
+    const X = B.map((r) => r.map(() => [0, 0]));
+    for (let j = 0; j < (B.length ? B[0].length : 0); j++) {
+      for (let i = U.length - 1; i >= 0; i--) {
+        let s = B[i][j];
+        for (let k = i + 1; k < U.length; k++) s = csub(s, cmul(U[i][k], X[k][j]));
+        X[i][j] = cdiv(s, U[i][i]);
+      }
+    }
+    return X;
+  };
+  // The square root of T, column by column (Björck and Hammarling).
+  const rootOf = (T) => {
+    const n = T.length;
+    const R = upper(n, () => [0, 0]);
+    for (let j = 0; j < n; j++) {
+      R[j][j] = C().sqrt(...T[j][j]);
+      for (let i = j - 1; i >= 0; i--) {
+        let s = T[i][j];
+        for (let k = i + 1; k < j; k++) s = csub(s, cmul(R[i][k], R[k][j]));
+        R[i][j] = cdiv(s, cadd(R[i][i], R[j][j]));
+      }
+    }
+    return R;
+  };
+  // (I - X)^p by its continued fraction I + c1 X / (I + c2 X / (I + ... c14 X)), from the bottom up.
+  const padeOf = (X, [pr, pi]) => {
+    const n = X.length;
+    const c = (i) => {
+      const j = Math.floor(i / 2);
+      if (i === 1) return [-pr, -pi];
+      return i % 2 ? [(-j - pr) / (2 * (2 * j + 1)), -pi / (2 * (2 * j + 1))] : [(pr - j) / (2 * (2 * j - 1)), pi / (2 * (2 * j - 1))];
+    };
+    const plusI = (Y) => upper(n, (i, j) => (i === j ? [1 + Y[i][j][0], Y[i][j][1]] : Y[i][j]));
+    let Y = upper(n, (i, j) => cmul(c(14), X[i][j]));
+    for (let i = 13; i >= 1; i--) Y = backSolve(plusI(Y), upper(n, (a, b) => cmul(c(i), X[a][b])));
+    return plusI(Y);
+  };
+  // T^p, for a T with no 0 on its diagonal. The whole part of p goes to repeated squaring, and p is halved until |p| < 1.
+  const powerOf = (T, [pr, pi], fail) => {
+    const n = T.length;
+    if (!n) return [];
+    if (n === 1) return [[power(...T[0][0], pr, pi)]];
+    if (pr >= 1) {
+      const whole = A.numeric.crowsOf(wholePower(A.numeric.fromCRows(T), Math.floor(pr), fail));
+      return pr === Math.floor(pr) && pi === 0 ? whole : cproduct(whole, powerOf(T, [pr - Math.floor(pr), pi], fail), fail);
+    }
+    let up = 0;
+    while (C().abs(pr, pi) / 2 ** up >= 1) up += 1;
+    const less = (R) => upper(n, (i, j) => [(i === j ? 1 : 0) - R[i][j][0], 0 - R[i][j][1]]);
+    let R = T;
+    let roots = 0;
+    while (norm1(A.numeric.fromCRows(less(R))) > NEAR && roots < 1100) { R = rootOf(R); roots += 1; }
+    let F = padeOf(less(R), [pr / 2 ** up, pi / 2 ** up]);
+    for (let step = roots; step >= -up; step--) {
+      if (step < roots) F = cproduct(F, F, fail);
+      const by = 2 ** -(step + up);
+      F = upper(n, (i, j) => (i === j ? power(...T[i][i], pr * by, pi * by) : F[i][j]));
+    }
+    return F;
+  };
+  // Takes the zeros of the diagonal of T to the end, by rotations that go into Z too. Gives how many there are.
+  const zerosLast = (T, Z) => {
+    const n = T.length;
+    let zeros = 0;
+    for (let i = 0; i < n; i++) zeros += is0(T[i][i]) ? 1 : 0;
+    for (let pass = 0; pass < n; pass++) {
+      for (let k = 0; k < n - 1; k++) {
+        const [a, b, c] = [T[k][k], T[k][k + 1], T[k + 1][k + 1]];
+        if (!is0(a) || is0(c)) continue;
+        // u = (b, c) / size is the eigenvector of c in the block, and w = (-conj(c), conj(b)) / size is at a right angle to it.
+        const size = C().hypot(C().abs(...b), C().abs(...c));
+        const u = [b, c].map((x) => [x[0] / size, x[1] / size]);
+        const w = [[-u[1][0], u[1][1]], [u[0][0], -u[0][1]]];
+        const conj = (x) => [x[0], -x[1]];
+        for (const rows of [T, Z]) {
+          for (const row of rows) {
+            const [x, y] = [row[k], row[k + 1]];
+            row[k] = cadd(cmul(x, u[0]), cmul(y, u[1]));
+            row[k + 1] = cadd(cmul(x, w[0]), cmul(y, w[1]));
+          }
+        }
+        for (let j = 0; j < n; j++) {
+          const [x, y] = [T[k][j], T[k + 1][j]];
+          T[k][j] = cadd(cmul(conj(u[0]), x), cmul(conj(u[1]), y));
+          T[k + 1][j] = cadd(cmul(conj(w[0]), x), cmul(conj(w[1]), y));
+        }
+        T[k][k] = c;
+        T[k + 1][k] = [0, 0];
+        T[k + 1][k + 1] = [0, 0];
+      }
+    }
+    return zeros;
+  };
+  // A^p of a finite A that is not Hermitian: { X, d }, as viaEig. A 0 among the eigenvalues, in T = [P Q; 0 N] with the
+  // zeros in N, has a power only when the real part of p is above m - 1, with m the first power of N that is 0: x^p
+  // needs its first m - 1 slopes at 0. Then T^p = [P^p S; 0 0], with P S - S N = P^p Q. Otherwise every value is NaN.
+  const viaSchur = (a, p, fail) => {
+    const mm = M();
+    const { crowsOf, fromCRows } = A.numeric;
+    const form = A.eigen.schurForm(a);
+    if (!form) fail('converge', '^');
+    const [T, Z] = form;
+    const n = T.length;
+    const small = n * 2 ** -52 * norm1(fromCRows(T));
+    const zeros = zerosLast(T, Z);
+    const k = n - zeros;
+    const d = T.map((r, i) => r[i]);
+    const nan = () => new Float64Array(n * n).fill(NaN);
+    let F;
+    if (!zeros) F = powerOf(T, p, fail);
+    else {
+      const N = T.slice(k).map((r) => r.slice(k).map((x) => (C().abs(...x) <= small ? [0, 0] : x)));
+      let m = 1;
+      for (let Q = N; Q.some((r) => r.some((x) => !is0(x))); Q = cproduct(Q, N, fail)) m += 1;
+      if (!(p[0] > m - 1)) return { X: p[1] !== 0 || mm.isComplex(a) ? mm.cplx(n, n, nan(), nan()) : new mm.Mat(n, n, nan()), d };
+      F = upper(n, () => [0, 0]);
+      const P = T.slice(0, k).map((r) => r.slice(0, k));
+      const top = powerOf(P, p, fail);
+      const side = k ? cproduct(top, T.slice(0, k).map((r) => r.slice(k)), fail) : [];
+      for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) F[i][j] = top[i][j];
+      for (let j = 0; j < zeros; j++) {
+        const right = side.map((r, i) => {
+          let s = r[j];
+          for (let t = 0; t < j; t++) s = cadd(s, cmul(F[i][k + t], N[t][j]));
+          return [s];
+        });
+        backSolve(P, right).forEach(([x], i) => { F[i][k + j] = x; });
+      }
+    }
+    const back = Z.map((_, i) => Z.map((r) => [r[i][0], -r[i][1]]));
+    return { X: fromCRows(cproduct(cproduct(Z, F, fail), back, fail)), d };
+  };
   // A^p and s^A, for a square A of 2 × 2 or more (or empty) and one number on the other side.
   const mpower = (a, b, fail) => {
     const mm = M();
@@ -521,7 +676,7 @@
     if (up && sr === 0 && si === 0 && (mm.values(x).some(Number.isNaN) || mm.imagOf(x).some(Number.isNaN))) return new mm.Mat(r, r, new Float64Array(r * r).fill(NaN));
     if (up && si === 0 && Number.isInteger(sr)) return wholePower(x, sr, fail);
     if (up) {
-      const { X, d } = viaEig(x, (p, q) => power(p, q, sr, si), fail);
+      const { X, d } = viaEig(x, (p, q) => power(p, q, sr, si), fail, VDEPEND) || viaSchur(x, [sr, si], fail);
       // The principal power of a real A is real when no eigenvalue is negative: what is left there is rounding.
       return !mm.isComplex(x) && si === 0 && d.every(([p, q]) => q !== 0 || p >= 0) ? mm.realOf(X) : X;
     }

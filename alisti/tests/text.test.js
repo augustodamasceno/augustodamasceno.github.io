@@ -178,23 +178,29 @@ for (const [fmt, args] of [['%s|', [S('ab', '', 'c')]], ['%5s|', [S('')]], ['%-4
   byFormat(1, 3, [72, 105, 0.5], '%s,');
 }
 
-// str2double: the number a text holds, or NaN. Texts built from pieces, so many are numbers and many are not.
+// str2double and textNumber (double of a string): the number a text holds, or NaN. Texts built from pieces, so many are
+// numbers and many are not.
+const both = (t) => {
+  const [re, im, two] = T.str2double(t);
+  record('str2double', t, [enc(re), enc(im), two]);
+  record('text_number', t, T.textNumber(t).map(enc));
+};
 {
   const HAND = ['12', ' -1,200.5 ', '1e3', '2d2', '2D-2', 'inf', '-Inf', 'NaN', 'nan', '1+2i', '1 - 2.5j', '-i', 'i',
     '3i', 'abc', '1+', '.5', '5.', '1,2,3', '0x10', '1_0', '', ' ', '+.5e-3', '1e400', '-1e-400', '1.e5', 'e5', '.',
     '1 2', '1e', '- 1', '+-1', '1i+2', '2+i', 'Inf-Infi', 'NaN+NaNi', '1,000,000', ',1', '1.5,0', '\t7\n',
     '12345678901234567890', '0.1000000000000000055511151231257827', '4.9406564584124654e-324', '2.4703282292062327e-324',
     '1.7976931348623157e308', '1.7976931348623158e308', 'INF', 'iNf', 'J', '-0', '-0i', '1-0i', '3.25', 'ten'];
-  for (const t of HAND) record('str2double', t, T.str2double(t).map(enc));
+  for (const t of HAND) both(t);
   const BITS = ['', '-', '+', '1', '23', '0', '.', '5', 'e', 'E', 'd', '-', '7', ',', ' ', 'i', 'j', 'inf', 'nan', 'x'];
   for (let k = 0; k < 1500; k++) {
     const t = Array.from({ length: int(1, 8) }, () => pick(BITS)).join('');
-    record('str2double', t, T.str2double(t).map(enc));
+    both(t);
   }
   for (let k = 0; k < 500; k++) {
     const x = pick([anyDouble(), Number(decimal()), int(-1e6, 1e6), random()]);
     const t = pick([String(x), x.toExponential(int(0, 20)), x.toFixed(int(0, 20)), x.toPrecision(int(1, 21))]);
-    record('str2double', t, T.str2double(t).map(enc));
+    both(t);
   }
 }
 
@@ -220,5 +226,22 @@ for (const [fmt, args] of [['%s|', [S('ab', '', 'c')]], ['%5s|', [S('')]], ['%-4
   for (let k = 0; k < 200; k++) go(Array.from({ length: int(1, 6) }, () => pick(['\\x' + int(32, 126).toString(16), '\\' + int(32, 126).toString(8), '\\n', 'a', '8', '\\\\', 'f', '%d'])).join(''), [int(0, 9), int(0, 9)]);
 }
 
+// The forms that only str2double reads: hexadecimal digits, i before its number, * between them, a sign on the second
+// number, and commas anywhere.
+{
+  const blank = () => pick(['', '', '', ' ', '  ', '\t']);
+  const sign = () => pick(['', '', '', '-', '+', '- ', '--']);
+  const hex = (n) => int(0, n).toString(16);
+  const number = () => pick([() => String(int(0, 99)), () => (10 * random()).toFixed(2), () => `0x${hex(5000)}`, () => `0X${hex(500).toUpperCase()}.${hex(99)}`,
+    () => `0x${hex(50)}p${pick(['3', '-2', '+4', '', '1.5', '-1080', '2000'])}`, () => `1e${pick(['3', '-2', '+4', ''])}`, () => `0x${'fedcba9876543210'.slice(int(0, 8))}8${pick(['', '.8', 'p-1130'])}`,
+    () => pick(['Inf', 'nan', '.5', '5.', '1,2', ',3', '0', '.', '0x.8', '0x1.8', '1d3', '0x1P2', '1.2.3', '0xG', '1_0', '0x1.8p1', '0xep1', '0x.e'])])();
+  const lone = () => pick([() => sign() + number() + blank() + pick(['', '*', '**', '* ']) + blank() + pick(['i', 'j', 'I']),
+    () => sign() + pick(['i', 'j']) + blank() + '*' + blank() + pick(['', '', '-', '- ']) + number(), () => sign() + pick(['i', 'j', 'i2', 'ii'])])();
+  for (let k = 0; k < 4000; k++) {
+    both(pick([() => sign() + number(), lone, () => sign() + number() + blank() + pick(['+', '-', '+', '-', '', '*']) + blank() + lone(),
+      () => lone() + blank() + pick(['+', '-', '']) + blank() + pick(['', '', '-', '+']) + number()])());
+  }
+}
+
 // D18 of the first review: the exponent of str2double is e or E. A d, which str2double of MATLAB does not read, gives NaN.
-for (const t of ['1d3', '1D3', '1D+3', '1.5d-2', '2d2', '2D-2', '1e3', '1E3', '1e+3', '1.5E-2', '1d', 'd1', '1d3i', '1+2d1i', '1e3+2e1i']) record('str2double', t, T.str2double(t).map(enc));
+for (const t of ['1d3', '1D3', '1D+3', '1.5d-2', '2d2', '2D-2', '1e3', '1E3', '1e+3', '1.5E-2', '1d', 'd1', '1d3i', '1+2d1i', '1e3+2e1i']) both(t);

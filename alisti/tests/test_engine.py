@@ -58,7 +58,7 @@ OWN_TEXT = {
     "structarray", "structassign", "subrange", "systemset", "trapz",
 }
 # (code, name of the reference, name of the page) that differ and wait for a fix. One that agrees again fails the test.
-KNOWN_TEXT = {("finite", "rlocus", "roots")}  # finding 244: the message names roots, which the line does not have
+KNOWN_TEXT = set()
 # Where the mark of an error goes: the line, the column from 0, and what starts there. Checked by eye, one by one.
 MARKS = [
     ("1+y", 2, "y"), ("sin(x)^2 + cos(x)^2", 4, "x"), ("1+", 2, ""), ("a = 2 +", 7, ""), ("2 $ 3", 2, "$"), ("[1 2] * [3 4]", 6, "*"),

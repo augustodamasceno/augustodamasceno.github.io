@@ -743,7 +743,7 @@
       // their class to the result of integral, and the tolerances do not.
       const how = name === 'trapz' && i === 1 && list.length === 2 && mm.numel(v) === 1 ? 'd'
         : name === 'integral' && i > 3 && wordOf(list[i - 1]) === 'Waypoints' ? 'f' : name === 'polyder' && list.length === 1 ? 'f'
-        : name === 'xcorr' && i === 1 && mm.numel(v) === 1 ? 'd' : name === 'residue' && i === 2 && mm.numel(v) ? 'f'
+        : name === 'xcorr' && i === 1 && mm.numel(v) === 1 ? 'd' : (name === 'var' || name === 'std') && i === 1 && mm.numel(v) > 1 ? 's' : name === 'residue' && i === 2 && mm.numel(v) ? 'f'
           : name === 'interp2' && i !== surface ? 'd' : places[Math.min(i, places.length - 1)];
       const single = v.kind === 'single';
       if (!single && 'fg'.includes(how)) bad('floatonly');
@@ -763,7 +763,12 @@
       }
     }
     const kind = kinds.find((k) => k !== 'single') || kinds[0] || null;
-    if ((name === 'var' || name === 'std') && mm.isTyped(read[0]) && isBig(read[0].kind)) bad('floatonly');
+    if (name === 'var' || name === 'std') {
+      if (mm.isTyped(read[0]) && isBig(read[0].kind)) bad('floatonly');
+      // Weights are of class double or single, and go with no integers.
+      const weights = read.length > 1 && mm.numel(read[1]) && !(mm.numel(read[1]) === 1 && [0, 1].includes(double(read[1])));
+      if (weights && read.slice(0, 2).some((v) => mm.isTyped(v) && v.kind !== 'single')) bad('weights');
+    }
     const doubles = read.map((v) => (mm.isTyped(v) ? double(v) : v));
     // cumtrapz of an empty double is a double, whatever the class of x.
     if (name === 'cumtrapz' && read.length > 1 && mm.isTyped(read[0]) && !mm.isTyped(read[1]) && !mm.numel(read[1])) return { args: doubles };

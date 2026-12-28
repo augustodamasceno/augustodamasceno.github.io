@@ -36,6 +36,12 @@ FILE = json.loads((Path(__file__).parent / "matlab_values.json").read_text(encod
 MATLAB = FILE["cases"]
 WORDS = {"Inf": math.inf, "-Inf": -math.inf, "NaN": math.nan}
 NEAR = {"lsim: hold or lines": 16}
+# Lines where MATLAB does not give the value of the formula and Alisti does. For A = [1 b; 0 1], A^p is [1 p*b; 0 1].
+# With a complex p MATLAB goes through eigenvectors, which this A has too few of. The value here is the exact one.
+EXACT = {
+    "r = [1 2; 0 1] ^ (1 + 2i);": [1, 2 + 4j, 0, 1],
+    "r = [1 0; 2 1] ^ (1 + 2i);": [1, 0, 2 + 4j, 1],
+}
 
 
 def printed(text):
@@ -123,6 +129,9 @@ class Values(unittest.TestCase):
                 bad[group].append(f"{source}: error {c['out']['error']}, MATLAB {kind} {text}")
                 continue
             got, want = with_class(value(dict(c["out"]["vars"])["r"])), in_class(kind, size, text)
+            if source in EXACT:
+                self.assertFalse(all(map(alike, map(complex, EXACT[source]), want)), f"{source}: MATLAB gives the exact value, so the line has no place in EXACT")
+                want = [complex(x) for x in EXACT[source]]
             if got[:2] != (kind, size) or len(got[2]) != len(want) or not all(map(alike, got[2], want)):
                 bad[group].append(f"{source}: {got}, MATLAB {kind} {size} {text}")
         for group in total:

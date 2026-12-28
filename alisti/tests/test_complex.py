@@ -27,6 +27,7 @@ import math
 import unittest
 import warnings
 
+import mpmath
 import numpy as np
 
 import numeric_ref
@@ -37,7 +38,7 @@ UNARY = {
     "sqrt": np.sqrt, "exp": np.exp, "log": np.log, "log10": np.log10, "log2": np.log2, "sin": np.sin, "cos": np.cos,
     "tan": np.tan, "sinh": np.sinh, "cosh": np.cosh, "tanh": np.tanh, "abs": np.abs, "angle": np.angle,
     "asin": np.arcsin, "acos": np.arccos, "atan": np.arctan, "asinh": np.arcsinh, "acosh": np.arccosh,
-    "atanh": np.arctanh, "expm1": np.expm1, "log1p": np.log1p,
+    "atanh": np.arctanh, "expm1": np.expm1, "log1p": numeric_ref.clog1p,
 }
 BINARY = {"add": np.add, "sub": np.subtract, "mul": np.multiply, "div": np.divide, "pow": np.power}
 
@@ -160,6 +161,25 @@ class Complex(unittest.TestCase):
         bad = [f"fma{tuple(c['in'])}: Alisti {c['out']}, C {math.fma(*map(float, map(dec, c['in'])))!r}"
                for c in rows if ulps(dec(c["out"]), math.fma(*map(float, map(dec, c["in"]))))]
         report(self, "fma", bad, len(rows))
+
+    def test_log1p(self):
+        """log1p of a complex value, against mpmath at 60 digits. numpy.log1p is not close to it for a small z."""
+        bad, count, far = [], 0, 0
+        for c in CASES:
+            if c["fn"] != "log1p":
+                continue
+            a, b = (dec(t) for t in c["in"])
+            if not (np.isfinite(a) and np.isfinite(b)) or b == 0:
+                continue
+            with mpmath.workdps(700 if min(abs(a) or 1, abs(b)) < 1e-30 else 80):
+                want = mpmath.log(1 + mpmath.mpc(a, b))
+                want = complex(float(want.real), float(want.imag))
+            count += 1
+            with np.errstate(all="ignore"):
+                far += max(ulps(float(np.log1p(_pack(a, b)).real), want.real), 0) > 1000
+            if max(ulps(dec(c["out"][0]), want.real), ulps(dec(c["out"][1]), want.imag)) > 2:
+                bad.append(f"log1p({a!r}, {b!r}): Alisti {c['out']}, exact {want!r}")
+        report(self, "log1p, exact", bad, count, f", within 2 ULP; numpy.log1p is past 1000 ULP in {far}")
 
     def test_cases(self):
         failures, nan_sign, matlab = [], 0, 0

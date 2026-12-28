@@ -93,7 +93,8 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `round(2.5)` is `3`, as MATLAB: a tie goes away from 0. `numpy.round` gives `2`. Every other value is
   `numpy.round`'s. `round(1.005, 2)` is `1`, as `numpy.round`, where MATLAB gives `1.01`.
 - `A(rows, cols) = []` takes one list, with a lone `:` on the other side, as MATLAB: `A(1:3, 1) = []` is an error, also
-  when the list names every row. `A(k) = []` of a matrix gives a row.
+  when the list names every row. `A(k) = []` of a matrix gives a row. Only `[]` or `''` typed in the line deletes, as MATLAB:
+  with `e = []`, `A(1) = e` is an error, and `A([]) = e` changes nothing. In a string array `''` puts `""`.
 - `linspace(a, b, n)` gives MATLAB's values, to the last bit: value `k` is `a + (k * (b - a)) / (n - 1)`, and when `a` is `-b` the
   values are symmetric, with 0 in the middle. `numpy.linspace` multiplies `k` by the step, so some of its values differ in the last
   bit. `linspace(a, b, 1)` gives `b`, so `logspace(a, b, 1)` gives `10^b`. The rule comes from 223 calls typed in MATLAB R2026b
@@ -131,20 +132,24 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `A * B` is Dot2 (see Tests). MATLAB and NumPy hand it to BLAS, whose last bit changes from one machine to another.
 - `^` goes left to right, as in MATLAB: `2^3^2` is `64`. `A^p` needs a square `A` and one number. For a whole `p` it
   multiplies in the order of `numpy.linalg.matrix_power`, each product by Dot2. For any other `p` it takes
-  `V * D^p / V` from `[V, D] = eig(A)`. A matrix without enough eigenvectors, such as `[1 1; 0 1]`, gives a wrong
-  result or `Inf` there: `[1 1; 0 1] ^ 0.5` is `[1 0; 0 1]`, and MATLAB has the right `[1 0.5; 0 1]`. For `2 ^ [1 1; 0 1]` it is
-  Alisti that has the right value, and MATLAB gives `[2 0; 0 2]`. When `A` is real and no eigenvalue is negative, the exact power is real, so Alisti drops the
+  `V * D^p / V` from `[V, D] = eig(A)`. When the eigenvectors are too few or almost the same (`cond(V, 1)` above 1000),
+  it goes through the Schur form of `A`, square roots and a Padé formula: `[1 1; 0 1] ^ 0.5` is `[1 0.5; 0 1]`, as MATLAB.
+  For a complex `p` and for `2 ^ [1 1; 0 1]` Alisti has the right value and MATLAB does not: it gives `[1 0; 0 1]` for
+  `[1 2; 0 1] ^ (1 + 2i)`, which is `[1 2+4i; 0 1]`. A power that does not exist, such as `[0 1; 0 0] ^ 0.5`, is `NaN` in
+  every place. MATLAB mixes `0`, `Inf` and `NaN` there. When `A` is real and no eigenvalue is negative, the exact power is real, so Alisti drops the
   imaginary part that rounding leaves. `s^A` is `expm(log(s) * A)`. With `NaN` or `Inf` in `A`, or
   `NaN` as the number, a power other than a whole one is `NaN` in every place, as MATLAB. A finite matrix with `Inf` as the
   number is an error. MATLAB gives there what the last bits of the eigenvectors leave. `A^0` is all `NaN` when `A` holds one, as MATLAB.
 - Memory keeps a matrix row by row, as NumPy (C order). Indexes count down the columns, as MATLAB: `A(2)` of
   `[1 2; 3 4]` is `3`, and `reshape` and `A(:)` follow the same order (`order='F'` in NumPy).
 - MATLAB has no `e`, so neither does Alisti: type `exp(1)`.
-- `var` and `std` of a single value give `0`, as MATLAB. `numpy.var(x, ddof=1)` gives `NaN`.
+- `var` and `std` of a single value give `0`, as MATLAB. `numpy.var(x, ddof=1)` gives `NaN`. With a vector of weights `w`,
+  `var(x, w)` divides by the sum of `w`, and the mean is the one of `numpy.average(x, weights=w)`. `[v, m] = var(x)` gives the mean too.
 - `cov` of a single observation gives `0` too, as MATLAB. `numpy.cov` gives `NaN`, since it multiplies by `1 / 0`.
   `cov` sums its products by Dot2, as `A * B`. `cov(A, B)` of two matrices takes them as `A(:)` and `B(:)`.
 - `cov` of complex values is `conj(x) .* y`, as MATLAB. `numpy.cov` gives the conjugate of it.
 - `corrcoef` puts an exact `1` on its diagonal, as MATLAB. `numpy.corrcoef` can leave `0.9999999999999998` there.
+  `corrcoef(2, 5)` takes the two numbers as two values of one variable, as MATLAB, and gives `1`.
 - `unique` keeps each `NaN` apart, as MATLAB, and is checked against `numpy.unique(..., equal_nan=False)`. Of `0` and
   `-0` it keeps the one that comes first, and so does `mode`. `mode` leaves `NaN` out and takes the smallest value on
   a tie, as MATLAB. With `'last'`, `ia` points at the last place of each value, and of `0` and `-0` `unique` keeps
@@ -204,6 +209,7 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   string and a text in a cell keep theirs. A number is the letter of its code: `strcat('a', 98)` is `'ab'`.
 - `isequal` of two handles made with `@(x)` is true for a handle and its copy only, as MATLAB. A string against a row
   of char, or a string array against a cell array of them, compares the texts. A string against a number is false.
+  A string against a char matrix compares it with the letters read down the columns.
 - `mat2str(A)` writes 15 digits, as MATLAB. Only `mat2str(A, 17)` gives every number back bit for bit, but for the sign of a
   zero: MATLAB writes `-0` as `0`, and so does Alisti. The text is the one MATLAB R2026b writes, checked with 403 calls typed in it
   (`tests/matlab_values.json`). A complex value whose imaginary part is 0 shows its real part alone, and an imaginary
@@ -252,10 +258,10 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   keeps the `+0i`. `char("")` is 0×0. Checked with 232 calls typed in MATLAB R2026b.
 - `missing` is `<missing>` beside strings and `NaN` beside numbers, as MATLAB. `char` of a string array with several texts gives rows,
   where MATLAB gives an array of three dimensions.
-- `double` of a string array and `str2double` read the number each text holds, or NaN, as MATLAB's `str2double`:
-  digits with a point, an exponent after `e` or `E`, a sign, `Inf` and `NaN` in any case, commas between the
-  digits before the point, and `a + bi`. `str2double` of a value that is not text is NaN, as MATLAB, and so is a place of a cell
-  array that holds no text. Not yet: `0x10`, `i+1`, `2*i`, a comma after the point and a char matrix, which MATLAB reads.
+- `double` of a string array reads the number each text holds, or NaN: digits with a point, an exponent after `e` or `E`, a
+  sign, `Inf` and `NaN` in any case, commas between the digits before the point, and `a + bi`. `str2double` reads more, as
+  MATLAB: `0x10`, `i+1`, `2*i`, commas in any place, and a char matrix down its columns. Its rules were found with
+  650 calls typed in MATLAB. `str2double` of a value that is not text is NaN, and so is a place of a cell array that holds no text.
 - `%d`, `%u`, `%x` and `%o` with a string are errors in `sprintf`, as in MATLAB. An assign that would change the kind of a variable is an error
   (`v(2) = "x"` on numbers).
 - `format short` writes each value on its own: 4 decimals from 0.001 up to 1000, an exponent outside, and whole
@@ -333,7 +339,7 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   `[0 0]`. `trapz([])` is 0. `xcorr` of one value with a vector is a column. `freqz(b, a, w)` with a row `w` gives rows.
 - `mode` counts each NaN as a value of its own that comes once, after the numbers, as MATLAB: `[m, f] = mode([NaN NaN])` gives `NaN`
   and 1. A lane with no values gives `NaN` and 0. `strrep` gives a string when `old` or `new` is a string.
-- Alisti stops where MATLAB stops, so code that runs here runs there. `tests/matlab_refused.json` has 1894 calls that ended in an error
+- Alisti stops where MATLAB stops, so code that runs here runs there. `tests/matlab_refused.json` has 2078 calls that ended in an error
   when typed in MATLAB R2026b, and `test_refused.py` checks that Alisti stops at every one:
   - A logical value is an error in 96 functions that work on numbers, such as `sin(true)`, `inv(true)`, `eig(true(2))` and
     `round(true, 2)`, and in `xline`, `pie`, `boxplot`, `text`, `xticks` and `view`. `double(x)` gives 0 and 1. `sum`, `any`, `find`, `+` and the others that take one in MATLAB still do.
@@ -505,6 +511,7 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   complex, as MATLAB (`numpy.emath`). So are `asin`, `acos` and `atanh` outside -1 to 1, `acosh` below 1 and `log1p`
   below -1. NumPy's `numpy.emath.arcsin(2)` is `pi/2 + 1.317i`; MATLAB's `asin(2)` is `pi/2 - 1.317i`, the other
   side of the cut. Alisti gives MATLAB's: it computes `numpy.arcsin(2 - 0i)`, and `acos` the same way.
+  The sign of a zero does not choose the side, as MATLAB: `log(complex(-1, -0))` is `0 + pi i`, where NumPy gives `0 - pi i`.
 - A complex product, quotient or power with `Inf` or `NaN` in it follows MATLAB where MATLAB's results fit one rule: a part that is 0
   stays out, so `Inf * 1i` is `0 + Inf i` and `[1i NaN] * 2` has `NaN + 0i`. A product of two values that each have a real and an
   imaginary part is the plain complex product, as NumPy's. There MATLAB's own result changes with the function (`*`, `.*`, `prod`),
@@ -529,9 +536,9 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   as MATLAB.
 - `fft` and `ifft` add in another order than NumPy's pocketfft, so the last bits differ (see AUDIT). `ifft` divides
   each sum by n. `fft` of real values is conjugate symmetric value by value: its second half is the first one, conjugated.
-  `ifft` of conjugate symmetric values is real, as MATLAB, so `ifft(fft(x))` of a real `x` is real. `ifft(X, 'symmetric')`
+  `fft` and `ifft` of conjugate symmetric values are real, as MATLAB, so `ifft(fft(x))` of a real `x` is real. `ifft(X, 'symmetric')`
   reads only the first half of each column or row and gives real values, as `numpy.fft.irfft`. `'nonsymmetric'` is the
-  default. `fft2` and `ifft2` do not do this yet.
+  default. `fft2` and `ifft2` do the same with a whole matrix, and `ifft2(X, 'symmetric')` reads the first half of its columns.
 - `eig` of a symmetric matrix gives the eigenvalues in ascending order, as MATLAB. For any other matrix the order
   can differ from MATLAB's and NumPy's (LAPACK). In `[V, D] = eig(A)` each column of `V` has length 1, as MATLAB. A
   column can differ from MATLAB's by a factor of -1, or of a complex number of size 1: Alisti makes the largest value
@@ -606,7 +613,7 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   `numpy.nanmean`, `numpy.nanvar`). Where MATLAB has its own rule, Alisti follows it: one value left gives a variance of 0, and a mean with
   nothing left is `NaN` with no imaginary part. `'reverse'` in `cumsum` is an error. MATLAB takes it.
 - Some outputs of MATLAB are missing here, and asking for one is an error: the bins of `histcounts`, the structure and the scaling of
-  `polyfit`, the last state of `filter`, the mean of `var` and `std`, the exponent of `log2` and the p-values of `corrcoef`.
+  `polyfit`, the last state of `filter`, the exponent of `log2` and the p-values of `corrcoef`.
 - `strings`, `meshgrid` and the others give arrays of two dimensions only: `zeros(2, 3, 4)` is an error. Sizes of 1 after the second do nothing, as in `zeros(2, 3, 1)`.
 - `cat(dim, A, B, ...)` takes `dim` 1 or 2, since a value here has rows and columns, and `ndims` is always 2. `deal` fills names, as
   `[a, b] = deal(x)`: with `c{:}` or `s.a` on the left it is an error. `find(X, n, 'last')` takes a finite count. `interp1(v, xq)` takes
@@ -709,7 +716,7 @@ MATLAB R2026b, and `test_ranges.py` compares every value. `test_matrix.py` check
 lines: each value of a range must be within 1 ULP of the exact `a + k * s` (fractions), and `linspace` within 1 ULP of `numpy.linspace`.
 `values.test.js` and `test_values.py` do the same for the other functions whose rule is MATLAB's own: 7578 sources of
 `matlab_values.json`, for `mod`, `rem`, `gradient`, `polyval`, `inv`, `cond`, `histcounts`, `lsim`, `regexp`, `rand`, the count of `linspace`, a `for` over a range, the values with `Inf` and
-`NaN`, and the sizes and classes of `[ ]` with empty pieces, `find`, `diff`, `conv`, `mode`, `median`, `freqz`, `xcorr` and `strrep`, and 360 lines with the forms of the language, such as `x(floor(end / 2))`, `'a':'e'` and `0x1F`. The second list of that file has 4822 calls with `single`, integer, complex, logical, text and empty values in each place of a function, and there the class and the size of the result must be MATLAB's too. `refused.test.js` and `test_refused.py` check the other side: the 1894 sources of `matlab_refused.json` ended in an error in MATLAB R2026b, and each must end in an error in Alisti.
+`NaN`, and the sizes and classes of `[ ]` with empty pieces, `find`, `diff`, `conv`, `mode`, `median`, `freqz`, `xcorr` and `strrep`, and 360 lines with the forms of the language, such as `x(floor(end / 2))`, `'a':'e'` and `0x1F`. The second list of that file has 6135 calls with `single`, integer, complex, logical, text and empty values in each place of a function, and there the class and the size of the result must be MATLAB's too. `refused.test.js` and `test_refused.py` check the other side: the 2078 sources of `matlab_refused.json` ended in an error in MATLAB R2026b, and each must end in an error in Alisti.
 `sweep.test.js` and `test_sweep.py` put odd values in each place of each function: an empty matrix, `NaN`, text, a cell array, a handle, a `single`, a complex number. It also has matrices with `NaN` and `Inf` in `inv`, `^`, `\` and `/`. It has integers near the limits of their class too. The 37,725 lines must give the value or the error of the Python reference.
 Matrices are checked as 2-D NumPy arrays, value by value
 and shape by shape. `oracle.py` reads each line with a parser of its own (precedence climbing, where `syntax.js`
@@ -754,7 +761,9 @@ bit for bit; in a few cases that is 1 ULP from the exact value (`AUDIT.md` count
 `exp`, `log`, `sin` and the others on every pair of special values (0, -0, Inf, NaN, huge, tiny) and at random.
 NumPy multiplies with a fused multiply-add (FMA) in its vector loops, so Alisti does too, with an FMA written in
 software and checked against C's `fma`. `abs` is NumPy's own formula, and the others are glibc's `csqrt`, `cexp`,
-`clog`, `ccosh`, `casin`, `catanh`... step by step. `expm1` and `log1p` are NumPy's own formulas. `sum`, `prod`,
+`clog`, `ccosh`, `casin`, `catanh`... step by step. `expm1` is NumPy's own formula. NumPy's `log1p` of a complex value loses
+every digit of the real part when `abs(1 + z)` is near 1. Alisti adds the parts exactly there, and 4,482 values are within 2 ULP of
+the exact ones. `sum`, `prod`,
 `mean`, `cumsum`, `cumprod` and `diff` of complex matrices follow NumPy's order of operations, including where NumPy
 multiplies with FMA and where it does not. `max`, `min` and `sort` are checked against `oracle.py`, which orders the
 values with `numpy.lexsort`.
@@ -816,15 +825,16 @@ matrix is known to give NaN: the complex symmetric `[-1e200+1e200i 1e200; 1e200 
 
 The rest of `linalg.js` is checked against exact values too, in fractions or with mpmath. `A^p` of a whole p must be
 within (p - 1) u |A|^p, value by value (twice that for complex). `A^p` of other p and `s^A` have a bound from the
-condition of the eigenvectors and the slope of the function; cases with a zero or repeated eigenvalue have only the
-check of the bits. `L * U` must give `P * A`, `Q * R` must give `A`, `Q' * Q` the identity and `R' * R` the matrix
+condition of the eigenvectors and the slope of the function. When the eigenvectors are too few, `A^p` is checked against
+the exact power, worked out with 400 digits, within what one rounding of `A` can change. Other cases with a zero or repeated
+eigenvalue have only the check of the bits. `L * U` must give `P * A`, `Q * R` must give `A`, `Q' * Q` the identity and `R' * R` the matrix
 of `chol`, each within a few eps. The diagonal of `R` must have the signs of `numpy.linalg.qr`. When `chol` stops at
 column p, the exact smallest eigenvalue of that block must not be clearly above 0. `cond` is checked against the exact
 singular values or the exact inverse. `null` and `orth` must have orthonormal columns, as many as `rank` says.
 
 `src/text.js` is checked by `test_text.py` against `printf.py`: Python's `%` operator, with MATLAB's rules for
 `sprintf` written on top, the layouts of `num2str` and `int2str` for a matrix, and a regular expression
-with `float()` for `str2double`. The rules come from MATLAB R2026b: `test_values.py` compares Alisti with what MATLAB printed for
+with `float()` for `double` of a text. For `str2double`, `printf.py` reads the text piece by piece. The rules come from MATLAB R2026b: `test_values.py` compares Alisti with what MATLAB printed for
 2,256 calls of `sprintf`, `num2str`, `string` and `mat2str`. JavaScript's `toFixed` rounds ties up and stops at 1e21, so
 `text.js` takes the exact decimal value of each double from `BigInt` and rounds it once, ties to even, as C does.
 Text and strings sit in Memory as NumPy keeps them: a char array as `numpy.array(text, dtype='<U1')`, 4 bytes a
@@ -931,7 +941,7 @@ values near 1e-124 come from `exp` of about -285, so `sweep.test.js` lets these 
 value must be the same double. In three seeds that is 685,062 values, and none differs. Of the 99,199 values after an
 inexact function, 105 differ, by 2 ULP at most. Of the 1,848 after a distribution, 555 differ, by 242 ULP at most.
 
-An error must have the same code as the reference. For 304 of the 357 codes that the batteries reach, the message
+An error must have the same code as the reference. For 305 of the 358 codes that the batteries reach, the message
 must also name the same function or operator. The other 53 show a size or a piece of the line, which `oracle.py`
 does not build. `test_engine.py` has 35 lines with the column where the mark of the error goes.
 

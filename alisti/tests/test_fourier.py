@@ -147,6 +147,7 @@ class Fourier(unittest.TestCase):
             if isinstance(args[-1], np.ndarray) and args[-1].dtype.kind in "UO" and len(args) > 1:
                 last = args.pop()
                 word = "".join(last.reshape(-1)) if last.dtype.kind == "U" else last.reshape(-1)[0]
+                word = "symmetric" if word and "symmetric".startswith(word.lower()) else word  # as MATLAB: the start of the word, in any case
             x = np.atleast_2d(np.asarray(args[0], dtype=np.complex128))
             got = np.atleast_2d(np.asarray(value(c["out"]), dtype=np.complex128))
             if not x.size or not np.all(np.isfinite(x)):

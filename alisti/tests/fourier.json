@@ -2,7 +2,7 @@
   "source": "alisti/src/fourier.js",
   "battery": "alisti/tests/fourier.test.js",
   "made_by": "python3 alisti/tests/run_js.py",
-  "made_from": "6d7a53fa0ea647abb202d8a8754345270c399b1ac7c10dfa350f3cbf56be4acb",
+  "made_from": "d8e31f84e36db6a2c972d2b850774e9de009fea864bdcaf8229c5b791b0162c9",
   "seed": 20261211,
   "count": 5349,
   "cases": [
@@ -5342,7 +5342,7 @@
     {"fn": "call", "in": {"name": "ifft", "args": [{"rows": 1, "cols": 4, "data": ["1", "2", "3", "4"]}, "4", {"rows": 1, "cols": 9, "data": ["115", "121", "109", "109", "101", "116", "114", "105", "99"], "char": true}]}, "out": {"rows": 1, "cols": 4, "data": ["2", "-0.5", "0", "-0.5"]}},
     {"fn": "call", "in": {"name": "ifft", "args": [{"rows": 1, "cols": 4, "data": ["1", "2", "3", "4"]}, "4", "2", {"rows": 1, "cols": 9, "data": ["115", "121", "109", "109", "101", "116", "114", "105", "99"], "char": true}]}, "out": {"rows": 1, "cols": 4, "data": ["2", "-0.5", "0", "-0.5"]}},
     {"fn": "call", "in": {"name": "ifft", "args": [{"rows": 1, "cols": 4, "data": ["1", "2", "3", "4"]}, "4", "2", {"rows": 1, "cols": 12, "data": ["110", "111", "110", "115", "121", "109", "109", "101", "116", "114", "105", "99"], "char": true}]}, "out": {"rows": 1, "cols": 4, "data": ["2.5", "-0.5", "-0.5", "-0.5"], "imag": ["0", "-0.5", "0", "0.5"]}},
-    {"fn": "call", "in": {"name": "ifft", "args": [{"rows": 1, "cols": 4, "data": ["1", "2", "3", "4"]}, "4", "2", {"rows": 1, "cols": 9, "data": ["83", "121", "109", "109", "101", "116", "114", "105", "99"], "char": true}]}, "out": {"error": "ifftopt", "pos": 0, "text": ""}},
+    {"fn": "call", "in": {"name": "ifft", "args": [{"rows": 1, "cols": 4, "data": ["1", "2", "3", "4"]}, "4", "2", {"rows": 1, "cols": 9, "data": ["83", "121", "109", "109", "101", "116", "114", "105", "99"], "char": true}]}, "out": {"rows": 1, "cols": 4, "data": ["2", "-0.5", "0", "-0.5"]}},
     {"fn": "call", "in": {"name": "ifft", "args": [{"rows": 1, "cols": 4, "data": ["1", "2", "3", "2"]}]}, "out": {"rows": 1, "cols": 4, "data": ["2", "-0.5", "0", "-0.5"]}},
     {"fn": "call", "in": {"name": "ifft", "args": [{"rows": 1, "cols": 4, "data": ["1", "2", "3", "2.5"]}]}, "out": {"rows": 1, "cols": 4, "data": ["2.125", "-0.5", "-0.125", "-0.5"], "imag": ["0", "-0.125", "0", "0.125"]}},
     {"fn": "call", "in": {"name": "ifft", "args": [{"rows": 1, "cols": 5, "data": ["1", "2", "3", "3", "2"]}]}, "out": {"rows": 1, "cols": 5, "data": ["2.2", "-0.523606797749979", "-0.07639320225002111", "-0.07639320225002111", "-0.523606797749979"]}},
@@ -5354,6 +5354,6 @@
     {"fn": "call", "in": {"name": "ifft", "args": [{"rows": 1, "cols": 3, "data": ["nan", "1", "1"]}]}, "out": {"rows": 1, "cols": 3, "data": ["nan", "nan", "nan"]}},
     {"fn": "call", "in": {"name": "ifft", "args": [{"rows": 1, "cols": 3, "data": ["1", "inf", "inf"]}]}, "out": {"rows": 1, "cols": 3, "data": ["inf", "nan", "nan"]}},
     {"fn": "call", "in": {"name": "fft", "args": [{"rows": 1, "cols": 4, "data": ["1", "2", "3", "4"]}, {"rows": 1, "cols": 9, "data": ["115", "121", "109", "109", "101", "116", "114", "105", "99"], "char": true}]}, "out": {"error": "integer", "pos": 0, "text": ""}},
-    {"fn": "call", "in": {"name": "fft", "args": [{"rows": 1, "cols": 6, "data": ["0", "1", "0", "-1", "0", "1"]}]}, "out": {"rows": 1, "cols": 6, "data": ["1", "2", "-2", "-1", "-2", "2"], "imag": ["0", "-1.1102230246251565e-16", "-1.1102230246251565e-16", "0", "1.1102230246251565e-16", "1.1102230246251565e-16"]}}
+    {"fn": "call", "in": {"name": "fft", "args": [{"rows": 1, "cols": 6, "data": ["0", "1", "0", "-1", "0", "1"]}]}, "out": {"rows": 1, "cols": 6, "data": ["1", "2", "-2", "-1", "-2", "2"]}}
   ]
 }

@@ -3776,7 +3776,7 @@ New findings of this phase:
 | 241 | Fixed | `x ^ 2` and `x ^ 0.5`. Chromium gives `x * x` and `sqrt(x)`, and the reference took C's `pow`, which is 1 ULP off for some `x`. Five `ode45` and `ode23` lines differed by up to 146,252 ULP, under the pass of 1e-7. The rule is now written in `arithmetic.js` and in `numeric_ref.power`, with 4,091 cases. |
 | 242 | Fixed | An error of `fft2` named `fft`. |
 | 243 | Fixed | An error of `.^` on integers or single named `^`. |
-| 244 | Open | `rlocus(tf(1e308, [1 2 0]), [0 1 5])`: the error `finite` names `roots`, which the line does not have. Listed in `test_engine.py` (`KNOWN_TEXT`). |
+| 244 | Fixed in Phase 68 | `rlocus(tf(1e308, [1 2 0]), [0 1 5])`: the error `finite` names `roots`, which the line does not have. Listed in `test_engine.py` (`KNOWN_TEXT`). The error names `rlocus` now. |
 | 245 | Fixed in Phase 58 | `save` with one variable says "Saved 1 variables". |
 | 246 | Fixed | `Math.tanh` is 2 ULP from the exact value in 1 case in 200 (303 of 60,000 random values). Alisti has its own `tanh` in `special.js`: `expm1`, with the sum and the quotient kept exact. It is within 1 ULP in all 60,000, and rounded correctly in 85 of 100, where `Math.tanh` has 72. Its steps are in `numeric_ref.tanh1`, bit for bit, which is the reference of every line that calls `tanh`. |
 
@@ -3825,8 +3825,8 @@ New findings of this phase:
 | 248 | Open | Least squares with a NaN or Inf in `A` gives NaN in every place. MATLAB's values depend on where it is: `[Inf 0; 0 1; 0 0] \ [1; 2; 3]` is `[0; 0]` (rank 0, tol Inf), `[NaN 0; 0 1; 0 0] \ [1; 2; 3]` is `[NaN; 2]` and `[1 0; 0 Inf; 0 0] \ [1; 2; 3]` is `[NaN; NaN]`. Proposed: keep NaN and say so in the README, as now. |
 | 249 | Fixed in Phase 58 | `A \ b` with dependent columns shows no note where MATLAB warns "Rank deficient" (the note of D19). The engine has no way to send a note to the page yet. Phase 58. |
 | 250 | Open | `polyfit` with the same `x` more than once: Alisti gives a basic answer (`polyfit([1 1 1], [1 2 3], 1)` is `[2 0]`), MATLAB warns that the fit is ill-conditioned and gives two values near 4e16. In the README. |
-| 251 | Open | `stats_ref.py`: the second library of `normcdf` (MPFR) gives 0 where the exact value is below its range of exponents (`tcdf(1.5e154, Inf, 'upper')`), and the reference stops with an error. Alisti gives 0 there, which is the right double. No case of the battery reaches it. |
-| 252 | Open | `fft2` and `ifft2` do not make their result conjugate symmetric or real as `fft` and `ifft` do now. `isreal(ifft2(fft2(magic(5))))` is true in MATLAB. |
+| 251 | Fixed in Phase 68 | `stats_ref.py`: the second library of `normcdf` (MPFR) gives 0 where the exact value is below its range of exponents (`tcdf(1.5e154, Inf, 'upper')`), and the reference stops with an error. Alisti gives 0 there, which is the right double. No case of the battery reaches it. The reference takes the value of mpmath there, which is below 2^(1 - 10^9). |
+| 252 | Fixed in Phase 68 | `fft2` and `ifft2` do not make their result conjugate symmetric or real as `fft` and `ifft` do now. `isreal(ifft2(fft2(magic(5))))` is true in MATLAB. They do now, and `ifft2` takes `'symmetric'` and `'nonsymmetric'`. |
 
 Model and configuration of this phase: Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, Claude Code 2.1.358, no subagents. MATLAB R2026b ran in MATLAB Online, in headless Chromium. Tokens from the last test of Phase 56 to the last test of this phase (2026-12-26, 10:27 to 13:56 UTC): 207 answers, 414 of input not cached, 718,507 written to the cache, 45,708,551 read from the cache, 244,023 of output.
 
@@ -3873,14 +3873,14 @@ New findings of this note:
 |---|---|---|
 | 253 | Fixed in Phase 67 | A NaN or an Inf in a matrix is the error `finite` in `eig`, `svd`, `cond`, `pinv`, `A^p` with a `p` that is not whole, `A^NaN`, `A^Inf` and `s^A`. MATLAB gives NaN in every place, and `[1 2; 3 4]^Inf` is all Inf. `[1 NaN; 0 1]^-1` is `[1 NaN; 0 1]` in MATLAB and all NaN in Alisti. The README said "an error, as MATLAB" for `eig` and `svd`. It is corrected. A finite matrix to the power `Inf` is still the error `finite`. |
 | 254 | Fixed in Phase 63 | `linspace` and `logspace` with a count that is not whole or is negative are the error `count`. MATLAB floors it: `linspace(1, 2, 2.5)` is `[1 2]` and `linspace(1, 2, -1)` is 1×0. With an infinite end MATLAB gives `linspace(1, Inf, 3)` as `[1 Inf Inf]` and `linspace(-Inf, Inf, 3)` as `[-Inf 0 Inf]`. Alisti gives `[NaN Inf Inf]` and `[NaN NaN Inf]`, as `numpy.linspace`. |
-| 255 | Open | `corrcoef(5, 7)` is 1 in MATLAB. Alisti gives a 2×2 of NaN. |
-| 256 | Open | `var(x, w)` with a vector of weights is the error `weight`. `var([1 2 3], [1 1 1])` is 0.6667 in MATLAB. |
-| 257 | Open | `str2double` gives NaN for texts that MATLAB reads: hexadecimal (`'0x10'` is 16, `'0x1p3'` is 8), the imaginary part first or with `*` (`'i+1'`, `'2*i'`, `'1+i*2'`), a space before `i` (`'2 i'`), and a comma in any place (`',1'` is 1, `'1e1,0'` is 1e10). |
-| 258 | Open | `imag(log(complex(-0, 0)))` is pi and `imag(log(complex(-0, -0)))` is -pi, as `numpy.log`. MATLAB gives 0 for both, as its `angle`. |
+| 255 | Fixed in Phase 68 | `corrcoef(5, 7)` is 1 in MATLAB. Alisti gives a 2×2 of NaN. It is 1 now. |
+| 256 | Fixed in Phase 68 | `var(x, w)` with a vector of weights is the error `weight`. `var([1 2 3], [1 1 1])` is 0.6667 in MATLAB. The weights go in now, and `[v, m] = var(x)` gives the mean too. |
+| 257 | Fixed in Phase 68 | `str2double` gives NaN for texts that MATLAB reads: hexadecimal (`'0x10'` is 16, `'0x1p3'` is 8), the imaginary part first or with `*` (`'i+1'`, `'2*i'`, `'1+i*2'`), a space before `i` (`'2 i'`), and a comma in any place (`',1'` is 1, `'1e1,0'` is 1e10). Alisti reads them all now. 650 texts typed in MATLAB give the same number. |
+| 258 | Fixed in Phase 68 | `imag(log(complex(-0, 0)))` is pi and `imag(log(complex(-0, -0)))` is -pi, as `numpy.log`. MATLAB gives 0 for both, as its `angle`. Alisti gives 0 now, and the sign of a zero no longer chooses the side of a cut in `sqrt`, `asin`, `acos`, `atan` and the others. |
 | 259 | Fixed in Phase 67 | `strcat` with a char matrix is the error `textrow`. MATLAB joins row by row: `strcat(['a'; 'b'], ['c'; 'd'])` is `['ac'; 'bd']`. |
-| 260 | Open | `isequal("abc", ['a'; 'b'; 'c'])` is true in MATLAB and false in Alisti. |
+| 260 | Fixed in Phase 68 | `isequal("abc", ['a'; 'b'; 'c'])` is true in MATLAB and false in Alisti. It is true now. |
 | 261 | Fixed in Phase 64 | `mat2str(x, 'class')` of an empty double or logical array leaves the class out. MATLAB writes `double([])`, `double(zeros(0,3))` and `logical(zeros(0,3))`. An empty char array that is not 0×0 is `zeros(0,3)` in MATLAB and `''` in Alisti. |
-| 262 | Open | Only a literal `[]` deletes in MATLAB. `e = []; A(:, 1) = e` and `A(2) = zeros(0, 0)` are errors there. Alisti deletes with any 0×0 value. |
+| 262 | Fixed in Phase 68 | Only a literal `[]` deletes in MATLAB. `e = []; A(:, 1) = e` and `A(2) = zeros(0, 0)` are errors there. Alisti deletes with any 0×0 value. Alisti does the same now. |
 | 263 | Fixed in Phase 65 | `max('a', 'b')` and `max(true, 'a')` are errors in MATLAB, which reads a second value of char as an option. Alisti compares the codes. |
 | 264 | Open | `strings(m, n)`, `logm`, `poly` and `power` do not exist. They join finding 231. `strings` came in Phase 67. |
 

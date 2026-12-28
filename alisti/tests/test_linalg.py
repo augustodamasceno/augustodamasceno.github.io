@@ -501,6 +501,82 @@ class Linalg(unittest.TestCase):
                 bad.append(f"{np.asarray(a).tolist()}^{np.asarray(b).tolist()}: error {float(err):.3g}, bound {float(bound):.3g}")
         report(self, "A^p and s^A", bad, count, f", {left} left out with a zero or repeated eigenvalue, or one next to the cut")
 
+    def test_mpower_defective(self):
+        """A^p with p not whole and eigenvectors that are nearly dependent (cond(V, 1) above 1000), or with too few of
+        them. Near the exact value: A at 400 digits with its diagonal moved by 1e-50, which gives it n eigenvectors.
+        The bound is the change of the exact power when A changes by a few roundings. With a 0 among the eigenvalues
+        there is no such value: for p = j / k the power to the k is A^j."""
+        bad, count, roots, none, left = [], 0, 0, 0, 0
+        rng = np.random.default_rng(68)
+
+        def exact(x, z, dirt=None):
+            n = x.shape[0]
+            M = mp(x)
+            size = min(abs(M[i, i]) for i in range(n)) if triangular else mpmath.mnorm(M, "f")
+            for i in range(n):
+                M[i, i] += size * mpmath.mpf(10) ** -50 * (i + 1)
+                for j in range(n):
+                    M[i, j] += 0 if dirt is None else size * mpmath.mpf(10) ** -30 * dirt[i, j]
+            E, V = mpmath.eig(M)
+            E = [mpmath.mpc(mpmath.re(e), 0) if abs(mpmath.im(e)) < size * mpmath.mpf(10) ** -200 else e for e in E]
+            return V * mpmath.diag([mpmath.exp(z * mpmath.log(e)) for e in E]) * mpmath.inverse(V), E, size
+
+        for c in CASES:
+            if c["fn"] != "mpower" or not GOOD(c):
+                continue
+            x, s = args_of(c)
+            s = complex(np.asarray(s).reshape(-1)[0]) if np.size(s) == 1 else None
+            if s is None or s.imag == 0 and s.real.is_integer() or np.size(x) == 1 or not np.all(np.isfinite(x)) or np.array_equal(x, x.conj().T):
+                continue
+            with np.errstate(all="ignore"):
+                if not ref.via_eig(ref.as2d(x), lambda z: z, ref.VDEPEND) is None:
+                    continue
+            got, n = matrix(value(c["out"][0])), x.shape[0]
+            triangular = not np.any(np.tril(x, -1))
+            zero = triangular and not np.all(np.diag(x))
+            if zero and not np.all(np.isfinite(got)):
+                # The slopes that a power needs at the eigenvalue 0 are not finite: no value at all.
+                none += 1
+                if s.real > n or not np.all(np.isnan(got.real)):
+                    bad.append(f"{x.tolist()}^{s}: {got.tolist()}")
+                continue
+            if zero:
+                q = Fraction(s.real).limit_denominator(3)
+                if s.imag or abs(float(q) - s.real) > 1e-15 or q.numerator < 0:
+                    left += 1
+                    continue
+                roots += 1
+                mpmath.mp.dps = 60
+                G, want = mp(got) ** q.denominator, mp(x) ** q.numerator
+                top = mpmath.mnorm(mp(got), "f") ** q.denominator
+                if not mpmath.mnorm(G - want, "f") <= 64 * n * EPS * top:
+                    bad.append(f"{x.tolist()}^{s}: its power {q.denominator} is off by {float(mpmath.mnorm(G - want, 'f') / top):.3g}")
+                continue
+            spread = np.max(np.abs(x)) / np.min(np.abs(np.diag(x))) if triangular else 1
+            mpmath.mp.dps = 400 + int(n * np.log10(spread))
+            z = mpmath.mpc(s)
+            want, E, _ = exact(x, z)
+            size = max(abs(e) for e in E)
+            if not triangular and any(mpmath.re(e) < 0 and abs(mpmath.im(e)) < 1e-6 * size for e in E):
+                left += 1          # on the cut of the power: rounding decides the side
+                continue
+            norm = mpmath.mnorm(want, "f")
+            if norm > 1e300:
+                left += 1          # past the largest double
+                continue
+            shift = 0
+            for _ in range(2):
+                dirt = rng.normal(size=(n, n))
+                dirt = (np.triu(dirt) if triangular else dirt) / np.linalg.norm(dirt)
+                near, _, unit = exact(x, z, dirt)
+                shift = max(shift, mpmath.mnorm(near - want, "f") * mpmath.mpf(10) ** 30 * mpmath.mnorm(mp(x), "f") / unit)
+            count += 1
+            err = mpmath.mnorm(mp(got) - want, "f")
+            if not err <= 64 * n * EPS * (shift + norm) + mpmath.mpf(2) ** -1000:
+                bad.append(f"{x.tolist()}^{s}: relative error {float(err / norm):.3g}, change by a rounding {float(shift * EPS / norm):.3g}")
+        self.assertGreater(min(count, roots, none), 0)
+        report(self, "A^p with dependent eigenvectors", bad, count + roots, f", {roots} by the root with a zero eigenvalue, {none} with no power, {left} left out")
+
     def factor_cases(self, name):
         for c in CASES:
             if c["fn"] == name and GOOD(c):

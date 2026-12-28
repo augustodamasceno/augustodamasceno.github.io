@@ -393,11 +393,16 @@
   };
 
   // A value as a string array, for isequal beside one: a string array, one row of char as one string, or a cell array
-  // of rows of char. null for any other value.
-  const asStrings = (v) => {
+  // of rows of char. null for any other value. down: a char array of more rows is one string too, its letters read down
+  // the columns, as MATLAB does in a call with two values: isequal("acbd", ['ab'; 'cd']) is true.
+  const asStrings = (v, down = false) => {
     const mm = M();
     if (mm.isStr(v)) return v;
-    if (mm.isChar(v)) return v.rows <= 1 ? { rows: 1, cols: 1, list: [mm.string(v)] } : null;
+    if (mm.isChar(v)) {
+      if (v.rows > 1 && !down) return null;
+      const s = mm.string(v);
+      return { rows: 1, cols: 1, list: [v.rows < 2 ? s : Array.from({ length: s.length }, (_, k) => s[(k % v.rows) * v.cols + Math.floor(k / v.rows)]).join('')] };
+    }
     if (mm.isCell(v) && v.list.every((x) => mm.isChar(x) && x.rows <= 1)) return { rows: v.rows, cols: v.cols, list: v.list.map((x) => mm.string(x)) };
     return null;
   };
@@ -415,7 +420,7 @@
       return p[0] === q[0] && p[1] === q[1];
     };
     if (either(mm.isFn)) return both(mm.isFn) && (a === b || (a.name !== null && a.name === b.name));
-    if (either(mm.isStr)) return sameStrings(asStrings(a), asStrings(b));
+    if (either(mm.isStr)) return sameStrings(asStrings(a, true), asStrings(b, true));
     if (either(mm.isStruct)) {
       if (!both(mm.isStruct) || !size() || a.fields.length !== b.fields.length || !a.fields.every((f) => b.fields.includes(f))) return false;
       return a.list.every((rec, k) => a.fields.every((f, j) => isequal(rec[j], b.list[k][b.fields.indexOf(f)], bad)));
@@ -534,7 +539,7 @@
       case 'isnumeric': return [flag(classOf(a) === 'double' || mm.isTyped(a))];
       case 'iscellstr': return [flag(mm.isCell(a) && a.list.every(mm.isChar))];
       // With a string array in the call, every value is read as one: isequal('a', "a", 97) is false.
-      case 'isequal': return [flag(args.some(mm.isStr) ? args.slice(1).every((v) => sameStrings(asStrings(a), asStrings(v))) : args.slice(1).every((v) => isequal(a, v, bad)))];
+      case 'isequal': return [flag(args.length > 2 && args.some(mm.isStr) ? args.slice(1).every((v) => sameStrings(asStrings(a), asStrings(v))) : args.slice(1).every((v) => isequal(a, v, bad)))];
       // Every value of Alisti has two dimensions.
       case 'ndims': return [2];
       default: return [mm.text(classOf(a))];
