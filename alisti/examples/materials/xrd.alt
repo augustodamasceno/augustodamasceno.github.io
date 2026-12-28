@@ -58,6 +58,7 @@ iron = 2 * asin(lambda * s / (2 * a_iron)) * 180 / pi   % 2 theta, in degrees
 % Each group of 3 lines is one series, with NaN between the lines.
 height = [0; 1; NaN] * ones(1, 3) * max(y) / 1000;
 at_iron = ones(3, 1) * iron;
+figure
 plot(angle2, y / 1000, angle2(peaks), y(peaks) / 1000, 'o', at_iron(:), height(:), 'w--')
 axis([10 90 0 150])
 title('X-ray diffraction of Fe-C')

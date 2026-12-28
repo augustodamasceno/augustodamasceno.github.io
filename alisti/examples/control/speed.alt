@@ -15,6 +15,7 @@ t = linspace(0, 1.5, 300);
 [y2, ~] = step(with_pi, t);
 u = step(feedback(PI, motor), t);        % the volts that the PI asks for
 
+figure
 subplot(2, 1, 1)
 plot(t, y1, t, y2, [0 1.5], [1 1], '--')
 legend('P', 'PI', 'target')

@@ -34,6 +34,7 @@ for j = 0:10
   row(j + 1) = nchoosek(10, j);
 end
 total = sum(row)                 % 2^10: each thing is in or out
+figure
 subplot(2, 1, 1)
 bar(0:10, row)
 title('Ways to pick k of 10')

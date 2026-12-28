@@ -19,6 +19,7 @@ simulated
 theory = 1 ./ (mu - lambda)
 
 rho = 0:0.01:0.75;
+figure
 plot(lambda, simulated, 'o', rho, 1 ./ (mu - rho))
 title('Mean time in an M/M/1 queue, mu = 1')
 xlabel('arrival rate lambda')

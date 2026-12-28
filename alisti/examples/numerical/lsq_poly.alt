@@ -21,6 +21,7 @@ for d = 1:3
   fprintf('degree %d: residual %.4f, largest gap to polyfit %.1e\n', d, res(d), max(abs(c' - polyfit(x, y, d))));
 end
 
+figure
 subplot(2, 1, 1)
 plot(x, y, 'o', xs, F(:, 1), '--', xs, F(:, 3))
 title('Least squares polynomials')

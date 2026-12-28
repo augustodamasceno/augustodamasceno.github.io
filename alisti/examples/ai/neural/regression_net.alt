@@ -36,6 +36,7 @@ loss_after = loss([1 10 100 1000])
 parameters = numel(A) + numel(a) + numel(B) + 1
 far_from_sine = max(abs(fits - f(t)))          % after 10, 100 and 1000 steps
 
+figure
 subplot(2, 1, 1)
 plot(x, y, 'o', t, fits(:, 1), ':', t, fits(:, 2), '--', t, fits(:, 3), 'w')
 title('The fit after 10, 100 and 1000 steps')

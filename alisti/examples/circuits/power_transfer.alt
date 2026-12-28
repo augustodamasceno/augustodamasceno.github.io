@@ -10,6 +10,7 @@ eff = 100 * R ./ (Rs + R);
 fprintf('Most power: %.0f mW near R = %.0f ohm\n', top, R(k))
 fprintf('Efficiency there: %.0f%%\n', eff(k))
 
+figure
 yyaxis left
 plot(R, P, 'LineWidth', 2)
 ylabel('Power in the load (mW)')

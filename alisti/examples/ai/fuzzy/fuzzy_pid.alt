@@ -49,6 +49,7 @@ end
 final = [y1(end), y2(end), y3(end)]          % fuzzy PD, PD, PID
 highest = [max(y1), max(y2), max(y3)]
 
+figure
 subplot(2, 2, 1)
 plotmf(fis, 'input', 1)
 title('Error')

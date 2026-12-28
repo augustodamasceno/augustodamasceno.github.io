@@ -26,6 +26,7 @@ place = (1:numel(counts))';
 p = polyfit(log(place), log(counts), 1);
 slope = p(1)
 
+figure
 loglog(place, counts, 'o', place, exp(polyval(p, log(place))), '-')
 title(sprintf('Count of each word, slope %.2f', slope))
 xlabel('place in the list')

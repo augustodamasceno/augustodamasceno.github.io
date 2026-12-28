@@ -361,8 +361,9 @@
     return [divide(ddMul(up, g), down), sign];
   };
   const gamma = (x) => {
-    if (Number.isNaN(x) || x === -Infinity) return NaN;
-    if (x === 0) return 1 / x;
+    if (Number.isNaN(x)) return NaN;
+    // gamma is Inf at 0, at -0 and at -Inf, as MATLAB.
+    if (x === 0 || x === -Infinity) return Infinity;
     if (x > 171.7) return Infinity;
     if (Number.isInteger(x)) return x < 0 ? Infinity : FACT[x - 1];
     if (x < -185) return Math.ceil(x) % 2 === 0 ? -0 : 0;

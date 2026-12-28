@@ -23,6 +23,7 @@ tokens = 20 * parameters;
 operations = 6 * parameters .* tokens
 days = operations / 1e14 / 86400             % on one machine that does 10^14 each second
 
+figure
 subplot(2, 1, 1)
 loglog(parameters, weights_gb, '-o', parameters, cache_gb, '-s')
 axis([1e8 1e10 0.01 10])

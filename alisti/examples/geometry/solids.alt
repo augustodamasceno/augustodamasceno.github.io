@@ -24,6 +24,7 @@ cone_sphere_cylinder = [cone(2) sphere(2) cylinder(2)] / cone(2)
 
 a = linspace(0, 2*pi, 31);
 [A, U] = meshgrid(a, linspace(-pi/2, pi/2, 16));
+figure
 subplot(2, 2, 1)
 surf(r * cos(U) .* cos(A), r * cos(U) .* sin(A), r * sin(U))
 title('Sphere')

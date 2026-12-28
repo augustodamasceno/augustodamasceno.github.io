@@ -12,6 +12,7 @@ gain = abs(H);
 gain_at_fc = abs(1 / (1 + 1i))               % 1 / sqrt(2)
 phase_at_fc = angle(1 / (1 + 1i)) * 180 / pi % -45 degrees
 
+figure
 loglog(f, gain)
 title('RC low-pass filter')
 xlabel('frequency (Hz)')

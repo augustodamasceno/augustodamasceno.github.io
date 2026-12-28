@@ -27,6 +27,7 @@ for i = 1:numel(k)
 end
 ratio = gap ./ 2.^k
 
+figure
 subplot(2, 1, 1)
 loglog(2.^k, gap, '-o')
 title('Gap after x')

@@ -26,6 +26,7 @@ mz = mean(Z, 2);
 Z = (Z - mz) ./ sqrt(mean((Z - mz) .* (Z - mz), 2) + 1e-5);
 largest_change = max(max(abs(Z - Y)))
 
+figure
 subplot(2, 2, 1)
 histogram(X(:), 30)
 title('Before')

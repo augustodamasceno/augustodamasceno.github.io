@@ -9,6 +9,7 @@ for k = 1:2:n
 end
 wave = 2 * (sin(2*pi*t) >= 0) - 1;   % the square wave itself
 
+figure
 plot(t, y, t, wave, '--')
 title('Square wave and its Fourier series')
 legend('series', 'square wave')

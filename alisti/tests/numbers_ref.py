@@ -36,11 +36,7 @@ def special(name, *args):
     if any(math.isnan(a) for a in args):
         return NAN
     if name == "gamma":
-        if x == 0:
-            return math.copysign(INF, x)
-        if x == -INF:
-            return NAN
-        if x == INF or (x < 0 and x == math.floor(x)):
+        if x == 0 or math.isinf(x) or (x < 0 and x == math.floor(x)):
             return INF
         if x < -200:  # below the smallest double
             return 0.0 if math.ceil(x) % 2 else -0.0

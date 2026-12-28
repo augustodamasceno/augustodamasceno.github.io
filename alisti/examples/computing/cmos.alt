@@ -17,6 +17,7 @@ saved = 1 - (0.9 / 1.2)^2          % from 1.2 V to 0.9 V at the same clock
 fprintf('At 1.2 V: %.2f W at %.1f GHz\n', P_scaled(end), f_max(end) / 1e9)
 fprintf('At 0.6 V: %.3f W at %.2f GHz\n', P_scaled(1), f_max(1) / 1e9)
 
+figure
 subplot(1, 2, 1)
 plot(V, P_fixed, V, P_scaled, '--')
 title('Dynamic power')

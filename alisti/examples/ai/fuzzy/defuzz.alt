@@ -21,6 +21,7 @@ for k = 1:numel(cuts)
   middle(k) = defuzz(x, set_k, 'mom');
 end
 
+figure
 subplot(2, 1, 1)
 s = [0 0.8];
 plot(x, total, [1 1]*centroid, s, [1 1]*bisector, s, '--', [1 1]*mom, s, [1 1]*som, s, ':', [1 1]*lom, s, ':')

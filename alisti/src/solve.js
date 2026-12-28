@@ -669,7 +669,8 @@
       const out = ode(name, caller(main[0], false), main[1], main[2], optionsOf('odeset', args[3], bad), bad, mesh);
       return mesh ? [solution(name, main[0], args[3], mesh)] : out;
     }
-    const call = caller(main[0], true);
+    // fzero stops its search at a complex value, with the flag -4. The others need real ones.
+    const call = caller(main[0], name !== 'fzero');
     const number = (v) => {
       if (mm.numel(v) !== 1) bad('scalar');
       return mm.values(v)[0];
@@ -733,7 +734,7 @@
     if (opts.got.has('Display') && !(isText(opts.got.get('Display')) && ['off', 'none', 'notify'].includes(textOf(opts.got.get('Display'))))) bad('optdisplay');
     if (name === 'fzero') {
       const [x, fx, flag, passes, steps, calls] = A.numeric.fzero(call, main[1], bad, opts.get('TolX', EPS, positive));
-      const message = { 1: 'Found a root within the tolerance.', [-3]: 'The search met a value of the function that is not finite.', [-5]: 'The point may be a pole, not a root.', [-6]: 'The search found no change of sign.' }[flag];
+      const message = { 1: 'Found a root within the tolerance.', [-3]: 'The search met a value of the function that is not finite.', [-4]: 'The search met a complex value of the function.', [-5]: 'The point may be a pole, not a root.', [-6]: 'The search found no change of sign.' }[flag];
       return [x, fx, flag, new mm.Struct(1, 1, ['intervaliterations', 'iterations', 'funcCount', 'algorithm', 'message'],
         [[passes, steps, calls, mm.text('bisection, interpolation'), mm.text(message)]])].slice(0, n);
     }

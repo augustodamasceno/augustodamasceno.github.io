@@ -50,7 +50,7 @@ class StarError(Exception):
 
 
 class IdError(Exception):
-    """%n$d with a conversion that has no number, or with a value that is not one number or one text."""
+    """%n$c with a string of many letters."""
 
 
 class StrNum(Exception):
@@ -98,6 +98,9 @@ def pieces(fmt):
             i += 2
         elif fmt[i] == "%":
             m = SPEC.match(fmt, i)
+            if re.match(r"%[0-9]+\$", fmt[i:]) and (not m or any(m[2].count(f) > 1 for f in "-+ #")):
+                # A %n$ that is not right ends the text there: a conversion that names no value.
+                return out + ([(text,)] if text else []) + [("", None, None, "d", "0")]
             # MATLAB takes each of the flags - + space and # once, and no precision on %c.
             if not m or any(m[2].count(f) > 1 for f in "-+ #") or (m[5] == "c" and m[4] is not None):
                 raise FormatError(fmt[i:i + 2])
@@ -178,16 +181,27 @@ def sprintf(fmt, args, passes=None):
     convs = [p for p in parts if len(p) > 1]
     numbered = any(p[4] for p in convs)
     if numbered:
-        # Each conversion takes the value it names, once.
-        if any(not p[4] or int(p[4]) > len(args) or "*" in p[1:3] for p in convs):
-            raise IdError()
-        if any(len(a[1]) != 1 if isinstance(a, tuple) and a[0] == "strings" else (len(a) > 2 or not a[1]) if isinstance(a, tuple) else len(a) != 1 for a in args):
-            raise IdError()
-        # Only %s takes a text of many letters.
-        count = lambda a: (1 if a[1][0] is None else len(units(a[1][0]))) if a[0] == "strings" else len(a[1])  # noqa: E731
-        if any(p[3] != "s" and isinstance(args[int(p[4]) - 1], tuple) and count(args[int(p[4]) - 1]) != 1 for p in convs):
-            raise IdError()
-        args = [args[int(p[4]) - 1] for p in convs]
+        # Each conversion takes the value it names, once. The text ends at the first conversion with no such value.
+        named = bool(convs[0][4])
+
+        def good(p):
+            if not named or not p[4]:
+                return bool(p[4]) == named
+            at = int(p[4])
+            if not 0 < at <= len(args) or "*" in p[1:3]:
+                return False
+            a = args[at - 1]
+            if not isinstance(a, tuple):
+                return len(a) == 1
+            if a[0] == "text":
+                return len(a[1]) == 1 or (p[3] == "s" and len(a[1]) > 0)
+            if len(a[1]) == 1 and p[3] == "c" and a[1][0] is not None and len(units(a[1][0])) != 1:
+                raise IdError()
+            return len(a[1]) == 1
+        end = next((k for k, p in enumerate(parts) if len(p) > 1 and not good(p)), len(parts))
+        parts = parts[:end]
+        if named:
+            args = [args[int(p[4]) - 1] for p in parts if len(p) > 1]
     # One item for each argument, and for each string of a string array: (kind, values), where kind is "empty", "str",
     # "text" or "num", and the values are numbers or the codes of the letters.
     items = []

@@ -30,6 +30,7 @@ M(inside & rand(n) < 0.08) = 0;              % some more openings, so there is m
 start = 2 + n;
 goal = n * n - n - 1;
 names = ["Breadth-first" "Depth-first" "A*"];
+figure
 for kind = 1:3
   [seen, path] = explore(M, start, goal, kind);
   visited(kind) = sum(seen(:));

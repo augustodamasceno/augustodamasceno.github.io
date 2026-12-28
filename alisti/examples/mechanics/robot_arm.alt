@@ -25,6 +25,7 @@ end
 b = acos((sum(path.^2, 1) - L1^2 - L2^2) / (2*L1*L2));
 worst = max(abs(b - Q(2, :)))
 
+figure
 subplot(2, 1, 1)
 plot(path(1, :), path(2, :), '--')
 hold on

@@ -30,6 +30,7 @@ text_read = txt
 letter_before = letters(found)
 output_size = size(Y)
 
+figure
 subplot(2, 2, 1)
 imagesc(A1)
 axis square

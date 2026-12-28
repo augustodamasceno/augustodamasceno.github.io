@@ -43,6 +43,7 @@ end
 root
 check = root * root + rest - radicand        % zero: nothing was lost
 
+figure
 subplot(2, 2, 1)
 semilogy(ds / one, max(errors(1:4, :), 1e-9)')
 title('Error of 1/d')

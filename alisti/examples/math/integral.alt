@@ -24,6 +24,7 @@ for k = 1:numel(tol)
 end
 err
 
+figure
 subplot(2, 1, 1)
 fine = linspace(0, 2.5, 200);
 plot(fine, erf(fine), z, share, 'o')

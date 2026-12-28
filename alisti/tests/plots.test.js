@@ -288,3 +288,5 @@ session(Array.from({ length: 120 }, () => { const [r, c] = [int(2, 6), int(2, 3)
 session(Array.from({ length: 80 }, () => "plot(1:2, 'Color', " + nums(3, () => random().toFixed(4)) + ')'), 'colors');
 // pie of a matrix takes its values down the columns, as x(:) in MATLAB R2026b, which draws 10%, 30%, 20%, 40% here.
 session(['pie([1 2; 3 4])', "pie([1 2; 3 4]')", 'pie([1 2; 3 4], [0 1; 0 0])', "pie([1 2; 3 4], {'a', 'b', 'c', 'd'})", 'pie([1 2 3; 4 5 6], [1 0 0; 0 0 1])', 'pie([0.1 0.2; 0.3 0.1])', 'pie([1 2; 3 4], [0 1 0])'], 'pie of a matrix');
+// Nine columns at most, and imagesc of more than 40000 cells.
+session(['bar(magic(9))', 'barh(magic(9))', "bar(magic(6), 'stacked')", 'bar(ones(2, 10))', "barh(ones(2, 10), 'stacked')", 'bar(1:2, ones(2, 7), 1)', 'histogram(1:9)', 'imagesc(1:40001)', 'imagesc([0 1], [2 5], (1:40001)\' / 7, [0 50])'], 'limits');

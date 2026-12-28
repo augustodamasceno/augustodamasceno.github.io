@@ -25,6 +25,7 @@ xj
 xg
 exact = A \ b
 
+figure
 semilogy(1:steps, rj, '-o', 1:steps, rg, '-s')
 title('Residual of each step')
 xlabel('step')

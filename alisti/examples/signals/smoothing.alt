@@ -14,6 +14,7 @@ noisy_error = sqrt(mean((x - clean).^2))
 lag = (w - 1) / 2;
 smooth_error = sqrt(mean((y(w:end) - clean(w-lag:end-lag)).^2))
 
+figure
 plot(t, x, ':', t, y, t, clean, '--')
 title('Moving average')
 legend('noisy', 'smoothed', 'clean')

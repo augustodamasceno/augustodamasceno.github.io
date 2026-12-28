@@ -15,6 +15,7 @@ for j = 1:2
 end
 V_cut = max(min(V, 40), -40);     % V has no limit at the charges, so cut it for the plots
 
+figure
 subplot(2, 2, 1)
 contour(X, Y, V, [-32 -16 -8 -4 -2 0 2 4 8 16 32])
 axis equal

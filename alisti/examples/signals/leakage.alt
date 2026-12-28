@@ -10,6 +10,7 @@ f = (0:n/2-1) * rate / n;
 plain = abs(fft(x)) / (n/2);
 soft = abs(fft(x .* w)) / (sum(w)/2);
 
+figure
 plot(f, 20*log10(plain(1:n/2)), f, 20*log10(soft(1:n/2)))
 legend('no window', 'Hann')
 xlim([50 250])

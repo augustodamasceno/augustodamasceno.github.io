@@ -780,9 +780,9 @@ Each of Phases 40 to 49 also brought 3 to 6 examples that use its functions.
 
 ## Phase 54: demo GIF (done)
 
-- `tools/make-demo.py` records a session on the page, 34 seconds then and 84 since Phase 67, in headless Chromium, and ffmpeg makes a GIF and an MP4 of it, in English and Portuguese, at 1200×675 and 1080×1080.
+- `tools/make-demo.py` records a session on the page, 34 seconds then and 81 since Phase 70, in headless Chromium, and ffmpeg makes a GIF and an MP4 of it, in English and Portuguese, at 1200×675 and 1080×1080.
 - The session: a matrix and its eigenvalues, the variables in the Memory tab, two examples loaded and run in the Editor (a fuzzy system that brakes a car, and four solids in 3-D), the two plots side by side from the Screen menu, and a profile saved.
-- The 1200×675 GIFs are `assets/img/alisti-demo-en.gif` and `alisti-demo-pt.gif`, about 0.65 MB each then and 1.8 MB now. The two READMEs show the English one. The other files go to `.preview/demo/`, which git does not keep.
+- The 1200×675 GIFs are `assets/img/alisti-demo-en.gif` and `alisti-demo-pt.gif`, about 0.65 MB each then and 1.6 MB now. The two READMEs show the English one. The other files go to `.preview/demo/`, which git does not keep.
 - `figure` followed by `subplot` now draws on the plot that `figure` opened.
 - Decisions 141 to 145.
 
@@ -876,6 +876,16 @@ seconds, with more uses of the program (decision 160).
 - `missing` keeps its class in a variable, a cell, a struct and a saved session.
 - 471 functions. 2,228 calls typed in MATLAB.
 
+## Phase 70: as in MATLAB (done)
+
+- The decisions below that say to check something against MATLAB were checked: 1,204 calls typed. Most of them are now accepted by the owner.
+- `switch` takes the values MATLAB takes. `[a, b] = f(x)` fills its outputs from left to right.
+- A value put in an array takes the class of the array. A single and a double are compared by their exact values.
+- `sscanf` takes sizes for text, `%ld` and hexadecimal numbers, and stops at the ends of 32 bits. `sprintf` takes `%2$s` with matrices.
+- `fzero` gives the flag -4 when it meets a complex value. `sort` of a cell array of text takes a matrix.
+- `bar` and `barh` take 9 columns, and `imagesc` draws a matrix of any size. The PDF of a plot holds pictures.
+- Each example that draws starts its plot with `figure` (decision 165).
+
 ## Next
 
 Nothing here is started. The order waits for the owner.
@@ -884,6 +894,9 @@ Nothing here is started. The order waits for the owner.
 - Numerical methods: `quadgk`, `quad` and `del2`.
 - More outputs: the bins of `histcounts`, the structure of `polyfit`, the last state of `filter`, the exponent of `log2` and the p-values of `corrcoef`.
 - Forms: `single` in `A \ b` and `A ^ p`, `'reverse'` in `cumsum`, `'MissingPlacement'` in `sort` and `issorted`, `rng('shuffle')`.
+- Assignments: a list of places, as in `[c{:}] = deal(0)` and `[s.a] = deal(0)`, and complex values in arrays of singles.
+- Plots: `axis xy` and `axis ij`, `r = xlim` to read a limit, and handles such as `h = plot(x, y)`.
+- Language: `eval`, and `err.stack`.
 - Two findings of the first review stay as they are, and the README says so: least squares with `NaN` or `Inf` in `A` (248) and `polyfit` with the same `x` twice (250).
 
 Not planned: arrays of three dimensions, and with them `squeeze` and `permute` (decision 164).
@@ -969,25 +982,24 @@ steps depend on block sizes set for each machine, so Alisti keeps its own order 
     a recent MATLAB. Its count of digits,
     `floor(log10(x))`, is exact here, where MATLAB takes `log10` in doubles: they differ only for numbers a hair below
     a power of ten.
-31. `str2double` reads a number with a grammar written from MATLAB's documentation, checked against Python's
-    `float()` on the same text. `str2double` of a number is an error (MATLAB gives NaN). Since decision 146 it is
-    NaN, and since Phase 68 it reads the other texts MATLAB reads.
+31. `str2double` reads a number with a grammar written from MATLAB's documentation, checked against Python's `float()` on the same text. `str2double` of a
+    number is an error (MATLAB gives NaN). Since decision 146 it is NaN, and since Phase 68 it reads the other texts MATLAB reads. Accepted by the owner,
+    2026-12-28.
 32. `sort(..., 'descend')` keeps equal values in their order and puts NaN and `<missing>` first, as MATLAB. Strings
     go by their UTF-16 codes, as MATLAB's char codes.
 33. `mod(x, 0)` is `x`, as MATLAB defines it, where `numpy.mod` gives NaN with a warning. Every other value of `mod`
     is `numpy.mod`'s. `gcd` takes whole numbers and `lcm` whole numbers from 1 up, as MATLAB, and both are checked
     against the exact value, since `numpy.gcd` takes 64-bit integers only.
 34. `dot(a, b)` is `sum(conj(a) .* b)` by Dot2, as `A * B` (decision 1), not `numpy.dot`, which goes to BLAS.
-35. `circshift` with a dim, `meshgrid`, `cross` and `horzcat` take a little less than MATLAB: dim 1 or 2, vectors,
-    two values of the same size, and at least one value. Code that runs here still runs in MATLAB.
+35. `circshift` with a dim, `meshgrid`, `cross` and `horzcat` follow the calls typed in MATLAB: `circshift(A, k, 3)` changes nothing, `horzcat()` is 0×0,
+    and `cross` goes along the first side of length 3. `meshgrid` has two outputs, since values have two dimensions. Accepted by the owner, 2026-12-28.
 
 A later option for decision 1 is a correctly rounded dot product (Dot2, with an exact fallback when the result is
 too close to a rounding boundary). Then every value of `A * B` would be the exact value rounded once.
-36. `unique` keeps each NaN apart and `mode` leaves NaN out, as MATLAB. Of `0` and `-0`, both keep the one that comes
-    first. `unique` of `[]` is `[]` (0×0), a row stays a row, and anything else gives a column (unverified against
-    MATLAB for `[]`).
-37. `cov` of a single observation is NaN, as `numpy.cov` (decision 6 gives `var` the same). A second value that is
-    the single number 0 or 1 is `w`, so `cov(x, 1)` divides by n.
+36. `unique` keeps each NaN apart and `mode` leaves NaN out, as MATLAB. Of `0` and `-0`, both keep the one that comes first. `unique([])` is 0×1, a row
+    stays a row, and anything else gives a column. Measured in MATLAB. Accepted by the owner, 2026-12-28.
+37. `cov` of a single observation is 0, as MATLAB (decision 146), where `numpy.cov` gives NaN. A second value that is the single number 0 or 1 is `w`, so
+    `cov(x, 1)` divides by n. Accepted by the owner, 2026-12-28.
 38. `corrcoef` takes MATLAB's exact 1 on the diagonal on top of NumPy's steps, where NumPy can leave
     `0.9999999999999998`. Off the diagonal it keeps NumPy's value, clipped to [-1, 1] as both do.
 39. `rank` and `pinv` take MATLAB's default tol, `max(size(A)) * eps(norm(A))`, by the rule that defaults come from
@@ -999,43 +1011,39 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
     u = 2^-53: the condition number of e^A is at least ||A||. On the battery the largest error is 2.3 n u max(1,
     ||A||_1). A matrix far from normal can need more: it passes within 16 n u times its exact condition number.
     Chosen without the owner, who asked to go on without questions; it can change.
-42. One color map for `imagesc`, `surf`, `mesh` and `colorbar`: the site's purple from dark to light, 256 colors,
-    linear in sRGB between #553396, #b069ff and #f1e8ff. One hue that only grows in lightness shows the order of the
-    values, and it fits the dark page. MATLAB's default is `parula`; a known map such as viridis would need its data
-    and license. The darkest color has 2:1 contrast with the plot surface, so the hover and the Data table give
-    every value too. Chosen without the owner; it can change.
+42. One color map for `imagesc`, `surf`, `mesh` and `colorbar`: the site's purple from dark to light, 256 colors, linear in sRGB between #553396, #b069ff
+    and #f1e8ff. One hue that only grows in lightness shows the order of the values, and it fits the dark page. MATLAB's default is `parula`; a known map
+    such as viridis would need its data and license. The darkest color has 2:1 contrast with the plot surface, so the hover and the Data table give every
+    value too. Accepted by the owner, 2026-12-28.
 43. 3-D is drawn with no library, in SVG: faces sorted from the back to the front by their mean depth (the painter's
     order), each in the color of its first corner, as MATLAB's faceted shading; lines and markers go over the faces.
     MATLAB hides what is behind with a depth buffer, so a line behind a face shows in Alisti. The box is drawn as a
     cube. NaN cells of `imagesc` are left empty, so they do not pass for the lowest value. Chosen without the owner.
-44. `imagesc` draws at most 40000 cells and `surf` and `mesh` at most 10000 faces (error `cells`), so that the SVG
-    stays quick to draw and to save. MATLAB has no such limit. Chosen without the owner; it can change.
-45. `unique(A, 'stable', 'last')` puts c in the order each value first comes, and ia at the last place of each value.
-    MATLAB allows the pair since R2025a, and its docs say only that c keeps the order of A. Of complex values,
-    `unique` takes `0` and `-0` in either part as equal, as `==`, so their angles do not part them. Chosen without
-    the owner; to check against MATLAB.
+44. `surf` and `mesh` draw at most 10000 faces (error `cells`), so that the SVG stays quick to draw and to save. `imagesc` draws any matrix, as MATLAB,
+    since Phase 70: past 40000 cells the page makes a picture with one pixel for each cell. In a 3-D view it draws one of every few cells. Accepted by the
+    owner, 2026-12-28.
+45. `unique(A, 'stable', 'last')` puts c in the order of the last places, and `ia` grows, as measured in MATLAB. Of complex values, `unique` takes `0` and
+    `-0` in either part as equal, as `==`, so their angles do not part them. Accepted by the owner, 2026-12-28.
 
 46. `randperm(n)` is `numpy.random.permutation(n) + 1` on the generator of `rand`, and `randperm(n, k)` its first k
     values. MATLAB draws `randperm(n, k)` in another way, so the numbers differ from MATLAB's for the same seed, as
     `rand` does. Chosen without the owner.
 
-47. An axes takes 9 lines. Only 3 colors pass the color vision checks (decision 9), so lines 4 to 6 take the same
-    colors, dashed, and lines 7 to 9 add circles when they have no marker. A line with its own style keeps it. Bars
-    keep 3 groups. Chosen without the owner.
+47. An axes takes 9 lines or 9 bars in a group. Only 3 colors pass the color vision checks (decision 9), so lines 4 to 6 take the same colors, dashed, and
+    lines 7 to 9 add circles when they have no marker. A line with its own style keeps it. Bars 4 to 6 are hollow and bars 7 to 9 have stripes. Accepted by
+    the owner, 2026-12-28.
 
 48. The levels of `contour` with no count are the ticks of an axis over the range of Z that fall strictly inside it,
     like MATLAB's automatic levels. `contour(Z, n)` gives n levels evenly spaced, the ends left out, as MATLAB. A
     vector gives those levels, sorted, each once. At most 100 levels. A saddle cell is decided by the mean of its
     four corners. Chosen without the owner; to check against MATLAB.
 
-49. `A^p` of a real `A` and a real p that is not whole is real when no eigenvalue is a negative real number, since the
-    exact power is real then. Alisti drops the imaginary part that rounding leaves. MATLAB may keep a small one.
-    Chosen without the owner; to check against MATLAB.
+49. `A^p` of a real `A` and a real p that is not whole is real when no eigenvalue is a negative real number, since the exact power is real then. Alisti
+    drops the imaginary part that rounding leaves. The calls typed in MATLAB agree. Accepted by the owner, 2026-12-28.
 
-50. `qr` has LAPACK's signs, so `R` can have negative values on its diagonal, as in MATLAB and `numpy.linalg.qr`.
-    Making the diagonal positive would be neater, but code that reads the signs would then change between Alisti and
-    MATLAB. `s^A` is `expm(log(s) * A)`, which also holds for a matrix without enough eigenvectors. Chosen without the
-    owner.
+50. `qr` has LAPACK's signs, so `R` can have negative values on its diagonal, as in MATLAB and `numpy.linalg.qr`. Making the diagonal positive would be
+    neater, but code that reads the signs would then change between Alisti and MATLAB. `s^A` is `expm(log(s) * A)`, which also holds for a matrix without
+    enough eigenvectors. Accepted by the owner, 2026-12-28.
 
 51. Memory keeps a cell array as NumPy keeps an `object` array: 8 bytes a place, row by row, each the address of its
     value, and every value in a block of its own. A struct is 8 bytes a field, in the order of the fields, as a NumPy
@@ -1046,21 +1054,19 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
 52. `c{:}` alone on a line shows each value as `ans` and keeps the last, as MATLAB. Where one value fits,
     any other count is the error `list`.
 
-53. `[c, 5]` with a cell array puts the other value in a place of its own and leaves `[]` out, as MATLAB. A field name
-    that is a keyword, such as `s.end`, is an error, since the code `save` writes must run. Chosen without the owner.
+53. `[c, 5]` with a cell array puts the other value in a place of its own and leaves `[]` out, as MATLAB. A field name that is a keyword, such as `s.end`,
+    is an error, since the code `save` writes must run. Accepted by the owner, 2026-12-28.
 
-54. The third output of `mode` for a lane with no numbers is a 0×1 column. Chosen without the owner; to check against
-    MATLAB.
+54. The third output of `mode` holds what MATLAB prints: a 0×1 column for `[]`, a 1×0 row for each column of a 0×n matrix, and the `NaN` values for a lane
+    that has nothing else. Accepted by the owner, 2026-12-28.
 
-55. The functions of Phase 30 follow MATLAB's documentation, and Python's `str` and `re` check them. Where the documentation does
-    not say what a call gives, it is an error: `isequal` of two handles made with `@(x)`, or of a string and a number or a cell
-    array. Chosen without the owner.
+55. The functions of Phase 30 follow MATLAB's documentation and the calls typed there, and Python's `str` and `re` check them. `isequal` compares any two
+    values: two handles made apart are not equal, nor are a string and a number. `"a"` and `{'a'}` are equal. Accepted by the owner, 2026-12-28.
 
-56. `int2str` rounds with Alisti's `round`, ties to even, so `int2str(2.5)` is `'2'` where MATLAB gives `'3'`. One rule for
-    rounding is easier to trust than two. Chosen without the owner.
+56. `int2str` rounds as `round`, with a tie away from 0, so `int2str(2.5)` is `'3'`, as MATLAB (decision 146). Accepted by the owner, 2026-12-28.
 
-57. `replace` with several old texts takes the first of the list that matches at each place. `strcat` keeps the white space at the
-    end of a row of char when a string or a cell array is in the call. Chosen without the owner; to check against MATLAB.
+57. `replace` with several old texts takes the first of the list that matches at each place. `strcat` keeps the white space at the end of a row of char
+    when a string or a cell array is in the call. Measured in MATLAB. Accepted by the owner, 2026-12-28.
 
 58. A fuzzy system is a struct, so `class(fis)` is `struct` where MATLAB gives `mamfis`. It shows its fields as any struct.
     A system with `DefuzzificationMethod` `wtaver` or `wtsum` is a Sugeno system.
@@ -1068,19 +1074,19 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
 59. Parameters of a membership function that make no sense are an error: out of order, a width of 0, or not finite. So are `&`
     and `|` in one rule, which has one connection only. Chosen without the owner.
 
-60. When no rule holds, `evalfis` gives the middle of the output range, as MATLAB. MATLAB also warns, and Alisti has no
-    warnings, so it says nothing. `defuzz` of a set that is 0 everywhere is an error. Chosen without the owner.
+60. When no rule holds, `evalfis` gives the middle of the output range, as MATLAB. MATLAB also warns, and Alisti has no warnings, so it says nothing.
+    `defuzz` of a set that is 0 everywhere is an error. Accepted by the owner, 2026-12-28.
 
 61. The documentation read does not say how `linear` orders its numbers: Alisti takes one for each input, then the constant. Also
     chosen without it: `bisector` gives the first point where the area reaches half, and a new input of a Sugeno system
     adds a 0 to each `linear`. To check against MATLAB.
 
-62. `gamma` of a negative whole number is `Inf`, as MATLAB's documentation gives no value there. `gamma(-0)` is `-Inf` and
-    `gamma(-Inf)` is `NaN`. `beta(0, 0)` is `NaN`. To check against MATLAB. Chosen without the owner.
+62. `gamma` of 0, of `-0`, of a negative whole number and of `-Inf` is `Inf`, and `beta(0, 0)` is `NaN`, as MATLAB. Below -171 MATLAB also gives `Inf`
+    between the whole numbers, where the value is nearly 0. Alisti keeps the right value there (decision 161). Accepted by the owner, 2026-12-28.
 
-63. `factor(0)` is 0 and `factor(1)` is 1. `primes` and `isprime` take whole numbers from 0 up, and a negative one is an
-    error. `nchoosek(n, k)` with k above n is an error, and `nchoosek(v, k)` with k above the length gives a 0×k matrix.
-    `perms([])` is 1×0. Chosen without the owner.
+63. `factor(0)` is 0 and `factor(1)` is 1. `primes` of a number below 2 is empty. `isprime` and `factor` of a negative number are errors, and so is
+    `nchoosek(n, k)` with k above n. `nchoosek(v, k)` with k above the length gives a 0×k matrix. `perms([])` is 1×0. Measured in MATLAB. Accepted by the
+    owner, 2026-12-28.
 
 64. `integral` stops with an error when it cannot meet its tolerance or `f` gives NaN or Inf, since Alisti has no warnings.
     With the ends swapped it gives the negative of the integral. An option that Alisti does not have is an error in `odeset`
@@ -1089,24 +1095,26 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
 65. In `fminsearch` a point outside is taken when it is lower than the reflected one, as MATLAB's documentation says. The
     paper of Lagarias also takes an equal one. Chosen without the owner.
 
-66. `area`, `colormap`, `cool`, `errorbar`, `gray`, `hot`, `jet`, `polarplot` and `shading` may name a variable or a function of a
-    script, which then hides the function, as in MATLAB. Six examples used such names, and so may scripts that people saved.
-    The names of earlier phases stay reserved. Chosen without the owner.
+66. `area`, `colormap`, `cool`, `errorbar`, `gray`, `hot`, `jet`, `polarplot` and `shading` may name a variable or a function of a script, which then hides
+    the function, as in MATLAB. Six examples used such names, and so may scripts that people saved. The names of earlier phases stay reserved. Accepted by
+    the owner, 2026-12-28.
 
-67. `polarplot(rho)` spreads the values from 0 to 2 pi with both ends included. To check against MATLAB. A polar plot and an x-y
-    plot do not share an axes: with `hold on` the second one is left out, with a message. Chosen without the owner.
+67. `polarplot(rho)` spreads the values from 0 to 2 pi with both ends included, as measured in MATLAB. A polar plot and an x-y plot do not share an axes:
+    with `hold on` the second one is left out, with a message, where MATLAB stops with an error. Accepted by the owner, 2026-12-28.
 
-68. A gap (NaN) in one column of `area` is a gap in every column stacked on it. A plot that opens a new tab keeps the color map
-    of the tab before, since MATLAB would draw on the same figure. Chosen without the owner.
+68. A gap (NaN) in one column of `area` is a gap in every column stacked on it. A plot that opens a new tab keeps the color map of the tab before, since
+    MATLAB would draw on the same figure. Accepted by the owner, 2026-12-28.
 
-69. `switch` compares as `==` for numbers and `strcmp` for text. A string or a single letter against a number is an error, since
-    MATLAB could take `"5"` for 5 or `'a'` for 97. A `case` with a matrix is an error. Chosen without the owner.
+69. `switch` follows the calls typed in MATLAB. Text is compared as `strcmp`, numbers as `==`, and a letter counts as its code, so `switch 'a'` takes `case
+    97`. A `case` with a matrix never matches. A string against a number is an error, and so is a matrix or a cell array after `switch`. Accepted by the
+    owner, 2026-12-28.
 
-70. In `[k, x(k)] = f(a)` the index could read the old `k` or the new one, so it is an error. `[x(1), x(2)] = f(a)` fills `x` from left
-    to right. An error in any output leaves every variable as it was. Chosen without the owner.
+70. `[a, b] = f(x)` fills its outputs from left to right, as MATLAB, so `[k, x(k)] = f(a)` reads the new `k`. An error in one output leaves the ones before
+    it filled. MATLAB reads the old `k` in `[k, c{k}] = f(a)`, so Alisti stops at a brace or a field whose index reads an output of the same line. Accepted
+    by the owner, 2026-12-28.
 
-71. A `,` may end a line inside brackets, and the next line is still a new row. A line of comments after `...` ends the statement.
-    To check against MATLAB. Chosen without the owner.
+71. A `,` may end a line inside brackets, and the next line is still a new row. A line of comments after `...` ends the statement outside brackets and is
+    skipped inside them. Measured in MATLAB. Accepted by the owner, 2026-12-28.
 
 72. `histcounts(x)` and `histcounts(x, n)` have the edges of `numpy.histogram`, as `histogram` does (decision 10). MATLAB rounds the
     edges, so its counts can differ. With `edges` the counts are the same. Chosen without the owner. Phase 63 took MATLAB's edges (decision 148).
@@ -1114,45 +1122,44 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
 73. On a tie of 0 and -0 `cummax` and `cummin` keep the first one, as `max`. `numpy.fmax.accumulate` keeps either, by the length of
     the lane. Chosen without the owner.
 
-74. `sort` of a cell array of text takes no direction and no dim, and only a row or a column. `string` of a cell array takes text and
-    single numbers. To check against MATLAB. Chosen without the owner.
+74. `sort` of a cell array of text takes no direction and no dim, as MATLAB, and sorts each column of a matrix. `string` of a cell array takes text and
+    single values, and refuses a matrix or a struct inside. Accepted by the owner, 2026-12-28.
 
-75. The middle parts of `conv(u, v, 'same')` and `'valid'` are a column when `u` is a column, and a row otherwise. `interp1` with
-    `'nearest'` takes the point after when `xq` is halfway. To check against MATLAB. Chosen without the owner.
+75. The middle parts of `conv(u, v, 'same')` and `'valid'` are a column when `u` is a column, and a row otherwise. `interp1` with `'nearest'` takes the
+    point after when `xq` is halfway. Measured in MATLAB. Accepted by the owner, 2026-12-28.
 
-76. `integral` with `'ArrayValued'` stops when its worst value is within the tolerance, with the same nodes as the plain form.
-    MATLAB may stop by another rule, so the last digits can differ. To check against MATLAB. Chosen without the owner.
+76. `integral` with `'ArrayValued'` stops when its worst value is within the tolerance, with the same nodes as the plain form. On the calls typed in MATLAB
+    the values agree, up to the last digits. Accepted by the owner, 2026-12-28.
 
-77. `fzero` gives the flags 1, -3, -5 and -6 of MATLAB's documentation. -5 means that `|f|` at the end is larger than at both ends of
-    the range where the sign changed. To check against MATLAB. Chosen without the owner.
+77. `fzero` gives the flags 1, -3, -4, -5 and -6 of MATLAB. -4 means that the search met a complex value, as `sqrt(x) - 2` from 1. -5 means that `|f|` at
+    the end is larger than at both ends of the range where the sign changed. Measured in MATLAB. Accepted by the owner, 2026-12-28.
 
-78. `cov` of complex values is `conj(x_i) .* x_j` over n - 1, as MATLAB. `numpy.cov` gives the conjugate of it. With `'partialrows'`
-    and `'pairwise'` each value of the diagonal uses every row of its own column. Chosen without the owner.
+78. `cov` of complex values is `conj(x_i) .* x_j` over n - 1, as MATLAB. `numpy.cov` gives the conjugate of it. With `'partialrows'` and `'pairwise'` each
+    value of the diagonal uses every row of its own column. Accepted by the owner, 2026-12-28.
 
 79. A stack that ends before 100 levels gives the error `stack`, on the line where it ended. Chosen without the owner.
 
 80. `cmap = colormap` gives the map of the current plot. After `figure` or `close` inside a script it gives the default map,
     also when `close` leaves an older plot with a map of its own. Chosen without the owner.
 
-81. A limit of `-Inf` or `Inf` leaves that end to the data, as MATLAB. The lines of `xline` and `yline` count for the limits,
-    so each one shows. This was not checked against MATLAB. Chosen without the owner.
+81. A limit of `-Inf` or `Inf` leaves that end to the data. The lines of `xline` and `yline` count for the limits, so each one shows. Measured in MATLAB.
+    Accepted by the owner, 2026-12-28.
 
 82. A line of `'LineWidth'` 0.5 is 2 pixels wide, the usual line of the site, and each point more adds 4/3 of a pixel. Chosen
     without the owner.
 
-83. `legend` takes MATLAB's places and keeps the names above the plot, where they hide no data. With `%2$s`, a value with
-    many numbers is an error, since its order was not checked against MATLAB. Chosen without the owner.
+83. `legend` takes MATLAB's places and keeps the names above the plot, where they hide no data. In `sprintf`, `%2$s` takes the second value after the
+    format, and the text ends at the first place whose value is missing or has many numbers. Measured in MATLAB. Accepted by the owner, 2026-12-28.
 
 84. No lighting. The color of a surface says its height, and a light would change it. Chosen without the owner.
 
 85. `setxor`, `iscolumn`, `isscalar`, `ismatrix` and `realmin` came with the functions of the plan, since they share their code.
     A script may use the names of all 22 for its own variables, as in decision 66. Chosen without the owner.
 
-86. The sets take two values of one kind. MATLAB mixes numbers with letters, and the kind of the result was not checked against it.
-    An empty `[]` does not count for the shape of the result. Chosen without the owner.
+86. The sets mix numbers and letters, and the class of the result is the one MATLAB gives: `union([1 2], 'a')` is `char` and `setdiff([97 98], 'a')` is
+    `double`. An empty `[]` does not count for the shape of the result. Accepted by the owner, 2026-12-28.
 
-87. `eps(realmax)` is 2^971, the distance to the number before it, as in MATLAB. `numpy.spacing` gives Inf there. Chosen
-    without the owner.
+87. `eps(realmax)` is 2^971, the distance to the number before it, as in MATLAB. `numpy.spacing` gives Inf there. Accepted by the owner, 2026-12-28.
 
 88. `MException`, `throw`, `rethrow`, `assert`, `narginchk` and `str2func` came with the functions of the plan, since they share their
     code. A script may use the names of all 14 for its own variables, as in decision 66. Chosen without the owner.
@@ -1163,22 +1170,22 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
 90. `err` has `identifier` and `message` only. `stack` is an error, since its values would differ from MATLAB's. Chosen without the
     owner.
 
-91. `tic` gives a double, since Alisti has no `uint64` yet. The time comes from `performance.now`. Chosen without the owner.
+91. `tic` with an output gives a `uint64`, as MATLAB. The time comes from `performance.now`. Accepted by the owner, 2026-12-28.
 
-92. The quantiles are MATLAB's: the sorted values stand at (k - 0.5) / n. NumPy has them as `method='hazen'`, while its default is
-    another rule. Chosen without the owner.
+92. The quantiles are MATLAB's: the sorted values stand at (k - 0.5) / n. NumPy has them as `method='hazen'`, while its default is another rule. Accepted
+    by the owner, 2026-12-28.
 
 93. The tests of the distributions compare with the exact value, since NumPy has none of them. A script that uses one is compared
     with a limit of 256 ULP in every line, and `test_stats.py` has the tight limits. Chosen without the owner.
 
-94. A form that was not confirmed in MATLAB's documentation is an error and not a guess: `quantile(x, n)` for equal steps, and
-    `norminv` with sigma 0. Chosen without the owner.
+94. `quantile(x, n)` gives n values at equal steps, and `norminv` with sigma 0 is `NaN`, as measured in MATLAB. A form that neither the documentation nor a
+    call typed in MATLAB confirms is an error and not a guess. Accepted by the owner, 2026-12-28.
 
-95. `gradient` with uneven distances follows NumPy, by the rule that the results are NumPy's. MATLAB's documentation does not
-    give its formula for them, so its values may differ. The README says so. Chosen without the owner.
+95. `gradient` with uneven distances follows MATLAB: the rise between the two neighbours over the distance between them. `numpy.gradient` weighs the two
+    sides by their gaps. The rule came from calls typed in MATLAB (decision 148). Accepted by the owner, 2026-12-28.
 
-96. `residue` reads poles closer than 0.001 as one, the limit in MATLAB's documentation of `mpoles`, and gives their mean. Chosen without
-    the owner.
+96. `residue` reads poles closer than 0.001 as one, the limit in MATLAB's documentation of `mpoles`, and gives their mean. Accepted by the owner,
+    2026-12-28.
 
 97. `freqz` with no output gives the values, while MATLAB draws. Drawing from a function comes with the control phase. Chosen without the
     owner.
@@ -1212,13 +1219,14 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
 108. Regular expressions are translated to the browser's. Where MATLAB's documentation does not say what an expression gives, and engines differ, Alisti gives
     an error. Chosen without the owner.
 
-109. `regexp` with no match gives 0×0 arrays, and with `'once'` it gives `''` or `<missing>`. `extractBefore` and `extractAfter` do the same when the text is
-    not there. Not checked against MATLAB. Chosen without the owner.
+109. `regexp` with no match gives 0×0 arrays, and with `'once'` it gives `''` or `<missing>`. `extractBefore` and `extractAfter` do the same when the text
+     is not there. Measured in MATLAB. Accepted by the owner, 2026-12-28.
 
-110. `sscanf` gives an error for `%d` on `2.5`, for whole numbers over 32 bits, and for a size together with text fields. Chosen without the owner.
+110. `sscanf` follows 152 calls typed in MATLAB. `%d` on `2.5` reads the 2 and stops. A whole number stops at the ends of 32 bits, and `%ld` gives an
+     `int64`. A size cuts the values read and shapes text too. Accepted by the owner, 2026-12-28.
 
-111. Text is taken as codes by `sin` to `atanh`, `exp`, `log`, `sqrt`, `abs`, `floor`, `ceil`, `round`, `fix`, `sign`, `max`, `min`, `mod`, `rem`, `any`, `all` and
-    `diff`. The other functions of numbers still give an error for it. Chosen without the owner.
+111. Text counts as its codes in the functions where MATLAB takes it, and is an error where MATLAB refuses it. The calls are in `tests/matlab_values.json`
+     and `tests/matlab_refused.json`. Accepted by the owner, 2026-12-28.
 
 112. A color as `[r g b]` or `'#rrggbb'` is drawn as given. Letters and names such as `'r'` and `'red'` still pick from the colors of the page, which are checked for
     color vision deficiency. Chosen without the owner.
@@ -1228,27 +1236,30 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
 
 114. `fplot` picks its own points, so they differ from MATLAB's. It gives one line, with gaps at the jumps. Chosen without the owner.
 
-115. `pie` colors its slices from the color map, and a slice below 1% shows `< 1%`. That text is not checked against MATLAB. Chosen without the owner.
+115. `pie` colors its slices from the color map, and a slice below 1% shows `< 1%`, as measured in MATLAB. Accepted by the owner, 2026-12-28.
 
-116. `bar` keeps its limit of 3 columns, also when stacked, since the page has 3 colors. `yyaxis` is only for lines and upright bars. Chosen without the owner.
+116. `bar` takes 9 columns since Phase 70, also when stacked. The page has 3 colors, so the bars after the third are hollow and then have stripes (decision
+     47). `yyaxis` is only for lines and upright bars. Accepted by the owner, 2026-12-28.
 
-117. A value has its class for good, and a 1×1 single or integer is not turned into a double. Functions that do not know the classes yet give an error that asks for
-    `double(x)`, instead of a double that MATLAB would not give. Chosen without the owner.
+117. A value has its class for good, and a 1×1 single or integer is not turned into a double. Functions that do not know the classes yet give an error that
+     asks for `double(x)`, instead of a double that MATLAB would not give. Accepted by the owner, 2026-12-28.
 
-118. Integers are rounded with halves away from 0 and stop at the ends, as MATLAB's documentation says, though `round(2.5)` was 2 as in NumPy until decision 146. NumPy has no such
-    integers, so the reference uses Python's whole numbers and fractions. Chosen without the owner.
+118. Integers are rounded with halves away from 0 and stop at the ends, as MATLAB's documentation says, though `round(2.5)` was 2 as in NumPy until
+     decision 146. NumPy has no such integers, so the reference uses Python's whole numbers and fractions. Accepted by the owner, 2026-12-28.
 
-119. `int64` and `uint64` with one double: the exact result is rounded once. MATLAB says it uses 80 bits. Chosen without the owner.
+119. `int64` and `uint64` with one double: the exact result is rounded once. MATLAB says it uses 80 bits. Accepted by the owner, 2026-12-28.
 
-120. A single with a double: the double becomes a single first. A comparison that would change with that is an error. Chosen without the owner.
+120. A single with a double: the double becomes a single first. A comparison uses the exact values, so `single(0.1) == 0.1` is false, as measured in
+     MATLAB. Accepted by the owner, 2026-12-28.
 
-121. An assign that would change the class of a variable is an error, and so are `rem` by 0 of integers and a signed `bitshift` past the class: MATLAB's documentation
-    was not found to say what they give. Chosen without the owner.
+121. A value put in an array takes the class of the array, as MATLAB: `x = 1:3; x(2) = int8(7)` stays `double`. `rem(a, 0)` of integers is 0, and a signed
+     `bitshift` drops the bits past the class. Measured in MATLAB. A complex value in an array of singles or integers is still an error. Accepted by the
+     owner, 2026-12-28.
 
 122. `sum` and `mean` of single follow the order of `numpy.sum` on float32. Chosen without the owner.
 
-123. Doubles that are written in the code past 2^53 keep a double's digits, also inside `int64(...)`, as in MATLAB before the number is converted. `save` writes a
-    large `int64` as a sum of two parts, so it comes back exact. Chosen without the owner.
+123. Doubles that are written in the code past 2^53 keep a double's digits, also inside `int64(...)`, as in MATLAB before the number is converted. `save`
+     writes a large `int64` as a sum of two parts, so it comes back exact. Accepted by the owner, 2026-12-28.
 
 124. The card on the home page names the areas only. The owner found it too long, and it grew with every phase. Owner's decision, 2026-12-25.
 
@@ -1298,7 +1309,7 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
     library. A dot stands for the mouse, since a headless browser shows none. Chosen without the owner.
 
 142. Each frame is a PNG of the page with the time it stays, so the GIF does not depend on how fast the machine is. The GIF has a palette of its own and writes only
-    the part of a frame that changed, which kept 34 seconds at 1200×675 near 0.65 MB. The 84 seconds of decision 160 take 1.8 MB. Chosen without the owner.
+    the part of a frame that changed, which kept 34 seconds at 1200×675 near 0.65 MB. The 81 seconds of decision 160 take 1.6 MB. Chosen without the owner.
 
 143. Only the 1200×675 GIFs go in the repository. The square GIF and the MP4 files are for posts elsewhere. Guides give 5 MB as the most for a GIF in a LinkedIn
     post, more than twice what these weigh. Chosen without the owner.
@@ -1310,9 +1321,9 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
     get the whole width.
 
 145. `subplot` with another grid used to open a new plot even when nothing was drawn on the current one, so `figure` followed by a script that starts with
-    `subplot(2, 2, 1)` left an empty plot behind. Now a plot with nothing drawn takes the grid asked, as in MATLAB. A plot with something drawn is still
-    kept, and the new grid goes to a new plot. `bode` and the other plots of several parts follow the same rule. Found while recording the demo. Chosen
-    without the owner.
+     `subplot(2, 2, 1)` left an empty plot behind. Now a plot with nothing drawn takes the grid asked, as in MATLAB. A plot with something drawn is still
+     kept, and the new grid goes to a new plot. `bode` and the other plots of several parts follow the same rule. Found while recording the demo. Accepted
+     by the owner, 2026-12-28.
 
 146. Where MATLAB and NumPy differ only by convention, Alisti follows MATLAB: the tie of `round`, the variance of one value, what `NaN` and `Inf` give, the size of
     an empty result. NumPy checks the numeric values. Owner's decision, 2026-12-25, and applied to every convention on 2026-12-26.
@@ -1350,16 +1361,19 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
 159. The page of Alisti has no header and no footer of the site. The link to the apps and the link to the other language are on the line of the title. Owner's
     decision, 2026-12-27.
 
-160. The demo shows more uses of the program, in 84 seconds. Each GIF has less than 2 MB. The owner asked for more content on 2026-12-28. What it shows was chosen
+160. The demo shows more uses of the program, in 81 seconds. Each GIF has less than 2 MB. The owner asked for more content on 2026-12-28. What it shows was chosen
     without the owner.
 
-161. A power of a matrix that does not exist, such as `[0 1; 0 0] ^ 0.5`, is `NaN` in every place. Where MATLAB gives a wrong value, as in `2 ^ [1 1; 0 1]`, Alisti
-    keeps the right one. Chosen without the owner.
+161. A power of a matrix that does not exist, such as `[0 1; 0 0] ^ 0.5`, is `NaN` in every place. Where MATLAB gives a wrong value, as in `2 ^ [1 1; 0
+     1]`, Alisti keeps the right one. Accepted by the owner, 2026-12-28.
 
-162. `missing` alone has a class of its own, and the functions of text and of sets refuse it, as MATLAB. `string(missing)` is a string, and they take it. Chosen
-    without the owner.
+162. `missing` alone has a class of its own, and the functions of text and of sets refuse it, as MATLAB. `string(missing)` is a string, and they take it.
+     Accepted by the owner, 2026-12-28.
 
 163. `isletter`, `isstrprop` and `isspace` go by the Unicode tables of the browser. A table of Alisti's own would be large, and would get old. Chosen without the
     owner.
 
 164. Values have two dimensions only. Arrays of three dimensions and the other modes of `format` are not planned. Owner's decision, 2026-12-26.
+
+165. Each example that draws calls `figure` in its script, so it runs the same way from the Editor and from the command line, and does not draw over another
+     plot. The demo types `figure` only before code typed by hand. Owner's decision, 2026-12-28.

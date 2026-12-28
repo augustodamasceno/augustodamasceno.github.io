@@ -23,6 +23,7 @@ largest_gap = max(abs(found - match(n)))      % about 1 / sqrt(rooms)
 pairs = 23 * 22 / 2
 approximation = 1 - exp(-people .* (people - 1) / (2 * days));
 
+figure
 plot(people, match, people, approximation, ':', n, found, 'o', [0 70], [0.5 0.5], 'w--')
 title('Chance that two people share a birthday')
 xlabel('people')

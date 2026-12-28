@@ -18,6 +18,7 @@ end
 bubble_count
 merge_count
 
+figure
 loglog(n, bubble_count, 'o', n, n .* (n - 1) / 2, '--', n, merge_count, 's', n, n .* log2(n), ':')
 title('Comparisons to sort n values')
 xlabel('n')

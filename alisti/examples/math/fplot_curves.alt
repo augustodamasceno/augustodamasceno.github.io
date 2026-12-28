@@ -1,5 +1,6 @@
 % fplot takes a function and picks the points by itself: more of them where the curve bends,
 % and a gap where it jumps.
+figure
 subplot(2, 2, 1)
 fplot(@(x) tan(x), [-pi pi])
 xticks([-pi -pi/2 0 pi/2 pi])

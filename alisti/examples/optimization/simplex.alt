@@ -40,6 +40,7 @@ profit = T(end, end)
 path
 
 region = [0 4 4 2 0 0; 0 0 3 6 6 0];
+figure
 plot(region(1, :), region(2, :), path(1, :), path(2, :), '-o')
 title('Path of the simplex method')
 xlabel('x1')

@@ -16,6 +16,7 @@ k1 = find(abs(y1 - 1) > 0.02);
 k2 = find(abs(y2 - 1) > 0.02);
 settling = [t(k1(end) + 1), t(k2(end) + 1)]
 
+figure
 subplot(2, 1, 1)
 plot(t, y1, '--', t, y2)
 title('PI with a limited actuator')

@@ -36,6 +36,7 @@ for k = 1:numel(sizes)
 end
 snr
 
+figure
 subplot(2, 2, 1)
 stairs(fine(985:1049), [down(985:1049); half_up(985:1049)]')
 title('Rounding down and to nearest')

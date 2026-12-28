@@ -33,6 +33,7 @@ F = C ./ max(seen, 1);
 at = C > 0;
 least = -sum(C(at) .* log(F(at))) / n
 
+figure
 subplot(2, 1, 1)
 plot(1:200, loss, [1 200], [least least], '--')
 title('Cross-entropy at each step')

@@ -21,6 +21,7 @@ k = randn(1, d);
 rope_5 = [turn(q, 3, speed) * turn(k, 8, speed)', turn(q, 40, speed) * turn(k, 45, speed)']
 size_kept = abs(norm(turn(q, 40, speed)) - norm(q)) < 1e-12
 
+figure
 subplot(2, 1, 1)
 imagesc(E')
 colorbar

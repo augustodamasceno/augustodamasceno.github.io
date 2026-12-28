@@ -36,6 +36,7 @@ good = ~isnan(lat);
 fprintf('%d of %d sentences are good\n', sum(good), n);
 largest_error = max(abs(lat(good) - lat0(good))) * 111200       % in meters
 
+figure
 plot(lon0, lat0, '-', lon(good), lat(good), 'o', lon0(~good), lat0(~good), 'x')
 title('Path of the boat')
 xlabel('longitude (degrees)')

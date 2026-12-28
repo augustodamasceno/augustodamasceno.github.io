@@ -23,6 +23,7 @@ for k = 1:n
   onehot(ids(k), k) = 1;
 end
 
+figure
 subplot(2, 1, 1)
 bar(count)
 hold on

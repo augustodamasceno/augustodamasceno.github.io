@@ -33,6 +33,7 @@ steps = floor(top / 2 + 0.4 * top * sin(2 * pi * (0:23) / 24) + 0.5);
 pin = volts * (counter < steps(floor((0:clocks-1) / top) + 1));
 wave = filter(1 - a, [1 -a], pin);
 
+figure
 subplot(2, 2, 1)
 stairs(t(1:193), [counter(1:193); duty(1) * ones(1, 193)]')
 title('Counter and duty')

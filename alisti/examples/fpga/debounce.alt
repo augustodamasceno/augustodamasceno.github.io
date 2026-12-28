@@ -56,6 +56,7 @@ for m = 1:numel(waits)
 end
 presses
 
+figure
 subplot(2, 2, 1)
 stairs(t, pressed)
 title('Button')

@@ -22,6 +22,7 @@ bytes_16bit = 2 * n * n
 bytes_int8 = n * n + 2 * n                   % with a 16-bit scale for each row
 bytes_int4 = n * n / 2 + 2 * n
 
+figure
 subplot(2, 2, 1)
 histogram(E8(:), 25)
 title('Error of W x, int8')

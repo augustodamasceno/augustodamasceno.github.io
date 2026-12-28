@@ -17,6 +17,7 @@ else
 end
 
 x = linspace(-5, 5, 201);
+figure
 plot(x, tcdf(x, nu), x, normcdf(x), '--')
 xline(t, 'g', 'our t')
 legend('Student t', 'normal')

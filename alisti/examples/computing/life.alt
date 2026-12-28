@@ -20,6 +20,7 @@ alive_now = alive(end)
 [most, when] = max(alive);
 fprintf('Most cells alive: %d, in generation %d\n', most, when - 1)
 
+figure
 subplot(1, 2, 1)
 imagesc(board)
 colormap gray

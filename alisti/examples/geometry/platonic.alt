@@ -16,6 +16,7 @@ icosahedron = [icosahedron; circshift(icosahedron, 1, 2); circshift(icosahedron,
 d = [zeros(4, 1), sq(:, 1) / g, g * sq(:, 2)];
 dodecahedron = [cube; d; circshift(d, 1, 2); circshift(d, 2, 2)];
 
+figure
 show(tetrahedron, 3, 1, 'Tetrahedron')
 show(cube, 4, 2, 'Cube')
 show(octahedron, 3, 3, 'Octahedron')

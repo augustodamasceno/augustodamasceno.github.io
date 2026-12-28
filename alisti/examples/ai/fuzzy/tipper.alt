@@ -40,6 +40,7 @@ total = max(max(small_cut, average_cut), big_cut);
 by_hand = defuzz(tip, total, 'centroid')
 by_evalfis = evalfis(fis, [service food])
 
+figure
 subplot(2, 2, 1)
 plotmf(fis, 'input', 1)
 title('Service')

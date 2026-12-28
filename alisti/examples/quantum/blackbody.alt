@@ -28,6 +28,7 @@ ratio_at_1mm = rayleigh(1e-3, T(3)) / planck(1e-3, T(3))
 unit = 1e-13;                         % the plot counts in units of 10^13 W / (m^2 sr m)
 old = rayleigh(L, T(3)) * unit;
 old(old > 5) = NaN;                   % the old law leaves the plot
+figure
 plot(L * 1e9, planck(L, T(1)) * unit, L * 1e9, planck(L, T(2)) * unit, L * 1e9, planck(L, T(3)) * unit, L * 1e9, old, '--')
 title('Light of a hot body')
 xlabel('wavelength (nm)')

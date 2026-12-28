@@ -33,6 +33,7 @@ error_sigmoid = check(s, sigmoid_slope)
 error_tanh = check(t, tanh_slope)
 error_gelu = check(gelu, gelu_slope)
 
+figure
 subplot(2, 1, 1)
 plot(x, s, x, t, '--', x, relu, x, gelu, '--')
 axis([-4 4 -1.5 4])

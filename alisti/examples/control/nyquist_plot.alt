@@ -4,6 +4,7 @@ s = tf('s');
 G = 1 / ((s + 1) * (s + 2) * (s + 3));
 limit = margin(G)          % 60, by Routh too
 
+figure
 nyquist(30 * G, 90 * G)
 legend('gain 30', 'gain 90', 'the point -1')
 grid on

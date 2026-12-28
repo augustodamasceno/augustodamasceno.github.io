@@ -33,6 +33,7 @@ for k = 1:60
 end
 written = letters(out)
 
+figure
 subplot(2, 1, 1)
 imagesc(P)
 colorbar

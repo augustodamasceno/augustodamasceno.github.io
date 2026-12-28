@@ -16,6 +16,7 @@ e1 = errors(A1, b, steps, false);
 e2 = errors(A2, b, steps, false);
 e3 = errors(A2, b, steps, true);
 
+figure
 semilogy(1:steps, e1, '-o', 1:steps, e2, '-s', 1:steps, e3, '-^')
 title('Error of each step')
 xlabel('step')

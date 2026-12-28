@@ -30,6 +30,7 @@ arrived = sum(isnan(X(end, :)))        % half of the lines, as the charges are 2
 % One series with every line: a row of NaN between two lines breaks the drawing there.
 X(steps + 2, :) = NaN;
 Y(steps + 2, :) = NaN;
+figure
 plot(X(:), Y(:), px(1), py(1), 'o', px(2), py(2), 's')
 axis([-3 3 -3 3])
 axis equal

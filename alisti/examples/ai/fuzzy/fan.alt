@@ -28,6 +28,7 @@ dry_air = evalfis(fis, [t, 20 * ones(size(t))]);
 damp_air = evalfis(fis, [t, 80 * ones(size(t))]);
 speed_at_30 = [dry_air(t == 30), damp_air(t == 30)]     % dry, then humid
 
+figure
 subplot(2, 2, 1)
 plotmf(fis, 'input', 1)
 title('Temperature')

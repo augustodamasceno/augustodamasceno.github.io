@@ -25,6 +25,7 @@ fprintf('Drag: best angle %d degrees, range %.1f m\n', angles(j), best_drag)
 
 [x1, y1] = fly(45, v0, g, 0);
 [x2, y2] = fly(45, v0, g, k);
+figure
 subplot(2, 1, 1)
 plot(x1, y1, '--', x2, y2)
 title('Path at 45 degrees')

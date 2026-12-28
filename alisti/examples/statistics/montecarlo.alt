@@ -10,6 +10,7 @@ inside = x.^2 + y.^2 <= 1;        % points inside the quarter circle
 estimate = 4 * sum(inside) / n
 gap = abs(estimate - pi)
 
+figure
 scatter(x(inside), y(inside))
 hold on
 scatter(x(~inside), y(~inside))

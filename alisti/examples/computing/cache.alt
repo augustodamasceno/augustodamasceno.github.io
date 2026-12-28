@@ -16,6 +16,7 @@ size_in_words = lines * words
 direct
 two_way
 
+figure
 plot(size_in_words, direct, '-o', size_in_words, two_way, '-s')
 axis([0 300 -0.05 1])
 title('Hit rate on A(i), B(i) in turn')

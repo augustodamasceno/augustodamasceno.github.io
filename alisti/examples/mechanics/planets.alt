@@ -10,6 +10,7 @@ for k = 1:8
 end
 
 scatter3(a, T, m, 'filled')
+figure
 hold on
 plot3(a, a.^1.5, 0.01*ones(1, 8), '--')
 xscale log

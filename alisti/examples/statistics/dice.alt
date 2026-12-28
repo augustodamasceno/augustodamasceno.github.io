@@ -20,6 +20,7 @@ largest_gap = max(abs(chance - exact))
 mean_total = accumarray(a, total, [], @mean)'
 expected = (1:6) + 3.5
 
+figure
 bar(2:12, chance)
 hold on
 plot(2:12, exact, 'wo-')

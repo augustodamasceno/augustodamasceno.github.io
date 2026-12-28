@@ -25,6 +25,7 @@ change = max(abs(Y2 - Y), [], 2)'
 [B, ~] = attend(X, WQ * sqrt(d), WK, WV, true);
 largest_weight = [mean(max(A, [], 2)) mean(max(B, [], 2))]
 
+figure
 subplot(2, 2, 1)
 imagesc(open)
 axis square

@@ -32,6 +32,7 @@ all_D = [1 D];                            % D(0) = 1
 k = 0:5;
 exact = all_D(n - k + 1) ./ factorials(n - k) ./ [1 factorials(1:5)]
 
+figure
 subplot(2, 1, 1)
 semilogy(1:12, abs(chance - limit), '-o')
 title('Distance from D(n) / n! to 1/e')

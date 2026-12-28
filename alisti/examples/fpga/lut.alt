@@ -40,6 +40,7 @@ for k = 1:numel(inputs)
 end
 luts_for_36_inputs = luts(inputs == 36)
 
+figure
 for k = 1:4
   subplot(3, 2, k)
   imagesc(reshape(F(:, k), 8, 8), [0 1.6])

@@ -271,6 +271,39 @@
   };
   const SOLID = new Set(['plot3', 'scatter3', 'surf', 'mesh']);
   const BARS = new Set(['bar', 'barh', 'histogram']);
+  // With 3 colors, the bars of the first 3 series are solid, those of the next 3 are hollow, and the last ones have stripes.
+  // A color of their own keeps them solid. The face is mixed when the axes is drawn.
+  const barLook = (sr) => (sr.k < 3 || (sr.spec && sr.spec.color) ? 0 : sr.k < 6 ? 1 : 2);
+  const mixFaces = (root, a) => {
+    for (const sr of a.series) {
+      if (FACED.has(sr.kind)) sr.face = mixed(root, sr.color, 0.35);
+      else if (BARS.has(sr.kind) && barLook(sr)) sr.face = mixed(root, sr.color, barLook(sr) === 1 ? 0.3 : 0.12);
+    }
+  };
+  // Lines at 45 degrees, 5 px apart, cut at the sides of each box [left, right, top, bottom].
+  const stripes = (boxes) => {
+    let d = '';
+    for (const [l, r, t, b] of boxes) {
+      for (let c = Math.ceil((l + t) / 5) * 5; c < r + b; c += 5) {
+        const [x0, x1] = [Math.max(l, c - b), Math.min(r, c - t)];
+        if (x1 > x0) d += `M${x0.toFixed(1)} ${(c - x0).toFixed(1)}L${x1.toFixed(1)} ${(c - x1).toFixed(1)}`;
+      }
+    }
+    return d;
+  };
+  // The two sides of a bar, from a to b on the screen, with 1 px of room at each one. An outline takes half its width more, so
+  // all look as wide. A thin bar keeps 1 px or more.
+  const sidesOf = (sr, a, b) => {
+    const room = Math.min(barLook(sr) && sr.face ? 1.75 : 1, Math.max(0, (b - a - 1) / 2));
+    return [a + room, b - room];
+  };
+  // The bars of a series: d is their outline and boxes their places.
+  const barMarks = (sr, d, boxes) => {
+    if (!barLook(sr) || !sr.face) return [svg('path', { d, class: 'alisti__bar', fill: sr.color })];
+    const out = [svg('path', { d, class: 'alisti__fill', fill: sr.face, stroke: sr.color })];
+    if (barLook(sr) === 2) out.push(svg('path', { d: stripes(boxes), class: 'alisti__stripe', stroke: sr.color }));
+    return out;
+  };
   // A series colored by its values: those above, and patch with a value for each face.
   const shaded = (sr) => SHADED.has(sr.kind) || (sr.kind === 'patch' && Boolean(sr.c));
   // The line of each plot on one side of yyaxis, in turn.
@@ -514,6 +547,45 @@
     const k = figure.colorIndex(v, lo, hi, map.length);
     return k < 0 ? null : map[k];
   };
+  // An image as pictures of one pixel for each cell, { from, first, cols, rows, href }: href(flipx, flipy) is a PNG as text.
+  // A browser draws a picture of up to some 16000 pixels a side, so a longer image takes more of them. They are kept until the
+  // colors change.
+  const MAX_CELLS = 40000;
+  const SIDE = 8192;
+  const pictures = (sr, clim) => {
+    const key = `${clim[0]} ${clim[1]} ${clim[2].join()}`;
+    if (!sr.shots || sr.shots.key !== key) {
+      const list = [];
+      const inks = clim[2].map((c) => /(\d+),\s*(\d+),\s*(\d+)/.exec(c).slice(1).map(Number));
+      for (let first = 0; first < sr.rows; first += SIDE) for (let from = 0; from < sr.cols; from += SIDE) {
+        const [cols, rows] = [Math.min(SIDE, sr.cols - from), Math.min(SIDE, sr.rows - first)];
+        const made = new Map();
+        const href = (flipx, flipy) => {
+          const way = `${flipx}${flipy}`;
+          if (!made.has(way)) {
+            const canvas = document.createElement('canvas');
+            [canvas.width, canvas.height] = [cols, rows];
+            const ctx = canvas.getContext('2d');
+            const shot = ctx.createImageData(cols, rows);
+            for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) {
+              const k = figure.colorIndex(sr.c[(first + i) * sr.cols + from + j], clim[0], clim[1], inks.length);
+              if (k < 0) continue;
+              const q = 4 * ((flipy ? rows - 1 - i : i) * cols + (flipx ? cols - 1 - j : j));
+              [shot.data[q], shot.data[q + 1], shot.data[q + 2]] = inks[k];
+              shot.data[q + 3] = 255;
+            }
+            ctx.putImageData(shot, 0, 0);
+            made.set(way, canvas.toDataURL('image/png'));
+          }
+          return made.get(way);
+        };
+        list.push({ from, first, cols, rows, href });
+      }
+      // Kept out of the session file, which copies what a series lists.
+      Object.defineProperty(sr, 'shots', { value: { key, list }, enumerable: false, configurable: true });
+    }
+    return sr.shots.list;
+  };
   // Measures text in the SVG itself, so the room for labels fits their width.
   const measurer = (root) => (text, cls, look) => {
     const t = svg('text', { class: cls, x: 0, y: -100, ...look });
@@ -548,7 +620,7 @@
       let x = left;
       const y = 12 + headRoom(a) + r * 20 + 4;
       for (const { sr, name, w } of row) {
-        if (BARS.has(sr.kind)) legend.append(svg('path', { d: barPath(x + 4, x + 20, y + 5, y - 5), class: 'alisti__bar', fill: sr.color }));
+        if (BARS.has(sr.kind)) legend.append(...barMarks(sr, barPath(x + 4, x + 20, y + 5, y - 5), [[x + 4, x + 20, y - 5, y + 5]]));
         else if ((FACED.has(sr.kind) || a.pie) && sr.face) legend.append(svg('rect', { x: x + 2, y: y - 6, width: 20, height: 12, class: 'alisti__fill', fill: sr.face, stroke: sr.color }));
         else {
           if (sr.spec.line !== 'none') legend.append(svg('line', { x1: x, x2: x + 24, y1: y, y2: y, ...stroke(sr) }));
@@ -651,7 +723,7 @@
     if (a.polar) { drawPolar(a, cell, W, H, figName); return; }
     if (a.pie) { drawPie(a, cell, W, H, figName); return; }
     if (a.view || a.series.some((sr) => sr.z && !FLAT.has(sr.kind) && sr.kind !== 'patch')) { drawAxes3(a, cell, W, H, figName); return; }
-    for (const sr of a.series) if (FACED.has(sr.kind)) sr.face = mixed(root, sr.color, 0.35);
+    mixFaces(root, a);
     const measure = measurer(root);
     const top = headRoom(a);
     const xRoom = labelRoom(a.xlabel, a.xlabelStyle);
@@ -842,7 +914,18 @@
     // Images first, then bars, so lines and markers stay on top.
     const clim = climOf(a);
     for (const sr of a.series.filter((v) => v.kind === 'imagesc')) {
-      // One path for each color, made of the cells of that color: at most 256 paths for up to 40000 cells.
+      // Many cells go in one picture, a pixel for each. Fewer cells are paths: one for each color, made of the cells of that
+      // color, so at most 256. A log axis has cells of many widths, which only paths can draw.
+      if (sr.rows * sr.cols > MAX_CELLS && !a.logx && !a.logy) {
+        for (const at of pictures(sr, clim)) {
+          // Two pictures meet at a whole pixel, so no line shows between them.
+          const edge = (v, k, count) => (k > 0 && k < count ? Math.round(v) : v);
+          const [xa, xb] = [at.from, at.from + at.cols].map((j) => edge(px(sr.x[0] + (j - 0.5) * sr.dx), j, sr.cols));
+          const [ya, yb] = [at.first, at.first + at.rows].map((i) => edge(py(sr.y[0] + (i - 0.5) * sr.dy), i, sr.rows));
+          marks.append(svg('image', { href: at.href(xb < xa, yb < ya), x: Math.min(xa, xb).toFixed(2), y: Math.min(ya, yb).toFixed(2), width: Math.abs(xb - xa).toFixed(2), height: Math.abs(yb - ya).toFixed(2), preserveAspectRatio: 'none', class: 'alisti__image' }));
+        }
+        continue;
+      }
       const paths = new Map();
       for (let i = 0; i < sr.rows; i++) {
         const yc = sr.y[0] + i * sr.dy;
@@ -939,15 +1022,17 @@
       }
       if (sr.kind === 'barh') {
         let d = '';
+        const boxes = [];
         for (let i = 0; i < x.length; i++) {
           if (!ok(sr, i) || (a.logx && !(x[i] > 0))) continue;
-          const [ya, yb] = [py(y[i] + sr.to) + 1, py(y[i] + sr.from) - 1];
+          const [ya, yb] = sidesOf(sr, py(y[i] + sr.to), py(y[i] + sr.from));
           const base = sr.foot && !(a.logx && !(sr.foot[i] > 0)) ? px(sr.foot[i]) : xBase;
           const end = px(x[i]);
           d += sr.foot ? block(Math.min(base, end), Math.max(base, end), ya, yb) : barAcross(ya, yb, base, end);
+          boxes.push([Math.min(base, end), Math.max(base, end), Math.min(ya, yb), Math.max(ya, yb)]);
           spots.push({ X: end, Y: (ya + yb) / 2, box: [Math.min(base, end), Math.max(base, end), ya, yb], color: sr.color, head: `${naming(sr)}x = ${short(y[i], 6)}`, rows: [`y = ${short((sr.v || x)[i], 6)}`] });
         }
-        marks.append(svg('path', { d, class: 'alisti__bar', fill: sr.color }));
+        marks.append(...barMarks(sr, d, boxes));
         continue;
       }
       if (sr.kind === 'fill') {
@@ -1034,14 +1119,17 @@
       if (isBar(sr)) {
         // Bars with a 2 px gap between them.
         let d = '';
+        const boxes = [];
         for (let i = 0; i < x.length; i++) {
           const x0 = sr.edges ? sr.edges[i] : x[i] + sr.from;
           const x1 = sr.edges ? sr.edges[i + 1] : x[i] + sr.to;
           if (!Number.isFinite(y[i]) || (logy && !(y[i] > 0))) continue;
-          if (sr.foot) d += block(px(x0) + 1, px(x1) - 1, logy && !(sr.foot[i] > 0) ? H - pad.bottom : py(sr.foot[i]), py(y[i]));
-          else d += barPath(px(x0) + 1, px(x1) - 1, yBase, py(y[i]));
+          const [from, to] = [sr.foot ? (logy && !(sr.foot[i] > 0) ? H - pad.bottom : py(sr.foot[i])) : yBase, py(y[i])];
+          const [left, right] = sidesOf(sr, px(x0), px(x1));
+          d += (sr.foot ? block : barPath)(left, right, from, to);
+          boxes.push([left, right, Math.min(from, to), Math.max(from, to)]);
         }
-        marks.append(svg('path', { d, class: 'alisti__bar', fill: sr.color }));
+        marks.append(...barMarks(sr, d, boxes));
         continue;
       }
       if (sr.spec.line !== 'none' && sr.kind !== 'stem') {
@@ -1477,12 +1565,15 @@
     const quad = (p) => `M${f1(p[0][0])} ${f1(p[0][1])}L${f1(p[1][0])} ${f1(p[1][1])}L${f1(p[2][0])} ${f1(p[2][1])}L${f1(p[3][0])} ${f1(p[3][1])}Z`;
     for (const sr of a.series) {
       if (sr.kind === 'imagesc') {
-        for (let i = 0; i < sr.rows; i++) for (let j = 0; j < sr.cols; j++) {
+        // In 3-D an image has MAX_CELLS cells at most: past that, one of every few rows or columns is drawn, as wide as those.
+        let [down, right] = [1, 1];
+        while (Math.ceil(sr.rows / down) * Math.ceil(sr.cols / right) > MAX_CELLS) if (sr.rows / down > sr.cols / right) down += 1; else right += 1;
+        for (let i = 0; i < sr.rows; i += down) for (let j = 0; j < sr.cols; j += right) {
           const c = colorAt(sr.c[i * sr.cols + j], clim);
           if (!c) continue;
-          const xc = sr.x[0] + j * sr.dx;
-          const yc = sr.y[0] + i * sr.dy;
-          const p = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => place(xc + (u * sr.dx) / 2, yc + (v * sr.dy) / 2, 0));
+          const xs = [j, Math.min(j + right, sr.cols)].map((v) => sr.x[0] + (v - 0.5) * sr.dx);
+          const ys = [i, Math.min(i + down, sr.rows)].map((v) => sr.y[0] + (v - 0.5) * sr.dy);
+          const p = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => place(xs[u], ys[v], 0));
           if (p.some((v) => !v)) continue;
           faces.push({ d: quad(p), depth: (p[0][2] + p[2][2]) / 2, fill: c, stroke: c, cls: 'alisti__cells' });
         }
@@ -1739,7 +1830,7 @@
   // Export: the axes of a figure as one SVG, with the computed styles written into it, so it looks the same outside
   // the page. PNG draws that SVG at twice the size.
   const STYLES = ['fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'font-family',
-    'font-size', 'font-weight', 'dominant-baseline', 'text-anchor', 'shape-rendering'];
+    'font-size', 'font-weight', 'dominant-baseline', 'text-anchor', 'shape-rendering', 'image-rendering'];
   const CONTROL = /[\x00-\x08\x0B\x0C\x0E-\x1F]/g;
   const exportSvg = (f) => {
     const box = f.grid.getBoundingClientRect();

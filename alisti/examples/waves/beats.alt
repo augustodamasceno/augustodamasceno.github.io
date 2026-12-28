@@ -18,6 +18,7 @@ Y = abs(fft(y)) / (n / 2);
 [~, order] = sort(Y(1:n/2), 'descend');
 tones = sort(order(1:2) - 1)
 
+figure
 subplot(2, 1, 1)
 plot(t, y, t, envelope, '--', t, -envelope, '--')
 title(sprintf('%g Hz + %g Hz', f1, f2))

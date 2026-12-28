@@ -2,6 +2,7 @@
 % methods, and draws the error of each one after each step.
 f = @(x) cos(x) - x;
 df = @(x) -sin(x) - 1;
+figure
 race(f, df, @bisection, @secant, @newton)
 
 function race(f, df, varargin)

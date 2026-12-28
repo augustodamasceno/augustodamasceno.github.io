@@ -206,6 +206,12 @@
       }
       const m = /^%(?:([1-9]\d*)\$)?([-+ 0#]*)(\d+|\*)?(?:\.(\d*|\*))?(?:[lh](?=[diuxXo]))?([diufeEgGxXocs])/.exec(fmt.slice(i));
       const twice = m && ['-', '+', ' ', '#'].some((f) => m[2].split(f).length > 2);
+      // A %n$ that is not right, such as %0$d or %1$q, ends the text there, as MATLAB.
+      if ((!m || twice) && /^%\d+\$/.test(fmt.slice(i))) {
+        if (text) pieces.push({ text });
+        pieces.push({ type: 'd', at: Infinity });
+        return pieces;
+      }
       if (!m || twice || (m[5] === 'c' && m[4] !== undefined)) throw Object.assign(new Error('format'), { code: 'format', text: fmt.slice(i, i + 2) });
       if (text) pieces.push({ text });
       text = '';
@@ -244,16 +250,23 @@
     const mm = M();
     const pieces = parseFormat(fmt);
     const stop = (code, text = '') => { throw Object.assign(new Error(code), { code, text }); };
-    // With %n$d every conversion names its value, and the format runs once. A value is one number or one text.
+    // With %n$d a conversion names its value, and the format runs once. A value is one number, one letter, one string, or
+    // for %s one text. As in MATLAB the text ends at the first conversion with no such value, with a * or, after %d and %1$d
+    // together, of the other kind.
     const numbered = pieces.some((p) => p.at);
     if (numbered) {
       const all = pieces.filter((p) => !('text' in p));
-      if (all.some((p) => !p.at || p.at > args.length || p.width === '*' || p.precision === '*')) stop('formatid');
-      if (args.some((v) => (mm.isStr(v) ? v.list.length !== 1 : mm.isChar(v) ? v.rows !== 1 || !v.cols : mm.numel(v) !== 1))) stop('formatid');
-      // Only %s takes a text of many letters.
-      const letters = (v) => (mm.isStr(v) ? (v.list[0] ?? ' ').length : mm.isChar(v) ? v.cols : 1);
-      if (all.some((p) => p.type !== 's' && letters(args[p.at - 1]) !== 1)) stop('formatid');
-      args = all.map((p) => args[p.at - 1]);
+      const named = all[0].at > 0;
+      const good = (p) => {
+        if (!named) return !p.at;
+        if (!p.at || p.at > args.length || p.width === '*' || p.precision === '*') return false;
+        const v = args[p.at - 1];
+        if (mm.isStr(v) && v.list.length === 1 && p.type === 'c' && v.list[0] !== null && v.list[0].length !== 1) stop('formatid');
+        return p.type === 's' && mm.isChar(v) ? mm.numel(v) > 0 : mm.numel(v) === 1;
+      };
+      const end = all.find((p) => !good(p));
+      if (end) pieces.length = pieces.indexOf(end);
+      if (named) args = pieces.filter((p) => !('text' in p)).map((p) => args[p.at - 1]);
     }
     // One item for each argument, and for each string of a string array: { vals } with its numbers or letter codes,
     // text for a char array, str for a string; { vals: [] , empty } for an empty argument.
@@ -684,6 +697,6 @@
 
   A.text = {
     exact, round, fixed, expo, general, parseFormat, sprintf, num2str, whole, cnum2str, num2strRows, num2strFormat, str2double, textNumber,
-    number, short, source, complexText,
+    numberIn: digitsOf, number, short, source, complexText,
   };
 })(globalThis.Alisti = globalThis.Alisti || {});

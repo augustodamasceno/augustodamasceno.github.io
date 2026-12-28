@@ -26,6 +26,7 @@ radius_error = max(abs(r / radius - 1))
 speed_error = max(abs(speed / speed(1) - 1))
 climb = s(end, 3) / turns                  % the pitch, in m
 
+figure
 subplot(2, 1, 1)
 plot3(100 * s(:, 1), 100 * s(:, 2), 100 * s(:, 3))
 title('Path of the proton')

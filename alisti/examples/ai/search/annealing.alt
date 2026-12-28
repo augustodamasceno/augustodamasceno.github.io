@@ -40,6 +40,7 @@ end
 best_length = best
 right = abs(sum(D(best_tour + n * (best_tour([2:n, 1]) - 1))) - best) < 1e-9
 
+figure
 subplot(2, 2, 1)
 loop = [first_tour, first_tour(1)];
 plot(x(loop), y(loop), '-o')

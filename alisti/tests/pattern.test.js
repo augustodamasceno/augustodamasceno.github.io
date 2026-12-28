@@ -104,3 +104,14 @@ for (let n = 0; n < 600; n++) {
 
 // str2double of a cell array.
 session(["str2double({'1', 'x'; '2.5', '3e2'})", 'str2double({})', 'str2double({1})', "str2double({\"5\"})", "double({'1'})", "str2double({['1'; '2']})", "str2double({'2 - 3i', ''})", "str2double({'7'})", "s = regexp('a=1, b=22', '(?<k>\\w)=(?<v>\\d+)', 'names');", 'str2double({s.v})']);
+
+// sscanf with random formats, texts and sizes: limits of 16, 32 and 64 bits, hexadecimal, text that stops in the middle, and sizes with 0.
+const FIELDS = ['%d', '%i', '%u', '%x', '%o', '%f', '%g', '%s', '%c', '%ld', '%lu', '%lx', '%hd', '%hu', '%lf', '%3d', '%2f', '%4s', '%2c', '%*d', '%*s', '%[ab]', '%[^,]', '%*c', '%%'];
+const GAPS = ['', '', ' ', ',', ':', ' , ', 'x', '\\n'];
+const PIECES_OF = ['12', '-7', '+3', '2.5', '1e3', '1e', '0x1F', '0x', '0x1.8p1', '017', '9999999999999999', '-9999999999999999', '40000', '99999999999999999999', 'Inf', '-inf', 'NaN', 'nano', 'abc', 'ab,', 'x', '.', '-', '.5', '5.', '1i', 'é'];
+const SIZES = ['', '', '', ', 2', ', 0', ', Inf', ', 1.5', ', [2 2]', ', [2 Inf]', ', [Inf 2]', ', [1 3]', ', [0 5]', ', [3 0]', ', [2.7 2]', ', -1', ', [2 3 4]', ', NaN'];
+for (let n = 0; n < 1500; n++) {
+  const f = Array.from({ length: int(1, 3) }, () => pick(FIELDS) + pick(GAPS)).join('');
+  const s = Array.from({ length: int(0, 5) }, () => pick(PIECES_OF)).join(pick([' ', ' ', ',', ':', '', '  ']));
+  session([`[a, n, e, k] = sscanf(${quoted(s)}, ${quoted(f)}${pick(SIZES)})`, 'c = class(a)'], 'scan');
+}

@@ -25,6 +25,7 @@ e1 = 100 * abs(double(guess) ./ exact - 1);
 e2 = 100 * abs(double(better) ./ exact - 1);
 fprintf('largest error: %.2f %% for the guess, %.2f %% after one step\n', max(e1), max(e2))
 
+figure
 loglog(double(x), max(e1, 1e-4), double(x), max(e2, 1e-4))
 title('1 / sqrt(x) from the bits of a single')
 xlabel('x')

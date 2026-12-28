@@ -8,6 +8,7 @@
 overshoot = [max(y1), max(y2), max(y3)] - 1
 final = [y1(end), y2(end), y3(end)]   % PD has no integral, so it stops at Kp / (2 + Kp)
 
+figure
 subplot(2, 1, 1)
 plot(t, y1, t, y2, '--', t, y3)
 title('Step response')

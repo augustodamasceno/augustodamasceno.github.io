@@ -12,6 +12,7 @@ fprintf('%d triangles\n', n)
 fprintf('Area left: %.1f%%\n', 100 * (3/4)^5)
 fprintf('Dimension: %.4f\n', dim)
 
+figure
 patch(X, Y, 1:n)
 axis equal
 axis off

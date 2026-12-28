@@ -37,6 +37,7 @@ side = linspace(-0.5, 1.5, 30);
 Q = [U(:), V(:)];
 Z = reshape(1 ./ (1 + exp(-(squash(Q * A + a) * B + b))), 30, 30);
 
+figure
 subplot(2, 1, 1)
 semilogy(loss)
 title('Loss at each step')

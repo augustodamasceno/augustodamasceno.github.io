@@ -809,9 +809,9 @@
   };
 
   // [C, ia, ic] = unique(A, ...): the values of A once each, so that C = A(ia) and A(:) = C(ic). With rows, the rows
-  // of A once each, so that C = A(ia, :) and A = C(ic, :). C is in order, or with stable in the order each value
-  // first comes in A. ia points at the first place of each value, or with last at its last place, so of 0 and -0 C
-  // keeps the one ia points at. NaN is never equal to NaN, and <missing> never to <missing>: each one stays, last, as
+  // of A once each, so that C = A(ia, :) and A = C(ic, :). C is in order, or with stable in the order of ia.
+  // ia points at the first place of each value, or with last at its last place, so of 0 and -0 C keeps the one ia
+  // points at. NaN is never equal to NaN, and <missing> never to <missing>: each one stays, last, as
   // MATLAB. Numbers go in numeric order, complex values by abs and then angle (as sort), strings by their UTF-16
   // codes; rows by their first column, then the next. C is a row when A is a row, 0×0 when A is 0×0, and a column
   // otherwise; ia and ic are columns.
@@ -871,7 +871,7 @@
     });
     const m = first.length;
     const order = first.map((_, g) => g);
-    if (stable) order.sort((g, h) => first[g] - first[h]);
+    if (stable) order.sort((g, h) => (last ? final[g] - final[h] : first[g] - first[h]));
     const rank = new Array(m);
     order.forEach((g, q) => { rank[g] = q; });
     const chosen = order.map((g) => (last ? final[g] : first[g]));

@@ -34,6 +34,7 @@ best = degrees(k)                      % by the new points
 noise = 0.2^2                          % no fit can do better than this on new points
 
 t = linspace(-1, 1, 201);
+figure
 subplot(2, 1, 1)
 plot(x, y, 'o', t, f(t), 'w--', t, polyval(polyfit(x, y, 1), t), t, polyval(polyfit(x, y, picked), t), t, polyval(polyfit(x, y, 9), t))
 axis([-1 1 -2 2])

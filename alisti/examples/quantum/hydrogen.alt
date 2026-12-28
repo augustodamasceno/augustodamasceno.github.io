@@ -21,6 +21,7 @@ if low == 2
   gap_nm = wavelength - measured
 end
 
+figure
 subplot(2, 1, 1)
 % The levels are one series, with NaN between them.
 across = [0; 1; NaN] * ones(1, 7);

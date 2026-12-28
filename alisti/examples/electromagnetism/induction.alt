@@ -22,6 +22,7 @@ peak = N * B * A * w                     % in V
 rms = sqrt(trapz(t, emf.^2) / t(end))
 peak_over_rms = peak / rms               % sqrt(2) for a sine
 
+figure
 subplot(2, 1, 1)
 plot(1000 * t, 1000 * flux)
 title('Flux through one turn of wire')

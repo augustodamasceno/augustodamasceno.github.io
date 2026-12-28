@@ -31,6 +31,7 @@ pieces = [clock_to_q lut wire];
 one_path = [0 clock_to_q clock_to_q + (1:levels) * (lut + wire)];
 half_path = [0 clock_to_q clock_to_q + (1:per_stage(s)) * (lut + wire)];
 
+figure
 subplot(2, 2, 1)
 stairs(one_path, 0:levels+1)
 hold on

@@ -26,6 +26,7 @@ end
 read_mhz = 200 ./ read_ticks;
 
 t = (1:ticks) * 5 / 1000;
+figure
 subplot(2, 1, 1)
 stairs(t, level)
 hold on

@@ -42,6 +42,7 @@ screens_hz = (T(:, 9) * 1e6 ./ (sum(T(:, 1:4), 2) .* sum(T(:, 5:8), 2)))'
 picture_share = [h(1) * v(1) / (sum(h) * sum(v)), (T(:, 1) .* T(:, 5) ./ (sum(T(:, 1:4), 2) .* sum(T(:, 5:8), 2)))']
 
 us = (0:1599) / pixel_mhz;
+figure
 subplot(2, 2, 1)
 stairs(us, [visible + 1.5; hsync]')
 title('Two lines')

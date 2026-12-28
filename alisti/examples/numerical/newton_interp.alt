@@ -27,6 +27,7 @@ end
 % polyfit of degree n - 1 through n points gives the same polynomial.
 difference = max(abs(p - polyval(polyfit(x, y, n - 1), xs)))
 
+figure
 plot(x, y, 'o', xs, p)
 title('Newton interpolation')
 xlabel('x')

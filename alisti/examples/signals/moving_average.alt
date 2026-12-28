@@ -10,6 +10,7 @@ trend = movmean(visits, 7);
 z = zscore(visits - trend);
 odd = find(abs(z) > 3)
 
+figure
 plot(days, visits, days, trend, 'LineWidth', 2)
 hold on
 plot(days(odd), visits(odd), 'ro')

@@ -29,6 +29,7 @@ hours = min(hour):max(hour);
 good = sum((hour' == hours) & (status' < 400), 1);
 failed = sum((hour' == hours) & (status' >= 400), 1);
 
+figure
 subplot(2, 1, 1)
 bar(hours, [good; failed]')
 title('Requests in each hour')

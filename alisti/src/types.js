@@ -248,28 +248,19 @@
     '==': (x, y) => x == y, '~=': (x, y) => x != y, '<': (x, y) => x < y, '<=': (x, y) => x <= y, '>': (x, y) => x > y, '>=': (x, y) => x >= y,
   };
   /* eslint-enable eqeqeq */
-  // One comparison. With a single on one side only, the other side may be read as it is or rounded to single first. When
-  // these two do not agree, as in single(0.1) == 0.1, there is an error.
-  const comparer = (op, a, b, bad) => {
-    const f = COMPARE[op];
-    const single = [a, b].map((v) => M().isTyped(v) && v.kind === 'single');
-    if (single[0] === single[1]) return f;
-    return (x, y) => {
-      const out = f(x, y);
-      if (out !== (single[0] ? f(x, one(y, 'single')) : f(one(x, 'single'), y))) bad('singlecmp');
-      return out;
-    };
-  };
+  // As in MATLAB, a single beside a double keeps its own value: single(0.1) == 0.1 is false.
   const compare = (op, a, b, bad) => {
     [a, b].forEach((v) => numbers(v, bad));
-    const { shape, list } = pairs(comparer(op, a, b, bad), a, b, bad);
+    const { shape, list } = pairs(COMPARE[op], a, b, bad);
     return new (M().Mat)(...shape, Float64Array.from(list, Number), false, true);
   };
   // isequal of two arrays of the same size, one of them typed.
   const same = (a, b, bad, nan = false) => {
-    if (M().isComplex(a) || M().isComplex(b)) return bad('typedcomplex');
-    const [x, y] = [items(a), items(b)];
-    const f = comparer('==', a, b, bad);
+    // A complex value beside one of these is equal when its imaginary part is 0 and its real part is equal.
+    const flat = (v) => (M().isComplex(v) ? new (M().Mat)(...M().shape(v), v.data) : v);
+    if ([a, b].some((v) => M().isComplex(v) && v.imag.some((t) => t !== 0))) return false;
+    const [x, y] = [items(flat(a)), items(flat(b))];
+    const f = COMPARE['=='];
     // nan: NaN is equal to NaN, for isequaln.
     return Array.from(x).every((v, k) => f(v, y[k]) || (nan && Number.isNaN(v) && Number.isNaN(y[k])));
   };
@@ -300,15 +291,14 @@
     if (n > BigInt(mm.MAX)) bad('big', '', mm.MAX);
     return typed(1, Number(n), kind, Array.from({ length: Number(n) }, (_, i) => one(a + BigInt(i) * s, kind)));
   };
-  // The value v for x(k) = v, in the class of x, or old itself in the class it takes: [old, v]. The class of x stays, as
-  // MATLAB's. x = [] and a single put in an array of double are not clear, and give an error.
+  // The value v for x(k) = v, in the class of x: [old, v]. The class of x stays, as MATLAB's, x = [] too. A new x takes the
+  // class of v.
   const forAssign = (old, rhs, bad) => {
     const mm = M();
     if (old === null) return [typed(0, 0, rhs.kind, []), rhs];
     numbers(rhs, bad);
     numbers(old, bad);
     if (mm.isTyped(old)) return [old, convert(rhs, old.kind)];
-    if (mm.isChar(old) || mm.isLogical(old) || !mm.numel(old) || rhs.kind === 'single') bad('typedassign');
     return [old, double(rhs)];
   };
 
@@ -460,14 +450,14 @@
     const { shape, list } = pairs(f, a, b, bad);
     return typed(...shape, kind, list);
   };
-  // mod and rem of integers. The remainder of a division by 0 is not clear for rem.
+  // mod and rem of integers. By 0, mod gives the value itself and rem gives 0, as MATLAB.
   const remainder = (name, a, b, bad, call) => {
     const kind = pairOf(a, b, bad);
     // With a double, the remainder is that of the doubles, and it goes to the class at the end: mod(int8(-7), 200) is 127.
     if (!isBig(kind) && !(M().isTyped(a) && M().isTyped(b))) return convert(call(name, [double(a), double(b)], 1)[0], kind);
     const [x, y] = [a, b].map((v) => fitting(v, kind, bad));
     return paired((p, q) => {
-      if (Number(q) === 0) return name === 'mod' ? p : bad('remzero');
+      if (Number(q) === 0) return name === 'mod' ? p : p - p;
       const r = p % q;
       return name === 'mod' && Number(r) !== 0 && (r < 0) !== (q < 0) ? r + q : r === 0 ? 0 : r;
     }, x, y, kind, bad);

@@ -22,6 +22,7 @@ Y = right + left;
 gap = Y - sin(k*X) .* cos(w*S);
 largest_gap = max(abs(gap(:)))
 
+figure
 subplot(2, 1, 1)
 x1 = linspace(0, L, 101);
 plot(100*x1, sin(pi*x1/L), 100*x1, sin(2*pi*x1/L), 100*x1, sin(3*pi*x1/L), 100*x1, sin(4*pi*x1/L))

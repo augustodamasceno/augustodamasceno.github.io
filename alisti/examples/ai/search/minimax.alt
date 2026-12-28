@@ -22,6 +22,7 @@ nodes                                        % positions looked at: all, and wit
 
 picture = value;
 picture(isnan(value)) = -1;
+figure
 subplot(2, 1, 1)
 imagesc(picture, [-1 3])                     % a wide scale keeps the cells dark, so the text shows
 axis square

@@ -19,6 +19,7 @@ W_fit = -p(2)                          % in eV
 threshold_nm = c / (-p(2) / p(1)) * 1e9       % longer waves take no electrons out
 
 line = [4.5e14 12.5e14];
+figure
 plot(f / 1e14, V, 'o', line / 1e14, polyval(p, line), '--')
 title(sprintf('h = %.3g J s from the slope', h_fit))
 xlabel('frequency (10^14 Hz)')

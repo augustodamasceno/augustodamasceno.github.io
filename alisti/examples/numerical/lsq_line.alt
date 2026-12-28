@@ -18,6 +18,7 @@ difference = abs(ab' - p)
 r = y - polyval(ab, x);             % residuals
 SSE = sum(r.^2)
 
+figure
 plot(x, y, 'o', x, polyval(ab, x))
 title('Least squares line')
 xlabel('x')

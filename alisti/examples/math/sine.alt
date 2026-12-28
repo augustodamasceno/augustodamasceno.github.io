@@ -9,4 +9,5 @@ t = linspace(0, 2, 200);     % 200 times from 0 to 2 seconds
 y = A * sin(2*pi*f*t + phi);
 y0 = A * sin(2*pi*f*t);      % the same wave with phase 0, to compare
 
+figure
 plot(t, y, t, y0)

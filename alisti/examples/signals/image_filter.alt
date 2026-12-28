@@ -11,6 +11,7 @@ far = sqrt((X - n/2 - 1).^2 + (Y - n/2 - 1).^2);
 B = real(ifft2(ifftshift(F .* (far < 12))));
 fprintf('error before %.3f, after %.3f\n', sqrt(mean((A(:) - clean(:)).^2)), sqrt(mean((B(:) - clean(:)).^2)))
 
+figure
 subplot(2, 2, 1)
 imagesc(A)
 title('image with stripes')

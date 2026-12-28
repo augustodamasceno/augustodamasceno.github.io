@@ -25,6 +25,7 @@ energy = speed.^2 / 2 - GM ./ r;
 drift = 100 * (energy - energy(1)) / abs(energy(1));
 worst_drift = max(abs(drift))      % in %
 
+figure
 subplot(2, 2, 1)
 plot(x, y, 0, 0, 'o')
 axis equal

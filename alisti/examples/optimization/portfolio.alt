@@ -29,6 +29,7 @@ for i = 1:n
 end
 fprintf('risk %.2f %%, return %.2f %%\n', 100 * sqrt(v0), 100 * r * w0);
 
+figure
 subplot(2, 1, 1)
 plot(100 * risk, 100 * goals, 100 * s, 100 * r, 'o', 100 * sqrt(v0), 100 * r * w0, 's')
 title('Return against risk')

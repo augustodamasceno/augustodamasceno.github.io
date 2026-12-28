@@ -45,6 +45,7 @@ response = 20 * log10(max(abs(sin(pi * f * R) ./ (R * sin(pi * f))).^stages, 1e-
 edge = 0.25 / R;                             % half of the new band
 droop_db = 60 * log10(sin(pi * edge * R) / (R * sin(pi * edge)))
 
+figure
 subplot(2, 2, 1)
 plot(t, x)
 title('In: 8 bits, a slow tone and a fast one')

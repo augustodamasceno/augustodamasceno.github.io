@@ -30,6 +30,7 @@ for k = 1:n
   fprintf('%d. %-6s %2d points, goals %+d\n', k, teams{order(k)}, ranked(k, 1), ranked(k, 2))
 end
 
+figure
 bar(1:n, ranked(:, 1))
 hold on
 for k = 1:n

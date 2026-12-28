@@ -12,6 +12,7 @@ sums = hypot(x - c, y) + hypot(x + c, y);
 ellipse_rule = [min(sums) max(sums)]      % 2a = 6
 eccentricity_ellipse = c / a
 
+figure
 subplot(2, 2, 1)
 plot(x, y, [-c c], [0 0], 'o')
 axis equal

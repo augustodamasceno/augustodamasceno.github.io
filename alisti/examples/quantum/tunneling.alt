@@ -22,6 +22,7 @@ T_there = T(clear_at, a)
 
 E = linspace(0.0101, 5, 400);       % no point falls on E = V0, where the formula is 0/0
 classical = double(E > V0);
+figure
 subplot(2, 1, 1)
 plot(E, T(E, a), E, classical, '--')
 title('Chance to pass a barrier of 1 eV and 1 nm')

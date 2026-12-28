@@ -290,38 +290,25 @@ def negate(v):
     return make([held(-x, v.kind) for x in exact(v)], v.v.shape, v.kind)
 
 
-def comparer(a, b, name):
-    """f(op, x, y): the comparison of the exact values. With a single on one side only, the other as a single must give the same."""
-    f = {"==": lambda x, y: x == y, "~=": lambda x, y: x != y, "<": lambda x, y: x < y, "<=": lambda x, y: x <= y,
-         ">": lambda x, y: x > y, ">=": lambda x, y: x >= y}
-    single = [is_typed(v) and v.kind == "single" for v in (a, b)]
-
-    def rounded(x):
-        return float(np.array([x]).astype(np.float32)[0]) if isinstance(x, float) else float(np.array([x], dtype=np.int64 if x < 2 ** 63 else np.uint64).astype(np.float32)[0])
-
-    def go(op, x, y):
-        out = f[op](x, y)
-        if single[0] != single[1] and out != (f[op](x, rounded(y)) if single[0] else f[op](rounded(x), y)):
-            fail("singlecmp", name)
-        return out
-    return go
+# The comparisons of the exact values. As MATLAB, a single beside a double keeps its own value.
+COMPARE = {"==": lambda x, y: x == y, "~=": lambda x, y: x != y, "<": lambda x, y: x < y, "<=": lambda x, y: x <= y,
+           ">": lambda x, y: x > y, ">=": lambda x, y: x >= y}
 
 
 def compare(op, a, b):
     for v in (a, b):
         numbers(v, op)
-    go = comparer(a, b, op)
-    out, size = each(lambda x, y: go(op, x, y), a, b, op)
+    out, size = each(COMPARE[op], a, b, op)
     return np.array(out, dtype=bool).reshape(size)
 
 
 def same(a, b, nan=False):
-    if O.is_complex(a) or O.is_complex(b):
-        fail("typedcomplex", "isequaln" if nan else "isequal")
-    go = comparer(a, b, "isequaln" if nan else "isequal")
+    if any(O.is_complex(v) and np.any(np.imag(v) != 0) for v in (a, b)):
+        return False
+    a, b = (np.real(v) if O.is_complex(v) else v for v in (a, b))
     for x, y in zip(exact(a), exact(b)):
         # nan: isequaln, for which NaN is equal to NaN.
-        if not go("==", x, y) and not (nan and x != x and y != y):
+        if x != y and not (nan and x != x and y != y):
             return False
     return True
 
@@ -389,9 +376,7 @@ def assign(args, rhs, names, old, name):
         numbers(rhs, name)
         numbers(old, name)
         if not is_typed(old):
-            if O.is_char(old) or O.is_logical(old) or not O.numel(old) or rhs.kind == "single":
-                fail("typedassign", name)
-            return O._place(args, double(rhs), names, old)
+            return O.assign(args, double(rhs), names, old)
         base = old
     value = convert(rhs, base.kind)
     n = base.v.size
@@ -528,7 +513,7 @@ def remainder(name, a, b):
 
     def go(x, y):
         if y == 0:
-            return x if name == "mod" else fail("remzero", name)
+            return x if name == "mod" else 0  # as MATLAB
         return x % y if name == "mod" else int(math.copysign(1, x)) * (abs(x) % abs(y))
     return paired(go, a, b, kind, name)
 

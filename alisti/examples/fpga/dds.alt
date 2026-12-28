@@ -33,6 +33,7 @@ worst_spur
 table_bits = 2.^address_bits * out_bits      % a block RAM of 18 kbit holds any of them
 f = (0:points/2-1) / points * clock_mhz;
 
+figure
 subplot(2, 2, 1)
 stairs(0:59, acc(1:60) / 2^phase_bits)
 title('Phase, in turns')

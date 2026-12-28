@@ -1799,9 +1799,9 @@ def reach(node, names, n):
 
 
 def put(old, steps, rhs, names):
-    """old after old step step... = rhs. old None or []: the first step makes it, a dict or an object array."""
+    """old after old step step... = rhs. old None, [] or '': the first step makes it, a dict or an object array."""
     step, rest = steps[0], steps[1:]
-    fresh = old is None or is_none(old)
+    fresh = old is None or (is_mat(old) and not is_str(old) and not is_logical(old) and old.shape in ((0, 0), (1, 0)))
     if step[0] in (".", ".()"):
         field = field_of(step, names)
         s = Struct([], objects(1, 1, [{}])) if fresh else old
@@ -1848,7 +1848,7 @@ def put(old, steps, rhs, names):
 
 def assign_box(args, rhs, names, old):
     """x(args) = rhs of a cell array or a struct array, as assignBox of engine.js."""
-    base = _box(rhs, 0, 0, []) if old is None or is_none(old) else old
+    base = _box(rhs, 0, 0, []) if old is None else old
     remove = rhs is NOTHING
     if not is_cell(base) and not is_struct(base):
         refuse("()", rhs)
@@ -2615,6 +2615,9 @@ def assign(target, rhs, names, old):
         rhs = NOTHING
     if is_fn(rhs) or is_fn(old):
         raise EngineError("fnop", "()")
+    if is_cell(rhs) and is_str(old) and not is_absent(old):
+        # A string array takes the texts and numbers of a cell array.
+        return assign(target, texts_of("string", rhs), names, old)
     if any(is_cell(v) or is_struct(v) for v in (rhs, old)):
         return assign_box(target[2:], rhs, names, old)
     if is_str(rhs) if old is None else is_str(old):
@@ -2632,7 +2635,10 @@ def assign(target, rhs, names, old):
         # x(k) = missing puts NaN in an array of numbers.
         return assign(target, tidy(np.full(rhs.shape, np.nan)), names, old)
     if is_str(rhs):
-        raise EngineError("strop", "()")
+        if is_logical(old) or is_typed(old):
+            raise EngineError("strop", "()")
+        # In text a string puts its letters, and in an array of double the number it holds.
+        return assign(target, text("char" if is_char(old) else "double", [rhs]), names, old)
     if is_typed(rhs) or is_typed(old):
         return types_ref().assign(target, rhs, names, old, name)
     # Complex values: the result stays complex (real when it is empty).
@@ -3077,7 +3083,9 @@ def texts_of(name, c):
         if name == "str2double":
             out.append(down_text(v) if is_char(v) else None)
             continue
-        ok = is_char(v) or is_str(v) or (name == "string" and not is_fn(v) and not is_box(v) and numel(v) == 1)
+        while name == "string" and is_cell(v) and v.v.size == 1:
+            v = v.v[0, 0]
+        ok = is_char(v) or is_str(v) or (name == "string" and not (is_fn(v) or is_cell(v) or is_struct(v)) and numel(v) == 1)
         if not ok or (is_char(v) and v.shape[0] > 1) or (is_str(v) and (name != "string" or v.size != 1)):
             raise EngineError("celltext", name)
         out.append(to_str(v).reshape(-1)[0])
@@ -3090,10 +3098,10 @@ def cell_text(name, values):
     s = texts_of(name, c)
     flat = list(c.v.ravel(order="F"))
     if name == "sort":
-        if rest or (1 not in c.v.shape and c.v.size):
+        if rest:
             raise EngineError("cellsort", name)
         k = data(name, [s])[1]
-        return [Cell(objects(*c.v.shape, [flat[int(i) - 1] for i in as2d(k).reshape(-1)])), k]
+        return [Cell(np.take_along_axis(c.v, as2d(k).astype(int) - 1, axis=_first_dim(s) - 1) if c.v.size else c.v), k]
     u, ia, ic = data(name, [s, *rest])
     if any(word(name, v) == "rows" for v in rest):
         raise EngineError("uniqueopt", name)
@@ -3437,7 +3445,7 @@ def unique_ref(a, stable=False, last=False, rows=False):
     numpy.lexsort of the units (each value of A(:), or each row) on MATLAB's order of each value: NaN or <missing>
     last; complex values by numpy.abs and then numpy.angle (every zero equal); strings by their UTF-16 codes. Then
     neighbors that are equal (==, so NaN never) make one value. ia is the first place of each value, or the last with
-    last; with stable, C is in the order of the first places. C is a row for a row and a column otherwise, 0x0 too
+    last; with stable, C is in the order of ia. C is a row for a row and a column otherwise, 0x0 too
     (unique([]) is 0x1, as MATLAB), and with rows the unique rows; ia and ic are columns."""
     strs = is_str(a)
     a = as2d(a)
@@ -3490,7 +3498,7 @@ def unique_ref(a, stable=False, last=False, rows=False):
         final[-1] = u
         group[u] = len(first) - 1
     m = len(first)
-    ranks = sorted(range(m), key=lambda g: first[g]) if stable else list(range(m))
+    ranks = sorted(range(m), key=lambda g: (final if last else first)[g]) if stable else list(range(m))
     rank = np.empty(m, dtype=int)
     rank[ranks] = np.arange(m)
     chosen = [(final if last else first)[g] for g in ranks]
@@ -5371,7 +5379,7 @@ PLACES = [a + b for a in ("", "north", "south") for b in ("", "east", "west") if
 LOCATIONS = {*PLACES, *(p + "outside" for p in PLACES), "layout", "none"}
 PLOTS = {"plot", "semilogy", "loglog", "semilogx", "polarplot"}
 MAX_LINES, MAX_LEVELS = 9, 100
-MAX_CELLS, MAX_FACES = 40000, 10000
+MAX_FACES = 10000
 # A MATLAB line spec: a line, a marker and a color, each at most once, in any order.
 SPEC_PART = re.compile(r"(--|-\.|-|:)|([o+*.xsd^v<>ph])|([rgbcmykw])")
 COMMAND = re.compile(r"^(\s*)(rng|hold|grid|axis|legend|colorbar|colormap|shading|xlim|ylim|zlim|clim|rlim|thetalim|warning|yyaxis|xscale|yscale|zscale|xticks|yticks|xticklabels|yticklabels|close|drawnow)(\s+)([A-Za-z]+)(\s*;?\s*(?:%.*)?)$")
@@ -5669,8 +5677,8 @@ def bars_of(name, values, stacked):
     x, y = x[at], y[at]
     if np.any(np.diff(x) == 0):
         raise EngineError("barx", name)
-    if y.shape[1] > 3:
-        raise EngineError("lines3", name)
+    if y.shape[1] > MAX_LINES:
+        raise EngineError("lines9", name)
     spec = {"line": "none", "marker": "none", "color": None}
     if lone:
         return [{"x": x, "y": y[:, 0], "spec": spec, **more}]
@@ -6260,8 +6268,6 @@ def figure_draw(name, values, names):
         C = grid(values[2 if n >= 3 else 0])
         if C.shape == (0, 0):
             return "draw", {"kind": name, "series": []}
-        if C.size > MAX_CELLS:
-            raise EngineError("cells", name)
 
         def ends(v, count):
             if v is None:
@@ -6424,27 +6430,25 @@ def _run(node, names):
                     raise EngineError("readonly", t[1])
             if value[0] not in ("call", "get") or paren:
                 raise EngineError("multi")
-            # An index that reads an output given before it.
+            # A cell or a field whose index reads an output given before it.
             given = set()
             for t in targets:
                 if t is not None:
-                    nodes = t[2:] if t[0] == "call" else [n for step in t[2:] if step[0] != "." for n in step[1:]]
+                    nodes = [n for step in t[2:] if step[0] != "." for n in step[1:]] if t[0] not in ("name", "call") else []
                     if any((t[1] if n == "end" else n) in given for node_ in nodes for n in names_in(node_)):
                         raise EngineError("multiindex", t[1])
                     given.add(t[1])
             outs = (results if value[0] == "call" else reach)(value, names, len(targets))
             if value[0] == "get" and len(outs) < len(targets):
                 raise EngineError("listfew", value[1])
+            # From left to right, as MATLAB: an index sees the outputs before it, and an error leaves them set.
             done = []
-            now = {}
             for t, v in zip(targets, outs):
                 if t is not None:
-                    old = now.get(t[1], names.get(t[1]))
-                    now[t[1]] = v if t[0] == "name" else assign(t, v, names, old) if t[0] == "call" else put(old, t[2:], v, names)
-                    done.append((t[1], now[t[1]], t[0] != "name"))
-            for name, v, part in done:
-                keep(names, name, v, part)
-            done = [(name, v) for name, v, _ in done]
+                    old = names.get(t[1])
+                    v = v if t[0] == "name" else assign(t, v, names, old) if t[0] == "call" else put(old, t[2:], v, names)
+                    keep(names, t[1], v, t[0] != "name")
+                    done.append((t[1], v))
             return "multi", done
         if node[0] == "get":
             # c{:} alone on a line: each value goes to ans in turn.
@@ -6734,34 +6738,29 @@ def condition(node, names):
     return d.size > 0 and bool(np.all(d != 0))
 
 
-def single(v, code):
-    """One value of switch or case: ('string', s), ('char', s) or ('number', z). s is None for <missing>."""
-    if is_typed(v) and v.v.size == 1:
-        x = v.v[0, 0]
-        if not float(x).is_integer() if v.kind == "single" else abs(int(x)) > 2 ** 53:
-            raise EngineError("typed")
-        return "number", complex(x)
-    if is_str(v) and v.size == 1:
-        return "string", v.reshape(-1)[0]
-    if is_char(v) and (v.shape[0] == 1 or v.size == 0):
-        return "char", text_of(v)
-    if is_box(v) or is_fn(v) or is_str(v) or is_char(v) or numel(v) != 1:
-        raise EngineError(code)
-    return "number", complex(as2d(codes(v))[0, 0])
+def chosen(v):
+    """The value of switch: one number, or text of any size."""
+    if is_fn(v) or is_cell(v) or is_struct(v) or (not is_str(v) and not is_char(v) and numel(v) != 1):
+        raise EngineError("switchvalue")
+    return v
 
 
 def matches(a, v):
-    """Is the value of a case the one of the switch: the same text or the same number, or one in a cell array."""
-    def same(item):
-        b = single(item, "casevalue")
-        if a[0] != "number" and b[0] != "number":
-            return a[1] is not None and a[1] == b[1]
-        if a[0] == b[0]:
-            return a[1] == b[1]
-        kind, s = b if a[0] == "number" else a
-        if kind == "string" or len(s) == 1:
+    """Is the value of a case the one of the switch, or any value of a cell array: the same by isequal, as MATLAB, with
+    strings beside text only and missing beside anything but char."""
+    def same(b):
+        if is_fn(b) or is_struct(b):
+            raise EngineError("casevalue")
+        if is_cell(b):
+            return False
+        both, texts = (a, b), [is_str(x) or is_char(x) for x in (a, b)]
+        if any(map(is_absent, both)):
+            if any(map(is_char, both)):
+                raise EngineError("casemix")
+            return False
+        if any(map(is_str, both)) and not all(texts):
             raise EngineError("casemix")
-        return False
+        return same_value(a, b)
     return any(same(x) for x in v.v.reshape(-1, order="F")) if is_cell(v) else same(v)
 
 
@@ -6835,7 +6834,7 @@ def run_program(source, max_steps=100000):
                 if node[2] is not None:
                     exec_(node[2], w)
             elif kind == "switch":
-                a = single(evaluate(node[1], w), "switchvalue")
+                a = chosen(evaluate(node[1], w))
                 for value, block, line in node[2]:
                     try:
                         yes = matches(a, evaluate(value, w))

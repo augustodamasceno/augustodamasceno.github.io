@@ -14,6 +14,7 @@ end
 
 % imagesc puts row 1, the hot edge, at the top.
 x = linspace(0, 1, n);
+figure
 subplot(2, 1, 1)
 imagesc(x, x, T)
 colorbar

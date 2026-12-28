@@ -26,6 +26,7 @@ w = mod(127 + 1, 256);
 wrapped = w - 256 * (w >= 128)
 
 ones_count = sum(bits == '1', 2)';
+figure
 bar(x, ones_count)
 title('Bits set to 1 in 8-bit two''s complement')
 xlabel('x')

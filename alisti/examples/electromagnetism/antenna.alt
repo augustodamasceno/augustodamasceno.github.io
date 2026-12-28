@@ -8,6 +8,7 @@ aim = 60;        % where to send the power, in degrees
 theta = linspace(0, 2*pi, 721);
 pattern = @(theta, n, d, aim) abs(sum(exp(1i * (0:n-1)' * (2*pi*d * (cos(theta) - cos(aim*pi/180)))), 1)) / n;
 
+figure
 subplot(2, 2, 1)
 polarplot(theta, pattern(theta, 2, d, 90), theta, pattern(theta, n, d, 90), '--')
 title('2 antennas and n, all in step')

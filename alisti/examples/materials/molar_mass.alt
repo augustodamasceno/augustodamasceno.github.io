@@ -24,6 +24,7 @@ for k = 1:numel(formulas)
   fprintf('%-12s %8.3f g/mol, %4.1f %% oxygen\n', formulas{k}, total(k), 100 * oxygen(k) / total(k));
 end
 
+figure
 bar([total - oxygen; oxygen]')
 hold on
 for k = 1:numel(formulas)

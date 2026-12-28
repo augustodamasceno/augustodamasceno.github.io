@@ -20,6 +20,7 @@ off_by = abs(volume - exact);
 p = polyfit(log(n), log(off_by), 1);
 order = -p(1)                   % twice the disks, 4 times less error
 
+figure
 subplot(2, 1, 1)
 [X, Q] = meshgrid(linspace(a, b, 31), linspace(0, 2*pi, 31));
 surf(X, f(X) .* cos(Q), f(X) .* sin(Q))

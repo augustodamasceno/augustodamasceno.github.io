@@ -39,6 +39,7 @@ x = floor(1000 * sin(2 * pi * 0.02 * t) + 800 * sin(2 * pi * 0.23 * t) + 0.5);
 y = filter(c8, 1, x);                        % one output per clock
 y = floor(y / sum(c8) + 0.5);
 
+figure
 subplot(2, 2, 1)
 stem(n, c8)
 title('Coefficients of 8 bits')

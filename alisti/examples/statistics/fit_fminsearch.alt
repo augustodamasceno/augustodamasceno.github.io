@@ -19,6 +19,7 @@ noise = sqrt(sse / (numel(t) - 3))           % an estimate of the noise, 0.8 abo
 ready = fminbnd(@(m) (curve(p, m) - 60)^2, 0, 60)   % minutes until the cup is at 60 degrees
 
 fine = linspace(0, 60, 200);
+figure
 subplot(2, 1, 1)
 plot(t, y, 'o', fine, curve(start, fine), '--', fine, curve(p, fine))
 title('A cup of coffee cools')

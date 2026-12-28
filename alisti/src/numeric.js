@@ -858,7 +858,8 @@
 
   // ----- fzero: MATLAB's search for a sign change, then Brent's method, to TolX = tol (eps) -----
   // It gives [x, fx, flag, passes of the search, steps, calls of f]. The flag is 1 for a root, -3 when the search meets a value
-  // of f that is not finite, -6 when it finds no change of sign, and -5 when |f| grew: a pole, not a root.
+  // of f that is not finite, -4 when it meets a complex one, -6 when it finds no change of sign, and -5 when |f| grew: a
+  // pole, not a root.
   const EPS = 2 ** -52;
   const fzero = (call, x0, fail, tol = EPS) => {
     let calls = 0;
@@ -867,11 +868,19 @@
     // The handle must give one number.
     const real = (v) => {
       const mm = M();
+      if (mm.isComplex(v)) fail('realonly', 'fzero');
       if (mm.isMat(v) && v.data.length === 1) return v.data[0];
       if (typeof v !== 'number') fail('fzeroval', 'fzero');
       return v;
     };
     const f = (t) => { calls += 1; return real(call(t)); };
+    // The search ends at a complex value, which is null here.
+    const seek = (t) => {
+      calls += 1;
+      const v = call(t);
+      return M().isComplex(v) && M().numel(v) === 1 ? null : real(v);
+    };
+    const stopped = (y, t) => (y === null ? -4 : !Number.isFinite(y) ? -3 : !Number.isFinite(t) ? -6 : 0);
     const x0s = colValues(x0);
     if (!x0s.length || x0s.length > 2 || !x0s.every(Number.isFinite)) fail('fzerox', 'fzero');
     let a;
@@ -898,17 +907,17 @@
       if (Math.abs(dx) < 2 ** -1022) dx = x < 0 ? -(2 ** -1022) : 2 ** -1022;
       const twosqrt = Math.sqrt(2);
       a = x; fa = fx; b = x; fb = fx;
-      // As MATLAB, the search stops at a NaN or Inf and gives NaN.
+      // As MATLAB, the search stops at a NaN, an Inf or a complex value and gives NaN.
       while ((fa > 0) === (fb > 0)) {
         passes += 1;
         dx *= twosqrt;
         a = x - dx;
-        fa = f(a);
-        if (!Number.isFinite(fa) || !Number.isFinite(a)) return [NaN, NaN, Number.isFinite(fa) ? -6 : -3, passes, 0, calls];
+        fa = seek(a);
+        if (stopped(fa, a)) return [NaN, NaN, stopped(fa, a), passes, 0, calls];
         if ((fa > 0) !== (fb > 0)) break;
         b = x + dx;
-        fb = f(b);
-        if (!Number.isFinite(fb) || !Number.isFinite(b)) return [NaN, NaN, Number.isFinite(fb) ? -6 : -3, passes, 0, calls];
+        fb = seek(b);
+        if (stopped(fb, b)) return [NaN, NaN, stopped(fb, b), passes, 0, calls];
       }
     }
     const most = Math.max(Math.abs(fa), Math.abs(fb));

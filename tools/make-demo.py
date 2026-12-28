@@ -62,6 +62,7 @@ LINES = [
 WRONG = ("A * [1 2 3]", 1.9)
 CURVES = [
     ("t = linspace(0, 4*pi, 300);", 0.3),
+    ("figure", 0.3),
     ("plot(t, sin(t), t, exp(-t/4) .* cos(3*t))", 0.8),
 ]
 TITLE = {"en": "title('Two waves')", "pt": "title('Duas ondas')"}
@@ -325,8 +326,6 @@ def story(b, lang, tile):
     b.run("__demo.idle()")
     b.hold(1.8)
     for folder, name, read, look in EXAMPLES:
-        # A script draws on the current plot, so each one gets a new figure.
-        b.enter("figure", 0.3)
         b.click("#alisti-tab-editor", 0.4)
         before = b.run("__demo.code()")
         b.choose("#alisti-area", b.run(f"__demo.area({json.dumps(folder)})"), 0.6)

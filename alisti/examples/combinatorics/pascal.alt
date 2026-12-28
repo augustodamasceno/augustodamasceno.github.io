@@ -37,6 +37,7 @@ for n = 2:rows
 end
 odd_numbers = sum(S(:) > 0)        % 3^6: each time the rows double, the odd ones triple
 
+figure
 imagesc(0:rows-1, 0:rows-1, S)
 axis square
 title(sprintf('Pascal''s triangle mod %d', m))

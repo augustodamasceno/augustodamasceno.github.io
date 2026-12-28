@@ -13,6 +13,7 @@ fprintf('error of filter    %.3f\n', sqrt(mean((late - clean).^2)))
 fprintf('error of filtfilt  %.3f\n', sqrt(mean((good - clean).^2)))
 
 [h, f] = freqz(b, a, 256, rate);
+figure
 subplot(2, 1, 1)
 semilogy(f, abs(h))
 grid on

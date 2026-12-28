@@ -17,6 +17,7 @@ t = linspace(0, 5, 251);
 y = lsim(loop, 0*t, t, [1; 0]);
 free = lsim(cart, 0*t, t, [1; -0.5]);
 
+figure
 subplot(2, 1, 1)
 plot(t, y, t, free, '--')
 legend('with feedback', 'pushed and left alone')

@@ -14,6 +14,7 @@ x
 steps = numel(err)
 z = fzero(f, [1 2])
 
+figure
 % Each step about doubles the correct digits.
 semilogy(1:steps, err, '-o')
 title('Newton''s method')

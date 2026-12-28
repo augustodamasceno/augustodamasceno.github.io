@@ -10,6 +10,7 @@ for k = 1:numel(sizes)
 end
 fprintf('%d values: the loop takes %.0f times longer\n', sizes(end), slow(end) / fast(end))
 
+figure
 loglog(sizes, slow * 1e6, 'o-', sizes, fast * 1e6, 's-')
 grid on
 legend('loop', 'array')

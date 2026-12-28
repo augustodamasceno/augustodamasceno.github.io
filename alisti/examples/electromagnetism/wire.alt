@@ -31,6 +31,7 @@ end
 formula_loop = mu0 * I * R^2 ./ (2 * (R^2 + h.^2).^1.5);
 error_loop = max(abs(B_loop ./ formula_loop - 1))
 
+figure
 subplot(2, 1, 1)
 plot(100 * d, 1e6 * formula_wire, 100 * d, 1e6 * B_wire, 'o')
 title('Long straight wire')

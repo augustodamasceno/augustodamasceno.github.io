@@ -9,6 +9,7 @@ p1 = polyfit(x, y, 1)      % line: slope and intercept
 p2 = polyfit(x, y, 2)      % parabola: close to [0.5 -1 1]
 
 xs = linspace(0, 4, 200);
+figure
 plot(x, y, 'o', xs, polyval(p1, xs), '--', xs, polyval(p2, xs))
 title('Least squares fit')
 legend('data', 'line', 'parabola')

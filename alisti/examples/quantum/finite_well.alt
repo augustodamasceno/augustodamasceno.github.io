@@ -37,6 +37,7 @@ error_percent = 100 * (bound ./ exact - 1)
 % The chance to be outside the well, where a ball could never go.
 outside = sum(P(abs(x) > a / 2, 1:states).^2, 1)
 
+figure
 % Each state is drawn at the height of its energy.
 plot(x, V, 'w')
 hold on

@@ -20,6 +20,7 @@ climb = sum(max(diff(h), 0))                 % meters going up
 [n, edges] = histcounts(h, 0:50:300);
 share = n / sum(n)                           % share of the path in each band of 50 m
 
+figure
 subplot(2, 2, 1)
 contourf(Xq, Yq, Hq, 10)
 hold on

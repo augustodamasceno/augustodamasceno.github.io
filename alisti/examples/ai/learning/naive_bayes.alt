@@ -27,6 +27,7 @@ x = linspace(-3.5, 5, 201);
 bell = @(x, m, v) exp(-(x - m) .* (x - m) / (2 * v)) / sqrt(2 * pi * v);
 curve_a = chance_a * bell(x, mean_a, var_a);
 curve_b = chance_b * bell(x, mean_b, var_b);
+figure
 subplot(2, 1, 1)
 plot(x, curve_a, x, curve_b, '--', [1 1] * borders(1), [0 0.4], 'w:', [1 1] * borders(2), [0 0.4], 'w:')
 title('Each class as a bell curve, and the borders')

@@ -9,5 +9,6 @@ for k = [1 3 6 12]
 end
 limit = margin(G)          % with this gain the loop swings and never stops
 
+figure
 % The two circles are where the margins of 3 G are read.
 margin(3 * G)

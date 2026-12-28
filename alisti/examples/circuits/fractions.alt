@@ -16,6 +16,7 @@ end
 v = real(v);
 speed = gradient(v, t);
 
+figure
 subplot(2, 1, 1)
 plot(t * 1000, v)
 yline(1, '--')

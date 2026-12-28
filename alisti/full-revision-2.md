@@ -562,9 +562,39 @@ Model and configuration of this phase: Claude Opus 5.6 (`claude-opus-5-6`), adap
 
 Checked: the 42 batteries and the 43 `test_*.py` pass with the seed of the repository and with 777 and 31337, and `audit.py` wrote AUDIT.md again. The third seed first failed in `test_helpers.py`: the reference of `count` did not have the case of a text that comes after `''` in the list. The reference has it now, and the engine did not change. In the three seeds, 847,484 values have no inexact function behind them and none differs. Of 100,063 values after an inexact function, 105 differ, by 2 ULP at most. Of 1,848 after a distribution, 555 differ, by 242 ULP at most, all as in Phase 68. The batteries reach 369 error codes, and 316 of them must name what the reference names.
 
-### Tokens and times of this work, up to 2026-12-28, 10:47 UTC
+### Phase 70: as in MATLAB
 
-Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of review 1, then 67. Phase 68 took what was left open, and Phase 69 the short functions of finding 297. This table adds up what each one took so far. The numbers of each line are the ones written in the note of that phase, here or in `full-revision-1.md`. They come from the usage that Claude Code records for each answer of the model, each answer counted once. The time is from the first to the last answer of the phase, with the waits for the batteries inside it.
+The roadmap had old decisions that said "to be checked in MATLAB". On 2026-12-28 the owner accepted every decision whose reason is that code runs in Alisti as it does in MATLAB, and asked to have the open ones measured. 1,204 calls were typed in MATLAB R2026b, and Alisti changed where it gave another result. No source of MATLAB was read.
+
+| Part | What changed |
+|---|---|
+| `switch` | Two values are the same when `isequal` says so, so `'a'` is 97. `case` takes a cell array of numbers and texts. A string compared with a number is an error. |
+| Several outputs | `[a, b] = f(x)` puts each output in its place from left to right, so an error in the second one leaves the first one set. `end` in a later output sees the array as the earlier one left it. |
+| A value put in an array of another class | The array keeps its class, or refuses the value, as MATLAB. A string puts the number it holds. A `single` and a `double` are compared by their exact values. |
+| `sscanf` | It takes sizes for text, `%ld` and hexadecimal numbers. A number stops at the ends of 16, 32 or 64 bits. |
+| `sprintf` | `%2$s`, which names the place of a value, works with matrices. |
+| `fzero`, `gamma`, `sort` | `fzero` gives the flag -4 for a complex value. `gamma` keeps the small numbers near the negative whole numbers. `sort` takes a matrix of cells with text. |
+| Plots | `bar` and `barh` take 9 columns in place of 3. `imagesc` draws a matrix of any size, as a picture past 40,000 cells. The PDF of a plot holds pictures. |
+| Examples and demo | Each example that draws calls `figure` in its script. The demo types `figure` only before code typed by hand, and takes 81 s, at 1.6 MB for each GIF. |
+
+What the numbers say: of the 1,204 calls, 1,127 are the same as in MATLAB, 185 of them errors in both. 41 stop only here. 3 work only here. In 11 `gamma` gives `Inf` in MATLAB for a number whose value is close to 0, such as `gamma(-200.5)`, and Alisti gives the right one (decision 161). In 14 only the text of a message differs. The program could not compare the other 8, and they were read one by one.
+
+Where Alisti stops and MATLAB gives a result, on purpose:
+
+- `ThetaData` of a polar plot, and code with line breaks given to `eval`.
+- `xlim` with `-Inf` or `Inf`, and `xlim` or `ylim` read back from a plot whose limits the page picks.
+- An integer or a `single` array that takes a complex value.
+- `[k, c{k}] = deal(2, 'a')`, where an index uses a name that the same line sets.
+
+The battery `language.test.js` went from 498 to 3,062 scripts, and `pattern.test.js` has 3,000 more lines with random formats of `sscanf`. `matlab_values.json` has 771 more calls and `matlab_refused.json` 182 more.
+
+Checked: the 42 batteries pass with the seed of the repository and with 777 and 31337, and `audit.py` wrote AUDIT.md again. One script of seed 777 fails: `x = zeros(1, 0); x(:) = 1i` gives an array of size 0×0, and the size is 1×0. The bug is older than this phase, and the next one fixes it. In the three seeds, 685,062 values have no inexact function behind them and none differs. Of 99,199 values after an inexact function, 105 differ, by 2 ULP at most. Of 1,848 after a distribution, 555 differ, by 242 ULP at most, as before. The batteries reach 360 error codes, and 312 of them must name what the reference names.
+
+Model and configuration of this phase: Claude Opus 5.6 (`claude-opus-5-6`), adaptive thinking, Claude Code 2.1.358, auto permission mode, no subagents. The session was summarized during the phase, when its context filled up. MATLAB R2026b ran in MATLAB Online, in headless Chromium, and every line was typed in its command window. Between 15:26 and 16:25 UTC the tests of this phase ran and the model worked on Phase 71, so that hour is not counted here. The rest, to 16:57 UTC, took 167 answers, with 354 input tokens, 1,156,861 tokens written to the cache, 34,618,695 read from the cache and 218,199 output tokens. This includes answers to questions of the owner on other subjects.
+
+### Tokens and times of this work, up to 2026-12-28, 16:57 UTC
+
+Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of review 1, then 67. Phase 68 took what was left open, Phase 69 the short functions of finding 297, and Phase 70 the decisions to check in MATLAB. This table adds up what each one took so far. The numbers of each line are the ones written in the note of that phase, here or in `full-revision-1.md`. They come from the usage that Claude Code records for each answer of the model, each answer counted once. The time is from the first to the last answer of the phase, with the waits for the batteries inside it.
 
 | Work | When (UTC) | Time | Answers | Input, not cached | Written to the cache | Read from the cache | Output |
 |---|---|---|---|---|---|---|---|
@@ -584,8 +614,9 @@ Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of revie
 | Longer demo | 2026-12-28, 07:21 to 08:00 | 0 h 40 | 31 | 66 | 202,994 | 8,265,983 | 33,414 |
 | Phase 68 | 2026-12-28, 08:01 to 09:02 | 1 h 01 | 128 | 258 | 923,081 | 27,565,142 | 242,057 |
 | Phase 69 | 2026-12-28, 09:02 to 10:47 | 1 h 45 | 144 | 294 | 836,181 | 33,188,150 | 192,775 |
-| Total | | 34 h 28 | 2,586 | 5,236 | 12,972,780 | 571,200,095 | 3,603,640 |
+| Phase 70 | 2026-12-28, 10:47 to 15:26, and 16:25 to 16:57 | 5 h 11 | 167 | 354 | 1,156,861 | 34,618,695 | 218,199 |
+| Total | | 39 h 39 | 2,753 | 5,590 | 14,129,641 | 605,818,790 | 3,821,839 |
 
-Every line but the last six before the total ran on Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, in Claude Code, one session that was summarized many times. The second part of Phase 62 ran on Claude Opus 5.6 (`claude-opus-5-6`), effort level `xhigh`, adaptive thinking, in Claude Code, in two sessions, with no subagent. Phase 67, the work on the header and footer, the demo and Phases 68 and 69 ran on Claude Opus 5.6 too, with effort level `xhigh` at the start and another level later. The line of the header and footer also has the commit of Phase 67. Phase 59 also used one subagent (Claude Haiku 5.5), which is not in the table: 2 answers, 4 of input not cached, 11,798 written to the cache, 4,486 read from the cache, 1,575 of output.
+Every line but the last seven before the total ran on Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, in Claude Code, one session that was summarized many times. The second part of Phase 62 ran on Claude Opus 5.6 (`claude-opus-5-6`), effort level `xhigh`, adaptive thinking, in Claude Code, in two sessions, with no subagent. Phase 67, the work on the header and footer, the demo and Phases 68 to 70 ran on Claude Opus 5.6 too, with effort level `xhigh` at the start and another level later. The line of the header and footer also has the commit of Phase 67. Phase 59 also used one subagent (Claude Haiku 5.5), which is not in the table: 2 answers, 4 of input not cached, 11,798 written to the cache, 4,486 read from the cache, 1,575 of output.
 
 Only the first part of Phase 62 ran on Claude Fable 5.2. The owner moved the rest to another model on 2026-12-27, when the usage limit of this one was almost reached. The two notes of Phase 62 in `full-revision-1.md` say what each part did. The line of the second part also holds the first work on Phase 67, which was done while the batteries ran.

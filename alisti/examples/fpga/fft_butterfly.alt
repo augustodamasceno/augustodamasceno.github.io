@@ -26,6 +26,7 @@ peaks_no_scale                               % more than 16 bits: a real circuit
 overflows
 
 f = 0:n/2-1;
+figure
 subplot(2, 2, 1)
 stem(f, max(shown(1, :), -100) + 100)
 title('8 bits: 100 + dB')

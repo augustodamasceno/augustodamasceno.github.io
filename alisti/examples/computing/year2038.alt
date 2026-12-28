@@ -19,6 +19,7 @@ seconds = uint32((years - 1970) * one_year);
 shown = 1970 + double(typecast(seconds, 'int32')) / one_year;
 stopped = 1970 + double(int32((years - 1970) * one_year)) / one_year;
 
+figure
 plot(years, years, '--', years, shown, years, stopped)
 title('The year shown by a 32-bit clock')
 xlabel('real year')

@@ -21,6 +21,7 @@ pc = lagrange(cheb, f(cheb), xs);
 error_even = max(abs(pe - f(xs)))
 error_chebyshev = max(abs(pc - f(xs)))
 
+figure
 subplot(2, 1, 1)
 plot(xs, B(1, :), xs, B(2, :), '--', xs, B(3, :), ':')
 title('Basis polynomials of the nodes -1, 0, 1')

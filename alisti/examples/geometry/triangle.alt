@@ -30,6 +30,7 @@ one_third = norm(G - O) / norm(H - O)
 
 t = linspace(0, 2*pi, 121);
 corners = [A B C A];
+figure
 plot(corners(1, :), corners(2, :), '-o', O(1) + R*cos(t), O(2) + R*sin(t), I(1) + r*cos(t), I(2) + r*sin(t), [O(1) H(1)], [O(2) H(2)], 'w--')
 hold on
 P = [G I O H];

@@ -25,6 +25,7 @@ gap = s(:, 1:2)' - V * (c .* cos(w * t45'));
 largest_gap = max(abs(gap(:)))         % in cm. ode45 keeps about 3 digits.
 exchange_time = pi / (w(2) - w(1))     % seconds for the motion to reach mass 2
 
+figure
 subplot(2, 1, 1)
 plot(t, x(1, :), t45, s(:, 1), 'o')
 title('Mass 1')

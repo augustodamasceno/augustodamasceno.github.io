@@ -28,6 +28,7 @@ pooled_size = size(pooled)
 weights_conv = numel(left_edge)
 weights_full = numel(I) * numel(A)
 
+figure
 subplot(2, 2, 1)
 imagesc(I)
 axis square

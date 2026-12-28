@@ -643,7 +643,7 @@ def run(name, args, n, call):
     def f(*vals):
         out = call(main[0], list(vals))
         o.refuse(name, out)
-        if not is_ode and o.is_complex(out):
+        if not is_ode and o.is_complex(out) and name != "fzero":
             raise bad("realonly")
         return out
     if is_ode:
@@ -660,6 +660,11 @@ def run(name, args, n, call):
 
     def number(x):
         y = f(x)
+        if o.is_complex(y):
+            # Only fzero gets here, whose search stops at one complex value.
+            if np.asarray(y).size != 1:
+                raise bad("realonly")
+            return complex(np.asarray(y).reshape(-1)[0])
         if o.is_str(y) or np.asarray(y).size != 1:
             raise bad("fzeroval")
         return float(np.asarray(o.codes(y), dtype=np.float64).reshape(-1)[0])
@@ -723,6 +728,7 @@ def run(name, args, n, call):
         except nr.NumericError as e:
             raise bad(e.code) from None
         message = {1: "Found a root within the tolerance.", -3: "The search met a value of the function that is not finite.",
+                   -4: "The search met a complex value of the function.",
                    -5: "The point may be a pole, not a root.", -6: "The search found no change of sign."}[flag]
         out = one(intervaliterations=np.float64(passes), iterations=np.float64(steps), funcCount=np.float64(calls),
                   algorithm=text("bisection, interpolation"), message=text(message))

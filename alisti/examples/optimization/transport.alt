@@ -36,6 +36,7 @@ for k = 1:numel(size3)
   end
 end
 
+figure
 subplot(2, 1, 1)
 bar(X')
 title(sprintf('Boxes to each city, cost %g', cost))

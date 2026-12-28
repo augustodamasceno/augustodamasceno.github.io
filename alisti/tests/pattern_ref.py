@@ -343,13 +343,14 @@ def regexp(name, args, n, bad):
                     return word(found[0].group()) if found else word(None if is_string else "")
                 return texts([m.group() for m in found])
             if key == "tokens":
-                return (tokens(found[0]) if found else texts([])) if once else cell([tokens(m) for m in found])
+                # With no match, the tokens of a string are 0 by 0 strings.
+                return (tokens(found[0]) if found else texts([])) if once else cell([tokens(m) for m in found]) if found or not is_string else texts([])
             if key == "tokenextents":
                 return (extents(found[0]) if found else empty) if once else cell([extents(m) for m in found])
             if key == "names":
                 fields = [x for x in names if x]
                 if not fields:
-                    return Struct([], objects(1, 1, [{}]))
+                    return Struct([], objects(1, 1, [{}]) if found else objects(0, 0, []))
                 return Struct(fields, objects(*size(found), [{f: word(m.group(names.index(f) + 1) or "") for f in fields} for m in found]))
             edges = [0, *(k for m in found for k in m.span()), len(s)]
             return texts([s[a:b] for a, b in zip(edges[::2], edges[1::2])])
@@ -404,9 +405,40 @@ def regexprep(name, args, bad):
 
 
 # ----- sscanf -----
-FIELD = re.compile(r"%(?P<skip>\*)?(?P<width>[0-9]{1,5})?[lh]?(?:(?P<type>[diuoxfegsc])|\[(?P<no>\^)?(?P<set>\]?[^\]]*)\])")
-INTEGER = {"d": r"[+-]?[0-9]+", "u": r"\+?[0-9]+", "i": r"[+-]?(?:0[xX][0-9A-Fa-f]+|[0-9]+)", "o": r"[+-]?[0-7]+", "x": r"[+-]?(?:0[xX])?[0-9A-Fa-f]+"}
+FIELD = re.compile(r"%(?P<skip>\*)?(?P<width>[0-9]{1,5})?(?P<size>[lh])?(?:(?P<type>[diuoxfegsc])|\[(?P<no>\^)?(?P<set>\]?[^\]]*)\])")
+INTEGER = {"d": r"[+-]?[0-9]+", "u": r"[+-]?[0-9]+", "i": r"[+-]?(?:0[xX][0-9A-Fa-f]+|0[0-7]*|[1-9][0-9]*)", "o": r"[+-]?[0-7]+",
+           "x": r"[+-]?(?:0[xX](?=[0-9A-Fa-f]))?[0-9A-Fa-f]+"}
 REAL = re.compile(r"[+-]?(?:(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?|[iI][nN][fF]|[nN][aA][nN])")
+HEX = re.compile(r"[+-]?0[xX](?:[0-9A-Fa-f]+\.?[0-9A-Fa-f]*|\.[0-9A-Fa-f]+)")
+POWER = re.compile(r"[pP](?:[+-]?[0-9]+)?")
+BITS = {"l": 64, "h": 16, None: 32}
+
+
+def real_at(text):
+    """The text of the number that %f reads at the start of text, and its value. '' when there is none."""
+    if re.match(r"[+-]?0[xX]", text):
+        m = HEX.match(text)
+        p = m and POWER.match(text, m.end())
+        # A p with no digits after it makes it no number.
+        if not m or (p and len(p[0]) == 1):
+            return "", None
+        got = text[:p.end() if p else m.end()]
+        return got, float.fromhex(got)
+    m = REAL.match(text)
+    return (m[0], float(m[0])) if m else ("", None)
+
+
+def integer_at(kind, bits, text):
+    """The text of the whole number at the start of text, and its value as C's strtol and strtoul give it for so many bits."""
+    m = re.match(INTEGER[kind], text)
+    if not m:
+        return "", None
+    digits = m[0].lstrip("+-").lower()
+    base = 16 if kind == "x" or digits.startswith("0x") else 8 if kind == "o" or (kind == "i" and digits[0] == "0") else 10
+    x = int(digits, base) * (-1 if m[0][0] == "-" else 1)
+    if kind in "di":
+        return m[0], min(max(x, -2 ** (bits - 1)), 2 ** (bits - 1) - 1)
+    return m[0], min(x, 2 ** bits - 1) if x >= 0 else max(2 ** bits + x, 0)
 
 
 def fields_of(fmt, bad):
@@ -429,41 +461,39 @@ def fields_of(fmt, bad):
                 body = re.sub(r"(.)-(.)", lambda r: "".join(map(chr, range(ord(r[1]), ord(r[2]) + 1))), m["set"], flags=re.DOTALL)
                 has = (lambda c, b=body: c not in b) if m["no"] else (lambda c, b=body: c in b)
             kind = m["type"] or "["
-            out.append(("field", "f" if kind in "eg" else kind, int(m["width"] or 0), bool(m["skip"]), has))
+            out.append(("field", "f" if kind in "eg" else kind, int(m["width"] or 0), bool(m["skip"]), has, m["size"]))
     return out
 
 
 def sscanf(name, args, n, bad):
-    s, fields = o._single(name, args[0]), None
-    fmt = o._unescape(o._single(name, args[1]))
-    fields = fields_of(fmt, bad)
-    kinds = [f[1] for f in fields if f[0] == "field"]
-    if not kinds:
-        # A format with no field reads nothing: '', and 0 as the count.
-        if n > 2:
-            raise bad("scantext")
-        return [o._one_text(""), np.float64(0)][:max(n, 1)]
-    words = [k in "sc[" for k in kinds]
-    size, most = None, math.inf
+    # A char matrix is read down its columns.
+    s = o.down_text(args[0]) if o.is_char(args[0]) and args[0].shape[0] > 1 else o._single(name, args[0])
+    fields = fields_of(o._unescape(o._single(name, args[1])), bad)
+    kinds = [(f[1], f[5]) for f in fields if f[0] == "field"]
+    words = all(k in "sc[" for k, _ in kinds)
+    # int64 or uint64 when every conversion is %ld or %li, or every one is %lu, %lo or %lx.
+    dtype = None
+    if kinds and all(size == "l" for _, size in kinds):
+        dtype = np.int64 if all(k in "di" for k, _ in kinds) else np.uint64 if all(k in "uox" for k, _ in kinds) else None
+    size = [math.inf]
     if len(args) > 2:
-        v = args[2]
-        if o.is_box(v) or o.is_fn(v) or o.is_char(v) or o.is_str(v) or o.is_complex(v):
+        v = o.types_ref().double(args[2]) if o.is_typed(args[2]) else args[2]
+        if o.is_box(v) or o.is_fn(v) or o.is_char(v) or o.is_str(v) or o.is_complex(v) or o.is_logical(v):
             raise bad("scansize")
-        size = [float(x) for x in o.as2d(v).reshape(-1)]
-        good = lambda x: x >= 1 and x == math.floor(x) if math.isfinite(x) else x == math.inf  # noqa: E731
-        if len(size) not in (1, 2) or not all(map(good, size)) or (len(size) == 2 and math.isinf(size[0])):
+        v = o.as2d(v)
+        size = [float(x) for x in v.reshape(-1)]
+        if v.shape not in ((1, 1), (1, 2)) or not all(x >= 0 for x in size) or (len(size) == 2 and math.isinf(size[0])):
             raise bad("scansize")
-        most = math.prod(size)
-        if any(words) and math.isfinite(most):
-            raise bad("scantext")
-    if n > 1 and any(words):
-        raise bad("scantext")
-    got, at, state = [], 0, "go"
+        size = [x if math.isinf(x) else math.floor(x) for x in size]
+        if 0 in size:
+            shape = (0, int(v[0, 0] > 0)) if len(size) == 1 else tuple(int(x) for x in size)
+            return [np.zeros(shape), np.float64(0), o._one_text(""), np.float64(1)][:max(n, 1)]
+    most = math.prod(size)
+    got, read, at, state = [], 0, 0, "go"
 
-    def step(k):
+    def step(part):
         """Reads one part of the format. Returns 'go', 'end' or 'fail'."""
-        nonlocal at
-        part = fields[k]
+        nonlocal at, read
         if part[0] == "space" or (part[0] == "field" and part[1] not in "c["):
             at = len(s) - len(s[at:].lstrip(SPACE))
         if part[0] == "space":
@@ -471,58 +501,45 @@ def sscanf(name, args, n, bad):
         if at >= len(s):
             return "end"
         if part[0] == "text":
-            at += s[at] == part[1]
-            return "go" if s[at - 1:at] == part[1] and at else "fail"
-        _, kind, width, skip, has = part
+            if s[at] != part[1]:
+                return "fail"
+            at += 1
+            return "go"
+        _, kind, width, skip, has, bits = part
         rest = s[at:at + (width or (1 if kind == "c" else len(s)))]
         if kind in "sc[":
             stop = next((i for i, c in enumerate(rest) if (c in SPACE if kind == "s" else kind == "[" and not has(c))), len(rest))
-            text, values = rest[:stop], [float(ord(c)) for c in rest[:stop]]
+            text, values = rest[:stop], [ord(c) for c in rest[:stop]]
         else:
-            m = REAL.match(rest) if kind == "f" else re.compile(INTEGER[kind]).match(rest)
-            text = m.group() if m else ""
-            after = rest[len(text):]
-            values = []
-            if m and kind == "f":
-                if re.match(r"[eE](?:[+-]?\Z|[+-]?[^0-9])", after, re.DOTALL) and text[-1] not in "nNfF":
-                    raise bad("scancut")
-                values = [float(text)]
-            elif m:
-                then = fields[(k + 1) % len(fields)]
-                if kind in "diu" and re.match(r"\.[0-9]", after) and then != ("text", "."):
-                    raise bad("scandot")
-                digits = text.lstrip("+-").lower()
-                base = 16 if kind == "x" or digits.startswith("0x") else 8 if kind == "o" or (kind == "i" and digits[0] == "0") else 10
-                if base == 8 and re.search("[89]", digits):
-                    raise bad("scancut")
-                x = int(digits, base)
-                if x >= 2 ** 31:
-                    raise bad("scanbig")
-                values = [-float(x) if text[0] == "-" else float(x)]
+            text, x = real_at(rest) if kind == "f" else integer_at(kind, BITS[bits], rest)
+            values = [x]
         if not text:
             return "fail"
-        got.extend([] if skip else values)
         at += len(text)
+        if not skip:
+            got.extend(values)
+            read += 1
         return "go"
-    while state == "go" and at < len(s) and len(got) < most:
+    # A format with no conversion is read once.
+    while state == "go" and at < len(s) and read < most:
         before = at
-        for k in range(len(fields)):
-            if len(got) >= most:
+        for part in fields:
+            if read < most:
+                state = step(part)
+            if state != "go" or read >= most:
                 break
-            state = step(k)
-            if state != "go":
-                break
-        if at == before:
+        if at == before or not kinds:
             break
-    if all(words):
-        value = o._one_text("".join(chr(int(x)) for x in got))
-    elif not got:
-        value = np.zeros((0, 0))
+    rows = int(min(size[0], len(got)))
+    cols = math.ceil(len(got) / rows) if rows else 0
+    if words:
+        codes = got + [0] * (rows * cols - len(got))
+        value = o._one_text("".join(map(chr, got))) if len(size) == 1 else o.to_char(np.array(codes, dtype=np.float64).reshape(cols, rows).T.copy())
     else:
-        rows = len(got) if size is None or len(size) == 1 else int(size[0])
-        cols = math.ceil(len(got) / rows)
-        value = o.tidy(np.array(got + [0.0] * (rows * cols - len(got))).reshape(cols, rows).T.copy())
-    return [value, np.float64(len(got)), o._one_text("Matching failure in format." if state == "fail" else ""), np.float64(at + 1)]
+        # numpy keeps a value past 2^63 exact only in its own class.
+        table = np.array(got + [0] * (rows * cols - len(got)), dtype=dtype or np.float64).reshape(cols, rows).T.copy()
+        value = o.types_ref().Typed(table) if dtype else o.tidy(table)
+    return [value, np.float64(read), o._one_text("Matching failure in format." if state == "fail" else ""), np.float64(at + 1)]
 
 
 # ----- split, join, extractBetween, pad and the like -----

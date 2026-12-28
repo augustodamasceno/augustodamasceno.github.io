@@ -13,6 +13,7 @@ s = std(data) / sqrt(n);         % standard error of each mean
 t95 = 2.365;                     % Student's t for n - 1 = 7, two sides, 95%
 bar95 = t95 * s
 
+figure
 subplot(2, 1, 1)
 errorbar(dose, m, bar95, 'o-')
 hold on

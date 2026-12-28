@@ -47,14 +47,14 @@ INEXACT_ULPS = 2
 DISTRIBUTION_ULPS = 32
 SYNTAX = {"char", "unexpected", "end", "paren", "bracket", "brace", "quote", "namestart", "starstar", "sign", "endidx", "nametwice"}
 # Errors whose message shows a size, a piece of the line or a part of a variable (c{}, s.a), which oracle.py does not
-# build, or not in every case. They are 53 of the 369 codes the batteries reach, measured with ALISTI_TEXTS (below). For
+# build, or not in every case. They are 48 of the 360 codes the batteries reach, measured with ALISTI_TEXTS (below). For
 # every other code the name in the message must be the one of the reference.
 OWN_TEXT = {
     "accsize", "assign", "big", "cellassign", "cellone", "converge", "delete", "dims", "exceptionset",
     "fieldname", "fields", "fnargs", "format", "formatid", "formatstar", "fuzzyinput", "fuzzyname", "fuzzytwice",
     "grow", "index", "index2", "inner", "interp2method", "linespec", "list", "method", "mfparams", "mftype",
     "nofield", "notcell", "notstruct", "optname", "optvalue", "outputs", "range", "regexback", "regexbad",
-    "regexnew", "regexrep", "reshape", "ruletext", "scanbig", "scancut", "scandot", "scanformat", "size", "strnum",
+    "regexnew", "regexrep", "reshape", "ruletext", "scanformat", "size", "strnum",
     "structarray", "structassign", "subrange", "systemset", "trapz",
 }
 # (code, name of the reference, name of the page) that differ and wait for a fix. One that agrees again fails the test.

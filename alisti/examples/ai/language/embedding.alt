@@ -49,6 +49,7 @@ D = (E - mean(E)) * A;
 xy = [D(:, 1), D(:, 2) + D(:, 3)];
 shift = 0.22 * [1 0 -1 0.5 -0.5 1 0 -1];        % keeps the names of near words apart
 shift = [shift shift];
+figure
 subplot(2, 1, 1)
 imagesc(similar)
 axis square

@@ -23,6 +23,7 @@ height_times_g = g * L * sin(slope)
 
 t = linspace(0, max(t_end), 100);
 x = min(a' * t.^2 / 2, L);
+figure
 subplot(2, 1, 1)
 plot(t, x(1, :), t, x(2, :), '--', t, x(3, :), ':')
 title('Distance down the slope')

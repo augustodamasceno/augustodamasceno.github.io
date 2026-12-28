@@ -25,6 +25,7 @@ m = find(cumsum(s) >= 0.9, 1)
 top_p = zeros(size(p));
 top_p(order(1:m)) = s(1:m) / sum(s(1:m));
 
+figure
 subplot(2, 2, 1)
 bar([cold' p' warm'])
 legend('T = 0.5', '1', '2')

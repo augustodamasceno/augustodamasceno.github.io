@@ -291,9 +291,10 @@
           case 'start': return numbers((m) => m.from + 1);
           case 'end': return numbers((m) => m.to);
           case 'match': return o.once ? (list.length ? word(list[0].text) : isString ? mm.str(null) : mm.text('')) : row(list.map((m) => m.text));
-          case 'tokens': return o.once ? (list.length ? tokens(list[0]) : row([])) : cell(list.map(tokens));
+          // With no match, the tokens of a string are 0×0 strings, and the names a 0×0 struct, as MATLAB.
+          case 'tokens': return o.once ? (list.length ? tokens(list[0]) : row([])) : isString && !list.length ? row([]) : cell(list.map(tokens));
           case 'tokenextents': return o.once ? (list.length ? extents(list[0]) : mm.empty()) : cell(list.map(extents));
-          case 'names': return fields.length ? new mm.Struct(list.length ? 1 : 0, list.length, fields, list.map(record)) : new mm.Struct(1, 1, [], [[]]);
+          case 'names': return fields.length ? new mm.Struct(list.length ? 1 : 0, list.length, fields, list.map(record)) : list.length ? new mm.Struct(1, 1, [], [[]]) : new mm.Struct(0, 0, [], []);
           default: {
             let done = 0;
             const cuts = list.map((m) => { const part = s.slice(done, m.from); done = m.to; return part; });
@@ -376,12 +377,12 @@
         i += c === '%' ? 2 : 1;
         continue;
       }
-      const m = /^%(\*)?(\d{1,5})?(?:l|h)?([diuoxfegsc]|\[(\^?)(\]?[^\]]*)\])/.exec(fmt.slice(i));
+      const m = /^%(\*)?(\d{1,5})?([lh])?([diuoxfegsc]|\[(\^?)(\]?[^\]]*)\])/.exec(fmt.slice(i));
       if (!m || m[2] === '0') return bad('scanformat', fmt.slice(i, i + 4));
-      const item = { type: m[3][0], width: m[2] ? Number(m[2]) : 0, skip: Boolean(m[1]) };
+      const item = { type: m[4][0], width: m[2] ? Number(m[2]) : 0, skip: Boolean(m[1]), long: m[3] === 'l', short: m[3] === 'h' };
       if (item.type === '[') {
         const letters = new Set();
-        const body = m[5];
+        const body = m[6];
         if (!body) bad('scanformat', fmt.slice(i, i + 4));
         for (let k = 0; k < body.length; k++) {
           if (body[k + 1] === '-' && k + 2 < body.length) {
@@ -389,7 +390,7 @@
             k += 2;
           } else letters.add(body[k]);
         }
-        item.has = m[4] ? (c) => !letters.has(c) : (c) => letters.has(c);
+        item.has = m[5] ? (c) => !letters.has(c) : (c) => letters.has(c);
       }
       list.push(item);
       i += m[0].length;
@@ -397,57 +398,66 @@
     return list;
   };
   const NUMBER = {
-    d: /^[+-]?\d+/, u: /^\+?\d+/, i: /^[+-]?(?:0[xX][0-9A-Fa-f]+|\d+)/, o: /^[+-]?[0-7]+/, x: /^[+-]?(?:0[xX])?[0-9A-Fa-f]+/,
+    d: /^[+-]?\d+/, u: /^[+-]?\d+/, i: /^[+-]?(?:0[xX][0-9A-Fa-f]+|0[0-7]*|[1-9]\d*)/, o: /^[+-]?[0-7]+/, x: /^[+-]?(?:0[xX](?=[0-9A-Fa-f]))?[0-9A-Fa-f]+/,
     f: /^[+-]?(?:(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|inf|nan)/i,
+    // %f reads a hexadecimal number too: 0x1.8p1 is 3.
+    hex: /^[+-]?0[xX](?:[0-9A-Fa-f]+\.?[0-9A-Fa-f]*|\.[0-9A-Fa-f]+)(?:[pP][+-]?\d+)?/,
   };
-  const numberOf = (type, s) => {
-    const minus = s[0] === '-';
+  // The digits that a conversion of numbers takes from the start of a text, or '' when there are none.
+  const digitsAt = (type, text) => {
+    if (type !== 'f' || !/^[+-]?0[xX]/.test(text)) return (NUMBER[type].exec(text) || [''])[0];
+    const [got] = NUMBER.hex.exec(text) || [''];
+    return got && !/p/i.test(got) && /^p/i.test(text.slice(got.length)) ? '' : got;
+  };
+  // A whole number of so many bits, as C reads one: a value past the limits stops at the limit, and with %u, %o and %x a
+  // negative one counts down from 2^bits.
+  const wholeOf = (type, bits, s) => {
     const digits = s.replace(/^[+-]/, '');
-    let x;
-    if (type === 'f') x = /^i/i.test(digits) ? Infinity : /^n/i.test(digits) ? NaN : Number(digits);
-    else if (type === 'x' || /^0x/i.test(digits)) x = parseInt(digits.replace(/^0x/i, ''), 16);
-    else if (type === 'o' || (type === 'i' && /^0\d/.test(digits))) x = /[89]/.test(digits) ? null : parseInt(digits, 8);
-    else x = Number(digits);
-    return minus && x !== null ? -x : x;
+    const hex = /^0x/i.test(digits);
+    const base = type === 'x' || hex ? '0x' : type === 'o' || (type === 'i' && digits[0] === '0') ? '0o' : '';
+    const size = BigInt(base + (hex ? digits.slice(2) : digits));
+    const x = s[0] === '-' ? -size : size;
+    const top = 1n << BigInt('di'.includes(type) ? bits - 1 : bits);
+    if ('di'.includes(type)) return x < -top ? -top : x >= top ? top - 1n : x;
+    return x >= 0n ? (x >= top ? top - 1n : x) : x < -top ? 0n : top + x;
   };
   const blank = (c) => c === ' ' || (c >= '\t' && c <= '\r');
   // [A, n, errmsg, next] = sscanf(s, format, size)
   const sscanf = (args, n, bad) => {
     const mm = M();
     const { single } = A.strings;
-    const s = single(args[0], bad);
+    // A char matrix is read down its columns, as MATLAB.
+    const [given] = args;
+    const s = mm.isChar(given) && given.rows > 1 ? mm.letters(mm.valuesF(given)) : single(given, bad);
     const list = formatOf(A.strings.unescape(single(args[1], bad)), bad);
     const fields = list.filter((x) => x.type);
-    // A format with no field reads nothing: '', and 0 as the count.
-    if (!fields.length) {
-      if (n > 2) bad('scantext');
-      return [mm.text(''), 0].slice(0, Math.max(n, 1));
-    }
     const isText = (x) => 'sc['.includes(x.type);
     const words = fields.every(isText);
+    // The result is int64 or uint64 when every conversion is %ld or %li, or every one is %lu, %lo or %lx.
+    const kinds = new Set(fields.map((x) => (!x.long || !'diuox'.includes(x.type) ? '' : 'di'.includes(x.type) ? 'int64' : 'uint64')));
+    const kind = kinds.size === 1 ? [...kinds][0] : '';
+    // The size counts what the conversions read, and a text counts once: sscanf('12 ab', '%d %s', 2) reads both.
     let rows = Infinity;
     let cols = 1;
     if (args.length > 2) {
-      const size = args[2];
-      if (mm.isBox(size) || mm.isFn(size) || mm.isChar(size) || mm.isStr(size) || mm.isComplex(size)) bad('scansize');
+      const size = mm.isTyped(args[2]) ? new mm.Mat(args[2].rows, args[2].cols, Float64Array.from(args[2].list, Number)) : args[2];
+      if (mm.isBox(size) || mm.isFn(size) || mm.isChar(size) || mm.isStr(size) || mm.isComplex(size) || mm.isLogical(size)) bad('scansize');
       const d = Array.from(mm.values(size));
-      const whole = (x) => Number.isInteger(x) && x > 0;
-      if (d.length === 1 && (whole(d[0]) || d[0] === Infinity)) [rows] = d;
-      else if (d.length === 2 && whole(d[0]) && (whole(d[1]) || d[1] === Infinity)) [rows, cols] = d;
-      else bad('scansize');
-      if (fields.some(isText) && rows * cols !== Infinity) bad('scantext');
+      if (mm.shape(size)[0] !== 1 || d.length > 2 || !d.length || !d.every((x) => x >= 0) || (d.length === 2 && d[0] === Infinity)) bad('scansize');
+      [rows, cols = 1] = d.map(Math.floor);
+      if (d.length === 1 && d[0] === 0) cols = 0;
+      if (rows === 0 || cols === 0) return [new mm.Mat(rows, cols), 0, mm.text(''), 1].slice(0, Math.max(n, 1));
     }
-    if (n > 1 && fields.some(isText)) bad('scantext');
     const most = rows * cols;
     const out = [];
+    let read = 0;
     let at = 0;
     let failed = false;
     const skipSpace = () => { while (at < s.length && blank(s[at])) at += 1; };
-    scan: while (at < s.length && out.length < most) {
+    scan: while (at < s.length && read < most) {
       const before = at;
-      for (let k = 0; k < list.length; k++) {
-        const item = list[k];
-        if (out.length >= most) break scan;
+      for (const item of list) {
+        if (read >= most) break scan;
         if (item.space || (item.type && item.type !== 'c' && item.type !== '[')) skipSpace();
         if (item.space) continue;
         if (at >= s.length) break scan;
@@ -461,39 +471,33 @@
         if (isText(item)) {
           const ok = item.type === 's' ? (c) => !blank(c) : item.type === 'c' ? () => true : item.has;
           while (at + got.length < s.length && got.length < room && ok(s[at + got.length])) got += s[at + got.length];
-          if (!got) { failed = true; break scan; }
-          if (!item.skip) for (const c of got.split('')) out.push(c.charCodeAt(0));
         } else {
-          const type = 'eg'.includes(item.type) ? 'f' : item.type;
-          const rest = s.slice(at, at + Math.min(room, 400));
-          const m = NUMBER[type].exec(rest);
-          if (!m) { failed = true; break scan; }
-          [got] = m;
-          const next = rest.slice(got.length);
-          if (type === 'f' && /^[eE](?:[+-]?$|[+-]?\D)/.test(next) && !/^[+-]?[in]/i.test(got)) bad('scancut', got + next.slice(0, 3));
-          // %d on 2.5: 2 when the format goes on with a point. MATLAB does not say what else it could be.
-          const then = list[(k + 1) % list.length];
-          if ('diu'.includes(type) && /^\.\d/.test(next) && then.text !== '.') bad('scandot', got + next.slice(0, 3));
-          const x = numberOf(type, got);
-          if (x === null) bad('scancut', got);
-          if (type !== 'f' && Math.abs(x) >= 2 ** 31) bad('scanbig', got);
-          if (!item.skip) out.push(x);
+          got = digitsAt('eg'.includes(item.type) ? 'f' : item.type, s.slice(at, at + Math.min(room, 400)));
         }
+        if (!got) { failed = true; break scan; }
         at += got.length;
+        if (item.skip) continue;
+        read += 1;
+        if (isText(item)) for (const c of got.split('')) out.push(c.charCodeAt(0));
+        else if ('feg'.includes(item.type)) out.push(A.text.numberIn(got));
+        else {
+          const x = wholeOf(item.type, item.long ? 64 : item.short ? 16 : 32, got);
+          out.push(kind ? x : Number(x));
+        }
       }
-      if (at === before) break;
+      // A format with no conversion is read once.
+      if (at === before || !fields.length) break;
     }
-    const read = out.length;
+    // Fewer values than rows make a shorter column. Otherwise zeros fill the last column.
+    const count = out.length;
+    const r = Math.min(rows, count);
+    const c = r ? Math.ceil(count / r) : 0;
+    while (out.length < r * c) out.push(kind ? 0n : 0);
+    const across = out.map((_, k) => out[(k % c) * r + Math.floor(k / c)]);
     let value;
-    if (words) value = mm.text(mm.letters(out));
-    else if (!out.length) value = mm.empty();
-    else if (rows === Infinity) value = mm.tidy(new mm.Mat(out.length, 1, Float64Array.from(out)));
-    else {
-      const r = args[2] !== undefined && mm.numel(args[2]) === 1 ? out.length : rows;
-      const c = Math.ceil(out.length / r);
-      while (out.length < r * c) out.push(0);
-      value = mm.tidy(new mm.Mat(r, c, Float64Array.from(out, (_, k) => out[(k % c) * r + Math.floor(k / c)])));
-    }
+    if (words) value = rows === Infinity || args[2] === undefined || mm.numel(args[2]) === 1 ? mm.text(mm.letters(out.slice(0, count))) : new mm.Mat(r, c, Float64Array.from(across), true);
+    else if (kind) value = new mm.Typed(r, c, kind, mm.LISTS[kind].from(across));
+    else value = count ? mm.tidy(new mm.Mat(r, c, Float64Array.from(across))) : mm.empty();
     return [value, read, mm.text(failed ? 'Matching failure in format.' : ''), at + 1];
   };
 

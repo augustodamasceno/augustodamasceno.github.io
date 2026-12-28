@@ -16,6 +16,7 @@ stop_at = at
 training_loss = [plain(end, 1) plain(at, 1) decay(end, 1)]     % plain, early stopping, decay
 test_loss = [plain(end, 2) plain(at, 2) decay(end, 2)]
 
+figure
 subplot(2, 1, 1)
 k = 10:10:steps;
 semilogy(k, plain(k, 1), 'm:', k, plain(k, 2), 'm-', k, decay(k, 1), 'g:', k, decay(k, 2), 'g-', at, plain(at, 2), 'wo')

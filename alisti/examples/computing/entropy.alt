@@ -13,6 +13,7 @@ H_repeat = entropy_of('abababababababababababab')
 H_one = entropy_of('aaaaaaaaaaaaaaaaaaaaaaaa')
 H_all = entropy_of('abcdefghijklmnopqrstuvwxyz')
 
+figure
 bar(counts)
 hold on
 for k = 1:numel(letters)

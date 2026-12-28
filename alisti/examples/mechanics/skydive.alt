@@ -34,6 +34,7 @@ s = linspace(t1, t2, 2000);
 [z, dz] = deval(glide, s);
 strongest_pull = max(-dz(2, :)) / g      % in g
 
+figure
 subplot(2, 1, 1)
 plot(t, y(1, :), s, z(1, :), t1, opens, 'o')
 title('Height')

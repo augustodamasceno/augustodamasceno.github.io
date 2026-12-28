@@ -44,6 +44,7 @@ for d = 1:10
   by_d(d) = min(e);
 end
 
+figure
 subplot(3, 1, 1)
 scatter(vga_vco, vga_ppm)
 hold on

@@ -28,6 +28,7 @@ area = trapz(alarms, found)
 % The area is also the chance that a real case scores higher than another person.
 pairs = mean(mean(score(1:40)' > score(41:end)))
 
+figure
 subplot(2, 1, 1)
 imagesc(confusion, [0 700])              % a wide scale keeps the cells dark, so the text shows
 hold on

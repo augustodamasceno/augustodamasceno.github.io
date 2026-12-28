@@ -41,6 +41,7 @@ while x > 0
   py(end + 1) = y;
 end
 
+figure
 subplot(2, 1, 1)
 plot([0 6], [0 6], '--', px, py, '-o')
 axis equal

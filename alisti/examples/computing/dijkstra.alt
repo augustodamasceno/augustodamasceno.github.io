@@ -38,6 +38,7 @@ path
 m = size(E, 1);
 X = [xy(E(:, 1), 1) xy(E(:, 2), 1) NaN * ones(m, 1)]';
 Y = [xy(E(:, 1), 2) xy(E(:, 2), 2) NaN * ones(m, 1)]';
+figure
 plot(X(:), Y(:), xy(path, 1), xy(path, 2), 'g')
 hold on
 scatter(xy(:, 1), xy(:, 2))

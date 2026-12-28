@@ -908,7 +908,7 @@
      "forms": [
       "switch value ... case a ... case {b, c} ... otherwise ... end"
      ],
-     "text": "Runs the lines of the first case that has the same value: the same number, or the same text. A case with a cell array takes any value in it. otherwise runs when no case fits, and is optional. Only one case runs, so it needs no break.",
+     "text": "Runs the lines of the first case that has the same value: the same number, or the same text. A case with a cell array takes any value in it. A letter counts as its code, and a string against a number is an error, as MATLAB. otherwise runs when no case fits, and is optional. Only one case runs, so it needs no break.",
      "examples": [
       {
        "code": "day = 'sun';\nswitch day\n  case {'sat', 'sun'}\n    rest = true\n  otherwise\n    rest = false\nend",
@@ -1036,7 +1036,7 @@
       "f = @(~, y) expr",
       "[a, b] = f(x)"
      ],
-     "text": "@(x) makes a function from an expression. It keeps the variables it uses with the values they had when it was made. @sin names a function, to pass it to fzero or ode45. ~ takes the place of an input that is not used. A handle gives several outputs when its expression is one call, or a list such as c{:}. A handle that gives no value, such as @(x) disp(x), is called alone on its line.",
+     "text": "@(x) makes a function from an expression. It keeps the variables it uses with the values they had when it was made. @sin names a function, to pass it to fzero or ode45. ~ takes the place of an input that is not used. A handle gives several outputs when its expression is one call, or a list such as c{:}. [a, b] = f(x) fills a first, then b. A handle that gives no value, such as @(x) disp(x), is called alone on its line.",
      "examples": [
       {
        "code": "f = @(x) x.^2 + 1;\nf(3)",
@@ -1812,7 +1812,7 @@
      "forms": [
       "rem(x, y)"
      ],
-     "text": "Remainder after division, with the sign of x. rem(x, 0) is NaN. A quotient next to a whole number counts as whole, as in mod. Takes real numbers.",
+     "text": "Remainder after division, with the sign of x. rem(x, 0) is NaN, and 0 for integers. A quotient next to a whole number counts as whole, as in mod. Takes real numbers.",
      "examples": [
       {
        "code": "rem(7, 3)",
@@ -2455,7 +2455,7 @@
      "forms": [
       "gamma(x)"
      ],
-     "text": "The gamma function, value by value. gamma(n + 1) is n! for a whole n. It is Inf at 0 and at the negative whole numbers.",
+     "text": "The gamma function, value by value. gamma(n + 1) is n! for a whole n. It is Inf at 0, at the negative whole numbers and at -Inf, as MATLAB.",
      "examples": [
       {
        "code": "gamma(0.5)^2",
@@ -4417,7 +4417,7 @@
       "[y, i] = sort(x)",
       "sort(c)"
      ],
-     "text": "Values in increasing order, each column by default, or from the largest with 'descend'. [y, i] = sort(x) also gives where each one came from. NaN goes last, or first with 'descend'. Equal values keep their order. Complex values go by abs, then by angle, as MATLAB. Strings go by the codes of their letters, with <missing> last. A cell array of text, as a row or a column, sorts the same way, up only. sort(x, 'd') is enough for 'descend'.",
+     "text": "Values in increasing order, each column by default, or from the largest with 'descend'. [y, i] = sort(x) also gives where each one came from. NaN goes last, or first with 'descend'. Equal values keep their order. Complex values go by abs, then by angle, as MATLAB. Strings go by the codes of their letters, with <missing> last. A cell array of text sorts the same way, up only, each column of a matrix on its own. sort(x, 'd') is enough for 'descend'.",
      "examples": [
       {
        "code": "sort([3 1 2])",
@@ -4466,6 +4466,12 @@
        "code": "sort({'pear', 'apple', 'fig'})",
        "out": [
         "ans = {'apple', 'fig', 'pear'}"
+       ]
+      },
+      {
+       "code": "sort({'d', 'b'; 'c', 'a'})",
+       "out": [
+        "ans = {'c', 'a'; 'd', 'b'}"
        ]
       }
      ]
@@ -4803,7 +4809,7 @@
       "[c, ia, ic] = unique(x)",
       "unique(c)"
      ],
-     "text": "Each value once, in increasing order, or in the order they first come with 'stable'. [c, ia, ic] = unique(x) also gives where each value first is, so c = x(ia), and where each value of x went, so x(:) = c(ic). With 'last', ia points at the last place of each value. With 'rows', each row of A once, so c = A(ia, :). Complex values go by abs, then angle, as in sort. Strings go by their letter codes. Each NaN and each <missing> stays, as in MATLAB. A row gives a row, anything else a column. The options may come in any order. A cell array of text works too.",
+     "text": "Each value once, in increasing order, or in the order they first come with 'stable'. [c, ia, ic] = unique(x) also gives where each value first is, so c = x(ia), and where each value of x went, so x(:) = c(ic). With 'last', ia points at the last place of each value, and with 'stable' too, c goes by those places. With 'rows', each row of A once, so c = A(ia, :). Complex values go by abs, then angle, as in sort. Strings go by their letter codes. Each NaN and each <missing> stays, as in MATLAB. A row gives a row, anything else a column. The options may come in any order. A cell array of text works too.",
      "examples": [
       {
        "code": "unique([3 1 2 1 3])",
@@ -5588,7 +5594,7 @@
      "forms": [
       "sprintf(format, a, ...)"
      ],
-     "text": "Text from a format, as C's printf. %d, %f, %e, %g and %s take values in order. \\n is a new line, and \\x41 is the letter with that code. When there are more values than fields, the format repeats. A value that does not fit its field takes %e, as 1.5 with %d. %s takes a row of letter codes as text. An empty value takes one field and writes nothing. A * takes the width or the precision from the values, as in '%*d'. %2$s takes the second value, so the format can change the order. A complex value gives its real part. All as MATLAB.",
+     "text": "Text from a format, as C's printf. %d, %f, %e, %g and %s take values in order. \\n is a new line, and \\x41 is the letter with that code. When there are more values than fields, the format repeats. A value that does not fit its field takes %e, as 1.5 with %d. %s takes a row of letter codes as text. An empty value takes one field and writes nothing. A * takes the width or the precision from the values, as in '%*d'. %2$s takes the second value, so the format can change the order. The text ends there when that value is missing or has many numbers. A complex value gives its real part. All as MATLAB.",
      "examples": [
       {
        "code": "sprintf('%.2f', pi)",
@@ -5702,7 +5708,7 @@
       "string(A)",
       "string(c)"
      ],
-     "text": "A string from a number or from a char array. A number gets 5 significant digits at most, as MATLAB. Each value of a matrix gives its own string, and NaN gives <missing>. A complex number gives a+bi, as num2str, and keeps a zero imaginary part. A cell array gives a string for each cell, which must hold one text or one number. string(missing) is <missing>.",
+     "text": "A string from a number or from a char array. A number gets 5 significant digits at most, as MATLAB. Each value of a matrix gives its own string, and NaN gives <missing>. A complex number gives a+bi, as num2str, and keeps a zero imaginary part. A cell array gives a string for each cell, which must hold one text, one number or one logical value. string(missing) is <missing>.",
      "examples": [
       {
        "code": "string(pi)",
@@ -6604,7 +6610,7 @@
       "sscanf(t, format, size)",
       "[A, n, message, next] = sscanf(...)"
      ],
-     "text": "Reads the values of a text by a format, over and over until the text ends or does not match. The result is a column, or an array of the size given, filled down the columns. %d reads whole numbers, %f any number, %x hexadecimal, %s text and %*d skips one. n is how many it read, and next the place where it stopped. A format with no conversion reads nothing.",
+     "text": "Reads the values of a text by a format, over and over until the text ends or does not match. The result is a column, or an array of the size given, filled down the columns. %d reads whole numbers, up to 32 bits, %ld up to 64, %f any number, %x hexadecimal, %s text and %*d skips one. n is how many it read, and next the place where it stopped. A format with no conversion reads nothing.",
      "examples": [
       {
        "code": "sscanf('3 4.5 1e2', '%f')",
@@ -6637,6 +6643,18 @@
         "n = 1",
         "message = 'Matching failure in format.'",
         "next = 6"
+       ]
+      },
+      {
+       "code": "sscanf('99999999999', '%ld')",
+       "out": [
+        "ans = 99999999999 (int64)"
+       ]
+      },
+      {
+       "code": "sscanf('abcd', '%c', [2 2])",
+       "out": [
+        "ans = ['ac'; 'bd']"
        ]
       }
      ]
@@ -8088,7 +8106,7 @@
      "forms": [
       "single(x)"
      ],
-     "text": "Numbers in 4 bytes, with about 7 digits, as float32 of NumPy. A single and a double give a single.",
+     "text": "Numbers in 4 bytes, with about 7 digits, as float32 of NumPy. A single and a double give a single, and a comparison uses the exact values.",
      "examples": [
       {
        "code": "single(0.1)",
@@ -8106,6 +8124,18 @@
        "code": "double(single(0.1))",
        "out": [
         "ans = 0.10000000149011612"
+       ]
+      },
+      {
+       "code": "single(0.1) == 0.1",
+       "out": [
+        "ans = 0"
+       ]
+      },
+      {
+       "code": "x = 1:3;\nx(2) = single(0.5)",
+       "out": [
+        "x = [1 0.5 3]"
        ]
       }
      ]
@@ -8557,7 +8587,7 @@
      "forms": [
       "bitshift(a, k)"
      ],
-     "text": "Moves the bits of a by k places: to the left when k is positive, to the right when it is negative. A double is taken as 64 bits, and an integer keeps its class. Bits past the last one are lost.",
+     "text": "Moves the bits of a by k places: to the left when k is positive, to the right when it is negative. A double is taken as 64 bits, and an integer keeps its class. Bits past the last one are lost. The last bit of a signed integer is its sign, so bitshift(int8(100), 1) is -56.",
      "examples": [
       {
        "code": "bitshift(1, 10)",
@@ -9736,7 +9766,7 @@
       "fzero(f, x0, options)",
       "[x, fx, flag, info] = fzero(f, x0)"
      ],
-     "text": "A point near x0 where f is 0, with MATLAB's algorithm. With [a b], f must change sign between a and b. When no sign change is found it gives NaN. flag is 1 for a root, -3 when f is not finite, -5 for what may be a pole and -6 when no sign change is found. info has the number of steps. optimset sets TolX. x0 and the values of f must be real, as MATLAB.",
+     "text": "A point near x0 where f is 0, with MATLAB's algorithm. With [a b], f must change sign between a and b. When no sign change is found it gives NaN. flag is 1 for a root, -3 when f is not finite, -4 when f gives a complex value, -5 for what may be a pole and -6 when no sign change is found. info has the number of steps. optimset sets TolX. x0 and the values of f must be real, as MATLAB.",
      "examples": [
       {
        "code": "fzero(@(x) cos(x) - x, 1)",
@@ -11303,7 +11333,7 @@
       "bar(..., 'FaceColor', c)",
       "bar(Y, width)"
      ],
-     "text": "Draws bars. A matrix Y gives a group of bars for each row, with a bar for each column, up to 3 columns, as MATLAB. 'stacked' puts the bars of a group on top of each other, those below 0 going down. 'FaceColor' sets the color, and 'DisplayName' the name in the legend. width is 0.8 when left out. With 1, the bars of a group and the groups touch.",
+     "text": "Draws bars. A matrix Y gives a group of bars for each row, with a bar for each column, up to 9 columns. The first 3 are solid, the next 3 hollow and the last 3 have stripes. 'stacked' puts the bars of a group on top of each other, those below 0 going down. 'FaceColor' sets the color, and 'DisplayName' the name in the legend. width is 0.8 when left out. With 1, the bars of a group and the groups touch.",
      "examples": [
       {
        "code": "bar([3 5 2])",
@@ -11337,6 +11367,12 @@
       },
       {
        "code": "bar([3 5 2], 1)",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "bar(magic(5))\nlegend('a', 'b', 'c', 'd', 'e')",
        "out": [
         "% draws a plot"
        ]
@@ -11699,7 +11735,7 @@
       "imagesc(x, y, C)",
       "imagesc(C, [cmin cmax])"
      ],
-     "text": "Draws matrix C as a grid of colored cells, row 1 at the top: dark for the lowest value, light for the highest. colormap changes the colors. x and y give the centers of the first and last columns and rows. [cmin cmax] fixes the values of the first and last colors. NaN cells are left empty.",
+     "text": "Draws matrix C as a grid of colored cells, row 1 at the top: dark for the lowest value, light for the highest. colormap changes the colors. x and y give the centers of the first and last columns and rows. [cmin cmax] fixes the values of the first and last colors. NaN cells are left empty. C can have any size.",
      "examples": [
       {
        "code": "imagesc([1 2 3; 4 5 6; 7 8 9])\ncolorbar",
@@ -11709,6 +11745,12 @@
       },
       {
        "code": "x = linspace(-1, 1, 40);\n[X, Y] = meshgrid(x);\nimagesc(x, x, X.^2 + Y.^2)",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "x = linspace(-3, 3, 500);\n[X, Y] = meshgrid(x);\nimagesc(x, x, sin(X.^2 + Y.^2))",
        "out": [
         "% draws a plot"
        ]

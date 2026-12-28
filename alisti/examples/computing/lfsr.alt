@@ -27,6 +27,7 @@ for lag = 0:254
 end
 off_peak = unique(R(2:end))
 
+figure
 subplot(2, 1, 1)
 stairs(0:40, out(1:41))
 axis([0 40 -0.5 1.5])

@@ -59,6 +59,7 @@ end
 error_reading = max(abs(out(5:19) - truth(6:20)))
 error_alone = max(abs(out(20:59) - truth(21:60)))
 
+figure
 subplot(2, 1, 1)
 semilogy(loss)
 title('Loss at each step')

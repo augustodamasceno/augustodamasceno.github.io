@@ -8,6 +8,7 @@ limit = 1 ./ (1 - p)'
 at_1024 = amdahl(:, end)'
 gustafson = (1 - p) + p .* N;
 
+figure
 subplot(1, 2, 1)
 semilogx(N, amdahl')
 title('Amdahl: fixed work')

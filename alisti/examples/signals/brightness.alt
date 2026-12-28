@@ -14,6 +14,7 @@ fprintf('%.1f %% of the pixels do not come back\n', lost)
 curve = uint8(255 * (double(photo) / 255).^0.6);
 ends = [min(curve(:)) max(curve(:))]
 
+figure
 subplot(2, 2, 1)
 imagesc(photo, [0 255])
 colormap gray

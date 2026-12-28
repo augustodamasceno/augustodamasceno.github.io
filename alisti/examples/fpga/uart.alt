@@ -23,6 +23,7 @@ end
 range_that_works = [min(errors(good)) max(errors(good))]
 
 n = numel(wire);
+figure
 subplot(3, 1, 1)
 stairs(0:n, [wire wire(end)])
 hold on

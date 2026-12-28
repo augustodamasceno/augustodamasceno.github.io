@@ -23,6 +23,7 @@ end
 overflows = sum(carry(:))
 all_correct = all(all(S + 16 * carry == A + B))
 
+figure
 imagesc(0:15, 0:15, S)
 colorbar
 title('4-bit sum of a and b, mod 16')

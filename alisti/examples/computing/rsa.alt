@@ -22,6 +22,7 @@ end
 c
 decrypted = char(back)
 
+figure
 subplot(2, 1, 1)
 stem(m)
 title('Message, as letter codes')

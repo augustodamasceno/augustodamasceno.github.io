@@ -27,6 +27,7 @@ luckiest = min(needed)
 missing = setdiff(1:n, stickers(1:n))
 share = numel(missing) / n
 
+figure
 histogram(needed, 24)
 hold on
 xline(exact_mean, 'w--', 'mean')

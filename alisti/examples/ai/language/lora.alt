@@ -24,6 +24,7 @@ at_rank_4 = [numbers(4) err(4)]              % numbers to learn, and the error i
 % The error left is the part of the singular values that was cut.
 by_s = 100 * sqrt(sum(s(5:end) .* s(5:end)) / sum(s .* s))
 
+figure
 subplot(2, 1, 1)
 semilogy(s, '-o')
 title('Singular values of the update')

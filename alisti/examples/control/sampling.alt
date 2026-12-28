@@ -5,6 +5,7 @@ gain = 2;
 times = [0.1 0.5 1.0];
 
 [y, t] = step(feedback(gain * plant, 1), 12);
+figure
 plot(t, y)
 hold on
 for T = times

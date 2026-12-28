@@ -26,6 +26,7 @@ end
 % The surface over the base.
 [P, Q] = meshgrid(linspace(-1, 1, 25), linspace(0, 1, 25));
 Y = low(P) + Q .* (high(P) - low(P));
+figure
 subplot(2, 1, 1)
 surf(P, Y, h(P, Y))
 title(sprintf('Volume %.4f', V))

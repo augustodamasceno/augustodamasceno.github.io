@@ -14,6 +14,7 @@ heard(delay + (1:400)) = heard(delay + (1:400)) + 0.4 * ping;
 distance = 343 * lags(k) / rate / 2;
 fprintf('delay of %d samples, wall at %.2f m\n', lags(k), distance)
 
+figure
 subplot(2, 1, 1)
 plot((0:2999) / rate * 1000, heard)
 title('What the microphone hears')

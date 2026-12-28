@@ -14,6 +14,7 @@ half = 1:n/2;             % up to fs / 2
 [~, k] = max(X(half));
 peak = f(k)               % the strongest tone, in Hz
 
+figure
 plot(f(half), 2*X(half))
 title('Spectrum')
 xlabel('frequency (Hz)')

@@ -7,7 +7,7 @@
   SPDX-License-Identifier: BSD-2-Clause
 */
 /* Turns a plot's SVG into a one-page vector PDF: paths, lines, rectangles and circles as PDF paths, text in the
-   standard PDF fonts (Helvetica and Courier), and the clip box of each axes. The SVG must be in the document, so each
+   standard PDF fonts (Helvetica and Courier), the pictures of large images, and the clip box of each axes. The SVG must be in the document, so each
    element has its computed style and its place on the page. One SVG pixel is 0.75 pt, 1/96 of an inch, as CSS. */
 (() => {
   const PT = 0.75;
@@ -210,8 +210,9 @@
     return null;
   };
 
-  // The drawing of one element and its children, in the root's space flipped to PDF's (y up).
-  const draw = (node, root, out, fonts) => {
+  // The drawing of one element and its children, in the root's space flipped to PDF's (y up). fonts gets the fonts in use and
+  // images the picture elements, in order.
+  const draw = (node, root, out, fonts, images) => {
     if (node.nodeType !== 1) return;
     const cs = getComputedStyle(node);
     if (cs.display === 'none') return;
@@ -230,11 +231,18 @@
         // The cm above holds for the clip only: undo it for the children, which set their own.
         out.push(`${matrixOf(root, clip)} cm`);
       }
-      for (const child of node.childNodes) draw(child, root, out, fonts);
+      for (const child of node.childNodes) draw(child, root, out, fonts, images);
       if (clip) out.push('Q');
       return;
     }
     if (!visible) return;
+    if (tag === 'image') {
+      // A picture fills the unit square of PDF, with its first row at the top.
+      const [x, y, w, h] = [node.x, node.y, node.width, node.height].map((v) => v.baseVal.value);
+      images.push(node);
+      out.push('q', `${matrixOf(node, root)} cm`, `${num(w)} 0 0 ${num(-h)} ${num(x)} ${num(y + h)} cm`, `/I${images.length} Do`, 'Q');
+      return;
+    }
     const shape = outline(node);
     if (shape !== null) {
       const { ops, op } = paint(cs, tag === 'line' || tag === 'polyline');
@@ -275,39 +283,59 @@
     return new Uint8Array(await new Response(stream).arrayBuffer());
   };
 
+  // The pixels of a picture element as two PDF objects: its colors, and where it shows. mask is the number of the second.
+  const pictureOf = async (node, mask) => {
+    const img = new Image();
+    img.src = node.getAttribute('href');
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    [canvas.width, canvas.height] = [img.naturalWidth, img.naturalHeight];
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0);
+    const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const n = canvas.width * canvas.height;
+    const [ink, shown] = [new Uint8Array(3 * n), new Uint8Array(n)];
+    for (let i = 0; i < n; i++) {
+      ink.set(data.subarray(4 * i, 4 * i + 3), 3 * i);
+      shown[i] = data[4 * i + 3];
+    }
+    const common = `/Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /BitsPerComponent 8 /Interpolate false`;
+    return [{ dict: `${common} /ColorSpace /DeviceRGB /SMask ${mask} 0 R`, data: ink }, { dict: `${common} /ColorSpace /DeviceGray`, data: shown }];
+  };
   // A PDF file (a Blob) of the SVG root, which must be in the document, width × height pixels.
   const fromSvg = async (root, width, height) => {
     const fonts = new Set();
+    const images = [];
     const ops = [`${num(PT)} 0 0 ${num(-PT)} 0 ${num(height * PT)} cm`];
-    for (const child of root.childNodes) draw(child, root, ops, fonts);
-    const content = bytesOf(ops.join('\n'));
-    const packed = await deflate(content);
-    const data = packed || content;
+    for (const child of root.childNodes) draw(child, root, ops, fonts, images);
     const used = [...fonts].sort();
     const fontObj = Object.fromEntries(used.map((f, i) => [f, 5 + i]));
+    // Two objects for each picture, after the fonts.
+    const pictureAt = (i) => 5 + used.length + 2 * i;
+    const pictures = [];
+    for (const [i, node] of images.entries()) pictures.push(...await pictureOf(node, pictureAt(i) + 1));
+    const shown = images.length ? ` /XObject << ${images.map((_, i) => `/I${i + 1} ${pictureAt(i)} 0 R`).join(' ')} >>` : '';
     const objects = [
       '<< /Type /Catalog /Pages 2 0 R >>',
       '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${num(width * PT)} ${num(height * PT)}] /Contents 4 0 R /Resources << /Font << ${used.map((f) => `/${f} ${fontObj[f]} 0 R`).join(' ')} >> >> >>`,
-      null, // the content stream
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${num(width * PT)} ${num(height * PT)}] /Contents 4 0 R /Resources << /Font << ${used.map((f) => `/${f} ${fontObj[f]} 0 R`).join(' ')} >>${shown} >> >>`,
+      { dict: '', data: bytesOf(ops.join('\n')) }, // the content stream
       ...used.map((f) => `<< /Type /Font /Subtype /Type1 /BaseFont /${FONTS[f]} /Encoding /WinAnsiEncoding >>`),
+      ...pictures,
     ];
     const parts = [bytesOf('%PDF-1.4\n%\xe2\xe3\xcf\xd3\n')];
     let size = parts[0].length;
     const offsets = [];
-    objects.forEach((body, i) => {
+    const put = (bytes) => { parts.push(bytes); size += bytes.length; };
+    for (const [i, body] of objects.entries()) {
       offsets.push(size);
-      const head = bytesOf(body === null
-        ? `${i + 1} 0 obj\n<< /Length ${data.length}${packed ? ' /Filter /FlateDecode' : ''} >>\nstream\n`
-        : `${i + 1} 0 obj\n${body}\nendobj\n`);
-      parts.push(head);
-      size += head.length;
-      if (body === null) {
-        const tail = bytesOf('\nendstream\nendobj\n');
-        parts.push(data, tail);
-        size += data.length + tail.length;
-      }
-    });
+      if (typeof body === 'string') { put(bytesOf(`${i + 1} 0 obj\n${body}\nendobj\n`)); continue; }
+      const packed = await deflate(body.data);
+      const data = packed || body.data;
+      put(bytesOf(`${i + 1} 0 obj\n<< ${body.dict && `${body.dict} `}/Length ${data.length}${packed ? ' /Filter /FlateDecode' : ''} >>\nstream\n`));
+      put(data);
+      put(bytesOf('\nendstream\nendobj\n'));
+    }
     const xref = [`xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`, ...offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`)].join('');
     parts.push(bytesOf(`${xref}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${size}\n%%EOF\n`));
     return new Blob(parts, { type: 'application/pdf' });

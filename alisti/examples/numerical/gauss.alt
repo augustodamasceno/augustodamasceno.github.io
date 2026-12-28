@@ -28,6 +28,7 @@ x_backslash = A \ b
 difference = max(abs(x - x_backslash))
 residual = norm(A*x - b)
 
+figure
 bar([x x_backslash])
 title('Gaussian elimination against A \ b')
 xlabel('unknown')

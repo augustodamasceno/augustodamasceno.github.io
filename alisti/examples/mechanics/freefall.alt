@@ -35,6 +35,7 @@ total = kinetic + potential;
 energy_of_each_flight = total(1:60:end)
 ratio = energy_of_each_flight(2:end) ./ energy_of_each_flight(1:end-1)    % e^2
 
+figure
 subplot(2, 1, 1)
 plot(t, y)
 title('Height')

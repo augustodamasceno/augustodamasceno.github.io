@@ -26,6 +26,7 @@ best_sentence = sentence
 best_chance = exp(best)
 looked_at = [v * widths * steps, v^steps]    % beginnings each search looks at, at most
 
+figure
 subplot(2, 1, 1)
 bar(100 * [chance best_chance])
 title('Chance of the sentence: widths 1, 2, 3, 5 and all')

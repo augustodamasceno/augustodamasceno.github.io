@@ -21,6 +21,7 @@ last_loss = loss(end)
 guess = X * w > 0;
 accuracy = mean(guess == label)
 
+figure
 subplot(2, 1, 1)
 x = [-4 4];
 line = -(w(1) * x + w(3)) / w(2);        % where p is one half

@@ -14,6 +14,7 @@ steps = 500;
 last_regret = [greedy(end) epsilon(end) ucb(end)]
 plays_on_the_best = [share1(arms) share2(arms) share3(arms)]
 
+figure
 subplot(2, 1, 1)
 plot(1:steps, greedy, 1:steps, epsilon, '--', 1:steps, ucb)
 title('Regret, mean of 100 players')

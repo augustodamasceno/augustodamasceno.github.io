@@ -30,6 +30,7 @@ v = real(V(:, i));
 v = v / sum(v);
 largest_difference = max(abs(r - v))
 
+figure
 subplot(1, 2, 1)
 bar(r)
 title('PageRank')

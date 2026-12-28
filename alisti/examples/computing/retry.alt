@@ -22,6 +22,7 @@ share = zeros(1, most);
 for n = 1:most
   share(n) = sum(tries == n) / sent;
 end
+figure
 bar(1:most, share)
 hold on
 plot(1:most, (1 - loss) * loss .^ (0:most - 1), 'go-')

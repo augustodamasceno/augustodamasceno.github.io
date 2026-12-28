@@ -30,6 +30,7 @@ end
 letters = [numel(snow), numel(dragon), ...
            numel(plant)]
 
+figure
 subplot(2, 2, 1)
 [x, y] = walk(snow, 60, 0);
 plot(x, y)

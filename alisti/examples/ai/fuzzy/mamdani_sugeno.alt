@@ -28,6 +28,7 @@ dirt = (0:0.25:10)';
 line_m = evalfis(m, [dirt, 5 * ones(size(dirt))]);
 line_s = evalfis(s, [dirt, 5 * ones(size(dirt))]);
 
+figure
 subplot(2, 2, 1)
 gensurf(m)
 title('Mamdani')

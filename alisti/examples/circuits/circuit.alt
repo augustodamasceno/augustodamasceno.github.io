@@ -15,6 +15,7 @@ currents = [I(1), I(1) - I(2), I(2), I(2)] % through R1 to R4
 power = currents.^2 .* R                   % watts in each resistor
 total = sum(power)                         % the same as V * I(1)
 
+figure
 bar(currents)
 title('Current in each resistor')
 xlabel('resistor')

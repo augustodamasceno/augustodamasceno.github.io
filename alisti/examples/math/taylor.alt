@@ -4,6 +4,7 @@
 x = linspace(-pi, pi, 200);
 title('Taylor series of sin(x)')
 legend('1 term', '2 terms', '3 terms')
+figure
 hold on
 for n = 1:3
   plot(x, taylor(x, n))

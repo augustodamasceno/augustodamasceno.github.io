@@ -24,6 +24,7 @@ end
 wrong_products = sum(wrong)
 mean_additions = [mean(used1) mean(used2)]
 
+figure
 subplot(2, 2, 1)
 imagesc(bits_of(parts1), [0 1.6])
 title('Shift-and-add: bits of the 8 parts')

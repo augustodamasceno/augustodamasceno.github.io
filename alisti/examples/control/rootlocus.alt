@@ -23,6 +23,7 @@ edge = roots(den + [0 0 0 K_limit])   % two poles on the imaginary axis, at +-sq
 % NaN between the branches leaves a gap, so the three draw as one line.
 x = [real(P(1, :)) NaN real(P(2, :)) NaN real(P(3, :))];
 y = [imag(P(1, :)) NaN imag(P(2, :)) NaN imag(P(3, :))];
+figure
 subplot(2, 1, 1)
 plot(x, y)
 hold on

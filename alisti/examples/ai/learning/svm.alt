@@ -29,6 +29,7 @@ loss = lambda / 2 * (w * w') + mean(max(0, 1 - margin))
 
 x = [-5 5];
 at = @(c) (c - w(1) * x - w(3)) / w(2);      % the line where w1 x1 + w2 x2 + b = c
+figure
 plot(P(1:n, 1), P(1:n, 2), 'o', P(n+1:end, 1), P(n+1:end, 2), 's', x, at(0), 'w', x, at(1), 'w--', x, at(-1), 'w--', P(support, 1), P(support, 2), 'wx')
 axis([-5 5 -5 5])
 axis equal

@@ -23,6 +23,7 @@ steps_ode15s = numel(t15) - 1
 steps_long = numel(t) - 1
 total = max(abs(sum(y, 2) - 1))     % A + B + C stays 1
 
+figure
 subplot(2, 1, 1)
 semilogx(t(2:end), y(2:end, 1), t(2:end), 1e4 * y(2:end, 2), t(2:end), y(2:end, 3))
 title('Robertson''s reaction')

@@ -13,6 +13,7 @@ shape = pchip(x, y, q);
 highest = [max(lines), max(smooth), max(shape)]   % the data stops at 8
 lowest = [min(lines), min(smooth), min(shape)]    % and starts at 0
 
+figure
 subplot(2, 1, 1)
 plot(q, smooth, q, shape, '--', x, y, 'o')
 title('A step through 9 points')

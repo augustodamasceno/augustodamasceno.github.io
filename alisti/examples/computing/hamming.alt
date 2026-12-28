@@ -36,6 +36,7 @@ for m = 0:15
 end
 corrected                  % of 16 * 7 = 112
 
+figure
 % Each bit position has its own syndrome, read as a number from 1 to 7.
 stem(1:7, [4 2 1] * H)
 title('Syndrome of a flip at each bit')

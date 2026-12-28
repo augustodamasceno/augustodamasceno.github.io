@@ -25,6 +25,7 @@ largest_covariance = max(max(abs(cov(scores) - diag(variance))))
 back = scores(:, 1) * V(:, 1)';
 kept = 100 * (1 - sum((centered(:) - back(:)).^2) / sum(centered(:).^2))    % in %
 
+figure
 subplot(2, 2, 1)
 s = [-7 7];
 plot(centered(:, 1), centered(:, 2), 'o', s * V(1, 1), s * V(2, 1), 'w')

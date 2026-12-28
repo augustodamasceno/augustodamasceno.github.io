@@ -28,6 +28,7 @@ for k = 2:steps
 end
 back_to_start = max(abs(next - start))      % after one period the string is back
 
+figure
 subplot(2, 1, 1)
 q = round(steps * [0 1 2 3 4] / 8) + 1;
 plot(x, Y(q(1), :), x, Y(q(2), :), x, Y(q(3), :), x, Y(q(4), :), x, Y(q(5), :))

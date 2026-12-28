@@ -9,6 +9,7 @@ average = mean(ms)
 spread = iqr(ms)
 lean = skewness(ms)
 
+figure
 histogram(ms, 40)
 xline(average, '--', 'mean')
 xline(p(1), 'g', '50%')

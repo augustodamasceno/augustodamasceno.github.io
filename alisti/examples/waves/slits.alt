@@ -25,6 +25,7 @@ for k = m
 end
 found
 
+figure
 subplot(2, 1, 1)
 plot(angles, two, angles, one_slit, '--')
 title('Two slits')

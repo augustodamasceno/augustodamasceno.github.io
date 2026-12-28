@@ -9,6 +9,7 @@ first = hot(8)
 k = 1:64;
 map = jet(64);
 
+figure
 subplot(2, 2, 1)
 plot(k, map(:, 1), 'r', k, map(:, 2), 'g', k, map(:, 3), 'b')
 title('Channels of jet')

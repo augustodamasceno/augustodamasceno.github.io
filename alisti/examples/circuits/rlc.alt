@@ -24,6 +24,7 @@ zeta = R(1) / R_critical;                   % damping ratio
 overshoot = max(v(:, 1)) - 1
 formula = exp(-pi * zeta / sqrt(1 - zeta^2))
 
+figure
 subplot(2, 1, 1)
 plot(1000 * t, v(:, 1), 1000 * t, v(:, 2), '--', 1000 * t, v(:, 3), ':')
 title('Capacitor voltage after a 1 V step')

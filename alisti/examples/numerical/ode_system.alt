@@ -29,6 +29,7 @@ rk4_at_T = Z(:, end)'
 ode45_at_T = y45(end, :)
 steps_ode45 = numel(t45) - 1
 
+figure
 subplot(2, 1, 1)
 plot(t, Z(1, :), t, Z(2, :), '--')
 title('Prey and predators')

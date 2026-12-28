@@ -15,6 +15,7 @@ turned = rot90(M)
 still_magic = all(sum(turned) == target) && all(sum(turned, 2) == target)
 
 sides = [9 16 18 30];
+figure
 for k = 1:4
   subplot(2, 2, k)
   imagesc(magic(sides(k)))

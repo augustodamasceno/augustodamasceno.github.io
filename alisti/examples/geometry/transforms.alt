@@ -12,6 +12,7 @@ scale = [1.5 0; 0 0.5];
 shear = [1 0.6; 0 1];
 
 names = ["Rotation by 30 degrees" "Scale by 1.5 and 0.5" "Shear" "Rotation, then shear"];
+figure
 for k = 1:4
   if k == 1
     T = rotation;

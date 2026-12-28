@@ -22,6 +22,7 @@ t = b ./ se;
 fprintf('b%d = %8.4f   se = %.4f   t = %7.2f\n', [0:p-1; b'; se'; t']);
 R2 = 1 - sum(r.^2) / sum((y - mean(y)).^2)
 
+figure
 subplot(2, 1, 1)
 plot(fitted, y, 'o', [min(y) max(y)], [min(y) max(y)], '--')
 title('Measured against fitted')

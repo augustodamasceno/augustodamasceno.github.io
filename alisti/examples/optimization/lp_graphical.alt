@@ -34,6 +34,7 @@ R = P(:, [o o(1)]);
 % The three constraint lines, as one line with NaN between them.
 lx = [4 4 NaN 0 7 NaN 0 6];
 ly = [0 9 NaN 6 6 NaN 9 0];
+figure
 plot(lx, ly, ':', R(1, :), R(2, :), '-o', corner(1), corner(2), '*')
 text(corner(1) + 0.2, corner(2) + 0.4, sprintf('best: %g', best))
 title('Region and its corners')

@@ -45,6 +45,7 @@ end
 last_gap = gap(:, end)'                      % m left when time ends
 last_speed = v(:, end)'
 
+figure
 subplot(2, 2, 1)
 plotmf(fis, 'input', 2)
 title('Distance')

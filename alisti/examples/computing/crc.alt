@@ -32,6 +32,7 @@ for len = 2:8
 end
 missed_bursts
 
+figure
 stairs(0:numel(frame), [frame frame(end)])
 axis([0 numel(frame) -0.5 1.5])
 title('The frame: 48 bits of text, then the CRC')

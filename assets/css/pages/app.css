@@ -557,6 +557,8 @@ div.bit { display: grid; place-items: center; }
 /* imagesc cells and color bar bands touch, with no seam; surf faces have thin edges in the background color; mesh
    hides what is behind it with the plot surface. */
 .alisti__cells { stroke-width: 0.5; shape-rendering: crispEdges; }
+.alisti__image { image-rendering: pixelated; }
+.alisti__stripe { fill: none; stroke-width: 1.25; }
 .alisti__band { stroke-width: 0.6; stroke-linejoin: round; }
 .alisti__contour { fill: none; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
 .alisti__contour--edge { stroke: var(--color-bg); stroke-width: 0.75; }

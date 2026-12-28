@@ -9,6 +9,7 @@ k = 4;      % stiffness, in N/m
 f = @(t, y) [y(2); -(c*y(2) + k*y(1)) / m];
 [t, y] = ode45(f, [0 20], [1 0]);
 
+figure
 plot(t, y(:, 1))
 title('Damped spring')
 xlabel('time (s)')

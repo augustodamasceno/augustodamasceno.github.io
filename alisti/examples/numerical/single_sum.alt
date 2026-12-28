@@ -28,6 +28,7 @@ kahan = total
 e1 = abs(double(one_by_one) - k / 10);
 e2 = abs(in_double - k / 10);
 p = round(logspace(1, 5, 200));
+figure
 loglog(p, max(e1(p), 1e-16), p, max(e2(p), 1e-16))
 title('Error of adding 0.1 one by one')
 xlabel('number of terms')

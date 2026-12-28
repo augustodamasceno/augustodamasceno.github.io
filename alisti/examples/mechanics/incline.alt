@@ -35,6 +35,7 @@ v = sqrt(2 * a(k) * L);
 lost = m * g * L * sin(q(k)) - m * v^2 / 2
 work = friction(k) * L
 
+figure
 subplot(2, 1, 1)
 plot(slope, pull, '--', slope, friction)
 title('Forces along the slope')

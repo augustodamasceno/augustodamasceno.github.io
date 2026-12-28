@@ -14,6 +14,7 @@ snr
 ideal = 6.02 * N + 1.76;
 largest_gap = max(abs(snr - ideal))
 
+figure
 subplot(2, 1, 1)
 q = 2 / 2^3;
 x3 = min(q * (floor(x / q) + 0.5), 1 - q/2);

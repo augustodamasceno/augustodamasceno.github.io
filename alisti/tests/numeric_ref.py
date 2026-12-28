@@ -1216,13 +1216,24 @@ def norm(v, p=None):
 
 
 def fzero(func, x0, tol=EPS):
-    """[x, fx, flag, passes of the search, steps, calls of f], as numeric.js."""
+    """[x, fx, flag, passes of the search, steps, calls of f], as numeric.js. func gives a complex value as it is, which ends
+    the search with the flag -4 and is an error anywhere else."""
     calls = passes = steps = 0
 
     def f(t):
         nonlocal calls
         calls += 1
-        return func(t)
+        y = func(t)
+        if isinstance(y, complex):
+            raise NumericError("realonly")
+        return y
+
+    def seek(t):
+        nonlocal calls
+        calls += 1
+        y = func(t)
+        flag = -4 if isinstance(y, complex) else -3 if not math.isfinite(y) else -6 if not math.isfinite(t) else 0
+        return y, flag
     x0s = col_values(x0)
     if not x0s or len(x0s) > 2 or not all(math.isfinite(t) for t in x0s):
         raise NumericError("fzerox")
@@ -1253,15 +1264,15 @@ def fzero(func, x0, tol=EPS):
             passes += 1
             dx *= twosqrt
             a = x - dx
-            fa = f(a)
-            if not math.isfinite(fa) or not math.isfinite(a):
-                return math.nan, math.nan, -6 if math.isfinite(fa) else -3, passes, 0, calls
+            fa, flag = seek(a)
+            if flag:
+                return math.nan, math.nan, flag, passes, 0, calls
             if (fa > 0) != (fb > 0):
                 break
             b = x + dx
-            fb = f(b)
-            if not math.isfinite(fb) or not math.isfinite(b):
-                return math.nan, math.nan, -6 if math.isfinite(fb) else -3, passes, 0, calls
+            fb, flag = seek(b)
+            if flag:
+                return math.nan, math.nan, flag, passes, 0, calls
     most = max(abs(fa), abs(fb))
     fc = fb
     c = d = e = 0.0

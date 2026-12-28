@@ -17,6 +17,7 @@ towards = -v^2 * t ./ distance;
 heard = f * c ./ (c - towards);
 arrival = t + distance / c;
 
+figure
 subplot(2, 2, 1)
 [x, y] = waves(0.5);
 plot(x, y, 0, 0, 'o')

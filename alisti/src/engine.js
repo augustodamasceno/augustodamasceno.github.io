@@ -384,6 +384,8 @@
     const node = spread(at, ws);
     const rhs = given === mm.NOTEXT && !mm.isStr(old) ? mm.NOTHING : given;
     if (mm.isFn(rhs) || mm.isFn(old)) throw fail('fnop', node, '()');
+    // A string array takes the texts and numbers of a cell array: x(1) = {5} puts "5".
+    if (mm.isCell(rhs) && mm.isStr(old) && !mm.isAbsent(old)) return assign(at, ws, textsOf(node, 'string', rhs), old);
     if ([rhs, old].some((v) => mm.isCell(v) || mm.isStruct(v))) return assignBox(node, ws, rhs, old);
     // Strings: x(k) = "b", 'b' or 5 puts one string; [] deletes. A new place left between is <missing>.
     if (old === null ? mm.isStr(rhs) : mm.isStr(old)) {
@@ -398,12 +400,16 @@
     }
     // x(k) = missing puts NaN in an array of numbers.
     if (mm.isAbsent(rhs) && !mm.isChar(old) && !mm.isLogical(old) && !(mm.isTyped(old) && old.kind !== 'single')) return assign(at, ws, mm.filled(...mm.shape(rhs), NaN), old);
-    if (mm.isStr(rhs)) throw fail('strop', node, '()');
+    // A string in an array of double puts the number it holds, NaN when it holds none, and in text its letters.
+    if (mm.isStr(rhs)) {
+      if (mm.isLogical(old) || mm.isTyped(old)) throw fail('strop', node, '()');
+      return assign(at, ws, textCall({ ...node, name: mm.isChar(old) ? 'char' : 'double' }, [rhs]), old);
+    }
     // Single and integer values: x keeps its class, and the new values are put in it (types.js). [] deletes.
     if (mm.isTyped(rhs) || mm.isTyped(old)) {
       const remove = mm.isTyped(old) && rhs === mm.NOTHING;
       const [base, value] = remove ? [old, rhs] : A.types.forAssign(old, rhs, badOf({ ...node, name: node.name }));
-      if (!mm.isTyped(base)) return place(node, ws, base, value);
+      if (!mm.isTyped(base)) return assign(at, ws, value, base);
       const n = base.list.length;
       const out = place(node, ws, n ? mm.places(base) : mm.empty(), remove ? rhs : value.list.length ? mm.places(value, n) : new mm.Mat(value.rows, value.cols));
       const from = mm.LISTS[base.kind].from({ length: n + (remove ? 0 : value.list.length) }, (_, i) => (i < n ? base.list[i] : value.list[i - n]));
@@ -429,12 +435,14 @@
   };
   // [], which any kind of value may grow from.
   const isNone = (v) => M().isMat(v) && !v.char && !v.logical && v.rows === 0 && v.cols === 0;
+  // An empty text or array with no column, which x{1} = v and x(1).a = v make a cell array or a struct, as MATLAB.
+  const isBlank = (v) => M().isMat(v) && !v.logical && v.rows < 2 && v.cols === 0;
   // x(k) = v of a cell array, with a cell array v, or of a struct array, with a struct v of the same fields. [] deletes.
-  // A new x, or [], takes the kind of v. A place made by growing holds [].
+  // A new x takes the kind of v. x = [] is an array of double, which takes neither, as MATLAB. A place made by growing
+  // holds [].
   const assignBox = (node, ws, rhs, old) => {
     const mm = M();
-    const fresh = old === null || isNone(old);
-    const base = fresh ? mm.boxed(rhs, 0, 0, []) : old;
+    const base = old === null ? mm.boxed(rhs, 0, 0, []) : old;
     const remove = rhs === mm.NOTHING;
     if (!mm.isCell(base) && !mm.isStruct(base)) refuse(node, '()', rhs);
     let value = rhs;
@@ -502,11 +510,11 @@
     return list;
   };
   // The new value of old after old step step... = rhs, as s.a.b{3} = rhs. old is null when there is none yet: then, and
-  // for [], the first step makes it, a struct for a field and a cell array for { }. Each index is worked out once.
+  // for [] or '', the first step makes it, a struct for a field and a cell array for { }. Each index is worked out once.
   const put = (node, old, steps, ws, rhs, label) => {
     const mm = M();
     const [step, ...rest] = steps;
-    const fresh = old === null || isNone(old);
+    const fresh = old === null || isBlank(old);
     if (step.kind[0] === '.') {
       const field = fieldOf(step, ws);
       const s = fresh ? new mm.Struct(1, 1, [], [[]]) : old;
@@ -785,27 +793,32 @@
     const s = M().string(v);
     return v.rows < 2 ? s : Array.from({ length: s.length }, (_, k) => s[(k % v.rows) * v.cols + Math.floor(k / v.rows)]).join('');
   };
-  // The texts of a cell array for sort, unique, string and char: each cell holds one row of text, or for string one number too.
+  // The texts of a cell array for sort, unique, string and char: each cell holds one row of text, or for string one number
+  // too, also inside cells of one place, as MATLAB: string({{5}}) is "5".
   const textsOf = (node, name, c) => {
     const mm = M();
     return new mm.Str(c.rows, c.cols, c.list.map((v) => {
       // str2double of a cell that does not hold char is NaN, as MATLAB: str2double({'1', 2}) is [1 NaN].
       if (name === 'str2double') return mm.isChar(v) ? downText(v) : null;
-      const one = mm.isBox(v) && !mm.isStr(v) ? null : mm.isFn(v) ? null : mm.isChar(v) || mm.isStr(v) ? v : name === 'string' && mm.numel(v) === 1 ? v : null;
+      while (name === 'string' && mm.isCell(v) && v.list.length === 1) [v] = v.list;
+      const one = mm.isCell(v) || mm.isStruct(v) || mm.isFn(v) ? null : mm.isChar(v) || mm.isStr(v) ? v : name === 'string' && mm.numel(v) === 1 ? v : null;
       if (one === null || (mm.isChar(one) && one.rows > 1) || (mm.isStr(one) && (name !== 'string' || one.list.length !== 1))) throw fail('celltext', node, name);
       return toStr(one, node).list[0];
     }));
   };
-  // sort(C) of a row or column, and unique(C) with its words, but no 'rows'. MATLAB sorts text up only.
+  // sort(C), each column of a matrix, and unique(C) with its words, but no 'rows'. MATLAB sorts text up only, and takes no
+  // dimension.
   const cellText = (node, name, args) => {
     const mm = M();
     const D = A.data;
     const c = args[0];
     const s = textsOf(node, name, c);
     if (name === 'sort') {
-      if (args.length > 1 || (c.rows !== 1 && c.cols !== 1 && c.list.length)) throw fail('cellsort', node, name);
-      const [, k] = D.ssort(s, D.firstDim(s), false);
-      return [new mm.Cell(c.rows, c.cols, Array.from(mm.values(k), (i) => c.list[i - 1])), k];
+      if (args.length > 1) throw fail('cellsort', node, name);
+      const dim = D.firstDim(s);
+      const [, k] = D.ssort(s, dim, false);
+      // The places along dim: down column p % cols, or along row 1.
+      return [new mm.Cell(c.rows, c.cols, Array.from(mm.values(k), (i, p) => c.list[dim === 1 ? (i - 1) * c.cols + (p % c.cols) : i - 1])), k];
     }
     const rest = data(node, [s, ...args.slice(1)]);
     if (args.slice(1).some((v) => wordOf(node, name, v) === 'rows')) throw fail('uniqueopt', node, name);
@@ -2112,35 +2125,30 @@ const src = partsOf(a);
     if (d.some(Number.isNaN)) throw fail('nanlogic', tree);
     return d.length > 0 && d.every((x) => x !== 0);
   };
-  // One value for switch and case: { text }, null for <missing>, or { re, im }. Text is a row of letters or one string.
-  const single = (v, node, code) => {
+  // The value of switch: one number, or text of any size.
+  const chosen = (tree, ws) => {
     const mm = M();
-    // An integer is its number here. A single, or an integer that a double does not hold, could match in two ways.
-    if (mm.isTyped(v) && v.list.length === 1) {
-      const x = Number(v.list[0]);
-      if (v.kind === 'single' ? !Number.isInteger(x) : Math.abs(x) > 2 ** 53) throw fail('typed', node, code === 'casevalue' ? 'case' : 'switch');
-      return { re: x, im: 0 };
-    }
-    if (mm.isStr(v) && v.list.length === 1) return { text: v.list[0], string: true };
-    if (mm.isChar(v) && (v.rows === 1 || mm.numel(v) === 0)) return { text: mm.string(v) };
-    if (mm.isBox(v) || mm.isFn(v) || mm.isStr(v) || mm.isChar(v) || mm.numel(v) !== 1) throw fail(code, node);
-    return { re: Number(mm.values(v)[0]), im: mm.isComplex(v) ? v.imag[0] : 0 };
-  };
-  // The value of switch, and whether the one of a case is the same, as MATLAB: == for numbers, strcmp for text, and any
-  // value of a cell array. A number is never a text, but MATLAB can take one letter or a string for a number, so those
-  // are errors.
-  const chosen = (tree, ws) => single(run(tree, ws), tree, 'switchvalue');
-  const matches = (a, tree, ws) => {
     const v = run(tree, ws);
-    const same = (item) => {
-      const b = single(item, tree, 'casevalue');
-      if ('text' in a && 'text' in b) return a.text !== null && a.text === b.text;
-      if (!('text' in a) && !('text' in b)) return a.re === b.re && a.im === b.im;
-      const t = 'text' in a ? a : b;
-      if (t.string || t.text.length === 1) throw fail('casemix', tree);
-      return false;
+    if (mm.isFn(v) || mm.isCell(v) || mm.isStruct(v) || (!mm.isStr(v) && !mm.isChar(v) && mm.numel(v) !== 1)) throw fail('switchvalue', tree);
+    return v;
+  };
+  // Is the value of a case the one of switch, or any value of a cell array, from its first? As MATLAB, two values are the same
+  // when isequal says so: 'a' is 97, NaN is nothing, and an array is no single number. A string goes with text only, and
+  // missing with anything but char.
+  const matches = (a, tree, ws) => {
+    const mm = M();
+    const v = run(tree, ws);
+    const same = (b) => {
+      if (mm.isFn(b) || mm.isStruct(b)) throw fail('casevalue', tree);
+      if (mm.isCell(b)) return false;
+      if (mm.isStr(a) || mm.isStr(b)) {
+        const gone = [a, b].find(mm.isAbsent);
+        if (gone ? mm.isChar(a) || mm.isChar(b) : ![a, b].every((x) => mm.isStr(x) || mm.isChar(x))) throw fail('casemix', tree);
+        if (gone) return false;
+      }
+      return A.strings.isequal(a, b, badOf({ ...tree, name: 'case' }));
     };
-    if (!M().isCell(v)) return same(v);
+    if (!mm.isCell(v)) return same(v);
     // In the order of its places, down the columns.
     for (let j = 0; j < v.cols; j++) for (let i = 0; i < v.rows; i++) if (same(v.list[i * v.cols + j])) return true;
     return false;
@@ -2874,8 +2882,7 @@ const src = partsOf(a);
   };
   // The most colors of a map given to colormap.
   const MAX_COLORS = 1024;
-  // The most cells imagesc draws, and the most faces of surf and mesh.
-  const MAX_CELLS = 40000;
+  // The most faces of surf and mesh. imagesc draws any matrix.
   const MAX_FACES = 10000;
   // The text of one row of char or one string, for titles, labels and specs.
   const wordOf = (node, name, v) => {
@@ -3089,7 +3096,6 @@ const src = partsOf(a);
     const at = n >= 3 ? 2 : 0;
     const C = gridOf(node, name, args[at]);
     if (!C.rows && !C.cols) return null;
-    if (C.rows * C.cols > MAX_CELLS) throw fail('cells', node, name, MAX_CELLS);
     const ends = (v, count) => {
       if (v === undefined) return Float64Array.of(1, Math.max(count, 1));
       const t = vectorOf(node, name, v);
@@ -3509,7 +3515,7 @@ const src = partsOf(a);
     const places = Array.from(x.keys()).filter((k) => Number.isFinite(x[k])).sort((p, q) => x[p] - x[q]);
     if (places.some((k, i) => i > 0 && x[k] === x[places[i - 1]])) throw fail('barx', node, name);
     if (places.length < x.length || places.some((k, i) => k !== i)) [x, ...cols] = [x, ...cols].map((v) => Float64Array.from(places, (k) => v[k]));
-    if (cols.length > 3) throw fail('lines3', node, name, cols.length);
+    if (cols.length > MAX_LINES) throw fail('lines9', node, name, cols.length);
     const spec = { line: 'none', marker: 'none', color: null };
     if (one) return [{ x, y: cols[0], spec, ...more }];
     if (!stacked) return cols.map((y, k) => ({ x, y, spec, group: [k, cols.length], ...more }));
@@ -3865,31 +3871,29 @@ const src = partsOf(a);
       for (const t of tree.targets) if (t && readonly(t.name)) throw fail('readonly', t, t.name);
       const from = tree.value;
       if ((from.type !== 'call' && from.type !== 'get') || from.paren) throw fail('multi', from);
-      // An index that reads another output, as [k, x(k)] = f(a), could mean its old value or its new one.
+      // In [k, c{k}] = f(a) MATLAB takes the old k for a cell or a field, and in [k, x(k)] = f(a) the new one. Only the
+      // second is here.
       const given = new Set();
       for (const t of tree.targets) {
         if (!t) continue;
-        if (t.type !== 'name') {
+        if (t.type !== 'name' && t.type !== 'call') {
           const reads = new Set();
-          for (const step of t.type === 'call' ? [t] : t.steps) for (const n of [...(step.args || []), step.expr]) namesIn(n, reads);
+          for (const step of t.steps) for (const n of [...(step.args || []), step.expr]) namesIn(n, reads);
           for (const n of reads) if (given.has(n === 'end' ? t.name : n)) throw fail('multiindex', t, n === 'end' ? t.name : n);
         }
         given.add(t.name);
       }
       const values = from.type === 'call' ? results(from, ws, tree.targets.length) : reach(from, ws, tree.targets.length);
       if (from.type === 'get' && values.length < tree.targets.length) throw fail('listfew', from, from.name, values.length);
-      // Every new value first, then the variables, so an error leaves them as they were. A name given twice, as in
-      // [x(1), x(2)] = f(a), goes on from its last value.
+      // From left to right, as MATLAB: in [k, x(k)] = f(a) the index is the new k, and an error leaves the ones before it set.
       const outputs = [];
-      const now = new Map();
       tree.targets.forEach((t, i) => {
         if (!t) return;
-        const old = now.has(t.name) ? now.get(t.name) : ws.has(t.name) ? ws.get(t.name) : null;
+        const old = ws.has(t.name) ? ws.get(t.name) : null;
         const value = t.type === 'name' ? values[i] : t.type === 'call' ? assign(t, ws, values[i], old) : put(t, old, t.steps, ws, values[i], t.name);
-        now.set(t.name, value);
+        keep(t, ws, t.name, value);
         outputs.push({ name: t.name, value });
       });
-      tree.targets.filter(Boolean).forEach((t, i) => keep(t, ws, t.name, outputs[i].value));
       return { outputs, quiet };
     }
     // c{:} and s.a of a struct array, alone on a line: each value goes to ans in turn, as MATLAB.

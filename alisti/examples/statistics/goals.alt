@@ -12,6 +12,7 @@ fprintf('away wins %.1f%%\n', 100 * sum(sum(triu(P, 1))))
 [h, a] = ind2sub(size(P), k);
 fprintf('likeliest score: %d x %d, with %.1f%%\n', h - 1, a - 1, 100 * best)
 
+figure
 imagesc(goals, goals, 100 * P)
 colorbar
 title('Probability of each score (%)')

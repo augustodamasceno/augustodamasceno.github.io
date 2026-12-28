@@ -20,6 +20,7 @@ for k = 1:4
 end
 noise = sqrt(resnorm / (numel(t) - 4))   % near 0.15
 
+figure
 subplot(2, 1, 1)
 fine = linspace(0, 10, 300);
 plot(t, y, 'o', fine, model(p, fine), fine, model(start, fine), '--')

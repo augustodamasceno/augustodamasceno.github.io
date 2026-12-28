@@ -14,6 +14,7 @@ top = center + 3 * sigma;
 low = center - 3 * sigma;
 out = ml > top | ml < low;
 
+figure
 plot(k, ml, 'o-', 'LineWidth', 1)
 hold on
 scatter(k(out), ml(out), 'sr', 'filled')

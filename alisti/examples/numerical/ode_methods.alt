@@ -27,6 +27,7 @@ opts = odeset('RelTol', 1e-6, 'AbsTol', 1e-9);
 steps = [numel(t2) - 1, (numel(t4) - 1) / 4]     % ode45 gives 4 points for each step
 errors = abs([y2(end) y4(end)] - exact(T))
 
+figure
 subplot(2, 1, 1)
 loglog(h, e(1, :), '-o', h, e(2, :), '-s', h, e(4, :), '-^')
 title('Error at t = 2')

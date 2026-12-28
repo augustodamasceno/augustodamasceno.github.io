@@ -35,6 +35,7 @@ seconds_one = one_ff(at)
 years_two = two_ff(at) / year
 years_three = three_ff(at) / year
 
+figure
 subplot(2, 1, 1)
 semilogy(t, max(left, 1), 'o', t, 4000 * exp(-t / tau))
 title('Flip-flops that have not settled, of 4000')

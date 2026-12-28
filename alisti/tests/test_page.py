@@ -155,6 +155,28 @@ await run('close all');
 await run('bar([1 2 3])');
 say('bars', [thin, widths()]);
 await run('close all');
+// Nine columns: 3 solid, 3 hollow and 3 with stripes, each once in the legend too. A tenth is an error.
+await run('bar(ones(2, 9))');
+say('nine', [...['.alisti__bar', '.alisti__fill', '.alisti__stripe'].map((q) => inPlot(q, () => 1).length), await last('bar(ones(2, 10))')]);
+await run('close all');
+// More than 40000 cells are one picture with a pixel for each: row 1 at the top, and NaN left empty.
+const picture = async () => {
+  const shot = new W.Image();
+  shot.src = inPlot('image', (e) => e.getAttribute('href'))[0];
+  await shot.decode();
+  const canvas = d.createElement('canvas');
+  [canvas.width, canvas.height] = [shot.naturalWidth, shot.naturalHeight];
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(shot, 0, 0);
+  return { size: [canvas.width, canvas.height], count: inPlot('image', () => 1).length, at: [[0, 0], [1, 0], [199, 0], [0, 249], [199, 249]].map(([x, y]) => [...ctx.getImageData(x, y, 1, 1).data]) };
+};
+await run('C = reshape(1:50000, 250, 200); C(1, 2) = NaN;');
+await run('imagesc(C)');
+const upright = await picture();
+await run('close all');
+await run('imagesc([2 1], [1 2], C)');
+say('picture', [upright, await picture()]);
+await run('close all');
 say('emptyPlot', [await last('plot([])'), figsOpen(), d.querySelectorAll('#alisti-plot-1 .alisti__axes').length, await last('close all')]);
 // Tab moves on when the word is whole, and completes when it is not.
 const tab = (text) => { $('alisti-input').value = text; $('alisti-input').setSelectionRange(text.length, text.length); const e = new W.KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }); $('alisti-input').dispatchEvent(e); return [e.defaultPrevented, $('alisti-input').value]; };
@@ -559,6 +581,27 @@ class Page(unittest.TestCase):
             self.assertAlmostEqual(a / b, 0.5, delta=0.02)
         self.assertNotIn("Error", said["emptyPlot"][0])
         self.assertEqual(said["emptyPlot"][1:3], [[1], 1])
+
+    def test_nine_bars(self):
+        """bar takes 9 columns: 3 solid, 3 hollow and 3 with stripes, which are hollow bars with lines. The legend repeats
+        each look once."""
+        solid, hollow, stripes, refused = self.said["nine"]
+        self.assertEqual((solid, hollow, stripes), (6, 12, 6))
+        self.assertIn("9", refused)
+
+    def test_picture(self):
+        """imagesc of 50000 cells is one picture of 200 by 250 pixels. The lowest value has the first color of the map and the
+        highest one the last. A NaN is see-through. When x goes down, the picture turns around."""
+        low, high = [0x55, 0x33, 0x96, 255], [0xF1, 0xE8, 0xFF, 255]
+        upright, turned = self.said["picture"]
+        for p in (upright, turned):
+            self.assertEqual((p["size"], p["count"]), ([200, 250], 1))
+        first, empty, right, below, last = upright["at"]
+        self.assertEqual((first, empty[3], last), (low, 0, high))
+        self.assertEqual(turned["at"][2], first)
+        self.assertEqual(turned["at"][0], right)
+        self.assertEqual(turned["at"][3], last)
+        self.assertEqual(turned["at"][4], below)
 
     def test_tab(self):
         """Tab moves on when the word is whole or unknown, and completes a word that is not."""

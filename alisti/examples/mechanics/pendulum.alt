@@ -12,6 +12,7 @@ small = @(t, y) [y(2); -g / L * y(1)];
 
 period_small = 2*pi*sqrt(L / g)   % in seconds. The full pendulum swings a little slower.
 
+figure
 plot(t1, y1(:, 1) * 180 / pi, t2, y2(:, 1) * 180 / pi, '--')
 title('Pendulum')
 legend('full', 'small angle')

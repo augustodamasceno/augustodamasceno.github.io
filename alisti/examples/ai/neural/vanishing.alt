@@ -39,6 +39,7 @@ end
 first_layer = [sigmoid_size(1) relu_size(1)]
 lost_per_layer = (sigmoid_size(1) / sigmoid_size(layers))^(1 / (layers - 1))
 
+figure
 subplot(2, 1, 1)
 semilogy(1:layers, sigmoid_size, '-o', 1:layers, relu_size, '-s')
 title('Size of the gradient at each layer')

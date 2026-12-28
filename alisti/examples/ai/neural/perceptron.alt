@@ -33,6 +33,7 @@ w
 
 x = [-5 5];
 at = @(k) -(path(k, 1) * x + path(k, 3)) / path(k, 2);     % the line after pass k - 1
+figure
 subplot(2, 1, 1)
 one = truth == 1;
 plot(P(~one, 1), P(~one, 2), 'o', P(one, 1), P(one, 2), 's', x, at(1), ':', x, at(2), '--', x, at(passes), 'w')

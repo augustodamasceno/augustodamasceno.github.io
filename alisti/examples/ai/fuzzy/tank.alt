@@ -49,6 +49,7 @@ last_level = [fuzzy(end), pi_level(end)]
 highest = [max(fuzzy), max(pi_level)]
 lowest_after_60_s = [min(fuzzy(t > 60)), min(pi_level(t > 60))]
 
+figure
 subplot(2, 2, 1)
 plotmf(fis, 'input', 1)
 title('Error of the level')
