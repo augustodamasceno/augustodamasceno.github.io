@@ -3,7 +3,7 @@
 ![Alisti in use: a matrix, its eigenvalues and a linear system on the command line, the variables in the Memory tab, an error with its reason, a plot, an example run from the Doc tab, a script typed in the Editor, five example scripts (a fuzzy system that brakes a car, four solids in 3-D, PID control, k-means and a terrain), the six plots in a grid and a profile saved](../assets/img/alisti-demo-en.gif)
 
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
-`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, errors, 471 functions and 12 commands. The command line, Memory, Editor, Doc and each plot are panels: tabs in groups, with a split to drag between two groups. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
+`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, errors, 477 functions and 12 commands. The command line, Memory, Editor, Doc and each plot are panels: tabs in groups, with a split to drag between two groups. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
 and so on, unless `hold on` or `subplot` puts it in the current one. Plots can be lines, steps, stems, bars, filled polygons, stacked areas, error bars, box plots, pies, arrows, contours, polar plots, 3-D points, lines and
 surfaces, and matrices as colored cells. An axes takes up to 9 lines or groups of bars. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
 runs it and stops at the first error. Lines and scripts run in a Web Worker, so the page stays free. Stop, next to the command line and next to Run in the Editor (or Ctrl+C
@@ -71,13 +71,13 @@ at the end of a script, `A \ b`, `b / A`, `polyval(p, x)`, `polyfit(x, y, n)`, `
 `[r, k] = rlocus(G)`, `[Gm, Pm, Wcg, Wcp] = margin(G)`,
 `filter(b, a, x)`, `det`, `inv`, `norm(x, 1)`, `norm(A)`, `[x, fx, flag] = fzero(f, x0)`, `[t, y] = ode45(f, tspan, y0)`, `ode23`, `deval(sol, t)`,
 `odeset('RelTol', 1e-6)`, `integral(f, a, b)`, `[x, fx] = fminbnd(f, a, b)`, `fminsearch(f, x0)`, `optimset('TolX', 1e-8)`,
-`[t, y] = ode15s(f, tspan, y0)`, `integral2(f, x0, x1, y0, @(x) 1 - x)`, `[x, fx, flag, out, J] = fsolve(f, x0)`, `[p, res, r] = lsqcurvefit(f, p0, x, y, lb, ub)`,
+`[t, y] = ode15s(f, tspan, y0)`, `integral2(f, x0, x1, y0, @(x) 1 - x)`, `[x, fx, flag, out, J] = fsolve(f, x0)`, `[p, res, r] = lsqcurvefit(f, p0, x, y, lb, ub)`, `x = lsqnonneg(C, d)`,
 `[x, fx, flag] = linprog(f, A, b, Aeq, beq, lb, ub)`, `[x, fx, flag] = quadprog(H, f, A, b, Aeq, beq, lb, ub)`, `1 + 2i`, `i`,
 `abs(z)`, `angle`, `real`, `imag`, `conj`, `complex(a, b)`, `isreal`, `z'` (conjugate transpose), `z.'`, `fft(x, n)`,
 `ifft`, `roots(p)`, `poly(r)`, `poly(A)`, `eig(A)`, `[V, D] = eig(A)`, `svd(A)`, `[U, S, V] = svd(A, 'econ')`, `asin(2)`, `sort(z)`,
 `mod(x, y)`, `rem`, `sign`, `fix`, `gcd`, `lcm`, `fliplr`, `flipud`, `circshift(A, k)`, `horzcat`, `vertcat`, `cat(dim, A, B)`, `ndims`,
 `[X, Y] = meshgrid(x, y)`, `ndgrid`, `logspace(a, b, n)`, `dot(a, b)`, `cross(a, b)`, `kron(A, B)`, `trace(A)`, `rank(A)`,
-`rank(A, tol)`, `pinv(A)`, `pinv(A, tol)`, `expm(A)`, `A ^ 2`, `2 ^ A`, `[L, U, P] = lu(A)`,
+`rank(A, tol)`, `pinv(A)`, `pinv(A, tol)`, `expm(A)`, `logm(A)`, `sqrtm(A)`, `[U, T] = schur(A)`, `[P, H] = hess(A)`, `[R, p] = rref(A)`, `A ^ 2`, `2 ^ A`, `[L, U, P] = lu(A)`,
 `[Q, R] = qr(A, 'econ')`, `R = chol(A)`, `[R, p] = chol(A)`, `cond(A, p)`, `null(A)`, `orth(A)`, `diag(v, k)`, `diag(A)`, `triu(A, k)`, `tril(A, k)`,
 `randperm(n, k)`, `conv2(A, B, 'same')`, `bitand`, `bitor`, `bitxor`, `bitshift(a, k)`, `dec2bin(d, n)`, `bin2dec`,
 `dec2hex`, `hex2dec`, `gamma(x)`, `gammaln`, `beta(z, w)`, `erf`, `erfc`, `erfinv`, `factorial(n)`, `nchoosek(n, k)`,
@@ -343,7 +343,7 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   `[0 0]`. `trapz([])` is 0. `xcorr` of one value with a vector is a column. `freqz(b, a, w)` with a row `w` gives rows.
 - `mode` counts each NaN as a value of its own that comes once, after the numbers, as MATLAB: `[m, f] = mode([NaN NaN])` gives `NaN`
   and 1. A lane with no values gives `NaN` and 0. `strrep` gives a string when `old` or `new` is a string.
-- Alisti stops where MATLAB stops, so code that runs here runs there. `tests/matlab_refused.json` has 2887 calls that ended in an error
+- Alisti stops where MATLAB stops, so code that runs here runs there. `tests/matlab_refused.json` has 3242 calls that ended in an error
   when typed in MATLAB R2026b, and `test_refused.py` checks that Alisti stops at every one:
   - A logical value is an error in 96 functions that work on numbers, such as `sin(true)`, `inv(true)`, `eig(true(2))` and
     `round(true, 2)`, and in `xline`, `pie`, `boxplot`, `text`, `xticks` and `view`. `double(x)` gives 0 and 1. `sum`, `any`, `find`, `+` and the others that take one in MATLAB still do.
@@ -428,6 +428,8 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   `<missing>` they are false. `s{k}` of a string array is the text of string `k` as chars. `s{k} = 'xy'` is an error. MATLAB takes it.
 - `func2str` leaves out the spaces. MATLAB's own spacing may differ in some releases. `str2func` text sees no variables, as in MATLAB.
 - `tic` gives a `uint64`, as MATLAB: the microseconds of the page's clock. `toc(t)` takes such a value only. Browsers round this clock.
+- In `x(:, 1) = v` a lone `:` is the whole side of `x`, also when that side has size 0, as MATLAB. So `x = zeros(0, 3); x(:, 1) = 5` leaves `x` 0×3.
+  In a 0×0 `x`, or a new one, the `:` takes its size from `v`: `x = []; x(:, 1) = [5 6]` is 2×1. A new `x` with `x(:) = v` is a row.
 - `[a, b] = f(x)` fills its outputs from left to right, as MATLAB, so `[k, x(k)] = f(x)` reads the new `k`. With an error in one output, the ones
   before it keep their new values. `[k, c{k}] = f(x)` and `[k, s(k).a] = f(x)` are errors, since MATLAB reads the old `k` there.
 - A script that ends after `...` or inside `%{` is an error. In a matrix, a new line starts a new row, also after a `,`.
@@ -575,6 +577,12 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   rounding leaves a small singular value.
 - `null` and `orth` take the default tol of `rank`. Their columns come from Alisti's `svd`, so one can differ from
   MATLAB's by -1, and several by a rotation. Not yet: `null(A, 'rational')`.
+- `schur` and `hess` take the steps of LAPACK, with one reflection at a time, so their last bits can differ from MATLAB's and SciPy's.
+  Of a real `A`, `T` has the same blocks in the same order in almost every case, and a column of `U` can differ by -1. Of a complex `A`, each column of
+  `U` can also differ by a complex number of size 1, since rounding chooses it. `schur(A, 'complex')` is MATLAB's `rsf2csf` of the real form.
+- `sqrtm` and `logm` of a singular `A` depend on rounding when the eigenvalue 0 does not come out as 0: `logm(magic(4))` has other values in
+  MATLAB. `logm` gives the flag 1 where no logarithm exists, as MATLAB. `[X, resnorm] = sqrtm(A)` has rounding only, so it is never the same number.
+- `lsqnonneg` gives MATLAB's 6 outputs. The text of `output.message` is Alisti's. Of the options it reads `TolX`, and any other value there changes nothing.
 - `save` writes a `.alt` script, not a `.mat` file, and `load` runs one. MATLAB's `load` reads `.mat` and text
   tables. A handle that kept values, as `f = @(t) a * t` made with `a = 2`, is saved as
   `feval(@(a) (@(t) a * t), 2)`, which gives a handle with the same values, in MATLAB too. `load` works on the
@@ -675,7 +683,8 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `src/pattern.js`              | `regexp`, `regexprep`, `sscanf`, `split`, `join`, `extractBetween`, `pad`... |
 | `src/types.js`                | `single`, `int8` to `uint64`, `cast`, `typecast`, `idivide`, `intmax`, and their arithmetic |
 | `src/plots.js`                | `pie`, `fplot`, `boxplot`, `patch`, `xticks`, `yyaxis`...             |
-| `src/optim.js`                | `integral2`, `ode15s`, `fsolve`, `lsqcurvefit`, `linprog`, `quadprog` |
+| `src/optim.js`                | `integral2`, `ode15s`, `fsolve`, `lsqcurvefit`, `lsqnonneg`, `linprog`, `quadprog` |
+| `src/schur.js`                | `schur`, `hess`, `sqrtm`, `logm`, `rref`                           |
 | `src/language.js`             | `error`, `warning`, `assert`, `nargin`, `feval`, `func2str`, `tic`, `toc`... |
 | `src/fourier.js`              | `fft` and `ifft`: mixed radix and Bluestein                        |
 | `src/eigen.js`                | `eig`, `roots`, `svd`, `norm(A)`: Jacobi, Francis QR, `hqr2`       |
@@ -708,6 +717,7 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `tests/pattern_ref.py`        | Regular expressions through a parser of its own and Python's `re`  |
 | `tests/plots_ref.py`          | What each statement of `plots.js` gives to the page, with NumPy    |
 | `tests/optim_ref.py`          | The steps of `optim.js` again, in Python doubles                   |
+| `tests/schur_ref.py`          | The steps of `schur.js` again, in Python doubles                   |
 | `tests/types_ref.py`          | Integers with Python's whole numbers and fractions, single with NumPy's float32 |
 | `tests/language_ref.py`       | The functions of `language.js` in Python                           |
 | `tests/audit.py`              | Writes `AUDIT.md`                                                  |
@@ -734,7 +744,7 @@ MATLAB R2026b, and `test_ranges.py` compares every value. `test_matrix.py` check
 lines: each value of a range must be within 1 ULP of the exact `a + k * s` (fractions), and `linspace` within 1 ULP of `numpy.linspace`.
 `values.test.js` and `test_values.py` do the same for the other functions whose rule is MATLAB's own: 7578 sources of
 `matlab_values.json`, for `mod`, `rem`, `gradient`, `polyval`, `inv`, `cond`, `histcounts`, `lsim`, `regexp`, `rand`, the count of `linspace`, a `for` over a range, the values with `Inf` and
-`NaN`, and the sizes and classes of `[ ]` with empty pieces, `find`, `diff`, `conv`, `mode`, `median`, `freqz`, `xcorr` and `strrep`, and 360 lines with the forms of the language, such as `x(floor(end / 2))`, `'a':'e'` and `0x1F`. The second list of that file has 8137 calls with `single`, integer, complex, logical, text and empty values in each place of a function, with `switch`, `sscanf` and a value put in an array of another class, and there the class and the size of the result must be MATLAB's too. `refused.test.js` and `test_refused.py` check the other side: the 2887 sources of `matlab_refused.json` ended in an error in MATLAB R2026b, and each must end in an error in Alisti.
+`NaN`, and the sizes and classes of `[ ]` with empty pieces, `find`, `diff`, `conv`, `mode`, `median`, `freqz`, `xcorr` and `strrep`, and 360 lines with the forms of the language, such as `x(floor(end / 2))`, `'a':'e'` and `0x1F`. The second list of that file has 8911 calls with `single`, integer, complex, logical, text and empty values in each place of a function, with `switch`, `sscanf`, a value put in an array of another class or in an empty one, `schur`, `sqrtm`, `logm` and `lsqnonneg`, and there the class and the size of the result must be MATLAB's too. `refused.test.js` and `test_refused.py` check the other side: the 3242 sources of `matlab_refused.json` ended in an error in MATLAB R2026b, and each must end in an error in Alisti.
 `sweep.test.js` and `test_sweep.py` put odd values in each place of each function: an empty matrix, `NaN`, text, a cell array, a handle, a `single`, a complex number. It also has matrices with `NaN` and `Inf` in `inv`, `^`, `\` and `/`. It has integers near the limits of their class too. The 37,725 lines must give the value or the error of the Python reference.
 Matrices are checked as 2-D NumPy arrays, value by value
 and shape by shape. `oracle.py` reads each line with a parser of its own (precedence climbing, where `syntax.js`
@@ -829,7 +839,8 @@ counts, and `unique` against `numpy.unique(A(:), return_index=True, return_inver
 of complex values and strings, and with `'rows'` or `'last'`, is checked against a stable `numpy.lexsort` on the same
 order; rows of numbers without `NaN` also against `numpy.unique(A, axis=0)`. `cov` and
 `corrcoef` take the steps of `numpy.cov` and `numpy.corrcoef`, with each sum of products by Dot2 in place of BLAS, as
-`A * B`. `AUDIT.md` compares them with `numpy.cov` and `numpy.corrcoef` themselves.
+`A * B`. `AUDIT.md` compares them with `numpy.cov` and `numpy.corrcoef` themselves. Its lines are in two batteries, `data.test.js` and
+`datawords.test.js`, so that no file of results passes 50 MB.
 
 `src/linalg.js` gives the bits of `linalg_ref.py`, which runs the same steps in Python. `test_linalg.py` then checks
 `rank` against the count of exact singular values (mpmath) above tol, and `pinv` against the exact pseudo-inverse,
@@ -849,6 +860,11 @@ eigenvalue have only the check of the bits. `L * U` must give `P * A`, `Q * R` m
 of `chol`, each within a few eps. The diagonal of `R` must have the signs of `numpy.linalg.qr`. When `chol` stops at
 column p, the exact smallest eigenvalue of that block must not be clearly above 0. `cond` is checked against the exact
 singular values or the exact inverse. `null` and `orth` must have orthonormal columns, as many as `rank` says.
+
+`src/schur.js` gives the bits of `schur_ref.py`, which runs the same steps in Python, in 5492 cases. `test_schur.py` then checks each
+result by what it must be. `U` and `P` must be orthonormal, `U * T * U'` must give `A`, and `T` must have the form of a Schur matrix. `sqrtm` and
+`logm` must be near the exact matrix, worked out with mpmath in 90 digits, and `rref` near the one worked out in fractions. SciPy gives the same
+matrices in most cases. The others differ by signs or by the order of close eigenvalues.
 
 `src/text.js` is checked by `test_text.py` against `printf.py`: Python's `%` operator, with MATLAB's rules for
 `sprintf` written on top, the layouts of `num2str` and `int2str` for a matrix, and a regular expression
@@ -928,8 +944,8 @@ checked again: `step`, `impulse`, `c2d` and `feedback` against the exact value, 
 within 1e-10 of the largest value, and 1e-8 for `c2d`. At the crossings of `margin` the gain must be 1 or the angle 180, and a grid of 20000 frequencies must
 show no smaller margin. Every point of `rlocus` must be a root of its polynomial.
 
-`optim.test.js` runs 14779 lines. `optim_ref.py` takes the same steps, with the same bits. SciPy, which uses other methods, checks the results again.
-500 random linear programs must have the outcome and the least value of its HiGHS solver. At the answers of 500 quadratic programs, the constraints must hold and
+`optim.test.js` runs 16449 lines. `optim_ref.py` takes the same steps, with the same bits. SciPy, which uses other methods, checks the results again.
+500 answers of `lsqnonneg` must be those of SciPy's `nnls`. 500 random linear programs must have the outcome and the least value of its HiGHS solver. At the answers of 500 quadratic programs, the constraints must hold and
 the active ones must balance the slope, which only happens at the minimum. `integral2` must be within its tolerance of the exact value. `ode15s` must be within 40 times
 its tolerance of the true solution, and is 8 times at most. Two stiff problems are compared with `Radau`. 750 fits are compared with `numpy.linalg.lstsq`, `lsq_linear` and `least_squares`.
 
@@ -945,7 +961,7 @@ and arithmetic are checked again with NumPy's own integers, and the functions of
 `re`, which is another engine than the browser's. The random ones that mean the same in both languages also go to `re` as they are written. `sscanf` is
 checked with `int` and `float`, and the other functions with Python's text methods. 22 results are those that MATLAB's documentation prints.
 
-`language.test.js` runs lines and 3062 scripts with `try`, `error`, `varargin` and the rest, 400 of them random blocks inside blocks and 400 with random lists of outputs. `language_ref.py`
+`language.test.js` runs lines and 4262 scripts with `try`, `error`, `varargin` and the rest, 400 of them random blocks inside blocks, 400 with random lists of outputs and 1200 that put values in empty arrays. `language_ref.py`
 and `oracle.py` run them with Python's own exceptions: the same statements, the same errors with the same texts, and the same variables at
 the end. A clock with fixed steps takes the place of the real one for `tic` and `toc`.
 
@@ -963,8 +979,8 @@ values near 1e-124 come from `exp` of about -285, so `sweep.test.js` lets these 
 value must be the same double. In three seeds that is 847,484 values, and none differs. Of the 100,063 values after an
 inexact function, 105 differ, by 2 ULP at most. Of the 1,848 after a distribution, 555 differ, by 242 ULP at most.
 
-An error must have the same code as the reference. For 316 of the 369 codes that the batteries reach, the message
-must also name the same function or operator. The other 53 show a size or a piece of the line, which `oracle.py`
+An error must have the same code as the reference. For 314 of the 363 codes that the batteries reach, the message
+must also name the same function or operator. The other 49 show a size or a piece of the line, which `oracle.py`
 does not build. `test_engine.py` has 35 lines with the column where the mark of the error goes.
 
 `x ^ 2` is `x * x` and `x ^ 0.5` is `sqrt(x)`, both exact. Every other power is C's `pow`. Chromium does this, and
@@ -989,7 +1005,7 @@ missing, so a battery that died cannot pass. `floors.json` has the number of cas
 sees fewer fails. `ALISTI_FLOORS=write` writes the file again after a battery changes, and the diff shows what
 changed. `run_js.py --seed 777` writes the batteries of another seed to `tests/seed-777/`, which is not committed,
 and `ALISTI_SEED=777` makes the tests read them, with half of each floor. Every limit of the tests was set from
-three seeds: the one of the repository, 777 and 31337. All 43 tests pass with each. The largest batteries, `matrix` and
+three seeds: the one of the repository, 777 and 31337. All 44 tests pass with each. The largest batteries, `matrix` and
 `complex`, need more than 1.1 GB of memory and ran here under a cap of 3 GB. Each test ran under 1.5 GB.
 
 Why each result differs from NumPy, with the source code and the standards behind it, is written as comments
@@ -1068,10 +1084,11 @@ in `_includes/apps/alisti.html`.
 
 ## License
 
-BSD-2-Clause, as the rest of the site code: [`assets/LICENSE`](../assets/LICENSE), except three files.
+BSD-2-Clause, as the rest of the site code: [`assets/LICENSE`](../assets/LICENSE), except four files.
 `src/complex.js` follows the GNU C Library step by step, so it is LGPL-2.1-or-later, as glibc: [`LICENSE.LGPL-2.1`](LICENSE.LGPL-2.1).
 `src/special.js` follows fdlibm and FreeBSD's `b_tgamma.c`, so it is under Sun's notice and BSD-3-Clause. Both notices are in
 the file. `src/fourier.js` has two functions of fdlibm, the sine and cosine polynomials, and keeps Sun's notice next to them.
+`src/schur.js` and `tests/schur_ref.py` follow LAPACK, so they are under its notice (BSD-3-Clause) too. It is in both files.
 
 The sine and cosine kernels in `src/fourier.js` come from fdlibm and keep its notice there. See
 [`REFERENCES.md`](REFERENCES.md) for the license of each source.

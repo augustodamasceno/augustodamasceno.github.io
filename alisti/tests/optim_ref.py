@@ -466,6 +466,74 @@ def across(Q, n):
     return every[len(Q):]
 
 
+def nonnegative(C, d, tol):
+    """The x >= 0 with the least |C x - d|, by C. L. Lawson and R. J. Hanson: x, d - C x, its product with each column of C, the
+    steps and the flag."""
+    m, n = C.shape
+    free, x, out = [False] * n, [0.0] * n, set()
+
+    def residual():
+        return [t - p for t, p in zip(d, col_of(o.matmul(C, np.array(x).reshape(n, 1))))]
+
+    def slopes(r):
+        return col_of(o.matmul(C.T, np.array(r).reshape(m, 1)))
+
+    def solve():
+        at = [j for j in range(n) if free[j]]
+        rows = [[float(C[i, j]) for j in at] for i in range(m)]
+        b = [[t] for t in d]
+        z = nr.lstsq(rows, b)
+        if nr.LAST_RANK[0] < len(at):
+            return None
+        if len(at) == m and all(finite(t) for r in rows for t in r):
+            z = nr.lu_solve(nr.lu(rows), b)
+        full = [0.0] * n
+        for j, r in zip(at, z):
+            full[j] = float(r[0])
+        return full
+
+    r = residual()
+    w = slopes(r)
+    steps, left = 0, 3 * n
+    while sum(free) < m:
+        t = -1
+        for j in range(n):
+            if not free[j] and j not in out and w[j] > tol and (t < 0 or w[j] > w[t]):
+                t = j
+        if t < 0:
+            break
+        free[t] = True
+        z = solve()
+        if z is None or z[t] <= 0:
+            free[t] = False
+            out.add(t)
+            continue
+        out = set()
+        steps += 1
+        while any(free[j] and z[j] <= 0 for j in range(n)):
+            if not left:
+                r = residual()
+                return x, r, slopes(r), steps, 0
+            left -= 1
+            part, stop = INF, -1
+            for j in range(n):
+                if free[j] and z[j] <= 0 and div(x[j], x[j] - z[j]) < part:
+                    part, stop = div(x[j], x[j] - z[j]), j
+            x = [0.0 if j == stop or not free[j] else v + part * (z[j] - v) for j, v in enumerate(x)]
+            for j in range(n):
+                if x[j] <= 0:
+                    free[j], x[j] = False, 0.0
+            z = solve()
+        x = z
+        r = residual()
+        w = slopes(r)
+    return x, r, w, steps, 1
+
+
+def col_of(v):
+    return [float(t) for t in np.asarray(v).reshape(-1)]
+
+
 def quadratic(H, f, P, p, E, e, lo, hi, turns):
     """The active set method. Returns (flag, x or None, iterations)."""
     n = len(f)
@@ -659,6 +727,31 @@ def run(name, args, n, call):
             return down(v)
         tout, yout = ode15s(slope, ts, y0, rtol, threshold, hmax, first, parts, bad)
         return [col(tout), o.tidy(np.array(yout, dtype=np.float64))]
+
+    if name == "lsqnonneg":
+        C, d = (o.as2d(real(v)) for v in args[:2])
+        if C.shape[0] != d.shape[0] or (d.shape[1] != 1 and d.shape != (0, 0)):
+            raise bad("lsqsizes")
+        total = 0.0
+        for j in range(C.shape[1]):
+            s = 0.0
+            for i in range(C.shape[0]):
+                s += abs(float(C[i, j]))
+            total = total if s <= total else s
+        tol, v = 10 * EPS * total * max(C.shape), arg(2)
+        if isinstance(v, Struct) and v.v.size == 1 and "TolX" in v.fields:
+            one = Struct(["TolX"], np.array([[{"TolX": v.v.reshape(-1)[0]["TolX"]}]], dtype=object))
+            tol = sr.Options("optimset", one, bad).get("TolX", tol, lambda t: 0 < t < INF)
+        done, count = "Found the minimum.", C.shape[1]
+        if not d.size:
+            r = np.zeros(d.shape)
+            square = o.tidy(np.zeros((d.shape[1], d.shape[1])))
+            return [col([0.0] * count), square, r, np.float64(1), report(iterations=0, algorithm="active-set", message=done),
+                    o.tidy(np.zeros((count, d.shape[1])))][:n]
+        x, r, w, steps, flag = nonnegative(C, col_of(d), tol)
+        side = np.array(r).reshape(1, -1)
+        return [col(x), o.tidy(o.matmul(side, side.T)), col(r), np.float64(flag),
+                report(iterations=steps, algorithm="active-set", message=done if flag else "Stopped before the tolerance was met."), col(w)][:n]
 
     if name in ("fsolve", "lsqcurvefit"):
         fit = name == "lsqcurvefit"

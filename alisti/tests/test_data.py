@@ -13,7 +13,8 @@ __version__ = "0.1"
 __copyright__ = "Copyright (c) 2026, Augusto Damasceno."
 __license__ = "BSD-2-Clause"
 
-# Checks alisti/src/data.js, case by case, from data.json.
+# Checks alisti/src/data.js, case by case, from data.json, and from datawords.json for the words 'omitnan', 'includenan',
+# 'all' and 'last'.
 #
 # Each function must give NumPy's doubles bit for bit, with MATLAB's shape: dim 1 is axis 0, dim 2 is axis 1, and
 # a reduction keeps its dimension (keepdims). sum, prod, mean, var, std, median, cumsum, cumprod, sort, any, all,
@@ -35,7 +36,7 @@ import numpy as np
 from common import Cell, load, report, tidy, value
 from oracle import _cmedian, ccorrcoef_ref, ccov_ref, corrcoef_ref, cov_ref, cumtrapz_ref, mode_ref, narrow, unique_ref
 
-CASES = load("data")
+CASES = load("data") + load("datawords")
 INPUTS = {c["in"][0]: c["out"] for c in CASES if c["fn"] == "input"}
 MULTI = {"sort", "sort_down", "max", "min", "find", "find_n", "fmax", "mode", "unique", "unique_opts", "max_nan", "min_nan",
          "max_all", "min_all", "find_last"}  # outputs that are lists

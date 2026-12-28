@@ -8,7 +8,8 @@ in `src/` say which function follows which source.
 These functions take the same steps as another project's code, so they give the same doubles. Each file keeps an
 open source license that the source allows for a derived work. So `src/complex.js`, which holds every function that
 follows glibc, is LGPL-2.1-or-later (text in `LICENSE.LGPL-2.1`). `src/special.js` keeps the notices of fdlibm and FreeBSD
-(BSD-3-Clause AND SunPro), and `src/fourier.js` the notice of fdlibm (BSD-2-Clause AND SunPro). The rest of Alisti is BSD-2-Clause.
+(BSD-3-Clause AND SunPro), `src/fourier.js` the notice of fdlibm (BSD-2-Clause AND SunPro), and `src/schur.js` the notice of LAPACK
+(BSD-2-Clause AND BSD-3-Clause). The rest of Alisti is BSD-2-Clause.
 
 | Source | License | Used in Alisti |
 |--------|---------|----------------|
@@ -25,6 +26,7 @@ follows glibc, is LGPL-2.1-or-later (text in `LICENSE.LGPL-2.1`). `src/special.j
 | NumPy 2.5.5: `linalg/_linalg.py` (`pinv`: each row of U' times 1 / s, then the product) | BSD-3-Clause | The order of the steps of `pinv` (`src/linalg.js`) |
 | NumPy 2.5.5: `linalg/_linalg.py` (`matrix_power`, `cond`) | BSD-3-Clause | The order of the products of `A^p` for a whole p, and `cond(A, p)` (`src/linalg.js`) |
 | LAPACK: `dgeqr2`, `dlarfg`, `dorg2r`, `zgeqr2`, `zlarfg`, `zung2r`, `dpotf2` | BSD-3-Clause (modified BSD) | The steps and signs of `qr`, and the order of the steps of `chol` (`src/linalg.js`) |
+| LAPACK 3.12: `dgehd2`, `zgehd2`, `dsytd2`, `zhetd2`, `dsteqr`, `dlaev2`, `dlartg`, `dlahqr`, `zlahqr`, `dlanv2`, `dlarfg`, `zlarfg`, `zlacn2` | BSD-3-Clause (modified BSD), kept in `src/schur.js` | `schur`, `hess`, and the Schur form behind `sqrtm` and `logm` (`src/schur.js`) |
 | NumPy 2.5.5: `multiarray/ctors.c`, `function_base.py` | BSD-3-Clause | `a:s:b` and `linspace` (`src/matrix.js`) |
 | NumPy 2.5.5: `loops_umath_fp.dispatch.c.src`, `loops_arithm_fp.dispatch.c.src`, `npy_math_complex.c.src`, `loops_unary_complex.dispatch.c.src`, `funcs.inc.src` | BSD-3-Clause | `^`, and complex products, quotients, `^`, `abs` and `expm1` (`src/arithmetic.js`, `src/complex.js`) |
 | NumPy 2.5.5: `random/src/mt19937/mt19937.c` and the legacy normal of `RandomState` | BSD-3-Clause | `rng`, `rand` and `randn` (`src/random.js`) |
@@ -82,7 +84,13 @@ follows glibc, is LGPL-2.1-or-later (text in `LICENSE.LGPL-2.1`). `src/special.j
 | P. Businger and G. H. Golub, "Linear least squares solutions by Householder transformations", Numerische Mathematik 7, 269–276, 1965 | The column pivoting of the QR behind `A \ b` by least squares and `polyfit`: the column with the largest norm goes first, and the rank is read on the diagonal of `R` (`src/numeric.js`) |
 | G. H. Golub and C. F. Van Loan, "Matrix Computations", 4th edition, Johns Hopkins University Press, 2013, section 5.5 (the basic solution of a least squares problem whose columns are dependent) | The answer of `A \ b` with dependent columns, 0 for the columns past the rank (`src/numeric.js`) |
 | N. J. Higham and L. Lin, "A Schur–Padé algorithm for fractional powers of a matrix", SIAM Journal on Matrix Analysis and Applications 32(3), 1056–1078, 2011 | `A ^ p` of a matrix with too few eigenvectors, for a `p` that is not whole: the Schur form, square roots until the matrix is near the identity, the Padé formula of (1 - x)^p, and squarings with the diagonal written again (`src/linalg.js`) |
-| Å. Björck and S. Hammarling, "A Schur method for the square root of a matrix", Linear Algebra and its Applications 52/53, 127–140, 1983 | The square root of a triangular matrix in `A ^ p` (`src/linalg.js`) |
+| Å. Björck and S. Hammarling, "A Schur method for the square root of a matrix", Linear Algebra and its Applications 52/53, 127–140, 1983 | The square root of a triangular matrix in `A ^ p` (`src/linalg.js`), and `sqrtm` and `logm` (`src/schur.js`) |
+| N. J. Higham, Functions of Matrices: Theory and Computation, SIAM, 2008 | The numbers `alpha` and `condest` of `sqrtm`, and the function of a normal matrix from its Schur form (`src/schur.js`) |
+| A. H. Al-Mohy and N. J. Higham, "Improved inverse scaling and squaring algorithms for the matrix logarithm", SIAM Journal on Scientific Computing 34(4), C153–C169, 2012 | `logm`: square roots of the Schur form, a Padé approximant as a sum of fractions, and the exact diagonal and line above it (`src/schur.js`) |
+| A. H. Al-Mohy, "A more accurate Briggs method for the logarithm", Numerical Algorithms 59, 393–402, 2012 | The root of an eigenvalue less 1, with no cancellation, in `logm` (`src/schur.js`) |
+| N. J. Higham, "Computing real square roots of a real matrix", Linear Algebra and its Applications 88/89, 405–430, 1987 | The condition number of the root, `condest` of `sqrtm` (`src/schur.js`) |
+| N. J. Higham, "FORTRAN codes for estimating the one-norm of a real or complex matrix, with applications to condition estimation", ACM Transactions on Mathematical Software 14(4), 381–396, 1988 | The same number past 16 rows (`src/schur.js`) |
+| C. L. Lawson and R. J. Hanson, Solving Least Squares Problems, Prentice-Hall, 1974, chapter 23 | `lsqnonneg` (`src/optim.js`) |
 | N. J. Higham, "The scaling and squaring method for the matrix exponential revisited", SIAM Journal on Matrix Analysis and Applications 26(4), 1179–1193, 2005 | The evaluation of the Padé numerator and denominator in `expm` (`src/linalg.js`) |
 | R. Penrose, "A generalized inverse for matrices", Proceedings of the Cambridge Philosophical Society 51(3), 406–413, 1955 | `pinv` (`src/linalg.js`) |
 | M. E. Newell, R. G. Newell and T. L. Sancha, "A solution to the hidden surface problem", Proceedings of the ACM Annual Conference, 443–450, 1972 (the painter's order) | The faces of `surf` and `mesh`, drawn from the back to the front (`assets/js/pages/alisti.js`) |

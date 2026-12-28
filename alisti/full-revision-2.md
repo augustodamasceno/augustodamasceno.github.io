@@ -592,9 +592,41 @@ Checked: the 42 batteries pass with the seed of the repository and with 777 and 
 
 Model and configuration of this phase: Claude Opus 5.6 (`claude-opus-5-6`), adaptive thinking, Claude Code 2.1.358, auto permission mode, no subagents. The session was summarized during the phase, when its context filled up. MATLAB R2026b ran in MATLAB Online, in headless Chromium, and every line was typed in its command window. Between 15:26 and 16:25 UTC the tests of this phase ran and the model worked on Phase 71, so that hour is not counted here. The rest, to 16:57 UTC, took 167 answers, with 354 input tokens, 1,156,861 tokens written to the cache, 34,618,695 read from the cache and 218,199 output tokens. This includes answers to questions of the owner on other subjects.
 
-### Tokens and times of this work, up to 2026-12-28, 16:57 UTC
+### Phase 71: functions of matrices
 
-Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of review 1, then 67. Phase 68 took what was left open, Phase 69 the short functions of finding 297, and Phase 70 the decisions to check in MATLAB. This table adds up what each one took so far. The numbers of each line are the ones written in the note of that phase, here or in `full-revision-1.md`. They come from the usage that Claude Code records for each answer of the model, each answer counted once. The time is from the first to the last answer of the phase, with the waits for the batteries inside it.
+The roadmap had this phase next, and the owner put it fourth in the order of 2026-12-28. Six functions are new, so Alisti has 477. 875 calls were typed in MATLAB R2026b for them, and 561 more for the empty arrays below. No source of MATLAB was read.
+
+| Function | What it does |
+|---|---|
+| `schur`, `hess` | The Schur and the Hessenberg form of a matrix, real or complex, with `'real'` and `'complex'`. They take the steps of LAPACK 3.12. |
+| `sqrtm` | The square root of a matrix, from its Schur form, with the residue, or with the two numbers of condition and stability. |
+| `logm` | The logarithm of a matrix, by the method of Al-Mohy and Higham (2012), with the flag for a matrix that has no logarithm. |
+| `rref` | The reduced row echelon form, with a tolerance, and the columns of the pivots. |
+| `lsqnonneg` | Least squares with no negative value, by the method of Lawson and Hanson, with the 6 outputs. |
+
+`src/schur.js` has the first five. It follows LAPACK step by step, so it keeps LAPACK's notice. `REFERENCES.md` has the papers.
+
+What the numbers say, against the exact results and in three seeds: `sqrtm` is within 1.2 n eps of the exact matrix, `logm` within 1.3 n eps and `rref` within 34 eps. `U * T * U'` gives the matrix back within 5.1 n eps in `schur`, and within 1.6 n eps in `hess`. SciPy gives the same matrix, but for signs, in 657 of 679 cases of `hess`, 496 of 679 of `schur`, 291 of 299 of `sqrtm` and 564 of 588 of `logm`.
+
+Where MATLAB gives something else:
+
+- A column of `U` can have the other sign, or be turned by a complex number of size 1. The last bits differ, since MATLAB works in blocks.
+- `logm(magic(4))`, whose matrix is singular, depends on rounding.
+- `sqrtm` and `logm` of a `single` matrix stop when the result is complex, since Alisti has no complex `single`.
+
+The three-seed run of Phase 70 found an old bug: an empty array with a shape, such as 3 columns and no row, lost its shape when a complex value, a `single`, a string, a cell or a struct went in. The calls typed for it showed a second difference, in every class. In MATLAB a lone `:` is the whole side, also when the side has size 0, so `x = zeros(0, 3); x(:, 1) = 5` leaves `x` with no row. Alisti made a row. It follows MATLAB now, and so do `x(:) = v` and `x(:, 1) = v` of a new `x`. 546 of these calls are in the lists of the test bench.
+
+The battery `data` is now two, `data` and `datawords`, of 35 and 19 MB. As one file it had passed 50 MB, the size at which GitHub gives a warning.
+
+Four error codes are new, in English and in Portuguese: `schuropt`, `lsqsizes`, `deletenew` and `cellstrings`.
+
+Checked: the 44 batteries and the 44 `test_*.py` pass with the seed of the repository and with 777 and 31337, and `audit.py` wrote AUDIT.md again. In the three seeds, 923,228 values have no inexact function behind them and none differs. Of 100,762 values after an inexact function, 105 differ, by 2 ULP at most. Of 1,848 after a distribution, 555 differ, by 242 ULP at most, as before. The batteries reach 363 error codes, and 314 of them must name what the reference names.
+
+Model and configuration of this phase: Claude Opus 5.6 (`claude-opus-5-6`), adaptive thinking, Claude Code 2.1.358, auto permission mode, no subagents. The session was summarized during the phase, when its context filled up. MATLAB R2026b ran in MATLAB Online, in headless Chromium, and every line was typed in its command window. To 18:33 UTC it took 146 answers, with 310 input tokens, 900,304 tokens written to the cache, 32,988,488 read from the cache and 238,311 output tokens. More than half of the time went to the three-seed runs.
+
+### Tokens and times of this work, up to 2026-12-28, 18:33 UTC
+
+Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of review 1, then 67. Phase 68 took what was left open, Phase 69 the short functions of finding 297, Phase 70 the decisions to check in MATLAB, and Phase 71 the functions of matrices. This table adds up what each one took so far. The numbers of each line are the ones written in the note of that phase, here or in `full-revision-1.md`. They come from the usage that Claude Code records for each answer of the model, each answer counted once. The time is from the first to the last answer of the phase, with the waits for the batteries inside it.
 
 | Work | When (UTC) | Time | Answers | Input, not cached | Written to the cache | Read from the cache | Output |
 |---|---|---|---|---|---|---|---|
@@ -615,8 +647,9 @@ Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of revie
 | Phase 68 | 2026-12-28, 08:01 to 09:02 | 1 h 01 | 128 | 258 | 923,081 | 27,565,142 | 242,057 |
 | Phase 69 | 2026-12-28, 09:02 to 10:47 | 1 h 45 | 144 | 294 | 836,181 | 33,188,150 | 192,775 |
 | Phase 70 | 2026-12-28, 10:47 to 15:26, and 16:25 to 16:57 | 5 h 11 | 167 | 354 | 1,156,861 | 34,618,695 | 218,199 |
-| Total | | 39 h 39 | 2,753 | 5,590 | 14,129,641 | 605,818,790 | 3,821,839 |
+| Phase 71 | 2026-12-28, 15:26 to 16:25, and 16:57 to 18:33 | 2 h 35 | 146 | 310 | 900,304 | 32,988,488 | 238,311 |
+| Total | | 42 h 14 | 2,899 | 5,900 | 15,029,945 | 638,807,278 | 4,060,150 |
 
-Every line but the last seven before the total ran on Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, in Claude Code, one session that was summarized many times. The second part of Phase 62 ran on Claude Opus 5.6 (`claude-opus-5-6`), effort level `xhigh`, adaptive thinking, in Claude Code, in two sessions, with no subagent. Phase 67, the work on the header and footer, the demo and Phases 68 to 70 ran on Claude Opus 5.6 too, with effort level `xhigh` at the start and another level later. The line of the header and footer also has the commit of Phase 67. Phase 59 also used one subagent (Claude Haiku 5.5), which is not in the table: 2 answers, 4 of input not cached, 11,798 written to the cache, 4,486 read from the cache, 1,575 of output.
+Every line but the last eight before the total ran on Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, in Claude Code, one session that was summarized many times. The second part of Phase 62 ran on Claude Opus 5.6 (`claude-opus-5-6`), effort level `xhigh`, adaptive thinking, in Claude Code, in two sessions, with no subagent. Phase 67, the work on the header and footer, the demo and Phases 68 to 71 ran on Claude Opus 5.6 too, with effort level `xhigh` at the start and another level later. The line of the header and footer also has the commit of Phase 67. Phase 59 also used one subagent (Claude Haiku 5.5), which is not in the table: 2 answers, 4 of input not cached, 11,798 written to the cache, 4,486 read from the cache, 1,575 of output.
 
 Only the first part of Phase 62 ran on Claude Fable 5.2. The owner moved the rest to another model on 2026-12-27, when the usage limit of this one was almost reached. The two notes of Phase 62 in `full-revision-1.md` say what each part did. The line of the second part also holds the first work on Phase 67, which was done while the batteries ran.

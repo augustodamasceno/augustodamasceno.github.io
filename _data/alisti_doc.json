@@ -9544,6 +9544,78 @@
      ]
     },
     {
+     "name": "logm",
+     "forms": [
+      "logm(A)",
+      "[L, exitflag] = logm(A)"
+     ],
+     "text": "Matrix logarithm of a square matrix, so expm(logm(A)) is A. It is the one whose eigenvalues have an imaginary part from -pi to pi. It takes square roots of the Schur form until it is near the identity, and then a Padé approximant (Al-Mohy and Higham, 2012). A real A with a negative eigenvalue gives a complex L. A singular A has no logarithm, so L has Inf or NaN. exitflag is then 1, or 0 when the Schur form is diagonal. log(A) is not the same: it works value by value.",
+     "examples": [
+      {
+       "code": "logm([0 -1; 1 0])",
+       "out": [
+        "ans = [0 -1.5707963267948966; 1.5707963267948966 0]"
+       ]
+      },
+      {
+       "code": "logm([1 2; 0 1])",
+       "out": [
+        "ans = [0 2; 0 0]"
+       ]
+      },
+      {
+       "code": "L = logm(expm([1 2; 3 4]))",
+       "out": [
+        "L = [0.9999999999999843 2.0000000000000067; 3.0000000000000107 3.9999999999999956]"
+       ]
+      },
+      {
+       "code": "[L, exitflag] = logm([0 1; 0 0])",
+       "out": [
+        "L = [-Inf Inf; NaN -Inf]",
+        "exitflag = 1"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "sqrtm",
+     "forms": [
+      "sqrtm(A)",
+      "[X, resnorm] = sqrtm(A)",
+      "[X, alpha, condest] = sqrtm(A)"
+     ],
+     "text": "Square root of a square matrix: X*X is A. It is the one whose eigenvalues have no negative real part. It uses the Schur form (Björck and Hammarling, 1983). A real A with a negative eigenvalue gives a complex X. resnorm is norm(X*X - A, 1) / norm(A, 1). With three outputs, alpha is norm(X, 1)^2 / norm(A, 1), and condest says how much a small change of A moves X. sqrt(A) is not the same: it works value by value.",
+     "examples": [
+      {
+       "code": "sqrtm([2 1; 1 2])",
+       "out": [
+        "ans = [1.3660254037844384 0.3660254037844385; 0.3660254037844385 1.3660254037844384]"
+       ]
+      },
+      {
+       "code": "X = sqrtm([7 10; 15 22]);\nround(X * X, 10)",
+       "out": [
+        "ans = [7 10; 15 22]"
+       ]
+      },
+      {
+       "code": "sqrtm([0 -1; 1 0])",
+       "out": [
+        "ans = [0.7071067811865476 -0.7071067811865475; 0.7071067811865475 0.7071067811865476]"
+       ]
+      },
+      {
+       "code": "[X, alpha, condest] = sqrtm([4 1; 0 9])",
+       "out": [
+        "X = [2 0.2; 0 3]",
+        "alpha = 1.0240000000000002",
+        "condest = 0.8125"
+       ]
+      }
+     ]
+    },
+    {
      "name": "lu",
      "forms": [
       "Y = lu(A)",
@@ -9723,6 +9795,96 @@
      ]
     },
     {
+     "name": "schur",
+     "forms": [
+      "T = schur(A)",
+      "[U, T] = schur(A)",
+      "[U, T] = schur(A, 'complex')",
+      "[U, T] = schur(A, 'real')"
+     ],
+     "text": "Schur form of a square matrix: A is U * T * U', and U has U' * U = I. T is upper triangular, with the eigenvalues on its diagonal. For a real A, T is real too, and each complex pair is a block of 2 by 2 with equal values on the diagonal. 'complex' splits these blocks, so T is triangular and may be complex. For a symmetric or Hermitian A, T is diagonal, in ascending order. A column of U can differ from MATLAB's by -1, or by a phase when it is complex.",
+     "examples": [
+      {
+       "code": "T = schur([1 2; 3 4])",
+       "out": [
+        "T = [-0.3722813232690143 -1; 0 5.372281323269014]"
+       ]
+      },
+      {
+       "code": "[U, T] = schur([2 1; 1 2])",
+       "out": [
+        "U = [-0.7071067811865475 0.7071067811865475; 0.7071067811865475 0.7071067811865475]",
+        "T = [1 0; 0 3]"
+       ]
+      },
+      {
+       "code": "schur([1 2; -2 1])",
+       "out": [
+        "ans = [1 2; -2 1]"
+       ]
+      },
+      {
+       "code": "schur([1 2; -2 1], 'complex')",
+       "out": [
+        "ans = [1 + 2.0000000000000004i, -6.661338147750939e-16 + 0i; 0 + 0i, 1 - 2.0000000000000004i]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "hess",
+     "forms": [
+      "H = hess(A)",
+      "[P, H] = hess(A)"
+     ],
+     "text": "Hessenberg form of a square matrix: A is P * H * P', and P has P' * P = I. H is 0 below the first diagonal under the main one. For a symmetric or Hermitian A, H is real with three diagonals. Eigenvalue methods start with this form.",
+     "examples": [
+      {
+       "code": "H = hess([1 2 3; 4 5 6; 7 8 9])",
+       "out": [
+        "H = [1 -3.597007303087045 -0.24806946917841666; -8.06225774829855 14.046153846153842 2.8307692307692287; 0 0.8307692307692296 -0.046153846153846434]"
+       ]
+      },
+      {
+       "code": "[P, H] = hess([4 1 2; 1 3 0; 2 0 5])",
+       "out": [
+        "P = [0 -1 0; -1 0 0; 0 0 1]",
+        "H = [3 1 0; 1 4 -2; 0 -2 5]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "rref",
+     "forms": [
+      "R = rref(A)",
+      "rref(A, tol)",
+      "[R, p] = rref(A)"
+     ],
+     "text": "Reduced row echelon form, by Gauss-Jordan elimination with the largest pivot of each column. p has the columns of the pivots, so numel(p) is the rank. Values up to tol in a column with no pivot become 0. The default tol is max(size(A)) * eps * norm(A, inf). For a system A*x = b, look at rref([A b]).",
+     "examples": [
+      {
+       "code": "rref([1 2; 3 4])",
+       "out": [
+        "ans = [1 0; 0 1]"
+       ]
+      },
+      {
+       "code": "[R, p] = rref([1 2 3; 2 4 6; 1 1 1])",
+       "out": [
+        "R = [1 0 -1; 0 1 2; 0 0 0]",
+        "p = [1 2]"
+       ]
+      },
+      {
+       "code": "rref([2 1 5; 1 -1 1])",
+       "out": [
+        "ans = [1 0 2; 0 1 1]"
+       ]
+      }
+     ]
+    },
+    {
      "name": "fft",
      "names": [
       "fft",
@@ -9892,6 +10054,32 @@
        "out": [
         "p = 2",
         "resnorm = 1"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "lsqnonneg",
+     "forms": [
+      "x = lsqnonneg(C, d)",
+      "lsqnonneg(C, d, options)",
+      "[x, resnorm, residual, exitflag, output, lambda] = lsqnonneg(...)"
+     ],
+     "text": "Finds the x with no negative value that brings C*x closest to d, with the least sum of squares, by an active set method (Lawson and Hanson, 1974). resnorm is that sum, residual is d - C*x, and lambda is C' * residual, which is 0 where x is above 0. Of options it reads TolX. exitflag is 1, or 0 when it stops early. C and d must be real and double, and d a column.",
+     "examples": [
+      {
+       "code": "C = [1 0; 1 1; 1 2; 1 3];\nd = [3; 2; 1; 1];\nC \\ d\nx = lsqnonneg(C, d)",
+       "out": [
+        "ans = [2.800000000000001; -0.7000000000000004]",
+        "x = [1.75; 0]"
+       ]
+      },
+      {
+       "code": "[x, resnorm, residual] = lsqnonneg([1 0; 0 1], [1; -1])",
+       "out": [
+        "x = [1; 0]",
+        "resnorm = 1",
+        "residual = [0; -1]"
        ]
       }
      ]

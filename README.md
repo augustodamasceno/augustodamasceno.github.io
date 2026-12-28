@@ -31,8 +31,8 @@ Alisti runs in MATLAB. Every function is tested against NumPy.
 
 - Code files (JS, CSS and Python) are under the [BSD-2-Clause](assets/LICENSE). Each one starts with its SPDX header.
 - Alisti is under the [BSD-2-Clause](assets/LICENSE): `alisti/src/`, `alisti/tests/` and `_includes/apps/alisti.html`.
-  Three files of `alisti/src/` follow other projects and keep their licenses: `complex.js` (LGPL-2.1-or-later),
-  `special.js` and `fourier.js`. See [`alisti/README.md`](alisti/README.md#license).
+  Four files of `alisti/src/` follow other projects and keep their licenses: `complex.js` (LGPL-2.1-or-later),
+  `special.js`, `fourier.js` and `schur.js`. See [`alisti/README.md`](alisti/README.md#license).
 - Auda, the language of the site, is all under the [BSD-2-Clause](assets/LICENSE): `assets/js/auda/`, `_includes/auda.html`
   and the `auda` texts in `_data/i18n.yml`.
 - Fonts in `assets/fonts/` are under the SIL Open Font License (texts in the same folder).

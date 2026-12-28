@@ -204,6 +204,9 @@ in MATLAB R2026b, where it ended in an error, and `test_refused.py` checks that 
 | Several outputs | 1 | `x=1:3; [x(2), x(end)] = deal([], 5); r=x;` | error `assign` |
 | Sscanf | 18 | `r=sscanf('5',5);` | error `onetext` |
 | A value put in an array of another class | 54 | `x=[1 2 3]; x(2)={7}; r={class(x),size(x)}; if ~iscell(x)&&~isstring(x), r{3}=double(x); end, if isstring(x), r{3}=x(2); end;` | error `cellop` |
+| Matrix functions | 144 | `r=logm('a');` | error `text` |
+| Lsqnonneg | 21 | `r=lsqnonneg("a",1);` | error `strop` |
+| An empty array that takes values | 190 | `x=zeros(0,3); x(:,4)=[]; r=size(x);` | error `index2` |
 
 ## Conventions that follow MATLAB
 
@@ -1722,7 +1725,7 @@ The tests compare every line and every script with the reference, value by value
 it comes from a function without one right answer (`sin`, `exp`, `randn`, `gamma`, the distributions and the
 others of `INEXACT` in `tests/oracle.py`), in its own line or in a line that made a variable it reads. Every
 other value must be the same double. This table has each value that is not the double of the reference, in
-the batteries where one is: `engine.json` (24774 lines), `numbers.json` (1302 lines), `stats.json` (4231 lines), `interp.json` (25426 lines), `program.json` (706 scripts), `doc.json` (1155 examples).
+the batteries where one is: `engine.json` (24774 lines), `numbers.json` (1302 lines), `stats.json` (4231 lines), `interp.json` (25426 lines), `program.json` (706 scripts), `doc.json` (1174 examples).
 For the distributions and for `gamma`, `erf` and the like the reference is the exact value, rounded once.
 
 | Battery | Script, by its first line | Line | Values | Largest difference | Functions behind the value |

@@ -562,7 +562,8 @@ def root_of(T):
             s = T[i][j]
             for k in range(i + 1, j):
                 s = less(s, times(R[i][k], R[k][j]))
-            R[i][j] = over(s, plus(R[i][i], R[j][j]))
+            by = plus(R[i][i], R[j][j])
+            R[i][j] = tuple(0.0 if x == 0 else eigen_ref.fdiv(x, 0.0) for x in s) if by == (0.0, 0.0) else over(s, by)
     return R
 
 

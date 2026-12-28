@@ -988,6 +988,6 @@
   };
   A.numeric = {
     polyval, polyfit, interp1, conv, conv2, filter, det, inv, mldivide, mrdivide, norm, fzero, lu, luSolve, lstsq, root5, epsOf,
-    clu, cluSolve, rowsOf, fromRows, crowsOf, fromCRows, norm2, takeNotes,
+    clu, cluSolve, rowsOf, fromRows, crowsOf, fromCRows, norm2, takeNotes, rankOf: () => lastRank,
   };
 })(globalThis.Alisti = globalThis.Alisti || {});

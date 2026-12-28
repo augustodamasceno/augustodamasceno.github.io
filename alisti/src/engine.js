@@ -91,6 +91,7 @@
     if (own(A.signal.FUNCTIONS, name)) return A.signal.outputs(name, count);
     if (own(A.control.OUTPUTS, name)) return A.control.OUTPUTS[name];
     if (own(A.optim.OUTPUTS, name)) return A.optim.OUTPUTS[name];
+    if (own(A.schur.OUTPUTS, name)) return A.schur.OUTPUTS[name];
     if (own(A.pattern.OUTPUTS, name)) return A.pattern.OUTPUTS[name];
     if (name === 'feval' || name === 'deal') return Infinity;
     return { sort: 2, var: 2, std: 2, find: 3, eig: 2, svd: 3, meshgrid: 2, mode: 3, unique: 3, cellfun: Infinity, arrayfun: Infinity,
@@ -119,7 +120,7 @@
     'quantile', 'prctile', 'iqr', 'skewness', 'kurtosis', 'movmean', 'zscore', 'normpdf', 'normcdf', 'norminv', 'tcdf', 'binopdf', 'poisspdf',
     'polyder', 'polyint', 'deconv', 'residue', 'gradient', 'fftshift', 'ifftshift', 'fft2', 'ifft2', 'xcorr', 'hann', 'hamming', 'butter', 'freqz', 'filtfilt', 'detrend', 'unwrap',
     'tf', 'ss', 'feedback', 'series', 'parallel', 'pole', 'zero', 'dcgain', 'evalfr', 'c2d', 'step', 'impulse', 'lsim', 'bode', 'nyquist', 'rlocus', 'margin',
-    'integral2', 'ode15s', 'fsolve', 'lsqcurvefit', 'linprog', 'quadprog',
+    'integral2', 'ode15s', 'fsolve', 'lsqcurvefit', 'lsqnonneg', 'linprog', 'quadprog',
     'regexp', 'regexpi', 'regexprep', 'sscanf', 'split', 'join', 'extractBetween', 'extractBefore', 'extractAfter', 'pad', 'strip', 'erase',
     'barh', 'pie', 'scatter3', 'fplot', 'boxplot', 'patch', 'xticks', 'yticks', 'xticklabels', 'yticklabels', 'xscale', 'yscale', 'zscale', 'sgtitle', 'yyaxis',
     ...Object.keys(A.types.FUNCTIONS), ...Object.keys(A.helpers.FUNCTIONS), 'strncmpi', 'isequaln']);
@@ -395,7 +396,7 @@
       if (mm.isAbsent(base) && !remove && !mm.isAbsent(rhs)) throw fail('missingset', node, node.name);
       const s = remove ? null : toStr(rhs, node);
       const n = base.list.length;
-      const out = place(node, ws, n ? mm.places(base) : mm.empty(), remove ? rhs : s.list.length ? mm.places(s, n) : new mm.Mat(s.rows, s.cols, new Float64Array(0)));
+      const out = place(node, ws, mm.places(base), remove ? rhs : s.list.length ? mm.places(s, n) : new mm.Mat(s.rows, s.cols, new Float64Array(0)), old === null);
       return mm.fromPlaces(out, remove ? base.list : [...base.list, ...s.list], base);
     }
     // x(k) = missing puts NaN in an array of numbers.
@@ -411,7 +412,7 @@
       const [base, value] = remove ? [old, rhs] : A.types.forAssign(old, rhs, badOf({ ...node, name: node.name }));
       if (!mm.isTyped(base)) return assign(at, ws, value, base);
       const n = base.list.length;
-      const out = place(node, ws, n ? mm.places(base) : mm.empty(), remove ? rhs : value.list.length ? mm.places(value, n) : new mm.Mat(value.rows, value.cols));
+      const out = place(node, ws, mm.places(base), remove ? rhs : value.list.length ? mm.places(value, n) : new mm.Mat(value.rows, value.cols), old === null);
       const from = mm.LISTS[base.kind].from({ length: n + (remove ? 0 : value.list.length) }, (_, i) => (i < n ? base.list[i] : value.list[i - n]));
       return mm.fromPlaces(out, from, base);
     }
@@ -421,7 +422,7 @@
       const base = old === null ? mm.empty() : old;
       const remove = rhs === mm.NOTHING;
       const n = mm.numel(base);
-      const out = place(node, ws, n ? mm.numbered(base) : mm.empty(), remove ? rhs : mm.numel(rhs) ? mm.numbered(rhs, n) : new mm.Mat(rhs.rows, rhs.cols, new Float64Array(0)));
+      const out = place(node, ws, mm.numbered(base), remove ? rhs : mm.numel(rhs) ? mm.numbered(rhs, n) : new mm.Mat(rhs.rows, rhs.cols, new Float64Array(0)), old === null);
       return mm.gather(out, base, mm.toDouble(rhs));
     }
     const char = old === null ? mm.isChar(rhs) : mm.isChar(old);
@@ -429,7 +430,7 @@
     if (char && mm.isLogical(rhs)) throw fail('logicaltext', node);
     // A logical array takes values as logical, 1 where they are not 0, as MATLAB and NumPy's bool.
     const logical = !char && (old === null ? mm.isLogical(rhs) : mm.isLogical(old));
-    const out = place(node, ws, old === null ? mm.empty() : mm.toDouble(old), mm.toDouble(rhs));
+    const out = place(node, ws, old === null ? mm.empty() : mm.toDouble(old), mm.toDouble(rhs), old === null);
     if (char) return mm.toChar(out);
     return logical ? truth(node, out) : out;
   };
@@ -446,15 +447,15 @@
     const remove = rhs === mm.NOTHING;
     if (!mm.isCell(base) && !mm.isStruct(base)) refuse(node, '()', rhs);
     let value = rhs;
-    if (!remove && mm.isCell(base) && (!mm.isCell(rhs) || !rhs.list.length)) throw fail('cellassign', node, node.name);
+    if (!remove && mm.isCell(base) && !mm.isCell(rhs)) throw fail('cellassign', node, node.name);
     if (!remove && mm.isStruct(base)) {
       if (mm.isSystem(base) || mm.isSystem(rhs)) throw fail('systemjoin', node);
-      if (!mm.isStruct(rhs) || !rhs.list.length) throw fail('structassign', node, node.name);
+      if (!mm.isStruct(rhs)) throw fail('structassign', node, node.name);
       value = mm.withFields(rhs, base.fields, true);
       if (!value) throw fail('fields', node, node.name);
     }
     const n = base.list.length;
-    const out = place(node, ws, n ? mm.places(base) : mm.empty(), remove ? rhs : mm.places(value, n));
+    const out = place(node, ws, mm.places(base), remove ? rhs : mm.places(value, n), old === null);
     return mm.fromPlaces(out, remove ? base.list : [...base.list, ...value.list], base);
   };
   // The field a step names: .name, or .(expr) with an expression that gives its name.
@@ -559,7 +560,8 @@
     }
     ws.set(name, value);
   };
-  const place = (node, ws, old, rhs) => {
+  // fresh: x has no value yet. x(:) = v is then a row with the values of v, as MATLAB, and there is nothing to delete.
+  const place = (node, ws, old, rhs, fresh = false) => {
     const mm = M();
     const [r, c] = mm.shape(old);
     const n = r * c;
@@ -567,6 +569,7 @@
     if (node.args.length > 2) throw fail('dims', node, node.name);
     const scalar = !mm.isMat(rhs);
     const remove = rhs === mm.NOTHING;
+    if (remove && fresh) throw fail('deletenew', node, node.name);
     const [rr, rc] = mm.shape(rhs);
     const oldF = mm.valuesF(old);
     const rhsF = mm.valuesF(rhs);
@@ -583,13 +586,15 @@
         return mm.tidy(c === 1 && r > 1 ? new mm.Mat(kept.length, 1, kept) : new mm.Mat(1, kept.length, kept));
       }
       // The places counting down the columns of k, to pair with the values of v counting down its columns.
-      const list = k === null ? all(n) : Array.from(mm.valuesF(k), (i) => {
+      const open = k === null && fresh;
+      if (open && rr > 1 && rc > 1) throw fail('assign', node, '0', rr * rc);
+      const list = k === null ? all(open ? rr * rc : n) : Array.from(mm.valuesF(k), (i) => {
         if (!whole(i, 1, Infinity)) throw fail('index', node, node.name, n);
         return i - 1;
       });
       const most = list.reduce((m, p) => Math.max(m, p + 1), 0);
-      let shape = [r, c];
-      if (most > n) {
+      let shape = open ? [1, rr * rc] : [r, c];
+      if (most > n && !open) {
         if (r > 1 && c > 1) throw fail('grow', node, node.name);
         if (most > mm.MAX) throw fail('big', node, '', mm.MAX);
         shape = c === 1 && r > 1 ? [most, 1] : [1, most];
@@ -619,16 +624,23 @@
       keepRows.forEach((i, a) => keepCols.forEach((j, b) => { out.data[a * keepCols.length + b] = mm.get(old, i, j); }));
       return mm.tidy(out);
     }
-    // A lone : on a side of size 0 takes its size from the value: 1 for a number.
-    const side = (k, size, of) => {
-      if (k === null) return all(size > 0 ? size : scalar ? 1 : of);
-      return Array.from(mm.values(k), (i) => {
-        if (!whole(i, 1, Infinity)) throw bad();
-        return i - 1;
-      });
+    const listed = (k) => k === null ? null : Array.from(mm.values(k), (i) => {
+      if (!whole(i, 1, Infinity)) throw bad();
+      return i - 1;
+    });
+    // A lone : is the whole side, also when the side has size 0. In a 0×0 array it takes its size from the value, as
+    // MATLAB: 1 for a number, the length of a vector when the other side is one place, and else the same side of the value.
+    const side = (size, other, mine, theirs) => {
+      if (r || c) return all(size);
+      if (scalar) return all(other && !other.length ? 0 : 1);
+      if (!other || !other.length) return all(mine);
+      const off = other.length > 1 ? theirs !== other.length : mine !== 1 && theirs !== 1;
+      if (off) throw fail('assign', node, `${other.length}`, rr * rc);
+      return all(other.length === 1 && mine === 1 ? theirs : mine);
     };
-    const rows = side(ki, r, rr);
-    const cols = side(kj, c, rc);
+    const [ri, cj] = [listed(ki), listed(kj)];
+    const rows = ri || side(r, cj, rr, rc);
+    const cols = cj || side(c, ri, rc, rr);
     const R = rows.reduce((m, i) => Math.max(m, i + 1), r);
     const C = cols.reduce((m, j) => Math.max(m, j + 1), c);
     if (R > mm.MAX || C > mm.MAX || R * C > mm.MAX) throw fail('big', node, '', mm.MAX);
@@ -802,7 +814,7 @@
       if (name === 'str2double') return mm.isChar(v) ? downText(v) : null;
       while (name === 'string' && mm.isCell(v) && v.list.length === 1) [v] = v.list;
       const one = mm.isCell(v) || mm.isStruct(v) || mm.isFn(v) ? null : mm.isChar(v) || mm.isStr(v) ? v : name === 'string' && mm.numel(v) === 1 ? v : null;
-      if (one === null || (mm.isChar(one) && one.rows > 1) || (mm.isStr(one) && (name !== 'string' || one.list.length !== 1))) throw fail('celltext', node, name);
+      if (one === null || (mm.isChar(one) && one.rows > 1) || (mm.isStr(one) && (name !== 'string' || one.list.length !== 1))) throw fail(name === 'string' ? 'cellstrings' : 'celltext', node, name);
       return toStr(one, node).list[0];
     }));
   };
@@ -1059,6 +1071,7 @@
   const SIGNAL = A.signal.FUNCTIONS;
   const CONTROL = A.control.FUNCTIONS;
   const OPTIM = A.optim.FUNCTIONS;
+  const SCHUR = A.schur.FUNCTIONS;
   // regexp, sscanf, split and the like are in pattern.js.
   const PATTERN = A.pattern.FUNCTIONS;
   // single, int8, idivide and the like are in types.js, with what the other functions do with such values.
@@ -1414,6 +1427,7 @@ const src = partsOf(a);
     if (own(SIGNAL, name)) return A.signal.run(name, args, n, badOf(node), moved).slice(0, n);
     if (own(CONTROL, name)) return A.control.run(name, args, n, badOf(node)).slice(0, n);
     if (own(OPTIM, name)) return A.optim.run(name, args.map(plain), n, badOf(node), caller(node, ws)).slice(0, n);
+    if (own(SCHUR, name)) return A.schur.run(name, args, n, badOf(node)).slice(0, n);
     if (own(LANGUAGE, name)) return A.language.run(name, args, n, languageCall(node, ws)).slice(0, n);
     if (own(HELPERS, name)) return A.helpers.run(name, args, n, helperCall(node, ws)).slice(0, n);
     if (own(SETS, name)) {
@@ -1489,7 +1503,7 @@ const src = partsOf(a);
   const known = (name) => own(A.functions.functions, name) || own(SPECIAL, name) || own(DATA, name) || own(TEXT, name)
     || own(FIGURE, name) || own(LOGIC, name) || own(NUMERIC, name) || own(COMPLEX, name) || own(ARRAY, name) || own(BITS, name)
     || own(CELLS, name) || own(STRINGS, name) || own(FUZZY, name) || own(NUMBERS, name) || own(SOLVE, name) || own(INTERP, name)
-    || own(SETS, name) || own(LANGUAGE, name) || own(STATS, name) || own(SIGNAL, name) || own(CONTROL, name) || own(OPTIM, name)
+    || own(SETS, name) || own(LANGUAGE, name) || own(STATS, name) || own(SIGNAL, name) || own(CONTROL, name) || own(OPTIM, name) || own(SCHUR, name)
     || own(PATTERN, name) || own(TYPES, name) || own(HELPERS, name);
   const reserved = (name) => (known(name) && !FREE.has(name)) || KEYWORDS.has(name);
   // The values of a call, after its count is checked, as { args }, or { outs }, the outputs, when types.js has them: for single
@@ -1508,9 +1522,10 @@ const src = partsOf(a);
     sort: ['1'], sortrows: ['1'], zscore: ['0'], normpdf: ['2'], norminv: ['0', '2'], char: ['0'], pad: ['1'],
     join: ['1', '2'], sscanf: ['2'], extractBefore: ['1'], extractAfter: ['1'], extractBetween: ['1', '2'], cell: ['1:0'],
     bitshift: ['0', '1'], dec2bin: ['1'], dec2hex: ['1'], polyval: ['0', '1'], residue: ['3:1a'], interp1: ['2'], quantile: ['2'], prctile: ['2'],
-    iqr: ['1'], dot: ['2'], split: ['2'], lsim: ['3'], linprog: ['5', '6'], lsqcurvefit: ['1', '4', '5'],
+    iqr: ['1'], dot: ['2'], split: ['2'], lsim: ['3'], linprog: ['5', '6'], lsqcurvefit: ['1', '4', '5'], lsqnonneg: ['0', '1'],
     spline: ['2'], pchip: ['2'], interp2: ['3:1', '3:2', '4:1', '4:2', '5:0', '5:1', '5:3', '5:4', '6:0', '6:1', '6:3', '6:4'], det: ['0'], inv: ['0'], norm: ['0', '1'], eig: ['0'],
     svd: ['0'], rank: ['0', '1'], pinv: ['0', '1'], expm: ['0'], lu: ['0'], qr: ['0'], chol: ['0'], cond: ['0', '1'],
+    hess: ['0'], schur: ['0'], sqrtm: ['0'], logm: ['0'], rref: ['0'],
     null: ['0', '1'], orth: ['0', '1'], fzero: ['1'], fsolve: ['1'], fminbnd: ['1', '2'], fminsearch: ['1'], quadprog: ['1', '6', '7', '8'],
     integral: ['1', '2'], ode45: ['1'], ode23: ['1'], butter: ['0', '3:1'], freqz: ['0', '1', '2'], filtfilt: ['0', '1'],
     xcorr: ['2', '2:1s', '3:1'], hann: ['0'], hamming: ['0'], detrend: ['0'], unwrap: ['0', '2'], tf: ['0', '1', '2'],
@@ -1743,7 +1758,7 @@ const src = partsOf(a);
       : own(NUMERIC, name) ? NUMERIC : own(COMPLEX, name) ? COMPLEX : own(ARRAY, name) ? ARRAY : own(BITS, name) ? BITS
         : own(CELLS, name) ? CELLS : own(STRINGS, name) ? STRINGS : own(FUZZY, name) ? FUZZY : own(NUMBERS, name) ? NUMBERS
           : own(SOLVE, name) ? SOLVE : own(INTERP, name) ? INTERP : own(SETS, name) ? SETS : own(LANGUAGE, name) ? LANGUAGE : own(STATS, name) ? STATS
-            : own(SIGNAL, name) ? SIGNAL : own(CONTROL, name) ? CONTROL : own(OPTIM, name) ? OPTIM : own(PATTERN, name) ? PATTERN : own(TYPES, name) ? TYPES
+            : own(SIGNAL, name) ? SIGNAL : own(CONTROL, name) ? CONTROL : own(OPTIM, name) ? OPTIM : own(SCHUR, name) ? SCHUR : own(PATTERN, name) ? PATTERN : own(TYPES, name) ? TYPES
               : own(HELPERS, name) ? HELPERS : null;
     const [fewest, most] = table ? table[name] : A.functions.arity(name);
     // zeros, sum and the like take the name of a class too.
@@ -1798,9 +1813,9 @@ const src = partsOf(a);
     } else if (extra) check(given.length, most);
     if (NO_ABSENT.has(name) && given.some(M().isAbsent) && !(name === 'ismember' && given.every(M().isAbsent))) throw fail('needtext', node, name);
     // cell.js, strings.js, fuzzy.js, numbers.js, solve.js, sets.js, language.js, stats.js, signal.js, control.js, optim.js,
-    // pattern.js and helpers.js take any kind of value, and check their own.
+    // schur.js, pattern.js and helpers.js take any kind of value, and check their own.
     if ((own(CELLS, name) && name !== 'cell') || own(STRINGS, name) || own(FUZZY, name) || own(NUMBERS, name) || own(SOLVE, name) || own(SETS, name)
-      || own(LANGUAGE, name) || own(STATS, name) || own(SIGNAL, name) || own(CONTROL, name) || own(OPTIM, name) || own(PATTERN, name) || own(HELPERS, name)) return { args: given };
+      || own(LANGUAGE, name) || own(STATS, name) || own(SIGNAL, name) || own(CONTROL, name) || own(OPTIM, name) || own(SCHUR, name) || own(PATTERN, name) || own(HELPERS, name)) return { args: given };
     const codes = (v, i) => (M().isChar(v) && TEXT_CODES.has(name) && (i === 0 || (i === 1 && TEXT_PAIR.has(name))) ? M().toDouble(v) : v);
     // sort, max, min, cummax and cummin keep their first value logical, to give logical values back; max and min of
     // two values keep the second too.
@@ -3931,6 +3946,6 @@ const src = partsOf(a);
   A.engine = {
     evaluate, parseLine, execute, setMap, condition, chosen, matches, loop, bind, child, value: (tree, ws) => run(tree, ws), SPECIAL, DATA, TEXT,
     readonly: (name) => reserved(name) || own(A.functions.constants, name),
-    FIGURE, LOGIC, NUMERIC, COMPLEX, ARRAY, BITS, CELLS, STRINGS, FUZZY, NUMBERS, SOLVE, INTERP, SETS, LANGUAGE, STATS, SIGNAL, CONTROL, OPTIM, PATTERN, TYPES, HELPERS, UNITS: [...UNITS], BARE, enter, counted, variadic, KEYWORDS: ['try', 'catch', 'if', 'elseif', 'else', 'end', 'for', 'while', 'break', 'continue', 'function', 'return', 'switch', 'case', 'otherwise'],
+    FIGURE, LOGIC, NUMERIC, COMPLEX, ARRAY, BITS, CELLS, STRINGS, FUZZY, NUMBERS, SOLVE, INTERP, SETS, LANGUAGE, STATS, SIGNAL, CONTROL, OPTIM, SCHUR, PATTERN, TYPES, HELPERS, UNITS: [...UNITS], BARE, enter, counted, variadic, KEYWORDS: ['try', 'catch', 'if', 'elseif', 'else', 'end', 'for', 'while', 'break', 'continue', 'function', 'return', 'switch', 'case', 'otherwise'],
   };
 })(globalThis.Alisti = globalThis.Alisti || {});

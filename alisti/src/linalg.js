@@ -532,7 +532,8 @@
     }
     return X;
   };
-  // The square root of T, column by column (Björck and Hammarling).
+  // The square root of T, column by column (Björck and Hammarling). Where the two roots add to 0, a 0 above them stays 0, and any
+  // other value has no root: it gives Inf.
   const rootOf = (T) => {
     const n = T.length;
     const R = upper(n, () => [0, 0]);
@@ -541,7 +542,8 @@
       for (let i = j - 1; i >= 0; i--) {
         let s = T[i][j];
         for (let k = i + 1; k < j; k++) s = csub(s, cmul(R[i][k], R[k][j]));
-        R[i][j] = cdiv(s, cadd(R[i][i], R[j][j]));
+        const by = cadd(R[i][i], R[j][j]);
+        R[i][j] = is0(by) ? s.map((x) => (x === 0 ? 0 : x / 0)) : cdiv(s, by);
       }
     }
     return R;
@@ -904,5 +906,6 @@
     return m && n ? columnsOf(U, 0, r) : new (M().Mat)(m, 0);
   };
 
-  A.linalg = { rank, pinv, expm, mpower, lu, qr, chol, cond, null: nullOf, orth, ell, norm1, ldexp, expOf };
+  A.linalg = { rank, pinv, expm, mpower, lu, qr, chol, cond, null: nullOf, orth, ell, norm1, ldexp, expOf,
+    cadd, csub, cproduct, backSolve, rootOf };
 })(globalThis.Alisti = globalThis.Alisti || {});

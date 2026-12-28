@@ -6,7 +6,7 @@
 
   SPDX-License-Identifier: BSD-2-Clause
 */
-/* Battery for alisti/src/optim.js: integral2, ode15s, fsolve, lsqcurvefit, linprog and quadprog, line by line.
+/* Battery for alisti/src/optim.js: integral2, ode15s, fsolve, lsqcurvefit, lsqnonneg, linprog and quadprog, line by line.
  * Output: optim.json. Checked by test_optim.py. */
 const { evaluate } = Alisti.engine;
 const session = (lines, fn = 'session') => {
@@ -97,3 +97,20 @@ session(['[x, v, e] = quadprog([1 0; 0 1e-14], [0; -1])', '[x, v, e] = quadprog(
   '[x, v, e] = quadprog([2 0 0; 0 1e-13 0; 0 0 3], [1; -2; 1])', '[x, v, e] = quadprog([1 0; 0 1e-14], [0; -1], [0 1], 5)', '[x, v, e] = quadprog([1 0; 0 0], [0; -1])',
   '[x, v, e] = quadprog([1 0; 0 1e-17], [0; -1])', '[x, v, e] = quadprog([1e14 0; 0 1], [0; -1])', 'R = [1 2; 2 4.0000001]', '[x, v, e] = quadprog(R*R, [1; -1])',
   '[x, v, e] = quadprog([1 1; 1 1], [1; -1])', '[x, v, e] = quadprog([1 1; 1 1], [1; 1])', '[x, v, e] = quadprog([1 1; 1 1+1e-13], [1; -1])'], 'small');
+
+// lsqnonneg: sizes, each kind of value in each place, the options, and random problems, some with dependent columns.
+session(places('lsqnonneg', ['[1 2; 3 4; 5 6]', '[7; 8; 9]', '[]']));
+session(KINDS.flatMap((v) => ["x = lsqnonneg([1 2; 3 4], [5; 6], struct('TolX', " + v + '))', "x = lsqnonneg([1 2; 3 4], [5; 6], optimset('TolX', " + v + '))']));
+session(['[x, n, r, e, o, l] = lsqnonneg([], [])', '[x, n, r, e, o, l] = lsqnonneg(zeros(0, 2), zeros(0, 1))', '[x, n, r, e, o, l] = lsqnonneg(zeros(0, 2), [])', '[x, n, r, e, o, l] = lsqnonneg(zeros(2, 0), [1; 2])',
+  'x = lsqnonneg([1 2; 3 4], [5 6])', 'x = lsqnonneg([1 2; 3 4], [5 6; 7 8])', 'x = lsqnonneg([1 2; 3 4], 5)', 'x = lsqnonneg([1 2; 3 4], zeros(2, 0))', 'x = lsqnonneg([1 2; 3 4])', 'x = lsqnonneg(1, 1, [], 1)',
+  '[x, n, r, e, o, l, p] = lsqnonneg(1, 1)', '[x, n, r, e, o, l] = lsqnonneg(5, 10)', '[x, n, r, e, o, l] = lsqnonneg(5, -10)', '[x, n, r, e, o, l] = lsqnonneg(0, 1)', '[x, n, r, e, o, l] = lsqnonneg([1 1; 1 1], [1; 2])',
+  '[x, n, r, e, o, l] = lsqnonneg([1 2; 3 4], [NaN; 1])', '[x, n, r, e, o, l] = lsqnonneg([NaN 2; 3 4], [1; 1])', '[x, n, r, e, o, l] = lsqnonneg([1 2; 3 4], [Inf; 1])', '[x, n, r, e, o, l] = lsqnonneg([Inf 2; 3 4], [1; 1])',
+  "x = lsqnonneg([1 2; 3 4], [5; 6], struct('a', 1))", "x = lsqnonneg([1 2; 3 4], [5; 6], struct('TolX', {1, 2}))", "x = lsqnonneg([1 2; 3 4], [5; 6], optimset('TolX', 100))", "x = lsqnonneg([1 1; 1 1], [1; 2], optimset('TolX', 1e-300))",
+  '[x, n, r, e, o, l] = lsqnonneg([1e200 1; 1 1], [1; 2])', '[x, n, r, e, o, l] = lsqnonneg([1e-20 1; 1 1], [1; 2])', '[x, n, r, e, o, l] = lsqnonneg(magic(4), [34; 34; 34; 34])', '[x, n, r, e, o, l] = lsqnonneg(magic(4), [1; 2; 3; 4])']);
+for (let n = 0; n < 500; n++) {
+  const [m, k] = [int(1, 8), int(1, 8)];
+  const rank = int(1, Math.min(m, k));
+  const C = n % 4 === 0 ? mat(m, rank, 3) + '*' + mat(rank, k, 3) : n % 4 === 1 ? mat(m, k, 99) + '/7' : n % 4 === 2 ? 'abs(' + mat(m, k) + ')' : mat(m, k);
+  const d = n % 5 === 0 ? 'C*abs(' + mat(k, 1) + ')' : mat(m, 1, 9) + pick(['', '/3']);
+  session(['C = ' + C, 'd = ' + d, '[x, n, r, e, o, l] = lsqnonneg(C, d' + pick(['', '', ', []', ", optimset('TolX', 1e-9)", ", optimset('TolX', 1e-300)"]) + ')'], 'nonneg');
+}

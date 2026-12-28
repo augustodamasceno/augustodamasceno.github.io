@@ -19,7 +19,8 @@ __license__ = "BSD-2-Clause"
 # expressions in Alisti. Every value must be the same double, in the same shape. mat2str prints a zero as 0 whatever
 # its sign, so the sign of a zero is checked in the cases that start with 1./, where it shows as Inf or -Inf.
 # The groups of NEAR go through an exponential, so they may differ by that many ULPs: they check which rule MATLAB
-# took, and the other rule gives values that are far from these.
+# took, and the other rule gives values that are far from these. A group whose name ends with ROUNDING holds results of long
+# computations, such as the Schur form. Each value there is within APART of the largest value MATLAB gave, in the same places.
 
 import json
 import math
@@ -36,6 +37,8 @@ FILE = json.loads((Path(__file__).parent / "matlab_values.json").read_text(encod
 MATLAB = FILE["cases"]
 WORDS = {"Inf": math.inf, "-Inf": -math.inf, "NaN": math.nan}
 NEAR = {"lsim: hold or lines": 16}
+ROUNDING = ", within rounding"
+APART = {"double": 1e-12, "single": 1e-5}
 # Lines where MATLAB does not give the value of the formula and Alisti does. For A = [1 b; 0 1], A^p is [1 p*b; 0 1].
 # With a complex p MATLAB goes through eigenvectors, which this A has too few of. The value here is the exact one.
 EXACT = {
@@ -77,9 +80,10 @@ def with_class(v):
     return kind, v.shape, [x if kind in ("string", "char") else complex(x) for x in v.reshape(-1)]
 
 
-def alike(x, y):
+def alike(x, y, room=0.0):
     if isinstance(x, complex) and isinstance(y, complex):
-        return all(a == b or (math.isnan(a) and math.isnan(b)) for a, b in ((x.real, y.real), (x.imag, y.imag)))
+        return all(a == b or (math.isnan(a) and math.isnan(b)) or (math.isfinite(b) and abs(a - b) <= room)
+                   for a, b in ((x.real, y.real), (x.imag, y.imag)))
     return x == y
 
 
@@ -132,7 +136,10 @@ class Values(unittest.TestCase):
             if source in EXACT:
                 self.assertFalse(all(map(alike, map(complex, EXACT[source]), want)), f"{source}: MATLAB gives the exact value, so the line has no place in EXACT")
                 want = [complex(x) for x in EXACT[source]]
-            if got[:2] != (kind, size) or len(got[2]) != len(want) or not all(map(alike, got[2], want)):
+            room = 0.0
+            if group.endswith(ROUNDING):
+                room = APART[kind] * max((abs(t) for x in want for t in (x.real, x.imag) if math.isfinite(t)), default=0.0)
+            if got[:2] != (kind, size) or len(got[2]) != len(want) or not all(alike(x, y, room) for x, y in zip(got[2], want)):
                 bad[group].append(f"{source}: {got}, MATLAB {kind} {size} {text}")
         for group in total:
             with self.subTest(group):

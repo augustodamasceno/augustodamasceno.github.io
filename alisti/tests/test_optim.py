@@ -18,7 +18,7 @@ __license__ = "BSD-2-Clause"
 # 1. Every line against optim_ref.py, which takes the same steps in Python: the same bits or the same error. A value
 #    that came from exp, sin and the like may differ by the ULPs of test_engine.py.
 # 2. Against the exact answer or SciPy, which uses other methods: integrals within their tolerance, ode15s within a small
-#    multiple of its tolerance, linprog by the least value of HiGHS, quadprog by the conditions of a minimum, fits by least_squares.
+#    multiple of its tolerance, linprog by the least value of HiGHS, quadprog by the conditions of a minimum, lsqnonneg by nnls, fits by least_squares.
 # 3. Against the numbers printed in MATLAB's documentation.
 
 import math
@@ -206,6 +206,26 @@ class Optim(unittest.TestCase):
             else:
                 bad.append(f"{text}: flag {flag}")
         report(self, "quadprog by the conditions of a minimum", bad, len(cases), f", flags {dict(sorted(flags.items()))}")
+
+    def test_lsqnonneg(self):
+        """The least sum of squares of SciPy's nnls, x >= 0, the slopes of a minimum, and the same x when C has independent columns."""
+        bad, same = [], 0
+        cases = rows("nonneg")
+        for text, s, _ in cases:
+            C, d, x = np.atleast_2d(np.asarray(s["C"], dtype=float)), flat(s["d"]), flat(s["x"])
+            if np.ndim(s["C"]) == 0 or C.shape[0] != d.size:
+                C = np.asarray(s["C"], dtype=float).reshape(d.size, -1)
+            want, off = nnls(C, d)
+            size = 1 + np.abs(C).sum() * (1 + np.abs(d).max())
+            r, l = flat(s["r"]), flat(s["l"])
+            ok = int(s["e"]) == 1 and np.all(x >= 0) and abs(np.sqrt(s["n"]) - off) <= 1e-9 * size and np.allclose(r, d - C @ x, rtol=0, atol=1e-11 * size)
+            ok = ok and np.allclose(l, C.T @ r, rtol=0, atol=1e-10 * size) and np.all(l <= 1e-7 * size) and np.all(np.abs(l[x > 0]) <= 1e-9 * size)
+            if ok and np.linalg.matrix_rank(C) == C.shape[1]:
+                same += 1
+                ok = np.allclose(x, want, rtol=0, atol=1e-8 * size * np.linalg.cond(C))
+            if not ok:
+                bad.append(f"{text}: {x} {s['n']}, SciPy {want} {off * off}")
+        report(self, "lsqnonneg against SciPy", bad, len(cases), f", {same} with one answer")
 
     def test_fsolve(self):
         """Roots by the function itself, and the matrix of slopes against the true one."""

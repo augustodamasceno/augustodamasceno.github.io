@@ -521,3 +521,15 @@ for (let n = 0; n < 400; n++) {
   const list = Array.from({ length: int(2, 4) }, () => pick(PLACES));
   program(`k = ${int(1, 3)};\nx = [1 2 3];\nc = {1, 2};\ns.a = 1;\n[${list.join(', ')}] = deal(${list.map(() => pick(['2', '3', '1', 'int8(4)', "'b'", '[]', '{7}', '[5 6]'])).join(', ')});`);
 }
+// Values put in an array with no value yet, or in an empty one of each shape and class. A lone : is the whole side.
+const BLANKS = ['', '', 'zeros(0, 0)', 'zeros(0, 3)', 'zeros(2, 0)', 'zeros(1, 0)', 'zeros(0, 1)', 'cell(0, 3)', 'cell(2, 0)', '{}', 'strings(0, 3)', 'strings(2, 0)', 'single(zeros(0, 3))', 'int8(zeros(2, 0))', 'false(0, 3)',
+  'char(zeros(2, 0))', "repmat(struct('a', 1), 0, 3)", "repmat(struct('a', 1), 2, 0)", '[1 2 3; 4 5 6]', '{1, 2; 3, 4}'];
+const SPOTS = [':', ':, 1', '1, :', ':, :', ':, 4', '3, :', ':, [1 2]', '[1 2], :', ':, []', '[], :', 'end + 1, :', ':, end + 1', '2, 2', '4', '[]', '[], 5'];
+const SHAPES = ['1', '[1 2]', '[1; 2]', '[1 2; 3 4]', '[1 2 3]', 'zeros(0, 0)', 'zeros(0, 2)', 'zeros(2, 0)', 'zeros(1, 0)', 'zeros(0, 1)', 'zeros(0, 3)', '[]'];
+const DRESS = [(v) => v, (v) => v, (v) => `(${v}) * 1i`, (v) => `single(${v})`, (v) => `int8(${v})`, (v) => `logical(${v})`, (v) => `char(${v} + 64)`, (v) => `string(${v})`, (v) => `num2cell(${v})`, (v) => `repmat(struct('a', 7), size(${v}))`];
+for (let n = 0; n < 1200; n++) {
+  const from = pick(BLANKS);
+  const alike = /cell|\{/.test(from) ? DRESS[8] : /struct/.test(from) ? DRESS[9] : /strings/.test(from) ? DRESS[7] : pick(DRESS);
+  const v = pick(SHAPES);
+  program(`${from && `x = ${from};\n`}x(${pick(SPOTS)}) = ${v === '[]' ? v : (int(0, 9) ? alike : pick(DRESS))(v)};\nr = size(x);`);
+}

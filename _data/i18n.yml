@@ -45,7 +45,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. Its 471 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra, signals, control, statistics, differential equations, optimization and fuzzy logic, with 2-D and 3-D plots. The Editor loads 211 example scripts. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
+    alisti_text: "Math, science and engineering lab that runs in the browser. Its 477 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra, signals, control, statistics, differential equations, optimization and fuzzy logic, with 2-D and 3-D plots. The Editor loads 211 example scripts. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     alisti_refs: Sources and licenses
@@ -1676,6 +1676,7 @@ en:
           structarg: "{text} takes a struct as its first value."
           onetext: "{text} takes one text here: a row of char or a single string."
           celltext: "{text} takes a cell array only when every value in it is one row of char, such as {'a', 'bc'}."
+          cellstrings: "{text} takes a cell array of texts and single numbers, such as {'a', 5}."
           textopt: "That is not an option of {text}, or its value is not true or false. The Doc tab lists the options."
           emptytext: "The text {text} looks for needs at least one letter."
           cmpsize: "{text} takes arrays of text of the same size, or a single text."
@@ -1772,9 +1773,11 @@ en:
           fitnan: "The function of {text} gives NaN or Inf near the point it reached. Bounds or another x0 may help."
           fsolveout: "The function of fsolve must give numbers, and an array of the same size each time."
           fitsize: "The function of lsqcurvefit must give numbers, in an array of the size of ydata."
+          lsqsizes: "The sizes do not fit. d needs to be a column with one value for each row of C."
           lpsizes: "The sizes do not fit. A needs a column for each variable and b a value for each row of A. Aeq and beq too."
           lpbounds: "The bounds need one number for each variable, or []. The lower one can be -Inf and the upper one Inf."
           lpbig: "{text} takes at most {count} rows of constraints. quadprog takes that many variables too."
+          schuropt: "The second value of schur is 'real' or 'complex'."
           quadsquare: "H must be a square matrix, with a row and a column for each variable."
           fminstart: "{text} needs a start with finite numbers."
           arityerrorbar: "errorbar takes y and err, x, y and err, x, y, neg and pos, or x, y and the four lengths. The direction and a line style may come last, such as errorbar(x, y, err, 'both', 'o')."
@@ -1917,6 +1920,7 @@ en:
           assignshape: "The left side is {text} and the right side is {count}. The shapes must match, or the right side must be one number."
           grow: "{text} is a matrix. To grow it, use two indexes, such as {text}(3, 1) = 5."
           delete: "To delete from {text}, take whole rows or whole columns, such as {text}(2, :) = []."
+          deletenew: "{text} has no value yet, so there is nothing to delete from it."
           reshape: "reshape cannot turn {text} into {count}. Both need the same number of values. A size below 0 counts as 0."
           plotvec: "{text} takes vectors. Use A(:, 1) to take a column of a matrix."
           arity1_3: "{text} takes one to three values, separated by commas."
@@ -2007,7 +2011,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 471 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear, sinais, controle, estatística, equações diferenciais, otimização e lógica fuzzy, com gráficos 2-D e 3-D. O Editor carrega 211 scripts de exemplo. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 477 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear, sinais, controle, estatística, equações diferenciais, otimização e lógica fuzzy, com gráficos 2-D e 3-D. O Editor carrega 211 scripts de exemplo. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     alisti_refs: Fontes e licenças
@@ -3638,6 +3642,7 @@ pt:
           structarg: "{text} recebe uma struct como primeiro valor."
           onetext: "{text} recebe um texto só aqui: uma linha de char ou uma única string."
           celltext: "{text} só recebe um cell array se cada valor dele for uma linha de char, como {'a', 'bc'}."
+          cellstrings: "{text} recebe um cell array de textos e números sozinhos, como {'a', 5}."
           textopt: "Isso não é uma opção de {text}, ou o valor dela não é true nem false. A aba Doc lista as opções."
           emptytext: "O texto que {text} procura precisa ter pelo menos uma letra."
           cmpsize: "{text} recebe arrays de texto do mesmo tamanho, ou um texto só."
@@ -3734,9 +3739,11 @@ pt:
           fitnan: "A função do {text} dá NaN ou Inf perto do ponto a que chegou. Limites ou outro x0 podem ajudar."
           fsolveout: "A função do fsolve precisa dar números, em um array do mesmo tamanho todas as vezes."
           fitsize: "A função do lsqcurvefit precisa dar números, em um array do tamanho de ydata."
+          lsqsizes: "Os tamanhos não combinam. d precisa ser uma coluna, com um valor para cada linha de C."
           lpsizes: "Os tamanhos não combinam. A precisa de uma coluna para cada variável, e b de um valor para cada linha de A. Aeq e beq também."
           lpbounds: "Os limites precisam de um número para cada variável, ou []. O de baixo pode ser -Inf e o de cima Inf."
           lpbig: "{text} aceita no máximo {count} linhas de restrições. O quadprog também aceita até esse número de variáveis."
+          schuropt: "O segundo valor de schur é 'real' ou 'complex'."
           quadsquare: "H precisa ser uma matriz quadrada, com uma linha e uma coluna para cada variável."
           fminstart: "O {text} precisa de um ponto inicial com números finitos."
           arityerrorbar: "O errorbar recebe y e err, x, y e err, x, y, neg e pos, ou x, y e os quatro comprimentos. A direção e um estilo de linha podem vir no fim, como em errorbar(x, y, err, 'both', 'o')."
@@ -3879,6 +3886,7 @@ pt:
           assignshape: "O lado esquerdo é {text} e o direito é {count}. Os dois precisam ter a mesma forma, ou o direito precisa ser um número só."
           grow: "{text} é uma matriz. Para aumentar, use dois índices, como em {text}(3, 1) = 5."
           delete: "Para apagar de {text}, pegue linhas ou colunas inteiras, como em {text}(2, :) = []."
+          deletenew: "{text} ainda não tem valor, então não há o que apagar."
           reshape: "O reshape não transforma {text} em {count}. Os dois precisam do mesmo número de valores. Um tamanho abaixo de 0 conta como 0."
           plotvec: "{text} recebe vetores. Use A(:, 1) para pegar uma coluna de uma matriz."
           arity1_3: "{text} recebe de um a três valores, separados por vírgulas."

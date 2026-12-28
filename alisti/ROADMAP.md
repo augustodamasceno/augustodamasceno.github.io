@@ -886,11 +886,17 @@ seconds, with more uses of the program (decision 160).
 - `bar` and `barh` take 9 columns, and `imagesc` draws a matrix of any size. The PDF of a plot holds pictures.
 - Each example that draws starts its plot with `figure` (decision 165).
 
+## Phase 71: functions of matrices (done)
+
+- New functions: `schur`, `hess`, `sqrtm`, `logm` and `rref`, in `src/schur.js`, and `lsqnonneg`, in `src/optim.js`. 477 functions.
+- 875 calls typed in MATLAB. `sqrtm` and `logm` are checked against the exact matrix, worked out with 90 digits.
+- An empty array with a shape keeps it when values go in, and a lone `:` is the whole side also when the side has size 0, as in 561 calls typed in MATLAB.
+- The battery `data` is now two, `data` and `datawords`. Its file had passed 50 MB, the size at which GitHub gives a warning.
+
 ## Next
 
 Nothing here is started. The order waits for the owner.
 
-- Matrices: `logm`, `sqrtm`, `schur`, `hess`, `rref` and `lsqnonneg`.
 - Numerical methods: `quadgk`, `quad` and `del2`.
 - More outputs: the bins of `histcounts`, the structure of `polyfit`, the last state of `filter`, the exponent of `log2` and the p-values of `corrcoef`.
 - Forms: `single` in `A \ b` and `A ^ p`, `'reverse'` in `cumsum`, `'MissingPlacement'` in `sort` and `issorted`, `rng('shuffle')`.

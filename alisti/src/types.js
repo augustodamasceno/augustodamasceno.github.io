@@ -57,6 +57,7 @@
     polyval: 'ff', polyfit: 'ffd', polyder: 'ss r2', polyint: 'fk', deconv: 'ss', residue: 'ffd r2d', roots: 'f', gradient: 'kd', interp1: 'fffdd',
     interp2: 'k', spline: 'fff', pchip: 'fff', conv: 'ss', conv2: 'ss', filter: 'sss', dot: 'ffd', cross: 'kkd', kron: 'kk', trace: 's', det: 'f',
     inv: 'f', pinv: 'fd', norm: 'fd', cond: 'fd', rank: 'gd d', eig: 'f', svd: 'f', lu: 'f', qr: 'f', chol: 'f rd', null: 'fd', orth: 'fd', expm: 'f',
+    hess: 'f', schur: 'f', sqrtm: 'f', logm: 'f rd', rref: 'fd rd',
     fft: 'sdd', ifft: 'sdd', fft2: 'sdd', ifft2: 'sdd', fftshift: 'kd', ifftshift: 'kd', filtfilt: 'fff', freqz: 'ffdd', xcorr: 'ssd rd', hann: 'd d',
     hamming: 'd d', butter: 'dd d', detrend: 'fd', unwrap: 'fdd', step: 'dd d', impulse: 'dd d', lsim: 'ddd', rlocus: 'dg d2', bode: 'dd d', nyquist: 'dd d', fzero: 'df',
     optimset: 'd d', odeset: 'd d', integral: 'dffg', integral2: 'dffffg', split: 'ddd d', join: 'ddd d', strncmp: 'ddd d', strncmpi: 'ddd d', cell: 'dd', find: 'kd ddr', cat: 'd', ode45: 'dffd', ode23: 'dffd', pad: 'dd', sscanf: 'ddd', extractBefore: 'dd', extractAfter: 'dd', extractBetween: 'ddd',

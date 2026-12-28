@@ -1574,6 +1574,6 @@
     return re.length ? column(re, im) : new mm.Mat(0, 1);
   };
 
-  A.eigen = { eig, roots, svd, norm2, eigenvalues, singular, jacobiEig, balance, cbalance, orthes, hqr, decompose, ceigenvalues,
+  A.eigen = { eig, roots, svd, norm2, eigenvalues, singular, jacobiEig, prescale, balance, cbalance, orthes, hqr, decompose, ceigenvalues,
     ceigenvectors, csingular, cdecompose, schurForm };
 })(globalThis.Alisti = globalThis.Alisti || {});

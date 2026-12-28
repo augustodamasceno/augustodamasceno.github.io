@@ -75,8 +75,8 @@ Alisti uses no libraries. Every algorithm, paper or open source code it follows 
 with its license, in the same commit. Code taken step by step from another project is a derived work: it keeps that
 project's notice and goes in a file under an open source license that the source allows for derived works (glibc
 is LGPL, so `alisti/src/complex.js`, which holds every function that follows glibc, is LGPL-2.1-or-later;
-`alisti/src/special.js` keeps the notices of fdlibm and FreeBSD, and `alisti/src/fourier.js` the notice of fdlibm; the rest
-stays BSD-2-Clause). The header of such a file says so. `alisti/INSTALL.md` shows how to run Alisti offline.
+`alisti/src/special.js` keeps the notices of fdlibm and FreeBSD, `alisti/src/fourier.js` the notice of fdlibm, and
+`alisti/src/schur.js` the notice of LAPACK; the rest stays BSD-2-Clause). The header of such a file says so. `alisti/INSTALL.md` shows how to run Alisti offline.
 
 ## Code headers
 Every code file the owner writes (JS, CSS, Python) starts with this header. The title is the project and the part,

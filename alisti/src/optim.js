@@ -6,21 +6,22 @@
 
   SPDX-License-Identifier: BSD-2-Clause
 */
-/* More solvers, with MATLAB's call forms: integral2, ode15s, fsolve, lsqcurvefit, linprog and quadprog. Needs matrix.js, solve.js,
+/* More solvers, with MATLAB's call forms: integral2, ode15s, fsolve, lsqcurvefit, lsqnonneg, linprog and quadprog. Needs matrix.js, solve.js,
  * numeric.js and eigen.js. Tests: alisti/tests/optim.test.js and test_optim.py.
  *
  * - integral2: integral of solve.js inside itself, y first and then x.
  * - ode15s: the numerical differentiation formulas of orders 1 to 5, on backward differences, from L. F. Shampine and M. W. Reichelt,
  *   "The MATLAB ODE Suite" (1997). The matrix of derivatives comes from differences.
  * - fsolve and lsqcurvefit: Levenberg-Marquardt with the scaling of J. J. Moré (1978). Bounds hold back the variables that push on them.
+ * - lsqnonneg: the active set method of C. L. Lawson and R. J. Hanson, "Solving Least Squares Problems" (1974), chapter 23.
  * - linprog: the simplex method with bounds on the variables, in two phases. R. G. Bland's rule stops it from going in circles.
  * - quadprog: an active set method for convex problems, on the directions that keep the active constraints. */
 (function (A) {
   'use strict';
   const M = () => A.matrix;
   // [fewest, most] values, and the most outputs.
-  const FUNCTIONS = { integral2: [5, 11], ode15s: [3, 4], fsolve: [2, 3], lsqcurvefit: [4, 7], linprog: [3, 8], quadprog: [2, 10] };
-  const OUTPUTS = { integral2: 1, ode15s: 2, fsolve: 5, lsqcurvefit: 5, linprog: 4, quadprog: 4 };
+  const FUNCTIONS = { integral2: [5, 11], ode15s: [3, 4], fsolve: [2, 3], lsqcurvefit: [4, 7], lsqnonneg: [2, 3], linprog: [3, 8], quadprog: [2, 10] };
+  const OUTPUTS = { integral2: 1, ode15s: 2, fsolve: 5, lsqcurvefit: 5, lsqnonneg: 6, linprog: 4, quadprog: 4 };
   const EPS = 2 ** -52;
   const ROOT_EPS = 2 ** -26;
   const MOST = 200; // rows of constraints, and variables of quadprog
@@ -482,6 +483,68 @@
   };
 
   // ----- The calls -----
+  // The x >= 0 with the least |C x - d|, both as Mats. The free variables solve a least squares problem of their own, and the others
+  // are 0. A variable becomes free when more of it makes the sum smaller, the one with the largest slope first.
+  const nonnegative = (C, d, tol) => {
+    const mm = M();
+    const { lstsq, lu, luSolve, rankOf } = A.numeric;
+    const n = C.cols;
+    const m = C.rows;
+    const free = new Array(n).fill(false);
+    let x = new Array(n).fill(0);
+    // d - C x, and its product with each column of C.
+    const turned = new mm.Mat(n, m, Float64Array.from({ length: n * m }, (_, k) => C.data[(k % m) * n + Math.floor(k / m)]));
+    const residual = () => { const p = mm.values(mm.matmul(C, new mm.Mat(n, 1, Float64Array.from(x)))); return Array.from(d.data, (t, i) => t - p[i]); };
+    const slopes = (r) => Array.from(mm.values(mm.matmul(turned, new mm.Mat(m, 1, Float64Array.from(r)))));
+    // The least squares answer for the free variables, 0 for the others, or null when their columns are dependent.
+    const solve = () => {
+      const at = free.flatMap((f, j) => (f ? [j] : []));
+      const rows = Array.from({ length: m }, (_, i) => at.map((j) => C.data[i * n + j]));
+      const b = Array.from(d.data, (t) => [t]);
+      let z = lstsq(rows, b);
+      if (rankOf() < at.length) return null;
+      if (at.length === m && rows.every((r) => r.every(Number.isFinite))) z = luSolve(lu(rows), b);
+      const all = new Array(n).fill(0);
+      at.forEach((j, k) => { all[j] = z[k][0]; });
+      return all;
+    };
+    let r = residual();
+    let w = slopes(r);
+    let steps = 0;
+    let left = 3 * n;
+    let out = new Set();
+    while (free.filter(Boolean).length < m) {
+      let t = -1;
+      for (let j = 0; j < n; j++) if (!free[j] && !out.has(j) && w[j] > tol && (t < 0 || w[j] > w[t])) t = j;
+      if (t < 0) break;
+      free[t] = true;
+      let z = solve();
+      if (!z || z[t] <= 0) {
+        // Rounding made the slope: this variable cannot help from here.
+        free[t] = false;
+        out.add(t);
+        continue;
+      }
+      out = new Set();
+      steps += 1;
+      while (z.some((v, j) => free[j] && v <= 0)) {
+        if (!left) { r = residual(); return { x, r, w: slopes(r), steps, flag: 0 }; }
+        left -= 1;
+        // As far toward z as every variable stays at 0 or more. The one that stops it goes back to 0.
+        let part = Infinity;
+        let stop = -1;
+        z.forEach((v, j) => { if (free[j] && v <= 0 && x[j] / (x[j] - v) < part) { part = x[j] / (x[j] - v); stop = j; } });
+        x = x.map((v, j) => (j === stop || !free[j] ? 0 : v + part * (z[j] - v)));
+        x.forEach((v, j) => { if (v <= 0) { free[j] = false; x[j] = 0; } });
+        z = solve();
+      }
+      x = z;
+      r = residual();
+      w = slopes(r);
+    }
+    return { x, r, w, steps, flag: 1 };
+  };
+
   const run = (name, args, n, bad, caller) => {
     const mm = M();
     const { reals, isText, textOf, optionsOf, integral } = A.solve;
@@ -604,6 +667,28 @@
       const report = one({ iterations: got.iter, funcCount: got.calls, algorithm: 'levenberg-marquardt', message });
       if (fit) return [shaped(got.x), dot(got.r, got.r), box(got.r), flag, report].slice(0, n);
       return [shaped(got.x), box(got.r), flag, report, mm.tidy(new mm.Mat(got.r.length, x0.length, Float64Array.from(got.J.flat())))].slice(0, n);
+    }
+
+    if (name === 'lsqnonneg') {
+      const [C, d] = args.slice(0, 2).map((v) => (typeof numbers(v) === 'number' ? new mm.Mat(1, 1, Float64Array.of(v)) : v));
+      if (C.rows !== d.rows || (d.cols !== 1 && d.data.length + d.rows)) bad('lsqsizes');
+      let sum = 0;
+      for (let j = 0; j < C.cols; j++) { let s = 0; for (let i = 0; i < C.rows; i++) s += Math.abs(C.data[i * C.cols + j]); if (!(s <= sum)) sum = s; }
+      let tol = 10 * EPS * sum * Math.max(C.rows, C.cols);
+      // Any other value than a struct changes nothing, as in MATLAB R2026b.
+      const at = mm.isStruct(args[2]) && args[2].list.length === 1 ? args[2].fields.indexOf('TolX') : -1;
+      if (at >= 0) tol = optionsOf('optimset', new mm.Struct(1, 1, ['TolX'], [[args[2].list[0][at]]]), bad).get('TolX', tol, positive);
+      if (!d.data.length) {
+        const r = mm.tidy(new mm.Mat(0, d.cols));
+        const square = (v) => (mm.isMat(v) ? mm.tidy(mm.matmul(mm.transpose(v), v)) : v * v);
+        return [column(new Array(C.cols).fill(0)), square(r), r, 1, one({ iterations: 0, algorithm: 'active-set', message: 'Found the minimum.' }),
+          mm.tidy(new mm.Mat(C.cols, d.cols))].slice(0, n);
+      }
+      const got = nonnegative(C, d, tol);
+      const message = got.flag ? 'Found the minimum.' : 'Stopped before the tolerance was met.';
+      const [r, side] = [got.r, new mm.Mat(1, got.r.length, Float64Array.from(got.r))];
+      return [column(got.x), mm.matmul(side, new mm.Mat(r.length, 1, side.data)), column(r), got.flag, one({ iterations: got.steps, algorithm: 'active-set', message }),
+        column(got.w)].slice(0, n);
     }
 
     // linprog(f, A, b, Aeq, beq, lb, ub, options) and quadprog(H, f, A, b, Aeq, beq, lb, ub, x0, options).

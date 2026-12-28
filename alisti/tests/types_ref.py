@@ -63,7 +63,7 @@ RULES = {
     "interp1": "fffdd", "interp2": "k", "spline": "fff", "pchip": "fff", "conv": "ss", "conv2": "ss", "filter": "sss",
     "dot": "ffd", "cross": "kkd", "kron": "kk", "trace": "s", "det": "f", "inv": "f", "pinv": "fd", "norm": "fd",
     "cond": "fd", "rank": "gd d", "eig": "f", "svd": "f", "lu": "f", "qr": "f", "chol": "f rd", "null": "fd",
-    "orth": "fd", "expm": "f", "fft": "sdd", "ifft": "sdd", "fft2": "sdd", "ifft2": "sdd", "fftshift": "kd",
+    "orth": "fd", "expm": "f", "hess": "f", "schur": "f", "sqrtm": "f", "logm": "f rd", "rref": "fd rd", "fft": "sdd", "ifft": "sdd", "fft2": "sdd", "ifft2": "sdd", "fftshift": "kd",
     "ifftshift": "kd", "filtfilt": "fff", "freqz": "ffdd", "xcorr": "ssd rd", "hann": "d d", "hamming": "d d",
     "butter": "dd d", "detrend": "fd", "unwrap": "fdd", "step": "dd d", "impulse": "dd d", "lsim": "ddd",
     "rlocus": "dg d2", "bode": "dd d", "nyquist": "dd d", "fzero": "df", "optimset": "d d", "odeset": "d d", "integral": "dffg", "integral2": "dffffg",
@@ -368,8 +368,7 @@ def colon(parts):
 def assign(args, rhs, names, old, name):
     """x(k) = v with a typed value on one side. x keeps its class. args: the target of oracle._place."""
     if is_typed(old) and rhs is O.NOTHING:
-        numbered = O._numbered(old.v) if old.v.size else np.zeros((0, 0))
-        return O._box_at(O._place(args, rhs, names, numbered), O._items(old), old)
+        return O._box_at(O._place(args, rhs, names, O._numbered(old.v)), O._items(old), old)
     if old is None:
         base = make([], (0, 0), rhs.kind)
     else:
@@ -380,7 +379,7 @@ def assign(args, rhs, names, old, name):
         base = old
     value = convert(rhs, base.kind)
     n = base.v.size
-    out = O._place(args, O._numbered(value.v, n) if value.v.size else np.zeros(value.v.shape), names, O._numbered(base.v) if n else np.zeros((0, 0)))
+    out = O._place(args, O._numbered(value.v, n) if value.v.size else np.zeros(value.v.shape), names, O._numbered(base.v), fresh=old is None)
     return O._box_at(out, O._items(base) + O._items(value), base)
 
 

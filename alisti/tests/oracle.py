@@ -106,7 +106,8 @@ FREE = {"area", "colormap", "cool", "errorbar", "gray", "hot", "jet", "polarplot
         "polyder", "polyint", "deconv", "residue", "gradient", "fftshift", "ifftshift", "fft2", "ifft2", "xcorr", "hann", "hamming",
         "butter", "freqz", "filtfilt", "detrend", "unwrap",
         "tf", "ss", "feedback", "series", "parallel", "pole", "zero", "dcgain", "evalfr", "c2d", "step", "impulse", "lsim", "bode", "nyquist", "rlocus", "margin",
-        "integral2", "ode15s", "fsolve", "lsqcurvefit", "linprog", "quadprog",
+        "integral2", "ode15s", "fsolve", "lsqcurvefit", "lsqnonneg", "linprog", "quadprog",
+        "hess", "schur", "sqrtm", "logm", "rref",
         "regexp", "regexpi", "regexprep", "sscanf", "split", "join", "extractBetween", "extractBefore", "extractAfter", "pad", "strip", "erase",
         "barh", "pie", "scatter3", "fplot", "boxplot", "patch", "xticks", "yticks", "xticklabels", "yticklabels", "xscale", "yscale", "zscale", "sgtitle", "yyaxis"}
 # The functions of types.js (types_ref.py), as (fewest, most) values, and how many more values some others take for a class.
@@ -224,7 +225,9 @@ CONTROL = {"tf": (1, 3), "ss": (1, 5), "feedback": (2, 3), "series": (2, 2), "pa
            "evalfr": (2, 2), "c2d": (2, 3), "step": (1, 10), "impulse": (1, 10), "lsim": (2, 5), "bode": (1, 10), "nyquist": (1, 10),
            "rlocus": (1, 2), "margin": (1, 1)}
 # integral2, ode15s, linprog and the like (optim.js, optim_ref.py), as (fewest, most) values.
-OPTIM = {"integral2": (5, 11), "ode15s": (3, 4), "fsolve": (2, 3), "lsqcurvefit": (4, 7), "linprog": (3, 8), "quadprog": (2, 10)}
+OPTIM = {"integral2": (5, 11), "ode15s": (3, 4), "fsolve": (2, 3), "lsqcurvefit": (4, 7), "lsqnonneg": (2, 3), "linprog": (3, 8), "quadprog": (2, 10)}
+# The matrix functions of schur.js (schur_ref.py), as (fewest, most) values.
+SCHUR = {"hess": (1, 1), "schur": (1, 2), "sqrtm": (1, 1), "logm": (1, 1), "rref": (1, 2)}
 # regexp, sscanf, split and the like (pattern.js, pattern_ref.py), as (fewest, most) values.
 PATTERN = {"regexp": (2, np.inf), "regexpi": (2, np.inf), "regexprep": (3, np.inf), "sscanf": (2, 3), "split": (1, 3), "join": (1, 3),
            "extractBetween": (3, 5), "extractBefore": (2, 2), "extractAfter": (2, 2), "pad": (1, 4), "strip": (1, 3), "erase": (2, 2)}
@@ -1852,19 +1855,19 @@ def assign_box(args, rhs, names, old):
     remove = rhs is NOTHING
     if not is_cell(base) and not is_struct(base):
         refuse("()", rhs)
-    if not remove and is_cell(base) and not (is_cell(rhs) and rhs.v.size):
+    if not remove and is_cell(base) and not is_cell(rhs):
         raise EngineError("cellassign")
     if not remove and is_struct(base):
         if control_ref().is_system(base) or control_ref().is_system(rhs):
             raise EngineError("systemjoin")
-        if not (is_struct(rhs) and rhs.v.size):
+        if not is_struct(rhs):
             raise EngineError("structassign")
         rhs = with_fields(rhs, base.fields, only=True)
         if rhs is None:
             raise EngineError("fields")
     n = base.v.size
     out = _place(("call", "", *args), rhs if remove else _numbered(rhs.v, n), names,
-                 _numbered(base.v) if n else np.zeros((0, 0)))
+                 _numbered(base.v), fresh=old is None)
     return _box_at(out, _items(base) + ([] if remove else _items(rhs)), base)
 
 
@@ -2629,7 +2632,7 @@ def assign(target, rhs, names, old):
         s = None if remove else to_str(rhs)
         n = base.size
         out = _place(target, rhs if remove else (_numbered(s, n) if s.size else np.zeros(s.shape)), names,
-                     _numbered(base) if n else np.zeros((0, 0)))
+                     _numbered(base), fresh=old is None)
         return _strings_at(out, list(base.reshape(-1)) + ([] if remove else list(s.reshape(-1))), base)
     if is_absent(rhs) and not is_char(old) and not is_logical(old) and not (is_typed(old) and old.kind != "single"):
         # x(k) = missing puts NaN in an array of numbers.
@@ -2648,7 +2651,7 @@ def assign(target, rhs, names, old):
         value = rhs if rhs is NOTHING else to_double(rhs)
         if is_complex(value) and value.size == 1:
             value = value[0, 0]
-        out = _place(target, value, names, np.zeros((0, 0)) if old is None else old, np.complex128)
+        out = _place(target, value, names, np.zeros((0, 0)) if old is None else old, np.complex128, old is None)
         return out if out.size else np.zeros(out.shape)
     char = is_char(rhs) if old is None else is_char(old)
     # Text takes no logical value, as MATLAB.
@@ -2657,11 +2660,12 @@ def assign(target, rhs, names, old):
     if char and rhs is not NOTHING:
         rhs = to_char(to_double(rhs))
     logical = not char and (is_logical(rhs) if old is None else is_logical(old))
-    out = _place(target, rhs if rhs is NOTHING else to_double(rhs), names, np.zeros((0, 0)) if old is None else to_double(old))
+    out = _place(target, rhs if rhs is NOTHING else to_double(rhs), names, np.zeros((0, 0)) if old is None else to_double(old), fresh=old is None)
     return to_char(out) if char else to_logical(out) if logical else out
 
 
-def _place(target, rhs, names, old, dtype=np.float64):
+def _place(target, rhs, names, old, dtype=np.float64, fresh=False):
+    """x(args) = rhs of numbers. fresh: x has no value yet."""
     name, args = target[1], target[2:]
     O = as2d(old)
     r, c = O.shape
@@ -2672,6 +2676,8 @@ def _place(target, rhs, names, old, dtype=np.float64):
         raise EngineError("dims", name)
     scalar = not is_mat(rhs)
     remove = rhs is NOTHING
+    if remove and fresh:
+        raise EngineError("deletenew", name)
     R = as2d(rhs)
     if len(args) == 1:
         k = subscript(args[0], names, np.float64(n))
@@ -2685,6 +2691,11 @@ def _place(target, rhs, names, old, dtype=np.float64):
                 return old
             kept = np.array([x for p, x in enumerate(flat) if p not in gone], dtype=dtype)
             return tidy(kept.reshape(-1, 1) if c == 1 and r > 1 else kept.reshape(1, -1))
+        if k is None and fresh:
+            # A new x takes the values of a vector as a row.
+            if min(R.shape) > 1:
+                raise EngineError("assign", name)
+            return tidy(np.array(R.reshape(1, -1), dtype=dtype))
         if k is None:
             where = np.arange(n)
         else:
@@ -2723,16 +2734,34 @@ def _place(target, rhs, names, old, dtype=np.float64):
             raise EngineError("delete", name)
         return tidy(O[np.ix_(keep_rows, keep_cols)])
 
-    def side(k, size, of):
+    def listed(k):
         if k is None:
-            return np.arange(size if size > 0 else (1 if scalar else of))
+            return None
         values = as2d(k).reshape(-1)
         if not all(whole(i, 1, np.inf) for i in values):
             raise EngineError("index2", name)
         return values.astype(np.int64) - 1
 
-    rows = side(ki, r, R.shape[0])
-    cols = side(kj, c, R.shape[1])
+    rows, cols = listed(ki), listed(kj)
+    if r or c:
+        # A lone : is the whole side, of size 0 or not.
+        rows = np.arange(r) if rows is None else rows
+        cols = np.arange(c) if cols is None else cols
+    elif rows is None and cols is None:
+        rows, cols = (np.arange(x) for x in R.shape)
+    elif rows is None or cols is None:
+        # In a 0×0 array the : has the size that makes the two sides match.
+        given = cols if rows is None else rows
+        along = 0 if rows is None else 1
+        if given.size == 0:
+            free = 0 if scalar else R.shape[along]
+        elif given.size == 1 and 1 in R.shape:
+            free = R.size
+        elif scalar or (given.size > 1 and R.shape[1 - along] == given.size):
+            free = R.shape[along]
+        else:
+            raise EngineError("assign", name)
+        rows, cols = (np.arange(free), given) if rows is None else (given, np.arange(free))
     R2 = max([r, *(int(i) + 1 for i in rows)])
     C2 = max([c, *(int(j) + 1 for j in cols)])
     if R2 > MAX or C2 > MAX or R2 * C2 > MAX:
@@ -3087,7 +3116,7 @@ def texts_of(name, c):
             v = v.v[0, 0]
         ok = is_char(v) or is_str(v) or (name == "string" and not (is_fn(v) or is_cell(v) or is_struct(v)) and numel(v) == 1)
         if not ok or (is_char(v) and v.shape[0] > 1) or (is_str(v) and (name != "string" or v.size != 1)):
-            raise EngineError("celltext", name)
+            raise EngineError("cellstrings" if name == "string" else "celltext", name)
         out.append(to_str(v).reshape(-1)[0])
     return strings(*c.v.shape, out)
 
@@ -3627,7 +3656,8 @@ def outputs_of(name, count):
             "fminbnd": 4, "fminsearch": 4, "ode45": 2, "ode23": 2, "fzero": 4, "deval": 2,
             "ind2sub": np.inf, "ismember": 2, "union": 3, "intersect": 3, "setdiff": 2, "setxor": 3, "sortrows": 2,
             "step": 2, "impulse": 2, "lsim": 2, "rlocus": 2, "margin": 4, "deconv": 2, "gradient": 2, "xcorr": 2, "freqz": 2, "butter": 3,
-            "ode15s": 2, "fsolve": 5, "lsqcurvefit": 5, "linprog": 4, "quadprog": 4,
+            "ode15s": 2, "fsolve": 5, "lsqcurvefit": 5, "lsqnonneg": 6, "linprog": 4, "quadprog": 4,
+            "hess": 2, "schur": 2, "sqrtm": 3, "logm": 2, "rref": 2,
             "regexp": 7, "regexpi": 7, "sscanf": 4, "split": 2,
             "strtok": 2, "str2num": 2, "orderfields": 2, "bounds": 2, "ndgrid": 2}.get(name, 1)
 
@@ -3937,6 +3967,12 @@ def results(node, names, n, bare=False, omit=False):
     if name in OPTIM:
         import optim_ref
         return optim_ref.run(name, [plain(v) for v in values], n, lambda f, vals: call_fn(f, vals, names, 1)[0])[:n]
+    if name in SCHUR:
+        import schur_ref
+        try:
+            return schur_ref.run(name, [plain(v) for v in values], n)[:n]
+        except schur_ref.SchurError as e:
+            raise EngineError(e.code, name) from None
     if name in INTERP:
         import interp_ref
         return interp_ref.run(name, values)[:n]
@@ -4329,7 +4365,7 @@ def known(name):
             or name in NUMERIC or name in COMPLEX_FNS or name in ARRAY or name in BITS
             or name in CELLS or name in STRINGS or name in FUZZY or name in NUMBERS or name in SOLVE or name in INTERP
             or name in SETS or name in LANGUAGE or name in STATS or name in SIGNAL or name in CONTROL or name in OPTIM or name in PATTERN
-            or name in TYPES or name in HELPERS)
+            or name in SCHUR or name in TYPES or name in HELPERS)
 
 
 # Numerical methods (numeric_ref.py), as (fewest, most) values. interp1 and norm
@@ -4440,7 +4476,8 @@ NO_LOGICAL = {
     "sscanf": ["2"], "extractBefore": ["1"], "extractAfter": ["1"], "extractBetween": ["1", "2"], "cell": ["1:0"],
     "bitshift": ["0", "1"], "dec2bin": ["1"], "dec2hex": ["1"], "polyval": ["0", "1"], "residue": ["3:1a"],
     "quantile": ["2"], "prctile": ["2"], "iqr": ["1"], "dot": ["2"], "split": ["2"], "lsim": ["3"], "linprog": ["5", "6"],
-    "lsqcurvefit": ["1", "4", "5"],
+    "lsqcurvefit": ["1", "4", "5"], "lsqnonneg": ["0", "1"],
+    "hess": ["0"], "schur": ["0"], "sqrtm": ["0"], "logm": ["0"], "rref": ["0"],
     "interp1": ["2"], "spline": ["2"], "pchip": ["2"], "interp2": ["3:1", "3:2", "4:1", "4:2", "5:0", "5:1", "5:3", "5:4", "6:0", "6:1", "6:3", "6:4"],
     "ode45": ["1"], "ode23": ["1"], "det": ["0"], "inv": ["0"],
     "norm": ["0", "1"], "eig": ["0"], "svd": ["0"], "rank": ["0", "1"], "pinv": ["0", "1"], "expm": ["0"], "lu": ["0"],
@@ -4698,7 +4735,7 @@ def arguments_of(node, names, n, bare=False, omit=False, draws=False):
     name, args = node[1], node[2:]
     fewest, most = (SPECIAL.get(name) or DATA.get(name) or TEXT_FNS.get(name) or LOGIC_FNS.get(name) or NUMERIC.get(name)
                     or COMPLEX_FNS.get(name) or ARRAY.get(name) or BITS.get(name) or CELLS.get(name) or STRINGS.get(name) or FUZZY.get(name)
-                    or NUMBERS.get(name) or SOLVE.get(name) or INTERP.get(name) or SETS.get(name) or LANGUAGE.get(name) or STATS.get(name) or SIGNAL.get(name) or CONTROL.get(name) or OPTIM.get(name) or PATTERN.get(name) or TYPES.get(name) or HELPERS.get(name) or ARITY[name])
+                    or NUMBERS.get(name) or SOLVE.get(name) or INTERP.get(name) or SETS.get(name) or LANGUAGE.get(name) or STATS.get(name) or SIGNAL.get(name) or CONTROL.get(name) or OPTIM.get(name) or SCHUR.get(name) or PATTERN.get(name) or TYPES.get(name) or HELPERS.get(name) or ARITY[name])
     extra = TYPES_EXTRA.get(name, 0)
     # c{:} may give any number of values: with one, the count is checked after the values.
     late = any(a[0] == "get" for a in args)
@@ -4743,7 +4780,7 @@ def arguments_of(node, names, n, bare=False, omit=False, draws=False):
         raise EngineError("arity", name)
     if name in NO_ABSENT and any(is_absent(v) for v in values) and not (name == "ismember" and all(is_absent(v) for v in values)):
         raise EngineError("needtext", name)
-    if (name in CELLS and name != "cell") or name in STRINGS or name in FUZZY or name in NUMBERS or name in SOLVE or name in SETS or name in LANGUAGE or name in STATS or name in SIGNAL or name in CONTROL or name in OPTIM or name in PATTERN or name in HELPERS:
+    if (name in CELLS and name != "cell") or name in STRINGS or name in FUZZY or name in NUMBERS or name in SOLVE or name in SETS or name in LANGUAGE or name in STATS or name in SIGNAL or name in CONTROL or name in OPTIM or name in SCHUR or name in PATTERN or name in HELPERS:
         return values, None
     if name == "num2str" and len(values) > 1 and is_logical(values[1]):
         # The n of num2str(x, n) is a number: MATLAB refuses a logical value there.
