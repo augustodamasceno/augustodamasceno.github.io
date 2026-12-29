@@ -3,7 +3,7 @@
 ![Alisti in use: a matrix, its eigenvalues and a linear system on the command line, the variables in the Memory tab, an error with its reason, a plot, an example run from the Doc tab, a script typed in the Editor, five example scripts (a fuzzy system that brakes a car, four solids in 3-D, PID control, k-means and a terrain), the six plots in a grid and a profile saved](../assets/img/alisti-demo-en.gif)
 
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
-`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, errors, 500 functions and 12 commands. The command line, Memory, Editor, Doc and each plot are panels: tabs in groups, with a split to drag between two groups. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
+`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, errors, 501 functions and 12 commands. The command line, Memory, Editor, Doc and each plot are panels: tabs in groups, with a split to drag between two groups. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
 and so on, unless `hold on` or `subplot` puts it in the current one. Plots can be lines, steps, stems, bars, filled polygons, stacked areas, error bars, box plots, pies, arrows, contours, polar plots, 3-D points, lines and
 surfaces, and matrices as colored cells. An axes takes up to 9 lines or groups of bars. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
 runs it and stops at the first error. Lines and scripts run in a Web Worker, so the page stays free. Stop, next to the command line and next to Run in the Editor (or Ctrl+C
@@ -44,7 +44,7 @@ size(A)`, `'it''s'`, `"say ""hi"""`, `['ab' 'cd']`, `"a" + 1`, `["a" "bc"]`, `sp
 `isStringScalar`, `isvarname`, `iskeyword`, `contains(t, part, 'IgnoreCase', true)`, `startsWith`, `endsWith`,
 `strings(2, 3)`, `missing`, `ismissing(x, -1)`, `int2str(x)`, `mat2str(A, 17)`, `class(x)`, `isequal(a, b)`, `isequaln`, `ischar`, `isstring`, `isnumeric`, `iscellstr`,
 `format short`, `plot(x, y, '--o')`, `plot(x, Y)` (a line for each column), `bar(Y)` (groups), `semilogy`, `semilogx`, `loglog`, `stairs`, `stem(x, y)`, `fill(x, y, 'g')`,
-`quiver(X, Y, U, V)`, `contour(X, Y, Z, n)`, `contourf`, `axis equal`, `axis square`, `scatter`, `bar`, `histogram(x, n)`, `title`, `xlabel`, `ylabel`,
+`quiver(X, Y, U, V)`, `contour(X, Y, Z, n)`, `[C, h] = contour(Z)`, `clabel(C, h)`, `contourf`, `axis equal`, `axis square`, `scatter`, `bar`, `histogram(x, n)`, `title`, `xlabel`, `ylabel`,
 `plot(x, y, 'LineWidth', 2, 'DisplayName', 'a')`, `scatter(x, y, sizes, c, 'filled')`, `bar(y, 0.5)`, `title({'line 1', 'line 2'})`, `quiver(X, Y, U, V, 0, 'w')`, `legend('a', 'b')`, `legend show`,
 `h = plot(x, y)`, `h.LineWidth = 2`, `set(h, 'Color', 'r')`, `get(h, 'YData')`, `ax = gca`, `ax.XTick = 1:3`, `gcf`, `findobj(gca, 'Type', 'line')`, `delete(h)`, `cla`, `linkaxes([a b], 'x')`, `ax.FontSize = 14`, `box on`, `grid minor`,
 `xlim([0 5])`, `r = xlim`, `v = xticks`, `ishold`, `axis ij`, `axis image`, `ylim`, `zlim`, `clim`, `rlim`, `thetalim`, `xline(2, '--', 'limit')`, `yline`, `cmap = colormap`,
@@ -293,7 +293,12 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   A width is a number above 0. MATLAB also draws with `NaN`, `Inf` or a negative one. An axes has up to 9 groups of bars and lines.
 - `title`, `xlabel`, `ylabel`, `zlabel`, `sgtitle` and `text` take `'FontSize'` up to 72, `'FontWeight'` and `'Color'`, and `text` also
   `'HorizontalAlignment'`. Other options are errors, and so is a second text for the subtitle. A cell array, a string array or a char matrix gives one line for each text.
-- `pie` takes the colors of its slices from the color map. A pie has an axes of its own, and `hold on` puts nothing over it.
+- `contour` and `contourf` take up to 100 levels, a line such as `'--k'` and the options `'LineColor'`, `'LineStyle'`, `'LineWidth'`, `'LevelList'` and `'ShowText'`. `C` has the same points in the same order as MATLAB in 348 of the 349
+  levels typed there. In the last one the level passes exactly through several points of the grid, and the lines come in another order. `h.LevelList` must go up. The lines of
+  `contourf` have the color of the panel, where MATLAB draws them dark gray. `LevelListMode` and `LevelStep` are errors.
+- `clabel` takes `C` and `h`, and nothing else. It turns `h.ShowText` on, so every line shows its height. The page puts the texts at the middle of each line and at each 220 pixels from there.
+- `pie` takes the colors of its slices from the color map. A pie has an axes of its own, and `hold on` puts nothing over it. `h = pie(x)` gives each slice and its text in turn. The points
+  around a slice (`h(1).XData`) are an error. A text keeps its place by the slice until `Position` is set.
 - `boxplot` takes `'Labels'` and `'Whisker'`. Its quartiles are those of `quantile`. Groups that are numbers go up, and texts go in the order they first come.
 - `fplot` starts with 101 points and halves the parts where the curve bends, up to 5 times. MATLAB picks its points in another way. A jump of a tenth of the
   height that stays after that is a gap, and near a pole the y axis shows the middle 90% of the values. The function gives one number for each x.
@@ -311,7 +316,7 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `h = plot(...)` and the other plots give objects, one for each line or group of bars, and `title`, `text`, `legend`, `colorbar`, `subplot`, `xline`, `sgtitle` and `figure` give theirs.
   `h.LineWidth`, `get` and `set` read and change them, and `plot(ax, x, y)`, `title(ax, 'a')`, `xlim(ax, [0 5])` and the like take the axes first. `get(h)` lists what an object has.
   It has fewer properties than in MATLAB, and any other name is an error. `axes` makes axes only in an empty figure, where MATLAB puts new ones over those there. Not yet: `Position` of an axes, `TitleFontSizeMultiplier`, `GridLineStyle`,
-  `copyobj`, `ancestor`, `findall`, `groot`, `line`, `s = set(h)`, and an output of `contour`, `pie` and `boxplot`.
+  `copyobj`, `ancestor`, `findall`, `groot`, `line`, `s = set(h)`, and an output of `boxplot`.
 - These values of objects differ from MATLAB's. A color that no statement chose is the one the page draws, `[0.6902 0.4118 1]` for the first line. `XData` and the others are always
   double. `Position`, `Units`, `Color`, `NumberTitle` and `Visible` of a figure keep what `set` gives them and change nothing on the page, and `Visible` of a legend is an error.
   `h.XData = 1:5` on a line with 3 values of y draws the 3 pairs that both have, where MATLAB draws nothing until `YData` has as many.
@@ -813,7 +818,7 @@ those edges, bit for bit. The color map, the color
 index of a value and the color limits must match the same steps in NumPy, bit for bit. `sind` and `cosd` must be
 exact at multiples of 90 degrees and within the ULPs of `test_functions.py` of `np.sin` and `np.cos` elsewhere, and
 `viewmtx` must be made from them bit for bit. The lines and filled regions of `contour` and `contourf` come from
-marching squares; `test_figure.py` runs the same steps in Python and checks every point, bit for bit. Their levels
+marching squares. `test_figure.py` runs the same steps in Python and checks every point, bit for bit, and `test_values.py` compares `C` with what MATLAB printed for 259 calls. Their levels
 are checked by `test_engine.py`, against the ticks of the axis. The maps `gray`, `hot`, `jet` and `cool` and the colors of
 `shading interp` must match the same maps built with NumPy, bit for bit. `test_engine.py` checks what `errorbar`, `area` (against
 `numpy.cumsum`) and `polarplot` draw.
@@ -824,9 +829,9 @@ every error and the figures that stay open. It checks that the ends of 4,324 ran
 by more than a quarter. Then the figures go to a new workspace, as the page sends them to a new worker, and every read must give the same there.
 `test_values.py` compares 798 of the calls with what MATLAB printed, and `test_refused.py` 21 that MATLAB refuses.
 
-The objects of plots (`handles.js`) have no NumPy twin either. `handles_ref.py` is a second implementation in Python, written from 1,453 calls typed in MATLAB. `handles.test.js` runs
-11,015 sessions that make, read, change and delete objects, and `test_handles.py` compares every value, every error and the figures that stay open. Every fifth session also compares the text that each object shows on the command line. In each session a second set of figures takes
-only what the lines send, as the page does, and must end equal to the first. `test_values.py` compares 903 of the calls with what MATLAB printed, and `test_refused.py` 115 that MATLAB refuses.
+The objects of plots (`handles.js`) have no NumPy twin either. `handles_ref.py` is a second implementation in Python, written from 1,740 calls typed in MATLAB. `handles.test.js` runs
+12,048 sessions that make, read, change and delete objects, and `test_handles.py` compares every value, every error and the figures that stay open. Every fifth session also compares the text that each object shows on the command line. In each session a second set of figures takes
+only what the lines send, as the page does, and must end equal to the first. `test_values.py` compares 1,188 of the calls with what MATLAB printed, and `test_refused.py` 117 that MATLAB refuses.
 
 The bit functions (`bitand`, `bitor`, `bitxor`, `bitshift`) must give NumPy's `uint64` operators, and `dec2bin`,
 `dec2hex`, `bin2dec` and `hex2dec` must give `numpy.binary_repr`, `numpy.base_repr` and Python's `int(text, base)`.
@@ -1035,11 +1040,11 @@ functions made it, in its own line or in an earlier line that made a variable it
 one of them has no single right answer: the transcendental functions, `randn`, the special functions and the
 distributions (`INEXACT` in `oracle.py`). Such a value may differ by 2 ULP, or by 32 after a distribution. `binopdf` and `poisspdf` of
 values near 1e-124 come from `exp` of about -285, so `sweep.test.js` lets these two differ by up to 1,000. Every other
-value must be the same double. In three seeds that is 1,232,084 values, and none differs. Of the 357,456 values after an
+value must be the same double. In three seeds that is 1,249,111 values, and none differs. Of the 377,014 values after an
 inexact function, 105 differ, by 2 ULP at most. Of the 1,848 after a distribution, 555 differ, by 242 ULP at most.
 
-An error must have the same code as the reference. For 348 of the 398 codes that the batteries reach, the message
-must also name the same function or operator. The other 50 show a size or a piece of the line, which `oracle.py`
+An error must have the same code as the reference. For 349 of the 398 codes that the batteries reach, the message
+must also name the same function or operator. The other 49 show a size or a piece of the line, which `oracle.py`
 does not build. `test_engine.py` has 34 lines with the column where the mark of the error goes.
 
 `x ^ 2` is `x * x` and `x ^ 0.5` is `sqrt(x)`, both exact. Every other power is C's `pow`. Chromium does this, and

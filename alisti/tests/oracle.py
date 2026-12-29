@@ -203,7 +203,7 @@ HELPERS = {**{name: (2, 2) for name in ("plus", "minus", "times", "rdivide", "ld
            "issymmetric": (1, 2), "ishermitian": (1, 2), "isdiag": (1, 1), "istril": (1, 1), "istriu": (1, 1), "ndgrid": (1, 2), "poly": (1, 1)}
 FREE |= {*HELPERS, "strncmpi", "isequaln"}
 # The functions of the objects of plots (handles_ref.py).
-HANDLES = {"gca": (0, 0), "gcf": (0, 0), "axes": (0, np.inf), "cla": (0, 2), "linkaxes": (1, 2), "get": (1, 2), "set": (2, np.inf), "delete": (1, 1), "findobj": (0, np.inf),
+HANDLES = {"gca": (0, 0), "gcf": (0, 0), "axes": (0, np.inf), "cla": (0, 2), "linkaxes": (1, 2), "clabel": (2, 2), "get": (1, 2), "set": (2, np.inf), "delete": (1, 1), "findobj": (0, np.inf),
            "isgraphics": (1, 2), "ishandle": (1, 1), "ishghandle": (1, 2), "isvalid": (1, 1), "isprop": (2, 2), "gobjects": (0, 2)}
 FREE |= set(HANDLES)
 # Functions for which missing alone is no text, in any place, as MATLAB. string(missing) is a string, and they take it.
@@ -2286,9 +2286,9 @@ def cell_call(name, values, names, n, acts=None):
                 for q in range(count):
                     v = got[q]
                     if uniform:
-                        if (is_box(v) and not is_typed(v) and not is_objects(v)) or is_fn(v) or is_str(v) or numel(v) != 1:
+                        if (is_box(v) and not is_typed(v) and not is_objects(v)) or is_fn(v) or numel(v) != 1:
                             raise EngineError("uniform", name)
-                        kinds[q].add(v.kind if is_typed(v) else "graphics" if is_objects(v) else "char" if is_char(v) else "logical" if is_logical(v) else "number")
+                        kinds[q].add(v.kind if is_typed(v) else "graphics" if is_objects(v) else "string" if is_str(v) else "char" if is_char(v) else "logical" if is_logical(v) else "number")
                         if len(kinds[q]) > 1:
                             raise EngineError("uniform", name)
                     else:
@@ -2306,6 +2306,8 @@ def cell_call(name, values, names, n, acts=None):
         def flat(v, kind):
             if v.size and (is_typed(v[0, 0]) or is_objects(v[0, 0])):
                 return _box(v[0, 0], *size, [x.v[0, 0] for x in v.reshape(-1)])
+            if v.size and is_str(v[0, 0]):
+                return objects(*size, [x[0, 0] for x in v.reshape(-1)])
             items = [as2d(x)[0, 0] for x in v.reshape(-1)]
             if kind == {"char"}:
                 return to_char(np.array([[float(x) for x in as2d(codes(y)).reshape(-1)] for y in v.reshape(-1)]).reshape(size))
@@ -4464,9 +4466,14 @@ def results(node, names, n, bare=False, omit=False, listed=False):
     if axes is not None:
         return axes
     if name == "colormap" or name in handles_ref().GIVES:
-        if n > 1:
+        if n > (2 if name in ("contour", "contourf") else 1):
             raise EngineError("outputs", name)
-        return [(handles_ref().map_given if name == "colormap" else handles_ref().given_by)(node, names)]
+        if name == "colormap":
+            return [handles_ref().map_given(node, names)]
+        outs = handles_ref().given_by(node, names)
+        if len(outs) < n:
+            raise EngineError("surfsize", name)
+        return outs[:max(n, 1)]
     if name in STATEMENTS:
         raise EngineError("noval", name)
     if name in ("int64", "uint64") and len(args) == 1 and n < 2:
@@ -6006,7 +6013,7 @@ FIGURE = {"plot": (1, 27), "semilogy": (1, 27), "loglog": (1, 27), "scatter": (2
           "title": (1, 1), "xlabel": (1, 1), "ylabel": (1, 1), "legend": (0, np.inf), "grid": (0, 1), "hold": (0, 1), "box": (0, 1),
           "axis": (1, 5), "subplot": (1, 3), "plot3": (3, 36), "surf": (1, 4), "mesh": (1, 4), "imagesc": (1, 4),
           "text": (3, 4), "colorbar": (0, 1), "view": (1, 2), "zlabel": (1, 1), "semilogx": (1, 27), "stairs": (1, 3),
-          "stem": (1, 3), "fill": (3, 27), "quiver": (2, 6), "contour": (1, 4), "contourf": (1, 4), "errorbar": (2, 6),
+          "stem": (1, 3), "fill": (3, 27), "quiver": (2, 6), "contour": (1, 5), "contourf": (1, 5), "errorbar": (2, 6),
           "area": (1, 3), "polarplot": (1, 27), "colormap": (1, 1), "shading": (1, 1), "xlim": (1, 1), "ylim": (1, 1), "zlim": (1, 1),
           "clim": (1, 1), "rlim": (1, 1), "thetalim": (1, 1), "xline": (1, 3), "yline": (1, 3), "barh": (1, 3), "pie": (1, 3), "scatter3": (3, 7), "fplot": (1, 5),
           "boxplot": (1, 2), "patch": (3, 4), "xticks": (1, 1), "yticks": (1, 1), "xticklabels": (1, 1), "yticklabels": (1, 1), "xscale": (1, 1),
@@ -6200,10 +6207,9 @@ def levels_of(name, z, v):
     """The levels of contour and contourf, as engine.js levelsOf (decision 48)."""
     fin = z[np.isfinite(z)]
     lo, hi = (float(fin.min()), float(fin.max())) if fin.size else (math.nan, math.nan)
-    if v is None or ((is_char(v) or is_str(v)) and not v.size):
-        if not lo < hi:
-            return np.zeros(0)
-        return np.array([t for t in axis_ticks(lo, hi, 10) if lo < t < hi], dtype=np.float64)
+    first = [lo] if name == "contourf" else []
+    if v is None:
+        return np.array(first + [t for t in axis_ticks(lo, hi, 10) if lo < t <= hi] if lo < hi else [], dtype=np.float64)
     t = None if is_char(v) or is_str(v) or is_complex(v) or is_fn(v) else [float(x) for x in as2d(to_double(v)).reshape(-1)]
     # The levels are one number or a vector, as MATLAB: a matrix is an error. [] gives none.
     if t is None or (is_mat(v) and min(v.shape) > 1) or not all(math.isfinite(x) for x in t):
@@ -6212,9 +6218,9 @@ def levels_of(name, z, v):
         count = math.floor(t[0])
         if not 0 <= count <= MAX_LEVELS:
             raise EngineError("levels", name)
-        if not lo < hi:
+        if not lo < hi or not count:
             return np.zeros(0)
-        return np.linspace(lo, hi, count + 2)[1:-1].copy()
+        return np.concatenate([first, np.linspace(lo, hi, count + 2)[1:-1]])
     out = []
     for x in sorted(t):
         if not out or x != out[-1]:
@@ -6904,16 +6910,20 @@ def figure_draw(name, values, names):
             return "draw", {"kind": name, "series": []}
         return "draw", {"kind": name, "series": [surfaced(Z, inner, grid(values[-1]) if toned else None)]}
     if name in ("contour", "contourf"):
-        # The grid as surf takes it, then the levels (levels_of).
-        inner = values[:3] if n >= 3 else values[:1]
+        # The grid as surf takes it, then the levels (levels_of), and at the end a line and a color.
+        lined = n > 1 and text(values[-1])
+        given = values[:-1] if lined else values
+        if len(given) > 4:
+            raise EngineError("arity", name)
+        spec = line_spec(word(name, values[-1])) if lined else {"line": "-", "marker": "none", "color": None}
+        if spec is None or spec["marker"] != "none":
+            raise EngineError("linespec2", name)
+        inner = given[:3] if len(given) >= 3 else given[:1]
         Z = grid(inner[-1])
-        if Z.shape == (0, 0) or (n < 3 and not Z.size):
+        if Z.shape == (0, 0) or (len(given) < 3 and not Z.size):
             return "draw", {"kind": name, "series": []}
         out = surfaced(Z, inner, None)
-        levels = levels_of(name, Z.reshape(-1), values[-1] if n in (2, 4) else None)
-        # auto: the levels are Alisti's own.
-        own = n in (1, 3) or (text(values[-1]) and not numel(values[-1]))
-        return "draw", {"kind": name, "series": [{**out, "levels": levels, **({"auto": True} if own else {})}]}
+        return "draw", {"kind": name, "series": [{**out, "levels": levels_of(name, Z.reshape(-1), None if len(given) % 2 else given[-1]), "spec": spec}]}
     if name == "quiver":
         return "draw", {"kind": name, "series": [quiver_of(name, values, grid)]}
     if name == "errorbar":

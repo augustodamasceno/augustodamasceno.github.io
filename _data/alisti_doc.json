@@ -7340,7 +7340,7 @@
       "cellfun(f, c, 'UniformOutput', false)",
       "[a, b] = cellfun(f, c)"
      ],
-     "text": "Calls f with the value of each place, and with the values of the same place when there are several cell arrays. The results make an array, so each must be one number, one letter or one logical value, all of one kind. With 'UniformOutput', false they make a cell array and can be anything. f is a function handle. Alone on its line, cellfun may call a function that gives no value, such as @(x) disp(x). So may arrayfun, structfun and feval.",
+     "text": "Calls f with the value of each place, and with the values of the same place when there are several cell arrays. The results make an array, so each must be one number, one letter, one string or one logical value, all of one kind. With 'UniformOutput', false they make a cell array and can be anything. f is a function handle. Alone on its line, cellfun may call a function that gives no value, such as @(x) disp(x). So may arrayfun, structfun and feval.",
      "examples": [
       {
        "code": "cellfun(@numel, {'one', 'three', []})",
@@ -7373,6 +7373,12 @@
         "ab",
         "cd"
        ]
+      },
+      {
+       "code": "cellfun(@(s) upper(string(s)), {'ab', 'cd'})",
+       "out": [
+        "ans = [\"AB\" \"CD\"]"
+       ]
       }
      ]
     },
@@ -7384,7 +7390,7 @@
       "arrayfun(f, A, 'UniformOutput', false)",
       "[a, b] = arrayfun(f, A)"
      ],
-     "text": "Calls f with each value of A, as cellfun does with cells. A can hold numbers, letters, strings or structs. The results must be single values of one kind, or anything with 'UniformOutput', false, which gives a cell array.",
+     "text": "Calls f with each value of A, as cellfun does with cells. A can hold numbers, letters, strings or structs. The results must be single values of one kind, such as numbers or strings, such as numbers or strings, or anything with 'UniformOutput', false, which gives a cell array.",
      "examples": [
       {
        "code": "arrayfun(@(n) sum(1:n), 1:5)",
@@ -7396,6 +7402,12 @@
        "code": "arrayfun(@(n) 1:n, 1:3, 'UniformOutput', false)",
        "out": [
         "ans = {1, [1 2], [1 2 3]}"
+       ]
+      },
+      {
+       "code": "arrayfun(@(n) string(n) + \"%\", [10 20 30])",
+       "out": [
+        "ans = [\"10%\" \"20%\" \"30%\"]"
        ]
       }
      ]
@@ -12237,9 +12249,10 @@
       "pie(x)",
       "pie(x, explode)",
       "pie(x, labels)",
-      "pie(x, explode, labels)"
+      "pie(x, explode, labels)",
+      "h = pie(...)"
      ],
-     "text": "Draws a slice for each value, from the top and against the clock. When the sum is below 1, the values are the parts of the circle, and the rest stays empty. A slice moves out where explode is not 0.",
+     "text": "Draws a slice for each value, from the top and against the clock. When the sum is below 1, the values are the parts of the circle, and the rest stays empty. A slice moves out where explode is not 0. h has each slice and its text in turn, so h(1) is the first slice and h(2) its text.",
      "examples": [
       {
        "code": "pie([3 5 2], [0 1 0], {'rent', 'food', 'other'})",
@@ -12249,6 +12262,12 @@
       },
       {
        "code": "pie([0.2 0.3])",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "h = pie([3 5 2]);\nh(1).FaceColor = 'r';\nh(2).String = 'rent';\nset(h(2:2:end), 'FontSize', 14)",
        "out": [
         "% draws a plot"
        ]
@@ -12392,9 +12411,12 @@
       "contour(Z)",
       "contour(Z, n)",
       "contour(Z, levels)",
-      "contour(X, Y, Z, n)"
+      "contour(X, Y, Z, n)",
+      "contour(..., '--k')",
+      "contour(..., 'ShowText', 'on')",
+      "[C, h] = contour(...)"
      ],
-     "text": "Lines where Z has the same height, colored by height: dark for low, light for high. With n, n levels evenly spaced; with a vector, those levels. X and Y come from meshgrid, or are vectors, as for surf. The lines are found by marching squares. n may be 0.",
+     "text": "Lines where Z has the same height, colored by height: dark for low, light for high. With n, n levels evenly spaced; with a vector, those levels. X and Y come from meshgrid, or are vectors, as for surf. The lines are found by marching squares. n may be 0. A line such as '--k' goes after the levels, and then options such as 'LineColor', 'LineWidth', 'LevelList' and 'ShowText'. C has the lines one after the other: a column with the height and the number of points, then the points. h is the plot.",
      "examples": [
       {
        "code": "[X, Y] = meshgrid(-2:0.1:2);\ncontour(X, Y, X.^2 + 2*Y.^2)",
@@ -12407,6 +12429,19 @@
        "out": [
         "% draws a plot"
        ]
+      },
+      {
+       "code": "C = contour([1 2 3; 4 5 6; 7 8 10], [2 5])",
+       "out": [
+        "% draws a plot",
+        "C = [2 1 2 5 1 2 2 3; 2 1.3333333333333333 1 4 2.3333333333333335 2 2 1.6666666666666665]"
+       ]
+      },
+      {
+       "code": "contour([1 2 3; 4 5 6; 7 8 10], 4, '--', 'LineWidth', 1.5, 'ShowText', 'on')",
+       "out": [
+        "% draws a plot"
+       ]
       }
      ]
     },
@@ -12414,12 +12449,35 @@
      "name": "contourf",
      "forms": [
       "contourf(Z)",
-      "contourf(X, Y, Z, n)"
+      "contourf(X, Y, Z, n)",
+      "contourf(..., 'LineColor', 'none')",
+      "[C, h] = contourf(...)"
      ],
      "text": "Like contour, with each band between two levels filled with its color.",
      "examples": [
       {
        "code": "[X, Y] = meshgrid(-2:0.1:2);\ncontourf(X, Y, X .* exp(-X.^2 - Y.^2), 8)\ncolorbar",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "[X, Y] = meshgrid(-2:0.1:2);\ncontourf(X, Y, X.^2 - Y.^2, 'LineColor', 'none')",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "clabel",
+     "forms": [
+      "clabel(C, h)"
+     ],
+     "text": "Writes the height on each line of a contour plot. C and h are the outputs of contour or contourf. h.ShowText = 'on' does the same.",
+     "examples": [
+      {
+       "code": "[X, Y] = meshgrid(-2:0.1:2);\n[C, h] = contour(X, Y, X.^2 + 2*Y.^2);\nclabel(C, h)",
        "out": [
         "% draws a plot"
        ]
@@ -13245,7 +13303,7 @@
   {
    "id": "objects",
    "title": "Plot objects",
-   "text": "Lines, bars, texts, axes and figures as values, to read and change after the plot is drawn. The common properties are Color, LineStyle, LineWidth, Marker, MarkerSize, XData, YData, DisplayName, Visible and Tag. Bars, areas, polygons and surfaces have FaceColor, EdgeColor and FaceAlpha. Texts have String and FontSize. Axes have XLim, XTick, XTickLabel, XScale, XGrid, Title, XLabel and Children, and the same for y. They also have FontSize, LineWidth and Box.",
+   "text": "Lines, bars, texts, axes and figures as values, to read and change after the plot is drawn. The common properties are Color, LineStyle, LineWidth, Marker, MarkerSize, XData, YData, DisplayName, Visible and Tag. Bars, areas, polygons and surfaces have FaceColor, EdgeColor and FaceAlpha. Contours have LevelList, LineColor and ShowText. Texts have String and FontSize. Axes have XLim, XTick, XTickLabel, XScale, XGrid, Title, XLabel and Children, and the same for y. They also have FontSize, LineWidth and Box.",
    "entries": [
     {
      "name": "gca",

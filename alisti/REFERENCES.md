@@ -96,7 +96,7 @@ follows glibc, is LGPL-2.1-or-later (text in `LICENSE.LGPL-2.1`). `src/special.j
 | N. J. Higham, "The scaling and squaring method for the matrix exponential revisited", SIAM Journal on Matrix Analysis and Applications 26(4), 1179–1193, 2005 | The evaluation of the Padé numerator and denominator in `expm` (`src/linalg.js`) |
 | R. Penrose, "A generalized inverse for matrices", Proceedings of the Cambridge Philosophical Society 51(3), 406–413, 1955 | `pinv` (`src/linalg.js`) |
 | M. E. Newell, R. G. Newell and T. L. Sancha, "A solution to the hidden surface problem", Proceedings of the ACM Annual Conference, 443–450, 1972 (the painter's order) | The faces of `surf` and `mesh`, drawn from the back to the front (`assets/js/pages/alisti.js`) |
-| W. E. Lorensen and H. E. Cline, "Marching cubes: a high resolution 3D surface construction algorithm", Computer Graphics (SIGGRAPH 87) 21(4), 163–169, 1987, in its 2-D form (marching squares), with the saddle decided by the mean of the four corners | `contour` and `contourf` (`src/figure.js`) |
+| W. E. Lorensen and H. E. Cline, "Marching cubes: a high resolution 3D surface construction algorithm", Computer Graphics (SIGGRAPH 87) 21(4), 163–169, 1987, in its 2-D form (marching squares), with the saddle decided by the mean of the four corners. The order of the lines and of their points follows a rule found with 349 levels typed in MATLAB | `contour` and `contourf` (`src/figure.js`) |
 | C. G. J. Jacobi, "Ueber eine neue Auflösungsart der bei der Methode der kleinsten Quadrate vorkommenden linearen Gleichungen", Astronomische Nachrichten 22, 297–306, 1845 (Jacobi's iteration) | The example `examples/materials/heat.alt` |
 | S. Shalev-Shwartz, Y. Singer and N. Srebro, "Pegasos: Primal Estimated sub-GrAdient SOlver for SVM", Proceedings of the 24th International Conference on Machine Learning (ICML), 807–814, 2007 | The example `examples/ai/learning/svm.alt` |
 | D. P. Kingma and J. Ba, "Adam: A Method for Stochastic Optimization", International Conference on Learning Representations (ICLR), 2015, arXiv:1412.6980 | The example `examples/ai/neural/optimizers.alt` |
@@ -169,7 +169,7 @@ follows glibc, is LGPL-2.1-or-later (text in `LICENSE.LGPL-2.1`). `src/special.j
 
 Names, call forms, defaults and the layout of text follow MATLAB's documentation (mathworks.com/help/matlab), such as
 `sprintf`, `num2str`, `int2str`, `str2double`, `roots`, `fzero`, `ode45`, `fminsearch` (its first simplex and stopping rule), `imagesc` (the scaled color index),
-`viewmtx` (the 3-D view), `contour` (its levels), `quiver` (its scaling), `errorbar`, `area`, `polarplot`, `colormap`, `shading`, `pie`, `boxplot`, `fplot`, `patch`, `yyaxis`, `diag` (a column of the diagonal) and `unique` (its options `'rows'`, `'first'` and
+`viewmtx` (the 3-D view), `contour` (its levels, its options and the layout of its matrix), `quiver` (its scaling), `errorbar`, `area`, `polarplot`, `colormap`, `shading`, `pie`, `boxplot`, `fplot`, `patch`, `yyaxis`, `diag` (a column of the diagonal) and `unique` (its options `'rows'`, `'first'` and
 `'last'`, each `NaN` and `<missing>` apart). Those of `src/fuzzy.js`, with the formula of each membership function, follow
 the documentation of the Fuzzy Logic Toolbox (mathworks.com/help/fuzzy). Alisti has none of MATLAB's code. `unique` of complex values, strings and
 rows is Alisti's own stable sort; the tests compare it with `numpy.lexsort` and `numpy.unique(A, axis=0)`.
@@ -214,6 +214,7 @@ Alisti with each one. The calls where MATLAB stopped with an error are in `tests
 | The ends and the ticks of an axis, the room beside bars, stems and boxes, the limits of the colors, the words of `axis`, and what `r = xlim` and the others give | 1,176 | `src/axes.js`, `src/engine.js` |
 | The objects of plots: which calls give them, the class of each, the properties and their first values, what `set` takes, what stays after `delete`, `cla` and `hold off`, and the order in which `findobj` and `Children` give them | 1,224 | `src/handles.js`, `src/axes.js`, `src/engine.js` |
 | The look of plots: what `EdgeColor`, `FaceAlpha`, `LineWidth` and the others take and give for each kind, what `shading` changes, the sizes that `FontSize` of an axes sets, what `grid minor` and `grid off` switch, and which limits `linkaxes` gives | 229 | `src/handles.js`, `src/axes.js`, `src/engine.js` |
+| The lines of `contour`: the order of the lines and of their points, the levels, the cells with `NaN`, the properties of the plot, the slices and the texts of `pie`, and strings from `arrayfun` and `cellfun` | 300 | `src/figure.js`, `src/engine.js`, `src/handles.js`, `src/cell.js` |
 
 ## Tests only
 

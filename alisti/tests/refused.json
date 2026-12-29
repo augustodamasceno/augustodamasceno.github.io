@@ -2,9 +2,9 @@
   "source": "alisti/src/refused.js",
   "battery": "alisti/tests/refused.test.js",
   "made_by": "python3 alisti/tests/run_js.py",
-  "made_from": "84b1f3c0c100341c9a0a4110dad3f419c3ac2df6ff8f2315677fb61c6cc73170",
+  "made_from": "e7aa3dabd80ab583fbf03d28b6603c5ebf5773a4711e33abb07acda2327ff666",
   "seed": 20261211,
-  "count": 4309,
+  "count": 4314,
   "cases": [
     {"fn": "refused", "in": "sin(true)", "out": {"log": [], "error": {"error": "nological", "line": 1}, "vars": []}},
     {"fn": "refused", "in": "sin([true false])", "out": {"log": [], "error": {"error": "nological", "line": 1}, "vars": []}},
@@ -1369,7 +1369,7 @@
     {"fn": "refused", "in": "contour();", "out": {"log": [], "error": {"error": "arity", "line": 1}, "vars": []}},
     {"fn": "refused", "in": "contour('a', [2 5]);", "out": {"log": [], "error": {"error": "text", "line": 1}, "vars": []}},
     {"fn": "refused", "in": "contour(struct('a', 1), [2 5]);", "out": {"log": [], "error": {"error": "structop", "line": 1}, "vars": []}},
-    {"fn": "refused", "in": "contour([1 2 3; 4 5 6; 7 8 10], 'a');", "out": {"log": [], "error": {"error": "levels", "line": 1}, "vars": []}},
+    {"fn": "refused", "in": "contour([1 2 3; 4 5 6; 7 8 10], 'a');", "out": {"log": [], "error": {"error": "linespec2", "line": 1}, "vars": []}},
     {"fn": "refused", "in": "colormap(zeros(1,0));", "out": {"log": [], "error": {"error": "colormap", "line": 1}, "vars": []}},
     {"fn": "refused", "in": "colormap([1 2 3]);", "out": {"log": [], "error": {"error": "colormap", "line": 1}, "vars": []}},
     {"fn": "refused", "in": "colormap({1, 'a'});", "out": {"log": [], "error": {"error": "cellop", "line": 1}, "vars": []}},
@@ -4314,6 +4314,11 @@
     {"fn": "refused", "in": "clf; h=plot(1:3,'Tag','q','r');r=1;", "out": {"log": [["clf;", {"quiet": true, "out": {"figure": {"clf": true}}}]], "error": {"error": "linespec", "line": 1}, "vars": []}},
     {"fn": "refused", "in": "clf; h=plot(1:3,'q',1);r=1;", "out": {"log": [["clf;", {"quiet": true, "out": {"figure": {"clf": true}}}]], "error": {"error": "linespec", "line": 1}, "vars": []}},
     {"fn": "refused", "in": "clf; h=plot(1:3,'Type','q');r=1;", "out": {"log": [["clf;", {"quiet": true, "out": {"figure": {"clf": true}}}], [" h=plot(1:3,'Type','q');", {"quiet": true, "out": {"draw": {"kind": "plot", "series": [{"x": ["1", "2", "3"], "y": ["1", "2", "3"], "spec": {"line": "-", "marker": "none", "color": null}}]}}}]], "error": {"error": "propread", "line": 1}, "vars": []}},
-    {"fn": "refused", "in": "clf; h=bar(1:3,'Tag','q','stacked');r=h.Tag;", "out": {"log": [["clf;", {"quiet": true, "out": {"figure": {"clf": true}}}]], "error": {"error": "baropt", "line": 1}, "vars": []}}
+    {"fn": "refused", "in": "clf; h=bar(1:3,'Tag','q','stacked');r=h.Tag;", "out": {"log": [["clf;", {"quiet": true, "out": {"figure": {"clf": true}}}]], "error": {"error": "baropt", "line": 1}, "vars": []}},
+    {"fn": "refused", "in": "r=arrayfun(@(x) [\"a\" \"b\"],1:2);", "out": {"log": [], "error": {"error": "uniform", "line": 1}, "vars": []}},
+    {"fn": "refused", "in": "r=cellfun(@(s) s,{\"a\",1});", "out": {"log": [], "error": {"error": "uniform", "line": 1}, "vars": []}},
+    {"fn": "refused", "in": "r=cellfun(@(s) s,{\"a\",'b'});", "out": {"log": [], "error": {"error": "uniform", "line": 1}, "vars": []}},
+    {"fn": "refused", "in": "clf; r=contour([1 2;3 4],[2 NaN]);", "out": {"log": [["clf;", {"quiet": true, "out": {"figure": {"clf": true}}}]], "error": {"error": "levels", "line": 1}, "vars": []}},
+    {"fn": "refused", "in": "clf; [a,b,c]=contour([1 2;3 4]);r=1;", "out": {"log": [["clf;", {"quiet": true, "out": {"figure": {"clf": true}}}]], "error": {"error": "outputs", "line": 1}, "vars": []}}
   ]
 }

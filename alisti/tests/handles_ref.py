@@ -22,10 +22,11 @@ import math
 import axes_ref as X
 import numpy as np
 import oracle as O
+import plots_ref
 from common import HOLE, ObjectFields, Ref, objects
 
 BARE = {"gca", "gcf", "axes", "cla", "gobjects", "findobj"}
-SILENT = {"set", "delete", "axes", "cla", "linkaxes"}  # these show no value alone on a line
+SILENT = {"set", "delete", "axes", "cla", "linkaxes", "clabel"}  # these show no value alone on a line
 CHART, PLAIN = "matlab.graphics.chart.primitive.", "matlab.graphics.primitive."
 CLASSES = {**{w.lower(): CHART + w for w in ("Line", "Stair", "Stem", "Bar", "Area", "Histogram", "Scatter", "Surface", "Contour", "Quiver")},
            **{w.lower(): PLAIN + w for w in ("Patch", "Image", "Text")}, "errorbar": CHART + "ErrorBar", "hggroup": PLAIN + "Group",
@@ -39,9 +40,9 @@ KINDS = {**dict.fromkeys(("plot", "semilogx", "semilogy", "loglog", "polarplot",
          "boxplot": "hggroup", "xline": "constantline", "yline": "constantline",
          **{w: w for w in ("stem", "bar", "area", "histogram", "scatter", "errorbar", "patch", "contour", "quiver", "text", "legend")}, "subplot": "axes"}
 TITLES = ("title", "xlabel", "ylabel", "zlabel")
-# The words that give an object, as h = plot(x). pie, boxplot, contour and contourf only draw.
+# The words that give an object, as h = plot(x). boxplot only draws.
 LEGEND = ("Location", "Orientation", "FontSize")  # the options of legend: any other word is a name
-GIVES = (set(KINDS) - {"pie", "boxplot", "contour", "contourf"}) | {*TITLES, "sgtitle", "legend", "colorbar", "subplot", "figure", "clf", "close"}
+GIVES = (set(KINDS) - {"boxplot"}) | {*TITLES, "sgtitle", "legend", "colorbar", "subplot", "figure", "clf", "close"}
 ALONE = {"figure", "clf", "close", "legend", "colorbar"}  # with no parentheses too
 NO_AXES = {"polarplot", "sgtitle", "figure", "close", "clf", "drawnow", "pause"}
 
@@ -806,6 +807,23 @@ def spans(t):
     return e[0], e[-1]
 
 
+def contour_color(t):
+    c = spec(t).get("color")
+    return word("flat") if c == "flat" else tint(t, "LineColor", c, BACK if t.thing.word == "contourf" else "flat")
+
+
+def write_levels(t, v):
+    got = numbers(v)
+    if got is None or len(got) > 100 or (got and not O.is_vector(v)) or not all(map(math.isfinite, got)) or any(a >= b for a, b in zip(got, got[1:])):
+        t.bad()
+    t.s["levels"] = np.array(got, dtype=np.float64)
+
+
+def contour_matrix(t):
+    grids = (X.flat(t.s[k]).reshape(t.s["rows"], t.s["cols"]) for k in "xyz")
+    return plots_ref.contour_matrix(*grids, X.flat(t.s["levels"]))
+
+
 SHOWN = {**ALL, **NAMED}
 DRAWN = {**SHOWN, **INDEX}
 TABLE = {
@@ -833,12 +851,14 @@ TABLE = {
                 "MarkerEdgeColor": marker_color("MarkerEdgeColor", "medge", lambda t: "none" if t.s.get("filled") else "flat", ("none", "flat")),
                 "MarkerFaceAlpha": share("alpha"), "MarkerEdgeAlpha": share("ealpha"),
                 "CData": (lambda t: row(t.s["c"]) if t.s.get("c") is not None else tint(t, "CData", spec(t).get("color"), turn_color(t)), write_cdata)},
-    "patch": {**SHOWN, "FaceColor": (lambda t: word("flat") if t.s.get("c") is not None else painted("FaceColor", turn_color)[0](t), painted("FaceColor", turn_color)[1]),
+    "patch": {**SHOWN, "FaceColor": (lambda t: word("flat") if t.s.get("c") is not None else painted("FaceColor", "flat" if t.thing.word == "pie" else turn_color)[0](t), painted("FaceColor", turn_color)[1]),
               **edged(lambda t: BACK if t.s.get("c") is not None else outline(t), ("none", "flat", "interp")),
               "XData": (lambda t: column(X.flat(t.s["x"])), None), "YData": (lambda t: column(X.flat(t.s["y"])), None)},
     "surface": {**SHOWN, "FaceColor": marker_color("FaceColor", "skin", surface_face, ("none", "flat", "interp")), **edged(surface_edge, ("none", "flat", "interp")),
                 "XData": (places("x"), None), "YData": (places("y"), None), "ZData": (grid("z"), sheet("z")), "CData": (grid("c", "z"), sheet("c"))},
-    "contour": {**SHOWN, "XData": (places("x"), None), "YData": (places("y"), None), "ZData": (grid("z"), None), "Fill": (lambda t: on_off(t.thing.word == "contourf"), None)},
+    "contour": {**SHOWN, "XData": (places("x"), None), "YData": (places("y"), None), "ZData": (grid("z"), None), "Fill": (lambda t: on_off(t.thing.word == "contourf"), None),
+                **LINE, "LineColor": (contour_color, painted("LineColor", None, ("none", "flat"))[1]), "LevelList": (lambda t: row(X.flat(t.s["levels"])), write_levels),
+                "ShowText": (lambda t: on_off(t.s.get("written")), put("written", lambda t, v: flag_of(v))), "ContourMatrix": (contour_matrix, None)},
     "image": {**ALL, "CData": (grid("c"), sheet("c")), "XData": (shown("x"), None), "YData": (shown("y"), None), "CDataMapping": (lambda t: word("scaled"), None)},
     "quiver": {**DRAWN, **COLOR, **LINE, "XData": (shown("x"), None), "YData": (shown("y"), None),
                "UData": (lambda t: shown("ug" if t.s.get("ug") is not None else "u")(t), None), "VData": (lambda t: shown("vg" if t.s.get("vg") is not None else "v")(t), None)},
@@ -875,7 +895,7 @@ def there(at, name):
         return isinstance(thing, (X.Item, X.Figure))
     if name in ("ThetaData", "RData"):
         return axes is not None and axes.polar
-    return not (name in ("XData", "YData") and isinstance(thing, X.Item) and thing in axes.plots and axes.polar)
+    return not (name in ("XData", "YData") and isinstance(thing, X.Item) and thing in axes.plots and (axes.polar or thing.word == "pie"))
 
 
 def spot(names, r, name, what):
@@ -1086,6 +1106,12 @@ def call(node, names, n=1):
         a.clear(bool(words))
         figs.follow()
         return [one(a)]
+    if name == "clabel":
+        at = find(figs, refs_of(args[1])[0]) if is_objects(args[1]) and args[1].v.size == 1 else None
+        if not at or kind_of(at[0]) != "contour" or numbers(args[0]) is None:
+            fail("clabel", name)
+        put_in(names, refs_of(args[1])[0], "ShowText", word("on"), name)
+        return []
     if name == "get":
         return [get_all(names, args)]
     if name == "set":
@@ -1277,7 +1303,7 @@ def plotted(node, names, quiet):
 
 
 def given_by(node, names):
-    """h = plot(x): the objects of what it drew, down a column, or in a row for bar and area."""
+    """h = plot(x): the objects of what it drew, down a column, or in a row for bar, area and pie. contour gives its matrix first."""
     name = node[1]
     at, kind, what, sets = statement(node, names)
     if kind == "rng" or (name in ("legend", "colorbar") and not what[name]):
@@ -1285,10 +1311,13 @@ def given_by(node, names):
     act(names, name, at, kind, what)
     touch(names) if kind == "turn" else emit(names, kind, shown_of(what), True)
     if name == "close":
-        return np.float64(1)
+        return [np.float64(1)]
+    if name in ("contour", "contourf") and not what["series"]:
+        return [np.zeros((2, 0))]
     made = made_by(names, name, at, kind, what)
     set_made(names, name, made, sets)
-    return value_of(made, name in ("bar", "barh", "area"))
+    objects_ = value_of(made, name in ("bar", "barh", "area", "pie"))
+    return [get(names, ref(made[0]), "ContourMatrix", name), objects_] if name in ("contour", "contourf") else [objects_]
 
 
 def map_given(node, names):
@@ -1339,7 +1368,7 @@ SHOWS = {**dict.fromkeys(("line", "stair", "stem"), LINES), "functionline": "XRa
          "histogram": "Values NumBins BinEdges BinWidth BinLimits Normalization FaceColor EdgeColor",
          "scatter": "Marker MarkerEdgeColor MarkerFaceColor LineWidth XData YData ZData SizeData CData",
          "errorbar": "Color LineStyle LineWidth Marker XData YData XNegativeDelta XPositiveDelta YNegativeDelta YPositiveDelta", "patch": "FaceColor FaceAlpha EdgeColor LineStyle XData YData",
-         "surface": "EdgeColor LineStyle FaceColor FaceAlpha XData YData ZData CData", "contour": "XData YData ZData Fill", "image": "CData CDataMapping", "quiver": "Color LineStyle LineWidth XData YData UData VData",
+         "surface": "EdgeColor LineStyle FaceColor FaceAlpha XData YData ZData CData", "contour": "LineColor LineStyle LineWidth Fill LevelList XData YData ZData", "image": "CData CDataMapping", "quiver": "Color LineStyle LineWidth XData YData UData VData",
          "constantline": "InterceptAxis Value Color LineStyle LineWidth Label DisplayName", "text": "String FontSize FontWeight Color HorizontalAlignment Position",
          "subplottext": "String FontSize FontWeight Color HorizontalAlignment", "legend": "String Location Orientation FontSize", "colorbar": "Limits", "axes": "XLim YLim XScale YScale", "polaraxes": "ThetaLim RLim",
          "hggroup": "Children Visible Tag", "figure": "Number Name Color Position Units"}

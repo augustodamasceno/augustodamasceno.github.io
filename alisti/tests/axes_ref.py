@@ -472,14 +472,7 @@ class Axes(Side):
         for kind, s, _ in self.seen().plots:
             if kind in FLAT:
                 c = ends_of([s["z"]])
-                if c is None or (not s.get("auto") and not len(s["levels"])):
-                    levels = c
-                elif not s.get("auto"):
-                    levels = (s["levels"][0], s["levels"][-1])
-                else:
-                    ticks = [t for t in O.axis_ticks(*c, 10) if c[0] < t <= c[1]]
-                    levels = (c[0] if kind == "contourf" else ticks[0], ticks[-1]) if ticks else c
-                got.append(levels or [])
+                got.append((s["levels"][0], s["levels"][-1]) if c and len(s["levels"]) else c or [])
             elif kind in ("surf", "mesh"):
                 got.append(ends_of([s.get("c", s["z"])]) or [])
             elif s.get("c") is not None and (kind in ("imagesc", "patch") or kind.startswith("scatter")):
@@ -696,6 +689,13 @@ class Figures:
             a.turns = max(a.turns, k + 1)
             self.last.append(Item(kind, s, a.side if a.two else "left", k))
             a.plots.append(self.last[-1])
+            if pie:
+                # The text by the slice, in MATLAB's place for it.
+                total = sum(float(flat(one["y"])[0]) for one in series)
+                share = float(flat(s["y"])[0]) / (total if total > 1 else 1.0)
+                turn, far = math.pi / 2 + 2 * math.pi * s["from"] + math.pi * share, 1.1 + 0.1 * s["push"]
+                self.last.append(Item("text", {"x": np.array([far * math.cos(turn)]), "y": np.array([far * math.sin(turn)]), "label": s["label"], "style": {"align": "center"}}, "left"))
+                a.texts.append(self.last[-1])
         f.again = False
         return None
 

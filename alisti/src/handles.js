@@ -19,7 +19,7 @@
 
   // Functions: [fewest, most] values.
   const FUNCTIONS = {
-    gca: [0, 0], gcf: [0, 0], axes: [0, Infinity], cla: [0, 2], linkaxes: [1, 2], get: [1, 2], set: [2, Infinity], delete: [1, 1], findobj: [0, Infinity],
+    gca: [0, 0], gcf: [0, 0], axes: [0, Infinity], cla: [0, 2], linkaxes: [1, 2], clabel: [2, 2], get: [1, 2], set: [2, Infinity], delete: [1, 1], findobj: [0, Infinity],
     isgraphics: [1, 2], ishandle: [1, 1], ishghandle: [1, 2], isvalid: [1, 1], isprop: [2, 2], gobjects: [0, 2],
   };
   // These may stand alone, with no ( ).
@@ -81,6 +81,8 @@
     if (mm.isBox(v) || mm.isFn(v) || mm.isChar(v) || mm.isComplex(v) || (mm.isLogical(v) && !logical)) return null;
     return Array.from(mm.values(mm.toDouble(v)));
   };
+  // The most levels of contour, as in engine.js.
+  const MAX_LEVELS = 100;
   const above0 = (v) => {
     const list = numbers(v);
     return list && list.length === 1 && list[0] > 0 && list[0] < Infinity ? list[0] : null;
@@ -425,11 +427,23 @@
         else if (list && list.length === t.o.x.length) put(t, { c: Float64Array.from(list) });
         else t.bad();
       }]],
-    patch: [...all, named, ['FaceColor', (t) => (t.o.c ? word('flat') : tone(t, 'FaceColor', look(t).color, lineColor(t))), fills[2]],
+    patch: [...all, named, ['FaceColor', (t) => (t.o.c || (t.o.kind === 'pie' && !look(t).color) ? word('flat') : tone(t, 'FaceColor', look(t).color, lineColor(t))), fills[2]],
       ...edged((t) => (t.o.c ? BACK : outline(t)), ['none', 'flat', 'interp']), ['XData', (t) => column(t.o.x)], ['YData', (t) => column(t.o.y)]],
     surface: [...all, named, skin, ...edged(net, ['none', 'flat', 'interp']), ['XData', (t) => across(t, 'x')], ['YData', (t) => across(t, 'y')], ['ZData', (t) => grid(t.o.rows, t.o.cols, t.o.z), (t, v) => put(t, { z: sheet(t, v, [t.o.rows, t.o.cols]) })],
       ['CData', (t) => grid(t.o.rows, t.o.cols, t.o.c || t.o.z), (t, v) => put(t, { c: sheet(t, v, [t.o.rows, t.o.cols]) })]],
-    contour: [...all, named, ['XData', (t) => across(t, 'x')], ['YData', (t) => across(t, 'y')], ['ZData', (t) => grid(t.o.rows, t.o.cols, t.o.z)], ['Fill', (t) => flag(t.o.kind === 'contourf')]],
+    contour: [...all, named, ['XData', (t) => across(t, 'x')], ['YData', (t) => across(t, 'y')], ['ZData', (t) => grid(t.o.rows, t.o.cols, t.o.z)], ['Fill', (t) => flag(t.o.kind === 'contourf')],
+      ['LineColor', (t) => (look(t).color === 'flat' ? word('flat') : tone(t, 'LineColor', look(t).color, t.o.kind === 'contourf' ? BACK : 'flat')), (t, v) => {
+        const c = colorOf(v, ['none', 'flat']) || t.bad();
+        put(t, { spec: { color: c.word || c.css }, ...toned(t, 'LineColor', c) });
+      }], styled, wide,
+      ['LevelList', (t) => row(t.o.levels), (t, v) => {
+        const mm = M();
+        const list = numbers(v);
+        if (!list || list.length > MAX_LEVELS || (mm.numel(v) && !mm.isVector(v)) || !list.every((x, k) => Number.isFinite(x) && (!k || x > list[k - 1]))) t.bad();
+        put(t, { levels: Float64Array.from(list) });
+      }],
+      ['ShowText', (t) => flag(Boolean(t.o.written)), (t, v) => { const on = flagOf(v); put(t, { written: on === null ? t.bad() : on }); }],
+      ['ContourMatrix', (t) => { const c = A.figure.contourMatrix(t.o.x, t.o.y, t.o.z, t.o.rows, t.o.cols, t.o.levels); return new (M().Mat)(2, c.cols, c.data); }]],
     image: [...all, ['CData', (t) => grid(t.o.rows, t.o.cols, t.o.c), (t, v) => put(t, { c: sheet(t, v, [t.o.rows, t.o.cols]) })],
       ['XData', (t) => row(t.o.x)], ['YData', (t) => row(t.o.y)], ['CDataMapping', () => word('scaled')]],
     quiver: [...all, named, index, colored('Color', lineColor), styled, wide, ['XData', shown('x')], ['YData', shown('y')],
@@ -442,7 +456,7 @@
       if (!list || (list.length !== 2 && list.length !== 3)) t.bad();
       if (t.at.kind !== 'text') t.bad('noset');
       const [x, y, z] = list;
-      put(t, { x: Float64Array.of(x), y: Float64Array.of(y), ...((z || t.o.z) && { z: Float64Array.of(z || 0) }) });
+      put(t, { x: Float64Array.of(x), y: Float64Array.of(y), ...((z || t.o.z) && { z: Float64Array.of(z || 0) }), ...(t.o.slice && { slice: null }) });
     }]],
     subplottext: [...base, ...texted],
     hggroup: all,
@@ -497,8 +511,9 @@
     };
   };
   // Properties that only some objects of a type have: the Position of a text, and the data of a line on polar axes or on the others.
-  const there = ({ kind, a }, name) => (name === 'Position' ? kind === 'text' || kind === 'figure' : name === 'ThetaData' || name === 'RData' ? Boolean(a && a.polar)
-    : (name === 'XData' || name === 'YData') && kind === 'series' ? !a.polar : true);
+  // The points around a slice of pie do not read here.
+  const there = ({ kind, a, o }, name) => (name === 'Position' ? kind === 'text' || kind === 'figure' : name === 'ThetaData' || name === 'RData' ? Boolean(a && a.polar)
+    : (name === 'XData' || name === 'YData') && kind === 'series' ? !a.polar && o.kind !== 'pie' : true);
   const get = (ctx, id, name) => {
     const t = reach(ctx, id, name);
     const p = (there(t.at, name) && TABLE[t.type].get(name)) || t.bad('noprop');
@@ -658,6 +673,14 @@
         change({ link: { ids: idsOf(F, a), by } });
         return [];
       }
+      // clabel(C, h): the level of each curve is written on it. C is the matrix that contour gave.
+      case 'clabel': {
+        const [id] = mm.isGraphics(b) && b.list.length === 1 ? idsOf(F, b) : [];
+        const found = id ? F.find(id) : null;
+        if (!found || typeOf(found) !== 'contour' || !numbers(a)) bad('clabel');
+        set(ctx, id, 'ShowText', mm.onOff(true));
+        return [];
+      }
       case 'get': return [getAll(ctx, args)];
       case 'set': setAll(ctx, args); return [];
       case 'delete': {
@@ -700,7 +723,7 @@
     histogram: ['Values', 'NumBins', 'BinEdges', 'BinWidth', 'BinLimits', 'Normalization', 'FaceColor', 'EdgeColor'],
     scatter: ['Marker', 'MarkerEdgeColor', 'MarkerFaceColor', 'LineWidth', 'XData', 'YData', 'ZData', 'SizeData', 'CData'],
     errorbar: ['Color', 'LineStyle', 'LineWidth', 'Marker', 'XData', 'YData', 'XNegativeDelta', 'XPositiveDelta', 'YNegativeDelta', 'YPositiveDelta'],
-    patch: ['FaceColor', 'FaceAlpha', 'EdgeColor', 'LineStyle', 'XData', 'YData'], surface: ['EdgeColor', 'LineStyle', 'FaceColor', 'FaceAlpha', 'XData', 'YData', 'ZData', 'CData'], contour: ['XData', 'YData', 'ZData', 'Fill'],
+    patch: ['FaceColor', 'FaceAlpha', 'EdgeColor', 'LineStyle', 'XData', 'YData'], surface: ['EdgeColor', 'LineStyle', 'FaceColor', 'FaceAlpha', 'XData', 'YData', 'ZData', 'CData'], contour: ['LineColor', 'LineStyle', 'LineWidth', 'Fill', 'LevelList', 'XData', 'YData', 'ZData'],
     image: ['CData', 'CDataMapping'], quiver: ['Color', 'LineStyle', 'LineWidth', 'XData', 'YData', 'UData', 'VData'],
     constantline: ['InterceptAxis', 'Value', 'Color', 'LineStyle', 'LineWidth', 'Label', 'DisplayName'],
     text: ['String', 'FontSize', 'FontWeight', 'Color', 'HorizontalAlignment', 'Position'], subplottext: ['String', 'FontSize', 'FontWeight', 'Color', 'HorizontalAlignment'],

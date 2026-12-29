@@ -346,6 +346,19 @@ say('look', {
   fine: d.querySelectorAll('.alisti__axes .alisti__fine').length, frames: d.querySelectorAll('.alisti__axes .alisti__frame').length,
   ticks: parts.map((g) => [...g.querySelectorAll('.alisti__tick')].map((e) => e.textContent)), sizes: parts.map((g) => W.getComputedStyle(g.querySelector('.alisti__tick')).fontSize), read: await last('ylim(b)'),
 });
+// contour writes the height on each line, contourf paints its bands from the lowest to the highest, and a slice of pie and its text take what the
+// script sets.
+await run('close all');
+for (const line of ["[C, h] = contour([1 2 3 4; 2 3 4 5; 3 4 5 6], [3 5], '--');", 'clabel(C, h)']) await run(line);
+const levels = { texts: [...d.querySelectorAll('.alisti__axes .alisti__level')].map((e) => e.textContent), dashes: [...d.querySelectorAll('.alisti__axes .alisti__contour')].map((e) => W.getComputedStyle(e).strokeDasharray), matrix: await last('C(:, 1:2)') };
+await run('close all');
+await run('contourf([5 5 1; 5 1 5; 1 5 9], [1 2 4 6]);');
+levels.bands = [...d.querySelectorAll('.alisti__axes .alisti__band')].map((e) => W.getComputedStyle(e).fill.match(/[0-9.]+/g).slice(0, 3).map(Number).reduce((a, b) => a + b));
+await run('close all');
+for (const line of ['h = pie([1 1 2]);', "h(2).String = 'first';", "set(h(1), 'EdgeColor', 'w', 'LineWidth', 3);", "h(3).FaceColor = '#102030';"]) await run(line);
+levels.slices = [...d.querySelectorAll('.alisti__slice')].map((e) => [W.getComputedStyle(e).fill, W.getComputedStyle(e).strokeWidth]);
+levels.words = [...d.querySelectorAll('.alisti__annot')].map((e) => e.textContent);
+say('levels', levels);
 """
 
 WRAPPER = r"""<!doctype html><meta charset="utf-8"><iframe id="f" src="/alisti/" style="width:1280px;height:800px;border:0"></iframe>
@@ -801,6 +814,21 @@ class Page(unittest.TestCase):
         self.assertLess(float(said["sizes"][0][:-2]), float(said["sizes"][1][:-2]))
         self.assertIn("0", said["read"])
         self.assertIn("40", said["read"])
+
+    def test_levels(self):
+        """clabel writes the heights on the lines of contour, contourf paints the low bands first, and the slices of pie and their texts
+        take what the script sets."""
+        said = self.said["levels"]
+        self.assertEqual(sorted(set(said["texts"])), ["3", "5"])
+        self.assertEqual(len(said["dashes"]), 2)
+        self.assertNotIn("none", said["dashes"])
+        self.assertIn("3", said["matrix"])
+        self.assertEqual(len(said["bands"]), 4)
+        self.assertEqual(said["bands"], sorted(said["bands"]))
+        self.assertEqual(len(said["slices"]), 3)
+        self.assertEqual(said["slices"][0][1], "4px")
+        self.assertEqual(said["slices"][1][0], "rgb(16, 32, 48)")
+        self.assertEqual(sorted(said["words"]), ["25%", "50%", "first"])
 
     def test_no_header(self):
         """The page of Alisti has no header and no footer of the site, in both languages. The line of the title has the

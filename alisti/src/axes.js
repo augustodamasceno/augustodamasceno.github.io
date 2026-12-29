@@ -336,14 +336,8 @@
     return !kept && !fixed ? base : { ...axis(lo, hi, log, most, true, plain), lo, hi };
   };
   // The limits of the colors: those of clim or of imagesc, or the smallest and the largest value. contour and contourf go from the
-  // first level to the last one, and contourf with levels of its own from the smallest value.
-  const levelEnds = (sr) => {
-    const c = A.figure.climOf(sr.z);
-    if (!c) return null;
-    if (!sr.auto) return sr.levels.length ? [sr.levels[0], sr.levels[sr.levels.length - 1]] : c;
-    const ticks = A.figure.axis(c[0], c[1], 10).ticks.filter((t) => t > c[0] && t <= c[1]);
-    return ticks.length ? [sr.kind === 'contourf' ? c[0] : ticks[0], ticks[ticks.length - 1]] : c;
-  };
+  // first level to the last one.
+  const levelEnds = (sr) => { const c = A.figure.climOf(sr.z); return c && sr.levels.length ? [sr.levels[0], sr.levels[sr.levels.length - 1]] : c; };
   const colors = (a) => {
     if (a.limits.c) return [...a.limits.c];
     const to = {};
@@ -586,6 +580,7 @@
         note = 'series_skip';
         series = series.slice(0, MAX_SERIES - lines);
       }
+      const sum = pie ? series.reduce((t, sr) => t + sr.y[0], 0) : 0;
       for (const sr of series) {
         // k counts the lines, markers and bars, which take a color and a legend entry; colored series have k = -1.
         // A line that goes does not give its color to the next one, as MATLAB.
@@ -608,6 +603,16 @@
         dress(one, sr, a);
         a.series.push(one);
         st.last.push(one.id);
+        // The text by a slice is an object of its own, in MATLAB's place for it. slice holds the middle of the part of the circle and
+        // whether it is pulled out, and the page keeps the text beside the slice until the text gets another place.
+        if (pie) {
+          const turn = Math.PI / 2 + 2 * Math.PI * sr.from + Math.PI * (sum > 1 ? sr.y[0] / sum : sr.y[0]);
+          const far = 1.1 + 0.1 * sr.push;
+          const text = { id: take(), x: Float64Array.of(far * Math.cos(turn)), y: Float64Array.of(far * Math.sin(turn)), label: sr.label, style: { align: 'center' }, slice: [(sr.from + sr.to) / 2, sr.push] };
+          one.apart = true;
+          a.texts.push(text);
+          st.last.push(text.id);
+        }
       }
       // A plot after title(...) on an empty axes, with hold off, starts it over, as in MATLAB.
       f.again = false;

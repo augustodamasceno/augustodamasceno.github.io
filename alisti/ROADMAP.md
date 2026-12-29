@@ -945,14 +945,24 @@ seconds, with more uses of the program (decision 160).
 - A color given in numbers comes back as it was: `h.Color` is `[0.5 0.2 0.1]`.
 - 229 calls typed in MATLAB. Still to be typed: what `ax.Box` says after each kind of plot, and where MATLAB puts the lines of the minor grid.
 
+## Phase 78: the lines of contour and the slices of pie (done)
+
+- `C = contour(Z)` and `[C, h] = contour(Z)`, with the points in MATLAB's order. The rule comes from 349 levels typed in MATLAB.
+- `contour(Z, '--k')`, `'LineColor'`, `'LineStyle'`, `'LineWidth'`, `'LevelList'` and `'ShowText'`, and the same as properties of `h`.
+- `clabel(C, h)` writes the heights on the lines. 501 functions.
+- A cell with one `NaN` corner gives the lines of the triangle that is left. The automatic levels include the highest value, and `contourf` starts at the lowest one, as in MATLAB.
+- `h = pie(x)` gives each slice and its text, with `FaceColor`, `String`, `FontSize` and `Position`.
+- `arrayfun`, `cellfun` and `structfun` take a function that gives strings.
+- The bands of `contourf` were painted in the wrong order when the plot had low bands, and followed the cells and not the lines. Fixed.
+- 300 calls typed in MATLAB.
+
 ## Next
 
 Nothing here is started. The order waits for the owner.
 
 - Assignments: complex values in arrays of singles.
-- Plots: `[C, h] = contour`, objects for the slices of `pie` and the parts of `boxplot`, and `'FaceColor', 'flat'` with a color for each bar.
+- Plots: objects for the parts of `boxplot`, and `'FaceColor', 'flat'` with a color for each bar.
 - Surfaces ready to draw: `peaks`, `sphere`, `cylinder` and `ellipsoid`.
-- `arrayfun` and `cellfun` with a function that gives strings.
 - Two findings of the first review stay as they are, and the README says so: least squares with `NaN` or `Inf` in `A` (248) and `polyfit` with the same `x` twice (250).
 
 Not planned: arrays of three dimensions, and with them `squeeze` and `permute` (decision 164).
@@ -1089,10 +1099,9 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
     lines 7 to 9 add circles when they have no marker. A line with its own style keeps it. Bars 4 to 6 are hollow and bars 7 to 9 have stripes. Accepted by
     the owner, 2026-12-28.
 
-48. The levels of `contour` with no count are the ticks of an axis over the range of Z that fall strictly inside it,
-    like MATLAB's automatic levels. `contour(Z, n)` gives n levels evenly spaced, the ends left out, as MATLAB. A
-    vector gives those levels, sorted, each once. At most 100 levels. A saddle cell is decided by the mean of its
-    four corners. Chosen without the owner; to check against MATLAB.
+48. The levels of `contour` with no count are the ticks of an axis over the range of Z, above its lowest value and up to its highest. `contourf` also has the
+    lowest value. `contour(Z, n)` gives n levels evenly spaced, the ends left out. A vector gives those levels, sorted, each once. At most 100 levels. A saddle
+    cell is decided by the mean of its four corners. Checked with calls typed in MATLAB in Phase 78.
 
 49. `A^p` of a real `A` and a real p that is not whole is real when no eigenvalue is a negative real number, since the exact power is real then. Alisti
     drops the imaginary part that rounding leaves. The calls typed in MATLAB agree. Accepted by the owner, 2026-12-28.

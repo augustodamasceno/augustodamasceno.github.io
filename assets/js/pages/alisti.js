@@ -861,23 +861,62 @@
       for (let k = 0; k + 1 < p.length; k += 2) d += `${k ? 'L' : 'M'}${px(p[k]).toFixed(1)} ${py(p[k + 1]).toFixed(1)}`;
       return `${d}Z`;
     };
-    const segments = (s) => {
+    // The curves of one level as a path. With a text, each curve that has room for it opens at the middle of its length, and at every
+    // 220 px from there, and the text goes in the gap, turned with the curve and never upside down.
+    const curves = (list, text) => {
       let d = '';
-      for (let k = 0; k + 3 < s.length; k += 4) d += `M${px(s[k]).toFixed(1)} ${py(s[k + 1]).toFixed(1)}L${px(s[k + 2]).toFixed(1)} ${py(s[k + 3]).toFixed(1)}`;
-      return d;
+      const words = [];
+      const gap = text ? measure(text, 'alisti__level') + 8 : 0;
+      for (const c of list) {
+        const at = [];
+        for (let k = 0; k + 1 < c.length; k += 2) at.push([px(c[k]), py(c[k + 1])]);
+        const past = [0];
+        for (let k = 1; k < at.length; k++) past.push(past[k - 1] + Math.hypot(at[k][0] - at[k - 1][0], at[k][1] - at[k - 1][1]));
+        const long = past[past.length - 1];
+        const count = text && long > 2.5 * gap ? 1 + 2 * Math.floor((long / 2 - gap) / 220) : 0;
+        const spots = Array.from({ length: count }, (_, k) => long / 2 + (k - (count - 1) / 2) * 220);
+        const place = (s) => {
+          let k = 1;
+          while (k + 1 < past.length && past[k] < s) k += 1;
+          const t = past[k] > past[k - 1] ? (s - past[k - 1]) / (past[k] - past[k - 1]) : 0;
+          return [at[k - 1][0] + t * (at[k][0] - at[k - 1][0]), at[k - 1][1] + t * (at[k][1] - at[k - 1][1])];
+        };
+        let from = 0;
+        const f1 = (p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
+        for (const s of [...spots, null]) {
+          const to = s === null ? long : s - gap / 2;
+          if (to > from || !count) d += `M${[from ? place(from) : at[0], ...at.filter((_, k) => past[k] > from && past[k] < to), s === null ? at[at.length - 1] : place(to)].map(f1).join('L')}`;
+          if (s === null) break;
+          from = s + gap / 2;
+          const [p, q] = [place(s - gap / 2), place(from)];
+          const way = (Math.atan2(q[1] - p[1], q[0] - p[0]) * 180) / Math.PI;
+          words.push({ at: place(s), way: way > 90 ? way - 180 : way < -90 ? way + 180 : way });
+        }
+      }
+      return { d, words };
     };
     for (const sr of contours) {
       if (sr.kind === 'contourf') {
-        const paths = new Map();
-        for (const [band, p] of figure.contourFill(sr.x, sr.y, sr.z, sr.rows, sr.cols, sr.levels)) {
-          const c = colorAt(band < 0 ? clim[0] : sr.levels[band], clim);
-          if (c) paths.set(c, (paths.get(c) || '') + poly(p));
+        // The lowest band first: each higher one is drawn over it.
+        const bands = Array.from({ length: sr.levels.length + 1 }, () => '');
+        for (const [band, p] of figure.contourFill(sr.x, sr.y, sr.z, sr.rows, sr.cols, sr.levels)) bands[band + 1] += poly(p);
+        for (const [k, d] of bands.entries()) {
+          const c = d && colorAt(k ? sr.levels[k - 1] : clim[0], clim);
+          if (c) marks.append(svg('path', { d, fill: c, stroke: c, class: 'alisti__band' }));
         }
-        for (const [c, d] of paths) marks.append(svg('path', { d, fill: c, stroke: c, class: 'alisti__band' }));
       }
+      const spec = sr.spec || {};
+      if (spec.line === 'none' || spec.color === 'none') continue;
+      const css = [...(spec.color && spec.color !== 'flat' ? [`stroke: ${inkOf(spec.color)}`] : []), ...(sr.width ? [`stroke-width: ${near(Math.max(0.5, (sr.width * 4) / 3))}px`] : []), ...(DASH[spec.line] ? [`stroke-dasharray: ${DASH[spec.line]}`] : [])].join('; ');
       for (const L of sr.levels) {
-        const d = segments(figure.contourLines(sr.x, sr.y, sr.z, sr.rows, sr.cols, L));
-        if (d) marks.append(svg('path', { d, class: sr.kind === 'contourf' ? 'alisti__contour alisti__contour--edge' : 'alisti__contour', stroke: sr.kind === 'contourf' ? null : colorAt(L, clim) }));
+        const { d, words } = curves(figure.contourCurves(sr.x, sr.y, sr.z, sr.rows, sr.cols, L), sr.written ? short(L, 5) : '');
+        const own = sr.kind === 'contourf' && spec.color !== 'flat';
+        if (d) marks.append(svg('path', { d, class: own ? 'alisti__contour alisti__contour--edge' : 'alisti__contour', stroke: own ? null : colorAt(L, clim), ...(css && { style: css }) }));
+        for (const { at, way } of words) {
+          const text = svg('text', { class: 'alisti__level', x: at[0].toFixed(1), y: at[1].toFixed(1), transform: `rotate(${way.toFixed(1)} ${at[0].toFixed(1)} ${at[1].toFixed(1)})`, 'text-anchor': 'middle', 'dominant-baseline': 'middle' });
+          text.textContent = short(L, 5);
+          marks.append(text);
+        }
       }
     }
     const isBar = (sr) => BARS.has(sr.kind);
@@ -1264,10 +1303,17 @@
     const measure = measurer(root);
     const map = a.cmap || CMAP;
     const n = a.series.length;
-    a.series.forEach((sr, k) => { sr.color = map[Math.round((n > 1 ? 0.15 + (0.85 * k) / (n - 1) : 0.6) * (map.length - 1))]; sr.face = sr.color; });
+    a.series.forEach((sr, k) => {
+      const own = (sr.spec || {}).color;
+      sr.color = own && own !== 'none' ? inkOf(own) : map[Math.round((n > 1 ? 0.15 + (0.85 * k) / (n - 1) : 0.6) * (map.length - 1))];
+      sr.face = own === 'none' ? 'none' : sr.color;
+    });
+    // The text by each slice: { label, style, slice }, with the middle of the slice and whether it is pulled out. The pies of old
+    // sessions have it in the series.
+    const beside = [...a.series.filter((sr) => !sr.apart).map((sr) => ({ label: sr.label, slice: [(sr.from + sr.to) / 2, sr.push], part: sr.to - sr.from })), ...a.texts.filter((t) => t.slice)];
     const rows = legendRows(a, measure, W - 8);
     const top = 12 + headRoom(a) + rows.length * keyRow(a);
-    const side = Math.min(0.28 * W, Math.max(...a.series.map((sr) => measure(sr.label, 'alisti__annot'))) + 14);
+    const side = Math.min(0.28 * W, Math.max(0, ...beside.flatMap((t) => t.label.split('\n').map((line) => measure(line, 'alisti__annot', worded(t.style))))) + 14);
     const pushed = a.series.some((sr) => sr.push) ? 1.1 : 1;
     const size = Math.max(20, Math.min(W / 2 - side, (H - top - 40) / 2) / pushed);
     const cx = W / 2;
@@ -1287,14 +1333,18 @@
       const at = (t) => { const [u, v] = way(t); return `${f1(x + size * u)} ${f1(y + size * v)}`; };
       const d = part > 0.9999 ? `M${f1(x - size)} ${f1(y)}a${f1(size)} ${f1(size)} 0 1 0 ${f1(2 * size)} 0a${f1(size)} ${f1(size)} 0 1 0 ${f1(-2 * size)} 0Z`
         : `M${f1(x)} ${f1(y)}L${at(sr.from)}A${f1(size)} ${f1(size)} 0 ${part > 0.5 ? 1 : 0} 0 ${at(sr.to)}Z`;
-      marks.append(svg('path', { d, class: 'alisti__slice', fill: sr.color }));
-      const [X, Y] = [x + (size + 10) * mid[0], y + (size + 12) * mid[1]];
-      const anchor = mid[0] > 0.2 ? 'start' : mid[0] < -0.2 ? 'end' : 'middle';
-      const [lo, hi] = anchor === 'start' ? [X, W - 2] : anchor === 'end' ? [2, X] : [2, W - 2];
-      written(marks, fitted(measure, sr.label, 'alisti__annot', X, lo, Math.max(hi, lo + 12)).text, { class: 'alisti__annot', x: f1(X), y: f1(Y), 'text-anchor': anchor, 'dominant-baseline': 'middle' }, 12, 0.5);
+      marks.append(svg('path', { d, class: 'alisti__slice', fill: sr.face, ...shapeOf(sr, 'var(--color-surface)') }));
       slices.push({ sr, x, y, mid });
     }
-    drawTexts(a, marks, (x, y) => [cx + x * size, cy - y * size]);
+    for (const { label, style, slice: [middle, push], part } of beside) {
+      if (part === 0) continue;
+      const mid = way(middle);
+      const [X, Y] = [cx + (push * 0.1 * size + size + 10) * mid[0], cy + (push * 0.1 * size + size + 12) * mid[1]];
+      const anchor = mid[0] > 0.2 ? 'start' : mid[0] < -0.2 ? 'end' : 'middle';
+      const [lo, hi] = anchor === 'start' ? [X, W - 2] : anchor === 'end' ? [2, X] : [2, W - 2];
+      written(marks, fitted(measure, label, 'alisti__annot', X, lo, Math.max(hi, lo + 12), worded(style)).text, { class: 'alisti__annot', x: f1(X), y: f1(Y), 'text-anchor': anchor, 'dominant-baseline': 'middle', ...worded(style) }, sizeOf(style, 12), 0.5);
+    }
+    drawTexts({ ...a, texts: a.texts.filter((t) => !t.slice) }, marks, (x, y) => [cx + x * size, cy - y * size]);
     const pin = svg('circle', { r: 4, class: 'alisti__dot', visibility: 'hidden' });
     root.append(frame, marks, drawLegend(rows, a, 8), pin);
     root.setAttribute('aria-label', fill(s.chart_pie, { name: inOne(a.title || figName), n }));

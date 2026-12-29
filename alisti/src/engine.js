@@ -1675,8 +1675,11 @@ const src = partsOf(a);
       return [A.handles.get(handleCtx(node, ws), r.figure.at ?? madeBy(ws, name, r)[0], 'Colormap')];
     }
     if (GIVES.has(name)) {
-      if (n > 1) throw fail('outputs', node, name, 1);
-      return [given(node, ws)];
+      const most = FLAT.has(name) ? 2 : 1;
+      if (n > most) throw fail('outputs', node, name, most);
+      const outs = given(node, ws);
+      if (outs.length < n) throw fail('surfsize', node, name);
+      return outs.slice(0, Math.max(n, 1));
     }
     if (STATEMENTS.has(name)) throw fail('noval', node, name);
     if (ORDERING.has(name) && !node.plain && !node.listed && node.args.length > 1) return ordered(node, ws, n).slice(0, n);
@@ -3228,7 +3231,7 @@ const src = partsOf(a);
     plot: [1, 27], semilogy: [1, 27], loglog: [1, 27], scatter: [2, 6], bar: [1, 3], histogram: [1, 2], title: [1, 1],
     xlabel: [1, 1], ylabel: [1, 1], legend: [0, Infinity], grid: [0, 1], hold: [0, 1], box: [0, 1], axis: [1, 5], subplot: [1, 3],
     plot3: [3, 36], surf: [1, 4], mesh: [1, 4], imagesc: [1, 4], text: [3, 4], colorbar: [0, 1], view: [1, 2], zlabel: [1, 1],
-    semilogx: [1, 27], stairs: [1, 3], stem: [1, 3], fill: [3, 27], quiver: [2, 6], contour: [1, 4], contourf: [1, 4],
+    semilogx: [1, 27], stairs: [1, 3], stem: [1, 3], fill: [3, 27], quiver: [2, 6], contour: [1, 5], contourf: [1, 5],
     errorbar: [2, 6], area: [1, 3], polarplot: [1, 27], colormap: [1, 1], shading: [1, 1],
     xlim: [1, 1], ylim: [1, 1], zlim: [1, 1], clim: [1, 1], rlim: [1, 1], thetalim: [1, 1], xline: [1, 3], yline: [1, 3],
     barh: [1, 3], figure: [0, 1], close: [0, 1], clf: [0, 0], drawnow: [0, 1], pause: [0, 1], ...A.plots.FUNCTIONS,
@@ -3515,17 +3518,15 @@ const src = partsOf(a);
   // The levels of contour and contourf from Z (finite values lo to hi) and the optional value after Z, as MATLAB's
   // call forms: a number n gives floor(n) levels evenly spaced between lo and hi, numpy.linspace(lo, hi, n + 2)
   // without its ends; a vector gives its own levels, sorted, each once (contour(Z, [v v]) draws the one level v);
-  // [] gives none; no value, or '', gives round levels, the ticks of an axis from lo to hi with about 10 steps, inside (lo, hi) (decision 48).
-  // A Z with no finite value, or with lo = hi, has no levels unless a vector names them.
+  // [] gives none; no value gives round levels, the ticks of an axis from lo to hi with about 10 steps, above lo and up to hi.
+  // contourf puts lo before the first two kinds. A Z with no finite value, or with lo = hi, has no levels unless a vector names them.
   const levelsOf = (node, name, z, v) => {
     const mm = M();
     const fin = Array.from(z).filter(Number.isFinite);
     const lo = fin.length ? fin.reduce((a, b) => Math.min(a, b)) : NaN;
     const hi = fin.length ? fin.reduce((a, b) => Math.max(a, b)) : NaN;
-    if (v === undefined || ((mm.isChar(v) || mm.isStr(v)) && !mm.numel(v))) {
-      if (!(lo < hi)) return new Float64Array(0);
-      return Float64Array.from(A.figure.axis(lo, hi, 10).ticks.filter((t) => t > lo && t < hi));
-    }
+    const filled = (list) => Float64Array.from(name === 'contourf' ? [lo, ...list] : list);
+    if (v === undefined) return lo < hi ? filled(A.figure.axis(lo, hi, 10).ticks.filter((t) => t > lo && t <= hi)) : new Float64Array(0);
     const t = mm.isChar(v) || mm.isStr(v) || mm.isComplex(v) || mm.isFn(v) ? null : Array.from(mm.values(mm.toDouble(v)));
     // The levels are one number or a vector, as MATLAB: a matrix is an error.
     const grid = mm.isMat(v) && mm.shape(v)[0] > 1 && mm.shape(v)[1] > 1;
@@ -3534,7 +3535,7 @@ const src = partsOf(a);
       const count = Math.floor(t[0]);
       if (!(count >= 0 && count <= MAX_LEVELS)) throw fail('levels', node, name, MAX_LEVELS);
       if (!(lo < hi) || !count) return new Float64Array(0);
-      return mm.values(mm.linspaceNp(lo, hi, count + 2)).slice(1, count + 1);
+      return filled(mm.values(mm.linspaceNp(lo, hi, count + 2)).slice(1, count + 1));
     }
     const sorted = Float64Array.from(t).sort();
     const out = sorted.filter((x, k) => k === 0 || x !== sorted[k - 1]);
@@ -4188,13 +4189,17 @@ const src = partsOf(a);
       return { figure: { shading: w } };
     }
     if (name === 'contour' || name === 'contourf') {
-      // contour(Z), contour(Z, levels), contour(X, Y, Z) and contour(X, Y, Z, levels).
-      const grid = n < 3 && !isText(args[0]) && !mm.numel(args[0]) ? null : surfaceOf(node, name, n >= 3 ? args.slice(0, 3) : args.slice(0, 1));
+      // contour(Z), contour(Z, levels), contour(X, Y, Z) and contour(X, Y, Z, levels), each with a line and a color at the end, such as
+      // '--r'. With no color the lines take the one of their level.
+      const lined = n > 1 && isText(args[n - 1]);
+      const list = lined ? args.slice(0, -1) : args;
+      if (list.length > 4) throw fail('arity', node, name, '1_5');
+      const spec = A.figure.lineSpec(lined ? wordOf(node, name, args[n - 1]) : '');
+      if (!spec || spec.marker !== 'none') throw fail('linespec2', node, name);
+      const grid = list.length < 3 && !isText(list[0]) && !mm.numel(list[0]) ? null : surfaceOf(node, name, list.slice(0, list.length >= 3 ? 3 : 1));
       if (!grid) return { draw: { kind: name, series: [] } };
-      const levels = levelsOf(node, name, grid.z, n === 2 || n === 4 ? args[n - 1] : undefined);
-      // auto: the levels are Alisti's own, for the limits of the colors (axes.js).
-      const auto = n === 1 || n === 3 || (isText(args[n - 1]) && !mm.numel(args[n - 1]));
-      return { draw: { kind: name, series: [{ ...grid, levels, ...(auto && { auto }) }] } };
+      const levels = levelsOf(node, name, grid.z, list.length % 2 ? undefined : list[list.length - 1]);
+      return { draw: { kind: name, series: [{ ...grid, levels, spec }] } };
     }
     if (name === 'surf' || name === 'mesh' || name === 'imagesc') {
       const sr = name === 'imagesc' ? imageOf(node, name, args) : surfaceOf(node, name, args);
@@ -4362,7 +4367,8 @@ const src = partsOf(a);
   };
   // The words that give an object, as h = plot(x), and those that may take the axes first, as plot(ax, x).
   const PARTS = ['title', 'xlabel', 'ylabel', 'zlabel', 'legend', 'colorbar'];
-  const LINKS = new Set(Object.keys(A.handles.WORDS).filter((name) => own(FIGURE, name) && !['pie', 'boxplot', 'contour', 'contourf'].includes(name)));
+  const LINKS = new Set(Object.keys(A.handles.WORDS).filter((name) => own(FIGURE, name) && name !== 'boxplot'));
+  const FLAT = new Set(['contour', 'contourf']);
   const GIVES = new Set([...LINKS, 'xline', 'yline', 'text', ...PARTS, 'sgtitle', 'subplot', 'figure', 'clf', 'close']);
   const ALONE = new Set(['figure', 'clf', 'close', 'legend', 'colorbar']);
   const NO_AXES = new Set(['polarplot', 'sgtitle', 'figure', 'close', 'clf', 'drawnow', 'pause']);
@@ -4465,15 +4471,19 @@ const src = partsOf(a);
     setMade(node, ws, r, sets);
     return { none: true, quiet };
   };
-  // The value of a plot word: the object of each line, bar, text and so on, as a column, or as a row for bar and area.
+  // The values of a plot word: the object of each line, bar, text and so on, as a column, or as a row for bar, area and pie. contour
+  // and contourf give the contour matrix before their object.
   const given = (node, ws) => {
     const { name } = node;
     const { r, sets } = statement(node, ws);
     if (r.none || (name === 'legend' && !r.figure.legend) || (name === 'colorbar' && !r.figure.colorbar)) throw fail('noval', node, name);
     act(node, ws, r);
-    if (name === 'close') return 1;
+    if (name === 'close') return [1];
+    // contour([]) draws nothing, and its matrix is empty.
+    if (FLAT.has(name) && !r.draw.series.length) return [new (M().Mat)(2, 0, new Float64Array(0))];
     const ids = setMade(node, ws, r, sets);
-    return A.handles.valueOf(figures(ws), ids, ['bar', 'barh', 'area'].includes(name));
+    const object = A.handles.valueOf(figures(ws), ids, ['bar', 'barh', 'area', 'pie'].includes(name));
+    return FLAT.has(name) ? [A.handles.get(handleCtx(node, ws), ids[0], 'ContourMatrix'), object] : [object];
   };
 
   // Runs one line in a workspace (workspace.js). An expression goes to ans; name = expr goes to name.
@@ -4518,7 +4528,7 @@ const src = partsOf(a);
     }
     if ((tree.type === 'call' || alone) && !asks && own(FIGURE, tree.name) && !ws.has(tree.name) && !userFn(ws, tree.name)) return plotted(alone ? { ...tree, args: [] } : tree, ws, quiet);
     // set and delete give no value. axes(a) and cla alone show none.
-    if ((tree.type === 'call' || tree.type === 'name') && ['set', 'delete', 'axes', 'cla', 'linkaxes'].includes(tree.name) && !ws.has(tree.name) && !userFn(ws, tree.name)) {
+    if ((tree.type === 'call' || tree.type === 'name') && ['set', 'delete', 'axes', 'cla', 'linkaxes', 'clabel'].includes(tree.name) && !ws.has(tree.name) && !userFn(ws, tree.name)) {
       handleCall(tree, ws, listAll(tree.args || [], ws));
       return { none: true, quiet };
     }

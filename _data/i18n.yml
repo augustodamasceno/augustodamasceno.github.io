@@ -45,7 +45,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. Its 500 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra, signals, control, statistics, differential equations, optimization and fuzzy logic, with 2-D and 3-D plots. The Editor loads 211 example scripts. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
+    alisti_text: "Math, science and engineering lab that runs in the browser. Its 501 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra, signals, control, statistics, differential equations, optimization and fuzzy logic, with 2-D and 3-D plots. The Editor loads 211 example scripts. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     alisti_refs: Sources and licenses
@@ -1364,7 +1364,7 @@ en:
           - { name: "plot3 surf mesh", text: "3-D plots. plot3(x, y, z) draws a line through the points. surf(X, Y, Z) draws a surface colored by height, mesh(X, Y, Z) its grid. Use meshgrid for X and Y" }
           - { name: "imagesc colorbar", text: "imagesc(C) draws a matrix as a grid of colored cells, dark for low values and light for high ones. colorbar shows which value each color is" }
           - { name: "colormap shading", text: "colormap hot changes the colors. Also gray, jet, cool and default, or a matrix of colors. c = colormap reads the map. shading interp blends the colors of surf, and shading flat hides its lines" }
-          - { name: "contour contourf", text: "contour(X, Y, Z) draws lines of the same height. contourf fills the bands between them. contour(Z, n) uses n levels" }
+          - { name: "contour contourf clabel", text: "contour(X, Y, Z) draws lines of the same height. contourf fills the bands between them. contour(Z, n) uses n levels. [C, h] = contour(Z); clabel(C, h) writes the height on each line" }
           - { name: "view text", text: "view(az, el) turns a 3-D plot, in degrees. view(2) looks from above. text(x, y, 'peak') writes on the plot" }
           - { name: "title xlabel ylabel", text: "Names the plot and its axes, as in title('Speed'). zlabel names the z axis of a 3-D plot" }
           - { name: "legend", text: "legend('a', 'b') names the lines. legend show uses each 'DisplayName', and legend off hides the names" }
@@ -1536,7 +1536,7 @@ en:
           arity3_4: "{text} takes three or four values, separated by commas."
           arityplot3: "{text} takes x, y and z, each with an optional style such as '--o', up to 9 lines."
           arityquiver: "quiver takes U and V, or X, Y, U and V, with an optional scale and then a style, such as quiver(X, Y, U, V, 0.5, 'r')."
-          aritycontour: "{text} takes Z, or X, Y and Z, with optional levels at the end: a count or a vector, such as {text}(Z, 8)."
+          aritycontour: "{text} takes Z, or X, Y and Z. Then come the levels, a count or a vector, and a line, such as {text}(Z, 8, '--k')."
           aritysurf: "{text} takes Z, or X, Y and Z, such as {text}(X, Y, Z). One more array at the end gives the colors."
           arityimagesc: "imagesc takes C, or x, y and C, with optional color limits [cmin cmax] at the end."
           aritytext: "text takes x, y and the text, such as text(1, 2, 'peak'), or x, y, z and the text."
@@ -1634,6 +1634,7 @@ en:
           axesneed: "{text} takes an axes here, such as gca or ax = subplot(2, 1, 1)."
           axesover: "axes makes new axes only in an empty figure. Open one with figure, or use subplot."
           linkaxes: "linkaxes takes axes with x and y, such as linkaxes([ax1 ax2]), and then x, y, xy or off."
+          clabel: "clabel takes the two outputs of contour, as in [C, h] = contour(Z); clabel(C, h)."
           claarg: "cla takes an axes and the word reset. Each one may be left out."
           handleop: "{text} does not work on objects of plots. Read a property, such as h.YData, to get its value."
           handleassign: "An array of objects takes only objects, as in h(2) = plot(x)."
@@ -1927,7 +1928,7 @@ en:
           cellstring: "A cell array joins a string in [ ] only when each cell holds one text, one number or one string."
           structone: "structfun takes one struct after the function, such as structfun(@numel, s)."
           cellsort: "sort of a cell array of text takes no dimension and no direction. It sorts each column up."
-          uniform: "The function must give one number, one letter or one logical value each time, all of one kind. Add 'UniformOutput', false to get a cell array."
+          uniform: "The function must give one number, one letter, one string or one logical value each time, all of one kind. Add 'UniformOutput', false to get a cell array."
           deep: "Cell arrays and structs go at most {count} levels deep."
           count: "The number of values in {text} must be a whole number from 0 to {count}."
           big: "A matrix holds at most {count} values."
@@ -2046,7 +2047,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 500 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear, sinais, controle, estatística, equações diferenciais, otimização e lógica fuzzy, com gráficos 2-D e 3-D. O Editor carrega 211 scripts de exemplo. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 501 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear, sinais, controle, estatística, equações diferenciais, otimização e lógica fuzzy, com gráficos 2-D e 3-D. O Editor carrega 211 scripts de exemplo. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     alisti_refs: Fontes e licenças
@@ -3365,7 +3366,7 @@ pt:
           - { name: "plot3 surf mesh", text: "Gráficos 3-D. plot3(x, y, z) desenha uma linha pelos pontos. surf(X, Y, Z) desenha uma superfície colorida pela altura, mesh(X, Y, Z) só a malha. Use meshgrid para X e Y" }
           - { name: "imagesc colorbar", text: "imagesc(C) desenha uma matriz como uma grade de células coloridas, escuras para valores baixos e claras para os altos. colorbar mostra o valor de cada cor" }
           - { name: "colormap shading", text: "colormap hot troca as cores. Também gray, jet, cool e default, ou uma matriz de cores. c = colormap lê o mapa. shading interp mistura as cores do surf, e shading flat esconde as linhas dele" }
-          - { name: "contour contourf", text: "contour(X, Y, Z) desenha as linhas de mesma altura. contourf preenche as faixas entre elas. contour(Z, n) usa n níveis" }
+          - { name: "contour contourf clabel", text: "contour(X, Y, Z) desenha as linhas de mesma altura. contourf preenche as faixas entre elas. contour(Z, n) usa n níveis. [C, h] = contour(Z); clabel(C, h) escreve a altura em cada linha" }
           - { name: "view text", text: "view(az, el) gira um gráfico 3-D, em graus. view(2) olha de cima. text(x, y, 'pico') escreve no gráfico" }
           - { name: "title xlabel ylabel", text: "Dá nome ao gráfico e aos eixos, como em title('Velocidade'). zlabel dá nome ao eixo z de um gráfico 3-D" }
           - { name: "legend", text: "legend('a', 'b') dá nome às linhas. legend show usa cada 'DisplayName', e legend off esconde os nomes" }
@@ -3537,7 +3538,7 @@ pt:
           arity3_4: "{text} recebe três ou quatro valores, separados por vírgulas."
           arityplot3: "{text} recebe x, y e z, cada trio com um estilo opcional como '--o', até 9 linhas."
           arityquiver: "O quiver recebe U e V, ou X, Y, U e V, com uma escala e depois um estilo opcionais, como em quiver(X, Y, U, V, 0.5, 'r')."
-          aritycontour: "{text} recebe Z, ou X, Y e Z, com níveis opcionais no fim: uma quantidade ou um vetor, como em {text}(Z, 8)."
+          aritycontour: "{text} recebe Z, ou X, Y e Z. Depois vêm os níveis, uma quantidade ou um vetor, e uma linha, como em {text}(Z, 8, '--k')."
           aritysurf: "{text} recebe Z, ou X, Y e Z, como em {text}(X, Y, Z). Mais uma matriz no fim dá as cores."
           arityimagesc: "O imagesc recebe C, ou x, y e C, com limites de cor [cmin cmax] opcionais no fim."
           aritytext: "O text recebe x, y e o texto, como em text(1, 2, 'pico'), ou x, y, z e o texto."
@@ -3635,6 +3636,7 @@ pt:
           axesneed: "{text} recebe um eixo aqui, como gca ou ax = subplot(2, 1, 1)."
           axesover: "axes só cria um eixo novo numa figura vazia. Abra uma com figure, ou use subplot."
           linkaxes: "linkaxes recebe eixos com x e y, como linkaxes([ax1 ax2]), e depois x, y, xy ou off."
+          clabel: "clabel recebe as duas saídas de contour, como em [C, h] = contour(Z); clabel(C, h)."
           claarg: "cla recebe um eixo e a palavra reset. Cada um pode ficar de fora."
           handleop: "{text} não funciona com objetos de gráficos. Leia uma propriedade, como h.YData, para ter o valor."
           handleassign: "Um vetor de objetos só recebe objetos, como em h(2) = plot(x)."
@@ -3928,7 +3930,7 @@ pt:
           cellstring: "Um cell array só entra em [ ] com uma string quando cada célula guarda um texto, um número ou uma string."
           structone: "O structfun recebe um struct depois da função, como em structfun(@numel, s)."
           cellsort: "O sort de um cell array de texto não recebe dimensão nem direção. Ele ordena cada coluna para cima."
-          uniform: "A função precisa dar um número, uma letra ou um valor lógico a cada vez, todos do mesmo tipo. Ponha 'UniformOutput', false para receber um cell array."
+          uniform: "A função precisa dar um número, uma letra, uma string ou um valor lógico a cada vez, todos do mesmo tipo. Ponha 'UniformOutput', false para receber um cell array."
           deep: "Cell arrays e structs vão até {count} níveis de profundidade."
           count: "O número de valores do {text} precisa ser um inteiro de 0 a {count}."
           big: "Uma matriz guarda no máximo {count} valores."

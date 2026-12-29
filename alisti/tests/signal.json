@@ -2,7 +2,7 @@
   "source": "alisti/src/signal.js",
   "battery": "alisti/tests/signal.test.js",
   "made_by": "python3 alisti/tests/run_js.py",
-  "made_from": "e5188317a7821b45c369ee9e2d1053a835e954883dbd8f24bd2951cb47c3ed8b",
+  "made_from": "86cc81f067f280a6ec70964669a88363bc7d4769df91f58e46a311eb2f2abf54",
   "seed": 20261211,
   "count": 3175,
   "cases": [

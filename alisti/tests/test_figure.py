@@ -25,8 +25,8 @@ __license__ = "BSD-2-Clause"
 # The color map, the color index of a value and the color limits must match the same steps done in NumPy, bit for
 # bit. sind and cosd must be exact at multiples of 90 degrees and within ULPS of np.sin and np.cos elsewhere (the one
 # transcendental step); viewMatrix must be MATLAB's viewmtx made from them, bit for bit.
-# contourLines and contourFill (marching squares) must give the segments and polygons of the same steps done here in
-# Python doubles, bit for bit.
+# contourCurves and contourMatrix must give the curves of plots_ref.py, and contourFill the polygons of the same steps done here
+# in Python doubles, bit for bit.
 
 import decimal
 import re
@@ -36,6 +36,7 @@ import numpy as np
 
 import numeric_ref
 import oracle
+import plots_ref
 from common import dec, load, report, value, vulps
 from test_functions import ULPS
 
@@ -43,60 +44,23 @@ CASES = load("figure")
 BIG = np.finfo(np.float64).max
 
 
-def _corners(cols, i, j):
-    return [i * cols + j, i * cols + j + 1, (i + 1) * cols + j + 1, (i + 1) * cols + j]
-
-
-def _crossings(x, y, z, c, level):
-    out = []
-    for e in range(4):
-        a, b = c[e], c[(e + 1) % 4]
-        if (z[a] >= level) != (z[b] >= level):
-            t = (level - z[a]) / (z[b] - z[a])
-            out.append((e, x[a] + t * (x[b] - x[a]), y[a] + t * (y[b] - y[a])))
-    return out
-
-
-def _joined(z, c, level):
-    return (((z[c[0]] + z[c[1]]) + z[c[2]]) + z[c[3]]) / 4 >= level
-
-
-def contour_lines(x, y, z, rows, cols, level):
-    """figure.js contourLines, the same steps."""
-    out = []
-    for i in range(rows - 1):
-        for j in range(cols - 1):
-            c = _corners(cols, i, j)
-            if not all(np.isfinite(z[k]) for k in c):
-                continue
-            p = _crossings(x, y, z, c, level)
-            if len(p) == 2:
-                out += [p[0][1], p[0][2], p[1][1], p[1][2]]
-            elif len(p) == 4:
-                pairs = [(0, 1), (2, 3)] if _joined(z, c, level) == (z[c[0]] >= level) else [(3, 0), (1, 2)]
-                for u, v in pairs:
-                    out += [p[u][1], p[u][2], p[v][1], p[v][2]]
-    return out
+def _corners(z, cols, i, j):
+    """The corners of a cell around it, or the three that are finite, or None when more are missing."""
+    c = [i * cols + j, i * cols + j + 1, (i + 1) * cols + j + 1, (i + 1) * cols + j]
+    holes = [k for k in range(4) if not np.isfinite(z[c[k]])]
+    return None if len(holes) > 1 else [c[(holes[0] + k) % 4] for k in (1, 2, 3)] if holes else c
 
 
 def _inside(x, y, z, c, level):
-    p = _crossings(x, y, z, c, level)
-    at = {q[0]: q for q in p}
-    if len(p) == 4 and not _joined(z, c, level):
-        out = []
-        for k in range(4):
-            if z[c[k]] < level:
-                continue
-            a, b = at[(k + 3) % 4], at[k]
-            out.append([a[1], a[2], x[c[k]], y[c[k]], b[1], b[2]])
-        return out
-    poly = []
-    for k in range(4):
-        if z[c[k]] >= level:
-            poly += [x[c[k]], y[c[k]]]
-        if k in at:
-            poly += [at[k][1], at[k][2]]
-    return [poly]
+    n, at = len(c), {}
+    for k in range(n):
+        a, b = c[k], c[(k + 1) % n]
+        if (z[a] >= level) != (z[b] >= level):
+            t = (level - z[a]) / (z[b] - z[a])
+            at[k] = [x[a] + t * (x[b] - x[a]), y[a] + t * (y[b] - y[a])]
+    if len(at) == 4 and not (((z[c[0]] + z[c[1]]) + z[c[2]]) + z[c[3]]) / 4 >= level:
+        return [[*at[(k + 3) % 4], x[c[k]], y[c[k]], *at[k]] for k in range(4) if z[c[k]] >= level]
+    return [[v for k in range(n) for v in ([x[c[k]], y[c[k]]] if z[c[k]] >= level else []) + at.get(k, [])]]
 
 
 def contour_fill(x, y, z, rows, cols, levels):
@@ -104,8 +68,8 @@ def contour_fill(x, y, z, rows, cols, levels):
     out = []
     for i in range(rows - 1):
         for j in range(cols - 1):
-            c = _corners(cols, i, j)
-            if not all(np.isfinite(z[k]) for k in c):
+            c = _corners(z, cols, i, j)
+            if c is None:
                 continue
             lo, hi = min(z[k] for k in c), max(z[k] for k in c)
             base = -1
@@ -121,27 +85,27 @@ def contour_fill(x, y, z, rows, cols, levels):
 
 class Figure(unittest.TestCase):
     def test_contours(self):
-        """contourLines and contourFill against the same steps here, bit for bit."""
+        """contourCurves, contourMatrix and contourFill against the same steps here, bit for bit."""
         bad, count = [], 0
+        bits = lambda a: np.array(a, dtype=float).view(np.int64).tolist()  # noqa: E731
         for c in CASES:
-            if c["fn"] not in ("contourLines", "contourFill"):
+            if c["fn"] not in ("contourCurves", "contourMatrix", "contourFill"):
                 continue
             count += 1
             rows, cols = c["in"][0], c["in"][1]
             x, y, z, levels = ([float(dec(v)) for v in part] for part in c["in"][2:])
-            if c["fn"] == "contourLines":
-                want = [[float(v) for v in contour_lines(x, y, z, rows, cols, L)] for L in levels]
-                got = [[float(dec(v)) for v in seg] for seg in c["out"]]
+            grids = [np.array(v).reshape(rows, cols) for v in (x, y, z)]
+            if c["fn"] == "contourCurves":
+                want = [[bits([v for p in curve for v in p]) for curve in plots_ref.contour_curves(*grids, L)] for L in levels]
+                got = [[bits([float(dec(v)) for v in curve]) for curve in one] for one in c["out"]]
+            elif c["fn"] == "contourMatrix":
+                want = bits(plots_ref.contour_matrix(*grids, levels).reshape(-1))
+                got = bits([float(dec(v)) for v in c["out"]])
             else:
-                want = [[b, [float(v) for v in p]] for b, p in contour_fill(x, y, z, rows, cols, levels)]
-                got = [[b, [float(dec(v)) for v in p]] for b, p in c["out"]]
-            same = lambda a, b: np.array_equal(np.array(a, dtype=float).view(np.int64), np.array(b, dtype=float).view(np.int64))  # noqa: E731
-            if c["fn"] == "contourLines":
-                ok = len(got) == len(want) and all(len(g) == len(w) and same(g, w) for g, w in zip(got, want))
-            else:
-                ok = len(got) == len(want) and all(g[0] == w[0] and len(g[1]) == len(w[1]) and same(g[1], w[1]) for g, w in zip(got, want))
-            if not ok:
-                bad.append(f"{c['fn']}{c['in'][:2]} levels {c['in'][5]}: js {c['out']!r}, python {want!r}")
+                want = [[b, bits(p)] for b, p in contour_fill(x, y, z, rows, cols, levels)]
+                got = [[b, bits([float(dec(v)) for v in p])] for b, p in c["out"]]
+            if got != want:
+                bad.append(f"{c['fn']}{c['in'][:2]} levels {c['in'][5]}: js {c['out']!r}"[:600])
         report(self, "contours", bad, count)
 
     def test_axis(self):

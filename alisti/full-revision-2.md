@@ -772,9 +772,32 @@ Checked: the 46 batteries and the 46 `test_*.py` pass with the seed of the repos
 
 Model and configuration of this phase: Claude Opus 5.6 (`claude-opus-5-6`), adaptive thinking, Claude Code 2.1.358, auto permission mode, no subagents. MATLAB R2026b ran in MATLAB Online, in headless Chromium, and every line was typed in its command window. The three seeds ran beside the work of the next phases, and stopped once at the time limit of a command. They went on from the battery where they had stopped. The work of this phase ran on 2026-12-29 from 02:28 to 03:04, from 03:13 to 03:22, from 05:10 to 05:11, from 06:05 to 06:10, from 07:04 to 07:10 and from 07:17 to 07:20, in UTC. It took 149 answers, with 306 input tokens, 751,987 tokens written to the cache, 31,503,407 read from the cache and 197,503 output tokens.
 
-### Tokens and times of this work, up to 2026-12-29, 07:20 UTC
+### Phase 78: the lines of contour and the slices of pie
 
-Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of review 1, then 67. Phase 68 took what was left open, Phase 69 the short functions of finding 297, Phase 70 the decisions to check in MATLAB, Phase 71 the functions of matrices, Phase 72 the integrals and the outputs that were missing, Phase 73 the forms that were missing, Phase 74 the lists of outputs and eval, Phase 75 the reading of the axes, Phase 76 the objects of plots, and Phase 77 the look of plots. This table adds up what each one took so far. The numbers of each line are the ones written in the note of that phase, here or in `full-revision-1.md`. They come from the usage that Claude Code records for each answer of the model, each answer counted once. The time is from the first to the last answer of the phase, with the waits for the batteries inside it.
+This phase gives the lines of `contour` as values, and objects for the slices of `pie`. One function is new, `clabel`, so Alisti has 501. 300 calls typed in MATLAB R2026b check it. No source of MATLAB was read.
+
+- `C = contour(Z)` and `[C, h] = contour(Z)`. `C` has the same points in the same order as MATLAB. The rule was fitted to 349 levels in 282 calls typed there, and 348 of them agree bit for bit.
+- `contour(Z, '--k')`, `'LineColor'`, `'LineStyle'`, `'LineWidth'`, `'LevelList'` and `'ShowText'`, and `clabel(C, h)`, which writes the height on each line.
+- A cell with one `NaN` corner gives the lines of the triangle that is left, as in MATLAB. The automatic levels include the highest value, and `contourf` starts at the lowest one.
+- `h = pie(x)` gives each slice and its text in turn, with `FaceColor`, `String`, `FontSize` and `Position`.
+- `arrayfun`, `cellfun` and `structfun` take a function that gives strings.
+- The bands of `contourf` were painted in the wrong order when the first cells were not the lowest ones, and followed the cells and not the lines. Found in a picture of the page and fixed.
+
+Where MATLAB gives something else:
+
+- When a level passes exactly through several points of the grid, the lines can come in another order. That is the one level of the 349 that differs.
+- The lines of `contourf` have the color of the panel, where MATLAB draws them dark gray.
+- `LevelListMode`, `LevelStep` and the points around a slice of `pie` are errors. `clabel` takes `C` and `h` only.
+
+One error code is new, in English and in Portuguese: `clabel`.
+
+Checked: the 46 batteries and the 46 `test_*.py` pass with the seed of the repository and with 777 and 31337, and `audit.py` wrote AUDIT.md again. `handles` has 12,048 sessions now, and `handles_ref.py` agrees in every value, every error and every figure left open. `test_values.py` compares 1,188 of the calls on objects and on `contour` with what MATLAB printed, and `test_refused.py` 117 that MATLAB refuses. In the three seeds, 1,249,111 values have no inexact function behind them and none differs. Of 377,014 values after an inexact function, 105 differ, by 2 ULP at most. Of 1,848 after a distribution, 555 differ, by 242 ULP at most, as before. Of 3,780 in the lines with the p-values of `corrcoef`, 763 differ. The batteries reach 398 error codes, and 349 of them must name what the reference names.
+
+Model and configuration of this phase: Claude Opus 5.6 (`claude-opus-5-6`), adaptive thinking, Claude Code 2.1.358, auto permission mode, no subagents. MATLAB R2026b ran in MATLAB Online, in headless Chromium, and every line was typed in its command window. The three seeds ran beside the work of the next phase. The work of this phase ran on 2026-12-29 from 03:04 to 03:13, from 03:22 to 04:04, from 07:24 to 07:50, and for a moment at 08:02 and at 08:29, in UTC. It took 104 answers, with 210 input tokens, 497,088 tokens written to the cache, 21,421,603 read from the cache and 123,997 output tokens.
+
+### Tokens and times of this work, up to 2026-12-29, 08:29 UTC
+
+Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of review 1, then 67. Phase 68 took what was left open, Phase 69 the short functions of finding 297, Phase 70 the decisions to check in MATLAB, Phase 71 the functions of matrices, Phase 72 the integrals and the outputs that were missing, Phase 73 the forms that were missing, Phase 74 the lists of outputs and eval, Phase 75 the reading of the axes, Phase 76 the objects of plots, Phase 77 the look of plots, and Phase 78 the lines of contour and the slices of pie. This table adds up what each one took so far. The numbers of each line are the ones written in the note of that phase, here or in `full-revision-1.md`. They come from the usage that Claude Code records for each answer of the model, each answer counted once. The time is from the first to the last answer of the phase, with the waits for the batteries inside it.
 
 | Work | When (UTC) | Time | Answers | Input, not cached | Written to the cache | Read from the cache | Output |
 |---|---|---|---|---|---|---|---|
@@ -802,8 +825,9 @@ Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of revie
 | Phase 75 | 2026-12-28, 22:05 to 22:58, 23:18 to 23:21, and 2026-12-29, 01:53 to 01:55 and 02:08 to 02:09 | 1 h 01 | 105 | 214 | 739,765 | 23,347,880 | 201,545 |
 | Phase 76 | 2026-12-29, 00:26 to 01:53, 01:55 to 02:08, 02:09 to 02:28, 04:04 to 04:06, and 04:58 to 05:06 | 2 h 10 | 287 | 578 | 2,003,074 | 67,614,730 | 450,681 |
 | Phase 77 | 2026-12-29, 02:28 to 03:04, 03:13 to 03:22, 05:10 to 05:11, 06:05 to 06:10, 07:04 to 07:10, and 07:17 to 07:20 | 1 h 01 | 149 | 306 | 751,987 | 31,503,407 | 197,503 |
-| Total | | 50 h 36 | 3,776 | 7,680 | 20,518,407 | 839,972,412 | 5,392,131 |
+| Phase 78 | 2026-12-29, 03:04 to 03:13, 03:22 to 04:04, 07:24 to 07:50, 08:02, and 08:29 | 1 h 18 | 104 | 210 | 497,088 | 21,421,603 | 123,997 |
+| Total | | 51 h 54 | 3,880 | 7,890 | 21,015,495 | 861,394,015 | 5,516,128 |
 
-Every line but the last fourteen before the total ran on Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, in Claude Code, one session that was summarized many times. The second part of Phase 62 ran on Claude Opus 5.6 (`claude-opus-5-6`), effort level `xhigh`, adaptive thinking, in Claude Code, in two sessions, with no subagent. Phase 67, the work on the header and footer, the demo and Phases 68 to 77 ran on Claude Opus 5.6 too, with effort level `xhigh` at the start and another level later. The line of the header and footer also has the commit of Phase 67. Phase 59 also used one subagent (Claude Haiku 5.5), which is not in the table: 2 answers, 4 of input not cached, 11,798 written to the cache, 4,486 read from the cache, 1,575 of output.
+Every line but the last fifteen before the total ran on Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, in Claude Code, one session that was summarized many times. The second part of Phase 62 ran on Claude Opus 5.6 (`claude-opus-5-6`), effort level `xhigh`, adaptive thinking, in Claude Code, in two sessions, with no subagent. Phase 67, the work on the header and footer, the demo and Phases 68 to 78 ran on Claude Opus 5.6 too, with effort level `xhigh` at the start and another level later. The line of the header and footer also has the commit of Phase 67. Phase 59 also used one subagent (Claude Haiku 5.5), which is not in the table: 2 answers, 4 of input not cached, 11,798 written to the cache, 4,486 read from the cache, 1,575 of output.
 
 Only the first part of Phase 62 ran on Claude Fable 5.2. The owner moved the rest to another model on 2026-12-27, when the usage limit of this one was almost reached. The two notes of Phase 62 in `full-revision-1.md` say what each part did. The line of the second part also holds the first work on Phase 67, which was done while the batteries ran.

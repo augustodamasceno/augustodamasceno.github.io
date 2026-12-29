@@ -245,6 +245,8 @@ in MATLAB R2026b, where it ended in an error, and `test_refused.py` checks that 
 | The look of polygons | 2 | `clf; h=fill([0 1 1],[0 0 1],[2 2 1],[0 0 1],'g');r=1;` | error `arity` |
 | The look of the axes | 3 | `clf; a=gca;a.FontSize=0;r=1;` | error `propvalue` |
 | Linkaxes | 7 | `clf; linkaxes();r=1;` | error `arity` |
+| Strings from arrayfun, cellfun and structfun | 3 | `r=cellfun(@(s) s,{"a",1});` | error `uniform` |
+| The lines of contour | 2 | `clf; r=contour([1 2;3 4],[2 NaN]);` | error `levels` |
 
 ## Conventions that follow MATLAB
 
@@ -1763,7 +1765,7 @@ The tests compare every line and every script with the reference, value by value
 it comes from a function without one right answer (`sin`, `exp`, `randn`, `gamma`, the distributions and the
 others of `INEXACT` in `tests/oracle.py`), in its own line or in a line that made a variable it reads. Every
 other value must be the same double. This table has each value that is not the double of the reference, in
-the batteries where one is: `engine.json` (24776 lines), `numbers.json` (1302 lines), `stats.json` (4231 lines), `interp.json` (25833 lines), `program.json` (706 scripts), `doc.json` (1266 examples).
+the batteries where one is: `engine.json` (24788 lines), `numbers.json` (1302 lines), `stats.json` (4231 lines), `interp.json` (25833 lines), `program.json` (706 scripts), `doc.json` (1273 examples).
 For the distributions and for `gamma`, `erf` and the like the reference is the exact value, rounded once.
 
 | Battery | Script, by its first line | Line | Values | Largest difference | Functions behind the value |

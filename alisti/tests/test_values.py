@@ -63,7 +63,7 @@ def as_json(v):
     v = np.asarray(v)
     if v.dtype.kind == "U":
         return "".join(v.reshape(-1).tolist())
-    items = [x if isinstance(x, bool) else float(x) for x in v.reshape(-1).tolist()]
+    items = [x if isinstance(x, (bool, str)) else float(x) for x in v.reshape(-1).tolist()]
     return items[0] if len(items) == 1 else items
 
 

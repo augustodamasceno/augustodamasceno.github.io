@@ -4322,5 +4322,10 @@ const REFUSED = [
   "clf; h=plot(1:3,'q',1);r=1;",
   "clf; h=plot(1:3,'Type','q');r=1;",
   "clf; h=bar(1:3,'Tag','q','stacked');r=h.Tag;",
+  "r=arrayfun(@(x) [\"a\" \"b\"],1:2);",
+  "r=cellfun(@(s) s,{\"a\",1});",
+  "r=cellfun(@(s) s,{\"a\",'b'});",
+  "clf; r=contour([1 2;3 4],[2 NaN]);",
+  "clf; [a,b,c]=contour([1 2;3 4]);r=1;",
 ];
 for (const source of REFUSED) record('refused', source, () => runScript(source));

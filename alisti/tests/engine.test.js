@@ -926,7 +926,7 @@ for (const [text, ans] of HAND) record('evaluate', [text, ans === null ? null : 
     const c = int(1, 5);
     let text;
     if (random() < 0.6) {
-      const tail = pick(['', `, ${int(0, 12)}`, `, [${decimal()} ${decimal()} ${int(-3, 3)}]`]);
+      const tail = pick(['', `, ${int(0, 12)}`, `, [${decimal()} ${decimal()} ${int(-3, 3)}]`]) + (random() < 0.3 ? `, ${pick(["'r'", "'--'", "':k'", "'-.b'", "''", "'o'", "'zz'"])}` : '');
       text = random() < 0.5 ? `${pick(['contour', 'contourf'])}(${g(r, c)}${tail})` : `${pick(['contour', 'contourf'])}(1:${c}, linspace(0, ${int(1, 9)}, ${r}), ${g(r, c)}${tail})`;
     } else {
       const s = random() < 0.4 ? `, ${pick(['0', '0.5', '1', '2', decimal()])}` : '';

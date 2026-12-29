@@ -58,15 +58,16 @@
     return new mm.Struct(r, c, fields, Array.from({ length: r * c }, (_, k) => values.map((v) => at(v, k))));
   };
 
-  // The class of a value: 'double', 'char', 'logical', 'cell' or one of single and the integers.
+  // The class of a value: 'double', 'char', 'logical', 'string', 'cell' or one of single and the integers.
   const kindOf = (v) => {
     const mm = M();
-    return mm.isTyped(v) ? v.kind : mm.isGraphics(v) ? 'graphics' : mm.isCell(v) ? 'cell' : mm.isChar(v) ? 'char' : mm.isLogical(v) ? 'logical' : 'double';
+    return mm.isTyped(v) ? v.kind : mm.isStr(v) ? 'string' : mm.isGraphics(v) ? 'graphics' : mm.isCell(v) ? 'cell' : mm.isChar(v) ? 'char' : mm.isLogical(v) ? 'logical' : 'double';
   };
   // An array from its values, one by one and row by row, all of the class kind.
   const gather = (list, rows, cols, kind) => {
     const mm = M();
     if (list.length && mm.isTyped(list[0])) return mm.boxed(list[0], rows, cols, list.map((v) => v.list[0]));
+    if (kind === 'string') return new mm.Str(rows, cols, list.map((v) => v.list[0]));
     if (kind === 'graphics') return mm.graphics(rows, cols, list.map((v) => v.list[0]));
     if (kind === 'cell') return new mm.Cell(rows, cols, list.map((v) => v.list[0]));
     const re = Float64Array.from(list, (v) => mm.values(v)[0]);
@@ -76,7 +77,7 @@
 
   // cellfun(f, C1, C2, ...) and cellfun(f, C1, ..., 'UniformOutput', false): f on the values at each place, counting
   // down the columns. Each output is an array of the size of C1, whose values must be single and of one kind (numbers,
-  // logical or text), as MATLAB; with false, a cell array. call(f, values, n) gives the first n outputs of f.
+  // logical, text or strings), as MATLAB; with false, a cell array. call(f, values, n) gives the first n outputs of f.
   // arrayfun(f, A1, A2, ...) is the same over the values of arrays of any kind, each as a 1×1 array. structfun(f, s) goes over
   // the fields of one struct and gives a column, or with false a struct with the same fields.
   const mapped = (name, args, n, { bad, big, call, one: at }) => {
@@ -121,7 +122,7 @@
       for (let j = 0; j < count; j++) {
         const v = got[j];
         if (uniform) {
-          if ((mm.isBox(v) && !mm.isTyped(v) && !mm.isGraphics(v)) || mm.isFn(v) || mm.numel(v) !== 1) bad('uniform');
+          if ((mm.isBox(v) && !mm.isTyped(v) && !mm.isGraphics(v) && !mm.isStr(v)) || mm.isFn(v) || mm.numel(v) !== 1) bad('uniform');
           if (kinds[j] !== null && kinds[j] !== kindOf(v)) bad('uniform');
           kinds[j] = kindOf(v);
         } else {

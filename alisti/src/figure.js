@@ -318,68 +318,135 @@
     return out;
   };
 
-  // Marching squares on a grid of rows × cols points, row by row: x, y and z hold rows * cols values each. A cell has
-  // corners 0 (i, j), 1 (i, j + 1), 2 (i + 1, j + 1) and 3 (i + 1, j), and edge k goes from corner k to corner k + 1.
-  // A corner is inside when z >= level. Where an edge goes from inside to outside, the level crosses it at
-  // t = (level - za) / (zb - za) of the way, by linear interpolation. A cell with a corner that is not finite is left
-  // out. A saddle, two opposite corners inside and the other two outside, joins its inside corners when the mean of the
-  // four, ((z0 + z1) + z2) + z3 divided by 4, is inside too.
-  const cornersOf = (cols, i, j) => [i * cols + j, i * cols + j + 1, (i + 1) * cols + j + 1, (i + 1) * cols + j];
+  // Contours on a grid of rows × cols points, row by row: x, y and z hold rows * cols values each. A cell has corners
+  // 0 (i, j), 1 (i, j + 1), 2 (i + 1, j + 1) and 3 (i + 1, j). A corner is inside when z >= level. Where a side goes from inside
+  // to outside, the level crosses it at t = (level - za) / (zb - za) of the way, by linear interpolation. A cell with one
+  // corner that is not finite is the triangle of the other three, and one with more is left out. A saddle, two opposite corners
+  // inside and the other two outside, joins its inside corners when the mean of the four, ((z0 + z1) + z2) + z3 divided by
+  // 4, is inside too.
+  const cornersOf = (z, cols, i, j) => {
+    const c = [i * cols + j, i * cols + j + 1, (i + 1) * cols + j + 1, (i + 1) * cols + j];
+    const hole = c.findIndex((k) => !Number.isFinite(z[k]));
+    if (hole < 0) return c;
+    const three = [1, 2, 3].map((k) => c[(hole + k) % 4]);
+    return three.every((k) => Number.isFinite(z[k])) ? three : null;
+  };
   const crossing = (x, y, z, a, b, level) => {
     const t = (level - z[a]) / (z[b] - z[a]);
     return [x[a] + t * (x[b] - x[a]), y[a] + t * (y[b] - y[a])];
   };
-  // The crossings of one cell, in edge order: [edge, x, y].
-  const crossingsOf = (x, y, z, c, level) => {
-    const out = [];
-    for (let e = 0; e < 4; e++) {
-      const [a, b] = [c[e], c[(e + 1) % 4]];
-      if ((z[a] >= level) !== (z[b] >= level)) out.push([e, ...crossing(x, y, z, a, b, level)]);
-    }
-    return out;
-  };
   const joined = (z, c, level) => (((z[c[0]] + z[c[1]]) + z[c[2]]) + z[c[3]]) / 4 >= level;
-  // The segments of one level: [x1, y1, x2, y2] for each, cell by cell.
-  const contourLines = (x, y, z, rows, cols, level) => {
-    const out = [];
+  // The curves of one level, each as [x0, y0, x1, y1, ...], with the high side on the left. MATLAB does not say in which order it
+  // gives them. This rule was found by typing calls in MATLAB R2026b. It goes over the cells one row at a time. In a row, the pieces
+  // of cells side by side join. Each of these then joins the open curves of the rows before, where the ends are the same numbers
+  // to the last bit. Open curves come first, in the order of the piece that each starts with. Closed curves come after them, in
+  // the order of their first piece, and start there. The bits depend on which end of a side the crossing is counted from: the
+  // lower row or column, and in a triangle the first corner after the one that is missing.
+  const contourCurves = (x, y, z, rows, cols, level) => {
+    const inside = (k) => z[k] >= level;
+    // The pieces of a cell: { p, q, from, to }, with the ends p and q, and the column of the side between two cells they are on.
+    const pieces = (i, j) => {
+      const c = cornersOf(z, cols, i, j);
+      if (!c) return [];
+      const [a, b, e, d] = c.length === 4 ? c : [];
+      const sides = c.length === 4 ? [[a, b, false], [b, e, false], [d, e, true], [a, d, true]] : [[c[0], c[1], false], [c[1], c[2], false], [c[0], c[2], true]];
+      const starts = [];
+      const ends = [];
+      for (const [u, v, back] of sides) {
+        if (inside(u) === inside(v)) continue;
+        const column = u % cols === v % cols ? u % cols : -1;
+        (inside(back ? v : u) ? starts : ends).push({ at: crossing(x, y, z, u, v, level), column });
+      }
+      const piece = (s, t) => ({ p: s.at, q: t.at, from: s.column, to: t.column });
+      if (starts.length < 2) return starts.map((s, k) => piece(s, ends[k]));
+      const both = joined(z, c, level);
+      if (inside(a)) {
+        const [low, high] = starts;
+        const [right, left] = ends;
+        return both ? [piece(high, left), piece(low, right)] : [piece(low, left), piece(high, right)];
+      }
+      const [right, left] = starts;
+      const [low, high] = ends;
+      return both ? [piece(left, low), piece(right, high)] : [piece(left, high), piece(right, low)];
+    };
+    const same = (p, q) => p[0] === q[0] && p[1] === q[1];
+    const keyOf = (p) => `${p[0]},${p[1]}`;
+    const open = new Set();
+    const [byStart, byEnd] = [new Map(), new Map()];
+    const put = (map, p, one) => { const key = keyOf(p); if (map.has(key)) map.get(key).push(one); else map.set(key, [one]); };
+    // The oldest open curve that starts or ends at p.
+    const take = (map, p) => {
+      const list = same(p, p) ? map.get(keyOf(p)) : null;
+      while (list && list.length) { const one = list.shift(); if (open.delete(one)) return one; }
+      return null;
+    };
+    const closed = [];
+    let count = 0;
     for (let i = 0; i + 1 < rows; i++) {
-      for (let j = 0; j + 1 < cols; j++) {
-        const c = cornersOf(cols, i, j);
-        if (!c.every((k) => Number.isFinite(z[k]))) continue;
-        const p = crossingsOf(x, y, z, c, level);
-        if (p.length === 2) out.push(p[0][1], p[0][2], p[1][1], p[1][2]);
-        else if (p.length === 4) {
-          // The inside corners joined through the center, or each cut off on its own: the segments go around the
-          // corners that stand apart, 1 and 3 or 0 and 2.
-          const around13 = joined(z, c, level) === (z[c[0]] >= level);
-          const pairs = around13 ? [[0, 1], [2, 3]] : [[3, 0], [1, 2]];
-          for (const [u, v] of pairs) out.push(p[u][1], p[u][2], p[v][1], p[v][2]);
+      const parts = [];
+      for (let j = 0; j + 1 < cols; j++) parts.push(...pieces(i, j));
+      // The piece that goes on from an end on the side of a column, and whether some piece ends where one starts.
+      const goes = new Map();
+      const ended = new Map();
+      for (const one of parts) { if (one.from >= 0) goes.set(one.from, one); if (one.to >= 0) ended.set(one.to, one); }
+      const next = (one) => { const to = one.to >= 0 && goes.get(one.to); return to && same(one.q, to.p) ? to : null; };
+      for (const first of parts) {
+        const before = first.from >= 0 && ended.get(first.from);
+        if (before && same(before.q, first.p)) continue;
+        let points = [first.p, first.q];
+        for (let one = next(first); one; one = next(one)) points.push(one.q);
+        // turn: the first piece of the curve, and the place where that piece starts.
+        count += 1;
+        let key = count;
+        let turn = [count, first.p];
+        const earlier = (b) => { if (b[0] < turn[0]) turn = b; };
+        const head = take(byEnd, points[0]);
+        if (head) { points = head.points.concat(points.slice(1)); key = head.key; earlier(head.turn); }
+        const ring = () => same(points[0], points[points.length - 1]);
+        const tail = head && ring() ? null : take(byStart, points[points.length - 1]);
+        if (tail) { points = points.concat(tail.points.slice(1)); earlier(tail.turn); }
+        if (ring()) {
+          const k = points.findIndex((p) => same(p, turn[1]));
+          closed.push([turn[0], k > 0 ? [...points.slice(k, -1), ...points.slice(0, k + 1)] : points]);
+        } else {
+          const one = { points, key, turn };
+          open.add(one);
+          put(byStart, points[0], one);
+          put(byEnd, points[points.length - 1], one);
         }
       }
     }
-    return out;
+    const ordered = [...[...open].sort((a, b) => a.key - b.key).map((one) => one.points), ...closed.sort((a, b) => a[0] - b[0]).map(([, points]) => points)];
+    return ordered.map((points) => Float64Array.from(points.flat()));
+  };
+  // The contour matrix of all the levels: for each curve a column with the level and the count of points, then a column for
+  // each point. { cols, data } with the 2 rows of data one after the other.
+  const contourMatrix = (x, y, z, rows, cols, levels) => {
+    const [up, down] = [[], []];
+    for (const level of levels) {
+      for (const curve of contourCurves(x, y, z, rows, cols, level)) {
+        up.push(level);
+        down.push(curve.length / 2);
+        for (let k = 0; k < curve.length; k += 2) { up.push(curve[k]); down.push(curve[k + 1]); }
+      }
+    }
+    return { cols: up.length, data: Float64Array.from([...up, ...down]) };
   };
   // The part of a cell where z >= level, as a polygon [x0, y0, x1, y1, ...]: the inside corners in order with the
   // crossings between them. A saddle whose center is outside gives a triangle for each inside corner.
   const insideOf = (x, y, z, c, level) => {
-    const p = crossingsOf(x, y, z, c, level);
-    const at = (e) => p.find((q) => q[0] === e);
+    const n = c.length;
+    const at = c.map((a, k) => { const b = c[(k + 1) % n]; return (z[a] >= level) !== (z[b] >= level) ? crossing(x, y, z, a, b, level) : null; });
     const corner = (k) => [x[c[k]], y[c[k]]];
-    if (p.length === 4 && !joined(z, c, level)) {
+    if (n === 4 && at.every(Boolean) && !joined(z, c, level)) {
       const out = [];
-      for (let k = 0; k < 4; k++) {
-        if (z[c[k]] < level) continue;
-        const a = at((k + 3) % 4);
-        const b = at(k);
-        out.push([a[1], a[2], ...corner(k), b[1], b[2]]);
-      }
+      for (let k = 0; k < 4; k++) if (z[c[k]] >= level) out.push([...at[(k + 3) % 4], ...corner(k), ...at[k]]);
       return out;
     }
     const poly = [];
-    for (let k = 0; k < 4; k++) {
+    for (let k = 0; k < n; k++) {
       if (z[c[k]] >= level) poly.push(...corner(k));
-      const q = at(k);
-      if (q) poly.push(q[1], q[2]);
+      if (at[k]) poly.push(...at[k]);
     }
     return [poly];
   };
@@ -391,10 +458,10 @@
     const out = [];
     for (let i = 0; i + 1 < rows; i++) {
       for (let j = 0; j + 1 < cols; j++) {
-        const c = cornersOf(cols, i, j);
-        if (!c.every((k) => Number.isFinite(z[k]))) continue;
-        const lo = Math.min(z[c[0]], z[c[1]], z[c[2]], z[c[3]]);
-        const hi = Math.max(z[c[0]], z[c[1]], z[c[2]], z[c[3]]);
+        const c = cornersOf(z, cols, i, j);
+        if (!c) continue;
+        const lo = Math.min(...c.map((k) => z[k]));
+        const hi = Math.max(...c.map((k) => z[k]));
         let base = -1;
         while (base + 1 < levels.length && levels[base + 1] <= lo) base += 1;
         out.push([base, c.flatMap((k) => [x[k], y[k]])]);
@@ -407,5 +474,5 @@
   };
 
   A.figure = { axis, label, minorTicks, roundStep, lineSpec, histogram, colormap, maps, channel, shade, polar, climOf, colorIndex, MAP_SIZE,
-    sind, cosd, viewMatrix, VIEW3, VIEW2, contourLines, contourFill };
+    sind, cosd, viewMatrix, VIEW3, VIEW2, contourCurves, contourMatrix, contourFill };
 })(globalThis.Alisti = globalThis.Alisti || {});

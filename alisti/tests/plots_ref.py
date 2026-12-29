@@ -26,6 +26,89 @@ NO_LINE = {"line": "none", "marker": "none", "color": None}
 LINE = {"line": "-", "marker": "none", "color": None}
 
 
+def contour_curves(x, y, z, level):
+    """The curves of one level, as lists of points. x, y and z are grids of the same size. The rule comes from what contour gives in
+    MATLAB R2026b. The high side is on the left. The pieces of a row of cells join first, then they join the open curves of
+    the rows before, where the ends are the same doubles. Open curves come first, then the closed ones."""
+    m, n = z.shape
+    inside = z >= level
+
+    def cut(p, q):
+        t = (level - z[p]) / (z[q] - z[p])
+        return float(x[p] + t * (x[q] - x[p])), float(y[p] + t * (y[q] - y[p]))
+
+    def segments(i, j):
+        """The pieces of a cell: where each starts and ends, as (point, column of the side of the cell it is on, or None)."""
+        a, b, c, d = four = [(i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j)]
+        column = {(a, d): j, (d, a): j, (b, c): j + 1}
+        holes = [k for k in range(4) if not np.isfinite(z[four[k]])]
+        if len(holes) > 1:
+            return []
+        if holes:
+            u, v, w = (four[(holes[0] + k) % 4] for k in (1, 2, 3))
+            around = [((u, v), False), ((v, w), False), ((u, w), True)]
+        else:
+            around = [((a, b), False), ((b, c), False), ((d, c), True), ((a, d), True)]
+        starts, ends = [], []
+        for (p, q), back in around:
+            if inside[p] != inside[q]:
+                (starts if inside[q if back else p] else ends).append((cut(p, q), column.get((p, q))))
+        if len(starts) < 2:
+            return list(zip(starts, ends))
+        joined = (((z[a] + z[b]) + z[c]) + z[d]) / 4 >= level
+        if inside[a]:  # starts: low, high. ends: right, left
+            low, high, right, left = *starts, *ends
+            return [(high, left), (low, right)] if joined else [(low, left), (high, right)]
+        right, left, low, high = *starts, *ends
+        return [(left, low), (right, high)] if joined else [(left, high), (right, low)]
+
+    def strip(i):
+        """The segments of a row of cells joined across the sides between them."""
+        parts = [s for j in range(n - 1) for s in segments(i, j)]
+        takes = {s[0]: k for k, s in enumerate(parts) if s[0][1] is not None}
+        ended = {s[1] for s in parts}
+        out = []
+        for start, end in parts:
+            if start in takes and start in ended:
+                continue
+            piece = [start[0], end[0]]
+            while end[1] is not None and end in takes:
+                end = parts[takes[end]][1]
+                piece.append(end[0])
+            out.append(piece)
+        return out
+
+    count, open_, closed = 0, [], []  # open: [points, its number, the first number of its pieces and where that one starts]
+    for i in range(m - 1):
+        for piece in strip(i):
+            count += 1
+            key, first = count, (count, piece[0])
+            before = next((o for o in open_ if o[0][-1] == piece[0]), None)
+            if before:
+                open_.remove(before)
+                piece, key, first = before[0] + piece[1:], before[1], min(before[2], first)
+            if not (before and piece[0] == piece[-1]):
+                after = next((o for o in open_ if o[0][0] == piece[-1]), None)
+                if after:
+                    open_.remove(after)
+                    piece, first = piece + after[0][1:], min(after[2], first)
+            if piece[0] == piece[-1]:
+                k = piece.index(first[1])
+                closed.append((first[0], piece[k:-1] + piece[:k] + [piece[k]] if k else piece))
+            else:
+                open_.append([piece, key, first])
+    return [o[0] for o in sorted(open_, key=lambda o: o[1])] + [c[1] for c in sorted(closed, key=lambda c: c[0])]
+
+
+def contour_matrix(x, y, z, levels):
+    """The contour matrix: for each curve, a column with the level and the count of its points, then the points."""
+    out = [np.zeros((2, 0))]
+    for level in levels:
+        for curve in contour_curves(x, y, z, level):
+            out += [np.array([[level], [float(len(curve))]]), np.array(curve, dtype=np.float64).T]
+    return np.hstack(out)
+
+
 def flat(v):
     return o.as2d(o.to_double(v)).astype(np.float64).reshape(-1)
 
