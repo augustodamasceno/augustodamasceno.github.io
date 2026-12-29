@@ -978,6 +978,7 @@ seconds, with more uses of the program (decision 160).
 - The stack holds up to 100 numbers, real or complex. Undo goes back 100 steps. STO and RCL use the variables of Memory.
 - A keyboard works too, with copy and paste. The stack and the angle are there after a reload, and the back button of a phone closes the calculator.
 - `src/calculator.js` has the stack and calls the functions of the command line. `test_calculator.py` has it again in Python. `test_page.py` uses the screen.
+- ENTER shows the number going up, and the line for typing stays empty under it, with a cursor. Before, the number stayed in the same place. The owner found it.
 - An example opens when the Editor has 12 files. It takes the place of the oldest example with no changes. Before, Run kept running the file that was in front. The owner found it.
 - The demo shows the calculator too. Each GIF now has 99 seconds and about 2 MB.
 - No new function, so the count stays at 501.

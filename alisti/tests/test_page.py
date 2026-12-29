@@ -452,7 +452,9 @@ W.history.pushState({ mark: 1 }, '');
 $('alisti-calc-open').click();
 calc.open = calcAt();
 calc.empty = $('alisti-calc-stack').innerText.trim();
-calc.sum = after('3 enter 4 add');
+const calcLine = () => [Boolean(d.querySelector('#alisti-calc-stack .alisti-calc__line:last-child')), Boolean(d.querySelector('.alisti-calc__row--rose'))];
+calcKeys('3'); calc.line = [calcLine()]; calcKeys('enter'); calc.line.push(calcLine()); calcKeys('4'); calc.line.push(calcLine());
+calc.sum = after('add'); calc.line.push(calcLine());
 calc.root = after('2 sqrt');
 calc.few = [after('second drop'), after('5 add'), calcSaid()];
 calc.one = [after('drop'), after('sin'), calcSaid()];
@@ -1052,6 +1054,8 @@ class Page(unittest.TestCase):
         self.assertEqual(said["open"], [True, "#calculator", 0])
         self.assertEqual(said["empty"], "3 ENTER 4 + gives 7")
         self.assertEqual(said["sum"], ["x 7"])
+        # The line for typing is empty after ENTER, and the number goes up from it. Another key moves nothing.
+        self.assertEqual(said["line"], [[False, False], [True, True], [False, False], [True, False]])
         self.assertEqual(said["root"], ["y 7", "x 1.41421356237"])
         self.assertEqual(said["few"], [[], ["x 5"], "This key needs 2 numbers on the stack."])
         self.assertEqual(said["one"], [[], [], "This key needs a number on the stack. Type one first."])
@@ -1076,10 +1080,11 @@ class Page(unittest.TestCase):
         self.assertEqual(said["typed"], ["x 3"])
         self.assertEqual(said["typedUndo"], ["y 12", "x 4"])
         self.assertEqual(said["typedBack"], ["y 3", "x 1."])
-        for part, least in zip(said["fit"], (44, 36, 40, 44)):
+        # The stack has room for y, x and the line for typing, on a short phone and on a phone on its side too.
+        for part, least, room in zip(said["fit"], (44, 36, 40, 44), (100, 76, 58, 100)):
             self.assertTrue(part["inside"], part)
             self.assertGreaterEqual(part["small"], least)
-            self.assertGreaterEqual(part["stack"], 40)
+            self.assertGreaterEqual(part["stack"], room)
         self.assertEqual([part["wide"] for part in said["fit"]], [375, 360, 667, 1280])
         self.assertEqual(said["outside"], [True, said["kept"], "3"])
         self.assertEqual(said["sheet"], [True, True])

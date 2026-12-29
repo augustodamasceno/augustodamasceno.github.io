@@ -53,7 +53,9 @@ window.AlistiCalculator = (() => {
       if (e.none) return s.none;
       return s.errors[e.engine.code] || globalThis.Alisti.language.message(e.engine, errors);
     };
-    const draw = () => {
+    // The last line of the display is for typing. While it is empty it shows only its cursor, and x is the number above it.
+    // rose: ENTER sent a number to the stack, which shows it going up from that line.
+    const draw = (rose = false) => {
       const all = C.whole(state);
       $('alisti-calc-angle').textContent = state.angle.toUpperCase();
       $('alisti-calc-shown').textContent = s.shown[state.shown];
@@ -61,7 +63,7 @@ window.AlistiCalculator = (() => {
       stack.replaceChildren(...all.map((v, i) => {
         const level = all.length - 1 - i;
         const text = level === 0 && state.entry ? state.entry : C.text(v, state.shown);
-        const row = el('li', `alisti-calc__row${level ? '' : ' alisti-calc__row--x'}${level === 0 && state.entry ? ' alisti-calc__row--typing' : ''}`);
+        const row = el('li', `alisti-calc__row${level ? '' : ' alisti-calc__row--x'}${level === 0 && state.entry ? ' alisti-calc__row--typing' : ''}${level === 0 && rose ? ' alisti-calc__row--rose' : ''}`);
         const value = el('span', 'alisti-calc__value', text);
         // A long number gets smaller letters, so it stays on one line as far as it can.
         if (level === 0 && text.length > 13) value.dataset.long = text.length > 19 ? '2' : '1';
@@ -69,6 +71,11 @@ window.AlistiCalculator = (() => {
         return row;
       }));
       if (!all.length) stack.append(el('li', 'alisti-calc__empty', s.empty));
+      if (!state.entry) {
+        const line = el('li', 'alisti-calc__line');
+        line.setAttribute('aria-hidden', 'true');
+        stack.append(line);
+      }
       // A screen reader says the result, and not each digit as it is typed.
       if (!state.entry) $('alisti-calc-result').textContent = all.length ? C.text(all.at(-1), state.shown) : '';
       stack.scrollTop = stack.scrollHeight;
@@ -90,11 +97,11 @@ window.AlistiCalculator = (() => {
       Object.assign(shift, { second: false, hyp: false });
       drawKeys();
     };
-    const take = ({ state: next, error }) => {
+    const take = ({ state: next, error }, rose = false) => {
       state = next;
       try { localStorage.setItem(KEY, JSON.stringify(C.keep(state))); } catch { /* private mode */ }
       tell(error ? why(error) : '', Boolean(error));
-      draw();
+      draw(rose && !error);
     };
 
     // ----- STO and RCL -----
@@ -141,7 +148,7 @@ window.AlistiCalculator = (() => {
       unshift();
       if (name === 'sto') store();
       else if (name === 'rcl') recall();
-      else take(C.press(state, name));
+      else take(C.press(state, name), name === 'enter');
     };
     $('alisti-calc-keys').addEventListener('click', (e) => {
       // The letters of STO cover some of the keys. A click on one still in sight only closes them.
