@@ -17,7 +17,7 @@ __license__ = "BSD-2-Clause"
 # assets/js/pages/alisti.js, its worker and the commands of the command line (clc, clear, clearvars, format, who, whos,
 # help, doc, save), which the worker runs and the engine does not know. It also checks what the page does with the
 # statements about plots (figure, close, clf, hold), the Editor, the Share link, the sessions, the page at the width of
-# a phone, and a worker that breaks.
+# a phone, the calculator, and a worker that breaks.
 #
 # The site is built by Jekyll into a folder of its own and served from this machine. One page with the page of Alisti
 # in a frame types the lines of STORY, one at a time, waits for each answer and writes what the page shows. Chromium
@@ -28,6 +28,7 @@ __license__ = "BSD-2-Clause"
 import html
 import http.server
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -46,6 +47,13 @@ const last = async (line) => { const before = $('alisti-log').children.length; a
 const memory = () => [...d.querySelectorAll('#alisti-vars > li')].map((li) => li.innerText.replace(/\s+/g, ' ').trim());
 const plots = () => d.querySelectorAll('.alisti__plot, .alisti__figure, #alisti-part-plots svg').length;
 say('start', { log: $('alisti-log').children.length, input: !!$('alisti-input') });
+// clc takes the lines of the start away, so the one of the calculator comes first.
+const hint = { text: $('alisti-calc-hint').parentElement.innerText, shut: !$('alisti-calc').open };
+$('alisti-calc-hint').click();
+hint.open = [$('alisti-calc').open, W.location.hash];
+$('alisti-calc-close').click(); await nap(300);
+hint.closed = [$('alisti-calc').open, W.location.hash];
+say('calcHint', hint);
 const links = () => ['.app__back', '.app h1', '.app .lang-switch'].map((q) => { const e = d.querySelector(q); return !!e && e.getClientRects().length > 0; });
 const titleLine = { before: links(), menu: $('alisti-focus').getClientRects().length > 0, top: Math.round(d.querySelector('.alisti__dock').getBoundingClientRect().top) };
 $('alisti-focus').click();
@@ -430,6 +438,71 @@ $('alisti-code').value += '\n% mine';
 $('alisti-code').dispatchEvent(new W.Event('input', { bubbles: true }));
 for (const g of areaList) for (const e of g.list) if (fileTabs().length < 12) await openExample(g.dir, e.file);
 say('fullEditor', { before: fileTabs(), first: await runExample('geometry', 'polygons'), second: await runExample('geometry', 'triangle') });
+// The calculator: its keys, its messages, Memory, a keyboard, the clipboard, the address and the size of a phone.
+await run('clear'); await run('q = 0.1 + 0.2;'); await run('M = [1 2; 3 4];');
+const calc = {};
+const calcKeys = (text) => { for (const k of text.split(' ')) d.querySelector('#alisti-calc-keys [data-key="' + k + '"]').click(); };
+const calcRows = () => [...d.querySelectorAll('#alisti-calc-stack .alisti-calc__row')].map((r) => r.innerText.replace(/\s+/g, ' ').trim());
+const calcSaid = () => $('alisti-calc-said').innerText;
+const after = (text) => { calcKeys(text); return calcRows(); };
+const typeKey = (key, more) => (d.activeElement || d.body).dispatchEvent(new W.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...more }));
+const calcAt = () => [$('alisti-calc').open, W.location.hash, (W.history.state || {}).mark || 0];
+const calcName = (k) => d.querySelector('#alisti-calc-keys [data-key="' + k + '"]').getAttribute('aria-label');
+W.history.pushState({ mark: 1 }, '');
+$('alisti-calc-open').click();
+calc.open = calcAt();
+calc.empty = $('alisti-calc-stack').innerText.trim();
+calc.sum = after('3 enter 4 add');
+calc.root = after('2 sqrt');
+calc.few = [after('second drop'), after('5 add'), calcSaid()];
+calc.one = [after('drop'), after('sin'), calcSaid()];
+calc.none = [after('undo'), after('drop second swap')];
+calc.deg = [after('angle 3 0 sin'), $('alisti-calc-angle').innerText, after('angle'), $('alisti-calc-angle').innerText];
+calc.names = [calcName('sin')]; calcKeys('hyp'); calc.names.push(calcName('sin')); calcKeys('second'); calc.names.push(calcName('sin'), calcName('sqrt'));
+calc.asinh = after('sin');
+calc.namesAfter = [calcName('sin'), d.querySelector('[data-key="second"]').getAttribute('aria-pressed')];
+calc.undo = [after('undo'), after('second undo')];
+calc.oddroot = [after('second drop'), after('8 neg enter 2 second pow'), calcSaid()];
+calc.third = after('drop 3 second pow');
+calcKeys('sto');
+calc.letters = [...$('alisti-calc-choices').children].map((b) => b.innerText.replace(/\s/g, '')).join('') + $('alisti-calc-sheet-title').innerText;
+$('alisti-calc-choices').children[1].click(); await idle();
+calc.saved = [calcSaid(), await last('disp(B)')];
+calcKeys('rcl');
+calc.list = [...$('alisti-calc-choices').children].map((b) => b.innerText.replace(/\s+/g, ' ').trim());
+[...$('alisti-calc-choices').children].find((b) => b.innerText.startsWith('q')).click();
+calc.brought = calcRows();
+const clip = (kind, text) => { const e = new W.ClipboardEvent(kind, { clipboardData: new W.DataTransfer(), bubbles: true, cancelable: true }); if (text) e.clipboardData.setData('text/plain', text); $('alisti-calc-display').dispatchEvent(e); return e.clipboardData.getData('text/plain'); };
+calc.copied = clip('copy');
+clip('paste', ' -1.5e3 '); calc.pasted = calcRows().at(-1);
+clip('paste', 'two'); calc.pastedBad = [calcRows().at(-1), calcSaid()];
+calcKeys('second drop');
+for (const k of ['1', '2', 'Enter', '4', '/']) typeKey(k);
+calc.typed = calcRows();
+typeKey('z', { ctrlKey: true }); calc.typedUndo = calcRows();
+typeKey('y', { ctrlKey: true }); typeKey('1'); typeKey(','); typeKey('5'); typeKey('Backspace'); calc.typedBack = calcRows();
+const fit = async (w, h) => { f.style.width = w + 'px'; f.style.height = h + 'px'; await nap(150); const all = [...d.querySelectorAll('#alisti-calc button, #alisti-calc-stack')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect()); return { inside: all.every((r) => r.left >= 0 && r.top >= 0 && r.right <= W.innerWidth && r.bottom <= W.innerHeight), small: Math.min(...[...d.querySelectorAll('#alisti-calc-keys button')].map((e) => { const r = e.getBoundingClientRect(); return Math.min(r.width, r.height); })), stack: $('alisti-calc-stack').clientHeight, wide: d.documentElement.scrollWidth }; };
+calc.fit = [await fit(375, 667), await fit(360, 560), await fit(667, 375), await fit(1280, 800)];
+calcKeys('sto'); calcKeys('7'); calc.outside = [$('alisti-calc-sheet').hidden, calcRows(), $('alisti-calc-result').textContent];
+calcKeys('sto'); typeKey('Escape');
+calc.sheet = [$('alisti-calc-sheet').hidden, $('alisti-calc').open];
+calc.kept = calcRows();
+const other = document.createElement('iframe'); other.src = '/alisti/#calculator'; document.body.append(other);
+await new Promise((r) => { other.onload = r; }); await nap(400);
+const od = other.contentDocument;
+calc.again = [od.getElementById('alisti-calc').open, [...od.querySelectorAll('.alisti-calc__row')].map((r) => r.innerText.replace(/\s+/g, ' ').trim())];
+od.getElementById('alisti-calc-close').click(); await nap(200);
+calc.againShut = [od.getElementById('alisti-calc').open, other.contentWindow.location.hash];
+other.remove();
+typeKey('Escape'); await nap(300);
+calc.closed = calcAt();
+$('alisti-calc-open').click(); await nap(50);
+calc.menu = calcAt();
+W.history.back(); await nap(300);
+calc.back = calcAt();
+$('alisti-calc-open').click(); await nap(50); $('alisti-calc-close').click(); await nap(300);
+calc.button = calcAt();
+say('calculator', calc);
 """
 
 WRAPPER = r"""<!doctype html><meta charset="utf-8"><iframe id="f" src="/alisti/" style="width:1280px;height:800px;border:0"></iframe>
@@ -967,6 +1040,55 @@ class Page(unittest.TestCase):
             closed = re.search(r"so (\S+) closed", said[part]["status"])
             self.assertIsNotNone(closed, said[part]["status"])
             self.assertFalse(any(t.startswith(closed[1]) for t in said[part]["tabs"]))
+
+    def test_calculator(self):
+        """The calculator opens from the line under help and from the menu, on the whole screen, with every key in sight on a
+        phone. Its keys, a keyboard and the clipboard work, STO and RCL use Memory, and the stack is there after a reload. The
+        arithmetic is in test_calculator.py."""
+        said = self.said["calculator"]
+        hint = self.said["calcHint"]
+        self.assertIn("RPN", hint["text"])
+        self.assertEqual([hint["shut"], hint["open"], hint["closed"]], [True, [True, "#calculator"], [False, ""]])
+        self.assertEqual(said["open"], [True, "#calculator", 0])
+        self.assertEqual(said["empty"], "3 ENTER 4 + gives 7")
+        self.assertEqual(said["sum"], ["x 7"])
+        self.assertEqual(said["root"], ["y 7", "x 1.41421356237"])
+        self.assertEqual(said["few"], [[], ["x 5"], "This key needs 2 numbers on the stack."])
+        self.assertEqual(said["one"], [[], [], "This key needs a number on the stack. Type one first."])
+        self.assertEqual(said["deg"][0][-1], "x 0.5")
+        self.assertEqual([said["deg"][1], said["deg"][3]], ["DEG", "RAD"])
+        self.assertEqual(said["names"], ["Sine", "Hyperbolic sine", "Inverse hyperbolic sine", "x squared"])
+        self.assertEqual(said["asinh"][-1], f"x {math.asinh(0.5):.12g}")
+        self.assertEqual(said["namesAfter"], ["Sine", "false"])
+        self.assertEqual([rows[-1] for rows in said["undo"]], ["x 0.5", said["asinh"][-1]])
+        self.assertEqual(said["oddroot"][1], ["y -8", "x 2"])
+        self.assertIn("not real", said["oddroot"][2])
+        self.assertEqual(said["third"], ["x -2"])
+        self.assertEqual(said["letters"], "ABCDEFGHIJKLM•NOPQRSTUVWXYZSave x in Memory as (• has a value now)")
+        self.assertEqual(said["saved"][0], "Saved as B in Memory.")
+        self.assertEqual(said["saved"][1].split()[-1], "-2")
+        self.assertEqual(sorted(said["list"]), ["B -2", "q 0.3"])
+        self.assertEqual(said["brought"], ["y -2", "x 0.3"])
+        self.assertEqual(said["copied"], "0.30000000000000004")
+        self.assertEqual(said["pasted"], "x -1500")
+        self.assertEqual(said["pastedBad"][0], "x -1500")
+        self.assertIn("one number", said["pastedBad"][1])
+        self.assertEqual(said["typed"], ["x 3"])
+        self.assertEqual(said["typedUndo"], ["y 12", "x 4"])
+        self.assertEqual(said["typedBack"], ["y 3", "x 1."])
+        for part, least in zip(said["fit"], (44, 36, 40, 44)):
+            self.assertTrue(part["inside"], part)
+            self.assertGreaterEqual(part["small"], least)
+            self.assertGreaterEqual(part["stack"], 40)
+        self.assertEqual([part["wide"] for part in said["fit"]], [375, 360, 667, 1280])
+        self.assertEqual(said["outside"], [True, said["kept"], "3"])
+        self.assertEqual(said["sheet"], [True, True])
+        self.assertEqual(said["again"], [True, said["kept"]])
+        self.assertEqual(said["againShut"], [False, ""])
+        self.assertEqual(said["closed"], [False, "", 1])
+        self.assertEqual(said["menu"][:2], [True, "#calculator"])
+        self.assertEqual(said["back"], [False, "", 1])
+        self.assertEqual(said["button"], [False, "", 1])
 
     def test_no_header(self):
         """The page of Alisti has no header and no footer of the site, in both languages. The line of the title has the

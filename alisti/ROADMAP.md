@@ -971,6 +971,17 @@ seconds, with more uses of the program (decision 160).
 - A plot changed while another tab is in front now shows the change when it comes back. Before, it could stay as it was.
 - No new function, so the count stays at 501.
 
+## Phase 81: an RPN calculator (done)
+
+- A Calculator button in the menu, and a line under `help`, open a scientific calculator on the whole screen. The owner asked for it on 2026-12-29, since code is hard to type on a phone.
+- 44 keys, and 2nd and hyp give most of them another function. Every key is in sight on a phone, upright or on its side, with no scroll. The smallest is 39 px high at 360×560.
+- The stack holds up to 100 numbers, real or complex. Undo goes back 100 steps. STO and RCL use the variables of Memory.
+- A keyboard works too, with copy and paste. The stack and the angle are there after a reload, and the back button of a phone closes the calculator.
+- `src/calculator.js` has the stack and calls the functions of the command line. `test_calculator.py` has it again in Python. `test_page.py` uses the screen.
+- An example opens when the Editor has 12 files. It takes the place of the oldest example with no changes. Before, Run kept running the file that was in front. The owner found it.
+- The demo shows the calculator too. Each GIF now has 99 seconds and about 2 MB.
+- No new function, so the count stays at 501.
+
 ## Next
 
 Nothing here is started. The order waits for the owner.
@@ -1441,7 +1452,7 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
 159. The page of Alisti has no header and no footer of the site. The link to the apps and the link to the other language are on the line of the title. Owner's
     decision, 2026-12-27.
 
-160. The demo shows more uses of the program, in 81 seconds. Each GIF has less than 2 MB. The owner asked for more content on 2026-12-28. What it shows was chosen
+160. The demo shows more uses of the program, in 81 seconds then and 99 since Phase 81. Each GIF has about 2 MB. The owner asked for more content on 2026-12-28. What it shows was chosen
     without the owner.
 
 161. A power of a matrix that does not exist, such as `[0 1; 0 0] ^ 0.5`, is `NaN` in every place. Where MATLAB gives a wrong value, as in `2 ^ [1 1; 0
@@ -1461,3 +1472,6 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
      by hand could fail. A palette belongs to the browser. A profile and a session file do not keep it, so opening the session of someone else does not
      change the colors of the page. `h.Color` says the color on the screen, so its value goes with the palette. The owner asked for the menu and for more palettes on 2026-12-29.
      The palettes and the rest were chosen without the owner.
+167. The calculator starts in radians, as `sin` on the command line. It shows 12 digits, so `0.1 + 0.2` is 0.3 on the display. The copy button and Memory get
+     the whole number. The stack has no fixed height of four, so no number falls off the end. `%` keeps y, so 200 ENTER 10 % + gives 220. A root of a negative
+     number that is not real is an error, as `nthroot`. STO runs `A = value` on the command line, so the line is there to read. Chosen without the owner.

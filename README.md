@@ -23,13 +23,45 @@ Alisti is a math, science and engineering lab that runs in the browser. Its code
 [`alisti/`](alisti/README.md). It has MATLAB-compatible syntax, so code written in
 Alisti runs in MATLAB. Every function is tested against NumPy.
 
-[![Alisti in use: a matrix, its eigenvalues and a linear system on the command line, the variables in the Memory tab, an error with its reason, a plot, an example run from the Doc tab, a script typed in the Editor, five example scripts (a fuzzy system that brakes a car, four solids in 3-D, PID control, k-means and a terrain), the six plots in a grid and a profile saved](assets/img/alisti-demo-en.gif)](https://augustodamasceno.org/alisti/)
+[![Alisti in use: a matrix, its eigenvalues and a linear system on the command line, the variables in the Memory tab, an error with its reason, a plot, an example run from the Doc tab, a script typed in the Editor, five example scripts (a fuzzy system that brakes a car, four solids in 3-D, PID control, k-means and a terrain), the six plots in a grid, the area of a circle on the calculator and a profile saved](assets/img/alisti-demo-en.gif)](https://augustodamasceno.org/alisti/)
 
 `tools/make-demo.py` records this GIF on the page itself, in English and in Portuguese.
 
 ### Text to share
 
-A short text to present Alisti, ready to copy.
+Texts to present Alisti, ready to copy. The first one lists what it has.
+
+```text
+- Alisti is an open-source math, science, and engineering lab that runs in the browser;
+- It has 501 functions with MATLAB-compatible syntax;
+- The numerical results are checked against NumPy and in high precision with mpmath and MPFR;
+- Command line, script editor, and 2-D and 3-D plots;
+- 211 example scripts, from control, signals, and circuits to FPGA design, fuzzy logic, and neural networks;
+- Profiles save the layout, variables, plots, and open files in the browser's local storage, and export them as JSON;
+- Scripts can be shared by link, with the code in the link itself, and plots exported as SVG, PDF, PNG, or JPG;
+- Memory view that shows each variable as bytes at its address, and built-in documentation with examples that run in one click;
+- Static page with no server code and no libraries, which can also run offline on your own computer (https://github.com/augustodamasceno/augustodamasceno.github.io/blob/main/alisti/INSTALL.md).
+
+Use it: https://augustodamasceno.org/alisti/
+```
+
+In Portuguese:
+
+```text
+- O Alisti é um laboratório open source de matemática, ciência e engenharia que roda no navegador;
+- Tem 501 funções com sintaxe compatível com o MATLAB;
+- Os resultados numéricos são conferidos contra o NumPy e em alta precisão com mpmath e MPFR;
+- Linha de comando, editor de scripts e gráficos 2-D e 3-D;
+- 211 scripts de exemplo, de controle, sinais e circuitos a projeto de FPGA, lógica fuzzy e redes neurais;
+- Perfis salvam o layout, as variáveis, os gráficos e os arquivos abertos no armazenamento local do navegador e exportam tudo em JSON;
+- Scripts podem ser compartilhados por link, com o código no próprio link, e gráficos exportados em SVG, PDF, PNG ou JPG;
+- A Memória mostra cada variável em bytes, no seu endereço, e a documentação embutida tem exemplos que rodam com um clique;
+- Página estática, sem código de servidor e sem bibliotecas, que também roda offline no seu computador (https://github.com/augustodamasceno/augustodamasceno.github.io/blob/main/alisti/INSTALL.md).
+
+Use aqui: https://augustodamasceno.org/pt/alisti/
+```
+
+The second one says how Alisti is checked.
 
 ```text
 Alisti is an open source lab for math, science and engineering that runs in the browser. It has MATLAB-compatible syntax, so code written in it runs in MATLAB too.

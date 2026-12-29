@@ -1,6 +1,7 @@
 {%- assign a = site.data.i18n[page.lang].app.alisti -%}
-{%- comment %} The menu of the Alisti page, beside its title: Screen shows, hides and arranges the panels (alisti-screen.js fills the checks). Colors picks a palette (alisti-colors.js). Profiles opens the window of alisti-profiles.js. {% endcomment %}
+{%- comment %} The menu of the Alisti page, beside its title: Screen shows, hides and arranges the panels (alisti-screen.js fills the checks). Colors picks a palette (alisti-colors.js). Profiles opens the window of alisti-profiles.js. Calculator opens the one of alisti-calculator.js: on a phone it is only its icon, so the menu stays on one line. {% endcomment %}
 <div class="alisti-menu" id="alisti-menu">
+  <button class="btn btn--ghost btn--sm alisti-menu__calc" id="alisti-calc-open" type="button" aria-haspopup="dialog" aria-label="{{ a.calc_open }}">{% include icon.html name="calculator" px=18 %}<span>{{ a.calc_open }}</span></button>
   <div class="alisti-menu__wrap">
     <button class="btn btn--ghost btn--sm" id="alisti-screen" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="alisti-screen-list">{{ a.screen }}</button>
     <div class="alisti-menu__list" id="alisti-screen-list" role="menu" aria-labelledby="alisti-screen" hidden>

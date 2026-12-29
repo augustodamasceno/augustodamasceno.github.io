@@ -2,7 +2,7 @@
   "source": "alisti/src/refused.js",
   "battery": "alisti/tests/refused.test.js",
   "made_by": "python3 alisti/tests/run_js.py",
-  "made_from": "1bd1fbe35bc125b509ec18096d1eee663e87879730082620bcdc6f45f815ba83",
+  "made_from": "64b8e307134f5ae7438ed45ad1d6b167bf97235b568473170c45a96e6500ece2",
   "seed": 20261211,
   "count": 4314,
   "cases": [

@@ -306,6 +306,117 @@ div.bit { display: grid; place-items: center; }
 .alisti-about .alisti-profiles__status { min-height: 1.5em; margin: 0 0 var(--space-2); font-size: .875rem; }
 .alisti-about .alisti-profiles__status--bad { color: var(--color-warning); }
 .alisti-profiles__file { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+/* The calculator, on the whole screen. The keys keep their height and the stack takes the rest. */
+.alisti-menu .alisti-menu__calc svg { flex: none; }
+@media (max-width: 599.98px) { .alisti-menu .alisti-menu__calc span { display: none; } }
+.alisti__link { padding: 0; border: 0; background: none; color: var(--color-pink); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.alisti__link:hover { color: var(--color-pink-hover); }
+html:has(.alisti-calc[open]) { overflow: hidden; }
+.alisti-calc {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  border: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+}
+.alisti-calc[open] { display: flex; flex-direction: column; }
+.alisti-calc__bar { display: flex; flex: none; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3); border-bottom: 1px solid var(--color-border); }
+.alisti-calc__bar h2 { flex: 1; min-width: 0; margin: 0; overflow: hidden; font-size: 1rem; text-overflow: ellipsis; white-space: nowrap; }
+.alisti-calc__bar .btn { padding: 0 var(--space-3); white-space: nowrap; }
+.alisti-calc__body { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.alisti-calc__display { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; padding: var(--space-1) var(--space-3); background: var(--color-surface); }
+.alisti-calc__display:focus { outline: none; }
+.alisti-calc__state { display: flex; flex: none; gap: var(--space-4); margin: 0; color: var(--color-text-muted); font-size: .75rem; }
+.alisti-calc__state :first-child { color: var(--color-green); }
+.alisti-calc__state :last-child { margin-left: auto; }
+.alisti-calc__stack { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; margin: 0; padding: 0; overflow-y: auto; list-style: none; scrollbar-width: thin; scrollbar-color: var(--color-border-strong) transparent; }
+.alisti-calc__stack > :first-child { margin-top: auto; }
+.alisti-calc__row { display: flex; align-items: baseline; gap: var(--space-3); color: var(--color-text-muted); line-height: 1.45; }
+.alisti-calc__name { flex: none; min-width: 2ch; font-size: .8rem; }
+.alisti-calc__value { flex: 1; min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; text-align: right; }
+.alisti-calc__row--x { color: var(--color-text); }
+.alisti-calc__row--x .alisti-calc__value { font-size: 2rem; line-height: 1.2; }
+.alisti-calc__row--x .alisti-calc__value[data-long="1"] { font-size: 1.4rem; }
+.alisti-calc__row--x .alisti-calc__value[data-long="2"] { font-size: 1.05rem; }
+/* The number being typed ends in a cursor. */
+.alisti-calc__row--typing .alisti-calc__value::after { content: ""; display: inline-block; width: 2px; height: 1em; margin-left: 2px; background: var(--color-green); vertical-align: -.12em; }
+.alisti-calc__empty { color: var(--color-text-muted); text-align: right; }
+.alisti-calc__said { flex: none; min-height: 1.35em; margin: 0; overflow-wrap: anywhere; color: var(--color-text-muted); font: .8rem/1.35 var(--font-body); }
+.alisti-calc__said--bad { color: var(--color-warning); }
+.alisti-calc__keys { display: flex; flex: none; flex-direction: column; gap: 5px; height: min(72dvh, 40rem); padding: 6px; }
+.alisti-calc__block { display: grid; flex: 5; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 5px; min-height: 0; }
+.alisti-calc__block--pad { flex: 4; }
+.alisti-calc__key {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: 500 clamp(.85rem, 3.8vw, 1rem)/1.15 var(--font-mono);
+  font-variant-ligatures: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.alisti-calc__key sup, .alisti-calc__key sub { font-size: .7em; line-height: 0; }
+.alisti-calc__key:active { border-color: var(--color-purple); background: var(--color-border-strong); }
+.alisti-calc__key:focus-visible { outline-offset: -2px; }
+.alisti-calc__alt { color: var(--color-pink); font-size: .68rem; line-height: 1.1; }
+.alisti-calc__key--num { background: var(--color-surface-2); font-size: 1.3rem; }
+.alisti-calc__key--num[data-key="eex"] { font-size: 1rem; }
+.alisti-calc__key--op { background: var(--color-surface-2); color: var(--color-pink); font-size: 1.4rem; }
+.alisti-calc__key--enter { grid-column: 5; grid-row: 3 / span 2; border-color: transparent; background: var(--color-purple); color: var(--color-on-accent); font-size: .85rem; }
+.alisti-calc__key--enter:active { background: var(--color-purple-hover); }
+.alisti-calc__key--shift { color: var(--color-pink); }
+.alisti-calc__key--shift[aria-pressed="true"] { border-color: transparent; background: var(--color-pink); color: var(--color-on-accent); }
+/* After 2nd each key shows only what it does now. After hyp, sin is sinh. */
+.alisti-calc__keys--second [data-second] .alisti-calc__face { display: none; }
+.alisti-calc__keys--second [data-second] .alisti-calc__alt { font-size: inherit; line-height: inherit; }
+.alisti-calc__keys--hyp :is([data-key="sin"], [data-key="cos"], [data-key="tan"]) > span::after { content: "h"; }
+/* The letters of STO and the variables of RCL, over the keys. */
+.alisti-calc__sheet { position: absolute; inset: auto 0 0; display: flex; flex-direction: column; gap: var(--space-3); max-height: 80dvh; padding: var(--space-4) var(--space-3) calc(var(--space-3) + env(safe-area-inset-bottom)); border-top: 1px solid var(--color-border-strong); background: var(--color-surface-2); box-shadow: 0 -12px 32px rgb(0 0 0 / .45); }
+.alisti-calc__sheet[hidden] { display: none; }
+.alisti-calc__sheet h3 { margin: 0; font-size: 1rem; }
+.alisti-calc__sheet > .btn { align-self: flex-end; }
+.alisti-calc__choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(3rem, 1fr)); grid-auto-rows: 3rem; gap: 6px; min-height: 0; overflow-y: auto; }
+.alisti-calc__choices .alisti-calc__key { flex-direction: row; gap: 4px; }
+.alisti-calc__choices .alisti-calc__value { flex: none; color: var(--color-pink); }
+.alisti-calc__choices--wide { grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); }
+.alisti-calc__choices--wide .alisti-calc__key { justify-content: space-between; padding: 0 var(--space-3); }
+.alisti-calc__choices--wide .alisti-calc__value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A phone on its side: the functions beside the numbers. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .alisti-calc__bar { padding-block: 0; }
+  .alisti-calc__keys { flex-direction: row; height: min(66dvh, 20rem); }
+  .alisti-calc__block, .alisti-calc__block--pad { flex: 1; }
+  .alisti-calc__key:not(.alisti-calc__key--num, .alisti-calc__key--op) { font-size: .8rem; }
+  .alisti-calc__alt { font-size: .62rem; }
+}
+/* A wide window: the stack beside the keys. */
+@media (min-width: 900px) and (min-height: 520.02px) {
+  .alisti-calc__body { flex-direction: row; }
+  .alisti-calc__display { padding: var(--space-4) var(--space-5); font-size: 1.15rem; }
+  .alisti-calc__row--x .alisti-calc__value { font-size: 2.6rem; }
+  .alisti-calc__keys { width: min(46%, 40rem); height: auto; max-height: 52rem; padding: var(--space-3); gap: 7px; }
+  .alisti-calc__block { gap: 7px; }
+  .alisti-calc__alt { font-size: .75rem; }
+}
 /* Focus mode: only the menu and the panels. */
 .alisti-focus .app__back, .alisti-focus .app h1, .alisti-focus .app .lead, .alisti-focus .app .lang-switch { display: none; }
 .alisti-focus.page--wide .section.app { padding-block: var(--space-1) var(--space-2); }

@@ -1,0 +1,49 @@
+# The keys of the calculator of the Alisti page (_includes/apps/alisti-calculator.html), in reading order, 5 to a line.
+# key: what alisti/src/calculator.js runs, which is also the name of its label in i18n.yml (calc_keys). face: what the key
+# shows. second and alt: the same after 2nd. kind: its look. second, hyp, sto and rcl are of the page.
+functions:
+  - { key: second, face: "2nd", kind: shift }
+  - { key: hyp, face: "hyp", kind: shift }
+  - { key: angle, face: "rad/deg", second: shown, alt: "format" }
+  - { key: sto, face: "STO" }
+  - { key: rcl, face: "RCL" }
+  - { key: sin, face: "sin", second: asin, alt: "asin" }
+  - { key: cos, face: "cos", second: acos, alt: "acos" }
+  - { key: tan, face: "tan", second: atan, alt: "atan" }
+  - { key: pi, face: "π", second: e, alt: "e" }
+  - { key: fact, face: "x!", second: gamma, alt: "gamma" }
+  - { key: sqrt, face: "√x", second: sq, alt: "x<sup>2</sup>" }
+  - { key: pow, face: "y<sup>x</sup>", second: root, alt: "<sup>x</sup>√y" }
+  - { key: inv, face: "1/x", second: abs, alt: "|x|" }
+  - { key: ln, face: "ln", second: exp, alt: "e<sup>x</sup>" }
+  - { key: log, face: "log", second: alog, alt: "10<sup>x</sup>" }
+  - { key: log2, face: "log<sub>2</sub>", second: alog2, alt: "2<sup>x</sup>" }
+  - { key: mod, face: "mod", second: gcd, alt: "gcd" }
+  - { key: ncr, face: "nCr", second: npr, alt: "nPr" }
+  - { key: hypot, face: "hypot", second: atan2, alt: "atan2" }
+  - { key: percent, face: "%", second: i, alt: "i" }
+  - { key: swap, face: "swap", second: last, alt: "last x" }
+  - { key: down, face: "R↓", second: up, alt: "R↑" }
+  - { key: drop, face: "drop", second: clear, alt: "clear" }
+  - { key: undo, face: "undo", second: redo, alt: "redo" }
+  - { key: round, face: "round", second: floor, alt: "floor" }
+pad:
+  - { key: "7", face: "7", kind: num }
+  - { key: "8", face: "8", kind: num }
+  - { key: "9", face: "9", kind: num }
+  - { key: div, face: "÷", kind: op }
+  - { key: back, icon: delete }
+  - { key: "4", face: "4", kind: num }
+  - { key: "5", face: "5", kind: num }
+  - { key: "6", face: "6", kind: num }
+  - { key: mul, face: "×", kind: op }
+  - { key: neg, face: "+/−" }
+  - { key: "1", face: "1", kind: num }
+  - { key: "2", face: "2", kind: num }
+  - { key: "3", face: "3", kind: num }
+  - { key: sub, face: "−", kind: op }
+  - { key: enter, face: "ENTER", kind: enter }
+  - { key: "0", face: "0", kind: num }
+  - { key: dot, face: ".", kind: num }
+  - { key: eex, face: "EEX", kind: num }
+  - { key: add, face: "+", kind: op }

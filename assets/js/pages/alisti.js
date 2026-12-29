@@ -3000,6 +3000,7 @@
       log.scrollTop = log.scrollHeight;
     },
   });
+  AlistiCalculator.create({ texts: s.calc, errors: s.errors, fill, vars: () => mem.vars, run });
 
   if (shared) screen.show('editor');
   showMemory();

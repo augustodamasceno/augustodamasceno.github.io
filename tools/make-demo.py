@@ -84,6 +84,8 @@ EXAMPLES = [
 ]
 # The palettes picked in the Colors menu, with the seconds each stays, over the six plots. The last one is the site's own.
 PALETTES = [("ocean", 1.1), ("forest", 1.1), ("paper", 1.5), ("original", 0.6)]
+# The area of a circle of radius 3 + 4 on the calculator: each key and the time after it.
+KEYS = [("3", 0.3), ("enter", 0.3), ("4", 0.3), ("add", 0.9), ("second", 0.4), ("sqrt", 0.8), ("pi", 0.5), ("mul", 1.6)]
 PROFILE = {"en": "Demo with six plots", "pt": "Demo com seis gráficos"}
 
 # Helpers that run in the page: typing, the wait for a run to end, and a dot that stands for the mouse.
@@ -305,7 +307,7 @@ class Browser:
 def story(b, lang, tile):
     """The session of the demo: a matrix, its eigenvalues and a linear system, integers and text, the Memory tab, an
     error, a plot, a search in the Doc and one of its examples, a script typed in the Editor, five example scripts
-    loaded and run, each in its figure, the plots shared by the Screen menu, other palettes, Focus, and a profile saved."""
+    loaded and run, each in its figure, the plots shared by the Screen menu, other palettes, Focus, the calculator, and a profile saved."""
     b.hold(0.8)
     for text, stay in LINES:
         b.enter(text, stay)
@@ -348,6 +350,10 @@ def story(b, lang, tile):
     b.click("#alisti-colors", 0.4)
     b.click("#alisti-focus", 2.0)
     b.click("#alisti-focus", 0.5)
+    b.click("#alisti-calc-open", 0.9)
+    for key, stay in KEYS:
+        b.click(f'#alisti-calc-keys [data-key="{key}"]', stay)
+    b.click("#alisti-calc-close", 0.5)
     b.click("#alisti-profiles-open", 0.7)
     b.type("alisti-profile-name", PROFILE[lang])
     b.hold(0.3)

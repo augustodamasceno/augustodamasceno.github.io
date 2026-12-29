@@ -71,7 +71,7 @@ fitting a rule to what it prints, never by reading its source. The calls and the
 `alisti/AUDIT.md`, written by `tests/audit.py`, lists every case where Alisti and NumPy differ. Alisti docs are
 English only. See `alisti/README.md`.
 Every commit that changes Alisti also updates its card on the home page (`alisti_text` in `_data/i18n.yml`, EN and
-PT) and the count at the top of `alisti/README.md`. The card is short, about 460 characters. It says what Alisti does
+PT), the count at the top of `alisti/README.md` and the counts in the lists of `README.md` (Text to share). The card is short, about 460 characters. It says what Alisti does
 now, names the areas of science and engineering its functions cover, and gives its number of example scripts and of
 functions: the entries of the Doc tab (`_data/alisti_doc.json`) outside Syntax and Commands, less the constants pi,
 Inf and NaN. The Doc tab lists every function. `alisti/README.md` names the main ones of each area. The card lists none.

@@ -8,6 +8,7 @@
     <div class="alisti__log" id="alisti-log" role="log" tabindex="0" aria-label="{{ a.output }}">
       <p class="alisti__note">{{ a.note_example }} <code>2 * (3 + 4)</code> <code>A = [1 2; 3 4]</code> <code>x = linspace(0, 2*pi);</code> <code>plot(x, sin(x))</code></p>
       <p class="alisti__note"><code>help</code> {{ a.note_help }}</p>
+      <p class="alisti__note"><button class="alisti__link" id="alisti-calc-hint" type="button" aria-haspopup="dialog">{{ a.calc_open }}</button> {{ a.calc_note }}</p>
     </div>
     <form class="alisti__form" id="alisti-form" autocomplete="off">
       <label class="alisti__prompt" for="alisti-input"><span aria-hidden="true">›</span><span class="visually-hidden">{{ a.input }}</span></label>
@@ -140,7 +141,8 @@
   </div>
   <form method="dialog"><button class="btn btn--primary btn--sm" type="submit">{{ a.close_dialog }}</button></form>
 </dialog>
-{%- assign files = "literal,arithmetic,functions,special,complex,matrix,data,text,random,syntax,workspace,cell,strings,pattern,fuzzy,numbers,solve,interp,sets,helpers,language,stats,signal,control,optim,schur,types,plots,handles,engine,program,numeric,fourier,eigen,linalg,bits,figure,axes,layout,session" | split: "," %}
+{% include apps/alisti-calculator.html %}
+{%- assign files = "literal,arithmetic,functions,special,complex,matrix,data,text,random,syntax,workspace,cell,strings,pattern,fuzzy,numbers,solve,interp,sets,helpers,language,stats,signal,control,optim,schur,types,plots,handles,engine,program,numeric,fourier,eigen,linalg,bits,figure,axes,layout,session,calculator" | split: "," %}
 {%- for f in files %}
 {%- capture path %}/alisti/src/{{ f }}.js{% endcapture %}
 <script src="{% include asset.html path=path %}" defer></script>
@@ -148,5 +150,6 @@
 <script src="{% include asset.html path="/assets/js/pages/alisti-pdf.js" %}" defer></script>
 <script src="{% include asset.html path="/assets/js/pages/alisti-screen.js" %}" defer></script>
 <script src="{% include asset.html path="/assets/js/pages/alisti-profiles.js" %}" defer></script>
+<script src="{% include asset.html path="/assets/js/pages/alisti-calculator.js" %}" defer></script>
 <script type="application/json" id="alisti-color-data">{{ site.data.alisti_colors | jsonify }}</script>
 <script src="{% include asset.html path="/assets/js/pages/alisti-colors.js" %}" defer></script>

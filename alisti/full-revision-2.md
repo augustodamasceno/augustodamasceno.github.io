@@ -839,9 +839,33 @@ Checked: the 47 batteries and the 47 `test_*.py` pass with the seed of the repos
 
 Model and configuration of this phase: Claude Opus 5.6 (`claude-opus-5-6`), adaptive thinking, Claude Code 2.1.358, auto permission mode, no subagents. The work of this phase ran from 14:25 to 16:01 on 2026-12-29, in UTC. It took 65 answers, with 134 input tokens, 491,461 tokens written to the cache, 13,118,510 read from the cache and 95,481 output tokens.
 
-### Tokens and times of this work, up to 2026-12-29, 16:01 UTC
+### Phase 81: an RPN calculator
 
-Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of review 1, then 67. Phase 68 took what was left open, Phase 69 the short functions of finding 297, Phase 70 the decisions to check in MATLAB, Phase 71 the functions of matrices, Phase 72 the integrals and the outputs that were missing, Phase 73 the forms that were missing, Phase 74 the lists of outputs and eval, Phase 75 the reading of the axes, Phase 76 the objects of plots, Phase 77 the look of plots, Phase 78 the lines of contour and the slices of pie, Phase 79 a color for each bar and each point, and Phase 80 a menu of colors. This table adds up what each one took so far. The numbers of each line are the ones written in the note of that phase, here or in `full-revision-1.md`. They come from the usage that Claude Code records for each answer of the model, each answer counted once. The time is from the first to the last answer of the phase, with the waits for the batteries inside it.
+The owner asked for a scientific RPN calculator on the whole screen, since code is hard to type on a phone, and for a line about it under `help`. No function is new, so Alisti has 501. No call was typed in MATLAB.
+
+- A Calculator button in the menu and the line under `help` open it. It has 44 keys, and 2nd and hyp give most of them another function. Every key is in sight at 375×667, at 360×560 and on a phone on its side.
+- `src/calculator.js` has the stack, the number being typed, undo and the three ways to show a number. Each operation runs through the functions of the command line, so a key and a line give the same double.
+- STO writes `A = value` on the command line. RCL lists the single numbers of Memory.
+- A keyboard, copy and paste work. The stack stays in the browser, and `#calculator` in the address opens it again after a reload. The back button of a phone closes it.
+
+One old fault was found by the owner and fixed in the commit before this one. With 12 files in the Editor, an example did not open, and Run ran the file in front again. An example now takes the place of the oldest one with no changes.
+
+Where Alisti may surprise someone:
+
+- The display shows 12 digits, so `0.1 + 0.2` is 0.3 there. Copy and STO take the whole number.
+- The calculator starts in radians.
+- `%` keeps y on the stack, so 200 ENTER 10 % + gives 220.
+- STO says that the number was saved when the line is sent. If a script is still running, the line waits for it.
+
+The demo of the page was recorded again, with the calculator in it.
+
+Checked: the 48 batteries and the 48 `test_*.py` pass with the seed of the repository and with 777 and 31337. The new battery `calculator` has 9,567 cases, and 4,410 of them are sessions with 28,758 keys in all. `test_calculator.py` runs each key again in Python and compares the whole stack. `test_page.py` uses the calculator on the page, in three sizes of a phone and one of a computer. In the three seeds, 1,263,831 values have no inexact function noted behind them, and one differs, by 1 ULP. It is an `nthroot` with an n that is not whole, on the calculator, which `test_functions.py` lets differ by 1 ULP too.
+
+Model and configuration of this phase: Claude Opus 5.6 (`claude-opus-5-6`), adaptive thinking, Claude Code 2.1.358, auto permission mode, no subagents. The work of this phase ran from 16:08 to 18:32 on 2026-12-29, in UTC. It took 123 answers, with 298 input tokens, 670,534 tokens written to the cache, 25,656,800 read from the cache and 176,928 output tokens.
+
+### Tokens and times of this work, up to 2026-12-29, 18:32 UTC
+
+Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of review 1, then 67. Phase 68 took what was left open, Phase 69 the short functions of finding 297, Phase 70 the decisions to check in MATLAB, Phase 71 the functions of matrices, Phase 72 the integrals and the outputs that were missing, Phase 73 the forms that were missing, Phase 74 the lists of outputs and eval, Phase 75 the reading of the axes, Phase 76 the objects of plots, Phase 77 the look of plots, Phase 78 the lines of contour and the slices of pie, Phase 79 a color for each bar and each point, Phase 80 a menu of colors, and Phase 81 an RPN calculator. This table adds up what each one took so far. The numbers of each line are the ones written in the note of that phase, here or in `full-revision-1.md`. They come from the usage that Claude Code records for each answer of the model, each answer counted once. The time is from the first to the last answer of the phase, with the waits for the batteries inside it.
 
 | Work | When (UTC) | Time | Answers | Input, not cached | Written to the cache | Read from the cache | Output |
 |---|---|---|---|---|---|---|---|
@@ -872,8 +896,9 @@ Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of revie
 | Phase 78 | 2026-12-29, 03:04 to 03:13, 03:22 to 04:04, 07:24 to 07:50, 08:02, and 08:29 | 1 h 18 | 104 | 210 | 497,088 | 21,421,603 | 123,997 |
 | Phase 79 | 2026-12-29, 04:05 to 04:13, 04:27 to 04:28, and 08:32 to 08:52 | 0 h 29 | 33 | 72 | 160,723 | 7,778,239 | 40,401 |
 | Phase 80 | 2026-12-29, 14:25 to 16:01 | 1 h 36 | 65 | 134 | 491,461 | 13,118,510 | 95,481 |
-| Total | | 53 h 59 | 3,978 | 8,096 | 21,667,679 | 882,290,764 | 5,652,010 |
+| Phase 81 | 2026-12-29, 16:08 to 18:32 | 2 h 24 | 123 | 298 | 670,534 | 25,656,800 | 176,928 |
+| Total | | 56 h 23 | 4,101 | 8,394 | 22,338,213 | 907,947,564 | 5,828,938 |
 
-Every line but the last seventeen before the total ran on Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, in Claude Code, one session that was summarized many times. The second part of Phase 62 ran on Claude Opus 5.6 (`claude-opus-5-6`), effort level `xhigh`, adaptive thinking, in Claude Code, in two sessions, with no subagent. Phase 67, the work on the header and footer, the demo and Phases 68 to 80 ran on Claude Opus 5.6 too, with effort level `xhigh` at the start and another level later. The line of the header and footer also has the commit of Phase 67. Phase 59 also used one subagent (Claude Haiku 5.5), which is not in the table: 2 answers, 4 of input not cached, 11,798 written to the cache, 4,486 read from the cache, 1,575 of output.
+Every line but the last eighteen before the total ran on Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, in Claude Code, one session that was summarized many times. The second part of Phase 62 ran on Claude Opus 5.6 (`claude-opus-5-6`), effort level `xhigh`, adaptive thinking, in Claude Code, in two sessions, with no subagent. Phase 67, the work on the header and footer, the demo and Phases 68 to 81 ran on Claude Opus 5.6 too, with effort level `xhigh` at the start and another level later. The line of the header and footer also has the commit of Phase 67. Phase 59 also used one subagent (Claude Haiku 5.5), which is not in the table: 2 answers, 4 of input not cached, 11,798 written to the cache, 4,486 read from the cache, 1,575 of output.
 
 Only the first part of Phase 62 ran on Claude Fable 5.2. The owner moved the rest to another model on 2026-12-27, when the usage limit of this one was almost reached. The two notes of Phase 62 in `full-revision-1.md` say what each part did. The line of the second part also holds the first work on Phase 67, which was done while the batteries ran.

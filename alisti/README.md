@@ -1,6 +1,6 @@
 # Alisti
 
-![Alisti in use: a matrix, its eigenvalues and a linear system on the command line, the variables in the Memory tab, an error with its reason, a plot, an example run from the Doc tab, a script typed in the Editor, five example scripts (a fuzzy system that brakes a car, four solids in 3-D, PID control, k-means and a terrain), the six plots in a grid and a profile saved](../assets/img/alisti-demo-en.gif)
+![Alisti in use: a matrix, its eigenvalues and a linear system on the command line, the variables in the Memory tab, an error with its reason, a plot, an example run from the Doc tab, a script typed in the Editor, five example scripts (a fuzzy system that brakes a car, four solids in 3-D, PID control, k-means and a terrain), the six plots in a grid, the area of a circle on the calculator and a profile saved](../assets/img/alisti-demo-en.gif)
 
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
 `pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, errors, 501 functions and 12 commands. The command line, Memory, Editor, Doc and each plot are panels: tabs in groups, with a split to drag between two groups. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
@@ -20,7 +20,7 @@ gives each value back, bit for bit, and runs in MATLAB too; `load` opens such a 
 panel, has four ready arrangements (the usual one, Editor and plots, plots only, three columns) and swaps the two
 sides. A tab dragged to another group joins it, and a tab dropped on an edge of a group, or of the whole layout, opens
 a new group there. The ⋮ of each group, or a right click on a tab, lists the same moves for the keyboard and for
-touch. The menu also shares the open plots among groups of their own: side by side, stacked or in a grid. The Colors menu changes the colors of the page and of the plots: Original has those of the site, Ocean, Forest, Amber, Graphite and High contrast are dark, and Lilac and Paper are light. Profiles saves the layout, the variables, the plots and the Editor files under a name, in this browser, and opens them again. It also writes them to `alisti-session.json` and reads them from it. The page has no header and no footer of the site. The link to the apps and the link to the other language are on the line of the title. Focus hides the title and these links, and Esc brings them back. The page keeps the layout, the
+touch. The menu also shares the open plots among groups of their own: side by side, stacked or in a grid. The Colors menu changes the colors of the page and of the plots: Original has those of the site, Ocean, Forest, Amber, Graphite and High contrast are dark, and Lilac and Paper are light. Calculator opens a scientific RPN calculator on the whole screen, with large keys for a phone. It has a stack of up to 100 numbers, radians and degrees, complex numbers, undo, and three ways to show a number: 12 digits, engineering or all digits. STO and RCL save and bring numbers of Memory. The stack stays in the browser, and `/alisti/#calculator` opens the calculator at once. Profiles saves the layout, the variables, the plots and the Editor files under a name, in this browser, and opens them again. It also writes them to `alisti-session.json` and reads them from it. The page has no header and no footer of the site. The link to the apps and the link to the other language are on the line of the title. Focus hides the title and these links, and Esc brings them back. The page keeps the layout, the
 open files and the palette in the browser (`localStorage`).
 
 Alisti has MATLAB-compatible syntax, so code written in Alisti runs in MATLAB. The Doc tab of the page
@@ -752,6 +752,8 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `src/handles.js`              | The objects of plots, as `h = plot(y)`: their properties, `get`, `set`, `findobj`, `delete` |
 | `src/layout.js`               | Where each panel of the page is: groups of tabs, splits, hidden panels |
 | `src/session.js`              | A session as JSON: layout, variables, plots and Editor files, and the check of a file that is opened |
+| `src/calculator.js`           | The RPN calculator: its stack, the keys, undo and how a number shows |
+| `../_data/alisti_calculator.yml` | The keys of the calculator, in the order of the screen         |
 | `tests/<name>.test.js`        | Battery of cases for `src/<name>.js`                               |
 | `tests/<name>.json`           | Output of the battery, made by `run_js.py`                         |
 | `tests/test_<name>.py`        | Computes each case of `<name>.json` with NumPy and compares        |
@@ -1069,7 +1071,7 @@ page of Alisti in headless Chromium. It types lines and reads what the page show
 Memory, the plots, and the commands that the worker runs (`clc`, `clear`, `clearvars`, `doc`, `format`, `help`, `save`,
 `who`, `whos`), also inside a function of a script run from the Editor. It also checks what the page does with
 `figure(n)`, `close(n)`, `clf` and `hold`, the data of a plot, Tab, a file with CRLF, the Share link and three session
-files. The page has no header and no footer of the site, and Focus hides the title and its links. The Colors menu must change the page, the plots already drawn, those behind another tab and what a script reads, and the choice must be there after a reload. No script of the page may fail. `load` opens the file window of the browser, so it is not typed.
+files. The page has no header and no footer of the site, and Focus hides the title and its links. The Colors menu must change the page, the plots already drawn, those behind another tab and what a script reads, and the choice must be there after a reload. The calculator must open from the line under `help` and from the menu, fit a phone with every key in sight, take a keyboard, copy and paste, use Memory through STO and RCL, and keep its stack after a reload. No script of the page may fail. `load` opens the file window of the browser, so it is not typed.
 
 Each JSON file says what it was made from. `made_from` is the SHA-256 of `src/`, `harness.js` and its battery (for `colors`, of the palettes too), and
 `seed` is the seed of its random cases. A test refuses a file made from other code, from another seed or with cases
@@ -1077,7 +1079,7 @@ missing, so a battery that died cannot pass. `floors.json` has the number of cas
 sees fewer fails. `ALISTI_FLOORS=write` writes the file again after a battery changes, and the diff shows what
 changed. `run_js.py --seed 777` writes the batteries of another seed to `tests/seed-777/`, which is not committed,
 and `ALISTI_SEED=777` makes the tests read them, with half of each floor. Every limit of the tests was set from
-three seeds: the one of the repository, 777 and 31337. All 47 tests pass with each. The largest batteries, `matrix` and
+three seeds: the one of the repository, 777 and 31337. All 48 tests pass with each. The largest batteries, `matrix` and
 `complex`, need more than 1.1 GB of memory and ran here under a cap of 3 GB. Each test ran under 1.5 GB.
 
 Why each result differs from NumPy, with the source code and the standards behind it, is written as comments
@@ -1134,6 +1136,12 @@ the parts the page reads before it draws. `session_ref.py` is a second
 implementation in Python. `session.test.js` has 3,142 cases: values through JSON and back, sessions as the page
 writes them, sessions with parts changed and data that is no session. `test_session.py` also checks that every
 session `check` takes holds only such words, and that `check` takes its own result as it is.
+The calculator (`src/calculator.js`) uses the functions of the command line, so a key gives the same double as the line. NumPy has
+no stack, so `test_calculator.py` has the calculator again in Python, with the values from the references of the other
+tests. `calculator.test.js` has 9,567 cases: 4,410 sessions with 28,758 keys in all, 4,641 numbers as the display writes
+them, and stacks kept in the browser and opened again, some of them damaged. After each key, the stack, the number being
+typed, the angle and the message must match.
+
 `assets/js/pages/alisti-profiles.js` has the Profiles window, which keeps up to 20 sessions by name in the
 browser. `tools/make-demo.py` records the GIF at the top of this file: it types a session on the page in headless
 Chromium (command line, Memory, an error, a plot, the Doc, a script and five examples in the Editor, the Screen menu,

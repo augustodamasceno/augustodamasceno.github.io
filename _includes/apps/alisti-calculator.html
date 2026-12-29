@@ -1,0 +1,32 @@
+{%- assign a = site.data.i18n[page.lang].app.alisti -%}
+{%- comment %} The RPN calculator, on the whole screen, opened from the menu, from the line under help, or by #calculator in the address. alisti-calculator.js runs it and alisti/src/calculator.js has its arithmetic. The keys are in _data/alisti_calculator.yml. {% endcomment %}
+<dialog class="alisti-calc" id="alisti-calc" aria-labelledby="alisti-calc-title">
+  <div class="alisti-calc__bar">
+    <h2 id="alisti-calc-title">{{ a.calc }}</h2>
+    <button class="btn btn--ghost btn--sm" id="alisti-calc-copy" type="button">{{ a.calc_copy }}</button>
+    <button class="btn btn--ghost btn--sm" id="alisti-calc-close" type="button">{{ a.close_dialog }}</button>
+  </div>
+  <div class="alisti-calc__body">
+    <div class="alisti-calc__display" id="alisti-calc-display" tabindex="-1">
+      <p class="alisti-calc__state"><span id="alisti-calc-angle"></span><span id="alisti-calc-shown"></span><span id="alisti-calc-count"></span></p>
+      <ol class="alisti-calc__stack" id="alisti-calc-stack" aria-label="{{ a.calc_stack }}"></ol>
+      <p class="visually-hidden" id="alisti-calc-result" role="status"></p>
+      <p class="alisti-calc__said" id="alisti-calc-said" role="status"></p>
+    </div>
+    <div class="alisti-calc__keys" id="alisti-calc-keys">
+      {%- assign blocks = "functions,pad" | split: "," %}
+      {%- for block in blocks %}
+      <div class="alisti-calc__block alisti-calc__block--{{ block }}">
+        {%- for k in site.data.alisti_calculator[block] %}
+        <button class="alisti-calc__key{% if k.kind %} alisti-calc__key--{{ k.kind }}{% endif %}" type="button" data-key="{{ k.key }}" aria-label="{{ a.calc_keys[k.key] | default: k.face }}" data-name="{{ a.calc_keys[k.key] | default: k.face }}"{% if k.second %} data-second="{{ k.second }}" data-second-name="{{ a.calc_keys[k.second] }}"{% endif %}{% if k.kind == "shift" %} aria-pressed="false"{% endif %}>{% if k.second %}<span class="alisti-calc__alt" aria-hidden="true">{{ k.alt }}</span>{% endif %}<span class="alisti-calc__face" aria-hidden="true">{% if k.icon %}{% include icon.html name=k.icon px=20 %}{% else %}{{ k.face }}{% endif %}</span></button>
+        {%- endfor %}
+      </div>
+      {%- endfor %}
+    </div>
+  </div>
+  <div class="alisti-calc__sheet" id="alisti-calc-sheet" role="group" aria-labelledby="alisti-calc-sheet-title" hidden>
+    <h3 id="alisti-calc-sheet-title"></h3>
+    <div class="alisti-calc__choices" id="alisti-calc-choices"></div>
+    <button class="btn btn--ghost btn--sm" id="alisti-calc-cancel" type="button">{{ a.calc_cancel }}</button>
+  </div>
+</dialog>
