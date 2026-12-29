@@ -48,7 +48,7 @@ def load(name):
         raise SystemExit(f"{path.name} is missing. {again}")
     data = json.loads(path.read_text(encoding="utf-8"))
     if data.get("made_from") != run_js.made_from(name):
-        raise SystemExit(f"{path.name} was not made from the present alisti/src, harness.js and {name}.test.js. {again}")
+        raise SystemExit(f"{path.name} was not made from the present harness.js, {name}.test.js and files of alisti/src/ that it needs. {again}")
     if data.get("seed") != SEED:
         raise SystemExit(f"{path.name} has the seed {data.get('seed')}, not {SEED}. {again}")
     if data.get("count") != len(data["cases"]):

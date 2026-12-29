@@ -1,0 +1,1920 @@
+{
+ "results": {
+  "arithmetic": "8183f9540dfd0285f58c3877f929ccb0a598659625d74300b6fab1fed2eec432",
+  "axes": "60610337126b5f1b033170493d018d8102c0cd45e30ce66ce786d8d8d6391053",
+  "bits": "dc1668afe274bd72e9356d77208b6e31c37da27ec542f0228d40e3bb2ab188d7",
+  "calculator": "7b814b022576ec5dda057b59ea8c62ee4fa3f1ec85ed3b179d93de8ae0d66477",
+  "cell": "838914a8cdf12d9527b1d8b0fa0b90b8ffd7d1302d346e4ea5cfbdad4e093674",
+  "colors": "325093b9cdfe4dbc9222ba712f08058c88f07f01e2ddf4fdbb83a3c153be7606",
+  "complex": "f942bea261b5a6743acc202fc2872b7131649dfdf90cfc39e3e6fdebbad0faef",
+  "control": "3fa6ec7ab228b7e748cb3f3806cda519cd0c5eda753afdd5645f2a7c7d620ce3",
+  "data": "7ae3571ec57c2321070d1d35d887954769d914ad42dd7de35327e6f6e518eda7",
+  "datawords": "c4ea2d2777a077d437365b8e6901845bfabb44ccab3a813ec791812020f352f2",
+  "doc": "eb9dafd63c000efa427655642881d20be129e2af3dc1a6a15289788ad4f69c28",
+  "eigen": "86065f4de8836297e31ca3838c041252c0d40bd0dd891d91b31d031c54479b26",
+  "engine": "fd073c126de3ccd4e9469b02ccd8ff6d19c2d418c4a0344241d3956c00331a0c",
+  "figure": "f224873a4d4b266bbdf98770c57a717d11dcc77dc4e94bc6902104ae78ad833a",
+  "fourier": "6923290f68979518a5d7d66ee994b74648e9398f6224d98d7b4ab063a3451063",
+  "functions": "d24637c5c7434caaadc419123d35a0c5d79b38ed13ba6c50e8239240f8926fcb",
+  "fuzzy": "8e80e2c0281c3abd435a0c5a4b4468e34b8d603b57ecc70dca1d864cbe30a689",
+  "handles": "6aeb7fb94ef414d92a12f01bedba1094d3046262b71966147739c0148f249184",
+  "helpers": "b256e263c59e079cdba7ae4d6634e18ddb191dbeb531f0536b562bb43af1eaeb",
+  "interp": "09287ff0e27e489372306f95d968ab76b6c6d86b4cfd784230151a078b232559",
+  "language": "223d5592b4c0f5f13fdfa0018fbcf1262c252df5cdbbeb03718c73d7451c93dd",
+  "layout": "23fc06589ae8d2e7d6a1891df8c175a5c7e499ea5a811142b0fc65a415deac02",
+  "linalg": "0f2439d46bbf47027554d829e633242f0671355dac9cd4bde1c891f124f6da60",
+  "literal": "3f5b80737d80978b74937e90ed26889ef7409f9ce050785e8ccaaf19dfdac8b9",
+  "matlab": "ecc8bc1ae2ad5c051338dceb3a1184bd8287389dc186ecd2000fc242829a13ba",
+  "matrix": "4642ef19791cf5e7e11e6a460446f7eb59cd8eb811b3081ec73b34cc87f7aa60",
+  "numbers": "373ecb76e7cfc8de5e8d3dbcd8acd74efa6a2cd4f66684f5e2fb3c7d6e828cfe",
+  "numeric": "e33dbaa4a4d070a4978746143c8ea124a3c54ee3a711fa574235599210a1384d",
+  "optim": "b022fd09008874d11788aeba0f63fe907f153f37637b974847534f1f84acc116",
+  "pattern": "3a5d996907ea94fc5d307d614c4a332abbd0bb2f68566f1f68c96dc344ef93a3",
+  "plots": "ad426d55d45960efb10e31dc56cda88f4d2c7b7a037ae1b4084be9a4bcd7483b",
+  "program": "ec0f485b34764ad60b8af13786d28be7acfc8b98fb96455895c82c544e63378d",
+  "random": "57a4c4280e5261ea453484461fc1df6a6a66fbabccd59c42fc272b7d8ab89180",
+  "ranges": "766c201f25829289f8288e194641964d9cde29e778e907bca70a9c68c339b59a",
+  "refused": "716c8ffa23d7611d9e4f53b48e740c1c2afa6fe7759027baaecef5a6abfa4edf",
+  "schur": "888a614946e7db620e88c17e571e5974436bebff0438c1856ea76d85869b6af5",
+  "session": "70399f208d957bc6d852bf6a19830aa53d2333fb8e40981497dc42e84253fc5f",
+  "sets": "6861bd626067b575de0490901cd3eccd1e345a334c381f326aad9c0afb441e08",
+  "signal": "ad08f22dc7ccb2e4ab5e8fd26c485f356dca0b260954598f2f3e2cc6839d80be",
+  "solve": "31a03818e672a44ca68e4d9b1aa388b13b102054703edd7d10b65676dec1c151",
+  "stats": "4370548937a3b2b4e86299ea542972eb2ffb5f4fb479fe6f557c3553f7b67f24",
+  "strings": "3e7ad9bd64cfe51da4fa7ddb55f224372b00928e18e99bcbfdb572dbbb436c45",
+  "sweep": "76479df0ce36826dac34188ee75b79d317b8708449b62ffc67395eaffa3c0352",
+  "syntax": "f68a37884b56726ed2a669e078da2cedfc26b843c2d42d9a11e3c1c0a137a70c",
+  "text": "54a7959e4f22c8dba04ee45eac10c690757343d4b6e0f639a0ec8c86f430858d",
+  "types": "bcab730b16bb42d8e52b40f3b550466736b293555d778594a13dc014913f92c3",
+  "values": "422ee260f1ab6277bfe372ccfa9fdd2475c7c73a848443226be88525c771af1b",
+  "workspace": "153fa201a7255637ec04b37c6a74d5a6fcc46563bec5cc38380728fe8641bd5d"
+ },
+ "tests": {
+  "test_arithmetic": {
+   "files": [
+    "alisti/tests/arithmetic.json",
+    "alisti/tests/common.py",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/test_arithmetic.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_arithmetic"
+   ],
+   "sha": "d9bcef971b324ede598c1c5dee6b0132f595c34ffc9a52cab200a90a9668a34d",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_axes": {
+   "files": [
+    "alisti/tests/axes.json",
+    "alisti/tests/axes_ref.py",
+    "alisti/tests/common.py",
+    "alisti/tests/control_ref.py",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/engine.json",
+    "alisti/tests/exact.py",
+    "alisti/tests/fourier_ref.py",
+    "alisti/tests/handles_ref.py",
+    "alisti/tests/language_ref.py",
+    "alisti/tests/linalg_ref.py",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/oracle.py",
+    "alisti/tests/plots_ref.py",
+    "alisti/tests/printf.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/signal_ref.py",
+    "alisti/tests/stats_ref.py",
+    "alisti/tests/test_axes.py",
+    "alisti/tests/test_engine.py",
+    "alisti/tests/types_ref.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_axes",
+    "test_engine"
+   ],
+   "sha": "5462b12702560c343126ffe4e3047551b64ec8fef58adf81ef14b7dd9e278ad9",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_bits": {
+   "files": [
+    "alisti/tests/axes_ref.py",
+    "alisti/tests/bits.json",
+    "alisti/tests/common.py",
+    "alisti/tests/control_ref.py",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/engine.json",
+    "alisti/tests/exact.py",
+    "alisti/tests/fourier_ref.py",
+    "alisti/tests/handles_ref.py",
+    "alisti/tests/linalg_ref.py",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/oracle.py",
+    "alisti/tests/plots_ref.py",
+    "alisti/tests/printf.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/signal_ref.py",
+    "alisti/tests/stats_ref.py",
+    "alisti/tests/test_bits.py",
+    "alisti/tests/test_engine.py",
+    "alisti/tests/types_ref.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_bits",
+    "test_engine"
+   ],
+   "sha": "26a4550f6ba79a2410fb4a0e3dc360be73d4561e3c31ae1e8ae2bb0db918bf45",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_calculator": {
+   "files": [
+    "alisti/tests/axes_ref.py",
+    "alisti/tests/calculator.json",
+    "alisti/tests/common.py",
+    "alisti/tests/control_ref.py",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/engine.json",
+    "alisti/tests/exact.py",
+    "alisti/tests/fourier_ref.py",
+    "alisti/tests/handles_ref.py",
+    "alisti/tests/linalg_ref.py",
+    "alisti/tests/numbers_ref.py",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/oracle.py",
+    "alisti/tests/plots_ref.py",
+    "alisti/tests/printf.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/signal_ref.py",
+    "alisti/tests/stats_ref.py",
+    "alisti/tests/test_calculator.py",
+    "alisti/tests/test_engine.py",
+    "alisti/tests/types_ref.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_calculator",
+    "test_engine"
+   ],
+   "sha": "8a28c2343e7a7df513f1d1dfc197c54ce1177c18134db673b0005f62551d6060",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_cell": {
+   "files": [
+    "alisti/tests/axes_ref.py",
+    "alisti/tests/cell.json",
+    "alisti/tests/common.py",
+    "alisti/tests/control_ref.py",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/engine.json",
+    "alisti/tests/exact.py",
+    "alisti/tests/fourier_ref.py",
+    "alisti/tests/handles_ref.py",
+    "alisti/tests/language_ref.py",
+    "alisti/tests/linalg_ref.py",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/oracle.py",
+    "alisti/tests/pattern_ref.py",
+    "alisti/tests/plots_ref.py",
+    "alisti/tests/printf.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/signal_ref.py",
+    "alisti/tests/solve_ref.py",
+    "alisti/tests/stats_ref.py",
+    "alisti/tests/test_cell.py",
+    "alisti/tests/test_engine.py",
+    "alisti/tests/types_ref.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_cell",
+    "test_engine"
+   ],
+   "sha": "912112f14895fbdc519f0021956d3957a71fba739a96f01e36b5407e3cdffc78",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_colors": {
+   "files": [
+    "_data/alisti_colors.json",
+    "_data/i18n.yml",
+    "alisti/src/figure.js",
+    "alisti/tests/colors.json",
+    "alisti/tests/common.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/test_colors.py",
+    "assets/css/pages/app.css",
+    "assets/css/site.css"
+   ],
+   "folders": [],
+   "of": [
+    "test_colors"
+   ],
+   "sha": "4cb0e28eec7491770ae24c28c21ca7fb63acceab5927ed938b63a5a78fb06afe",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_complex": {
+   "files": [
+    "alisti/tests/common.py",
+    "alisti/tests/complex.json",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/exact.py",
+    "alisti/tests/fourier_ref.py",
+    "alisti/tests/linalg_ref.py",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/oracle.py",
+    "alisti/tests/printf.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/test_complex.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_complex"
+   ],
+   "sha": "874a44d4d5cb25950f7e96edcd5bd16d9a21a86f9f450fc89032f8de57963164",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_control": {
+   "files": [
+    "alisti/tests/axes_ref.py",
+    "alisti/tests/common.py",
+    "alisti/tests/control.json",
+    "alisti/tests/control_ref.py",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/engine.json",
+    "alisti/tests/exact.py",
+    "alisti/tests/fourier_ref.py",
+    "alisti/tests/handles_ref.py",
+    "alisti/tests/helpers_ref.py",
+    "alisti/tests/language_ref.py",
+    "alisti/tests/linalg_ref.py",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/oracle.py",
+    "alisti/tests/plots_ref.py",
+    "alisti/tests/printf.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/signal_ref.py",
+    "alisti/tests/stats_ref.py",
+    "alisti/tests/test_control.py",
+    "alisti/tests/test_engine.py",
+    "alisti/tests/types_ref.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_control",
+    "test_engine"
+   ],
+   "sha": "880ee1cfc565cfcb075259692548d904faccd8ec056ddcf30c63a358cba118c5",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_data": {
+   "files": [
+    "alisti/tests/common.py",
+    "alisti/tests/data.json",
+    "alisti/tests/datawords.json",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/exact.py",
+    "alisti/tests/fourier_ref.py",
+    "alisti/tests/linalg_ref.py",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/oracle.py",
+    "alisti/tests/printf.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/test_data.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_data"
+   ],
+   "sha": "796e08f7d2c682046c164376642ead5054df9c1fceac3230c42a8277a68af209",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_doc": {
+   "files": [
+    "_data/alisti_doc.json",
+    "alisti/tests/axes_ref.py",
+    "alisti/tests/common.py",
+    "alisti/tests/control_ref.py",
+    "alisti/tests/doc.json",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/engine.json",
+    "alisti/tests/exact.py",
+    "alisti/tests/fourier_ref.py",
+    "alisti/tests/fuzzy_ref.py",
+    "alisti/tests/handles_ref.py",
+    "alisti/tests/helpers_ref.py",
+    "alisti/tests/interp_ref.py",
+    "alisti/tests/language_ref.py",
+    "alisti/tests/linalg_ref.py",
+    "alisti/tests/numbers_ref.py",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/optim_ref.py",
+    "alisti/tests/oracle.py",
+    "alisti/tests/pattern_ref.py",
+    "alisti/tests/plots_ref.py",
+    "alisti/tests/printf.py",
+    "alisti/tests/program.json",
+    "alisti/tests/run_js.py",
+    "alisti/tests/schur_ref.py",
+    "alisti/tests/sets_ref.py",
+    "alisti/tests/signal_ref.py",
+    "alisti/tests/solve_ref.py",
+    "alisti/tests/stats_ref.py",
+    "alisti/tests/test_doc.py",
+    "alisti/tests/test_engine.py",
+    "alisti/tests/test_program.py",
+    "alisti/tests/types_ref.py",
+    "assets/js/pages/alisti-worker.js",
+    "assets/js/pages/alisti.js"
+   ],
+   "folders": [],
+   "of": [
+    "test_doc",
+    "test_engine",
+    "test_program"
+   ],
+   "sha": "6e2455b3a8ff1a4e41e567e32cbc3e7d634b9e95f0752e23d8846557acb7cf25",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_eigen": {
+   "files": [
+    "alisti/tests/common.py",
+    "alisti/tests/eigen.json",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/exact.py",
+    "alisti/tests/fourier_ref.py",
+    "alisti/tests/linalg_ref.py",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/oracle.py",
+    "alisti/tests/printf.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/test_eigen.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_eigen"
+   ],
+   "sha": "a92623eeff9ce8de78b47c59eb4bb85074698a1e83ae71ce3ff923da21ac3fcd",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_engine": {
+   "files": [
+    "alisti/tests/axes_ref.py",
+    "alisti/tests/common.py",
+    "alisti/tests/control_ref.py",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/engine.json",
+    "alisti/tests/exact.py",
+    "alisti/tests/fourier_ref.py",
+    "alisti/tests/handles_ref.py",
+    "alisti/tests/helpers_ref.py",
+    "alisti/tests/interp_ref.py",
+    "alisti/tests/language_ref.py",
+    "alisti/tests/linalg_ref.py",
+    "alisti/tests/numbers_ref.py",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/oracle.py",
+    "alisti/tests/pattern_ref.py",
+    "alisti/tests/plots_ref.py",
+    "alisti/tests/printf.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/sets_ref.py",
+    "alisti/tests/signal_ref.py",
+    "alisti/tests/solve_ref.py",
+    "alisti/tests/stats_ref.py",
+    "alisti/tests/test_engine.py",
+    "alisti/tests/types_ref.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_engine"
+   ],
+   "sha": "a8755c7565448210ebaa96685d95c4e4fdfd7b851c78fa7f9a0016f41474161c",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_figure": {
+   "files": [
+    "alisti/tests/common.py",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/exact.py",
+    "alisti/tests/figure.json",
+    "alisti/tests/fourier_ref.py",
+    "alisti/tests/functions.json",
+    "alisti/tests/linalg_ref.py",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/oracle.py",
+    "alisti/tests/plots_ref.py",
+    "alisti/tests/printf.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/stats_ref.py",
+    "alisti/tests/test_figure.py",
+    "alisti/tests/test_functions.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_figure",
+    "test_functions"
+   ],
+   "sha": "692e5b6ee5bfb622a5cdf96f255a4de88462290aa692fc37231465e46e53edce",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_fourier": {
+   "files": [
+    "alisti/tests/common.py",
+    "alisti/tests/fourier.json",
+    "alisti/tests/fourier_ref.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/test_fourier.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_fourier"
+   ],
+   "sha": "6ec4a4687ab8da5c49c8ac8fccd37f9b96b9fe964bfef22d48af5c5a4c5dfe46",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_functions": {
+   "files": [
+    "alisti/tests/common.py",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/exact.py",
+    "alisti/tests/functions.json",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/test_functions.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_functions"
+   ],
+   "sha": "a2e603bbc502227a96760825ffb6a08b94c0c96537590b830f7ade10ae036ee0",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_fuzzy": {
+   "files": [
+    "alisti/tests/axes_ref.py",
+    "alisti/tests/common.py",
+    "alisti/tests/control_ref.py",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/engine.json",
+    "alisti/tests/exact.py",
+    "alisti/tests/fourier_ref.py",
+    "alisti/tests/fuzzy.json",
+    "alisti/tests/fuzzy_ref.py",
+    "alisti/tests/handles_ref.py",
+    "alisti/tests/language_ref.py",
+    "alisti/tests/linalg_ref.py",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/oracle.py",
+    "alisti/tests/plots_ref.py",
+    "alisti/tests/printf.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/signal_ref.py",
+    "alisti/tests/stats_ref.py",
+    "alisti/tests/test_engine.py",
+    "alisti/tests/test_fuzzy.py",
+    "alisti/tests/types_ref.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_engine",
+    "test_fuzzy"
+   ],
+   "sha": "7cd3061c403cdf16aa1be1b4d5ef6834359a1ad0f3dc70e26695c09b14d4eaf6",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_handles": {
+   "files": [
+    "alisti/tests/axes_ref.py",
+    "alisti/tests/common.py",
+    "alisti/tests/control_ref.py",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/engine.json",
+    "alisti/tests/exact.py",
+    "alisti/tests/fourier_ref.py",
+    "alisti/tests/handles.json",
+    "alisti/tests/handles_ref.py",
+    "alisti/tests/language_ref.py",
+    "alisti/tests/linalg_ref.py",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/oracle.py",
+    "alisti/tests/plots_ref.py",
+    "alisti/tests/printf.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/sets_ref.py",
+    "alisti/tests/signal_ref.py",
+    "alisti/tests/stats_ref.py",
+    "alisti/tests/test_engine.py",
+    "alisti/tests/test_handles.py",
+    "alisti/tests/types_ref.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_engine",
+    "test_handles"
+   ],
+   "sha": "0fff78803cf8386b1fe316c9f085b48527a7d881d51ede356c8d68b3ff79e901",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_helpers": {
+   "files": [
+    "alisti/tests/axes_ref.py",
+    "alisti/tests/common.py",
+    "alisti/tests/control_ref.py",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/engine.json",
+    "alisti/tests/exact.py",
+    "alisti/tests/fourier_ref.py",
+    "alisti/tests/handles_ref.py",
+    "alisti/tests/helpers.json",
+    "alisti/tests/helpers_ref.py",
+    "alisti/tests/language_ref.py",
+    "alisti/tests/linalg_ref.py",
+    "alisti/tests/numbers_ref.py",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/oracle.py",
+    "alisti/tests/pattern_ref.py",
+    "alisti/tests/plots_ref.py",
+    "alisti/tests/printf.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/sets_ref.py",
+    "alisti/tests/signal_ref.py",
+    "alisti/tests/stats_ref.py",
+    "alisti/tests/test_engine.py",
+    "alisti/tests/test_helpers.py",
+    "alisti/tests/types_ref.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_engine",
+    "test_helpers"
+   ],
+   "sha": "0fa7160afc55823b521d9a4ab564c4980539bcc44fbc3963691db98591ec4d53",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_interp": {
+   "files": [
+    "alisti/tests/axes_ref.py",
+    "alisti/tests/common.py",
+    "alisti/tests/control_ref.py",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/engine.json",
+    "alisti/tests/exact.py",
+    "alisti/tests/fourier_ref.py",
+    "alisti/tests/handles_ref.py",
+    "alisti/tests/interp.json",
+    "alisti/tests/interp_ref.py",
+    "alisti/tests/language_ref.py",
+    "alisti/tests/linalg_ref.py",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/oracle.py",
+    "alisti/tests/plots_ref.py",
+    "alisti/tests/printf.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/sets_ref.py",
+    "alisti/tests/signal_ref.py",
+    "alisti/tests/stats_ref.py",
+    "alisti/tests/test_engine.py",
+    "alisti/tests/test_interp.py",
+    "alisti/tests/types_ref.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_engine",
+    "test_interp"
+   ],
+   "sha": "46b6768a86df82232fb6e79faf0a39e478f3f57f79b9f766b03f0d8ff1468e0f",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_language": {
+   "files": [
+    "_data/i18n.yml",
+    "alisti/tests/axes_ref.py",
+    "alisti/tests/common.py",
+    "alisti/tests/control_ref.py",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/engine.json",
+    "alisti/tests/exact.py",
+    "alisti/tests/fourier_ref.py",
+    "alisti/tests/handles_ref.py",
+    "alisti/tests/language.json",
+    "alisti/tests/language_ref.py",
+    "alisti/tests/linalg_ref.py",
+    "alisti/tests/numbers_ref.py",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/oracle.py",
+    "alisti/tests/pattern_ref.py",
+    "alisti/tests/plots_ref.py",
+    "alisti/tests/printf.py",
+    "alisti/tests/program.json",
+    "alisti/tests/run_js.py",
+    "alisti/tests/sets_ref.py",
+    "alisti/tests/signal_ref.py",
+    "alisti/tests/solve_ref.py",
+    "alisti/tests/stats_ref.py",
+    "alisti/tests/test_engine.py",
+    "alisti/tests/test_language.py",
+    "alisti/tests/test_program.py",
+    "alisti/tests/types_ref.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_engine",
+    "test_language",
+    "test_program"
+   ],
+   "sha": "53be0c1c357bf770de66c6ac3f3baf9ad64257dbd5577bb2e116c76a07a7c2ef",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_layout": {
+   "files": [
+    "alisti/tests/common.py",
+    "alisti/tests/layout.json",
+    "alisti/tests/layout_ref.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/test_layout.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_layout"
+   ],
+   "sha": "36b45e4059c75bc6bc7766c1ccc907430b83a0750d760a34c9a829d02c4b328b",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_linalg": {
+   "files": [
+    "alisti/src/linalg.js",
+    "alisti/tests/common.py",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/exact.py",
+    "alisti/tests/fourier_ref.py",
+    "alisti/tests/linalg.json",
+    "alisti/tests/linalg_ref.py",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/oracle.py",
+    "alisti/tests/printf.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/test_linalg.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_linalg"
+   ],
+   "sha": "b94cce51317c00f7e0b14bdab594093a045d2ed4e082cefa84ef75191ec7afd0",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_literal": {
+   "files": [
+    "alisti/tests/common.py",
+    "alisti/tests/literal.json",
+    "alisti/tests/run_js.py",
+    "alisti/tests/test_literal.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_literal"
+   ],
+   "sha": "1a8dafda6cd8e302bd976eb74cc7b8babd91989f78d9c2f9e73aee200731cdd6",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_matlab": {
+   "files": [
+    "alisti/tests/common.py",
+    "alisti/tests/matlab.json",
+    "alisti/tests/run_js.py",
+    "alisti/tests/test_matlab.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_matlab"
+   ],
+   "sha": "76c8c34f38cb194d0ff0ac6f0d4e198344f696782000b3e11a6b3dd601f6b069",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_matrix": {
+   "files": [
+    "alisti/tests/common.py",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/exact.py",
+    "alisti/tests/fourier_ref.py",
+    "alisti/tests/linalg_ref.py",
+    "alisti/tests/matrix.json",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/oracle.py",
+    "alisti/tests/printf.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/test_matrix.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_matrix"
+   ],
+   "sha": "cebc26d04b686af9ad279fdcada067088d99067a7996690a40e1569386a12bff",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_numbers": {
+   "files": [
+    "alisti/tests/axes_ref.py",
+    "alisti/tests/common.py",
+    "alisti/tests/control_ref.py",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/engine.json",
+    "alisti/tests/exact.py",
+    "alisti/tests/fourier_ref.py",
+    "alisti/tests/handles_ref.py",
+    "alisti/tests/linalg_ref.py",
+    "alisti/tests/numbers.json",
+    "alisti/tests/numbers_ref.py",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/oracle.py",
+    "alisti/tests/plots_ref.py",
+    "alisti/tests/printf.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/signal_ref.py",
+    "alisti/tests/stats_ref.py",
+    "alisti/tests/test_engine.py",
+    "alisti/tests/test_numbers.py",
+    "alisti/tests/types_ref.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_engine",
+    "test_numbers"
+   ],
+   "sha": "e6da19bd2923a7109dd8815d7218aaa3912afb8df60c58891ccf7c12487bdea5",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_numeric": {
+   "files": [
+    "alisti/tests/axes_ref.py",
+    "alisti/tests/common.py",
+    "alisti/tests/control_ref.py",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/exact.py",
+    "alisti/tests/fourier_ref.py",
+    "alisti/tests/handles_ref.py",
+    "alisti/tests/interp_ref.py",
+    "alisti/tests/language_ref.py",
+    "alisti/tests/linalg_ref.py",
+    "alisti/tests/numeric.json",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/oracle.py",
+    "alisti/tests/plots_ref.py",
+    "alisti/tests/printf.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/signal_ref.py",
+    "alisti/tests/solve_ref.py",
+    "alisti/tests/stats_ref.py",
+    "alisti/tests/test_numeric.py",
+    "alisti/tests/types_ref.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_numeric"
+   ],
+   "sha": "5bb3f16cbdb8eb6421a5f5cf8badc7542ba6843e0743fab239988f6149df8f7d",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_optim": {
+   "files": [
+    "alisti/tests/axes_ref.py",
+    "alisti/tests/common.py",
+    "alisti/tests/control_ref.py",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/engine.json",
+    "alisti/tests/exact.py",
+    "alisti/tests/fourier_ref.py",
+    "alisti/tests/handles_ref.py",
+    "alisti/tests/language_ref.py",
+    "alisti/tests/linalg_ref.py",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/optim.json",
+    "alisti/tests/optim_ref.py",
+    "alisti/tests/oracle.py",
+    "alisti/tests/plots_ref.py",
+    "alisti/tests/printf.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/sets_ref.py",
+    "alisti/tests/signal_ref.py",
+    "alisti/tests/solve.json",
+    "alisti/tests/solve_ref.py",
+    "alisti/tests/stats_ref.py",
+    "alisti/tests/test_engine.py",
+    "alisti/tests/test_optim.py",
+    "alisti/tests/test_solve.py",
+    "alisti/tests/types_ref.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_engine",
+    "test_optim",
+    "test_solve"
+   ],
+   "sha": "9ba94bc933daeb37e4addc3e65d2ca469e4e38e9aa11e812a5343eddabac7919",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_page": {
+   "files": [
+    "_data/alisti_colors.json",
+    "alisti/tests/run_js.py",
+    "alisti/tests/test_page.py",
+    "assets/js/pages/alisti.js"
+   ],
+   "folders": [],
+   "of": [
+    "test_page"
+   ],
+   "sha": "4cad5e78dc974af81e729324f509c4c5222f935e5d604aa6807d99ad7c235977",
+   "seeds": [
+    20261211
+   ]
+  },
+  "test_pattern": {
+   "files": [
+    "alisti/tests/axes_ref.py",
+    "alisti/tests/common.py",
+    "alisti/tests/control_ref.py",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/engine.json",
+    "alisti/tests/exact.py",
+    "alisti/tests/fourier_ref.py",
+    "alisti/tests/handles_ref.py",
+    "alisti/tests/linalg_ref.py",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/oracle.py",
+    "alisti/tests/pattern.json",
+    "alisti/tests/pattern_ref.py",
+    "alisti/tests/plots_ref.py",
+    "alisti/tests/printf.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/signal_ref.py",
+    "alisti/tests/solve.json",
+    "alisti/tests/stats_ref.py",
+    "alisti/tests/test_engine.py",
+    "alisti/tests/test_pattern.py",
+    "alisti/tests/test_solve.py",
+    "alisti/tests/types_ref.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_engine",
+    "test_pattern",
+    "test_solve"
+   ],
+   "sha": "c2dd7a15c88902060f96a2414d0bf6ff58d316d03a1f396eef260aa946337b14",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_plots": {
+   "files": [
+    "alisti/tests/axes_ref.py",
+    "alisti/tests/common.py",
+    "alisti/tests/control_ref.py",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/engine.json",
+    "alisti/tests/exact.py",
+    "alisti/tests/fourier_ref.py",
+    "alisti/tests/handles_ref.py",
+    "alisti/tests/language_ref.py",
+    "alisti/tests/linalg_ref.py",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/oracle.py",
+    "alisti/tests/plots.json",
+    "alisti/tests/plots_ref.py",
+    "alisti/tests/printf.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/sets_ref.py",
+    "alisti/tests/signal_ref.py",
+    "alisti/tests/stats_ref.py",
+    "alisti/tests/test_engine.py",
+    "alisti/tests/test_plots.py",
+    "alisti/tests/types_ref.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_engine",
+    "test_plots"
+   ],
+   "sha": "d410a5c63087a209a3ea3162ed8e0ae694286b0315296efa92190525c71ae6a3",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_program": {
+   "files": [
+    "alisti/examples/ai/fuzzy/braking.alt",
+    "alisti/examples/ai/fuzzy/defuzz.alt",
+    "alisti/examples/ai/fuzzy/fan.alt",
+    "alisti/examples/ai/fuzzy/fuzzy_pid.alt",
+    "alisti/examples/ai/fuzzy/mamdani_sugeno.alt",
+    "alisti/examples/ai/fuzzy/membership.alt",
+    "alisti/examples/ai/fuzzy/tank.alt",
+    "alisti/examples/ai/fuzzy/tipper.alt",
+    "alisti/examples/ai/language/attention.alt",
+    "alisti/examples/ai/language/beam.alt",
+    "alisti/examples/ai/language/bigram.alt",
+    "alisti/examples/ai/language/char_model.alt",
+    "alisti/examples/ai/language/embedding.alt",
+    "alisti/examples/ai/language/layernorm.alt",
+    "alisti/examples/ai/language/lora.alt",
+    "alisti/examples/ai/language/multihead.alt",
+    "alisti/examples/ai/language/positions.alt",
+    "alisti/examples/ai/language/quantize.alt",
+    "alisti/examples/ai/language/scaling.alt",
+    "alisti/examples/ai/language/softmax.alt",
+    "alisti/examples/ai/language/tokens.alt",
+    "alisti/examples/ai/language/zipf.alt",
+    "alisti/examples/ai/learning/kmeans.alt",
+    "alisti/examples/ai/learning/knn.alt",
+    "alisti/examples/ai/learning/linear_gd.alt",
+    "alisti/examples/ai/learning/logistic.alt",
+    "alisti/examples/ai/learning/metrics.alt",
+    "alisti/examples/ai/learning/naive_bayes.alt",
+    "alisti/examples/ai/learning/overfitting.alt",
+    "alisti/examples/ai/learning/pca.alt",
+    "alisti/examples/ai/learning/svm.alt",
+    "alisti/examples/ai/learning/tree.alt",
+    "alisti/examples/ai/neural/activations.alt",
+    "alisti/examples/ai/neural/cnn.alt",
+    "alisti/examples/ai/neural/mlp.alt",
+    "alisti/examples/ai/neural/optimizers.alt",
+    "alisti/examples/ai/neural/perceptron.alt",
+    "alisti/examples/ai/neural/regression_net.alt",
+    "alisti/examples/ai/neural/regularization.alt",
+    "alisti/examples/ai/neural/rnn.alt",
+    "alisti/examples/ai/neural/vanishing.alt",
+    "alisti/examples/ai/search/annealing.alt",
+    "alisti/examples/ai/search/bandit.alt",
+    "alisti/examples/ai/search/genetic.alt",
+    "alisti/examples/ai/search/maze.alt",
+    "alisti/examples/ai/search/minimax.alt",
+    "alisti/examples/ai/search/qlearning.alt",
+    "alisti/examples/ai/search/swarm.alt",
+    "alisti/examples/circuits/bode.alt",
+    "alisti/examples/circuits/circuit.alt",
+    "alisti/examples/circuits/fractions.alt",
+    "alisti/examples/circuits/power_transfer.alt",
+    "alisti/examples/circuits/rlc.alt",
+    "alisti/examples/combinatorics/birthday.alt",
+    "alisti/examples/combinatorics/catalan.alt",
+    "alisti/examples/combinatorics/counting.alt",
+    "alisti/examples/combinatorics/derangements.alt",
+    "alisti/examples/combinatorics/pascal.alt",
+    "alisti/examples/combinatorics/stickers.alt",
+    "alisti/examples/computing/adc.alt",
+    "alisti/examples/computing/adder.alt",
+    "alisti/examples/computing/amdahl.alt",
+    "alisti/examples/computing/bases.alt",
+    "alisti/examples/computing/cache.alt",
+    "alisti/examples/computing/cmos.alt",
+    "alisti/examples/computing/crc.alt",
+    "alisti/examples/computing/dijkstra.alt",
+    "alisti/examples/computing/entropy.alt",
+    "alisti/examples/computing/float.alt",
+    "alisti/examples/computing/float_bits.alt",
+    "alisti/examples/computing/fsm.alt",
+    "alisti/examples/computing/hamming.alt",
+    "alisti/examples/computing/lfsr.alt",
+    "alisti/examples/computing/life.alt",
+    "alisti/examples/computing/pagerank.alt",
+    "alisti/examples/computing/queue.alt",
+    "alisti/examples/computing/retry.alt",
+    "alisti/examples/computing/rsa.alt",
+    "alisti/examples/computing/sobel.alt",
+    "alisti/examples/computing/sorting.alt",
+    "alisti/examples/computing/speed.alt",
+    "alisti/examples/computing/weblog.alt",
+    "alisti/examples/computing/year2038.alt",
+    "alisti/examples/control/margins.alt",
+    "alisti/examples/control/nyquist_plot.alt",
+    "alisti/examples/control/pi_pd_pid.alt",
+    "alisti/examples/control/pi_windup.alt",
+    "alisti/examples/control/pid_windup.alt",
+    "alisti/examples/control/rootlocus.alt",
+    "alisti/examples/control/sampling.alt",
+    "alisti/examples/control/speed.alt",
+    "alisti/examples/control/state_feedback.alt",
+    "alisti/examples/electromagnetism/antenna.alt",
+    "alisti/examples/electromagnetism/cyclotron.alt",
+    "alisti/examples/electromagnetism/dipole.alt",
+    "alisti/examples/electromagnetism/fieldlines.alt",
+    "alisti/examples/electromagnetism/induction.alt",
+    "alisti/examples/electromagnetism/wire.alt",
+    "alisti/examples/fpga/cic.alt",
+    "alisti/examples/fpga/cordic.alt",
+    "alisti/examples/fpga/dds.alt",
+    "alisti/examples/fpga/debounce.alt",
+    "alisti/examples/fpga/divide_sqrt.alt",
+    "alisti/examples/fpga/fft_butterfly.alt",
+    "alisti/examples/fpga/fifo_depth.alt",
+    "alisti/examples/fpga/fir_fixed.alt",
+    "alisti/examples/fpga/fixed_point.alt",
+    "alisti/examples/fpga/gray.alt",
+    "alisti/examples/fpga/lut.alt",
+    "alisti/examples/fpga/metastability.alt",
+    "alisti/examples/fpga/multiplier.alt",
+    "alisti/examples/fpga/pll.alt",
+    "alisti/examples/fpga/pwm.alt",
+    "alisti/examples/fpga/timing.alt",
+    "alisti/examples/fpga/uart.alt",
+    "alisti/examples/fpga/vga.alt",
+    "alisti/examples/geometry/conics.alt",
+    "alisti/examples/geometry/platonic.alt",
+    "alisti/examples/geometry/polygons.alt",
+    "alisti/examples/geometry/revolution.alt",
+    "alisti/examples/geometry/sierpinski.alt",
+    "alisti/examples/geometry/solids.alt",
+    "alisti/examples/geometry/transforms.alt",
+    "alisti/examples/geometry/triangle.alt",
+    "alisti/examples/geometry/turtle.alt",
+    "alisti/examples/materials/elements.alt",
+    "alisti/examples/materials/heat.alt",
+    "alisti/examples/materials/molar_mass.alt",
+    "alisti/examples/materials/xrd.alt",
+    "alisti/examples/math/colormaps.alt",
+    "alisti/examples/math/epidemic.alt",
+    "alisti/examples/math/fplot_curves.alt",
+    "alisti/examples/math/integral.alt",
+    "alisti/examples/math/magic_squares.alt",
+    "alisti/examples/math/newton.alt",
+    "alisti/examples/math/sine.alt",
+    "alisti/examples/math/taylor.alt",
+    "alisti/examples/mechanics/collisions.alt",
+    "alisti/examples/mechanics/coupled.alt",
+    "alisti/examples/mechanics/freefall.alt",
+    "alisti/examples/mechanics/incline.alt",
+    "alisti/examples/mechanics/orbit.alt",
+    "alisti/examples/mechanics/pendulum.alt",
+    "alisti/examples/mechanics/planets.alt",
+    "alisti/examples/mechanics/projectile.alt",
+    "alisti/examples/mechanics/robot_arm.alt",
+    "alisti/examples/mechanics/rolling.alt",
+    "alisti/examples/mechanics/skydive.alt",
+    "alisti/examples/mechanics/spring.alt",
+    "alisti/examples/numerical/best_step.alt",
+    "alisti/examples/numerical/bracket.alt",
+    "alisti/examples/numerical/convergence.alt",
+    "alisti/examples/numerical/gauss.alt",
+    "alisti/examples/numerical/integration.alt",
+    "alisti/examples/numerical/jacobi.alt",
+    "alisti/examples/numerical/lagrange.alt",
+    "alisti/examples/numerical/linearization.alt",
+    "alisti/examples/numerical/lsq_general.alt",
+    "alisti/examples/numerical/lsq_line.alt",
+    "alisti/examples/numerical/lsq_poly.alt",
+    "alisti/examples/numerical/newton_interp.alt",
+    "alisti/examples/numerical/ode_methods.alt",
+    "alisti/examples/numerical/ode_system.alt",
+    "alisti/examples/numerical/root_race.alt",
+    "alisti/examples/numerical/single_sum.alt",
+    "alisti/examples/numerical/splines.alt",
+    "alisti/examples/numerical/stiff.alt",
+    "alisti/examples/numerical/terrain.alt",
+    "alisti/examples/numerical/volume.alt",
+    "alisti/examples/optimization/lp_graphical.alt",
+    "alisti/examples/optimization/portfolio.alt",
+    "alisti/examples/optimization/simplex.alt",
+    "alisti/examples/optimization/transport.alt",
+    "alisti/examples/quantum/blackbody.alt",
+    "alisti/examples/quantum/box.alt",
+    "alisti/examples/quantum/finite_well.alt",
+    "alisti/examples/quantum/hydrogen.alt",
+    "alisti/examples/quantum/oscillator.alt",
+    "alisti/examples/quantum/photoelectric.alt",
+    "alisti/examples/quantum/tunneling.alt",
+    "alisti/examples/signals/brightness.alt",
+    "alisti/examples/signals/echo.alt",
+    "alisti/examples/signals/fourier.alt",
+    "alisti/examples/signals/gps.alt",
+    "alisti/examples/signals/image_filter.alt",
+    "alisti/examples/signals/leakage.alt",
+    "alisti/examples/signals/lowpass.alt",
+    "alisti/examples/signals/moving_average.alt",
+    "alisti/examples/signals/smoothing.alt",
+    "alisti/examples/signals/spectrum.alt",
+    "alisti/examples/statistics/acceptance.alt",
+    "alisti/examples/statistics/control_chart.alt",
+    "alisti/examples/statistics/curvefit.alt",
+    "alisti/examples/statistics/dice.alt",
+    "alisti/examples/statistics/errorbars.alt",
+    "alisti/examples/statistics/fit_fminsearch.alt",
+    "alisti/examples/statistics/goals.alt",
+    "alisti/examples/statistics/league.alt",
+    "alisti/examples/statistics/michelson.alt",
+    "alisti/examples/statistics/montecarlo.alt",
+    "alisti/examples/statistics/ols.alt",
+    "alisti/examples/statistics/oscillation.alt",
+    "alisti/examples/statistics/percentiles.alt",
+    "alisti/examples/statistics/stats.alt",
+    "alisti/examples/statistics/ttest.alt",
+    "alisti/examples/waves/beats.alt",
+    "alisti/examples/waves/doppler.alt",
+    "alisti/examples/waves/packet.alt",
+    "alisti/examples/waves/slits.alt",
+    "alisti/examples/waves/standing.alt",
+    "alisti/examples/waves/string.alt",
+    "alisti/tests/axes_ref.py",
+    "alisti/tests/common.py",
+    "alisti/tests/control_ref.py",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/engine.json",
+    "alisti/tests/exact.py",
+    "alisti/tests/fourier_ref.py",
+    "alisti/tests/fuzzy_ref.py",
+    "alisti/tests/handles_ref.py",
+    "alisti/tests/interp_ref.py",
+    "alisti/tests/language_ref.py",
+    "alisti/tests/linalg_ref.py",
+    "alisti/tests/numbers_ref.py",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/optim_ref.py",
+    "alisti/tests/oracle.py",
+    "alisti/tests/pattern_ref.py",
+    "alisti/tests/plots_ref.py",
+    "alisti/tests/printf.py",
+    "alisti/tests/program.json",
+    "alisti/tests/run_js.py",
+    "alisti/tests/sets_ref.py",
+    "alisti/tests/signal_ref.py",
+    "alisti/tests/solve_ref.py",
+    "alisti/tests/stats_ref.py",
+    "alisti/tests/test_engine.py",
+    "alisti/tests/test_program.py",
+    "alisti/tests/types_ref.py"
+   ],
+   "folders": [
+    "alisti/examples",
+    "alisti/examples/ai",
+    "alisti/examples/ai/fuzzy",
+    "alisti/examples/ai/language",
+    "alisti/examples/ai/learning",
+    "alisti/examples/ai/neural",
+    "alisti/examples/ai/search",
+    "alisti/examples/circuits",
+    "alisti/examples/combinatorics",
+    "alisti/examples/computing",
+    "alisti/examples/control",
+    "alisti/examples/electromagnetism",
+    "alisti/examples/fpga",
+    "alisti/examples/geometry",
+    "alisti/examples/materials",
+    "alisti/examples/math",
+    "alisti/examples/mechanics",
+    "alisti/examples/numerical",
+    "alisti/examples/optimization",
+    "alisti/examples/physics",
+    "alisti/examples/quantum",
+    "alisti/examples/signals",
+    "alisti/examples/statistics",
+    "alisti/examples/waves"
+   ],
+   "of": [
+    "test_engine",
+    "test_program"
+   ],
+   "sha": "3d70071c9619e9467ad78a954ce3f6f57ed2d526c4ae9a94872887a9f6eaa00a",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_random": {
+   "files": [
+    "alisti/tests/common.py",
+    "alisti/tests/random.json",
+    "alisti/tests/run_js.py",
+    "alisti/tests/test_random.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_random"
+   ],
+   "sha": "71b2c31b38b35f5d9beab9f82ab6ee27b8c4985990a97c7ec199d9f9cd0dafe1",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_ranges": {
+   "files": [
+    "alisti/tests/common.py",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/exact.py",
+    "alisti/tests/fourier_ref.py",
+    "alisti/tests/linalg_ref.py",
+    "alisti/tests/matlab_ranges.json",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/oracle.py",
+    "alisti/tests/printf.py",
+    "alisti/tests/ranges.json",
+    "alisti/tests/run_js.py",
+    "alisti/tests/test_ranges.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_ranges"
+   ],
+   "sha": "bb9f855125d5210e586b5496e5705e5ef47cd4a0967717b2c508c8bfd378f477",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_refused": {
+   "files": [
+    "alisti/tests/common.py",
+    "alisti/tests/matlab_refused.json",
+    "alisti/tests/refused.json",
+    "alisti/tests/run_js.py",
+    "alisti/tests/test_refused.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_refused"
+   ],
+   "sha": "e0855d5c784abdbce7c9f0519c45a72a8fd6a6c45c5485020390c663c67530d7",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_run": {
+   "files": [
+    "alisti/src/arithmetic.js",
+    "alisti/src/axes.js",
+    "alisti/src/bits.js",
+    "alisti/src/calculator.js",
+    "alisti/src/cell.js",
+    "alisti/src/complex.js",
+    "alisti/src/control.js",
+    "alisti/src/data.js",
+    "alisti/src/eigen.js",
+    "alisti/src/engine.js",
+    "alisti/src/figure.js",
+    "alisti/src/fourier.js",
+    "alisti/src/functions.js",
+    "alisti/src/fuzzy.js",
+    "alisti/src/handles.js",
+    "alisti/src/helpers.js",
+    "alisti/src/interp.js",
+    "alisti/src/language.js",
+    "alisti/src/layout.js",
+    "alisti/src/linalg.js",
+    "alisti/src/literal.js",
+    "alisti/src/matrix.js",
+    "alisti/src/numbers.js",
+    "alisti/src/numeric.js",
+    "alisti/src/optim.js",
+    "alisti/src/pattern.js",
+    "alisti/src/plots.js",
+    "alisti/src/program.js",
+    "alisti/src/random.js",
+    "alisti/src/schur.js",
+    "alisti/src/session.js",
+    "alisti/src/sets.js",
+    "alisti/src/signal.js",
+    "alisti/src/solve.js",
+    "alisti/src/special.js",
+    "alisti/src/stats.js",
+    "alisti/src/strings.js",
+    "alisti/src/syntax.js",
+    "alisti/src/text.js",
+    "alisti/src/types.js",
+    "alisti/src/workspace.js",
+    "alisti/tests/literal.json",
+    "alisti/tests/run_js.py",
+    "alisti/tests/test_literal.py",
+    "alisti/tests/test_run.py"
+   ],
+   "folders": [
+    "alisti/examples",
+    "alisti/examples/ai",
+    "alisti/examples/circuits",
+    "alisti/examples/combinatorics",
+    "alisti/examples/computing",
+    "alisti/examples/control",
+    "alisti/examples/electromagnetism",
+    "alisti/examples/fpga",
+    "alisti/examples/geometry",
+    "alisti/examples/materials",
+    "alisti/examples/math",
+    "alisti/examples/mechanics",
+    "alisti/examples/numerical",
+    "alisti/examples/optimization",
+    "alisti/examples/physics",
+    "alisti/examples/quantum",
+    "alisti/examples/signals",
+    "alisti/examples/statistics",
+    "alisti/examples/waves"
+   ],
+   "of": [
+    "test_literal",
+    "test_run"
+   ],
+   "sha": "d8a310839642ce5d7abb2311ac616241ff99a1296dc4118eeab9867112fa3e83",
+   "seeds": [
+    20261211
+   ]
+  },
+  "test_schur": {
+   "files": [
+    "alisti/tests/common.py",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/exact.py",
+    "alisti/tests/fourier_ref.py",
+    "alisti/tests/linalg_ref.py",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/oracle.py",
+    "alisti/tests/printf.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/schur.json",
+    "alisti/tests/schur_ref.py",
+    "alisti/tests/test_schur.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_schur"
+   ],
+   "sha": "328890b9e5a21d6dca189e66eafd1af7fbdb5afbccaaf92adb6c9c30a1421574",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_session": {
+   "files": [
+    "alisti/tests/common.py",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/exact.py",
+    "alisti/tests/fourier_ref.py",
+    "alisti/tests/linalg_ref.py",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/oracle.py",
+    "alisti/tests/printf.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/session.json",
+    "alisti/tests/session_ref.py",
+    "alisti/tests/test_session.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_session"
+   ],
+   "sha": "e497c08f1ea9b5c18fe2e64c60ccc744e0648dceda7947ed5ef4112c9867418c",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_sets": {
+   "files": [
+    "alisti/tests/axes_ref.py",
+    "alisti/tests/common.py",
+    "alisti/tests/control_ref.py",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/engine.json",
+    "alisti/tests/exact.py",
+    "alisti/tests/fourier_ref.py",
+    "alisti/tests/handles_ref.py",
+    "alisti/tests/helpers_ref.py",
+    "alisti/tests/language_ref.py",
+    "alisti/tests/linalg_ref.py",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/oracle.py",
+    "alisti/tests/plots_ref.py",
+    "alisti/tests/printf.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/sets.json",
+    "alisti/tests/sets_ref.py",
+    "alisti/tests/signal_ref.py",
+    "alisti/tests/stats_ref.py",
+    "alisti/tests/test_engine.py",
+    "alisti/tests/test_sets.py",
+    "alisti/tests/types_ref.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_engine",
+    "test_sets"
+   ],
+   "sha": "d6d4fc53b9f75593f5669b6e0c5e2d0b45efbb4e39c28eec070575ce3fd2ed59",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_signal": {
+   "files": [
+    "alisti/tests/axes_ref.py",
+    "alisti/tests/common.py",
+    "alisti/tests/control_ref.py",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/engine.json",
+    "alisti/tests/exact.py",
+    "alisti/tests/fourier_ref.py",
+    "alisti/tests/handles_ref.py",
+    "alisti/tests/language_ref.py",
+    "alisti/tests/linalg_ref.py",
+    "alisti/tests/numbers_ref.py",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/oracle.py",
+    "alisti/tests/plots_ref.py",
+    "alisti/tests/printf.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/sets_ref.py",
+    "alisti/tests/signal.json",
+    "alisti/tests/signal_ref.py",
+    "alisti/tests/solve_ref.py",
+    "alisti/tests/stats_ref.py",
+    "alisti/tests/test_engine.py",
+    "alisti/tests/test_signal.py",
+    "alisti/tests/types_ref.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_engine",
+    "test_signal"
+   ],
+   "sha": "29862670406338756df088802caf71e3279925f0ea1c4b5435316474c53c0f1f",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_solve": {
+   "files": [
+    "alisti/tests/axes_ref.py",
+    "alisti/tests/common.py",
+    "alisti/tests/control_ref.py",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/engine.json",
+    "alisti/tests/exact.py",
+    "alisti/tests/fourier_ref.py",
+    "alisti/tests/handles_ref.py",
+    "alisti/tests/language_ref.py",
+    "alisti/tests/linalg_ref.py",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/oracle.py",
+    "alisti/tests/plots_ref.py",
+    "alisti/tests/printf.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/signal_ref.py",
+    "alisti/tests/solve.json",
+    "alisti/tests/solve_ref.py",
+    "alisti/tests/stats_ref.py",
+    "alisti/tests/test_engine.py",
+    "alisti/tests/test_solve.py",
+    "alisti/tests/types_ref.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_engine",
+    "test_solve"
+   ],
+   "sha": "b7ab47300892bbd87aac933895a78ec338a2a301a5cca40fe6598b2625ec703c",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_stats": {
+   "files": [
+    "alisti/tests/axes_ref.py",
+    "alisti/tests/common.py",
+    "alisti/tests/control_ref.py",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/engine.json",
+    "alisti/tests/exact.py",
+    "alisti/tests/fourier_ref.py",
+    "alisti/tests/handles_ref.py",
+    "alisti/tests/linalg_ref.py",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/oracle.py",
+    "alisti/tests/plots_ref.py",
+    "alisti/tests/printf.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/signal_ref.py",
+    "alisti/tests/stats.json",
+    "alisti/tests/stats_ref.py",
+    "alisti/tests/test_engine.py",
+    "alisti/tests/test_stats.py",
+    "alisti/tests/types_ref.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_engine",
+    "test_stats"
+   ],
+   "sha": "cd9860bf10d9d7ae22bdee6c049d2b999b64d946e3ecee2c68e6a3cc807abec8",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_strings": {
+   "files": [
+    "alisti/tests/axes_ref.py",
+    "alisti/tests/common.py",
+    "alisti/tests/control_ref.py",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/engine.json",
+    "alisti/tests/exact.py",
+    "alisti/tests/fourier_ref.py",
+    "alisti/tests/handles_ref.py",
+    "alisti/tests/language_ref.py",
+    "alisti/tests/linalg_ref.py",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/oracle.py",
+    "alisti/tests/plots_ref.py",
+    "alisti/tests/printf.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/signal_ref.py",
+    "alisti/tests/stats_ref.py",
+    "alisti/tests/strings.json",
+    "alisti/tests/test_engine.py",
+    "alisti/tests/test_strings.py",
+    "alisti/tests/types_ref.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_engine",
+    "test_strings"
+   ],
+   "sha": "77b056b8ab59050b7a859cb61f42da46ba3e95f59bb0705e44d2f32a4fbbe0ef",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_sweep": {
+   "files": [
+    "alisti/tests/axes_ref.py",
+    "alisti/tests/common.py",
+    "alisti/tests/control_ref.py",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/engine.json",
+    "alisti/tests/exact.py",
+    "alisti/tests/fourier_ref.py",
+    "alisti/tests/fuzzy_ref.py",
+    "alisti/tests/handles_ref.py",
+    "alisti/tests/interp_ref.py",
+    "alisti/tests/language_ref.py",
+    "alisti/tests/linalg_ref.py",
+    "alisti/tests/numbers_ref.py",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/optim_ref.py",
+    "alisti/tests/oracle.py",
+    "alisti/tests/pattern_ref.py",
+    "alisti/tests/plots_ref.py",
+    "alisti/tests/printf.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/sets_ref.py",
+    "alisti/tests/signal_ref.py",
+    "alisti/tests/solve_ref.py",
+    "alisti/tests/stats_ref.py",
+    "alisti/tests/sweep.json",
+    "alisti/tests/test_engine.py",
+    "alisti/tests/test_sweep.py",
+    "alisti/tests/types_ref.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_engine",
+    "test_sweep"
+   ],
+   "sha": "ce86605853b8cdab93cda16905114f366efd20f889f599697ef5627df08e3006",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_syntax": {
+   "files": [
+    "alisti/tests/common.py",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/exact.py",
+    "alisti/tests/fourier_ref.py",
+    "alisti/tests/linalg_ref.py",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/oracle.py",
+    "alisti/tests/printf.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/syntax.json",
+    "alisti/tests/test_syntax.py",
+    "alisti/tests/types_ref.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_syntax"
+   ],
+   "sha": "239432dae40620ddbbf9362e895872ae14eb3a9583e3245ad995524d44cf430f",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_text": {
+   "files": [
+    "alisti/tests/common.py",
+    "alisti/tests/printf.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/test_text.py",
+    "alisti/tests/text.json"
+   ],
+   "folders": [],
+   "of": [
+    "test_text"
+   ],
+   "sha": "d7a13a5e65997991be721f8a10715405bd435779193faaa1a9c526cfcb61f31d",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_types": {
+   "files": [
+    "alisti/tests/axes_ref.py",
+    "alisti/tests/common.py",
+    "alisti/tests/control_ref.py",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/engine.json",
+    "alisti/tests/exact.py",
+    "alisti/tests/fourier_ref.py",
+    "alisti/tests/handles_ref.py",
+    "alisti/tests/helpers_ref.py",
+    "alisti/tests/interp_ref.py",
+    "alisti/tests/language_ref.py",
+    "alisti/tests/linalg_ref.py",
+    "alisti/tests/numbers_ref.py",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/oracle.py",
+    "alisti/tests/plots_ref.py",
+    "alisti/tests/printf.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/sets_ref.py",
+    "alisti/tests/signal_ref.py",
+    "alisti/tests/stats_ref.py",
+    "alisti/tests/test_engine.py",
+    "alisti/tests/test_types.py",
+    "alisti/tests/types.json",
+    "alisti/tests/types_ref.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_engine",
+    "test_types"
+   ],
+   "sha": "4e7a3275a434d26b31bd3a86e674f7c48f46c7ecca6c24f3fc08c02725d32f1d",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_values": {
+   "files": [
+    "alisti/tests/common.py",
+    "alisti/tests/matlab_values.json",
+    "alisti/tests/run_js.py",
+    "alisti/tests/test_values.py",
+    "alisti/tests/values.json"
+   ],
+   "folders": [],
+   "of": [
+    "test_values"
+   ],
+   "sha": "c80b478644cb141d70480f488f83dfbd4ef59bb39fc60929813efe32714dcf8d",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "test_workspace": {
+   "files": [
+    "alisti/tests/common.py",
+    "alisti/tests/run_js.py",
+    "alisti/tests/test_workspace.py",
+    "alisti/tests/workspace.json"
+   ],
+   "folders": [],
+   "of": [
+    "test_workspace"
+   ],
+   "sha": "fbd9be20981bbac5256f49cf66488c6ecf6e07649921e5497e20a9643a044203",
+   "seeds": [
+    20261211,
+    777,
+    31337
+   ]
+  },
+  "audit": {
+   "files": [
+    "_data/alisti_doc.json",
+    "alisti/src/linalg.js",
+    "alisti/tests/arithmetic.json",
+    "alisti/tests/audit.py",
+    "alisti/tests/axes_ref.py",
+    "alisti/tests/common.py",
+    "alisti/tests/complex.json",
+    "alisti/tests/control_ref.py",
+    "alisti/tests/data.json",
+    "alisti/tests/doc.json",
+    "alisti/tests/eigen.json",
+    "alisti/tests/eigen_ref.py",
+    "alisti/tests/engine.json",
+    "alisti/tests/exact.py",
+    "alisti/tests/fourier.json",
+    "alisti/tests/fourier_ref.py",
+    "alisti/tests/functions.json",
+    "alisti/tests/fuzzy_ref.py",
+    "alisti/tests/handles_ref.py",
+    "alisti/tests/helpers_ref.py",
+    "alisti/tests/interp.json",
+    "alisti/tests/interp_ref.py",
+    "alisti/tests/language_ref.py",
+    "alisti/tests/linalg.json",
+    "alisti/tests/linalg_ref.py",
+    "alisti/tests/matlab_ranges.json",
+    "alisti/tests/matlab_refused.json",
+    "alisti/tests/matlab_values.json",
+    "alisti/tests/matrix.json",
+    "alisti/tests/numbers.json",
+    "alisti/tests/numbers_ref.py",
+    "alisti/tests/numeric.json",
+    "alisti/tests/numeric_ref.py",
+    "alisti/tests/optim_ref.py",
+    "alisti/tests/oracle.py",
+    "alisti/tests/pattern_ref.py",
+    "alisti/tests/plots_ref.py",
+    "alisti/tests/printf.py",
+    "alisti/tests/program.json",
+    "alisti/tests/refused.json",
+    "alisti/tests/run_js.py",
+    "alisti/tests/schur_ref.py",
+    "alisti/tests/sets_ref.py",
+    "alisti/tests/signal_ref.py",
+    "alisti/tests/solve_ref.py",
+    "alisti/tests/stats.json",
+    "alisti/tests/stats_ref.py",
+    "alisti/tests/test_complex.py",
+    "alisti/tests/test_doc.py",
+    "alisti/tests/test_eigen.py",
+    "alisti/tests/test_engine.py",
+    "alisti/tests/test_fourier.py",
+    "alisti/tests/test_linalg.py",
+    "alisti/tests/test_numeric.py",
+    "alisti/tests/test_program.py",
+    "alisti/tests/types_ref.py"
+   ],
+   "folders": [],
+   "of": [
+    "test_complex",
+    "test_doc",
+    "test_eigen",
+    "test_engine",
+    "test_fourier",
+    "test_linalg",
+    "test_numeric",
+    "test_program"
+   ],
+   "sha": "c930d9247220f0aec136bfe2b2f2a025c26b65e6c21aace1447efe11271d7542",
+   "seeds": [
+    20261211
+   ],
+   "made": "0c8bc57839645ee7a1d696a50ebb0ebe492e9a826e9e1f57ed7affec20e803eb"
+  }
+ }
+}

@@ -2,7 +2,7 @@
   "source": "alisti/src/colors.js",
   "battery": "alisti/tests/colors.test.js",
   "made_by": "python3 alisti/tests/run_js.py",
-  "made_from": "67824b740f60c1126528705206ec0ddc19f2e77ae14c18c5f11c64e1205faa32",
+  "made_from": "919640597753ff9c7f8d769100ce00880a10c51aab3a24cf001c51e55eee0e0a",
   "seed": 20261211,
   "count": 153,
   "cases": [

@@ -983,6 +983,15 @@ seconds, with more uses of the program (decision 160).
 - The demo shows the calculator too. Each GIF now has 99 seconds and about 2 MB.
 - No new function, so the count stays at 501.
 
+## Phase 82: only the tests that a change reaches (done)
+
+- The result of a battery counts for the files of `src/` that the battery needs. Before, any change in `src/` made every result old. A new file such as `calculator.js` ran the 48 batteries again.
+- The page of a battery has only these files. It stops when it reads another one, so the rule cannot miss a file.
+- `tests/run_all.py` runs the batteries, the tests and the audit that a change reaches. It sees which files each test reads while it runs.
+- A full run has 288 steps with the three seeds and took 95 minutes here. After a change in `calculator.js` alone, 8 steps run. After a change in `eigen.js`, nearly all of them run, since the engine uses it.
+- After each push, GitHub checks that the tests ran with the code that was pushed (`run_all.py --check`). It reads `tests/record.json` and runs no test.
+- No test was taken out, and each battery still runs with three seeds. The owner asked for the rule on 2026-12-29.
+
 ## Next
 
 Nothing here is started. The order waits for the owner.
@@ -1476,3 +1485,6 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
 167. The calculator starts in radians, as `sin` on the command line. It shows 12 digits, so `0.1 + 0.2` is 0.3 on the display. The copy button and Memory get
      the whole number. The stack has no fixed height of four, so no number falls off the end. `%` keeps y, so 200 ENTER 10 % + gives 220. A root of a negative
      number that is not real is an error, as `nthroot`. STO runs `A = value` on the command line, so the line is there to read. Chosen without the owner.
+168. A result counts for the files of `src/` that its battery needs, and a test is skipped when every file it read is the same. What each battery needs is found
+     from the modules its code names, so nobody keeps a list by hand. A change in `engine.js` still runs the 32 batteries that use it. Owner's decision, 2026-12-29.
+     How it is done was chosen without the owner.

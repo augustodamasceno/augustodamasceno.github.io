@@ -34,13 +34,20 @@ Texts to present Alisti, ready to copy. The first one lists what it has.
 ```text
 - Alisti is an open-source math, science, and engineering lab that runs in the browser;
 - It has 501 functions with MATLAB-compatible syntax;
-- The numerical results are checked against NumPy and in high precision with mpmath and MPFR;
+- The numerical results are checked against NumPy and in high precision with mpmath and
+  MPFR;
 - Command line, script editor, and 2-D and 3-D plots;
-- 211 example scripts, from control, signals, and circuits to FPGA design, fuzzy logic, and neural networks;
-- Profiles save the layout, variables, plots, and open files in the browser's local storage, and export them as JSON;
-- Scripts can be shared by link, with the code in the link itself, and plots exported as SVG, PDF, PNG, or JPG;
-- Memory view that shows each variable as bytes at its address, and built-in documentation with examples that run in one click;
-- Static page with no server code and no libraries, which can also run offline on your own computer (https://github.com/augustodamasceno/augustodamasceno.github.io/blob/main/alisti/INSTALL.md).
+- 211 example scripts, from control, signals, and circuits to FPGA design, fuzzy logic,
+  and neural networks;
+- Profiles save the layout, variables, plots, and open files in the browser's local
+  storage, and export them as JSON;
+- Scripts can be shared by link, with the code in the link itself, and plots exported as
+  SVG, PDF, PNG, or JPG;
+- Memory view that shows each variable as bytes at its address, and built-in
+  documentation with examples that run in one click;
+- Static page with no server code and no libraries, which can also run offline on your
+  own computer
+  (https://github.com/augustodamasceno/augustodamasceno.github.io/blob/main/alisti/INSTALL.md).
 
 Use it: https://augustodamasceno.org/alisti/
 ```
@@ -48,15 +55,23 @@ Use it: https://augustodamasceno.org/alisti/
 In Portuguese:
 
 ```text
-- O Alisti é um laboratório open source de matemática, ciência e engenharia que roda no navegador;
+- O Alisti é um laboratório open source de matemática, ciência e engenharia que roda no
+  navegador;
 - Tem 501 funções com sintaxe compatível com o MATLAB;
-- Os resultados numéricos são conferidos contra o NumPy e em alta precisão com mpmath e MPFR;
+- Os resultados numéricos são conferidos contra o NumPy e em alta precisão com mpmath e
+  MPFR;
 - Linha de comando, editor de scripts e gráficos 2-D e 3-D;
-- 211 scripts de exemplo, de controle, sinais e circuitos a projeto de FPGA, lógica fuzzy e redes neurais;
-- Perfis salvam o layout, as variáveis, os gráficos e os arquivos abertos no armazenamento local do navegador e exportam tudo em JSON;
-- Scripts podem ser compartilhados por link, com o código no próprio link, e gráficos exportados em SVG, PDF, PNG ou JPG;
-- A Memória mostra cada variável em bytes, no seu endereço, e a documentação embutida tem exemplos que rodam com um clique;
-- Página estática, sem código de servidor e sem bibliotecas, que também roda offline no seu computador (https://github.com/augustodamasceno/augustodamasceno.github.io/blob/main/alisti/INSTALL.md).
+- 211 scripts de exemplo, de controle, sinais e circuitos a projeto de FPGA, lógica
+  fuzzy e redes neurais;
+- Perfis salvam o layout, as variáveis, os gráficos e os arquivos abertos no
+  armazenamento local do navegador e exportam tudo em JSON;
+- Scripts podem ser compartilhados por link, com o código no próprio link, e gráficos
+  exportados em SVG, PDF, PNG ou JPG;
+- A Memória mostra cada variável em bytes, no seu endereço, e a documentação embutida
+  tem exemplos que rodam com um clique;
+- Página estática, sem código de servidor e sem bibliotecas, que também roda offline no
+  seu computador
+  (https://github.com/augustodamasceno/augustodamasceno.github.io/blob/main/alisti/INSTALL.md).
 
 Use aqui: https://augustodamasceno.org/pt/alisti/
 ```
@@ -64,23 +79,32 @@ Use aqui: https://augustodamasceno.org/pt/alisti/
 The second one says how Alisti is checked.
 
 ```text
-Alisti is an open source lab for math, science and engineering that runs in the browser. It has MATLAB-compatible syntax, so code written in it runs in MATLAB too.
+Alisti is an open source lab for math, science and engineering that runs in the browser.
+It has MATLAB-compatible syntax, so code written in it runs in MATLAB too.
 
-It is checked against NumPy. Where the two differ, or where NumPy has no such function, a high-precision calculation with 400 bits, done by mpmath and MPFR, decides. Matrices, control and signals are also checked in high precision, from 40 to 800 digits.
+It is checked against NumPy. Where the two differ, or where NumPy has no such function,
+a high-precision calculation with 400 bits, done by mpmath and MPFR, decides. Matrices,
+control and signals are also checked in high precision, from 40 to 800 digits.
 
 Use it: https://augustodamasceno.org/alisti/
-Code on GitHub: https://github.com/augustodamasceno/augustodamasceno.github.io/tree/main/alisti
+Code on GitHub:
+https://github.com/augustodamasceno/augustodamasceno.github.io/tree/main/alisti
 ```
 
 In Portuguese:
 
 ```text
-O Alisti é um laboratório open source de matemática, ciência e engenharia que roda no navegador. A sintaxe é compatível com o MATLAB, então o código escrito nele também roda no MATLAB.
+O Alisti é um laboratório open source de matemática, ciência e engenharia que roda no
+navegador. A sintaxe é compatível com o MATLAB, então o código escrito nele também roda
+no MATLAB.
 
-Ele é conferido contra o NumPy. Onde os dois divergem, ou onde o NumPy não tem a função, um cálculo de alta precisão, com 400 bits, feito por mpmath e MPFR decide. Matrizes, controle e sinais também são checados em alta precisão, de 40 a 800 dígitos.
+Ele é conferido contra o NumPy. Onde os dois divergem, ou onde o NumPy não tem a função,
+um cálculo de alta precisão, com 400 bits, feito por mpmath e MPFR decide. Matrizes,
+controle e sinais também são checados em alta precisão, de 40 a 800 dígitos.
 
 Use aqui: https://augustodamasceno.org/pt/alisti/
-Código no GitHub: https://github.com/augustodamasceno/augustodamasceno.github.io/tree/main/alisti
+Código no GitHub:
+https://github.com/augustodamasceno/augustodamasceno.github.io/tree/main/alisti
 ```
 
 ## Licenses

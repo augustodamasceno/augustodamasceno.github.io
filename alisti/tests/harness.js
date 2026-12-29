@@ -7,7 +7,8 @@
   SPDX-License-Identifier: BSD-2-Clause
 */
 /* Helpers for the test batteries.
- * run_js.py loads alisti/src/*.js, this file and one *.test.js in headless Chromium, then writes cases to <name>.json.
+ * run_js.py loads the files of alisti/src/ that a battery needs, this file and the battery (*.test.js) in headless Chromium,
+ * then writes its cases to <name>.json.
  * Numbers go out as the shortest decimal text, so Python reads back the same double. NaN and infinity: nan, inf, -inf.
  * A Float64Array goes out as a list of those texts, a matrix as { rows, cols, data } with the values row by row, and
  * char: true when it is text (data then holds the codes of its letters), logical: true for a logical array (data
@@ -17,6 +18,10 @@
  * each struct the values of its fields, with exception: true for the value of catch err and system for the class of a system. An array of
  * objects of plots goes out as { rows, cols, objects }, the type of each one. program.json packs its lists (packer). */
 const cases = [];
+// A module of alisti/src/, or undefined when its file is not on this page. To read any other module that is not there stops
+// the battery (run_js.py).
+const loaded = (name) => (Object.getOwnPropertyDescriptor(Alisti, name) || {}).value;
+const MATRIX = loaded('matrix');
 // Lists of numbers, packed, for scripts with large arrays: { packed: text }. The text is the shorter of the decimal texts
 // with a space between them, and = with the 64 bits of each value in base64 (little endian). A list that came before in
 // the same script is # and its place among the lists that are not #, from 0. common.py unfold reads them back.
@@ -41,13 +46,13 @@ let pack = null;
 const listOf = (x) => (pack ? pack(x) : Array.from(x, enc));
 const enc = (x) => {
   if (x instanceof Float64Array) return listOf(x);
-  if (Alisti.matrix && x instanceof Alisti.matrix.Str) return { rows: x.rows, cols: x.cols, strings: x.list };
-  if (Alisti.matrix && x instanceof Alisti.matrix.Typed) return { rows: x.rows, cols: x.cols, typed: x.kind, data: Array.from(x.list, (v) => (typeof v === 'bigint' ? String(v) : enc(v))) };
-  if (Alisti.matrix && x instanceof Alisti.matrix.Fn) return { fn: x.text };
-  if (Alisti.matrix && x instanceof Alisti.matrix.Cell) return { rows: x.rows, cols: x.cols, cells: x.list.map(enc) };
-  if (Alisti.matrix && Alisti.matrix.isGraphics && Alisti.matrix.isGraphics(x)) return { rows: x.rows, cols: x.cols, objects: x.list.map(([, kind]) => kind) };
-  if (Alisti.matrix && x instanceof Alisti.matrix.Struct) return { rows: x.rows, cols: x.cols, fields: x.fields, records: x.list.map((rec) => rec.map(enc)), ...(Alisti.matrix.isException(x) && { exception: true }), ...(Alisti.matrix.isSystem(x) && { system: Alisti.matrix.objectOf(x) }) };
-  if (Alisti.matrix && x instanceof Alisti.matrix.Mat) {
+  if (MATRIX && x instanceof MATRIX.Str) return { rows: x.rows, cols: x.cols, strings: x.list };
+  if (MATRIX && x instanceof MATRIX.Typed) return { rows: x.rows, cols: x.cols, typed: x.kind, data: Array.from(x.list, (v) => (typeof v === 'bigint' ? String(v) : enc(v))) };
+  if (MATRIX && x instanceof MATRIX.Fn) return { fn: x.text };
+  if (MATRIX && x instanceof MATRIX.Cell) return { rows: x.rows, cols: x.cols, cells: x.list.map(enc) };
+  if (MATRIX && MATRIX.isGraphics && MATRIX.isGraphics(x)) return { rows: x.rows, cols: x.cols, objects: x.list.map(([, kind]) => kind) };
+  if (MATRIX && x instanceof MATRIX.Struct) return { rows: x.rows, cols: x.cols, fields: x.fields, records: x.list.map((rec) => rec.map(enc)), ...(MATRIX.isException(x) && { exception: true }), ...(MATRIX.isSystem(x) && { system: MATRIX.objectOf(x) }) };
+  if (MATRIX && x instanceof MATRIX.Mat) {
     const out = { rows: x.rows, cols: x.cols, data: listOf(x.data) };
     if (x.imag) return { ...out, imag: listOf(x.imag) };
     return x.char ? { ...out, char: true } : x.logical ? { ...out, logical: true } : out;
@@ -111,7 +116,7 @@ const bits = (x) => {
 };
 
 // A clock for tic and toc that goes on 0.123457 s each time it is read, for each workspace. oracle.py has the same one.
-if (Alisti.language) Alisti.language.clock.now = (state) => { state.ticks = (state.ticks || 0) + 123457; return state.ticks; };
+if (loaded('language')) Alisti.language.clock.now = (state) => { state.ticks = (state.ticks || 0) + 123457; return state.ticks; };
 
 // Values where floating point goes wrong most often.
 const SPECIAL = [0, -0, 1, -1, 0.5, 2, -3, 0.1, 1 / 3, 10, 2 ** 53, 1e300, 1e-300, 5e-324, -5e-324,

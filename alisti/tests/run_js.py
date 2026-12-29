@@ -19,14 +19,20 @@ __license__ = "BSD-2-Clause"
 #     python3 alisti/tests/run_js.py engine     # one battery
 #     python3 alisti/tests/run_js.py --seed 777 # every battery with another seed, into alisti/tests/seed-777/
 #
+# run_all.py runs only the batteries and the tests that a change reaches.
+#
 # The json says what it was made from: made_from is a hash of the files of the page, and seed is the seed of the random
 # cases. common.load() refuses a json whose hash is not the one of the present files, or whose count is not the number
 # of its cases. The old json is deleted before the battery runs, so a battery that dies leaves none.
 #
-# Each page has the files of alisti/src/ (in the order of SOURCES), the example scripts of alisti/examples/ as
-# EXAMPLES (area/name to text), the Doc tab of _data/alisti_doc.json as DOC, the palettes of _data/alisti_colors.json as
-# COLORS, harness.js and one battery.
-# Then test_<name>.py checks every case of <name>.json against NumPy.
+# A page has only the files of alisti/src/ that its battery needs (needed): the ones it names, the ones these name, and so
+# on. A change in any other file cannot change the json, so made_from leaves it out. Two things keep that true. A
+# module that is not on the page stops the battery when something reads it. And each module is frozen as soon as its
+# file ran, so a file that changes the module of another one stops the batteries that have both.
+#
+# Each page also has harness.js, the battery and what the battery reads: the example scripts of alisti/examples/ as
+# EXAMPLES (area/name to text), the Doc tab of _data/alisti_doc.json as DOC and the palettes of
+# _data/alisti_colors.json as COLORS. Then test_<name>.py checks every case of <name>.json against NumPy.
 # Needs chromium.
 
 import hashlib
@@ -36,6 +42,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from functools import lru_cache
 from pathlib import Path
 
 TESTS = Path(__file__).resolve().parent
@@ -45,6 +52,9 @@ EXAMPLES = TESTS.parent / "examples"
 DOC = TESTS.parent.parent / "_data" / "alisti_doc.json"
 COLORS = DOC.with_name("alisti_colors.json")
 SOURCES = ["literal.js", "arithmetic.js", "functions.js", "special.js", "complex.js", "matrix.js", "data.js", "text.js", "random.js", "syntax.js", "workspace.js", "cell.js", "strings.js", "pattern.js", "fuzzy.js", "numbers.js", "solve.js", "interp.js", "sets.js", "helpers.js", "language.js", "stats.js", "signal.js", "control.js", "optim.js", "schur.js", "types.js", "plots.js", "handles.js", "engine.js", "program.js", "numeric.js", "fourier.js", "eigen.js", "linalg.js", "bits.js", "figure.js", "axes.js", "layout.js", "session.js", "calculator.js"]
+
+# The modules that the functions of harness.js use, for a battery that calls them.
+HARNESS = {"attempt": ["AlistiError"], "runScript": ["AlistiError", "program", "workspace"], "runPlain": ["AlistiError", "program", "workspace"]}
 
 # The seed of harness.js. Another one goes in the address of the page, and its json into a folder of its own.
 SEED = 20261211
@@ -56,17 +66,22 @@ FIRST_CASES = 2000
 FIXED_CASES = {"program": 10}
 
 PAGE = """<!doctype html><meta charset="utf-8"><pre id="out"></pre>
+<script>
+window.__absent = new Set();
+globalThis.Alisti = {{}};
+for (const name of {absent}) Object.defineProperty(Alisti, name, {{ get() {{ window.__absent.add(name); }} }});
+</script>
 {scripts}
 <script>
+if (!window.__crash && window.__absent.size) window.__crash = `it reads ${{[...window.__absent].join(', ')}}, which run_js.py did not load`;
 document.getElementById('out').textContent = JSON.stringify(window.__crash ? {{ crash: window.__crash }} : {{ cases, total }});
 </script>
 """
 
 
-def script(path):
-    code = path.read_text(encoding="utf-8")
+def script(code):
     if "</script" in code.lower():
-        sys.exit(f"{path} has </script, which would end the page early.")
+        sys.exit("A file of code has </script, which would end the page early.")
     return f"<script>\n{code}\n</script>"
 
 
@@ -75,18 +90,53 @@ def folder(seed):
     return TESTS if seed == SEED else TESTS / f"seed-{seed}"
 
 
+@lru_cache(maxsize=None)
+def modules():
+    """The file of alisti/src/ that makes each module (A.name = ...), and the files that each file needs: the ones whose
+    modules it names. A name in a comment counts too, so at worst a page has a file more."""
+    texts = {s: (SRC / s).read_text(encoding="utf-8") for s in SOURCES}
+    home = {}
+    for s, text in texts.items():
+        makes = re.findall(r"^\s*A\.(\w+) = ", text, re.M)
+        if not makes or any(m in home for m in makes):
+            sys.exit(f"alisti/src/{s} makes no module, or one that another file makes.")
+        home.update((m, s) for m in makes)
+    return home, {s: {home[m] for m in re.findall(r"\bA\.(\w+)", text) if m in home} - {s} for s, text in texts.items()}
+
+
+def battery(name):
+    return (TESTS / f"{name}.test.js").read_text(encoding="utf-8")
+
+
+def needs(text):
+    """The files of alisti/src/ that a battery with this text needs, in the order of SOURCES."""
+    home, uses = modules()
+    named = re.findall(r"\b(?:Alisti|A)\.(\w+)", text)
+    named += [m for f, names in HARNESS.items() if re.search(rf"\b{f}\b", text) for m in names]
+    wait, seen = [home[m] for m in named if m in home], set()
+    while wait:
+        s = wait.pop()
+        if s not in seen:
+            seen.add(s)
+            wait += uses[s]
+    return [s for s in SOURCES if s in seen]
+
+
+def data_of(text):
+    """What a battery with this text reads besides code: which of EXAMPLES, DOC and COLORS it names."""
+    return [d for d in ("EXAMPLES", "DOC", "COLORS") if re.search(rf"\b{d}\b", text)]
+
+
+@lru_cache(maxsize=None)
 def made_from(name):
-    """SHA-256 of what the page of a battery is made of: the files of alisti/src/, harness.js and the battery, and the
-    example scripts, the Doc tab and the palettes when the battery reads them. Line ends count as \n."""
-    battery = TESTS / f"{name}.test.js"
-    files = [SRC / s for s in SOURCES] + [TESTS / "harness.js", battery]
-    text = battery.read_text(encoding="utf-8")
-    if re.search(r"\bEXAMPLES\b", text):
-        files += sorted(EXAMPLES.rglob("*.alt"))
-    if re.search(r"\bDOC\b", text):
-        files.append(DOC)
-    if re.search(r"\bCOLORS\b", text):
-        files.append(COLORS)
+    """SHA-256 of what the page of a battery is made of: the files of alisti/src/ it needs, harness.js and the battery,
+    and the example scripts, the Doc tab and the palettes when the battery reads them. Line ends count as \n."""
+    text = battery(name)
+    data = data_of(text)
+    files = [SRC / s for s in needs(text)] + [TESTS / "harness.js", TESTS / f"{name}.test.js"]
+    files += sorted(EXAMPLES.rglob("*.alt")) if "EXAMPLES" in data else []
+    files += [DOC] if "DOC" in data else []
+    files += [COLORS] if "COLORS" in data else []
     h = hashlib.sha256()
     for p in files:
         h.update(p.relative_to(TESTS.parent.parent).as_posix().encode("utf-8") + b"\0")
@@ -105,22 +155,31 @@ def line(case):
     return text
 
 
-def run(name, seed=SEED):
-    battery = TESTS / f"{name}.test.js"
-    files = [SRC / s for s in SOURCES] + [TESTS / "harness.js"]
-    examples = {p.relative_to(EXAMPLES).with_suffix("").as_posix(): p.read_text(encoding="utf-8")
-                for p in sorted(EXAMPLES.rglob("*.alt"))}
+def page(text):
+    """The page of a battery with this text."""
+    home, _ = modules()
+    files = needs(text)
+    parts = []
+    for s in files:
+        parts += [script((SRC / s).read_text(encoding="utf-8")), "<script>" + "".join(f"Object.freeze(Alisti.{m});" for m in home if home[m] == s) + "</script>"]
+    parts.append(script((TESTS / "harness.js").read_text(encoding="utf-8")))
+    data, values = data_of(text), {}
+    if "EXAMPLES" in data:
+        values["EXAMPLES"] = {p.relative_to(EXAMPLES).with_suffix("").as_posix(): p.read_text(encoding="utf-8")
+                              for p in sorted(EXAMPLES.rglob("*.alt"))}
+    if "DOC" in data:  # the Doc tab of the page, whose examples doc.test.js runs
+        values["DOC"] = json.loads(DOC.read_text(encoding="utf-8"))
+    if "COLORS" in data:  # the palettes of the Colors menu, which colors.test.js draws with
+        values["COLORS"] = json.loads(COLORS.read_text(encoding="utf-8"))
     # As JSON inside a script: < is written as \u003c, so no text in a script can end the tag.
-    examples = "<script>\nconst EXAMPLES = " + json.dumps(examples).replace("<", "\\u003c") + ";\n</script>"
-    # The Doc tab of the page, whose examples doc.test.js runs.
-    doc = json.loads(DOC.read_text(encoding="utf-8"))
-    examples += "\n<script>\nconst DOC = " + json.dumps(doc).replace("<", "\\u003c") + ";\n</script>"
-    # The palettes of the Colors menu, which colors.test.js draws with.
-    examples += "\n<script>\nconst COLORS = " + json.dumps(json.loads(COLORS.read_text(encoding="utf-8"))) + ";\n</script>"
+    parts += [f"<script>\nconst {k} = " + json.dumps(v).replace("<", "\\u003c") + ";\n</script>" for k, v in values.items()]
     # The battery runs inside try, so an error in it is written out instead of a short list of cases.
-    body = script(battery).replace("<script>\n", "<script>\ntry {\n", 1)
+    body = script(text).replace("<script>\n", "<script>\ntry {\n", 1)
     body = body.replace("\n</script>", "\n} catch (e) { window.__crash = String((e && e.stack) || e); }\n</script>")
-    page = PAGE.format(scripts="\n".join(script(f) for f in files) + "\n" + examples + "\n" + body)
+    return PAGE.format(absent=json.dumps([m for m in home if home[m] not in files]), scripts="\n".join([*parts, body]))
+
+
+def run(name, seed=SEED):
     folder(seed).mkdir(exist_ok=True)
     out = folder(seed) / f"{name}.json"
     part = out.with_suffix(".json.part")
@@ -128,7 +187,7 @@ def run(name, seed=SEED):
     out.unlink(missing_ok=True)
     with tempfile.TemporaryDirectory() as tmp, part.open("w", encoding="utf-8") as f:
         file = Path(tmp) / "battery.html"
-        file.write_text(page, encoding="utf-8")
+        file.write_text(page(battery(name)), encoding="utf-8")
         # Parts of about PART_BYTES of JSON each. The first part takes FIRST_CASES; the next ones are sized by the
         # bytes per case seen so far. Every part runs the whole battery again, but keeps only its own cases.
         fixed = FIXED_CASES.get(name)

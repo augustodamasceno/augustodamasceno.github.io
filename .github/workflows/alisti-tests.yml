@@ -1,0 +1,21 @@
+# Says if the tests of Alisti ran with the code of each push. It runs none of them: run_all.py --check compares
+# alisti/tests/record.json, which run_all.py writes, with the files. It needs only Python and takes seconds.
+name: Alisti tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ran:
+    name: The tests ran with this code
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 alisti/tests/run_all.py --check

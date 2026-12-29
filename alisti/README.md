@@ -756,6 +756,8 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `../_data/alisti_calculator.yml` | The keys of the calculator, in the order of the screen         |
 | `tests/<name>.test.js`        | Battery of cases for `src/<name>.js`                               |
 | `tests/<name>.json`           | Output of the battery, made by `run_js.py`                         |
+| `tests/run_all.py`            | Runs what a change reaches: batteries, tests and the audit         |
+| `tests/record.json`           | Which tests passed, with which files and seeds, made by `run_all.py` |
 | `tests/test_<name>.py`        | Computes each case of `<name>.json` with NumPy and compares        |
 | `tests/oracle.py`             | Reference parser and evaluator: each line computed with NumPy      |
 | `tests/exact.py`              | Exact value of each function, from mpmath and checked by MPFR      |
@@ -1073,13 +1075,28 @@ Memory, the plots, and the commands that the worker runs (`clc`, `clear`, `clear
 `figure(n)`, `close(n)`, `clf` and `hold`, the data of a plot, Tab, a file with CRLF, the Share link and three session
 files. The page has no header and no footer of the site, and Focus hides the title and its links. The Colors menu must change the page, the plots already drawn, those behind another tab and what a script reads, and the choice must be there after a reload. The calculator must open from the line under `help` and from the menu, fit a phone with every key in sight, take a keyboard, copy and paste, use Memory through STO and RCL, and keep its stack after a reload. No script of the page may fail. `load` opens the file window of the browser, so it is not typed.
 
-Each JSON file says what it was made from. `made_from` is the SHA-256 of `src/`, `harness.js` and its battery (for `colors`, of the palettes too), and
-`seed` is the seed of its random cases. A test refuses a file made from other code, from another seed or with cases
-missing, so a battery that died cannot pass. `floors.json` has the number of cases each check saw. A check that
+Each JSON file says what it was made from. `made_from` is the SHA-256 of the page of its battery: `harness.js`, the battery, and the files
+of `src/` that it needs (for `colors`, `doc` and `program`, also the palettes, the Doc tab or the examples). `seed` is the seed of
+its random cases. A test refuses a file made from other code, from another seed or with cases missing, so a battery that
+died cannot pass. A battery needs the files it names, the ones these name, and so on. The page has only those, so a change in any
+other file cannot change its result, and the result stays valid. 16 of the 48 batteries do without the engine, and `layout.js`,
+`session.js` and `calculator.js` reach only their own battery. A battery that reads a file that is not on its page stops, and so does one
+where a file changes the module of another. `test_run.py` checks both.
+
+`run_all.py` runs the batteries and the tests that a change reaches, then the audit. It keeps, in `tests/.passed.json`, the SHA-256 of
+every file that each test read when it passed. A test whose files are the same is skipped. That file belongs to one
+computer and is not committed, and without it everything runs.
+
+`tests/record.json` is the part that is committed. For each test it has the files it read, one SHA-256 of them all and the seeds it passed
+with. `run_all.py --check` compares it with the files, in seconds, and GitHub runs that after each push
+(`.github/workflows/alisti-tests.yml`). It runs no test. It says if one was forgotten.
+
+`floors.json` has the number of cases each check saw. A check that
 sees fewer fails. `ALISTI_FLOORS=write` writes the file again after a battery changes, and the diff shows what
 changed. `run_js.py --seed 777` writes the batteries of another seed to `tests/seed-777/`, which is not committed,
 and `ALISTI_SEED=777` makes the tests read them, with half of each floor. Every limit of the tests was set from
-three seeds: the one of the repository, 777 and 31337. All 48 tests pass with each. The largest batteries, `matrix` and
+three seeds: the one of the repository, 777 and 31337. All 49 tests pass with the first one, and the 47 that read a battery of their own name
+pass with each. The largest batteries, `matrix` and
 `complex`, need more than 1.1 GB of memory and ran here under a cap of 3 GB. Each test ran under 1.5 GB.
 
 Why each result differs from NumPy, with the source code and the standards behind it, is written as comments
@@ -1092,18 +1109,24 @@ another double, the tests stop. Its last section, Lines and scripts, has every v
 not the double of the reference.
 
 ```sh
-python3 alisti/tests/run_js.py                  # runs the batteries in headless Chromium, writes tests/*.json
-                                                # (each in parts of about 4 MB, to keep memory low)
-python3 -m unittest discover -s alisti/tests    # compares each case with NumPy
+python3 alisti/tests/run_all.py                 # what a change reaches, with the three seeds
+python3 alisti/tests/run_all.py --seeds 20261211    # with the seed of the repository only
+python3 alisti/tests/run_all.py --list          # only says what would run
+python3 alisti/tests/run_all.py --all           # everything
+python3 alisti/tests/run_all.py --check         # runs nothing, says if everything ran with the present files
+
+python3 alisti/tests/run_js.py fuzzy            # one battery in headless Chromium, writes tests/fuzzy.json
+                                                # (in parts of about 4 MB, to keep memory low)
+python3 -m unittest discover -s alisti/tests -p test_fuzzy.py    # compares its cases with NumPy
 python3 alisti/tests/audit.py                   # writes AUDIT.md
 
-python3 alisti/tests/run_js.py --seed 777       # the same batteries with other random cases, into tests/seed-777/
-ALISTI_SEED=777 python3 -m unittest discover -s alisti/tests
+python3 alisti/tests/run_js.py --seed 777 fuzzy # the same battery with other random cases, into tests/seed-777/
+ALISTI_SEED=777 python3 -m unittest discover -s alisti/tests -p test_fuzzy.py
 ```
 
 Needs `chromium`, Python 3, NumPy, SciPy, mpmath and gmpy2 (`pip install numpy scipy mpmath gmpy2`), and `jekyll` for
-`test_page.py`. After any change in `src/`, in `harness.js` or in a battery, run the first three and commit the new
-JSON files and `AUDIT.md`. A change in `src/` makes every JSON file stale, so every battery runs again.
+`test_page.py`. After any change in `src/`, in `harness.js` or in a battery, run `run_all.py` and commit the
+files it writes: the JSON files, `record.json` and `AUDIT.md`.
 
 A new example `examples/<area>/foo.alt` needs its name under its area in `examples` in `_data/i18n.yml`, in English
 and Portuguese.

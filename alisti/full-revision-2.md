@@ -863,9 +863,19 @@ Checked: the 48 batteries and the 48 `test_*.py` pass with the seed of the repos
 
 Model and configuration of this phase: Claude Opus 5.6 (`claude-opus-5-6`), adaptive thinking, Claude Code 2.1.358, auto permission mode, no subagents. The work of this phase ran from 16:08 to 18:32 on 2026-12-29, in UTC. It took 123 answers, with 298 input tokens, 670,534 tokens written to the cache, 25,656,800 read from the cache and 176,928 output tokens.
 
-### Tokens and times of this work, up to 2026-12-29, 18:32 UTC
+### Phase 82: only the tests that a change reaches
 
-Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of review 1, then 67. Phase 68 took what was left open, Phase 69 the short functions of finding 297, Phase 70 the decisions to check in MATLAB, Phase 71 the functions of matrices, Phase 72 the integrals and the outputs that were missing, Phase 73 the forms that were missing, Phase 74 the lists of outputs and eval, Phase 75 the reading of the axes, Phase 76 the objects of plots, Phase 77 the look of plots, Phase 78 the lines of contour and the slices of pie, Phase 79 a color for each bar and each point, Phase 80 a menu of colors, and Phase 81 an RPN calculator. This table adds up what each one took so far. The numbers of each line are the ones written in the note of that phase, here or in `full-revision-1.md`. They come from the usage that Claude Code records for each answer of the model, each answer counted once. The time is from the first to the last answer of the phase, with the waits for the batteries inside it.
+This phase is not from a finding. The owner asked for it on 2026-12-29, since the long runs repeated tests that a change could not affect. No test was taken out, and the three seeds stay. The result of a battery now counts only for the files of `src/` that it needs, and `run_all.py` skips a test when every file it read is the same. The 48 batteries ran again with their smaller pages. Their results are the same as in the last commit, but for the five cases of `rng('shuffle')`, which come from the clock. `AUDIT.md` did not change.
+
+The owner also asked for a check on GitHub that runs no test. `run_all.py --check` compares `tests/record.json` with the files. It trusts the record, so it finds a test that was forgotten, and it cannot find a record written by hand.
+
+The owner found that ENTER on the calculator did not show the number going up. The line for typing now stays empty under the stack, with a cursor.
+
+Model and configuration of this phase: Claude Opus 5.6 (`claude-opus-5-6`), adaptive thinking, Claude Code 2.1.358, auto permission mode, no subagents. The work of this phase ran from 18:38 to 20:48 on 2026-12-29, in UTC. It took 71 answers, with 156 input tokens, 274,096 tokens written to the cache, 14,234,427 read from the cache and 96,153 output tokens.
+
+### Tokens and times of this work, up to 2026-12-29, 20:48 UTC
+
+Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of review 1, then 67. Phase 68 took what was left open, Phase 69 the short functions of finding 297, Phase 70 the decisions to check in MATLAB, Phase 71 the functions of matrices, Phase 72 the integrals and the outputs that were missing, Phase 73 the forms that were missing, Phase 74 the lists of outputs and eval, Phase 75 the reading of the axes, Phase 76 the objects of plots, Phase 77 the look of plots, Phase 78 the lines of contour and the slices of pie, Phase 79 a color for each bar and each point, Phase 80 a menu of colors, Phase 81 an RPN calculator, and Phase 82 only the tests that a change reaches. This table adds up what each one took so far. The numbers of each line are the ones written in the note of that phase, here or in `full-revision-1.md`. They come from the usage that Claude Code records for each answer of the model, each answer counted once. The time is from the first to the last answer of the phase, with the waits for the batteries inside it.
 
 | Work | When (UTC) | Time | Answers | Input, not cached | Written to the cache | Read from the cache | Output |
 |---|---|---|---|---|---|---|---|
@@ -897,8 +907,9 @@ Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of revie
 | Phase 79 | 2026-12-29, 04:05 to 04:13, 04:27 to 04:28, and 08:32 to 08:52 | 0 h 29 | 33 | 72 | 160,723 | 7,778,239 | 40,401 |
 | Phase 80 | 2026-12-29, 14:25 to 16:01 | 1 h 36 | 65 | 134 | 491,461 | 13,118,510 | 95,481 |
 | Phase 81 | 2026-12-29, 16:08 to 18:32 | 2 h 24 | 123 | 298 | 670,534 | 25,656,800 | 176,928 |
-| Total | | 56 h 23 | 4,101 | 8,394 | 22,338,213 | 907,947,564 | 5,828,938 |
+| Phase 82 | 2026-12-29, 18:38 to 20:48 | 2 h 10 | 71 | 156 | 274,096 | 14,234,427 | 96,153 |
+| Total | | 58 h 33 | 4,172 | 8,550 | 22,612,309 | 922,181,991 | 5,925,091 |
 
-Every line but the last eighteen before the total ran on Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, in Claude Code, one session that was summarized many times. The second part of Phase 62 ran on Claude Opus 5.6 (`claude-opus-5-6`), effort level `xhigh`, adaptive thinking, in Claude Code, in two sessions, with no subagent. Phase 67, the work on the header and footer, the demo and Phases 68 to 81 ran on Claude Opus 5.6 too, with effort level `xhigh` at the start and another level later. The line of the header and footer also has the commit of Phase 67. Phase 59 also used one subagent (Claude Haiku 5.5), which is not in the table: 2 answers, 4 of input not cached, 11,798 written to the cache, 4,486 read from the cache, 1,575 of output.
+Every line but the last nineteen before the total ran on Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, in Claude Code, one session that was summarized many times. The second part of Phase 62 ran on Claude Opus 5.6 (`claude-opus-5-6`), effort level `xhigh`, adaptive thinking, in Claude Code, in two sessions, with no subagent. Phase 67, the work on the header and footer, the demo and Phases 68 to 82 ran on Claude Opus 5.6 too, with effort level `xhigh` at the start and another level later. The line of the header and footer also has the commit of Phase 67. Phase 59 also used one subagent (Claude Haiku 5.5), which is not in the table: 2 answers, 4 of input not cached, 11,798 written to the cache, 4,486 read from the cache, 1,575 of output.
 
 Only the first part of Phase 62 ran on Claude Fable 5.2. The owner moved the rest to another model on 2026-12-27, when the usage limit of this one was almost reached. The two notes of Phase 62 in `full-revision-1.md` say what each part did. The line of the second part also holds the first work on Phase 67, which was done while the batteries ran.

@@ -68,6 +68,8 @@ written from the behavior MATLAB documents. NumPy is there to check the numeric 
 fitting a rule to what it prints, never by reading its source. The calls and their results are kept in `tests/matlab_ranges.json` and
 `tests/matlab_values.json`, and `test_ranges.py` and `test_values.py` compare Alisti with each one. The calls MATLAB refuses are kept in
 `tests/matlab_refused.json`, and `test_refused.py` checks that Alisti refuses each one.
+After a change, `tests/run_all.py` runs the batteries and the tests that the change reaches, with three seeds, and writes `tests/record.json`, which goes in the
+same commit. GitHub checks that record after each push (`run_all.py --check`), and runs no test.
 `alisti/AUDIT.md`, written by `tests/audit.py`, lists every case where Alisti and NumPy differ. Alisti docs are
 English only. See `alisti/README.md`.
 Every commit that changes Alisti also updates its card on the home page (`alisti_text` in `_data/i18n.yml`, EN and
