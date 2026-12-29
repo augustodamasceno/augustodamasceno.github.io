@@ -45,7 +45,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. Its 484 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra, signals, control, statistics, differential equations, optimization and fuzzy logic, with 2-D and 3-D plots. The Editor loads 211 example scripts. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
+    alisti_text: "Math, science and engineering lab that runs in the browser. Its 498 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra, signals, control, statistics, differential equations, optimization and fuzzy logic, with 2-D and 3-D plots. The Editor loads 211 example scripts. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     alisti_refs: Sources and licenses
@@ -1376,6 +1376,7 @@ en:
           - { name: "yyaxis xscale yscale zscale sgtitle", text: "yyaxis right adds a y axis on the right. xscale log makes the x axis logarithmic. sgtitle('text') puts a title over all the axes" }
           - { name: "subplot", text: "subplot(2, 1, 1) splits the plot into 2 rows and 1 column, and the next plot goes in place 1" }
           - { name: "figure close", text: "figure opens a new plot tab. close closes the last plot, close all closes every plot" }
+          - { name: "gca gcf get set", text: "h = plot(1:3) gives the line as an object, and h.LineWidth = 3 changes it on the plot. gca and gcf give the current axes and figure" }
           - { name: "%", text: "Starts a comment, up to the end of the line. In a script, lines from %{ to %} are a comment too" }
           - { name: "...", text: "Goes on with the statement on the next line of a script" }
           - { name: "Editor", text: "Tab to write a script and run every line at once. It opens and saves .alt files" }
@@ -1410,6 +1411,7 @@ en:
         logical: "logical"
         complex: "complex"
         handle: "function handle"
+        plot_object: "plot object"
         cell: "cell"
         struct: "struct"
         more_values: "{n} more values"
@@ -1621,6 +1623,21 @@ en:
           formatstar: "The * of a format takes a whole number from -1000 to 1000 before the value."
           onoff: "{text} takes on or off, such as {text} on."
           closemissing: "Plot {count} is not open."
+          noprop: "This object has no property {text} in Alisti. get(h) lists the ones it has."
+          propvalue: "{text} does not take this value."
+          noset: "Alisti does not change {text} to this value."
+          propread: "{text} is read only."
+          gone: "{text} got an object that is gone. It was deleted, or another plot took its place."
+          handleneed: "{text} takes objects of plots, such as h = plot(x), gca or gcf."
+          proppairs: "{text} takes pairs of a name and a value, as in set(h, 'LineWidth', 2)."
+          getmix: "get(h) with no name takes objects of one type."
+          axesneed: "{text} takes an axes here, such as gca or ax = subplot(2, 1, 1)."
+          axesover: "axes makes new axes only in an empty figure. Open one with figure, or use subplot."
+          claarg: "cla takes an axes and the word reset. Each one may be left out."
+          handleop: "{text} does not work on objects of plots. Read a property, such as h.YData, to get its value."
+          handleassign: "An array of objects takes only objects, as in h(2) = plot(x)."
+          figneed: "{text} takes a figure here, such as f = figure."
+          legendneed: "legend takes lines, bars or marks of one axes, as in legend([h1 h2], {'a', 'b'})."
           fignum: "{text} takes the number of a plot, a whole number from 1 to {count}, such as {text}(2)."
           pause: "pause takes one number, the seconds to wait, such as pause(0.5). Alisti does not wait."
           drawnow: "drawnow takes no value, or the word limitrate."
@@ -2027,7 +2044,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 484 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear, sinais, controle, estatística, equações diferenciais, otimização e lógica fuzzy, com gráficos 2-D e 3-D. O Editor carrega 211 scripts de exemplo. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 498 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear, sinais, controle, estatística, equações diferenciais, otimização e lógica fuzzy, com gráficos 2-D e 3-D. O Editor carrega 211 scripts de exemplo. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     alisti_refs: Fontes e licenças
@@ -3358,6 +3375,7 @@ pt:
           - { name: "yyaxis xscale yscale zscale sgtitle", text: "yyaxis right cria um eixo y à direita. xscale log deixa o eixo x logarítmico. sgtitle('texto') põe um título sobre todos os eixos" }
           - { name: "subplot", text: "subplot(2, 1, 1) divide o plot em 2 linhas e 1 coluna, e o próximo plot vai na posição 1" }
           - { name: "figure close", text: "figure abre uma aba de plot nova. close fecha o último plot, close all fecha todos" }
+          - { name: "gca gcf get set", text: "h = plot(1:3) dá a linha como objeto, e h.LineWidth = 3 muda a linha no gráfico. gca e gcf dão o eixo e a figura atuais" }
           - { name: "%", text: "Começa um comentário, até o fim da linha. Num script, as linhas de %{ a %} também são comentário" }
           - { name: "...", text: "Continua o comando na linha seguinte do script" }
           - { name: "Editor", text: "Aba para escrever um script e rodar todas as linhas de uma vez. Abre e salva arquivos .alt" }
@@ -3392,6 +3410,7 @@ pt:
         logical: "lógico"
         complex: "complexo"
         handle: "handle de função"
+        plot_object: "objeto de gráfico"
         cell: "cell"
         struct: "struct"
         more_values: "mais {n} valores"
@@ -3603,6 +3622,21 @@ pt:
           formatstar: "O * de um formato recebe um número inteiro de -1000 a 1000 antes do valor."
           onoff: "{text} recebe on ou off, como em {text} on."
           closemissing: "O Plot {count} não está aberto."
+          noprop: "Este objeto não tem a propriedade {text} no Alisti. get(h) lista as que ele tem."
+          propvalue: "{text} não aceita este valor."
+          noset: "O Alisti não muda {text} para este valor."
+          propread: "{text} é só de leitura."
+          gone: "{text} recebeu um objeto que não existe mais. Ele foi apagado, ou outro gráfico tomou o lugar dele."
+          handleneed: "{text} recebe objetos de gráficos, como h = plot(x), gca ou gcf."
+          proppairs: "{text} recebe pares de nome e valor, como em set(h, 'LineWidth', 2)."
+          getmix: "get(h) sem nome recebe objetos de um só tipo."
+          axesneed: "{text} recebe um eixo aqui, como gca ou ax = subplot(2, 1, 1)."
+          axesover: "axes só cria um eixo novo numa figura vazia. Abra uma com figure, ou use subplot."
+          claarg: "cla recebe um eixo e a palavra reset. Cada um pode ficar de fora."
+          handleop: "{text} não funciona com objetos de gráficos. Leia uma propriedade, como h.YData, para ter o valor."
+          handleassign: "Um vetor de objetos só recebe objetos, como em h(2) = plot(x)."
+          figneed: "{text} recebe uma figura aqui, como f = figure."
+          legendneed: "legend recebe linhas, barras ou marcadores de um mesmo eixo, como em legend([h1 h2], {'a', 'b'})."
           fignum: "{text} recebe o número de um gráfico, um inteiro de 1 a {count}, como {text}(2)."
           pause: "O pause recebe um número, os segundos de espera, como pause(0.5). O Alisti não espera."
           drawnow: "O drawnow não recebe valor, ou recebe a palavra limitrate."

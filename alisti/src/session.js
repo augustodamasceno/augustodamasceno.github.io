@@ -39,7 +39,7 @@
   const BAD_KEYS = ['__proto__', 'constructor', 'prototype'];
   // The keys of a plot whose text is shown as text, and so may be any text: titles, labels, legends and notes. Any
   // other text of a plot is a word of Alisti, such as a color or the name of a kind of plot (safe).
-  const TEXT = ['title', 'xlabel', 'ylabel', 'zlabel', 'legend', 'name', 'names', 'label', 'labels', 'text'];
+  const TEXT = ['title', 'xlabel', 'ylabel', 'zlabel', 'legend', 'name', 'names', 'label', 'labels', 'text', 'tag'];
   // A word: letters, digits and the signs of a color, of a line style and of a marker. It has no quote, slash,
   // backslash or semicolon, so it cannot end a CSS value and start another. The only calls it may hold are colors.
   const SAFE = /^[A-Za-z0-9_ #(),.%:+*^<>=|-]*$/;
@@ -185,6 +185,7 @@
         if (!plain(x) || !whole(x.n, 1, 999) || seen.has(x.n) || !whole(x.rows, 1, MAX_SIDE) || !whole(x.cols, 1, MAX_SIDE) || !whole(x.place, 1, x.rows * x.cols)) return fail('plots');
         seen.add(x.n);
         if (typeof x.chart !== 'boolean' || typeof x.sgtitle !== 'string' || x.sgtitle.length > MAX_TEXT || !Array.isArray(x.axes) || x.axes.length > x.rows * x.cols) return fail('plots');
+        if (x.label !== undefined && (typeof x.label !== 'string' || x.label.length > MAX_TEXT)) return fail('plots');
         for (const part of [x.sgtitleStyle, x.cmap, x.map]) if (part === undefined || !sound(part, false, 0, budget)) return fail('plots');
         const places = new Set();
         const axes = [];
@@ -194,7 +195,7 @@
           places.add(pair[0]);
           axes.push([pair[0], pair[1]]);
         }
-        list.push({ n: x.n, rows: x.rows, cols: x.cols, place: x.place, chart: x.chart, sgtitle: x.sgtitle, sgtitleStyle: x.sgtitleStyle, cmap: x.cmap, map: x.map, axes });
+        list.push({ n: x.n, rows: x.rows, cols: x.cols, place: x.place, chart: x.chart, sgtitle: x.sgtitle, sgtitleStyle: x.sgtitleStyle, cmap: x.cmap, map: x.map, ...(x.label && { label: x.label }), axes });
       }
       session.plots = { current: whole(p.current, 1, 999) && seen.has(p.current) ? p.current : null, hold: p.hold === true, list };
     }

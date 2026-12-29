@@ -175,46 +175,6 @@ class Figure(unittest.TestCase):
                     bad.append(f"{where}: label {text!r} for tick {t!r}")
         report(self, "axis", bad, len(rows), ", round steps, ticks cover the data, labels read back")
 
-    def test_bounds(self):
-        rows = [c for c in CASES if c["fn"] == "bounds"]
-        bad = []
-        for c in rows:
-            xs = np.concatenate([np.atleast_1d(value(x)) for x, _ in c["in"]])
-            ys = np.concatenate([np.atleast_1d(value(y)) for _, y in c["in"]])
-            ok = np.isfinite(xs) & np.isfinite(ys)
-            want = None if not ok.any() else {"x": [xs[ok].min(), xs[ok].max()], "y": [ys[ok].min(), ys[ok].max()]}
-            got = c["out"]
-            same = (want is None and got is None) or (
-                want is not None and got is not None
-                and all(np.float64(float(g)) == w for k in "xy" for g, w in zip(got[k], want[k])))
-            if not same:
-                bad.append(f"bounds({c['in']}): js {got}, numpy {want}")
-        report(self, "bounds", bad, len(rows))
-
-    def test_log_axis(self):
-        rows = [c for c in CASES if c["fn"] == "logAxis"]
-        bad = []
-        for c in rows:
-            lo, hi = (dec(v) for v in c["in"])
-            o = c["out"]
-            ticks = [dec(t) for t in o["ticks"]]
-            where = f"logAxis({c['in'][0]}, {c['in'][1]})"
-            ks = []
-            for t, text in zip(ticks, o["labels"]):
-                k = round(np.log10(t)) if t > 0 else None
-                if k is None or t != float(f"1e{k}") or float(text) != t:
-                    bad.append(f"{where}: tick {t!r} label {text!r} is not a power of ten")
-                    break
-                ks.append(k)
-            else:
-                steps = set(np.diff(ks))
-                if len(ks) < 2 or len(ks) > 11 or len(steps) != 1 or min(steps) < 1:
-                    bad.append(f"{where}: powers {ks} are not evenly spaced, 2 to 11 of them")
-                ends = lo < 1e-323 or hi > 1e308  # no power of ten as a double past these
-                if (not ends and (ticks[0] > lo or ticks[-1] < hi)) or dec(o["lo"]) > lo or dec(o["hi"]) < hi:
-                    bad.append(f"{where}: ticks {o['ticks']} do not cover the data")
-        report(self, "logAxis", bad, len(rows), ", powers of ten that cover the data")
-
     def test_line_spec(self):
         part = r"(--|-\.|-|:)|([o+*.xsd^v<>ph])|([rgbcmykw])"
         rows = [c for c in CASES if c["fn"] == "lineSpec"]

@@ -319,6 +319,13 @@ window.AlistiScreen = (() => {
       pool.append(panel);
       show(key);
     };
+    // Another title for a panel, as the Name of a figure gives.
+    const rename = (key, title, closeTitle) => {
+      const p = panels.get(key);
+      if (!p || (p.title === title && p.closeTitle === closeTitle)) return;
+      Object.assign(p, { title, closeTitle });
+      draw();
+    };
     // Closes a panel for good. The tab that comes to the front in its place is told to onSelect.
     const remove = (key, focus = false) => {
       const p = panels.get(key);
@@ -515,7 +522,7 @@ window.AlistiScreen = (() => {
     draw();
 
     return {
-      show, hide, add, remove, arrange, swap, tile, load, fit,
+      show, hide, add, rename, remove, arrange, swap, tile, load, fit,
       // The panels in the order of the menu, each with whether it shows now.
       list: () => [...L.FIXED, ...plots().sort((a, b) => L.plotN(a) - L.plotN(b))].filter((k) => panels.has(k))
         .map((key) => ({ key, title: panels.get(key).title, shown: L.where(state, key) === 'tree' })),

@@ -70,6 +70,9 @@
     // A function handle as it was written, as MATLAB shows it.
     if (matrix.isFn(x)) return x.text;
     // A cell array and a struct with each value on its place, as MATLAB shows them: rows of { }, or a line a field.
+    // The objects of a plot, as h = plot(x), with their main properties.
+    if (matrix.isGraphics(x)) return small ? Alisti.handles.brief(x) : Alisti.handles.describe(F, x);
+    if (matrix.isOnOff(x)) return x.data[0] ? 'on' : 'off';
     if (matrix.isCell(x) || matrix.isStruct(x)) return small ? brief(x, 24) : boxText(x);
     // Strings in double quotes, as MATLAB shows them; <missing> as it is. Rows go each on its own line.
     if (matrix.isStr(x)) {
@@ -129,7 +132,7 @@
     if (matrix.isCell(x)) {
       t = !x.list.length ? `{} (${x.rows}×${x.cols})` : x.list.length > 6 ? `{${x.rows}×${x.cols}}`
         : `{${Array.from({ length: x.rows }, (_, i) => x.list.slice(i * x.cols, (i + 1) * x.cols).map((y) => brief(y, 16)).join(', ')).join('; ')}}`;
-    } else if (matrix.isStruct(x)) t = x.list.length === 1 ? `${kindOf(x)} (${x.fields.join(', ')})` : `${s.struct} ${x.rows}×${x.cols} (${x.fields.join(', ')})`;
+    } else if (matrix.isStruct(x) && !matrix.isGraphics(x)) t = x.list.length === 1 ? `${kindOf(x)} (${x.fields.join(', ')})` : `${s.struct} ${x.rows}×${x.cols} (${x.fields.join(', ')})`;
     else t = show(x, true);
     return t.length > most ? `${t.slice(0, most - 1)}…` : t;
   };
@@ -178,7 +181,7 @@
   // The open figures by number, the current one, as MATLAB's gcf, and what each axes holds (alisti/src/axes.js). The worker keeps
   // the same, so that r = xlim gives what the plot shows.
   const AX = Alisti.axes;
-  const F = AX.create({ open: (f) => openFigure(f), wipe: (f) => wipeFigure(f), close: (f) => closeFigure(f), dress: (to, sr, a) => dress(to, sr, a), tint: (rows) => cssMap(rows) });
+  const F = AX.create({ open: (f) => openFigure(f), wipe: (f) => wipeFigure(f), close: (f) => closeFigure(f), dress: (to, sr, a) => dress(to, sr, a), drop: (f, p) => dropCell(f, p), tint: (rows) => cssMap(rows) });
   const { figs, turnTo } = F;
   // The figures that the worker has too. A new worker has none, and a session brings some that it does not have.
   let told = new WeakSet();
@@ -216,7 +219,7 @@
       li.append(
         el('span', 'alisti__name', v.name),
         el('span', 'alisti__value', show(v.live, true)),
-        el('span', 'alisti__addr', v.fn ? s.handle : v.address === null ? s.empty
+        el('span', 'alisti__addr', v.fn ? s.handle : v.graphics ? s.plot_object : v.address === null ? s.empty
           : v.matrix ? `0x${hex(v.address, 4)} · ${v.rows}×${v.cols}${kindOf(v)}` : `0x${hex(v.address, 4)}`),
         el('span', 'alisti__bytes', v.bytes.map((b) => hex(b, 2)).join(' ')),
       );
@@ -243,7 +246,7 @@
     k: 'var(--color-text-muted)', w: 'var(--color-text)',
   };
   // A color from the engine: one of the letters, or a code such as #ff8800.
-  const inkOf = (c) => (c[0] === '#' ? c : LETTERS[c]);
+  const inkOf = (c) => (c[0] === '#' || c === 'none' ? c : LETTERS[c]);
   const DASH = { '-': null, '--': '8 5', ':': '2 4', '-.': '8 4 2 4', none: null };
   const { MAX_SERIES } = AX;
   // The style of line k: from the 4th, a solid line becomes dashed; from the 7th, a line with no marker gets circles.
@@ -267,7 +270,8 @@
   const barLook = (sr) => (sr.k < 3 || (sr.spec && sr.spec.color) ? 0 : sr.k < 6 ? 1 : 2);
   const mixFaces = (root, a) => {
     for (const sr of a.series) {
-      if (FACED.has(sr.kind)) sr.face = mixed(root, sr.color, 0.35);
+      if (sr.hollow) sr.face = 'none';
+      else if (FACED.has(sr.kind)) sr.face = mixed(root, sr.color, 0.35);
       else if (BARS.has(sr.kind) && barLook(sr)) sr.face = mixed(root, sr.color, barLook(sr) === 1 ? 0.3 : 0.12);
     }
   };
@@ -290,7 +294,7 @@
   };
   // The bars of a series: d is their outline and boxes their places.
   const barMarks = (sr, d, boxes) => {
-    if (!barLook(sr) || !sr.face) return [svg('path', { d, class: 'alisti__bar', fill: sr.color })];
+    if (!sr.hollow && (!barLook(sr) || !sr.face)) return [svg('path', { d, class: 'alisti__bar', fill: sr.color })];
     const out = [svg('path', { d, class: 'alisti__fill', fill: sr.face, stroke: sr.color })];
     if (barLook(sr) === 2) out.push(svg('path', { d: stripes(boxes), class: 'alisti__stripe', stroke: sr.color }));
     return out;
@@ -400,12 +404,29 @@
     return `M${f(base)} ${f(y0)}H${f(end - s * r)}Q${f(end)} ${f(y0)} ${f(end)} ${f(y0 + r)}V${f(y1 - r)}Q${f(end)} ${f(y1)} ${f(end - s * r)} ${f(y1)}H${f(base)}Z`;
   };
   const block = (x0, x1, y0, y1) => (x1 > x0 && y1 !== y0 ? `M${x0.toFixed(1)} ${y0.toFixed(1)}H${x1.toFixed(1)}V${y1.toFixed(1)}H${x0.toFixed(1)}Z` : '');
-  const nameOf = (sr, k, a) => (Array.isArray(a.legend) && k < a.legend.length ? a.legend[k] : sr.name || fill(s.line, { n: k + 1 }));
+  // The name of a line: the one legend gave it, its DisplayName, or its number among the lines.
+  const nameOf = (sr, a) => {
+    const at = AX.named(a).find((v) => v.sr === sr);
+    return at && at.name !== null ? at.name : sr.name || sr.slice || fill(s.line, { n: (a.all || a.series).filter((v) => v.k >= 0).indexOf(sr) + 1 });
+  };
   // The attributes of a line of series sr. 'LineWidth' of 0.5, MATLAB's default, is the usual 2 px, and each point more adds 4/3 px.
-  const stroke = (sr, line = sr.spec.line) => ({ class: 'alisti__line', stroke: sr.color, 'stroke-dasharray': DASH[line], ...(sr.width && { style: `stroke-width: ${Math.max(0.5, 2 + ((sr.width - 0.5) * 4) / 3).toFixed(2)}px` }) });
+  const thick = (sr) => Math.max(0.5, 2 + ((sr.width - 0.5) * 4) / 3).toFixed(2);
+  // The dashes of a wide line grow with it.
+  const dashes = (sr, line) => (sr.width && DASH[line] ? DASH[line].split(' ').map((v) => near(v * Math.max(1, thick(sr) / 2))).join(' ') : DASH[line]);
+  const stroke = (sr, line = sr.spec.line) => ({ class: 'alisti__line', stroke: sr.color, 'stroke-dasharray': dashes(sr, line), ...(sr.width && { style: `stroke-width: ${thick(sr)}px` }) });
+  // A line of xline or yline as a series, for stroke and the legend.
+  const crossed = ({ spec, width }) => ({ kind: 'cross', spec, width, color: spec.color ? inkOf(spec.color) : 'var(--color-text-muted)' });
   // The attributes of the markers of a series: a dot and 'filled' have a full face, the others show the background.
+  // MarkerFaceColor and MarkerEdgeColor give them other colors.
   const face = (sr, marker = sr.spec.marker, color = sr.color) => {
     const full = marker === '.' || (sr.filled && !OPEN.has(marker));
+    const back = 'var(--color-surface)';
+    if (sr.mface || sr.medge || (sr.width && sr.kind.startsWith('scatter'))) {
+      const ink = (c, usual) => (!c ? usual : c === 'auto' || c === 'flat' ? color : inkOf(c));
+      const inside = marker === '.' ? ink(sr.medge, color) : OPEN.has(marker) ? 'none' : sr.mface === 'none' ? back : ink(sr.mface, full ? color : back);
+      const line = marker === '.' ? null : ink(sr.medge, full ? null : color);
+      return { class: line ? 'alisti__mark' : 'alisti__mark alisti__mark--fill', stroke: line, fill: inside, ...(sr.width && line && { style: `stroke-width: ${thick(sr)}px` }) };
+    }
     return { class: full ? 'alisti__mark alisti__mark--fill' : 'alisti__mark', stroke: full ? null : color, fill: full ? color : OPEN.has(marker) ? 'none' : 'var(--color-surface)' };
   };
   // The markers of a series at the places pts, each null or [x, y]: one path, or one for each color when scatter has a
@@ -416,17 +437,17 @@
     pts.forEach((p, i) => {
       const color = tinted(sr) ? colorAt(sr.c[i], clim) : sr.color;
       if (!p || !color) return;
-      const k = sr.size ? Math.sqrt(sr.size[sr.size.length > 1 ? i : 0] / 36) : 1;
+      const k = sr.size ? Math.sqrt(sr.size[sr.size.length > 1 ? i : 0] / 36) : (sr.msize || 6) / 6;
       if (k > 0) paths.set(color, (paths.get(color) || '') + MARKS[marker](Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10, k));
     });
     if (!paths.size) paths.set(sr.color, '');
     return [...paths].map(([color, d]) => svg('path', { d, ...face(sr, marker, color) }));
   };
-  // The ticks of axis d (x, y or z): those of xticks, or auto, with the texts of xticklabels. Ticks past the last text have none.
+  // The ticks of axis d (x, y or z): those of xticks, or auto, with the texts of xticklabels. Past the last text they start over, as MATLAB.
   const ticksOf = (a, d, auto) => {
     const list = a.ticks[d] ? a.ticks[d].map((t) => ({ t, text: short(t, 6) })) : auto;
     const names = a.names[d];
-    return names ? list.map(({ t }, i) => ({ t, text: i < names.length ? names[i] : '' })) : list;
+    return names ? list.map(({ t }, i) => ({ t, text: names.length ? names[i % names.length] : '' })) : list;
   };
   // The ticks of an axis whose ends are e, on size px: those of MATLAB's figure (axes.js) when they have the room, or fewer. Each has
   // the text of its value. need: the least px from one to the next, by the widest text.
@@ -441,7 +462,7 @@
     return list;
   };
   // The name of a series in the tooltip and the table: its legend name, or the function that drew a colored one.
-  const tagOf = (sr, a) => (sr.k >= 0 ? nameOf(sr, sr.k, a) : sr.kind);
+  const tagOf = (sr, a) => (sr.k >= 0 ? nameOf(sr, a) : sr.kind);
   // The color limits of an axes (axes.js), and its color map as the third value.
   const climOf = (a) => [...AX.colors(a), a.cmap || CMAP];
   // The color of value v within limits [lo, hi], or null for NaN.
@@ -501,11 +522,11 @@
   // room is the width from where they start to the edge of the cell.
   const legendRows = (a, measure, room) => {
     const lined = a.series.filter((sr) => sr.k >= 0);
-    const shown = a.legend !== null && (a.legend === 'show' || Array.isArray(a.legend) || (lined.length > 1 && !a.pie));
-    const named = Array.isArray(a.legend) ? lined.slice(0, a.legend.length) : lined;
+    const shown = (a.legend === 'show' || (a.legend !== null && lined.length > 1 && !a.pie)) && !(a.marks && a.marks.legend && a.marks.legend.hidden);
+    const named = shown ? AX.named(a).filter(({ sr }) => !sr.hidden) : [];
     // A name wider than the room is cut, with … at its end.
     const cut = (name) => (32 + measure(name, 'alisti__legend-text') > room ? fitted(measure, name, 'alisti__legend-text', 0, (32 - room) / 2, (room - 32) / 2).text : name);
-    const entries = shown ? named.map((sr) => cut(nameOf(sr, sr.k, a))).map((name, i) => ({ sr: named[i], name, w: 28 + measure(name, 'alisti__legend-text') })) : [];
+    const entries = named.map(({ sr, name }) => ({ sr: sr.d ? crossed(sr) : sr, name: cut(name === null ? nameOf(sr, a) : name) })).map((e) => ({ ...e, w: 28 + measure(e.name, 'alisti__legend-text') }));
     const rows = [];
     let used = Infinity;
     for (const e of entries) {
@@ -721,8 +742,7 @@
       return t;
     };
     if (a.title) titled(frame, measure, a, pad.left + plotW / 2, 4, W - 4, top - 6);
-    const gx = a.grid === true;
-    const gy = a.grid !== false;
+    const [gx, gy] = typeof a.grid === 'object' ? [a.grid.x, a.grid.y] : [a.grid === true, a.grid !== false];
     // A tilted label takes 14 px along the axis, and one that lies flat takes its width. A label of the y axis takes a line of text.
     const xShown = xTicks.filter((v) => v.t >= rx.lo && v.t <= rx.hi);
     const xNamed = labelled(xShown, (v) => px(v.t), (v) => (tilt ? 14 : measure(v.text, 'alisti__tick')), tilt ? 0 : 6);
@@ -1014,14 +1034,14 @@
         const pts = Array.from(x, (v, i) => { const p = [px(v), py(y[i])]; return ok(sr, i) && p.every(Number.isFinite) ? p : null; });
         // A marker of any size shows whole when its place is inside the axes, as in MATLAB.
         const inside = ([X, Y]) => X > pad.left - 1 && X < W - pad.right + 1 && Y > pad.top - 1 && Y < H - pad.bottom + 1;
-        if (sr.size) whole.append(...markers(sr, pts.map((p) => (p && inside(p) ? p : null)), clim));
+        if (sr.size || sr.msize) whole.append(...markers(sr, pts.map((p) => (p && inside(p) ? p : null)), clim));
         else marks.append(...markers(sr, pts, clim));
       }
     }
     // xline and yline: a line across the plot at each value, with its label at the top or the right end.
-    for (const { d, at, spec, label: one, labels, width, side } of a.crosses) {
+    for (const { d, at, label: one, labels, side, ...rest } of a.crosses) {
       const { py } = sideOf({ side });
-      const sr = { spec, width, color: spec.color ? inkOf(spec.color) : 'var(--color-text-muted)' };
+      const sr = crossed(rest);
       for (const [i, v] of at.entries()) {
         const label = labels ? labels[i] : one;
         const p = d === 'x' ? px(v) : py(v);
@@ -1308,15 +1328,13 @@
     // the side walls of view(2), is not drawn; its side is then the low one, so view(0, 0) has its floor at the bottom.
     const EDGE = 1e-9;
     const back = r3.map((v) => (v < -EDGE ? 0.5 : -0.5));
-    const grid = a.grid !== false;
+    const grid = typeof a.grid === 'object' ? [a.grid.x, a.grid.y, a.grid.z] : new Array(3).fill(a.grid !== false);
     for (let d = 0; d < 3; d++) {
       if (Math.abs(r3[d]) <= EDGE) continue;
       const [e, f] = [0, 1, 2].filter((v) => v !== d);
       const pt = (ue, uf) => { const u = [0, 0, 0]; u[d] = back[d]; u[e] = ue; u[f] = uf; return at(u); };
-      if (grid) {
-        for (const { t } of dims[e].ticks) line(pt(unit(t, e), -0.5), pt(unit(t, e), 0.5));
-        for (const { t } of dims[f].ticks) line(pt(-0.5, unit(t, f)), pt(0.5, unit(t, f)));
-      }
+      if (grid[e]) for (const { t } of dims[e].ticks) line(pt(unit(t, e), -0.5), pt(unit(t, e), 0.5));
+      if (grid[f]) for (const { t } of dims[f].ticks) line(pt(-0.5, unit(t, f)), pt(0.5, unit(t, f)));
       const c = [pt(-0.5, -0.5), pt(0.5, -0.5), pt(0.5, 0.5), pt(-0.5, 0.5)];
       for (let i = 0; i < 4; i++) line(c[i], c[(i + 1) % 4], 'alisti__base');
     }
@@ -1810,6 +1828,13 @@
     Object.assign(f, { W: 0, narrow: false });
     f.grid.style.gridTemplateColumns = `repeat(${f.cols}, minmax(0, 1fr))`;
   };
+  // delete(ax) takes the cell of one axes away.
+  const dropCell = (f, p) => {
+    const cell = f.cells.get(p);
+    if (cell) cell.div.remove();
+    f.cells.delete(p);
+    f.W = 0;
+  };
   // Where each cell of a figure goes. Places count along the rows, as in MATLAB. When the axes of a grid would be
   // less than SLIM px wide each, as two side by side on a phone, the grid becomes one column, in the order of the
   // places. A grid of two columns in a panel of 500 px stays a grid.
@@ -1835,7 +1860,8 @@
     f.cells.set(p, cell);
     place(f);
     F.axesAt(f, p);
-    hover({ get series() { return f.axes.get(p).series; }, get legend() { return f.axes.get(p).legend; } }, cell);
+    const now = () => AX.seen(f.axes.get(p));
+    hover(new Proxy({}, { get: (_, key) => now()[key] }), cell);
     return cell;
   };
   // The panel height left below the tools and the data, split among the rows: each axes 160 px or more, and at most
@@ -1850,7 +1876,7 @@
       force = true;
     }
     const rows = narrow ? Math.max(1, f.cells.size) : f.rows;
-    if (f.sgtitle) {
+    if (f.sgtitle && !(f.marks && f.marks.sgtitle && f.marks.sgtitle.hidden)) {
       const tall = Math.max(30, Math.ceil(sizeOf(f.sgtitleStyle, 16) * 1.25 + 10)) + moreLines(f.sgtitle, sizeOf(f.sgtitleStyle, 16));
       f.head.style.display = 'block';
       f.head.setAttribute('width', Math.round(width));
@@ -1872,7 +1898,7 @@
       // A plot in a small group, as when the plots are shared, goes down to 96 px, so it fits with no scroll.
       const H = Math.round(Math.max(narrow ? 200 : rows > 1 ? 160 : 96, Math.min(W * 0.8, each)));
       if (cell.hide) cell.hide();
-      drawAxes(f.axes.get(p), cell, W, H, f.name, [f.rows, f.cols]);
+      drawAxes(AX.seen(f.axes.get(p)), cell, W, H, f.name, [f.rows, f.cols]);
     }
   };
   // A run sends its events in groups, and the screen shows nothing before a group ends. So a figure that several
@@ -1892,19 +1918,27 @@
   const dress = (to, sr, a) => {
     const { kind, k } = to;
     to.color = k < 0 ? 'var(--color-text)' : sr.spec.color ? inkOf(sr.spec.color) : COLORS[k % 3];
-    if (kind === 'pie') to.name = inOne(sr.label);
+    if (kind === 'pie') to.slice = inOne(sr.label);
+    // FaceColor 'none' leaves the outline.
+    to.hollow = to.color === 'none' && (BARS.has(kind) || FACED.has(kind));
+    if (to.hollow) to.color = 'var(--color-text-muted)';
     if (a.yy) {
       if (!sr.spec.color) to.color = COLORS[a.side === 'right' ? 1 : 0];
       if (sr.spec.line === '-') to.spec = { ...sr.spec, line: TURNS[to.turn % 4] };
     } else if (k >= 0 && sr.spec && !BARS.has(kind) && !['fill', 'patch', 'boxplot', 'pie'].includes(kind)) to.spec = styled(sr.spec, k);
   };
   // Shows what a statement did to a figure, and says why when a plot did not fit.
-  const showed = ({ f, fresh, note }) => {
-    told.add(f);
+  const showed = ({ f, fresh, note, all = f ? [f] : [] }) => {
+    for (const one of all) told.add(one);
     // The engine stops at a plot that does not go with these axes, so only the lines left out are to tell.
     if (note === 'series_skip') say(fill(s.series_skip, { n: MAX_SERIES }), 'alisti__error');
-    showPlot(f);
-    redraw(f);
+    // A change of an object of another figure, as h.LineWidth = 2, leaves the plot in front where it is.
+    if (f && f.n === F.current) showPlot(f);
+    for (const one of all) {
+      one.name = inOne(`${fill(s.plot, { n: one.n })}${one.label ? `: ${one.label}` : ''}`);
+      screen.rename(L.plotKey(one.n), one.name, fill(s.close, { name: one.name }));
+      redraw(one);
+    }
     return { f, fresh };
   };
   const draw = (plot, inner) => showed(F.draw(plot, inner));
@@ -2086,13 +2120,14 @@
   const figureState = () => ({
     order: [...F.order],
     current: F.current,
+    next: F.next,
     list: [...figs.values()].map((f) => {
       const { n, again } = f;
       if (told.has(f)) return { n, again };
       told.add(f);
-      const { rows, cols, place, chart, sgtitle, axes } = f;
+      const { rows, cols, place, chart, sgtitle, sgtitleStyle, id, sub, label, tag, user, props, marks, cmap, exact, axes } = f;
       const keys = Object.keys(AX.newAxes());
-      return { n, again, whole: { rows, cols, place, chart, sgtitle, axes: new Map([...axes].map(([p, a]) => [p, Object.fromEntries(keys.map((key) => [key, a[key]]))])) } };
+      return { n, again, whole: { rows, cols, place, chart, sgtitle, sgtitleStyle, id, sub, label, tag, user, props, marks, cmap, exact, axes: new Map([...axes].map(([p, a]) => [p, Object.fromEntries(keys.map((key) => [key, a[key]]))])) } };
     }),
   });
   // Stop shows only when a run takes more than a moment, so a quick line does not make it blink.
@@ -2716,6 +2751,11 @@
 
   // ----- sessions: what a profile or a session file keeps, and how it comes back (alisti/src/session.js) -----
   const SN = Alisti.session;
+  // What a session keeps of an axes. The objects of a plot have no variable when a session opens, so their UserData stays out.
+  const kept = ({ user, exact, picked, out, heads, marks, ...a }) => ({
+    ...a, ...(picked && { picked, out }), ...(marks && { marks: Object.fromEntries(Object.entries(marks).map(([part, { user: _, ...v }]) => [part, v])) }),
+    ...Object.fromEntries(['series', 'texts', 'crosses'].map((list) => [list, a[list].map(({ user: _, ...v }) => v)])),
+  });
   const takeSession = (parts) => {
     const out = { app: SN.APP, v: SN.VERSION, saved: new Date().toISOString() };
     if (parts.layout) out.layout = screen.state();
@@ -2728,8 +2768,8 @@
         current: F.current,
         hold: Boolean(now && now.axes.get(now.place) && now.axes.get(now.place).hold),
         list: [...figs.values()].sort((a, b) => a.n - b.n).map((f) => ({
-          n: f.n, rows: f.rows, cols: f.cols, place: f.place, chart: Boolean(f.chart), sgtitle: f.sgtitle, sgtitleStyle: SN.encode(f.sgtitleStyle),
-          cmap: SN.encode(f.cmap), map: SN.encode(f.map), axes: [...f.axes].map(([p, a]) => [p, SN.encode(a)]),
+          n: f.n, ...(f.label && { label: f.label }), rows: f.rows, cols: f.cols, place: f.place, chart: Boolean(f.chart), sgtitle: f.sgtitle, sgtitleStyle: SN.encode(f.sgtitleStyle),
+          cmap: SN.encode(f.cmap), map: SN.encode(f.map), axes: [...f.axes].map(([p, a]) => [p, SN.encode(kept(a))]),
         })),
       };
     }
@@ -2757,14 +2797,19 @@
         for (const p of session.plots.list) {
           try {
             const f = F.add(p.rows, p.cols, p.n);
-            Object.assign(f, { place: p.place, chart: p.chart, sgtitle: p.sgtitle, sgtitleStyle: SN.decode(p.sgtitleStyle), cmap: SN.decode(p.cmap), map: SN.decode(p.map) });
+            const map = p.map ? SN.decode(p.map) : null;
+            Object.assign(f, { place: p.place, chart: p.chart, label: p.label || '', exact: map ? matrix.unpack(map).data : null, sgtitle: p.sgtitle, sgtitleStyle: SN.decode(p.sgtitleStyle), cmap: SN.decode(p.cmap), map });
             // An axes written before a part existed, as hold, gets it as a new axes has it.
             for (const [k, a] of p.axes) {
               const axes = { ...AX.newAxes(f.cmap), ...SN.decode(a) };
               axes.right = { ...AX.newSide(), ...axes.right };
-              f.axes.set(k, axes);
+              f.axes.set(k, Object.assign(axes, { exact: f.exact }));
             }
-            redraw(f);
+            // New ids: the ones of the file may be in use here.
+            F.renumber(f);
+            // A file from before has the names of the legend in a list.
+            for (const a of f.axes.values()) if (Array.isArray(a.legend)) AX.legendTo(a, a.legend);
+            showed({ f });
           } catch {
             closePlot(p.n);
             lost.push(p.n);

@@ -2,7 +2,7 @@
   "source": "alisti/src/ranges.js",
   "battery": "alisti/tests/ranges.test.js",
   "made_by": "python3 alisti/tests/run_js.py",
-  "made_from": "68cf6ff685856bb5f6785799dacc8dac0aa8c3f253581c3a948ca043174ffce8",
+  "made_from": "376fdd55265781518443b1cd93a3752b2300655ee61fc07f736f8f7f85f33131",
   "seed": 20261211,
   "count": 806,
   "cases": [

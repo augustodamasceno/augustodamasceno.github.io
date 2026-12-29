@@ -3,7 +3,7 @@
 ![Alisti in use: a matrix, its eigenvalues and a linear system on the command line, the variables in the Memory tab, an error with its reason, a plot, an example run from the Doc tab, a script typed in the Editor, five example scripts (a fuzzy system that brakes a car, four solids in 3-D, PID control, k-means and a terrain), the six plots in a grid and a profile saved](../assets/img/alisti-demo-en.gif)
 
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
-`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, errors, 484 functions and 12 commands. The command line, Memory, Editor, Doc and each plot are panels: tabs in groups, with a split to drag between two groups. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
+`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, errors, 498 functions and 12 commands. The command line, Memory, Editor, Doc and each plot are panels: tabs in groups, with a split to drag between two groups. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
 and so on, unless `hold on` or `subplot` puts it in the current one. Plots can be lines, steps, stems, bars, filled polygons, stacked areas, error bars, box plots, pies, arrows, contours, polar plots, 3-D points, lines and
 surfaces, and matrices as colored cells. An axes takes up to 9 lines or groups of bars. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
 runs it and stops at the first error. Lines and scripts run in a Web Worker, so the page stays free. Stop, next to the command line and next to Run in the Editor (or Ctrl+C
@@ -46,6 +46,7 @@ size(A)`, `'it''s'`, `"say ""hi"""`, `['ab' 'cd']`, `"a" + 1`, `["a" "bc"]`, `sp
 `format short`, `plot(x, y, '--o')`, `plot(x, Y)` (a line for each column), `bar(Y)` (groups), `semilogy`, `semilogx`, `loglog`, `stairs`, `stem(x, y)`, `fill(x, y, 'g')`,
 `quiver(X, Y, U, V)`, `contour(X, Y, Z, n)`, `contourf`, `axis equal`, `axis square`, `scatter`, `bar`, `histogram(x, n)`, `title`, `xlabel`, `ylabel`,
 `plot(x, y, 'LineWidth', 2, 'DisplayName', 'a')`, `scatter(x, y, sizes, c, 'filled')`, `bar(y, 0.5)`, `title({'line 1', 'line 2'})`, `quiver(X, Y, U, V, 0, 'w')`, `legend('a', 'b')`, `legend show`,
+`h = plot(x, y)`, `h.LineWidth = 2`, `set(h, 'Color', 'r')`, `get(h, 'YData')`, `ax = gca`, `ax.XTick = 1:3`, `gcf`, `findobj(gca, 'Type', 'line')`, `delete(h)`, `cla`,
 `xlim([0 5])`, `r = xlim`, `v = xticks`, `ishold`, `axis ij`, `axis image`, `ylim`, `zlim`, `clim`, `rlim`, `thetalim`, `xline(2, '--', 'limit')`, `yline`, `cmap = colormap`,
 `sprintf('%*d', 5, x)`, `sprintf('%2$s %1$s', a, b)`, `hold on`, `grid on`, `axis([0 1 -1 1])`, `axis tight`, `axis off`, `subplot(2, 1, 1)`, `figure`,
 `plot3(x, y, z, 'r')`, `surf(X, Y, Z)`, `mesh(Z)`, `view(az, el)`, `view(2)`, `zlabel`, `imagesc(x, y, C)`,
@@ -273,7 +274,7 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `hold` belongs to its axes, as MATLAB: a new figure, a new subplot and the axes after `clf` start with `hold off`,
   and `hold on` with no plot opens one. `hold all` is `hold on`. `figure(n)` takes a whole number from 1 to 999, where
   MATLAB takes up to 2147483646, and after it the next plot is drawn in plot n, in the place of what it shows.
-  `figure`, `close` and `clf` give no value, so `h = figure` is an error. `close` takes nothing, `all` or one number:
+  `f = figure` gives the figure as an object. `close` and `clf` give no value. `close` takes nothing, `all`, one number or one figure:
   `close([1 2])`, `close all force` and `clf reset` are errors. `close(n)` of a plot that is not open is an error, as in MATLAB.
 - `pause` and `drawnow` do nothing. Alisti does not wait, and it shows each plot as it is drawn. `pause(s)` takes one
   finite number and `drawnow` only the word `limitrate`. `pause('on')` and `r = pause(0)` are errors.
@@ -298,8 +299,22 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   height that stays after that is a gap, and near a pole the y axis shows the middle 90% of the values. The function gives one number for each x.
 - `patch` takes one color or a number for each polygon. A number for each corner and options such as `'EdgeColor'` are errors.
 - `r = xlim`, `r = axis`, `v = xticks`, `w = xscale`, `c = clim` and `[az, el] = view` read the current axes, and `xlim('mode')` and `xticks('mode')` say
-  who set them. `ishold` says if `hold` is on. With no plot open they give the values of empty axes and open none, where MATLAB opens a figure. `t = xticklabels`,
-  `T = view` (the matrix) and `xlim(ax)` of an axes object are errors. There is no `zticks`.
+  who set them. `ishold` says if `hold` is on. With no plot open they give the values of empty axes and open none, where MATLAB opens a figure. `t = xticklabels`
+  and `T = view` (the matrix) are errors. There is no `zticks`.
+- `h = plot(...)` and the other plots give objects, one for each line or group of bars, and `title`, `text`, `legend`, `colorbar`, `subplot`, `xline`, `sgtitle` and `figure` give theirs.
+  `h.LineWidth`, `get` and `set` read and change them, and `plot(ax, x, y)`, `title(ax, 'a')`, `xlim(ax, [0 5])` and the like take the axes first. `get(h)` lists what an object has.
+  It has fewer properties than in MATLAB, and any other name is an error. `axes` makes axes only in an empty figure, where MATLAB puts new ones over those there. Not yet: `FontSize` and `Position` of an axes, `EdgeColor` and `FaceAlpha` of bars and areas,
+  `linkaxes`, `copyobj`, `ancestor`, `findall`, `groot`, `line`, `s = set(h)`, and an output of `contour`, `pie` and `boxplot`.
+- These values of objects differ from MATLAB's. A color that no statement chose is the one the page draws, `[0.6902 0.4118 1]` for the first line. `XData` and the others are always
+  double. `Position`, `Units`, `Color`, `NumberTitle` and `Visible` of a figure keep what `set` gives them and change nothing on the page, and `Visible` of a legend is an error.
+  `h.XData = 1:5` on a line with 3 values of y draws the 3 pairs that both have, where MATLAB draws nothing until `YData` has as many.
+  `XTickLabel` is always a cell array. `[a.XGrid a.YGrid]` gives logical values, and `h(1) = []` that leaves nothing gives a `GraphicsPlaceholder`.
+- `findobj` with no object looks in every figure, without MATLAB's root, so its first object is a figure. A legend names lines and bars, and leaves out `surf`, `mesh` and
+  `contour`. `legend('hide')` takes the legend away, where MATLAB keeps it as an object that does not show.
+- An object has a class of its own, such as `matlab.graphics.chart.primitive.Line`. `==`, `~=`, `isequal`, `isempty`, `numel`, indexes and joins take objects, and `h + 1` and `h > 1` are
+  errors. `h.Visible` shows as `on`, and `double(h.Visible)` is 1. A name of a property goes in any case, and may be cut short when no other starts the same way.
+- `save` and a session write a variable of objects as `gobjects(1, 2)`, places with no object. The plot of a session comes back as it was, without its `UserData`, and `gca` or
+  `findobj` gives its objects.
 - The ends and the ticks of an axis follow a rule found by typing 1,176 calls in MATLAB R2026b. The step is 1, 2 or 5 times a power of ten. An end goes out to the
   next tick when that adds up to a quarter of the range, and stays at the data when it adds more. In MATLAB the number of steps goes with the size of the window.
   Alisti always takes that of a figure of the usual size, for its grid of `subplot`, so `r = xlim` does not depend on the screen. The page shows fewer ticks when there is no room for their texts.
@@ -716,8 +731,9 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `src/eigen.js`                | `eig`, `roots`, `svd`, `norm(A)`: Jacobi, Francis QR, `hqr2`       |
 | `src/linalg.js`               | `rank`, `pinv`, `expm`, `A^p`, `lu`, `qr`, `chol`, `cond`, `null`, `orth` |
 | `src/bits.js`                 | `bitand`, `bitshift`, `dec2bin`, `hex2dec`: whole numbers as 64 bits |
-| `src/figure.js`               | Ticks, log axes, line styles, histogram bins, colors, 3-D view, contours |
+| `src/figure.js`               | Ticks, line styles, histogram bins, colors, 3-D view, contours |
 | `src/axes.js`                 | The open figures, what each axes holds, and the ends and the ticks of an axis |
+| `src/handles.js`              | The objects of plots, as `h = plot(y)`: their properties, `get`, `set`, `findobj`, `delete` |
 | `src/layout.js`               | Where each panel of the page is: groups of tabs, splits, hidden panels |
 | `src/session.js`              | A session as JSON: layout, variables, plots and Editor files, and the check of a file that is opened |
 | `tests/<name>.test.js`        | Battery of cases for `src/<name>.js`                               |
@@ -784,8 +800,7 @@ cancel almost completely. `AUDIT.md` lists every value where `numpy.matmul` give
 
 `rand` must give the same doubles as `numpy.random.RandomState`, filled by columns, and `randn` within 2 ULP (it uses `log`).
 `figure.js` has no NumPy twin for its axes. `test_figure.py` checks that each step is 1, 2 or 5 times a power of
-ten, the ticks cover the data and each label reads back as its tick. A log axis must put its ticks at powers of
-ten, evenly spaced, that cover the data. Line styles such as `'--o'` are checked against a second parser written in
+ten, the ticks cover the data and each label reads back as its tick. Line styles such as `'--o'` are checked against a second parser written in
 Python. `histogram` must give the edges of MATLAB's rule, written again in `numeric_ref.py`, and the counts of `numpy.histogram` on
 those edges, bit for bit. The color map, the color
 index of a value and the color limits must match the same steps in NumPy, bit for bit. `sind` and `cosd` must be
@@ -801,6 +816,10 @@ implementation in Python, written from the calls typed in MATLAB. `axes.test.js`
 every error and the figures that stay open. It checks that the ends of 4,324 ranges hold the data, that the ticks go up inside them, and that no end goes out
 by more than a quarter. Then the figures go to a new workspace, as the page sends them to a new worker, and every read must give the same there.
 `test_values.py` compares 798 of the calls with what MATLAB printed, and `test_refused.py` 21 that MATLAB refuses.
+
+The objects of plots (`handles.js`) have no NumPy twin either. `handles_ref.py` is a second implementation in Python, written from 1,224 calls typed in MATLAB. `handles.test.js` runs
+9,631 sessions that make, read, change and delete objects, and `test_handles.py` compares every value, every error and the figures that stay open. Every fifth session also compares the text that each object shows on the command line. In each session a second set of figures takes
+only what the lines send, as the page does, and must end equal to the first. `test_values.py` compares 747 of the calls with what MATLAB printed, and `test_refused.py` 82 that MATLAB refuses.
 
 The bit functions (`bitand`, `bitor`, `bitxor`, `bitshift`) must give NumPy's `uint64` operators, and `dec2bin`,
 `dec2hex`, `bin2dec` and `hex2dec` must give `numpy.binary_repr`, `numpy.base_repr` and Python's `int(text, base)`.
@@ -1009,12 +1028,12 @@ functions made it, in its own line or in an earlier line that made a variable it
 one of them has no single right answer: the transcendental functions, `randn`, the special functions and the
 distributions (`INEXACT` in `oracle.py`). Such a value may differ by 2 ULP, or by 32 after a distribution. `binopdf` and `poisspdf` of
 values near 1e-124 come from `exp` of about -285, so `sweep.test.js` lets these two differ by up to 1,000. Every other
-value must be the same double. In three seeds that is 847,484 values, and none differs. Of the 100,063 values after an
+value must be the same double. In three seeds that is 1,212,014 values, and none differs. Of the 344,862 values after an
 inexact function, 105 differ, by 2 ULP at most. Of the 1,848 after a distribution, 555 differ, by 242 ULP at most.
 
-An error must have the same code as the reference. For 314 of the 363 codes that the batteries reach, the message
-must also name the same function or operator. The other 49 show a size or a piece of the line, which `oracle.py`
-does not build. `test_engine.py` has 35 lines with the column where the mark of the error goes.
+An error must have the same code as the reference. For 347 of the 397 codes that the batteries reach, the message
+must also name the same function or operator. The other 50 show a size or a piece of the line, which `oracle.py`
+does not build. `test_engine.py` has 34 lines with the column where the mark of the error goes.
 
 `x ^ 2` is `x * x` and `x ^ 0.5` is `sqrt(x)`, both exact. Every other power is C's `pow`. Chromium does this, and
 `arithmetic.js` and `numeric_ref.power` write the rule down, so both sides take the same steps. glibc's `pow(x, 2)`

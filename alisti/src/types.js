@@ -585,6 +585,7 @@
       case 'isa': {
         const w = wordOf(args[1]);
         if (w === null) bad('classname');
+        if (mm.isGraphics(a) && w === 'handle') return flag(true);
         return flag(own(GROUPS, w) ? GROUPS[w].includes(classOf()) : classOf() === w);
       }
       case 'cast': {

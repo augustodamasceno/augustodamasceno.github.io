@@ -926,12 +926,22 @@ seconds, with more uses of the program (decision 160).
 - `xlim` on polar axes, `rlim` on any other axes, `close(7)` of a plot that is not open and a plot that cannot share the axes stop the script, as in MATLAB. They were lines of the page before.
 - 1,176 calls typed in MATLAB.
 
+## Phase 76: objects of plots (done)
+
+- `h = plot(x, y)`, `ax = subplot(2, 1, 1)`, `t = title('a')`, `l = legend` and the others give objects, one for each line. `h.LineWidth = 3`, `ax.XLim` and `t.String` change and read the plot.
+- `gca`, `gcf`, `get`, `set`, `axes`, `cla`, `delete`, `findobj`, `isgraphics`, `ishandle`, `ishghandle`, `isvalid`, `isprop` and `gobjects`. 498 functions.
+- The axes come first in `plot(ax, x, y)`, `title(ax, 'a')`, `xlim(ax, [0 5])`, `legend(ax, 'a')` and the like, and `legend(h, 'a')` names the lines in `h`.
+- `src/handles.js` has the properties, by type. The page makes in its plot the changes that the worker sends.
+- `sgtitle` before the first `subplot` stays in the same figure.
+- 1,224 calls typed in MATLAB.
+
 ## Next
 
 Nothing here is started. The order waits for the owner.
 
 - Assignments: complex values in arrays of singles.
-- Plots: handles such as `h = plot(x, y)`, with `set`, `get`, `gca` and `gcf`.
+- Plots: `linkaxes`, `[C, h] = contour`, objects for the slices of `pie` and the parts of `boxplot`, `FontSize` of axes, and the edges, line widths and transparency of bars, areas and surfaces.
+- `arrayfun` and `cellfun` with a function that gives strings, and `grid minor`.
 - Two findings of the first review stay as they are, and the README says so: least squares with `NaN` or `Inf` in `A` (248) and `polyfit` with the same `x` twice (250).
 
 Not planned: arrays of three dimensions, and with them `squeeze` and `permute` (decision 164).

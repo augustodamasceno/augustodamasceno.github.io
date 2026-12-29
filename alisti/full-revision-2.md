@@ -723,9 +723,32 @@ Checked: the 45 batteries and the 45 `test_*.py` pass with the seed of the repos
 
 Model and configuration of this phase: Claude Opus 5.6 (`claude-opus-5-6`), adaptive thinking, Claude Code 2.1.358, auto permission mode, no subagents. The session was summarized during the phase, when its context filled up. MATLAB R2026b ran in MATLAB Online, in headless Chromium, and every line was typed in its command window. The three seeds ran beside the work of the next phase. The work of this phase ran from 22:05 to 22:58, from 23:18 to 23:21, from 01:53 to 01:55 on 2026-12-29 and from 02:08 to 02:09 on 2026-12-29, in UTC. It took 105 answers, with 214 input tokens, 739,765 tokens written to the cache, 23,347,880 read from the cache and 201,545 output tokens.
 
-### Tokens and times of this work, up to 2026-12-29, 02:09 UTC
+### Phase 76: objects of plots
 
-Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of review 1, then 67. Phase 68 took what was left open, Phase 69 the short functions of finding 297, Phase 70 the decisions to check in MATLAB, Phase 71 the functions of matrices, Phase 72 the integrals and the outputs that were missing, Phase 73 the forms that were missing, Phase 74 the lists of outputs and eval, and Phase 75 the reading of the axes. This table adds up what each one took so far. The numbers of each line are the ones written in the note of that phase, here or in `full-revision-1.md`. They come from the usage that Claude Code records for each answer of the model, each answer counted once. The time is from the first to the last answer of the phase, with the waits for the batteries inside it.
+This phase gives an object for each thing a plot draws, so a script can change a plot after it is drawn: `h = plot(x, y); h.LineWidth = 3`. 14 functions are new, so Alisti has 498: `gca`, `gcf`, `get`, `set`, `axes`, `cla`, `delete`, `findobj`, `isgraphics`, `ishandle`, `ishghandle`, `isvalid`, `isprop` and `gobjects`. 1,224 calls were typed in MATLAB R2026b for it. No source of MATLAB was read.
+
+- `h = plot(x, y)` gives one object for each line, and `bar`, `title`, `text`, `legend`, `colorbar`, `subplot`, `xline`, `figure` and the others give theirs. `h.XData`, `ax.XLim` and `t.String` read and change the plot.
+- `get(h)`, `get(h, 'Color')`, `set(h, 'Color', 'r')` and `set` with several objects and a cell array of values.
+- The axes come first in `plot(ax, x, y)`, `title(ax, 'a')`, `xlim(ax, [0 5])` and the like. `legend(h, 'a')` names the lines in `h`.
+- `findobj` looks for objects by type or by property.
+- `src/handles.js` (new) has the properties of each type. The worker sends each change, and the page makes it in its own plot.
+
+Where MATLAB gives something else:
+
+- An object has fewer properties. Any other name is an error.
+- A color that no statement chose is the one the page draws, such as `[0.6902 0.4118 1]` for the first line.
+- `axes` makes axes only in an empty figure. `Position` of an axes is not there yet.
+- `save` and a session keep the plot and not the objects: a variable of objects comes back as places with no object.
+
+15 error codes are new, in English and in Portuguese: `noprop`, `propvalue`, `noset`, `propread`, `gone`, `handleneed`, `proppairs`, `getmix`, `axesneed`, `axesover`, `claarg`, `handleop`, `handleassign`, `figneed` and `legendneed`.
+
+Checked: the 46 batteries and the 46 `test_*.py` pass with the seed of the repository, and `audit.py` wrote AUDIT.md again. The new battery, `handles`, has 9,631 sessions. `handles_ref.py` is a second implementation in Python, and every value, every error and every figure left open agrees. `test_values.py` compares 747 of the calls with what MATLAB printed, and `test_refused.py` 82 that MATLAB refuses. The seed 777 found one error: a new color on an `xline` dropped its line style. After the fix, the seed of the repository ran again in full, and the seeds 777 and 31337 ran again in the ten batteries that draw or run scripts. The other batteries of those two seeds passed before the fix, which changes one line of `src/axes.js`. In the three seeds, 1,212,014 values have no inexact function behind them and none differs. Of 344,862 values after an inexact function, 105 differ, by 2 ULP at most. Of 1,848 after a distribution, 555 differ, by 242 ULP at most, as before. Of 3,780 in the lines with the p-values of `corrcoef`, 763 differ. The batteries reach 397 error codes, and 347 of them must name what the reference names. The GIF of the demo is from before this phase.
+
+Model and configuration of this phase: Claude Opus 5.6 (`claude-opus-5-6`), adaptive thinking, Claude Code 2.1.358, auto permission mode, no subagents. The session was summarized during the phase, when its context filled up. MATLAB R2026b ran in MATLAB Online, in headless Chromium, and every line was typed in its command window. The three seeds ran beside the work of the next phases. The work of this phase ran on 2026-12-29 from 00:26 to 01:53, from 01:55 to 02:08, from 02:09 to 02:28, from 04:04 to 04:06 and from 04:58 to 05:06, in UTC. It took 287 answers, with 578 input tokens, 2,003,074 tokens written to the cache, 67,614,730 read from the cache and 450,681 output tokens.
+
+### Tokens and times of this work, up to 2026-12-29, 05:06 UTC
+
+Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of review 1, then 67. Phase 68 took what was left open, Phase 69 the short functions of finding 297, Phase 70 the decisions to check in MATLAB, Phase 71 the functions of matrices, Phase 72 the integrals and the outputs that were missing, Phase 73 the forms that were missing, Phase 74 the lists of outputs and eval, Phase 75 the reading of the axes, and Phase 76 the objects of plots. This table adds up what each one took so far. The numbers of each line are the ones written in the note of that phase, here or in `full-revision-1.md`. They come from the usage that Claude Code records for each answer of the model, each answer counted once. The time is from the first to the last answer of the phase, with the waits for the batteries inside it.
 
 | Work | When (UTC) | Time | Answers | Input, not cached | Written to the cache | Read from the cache | Output |
 |---|---|---|---|---|---|---|---|
@@ -751,8 +774,9 @@ Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of revie
 | Phase 73 | 2026-12-28, 20:02 to 20:46, 21:44 to 21:46, and 22:58 to 23:18 | 1 h 06 | 117 | 236 | 695,074 | 29,005,700 | 154,522 |
 | Phase 74 | 2026-12-28, 20:46 to 21:16, 21:46 to 22:05, and 23:21 to 00:26 of 2026-12-29 | 1 h 54 | 96 | 198 | 481,979 | 22,793,460 | 121,940 |
 | Phase 75 | 2026-12-28, 22:05 to 22:58, 23:18 to 23:21, and 2026-12-29, 01:53 to 01:55 and 02:08 to 02:09 | 1 h 01 | 105 | 214 | 739,765 | 23,347,880 | 201,545 |
-| Total | | 47 h 25 | 3,340 | 6,796 | 17,763,346 | 740,854,275 | 4,743,947 |
+| Phase 76 | 2026-12-29, 00:26 to 01:53, 01:55 to 02:08, 02:09 to 02:28, 04:04 to 04:06, and 04:58 to 05:06 | 2 h 10 | 287 | 578 | 2,003,074 | 67,614,730 | 450,681 |
+| Total | | 49 h 35 | 3,627 | 7,374 | 19,766,420 | 808,469,005 | 5,194,628 |
 
-Every line but the last twelve before the total ran on Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, in Claude Code, one session that was summarized many times. The second part of Phase 62 ran on Claude Opus 5.6 (`claude-opus-5-6`), effort level `xhigh`, adaptive thinking, in Claude Code, in two sessions, with no subagent. Phase 67, the work on the header and footer, the demo and Phases 68 to 75 ran on Claude Opus 5.6 too, with effort level `xhigh` at the start and another level later. The line of the header and footer also has the commit of Phase 67. Phase 59 also used one subagent (Claude Haiku 5.5), which is not in the table: 2 answers, 4 of input not cached, 11,798 written to the cache, 4,486 read from the cache, 1,575 of output.
+Every line but the last thirteen before the total ran on Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, in Claude Code, one session that was summarized many times. The second part of Phase 62 ran on Claude Opus 5.6 (`claude-opus-5-6`), effort level `xhigh`, adaptive thinking, in Claude Code, in two sessions, with no subagent. Phase 67, the work on the header and footer, the demo and Phases 68 to 76 ran on Claude Opus 5.6 too, with effort level `xhigh` at the start and another level later. The line of the header and footer also has the commit of Phase 67. Phase 59 also used one subagent (Claude Haiku 5.5), which is not in the table: 2 answers, 4 of input not cached, 11,798 written to the cache, 4,486 read from the cache, 1,575 of output.
 
 Only the first part of Phase 62 ran on Claude Fable 5.2. The owner moved the rest to another model on 2026-12-27, when the usage limit of this one was almost reached. The two notes of Phase 62 in `full-revision-1.md` say what each part did. The line of the second part also holds the first work on Phase 67, which was done while the batteries ran.

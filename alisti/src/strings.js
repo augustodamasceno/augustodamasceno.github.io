@@ -429,6 +429,7 @@
     };
     if (either(mm.isFn)) return both(mm.isFn) && (a === b || (a.name !== null && a.name === b.name));
     if (either(mm.isStr)) return sameStrings(asStrings(a, true), asStrings(b, true), nan);
+    if (either(mm.isGraphics)) return both(mm.isGraphics) && size() && a.list.every(([id], k) => id === b.list[k][0]);
     if (either(mm.isStruct)) {
       if (!both(mm.isStruct) || !size() || a.fields.length !== b.fields.length || !a.fields.every((f) => b.fields.includes(f))) return false;
       return a.list.every((rec, k) => a.fields.every((f, j) => isequal(rec[j], b.list[k][b.fields.indexOf(f)], bad, nan)));
@@ -446,6 +447,7 @@
     const mm = M();
     if (mm.isFn(v)) return 'function_handle';
     if (mm.isCell(v)) return 'cell';
+    if (mm.isGraphics(v) || mm.isOnOff(v)) return A.handles.classOf(v);
     if (mm.isStruct(v)) return mm.objectOf(v) || 'struct';
     if (mm.isStr(v)) return mm.isAbsent(v) ? 'missing' : 'string';
     if (mm.isTyped(v)) return v.kind;
@@ -561,5 +563,5 @@
     }
   };
 
-  A.strings = { FUNCTIONS, run, texts, back, single, trim, unescape, isequal, SPACES };
+  A.strings = { FUNCTIONS, run, texts, back, single, trim, unescape, isequal, classOf, SPACES };
 })(globalThis.Alisti = globalThis.Alisti || {});

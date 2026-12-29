@@ -14,23 +14,7 @@ const { create } = Alisti.workspace;
 // fields), title(...) and the other figure statements { figure: change }; [a, b] = f(x) gives
 // { outputs: [[name, value]] }. A line that
 // ends with ; gives { quiet: true, out }. disp(x) gives { disp: value }, fprintf(...) gives { print: text }.
-const line = (ws, text) => attempt(() => encode(text, evaluate(text, ws)));
-// What a statement gave, as line() records it.
-const encode = (text, r) => {
-  let out;
-  if (r.none) out = { none: true };
-  else if (r.acts) out = { acts: r.acts.map((p) => encode(text, p)) };
-  else if (r.disp !== undefined) out = { disp: enc(r.disp) };
-  else if (r.print !== undefined) out = { print: r.print };
-  else if (r.outputs) out = { outputs: r.outputs.map((o) => [o.name, enc(o.value)]) };
-  else if (r.draw) {
-    // Each field of a series: arrays of numbers as enc writes them, the rest (spec, group, rows, label) as they are.
-    const series = r.draw.series.map((s) => Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v instanceof Float64Array ? enc(v) : v])));
-    out = { draw: { kind: r.draw.kind, series } };
-  } else if (r.figure) out = { figure: r.figure };
-  else out = r.name === 'ans' && !/^\s*ans\s*(\([^=]*\))?\s*=(?!=)/.test(text) ? enc(r.value) : { set: r.name, value: enc(r.value) };
-  return r.quiet ? { quiet: true, out } : out;
-};
+const line = (ws, text) => attempt(() => encodeStatement(text, evaluate(text, ws)));
 const value = (text, ans) => {
   const ws = create();
   if (ans !== null) ws.set('ans', ans);

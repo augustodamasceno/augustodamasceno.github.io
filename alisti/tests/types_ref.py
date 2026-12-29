@@ -633,6 +633,8 @@ def mine(name, values):
         w = O.word_of(values[1])
         if w is None:
             fail("classname", name)
+        if O.is_objects(a) and w == "handle":
+            return flag(True)
         groups = {"integer": INTS, "float": ["double", "single"], "numeric": NUMERIC}
         return flag(O.class_of(a) in groups.get(w, [w]))
     if name == "cast":

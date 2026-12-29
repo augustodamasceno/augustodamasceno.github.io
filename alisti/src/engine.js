@@ -44,7 +44,7 @@
     linspace: [2, 3], size: [1, Infinity], numel: [1, Infinity], length: [1, 1], zeros: [0, 2], ones: [0, 2],
     NaN: [0, 2], nan: [0, 2], Inf: [0, 2], inf: [0, 2],
     eye: [0, 2], rand: [0, 2], randn: [0, 2], rng: [1, 1], reshape: [2, 3], repmat: [2, 3], true: [0, 2], false: [0, 2],
-    randperm: [1, 2], strings: [0, 2], missing: [0, 0], ishold: [0, 0],
+    randperm: [1, 2], strings: [0, 2], missing: [0, 0], ishold: [0, 1],
   };
   // Functions that end in sizes, with how many values they take before a third size. Sizes of 1 after the second change
   // nothing, as MATLAB: zeros(2, 3, 1) is zeros(2, 3).
@@ -114,7 +114,7 @@
   const FREE = new Set(['area', 'colormap', 'cool', 'errorbar', 'gray', 'hot', 'jet', 'polarplot', 'shading', 'cummax', 'cummin',
     'histcounts', 'interp2', 'spline', 'pchip', 'arrayfun', 'structfun', 'sind', 'cosd', 'tand', 'deg2rad', 'rad2deg',
     'deval', 'ishold', 'xlim', 'ylim', 'zlim', 'clim', 'rlim', 'thetalim', 'xline', 'yline',
-    'strings', 'missing', 'ismissing', 'nnz', 'flip', 'rot90', 'sub2ind', 'ind2sub', 'accumarray', 'ismember', 'union', 'intersect', 'setdiff', 'setxor',
+    ...Object.keys(A.handles.FUNCTIONS), 'strings', 'missing', 'ismissing', 'nnz', 'flip', 'rot90', 'sub2ind', 'ind2sub', 'accumarray', 'ismember', 'union', 'intersect', 'setdiff', 'setxor',
     'sortrows', 'randi', 'magic', 'isvector', 'isrow', 'iscolumn', 'isscalar', 'ismatrix', 'eps', 'realmax', 'realmin',
     'error', 'warning', 'MException', 'throw', 'rethrow', 'assert', 'nargin', 'nargout', 'narginchk', 'feval', 'eval', 'func2str', 'str2func', 'tic', 'toc',
     'quantile', 'prctile', 'iqr', 'skewness', 'kurtosis', 'movmean', 'zscore', 'normpdf', 'normcdf', 'norminv', 'tcdf', 'binopdf', 'poisspdf',
@@ -231,6 +231,7 @@
   const refuse = (node, what, ...vals) => {
     if (vals.some(M().isFn)) throw fail('fnop', node, what);
     if (vals.some(M().isCell)) throw fail('cellop', node, what);
+    if (vals.some(M().isGraphics)) throw fail('handleop', node, what);
     if (vals.some(M().isStruct)) throw fail('structop', node, what);
   };
 
@@ -394,6 +395,10 @@
     if (mm.isFn(rhs) || mm.isFn(old)) throw fail('fnop', node, '()');
     // A string array takes the texts and numbers of a cell array: x(1) = {5} puts "5".
     if (mm.isCell(rhs) && mm.isStr(old) && !mm.isAbsent(old)) return assign(at, ws, textsOf(node, 'string', rhs), old);
+    // An array of double keeps the number of an object, as MATLAB: h = zeros(1, 3); h(1) = plot(x). An array of objects takes the
+    // number of one.
+    if (old !== null && mm.isGraphics(rhs) && !mm.isBox(old) && !mm.isFn(old) && !mm.isChar(old) && !mm.isLogical(old)) return assign(at, ws, numbersOf(ws, rhs), old);
+    if (mm.isGraphics(old) && rhs !== mm.NOTHING && !mm.isGraphics(rhs)) return assign(at, ws, objectsOf(node, ws, rhs), old);
     if ([rhs, old].some((v) => mm.isCell(v) || mm.isStruct(v))) return assignBox(node, ws, rhs, old);
     // Strings: x(k) = "b", 'b' or 5 puts one string; [] deletes. A new place left between is <missing>.
     if (old === null ? mm.isStr(rhs) : mm.isStr(old)) {
@@ -509,6 +514,12 @@
       } else {
         const field = fieldOf(step, ws);
         if (!mm.isStruct(v)) throw fail('notstruct', node, label);
+        // h.LineWidth: a property of each object (handles.js).
+        if (mm.isGraphics(v)) {
+          list = mm.listF(v).map(([id]) => A.handles.get(handleCtx(node, ws), id, field));
+          label += `.${field}`;
+          return;
+        }
         const k = v.fields.indexOf(field);
         if (k < 0) throw fail('nofield', node, field);
         list = mm.listF(v).map((rec) => rec[k]);
@@ -527,6 +538,15 @@
       const field = fieldOf(step, ws);
       const s = fresh ? new mm.Struct(1, 1, [], [[]]) : old;
       if (!mm.isStruct(s)) throw fail('notstruct', node, label);
+      // h.LineWidth = 2 changes the object, and h stays the same. In a.Title.String = 'x' the title is the object that changes.
+      if (mm.isGraphics(s)) {
+        if (s.list.length !== 1) throw fail('structarray', node, label, s.list.length);
+        const [[id]] = s.list;
+        const now = rest.length ? A.handles.get(handleCtx(node, ws), id, field) : null;
+        const next = rest.length ? put(node, now, rest, ws, rhs, `${label}.${field}`) : rhs;
+        if (now === null || !mm.isGraphics(now)) A.handles.set(handleCtx(node, ws), id, field, next === mm.NOTHING ? mm.empty() : next);
+        return s;
+      }
       if (mm.objectOf(s)) throw fail(mm.isException(s) ? 'exceptionset' : 'systemset', node, label);
       if (s.list.length !== 1) throw fail('structarray', node, label, s.list.length);
       const k = s.fields.indexOf(field);
@@ -536,6 +556,11 @@
     if (step.kind === '()' && !rest.length) return assign(at, ws, rhs, old);
     const cell = step.kind === '{}';
     if (!fresh && !(cell ? mm.isCell(old) : mm.isStruct(old))) throw fail(cell ? 'notcell' : 'notstruct', node, label);
+    // h(2).LineWidth = 3: the object at that place changes.
+    if (!cell && !fresh && mm.isGraphics(old)) {
+      put(node, index(at, ws, old), rest, ws, rhs, `${label}()`);
+      return old;
+    }
     const base = !fresh ? old : cell ? new mm.Cell(0, 0, []) : new mm.Struct(0, 0, [], []);
     if (at.args.length > 2) throw fail('dims', node, label);
     const [r, c] = mm.shape(base);
@@ -1132,6 +1157,8 @@
   const SETS = A.sets.FUNCTIONS;
   // plus, colon, count, cell2mat, range and the like are in helpers.js.
   const HELPERS = A.helpers.FUNCTIONS;
+  // gca, get, set, delete and the others that take the objects of plots are in handles.js.
+  const HANDLES = A.handles.FUNCTIONS;
   const LANGUAGE = A.language.FUNCTIONS;
   const STATS = A.stats.FUNCTIONS;
   const SIGNAL = A.signal.FUNCTIONS;
@@ -1631,6 +1658,26 @@ const src = partsOf(a);
       if (n > 1) throw fail('outputs', node, name, 1);
       return [rng(node, ws, true)];
     }
+    if (own(HANDLES, name)) {
+      const outs = handleCall(node, ws, listAll(node.args, ws));
+      if (!outs.length) throw fail('noval', node, name);
+      if (n > 1) throw fail('outputs', node, name, 1);
+      return outs;
+    }
+    // map = colormap('hot') gives the map it sets.
+    if (name === 'colormap') {
+      if (n > 1) throw fail('outputs', node, name, 1);
+      const vals = listAll(node.args, ws);
+      // colormap(ax) alone reads the map of these axes.
+      if (vals.length === 1 && isAxes(ws, vals[0])) return [A.handles.get(handleCtx(node, ws), vals[0].list[0][0], 'Colormap')];
+      const { r } = statement(node, ws, vals);
+      act(node, ws, r);
+      return [A.handles.get(handleCtx(node, ws), r.figure.at ?? madeBy(ws, name, r)[0], 'Colormap')];
+    }
+    if (GIVES.has(name)) {
+      if (n > 1) throw fail('outputs', node, name, 1);
+      return [given(node, ws)];
+    }
     if (STATEMENTS.has(name)) throw fail('noval', node, name);
     if (ORDERING.has(name) && !node.plain && !node.listed && node.args.length > 1) return ordered(node, ws, n).slice(0, n);
     if (own(FLAG_AT, name) && !node.plain && node.args.length > 1) return flagged(node, ws, n);
@@ -1733,7 +1780,7 @@ const src = partsOf(a);
     || own(FIGURE, name) || own(LOGIC, name) || own(NUMERIC, name) || own(COMPLEX, name) || own(ARRAY, name) || own(BITS, name)
     || own(CELLS, name) || own(STRINGS, name) || own(FUZZY, name) || own(NUMBERS, name) || own(SOLVE, name) || own(INTERP, name)
     || own(SETS, name) || own(LANGUAGE, name) || own(STATS, name) || own(SIGNAL, name) || own(CONTROL, name) || own(OPTIM, name) || own(SCHUR, name)
-    || own(PATTERN, name) || own(TYPES, name) || own(HELPERS, name);
+    || own(PATTERN, name) || own(TYPES, name) || own(HELPERS, name) || own(HANDLES, name);
   const reserved = (name) => (known(name) && !FREE.has(name)) || KEYWORDS.has(name);
   // The values of a call, after its count is checked, as { args }, or { outs }, the outputs, when types.js has them: for single
   // and integer values. Text only goes where the function takes it.
@@ -2003,6 +2050,8 @@ const src = partsOf(a);
     return re.map((x, k) => (name === 'xcorr' && k ? x : sum(x, im[k])));
   };
 
+  const ONOFF_TEXT = new Set(['char', 'string', 'strcmp', 'strcmpi', 'strncmp', 'strncmpi']);
+  const onOffText = (v) => (M().isOnOff(v) ? M().text(v.data[0] ? 'on' : 'off') : v);
   const valuesOf = (node, ws, n, draws = false) => {
     const name = node.name;
     const table = own(SPECIAL, name) ? SPECIAL : own(DATA, name) ? DATA : own(TEXT, name) ? TEXT : own(LOGIC, name) ? LOGIC
@@ -2029,6 +2078,9 @@ const src = partsOf(a);
     let given = listAll(node.args, ws);
     if (long) given = shorter(node, given);
     if (lists || long) check(given.length);
+    // Visible and the like are 'on' or 'off' for the functions of text.
+    if (given.some(M().isOnOff) && (ONOFF_TEXT.has(name) || (name.startsWith('isequal') && given.some((v) => M().isChar(v) || M().isStr(v))))) given = given.map(onOffText);
+    if (name === 'double' && M().isGraphics(given[0])) return { outs: [numbersOf(ws, given[0])] };
     const quick = simple(node, given, ws, n);
     if (quick) return { outs: quick };
     // quad('sin', a, b) and quad('x.^2', a, b), as MATLAB: the name of a function, or an expression in x, or in the
@@ -2363,20 +2415,20 @@ const src = partsOf(a);
     }
   };
   // cellfun, arrayfun, structfun and feval alone on a line call their function for no output too. With one that gives
-  // no value, what each call does comes in acts, in order: arrayfun(@(k) fprintf('%d\n', k), 1:3). With no place to
-  // call it at, nothing is given, as MATLAB.
+  // no value, what each call does goes out by the emit of the scope: arrayfun(@(k) fprintf('%d\n', k), 1:3). With no place
+  // to call it at, nothing is given, as MATLAB.
   const CALLERS = new Set(['cellfun', 'arrayfun', 'structfun', 'feval']);
   const doCaller = (node, ws) => {
     const args = values(node, ws);
     if (node.name === 'feval') return A.language.run('feval', args, 0, { ...languageCall(node, ws), call: (fn, vals) => [doFn(fn, node, ws, vals)] })[0];
-    const acts = [];
     const outs = A.cell.run(node.name, args, 0, { ...cellCtx(node, ws), call: (fn, vals) => {
       const r = doFn(fn, node, ws, vals);
       if ('value' in r) return [r.value];
-      acts.push(...(r.acts || [r]));
+      // Each goes out now, in the order of the calls.
+      scopeOf(ws).emit({ ...r, quiet: Boolean(node.quiet) });
       return [];
     } });
-    return outs.length ? { value: outs[0] } : acts.length ? { acts } : { none: true };
+    return outs.length ? { value: outs[0] } : { none: true };
   };
   // eval, which runs a text in the workspace of the call. The texts of a call: the first one, and the second one, which is
   // read only when an error stops the first, as MATLAB.
@@ -2568,6 +2620,11 @@ const src = partsOf(a);
   const joined = (node, parts) => {
     const mm = M();
     const all = parts.flat();
+    if (all.some(mm.isGraphics)) {
+      if (all.some((v) => mm.isCell(v) || mm.isFn(v))) throw fail('handleop', node, '[]');
+      return joinBox(node, parts.map((items) => items.filter((v) => !isNone(v)).map((v) => (mm.isGraphics(v) ? v : objectsOf(node, node.ws, v)))));
+    }
+    if (all.some(mm.isOnOff) && all.some((v) => mm.isChar(v) || mm.isStr(v))) return joined(node, parts.map((items) => items.map(onOffText)));
     if (all.some(mm.isCell) && all.some(mm.isAbsent)) throw fail('missing', node, '[]');
     if (all.some(mm.isCell) && all.some(mm.isStr)) return joined(node, parts.map((items) => items.map((v) => (mm.isCell(v) ? cellStr(node, v) : v))));
     const hollow = (v) => (mm.isMat(v) || mm.isTyped(v)) && mm.numel(v) === 0;
@@ -3011,6 +3068,7 @@ const src = partsOf(a);
         if (own(C, node.name)) return C[node.name];
         if (UNITS.has(node.name)) return mm.cplx(1, 1, Float64Array.of(0), Float64Array.of(1));
         if (BARE.has(node.name)) return special(node, ws, []);
+        if (A.handles.BARE.has(node.name) || ALONE.has(node.name)) return results({ ...node, type: 'call', args: [] }, ws, 1)[0];
         if (own(A.figure.maps, node.name)) return arrayCall(node, [])[0];
         if (node.name === 'colormap') return mapNow(ws);
         if (READS.has(node.name) && node.name !== 'view') return reads(node, ws)[0];
@@ -3024,7 +3082,7 @@ const src = partsOf(a);
       case 'matrix': {
         const parts = node.rows.map((items) => listAll(items, ws, end));
         if (parts.some((items) => items.some(mm.isFn))) throw fail('fnop', node, '[]');
-        return joined(node, parts);
+        return joined(parts.flat().some(mm.isGraphics) ? { ...node, ws } : node, parts);
       }
       // { }: each value in a place of its own, a cell array or [] too. Rows need the same number of values; one that
       // gives none, as {c{:}} of an empty c, is left out.
@@ -3086,6 +3144,7 @@ const src = partsOf(a);
         if (mm.isStr(v)) throw fail('strop', node, '~');
         refuse(node, '~', v);
         const L = truth(node, mm.toDouble(v));
+        if (mm.isOnOff(v)) return mm.onOff(1 - L.data[0]);
         return new mm.Mat(L.rows, L.cols, L.data.map((x) => 1 - x), false, true);
       }
       // && and || look at the right side only when the left does not decide, as MATLAB.
@@ -3116,8 +3175,9 @@ const src = partsOf(a);
           }
         }
         if ((mm.isSystem(left) || mm.isSystem(right)) && !own(COMPARE, node.type)) return A.control.operate(node.type, left, right, badOf({ ...node, name: node.type }));
+        if ((node.type === '==' || node.type === '~=') && (mm.isGraphics(left) || mm.isGraphics(right))) return sameObjects(node, ws, left, right);
         refuse(node, node.type, left, right);
-        if (own(COMPARE, node.type)) return compare(node, left, right);
+        if (own(COMPARE, node.type)) return compare(node, ...((mm.isOnOff(left) && isWord(right)) || (mm.isOnOff(right) && isWord(left)) ? onOffPair(node, left, right) : [left, right]));
         if (node.type === '&' || node.type === '|') return both(node, node.type, left, right);
         if (mm.isStr(left) || mm.isStr(right)) {
           if (node.type !== '+') throw fail('strop', node, node.type);
@@ -3161,8 +3221,9 @@ const src = partsOf(a);
     }
   };
 
-  // Figure statements: [fewest, most] values. They give no value: { draw } adds lines or bars to a plot, { figure }
-  // changes the current one (title, labels, legend, grid, hold, axis, subplot). The page keeps the figures.
+  // Figure statements: [fewest, most] values. { draw } adds lines or bars to a plot, { figure } changes the current one
+  // (title, labels, legend, grid, hold, axis, subplot). With a name on the left, as h = plot(y), they give objects
+  // (handles.js). The figures are in axes.js, and the page keeps its own.
   const FIGURE = {
     plot: [1, 27], semilogy: [1, 27], loglog: [1, 27], scatter: [2, 6], bar: [1, 3], histogram: [1, 2], title: [1, 1],
     xlabel: [1, 1], ylabel: [1, 1], legend: [0, Infinity], grid: [0, 1], hold: [0, 1], axis: [1, 5], subplot: [1, 3],
@@ -3654,29 +3715,47 @@ const src = partsOf(a);
   // The words of the axes that give a value: the limits, axis, the ticks and the scales, with no value, and 'mode' for the limits
   // and the ticks. ishold says if hold is on.
   const READS = new Set(['xlim', 'ylim', 'zlim', 'clim', 'rlim', 'thetalim', 'axis', 'xticks', 'yticks', 'xscale', 'yscale', 'zscale', 'view', 'ishold']);
+  // The variable that an expression reads from, as a in a, a(2) and s.a, or null.
+  const rootOf = (node) => (node.type === 'name' || node.type === 'call' ? node.name : node.type === 'get' ? node.name || (node.base && rootOf(node.base)) || null : null);
   const reads = (node, ws, n = 1) => {
     const { name } = node;
-    if (!READS.has(name) || (node.args || []).length > 1) return null;
+    if (!READS.has(name)) return null;
     const mm = M();
-    const mode = Boolean(node.args && node.args.length);
+    let args = node.args || [];
+    // The axes first, as xlim(ax): a variable or gca, which a second look does not change.
+    let at;
+    if (args.length && args[0].type !== 'value' && (ws.has(rootOf(args[0])) || (args[0].type === 'name' && args[0].name === 'gca'))) {
+      const v = run(args[0], ws);
+      if (mm.isGraphics(v)) {
+        const found = v.list.length === 1 ? figures(ws).find(v.list[0][0]) : null;
+        if (v.list.length === 1 && !found) throw fail('gone', node, name);
+        if (!found || found.kind !== 'axes') throw fail('axesneed', node, name);
+        at = found.a.id;
+        args = args.slice(1);
+      }
+    }
+    if (args.length > 1) return null;
+    const mode = args.length > 0;
     if (mode) {
-      if (['axis', 'xscale', 'yscale', 'zscale', 'view', 'ishold'].includes(name) || node.args[0].type === 'get') return null;
+      if (['axis', 'xscale', 'yscale', 'zscale', 'view'].includes(name) || args[0].type === 'get') return null;
+      if (name === 'ishold') throw fail('axesneed', node, name);
       // Only a word is read here: a call would run twice, as rand in xlim([0 rand]).
-      const { type, name: from } = node.args[0];
+      const { type, name: from } = args[0];
       if (!(type === 'char' || type === 'str' || type === 'value' || (type === 'name' && ws.has(from)))) return null;
-      if (lowerOf(run(node.args[0], ws)) !== 'mode') return null;
+      if (lowerOf(run(args[0], ws)) !== 'mode') return null;
     }
     if (n > (name === 'view' ? 2 : 1)) throw fail('outputs', node, name, 1);
     if (name === 'view' && n < 2) return null;
-    const got = figures(ws).read(name, mode);
+    const got = figures(ws).read(name, mode, at);
     if (typeof got === 'string' && got.startsWith('!')) throw fail(got.slice(1), node, name);
     if (name === 'view') return got;
     return [typeof got === 'string' ? mm.text(got) : typeof got === 'boolean' ? new mm.Mat(1, 1, Float64Array.of(got ? 1 : 0), false, true) : got === null ? new mm.Mat(0, 0) : mm.row(got)];
   };
   const mapsNow = new WeakMap();
   const setMap = (ws, map) => { if (map) mapsNow.set(scopeOf(ws).root, map); else mapsNow.delete(scopeOf(ws).root); };
-  const mapNow = (ws) => mapsNow.get(scopeOf(ws).root)
-    || new (M().Mat)(A.figure.MAP_SIZE, 3, Float64Array.from(A.figure.colormap().flat(), (v) => v / 255));
+  // The map the page starts with.
+  const firstMap = () => new (M().Mat)(A.figure.MAP_SIZE, 3, Float64Array.from(A.figure.colormap().flat(), (v) => v / 255));
+  const mapNow = (ws) => mapsNow.get(scopeOf(ws).root) || firstMap();
   // colormap(name) and colormap(map), as MATLAB: { rows, map }, rows of whole numbers [r, g, b] from 0 to 255 and the map as
   // a matrix. Both are null for the map the page starts with.
   const mapOf = (node, name, v) => {
@@ -3959,7 +4038,7 @@ const src = partsOf(a);
     if (!(typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= MAX_FIGURE)) throw fail('fignum', node, name, MAX_FIGURE);
     return { figure: name === 'figure' ? { open: v } : { close: v } };
   };
-  const figureCall = (node, ws) => {
+  const figureCall = (node, ws, aimed = false) => {
     const mm = M();
     const name = node.name;
     const [fewest, most] = FIGURE[name];
@@ -4093,8 +4172,8 @@ const src = partsOf(a);
     if (name === 'errorbar') return drawn(errorbarsOf(node, name, args));
     if (name === 'colormap') {
       const { rows, map } = mapOf(node, name, args[0]);
-      setMap(ws, map);
-      return { figure: { colormap: rows }, map };
+      if (!aimed) setMap(ws, map);
+      return { figure: { colormap: rows, exact: map && map.data }, ...(!aimed && { map }) };
     }
     // shading flat, interp or faceted: how the surfaces of the axes are colored.
     if (name === 'shading') {
@@ -4226,17 +4305,188 @@ const src = partsOf(a);
     return start(n);
   };
 
+  // ----- the objects of plots (handles.js) -----
+  // What a statement drew or changed inside an expression, as h = plot(x) does, goes out at once, by the emit of its scope.
+  const send = (ws, r) => { const { emit } = scopeOf(ws); if (emit) emit(r); };
+  const act = (node, ws, r) => { drew(node, ws, r); send(ws, { ...r, quiet: true }); };
+  const handleCtx = (node, ws) => ({
+    F: figures(ws),
+    bad: (code, text = node.name) => { throw fail(code, node, text); },
+    change: (c) => act(node, ws, { figure: c }),
+    open: () => act(node, ws, { figure: { open: null } }),
+    colormap: () => firstMap(),
+    sizes: (args) => sizeArgs(node, args).slice(0, 2),
+  });
+  const handleCall = (node, ws, args) => {
+    const [fewest, most] = HANDLES[node.name];
+    if (args.length < fewest || args.length > most) throw fail('arity', node, node.name, most === Infinity ? `${fewest}+` : fewest === most ? `${fewest}` : `${fewest}_${most}`);
+    return A.handles.run(node.name, args, handleCtx(node, ws));
+  };
+  const isWord = (v) => M().isChar(v) || M().isStr(v);
+  // The numbers MATLAB keeps for objects in an array of double, and the objects of numbers.
+  const numbersOf = (ws, v) => M().tidy(new (M().Mat)(v.rows, v.cols, Float64Array.from(v.list, (ref) => A.handles.numberOf(figures(ws), ref))));
+  const objectsOf = (node, ws, v) => {
+    const F = figures(ws);
+    const ids = isWord(v) ? null : A.handles.idsOf(F, v);
+    if (!ids || ids.includes(null)) throw fail('handleassign', node, node.name);
+    return M().graphics(...M().shape(v), ids.map((id) => A.handles.refOf(F, id)));
+  };
+  // h == g, for two arrays of objects, or one with numbers: a figure is equal to its number.
+  const sameObjects = (node, ws, left, right) => {
+    const F = figures(ws);
+    const mm = M();
+    if (mm.isFn(left) || mm.isFn(right) || mm.isCell(left) || mm.isCell(right) || [left, right].some((v) => mm.isStruct(v) && !mm.isGraphics(v))) throw fail('handleop', node, node.type);
+    const plain = (v) => {
+      if (mm.isGraphics(v)) return numbersOf(ws, v);
+      if (!isWord(v)) return mm.toDouble(v);
+      const [r, c] = mm.shape(v);
+      return mm.tidy(new mm.Mat(r, c, new Float64Array(r * c).fill(NaN)));
+    };
+    return compare(node, plain(left), plain(right));
+  };
+  // h.Visible == 'on'.
+  const onOffPair = (node, left, right) => {
+    const [mark, text] = M().isOnOff(left) ? [left, right] : [right, left];
+    const w = lowerOf(text);
+    if (w !== 'on' && w !== 'off') throw fail('onoff', node, node.type);
+    return [mark.data[0], w === 'on' ? 1 : 0];
+  };
+  // The words that give an object, as h = plot(x), and those that may take the axes first, as plot(ax, x).
+  const PARTS = ['title', 'xlabel', 'ylabel', 'zlabel', 'legend', 'colorbar'];
+  const LINKS = new Set(Object.keys(A.handles.WORDS).filter((name) => own(FIGURE, name) && !['pie', 'boxplot', 'contour', 'contourf'].includes(name)));
+  const GIVES = new Set([...LINKS, 'xline', 'yline', 'text', ...PARTS, 'sgtitle', 'subplot', 'figure', 'clf', 'close']);
+  const ALONE = new Set(['figure', 'clf', 'close', 'legend', 'colorbar']);
+  const NO_AXES = new Set(['polarplot', 'sgtitle', 'figure', 'close', 'clf', 'drawnow', 'pause']);
+  // The options of a plot word that its own code reads, in lower case. The others are properties of what it draws, set after it.
+  const READ_HERE = (name) => (LINED.has(name) ? LINE_NAMES : WRITTEN.has(name) ? new Set(['fontsize', 'fontweight', 'color', ...(name === 'text' ? ['horizontalalignment'] : [])]) : FILLED.has(name) ? new Set(['facecolor', 'displayname']) : new Set());
+  // A statement of a plot word: { r, sets }, where r is what figureCall gives and sets are the properties still to change, as
+  // [name, value].
+  const isAxes = (ws, v) => { const at = M().isGraphics(v) && v.list.length === 1 && figures(ws).find(v.list[0][0]); return Boolean(at) && at.kind === 'axes'; };
+  const statement = (node, ws, asked = null) => {
+    const mm = M();
+    const { name } = node;
+    let vals = asked || listAll(node.args || [], ws);
+    const F = figures(ws);
+    let at;
+    // legend(h, names) names the lines of h.
+    let picked = null;
+    const pick = () => {
+      if (name !== 'legend' || !vals.length || !mm.isGraphics(vals[0])) return;
+      const found = mm.listF(vals[0]).map(([id]) => F.find(id));
+      if (found.includes(null)) throw fail('gone', node, name);
+      if (found.length === 1 && found[0].kind === 'axes' && at === undefined) return;
+      if (!found.length || !found.every((v) => (v.kind === 'cross' || (v.kind === 'series' && v.o.k >= 0)) && v.a === found[0].a)) throw fail('legendneed', node, name);
+      picked = found.map((v) => v.o.id);
+      if (at === undefined) at = found[0].a.id;
+      vals = vals.slice(1);
+    };
+    pick();
+    if (vals.length && mm.isGraphics(vals[0])) {
+      const [first] = vals;
+      if (first.list.length !== 1 && name !== 'close') throw fail('axesneed', node, name);
+      const found = first.list.map(([id]) => F.find(id));
+      if (found.includes(null)) throw fail('gone', node, name);
+      if (['figure', 'close', 'clf'].includes(name)) {
+        if (vals.length > 1 || found.some(({ kind }) => kind !== 'figure')) throw fail('figneed', node, name);
+        if (name === 'clf') return { r: { figure: { clf: true, of: first.list[0][0] } }, sets: [] };
+        vals = [found[0].f.n];
+      } else {
+        if (found[0].kind !== 'axes' || NO_AXES.has(name)) throw fail('axesneed', node, name);
+        if (name === 'subplot' && vals.length === 1) return { r: { figure: { turn: first.list[0][0] } }, sets: [] };
+        if (name === 'subplot') throw fail('axesneed', node, name);
+        [at] = first.list[0];
+        vals = vals.slice(1);
+        pick();
+      }
+    }
+    const sets = [];
+    // stem(x, 'filled') fills the marks with the color of the line.
+    if (name === 'stem') {
+      const k = vals.findIndex((v) => lowerOf(v) === 'filled');
+      if (k > 0) { vals = [...vals.slice(0, k), ...vals.slice(k + 1)]; sets.push(['MarkerFaceColor', mm.text('auto')]); }
+    }
+    const kind = name === 'figure' ? 'figure' : A.handles.WORDS[name];
+    if (kind) {
+      // The pairs at the end whose names are properties.
+      let k = vals.length;
+      while (k > 1 && isWord(vals[k - 2]) && A.handles.nameIn(kind, A.handles.wordOf(vals[k - 2]) || '')) k -= 2;
+      const here = READ_HERE(name);
+      const rest = [];
+      for (let i = k; i < vals.length; i += 2) {
+        const w = A.handles.wordOf(vals[i]);
+        if (here.has(w.toLowerCase())) rest.push(vals[i], vals[i + 1]);
+        else sets.push([A.handles.nameIn(kind, w), vals[i + 1]]);
+      }
+      vals = [...vals.slice(0, k), ...rest];
+      if (name === 'figure' && k > 1) throw fail('noprop', node, A.handles.wordOf(vals[k - 2]) || name);
+      // A number and pairs together are an error in MATLAB too.
+      if (name === 'figure' && k === 1 && sets.length) throw fail('arity', node, name, '0_1');
+    }
+    const r = figureCall({ ...node, args: vals.map((value) => ({ type: 'value', value, pos: node.pos })) }, ws, at !== undefined);
+    if (picked) r.figure = { ...r.figure, picked };
+    if (at !== undefined) for (const part of ['draw', 'figure']) if (r[part]) r[part] = { at, ...r[part] };
+    return { r, sets };
+  };
+  // The ids of what a statement of name drew or made.
+  const madeBy = (ws, name, r) => {
+    const F = figures(ws);
+    if (r.draw) return [...F.last];
+    const f = F.figs.get(F.current);
+    if (name === 'figure' || name === 'clf') return [f.id];
+    if (name === 'sgtitle') return [f.sub];
+    const at = r.figure && r.figure.at;
+    const a = at === undefined ? f.axes.get(f.place) : F.find(at).a;
+    return [PARTS.includes(name) ? a.heads[name === 'ylabel' && a.yy && a.side === 'right' ? 'yright' : name] : a.id];
+  };
+  const setMade = (node, ws, r, sets) => {
+    const ids = madeBy(ws, node.name, r);
+    for (const id of ids) for (const [key, v] of sets) A.handles.set(handleCtx(node, ws), id, key, v);
+    return ids;
+  };
+  // A plot word alone on its line.
+  const plotted = (node, ws, quiet) => {
+    const { r, sets } = statement(node, ws);
+    drew(node, ws, r);
+    if (!sets.length) return { ...r, quiet };
+    send(ws, { ...r, quiet });
+    setMade(node, ws, r, sets);
+    return { none: true, quiet };
+  };
+  // The value of a plot word: the object of each line, bar, text and so on, as a column, or as a row for bar and area.
+  const given = (node, ws) => {
+    const { name } = node;
+    const { r, sets } = statement(node, ws);
+    if (r.none || (name === 'legend' && !r.figure.legend) || (name === 'colorbar' && !r.figure.colorbar)) throw fail('noval', node, name);
+    act(node, ws, r);
+    if (name === 'close') return 1;
+    const ids = setMade(node, ws, r, sets);
+    return A.handles.valueOf(figures(ws), ids, ['bar', 'barh', 'area'].includes(name));
+  };
+
   // Runs one line in a workspace (workspace.js). An expression goes to ans; name = expr goes to name.
   // Returns { name, value, quiet }, { draw, quiet } for plot(...) and the other plots, { parts, quiet } for bode, a list of them, { figure, quiet } for title,
   // legend, hold and the other figure statements, { none: true, quiet } for rng(...),
   // { disp: value, quiet } for disp(x), { print: text, quiet } for fprintf(...), { acts: [...], quiet } for what the
-  // calls of arrayfun(@(k) disp(k), 1:3) did, each as execute gives it, or
+  // calls of arrayfun(@(k) disp(k), 1:3) did, each as execute gives it, { none: true, quiet } for delete(h), or
   // { outputs: [{ name, value }], quiet } for [a, b] = f(...), without the outputs skipped with ~.
   // quiet: the line ends with ;. Throws AlistiError, and then the workspace does not change.
   const parseLine = (text) => A.syntax.parse(A.syntax.command(text));
   const evaluate = (text, ws) => execute(parseLine(text), ws);
   // Runs the tree of one statement, as evaluate does with its text.
   const execute = (tree, ws) => {
+    const scope = scopeOf(ws);
+    if (scope.emit) return perform(tree, ws);
+    // No program runs, so what goes out comes in acts, before the result.
+    const acts = [];
+    scopes.set(ws, { ...scope, emit: (r) => acts.push(r) });
+    try {
+      const r = perform(tree, ws);
+      return acts.length ? { acts: [...acts, ...(r.none ? [] : [r])], quiet: r.quiet } : r;
+    } finally {
+      scopes.set(ws, scope);
+    }
+  };
+  const perform = (tree, ws) => {
     // Alone on a line, or with no output, ode45 plots in MATLAB. Alisti asks for an output.
     if (tree.type === 'call' && (tree.name === 'ode45' || tree.name === 'ode23') && !ws.has(tree.name) && !userFn(ws, tree.name)) throw fail('ode45out', tree, tree.name);
     const quiet = Boolean(tree.quiet);
@@ -4253,7 +4503,12 @@ const src = partsOf(a);
         return { name: 'ans', value: told[0], quiet };
       }
     }
-    if ((tree.type === 'call' || alone) && !asks && own(FIGURE, tree.name) && !ws.has(tree.name) && !userFn(ws, tree.name)) return drew(tree, ws, { ...figureCall(alone ? { ...tree, args: [] } : tree, ws), quiet });
+    if ((tree.type === 'call' || alone) && !asks && own(FIGURE, tree.name) && !ws.has(tree.name) && !userFn(ws, tree.name)) return plotted(alone ? { ...tree, args: [] } : tree, ws, quiet);
+    // set and delete give no value. axes(a) and cla alone show none.
+    if ((tree.type === 'call' || tree.type === 'name') && ['set', 'delete', 'axes', 'cla'].includes(tree.name) && !ws.has(tree.name) && !userFn(ws, tree.name)) {
+      handleCall(tree, ws, listAll(tree.args || [], ws));
+      return { none: true, quiet };
+    }
     // plotmf and gensurf alone on a line draw. With outputs they give the points.
     if (tree.type === 'call' && A.fuzzy.PLOTS.has(tree.name) && !ws.has(tree.name) && !userFn(ws, tree.name)) return drew(tree, ws, { ...A.fuzzy.plot(tree.name, valuesOf(tree, ws, 1, true).args, badOf(tree)), quiet });
     // step, bode and the like draw too. With outputs, step(G) gives the values.
@@ -4283,18 +4538,19 @@ const src = partsOf(a);
       keep(tree, ws, 'ans', outs[0]);
       return { name: 'ans', value: outs[0], quiet };
     }
-    // eval alone on its line, in a handle or in a statement that no program runs: what its lines do comes in acts.
+    // eval alone on its line, in a handle or in a statement that no program runs: what its lines do goes out one by one.
     if (isEval(tree, ws)) {
-      const acts = [];
-      (scopeOf(ws).evals || A.program.evals)(tree, ws, (r) => acts.push(r));
-      return acts.length ? { acts, own: true } : { none: true, quiet };
+      const { evals, emit } = scopeOf(ws);
+      if (evals) evals(tree, ws);
+      else A.program.evals(tree, ws, emit);
+      return { none: true, quiet };
     }
     // A handle alone on its line, and cellfun, arrayfun, structfun or feval: a call for no output. What it does is
     // given as it is, { acts, quiet } for a list of them, and a value goes to ans.
     const handled = tree.type === 'call' && ws.has(tree.name) && M().isFn(ws.get(tree.name));
     if (handled || (tree.type === 'call' && CALLERS.has(tree.name) && !ws.has(tree.name) && !userFn(ws, tree.name))) {
       const r = handled ? doFn(ws.get(tree.name), tree, ws, listAll(tree.args, ws)) : doCaller(tree, ws);
-      if (!('value' in r)) return r.own ? r : { ...r, quiet };
+      if (!('value' in r)) return { ...r, quiet };
       keep(tree, ws, 'ans', r.value);
       return { name: 'ans', value: r.value, quiet };
     }

@@ -254,19 +254,28 @@
       if (e instanceof A.AlistiError && e.now === undefined) e.now = spot.line;
       return e;
     };
+    // What an expression draws, as h = plot(x), goes out as it is drawn, with the statement it is in.
+    let now = null;
+    const out = ({ node, w, text }) => (r) => { if (text) text.show(r); else hooks.statement(node, r, w); };
+    const emit = (r) => out(now)(r);
     // text: for the lines that eval runs, { pos, show(result) }.
     const exec = (body, w, text) => {
+      const outer = now;
       for (const node of body) {
         if (hooks.tick) hooks.tick();
+        now = { node, w, text };
         try {
           step(node, w, text);
         } catch (e) {
           throw mark(e, node, text);
+        } finally {
+          now = outer;
         }
       }
     };
     // eval(text) runs its lines in w, the workspace of the call, and eval(text, other) runs other when an error stops them.
-    const evals = (tree, w, show) => {
+    // show gets what each line did. With none, it goes out by the statement around the call.
+    const evals = (tree, w, show = out(now)) => {
       const texts = E.evalTexts(tree, w);
       const go = (k) => {
         const inner = E.evalParse(tree, texts(k), hooks.isCommand);
@@ -292,10 +301,7 @@
             evals(node.tree, w, show);
             return;
           }
-          // What the calls of arrayfun(@(k) disp(k), 1:3) did goes out one by one.
-          const r = E.execute(node.tree, w);
-          if (r.acts) r.acts.forEach((act) => show(r.own ? act : { ...act, quiet: r.quiet }));
-          else show(r);
+          show(E.execute(node.tree, w));
           return;
         }
         case 'command': hooks.command(node, w); return;
@@ -410,13 +416,13 @@
       if (list.length < n - outs.length) throw fail('varargout', node.pos || 0, name, n - outs.length);
       return [...given, ...list.slice(0, n - outs.length)];
     };
-    return { exec, invoke, evals };
+    return { exec, invoke, evals, emit };
   };
   // Runs a program in a workspace. Throws AlistiError with line and at.
   const run = (program, ws, hooks) => {
     const E = A.engine;
-    const { exec, invoke, evals } = runner(program, hooks);
-    E.bind(ws, { functions: program.functions, invoke, evals });
+    const { exec, invoke, evals, emit } = runner(program, hooks);
+    E.bind(ws, { functions: program.functions, invoke, evals, emit });
     try {
       exec(program.body, ws);
     } catch (s) {

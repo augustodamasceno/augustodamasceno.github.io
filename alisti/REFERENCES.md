@@ -212,6 +212,7 @@ Alisti with each one. The calls where MATLAB stopped with an error are in `tests
 | `'MissingPlacement'` and `'ComparisonMethod'` in `sort`, `sortrows`, `issorted`, `max` and `min`, `'reverse'` in `cumsum` and the like, `single` in `\`, `/` and `^`, `A \ b` with fewer rows than columns, and the settings of `rng` | 2,338 | `src/engine.js`, `src/types.js`, `src/data.js`, `src/numeric.js`, `src/random.js` |
 | Lists of places on the left, as in `[c{:}] = deal(0)`, the first value of a list, what a line shows when it sets a name twice, `eval`, and the stack of an error | 296 | `src/engine.js`, `src/program.js`, `src/language.js` |
 | The ends and the ticks of an axis, the room beside bars, stems and boxes, the limits of the colors, the words of `axis`, and what `r = xlim` and the others give | 1,176 | `src/axes.js`, `src/engine.js` |
+| The objects of plots: which calls give them, the class of each, the properties and their first values, what `set` takes, what stays after `delete`, `cla` and `hold off`, and the order in which `findobj` and `Children` give them | 1,224 | `src/handles.js`, `src/axes.js`, `src/engine.js` |
 
 ## Tests only
 

@@ -11738,9 +11738,11 @@
       "plot(x, Y)",
       "plot(x, y, spec)",
       "plot(x1, y1, x2, y2, ...)",
-      "plot(..., 'LineWidth', 2)"
+      "plot(..., 'LineWidth', 2)",
+      "h = plot(...)",
+      "plot(ax, ...)"
      ],
-     "text": "Draws y against x in a new Plot tab. spec sets the line and the marker, such as '--', ':', 'o', 's' or '-o'. A matrix Y gives a line for each column, as MATLAB (for each row when only its rows match x). A plot holds up to 9 lines. After the data go options in pairs: 'LineWidth', 'LineStyle', 'Marker', 'Color' (a letter, a name such as 'red', a code such as '#ff8800', or [r g b] with numbers from 0 to 1) and 'DisplayName', the name in the legend. They work in every plot made of lines. plot(z) of a complex z draws imag(z) against real(z), as MATLAB. In plot(x, y), x and y must be real.",
+     "text": "Draws y against x in a new Plot tab. spec sets the line and the marker, such as '--', ':', 'o', 's' or '-o'. A matrix Y gives a line for each column, as MATLAB (for each row when only its rows match x). A plot holds up to 9 lines. After the data go options in pairs: 'LineWidth', 'LineStyle', 'Marker', 'Color' (a letter, a name such as 'red', a code such as '#ff8800', or [r g b] with numbers from 0 to 1) and 'DisplayName', the name in the legend. They work in every plot made of lines. plot(z) of a complex z draws imag(z) against real(z), as MATLAB. In plot(x, y), x and y must be real. h = plot(...) also gives the lines as objects, one for each line down a column. h.LineWidth = 3 changes the line on the plot. The section Plot objects lists what each kind has. The other plots, title, text, legend, colorbar and subplot give their objects too. With the axes first, plot(ax, x, y) draws there.",
      "examples": [
       {
        "code": "x = linspace(0, 2*pi, 50);\nplot(x, sin(x))",
@@ -11768,6 +11770,12 @@
       },
       {
        "code": "x = linspace(0, 2*pi, 100);\nplot(x, sin(x), 'LineWidth', 3, 'Color', 'g', 'DisplayName', 'sine')\nlegend show",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "h = plot([1 4 9]);\nh.LineWidth = 3;\nh.Color = 'r';",
        "out": [
         "% draws a plot"
        ]
@@ -11905,9 +11913,10 @@
       "bar(x, Y)",
       "bar(Y, 'stacked')",
       "bar(..., 'FaceColor', c)",
-      "bar(Y, width)"
+      "bar(Y, width)",
+      "b = bar(...)"
      ],
-     "text": "Draws bars. A matrix Y gives a group of bars for each row, with a bar for each column, up to 9 columns. The first 3 are solid, the next 3 hollow and the last 3 have stripes. 'stacked' puts the bars of a group on top of each other, those below 0 going down. 'FaceColor' sets the color, and 'DisplayName' the name in the legend. width is 0.8 when left out. With 1, the bars of a group and the groups touch.",
+     "text": "Draws bars. A matrix Y gives a group of bars for each row, with a bar for each column, up to 9 columns. The first 3 are solid, the next 3 hollow and the last 3 have stripes. 'stacked' puts the bars of a group on top of each other, those below 0 going down. 'FaceColor' sets the color, and 'DisplayName' the name in the legend. width is 0.8 when left out. With 1, the bars of a group and the groups touch. b = bar(Y) gives an object for each column, in a row: b(2).FaceColor = 'r' changes the second color.",
      "examples": [
       {
        "code": "bar([3 5 2])",
@@ -11947,6 +11956,12 @@
       },
       {
        "code": "bar(magic(5))\nlegend('a', 'b', 'c', 'd', 'e')",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "b = bar([3 5; 2 4; 6 1]);\nb(2).FaceColor = [1 0.6 0];",
        "out": [
         "% draws a plot"
        ]
@@ -12375,7 +12390,8 @@
      "name": "colorbar",
      "forms": [
       "colorbar",
-      "colorbar off"
+      "colorbar off",
+      "c = colorbar"
      ],
      "text": "Shows which value each color stands for, right of the current plot. colorbar off hides it.",
      "examples": [
@@ -12393,9 +12409,10 @@
       "colormap(name)",
       "colormap name",
       "colormap(map)",
-      "cmap = colormap"
+      "cmap = colormap",
+      "colormap(ax, name)"
      ],
-     "text": "The colors of the current figure. The names are gray, hot, jet, cool and default. A map of your own is a matrix with a row for each color, red, green and blue from 0 to 1. With no input it gives the map in use.",
+     "text": "The colors of the current figure. The names are gray, hot, jet, cool and default. A map of your own is a matrix with a row for each color, red, green and blue from 0 to 1. With no input it gives the map in use. colormap(ax, name) sets the map of one axes.",
      "examples": [
       {
        "code": "imagesc([1 2 3; 4 5 6])\ncolormap hot",
@@ -12504,7 +12521,8 @@
      "forms": [
       "text(x, y, txt)",
       "text(x, y, z, txt)",
-      "text(..., 'HorizontalAlignment', 'center')"
+      "text(..., 'HorizontalAlignment', 'center')",
+      "t = text(...)"
      ],
      "text": "Writes txt on the current plot, starting at the point (x, y). Vectors x and y write it at each point. A cell array of texts, or a string array, with one text for each point, writes each one at its own. It does not change the limits. It takes the options of title too, and 'HorizontalAlignment', which is 'left', 'center' or 'right'.",
      "examples": [
@@ -12532,7 +12550,9 @@
      "name": "title",
      "forms": [
       "title(text)",
-      "title(text, 'FontSize', 14)"
+      "title(text, 'FontSize', 14)",
+      "t = title(...)",
+      "title(ax, text)"
      ],
      "text": "Names the current plot. 'FontSize' sets the size in points, 'FontWeight' is 'normal' or 'bold', and 'Color' takes a color. A cell array of texts, or a string array, gives one line for each.",
      "examples": [
@@ -12550,6 +12570,12 @@
       },
       {
        "code": "plot([1 4 9])\ntitle({'Squares', 'of 1, 2 and 3'})",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "plot([1 4 9])\nt = title('Squares');\nt.FontSize = 18;",
        "out": [
         "% draws a plot"
        ]
@@ -12627,12 +12653,19 @@
       "legend off",
       "legend({name1, name2})",
       "legend(..., 'Location', place)",
-      "legend show"
+      "legend show",
+      "legend(h, names)"
      ],
-     "text": "Names the lines of the current plot, in order. legend show uses the names from 'DisplayName'. legend off hides the names. 'Location' takes MATLAB's places, such as 'northwest', but the names always stay above the plot.",
+     "text": "Names the lines of the current plot, in order. legend show uses the names from 'DisplayName'. legend off hides the names. 'Location' takes MATLAB's places, such as 'northwest', but the names always stay above the plot. legend(h, names) names only the lines in h.",
      "examples": [
       {
        "code": "x = 1:3;\nplot(x, x.^2, x, 2*x)\nlegend('square', 'double')",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "plot(1:3)\nhold on\nh = plot([3 2 1]);\nlegend(h, 'down')",
        "out": [
         "% draws a plot"
        ]
@@ -12744,7 +12777,8 @@
       "xlim auto",
       "xlim tight",
       "r = xlim",
-      "xlim('mode')"
+      "xlim('mode')",
+      "xlim(ax, [a b])"
      ],
      "text": "Sets the ends of the x axis. -Inf or Inf leaves that end to the data. xlim auto goes back to the usual ends. r = xlim gives the ends of now. xlim('mode') is 'manual' when you set them, and 'auto' when they follow the data.",
      "examples": [
@@ -13119,14 +13153,292 @@
      "name": "subplot",
      "forms": [
       "subplot(m, n, p)",
-      "subplot(211)"
+      "subplot(211)",
+      "ax = subplot(m, n, p)"
      ],
-     "text": "Splits the plot into m rows and n columns, and makes place p the current one. Places count across each row. subplot(211) is subplot(2, 1, 1).",
+     "text": "Splits the plot into m rows and n columns, and makes place p the current one. Places count across each row. subplot(211) is subplot(2, 1, 1). ax = subplot(m, n, p) gives the axes, for calls such as plot(ax, x) and ax.XLim.",
      "examples": [
       {
        "code": "subplot(2, 1, 1)\nplot([1 2 3])\nsubplot(2, 1, 2)\nplot([3 2 1])",
        "out": [
         "% draws a plot"
+       ]
+      },
+      {
+       "code": "a = subplot(1, 2, 1);\nb = subplot(1, 2, 2);\nplot(a, [1 2 3])\nplot(b, [3 2 1])",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "objects",
+   "title": "Plot objects",
+   "text": "Lines, bars, texts, axes and figures as values, to read and change after the plot is drawn. The common properties are Color, LineStyle, LineWidth, Marker, MarkerSize, XData, YData, DisplayName, Visible and Tag. Bars and areas have FaceColor. Texts have String and FontSize. Axes have XLim, XTick, XTickLabel, XScale, XGrid, Title, XLabel and Children, and the same for y.",
+   "entries": [
+    {
+     "name": "gca",
+     "forms": [
+      "gca"
+     ],
+     "text": "The current axes, as an object. It makes the axes when there is none. ax.XLim, ax.XTick, ax.YScale, ax.Title and ax.Children read and change them.",
+     "examples": [
+      {
+       "code": "plot(0:10)\nax = gca;\nax.XLim = [2 6];\nax.YLim",
+       "out": [
+        "% draws a plot",
+        "ans = [1 5]"
+       ]
+      },
+      {
+       "code": "plot([1 4 9])\nax = gca;\nax.XTick = 1:3;\nax.XTickLabel = {'one', 'two', 'three'};",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "gcf",
+     "forms": [
+      "gcf"
+     ],
+     "text": "The current figure, as an object. It opens one when there is none. f.Number is the number of its tab and f.Name its name.",
+     "examples": [
+      {
+       "code": "plot(1:3)\nf = gcf;\nf.Name = 'Line';\nf.Name",
+       "out": [
+        "% draws a plot",
+        "ans = 'Line'"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "get",
+     "forms": [
+      "get(h, name)",
+      "get(h)",
+      "get(h, {name1, name2})"
+     ],
+     "text": "The value of a property of an object, the same as h.name. get(h) gives a struct with all of them. For an array of objects, or a cell array of names, it gives a cell array.",
+     "examples": [
+      {
+       "code": "h = plot([1 4 9]);\nget(h, 'LineWidth')\nget(h, 'YData')",
+       "out": [
+        "% draws a plot",
+        "ans = 0.5",
+        "ans = [1 4 9]"
+       ]
+      },
+      {
+       "code": "h = plot([1 2; 3 4]);\nget(h, 'Marker')",
+       "out": [
+        "% draws a plot",
+        "ans = {'none'; 'none'}"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "set",
+     "forms": [
+      "set(h, name, value)",
+      "set(h, name1, value1, name2, value2, ...)",
+      "set(h, s)",
+      "set(h, names, values)"
+     ],
+     "text": "Changes properties of one object or of all of an array. Names go in any case. s is a struct with a field for each property. names and values are cell arrays, with a row of values for each object.",
+     "examples": [
+      {
+       "code": "h = plot([1 2; 3 4; 5 9]);\nset(h, 'LineWidth', 2)\nset(h(1), 'LineStyle', '--', 'Marker', 'o')",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "plot([1 4 9])\nset(gca, 'XTick', 1:3, 'YScale', 'log')",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "axes",
+     "forms": [
+      "axes",
+      "axes(ax)"
+     ],
+     "text": "axes(ax) makes ax the current axes, so the next plot goes there. axes alone makes the axes of an empty figure.",
+     "examples": [
+      {
+       "code": "a = subplot(2, 1, 1);\nb = subplot(2, 1, 2);\naxes(a)\nplot([1 2 3])",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "cla",
+     "forms": [
+      "cla",
+      "cla(ax)",
+      "cla reset"
+     ],
+     "text": "Takes away what the axes show, and keeps the limits, the title and hold. cla reset starts the axes over.",
+     "examples": [
+      {
+       "code": "plot([1 4 9])\ntitle('Squares')\ncla\nhold on\nplot([9 4 1])",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "delete",
+     "forms": [
+      "delete(h)"
+     ],
+     "text": "Takes an object, or all of an array, off the plot. h stays as a variable, and isgraphics(h) is 0 then.",
+     "examples": [
+      {
+       "code": "plot([1 2 3])\nhold on\nh = plot([3 2 1]);\ndelete(h)\nisgraphics(h)",
+       "out": [
+        "% draws a plot",
+        "ans = 0"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "findobj",
+     "forms": [
+      "findobj(name, value, ...)",
+      "findobj(h, name, value, ...)",
+      "findobj(h, 'flat', ...)",
+      "findobj('-property', name)",
+      "findobj"
+     ],
+     "text": "The objects with these values, in h and in what h holds. With no h it looks in every figure, the newest object first. 'flat' looks at h only. '-property' takes the objects that have the property.",
+     "examples": [
+      {
+       "code": "plot([1 2; 3 4])\nh = findobj(gca, 'Type', 'line');\nset(h, 'LineWidth', 3)\nnumel(h)",
+       "out": [
+        "% draws a plot",
+        "ans = 2"
+       ]
+      },
+      {
+       "code": "plot(1:3, 'Tag', 'up')\nh = findobj('Tag', 'up');\nh.YData",
+       "out": [
+        "% draws a plot",
+        "ans = [1 2 3]"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "isgraphics",
+     "forms": [
+      "isgraphics(h)",
+      "isgraphics(h, type)"
+     ],
+     "text": "1 for each object that is still on a plot, and 0 for the others. type is 'line', 'axes', 'figure' and the like.",
+     "examples": [
+      {
+       "code": "h = plot(1:3);\nisgraphics([h gca])\nisgraphics(h, 'axes')",
+       "out": [
+        "% draws a plot",
+        "ans = [1 1]",
+        "ans = 0"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "ishandle",
+     "forms": [
+      "ishandle(h)"
+     ],
+     "text": "The same as isgraphics, an older name.",
+     "examples": [
+      {
+       "code": "ishandle(gcf)",
+       "out": [
+        "ans = 1"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "ishghandle",
+     "forms": [
+      "ishghandle(h)",
+      "ishghandle(h, type)"
+     ],
+     "text": "The same as isgraphics, an older name.",
+     "examples": [
+      {
+       "code": "ishghandle(gca, 'axes')",
+       "out": [
+        "ans = 1"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "isvalid",
+     "forms": [
+      "isvalid(h)"
+     ],
+     "text": "1 for each object that was not deleted.",
+     "examples": [
+      {
+       "code": "h = plot(1:3);\ndelete(h)\nisvalid(h)",
+       "out": [
+        "% draws a plot",
+        "ans = 0"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "isprop",
+     "forms": [
+      "isprop(h, name)"
+     ],
+     "text": "1 for each object that has the property.",
+     "examples": [
+      {
+       "code": "h = plot(1:3);\nisprop(h, 'LineWidth')\nisprop(h, 'BarWidth')",
+       "out": [
+        "% draws a plot",
+        "ans = 1",
+        "ans = 0"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "gobjects",
+     "forms": [
+      "gobjects(n)",
+      "gobjects(m, n)",
+      "gobjects"
+     ],
+     "text": "An array of places for objects, to fill in a loop. gobjects(n) is n by n. A place with no object is not graphics.",
+     "examples": [
+      {
+       "code": "h = gobjects(1, 3);\nhold on\nfor k = 1:3\n  h(k) = plot(k * [1 2 3]);\nend\nh(2).LineStyle = ':';\nisgraphics(h)",
+       "out": [
+        "% draws a plot",
+        "ans = [1 1 1]"
        ]
       }
      ]
@@ -13224,9 +13536,11 @@
      "name": "figure",
      "forms": [
       "figure",
-      "figure(n)"
+      "figure(n)",
+      "f = figure",
+      "figure('Name', text)"
      ],
-     "text": "Opens a new plot tab, which becomes the current one. figure(n) shows plot n, and the next plot is drawn in it. When plot n is not open, it opens with that number, from 1 to 999.",
+     "text": "Opens a new plot tab, which becomes the current one. figure(n) shows plot n, and the next plot is drawn in it. When plot n is not open, it opens with that number, from 1 to 999. 'Name' gives the tab a name.",
      "commands": [
       "figure",
       "figure(2)"

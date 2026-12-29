@@ -7,7 +7,7 @@
   SPDX-License-Identifier: BSD-2-Clause
 */
 /* Battery for alisti/src/figure.js. Output: figure.json. Checked by test_figure.py. */
-const { bounds, axis, label } = Alisti.figure;
+const { axis, label, lineSpec, histogram } = Alisti.figure;
 
 // axis(lo, hi): ticks for ranges of every size, a single value, and the ends of the doubles.
 const out = (lo, hi) => {
@@ -27,34 +27,6 @@ for (let k = 0; k < 400; k++) {
   const lo = Math.min(a, b);
   const hi = Math.max(a, b);
   if (Number.isFinite(lo) && Number.isFinite(hi)) record('axis', [enc(lo), enc(hi)], out(lo, hi));
-}
-
-// bounds: the finite points only. NaN and inf are gaps.
-const V = (...xs) => Float64Array.from(xs);
-const LINES = [
-  [{ x: V(1, 2, 3), y: V(4, -5, 6) }],
-  [{ x: V(1, 2, 3), y: V(NaN, 2, Infinity) }, { x: V(-1, 0), y: V(10, 0) }],
-  [{ x: V(), y: V() }],
-  [{ x: V(NaN), y: V(1) }],
-  [{ x: V(0, 1), y: V(-0, 0) }],
-];
-for (const lines of LINES) {
-  const b = bounds(lines);
-  record('bounds', lines.map(({ x, y }) => [enc(x), enc(y)]), b && { x: b.x.map(enc), y: b.y.map(enc) });
-}
-
-// logAxis(lo, hi), lo and hi above 0: ticks at powers of ten that cover the data.
-const { logAxis, lineSpec, histogram } = Alisti.figure;
-const LOGS = [[1, 10], [1, 1], [0.5, 2], [3, 7], [1e-3, 1e3], [5e-324, 1.7976931348623157e308], [1e-300, 1e-299], [2, 2],
-  [0.1, 0.1], [1e-5, 1], [123, 4567], [1e100, 1e101], [9.99e-1, 1.001], [1e-323, 1e-322], [1e307, 1e308], [7, 7e15]];
-for (let k = 0; k < 300; k++) {
-  const a = Math.abs(pick([anyDouble(), Number(decimal()), random() * 1000]));
-  const b = Math.abs(pick([anyDouble(), Number(decimal()), a * (1 + random()), a]));
-  if (a > 0 && b > 0 && Number.isFinite(a) && Number.isFinite(b)) LOGS.push([Math.min(a, b), Math.max(a, b)]);
-}
-for (const [lo, hi] of LOGS) {
-  const a = logAxis(lo, hi);
-  record('logAxis', [enc(lo), enc(hi)], { lo: enc(a.lo), hi: enc(a.hi), ticks: a.ticks.map(enc), labels: a.labels });
 }
 
 // lineSpec: every short mix of parts, and wrong ones.

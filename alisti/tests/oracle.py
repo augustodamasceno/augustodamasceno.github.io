@@ -36,7 +36,7 @@ import fourier_ref
 import linalg_ref
 import numeric_ref
 import printf
-from common import Cell, Handle, Struct, Typed, objects
+from common import Cell, Handle, ObjectFields, Ref, Struct, Typed, objects
 from common import tidy as _tidy
 
 # Numbers as Alisti writes them. Python also reads 1_000, 0x10 and 1j, which Alisti does not.
@@ -202,6 +202,10 @@ HELPERS = {**{name: (2, 2) for name in ("plus", "minus", "times", "rdivide", "ld
            "cell2struct": (2, 3), "height": (1, 1), "width": (1, 1), "range": (1, 2), "bounds": (1, 3), "issorted": (1, 3),
            "issymmetric": (1, 2), "ishermitian": (1, 2), "isdiag": (1, 1), "istril": (1, 1), "istriu": (1, 1), "ndgrid": (1, 2), "poly": (1, 1)}
 FREE |= {*HELPERS, "strncmpi", "isequaln"}
+# The functions of the objects of plots (handles_ref.py).
+HANDLES = {"gca": (0, 0), "gcf": (0, 0), "axes": (0, 1), "cla": (0, 2), "get": (1, 2), "set": (2, np.inf), "delete": (1, 1), "findobj": (0, np.inf),
+           "isgraphics": (1, 2), "ishandle": (1, 1), "ishghandle": (1, 2), "isvalid": (1, 1), "isprop": (2, 2), "gobjects": (0, 2)}
+FREE |= set(HANDLES)
 # Functions for which missing alone is no text, in any place, as MATLAB. string(missing) is a string, and they take it.
 NO_ABSENT = set(("sort unique sortrows union intersect setdiff setxor ismember strtrim strip pad contains startsWith endsWith strcat join "
                  "strjoin split strsplit replace erase extractBefore extractAfter extractBetween eraseBetween regexp regexpi regexprep").split())
@@ -1024,7 +1028,7 @@ SCOPE = "#scope"  # the functions of the script, the call depth and the workspac
 
 
 def scope_of(names):
-    return names.get(SCOPE) or {"functions": {}, "depth": 0, "invoke": None}
+    return names.get(SCOPE) or {"functions": {}, "depth": 0, "invoke": None, "emit": None}
 
 
 def child(names):
@@ -1036,8 +1040,21 @@ def child(names):
             SCOPE: {**scope, "depth": scope["depth"] + 1, "missing": set(), "nargin": None, "nargout": None}}
 
 
+def emit(names, out):
+    """What an expression drew or changed goes out at once, before what its line gives. ("quiet", (kind, what)) for a statement that
+    ends with ;, and ("object", None) for a change of an object, which only the page needs."""
+    go = scope_of(names).get("emit")
+    if go:
+        go(out)
+
+
 def axes_ref():
     import axes_ref as module
+    return module
+
+
+def handles_ref():
+    import handles_ref as module
     return module
 
 
@@ -1051,9 +1068,24 @@ def figures(names):
 def told(node, names, n=1):
     """The outputs of xlim, axis, ishold and the others that read the current axes, or None for a call that sets something."""
     name, args = node[1], node[2:]
-    words = axes_ref()
-    if name not in words.READS or len(args) > 1:
+    words, at = axes_ref(), None
+    if name not in words.READS:
         return None
+    if args and args[0][0] in ("name", "call", "get") and (args[0][1] in names or args[0] == ("name", "gca")):
+        # The axes first, as xlim(ax).
+        v = evaluate(args[0], names)
+        if is_objects(v):
+            handled = handles_ref()
+            found = handled.find(figures(names), handled.refs_of(v)[0]) if v.v.size == 1 else None
+            if v.v.size == 1 and not found:
+                raise EngineError("gone", name)
+            if not found or not isinstance(found[0], words.Axes):
+                raise EngineError("axesneed", name)
+            at, args = found[0], args[1:]
+    if len(args) > 1:
+        return None
+    if args and name == "ishold":
+        raise EngineError("axesneed", name)
     if args:
         if name not in words.WITH_MODE or not (args[0][0] in ("char", "string", "value") or args[0][0] == "name" and args[0][1] in names):
             return None
@@ -1064,7 +1096,8 @@ def told(node, names, n=1):
         raise EngineError("outputs", name)
     if name == "view" and n < 2:
         return None
-    got = figures(names).read(name, bool(args), lambda code: EngineError(code, name))
+    figs = figures(names)
+    got = figs.at(at, lambda: figs.read(name, bool(args), lambda code: EngineError(code, name)))
     if name == "view":
         return [np.float64(t) for t in got]
     if isinstance(got, (bool, np.bool_)):
@@ -1103,6 +1136,8 @@ def object_of(v):
     """The class of a struct that MATLAB has as an object, or None."""
     if control_ref().is_system(v):
         return "tf" if v.fields[0] == "Numerator" else "ss"
+    if is_objects(v):
+        return "graphics"
     return "MException" if language_ref().is_exception(v) else None
 
 
@@ -1189,6 +1224,8 @@ def do_fn(fn, args, names):
     kind, what = _run(body, w)
     if kind == "multi":
         return "value", what[-1][1]
+    if kind == "object":
+        return "rng", None
     if body[0] == "name" and body[1] in w:
         return "value", what
     return (kind, what) if kind in ("draw", "#parts", "#acts", "figure", "rng", "disp", "print") else ("value", what)
@@ -1197,15 +1234,14 @@ def do_fn(fn, args, names):
 CALLERS = {"cellfun", "arrayfun", "structfun", "feval"}
 
 
-def do_caller(node, names):
+def do_caller(node, names, quiet):
     """cellfun, arrayfun, structfun and feval alone on a line, as engine.js doCaller: with a function that gives no
-    value, ("#acts", [...]) has what each call did. With no place to call it at, nothing is given."""
+    value, what each call did goes out one by one. With no place to call it at, nothing is given."""
     values = arguments(node, names)
     if node[1] == "feval":
         return language_ref().run("feval", values, 0, names)[0]
-    acts = []
-    outs = cell_call(node[1], values, names, 0, acts)
-    return ("value", outs[0]) if outs else ("#acts", acts) if acts else ("rng", None)
+    outs = cell_call(node[1], values, names, 0, lambda out: emit(names, ("quiet", out) if quiet else out))
+    return ("value", outs[0]) if outs else ("rng", None)
 
 
 def is_cell(v):
@@ -1214,6 +1250,11 @@ def is_cell(v):
 
 def is_struct(v):
     return isinstance(v, Struct)
+
+
+def is_objects(v):
+    """An array of objects of plots, as h = plot(x) gives (handles_ref.py)."""
+    return isinstance(v, Struct) and isinstance(v.fields, ObjectFields)
 
 
 def is_typed(v):
@@ -1242,8 +1283,8 @@ def named(what, f, *args):
 
 def refuse(what, *vals):
     """Stops when a value is a handle, a cell array or a struct, which what does not take."""
-    for kind, code in ((Fn, "fnop"), (Cell, "cellop"), (Struct, "structop")):
-        if any(isinstance(v, kind) for v in vals):
+    for there, code in ((is_fn, "fnop"), (is_cell, "cellop"), (is_objects, "handleop"), (is_struct, "structop")):
+        if any(there(v) for v in vals):
             raise EngineError(code, what)
 
 
@@ -1817,7 +1858,8 @@ def _box(like, rows, cols, items):
 def _box_at(k, items, like):
     """Numbers from _numbered back to a cell or struct array. 0, a place made by growing, is [] or a struct of []."""
     k = as2d(k)
-    none = lambda: 0 if is_typed(like) else np.zeros((0, 0)) if is_cell(like) else {f: np.zeros((0, 0)) for f in like.fields}  # noqa: E731
+    none = lambda: (0 if is_typed(like) else np.zeros((0, 0)) if is_cell(like) else {"ref": handles_ref().HOLE} if is_objects(like)  # noqa: E731
+                    else {f: np.zeros((0, 0)) for f in like.fields})
     return _box(like, k.shape[0], k.shape[1], [items[int(i) - 1] if i else none() for i in k.reshape(-1)])
 
 
@@ -1846,6 +1888,8 @@ def is_none(v):
 def with_fields(s, fields, only=False):
     """s with these fields too, after its own, [] in each. only: the fields in this order, or None when s has others."""
     if only:
+        if is_objects(s) and isinstance(fields, ObjectFields):
+            return s
         if sorted(fields) != sorted(s.fields):
             return None
         order = fields
@@ -1924,10 +1968,24 @@ def reach(node, names, n):
             field = field_of(step, names)
             if not is_struct(v):
                 raise EngineError("notstruct", name)
+            if is_objects(v):
+                # h.LineWidth: a property of each object.
+                values = [handles_ref().get(names, rec["ref"], field, name) for rec in _items_f(v)]
+                continue
             if field not in v.fields:
                 raise EngineError("nofield", field)
             values = [rec[field] for rec in _items_f(v)]
     return values
+
+
+def put_in(name, old, steps, rhs, names):
+    """put for a variable, whose name goes in the error of an object that is gone."""
+    try:
+        return put(old, steps, rhs, names)
+    except EngineError as e:
+        if e.name or e.code not in ("gone", "structarray", "notstruct", "notcell") or not (is_objects(old) or e.code == "gone"):
+            raise
+        raise EngineError(e.code, name) from None
 
 
 def put(old, steps, rhs, names):
@@ -1939,6 +1997,16 @@ def put(old, steps, rhs, names):
         s = Struct([], objects(1, 1, [{}])) if fresh else old
         if not is_struct(s):
             raise EngineError("notstruct")
+        if is_objects(s):
+            # h.LineWidth = 2 changes the object, and h stays the same. In a.Title.String = 'x' the title is the one that changes.
+            if s.v.size != 1:
+                raise EngineError("structarray")
+            r = s.v[0, 0]["ref"]
+            now = handles_ref().get(names, r, field, "") if rest else None
+            new = put(now, rest, rhs, names) if rest else rhs
+            if now is None or not is_objects(now):
+                handles_ref().put_in(names, r, field, np.zeros((0, 0)) if new is NOTHING else new, "")
+            return s
         if object_of(s):
             raise EngineError("exceptionset" if language_ref().is_exception(s) else "systemset")
         if s.v.size != 1:
@@ -1952,6 +2020,10 @@ def put(old, steps, rhs, names):
     cell = step[0] == "{}"
     if not fresh and not (is_cell(old) if cell else is_struct(old)):
         raise EngineError("notcell" if cell else "notstruct")
+    if not cell and not fresh and is_objects(old):
+        # h(2).LineWidth = 3: the object at that place changes.
+        put(index("", old, args, names), rest, rhs, names)
+        return old
     base = old if not fresh else Cell(objects(0, 0, [])) if cell else Struct([], objects(0, 0, []))
     if len(args) > 2:
         raise EngineError("dims")
@@ -2208,15 +2280,15 @@ def cell_call(name, values, names, n, acts=None):
                         raise EngineError("someval", name)
                     done += 1
                     if not got:
-                        acts.extend(what if kind == "#acts" else [(kind, what)])
+                        acts((kind, what))
                         silent += 1
                         continue
                 for q in range(count):
                     v = got[q]
                     if uniform:
-                        if (is_box(v) and not is_typed(v)) or is_fn(v) or is_str(v) or numel(v) != 1:
+                        if (is_box(v) and not is_typed(v) and not is_objects(v)) or is_fn(v) or is_str(v) or numel(v) != 1:
                             raise EngineError("uniform", name)
-                        kinds[q].add(v.kind if is_typed(v) else "char" if is_char(v) else "logical" if is_logical(v) else "number")
+                        kinds[q].add(v.kind if is_typed(v) else "graphics" if is_objects(v) else "char" if is_char(v) else "logical" if is_logical(v) else "number")
                         if len(kinds[q]) > 1:
                             raise EngineError("uniform", name)
                     else:
@@ -2232,7 +2304,7 @@ def cell_call(name, values, names, n, acts=None):
             return [Cell(v) for v in outs]
 
         def flat(v, kind):
-            if v.size and is_typed(v[0, 0]):
+            if v.size and (is_typed(v[0, 0]) or is_objects(v[0, 0])):
                 return _box(v[0, 0], *size, [x.v[0, 0] for x in v.reshape(-1)])
             items = [as2d(x)[0, 0] for x in v.reshape(-1)]
             if kind == {"char"}:
@@ -2354,6 +2426,8 @@ def same_value(a, b, nan=False):
         gone, other = (a, b) if is_absent(a) else (b, a)
         if class_of(other) in ("double", "single"):
             return same_value(np.full(gone.shape, np.nan), other, True)
+    if isinstance(a, Ref) or isinstance(b, Ref):
+        return a is b
     if is_fn(a) or is_fn(b):
         # A handle made with @(x) is equal to itself and its copies only; a named one to the same name.
         return is_fn(a) and is_fn(b) and (a is b or (a.name is not None and a.name == b.name))
@@ -2425,6 +2499,8 @@ def mat2str_ref(v, digits, named=False):
 
 
 def class_of(v):
+    if is_objects(v) or handles_ref().is_onoff(v):
+        return handles_ref().class_of(v)
     return (v.kind if is_typed(v) else "function_handle" if is_fn(v) else "cell" if is_cell(v) else object_of(v) or "struct" if is_struct(v) else "missing" if is_absent(v) else "string" if is_str(v)
             else "char" if is_char(v) else "logical" if is_logical(v) else "double")
 
@@ -2791,6 +2867,11 @@ def assign(target, rhs, names, old):
     if is_cell(rhs) and is_str(old) and not is_absent(old):
         # A string array takes the texts and numbers of a cell array.
         return assign(target, texts_of("string", rhs), names, old)
+    # An array of double keeps the number of an object, as MATLAB, and an array of objects takes the number of one.
+    if old is not None and is_objects(rhs) and not is_box(old) and not is_char(old) and not is_logical(old):
+        return assign(target, handles_ref().numbers_of(names, rhs), names, old)
+    if is_objects(old) and rhs is not NOTHING and not is_objects(rhs):
+        return assign(target, handles_ref().objects_of(names, rhs, name), names, old)
     if any(is_cell(v) or is_struct(v) for v in (rhs, old)):
         return assign_box(target[2:], rhs, names, old)
     if is_str(rhs) if old is None else is_str(old):
@@ -4368,6 +4449,13 @@ def results(node, names, n, bare=False, omit=False, listed=False):
         _used.add(name)
     if name == "colormap" and not args and n < 2:
         return [map_now(names)]
+    if name in HANDLES:
+        outs = handles_ref().call(node, names)
+        if not outs:
+            raise EngineError("noval", name)
+        if n > 1:
+            raise EngineError("outputs", name)
+        return outs
     if name == "rng":
         if n > 1:
             raise EngineError("outputs", name)
@@ -4375,6 +4463,10 @@ def results(node, names, n, bare=False, omit=False, listed=False):
     axes = told(node, names, n)
     if axes is not None:
         return axes
+    if name == "colormap" or name in handles_ref().GIVES:
+        if n > 1:
+            raise EngineError("outputs", name)
+        return [(handles_ref().map_given if name == "colormap" else handles_ref().given_by)(node, names)]
     if name in STATEMENTS:
         raise EngineError("noval", name)
     if name in ("int64", "uint64") and len(args) == 1 and n < 2:
@@ -4622,8 +4714,8 @@ def array_call(name, values):
             out = np.kron(as2d(a), as2d(b))
             if np.iscomplexobj(out):
                 # Each value is one product: with a part that is not finite it follows MATLAB's rule (numeric_ref.lined).
-                x = np.kron(as2d(a).astype(np.complex128), np.ones(as2d(b).shape))
-                y = np.kron(np.ones(as2d(a).shape), as2d(b).astype(np.complex128))
+                x = as2d(a).astype(np.complex128).repeat(p, axis=0).repeat(q, axis=1)
+                y = np.tile(as2d(b).astype(np.complex128), (r, c))
                 out = numeric_ref.lined("mul", x, y, out)
         return [narrow(out) if np.iscomplexobj(out) else tidy(out)]
     # dot and cross.
@@ -4818,7 +4910,7 @@ def _numeric_out(out):
 
 
 def known(name):
-    return (name in FUNCTIONS or name in SPECIAL or name in DATA or name in TEXT_FNS or name in FIGURE or name in LOGIC_FNS
+    return (name in HANDLES or name in FUNCTIONS or name in SPECIAL or name in DATA or name in TEXT_FNS or name in FIGURE or name in LOGIC_FNS
             or name in NUMERIC or name in COMPLEX_FNS or name in ARRAY or name in BITS
             or name in CELLS or name in STRINGS or name in FUZZY or name in NUMBERS or name in SOLVE or name in INTERP
             or name in SETS or name in LANGUAGE or name in STATS or name in SIGNAL or name in CONTROL or name in OPTIM or name in PATTERN
@@ -5211,6 +5303,9 @@ def simple(name, given, names, n, bare, omit):
     return [x if name == "xcorr" and k else total(x, y) for k, (x, y) in enumerate(zip(*parts))]
 
 
+ONOFF_TEXT = {"char", "string", "strcmp", "strcmpi", "strncmp", "strncmpi"}
+
+
 def arguments_of(node, names, n, bare=False, omit=False, draws=False):
     """(values, None) of a call, after its count is checked, or (None, outputs) when simple or types_ref.py has them. Text only goes
     where the function takes it."""
@@ -5229,6 +5324,11 @@ def arguments_of(node, names, n, bare=False, omit=False, draws=False):
         values = shorter(name, values)
     if (late or long) and not fewest <= len(values) <= most + extra:
         raise EngineError("arity", name)
+    # Visible and the like are 'on' or 'off' for the functions of text.
+    if name in ONOFF_TEXT or (name in ("isequal", "isequaln") and any(is_char(v) or is_str(v) for v in values)):
+        values = [handles_ref().word_on(v) for v in values]
+    if name == "double" and is_objects(values[0]):
+        return None, [handles_ref().numbers_of(names, values[0])]
     quick = simple(name, values, names, n, bare, omit)
     if quick is not None:
         return None, quick
@@ -5566,11 +5666,18 @@ def cell_str(c):
     return strings(*c.v.shape, out)
 
 
-def join_values(values):
+def join_values(values, names=None):
     """[a b; c d] of values, as matrix.js: side by side, then one under the other. With any text the result is text,
     and each number is the letter of that code. Empty pieces are left out, and when every piece is empty the
     result has the size of empty_join. With a string, a cell array becomes strings."""
     every = [v for items in values for v in items]
+    if any(is_objects(v) for v in every):
+        if any(is_cell(v) or is_fn(v) for v in every):
+            raise EngineError("handleop", "[]")
+        return _join_boxes([[v if is_objects(v) else handles_ref().objects_of(names, v, "") for v in items if not is_none(v)] for items in values])
+    if any(is_char(v) or is_str(v) for v in every):
+        values = [[handles_ref().word_on(v) for v in items] for items in values]
+        every = [v for items in values for v in items]
     if any(is_cell(v) for v in every) and any(is_absent(v) for v in every):
         raise EngineError("missing", "[]")
     if any(is_cell(v) for v in every) and any(is_str(v) for v in every):
@@ -5693,6 +5800,8 @@ def evaluate(node, names, end=None):
             return CONSTANTS[name]
         if name in UNITS:
             return pack_complex([[0.0]], [[1.0]])
+        if name in handles_ref().BARE or name in handles_ref().ALONE:
+            return results(("call", name), names, 1)[0]
         if name in BARE:
             if name in INEXACT:
                 _used.add(name)
@@ -5721,7 +5830,7 @@ def evaluate(node, names, end=None):
         values = [evaluate_all(items, names, end) for items in node[1:]]
         if any(is_fn(v) for items in values for v in items):
             raise EngineError("fnop", "[]")
-        return join_values(values)
+        return join_values(values, names)
     if kind == "range":
         parts = [evaluate(n, names, end) for n in node[1:]]
         refuse(":", *parts)
@@ -5782,6 +5891,8 @@ def evaluate(node, names, end=None):
         refuse("~", v)
         if is_str(v):
             raise EngineError("strop", "~")
+        if handles_ref().is_onoff(v):
+            return handles_ref().on_off(not v[0, 0])
         return np.logical_not(to_logical(v))
     if kind in ("&&", "||"):
         # The right side only when the left one does not decide.
@@ -5798,7 +5909,15 @@ def evaluate(node, names, end=None):
             raise EngineError(e.code, ".\\" if e.name == "./" else e.name) from None
     if (control_ref().is_system(a) or control_ref().is_system(b)) and kind not in COMPARE:
         return named(kind, control_ref().operate, kind, a, b)
+    if kind in ("==", "~=") and (is_objects(a) or is_objects(b)):
+        a, b = handles_ref().same(names, kind, a, b)
     refuse(kind, a, b)
+    if kind in COMPARE and any(map(handles_ref().is_onoff, (a, b))) and any(is_char(v) or is_str(v) for v in (a, b)):
+        # h.Visible == 'on'
+        sides = [v[0, 0] if handles_ref().is_onoff(v) else {"on": True, "off": False}.get((word_of(v) or "").lower()) for v in (a, b)]
+        if None in sides:
+            raise EngineError("onoff", kind)
+        a, b = map(np.float64, sides if handles_ref().is_onoff(a) else sides[::-1])
     if kind in COMPARE:
         if is_str(a) or is_str(b):
             # A string compares with text only, as MATLAB: "1" == 1 is an error there, and so is a char matrix.
@@ -5913,7 +6032,7 @@ MAX_LINES, MAX_LEVELS = 9, 100
 MAX_FACES = 10000
 # A MATLAB line spec: a line, a marker and a color, each at most once, in any order.
 SPEC_PART = re.compile(r"(--|-\.|-|:)|([o+*.xsd^v<>ph])|([rgbcmykw])")
-COMMAND = re.compile(r"^(\s*)(rng|hold|grid|axis|legend|colorbar|colormap|shading|xlim|ylim|zlim|clim|rlim|thetalim|warning|yyaxis|xscale|yscale|zscale|xticks|yticks|xticklabels|yticklabels|close|drawnow)(\s+)([A-Za-z]+)(\s*;?\s*(?:%.*)?)$")
+COMMAND = re.compile(r"^(\s*)(rng|hold|grid|axis|legend|colorbar|colormap|shading|xlim|ylim|zlim|clim|rlim|thetalim|warning|yyaxis|xscale|yscale|zscale|xticks|yticks|xticklabels|yticklabels|close|drawnow|cla)(\s+)([A-Za-z]+)(\s*;?\s*(?:%.*)?)$")
 
 
 # axis takes some words, as axis equal tight.
@@ -6785,7 +6904,7 @@ def figure_draw(name, values, names):
             w = word(name, v)
             if w == "default":
                 names[MAP] = names.get(MAP) or [None]
-                names[MAP][0] = None
+                names[MAP][0] = figures(names).map = None
                 return "figure", {"colormap": None}
             if w not in MAPS:
                 raise EngineError("colormap", name)
@@ -6796,7 +6915,7 @@ def figure_draw(name, values, names):
             rgb = to_double(v)
             if not np.all((rgb >= 0) & (rgb <= 1)):
                 raise EngineError("colormap", name)
-        names.setdefault(MAP, [None])[0] = np.array(rgb, dtype=np.float64)
+        names.setdefault(MAP, [None])[0] = figures(names).map = np.array(rgb, dtype=np.float64)
         return "figure", {"colormap": np.floor(rgb * 255 + 0.5).astype(int).tolist()}
     if name == "shading":
         w = word(name, values[0])
@@ -6899,12 +7018,33 @@ def run(node, names):
 
 
 def _run(node, names):
-    """What _line gives. A plot or a change of a figure goes to the figures of the workspace, for r = xlim and the others."""
-    kind, what = _line(node, names)
-    if kind in ("draw", "figure", "#parts"):
-        bad = figures(names).apply(kind, what)
-        if bad:
-            raise EngineError(bad, (node[1] if node[0] == "quiet" else node)[1])
+    """What _line gives, as execute of engine.js. When no program runs, what goes out before the result comes in a list with it,
+    ("#acts", [...]). The changes of objects are left out, and then one thing that is left stands alone."""
+    if scope_of(names).get("emit"):
+        return _line(node, names)
+    before, acts = names.get(SCOPE), []
+    names[SCOPE] = {**scope_of(names), "emit": acts.append}
+    try:
+        kind, what = _line(node, names)
+    finally:
+        names.pop(SCOPE)
+        if before is not None:
+            names[SCOPE] = before
+    if not acts:
+        return ("rng", None) if kind == "object" else (kind, what)
+    quiet = node[0] == "quiet"
+    every = acts + ([] if kind == "rng" else [("quiet", (kind, what)) if quiet else (kind, what)])
+    left = [one for one in every if one[0] != "object"]
+    if len(left) == len(every) or len(left) > 1:
+        return "#acts", left
+    return ("rng", None) if not left else left[0][1] if quiet and left[0][0] == "quiet" else left[0]
+
+
+def drawn(names, name, kind, what):
+    """A plot goes to the figures of the workspace, for r = xlim and the others."""
+    bad = figures(names).apply(kind, what)
+    if bad:
+        raise EngineError(bad, name)
     return kind, what
 
 
@@ -6912,8 +7052,9 @@ def _line(node, names):
     """Runs one line in a workspace, as engine.evaluate. Returns (name, value), ('draw', what) for plot and the other
     plots, ('#parts', [(kind, what)]) for bode and margin, which draw two plots, ('figure', change) for title, hold and the other figure statements, ('rng', None),
     ('multi', [(name, value)]) for [a, b] = f(x), without the outputs skipped with ~, ('disp', value) for disp(x),
-    ('print', text) for fprintf(...) or ('#acts', [(kind, what)]) for what the calls of arrayfun(@(k) disp(k), 1:3) did."""
-    if node[0] == "quiet":
+    or ('print', text) for fprintf(...)."""
+    quiet = node[0] == "quiet"
+    if quiet:
         node = node[1]
     readonly = lambda name: (known(name) and name not in FREE) or name in CONSTANTS or name in KEYWORDS  # noqa: E731
     with np.errstate(all="ignore"):
@@ -6927,13 +7068,17 @@ def _line(node, names):
                 keep(names, "ans", axes[0])
                 return "ans", axes[0]
         if (node[0] == "call" or alone) and not asks and node[1] in FIGURE and node[1] not in names and not user_fn(names, node[1]):
-            return figure_call(("call", node[1]) if alone else node, names)
+            return handles_ref().plotted(("call", node[1]) if alone else node, names, quiet)
+        # set and delete give no value. axes(a) and cla alone show none.
+        if node[0] in ("call", "name") and node[1] in handles_ref().SILENT and node[1] not in names and not user_fn(names, node[1]):
+            handles_ref().call(("call", *node[1:]), names)
+            return "rng", None
         if node[0] == "call" and node[1] in FUZZY_PLOTS and node[1] not in names and not user_fn(names, node[1]):
-            return fuzzy_ref().draw(node[1], arguments(node, names, True))
+            return drawn(names, node[1], *fuzzy_ref().draw(node[1], arguments(node, names, True)))
         if node[0] == "call" and node[1] in CONTROL_PLOTS and node[1] not in names and not user_fn(names, node[1]):
             if node[1] in ANGLES:
                 _used.add(node[1])
-            return named(node[1], control_ref().plot, node[1], arguments(node, names, True))
+            return drawn(names, node[1], *named(node[1], control_ref().plot, node[1], arguments(node, names, True)))
         if node[0] == "call" and node[1] in ("disp", "fprintf") and node[1] not in names and not user_fn(names, node[1]):
             values = arguments(node, names)
             if node[1] == "disp":
@@ -6955,10 +7100,9 @@ def _line(node, names):
             keep(names, "ans", outs[0])
             return "ans", outs[0]
         if is_eval(node, names):
-            acts = []
             evals = scope_of(names).get("evals") or runner({}, [], 100000)["evals"]
-            evals(node, names, lambda out, _said: acts.extend(out[1] if out[0] == "#acts" else [tuple(out)]))
-            return ("#acts", acts) if acts else ("rng", None)
+            evals(node, names, lambda out, said=(): emit(names, ("quiet", tuple(out)) if said[:1] == ("quiet",) else tuple(out)))
+            return "rng", None
         # A handle alone on its line, and cellfun, arrayfun, structfun or feval: a call for no output.
         handled = node[0] == "call" and node[1] in names and is_fn(names[node[1]])
         if handled or (node[0] == "call" and node[1] in CALLERS and node[1] not in names and not user_fn(names, node[1])):
@@ -6966,7 +7110,7 @@ def _line(node, names):
                 reads(names, node[1])
                 kind, what = do_fn(names[node[1]], evaluate_all(node[2:], names), names)
             else:
-                kind, what = do_caller(node, names)
+                kind, what = do_caller(node, names, quiet)
             if kind != "value":
                 return kind, what
             keep(names, "ans", what)
@@ -6994,7 +7138,7 @@ def _line(node, names):
             for (k, t), v in zip(targets, outs):
                 if t is not None:
                     old = names.get(t[1])
-                    v = v if t[0] == "name" else assign(t, v, names, old) if t[0] == "call" else put(old, t[2:], v, names)
+                    v = v if t[0] == "name" else assign(t, v, names, old) if t[0] == "call" else put_in(t[1], old, t[2:], v, names)
                     keep(names, t[1], v, t[0] != "name")
                     shown[k] = t[1]
             # Each item on the left shows its variable once, as it is at the end, as MATLAB.
@@ -7020,7 +7164,7 @@ def _line(node, names):
                 rhs = got[0]
             old = names.get(name)
             value = (rhs if node[0] == "set" else assign(node[1], rhs, names, old) if node[0] == "setindex"
-                     else put(old, node[1][2:], rhs, names))
+                     else put_in(name, old, node[1][2:], rhs, names))
             keep(names, name, value, node[0] != "set")
             return name, value
         if node[0] == "name" and node[1] in names:
@@ -7406,7 +7550,7 @@ def run_program(source, max_steps=100000):
     except ProgramError as e:
         return log, (e.code, e.line), names
     parts = runner(functions, log, max_steps)
-    names[SCOPE] = {"functions": functions, "depth": 0, "invoke": parts["invoke"], "evals": parts["evals"]}
+    names[SCOPE] = {"functions": functions, "depth": 0, "invoke": parts["invoke"], "evals": parts["evals"], "emit": parts["emit"]}
     try:
         parts["exec"](body, names)
     except _Signal:
@@ -7419,14 +7563,28 @@ def run_program(source, max_steps=100000):
 def runner(functions, log, max_steps):
     """What runs the statements of a program, as runner of program.js. show: for the lines that eval runs, what gets the
     result of each one and its tree. An error in them has no line of its own."""
-    steps = [0]
+    steps, now = [0], [None]
+
+    def emit_(out):
+        """What a plot or a change inside the statement running now gives, before the value of the statement."""
+        if out[0] != "object":
+            now[0](Result(out, _used))
 
     def evals(node, w, show):
         texts = arguments(node, w)
+        outer = now[0]
+
+        def shown(out, said=()):
+            """What an inner statement gives goes to the statement that has the eval, not to itself."""
+            inner, now[0] = now[0], outer
+            try:
+                show(out, said)
+            finally:
+                now[0] = inner
 
         def go(value):
             try:
-                exec_(eval_program(value), w, show)
+                exec_(eval_program(value), w, shown if show else None)
             except _Signal as s:
                 if s.kind != "return":
                     raise
@@ -7467,13 +7625,16 @@ def runner(functions, log, max_steps):
         with np.errstate(all="ignore"):
             if kind == "stmt":
                 def tell(out, said=node[1]):
-                    # What the calls of arrayfun(@(k) disp(k), 1:3) did goes out one by one, as program.js.
-                    for one in (out[1] if out[0] == "#acts" else [tuple(out)]):
-                        log.append((node[3], said, Result(("value", *one), out.used)))
-                if is_eval(bare_of(node[1]), w):
-                    evals(bare_of(node[1]), w, show or tell)
-                else:
-                    (show or tell)(run(node[1], w), node[1])
+                    log.append((node[3], said, Result(("value", *out), out.used)))
+                tell = show or tell
+                outer, now[0] = now[0], tell
+                try:
+                    if is_eval(bare_of(node[1]), w):
+                        evals(bare_of(node[1]), w, tell)
+                    else:
+                        tell(run(node[1], w), node[1])
+                finally:
+                    now[0] = outer
             elif kind == "if":
                 for cond, block, line in node[1]:
                     try:
@@ -7584,4 +7745,4 @@ def runner(functions, log, max_steps):
             raise EngineError("varargout", name)
         return given + others[:n - len(fixed)]
 
-    return {"exec": exec_, "invoke": invoke, "evals": evals}
+    return {"exec": exec_, "invoke": invoke, "evals": evals, "emit": emit_}

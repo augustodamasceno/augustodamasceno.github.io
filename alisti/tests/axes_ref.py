@@ -18,6 +18,8 @@ __license__ = "BSD-2-Clause"
 # matlab_values.json, which test_values.py compares one by one. NumPy has no axes, so this is written from those calls too, apart
 # from axes.js: the data of a plot becomes arrays of points first, and one function gives the ends of any of them.
 
+import copy
+import itertools
 import math
 
 import numpy as np
@@ -156,14 +158,31 @@ def ends_of(values):
     return (float(v.min()), float(v.max())) if v.size else None
 
 
+def bar_places(at):
+    """The places of the bars in order, each once."""
+    return np.unique(at[np.isfinite(at)])
+
+
 def bar_room(at, s, tight):
     """The places of the bars, with those of a group side by side, and 0.8 of a bar of room."""
+    at = bar_places(at)
+    if not at.size:
+        return []
     n = s.get("group", (0, 1))[1]
     gap = float(np.diff(at).min()) if at.size > 1 else 1.0
     each = ((min(0.8, n / (n + 1.5)) if n > 1 else 1) / n) * gap
     half = ((n - 1) * each + s.get("wide", 0.8) * each) / 2
     beside = half + (0 if tight else 0.8 * each)
     return [at[0] - beside, at[-1] + beside]
+
+
+def bar_place(s, along):
+    """The two sides of the bars of a series, from their places."""
+    k, n = s.get("group") or (0, 1)
+    at = bar_places(flat(s[along]))
+    each = ((min(0.8, n / (n + 1.5)) if n > 1 else 1) / n) * (float(np.diff(at).min()) if at.size > 1 else 1.0)
+    half, middle = s.get("wide", 0.8) * each / 2, (k - (n - 1) / 2) * each
+    return middle - half, middle + half
 
 
 def crossings(p, q, at):
@@ -178,6 +197,12 @@ def taken(kind, s, d, logs, view, tight):
     """What a plot takes of the axis d: (values that go out to the ticks, ends that stay). logs: if x and y are log axes. view: the
     limits given for the other axis, or None."""
     x, y = flat(s["x"]), flat(s["y"])
+    # l.XData = 1:5 may leave more places than values: those with none do not count.
+    places, sized = x.size, lambda v: np.concatenate([v, np.full(max(0, places - v.size), np.nan)])[:places]  # noqa: E731
+    if "edges" not in s and kind not in ("imagesc", "boxplot", "quiver", *FLAT):
+        if kind == "barh":
+            places = y.size
+        x, y = sized(x), sized(y)
     e = "y" if d == "x" else "x"
     pos = lambda v, w: ~((v <= 0) & logs[w])  # noqa: E731
     if kind == "imagesc":
@@ -210,7 +235,7 @@ def taken(kind, s, d, logs, view, tight):
                 room = bar_room(at, s, tight)
             return [], [v for v in room if not (logs[d] and v <= 0)]
         seen = np.isfinite(tops) & ((at >= view[0]) & (at <= view[1]) if view else True)
-        foot = flat(s["y0"]) if "y0" in s else np.zeros(at.size)
+        foot = sized(flat(s["y0"])) if "y0" in s else np.zeros(at.size)
         v = np.concatenate([tops[seen], foot[seen]])
         return v[pos(v, d)], []
     good = np.isfinite(x) & np.isfinite(y) & pos(x, "x") & pos(y, "y")
@@ -229,12 +254,12 @@ def taken(kind, s, d, logs, view, tight):
     if s.get("room") is not None:
         good &= (y >= s["room"][0]) & (y <= s["room"][1])
     out = [v[d][good & seen(v[e])]]
-    pairs = [(x, flat(s["y0"]))] if kind == "area" else []
+    pairs = [(x, sized(flat(s["y0"])))] if kind == "area" else []
     for part, sign in (("neg", -1), ("pos", 1)):
         for w in "xy":
             size = s.get(w + part)
             if size is not None:
-                end = v[w] + sign * flat(size)
+                end = v[w] + sign * sized(flat(size))
                 pairs.append((end, y) if w == "x" else (x, end))
     for px, py in pairs:
         p = {"x": px, "y": py}
@@ -256,20 +281,102 @@ def taken(kind, s, d, logs, view, tight):
 
 
 # ---- the axes and the figures -----
+COUNT = itertools.count(1)  # the order in which things were made
+
+
+class Item:
+    """What a plot draws: a line, the bars of a column, a text or a line of xline. word: the one that drew it, s: what the statement
+    gave, k: its place among the lines, which gives its color. ref: the object that a variable has of it (handles_ref.py)."""
+
+    def __init__(self, word, s, side, k=-1):
+        self.word, self.s, self.side, self.k, self.order = word, dict(s), side, k, next(COUNT)
+        self.hidden, self.tones, self.extra, self.ref = False, {}, {}, None
+
+    def __iter__(self):
+        return iter((self.word, self.s, self.side))
+
+    def __getitem__(self, i):
+        return (self.word, self.s, self.side)[i]
+
+
+class Word:
+    """A title, a label or the color bar of an axes, or the title over a figure."""
+
+    def __init__(self, name, kind="text"):
+        self.name, self.kind, self.text, self.style, self.order = name, kind, "", {}, next(COUNT)
+        self.hidden, self.extra, self.ref = False, {}, None
+
+    def write(self, text, style, fresh=False):
+        """A new text keeps the look of the one before it, unless it is a new title."""
+        style = dict(style or {})
+        if style.get("color"):
+            style = {"rgb": None, **style}
+        self.text, self.style = text, style if fresh else {**self.style, **style}
+
+
+class Legend:
+    """picked: the lines that legend(names) named, which come first, and out: those it left out. A line drawn later joins them."""
+
+    kind = "legend"
+
+    def __init__(self):
+        self.picked, self.out, self.hidden, self.extra, self.ref, self.order = None, [], False, {}, None, next(COUNT)
+
+    def names(self, axes):
+        """The lines and their names: data1, data2... for those with none."""
+        every = entries(axes)
+        if self.picked is not None:
+            every = [o for o in self.picked if o in every] + [o for o in every if o not in self.picked and o not in self.out]
+        n = itertools.count(1)
+        return [(o, f"data{next(n)}" if o.s.get("name") is None else o.s["name"]) for o in every]
+
+
+def entries(axes):
+    """What a legend may name, in the order of drawing."""
+    return sorted((o for o in (*axes.plots, *axes.lines) if o.k >= 0 or o in axes.lines), key=lambda o: o.order)
+
+
 class Side:
     """A y axis: that of the axes, or the one that yyaxis adds."""
 
     def __init__(self):
-        self.limits, self.ticks, self.log = {}, {}, False
+        self.limits, self.ticks, self.log, self.names = {}, {}, False, {}
+        self.word = Word("ylabel")
 
 
 class Axes(Side):
-    def __init__(self):
+    def __init__(self, colors=None):
         super().__init__()
-        self.plots, self.lines, self.flags = [], [], {"x": False, "z": False}
+        self.plots, self.lines, self.texts, self.flags = [], [], [], {"x": False, "z": False}
         self.view = None
-        self.polar = self.pie = self.two = self.hold = False
+        self.polar = self.pie = self.two = self.hold = self.ghost = self.off = self.down = False
         self.side, self.right = "left", Side()
+        self.grid = dict.fromkeys("xyz", False)
+        self.words = {name: Word(name) for name in ("title", "xlabel", "zlabel")}
+        self.words["ylabel"] = self.word
+        self.legend = self.colorbar = self.ref = None
+        self.map, self.turns, self.order, self.extra = colors, 0, next(COUNT), {}
+
+    def clear(self, reset=False):
+        """cla and cla reset. A plot with hold off starts its axes over in the same way. The object stays the same."""
+        if reset:
+            ref, order, colors = self.ref, self.order, self.map
+            self.__init__(colors)
+            self.ref, self.order = ref, order
+            return
+        for kept in ("plots", "lines", "texts"):
+            setattr(self, kept, [o for o in getattr(self, kept) if self.two and (o.side == "right") != (self.side == "right")])
+        if self.legend:
+            self.legend.picked, self.legend.out = None, []
+        self.pie, self.turns = False, len(self.plots)
+
+    def seen(self):
+        """The axes without what is hidden, for its ends and its colors."""
+        if not any(o.hidden for o in (*self.plots, *self.lines)):
+            return self
+        out = copy.copy(self)
+        out.plots, out.lines = [o for o in self.plots if not o.hidden], [o for o in self.lines if not o.hidden]
+        return out
 
     def y_axis(self):
         return self.right if self.two and self.side == "right" else self
@@ -282,6 +389,8 @@ class Axes(Side):
 
     def ends(self, d, rows, cols):
         """(lo, hi, ticks) of the axis x, y or z."""
+        if self.seen() is not self:
+            return self.seen().ends(d, rows, cols)
         own = self.y_axis() if d == "y" else self
         given = own.limits.get(d)
         log, deep = self.is_log(d, own), self.deep()
@@ -317,9 +426,9 @@ class Axes(Side):
             still = bool(mine) and all(k == "fplot" or (k == "stem" and flat(s["x"]).size > 1) for k, s, _ in mine)
             if d == "x" and still and ends_of(kept):
                 free = []
-            for axis, at, side in self.lines:
-                if axis == d and (d == "x" or (side == "right") == (own is self.right)):
-                    v = flat(at)
+            for word, s, side in self.lines:
+                if word[0] == d and (d == "x" or (side == "right") == (own is self.right)):
+                    v = flat(s["at"])
                     free.append(v[~(log & (v <= 0))])
         data, fixed = ends_of(free), ends_of(kept)
         if data is None and fixed is None:
@@ -341,7 +450,7 @@ class Axes(Side):
         if "c" in self.limits:
             return self.limits["c"]
         got = []
-        for kind, s, _ in self.plots:
+        for kind, s, _ in self.seen().plots:
             if kind in FLAT:
                 c = ends_of([s["z"]])
                 if c is None or (not s.get("auto") and not len(s["levels"])):
@@ -363,17 +472,28 @@ class Axes(Side):
         given = self.limits.get("r")
         if isinstance(given, tuple) and all(map(math.isfinite, given)):
             return given
-        low, most = ends_of([np.abs(flat(s["y"])) for _, s, _ in self.plots]) or (0.0, 1.0)
+        low, most = ends_of([np.abs(flat(s["y"])) for _, s, _ in self.seen().plots]) or (0.0, 1.0)
         return (0.0, most + 1) if low == most > 0 else linear(0.0, most or 1.0, 10)[:2]
 
 
 class Figure:
-    def __init__(self, rows, cols):
-        self.rows, self.cols, self.place, self.axes = rows, cols, 1, {}
-        self.chart = self.again = self.named = False
+    def __init__(self, rows, cols, number=1):
+        self.rows, self.cols, self.place, self.axes, self.number = rows, cols, 1, {}, number
+        self.chart = self.again = False
+        self.top, self.label, self.extra, self.props, self.map, self.ref = Word("sgtitle", "subplottext"), "", {}, {}, None, None
 
     def now(self):
-        return self.axes.setdefault(self.place, Axes())
+        a = self.axes.setdefault(self.place, Axes(self.map))
+        a.ghost = False
+        return a
+
+    def leave(self):
+        """What this figure shows belongs to no variable any more."""
+        for a in self.axes.values():
+            for thing in (a, *a.plots, *a.lines, *a.texts, *a.words.values(), a.right.word, a.legend, a.colorbar):
+                if thing is not None:
+                    thing.ref = None
+        self.ref = self.top.ref = None
 
 
 class Figures:
@@ -381,6 +501,7 @@ class Figures:
 
     def __init__(self):
         self.open, self.turn = {}, []
+        self.last, self.aimed, self.map = [], False, None  # map: the one that colormap gives, as numbers from 0 to 1
 
     def current(self):
         return self.open[self.turn[-1]] if self.turn else None
@@ -393,9 +514,61 @@ class Figures:
     def add(self, rows=1, cols=1, n=1):
         while n in self.open:
             n += 1
-        self.open[n] = Figure(rows, cols)
+        self.open[n] = Figure(rows, cols, n)
         self.show(n)
         return self.open[n]
+
+    def at(self, axes, go):
+        """Runs go with these axes as the current ones, as plot(ax, x) does. The current axes stay the same."""
+        found = next(((f, p) for f in self.open.values() for p, a in f.axes.items() if a is axes), None) if axes is not None else None
+        if not found:
+            return go()
+        f, p = found
+        kept = list(self.turn), f.place, f.again
+        self.turn = [n for n in self.turn if n != f.number] + [f.number]
+        f.place, f.again, self.aimed = p, True, True
+        try:
+            return go()
+        finally:
+            (self.turn, f.place, f.again), self.aimed = kept, False
+
+    def turn_to(self, axes, front=False):
+        """axes(a) and subplot(a): the next plot goes in a. axes(a) brings it to the front."""
+        f, p = next((f, p) for f in self.open.values() for p, a in f.axes.items() if a is axes)
+        self.show(f.number)
+        f.place, f.again = p, True
+        if front:
+            axes.order = next(COUNT)
+        f.now()
+
+    def clear(self, f):
+        """clf."""
+        f.axes, f.rows, f.cols, f.place, f.top = {}, 1, 1, 1, Word("sgtitle", "subplottext")
+        f.chart = f.again = False
+
+    def drop(self, thing, axes, place, f):
+        """delete(h)."""
+        if thing is f:
+            del self.open[f.number]
+            self.turn.remove(f.number)
+        elif thing is axes:
+            del f.axes[place]
+            if f.place == place and f.axes:
+                f.place = max(f.axes, key=lambda p: f.axes[p].order)
+        elif isinstance(thing, Item):
+            for kept in ("plots", "lines", "texts"):
+                setattr(axes, kept, [o for o in getattr(axes, kept) if o is not thing])
+        elif thing is f.top:
+            f.top = Word("sgtitle", "subplottext")
+        elif thing is axes.legend:
+            axes.legend = None
+        elif thing is axes.colorbar:
+            axes.colorbar = None
+        elif thing is axes.right.word:
+            axes.right.word = Word("ylabel")
+        else:
+            axes.words[thing.name] = Word(thing.name)
+            axes.word = axes.words["ylabel"]
 
     def apply(self, kind, what, inner=False):
         """What a statement gave, as oracle.py _run. Gives the code of the error when it does not go with the axes, or None."""
@@ -413,7 +586,7 @@ class Figures:
                     self.show(n)
                     self.open[n].again = True
                 else:
-                    self.add(n=1 if n is None else int(n)).now()
+                    self.add(n=1 if n is None else int(n)).now().ghost = True
             elif "close" in what:
                 n = what["close"]
                 if n not in (None, "all") and n not in self.open:
@@ -427,12 +600,18 @@ class Figures:
 
     def draw(self, kind, series, inner):
         f = self.current()
+        self.last = []
         if kind in ("xline", "yline", "text"):
             a = (f or self.add()).now()
-            if kind != "text":
-                if a.polar or a.view is not None or a.pie:
-                    return "crossflat"
-                a.lines.append((kind[0], series[0]["at"], a.side if a.two else "left"))
+            if kind != "text" and (a.polar or a.view is not None or a.pie):
+                return "crossflat"
+            # One object for each place.
+            s, keys = dict(series[0]), ("x", "y", "z") if kind == "text" else ("at",)
+            labels = s.pop("labels", None)
+            for i in range(flat(s[keys[0]]).size):
+                own = {**s, **{key: flat(s[key])[i:i + 1] for key in keys if key in s}, **({"label": labels[i]} if labels else {})}
+                self.last.append(Item(kind, own, a.side if a.two else "left"))
+            (a.texts if kind == "text" else a.lines).extend(self.last)
             return None
         a = f.axes.get(f.place) if f else None
         round_, pie = kind == "polarplot", kind == "pie"
@@ -440,37 +619,56 @@ class Figures:
         held = a is not None and a.hold
         adds = held or kind == "patch" or sides
         full = f is not None and f.rows * f.cols == 1 and a is not None and bool(a.plots) and not f.again
-        if f is None or (not adds and (full or (f.chart and not inner))):
-            f, a = self.add(), None
+        same = a and (a.ref, a.order, a.polar)
+        if f is None or (not adds and not self.aimed and (full or (f.chart and not inner))):
+            # The new tab is the figure that MATLAB draws over: the variables that have it, or its axes, go on with the new one.
+            old, f, a = f, self.add(), None
+            if old:
+                f.ref, f.label, f.extra, f.props, f.map = old.ref, old.label, dict(old.extra), dict(old.props), old.map
+                old.leave()
         if a is not None and adds and a.plots and (a.polar != round_ or a.pie or pie or (a.two and not sides)):
             return "polarmix"
         if sides and not held and kind != "patch":
             a.plots = [p for p in a.plots if p[2] != a.side]
             a.lines = [p for p in a.lines if p[2] != a.side]
+            a.texts = [p for p in a.texts if p[2] != a.side]
+            a.turns = len(a.plots)
             y = a.y_axis()
             y.log = False
-            for of in (y.limits, y.ticks):
+            y.word.text, y.word.style = "", {}
+            for of in (y.limits, y.ticks, y.names):
                 of.pop("y", None)
             if kind in ("loglog", "semilogx"):
                 a.flags["x"] = True
             if kind in ("loglog", "semilogy"):
                 y.log = True
         if a is None or not adds:
-            a = f.axes[f.place] = Axes()
+            a = f.axes[f.place] = Axes(f.map)
+            if same and same[2] == round_:
+                a.ref, a.order = same[:2]
+            a.polar = round_
             a.flags["x"], a.log = kind in ("loglog", "semilogx"), kind in ("loglog", "semilogy")
+            a.down = kind == "imagesc"
             if kind in SOLID:
                 a.view = (-37.5, 30.0)
-        a.polar, a.pie = round_, pie and bool(series)
+                a.grid = dict.fromkeys("xyz", kind != "plot3")
+        if a.polar != round_:
+            # Polar axes are a new object in the place of the others.
+            a.polar, a.ref, a.order = round_, None, next(COUNT)
+        a.pie, a.ghost = pie and bool(series), False
         toned = kind in TONED or (kind == "patch" and bool(series) and series[0].get("c") is not None)
         if not toned and not pie:
-            before = sum(1 for k, s, _ in a.plots if not (k in TONED or (k == "patch" and s.get("c") is not None)))
+            before = sum(1 for p in a.plots if p.k >= 0)
             series = series[:max(0, MAX_LINES - before)] if before + len(series) > MAX_LINES else series
         for s in series:
             if s.get("clim") is not None:
                 a.limits["c"] = tuple(float(t) for t in s["clim"])
             if kind == "barh":
                 s = {**s, "x": s["y"], "y": s["x"]}
-            a.plots.append((kind, s, a.side if a.two else "left"))
+            k = -1 if toned and not pie else a.turns
+            a.turns = max(a.turns, k + 1)
+            self.last.append(Item(kind, s, a.side if a.two else "left", k))
+            a.plots.append(self.last[-1])
         f.again = False
         return None
 
@@ -487,6 +685,10 @@ class Figures:
         if not isinstance(w, str):
             for i, d in enumerate("xyzc"[:len(w) // 2]):
                 self.limit(a, d, w[2 * i:2 * i + 2])
+        elif w in ("on", "off"):
+            a.off = w == "off"
+        elif w in ("ij", "xy"):
+            a.down = w == "ij"
         elif w in ("tight", "image"):
             for d in three:
                 self.limit(a, d, "tight")
@@ -500,7 +702,7 @@ class Figures:
     def subplot(self, rows, cols, place, chart):
         f = self.current()
         rows, cols, place = int(rows), int(cols), int(place)
-        blank = f is not None and not f.chart and not f.named and not any(a.plots for a in f.axes.values())
+        blank = f is not None and not f.chart and not any(a.plots for a in f.axes.values())
         other = f is not None and (f.rows, f.cols) != (rows, cols)
         held = f is not None and any(a.hold for a in f.axes.values())
         crowded = (chart == "new" and not (f and f.chart and held)) if chart else f is not None and f.chart
@@ -510,7 +712,7 @@ class Figures:
             f.axes, f.rows, f.cols = {}, rows, cols
             if chart and held:
                 for p in range(1, rows * cols + 1):
-                    f.axes[p] = Axes()
+                    f.axes[p] = Axes(f.map)
                     f.axes[p].hold = True
         f.chart = f.chart or bool(chart)
         f.place, f.again = place, False
@@ -518,9 +720,7 @@ class Figures:
 
     def change(self, c):
         if "clf" in c:
-            f = self.current() or self.add()
-            f.axes, f.rows, f.cols, f.place = {}, 1, 1, 1
-            f.chart = f.named = f.again = False
+            self.clear(self.current() or self.add())
             return None
         if "subplot" in c:
             self.subplot(*c["subplot"], c.get("chart"))
@@ -536,7 +736,7 @@ class Figures:
                 one.hold = on
             return None
         words = c.get("axis", [])
-        upright = ("limits" in c and c["limits"][0] in "xyz") or {"ticks", "ticklabels", "scale", "view"} & set(c) \
+        upright = ("limits" in c and c["limits"][0] in "xyz") or {"ticks", "ticklabels", "scale", "view", "xlabel", "ylabel", "zlabel"} & set(c) \
             or any(not isinstance(w, str) or w in ("equal", "image", "ij", "xy") for w in words)
         if a.polar and upright:
             return "polarflat"
@@ -551,6 +751,28 @@ class Figures:
                 of.pop(d, None)
             else:
                 of[d] = v
+        if "ticklabels" in c:
+            d, v = c["ticklabels"]
+            names = (a.y_axis() if d == "y" else a).names
+            if isinstance(v, str):
+                names.pop(d, None)
+            else:
+                # xticklabels gives an empty text to each tick past the last one, and a.XTickLabel keeps the list as it is.
+                more = 0 if c.get("bare") else len(self.read(d + "ticks", False, None)) - len(v)
+                names[d] = [*v, *[""] * more]
+        if "grid" in c:
+            v = c["grid"]
+            a.grid = {d: not on for d, on in a.grid.items()} if v == "toggle" else {**a.grid, **(v if isinstance(v, dict) else dict.fromkeys("xyz", v))}
+        for name in ("title", "xlabel", "ylabel", "zlabel"):
+            if name in c:
+                (a.y_axis().word if name == "ylabel" else a.words[name]).write(c[name], c.get(name + "Style"))
+        if "colorbar" in c:
+            a.colorbar = Word("colorbar", "colorbar") if c["colorbar"] else None
+        if "colormap" in c:
+            for thing in (a,) if self.aimed else (f, *f.axes.values()):
+                thing.map = self.map
+        if "legend" in c:
+            self.name_lines(a, c["legend"], c.get("picked"))
         if "scale" in c:
             d, w = c["scale"]
             if d == "y":
@@ -560,13 +782,28 @@ class Figures:
         if "view" in c:
             a.view = tuple(c["view"])
         if "sgtitle" in c:
-            f.named = bool(c["sgtitle"])
+            f.top = Word("sgtitle", "subplottext")
+            f.top.write(c["sgtitle"], c.get("sgtitleStyle"), True)
         if "yyaxis" in c:
             busy = a.view is not None or any(k in TONED or k == "barh" or "z" in s or (k == "patch" and s.get("c") is not None) for k, s, _ in a.plots)
             if a.polar or a.pie or busy:
                 return "yyflat"
             a.two, a.side = True, c["yyaxis"]
         return None
+
+    def name_lines(self, a, names, picked):
+        """legend(names), legend(h, names) with the lines h picked, legend alone (show) and legend off (None)."""
+        if names is None:
+            a.legend = None
+        elif names != "show" or picked is not None or a.legend is None:
+            every = entries(a)
+            got = [o for o in picked if o in every] if picked is not None else every
+            if names != "show":
+                got = got[:len(names)]
+                for o, name in zip(got, names):
+                    o.s["name"] = name
+            a.legend = a.legend or Legend()
+            a.legend.picked, a.legend.out = got, [o for o in every if o not in got]
 
     def read(self, name, mode, bad):
         """What the word name tells of the current axes. bad(code): the error of a word that does not go with them."""

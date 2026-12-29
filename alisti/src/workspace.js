@@ -92,8 +92,9 @@
     };
 
     const has = (name) => slots.has(name);
-    const read = ({ address, rows, cols, matrix, char, logical, complex, k, lengths, absent, fn, fields, kids, kind }) => {
+    const read = ({ address, rows, cols, matrix, char, logical, complex, k, lengths, absent, fn, fields, kids, kind, onoff }) => {
       if (fn) return fn;
+      if (onoff) return A.matrix.onOff(view.getUint8(address));
       if (kind) {
         const n = rows * cols;
         const List = A.matrix.LISTS[kind];
@@ -144,7 +145,7 @@
     // Puts a value in a new block, and for a cell or a struct the values inside it in theirs. Returns its slot.
     const store = (value) => {
       const mm = A.matrix;
-      if (!mm.isCell(value) && !mm.isStruct(value)) return fill({ ...form(value), address: null }, value);
+      if (!mm.isCell(value) && (!mm.isStruct(value) || mm.isGraphics(value))) return fill({ ...form(value), address: null }, value);
       const fields = mm.isStruct(value) ? value.fields : null;
       const slot = { address: null, rows: value.rows, cols: value.cols, matrix: true, fn: null, fields, kids: [] };
       const bytes = width(slot);
@@ -179,6 +180,8 @@
     // What a slot says of a number, a matrix, text, strings or a handle, with no address yet.
     const form = (value) => {
       if (A.matrix.isFn(value)) return { rows: 1, cols: 1, matrix: false, fn: value };
+      // Objects of plots stay beside the memory too: the figures hold them.
+      if (A.matrix.isGraphics(value)) return { rows: value.rows, cols: value.cols, matrix: value.list.length !== 1, fn: value };
       const strs = A.matrix.isStr(value) ? value.list : null;
       const kind = A.matrix.isTyped(value) ? value.kind : null;
       const matrix = A.matrix.isMat(value) || Boolean(strs) || Boolean(kind);
@@ -188,7 +191,7 @@
       const [rows, cols] = A.matrix.shape(value);
       const lengths = strs && strs.map((s) => (s === null ? null : s.length));
       const k = strs ? lengths.reduce((most, n) => Math.max(most, n ?? 0), 1) : 0;
-      return { rows, cols, matrix, char, logical, complex, k, lengths, absent: A.matrix.isAbsent(value), fn: null, kind };
+      return { rows, cols, matrix, char, logical, complex, k, lengths, absent: A.matrix.isAbsent(value), fn: null, kind, onoff: A.matrix.isOnOff(value) };
     };
     // Writes the bytes of value at the address of its slot, in a new block when it has none yet. Returns the slot.
     const fill = (slot, value) => {
@@ -234,8 +237,8 @@
     };
     const bytes = (at, n) => (at === null ? [] : Array.from(new Uint8Array(buffer, at, n)));
     // The variables by address, empty matrices last: [{ name, address, rows, cols, length, matrix, char, logical,
-    // complex, string, fn, kind, cell, struct, value, bytes }]. kind: the class of a single or integer value, or null. bytes: the bytes of the first value, 8 for a number, 4 for a letter and for the
-    // first letter of a string, 1 for a logical value, 16 for a complex one, 8 for a cell or a struct. A cell or a struct
+    // complex, string, fn, kind, cell, struct, graphics, value, bytes }]. kind: the class of a single or integer value, or null. graphics: objects of a plot, which take no bytes here, as a handle.
+    // bytes: the bytes of the first value, 8 for a number, 4 for a letter and for the first letter of a string, 1 for a logical value, 16 for a complex one, 8 for a cell or a struct. A cell or a struct
     // also has parts: the first PARTS values inside it, each as a variable is here, named c{2} or s.a. more is how many
     // values are left out.
     const row = (name, s) => {
@@ -243,7 +246,7 @@
       const first = length ? (s.lengths ? CHAR : s.fields ? Math.min(BYTES, item(s)) : item(s)) : 0;
       return {
         name, address: s.address, rows: s.rows, cols: s.cols, length, matrix: s.matrix, char: Boolean(s.char),
-        logical: Boolean(s.logical), complex: Boolean(s.complex), string: Boolean(s.lengths), fn: Boolean(s.fn),
+        logical: Boolean(s.logical), complex: Boolean(s.complex), string: Boolean(s.lengths), fn: A.matrix.isFn(s.fn), graphics: A.matrix.isGraphics(s.fn),
         kind: s.kind || null, cell: Boolean(s.kids && !s.fields), struct: Boolean(s.fields), value: read(s), bytes: bytes(s.address, first),
       };
     };
@@ -304,7 +307,7 @@
   const sizeOf = (x) => {
     const mm = A.matrix;
     const n = mm.numel(x);
-    if (mm.isFn(x)) return 0;
+    if (mm.isFn(x) || mm.isGraphics(x)) return 0;
     if (mm.isCell(x)) return x.list.reduce((sum, y) => sum + sizeOf(y), BYTES * n);
     if (mm.isStruct(x)) return x.list.flat().reduce((sum, y) => sum + sizeOf(y), BYTES * n * x.fields.length);
     if (mm.isTyped(x)) return n * wide(x.kind);
@@ -313,7 +316,7 @@
   };
   const whos = (v) => {
     const bytes = sizeOf(v.value);
-    const kind = v.fn ? 'function_handle' : v.kind ? v.kind : v.cell ? 'cell' : v.struct ? (A.matrix.objectOf(v.value) || 'struct') : v.string ? 'string' : v.char ? 'char' : v.logical ? 'logical' : 'double';
+    const kind = v.graphics || A.matrix.isOnOff(v.value) ? A.handles.classOf(v.value) : v.fn ? 'function_handle' : v.kind ? v.kind : v.cell ? 'cell' : v.struct ? (A.matrix.objectOf(v.value) || 'struct') : v.string ? 'string' : v.char ? 'char' : v.logical ? 'logical' : 'double';
     return { name: v.name, size: `${v.rows}x${v.cols}`, bytes, kind, attr: v.complex ? 'complex' : '' };
   };
 

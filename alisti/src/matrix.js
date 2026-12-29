@@ -102,17 +102,23 @@
   // Control systems (control.js) are structs with one of these lists, of the classes tf and ss.
   const TF = Object.freeze(['Numerator', 'Denominator', 'Ts']);
   const SS = Object.freeze(['A', 'B', 'C', 'D', 'Ts']);
-  const OBJECTS = new Map([[EXCEPTION, 'MException'], [TF, 'tf'], [SS, 'ss']]);
+  // Objects of plots, as h = plot(x, y) gives, are structs with this list, of the class graphics. id is the number of the object in the
+  // figures (axes.js), 0 for a place that has none, and type is what it is, such as line. Its properties are in handles.js.
+  const GRAPHICS = Object.freeze(['id', 'type']);
+  const HOLE = Object.freeze([0, 'placeholder']);
+  const OBJECTS = new Map([[EXCEPTION, 'MException'], [TF, 'tf'], [SS, 'ss'], [GRAPHICS, 'graphics']]);
   // The class of a struct whose list of fields is one of these, or null for any other value.
   const objectOf = (v) => (v instanceof Struct && OBJECTS.get(v.fields)) || null;
   const isException = (v) => objectOf(v) === 'MException';
   const isSystem = (v) => objectOf(v) === 'tf' || objectOf(v) === 'ss';
+  const isGraphics = (v) => v instanceof Struct && v.fields === GRAPHICS;
+  const graphics = (rows, cols, list) => new Struct(rows, cols, GRAPHICS, list);
   // The values kept in a list, one for each place: strings, cells, structs, and single and integer values.
   const isBox = (v) => v instanceof Str || v instanceof Cell || v instanceof Struct || v instanceof Typed;
   // A value as plain data, to post to a Web Worker or back: classes do not cross, so unpack builds them again. A
   // number stays a number. The data of a matrix is copied as it is, every bit.
   const pack = (v) => {
-    if (v instanceof Mat) return { mat: [v.rows, v.cols, v.data, v.char, v.logical, v.imag] };
+    if (v instanceof Mat) return { mat: [v.rows, v.cols, v.data, v.char, v.logical, v.imag], ...(v.onoff && { onoff: true }) };
     if (v instanceof Str) return { str: [v.rows, v.cols, v.list], absent: isAbsent(v) };
     if (v instanceof Typed) return { typed: [v.rows, v.cols, v.kind, v.list] };
     if (v instanceof Cell) return { cell: [v.rows, v.cols, v.list.map(pack)] };
@@ -122,13 +128,16 @@
   };
   const unpack = (o) => {
     if (!o || typeof o !== 'object') return o;
-    if (o.mat) return new Mat(...o.mat);
+    if (o.mat) return o.onoff ? onOff(o.mat[2][0]) : new Mat(...o.mat);
     if (o.str) return o.absent ? absent(new Str(...o.str)) : new Str(...o.str);
     if (o.typed) return new Typed(...o.typed);
     if (o.cell) return new Cell(o.cell[0], o.cell[1], o.cell[2].map(unpack));
     if (o.struct) return new Struct(o.struct[0], o.struct[1], [...OBJECTS.keys()].find((f) => OBJECTS.get(f) === o.object) || o.struct[2], o.struct[3].map((rec) => rec.map(unpack)));
     return new Fn({ ...o.fn, captured: new Map(o.fn.captured.map(([k, x]) => [k, unpack(x)])) });
   };
+  // The value of a property such as Visible: a logical value with a mark, which text functions read as 'on' or 'off'.
+  const onOff = (v) => Object.assign(new Mat(1, 1, Float64Array.of(v ? 1 : 0), false, true), { onoff: true });
+  const isOnOff = (v) => v instanceof Mat && v.onoff === true;
   const isMat = (v) => v instanceof Mat;
   const isComplex = (v) => v instanceof Mat && v.imag !== null;
   // A complex rows×cols value from its real and imaginary parts. An empty value is real, as MATLAB's isreal([]).
@@ -192,7 +201,7 @@
   // Numbers from places() back to the items of list, in a value of the kind of like: strings, cells, structs or a Typed. 0, a
   // place filled in by growing, is <missing> (null) for strings, [] for a cell, [] in every field for a struct and 0 for a Typed.
   const fromPlaces = (v, list, like = null) => {
-    const none = () => (isTyped(like) ? new LISTS[like.kind](1)[0] : isCell(like) ? empty() : isStruct(like) ? like.fields.map(empty) : null);
+    const none = () => (isTyped(like) ? new LISTS[like.kind](1)[0] : isCell(like) ? empty() : isGraphics(like) ? HOLE : isStruct(like) ? like.fields.map(empty) : null);
     if (!isMat(v)) return boxed(like, 1, 1, [v ? list[v - 1] : none()]);
     return boxed(like, v.rows, v.cols, Array.from(v.data, (k) => (k ? list[k - 1] : none())));
   };
@@ -728,7 +737,7 @@
   const NOTEXT = new Mat(0, 0, undefined, true);
 
   A.matrix = {
-    NOTHING, NOTEXT, MAX, WORK, DEEP, Mat, Str, Cell, Struct, Typed, LISTS, isTyped, Fn, isFn, isCell, isStruct, EXCEPTION, TF, SS, objectOf, isException, isSystem, isBox, boxed, listF, setField, withFields, weigh, pack, unpack, dot2, steps, isMat, isStr, str, absent, isAbsent, places, fromPlaces, isChar, toChar, toDouble, isLogical, toLogical, like, codes, text, string, letters, shape, numel, isVector, values, tidy, row, empty, get, getF, valuesF, fromF,
+    NOTHING, NOTEXT, MAX, WORK, DEEP, Mat, Str, Cell, Struct, Typed, LISTS, isTyped, Fn, isFn, isCell, isStruct, EXCEPTION, TF, SS, objectOf, isException, isSystem, isGraphics, graphics, GRAPHICS, HOLE, onOff, isOnOff, isBox, boxed, listF, setField, withFields, weigh, pack, unpack, dot2, steps, isMat, isStr, str, absent, isAbsent, places, fromPlaces, isChar, toChar, toDouble, isLogical, toLogical, like, codes, text, string, letters, shape, numel, isVector, values, tidy, row, empty, get, getF, valuesF, fromF,
     hcat, vcat, concat, map1, map2, transpose, matmul, colon, linspace, linspaceNp, clinspace, filled, eye, reshape, repmat,
     isComplex, cplx, imagOf, realOf, toComplex, narrow, numbered, gather, viaPlaces, ctranspose, cmap1, cmap2,
   };

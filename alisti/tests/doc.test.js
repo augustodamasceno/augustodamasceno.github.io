@@ -31,6 +31,7 @@ const docValue = (v) => {
 };
 // What a statement shows, as the command line shows it: name = value, printed text, or a note for a plot.
 const shownOf = (node, r) => {
+  if (r.draw || r.parts) return ['% draws a plot'];
   if (r.quiet || r.none || (r.figure && !r.draw)) return [];
   if (r.print !== undefined) return [r.print.replace(/\n$/, '')];
   if (r.disp !== undefined) {
@@ -41,7 +42,6 @@ const shownOf = (node, r) => {
     return Array.from({ length: v.rows }, (_, i) => Array.from({ length: v.cols }, (_, j) => (Alisti.matrix.isTyped(v) ? typedOne(v, i * v.cols + j) : docValue(v.data[i * v.cols + j]))).join('  '));
   }
   if (r.outputs) return r.outputs.map((o) => `${o.name} = ${docValue(o.value)}`);
-  if (r.draw || r.parts) return ['% draws a plot'];
   const bare = r.name === 'ans' && !/^\s*ans\s*([({.][^=]*[)}\w])?\s*=(?!=)/.test(node.text);
   return [`${bare ? 'ans' : r.name} = ${docValue(r.value)}`];
 };

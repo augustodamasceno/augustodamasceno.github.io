@@ -643,6 +643,8 @@
       return `{${Array.from({ length: rows }, (_, i) => Array.from({ length: cols }, (_, j) => one(at(i, j))).join(', ')).join('; ')}}`;
     };
     if (mm.isCell(v)) return cells(v.rows, v.cols, (i, j) => v.list[i * v.cols + j]);
+    // The objects of plots are gone when the code runs. Their places stay.
+    if (mm.isGraphics(v)) return `gobjects(${v.rows}, ${v.cols})`;
     if (mm.isException(v) && v.list.length === 1) return `MException(${source(v.list[0][0])}, '%s', ${source(v.list[0][1])})`;
     if (mm.isSystem(v) && v.list.length === 1) {
       const rec = v.list[0].map((x) => source(mm.isCell(x) ? x.list[0] : x));

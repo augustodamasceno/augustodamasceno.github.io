@@ -61,12 +61,13 @@
   // The class of a value: 'double', 'char', 'logical', 'cell' or one of single and the integers.
   const kindOf = (v) => {
     const mm = M();
-    return mm.isTyped(v) ? v.kind : mm.isCell(v) ? 'cell' : mm.isChar(v) ? 'char' : mm.isLogical(v) ? 'logical' : 'double';
+    return mm.isTyped(v) ? v.kind : mm.isGraphics(v) ? 'graphics' : mm.isCell(v) ? 'cell' : mm.isChar(v) ? 'char' : mm.isLogical(v) ? 'logical' : 'double';
   };
   // An array from its values, one by one and row by row, all of the class kind.
   const gather = (list, rows, cols, kind) => {
     const mm = M();
     if (list.length && mm.isTyped(list[0])) return mm.boxed(list[0], rows, cols, list.map((v) => v.list[0]));
+    if (kind === 'graphics') return mm.graphics(rows, cols, list.map((v) => v.list[0]));
     if (kind === 'cell') return new mm.Cell(rows, cols, list.map((v) => v.list[0]));
     const re = Float64Array.from(list, (v) => mm.values(v)[0]);
     if (list.some(mm.isComplex)) return mm.narrow(mm.cplx(rows, cols, re, Float64Array.from(list, (v) => mm.imagOf(v)[0])));
@@ -120,7 +121,7 @@
       for (let j = 0; j < count; j++) {
         const v = got[j];
         if (uniform) {
-          if ((mm.isBox(v) && !mm.isTyped(v)) || mm.isFn(v) || mm.numel(v) !== 1) bad('uniform');
+          if ((mm.isBox(v) && !mm.isTyped(v) && !mm.isGraphics(v)) || mm.isFn(v) || mm.numel(v) !== 1) bad('uniform');
           if (kinds[j] !== null && kinds[j] !== kindOf(v)) bad('uniform');
           kinds[j] = kindOf(v);
         } else {

@@ -24,6 +24,7 @@ import json
 import os
 import struct
 import sys
+import weakref
 from pathlib import Path
 
 import numpy as np
@@ -122,11 +123,30 @@ class SystemFields(list):
     """TF or SS, the fields of a control system. A struct with this list is of MATLAB's class tf or ss."""
 
 
+class Ref:
+    """An object of a plot. A thing of the figures holds it while it is there (handles_ref.py). id: the number that an array of double keeps."""
+
+    made = weakref.WeakSet()
+    count = 0
+
+    def __init__(self, kind):
+        Ref.count += 1
+        self.kind, self.id = kind, Ref.count + 0.5
+        Ref.made.add(self)
+
+
+HOLE = Ref("placeholder")  # what gobjects(1) has
+
+
+class ObjectFields(list):
+    """["ref"], the field of an array of objects of plots."""
+
+
 class Struct:
     """A struct array: fields, the names in order, and v, a 2-D NumPy object array of dicts with those keys."""
 
     def __init__(self, fields, v):
-        self.fields, self.v = fields if isinstance(fields, (ExceptionFields, SystemFields)) else list(fields), v
+        self.fields, self.v = fields if isinstance(fields, (ExceptionFields, SystemFields, ObjectFields)) else list(fields), v
 
 
 def objects(rows, cols, items):
@@ -144,6 +164,9 @@ def value(out):
     object array of str, None for <missing>. A cell array is a Cell, a struct array a Struct and a handle a Handle."""
     if isinstance(out, dict) and "cells" in out:
         return Cell(objects(out["rows"], out["cols"], [value(x) for x in out["cells"]]))
+    if isinstance(out, dict) and "objects" in out:
+        # An array of objects: the type of each one. Which one it is stays in its workspace.
+        return Struct(ObjectFields(["ref"]), objects(out["rows"], out["cols"], [{"ref": Ref(kind)} for kind in out["objects"]]))
     if isinstance(out, dict) and "records" in out:
         recs = [dict(zip(out["fields"], [value(x) for x in rec], strict=True)) for rec in out["records"]]
         return Struct(ExceptionFields() if out.get("exception") else SystemFields(out["fields"]) if "system" in out else out["fields"], objects(out["rows"], out["cols"], recs))
@@ -234,6 +257,8 @@ def vulps(a, b):
             return 0 if a.text == b.text else float("inf")
         if isinstance(a, Cell) and isinstance(b, Cell) and a.v.shape == b.v.shape:
             return max((vulps(x, y) for x, y in zip(a.v.flat, b.v.flat)), default=0)
+        if isinstance(getattr(a, "fields", None), ObjectFields) and isinstance(getattr(b, "fields", None), ObjectFields):
+            return 0 if a.v.shape == b.v.shape and all(x["ref"].kind == y["ref"].kind for x, y in zip(a.v.flat, b.v.flat)) else float("inf")
         if isinstance(a, Struct) and isinstance(b, Struct) and a.v.shape == b.v.shape and a.fields == b.fields and type(a.fields) is type(b.fields):
             return max((vulps(x[f], y[f]) for x, y in zip(a.v.flat, b.v.flat) for f in a.fields), default=0)
         return float("inf")

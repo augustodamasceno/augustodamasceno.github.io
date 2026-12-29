@@ -140,7 +140,7 @@
   </div>
   <form method="dialog"><button class="btn btn--primary btn--sm" type="submit">{{ a.close_dialog }}</button></form>
 </dialog>
-{%- assign files = "literal,arithmetic,functions,special,complex,matrix,data,text,random,syntax,workspace,cell,strings,pattern,fuzzy,numbers,solve,interp,sets,helpers,language,stats,signal,control,optim,schur,types,plots,engine,program,numeric,fourier,eigen,linalg,bits,figure,axes,layout,session" | split: "," %}
+{%- assign files = "literal,arithmetic,functions,special,complex,matrix,data,text,random,syntax,workspace,cell,strings,pattern,fuzzy,numbers,solve,interp,sets,helpers,language,stats,signal,control,optim,schur,types,plots,handles,engine,program,numeric,fourier,eigen,linalg,bits,figure,axes,layout,session" | split: "," %}
 {%- for f in files %}
 {%- capture path %}/alisti/src/{{ f }}.js{% endcapture %}
 <script src="{% include asset.html path=path %}" defer></script>

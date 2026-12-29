@@ -6,8 +6,7 @@
 
   SPDX-License-Identifier: BSD-2-Clause
 */
-/* The math of a figure: the range of the data, axes with round ticks, and the text of each tick; log axes with a
- * tick at each power of ten; MATLAB's line specs such as '--o'; the bins of a histogram, by MATLAB's rule; the
+/* The math of a figure: axes with round ticks, and the text of each tick; MATLAB's line specs such as '--o'; the bins of a histogram, by MATLAB's rule; the
  * color map of imagesc, surf and mesh, with MATLAB's scaled color index, and the maps gray, hot, jet and cool; the
  * values inside a face for shading interp; the points of a polar plot; MATLAB's 3-D view (viewmtx); and the lines and
  * filled regions of contour and contourf, by marching squares.
@@ -16,24 +15,6 @@
   'use strict';
   const BIG = Number.MAX_VALUE;
   const MOST_BINS = 65536; // the most bins of a histogram with no count
-
-  // The smallest and largest finite x and y of the lines: { x: [lo, hi], y: [lo, hi] }, or null when there is no
-  // finite point. NaN and inf are gaps in a line, as in MATLAB.
-  // On a log axis (logx, logy), values of 0 and below are gaps too.
-  const bounds = (lines, logx = false, logy = false) => {
-    const r = { x: [Infinity, -Infinity], y: [Infinity, -Infinity] };
-    let any = false;
-    for (const { x, y } of lines) {
-      for (let i = 0; i < x.length; i++) {
-        if (!Number.isFinite(x[i]) || !Number.isFinite(y[i])) continue;
-        if ((logx && !(x[i] > 0)) || (logy && !(y[i] > 0))) continue;
-        any = true;
-        r.x = [Math.min(r.x[0], x[i]), Math.max(r.x[1], x[i])];
-        r.y = [Math.min(r.y[0], y[i]), Math.max(r.y[1], y[i])];
-      }
-    }
-    return any ? r : null;
-  };
 
   // A round step near span / count: 1, 2 or 5 times a power of ten.
   const roundStep = (span, count) => {
@@ -82,44 +63,6 @@
     }
     const decimals = Math.max(0, -Math.floor(Math.log10(step)));
     return v.toFixed(decimals);
-  };
-
-  // A log axis from lo to hi, both above 0: { lo, hi, ticks, labels, log: true }. The ticks are powers of ten,
-  // 10^k read from the text 1ek so each is the double nearest the power, every stride-th one so there are at most
-  // 10. lo and hi grow to the ticks around them; a range inside one decade gets the decades on both sides.
-  const POWER = (k) => Number(`1e${k}`);
-  const logAxis = (lo, hi) => {
-    // 1e-323 is the smallest power of ten above 0 as a double; 1e308 the largest below infinity.
-    let first = Math.max(-323, Math.floor(Math.log10(lo)));
-    let last = Math.min(308, Math.ceil(Math.log10(hi)));
-    // log10 may round across a power: step until 10^first <= lo and 10^last >= hi.
-    while (first > -323 && POWER(first) > lo) first -= 1;
-    while (first < 308 && POWER(first + 1) <= lo) first += 1;
-    while (last < 308 && POWER(last) < hi) last += 1;
-    while (last > -323 && POWER(last - 1) >= hi) last -= 1;
-    if (first === last) {
-      first = Math.max(-323, first - 1);
-      last = Math.min(308, last + 1);
-    }
-    // The smallest stride whose ticks fit inside 1e-323 to 1e308; they start at first, or lower when the last one
-    // would pass 1e308.
-    const span = last - first;
-    let stride = Math.ceil(span / 9);
-    let start;
-    let total;
-    for (; ; stride++) {
-      total = Math.ceil(span / stride) * stride;
-      start = Math.min(first, 308 - total);
-      if (start >= -323) break;
-    }
-    const ticks = [];
-    const labels = [];
-    for (let k = start; k <= start + total; k += stride) {
-      ticks.push(POWER(k));
-      labels.push(k >= -3 && k <= 4 ? String(POWER(k)) : `1e${k}`);
-    }
-    // Below 1e-323 or above 1e308 there is no power of ten: the axis ends at the data there.
-    return { lo: Math.min(lo, ticks[0]), hi: Math.max(hi, ticks[ticks.length - 1]), ticks, labels, log: true };
   };
 
   // A MATLAB line spec, such as '--o', 'r' or ':*': { line, marker, color }, or null if it is not one. line is
@@ -441,6 +384,6 @@
     return out;
   };
 
-  A.figure = { bounds, axis, label, roundStep, logAxis, lineSpec, histogram, colormap, maps, channel, shade, polar, climOf, colorIndex, MAP_SIZE,
+  A.figure = { axis, label, roundStep, lineSpec, histogram, colormap, maps, channel, shade, polar, climOf, colorIndex, MAP_SIZE,
     sind, cosd, viewMatrix, VIEW3, VIEW2, contourLines, contourFill };
 })(globalThis.Alisti = globalThis.Alisti || {});

@@ -14,7 +14,8 @@
  * then holds 0 and 1), imag: [...] for a complex array (the imaginary parts, row by row). A string array goes out as
  * { rows, cols, strings }, row by row, null for <missing>. A function handle goes out as { fn: its text }. A cell array
  * goes out as { rows, cols, cells }, its values row by row, a single or integer array as { rows, cols, typed: its class, data }, and a struct array as { rows, cols, fields, records }, for
- * each struct the values of its fields, with exception: true for the value of catch err and system for the class of a system. program.json packs its lists (packer). */
+ * each struct the values of its fields, with exception: true for the value of catch err and system for the class of a system. An array of
+ * objects of plots goes out as { rows, cols, objects }, the type of each one. program.json packs its lists (packer). */
 const cases = [];
 // Lists of numbers, packed, for scripts with large arrays: { packed: text }. The text is the shorter of the decimal texts
 // with a space between them, and = with the 64 bits of each value in base64 (little endian). A list that came before in
@@ -44,6 +45,7 @@ const enc = (x) => {
   if (Alisti.matrix && x instanceof Alisti.matrix.Typed) return { rows: x.rows, cols: x.cols, typed: x.kind, data: Array.from(x.list, (v) => (typeof v === 'bigint' ? String(v) : enc(v))) };
   if (Alisti.matrix && x instanceof Alisti.matrix.Fn) return { fn: x.text };
   if (Alisti.matrix && x instanceof Alisti.matrix.Cell) return { rows: x.rows, cols: x.cols, cells: x.list.map(enc) };
+  if (Alisti.matrix && Alisti.matrix.isGraphics && Alisti.matrix.isGraphics(x)) return { rows: x.rows, cols: x.cols, objects: x.list.map(([, kind]) => kind) };
   if (Alisti.matrix && x instanceof Alisti.matrix.Struct) return { rows: x.rows, cols: x.cols, fields: x.fields, records: x.list.map((rec) => rec.map(enc)), ...(Alisti.matrix.isException(x) && { exception: true }), ...(Alisti.matrix.isSystem(x) && { system: Alisti.matrix.objectOf(x) }) };
   if (Alisti.matrix && x instanceof Alisti.matrix.Mat) {
     const out = { rows: x.rows, cols: x.cols, data: listOf(x.data) };
@@ -118,19 +120,28 @@ const SPECIAL = [0, -0, 1, -1, 0.5, 2, -3, 0.1, 1 / 3, 10, 2 ** 53, 1e300, 1e-30
 // What a statement gave, as engine.test.js records a line: a value, { set, value }, { draw }, { figure },
 // { outputs }, { disp }, { print }, { none }, { acts } for a list of them; { quiet: true, out } for a statement that
 // ends with ;.
+// A change of an object of a plot, as p.Color = 'r' and delete(p) make, is left out: the page needs it, and the battery handles reads the
+// objects themselves. One thing that is left after that stands alone.
+const isChange = (r) => Boolean(r.figure) && ['set', 'remove', 'cla', 'turn'].some((key) => key in r.figure);
+// What the page alone needs in a figure statement: the axes and the lines it names, and the map with every digit.
+const figureOf = ({ at, of, picked, exact, ...rest }) => rest;
 const encodeStatement = (text, r) => {
+  if (r.acts) {
+    const left = r.acts.filter((p) => !isChange(p));
+    if (left.length < r.acts.length && left.length < 2) return left.length ? encodeStatement(text, { ...left[0], ...(left[0].quiet && !r.quiet ? {} : { quiet: r.quiet }) }) : encodeStatement(text, { none: true, quiet: r.quiet });
+  }
   let out;
-  if (r.none) out = { none: true };
+  if (r.none || isChange(r)) out = { none: true };
   else if (r.parts) out = { parts: r.parts.map((p) => encodeStatement(text, p)) };
-  else if (r.acts) out = { acts: r.acts.map((p) => encodeStatement(text, p)) };
+  else if (r.acts) out = { acts: r.acts.filter((p) => !isChange(p)).map((p) => encodeStatement(text, p)) };
   else if (r.disp !== undefined) out = { disp: enc(r.disp) };
   else if (r.print !== undefined) out = { print: r.print };
   else if (r.outputs) out = { outputs: r.outputs.map((o) => [o.name, enc(o.value)]) };
   else if (r.draw) {
     // Each field of a series: arrays of numbers as enc writes them, the rest (spec, group, rows, label) as they are.
     const series = r.draw.series.map((s) => Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v instanceof Float64Array ? enc(v) : v])));
-    out = { draw: { kind: r.draw.kind, series }, ...(r.figure && { figure: r.figure }) };
-  } else if (r.figure) out = { figure: r.figure };
+    out = { draw: { kind: r.draw.kind, series }, ...(r.figure && { figure: figureOf(r.figure) }) };
+  } else if (r.figure) out = { figure: figureOf(r.figure) };
   else out = r.name === 'ans' && !/^\s*ans\s*([({.][^=]*[)}\w])?\s*=(?!=)/.test(text) ? enc(r.value) : { set: r.name, value: enc(r.value) };
   return r.quiet ? { quiet: true, out } : out;
 };
@@ -157,6 +168,7 @@ const runPlain = (source, seen) => {
     const prog = Alisti.program.parse(source);
     Alisti.program.run(prog, ws, {
       statement: (node, r) => {
+        if (isChange(r)) return;
         const run = runs.get(node) || [0, log.length];
         run[0]++;
         runs.set(node, run);

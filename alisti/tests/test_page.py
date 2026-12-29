@@ -323,6 +323,20 @@ for (let i = 0; i < 12; i++) { const on = d.querySelector('#alisti-screen-panels
 const vacant = [...d.querySelectorAll('.alisti__vacant')].map((p) => p.textContent);
 for (let i = 0; i < 12; i++) { const off = d.querySelector('#alisti-screen-panels [aria-checked="false"]'); if (!off) break; off.click(); await nap(100); }
 say('vacant', { hidden: vacant, shown: [...d.querySelectorAll('.alisti__vacant')].map((p) => p.textContent) });
+// The objects of a plot: a change of one shows on the plot, and after Stop they are still the ones of the plot.
+for (const line of ['clear', 'close all', 'h = plot([1 2 3]);', "t = title('first');", "h.YData = [10 40 90];", "t.String = 'second';"]) await run(line);
+const plotText = () => ({ title: [...d.querySelectorAll('.alisti__title')].map((e) => e.textContent), ticks: [...d.querySelectorAll('.alisti__axes .alisti__tick')].map((e) => e.textContent) });
+const objects = { drawn: plotText(), line: await last('h') };
+await run('figure');
+objects.words = await last("e = errorbar([1 2], [3 4], [1 1])");
+await run('close(gcf)');
+await run('figure(1)');
+await stopRun('k = 0; while true, k = k + 1; h.YData = [k k k]; end');
+for (let i = 0; i < 100 && !$('alisti-stop').hidden; i++) await nap(50);
+objects.after = await last("isgraphics([h t gca])");
+await run("t.String = 'third';");
+objects.later = plotText().title;
+say('objects', objects);
 """
 
 WRAPPER = r"""<!doctype html><meta charset="utf-8"><iframe id="f" src="/alisti/" style="width:1280px;height:800px;border:0"></iframe>
@@ -751,6 +765,18 @@ class Page(unittest.TestCase):
         self.assertIn("Every panel is hidden", said["hidden"][0])
         self.assertEqual(said["shown"], [])
 
+    def test_objects(self):
+        """h.YData = y and t.String = 'a' change the plot, h alone on a line shows its properties, and after Stop h and t are
+        still the line and the title of the plot."""
+        said = self.said["objects"]
+        self.assertEqual(said["drawn"]["title"], ["second"])
+        self.assertIn("90", said["drawn"]["ticks"])
+        self.assertIn("Line with properties:", said["line"])
+        self.assertIn("YData: [10 40 90]", said["line"])
+        self.assertIn("ErrorBar with properties:", said["words"])
+        self.assertIn("XNegativeDelta: [1×0 double]", said["words"])
+        self.assertEqual(said["after"].splitlines()[-1].split("= ")[-1], "[1 1 1]")
+        self.assertEqual(said["later"], ["third"])
 
     def test_no_header(self):
         """The page of Alisti has no header and no footer of the site, in both languages. The line of the title has the

@@ -2,7 +2,7 @@
   "source": "alisti/src/complex.js",
   "battery": "alisti/tests/complex.test.js",
   "made_by": "python3 alisti/tests/run_js.py",
-  "made_from": "09888e23cbe7d959835c3157e74594ef71cc5920ac9056dae7d902f8df43867b",
+  "made_from": "61d10fa8f8ad9de14e08464d996a3bef9e9f82d2c32dfe62e68bd30bbd2f2383",
   "seed": 20261211,
   "count": 139112,
   "cases": [
