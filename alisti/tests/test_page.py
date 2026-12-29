@@ -359,6 +359,19 @@ for (const line of ['h = pie([1 1 2]);', "h(2).String = 'first';", "set(h(1), 'E
 levels.slices = [...d.querySelectorAll('.alisti__slice')].map((e) => [W.getComputedStyle(e).fill, W.getComputedStyle(e).strokeWidth]);
 levels.words = [...d.querySelectorAll('.alisti__annot')].map((e) => e.textContent);
 say('levels', levels);
+// A color for each bar, from CData, and for each point.
+await run('close all');
+for (const line of ["b = bar([3 5 2], 'FaceColor', 'flat');", 'b.CData(2, :) = [1 0 0];']) await run(line);
+const tints = { bars: [...d.querySelectorAll('.alisti__axes .alisti__bar')].map((e) => W.getComputedStyle(e).fill) };
+await run('b.CData = [1; 2; 3];');
+await run('colormap([0 0 1; 0 1 0; 1 0 0])');
+tints.map = [...d.querySelectorAll('.alisti__axes .alisti__bar')].map((e) => W.getComputedStyle(e).fill);
+for (const line of ["b = bar([3 5 2], 'EdgeColor', 'flat');", 'b.CData = [1 0 0; 0 1 0; 0 0 1];']) await run(line);
+tints.edges = [...d.querySelectorAll('.alisti__axes .alisti__bar')].slice(-3).map((e) => [W.getComputedStyle(e).fill, W.getComputedStyle(e).stroke]);
+await run('close all');
+await run("scatter(1:3, 1:3, 50, eye(3), 'filled');");
+tints.points = [...d.querySelectorAll('.alisti__axes .alisti__mark')].map((e) => W.getComputedStyle(e).fill);
+say('tints', tints);
 """
 
 WRAPPER = r"""<!doctype html><meta charset="utf-8"><iframe id="f" src="/alisti/" style="width:1280px;height:800px;border:0"></iframe>
@@ -829,6 +842,14 @@ class Page(unittest.TestCase):
         self.assertEqual(said["slices"][0][1], "4px")
         self.assertEqual(said["slices"][1][0], "rgb(16, 32, 48)")
         self.assertEqual(sorted(said["words"]), ["25%", "50%", "first"])
+
+    def test_tints(self):
+        """CData gives a color for each bar and for each point: its own, or one from the color map."""
+        said, three = self.said["tints"], ["rgb(0, 0, 255)", "rgb(0, 255, 0)", "rgb(255, 0, 0)"]
+        self.assertEqual(said["bars"], ["rgb(176, 105, 255)", "rgb(255, 0, 0)"])  # one path for the two bars of the same color
+        self.assertEqual(said["map"], three)
+        self.assertEqual(said["points"], three[::-1])
+        self.assertEqual(said["edges"], [["rgb(176, 105, 255)", c] for c in three[::-1]])
 
     def test_no_header(self):
         """The page of Alisti has no header and no footer of the site, in both languages. The line of the title has the

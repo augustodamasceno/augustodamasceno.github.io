@@ -290,7 +290,32 @@
     if (!flat) return grid(m, n, v);
     return d === 'x' ? row(v.slice(0, n)) : column(Array.from({ length: m }, (_, i) => v[i * n]));
   };
-  const scatterColor = (t) => (t.o.c ? row(t.o.c) : tone(t, 'CData', look(t).color, lineColor(t)));
+  const scatterColor = (t) => (t.o.tints ? grid(t.o.x.length, 3, tintsOf(t)) : t.o.c ? row(t.o.c) : tone(t, 'CData', look(t).color, lineColor(t)));
+  // The color of each bar or point, one row of red, green and blue for each. One with none has the color of its plot.
+  const tintsOf = (t) => Float64Array.from({ length: 3 * t.o.x.length }, (_, k) => (t.o.tints && k < t.o.tints.length ? t.o.tints[k] : lineColor(t)[k % 3]));
+  // One color for each of n, as a matrix with three columns, or null.
+  const tintsIn = (v, n) => {
+    const list = numbers(v);
+    const [p, q] = list ? M().shape(v) : [0, 0];
+    return q === 3 && p === n && list.every((x) => x >= 0 && x <= 1) ? Float64Array.from(list) : null;
+  };
+  // The color of a bar: 'flat' takes it from CData. That is a color for each bar, one color for all, or a number for each or for all, which
+  // takes its color from the map.
+  const barFace = ['FaceColor', (t) => (t.o.flat ? word('flat') : fills[1](t)), (t, v) => {
+    const c = colorOf(v, ['none', 'flat']);
+    if (c && c.word === 'flat') put(t, { flat: true, spec: { color: null }, ...toned(t, 'FaceColor', {}) });
+    else { fills[2](t, v); if (t.o.flat) put(t, { flat: false }); }
+  }];
+  const barColor = ['CData', (t) => (t.o.c ? column(t.o.c) : grid(t.o.x.length, 3, tintsOf(t))), (t, v) => {
+    const n = t.o.x.length;
+    const list = numbers(v) || t.bad();
+    const [p, q] = M().shape(v);
+    const one = tintsIn(v, 1);
+    const tints = tintsIn(v, n) || (one && Float64Array.from({ length: 3 * n }, (_, k) => one[k % 3]));
+    if (tints) put(t, { tints, c: undefined });
+    else if (q === 1 && (p === 1 || p === n)) put(t, { c: Float64Array.from({ length: n }, (_, k) => list[p === 1 ? 0 : k]), tints: undefined });
+    else t.bad();
+  }];
 
   const ALIGN = ['left', 'center', 'right'];
   const WEIGHT = ['normal', 'bold'];
@@ -393,7 +418,7 @@
       ['CapSize', (t) => (t.o.cap === undefined ? 6 : t.o.cap), (t, v) => { const list = numbers(v); put(t, { cap: list && list.length === 1 && list[0] >= 0 && list[0] < Infinity ? list[0] : t.bad() }); }]],
     functionline: [...all, index, colored('Color', lineColor), styled, wide, marked, markerSize, face, edge, named,
       ['XData', shown('x')], ['YData', shown('y')], ['XRange', (t) => row([t.o.x[0], t.o.x[t.o.x.length - 1]])]],
-    bar: [...all, named, index, fills, ...edged(barEdge, ['none', 'flat']),
+    bar: [...all, named, index, barFace, barColor, ...edged(barEdge, ['none', 'flat']),
       ['XData', (t) => row(t.o[barX(t)]), (t, v) => put(t, { [barX(t)]: dataOf(v) || t.bad() })],
       ['YData', (t) => row(t.o.v || t.o[barY(t)]), (t, v) => {
         const list = dataOf(v) || t.bad();
@@ -421,10 +446,12 @@
       }],
       ['CData', scatterColor, (t, v) => {
         const list = numbers(v);
+        const tints = t.o.x.length > 1 ? tintsIn(v, t.o.x.length) : null;
+        if (tints) { put(t, { tints, c: undefined }); return; }
         // Three numbers in a row are one color, also for three points.
         const c = list && list.length === 3 && M().shape(v)[0] === 1 ? colorOf(v) || t.bad() : wordOf(v) !== null ? colorOf(v, []) : null;
-        if (c) put(t, { c: undefined, spec: { color: c.css }, ...toned(t, 'CData', c) });
-        else if (list && list.length === t.o.x.length) put(t, { c: Float64Array.from(list) });
+        if (c) put(t, { c: undefined, tints: undefined, spec: { color: c.css }, ...toned(t, 'CData', c) });
+        else if (list && list.length === t.o.x.length) put(t, { c: Float64Array.from(list), tints: undefined });
         else t.bad();
       }]],
     patch: [...all, named, ['FaceColor', (t) => (t.o.c || (t.o.kind === 'pie' && !look(t).color) ? word('flat') : tone(t, 'FaceColor', look(t).color, lineColor(t))), fills[2]],

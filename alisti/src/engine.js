@@ -3853,7 +3853,7 @@ const src = partsOf(a);
     return { args: args.slice(0, k), style };
   };
   // The options of bar, barh, area and histogram: 'stacked' or 'grouped' and a color for bars, then the pairs 'FaceColor' and
-  // 'DisplayName'.
+  // 'DisplayName'. 'FaceColor', 'flat' takes the color of each bar from its CData.
   const fillOptions = (node, name, args) => {
     const mm = M();
     const isText = (v) => mm.isChar(v) || mm.isStr(v);
@@ -3875,7 +3875,12 @@ const src = partsOf(a);
     if ((args.length - i) % 2) throw bad();
     for (; i < args.length; i += 2) {
       const key = lowerOf(args[i]);
-      if (key === 'facecolor') {
+      if (key === 'facecolor' && name.startsWith('bar') && lowerOf(args[i + 1]) === 'flat') {
+        options.more.flat = true;
+        options.color = null;
+        delete options.more.tones;
+      } else if (key === 'facecolor') {
+        delete options.more.flat;
         options.color = lowerOf(args[i + 1]) === 'none' ? 'none' : colorOf(args[i + 1]);
         if (!options.color) throw bad();
         options.more.tones = tonesOf('FaceColor', args[i + 1]);
@@ -4133,8 +4138,10 @@ const src = partsOf(a);
           const tone = rest.shift();
           const c = list(tone);
           color = colorOf(tone);
-          if (!color && (!c || !c.length || c.length !== x.length)) throw bad();
-          if (!color) more.c = Float64Array.from(c);
+          // One color for each point, as a matrix with three columns.
+          const tints = !color && c && mm.shape(tone)[0] === x.length && mm.shape(tone)[1] === 3 && c.every((t) => t >= 0 && t <= 1);
+          if (!color && !tints && (!c || !c.length || c.length !== x.length)) throw bad();
+          if (!color) more[tints ? 'tints' : 'c'] = Float64Array.from(c);
           else more.tones = tonesOf('CData', tone);
         }
       }
@@ -4144,9 +4151,9 @@ const src = partsOf(a);
         if (!isText(v)) throw bad();
         const w = wordOf(node, name, v);
         if (w === 'filled' && !filled) { filled = true; continue; }
-        if (own(COLOR_WORDS, w) && !color && !more.c) { color = COLOR_WORDS[w]; continue; }
+        if (own(COLOR_WORDS, w) && !color && !more.c && !more.tints) { color = COLOR_WORDS[w]; continue; }
         const spec = /[-:]/.test(w) || !w ? null : A.figure.lineSpec(w);
-        if (!spec || mark || (spec.color && (color || more.c))) throw bad();
+        if (!spec || mark || (spec.color && (color || more.c || more.tints))) throw bad();
         mark = spec;
       }
       const spec = { line: 'none', marker: mark && mark.marker !== 'none' ? mark.marker : 'o', color: color || (mark ? mark.color : null) };

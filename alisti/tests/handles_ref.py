@@ -565,16 +565,71 @@ def places(key):
     return read
 
 
+def tints_of(t):
+    """The color of each bar or point, a row for each. One with none has the color of its plot."""
+    n = X.flat(t.s["x"]).size
+    out = np.tile(np.array(turn_color(t), dtype=np.float64), (n, 1))
+    own = t.s.get("tints")
+    if own is not None:
+        own = X.flat(own).reshape(-1, 3)[:n]
+        out[:len(own)] = own
+    return out
+
+
+def tints_in(v, n):
+    got = numbers(v)
+    return np.array(got, dtype=np.float64) if got and O.shape(v) == (n, 3) and all(0 <= x <= 1 for x in got) else None
+
+
+def read_face(t):
+    return word("flat") if t.s.get("flat") else painted("FaceColor", turn_color)[0](t)
+
+
+def write_face(t, v):
+    got = color_of(v, ("none", "flat"))
+    if got and got[0] == "flat":
+        t.s["flat"] = True
+        respec(t, color=None)
+        t.thing.tones.pop("FaceColor", None)
+    else:
+        painted("FaceColor", turn_color)[1](t, v)
+        t.s["flat"] = False
+
+
+def read_bar_cdata(t):
+    c = t.s.get("c")
+    return O.tidy(tints_of(t)) if c is None else O.tidy(X.flat(c).reshape(-1, 1))
+
+
+def write_bar_cdata(t, v):
+    got, n = t.need(numbers(v)), X.flat(t.s["x"]).size
+    size = O.shape(v)
+    one, each = tints_in(v, 1), tints_in(v, n)
+    if one is not None or each is not None:
+        t.s["tints"] = each if each is not None else np.tile(one, n)
+        t.s.pop("c", None)
+    elif size in ((1, 1), (n, 1)):
+        t.s["c"] = np.array(got * n if size == (1, 1) else got, dtype=np.float64)
+        t.s.pop("tints", None)
+    else:
+        t.bad()
+
+
 def write_cdata(t, v):
     got = numbers(v)
     n = X.flat(t.s["x"]).size
-    if got and len(got) == 3 and O.shape(v)[0] == 1 or word_of(v) is not None:
+    if n > 1 and tints_in(v, n) is not None:
+        t.s["tints"] = tints_in(v, n)
+        t.s.pop("c", None)
+    elif got and len(got) == 3 and O.shape(v)[0] == 1 or word_of(v) is not None:
         css, rgb = t.need(color_of(v, ()))
         t.s.pop("c", None)
+        t.s.pop("tints", None)
         respec(t, color=css)
         t.thing.tones["CData"] = rgb
     elif got is not None and len(got) == n:
         t.s["c"] = np.array(got)
+        t.s.pop("tints", None)
     else:
         t.bad()
 
@@ -836,7 +891,7 @@ TABLE = {
                  "CapSize": (lambda t: np.float64(t.s.get("cap", 6)), write_cap)},
     "functionline": {**DRAWN, **COLOR, **LINE, **MARKS, "XData": (shown("x"), None), "YData": (shown("y"), None),
                      "XRange": (lambda t: row([X.flat(t.s["x"])[0], X.flat(t.s["x"])[-1]]), None)},
-    "bar": {**DRAWN, **FACE, **edged(bar_edge, ("none", "flat")), **ZERO, "XData": (lambda t: shown(across(t)[0])(t), lambda t, v: t.s.update({across(t)[0]: data(t, v)})),
+    "bar": {**DRAWN, "FaceColor": (read_face, write_face), "CData": (read_bar_cdata, write_bar_cdata), **edged(bar_edge, ("none", "flat")), **ZERO, "XData": (lambda t: shown(across(t)[0])(t), lambda t, v: t.s.update({across(t)[0]: data(t, v)})),
             "YData": (lambda t: shown("v" if t.s.get("v") is not None else across(t)[1])(t), heights),
             "BarWidth": (lambda t: np.float64(t.s.get("wide", 0.8)), widths), "BarLayout": (lambda t: word("grouped" if t.s.get("y0") is None else "stacked"), None),
             "Horizontal": (lambda t: on_off(t.thing.word == "barh"), None), "XEndPoints": (lambda t: row(X.flat(t.s[across(t)[0]]) + middle(t)), None),
@@ -850,7 +905,7 @@ TABLE = {
                 "MarkerFaceColor": marker_color("MarkerFaceColor", "mface", lambda t: "flat" if t.s.get("filled") else "none", ("none", "auto", "flat")),
                 "MarkerEdgeColor": marker_color("MarkerEdgeColor", "medge", lambda t: "none" if t.s.get("filled") else "flat", ("none", "flat")),
                 "MarkerFaceAlpha": share("alpha"), "MarkerEdgeAlpha": share("ealpha"),
-                "CData": (lambda t: row(t.s["c"]) if t.s.get("c") is not None else tint(t, "CData", spec(t).get("color"), turn_color(t)), write_cdata)},
+                "CData": (lambda t: O.tidy(tints_of(t)) if t.s.get("tints") is not None else row(t.s["c"]) if t.s.get("c") is not None else tint(t, "CData", spec(t).get("color"), turn_color(t)), write_cdata)},
     "patch": {**SHOWN, "FaceColor": (lambda t: word("flat") if t.s.get("c") is not None else painted("FaceColor", "flat" if t.thing.word == "pie" else turn_color)[0](t), painted("FaceColor", turn_color)[1]),
               **edged(lambda t: BACK if t.s.get("c") is not None else outline(t), ("none", "flat", "interp")),
               "XData": (lambda t: column(X.flat(t.s["x"])), None), "YData": (lambda t: column(X.flat(t.s["y"])), None)},

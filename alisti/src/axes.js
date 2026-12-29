@@ -343,7 +343,7 @@
     const to = {};
     for (const sr of seen(a).series) {
       const { kind } = sr;
-      const own = sr.c && (kind === 'imagesc' || kind === 'patch' || kind.startsWith('scatter')) ? sr.c : kind === 'surf' || kind === 'mesh' ? sr.c || sr.z : null;
+      const own = sr.c && (kind === 'imagesc' || kind === 'patch' || kind.startsWith('scatter') || (sr.flat && BARS.has(kind))) ? sr.c : kind === 'surf' || kind === 'mesh' ? sr.c || sr.z : null;
       const c = FLAT.has(kind) ? levelEnds(sr) : own && A.figure.climOf(own);
       if (c) for (const v of c) wider(to, 'v', v);
     }

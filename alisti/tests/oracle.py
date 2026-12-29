@@ -6320,6 +6320,12 @@ def fill_options(name, values):
         raise EngineError("baropt", name)
     for key, v in zip(map(lower_of, rest[::2]), rest[1::2]):
         if key == "facecolor":
+            more.pop("flat", None)
+            if name in ("bar", "barh") and lower_of(v) == "flat":
+                # The color of each bar comes from its CData.
+                more["flat"], color = True, None
+                more.pop("tones", None)
+                continue
             color = "none" if lower_of(v) == "none" else color_of(v)
             if color is not None:
                 color_kept(more, "FaceColor", v)
@@ -6755,9 +6761,14 @@ def figure_draw(name, values, names):
                 tone = rest.pop(0)
                 color = color_of(tone)
                 if color is None:
-                    if is_complex(tone) or not numel(tone) or numel(tone) != at[0].size:
+                    each = None if is_complex(tone) else as2d(to_double(tone)).astype(np.float64)
+                    if each is not None and each.shape == (at[0].size, 3) and np.all((each >= 0) & (each <= 1)):
+                        # One color for each point.
+                        more["tints"] = each.reshape(-1)
+                    elif each is None or not each.size or each.size != at[0].size:
                         bad()
-                    more["c"] = as2d(to_double(tone)).reshape(-1).astype(np.float64)
+                    else:
+                        more["c"] = each.reshape(-1)
                 else:
                     color_kept(more, "CData", tone)
         mark, filled = None, {}
@@ -6768,11 +6779,11 @@ def figure_draw(name, values, names):
             if w == "filled" and not filled:
                 filled = {"filled": True}
                 continue
-            if w in COLOR_WORDS and not color and "c" not in more:
+            if w in COLOR_WORDS and not color and "c" not in more and "tints" not in more:
                 color = COLOR_WORDS[w]
                 continue
             spec = line_spec(w) if w and not re.search("[-:]", w) else None
-            if spec is None or mark or (spec["color"] and (color or "c" in more)):
+            if spec is None or mark or (spec["color"] and (color or "c" in more or "tints" in more)):
                 bad()
             mark = spec
         mark = mark or {"marker": "none", "color": None}

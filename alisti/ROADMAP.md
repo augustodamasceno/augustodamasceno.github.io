@@ -956,12 +956,19 @@ seconds, with more uses of the program (decision 160).
 - The bands of `contourf` were painted in the wrong order when the plot had low bands, and followed the cells and not the lines. Fixed.
 - 300 calls typed in MATLAB.
 
+## Phase 79: a color for each bar and each point (done)
+
+- `b = bar(y, 'FaceColor', 'flat')` and `b.CData(2, :) = [0.5 0 0.5]`. `CData` takes a color for each bar, one color for all, or numbers for the color map. `'EdgeColor', 'flat'` takes the same colors for the edges.
+- `scatter(x, y, s, C)` and `scatter3` with a color for each point, a row `[r g b]` for each.
+- `clim` and `colorbar` count the numbers of these bars.
+- Written from MATLAB's documentation. No call typed in MATLAB: its hours of December are used up. The questions are ready for January. No new function, so the count stays at 501.
+
 ## Next
 
 Nothing here is started. The order waits for the owner.
 
 - Assignments: complex values in arrays of singles.
-- Plots: objects for the parts of `boxplot`, and `'FaceColor', 'flat'` with a color for each bar.
+- Plots: objects for the parts of `boxplot`.
 - Surfaces ready to draw: `peaks`, `sphere`, `cylinder` and `ellipsoid`.
 - Two findings of the first review stay as they are, and the README says so: least squares with `NaN` or `Inf` in `A` (248) and `polyfit` with the same `x` twice (250).
 

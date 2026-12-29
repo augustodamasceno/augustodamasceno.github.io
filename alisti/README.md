@@ -306,7 +306,11 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - Bars, areas, histograms, polygons and surfaces take `'EdgeColor'`, `'LineStyle'`, `'LineWidth'`, `'FaceAlpha'` and `'EdgeAlpha'`, and surfaces also `'FaceColor'`. Without them the page
   keeps its own look, and the object says so. The edge of a solid bar is `'none'`, where MATLAB gives black, and that of `area` and `fill` has the color of the shape. The face of `mesh` has the
   color of the panel. `area`, `fill` and hollow bars show a lighter mix of their color until `'FaceAlpha'` is set, and `h.FaceAlpha` says 1. An edge with `'interp'` has one
-  color for each face. `'FaceColor', 'flat'` for bars, `'texturemap'` and `h.BaseValue = 1` are errors.
+  color for each face. `'texturemap'` and `h.BaseValue = 1` are errors.
+- With `'FaceColor', 'flat'` the color of each bar comes from `b.CData`: a matrix with a row `[r g b]` for each bar, one color for all, or a number for each bar or for all, which takes its color
+  from the map. `scatter` takes a matrix with a row `[r g b]` for each point. These rules come from MATLAB's documentation. The calls that check them wait for the next hours of MATLAB. `b.CData` with one
+  color reads as a row for each bar, and the key of the legend has the color of the first bar. `'EdgeColor', 'flat'` takes the same colors for the edges. Numbers for the edges alone do not change
+  the limits of `clim`.
 - `ax.FontSize`, `ax.FontWeight`, `ax.LineWidth` and `ax.Box` change the axes. As in MATLAB, the title and the labels take 1.1 times that size and the legend 0.9 times. `box` is off
   until a script turns it on, and the page draws the line at the bottom only. The minor grid cuts a step of 2 in 4 parts and any other in 5, and on a log axis it has 2 to 9 times each power of ten.
 - `linkaxes` takes axes with x and y. Polar axes are an error, as MATLAB. A plot with `hold off` in one of them, which opens a new tab, stays linked.
@@ -830,7 +834,7 @@ by more than a quarter. Then the figures go to a new workspace, as the page send
 `test_values.py` compares 798 of the calls with what MATLAB printed, and `test_refused.py` 21 that MATLAB refuses.
 
 The objects of plots (`handles.js`) have no NumPy twin either. `handles_ref.py` is a second implementation in Python, written from 1,740 calls typed in MATLAB. `handles.test.js` runs
-12,048 sessions that make, read, change and delete objects, and `test_handles.py` compares every value, every error and the figures that stay open. Every fifth session also compares the text that each object shows on the command line. In each session a second set of figures takes
+12,323 sessions that make, read, change and delete objects, and `test_handles.py` compares every value, every error and the figures that stay open. Every fifth session also compares the text that each object shows on the command line. In each session a second set of figures takes
 only what the lines send, as the page does, and must end equal to the first. `test_values.py` compares 1,188 of the calls with what MATLAB printed, and `test_refused.py` 117 that MATLAB refuses.
 
 The bit functions (`bitand`, `bitor`, `bitxor`, `bitshift`) must give NumPy's `uint64` operators, and `dec2bin`,
@@ -1040,7 +1044,7 @@ functions made it, in its own line or in an earlier line that made a variable it
 one of them has no single right answer: the transcendental functions, `randn`, the special functions and the
 distributions (`INEXACT` in `oracle.py`). Such a value may differ by 2 ULP, or by 32 after a distribution. `binopdf` and `poisspdf` of
 values near 1e-124 come from `exp` of about -285, so `sweep.test.js` lets these two differ by up to 1,000. Every other
-value must be the same double. In three seeds that is 1,249,111 values, and none differs. Of the 377,014 values after an
+value must be the same double. In three seeds that is 1,252,996 values, and none differs. Of the 380,030 values after an
 inexact function, 105 differ, by 2 ULP at most. Of the 1,848 after a distribution, 555 differ, by 242 ULP at most.
 
 An error must have the same code as the reference. For 349 of the 398 codes that the batteries reach, the message

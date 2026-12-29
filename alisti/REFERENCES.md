@@ -169,7 +169,7 @@ follows glibc, is LGPL-2.1-or-later (text in `LICENSE.LGPL-2.1`). `src/special.j
 
 Names, call forms, defaults and the layout of text follow MATLAB's documentation (mathworks.com/help/matlab), such as
 `sprintf`, `num2str`, `int2str`, `str2double`, `roots`, `fzero`, `ode45`, `fminsearch` (its first simplex and stopping rule), `imagesc` (the scaled color index),
-`viewmtx` (the 3-D view), `contour` (its levels, its options and the layout of its matrix), `quiver` (its scaling), `errorbar`, `area`, `polarplot`, `colormap`, `shading`, `pie`, `boxplot`, `fplot`, `patch`, `yyaxis`, `diag` (a column of the diagonal) and `unique` (its options `'rows'`, `'first'` and
+`viewmtx` (the 3-D view), `contour` (its levels, its options and the layout of its matrix), `bar` and `scatter` (the colors of `CData`), `quiver` (its scaling), `errorbar`, `area`, `polarplot`, `colormap`, `shading`, `pie`, `boxplot`, `fplot`, `patch`, `yyaxis`, `diag` (a column of the diagonal) and `unique` (its options `'rows'`, `'first'` and
 `'last'`, each `NaN` and `<missing>` apart). Those of `src/fuzzy.js`, with the formula of each membership function, follow
 the documentation of the Fuzzy Logic Toolbox (mathworks.com/help/fuzzy). Alisti has none of MATLAB's code. `unique` of complex values, strings and
 rows is Alisti's own stable sort; the tests compare it with `numpy.lexsort` and `numpy.unique(A, axis=0)`.

@@ -11889,7 +11889,7 @@
       "scatter(x, y, size, values)",
       "scatter(..., 'MarkerFaceAlpha', a)"
      ],
-     "text": "Draws points with no line. size is the area of the markers in square points, one for all or one for each. It is 36 when left out or []. color is a letter or [r g b]. With a value for each point, the color map gives the colors. spec sets the marker and the color, such as 'xr' or 's'. 'filled' fills the marker. 'MarkerFaceAlpha' and 'MarkerEdgeAlpha' go from 0, clear, to 1.",
+     "text": "Draws points with no line. size is the area of the markers in square points, one for all or one for each. It is 36 when left out or []. color is a letter, [r g b] or a matrix with a row [r g b] for each point. With a value for each point, the color map gives the colors. spec sets the marker and the color, such as 'xr' or 's'. 'filled' fills the marker. 'MarkerFaceAlpha' and 'MarkerEdgeAlpha' go from 0, clear, to 1.",
      "examples": [
       {
        "code": "rng(0);\nscatter(rand(1, 20), rand(1, 20))",
@@ -11920,6 +11920,12 @@
        "out": [
         "% draws a plot"
        ]
+      },
+      {
+       "code": "t = linspace(0, 1, 30)';\nscatter(t, sin(6*t), 60, [t, 1 - t, 0*t + 0.5], 'filled')",
+       "out": [
+        "% draws a plot"
+       ]
       }
      ]
     },
@@ -11934,9 +11940,10 @@
       "bar(..., 'FaceColor', c)",
       "bar(Y, width)",
       "b = bar(...)",
-      "bar(..., 'EdgeColor', c, 'LineWidth', w)"
+      "bar(..., 'EdgeColor', c, 'LineWidth', w)",
+      "b = bar(..., 'FaceColor', 'flat')"
      ],
-     "text": "Draws bars. A matrix Y gives a group of bars for each row, with a bar for each column, up to 9 columns. The first 3 are solid, the next 3 hollow and the last 3 have stripes. 'stacked' puts the bars of a group on top of each other, those below 0 going down. 'FaceColor' sets the color, and 'DisplayName' the name in the legend. width is 0.8 when left out. With 1, the bars of a group and the groups touch. b = bar(Y) gives an object for each column, in a row: b(2).FaceColor = 'r' changes the second color. 'EdgeColor', 'LineWidth' and 'LineStyle' set the edges, and 'FaceAlpha' how much of the color shows, from 0 to 1.",
+     "text": "Draws bars. A matrix Y gives a group of bars for each row, with a bar for each column, up to 9 columns. The first 3 are solid, the next 3 hollow and the last 3 have stripes. 'stacked' puts the bars of a group on top of each other, those below 0 going down. 'FaceColor' sets the color, and 'DisplayName' the name in the legend. width is 0.8 when left out. With 1, the bars of a group and the groups touch. b = bar(Y) gives an object for each column, in a row: b(2).FaceColor = 'r' changes the second color. 'EdgeColor', 'LineWidth' and 'LineStyle' set the edges, and 'FaceAlpha' how much of the color shows, from 0 to 1. With 'FaceColor' 'flat' each bar has its own color, a row [r g b] of b.CData. Numbers in b.CData take their colors from the color map.",
      "examples": [
       {
        "code": "bar([3 5 2])",
@@ -11988,6 +11995,18 @@
       },
       {
        "code": "bar([3 5; 2 4; 6 1], 'EdgeColor', 'w', 'LineWidth', 1.5)",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "b = bar([3 5 2 4], 'FaceColor', 'flat');\nb.CData(2, :) = [1 0.4 0.2];",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "b = bar([3 5 2 4], 'FaceColor', 'flat');\nb.CData = [3; 5; 2; 4];\ncolorbar",
        "out": [
         "% draws a plot"
        ]

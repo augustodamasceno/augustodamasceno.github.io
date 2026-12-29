@@ -475,7 +475,7 @@ class Axes(Side):
                 got.append((s["levels"][0], s["levels"][-1]) if c and len(s["levels"]) else c or [])
             elif kind in ("surf", "mesh"):
                 got.append(ends_of([s.get("c", s["z"])]) or [])
-            elif s.get("c") is not None and (kind in ("imagesc", "patch") or kind.startswith("scatter")):
+            elif s.get("c") is not None and (kind in ("imagesc", "patch") or kind.startswith("scatter") or (kind in ("bar", "barh") and s.get("flat"))):
                 got.append(ends_of([s["c"]]) or [])
         lo, hi = ends_of(got) or (0.0, 1.0)
         return (lo, hi) if lo < hi else (lo - 1, hi + 1)

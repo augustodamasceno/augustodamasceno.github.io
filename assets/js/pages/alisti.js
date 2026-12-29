@@ -267,7 +267,7 @@
   const { BARS } = AX;
   // With 3 colors, the bars of the first 3 series are solid, those of the next 3 are hollow, and the last ones have stripes.
   // A color of their own keeps them solid. The face is mixed when the axes is drawn.
-  const barLook = (sr) => (sr.k < 3 || (sr.spec && sr.spec.color) ? 0 : sr.k < 6 ? 1 : 2);
+  const barLook = (sr) => (sr.k < 3 || sr.flat || (sr.spec && sr.spec.color) ? 0 : sr.k < 6 ? 1 : 2);
   const mixFaces = (root, a) => {
     for (const sr of a.series) {
       if (sr.hollow) sr.face = 'none';
@@ -307,8 +307,22 @@
     const css = [...(edged(sr) ? rimOf(sr, usual, own) : []), ...(sr.alpha === undefined ? [] : [`fill-opacity: ${sr.alpha}`])];
     return css.length ? { style: css.join('; ') } : {};
   };
-  // The bars of a series: d is their outline and boxes their places.
-  const barMarks = (sr, d, boxes) => {
+  // One color of CData on the screen, for bar or point i.
+  const tintOf = (sr, i) => `rgb(${[0, 1, 2].map((k) => figure.channel(sr.tints[3 * i + k])).join(',')})`;
+  // The color of CData for bar i, and the color of its face, which is that one when 'FaceColor' is 'flat'. null draws nothing.
+  const barTint = (sr, i, clim) => (sr.tints && 3 * i < sr.tints.length ? tintOf(sr, i) : sr.c && i < sr.c.length ? colorAt(sr.c[i], clim) : sr.color);
+  const barInk = (sr, i, clim) => (sr.flat ? barTint(sr, i, clim) : sr.color);
+  // The bars of a series: each is [its number, its outline, its place].
+  const barMarks = (sr, bars, clim) => {
+    // 'EdgeColor' 'flat' takes the colors of CData too, over faces of one color.
+    if (sr.flat || (sr.edge === 'flat' && (sr.tints || sr.c))) {
+      const paths = new Map();
+      for (const [i, d] of bars) { const ink = barTint(sr, i, clim); if (ink) paths.set(ink, (paths.get(ink) || '') + d); }
+      const face = barLook(sr) && sr.face ? sr.face : sr.color;
+      return [...paths].map(([ink, d]) => svg('path', { d, class: 'alisti__bar', fill: sr.flat ? ink : face, ...shapeOf(sr, 'none', ink) }));
+    }
+    const d = bars.map((b) => b[1]).join('');
+    const boxes = bars.map((b) => b[2]);
     if (!sr.hollow && (!barLook(sr) || !sr.face)) return [svg('path', { d, class: 'alisti__bar', fill: sr.color, ...shapeOf(sr, 'none') })];
     const out = [svg('path', { d, class: 'alisti__fill', fill: sr.face, stroke: sr.color, ...shapeOf(sr, sr.color) })];
     if (barLook(sr) === 2) out.push(svg('path', { d: stripes(boxes), class: 'alisti__stripe', stroke: sr.color }));
@@ -452,11 +466,11 @@
   };
   // The markers of a series at the places pts, each null or [x, y]: one path, or one for each color when scatter has a
   // value for each point. A size is in square points, as MATLAB's, where the usual one is 36.
-  const tinted = (sr) => sr.kind.startsWith('scatter') && Boolean(sr.c);
+  const tinted = (sr) => sr.kind.startsWith('scatter') && Boolean(sr.c || sr.tints);
   const markers = (sr, pts, clim, marker = sr.spec.marker) => {
     const paths = new Map();
     pts.forEach((p, i) => {
-      const color = tinted(sr) ? colorAt(sr.c[i], clim) : sr.color;
+      const color = !tinted(sr) ? sr.color : sr.c ? colorAt(sr.c[i], clim) : 3 * i < sr.tints.length ? tintOf(sr, i) : sr.color;
       if (!p || !color) return;
       const k = sr.size ? Math.sqrt(sr.size[sr.size.length > 1 ? i : 0] / 36) : (sr.msize || 6) / 6;
       if (k > 0) paths.set(color, (paths.get(color) || '') + MARKS[marker](Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10, k));
@@ -564,7 +578,7 @@
       let x = left;
       const y = 12 + headRoom(a) + r * keyRow(a) + 4;
       for (const { sr, name, w } of row) {
-        if (BARS.has(sr.kind)) legend.append(...barMarks(sr, barPath(x + 4, x + 20, y + 5, y - 5), [[x + 4, x + 20, y - 5, y + 5]]));
+        if (BARS.has(sr.kind)) legend.append(...barMarks(sr, [[0, barPath(x + 4, x + 20, y + 5, y - 5), [x + 4, x + 20, y - 5, y + 5]]], climOf(a)));
         else if ((FACED.has(sr.kind) || a.pie) && sr.face) legend.append(svg('rect', { x: x + 2, y: y - 6, width: 20, height: 12, class: 'alisti__fill', fill: sr.face, stroke: sr.color, ...shapeOf(sr, sr.color) }));
         else {
           if (sr.spec.line !== 'none') legend.append(svg('line', { x1: x, x2: x + 24, y1: y, y2: y, ...stroke(sr) }));
@@ -973,18 +987,16 @@
         continue;
       }
       if (sr.kind === 'barh') {
-        let d = '';
-        const boxes = [];
+        const bars = [];
         for (let i = 0; i < x.length; i++) {
           if (!ok(sr, i) || (a.logx && !(x[i] > 0))) continue;
           const [ya, yb] = sidesOf(sr, py(y[i] + sr.to), py(y[i] + sr.from));
           const base = sr.foot && !(a.logx && !(sr.foot[i] > 0)) ? px(sr.foot[i]) : xBase;
           const end = px(x[i]);
-          d += sr.foot ? block(Math.min(base, end), Math.max(base, end), ya, yb) : barAcross(ya, yb, base, end);
-          boxes.push([Math.min(base, end), Math.max(base, end), Math.min(ya, yb), Math.max(ya, yb)]);
-          spots.push({ X: end, Y: (ya + yb) / 2, box: [Math.min(base, end), Math.max(base, end), ya, yb], color: sr.color, head: `${naming(sr)}x = ${short(y[i], 6)}`, rows: [`y = ${short((sr.v || x)[i], 6)}`] });
+          bars.push([i, sr.foot ? block(Math.min(base, end), Math.max(base, end), ya, yb) : barAcross(ya, yb, base, end), [Math.min(base, end), Math.max(base, end), Math.min(ya, yb), Math.max(ya, yb)]]);
+          spots.push({ X: end, Y: (ya + yb) / 2, box: [Math.min(base, end), Math.max(base, end), ya, yb], color: barInk(sr, i, clim) || sr.color, head: `${naming(sr)}x = ${short(y[i], 6)}`, rows: [`y = ${short((sr.v || x)[i], 6)}`] });
         }
-        marks.append(...barMarks(sr, d, boxes));
+        marks.append(...barMarks(sr, bars, clim));
         continue;
       }
       if (sr.kind === 'fill') {
@@ -1072,18 +1084,16 @@
       }
       if (isBar(sr)) {
         // Bars with a 2 px gap between them.
-        let d = '';
-        const boxes = [];
+        const bars = [];
         for (let i = 0; i < x.length; i++) {
           const x0 = sr.edges ? sr.edges[i] : x[i] + sr.from;
           const x1 = sr.edges ? sr.edges[i + 1] : x[i] + sr.to;
           if (!Number.isFinite(y[i]) || (logy && !(y[i] > 0))) continue;
           const [from, to] = [sr.foot ? (logy && !(sr.foot[i] > 0) ? H - pad.bottom : py(sr.foot[i])) : yBase, py(y[i])];
           const [left, right] = sidesOf(sr, px(x0), px(x1));
-          d += (sr.foot ? block : barPath)(left, right, from, to);
-          boxes.push([left, right, Math.min(from, to), Math.max(from, to)]);
+          bars.push([i, (sr.foot ? block : barPath)(left, right, from, to), [left, right, Math.min(from, to), Math.max(from, to)]]);
         }
-        marks.append(...barMarks(sr, d, boxes));
+        marks.append(...barMarks(sr, bars, clim));
         continue;
       }
       if (sr.spec.line !== 'none' && sr.kind !== 'stem') {
