@@ -20,8 +20,8 @@ gives each value back, bit for bit, and runs in MATLAB too; `load` opens such a 
 panel, has four ready arrangements (the usual one, Editor and plots, plots only, three columns) and swaps the two
 sides. A tab dragged to another group joins it, and a tab dropped on an edge of a group, or of the whole layout, opens
 a new group there. The ⋮ of each group, or a right click on a tab, lists the same moves for the keyboard and for
-touch. The menu also shares the open plots among groups of their own: side by side, stacked or in a grid. Profiles saves the layout, the variables, the plots and the Editor files under a name, in this browser, and opens them again. It also writes them to `alisti-session.json` and reads them from it. The page has no header and no footer of the site. The link to the apps and the link to the other language are on the line of the title. Focus hides the title and these links, and Esc brings them back. The page keeps the layout and the
-open files in the browser (`localStorage`).
+touch. The menu also shares the open plots among groups of their own: side by side, stacked or in a grid. The Colors menu changes the colors of the page and of the plots: Original has those of the site, Ocean, Forest, Amber, Graphite and High contrast are dark, and Lilac and Paper are light. Profiles saves the layout, the variables, the plots and the Editor files under a name, in this browser, and opens them again. It also writes them to `alisti-session.json` and reads them from it. The page has no header and no footer of the site. The link to the apps and the link to the other language are on the line of the title. Focus hides the title and these links, and Esc brings them back. The page keeps the layout, the
+open files and the palette in the browser (`localStorage`).
 
 Functions and arrays have the same interface as MATLAB's, so code written in Alisti runs in MATLAB. The Doc tab of the page
 lists every function, with its call forms. This file names the main ones. Names and call
@@ -279,7 +279,7 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `pause` and `drawnow` do nothing. Alisti does not wait, and it shows each plot as it is drawn. `pause(s)` takes one
   finite number and `drawnow` only the word `limitrate`. `pause('on')` and `r = pause(0)` are errors.
 - A plot with `hold off` opens a new tab, unless the current axes is empty or part of a `subplot` grid. MATLAB draws
-  over the current figure. An axes holds up to 9 lines: the 3 colors checked for color vision deficiency, then dashed, then dashed with
+  over the current figure. An axes holds up to 9 lines: the 3 colors of the palette, checked for color vision deficiency, then dashed, then dashed with
   markers. With `hold on`, a 10th line is left out with a note, and the script goes on. Color letters such as `'r'` pick from those
   colors. `plot(x, Y)` of a matrix draws a line for each column, or for each row when only its rows match `x`, as
   MATLAB. `bar(Y)` of a matrix draws a group of bars for each row, with up to 9 columns: 3 solid, 3 hollow and 3 with
@@ -321,7 +321,7 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   `h.LineWidth`, `get` and `set` read and change them, and `plot(ax, x, y)`, `title(ax, 'a')`, `xlim(ax, [0 5])` and the like take the axes first. `get(h)` lists what an object has.
   It has fewer properties than in MATLAB, and any other name is an error. `axes` makes axes only in an empty figure, where MATLAB puts new ones over those there. Not yet: `Position` of an axes, `TitleFontSizeMultiplier`, `GridLineStyle`,
   `copyobj`, `ancestor`, `findall`, `groot`, `line`, `s = set(h)`, and an output of `boxplot`.
-- These values of objects differ from MATLAB's. A color that no statement chose is the one the page draws, `[0.6902 0.4118 1]` for the first line. `XData` and the others are always
+- These values of objects differ from MATLAB's. A color that no statement chose is the one the page draws, `[0.6902 0.4118 1]` for the first line in the Original palette. With another palette of the Colors menu it is another color, so a script that prints it prints another value. `XData` and the others are always
   double. `Position`, `Units`, `Color`, `NumberTitle` and `Visible` of a figure keep what `set` gives them and change nothing on the page, and `Visible` of a legend is an error.
   `h.XData = 1:5` on a line with 3 values of y draws the 3 pairs that both have, where MATLAB draws nothing until `YData` has as many.
   `XTickLabel` is always a cell array. `[a.XGrid a.YGrid]` gives logical values, and `h(1) = []` that leaves nothing gives a `GraphicsPlaceholder`.
@@ -357,8 +357,8 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   MATLAB's `viewmtx`. Faces are drawn from the back to the front, each in the color of its first corner, as
   MATLAB's faceted shading. Lines and markers go over every face, where MATLAB hides the parts behind one. The box is
   a cube. There is no lighting, so the color of a face always says its height.
-- `imagesc`, `surf`, `mesh` and `colorbar` start with one color map, purple from dark (low) to light (high), with 256
-  colors. MATLAB's default is `parula`. `colormap` takes `gray`, `hot`, `jet`, `cool`, `default` or a matrix of up to 1024 colors, for the
+- `imagesc`, `surf`, `mesh` and `colorbar` start with the color map of the palette, one hue with 256 colors. In a dark palette it goes from dark (low) to light (high), and in
+  Lilac and Paper from light to dark. Original has purple. MATLAB's default is `parula`. `colormap` takes `gray`, `hot`, `jet`, `cool`, `default` or a matrix of up to 1024 colors, for the
   whole figure. `cmap = colormap` gives the map in use, and `cmap = colormap(hot)` is an error. `gray` without a size has 256 rows; MATLAB takes the size of
   the current map. `shading interp` is drawn as up to 64 flat parts in each face, and `shading` leaves `mesh` as it is.
 - A polar plot and an x-y plot cannot share an axes. `polarplot(rho)` puts the first value at 0 and the last at 2 pi. `axis` does
@@ -782,6 +782,8 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `tests/audit.py`              | Writes `AUDIT.md`                                                  |
 | `AUDIT.md`                    | Every case where Alisti and NumPy differ, against the exact value  |
 | `examples/<area>/*.alt`       | Example scripts for the Editor tab, one folder per area            |
+| `../_data/alisti_colors.json` | The palettes of the Colors menu: the page, the lines and the color map |
+| `tests/colors.test.js`        | Battery for these palettes, with what the engine reads and draws in each |
 | `../_data/alisti_doc.json`    | The Doc tab: syntax, every function, examples and their results    |
 | `tests/doc.py`                | Writes the result of each Doc example into `alisti_doc.json`       |
 
@@ -824,7 +826,9 @@ exact at multiples of 90 degrees and within the ULPs of `test_functions.py` of `
 `viewmtx` must be made from them bit for bit. The lines and filled regions of `contour` and `contourf` come from
 marching squares. `test_figure.py` runs the same steps in Python and checks every point, bit for bit, and `test_values.py` compares `C` with what MATLAB printed for 259 calls. Their levels
 are checked by `test_engine.py`, against the ticks of the axis. The maps `gray`, `hot`, `jet` and `cool` and the colors of
-`shading interp` must match the same maps built with NumPy, bit for bit. `test_engine.py` checks what `errorbar`, `area` (against
+`shading interp` must match the same maps built with NumPy, bit for bit. `test_colors.py` checks each palette of the Colors menu.
+The text must have a contrast of 7:1 with the page, the panels and the menus, every other color that writes text 4.5:1, and the lines of a plot 3:1. The 3 colors of the lines must stay apart for people who see no
+red, no green or no blue. The lightness of the color map must go one way only. The color map and the colors that a script reads must match NumPy, bit for bit, in each palette. `test_engine.py` checks what `errorbar`, `area` (against
 `numpy.cumsum`) and `polarplot` draw.
 
 `axes.js` keeps the open figures twice: in the worker, for `r = xlim` and the others, and in the page, which draws. `axes_ref.py` is a second
@@ -1065,15 +1069,15 @@ page of Alisti in headless Chromium. It types lines and reads what the page show
 Memory, the plots, and the commands that the worker runs (`clc`, `clear`, `clearvars`, `doc`, `format`, `help`, `save`,
 `who`, `whos`), also inside a function of a script run from the Editor. It also checks what the page does with
 `figure(n)`, `close(n)`, `clf` and `hold`, the data of a plot, Tab, a file with CRLF, the Share link and three session
-files. The page has no header and no footer of the site, and Focus hides the title and its links. No script of the page may fail. `load` opens the file window of the browser, so it is not typed.
+files. The page has no header and no footer of the site, and Focus hides the title and its links. The Colors menu must change the page, the plots already drawn, those behind another tab and what a script reads, and the choice must be there after a reload. No script of the page may fail. `load` opens the file window of the browser, so it is not typed.
 
-Each JSON file says what it was made from. `made_from` is the SHA-256 of `src/`, `harness.js` and its battery, and
+Each JSON file says what it was made from. `made_from` is the SHA-256 of `src/`, `harness.js` and its battery (for `colors`, of the palettes too), and
 `seed` is the seed of its random cases. A test refuses a file made from other code, from another seed or with cases
 missing, so a battery that died cannot pass. `floors.json` has the number of cases each check saw. A check that
 sees fewer fails. `ALISTI_FLOORS=write` writes the file again after a battery changes, and the diff shows what
 changed. `run_js.py --seed 777` writes the batteries of another seed to `tests/seed-777/`, which is not committed,
 and `ALISTI_SEED=777` makes the tests read them, with half of each floor. Every limit of the tests was set from
-three seeds: the one of the repository, 777 and 31337. All 44 tests pass with each. The largest batteries, `matrix` and
+three seeds: the one of the repository, 777 and 31337. All 47 tests pass with each. The largest batteries, `matrix` and
 `complex`, need more than 1.1 GB of memory and ran here under a cap of 3 GB. Each test ran under 1.5 GB.
 
 Why each result differs from NumPy, with the source code and the standards behind it, is written as comments
@@ -1133,7 +1137,7 @@ session `check` takes holds only such words, and that `check` takes its own resu
 `assets/js/pages/alisti-profiles.js` has the Profiles window, which keeps up to 20 sessions by name in the
 browser. `tools/make-demo.py` records the GIF at the top of this file: it types a session on the page in headless
 Chromium (command line, Memory, an error, a plot, the Doc, a script and five examples in the Editor, the Screen menu,
-Focus, a profile), takes each frame, and ffmpeg makes the GIF and an MP4, in English and in Portuguese. On the page, each of the 211 example scripts was run, saved in a profile, cleared and opened again. 210 gave
+the Colors menu, Focus, a profile), takes each frame, and ffmpeg makes the GIF and an MP4, in English and in Portuguese. On the page, each of the 211 example scripts was run, saved in a profile, cleared and opened again. 210 gave
 the same variables, the same SVG of every plot and the same layout, and saved again as the same JSON.
 `numerical/single_sum` passes the limit of 5 MB: Alisti says so and does not save it. Two things do not come back.
 The addresses in the Memory tab are new, since the variables are made again. The sign bit of a NaN is not kept, since

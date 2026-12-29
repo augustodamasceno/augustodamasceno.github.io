@@ -11,7 +11,9 @@
 /* ===== Tokens ===== */
 :root {
   --color-pink: #fd94ee;
+  --color-pink-hover: #ffc2f5;
   --color-purple: #b069ff;
+  --color-purple-hover: #c08bff;
   --color-green: #00ff00;
 
   --color-bg: #0e0b16;
@@ -19,15 +21,17 @@
   --color-surface-2: #1e172d;
   --color-border: #2c2340;
   --color-border-strong: #3d3157;
+  --color-border-hover: #57477a;
   --color-text: #ece6f5;
   --color-text-muted: #9a90ad;
   --color-on-accent: #12091c;
+  --color-selected: #fff;
 
   --color-warning: #ffc46b;
 
   --gradient-brand: linear-gradient(90deg, var(--color-pink), var(--color-purple));
-  --glow-purple: 0 0 0 1px rgb(176 105 255 / .45), 0 0 24px rgb(176 105 255 / .35);
-  --glow-pink: 0 0 0 1px rgb(253 148 238 / .45), 0 0 24px rgb(253 148 238 / .3);
+  --glow-purple: 0 0 0 1px color-mix(in srgb, var(--color-purple) 45%, transparent), 0 0 24px color-mix(in srgb, var(--color-purple) 35%, transparent);
+  --glow-pink: 0 0 0 1px color-mix(in srgb, var(--color-pink) 45%, transparent), 0 0 24px color-mix(in srgb, var(--color-pink) 30%, transparent);
 
   --font-wordmark: "Orbitron", "Space Grotesk", system-ui, sans-serif;
   --font-heading: "Space Grotesk", system-ui, sans-serif;
@@ -77,8 +81,8 @@ body {
   flex-direction: column;
   background-color: var(--color-bg);
   background-image:
-    radial-gradient(900px 500px at 12% -8%, rgb(176 105 255 / .14), transparent 70%),
-    radial-gradient(700px 420px at 92% -4%, rgb(253 148 238 / .09), transparent 70%);
+    radial-gradient(900px 500px at 12% -8%, color-mix(in srgb, var(--color-purple) 14%, transparent), transparent 70%),
+    radial-gradient(700px 420px at 92% -4%, color-mix(in srgb, var(--color-pink) 9%, transparent), transparent 70%);
   background-repeat: no-repeat;
   color: var(--color-text);
   font-family: var(--font-body);
@@ -112,11 +116,11 @@ p { margin: 0 0 var(--space-4); }
 a {
   color: var(--color-pink);
   text-decoration: underline;
-  text-decoration-color: rgb(253 148 238 / .35);
+  text-decoration-color: color-mix(in srgb, var(--color-pink) 35%, transparent);
   text-underline-offset: .2em;
   transition: color .15s var(--ease), text-decoration-color .15s var(--ease);
 }
-a:hover { color: #ffc2f5; text-decoration-color: currentColor; }
+a:hover { color: var(--color-pink-hover); text-decoration-color: currentColor; }
 
 :focus-visible {
   outline: 2px solid var(--color-purple);
@@ -124,7 +128,7 @@ a:hover { color: #ffc2f5; text-decoration-color: currentColor; }
   border-radius: 4px;
 }
 
-::selection { background: rgb(176 105 255 / .45); color: #fff; }
+::selection { background: color-mix(in srgb, var(--color-purple) 45%, transparent); color: var(--color-selected); }
 
 code, kbd, pre, samp { font-family: var(--font-mono); font-size: .9em; font-variant-ligatures: none; }
 :not(pre) > code {
@@ -362,9 +366,9 @@ html:not(.js) [href$="#auda"] { display: none; }
 }
 .btn:active { transform: translateY(1px); }
 .btn--primary { background: var(--color-purple); color: var(--color-on-accent); }
-.btn--primary:hover { background: #c08bff; color: var(--color-on-accent); box-shadow: var(--glow-purple); }
+.btn--primary:hover { background: var(--color-purple-hover); color: var(--color-on-accent); box-shadow: var(--glow-purple); }
 .btn--secondary { border-color: var(--color-pink); background: transparent; color: var(--color-pink); }
-.btn--secondary:hover { background: rgb(253 148 238 / .1); color: var(--color-pink); box-shadow: var(--glow-pink); }
+.btn--secondary:hover { background: color-mix(in srgb, var(--color-pink) 10%, transparent); color: var(--color-pink); box-shadow: var(--glow-pink); }
 .btn--ghost { background: transparent; color: var(--color-text); }
 .btn--ghost:hover { background: var(--color-surface-2); color: var(--color-text); }
 .btn--sm { min-height: 36px; padding: var(--space-1) var(--space-4); font-size: .85rem; }
@@ -446,8 +450,8 @@ html:not(.js) [href$="#auda"] { display: none; }
   transition: border-color .15s var(--ease), box-shadow .15s var(--ease);
 }
 .input[type="number"], .input--mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
-.input:hover, .select:hover { border-color: #57477a; }
-.input:focus, .select:focus { outline: none; border-color: var(--color-purple); box-shadow: 0 0 0 3px rgb(176 105 255 / .25); }
+.input:hover, .select:hover { border-color: var(--color-border-hover); }
+.input:focus, .select:focus { outline: none; border-color: var(--color-purple); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-purple) 25%, transparent); }
 .select {
   appearance: none;
   padding-right: 2.5rem;

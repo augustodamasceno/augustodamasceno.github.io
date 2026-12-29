@@ -82,6 +82,8 @@ EXAMPLES = [
     ("ai/learning", "kmeans", 1.1, 2.0),
     ("numerical", "terrain", 1.1, 2.2),
 ]
+# The palettes picked in the Colors menu, with the seconds each stays, over the six plots. The last one is the site's own.
+PALETTES = [("ocean", 1.1), ("forest", 1.1), ("paper", 1.5), ("original", 0.6)]
 PROFILE = {"en": "Demo with six plots", "pt": "Demo com seis gráficos"}
 
 # Helpers that run in the page: typing, the wait for a run to end, and a dot that stands for the mouse.
@@ -303,7 +305,7 @@ class Browser:
 def story(b, lang, tile):
     """The session of the demo: a matrix, its eigenvalues and a linear system, integers and text, the Memory tab, an
     error, a plot, a search in the Doc and one of its examples, a script typed in the Editor, five example scripts
-    loaded and run, each in its figure, the plots shared by the Screen menu, Focus, and a profile saved."""
+    loaded and run, each in its figure, the plots shared by the Screen menu, other palettes, Focus, and a profile saved."""
     b.hold(0.8)
     for text, stay in LINES:
         b.enter(text, stay)
@@ -340,6 +342,10 @@ def story(b, lang, tile):
     b.click('#alisti-screen-list [data-preset="plots"]', 0.8)
     b.click("#alisti-screen", 0.5)
     b.click(f'#alisti-screen-list [data-tile="{tile}"]', 2.6)
+    b.click("#alisti-colors", 0.6)
+    for palette, stay in PALETTES:
+        b.click(f'#alisti-colors-list [data-colors="{palette}"]', stay)
+    b.click("#alisti-colors", 0.4)
     b.click("#alisti-focus", 2.0)
     b.click("#alisti-focus", 0.5)
     b.click("#alisti-profiles-open", 0.7)

@@ -1211,6 +1211,10 @@ en:
       arr_three: "Three columns"
       focus: "Focus"
       focus_title: "Hides the title and its links. Esc brings them back."
+      colors: Colors
+      colors_dark: Dark
+      colors_light: Light
+      color_names: { original: Original, ocean: Ocean, forest: Forest, amber: Amber, graphite: Graphite, contrast: High contrast, light: Lilac, paper: Paper }
       about: "About"
       about_title: "About Alisti"
       close_dialog: "Close"
@@ -1362,7 +1366,7 @@ en:
           - { name: "fplot patch scatter3", text: "fplot(@(x) sin(x), [0 5]) draws a function and picks the points. patch(X, Y, c) draws a polygon for each column. scatter3(x, y, z) draws points in 3-D" }
           - { name: "histogram", text: "histogram(x) counts the values of x in bins of the same width, chosen from the data as in MATLAB. histogram(x, n) uses n bins" }
           - { name: "plot3 surf mesh", text: "3-D plots. plot3(x, y, z) draws a line through the points. surf(X, Y, Z) draws a surface colored by height, mesh(X, Y, Z) its grid. Use meshgrid for X and Y" }
-          - { name: "imagesc colorbar", text: "imagesc(C) draws a matrix as a grid of colored cells, dark for low values and light for high ones. colorbar shows which value each color is" }
+          - { name: "imagesc colorbar", text: "imagesc(C) draws a matrix as a grid of colored cells, a color for each value. colorbar shows which value each color is" }
           - { name: "colormap shading", text: "colormap hot changes the colors. Also gray, jet, cool and default, or a matrix of colors. c = colormap reads the map. shading interp blends the colors of surf, and shading flat hides its lines" }
           - { name: "contour contourf clabel", text: "contour(X, Y, Z) draws lines of the same height. contourf fills the bands between them. contour(Z, n) uses n levels. [C, h] = contour(Z); clabel(C, h) writes the height on each line" }
           - { name: "view text", text: "view(az, el) turns a 3-D plot, in degrees. view(2) looks from above. text(x, y, 'peak') writes on the plot" }
@@ -3213,6 +3217,10 @@ pt:
       arr_three: "Três colunas"
       focus: "Foco"
       focus_title: "Esconde o título e os links. Esc traz de volta."
+      colors: Cores
+      colors_dark: Escuras
+      colors_light: Claras
+      color_names: { original: Original, ocean: Oceano, forest: Floresta, amber: Âmbar, graphite: Grafite, contrast: Alto contraste, light: Lilás, paper: Papel }
       about: "Sobre"
       about_title: "Sobre o Alisti"
       close_dialog: "Fechar"
@@ -3364,7 +3372,7 @@ pt:
           - { name: "fplot patch scatter3", text: "fplot(@(x) sin(x), [0 5]) desenha uma função e escolhe os pontos. patch(X, Y, c) desenha um polígono para cada coluna. scatter3(x, y, z) desenha pontos em 3-D" }
           - { name: "histogram", text: "histogram(x) conta os valores de x em faixas da mesma largura, escolhidas pelos dados como no MATLAB. histogram(x, n) usa n faixas" }
           - { name: "plot3 surf mesh", text: "Gráficos 3-D. plot3(x, y, z) desenha uma linha pelos pontos. surf(X, Y, Z) desenha uma superfície colorida pela altura, mesh(X, Y, Z) só a malha. Use meshgrid para X e Y" }
-          - { name: "imagesc colorbar", text: "imagesc(C) desenha uma matriz como uma grade de células coloridas, escuras para valores baixos e claras para os altos. colorbar mostra o valor de cada cor" }
+          - { name: "imagesc colorbar", text: "imagesc(C) desenha uma matriz como uma grade de células coloridas, uma cor para cada valor. colorbar mostra o valor de cada cor" }
           - { name: "colormap shading", text: "colormap hot troca as cores. Também gray, jet, cool e default, ou uma matriz de cores. c = colormap lê o mapa. shading interp mistura as cores do surf, e shading flat esconde as linhas dele" }
           - { name: "contour contourf clabel", text: "contour(X, Y, Z) desenha as linhas de mesma altura. contourf preenche as faixas entre elas. contour(Z, n) usa n níveis. [C, h] = contour(Z); clabel(C, h) escreve a altura em cada linha" }
           - { name: "view text", text: "view(az, el) gira um gráfico 3-D, em graus. view(2) olha de cima. text(x, y, 'pico') escreve no gráfico" }

@@ -146,6 +146,8 @@ follows glibc, is LGPL-2.1-or-later (text in `LICENSE.LGPL-2.1`). `src/special.j
 | AMD, 7 Series FPGAs Clocking Resources (UG472) and Artix-7 data sheet (DS181): the ranges of M, D, O and of the VCO | The example `examples/fpga/pll.alt` |
 | VESA, Display Monitor Timing standard (DMT): the clocks and lines of each screen | The example `examples/fpga/vga.alt` |
 | C. Moler, "Origins of Colormaps", Cleve's Corner, MathWorks blog, 2015 (where the straight parts of `jet` begin and end) | `jet` (`src/figure.js`) |
+| G. M. Machado, M. M. Oliveira and L. A. F. Fernandes, "A Physiologically-based Model for Simulation of Color Vision Deficiency", IEEE TVCG 15(6), 1291–1298, 2009 (its matrices for no L, M or S cones) | The check of the line colors of each palette (`tests/test_colors.py`) |
+| B. Ottosson, "A perceptual color space for image processing", bottosson.github.io, 2020 (OKLab; its code is in the public domain) | The distance between two colors and the lightness of a color map (`tests/test_colors.py`) |
 | W. O. Kermack and A. G. McKendrick, "A contribution to the mathematical theory of epidemics", Proceedings of the Royal Society A 115(772), 700–721, 1927 | The example `examples/math/epidemic.alt` |
 | C. A. Balanis, Antenna Theory: Analysis and Design, 4th ed., Wiley, 2016 (the array factor, chapter 6) | The example `examples/electromagnetism/antenna.alt` |
 | P. Prusinkiewicz and A. Lindenmayer, The Algorithmic Beauty of Plants, Springer, 1990 (turtle graphics; the plant is from figure 1.24) | The example `examples/geometry/turtle.alt` |
@@ -163,7 +165,7 @@ follows glibc, is LGPL-2.1-or-later (text in `LICENSE.LGPL-2.1`). `src/special.j
 | IEEE 754-2019, floating-point arithmetic | Every number |
 | ISO C11, Annex F and Annex G | `^`, and the special values of the complex functions (`src/arithmetic.js`, `src/complex.js`) |
 | ECMAScript (tc39.es/ecma262) | Where `Math` and `**` differ from C (`src/arithmetic.js`, `src/functions.js`) |
-| IEC 61966-2-1 (sRGB), CIE 15 (L*) and WCAG 2 (contrast ratio) | The color map (`src/figure.js`): its lightness grows (`tests/test_figure.py`), and its darkest color has 2:1 contrast with the plot surface |
+| IEC 61966-2-1 (sRGB), CIE 15 (L*) and WCAG 2 (contrast ratio) | The color map (`src/figure.js`): its lightness grows (`tests/test_figure.py`), and its first color has 2:1 contrast with the plot surface. The text and the lines of each palette of the Colors menu (`tests/test_colors.py`) |
 
 ## Interface
 

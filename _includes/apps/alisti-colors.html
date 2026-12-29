@@ -1,0 +1,17 @@
+{%- comment %} The palettes of the Alisti page, from _data/alisti_colors.json. The first one is the site's own, in site.css and app.css, so it has no rule here. alisti-colors.js sets data-colors when the user picks one. The script below sets it before the page shows, so it never opens with other colors. {% endcomment %}
+  <style>
+    {%- for c in site.data.alisti_colors offset: 1 %}
+    :root[data-colors="{{ c.id }}"] { color-scheme: {{ c.mode }}; --color-bg: {{ c.colors.page }}; --color-surface: {{ c.colors.surface }}; --color-surface-2: {{ c.colors.raised }}; --color-border: {{ c.colors.border }}; --color-border-strong: {{ c.colors.border_strong }}; --color-border-hover: {{ c.colors.border_hover }}; --color-text: {{ c.colors.text }}; --color-text-muted: {{ c.colors.muted }}; --color-selected: {{ c.colors.text }}; --color-purple: {{ c.colors.primary }}; --color-purple-hover: {{ c.colors.primary_hover }}; --color-on-accent: {{ c.colors.on_primary }}; --color-pink: {{ c.colors.secondary }}; --color-pink-hover: {{ c.colors.secondary_hover }}; --color-green: {{ c.colors.accent }}; --color-warning: {{ c.colors.warning }}; }
+    :root[data-colors="{{ c.id }}"] .alisti { --chart-1: {{ c.series[0] }}; --chart-2: {{ c.series[1] }}; --chart-3: {{ c.series[2] }}; --ink-b: var(--chart-{{ c.letters.b }}); --ink-g: var(--chart-{{ c.letters.g }}); --ink-r: var(--chart-{{ c.letters.r }});{% if c.mode == "light" %} --ink-k: var(--color-text); --ink-w: var(--color-text-muted);{% endif %} }
+    :root[data-colors="{{ c.id }}"] .select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23{{ c.colors.muted | remove: "#" }}' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
+    {%- if c.id == "contrast" %}
+    :root[data-colors="contrast"] body { background-image: none; }
+    {%- endif %}
+    {%- endfor %}
+  </style>
+  <script>
+    try {
+      const id = localStorage.getItem('alisti-colors');
+      if ({{ site.data.alisti_colors | map: "id" | jsonify }}.slice(1).includes(id)) document.documentElement.dataset.colors = id;
+    } catch { /* private mode */ }
+  </script>

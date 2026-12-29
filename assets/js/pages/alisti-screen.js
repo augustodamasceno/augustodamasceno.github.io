@@ -537,17 +537,54 @@ window.AlistiScreen = (() => {
     };
   };
 
+  // A menu that opens under its button. ready() comes before it shows, and picked(item) says whether the menu stays open.
+  // Arrow keys move in it, Esc closes it, and so does a click outside. Gives { isOpen }.
+  const dropdown = (button, list, { ready = () => {}, picked }) => {
+    // The items on screen: one that CSS hides, as on a narrow screen, takes no key.
+    const items = () => [...list.querySelectorAll('[role^="menuitem"]')].filter((i) => !i.closest('[hidden]') && i.offsetParent !== null);
+    const open = (on, focus = true) => {
+      if (on) ready();
+      list.hidden = !on;
+      button.setAttribute('aria-expanded', String(on));
+      if (!focus) return;
+      // A menu of choices opens at the one in use.
+      if (on) (items().find((i) => i.getAttribute('role') === 'menuitemradio' && i.getAttribute('aria-checked') === 'true') || items()[0]).focus();
+      else button.focus();
+    };
+    button.addEventListener('click', () => open(list.hidden));
+    button.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' && list.hidden) { e.preventDefault(); open(true); }
+    });
+    list.addEventListener('click', (e) => {
+      const item = e.target.closest('[role^="menuitem"]');
+      if (item && !picked(item)) open(false);
+    });
+    list.addEventListener('keydown', (e) => {
+      const all = items();
+      const i = all.indexOf(document.activeElement);
+      const to = { ArrowUp: i - 1, ArrowDown: i + 1, Home: 0, End: all.length - 1 }[e.key];
+      if (to !== undefined) {
+        e.preventDefault();
+        all[(to + all.length) % all.length].focus();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        open(false);
+      } else if (e.key === 'Tab') open(false, false);
+    });
+    document.addEventListener('pointerdown', (e) => {
+      if (!list.hidden && !list.contains(e.target) && !button.contains(e.target)) open(false, false);
+    });
+    return { isOpen: () => !list.hidden };
+  };
+
   // The Screen menu: a check for each panel, the ways to share the plots, the ready arrangements, and the two sides swapped. Then focus mode and
   // the About window. ids: alisti-screen (button), alisti-screen-list, alisti-screen-panels, alisti-screen-tiles,
   // alisti-focus, alisti-about-open and alisti-about.
   const menu = (screen) => {
     const $ = (id) => document.getElementById(id);
-    const button = $('alisti-screen');
-    const list = $('alisti-screen-list');
     const checks = $('alisti-screen-panels');
     const tiles = $('alisti-screen-tiles');
-    // The items on screen: one that CSS hides, as on a narrow screen, takes no key.
-    const items = () => [...list.querySelectorAll('[role^="menuitem"]')].filter((i) => !i.closest('[hidden]') && i.offsetParent !== null);
     const fillChecks = () => {
       const at = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : undefined;
       checks.replaceChildren(...screen.list().map((p) => {
@@ -566,49 +603,22 @@ window.AlistiScreen = (() => {
       tiles.hidden = none;
       tiles.previousElementSibling.hidden = none;
     };
-    const open = (on, focus = true) => {
-      if (on) fillChecks();
-      list.hidden = !on;
-      button.setAttribute('aria-expanded', String(on));
-      if (!focus) return;
-      if (on) items()[0].focus();
-      else button.focus();
-    };
-    button.addEventListener('click', () => open(list.hidden));
-    button.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowDown' && list.hidden) { e.preventDefault(); open(true); }
+    const shown = dropdown($('alisti-screen'), $('alisti-screen-list'), {
+      ready: fillChecks,
+      picked: (item) => {
+        // A check leaves the menu open, to set several. The other items close it.
+        if (item.dataset.key) {
+          if (item.getAttribute('aria-checked') === 'true') screen.hide(item.dataset.key);
+          else screen.show(item.dataset.key);
+          return true;
+        }
+        if (item.dataset.preset) screen.arrange(item.dataset.preset);
+        else if (item.dataset.tile) screen.tile(item.dataset.tile);
+        else if (item.dataset.act === 'swap') screen.swap();
+        return false;
+      },
     });
-    list.addEventListener('click', (e) => {
-      const item = e.target.closest('[role^="menuitem"]');
-      if (!item) return;
-      // A check leaves the menu open, to set several. The other items close it.
-      if (item.dataset.key) {
-        if (item.getAttribute('aria-checked') === 'true') screen.hide(item.dataset.key);
-        else screen.show(item.dataset.key);
-        return;
-      }
-      if (item.dataset.preset) screen.arrange(item.dataset.preset);
-      else if (item.dataset.tile) screen.tile(item.dataset.tile);
-      else if (item.dataset.act === 'swap') screen.swap();
-      open(false);
-    });
-    list.addEventListener('keydown', (e) => {
-      const all = items();
-      const i = all.indexOf(document.activeElement);
-      const to = { ArrowUp: i - 1, ArrowDown: i + 1, Home: 0, End: all.length - 1 }[e.key];
-      if (to !== undefined) {
-        e.preventDefault();
-        all[(to + all.length) % all.length].focus();
-      } else if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        open(false);
-      } else if (e.key === 'Tab') open(false, false);
-    });
-    document.addEventListener('pointerdown', (e) => {
-      if (!list.hidden && !list.contains(e.target) && !button.contains(e.target)) open(false, false);
-    });
-    screen.watch(() => { if (!list.hidden) fillChecks(); });
+    screen.watch(() => { if (shown.isOpen()) fillChecks(); });
 
     // Focus mode: the title goes, so the panels take the window. Esc brings it back.
     const focusButton = $('alisti-focus');
@@ -620,11 +630,11 @@ window.AlistiScreen = (() => {
     };
     focusButton.addEventListener('click', () => focusMode(!document.body.classList.contains('alisti-focus')));
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !e.defaultPrevented && list.hidden && !document.querySelector('dialog[open]') && document.body.classList.contains('alisti-focus')) focusMode(false);
+      if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('.alisti-menu__list:not([hidden]), dialog[open]') && document.body.classList.contains('alisti-focus')) focusMode(false);
     });
     $('alisti-about-open').addEventListener('click', () => about.showModal());
     closeOutside(about);
   };
 
-  return { create, menu, closeOutside };
+  return { create, menu, dropdown, closeOutside };
 })();

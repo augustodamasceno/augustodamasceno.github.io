@@ -963,6 +963,14 @@ seconds, with more uses of the program (decision 160).
 - `clim` and `colorbar` count the numbers of these bars.
 - Written from MATLAB's documentation. No call typed in MATLAB: its hours of December are used up. The questions are ready for January. No new function, so the count stays at 501.
 
+## Phase 80: colors of the page (done)
+
+- A Colors menu with eight palettes. Original is the look of the site, and it stays the first choice. Ocean, Forest, Amber, Graphite and High contrast are dark. Lilac and Paper are light.
+- A palette changes the page, the plots already drawn, the color map, the exported files and what a script reads, as `h.Color` and `colormap`. The browser keeps the choice for the page of Alisti alone.
+- `_data/alisti_colors.json` has every palette. The `colors` battery and `test_colors.py` check the contrast of the text, the 3 colors of the lines for each kind of color vision deficiency, the lightness of the color map, and the values of the engine against NumPy.
+- A plot changed while another tab is in front now shows the change when it comes back. Before, it could stay as it was.
+- No new function, so the count stays at 501.
+
 ## Next
 
 Nothing here is started. The order waits for the owner.
@@ -1449,3 +1457,7 @@ too close to a rounding boundary). Then every value of `A * B` would be the exac
 
 165. Each example that draws calls `figure` in its script, so it runs the same way from the Editor and from the command line, and does not draw over another
      plot. The demo types `figure` only before code typed by hand. Owner's decision, 2026-12-28.
+166. The Colors menu has whole palettes and no free choice of each color. Each palette passes the checks of contrast and of color vision, which a color picked
+     by hand could fail. A palette belongs to the browser. A profile and a session file do not keep it, so opening the session of someone else does not
+     change the colors of the page. `h.Color` says the color on the screen, so its value goes with the palette. The owner asked for the menu and for more palettes on 2026-12-29.
+     The palettes and the rest were chosen without the owner.

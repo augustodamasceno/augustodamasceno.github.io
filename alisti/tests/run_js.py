@@ -24,7 +24,8 @@ __license__ = "BSD-2-Clause"
 # of its cases. The old json is deleted before the battery runs, so a battery that dies leaves none.
 #
 # Each page has the files of alisti/src/ (in the order of SOURCES), the example scripts of alisti/examples/ as
-# EXAMPLES (area/name to text), the Doc tab of _data/alisti_doc.json as DOC, harness.js and one battery.
+# EXAMPLES (area/name to text), the Doc tab of _data/alisti_doc.json as DOC, the palettes of _data/alisti_colors.json as
+# COLORS, harness.js and one battery.
 # Then test_<name>.py checks every case of <name>.json against NumPy.
 # Needs chromium.
 
@@ -42,6 +43,7 @@ SRC = TESTS.parent / "src"
 # Load order: each file may use the ones before it.
 EXAMPLES = TESTS.parent / "examples"
 DOC = TESTS.parent.parent / "_data" / "alisti_doc.json"
+COLORS = DOC.with_name("alisti_colors.json")
 SOURCES = ["literal.js", "arithmetic.js", "functions.js", "special.js", "complex.js", "matrix.js", "data.js", "text.js", "random.js", "syntax.js", "workspace.js", "cell.js", "strings.js", "pattern.js", "fuzzy.js", "numbers.js", "solve.js", "interp.js", "sets.js", "helpers.js", "language.js", "stats.js", "signal.js", "control.js", "optim.js", "schur.js", "types.js", "plots.js", "handles.js", "engine.js", "program.js", "numeric.js", "fourier.js", "eigen.js", "linalg.js", "bits.js", "figure.js", "axes.js", "layout.js", "session.js"]
 
 # The seed of harness.js. Another one goes in the address of the page, and its json into a folder of its own.
@@ -75,7 +77,7 @@ def folder(seed):
 
 def made_from(name):
     """SHA-256 of what the page of a battery is made of: the files of alisti/src/, harness.js and the battery, and the
-    example scripts and the Doc tab when the battery reads them. Line ends count as \n."""
+    example scripts, the Doc tab and the palettes when the battery reads them. Line ends count as \n."""
     battery = TESTS / f"{name}.test.js"
     files = [SRC / s for s in SOURCES] + [TESTS / "harness.js", battery]
     text = battery.read_text(encoding="utf-8")
@@ -83,6 +85,8 @@ def made_from(name):
         files += sorted(EXAMPLES.rglob("*.alt"))
     if re.search(r"\bDOC\b", text):
         files.append(DOC)
+    if re.search(r"\bCOLORS\b", text):
+        files.append(COLORS)
     h = hashlib.sha256()
     for p in files:
         h.update(p.relative_to(TESTS.parent.parent).as_posix().encode("utf-8") + b"\0")
@@ -111,6 +115,8 @@ def run(name, seed=SEED):
     # The Doc tab of the page, whose examples doc.test.js runs.
     doc = json.loads(DOC.read_text(encoding="utf-8"))
     examples += "\n<script>\nconst DOC = " + json.dumps(doc).replace("<", "\\u003c") + ";\n</script>"
+    # The palettes of the Colors menu, which colors.test.js draws with.
+    examples += "\n<script>\nconst COLORS = " + json.dumps(json.loads(COLORS.read_text(encoding="utf-8"))) + ";\n</script>"
     # The battery runs inside try, so an error in it is written out instead of a short list of cases.
     body = script(battery).replace("<script>\n", "<script>\ntry {\n", 1)
     body = body.replace("\n</script>", "\n} catch (e) { window.__crash = String((e && e.stack) || e); }\n</script>")

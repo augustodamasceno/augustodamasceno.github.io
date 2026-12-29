@@ -372,6 +372,45 @@ await run('close all');
 await run("scatter(1:3, 1:3, 50, eye(3), 'filled');");
 tints.points = [...d.querySelectorAll('.alisti__axes .alisti__mark')].map((e) => W.getComputedStyle(e).fill);
 say('tints', tints);
+// The Colors menu: it opens at the palette in use and stays open. The page, the plots drawn before, one of them behind another tab, and what
+// a script reads take the new colors. The choice is there after a reload, and only on the page of Alisti.
+await run('close all');
+for (const line of ['h = plot(1:3, 1:3, 1:3, 3:-1:1);', "g = xline(2, 'r');", 'figure', 's = surf(magic(4));', 'figure', "k = plot(1:3, 'k');"]) await run(line);
+const inksOf = (n) => [...d.querySelectorAll('#alisti-plot-' + n + ' .alisti__line, #alisti-plot-' + n + ' .alisti__face, #alisti-plot-' + n + ' .alisti__cross')].map((e) => W.getComputedStyle(e)[e.matches('.alisti__face') ? 'fill' : 'stroke']);
+const looks = () => ({ id: d.documentElement.dataset.colors || '', page: W.getComputedStyle(d.body).backgroundColor, bar: d.querySelector('meta[name="theme-color"]').content, kept: W.localStorage.getItem('alisti-colors'), on: [...d.querySelectorAll('#alisti-colors-list [aria-checked="true"]')].map((e) => e.dataset.colors) });
+const press = (k) => d.activeElement.dispatchEvent(new W.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+const front = async (n) => { $('alisti-tab-plot-' + n).click(); await nap(150); return inksOf(n); };
+const colors = { first: looks(), black: inksOf(3) };
+$('alisti-colors').click(); await nap(80);
+colors.items = [...d.querySelectorAll('#alisti-colors-list [role="menuitemradio"]')].map((e) => e.dataset.colors);
+colors.at = d.activeElement.dataset.colors;
+press('ArrowDown');
+colors.down = d.activeElement.dataset.colors;
+d.activeElement.click(); await nap(80);
+colors.open = !$('alisti-colors-list').hidden;
+colors.ocean = looks();
+press('Escape');
+colors.closed = $('alisti-colors-list').hidden && d.activeElement.id === 'alisti-colors';
+colors.read = await last("disp(sprintf('%d ', round(255 * [h(1).Color k.Color])))");
+colors.lines = await front(1);
+colors.faces = (await front(2)).slice(0, 1);
+colors.map = await last("m = colormap; disp(sprintf('%d ', round(255 * m([1 256], :)')))");
+const visit = async (path) => { const g = document.createElement('iframe'); g.src = path; document.body.append(g); await new Promise((r) => { g.onload = r; }); await nap(300); const e = g.contentDocument; const out = [e.documentElement.dataset.colors || '', g.contentWindow.getComputedStyle(e.body).backgroundColor]; g.remove(); return out; };
+colors.again = await visit('/alisti/');
+colors.other = await visit('/ieee754/');
+d.querySelector('#alisti-colors-list [data-colors="light"]').click(); await nap(80);
+colors.light = looks();
+colors.dark = await front(3);
+W.localStorage.setItem('alisti-colors', 'nothing');
+colors.wrong = await visit('/alisti/');
+d.querySelector('#alisti-colors-list [data-colors="original"]').click(); await nap(80);
+colors.last = looks();
+colors.back = await front(1);
+say('colors', colors);
+// A change of a plot behind another tab shows when that plot comes to the front.
+await front(3);
+await run("h(1).Color = '#102030';");
+say('behind', { was: colors.back, hidden: $('alisti-plot-1').hidden, now: await front(1) });
 """
 
 WRAPPER = r"""<!doctype html><meta charset="utf-8"><iframe id="f" src="/alisti/" style="width:1280px;height:800px;border:0"></iframe>
@@ -850,6 +889,51 @@ class Page(unittest.TestCase):
         self.assertEqual(said["map"], three)
         self.assertEqual(said["points"], three[::-1])
         self.assertEqual(said["edges"], [["rgb(176, 105, 255)", c] for c in three[::-1]])
+
+    def test_colors(self):
+        """The Colors menu: the palette of the page, of the plots and of what a script reads, kept in the browser for this page alone."""
+        said = self.said["colors"]
+        palettes = {p["id"]: p for p in json.loads((ROOT / "_data/alisti_colors.json").read_text(encoding="utf-8"))}
+        rgb = lambda code: f"rgb({', '.join(str(int(code[k:k + 2], 16)) for k in (1, 3, 5))})"  # noqa: E731
+        look = lambda pid, kept: {"id": "" if pid == "original" else pid, "page": rgb(palettes[pid]["colors"]["page"]), "bar": palettes[pid]["colors"]["page"], "kept": kept, "on": [pid]}  # noqa: E731
+        self.assertEqual(said["first"], look("original", None))
+        self.assertEqual(sorted(said["items"]), sorted(palettes))
+        self.assertEqual((said["at"], said["down"], said["open"], said["closed"]), ("original", "ocean", True, True))
+        self.assertEqual(said["ocean"], look("ocean", "ocean"))
+        self.assertEqual(said["read"].splitlines()[-1].split(), re.findall(r"\d+", rgb(palettes["ocean"]["series"][0])) + ["0"] * 3)
+        first, second, third = (rgb(c) for c in palettes["ocean"]["series"])
+        # The keys of the legend have the colors of the lines too, and the line under the pointer has the one of what is less strong.
+        drawn = lambda key, pid: set(said[key]) - {rgb(palettes[pid]["colors"]["muted"])}  # noqa: E731
+        self.assertEqual(drawn("lines", "ocean"), {first, second, third})
+        self.assertIn(said["faces"][0], self.ramp(palettes["ocean"]["map"]))
+        self.assertEqual(said["map"].splitlines()[-1].split(), re.findall(r"\d+", rgb(palettes["ocean"]["map"][0]) + rgb(palettes["ocean"]["map"][2])))
+        self.assertEqual(said["again"], ["ocean", rgb(palettes["ocean"]["colors"]["page"])])
+        self.assertEqual(said["other"], ["", rgb(palettes["original"]["colors"]["page"])])
+        self.assertEqual(said["light"], look("light", "light"))
+        # The letter k: what is less strong on a dark page, and the ink of the text on a light one.
+        self.assertEqual(set(said["black"]), {rgb(palettes["original"]["colors"]["muted"])})
+        self.assertEqual(drawn("dark", "light"), {rgb(palettes["light"]["colors"]["text"])})
+        self.assertEqual(said["wrong"], ["", rgb(palettes["original"]["colors"]["page"])])
+        self.assertEqual(said["last"], look("original", None))
+        self.assertEqual(drawn("back", "original"), {rgb(c) for c in palettes["original"]["series"]})
+
+    @staticmethod
+    def ramp(anchors):
+        """The 256 colors of the map of a palette, as CSS writes them."""
+        ends = [[int(c[k:k + 2], 16) for k in (1, 3, 5)] for c in anchors]
+        out = []
+        for k in range(256):
+            s = 2 * k / 255
+            part = min(1, int(s))
+            out.append(f"rgb({', '.join(str(int(a + (b - a) * (s - part) + 0.5)) for a, b in zip(ends[part], ends[part + 1]))})")
+        return out
+
+    def test_change_behind(self):
+        """A change of a plot behind another tab shows when the plot comes to the front."""
+        said = self.said["behind"]
+        self.assertNotIn("rgb(16, 32, 48)", said["was"])
+        self.assertTrue(said["hidden"])
+        self.assertIn("rgb(16, 32, 48)", said["now"])
 
     def test_no_header(self):
         """The page of Alisti has no header and no footer of the site, in both languages. The line of the title has the

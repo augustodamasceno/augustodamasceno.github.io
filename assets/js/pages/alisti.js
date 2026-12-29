@@ -204,6 +204,18 @@
   // the run came from. A command line that the user hid stays hidden, until an error has to be read (failed).
   const showLog = (from) => { if (screen.has('cmd') && !screen.inFront('cmd') && !screen.together('cmd', from)) screen.show('cmd'); };
 
+  // The palette of the Colors menu (alisti-colors.js). CSS colors the page and the lines of the plots. The engine takes the palette too,
+  // here and in the worker, so the color map and what h.Color gives are the ones on the screen. Then every plot is drawn again, for
+  // the colors mixed or picked while it was drawn.
+  const colors = AlistiColors.create({
+    changed: (palette) => {
+      figure.paint(palette);
+      CMAP = cssMap(figure.colormap());
+      for (const f of figs.values()) redraw(f);
+    },
+  });
+  figure.paint(colors.now());
+
   // ----- memory tab -----
   const hex = (n, width) => n.toString(16).padStart(width, '0');
   // changed: the name, or the names, that the last line set.
@@ -239,11 +251,11 @@
   // is drawn on the current one, which then takes the new grid.
   // Series colors were checked for color vision deficiency on the dark surface, in this order. An axes takes 9 lines:
   // the 3 colors, then the 3 colors dashed, then dashed with circles (decision 47). MATLAB's color letters pick from
-  // them; k and w take the text colors.
+  // them, by hue; k and w take the text colors (app.css).
   const COLORS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)'];
   const LETTERS = {
-    b: COLORS[0], c: COLORS[0], g: COLORS[1], r: COLORS[2], m: COLORS[2], y: COLORS[2],
-    k: 'var(--color-text-muted)', w: 'var(--color-text)',
+    b: 'var(--ink-b)', c: 'var(--ink-b)', g: 'var(--ink-g)', r: 'var(--ink-r)', m: 'var(--ink-r)', y: 'var(--ink-r)',
+    k: 'var(--ink-k)', w: 'var(--ink-w)',
   };
   // A color from the engine: one of the letters, or a code such as #ff8800.
   const inkOf = (c) => (c[0] === '#' || c === 'none' ? c : LETTERS[c]);
@@ -251,7 +263,7 @@
   const { MAX_SERIES } = AX;
   // The style of line k: from the 4th, a solid line becomes dashed; from the 7th, a line with no marker gets circles.
   const styled = (spec, k) => (k < 3 ? spec : { ...spec, line: spec.line === '-' ? '--' : spec.line, marker: k >= 6 && spec.marker === 'none' ? 'o' : spec.marker });
-  // imagesc, surf, mesh, contour and contourf color their values from one map, dark to light (figure.colormap). They
+  // imagesc, surf, mesh, contour and contourf color their values from one map, from the surface to the far end (figure.colormap). They
   // take no line color and no legend entry. plot3, surf and mesh draw in 3-D. contour and contourf hold z but are flat.
   const { SHADED, FLAT } = AX;
   // A solid color share parts of the way from the surface to color, for the face of fill: PDF has no see-through.
@@ -354,7 +366,7 @@
   // Shapes with a face, drawn under the lines.
   const FACED = new Set(['fill', 'area', 'patch']);
   const cssMap = (rows) => rows.map(([r, g, b]) => `rgb(${r},${g},${b})`);
-  const CMAP = cssMap(figure.colormap());
+  let CMAP = cssMap(figure.colormap());
   const SVG = 'http://www.w3.org/2000/svg';
   const svg = (tag, attrs = {}) => {
     const node = document.createElementNS(SVG, tag);
@@ -1983,7 +1995,8 @@
   // 0.8 of its width. In one column, as on a phone, each axes is 200 px or more and the panel scrolls.
   const fit = (f, force = false) => {
     const width = f.grid.clientWidth;
-    if (!width || f.panel.hidden) return;
+    // A plot that changes behind another tab is drawn when it shows.
+    if (!width || f.panel.hidden) { if (force) f.W = 0; return; }
     const narrow = f.cols > 1 && (width - 16 * (f.cols - 1)) / f.cols < SLIM;
     if (narrow !== f.narrow) {
       f.narrow = narrow;
@@ -2259,7 +2272,7 @@
     busy(true);
     if (job.echo) say(job.echo, 'alisti__echo');
     if (!worker) begin();
-    worker.postMessage({ type: 'run', source: job.source, map: figs.has(F.current) ? figs.get(F.current).map : null, figures: figureState() });
+    worker.postMessage({ type: 'run', source: job.source, map: figs.has(F.current) ? figs.get(F.current).map : null, figures: figureState(), palette: colors.now() });
   };
   const submit = (j) => {
     queue.push(j);

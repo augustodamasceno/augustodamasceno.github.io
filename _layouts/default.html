@@ -76,6 +76,10 @@
   <link rel="stylesheet" href="{% include asset.html path=page.css %}">
   {%- endif %}
 
+  {%- if page.head %}
+  {% include {{ page.head }} %}
+  {%- endif %}
+
   {% include analytics.html %}
 </head>
 <body{% if page.wide %} class="page--wide{% if page.bare %} page--bare{% endif %}"{% endif %}>

@@ -96,12 +96,10 @@
   };
   const LETTERS = { r: [1, 0, 0], g: [0, 1, 0], b: [0, 0, 1], c: [0, 1, 1], m: [1, 0, 1], y: [1, 1, 0], k: [0, 0, 0], w: [1, 1, 1] };
   const NAMES = { red: 'r', green: 'g', blue: 'b', cyan: 'c', magenta: 'm', yellow: 'y', black: 'k', white: 'w' };
-  // The colors of the page: those of the first three lines, of the text and of what is less strong.
-  const PALETTE = [[176, 105, 255], [2, 185, 2], [210, 109, 197]].map((c) => c.map((x) => x / 255));
-  const INK = [236, 230, 245].map((x) => x / 255);
-  const MUTED = [154, 144, 173].map((x) => x / 255);
-  const BACK = [14, 11, 22].map((x) => x / 255);
-  const SURFACE = [22, 17, 34].map((x) => x / 255);
+  // The colors of the page (figure.js), from 0 to 1: those of the first three lines, of the text, of what is less strong, of the
+  // page and of the surface of a plot. The user may pick another palette, so each one is read when a property is.
+  const unit = (c) => c.map((x) => x / 255);
+  const inked = (key) => unit(A.figure.inks[key]);
   // Where legend may go in MATLAB. Alisti keeps the word, and the legend stays over the plot.
   const PLACES = ['north', 'south', 'east', 'west', 'northeast', 'northwest', 'southeast', 'southwest', 'best'];
   const SPOTS = [...PLACES, ...PLACES.map((p) => p + 'outside'), 'layout', 'none'];
@@ -200,7 +198,7 @@
   // A color that a statement gave comes back as it was given.
   const tone = (t, key, css, auto) => (t.o.tones && t.o.tones[key] ? row(t.o.tones[key]) : css === 'none' ? word('none') : css ? row(rgbOf(css)) : typeof auto === 'string' ? word(auto) : row(auto));
   const toned = (t, key, c) => ({ tones: { ...t.o.tones, [key]: c.rgb || null } });
-  const lineColor = (t) => PALETTE[t.a.yy ? (t.o.side === 'right' ? 1 : 0) : Math.max(0, t.o.k) % 3];
+  const lineColor = (t) => unit(A.figure.inks.series[t.a.yy ? (t.o.side === 'right' ? 1 : 0) : Math.max(0, t.o.k) % 3]);
   const colored = (name, auto, words) => [name, (t) => tone(t, name, look(t).color, typeof auto === 'function' ? auto(t) : auto), (t, v) => {
     const c = colorOf(v, words) || t.bad();
     put(t, { spec: { color: c.word === 'auto' ? null : c.word || c.css }, ...toned(t, name, c) });
@@ -332,7 +330,7 @@
       (t, v) => { const s = linesOf(v); put(t, { [field(t)]: s === null ? t.bad() : s }); }],
     ['FontSize', (t) => styleOf(t).size || FONT[t.at.kind] || 11, (t, v) => restyle(t, { size: Math.min(72, above0(v) || t.bad()) })],
     ['FontWeight', (t) => word(styleOf(t).weight || (t.at.kind === 'title' ? 'bold' : 'normal')), (t, v) => restyle(t, { weight: pick(wordOf(v), WEIGHT) || t.bad() })],
-    ['Color', (t) => (styleOf(t).rgb ? row(styleOf(t).rgb) : styleOf(t).color ? row(rgbOf(styleOf(t).color)) : row(INK)),
+    ['Color', (t) => (styleOf(t).rgb ? row(styleOf(t).rgb) : styleOf(t).color ? row(rgbOf(styleOf(t).color)) : row(inked('text'))),
       (t, v) => { const c = colorOf(v, []) || t.bad(); restyle(t, { color: c.css, rgb: c.rgb }); }],
     ['HorizontalAlignment', (t) => word(styleOf(t).align || (t.at.kind === 'text' ? 'left' : 'center')),
       (t, v) => { const w = pick(wordOf(v), ALIGN) || t.bad(); if (t.at.kind === 'text') restyle(t, { align: w }); else if (w !== 'center') t.bad('noset'); }],
@@ -402,11 +400,11 @@
 
   const fills = colored('FaceColor', lineColor, ['none']);
   // The edge that the page draws when no statement chose one: none on a solid bar, and the color of the shape on the others.
-  const outline = (t) => (look(t).color === 'none' ? MUTED : look(t).color ? rgbOf(look(t).color) : lineColor(t));
+  const outline = (t) => (look(t).color === 'none' ? inked('muted') : look(t).color ? rgbOf(look(t).color) : lineColor(t));
   const barEdge = (t) => (look(t).color === 'none' || (t.o.k > 2 && !look(t).color) ? outline(t) : 'none');
   // The faces and the lines of surf and mesh, which shading changes.
-  const skin = markerColor('FaceColor', 'skin', (t) => (t.o.kind === 'mesh' ? SURFACE : t.o.shading === 'interp' ? 'interp' : 'flat'), ['none', 'flat', 'interp']);
-  const net = (t) => (t.o.kind === 'mesh' ? (t.o.shading === 'interp' ? 'interp' : 'flat') : t.o.shading === 'flat' || t.o.shading === 'interp' ? 'none' : BACK);
+  const skin = markerColor('FaceColor', 'skin', (t) => (t.o.kind === 'mesh' ? inked('surface') : t.o.shading === 'interp' ? 'interp' : 'flat'), ['none', 'flat', 'interp']);
+  const net = (t) => (t.o.kind === 'mesh' ? (t.o.shading === 'interp' ? 'interp' : 'flat') : t.o.shading === 'flat' || t.o.shading === 'interp' ? 'none' : inked('page'));
   const PROPS = {
     line: [...all, named, index, colored('Color', lineColor), styled, wide, marked, markerSize, face, edge, dataX, dataY, dataZ, auto,
       ...[['ThetaData', 'x'], ['RData', 'y']].map(([name, key]) => [name, shown(key), given(key)])],
@@ -455,11 +453,11 @@
         else t.bad();
       }]],
     patch: [...all, named, ['FaceColor', (t) => (t.o.c || (t.o.kind === 'pie' && !look(t).color) ? word('flat') : tone(t, 'FaceColor', look(t).color, lineColor(t))), fills[2]],
-      ...edged((t) => (t.o.c ? BACK : outline(t)), ['none', 'flat', 'interp']), ['XData', (t) => column(t.o.x)], ['YData', (t) => column(t.o.y)]],
+      ...edged((t) => (t.o.c ? inked('page') : outline(t)), ['none', 'flat', 'interp']), ['XData', (t) => column(t.o.x)], ['YData', (t) => column(t.o.y)]],
     surface: [...all, named, skin, ...edged(net, ['none', 'flat', 'interp']), ['XData', (t) => across(t, 'x')], ['YData', (t) => across(t, 'y')], ['ZData', (t) => grid(t.o.rows, t.o.cols, t.o.z), (t, v) => put(t, { z: sheet(t, v, [t.o.rows, t.o.cols]) })],
       ['CData', (t) => grid(t.o.rows, t.o.cols, t.o.c || t.o.z), (t, v) => put(t, { c: sheet(t, v, [t.o.rows, t.o.cols]) })]],
     contour: [...all, named, ['XData', (t) => across(t, 'x')], ['YData', (t) => across(t, 'y')], ['ZData', (t) => grid(t.o.rows, t.o.cols, t.o.z)], ['Fill', (t) => flag(t.o.kind === 'contourf')],
-      ['LineColor', (t) => (look(t).color === 'flat' ? word('flat') : tone(t, 'LineColor', look(t).color, t.o.kind === 'contourf' ? BACK : 'flat')), (t, v) => {
+      ['LineColor', (t) => (look(t).color === 'flat' ? word('flat') : tone(t, 'LineColor', look(t).color, t.o.kind === 'contourf' ? inked('page') : 'flat')), (t, v) => {
         const c = colorOf(v, ['none', 'flat']) || t.bad();
         put(t, { spec: { color: c.word || c.css }, ...toned(t, 'LineColor', c) });
       }], styled, wide,
@@ -475,7 +473,7 @@
       ['XData', (t) => row(t.o.x)], ['YData', (t) => row(t.o.y)], ['CDataMapping', () => word('scaled')]],
     quiver: [...all, named, index, colored('Color', lineColor), styled, wide, ['XData', shown('x')], ['YData', shown('y')],
       ['UData', (t) => row(t.o.ug || t.o.u)], ['VData', (t) => row(t.o.vg || t.o.v)]],
-    constantline: [...all, named, colored('Color', MUTED), styled, wide, ['InterceptAxis', (t) => word(t.o.d)],
+    constantline: [...all, named, colored('Color', () => inked('muted')), styled, wide, ['InterceptAxis', (t) => word(t.o.d)],
       ['Value', (t) => t.o.at[0], (t, v) => { const list = numbers(v); put(t, { at: Float64Array.of(list && list.length === 1 ? list[0] : t.bad()) }); }],
       ['Label', (t) => word(t.o.label), texted[0][2]]],
     text: [...all, ...texted, ['Position', (t) => (t.at.kind === 'text' ? row([t.o.x[0], t.o.y[0], t.o.z ? t.o.z[0] : 0]) : t.bad('noprop')), (t, v) => {

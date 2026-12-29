@@ -12349,7 +12349,7 @@
       "surf(Z, C)",
       "surf(..., 'EdgeColor', c, 'FaceAlpha', a)"
      ],
-     "text": "Draws the surface of heights Z in 3-D, each face colored by its height: dark for low, light for high. X and Y come from meshgrid, or are vectors as long as Z's columns and rows. NaN leaves a hole. C gives the value that colors each point, in place of the height. 'EdgeColor' is a color, 'none', 'flat' or 'interp', and so is 'FaceColor'. 'FaceAlpha' from 0 to 1 shows what is behind.",
+     "text": "Draws the surface of heights Z in 3-D, each face colored by its height. colorbar shows the scale. X and Y come from meshgrid, or are vectors as long as Z's columns and rows. NaN leaves a hole. C gives the value that colors each point, in place of the height. 'EdgeColor' is a color, 'none', 'flat' or 'interp', and so is 'FaceColor'. 'FaceAlpha' from 0 to 1 shows what is behind.",
      "examples": [
       {
        "code": "[X, Y] = meshgrid(-2:0.2:2);\nsurf(X, Y, X .* exp(-X.^2 - Y.^2))",
@@ -12402,7 +12402,7 @@
       "imagesc(x, y, C)",
       "imagesc(C, [cmin cmax])"
      ],
-     "text": "Draws matrix C as a grid of colored cells, row 1 at the top: dark for the lowest value, light for the highest. colormap changes the colors. x and y give the centers of the first and last columns and rows. [cmin cmax] fixes the values of the first and last colors. NaN cells are left empty. C can have any size.",
+     "text": "Draws matrix C as a grid of colored cells, row 1 at the top. The color of a cell says its value, and colorbar shows the scale. colormap changes the colors. x and y give the centers of the first and last columns and rows. [cmin cmax] fixes the values of the first and last colors. NaN cells are left empty. C can have any size.",
      "examples": [
       {
        "code": "imagesc([1 2 3; 4 5 6; 7 8 9])\ncolorbar",
@@ -12435,7 +12435,7 @@
       "contour(..., 'ShowText', 'on')",
       "[C, h] = contour(...)"
      ],
-     "text": "Lines where Z has the same height, colored by height: dark for low, light for high. With n, n levels evenly spaced; with a vector, those levels. X and Y come from meshgrid, or are vectors, as for surf. The lines are found by marching squares. n may be 0. A line such as '--k' goes after the levels, and then options such as 'LineColor', 'LineWidth', 'LevelList' and 'ShowText'. C has the lines one after the other: a column with the height and the number of points, then the points. h is the plot.",
+     "text": "Lines where Z has the same height, colored by height. With n, n levels evenly spaced; with a vector, those levels. X and Y come from meshgrid, or are vectors, as for surf. The lines are found by marching squares. n may be 0. A line such as '--k' goes after the levels, and then options such as 'LineColor', 'LineWidth', 'LevelList' and 'ShowText'. C has the lines one after the other: a column with the height and the number of points, then the points. h is the plot.",
      "examples": [
       {
        "code": "[X, Y] = meshgrid(-2:0.1:2);\ncontour(X, Y, X.^2 + 2*Y.^2)",
@@ -12529,7 +12529,7 @@
       "cmap = colormap",
       "colormap(ax, name)"
      ],
-     "text": "The colors of the current figure. The names are gray, hot, jet, cool and default. A map of your own is a matrix with a row for each color, red, green and blue from 0 to 1. With no input it gives the map in use. colormap(ax, name) sets the map of one axes.",
+     "text": "The colors of the current figure. The names are gray, hot, jet, cool and default, the map of the palette in the Colors menu. A map of your own is a matrix with a row for each color, red, green and blue from 0 to 1. With no input it gives the map in use. colormap(ax, name) sets the map of one axes.",
      "examples": [
       {
        "code": "imagesc([1 2 3; 4 5 6])\ncolormap hot",

@@ -21,6 +21,9 @@ Colors come from the logo. Use the CSS variables in `assets/css/site.css`.
 | `--color-text`       | `#ece6f5` | Text                                  |
 | `--color-text-muted` | `#9a90ad` | Secondary text                        |
 
+Only the page of Alisti has other palettes, in its Colors menu. They are in `_data/alisti_colors.json`, and `test_colors.py` checks their contrast and
+color vision. The first one, Original, must have the colors of the site.
+
 ## Fonts
 Orbitron (wordmark), Space Grotesk (headings), Inter (body), JetBrains Mono (numbers/code). Served from `assets/fonts/`, declared in
 `assets/css/fonts.css`.

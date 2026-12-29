@@ -816,9 +816,32 @@ Checked: the 46 batteries and the 46 `test_*.py` pass with the seed of the repos
 
 Model and configuration of this phase: Claude Opus 5.6 (`claude-opus-5-6`), adaptive thinking, Claude Code 2.1.358, auto permission mode, one subagent (Claude Haiku 5.5), which read two pages of the documentation. Its tokens are not in the table. The work of this phase ran on 2026-12-29 from 04:05 to 04:13, from 04:27 to 04:28 and from 08:32 to 08:52, in UTC. It took 33 answers, with 72 input tokens, 160,723 tokens written to the cache, 7,778,239 read from the cache and 40,401 output tokens.
 
-### Tokens and times of this work, up to 2026-12-29, 08:52 UTC
+### Phase 80: colors of the page
 
-Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of review 1, then 67. Phase 68 took what was left open, Phase 69 the short functions of finding 297, Phase 70 the decisions to check in MATLAB, Phase 71 the functions of matrices, Phase 72 the integrals and the outputs that were missing, Phase 73 the forms that were missing, Phase 74 the lists of outputs and eval, Phase 75 the reading of the axes, Phase 76 the objects of plots, Phase 77 the look of plots, Phase 78 the lines of contour and the slices of pie, and Phase 79 a color for each bar and each point. This table adds up what each one took so far. The numbers of each line are the ones written in the note of that phase, here or in `full-revision-1.md`. They come from the usage that Claude Code records for each answer of the model, each answer counted once. The time is from the first to the last answer of the phase, with the waits for the batteries inside it.
+The owner asked for a menu to change the colors of the page, with the present look as Original and other palettes to choose from. No function is new, so Alisti has 501. No call was typed in MATLAB.
+
+- The Colors menu has eight palettes. Original, Ocean, Forest, Amber, Graphite and High contrast are dark. Lilac and Paper are light. The menu stays open, so the palettes can be tried one after another.
+- A palette changes the page, the plots already drawn, the color map, the exported files and what a script reads, as `h.Color` and `colormap`. The browser keeps the choice, and the other pages of the site keep their look.
+- `_data/alisti_colors.json` has every palette. The page, the engine and the tests read that file.
+- `site.css` has the hover colors and the transparent colors as variables now. Every other page was compared with the last commit, pixel by pixel. The background differs by one step of color in 255 at most, and nothing else changed but the clocks of the time page.
+
+One old fault was found and fixed. A plot that changed while another tab was in front could keep its old picture when it came back. The new test of the page fails without the fix.
+
+Where Alisti may surprise someone:
+
+- `h.Color` of a line with no color of its own gives another value in another palette.
+- In Lilac and Paper the color map goes from light to dark, so the highest value is still the one farthest from the surface.
+- The palette is not in a profile or in a session file.
+
+The demo of the page was recorded again, with three of the palettes.
+
+Checked: the 47 batteries and the 47 `test_*.py` pass with the seed of the repository and with 777 and 31337, and `audit.py` wrote the same AUDIT.md. The new battery `colors` has 153 cases: 54 color maps and 99 readings of what the engine draws, all equal to NumPy bit for bit. `test_colors.py` also checks each palette: 7:1 of contrast for the text, 4.5:1 for every other color that writes text, 3:1 for the lines, and lines that stay apart with each kind of color vision deficiency. The lines of Original are the closest ones for full color vision, 11 in OKLab times 100, and those of the new palettes are 15 or more apart. In the three seeds, 1,252,996 values have no inexact function behind them and none differs, as before.
+
+Model and configuration of this phase: Claude Opus 5.6 (`claude-opus-5-6`), adaptive thinking, Claude Code 2.1.358, auto permission mode, no subagents. The work of this phase ran from 14:25 to 16:01 on 2026-12-29, in UTC. It took 65 answers, with 134 input tokens, 491,461 tokens written to the cache, 13,118,510 read from the cache and 95,481 output tokens.
+
+### Tokens and times of this work, up to 2026-12-29, 16:01 UTC
+
+Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of review 1, then 67. Phase 68 took what was left open, Phase 69 the short functions of finding 297, Phase 70 the decisions to check in MATLAB, Phase 71 the functions of matrices, Phase 72 the integrals and the outputs that were missing, Phase 73 the forms that were missing, Phase 74 the lists of outputs and eval, Phase 75 the reading of the axes, Phase 76 the objects of plots, Phase 77 the look of plots, Phase 78 the lines of contour and the slices of pie, Phase 79 a color for each bar and each point, and Phase 80 a menu of colors. This table adds up what each one took so far. The numbers of each line are the ones written in the note of that phase, here or in `full-revision-1.md`. They come from the usage that Claude Code records for each answer of the model, each answer counted once. The time is from the first to the last answer of the phase, with the waits for the batteries inside it.
 
 | Work | When (UTC) | Time | Answers | Input, not cached | Written to the cache | Read from the cache | Output |
 |---|---|---|---|---|---|---|---|
@@ -848,8 +871,9 @@ Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of revie
 | Phase 77 | 2026-12-29, 02:28 to 03:04, 03:13 to 03:22, 05:10 to 05:11, 06:05 to 06:10, 07:04 to 07:10, and 07:17 to 07:20 | 1 h 01 | 149 | 306 | 751,987 | 31,503,407 | 197,503 |
 | Phase 78 | 2026-12-29, 03:04 to 03:13, 03:22 to 04:04, 07:24 to 07:50, 08:02, and 08:29 | 1 h 18 | 104 | 210 | 497,088 | 21,421,603 | 123,997 |
 | Phase 79 | 2026-12-29, 04:05 to 04:13, 04:27 to 04:28, and 08:32 to 08:52 | 0 h 29 | 33 | 72 | 160,723 | 7,778,239 | 40,401 |
-| Total | | 52 h 23 | 3,913 | 7,962 | 21,176,218 | 869,172,254 | 5,556,529 |
+| Phase 80 | 2026-12-29, 14:25 to 16:01 | 1 h 36 | 65 | 134 | 491,461 | 13,118,510 | 95,481 |
+| Total | | 53 h 59 | 3,978 | 8,096 | 21,667,679 | 882,290,764 | 5,652,010 |
 
-Every line but the last sixteen before the total ran on Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, in Claude Code, one session that was summarized many times. The second part of Phase 62 ran on Claude Opus 5.6 (`claude-opus-5-6`), effort level `xhigh`, adaptive thinking, in Claude Code, in two sessions, with no subagent. Phase 67, the work on the header and footer, the demo and Phases 68 to 79 ran on Claude Opus 5.6 too, with effort level `xhigh` at the start and another level later. The line of the header and footer also has the commit of Phase 67. Phase 59 also used one subagent (Claude Haiku 5.5), which is not in the table: 2 answers, 4 of input not cached, 11,798 written to the cache, 4,486 read from the cache, 1,575 of output.
+Every line but the last seventeen before the total ran on Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, in Claude Code, one session that was summarized many times. The second part of Phase 62 ran on Claude Opus 5.6 (`claude-opus-5-6`), effort level `xhigh`, adaptive thinking, in Claude Code, in two sessions, with no subagent. Phase 67, the work on the header and footer, the demo and Phases 68 to 80 ran on Claude Opus 5.6 too, with effort level `xhigh` at the start and another level later. The line of the header and footer also has the commit of Phase 67. Phase 59 also used one subagent (Claude Haiku 5.5), which is not in the table: 2 answers, 4 of input not cached, 11,798 written to the cache, 4,486 read from the cache, 1,575 of output.
 
 Only the first part of Phase 62 ran on Claude Fable 5.2. The owner moved the rest to another model on 2026-12-27, when the usage limit of this one was almost reached. The two notes of Phase 62 in `full-revision-1.md` say what each part did. The line of the second part also holds the first work on Phase 67, which was done while the batteries ran.

@@ -202,19 +202,34 @@
     return { edges, counts };
   };
 
+  // ----- the colors of the page -----
+  // What the page draws with when no statement chooses a color: the first three lines (series), the text, what is less
+  // strong (muted), the page, the surface of a plot, and the three anchors of the color map. These are the ones of the
+  // site. _data/alisti_colors.json has the other palettes of the Colors menu, and paint takes one of them, as
+  // { colors: { text, muted, page, surface }, series, map } with codes such as #b069ff. paint() goes back to the site's.
+  const bytesOf = (code) => [1, 3, 5].map((k) => parseInt(code.slice(k, k + 2), 16));
+  const SITE = { colors: { text: '#ece6f5', muted: '#9a90ad', page: '#0e0b16', surface: '#161122' }, series: ['#b069ff', '#02b902', '#d26dc5'], map: ['#553396', '#b069ff', '#f1e8ff'] };
+  const inks = {};
+  const paint = ({ colors, series, map } = SITE) => {
+    for (const key of Object.keys(SITE.colors)) inks[key] = bytesOf(colors[key]);
+    inks.series = series.map(bytesOf);
+    inks.map = map.map(bytesOf);
+  };
+  paint();
+
   // ----- colors of values -----
-  // The color map: one hue, the site's purple, from dark (low values, near the dark background) to light (high
-  // values), so the order of the values shows in the lightness. 256 colors, as MATLAB's default map. Each color is
-  // linear in sRGB between three anchors: #553396, #b069ff (the site's purple) and #f1e8ff. Every channel grows or
-  // stays from one anchor to the next, so the lightness only grows. The darkest color has 2:1 contrast with the plot
+  // The color map: one hue, from the color nearest to the surface of the plot (low values) to the one farthest from it
+  // (high values), so the order of the values shows in the lightness. The site's is purple, from dark to light, and a
+  // palette with a light surface goes from light to dark. 256 colors, as MATLAB's default map. Each color is linear in
+  // sRGB between the three anchors of the palette, #553396, #b069ff (the site's purple) and #f1e8ff here. No channel turns
+  // back from one anchor to the next, so the lightness goes one way only. The first color has 2:1 contrast with the
   // surface, so low cells still show.
-  const ANCHORS = [[0x55, 0x33, 0x96], [0xb0, 0x69, 0xff], [0xf1, 0xe8, 0xff]];
   const MAP_SIZE = 256;
   const colormap = (m = MAP_SIZE) => Array.from({ length: m }, (_, k) => {
     const s = (m > 1 ? k / (m - 1) : 0) * 2;
     const part = Math.min(1, Math.floor(s));
     const u = s - part;
-    const [a, b] = [ANCHORS[part], ANCHORS[part + 1]];
+    const [a, b] = [inks.map[part], inks.map[part + 1]];
     return a.map((v, i) => Math.floor(v + (b[i] - v) * u + 0.5));
   });
   // MATLAB's maps that a formula gives: maps.hot(m) has m rows [r, g, b] with values from 0 to 1. Each channel is made of
@@ -473,6 +488,6 @@
     return out;
   };
 
-  A.figure = { axis, label, minorTicks, roundStep, lineSpec, histogram, colormap, maps, channel, shade, polar, climOf, colorIndex, MAP_SIZE,
+  A.figure = { inks, paint, axis, label, minorTicks, roundStep, lineSpec, histogram, colormap, maps, channel, shade, polar, climOf, colorIndex, MAP_SIZE,
     sind, cosd, viewMatrix, VIEW3, VIEW2, contourCurves, contourMatrix, contourFill };
 })(globalThis.Alisti = globalThis.Alisti || {});
