@@ -290,7 +290,8 @@ class Item:
 
     def __init__(self, word, s, side, k=-1):
         self.word, self.s, self.side, self.k, self.order = word, dict(s), side, k, next(COUNT)
-        self.hidden, self.tones, self.extra, self.ref = False, {}, {}, None
+        self.tones = dict(self.s.pop("tones", None) or {})
+        self.hidden, self.extra, self.ref = False, {}, None
 
     def __iter__(self):
         return iter((self.word, self.s, self.side))
@@ -321,6 +322,7 @@ class Legend:
 
     def __init__(self):
         self.picked, self.out, self.hidden, self.extra, self.ref, self.order = None, [], False, {}, None, next(COUNT)
+        self.size = self.spot = self.flow = None
 
     def names(self, axes):
         """The lines and their names: data1, data2... for those with none."""
@@ -344,6 +346,13 @@ class Side:
         self.word = Word("ylabel")
 
 
+class Linked:
+    """Axes that linkaxes linked along x or along y, and the limits they had last."""
+
+    def __init__(self, span):
+        self.span = span
+
+
 class Axes(Side):
     def __init__(self, colors=None):
         super().__init__()
@@ -356,19 +365,29 @@ class Axes(Side):
         self.words["ylabel"] = self.word
         self.legend = self.colorbar = self.ref = None
         self.map, self.turns, self.order, self.extra = colors, 0, next(COUNT), {}
+        self.font = self.weight = self.thick = None
+        self.box, self.minor, self.links = False, {}, {}
 
     def clear(self, reset=False):
         """cla and cla reset. A plot with hold off starts its axes over in the same way. The object stays the same."""
         if reset:
-            ref, order, colors = self.ref, self.order, self.map
+            ref, order, links, colors = self.ref, self.order, self.links, self.map
             self.__init__(colors)
-            self.ref, self.order = ref, order
+            self.ref, self.order, self.links = ref, order, links
             return
         for kept in ("plots", "lines", "texts"):
             setattr(self, kept, [o for o in getattr(self, kept) if self.two and (o.side == "right") != (self.side == "right")])
         if self.legend:
             self.legend.picked, self.legend.out = None, []
         self.pie, self.turns = False, len(self.plots)
+
+    def labels(self):
+        """The words that take the FontSize and the FontWeight of the axes. The title takes the size too."""
+        return [*(self.words[w] for w in ("xlabel", "ylabel", "zlabel")), self.right.word]
+
+    def look(self):
+        """The style of a new label."""
+        return {**({"size": 1.1 * self.font} if self.font else {}), **({"weight": self.weight} if self.weight else {})}
 
     def seen(self):
         """The axes without what is hidden, for its ends and its colors."""
@@ -490,6 +509,7 @@ class Figure:
     def leave(self):
         """What this figure shows belongs to no variable any more."""
         for a in self.axes.values():
+            a.links = {}
             for thing in (a, *a.plots, *a.lines, *a.texts, *a.words.values(), a.right.word, a.legend, a.colorbar):
                 if thing is not None:
                     thing.ref = None
@@ -570,11 +590,18 @@ class Figures:
             axes.words[thing.name] = Word(thing.name)
             axes.word = axes.words["ylabel"]
 
-    def apply(self, kind, what, inner=False):
+    def apply(self, kind, what):
+        """A statement, and then what linkaxes makes of it."""
+        bad = self.done(kind, what)
+        self.follow()
+        return bad
+
+    def done(self, kind, what, inner=False):
         """What a statement gave, as oracle.py _run. Gives the code of the error when it does not go with the axes, or None."""
         if kind == "#parts":
             for k, w in what:
-                bad = self.apply(k, w, True)
+                bad = self.done(k, w, True)
+                self.follow()
                 if bad:
                     return bad
         elif kind == "draw":
@@ -619,7 +646,7 @@ class Figures:
         held = a is not None and a.hold
         adds = held or kind == "patch" or sides
         full = f is not None and f.rows * f.cols == 1 and a is not None and bool(a.plots) and not f.again
-        same = a and (a.ref, a.order, a.polar)
+        same = a and (a.ref, a.order, a.polar, a.links)
         if f is None or (not adds and not self.aimed and (full or (f.chart and not inner))):
             # The new tab is the figure that MATLAB draws over: the variables that have it, or its axes, go on with the new one.
             old, f, a = f, self.add(), None
@@ -635,7 +662,7 @@ class Figures:
             a.turns = len(a.plots)
             y = a.y_axis()
             y.log = False
-            y.word.text, y.word.style = "", {}
+            y.word.text, y.word.style = "", a.look()
             for of in (y.limits, y.ticks, y.names):
                 of.pop("y", None)
             if kind in ("loglog", "semilogx"):
@@ -645,7 +672,7 @@ class Figures:
         if a is None or not adds:
             a = f.axes[f.place] = Axes(f.map)
             if same and same[2] == round_:
-                a.ref, a.order = same[:2]
+                a.ref, a.order, a.links = *same[:2], same[3]
             a.polar = round_
             a.flags["x"], a.log = kind in ("loglog", "semilogx"), kind in ("loglog", "semilogy")
             a.down = kind == "imagesc"
@@ -762,7 +789,40 @@ class Figures:
                 names[d] = [*v, *[""] * more]
         if "grid" in c:
             v = c["grid"]
-            a.grid = {d: not on for d, on in a.grid.items()} if v == "toggle" else {**a.grid, **(v if isinstance(v, dict) else dict.fromkeys("xyz", v))}
+            # grid minor switches the lines between the ticks, and grid off takes them away too.
+            if v == "minor":
+                a.minor = {d: not a.minor.get(d) for d in "xyz"}
+            else:
+                a.minor = {} if v is False else a.minor
+                a.grid = {d: not on for d, on in a.grid.items()} if v == "toggle" else {**a.grid, **(v if isinstance(v, dict) else dict.fromkeys("xyz", v))}
+        if "minor" in c:
+            a.minor = {**a.minor, **c["minor"]}
+        if "box" in c:
+            a.box = not a.box if c["box"] == "toggle" else c["box"]
+        if "thick" in c:
+            a.thick = c["thick"]
+        if "font" in c:
+            a.font = c["font"]
+            for w in (a.words["title"], *a.labels()):
+                w.style = {**w.style, "size": 1.1 * c["font"]}
+        if "weight" in c:
+            a.weight = c["weight"]
+            for w in a.labels():
+                w.style = {**w.style, "weight": c["weight"]}
+        if "legendSize" in c:
+            a.legend.size = c["legendSize"]
+        if "spot" in c:
+            a.legend.spot = c["spot"]
+        if "flow" in c:
+            a.legend.flow = c["flow"]
+        if "shading" in c:
+            # The faces and the lines of a surface start over. A mesh keeps its faces.
+            for o in a.plots:
+                o.s["shading"] = c["shading"]
+                if o.word in ("surf", "mesh"):
+                    o.s.pop("edge", None)
+                if o.word == "surf":
+                    o.s.pop("skin", None)
         for name in ("title", "xlabel", "ylabel", "zlabel"):
             if name in c:
                 (a.y_axis().word if name == "ylabel" else a.words[name]).write(c[name], c.get(name + "Style"))
@@ -790,6 +850,35 @@ class Figures:
                 return "yyflat"
             a.two, a.side = True, c["yyaxis"]
         return None
+
+    def link(self, group, by):
+        """linkaxes(a, by): the axes go from the lowest limit of theirs to the highest, and bring those linked to them."""
+        if by == "off":
+            for a in group:
+                a.links = {}
+            return
+        for d in by:
+            spans = [self.at(a, lambda: self.read(d + "lim", False, None)) for a in group]  # noqa: B023
+            new = Linked((min(s[0] for s in spans), max(s[1] for s in spans)))
+            old = [a.links[d] for a in group if d in a.links]
+            for f in self.open.values():
+                for a in f.axes.values():
+                    if any(a is b for b in group) or any(a.links.get(d) is one for one in old):
+                        a.links = {**a.links, d: new}
+                        self.limit(a, d, new.span)
+
+    def follow(self):
+        """When one of the axes that linkaxes linked has other limits, the rest of its group takes them."""
+        linked = [a for f in self.open.values() for a in f.axes.values() if a.links and not a.polar]
+        for d in "xy":
+            for a in linked:
+                group = a.links.get(d)
+                span = tuple(self.at(a, lambda: self.read(d + "lim", False, None))) if group else None  # noqa: B023
+                if group and span != tuple(group.span):
+                    group.span = span
+                    for b in linked:
+                        if b is not a and b.links.get(d) is group:
+                            self.limit(b, d, span)
 
     def name_lines(self, a, names, picked):
         """legend(names), legend(h, names) with the lines h picked, legend alone (show) and legend off (None)."""

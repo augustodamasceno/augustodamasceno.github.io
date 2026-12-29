@@ -24,12 +24,16 @@
   // Every object of a figure has a number, its id, which h = plot(...) keeps. An axes takes nine of them, its own and one for each
   // part it has, in this order, and a figure two, its own and that of sgtitle.
   const PARTS = ['axes', 'title', 'xlabel', 'ylabel', 'zlabel', 'yright', 'legend', 'colorbar'];
-  const newSide = () => ({ logy: false, ylabel: '', ylabelStyle: undefined, limits: {}, ticks: {}, names: {} });
+  // A new y axis of the axes a, whose label takes 1.1 times the FontSize of a, and its FontWeight.
+  const styleIn = (a) => (a && (a.font || a.weight) ? { ...(a.font && { size: 1.1 * a.font }), ...(a.weight && { weight: a.weight }) } : undefined);
+  const newSide = (a) => ({ logy: false, ylabel: '', ylabelStyle: styleIn(a), limits: {}, ticks: {}, names: {} });
+  const labels = (a) => [[a, 'xlabel'], [a, 'ylabel'], [a, 'zlabel'], [a.right, 'ylabel']];
   const newAxes = (cmap = null) => ({
     series: [], logx: false, logy: false, title: '', xlabel: '', ylabel: '', zlabel: '', legend: undefined, grid: 'default',
     limits: {}, texts: [], crosses: [], off: false, view: null, colorbar: false, reverse: false, aspect: 'normal',
     polar: false, cmap, pie: false, logz: false, ticks: {}, names: {}, yy: false, side: 'left', right: newSide(), hold: false,
     id: 0, rank: 0, heads: null, tag: '', user: undefined, turns: 0, ghost: false, marks: undefined, picked: undefined, out: undefined, exact: null,
+    font: undefined, weight: undefined, thick: undefined, box: false, minor: undefined, links: undefined, legendSize: undefined, spot: undefined, flow: undefined,
   });
   // The place of an axes in its figure, the higher the nearer to the front: the last one made, or the one that axes(a) took last.
   const rankOf = (a) => a.rank || a.id || 0;
@@ -51,7 +55,7 @@
   // legend(names) and legend(h, names) name the lines, where from are the ids of h, and legend alone shows the names they have.
   // Names past the lines go nowhere. null takes the legend away.
   const legendTo = (a, names, from) => {
-    if (names === null) { Object.assign(a, { legend: null, picked: undefined, out: undefined }); return; }
+    if (names === null) { Object.assign(a, { legend: null, picked: undefined, out: undefined, legendSize: undefined, spot: undefined, flow: undefined }); return; }
     if (names === 'show' && !from && a.legend === 'show') return;
     const every = entries({ ...a, picked: undefined });
     const list = (from ? from.map((id) => every.find((v) => v.id === id)).filter(Boolean) : every).slice(0, names === 'show' ? Infinity : names.length);
@@ -476,11 +480,31 @@
         aimed = false;
       }
     };
+    // The axes that linkaxes linked: when a statement gives one of them other limits, the rest of its group takes those. out is what
+    // the statement gave, and comes back with every figure that changed.
+    const follow = (out) => {
+      const linked = [...figs.values()].flatMap((f) => [...f.axes.values()].filter((a) => a.links && !a.polar).map((a) => ({ f, a })));
+      if (!linked.length) return out;
+      const all = new Set(out.all || (out.f ? [out.f] : []));
+      for (const d of 'xy') for (const { a } of linked) {
+        if (!a.links[d]) continue;
+        const [group, ...was] = a.links[d];
+        const span = read(`${d}lim`, false, a.id);
+        if (was.every((v, k) => v === span[k])) continue;
+        for (const { f, a: b } of linked) if (b.links[d] && b.links[d][0] === group) {
+          b.links = { ...b.links, [d]: [group, ...span] };
+          if (b === a) continue;
+          limitsTo(b, b.yy && b.side === 'right', { [d]: [...span] });
+          all.add(f);
+        }
+      }
+      return { ...out, all: [...all] };
+    };
     const added = () => { st.last.push(take()); return st.last[st.last.length - 1]; };
     // Puts the series of a plot in the current axes, or in a new figure. Gives the figure, if it is new, and note: the code of the
     // error when a plot does not go with these axes, or series_skip when it has too many lines, which the page says. inner: one of the two plots of bode or margin. Their figure (chart) takes no other
     // plot, unless hold is on.
-    const draw = ({ at, ...plot }, inner = false) => within(at, () => drawn(plot, inner));
+    const draw = ({ at, ...plot }, inner = false) => follow(within(at, () => drawn(plot, inner)));
     const drawn = ({ kind, series: all }, inner) => {
       st.last = [];
       const fresh = !figs.get(st.current);
@@ -515,10 +539,12 @@
       let id = a && a.polar === polar ? a.id : undefined;
       // A new tab takes the place of the figure that MATLAB would draw over, so it keeps its color map.
       // Its objects are the ones of that figure from now on, and what the old tab shows belongs to no variable.
+      const links = a && a.links;
       if (other) {
         const old = f;
         f = add();
         if (old) {
+          for (const b of old.axes.values()) b.links = undefined;
           const { cmap, map, exact, label, tag, user, props, id: was } = old;
           renumber(old);
           Object.assign(f, { cmap, map, exact, label, tag, user, props, id: was });
@@ -530,13 +556,15 @@
         const across = (v) => (v.side === 'right') !== (a.side === 'right');
         for (const list of ['series', 'texts', 'crosses']) a[list] = a[list].filter(across);
         a.turns = a.series.length;
-        if (a.side === 'right') a.right = newSide();
-        else { delete a.limits.y; delete a.ticks.y; delete a.names.y; Object.assign(a, { logy: false, ylabel: '', ylabelStyle: undefined }); }
+        if (a.side === 'right') a.right = newSide(a);
+        else { delete a.limits.y; delete a.ticks.y; delete a.names.y; Object.assign(a, { logy: false, ylabel: '', ylabelStyle: styleIn(a) }); }
         if (kind === 'loglog' || kind === 'semilogx') a.logx = true;
         if (kind === 'loglog' || kind === 'semilogy') (a.side === 'right' ? a.right : a).logy = true;
       }
       if (!a || !keep) {
         a = made(f, id);
+        // What linkaxes linked stays so.
+        if (id) a.links = links;
         a.logx = kind === 'loglog' || kind === 'semilogx';
         a.logy = kind === 'loglog' || kind === 'semilogy';
         // plot3, surf and mesh turn to MATLAB's 3-D view; imagesc puts row 1 at the top.
@@ -608,7 +636,7 @@
       }
     };
     // title, labels, legend, grid, hold, axis, subplot, colorbar, colormap, shading and view. Gives { f, fresh, note }.
-    const change = ({ at, ...c }) => within(at, () => changed(c));
+    const change = ({ at, ...c }) => follow(within(at, () => changed(c)));
     const changed = (c) => {
       // hold belongs to the current axes, as MATLAB, and makes them when there are none. A new figure, a new subplot and a plot with
       // hold off start with hold off. The two plots of bode and margin hold together.
@@ -644,6 +672,25 @@
         }
         return { f, fresh: false };
       }
+      // linkaxes: from here on the axes have the same limits along x, y or both, from the lowest of theirs to the highest. links has, for
+      // each direction, a number that they share, and those limits (follow). An axes linked to others brings them along.
+      if ('link' in c) {
+        const { ids, by } = c.link;
+        const list = ids.map(find).filter(Boolean);
+        for (const d of by === 'off' ? '' : by) {
+          const spans = list.map(({ a }) => read(`${d}lim`, false, a.id));
+          const span = [Math.min(...spans.map((v) => v[0])), Math.max(...spans.map((v) => v[1]))];
+          const old = list.map(({ a }) => a.links && a.links[d] && a.links[d][0]).filter(Boolean);
+          const group = take();
+          for (const f of figs.values()) for (const a of f.axes.values()) {
+            if (!list.some((v) => v.a === a) && !(a.links && a.links[d] && old.includes(a.links[d][0]))) continue;
+            a.links = { ...a.links, [d]: [group, ...span] };
+            limitsTo(a, a.yy && a.side === 'right', { [d]: [...span] });
+          }
+        }
+        if (by === 'off') for (const { a } of list) a.links = undefined;
+        return { f: list[0].f, all: [...figs.values()].filter((f) => [...f.axes.values()].some((a) => a.links)), fresh: false };
+      }
       // delete(h). An axes that goes leaves the one in front as the current one.
       if ('remove' in c) {
         const seen = new Set();
@@ -676,7 +723,7 @@
       // cla takes away what the axes shows and keeps its limits, title, legend and hold. cla reset starts the axes over.
       if ('cla' in c) {
         const { f, a } = now();
-        if (c.cla === 'reset') f.axes.set(f.place, made(f, a.id));
+        if (c.cla === 'reset') f.axes.set(f.place, { ...made(f, a.id), links: a.links });
         else {
           // With yyaxis only the side in use goes.
           const other = (v) => a.yy && (v.side === 'right') !== (a.side === 'right');
@@ -728,8 +775,21 @@
       if ('grid' in c) {
         const { grid, ...words } = others;
         const was = gridOf(a);
-        a.grid = typeof grid === 'object' ? gridFrom({ ...was, ...grid }) : grid === 'toggle' ? gridFrom({ x: !was.x, y: !was.y, z: !was.z }) : grid;
+        const fine = a.minor || {};
+        // grid minor switches the lines between the ticks, in each direction, and grid off takes them away too.
+        if (grid === 'minor') a.minor = { x: !fine.x, y: !fine.y, z: !fine.z };
+        else if (grid === false) a.minor = undefined;
+        if (grid !== 'minor') a.grid = typeof grid === 'object' ? gridFrom({ ...was, ...grid }) : grid === 'toggle' ? gridFrom({ x: !was.x, y: !was.y, z: !was.z }) : grid;
         Object.assign(a, words);
+      } else if ('minor' in c) a.minor = { ...a.minor, ...c.minor };
+      else if ('box' in c) a.box = c.box === 'toggle' ? !a.box : c.box;
+      else if ('font' in c) {
+        // The labels and the title take their size from the axes, also when they had one of their own, as MATLAB.
+        a.font = c.font;
+        for (const [to, name] of [[a, 'title'], ...labels(a)]) to[`${name}Style`] = { ...to[`${name}Style`], size: 1.1 * c.font };
+      } else if ('weight' in c) {
+        a.weight = c.weight;
+        for (const [to, name] of labels(a)) to[`${name}Style`] = { ...to[`${name}Style`], weight: c.weight };
       } else if ('axis' in c) {
         for (const v of c.axis) {
           if (typeof v === 'string') axisWord(f, a, right, v);
@@ -743,7 +803,10 @@
         // One map for every axes of the figure, as MATLAB, or for the axes that the statement names.
         const map = { cmap: c.colormap && tint(c.colormap), exact: c.exact || null };
         for (const v of aimed ? [a] : [f, ...f.axes.values()]) Object.assign(v, map);
-      } else if ('shading' in c) for (const sr of a.series) sr.shading = c.shading;
+      } else if ('shading' in c) {
+        // shading sets the faces and the lines anew. A mesh keeps its faces.
+        for (const sr of a.series) Object.assign(sr, { shading: c.shading, ...((sr.kind === 'surf' || sr.kind === 'mesh') && { edge: undefined }), ...(sr.kind === 'surf' && { skin: undefined }) });
+      }
       else if ('ticks' in c || 'ticklabels' in c) {
         const [d, v] = c.ticks || c.ticklabels;
         const to = (right && d === 'y' ? a.right : a)[c.ticks ? 'ticks' : 'names'];

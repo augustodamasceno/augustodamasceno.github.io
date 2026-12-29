@@ -188,6 +188,15 @@
     return { ops, op };
   };
 
+  // fill-opacity and stroke-opacity: PDF keeps each pair in a state with a name, G1, G2... and nothing when all of the color shows.
+  const clearness = (cs, states) => {
+    const pair = [cs.fillOpacity, cs.strokeOpacity].map((v) => { const x = parseFloat(v); return num(Number.isFinite(x) ? x : 1); });
+    if (pair[0] === '1' && pair[1] === '1') return [];
+    const key = `/ca ${pair[0]} /CA ${pair[1]}`;
+    if (!states.has(key)) states.set(key, `G${states.size + 1}`);
+    return [`/${states.get(key)} gs`];
+  };
+
   // The outline of a shape as PDF path operators, in its own space, or null for what is no shape.
   const outline = (node) => {
     const tag = node.localName;
@@ -212,7 +221,7 @@
 
   // The drawing of one element and its children, in the root's space flipped to PDF's (y up). fonts gets the fonts in use and
   // images the picture elements, in order.
-  const draw = (node, root, out, fonts, images) => {
+  const draw = (node, root, out, fonts, images, states) => {
     if (node.nodeType !== 1) return;
     const cs = getComputedStyle(node);
     if (cs.display === 'none') return;
@@ -231,7 +240,7 @@
         // The cm above holds for the clip only: undo it for the children, which set their own.
         out.push(`${matrixOf(root, clip)} cm`);
       }
-      for (const child of node.childNodes) draw(child, root, out, fonts, images);
+      for (const child of node.childNodes) draw(child, root, out, fonts, images, states);
       if (clip) out.push('Q');
       return;
     }
@@ -246,7 +255,7 @@
     const shape = outline(node);
     if (shape !== null) {
       const { ops, op } = paint(cs, tag === 'line' || tag === 'polyline');
-      if (op !== 'n') out.push('q', `${matrixOf(node, root)} cm`, ...ops, shape, op, 'Q');
+      if (op !== 'n') out.push('q', `${matrixOf(node, root)} cm`, ...clearness(cs, states), ...ops, shape, op, 'Q');
       return;
     }
     if (tag === 'text') {
@@ -306,8 +315,9 @@
   const fromSvg = async (root, width, height) => {
     const fonts = new Set();
     const images = [];
+    const states = new Map();
     const ops = [`${num(PT)} 0 0 ${num(-PT)} 0 ${num(height * PT)} cm`];
-    for (const child of root.childNodes) draw(child, root, ops, fonts, images);
+    for (const child of root.childNodes) draw(child, root, ops, fonts, images, states);
     const used = [...fonts].sort();
     const fontObj = Object.fromEntries(used.map((f, i) => [f, 5 + i]));
     // Two objects for each picture, after the fonts.
@@ -315,10 +325,11 @@
     const pictures = [];
     for (const [i, node] of images.entries()) pictures.push(...await pictureOf(node, pictureAt(i) + 1));
     const shown = images.length ? ` /XObject << ${images.map((_, i) => `/I${i + 1} ${pictureAt(i)} 0 R`).join(' ')} >>` : '';
+    const clear = states.size ? ` /ExtGState << ${[...states].map(([key, name]) => `/${name} << ${key} >>`).join(' ')} >>` : '';
     const objects = [
       '<< /Type /Catalog /Pages 2 0 R >>',
       '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${num(width * PT)} ${num(height * PT)}] /Contents 4 0 R /Resources << /Font << ${used.map((f) => `/${f} ${fontObj[f]} 0 R`).join(' ')} >>${shown} >> >>`,
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${num(width * PT)} ${num(height * PT)}] /Contents 4 0 R /Resources << /Font << ${used.map((f) => `/${f} ${fontObj[f]} 0 R`).join(' ')} >>${shown}${clear} >> >>`,
       { dict: '', data: bytesOf(ops.join('\n')) }, // the content stream
       ...used.map((f) => `<< /Type /Font /Subtype /Type1 /BaseFont /${FONTS[f]} /Encoding /WinAnsiEncoding >>`),
       ...pictures,

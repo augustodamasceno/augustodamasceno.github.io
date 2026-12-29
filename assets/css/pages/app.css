@@ -538,16 +538,18 @@ div.bit { display: grid; place-items: center; }
 .alisti__svg { display: block; overflow: visible; touch-action: pan-y; }
 .alisti__svg:focus-visible { outline-offset: 2px; border-radius: var(--radius-sm); }
 .alisti__grid line { stroke: var(--color-border); stroke-width: 1; shape-rendering: crispEdges; }
-.alisti__grid .alisti__base { stroke: var(--color-border-strong); }
+.alisti__grid .alisti__base, .alisti__frame { stroke: var(--color-border-strong); stroke-width: var(--alisti-axis, 1); }
+.alisti__frame { fill: none; shape-rendering: crispEdges; }
+.alisti__grid .alisti__fine { stroke-dasharray: 1 3; shape-rendering: auto; }
 .alisti__ring { fill: none; stroke: var(--color-border); stroke-width: 1; }
 .alisti__ring--edge { stroke: var(--color-border-strong); }
 .alisti__grid .alisti__spoke { shape-rendering: auto; }
-.alisti__tick { fill: var(--color-text-muted); font: 12px var(--font-mono); }
+.alisti__tick { fill: var(--color-text-muted); font: var(--alisti-weight, 400) var(--alisti-tick, 12px) var(--font-mono); }
 .alisti__title { fill: var(--color-text); font: 600 14px var(--font-heading); }
 .alisti__title--all { font-size: 16px; }
 .alisti__sgtitle { display: block; margin-bottom: 4px; }
 .alisti__label { fill: var(--color-text-muted); font: 12px var(--font-body); }
-.alisti__legend-text { fill: var(--color-text); font: 12px var(--font-body); }
+.alisti__legend-text { fill: var(--color-text); font: var(--alisti-key, 12px) var(--font-body); }
 .alisti__mark { stroke-width: 2; stroke-linejoin: round; }
 .alisti__mark--fill { stroke: var(--color-surface); stroke-width: 1.5; }
 .alisti__line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }

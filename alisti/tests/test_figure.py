@@ -28,6 +28,7 @@ __license__ = "BSD-2-Clause"
 # contourLines and contourFill (marching squares) must give the segments and polygons of the same steps done here in
 # Python doubles, bit for bit.
 
+import decimal
 import re
 import unittest
 
@@ -174,6 +175,29 @@ class Figure(unittest.TestCase):
                 if not np.isclose(float(text), t, rtol=1e-9, atol=step * 1e-6):
                     bad.append(f"{where}: label {text!r} for tick {t!r}")
         report(self, "axis", bad, len(rows), ", round steps, ticks cover the data, labels read back")
+
+    def test_minor_ticks(self):
+        """The places between the ticks: a step of 2 cut in 4 parts and any other in 5, and 2 to 9 times each power of ten on a log axis."""
+        rows, bad = [c for c in CASES if c["fn"] == "minorTicks"], []
+        for c in rows:
+            lo, hi, ticks, log = dec(c["in"][0]), dec(c["in"][1]), np.array([dec(t) for t in c["in"][2]], dtype=np.float64), c["in"][3]
+            if log:
+                powers = range(int(np.floor(np.log10(lo))), int(np.ceil(np.log10(hi))) + 1)
+                want = np.array([float(f"{m}e{k}") for k in powers for m in range(2, 10)] if len(powers) <= 13 else [])
+            elif ticks.size < 2:
+                want = np.zeros(0)
+            else:
+                steps = np.diff(ticks)
+                steps = np.concatenate([steps[:1], steps, steps[-1:]])
+                starts = np.concatenate([[ticks[0] - steps[0]], ticks])
+                # The first digit of the step, rounded: 2.5 goes up to 3.
+                parts = [4 if decimal.Decimal(s).scaleb(-decimal.Decimal(s).adjusted()).quantize(decimal.Decimal(1), decimal.ROUND_HALF_UP) == 2 else 5 for s in steps.tolist()]
+                want = np.concatenate([a + (s * np.arange(1, n)) / n for a, s, n in zip(starts, steps, parts)])
+            want = want[(want >= lo) & (want <= hi) & ~np.isin(want, ticks)]
+            got = np.array([dec(t) for t in c["out"]], dtype=np.float64)
+            if got.tobytes() != want.tobytes():
+                bad.append(f"{c['in'][:2]} {ticks[:4]}: js {got[:6]}, numpy {want[:6]}")
+        report(self, "minorTicks", bad, len(rows), ", bit for bit")
 
     def test_line_spec(self):
         part = r"(--|-\.|-|:)|([o+*.xsd^v<>ph])|([rgbcmykw])"

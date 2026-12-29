@@ -19,7 +19,7 @@
 
   // Functions: [fewest, most] values.
   const FUNCTIONS = {
-    gca: [0, 0], gcf: [0, 0], axes: [0, 1], cla: [0, 2], get: [1, 2], set: [2, Infinity], delete: [1, 1], findobj: [0, Infinity],
+    gca: [0, 0], gcf: [0, 0], axes: [0, Infinity], cla: [0, 2], linkaxes: [1, 2], get: [1, 2], set: [2, Infinity], delete: [1, 1], findobj: [0, Infinity],
     isgraphics: [1, 2], ishandle: [1, 1], ishghandle: [1, 2], isvalid: [1, 1], isprop: [2, 2], gobjects: [0, 2],
   };
   // These may stand alone, with no ( ).
@@ -45,7 +45,7 @@
     fplot: 'functionline', boxplot: 'hggroup',
   };
   // The type of what a word draws, for its options.
-  const WORDS = { ...TYPES, xline: 'constantline', yline: 'constantline', text: 'text', title: 'text', xlabel: 'text', ylabel: 'text', zlabel: 'text', sgtitle: 'subplottext' };
+  const WORDS = { ...TYPES, xline: 'constantline', yline: 'constantline', text: 'text', title: 'text', xlabel: 'text', ylabel: 'text', zlabel: 'text', sgtitle: 'subplottext', legend: 'legend', subplot: 'axes' };
   const TITLES = ['title', 'xlabel', 'ylabel', 'zlabel', 'yright'];
   const typeOf = ({ kind, a, o }) => (kind === 'series' ? TYPES[o.kind] : kind === 'cross' ? 'constantline' : TITLES.includes(kind) ? 'text'
     : kind === 'sgtitle' ? 'subplottext' : kind === 'axes' && a.polar ? 'polaraxes' : kind);
@@ -98,6 +98,11 @@
   const PALETTE = [[176, 105, 255], [2, 185, 2], [210, 109, 197]].map((c) => c.map((x) => x / 255));
   const INK = [236, 230, 245].map((x) => x / 255);
   const MUTED = [154, 144, 173].map((x) => x / 255);
+  const BACK = [14, 11, 22].map((x) => x / 255);
+  const SURFACE = [22, 17, 34].map((x) => x / 255);
+  // Where legend may go in MATLAB. Alisti keeps the word, and the legend stays over the plot.
+  const PLACES = ['north', 'south', 'east', 'west', 'northeast', 'northwest', 'southeast', 'southwest', 'best'];
+  const SPOTS = [...PLACES, ...PLACES.map((p) => p + 'outside'), 'layout', 'none'];
   const rgbOf = (css) => (own(LETTERS, css) ? LETTERS[css] : [1, 3, 5].map((k) => parseInt(css.slice(k, k + 2), 16) / 255));
   const hexOf = (rgb) => {
     const code = '#' + rgb.map((x) => A.figure.channel(x).toString(16).padStart(2, '0')).join('');
@@ -212,13 +217,20 @@
   };
   const marked = ['Marker', (t) => word(LONG[look(t).marker] || look(t).marker), (t, v) => put(t, { spec: { marker: markerIn(v) || t.bad() } })];
   const markerSize = ['MarkerSize', (t) => t.o.msize || 6, (t, v) => put(t, { msize: above0(v) || t.bad() })];
-  // The two colors of a marker: a color, none, auto (that of the line) or, in scatter, flat.
-  const markerColor = (name, key, auto, words) => [name, (t) => { const c = t.o[key]; return c === undefined || c === null ? word(auto(t)) : words.includes(c) ? word(c) : tone(t, name, c); }, (t, v) => {
+  // A color of its own beside that of the line, for the two of a marker and for an edge: a color or one of words. auto(t) is the one with none set.
+  const usual = (c) => (typeof c === 'string' ? word(c) : row(c));
+  const markerColor = (name, key, auto, words) => [name, (t) => { const c = t.o[key]; return c === undefined || c === null ? usual(auto(t)) : words.includes(c) ? word(c) : tone(t, name, c); }, (t, v) => {
     const c = colorOf(v, words) || t.bad();
     put(t, { [key]: c.word || c.css, ...toned(t, name, c) });
   }];
   const face = markerColor('MarkerFaceColor', 'mface', (t) => (t.o.filled ? 'auto' : 'none'), ['none', 'auto']);
   const edge = markerColor('MarkerEdgeColor', 'medge', () => 'auto', ['none', 'auto']);
+  // How much of the color shows: from 0, clear, to 1.
+  const shareOf = (v) => { const list = numbers(v); return list && list.length === 1 && list[0] >= 0 && list[0] <= 1 ? list[0] : null; };
+  const clear = (name, key, first = 1) => [name, (t) => (t.o[key] === undefined ? first : t.o[key]), (t, v) => { const x = shareOf(v); put(t, { [key]: x === null ? t.bad() : x }); }];
+  // The edge of a filled shape: its color, its dashes, its width and how much of it shows.
+  const edged = (auto, words, share = 1) => [markerColor('EdgeColor', 'edge', auto, words), ['LineStyle', (t) => word(t.o.rim || '-'), (t, v) => put(t, { rim: pick(wordOf(v), LINE_STYLES) || t.bad() })], wide,
+    clear('FaceAlpha', 'alpha', share), clear('EdgeAlpha', 'ealpha')];
   // The data. New values of y with another length take new places too, when the places were 1, 2, 3...
   const counted = (x) => x.every((v, k) => v === k + 1);
   const shown = (key) => (t) => row(t.o[key] || []);
@@ -339,6 +351,7 @@
         else if (w === 'reverse') t.bad('noset');
       }],
       [D + 'Grid', (t) => flag(A.axes.gridOf(t.a)[d]), (t, v) => { const on = flagOf(v); at(t, { grid: { [d]: on === null ? t.bad() : on } }); }],
+      minor(D + 'MinorGrid', d),
       [D + 'Label', (t) => valueOf(t.F, [t.a.heads[d === 'y' && side(t, d) !== t.a ? 'yright' : d + 'label']])],
     ];
   };
@@ -353,9 +366,20 @@
     ...['Legend', 'Colorbar'].map((name) => [name, (t) => (t.a[name.toLowerCase()] ? valueOf(t.F, [t.a.heads[name.toLowerCase()]]) : none())]),
     ['NextPlot', (t) => word(t.a.hold ? 'add' : 'replace'), (t, v) => at(t, { hold: (pick(wordOf(v), ['add', 'replace']) || t.bad()) === 'add' })],
     mapped,
+    ['FontSize', (t) => t.a.font || 10, (t, v) => at(t, { font: Math.min(72, above0(v) || t.bad()) })],
+    ['FontWeight', (t) => word(t.a.weight || 'normal'), (t, v) => at(t, { weight: pick(wordOf(v), WEIGHT) || t.bad() })],
+    ['LineWidth', (t) => t.a.thick || 0.5, (t, v) => at(t, { thick: above0(v) || t.bad() })],
+    ['Box', (t) => flag(t.a.box), (t, v) => { const on = flagOf(v); at(t, { box: on === null ? t.bad() : on }); }],
   ];
+  const minor = (name, d) => [name, (t) => flag(Boolean(t.a.minor && t.a.minor[d])), (t, v) => { const on = flagOf(v); at(t, { minor: { [d]: on === null ? t.bad() : on } }); }];
 
   const fills = colored('FaceColor', lineColor, ['none']);
+  // The edge that the page draws when no statement chose one: none on a solid bar, and the color of the shape on the others.
+  const outline = (t) => (look(t).color === 'none' ? MUTED : look(t).color ? rgbOf(look(t).color) : lineColor(t));
+  const barEdge = (t) => (look(t).color === 'none' || (t.o.k > 2 && !look(t).color) ? outline(t) : 'none');
+  // The faces and the lines of surf and mesh, which shading changes.
+  const skin = markerColor('FaceColor', 'skin', (t) => (t.o.kind === 'mesh' ? SURFACE : t.o.shading === 'interp' ? 'interp' : 'flat'), ['none', 'flat', 'interp']);
+  const net = (t) => (t.o.kind === 'mesh' ? (t.o.shading === 'interp' ? 'interp' : 'flat') : t.o.shading === 'flat' || t.o.shading === 'interp' ? 'none' : BACK);
   const PROPS = {
     line: [...all, named, index, colored('Color', lineColor), styled, wide, marked, markerSize, face, edge, dataX, dataY, dataZ, auto,
       ...[['ThetaData', 'x'], ['RData', 'y']].map(([name, key]) => [name, shown(key), given(key)])],
@@ -363,10 +387,11 @@
     stem: [...all, named, index, colored('Color', lineColor), styled, wide, marked, markerSize, face, edge, dataX, dataY, auto, ['BaseValue', () => 0]],
     errorbar: [...all, named, index, colored('Color', lineColor), styled, wide, marked, markerSize, face, edge, dataX, dataY,
       ...[['YNegativeDelta', 'yneg'], ['YPositiveDelta', 'ypos'], ['XNegativeDelta', 'xneg'], ['XPositiveDelta', 'xpos'], ['LData', 'yneg'], ['UData', 'ypos']]
-        .map(([name, key]) => [name, shown(key), (t, v) => put(t, { [key]: dataOf(v) || t.bad() })])],
+        .map(([name, key]) => [name, shown(key), (t, v) => put(t, { [key]: dataOf(v) || t.bad() })]),
+      ['CapSize', (t) => (t.o.cap === undefined ? 6 : t.o.cap), (t, v) => { const list = numbers(v); put(t, { cap: list && list.length === 1 && list[0] >= 0 && list[0] < Infinity ? list[0] : t.bad() }); }]],
     functionline: [...all, index, colored('Color', lineColor), styled, wide, marked, markerSize, face, edge, named,
       ['XData', shown('x')], ['YData', shown('y')], ['XRange', (t) => row([t.o.x[0], t.o.x[t.o.x.length - 1]])]],
-    bar: [...all, named, index, fills,
+    bar: [...all, named, index, fills, ...edged(barEdge, ['none', 'flat']),
       ['XData', (t) => row(t.o[barX(t)]), (t, v) => put(t, { [barX(t)]: dataOf(v) || t.bad() })],
       ['YData', (t) => row(t.o.v || t.o[barY(t)]), (t, v) => {
         const list = dataOf(v) || t.bad();
@@ -380,13 +405,13 @@
       }],
       ['BarLayout', (t) => word(t.o.y0 ? 'stacked' : 'grouped')], ['Horizontal', (t) => flag(t.o.kind === 'barh')], ['BaseValue', () => 0],
       ['XEndPoints', (t) => row(Array.from(t.o[barX(t)], (x) => x + barMiddle(t)))], ['YEndPoints', (t) => row(t.o[barY(t)])]],
-    area: [...all, named, index, fills, dataX, ['YData', (t) => row(t.o.v || t.o.y)], ['BaseValue', () => 0]],
-    histogram: [...all, named, index, colored('FaceColor', 'auto', ['none', 'auto']), ['Values', shown('y')], ['BinCounts', shown('y')], ['BinEdges', shown('edges')],
+    area: [...all, named, index, fills, ...edged(outline, ['none', 'flat']), dataX, ['YData', (t) => row(t.o.v || t.o.y)], ['BaseValue', (t) => t.o.base || 0]],
+    histogram: [...all, named, index, colored('FaceColor', 'auto', ['none', 'auto']), ...edged(barEdge, ['none', 'auto'], 0.6), ['Values', shown('y')], ['BinCounts', shown('y')], ['BinEdges', shown('edges')],
       ['NumBins', (t) => t.o.y.length], ['BinWidth', (t) => (t.o.edges[t.o.edges.length - 1] - t.o.edges[0]) / t.o.y.length],
       ['DisplayStyle', () => word('bar')], ['Orientation', () => word('vertical')], ['BinLimits', (t) => row([t.o.edges[0], t.o.edges[t.o.edges.length - 1]])], ['Normalization', () => word('count')]],
     scatter: [...all, named, index, marked, wide, dataX, dataY, dataZ,
       markerColor('MarkerFaceColor', 'mface', (t) => (t.o.filled ? 'flat' : 'none'), ['none', 'auto', 'flat']),
-      markerColor('MarkerEdgeColor', 'medge', (t) => (t.o.filled ? 'none' : 'flat'), ['none', 'flat']),
+      markerColor('MarkerEdgeColor', 'medge', (t) => (t.o.filled ? 'none' : 'flat'), ['none', 'flat']), clear('MarkerFaceAlpha', 'alpha'), clear('MarkerEdgeAlpha', 'ealpha'),
       ['SizeData', (t) => (t.o.size ? row(t.o.size) : 36), (t, v) => {
         const list = dataOf(v) || t.bad();
         if (!list.length || !list.every((x) => x > 0 && x < Infinity) || (list.length > 1 && list.length !== t.o.x.length)) t.bad();
@@ -401,8 +426,8 @@
         else t.bad();
       }]],
     patch: [...all, named, ['FaceColor', (t) => (t.o.c ? word('flat') : tone(t, 'FaceColor', look(t).color, lineColor(t))), fills[2]],
-      ['XData', (t) => column(t.o.x)], ['YData', (t) => column(t.o.y)]],
-    surface: [...all, named, ['XData', (t) => across(t, 'x')], ['YData', (t) => across(t, 'y')], ['ZData', (t) => grid(t.o.rows, t.o.cols, t.o.z), (t, v) => put(t, { z: sheet(t, v, [t.o.rows, t.o.cols]) })],
+      ...edged((t) => (t.o.c ? BACK : outline(t)), ['none', 'flat', 'interp']), ['XData', (t) => column(t.o.x)], ['YData', (t) => column(t.o.y)]],
+    surface: [...all, named, skin, ...edged(net, ['none', 'flat', 'interp']), ['XData', (t) => across(t, 'x')], ['YData', (t) => across(t, 'y')], ['ZData', (t) => grid(t.o.rows, t.o.cols, t.o.z), (t, v) => put(t, { z: sheet(t, v, [t.o.rows, t.o.cols]) })],
       ['CData', (t) => grid(t.o.rows, t.o.cols, t.o.c || t.o.z), (t, v) => put(t, { c: sheet(t, v, [t.o.rows, t.o.cols]) })]],
     contour: [...all, named, ['XData', (t) => across(t, 'x')], ['YData', (t) => across(t, 'y')], ['ZData', (t) => grid(t.o.rows, t.o.cols, t.o.z)], ['Fill', (t) => flag(t.o.kind === 'contourf')]],
     image: [...all, ['CData', (t) => grid(t.o.rows, t.o.cols, t.o.c), (t, v) => put(t, { c: sheet(t, v, [t.o.rows, t.o.cols]) })],
@@ -422,12 +447,15 @@
     subplottext: [...base, ...texted],
     hggroup: all,
     legend: [...base, ['String', (t) => { const names = A.axes.named(t.a).map(({ name }) => name); return cellOf(names.length ? 1 : 0, names.length, names.map(word)); },
-      (t, v) => { const s = linesOf(v); if (s === null) t.bad(); at(t, { legend: s.split('\n'), picked: A.axes.named(t.a).map(({ sr }) => sr.id) }); }]],
+      (t, v) => { const s = linesOf(v); if (s === null) t.bad(); at(t, { legend: s.split('\n'), picked: A.axes.named(t.a).map(({ sr }) => sr.id) }); }],
+      ['FontSize', (t) => t.a.legendSize || 0.9 * (t.a.font || 10), (t, v) => at(t, { legendSize: Math.min(72, above0(v) || t.bad()) })],
+      ['Location', (t) => word(t.a.spot || 'northeast'), (t, v) => at(t, { spot: pick(wordOf(v), SPOTS) || t.bad() })],
+      ['Orientation', (t) => word(t.a.flow || 'vertical'), (t, v) => at(t, { flow: pick(wordOf(v), ['vertical', 'horizontal']) || t.bad() })]],
     colorbar: [...base, ['Limits', (t) => row(A.axes.colors(t.a))]],
     axes: [...ofAxes, ...['x', 'y', 'z'].flatMap(ofAxis), limits('c', 'CLim'),
       mode('CLimMode', (t) => t.F.read('clim', true, t.id), (t, w) => at(t, { limits: ['c', w === 'auto' ? 'auto' : t.F.read('clim', false, t.id)] })),
       ['View', (t) => row(t.F.read('view', false, t.id)), (t, v) => { const list = numbers(v); at(t, { view: list && list.length === 2 && list.every(Number.isFinite) ? list : t.bad() }); }]],
-    polaraxes: [...ofAxes, limits('r', 'RLim'), limits('theta', 'ThetaLim')],
+    polaraxes: [...ofAxes, minor('RMinorGrid', 'y'), minor('ThetaMinorGrid', 'x'), limits('r', 'RLim'), limits('theta', 'ThetaLim')],
     figure: [type, tag, user, kids, mapped,
       ['Number', (t) => t.f.n], ['Name', (t) => word(t.f.label), (t, v) => { const w = wordOf(v); put(t, { label: w === null ? t.bad() : w }); }],
       ['CurrentAxes', (t) => { const a = t.f.axes.get(t.f.place); return a && !a.ghost ? valueOf(t.F, [a.id]) : none(); }, (t, v) => {
@@ -599,12 +627,21 @@
         if (!F.figs.has(F.current)) ctx.open();
         return [valueOf(F, [F.figs.get(F.current).id])];
       case 'axes': {
-        if (args.length) { change({ turn: axesIn(a), front: true }); return [valueOf(F, [axesIn(a)])]; }
+        // axes('FontSize', 14): the names and the values of the new axes.
+        const pairs = args.length && wordOf(a) !== null ? args : [];
+        if (pairs.length % 2) bad('proppairs');
+        if (args.length && !pairs.length) {
+          if (args.length > 1) bad('axesneed');
+          change({ turn: axesIn(a), front: true });
+          return [valueOf(F, [axesIn(a)])];
+        }
         // New axes go where there are none. MATLAB puts them over the ones there, which Alisti does not do.
         const f = F.figs.get(F.current);
         const now = f && f.axes.get(f.place);
         if (now && !now.ghost) bad('axesover');
-        return [valueOf(F, [current()])];
+        const id = current();
+        for (let k = 0; k < pairs.length; k += 2) set(ctx, id, known(ctx, id, pairs[k]), pairs[k + 1]);
+        return [valueOf(F, [id])];
       }
       case 'cla': {
         const words = args.filter((v) => wordOf(v) !== null);
@@ -612,6 +649,14 @@
         if (args.length - words.length > 1 || words.length > 1 || (words.length && wordOf(words[0]).toLowerCase() !== 'reset')) bad('claarg');
         change({ at: id, cla: words.length ? 'reset' : true });
         return [valueOf(F, [id])];
+      }
+      // linkaxes(a), linkaxes(a, 'x'), 'y', 'xy' and 'off': the axes keep the same limits from here on (axes.js).
+      case 'linkaxes': {
+        const found = mm.isGraphics(a) ? idsOf(F, a).map((id) => (id ? F.find(id) : null)) : [];
+        const by = b === undefined ? 'xy' : (wordOf(b) || '').toLowerCase();
+        if (!found.length || !found.every((at_) => at_ && at_.kind === 'axes' && !at_.a.polar) || !['x', 'y', 'xy', 'off'].includes(by)) bad('linkaxes');
+        change({ link: { ids: idsOf(F, a), by } });
+        return [];
       }
       case 'get': return [getAll(ctx, args)];
       case 'set': setAll(ctx, args); return [];
@@ -651,15 +696,15 @@
   const LINE = ['Color', 'LineStyle', 'LineWidth', 'Marker', 'MarkerSize', 'MarkerFaceColor', 'BaseValue', 'ThetaData', 'RData', 'XData', 'YData', 'ZData'];
   const MAIN = {
     line: LINE, stair: LINE, stem: LINE, functionline: ['XRange', 'Color', 'LineStyle', 'LineWidth'],
-    bar: ['BarLayout', 'BarWidth', 'FaceColor', 'BaseValue', 'XData', 'YData'], area: ['FaceColor', 'BaseValue', 'XData', 'YData'],
-    histogram: ['Values', 'NumBins', 'BinEdges', 'BinWidth', 'BinLimits', 'Normalization', 'FaceColor'],
+    bar: ['BarLayout', 'BarWidth', 'FaceColor', 'EdgeColor', 'BaseValue', 'XData', 'YData'], area: ['FaceColor', 'EdgeColor', 'LineStyle', 'LineWidth', 'BaseValue', 'XData', 'YData'],
+    histogram: ['Values', 'NumBins', 'BinEdges', 'BinWidth', 'BinLimits', 'Normalization', 'FaceColor', 'EdgeColor'],
     scatter: ['Marker', 'MarkerEdgeColor', 'MarkerFaceColor', 'LineWidth', 'XData', 'YData', 'ZData', 'SizeData', 'CData'],
     errorbar: ['Color', 'LineStyle', 'LineWidth', 'Marker', 'XData', 'YData', 'XNegativeDelta', 'XPositiveDelta', 'YNegativeDelta', 'YPositiveDelta'],
-    patch: ['FaceColor', 'XData', 'YData'], surface: ['XData', 'YData', 'ZData', 'CData'], contour: ['XData', 'YData', 'ZData', 'Fill'],
+    patch: ['FaceColor', 'FaceAlpha', 'EdgeColor', 'LineStyle', 'XData', 'YData'], surface: ['EdgeColor', 'LineStyle', 'FaceColor', 'FaceAlpha', 'XData', 'YData', 'ZData', 'CData'], contour: ['XData', 'YData', 'ZData', 'Fill'],
     image: ['CData', 'CDataMapping'], quiver: ['Color', 'LineStyle', 'LineWidth', 'XData', 'YData', 'UData', 'VData'],
     constantline: ['InterceptAxis', 'Value', 'Color', 'LineStyle', 'LineWidth', 'Label', 'DisplayName'],
     text: ['String', 'FontSize', 'FontWeight', 'Color', 'HorizontalAlignment', 'Position'], subplottext: ['String', 'FontSize', 'FontWeight', 'Color', 'HorizontalAlignment'],
-    legend: ['String'], colorbar: ['Limits'], axes: ['XLim', 'YLim', 'XScale', 'YScale'], polaraxes: ['ThetaLim', 'RLim'], hggroup: ['Children', 'Visible', 'Tag'],
+    legend: ['String', 'Location', 'Orientation', 'FontSize'], colorbar: ['Limits'], axes: ['XLim', 'YLim', 'XScale', 'YScale'], polaraxes: ['ThetaLim', 'RLim'], hggroup: ['Children', 'Visible', 'Tag'],
     figure: ['Number', 'Name', 'Color', 'Position', 'Units'],
   };
   const describe = (F, v) => {

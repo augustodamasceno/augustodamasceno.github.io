@@ -296,6 +296,28 @@
   ];
 
   // ----- contours -----
+  // The places between the ticks of an axis from lo to hi, for grid minor: a step of 2 is cut in 4 parts and any other in 5, and the
+  // steps go on past the first tick and the last. On a log axis they are 2, 3 and so on to 9 times each power of ten.
+  const minorTicks = (lo, hi, ticks, log = false) => {
+    const out = [];
+    const add = (v) => { if (v >= lo && v <= hi && out.length < 1000 && !ticks.includes(v)) out.push(v); };
+    if (log) {
+      const [from, to] = [Math.floor(Math.log10(lo)), Math.ceil(Math.log10(hi))];
+      if (to - from <= 12) for (let k = from; k <= to; k++) for (let m = 2; m < 10; m++) add(Number(`${m}e${k}`));
+      return out;
+    }
+    const between = (a, step) => {
+      const parts = Number(step.toExponential(0)[0]) === 2 ? 4 : 5;
+      for (let k = 1; k < parts; k++) add(a + (step * k) / parts);
+    };
+    const n = ticks.length;
+    if (n < 2) return out;
+    between(ticks[0] - (ticks[1] - ticks[0]), ticks[1] - ticks[0]);
+    for (let k = 0; k + 1 < n; k++) between(ticks[k], ticks[k + 1] - ticks[k]);
+    between(ticks[n - 1], ticks[n - 1] - ticks[n - 2]);
+    return out;
+  };
+
   // Marching squares on a grid of rows × cols points, row by row: x, y and z hold rows * cols values each. A cell has
   // corners 0 (i, j), 1 (i, j + 1), 2 (i + 1, j + 1) and 3 (i + 1, j), and edge k goes from corner k to corner k + 1.
   // A corner is inside when z >= level. Where an edge goes from inside to outside, the level crosses it at
@@ -384,6 +406,6 @@
     return out;
   };
 
-  A.figure = { axis, label, roundStep, lineSpec, histogram, colormap, maps, channel, shade, polar, climOf, colorIndex, MAP_SIZE,
+  A.figure = { axis, label, minorTicks, roundStep, lineSpec, histogram, colormap, maps, channel, shade, polar, climOf, colorIndex, MAP_SIZE,
     sind, cosd, viewMatrix, VIEW3, VIEW2, contourLines, contourFill };
 })(globalThis.Alisti = globalThis.Alisti || {});

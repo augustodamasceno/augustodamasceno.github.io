@@ -935,13 +935,24 @@ seconds, with more uses of the program (decision 160).
 - `sgtitle` before the first `subplot` stays in the same figure.
 - 1,224 calls typed in MATLAB.
 
+## Phase 77: the look of plots (done)
+
+- `'EdgeColor'`, `'LineStyle'`, `'LineWidth'`, `'FaceAlpha'` and `'EdgeAlpha'` for bars, areas, histograms, polygons and surfaces, `'FaceColor'` for surfaces, `'MarkerFaceAlpha'` for `scatter` and `'CapSize'` for `errorbar`. SVG, PDF, PNG and JPG keep the transparency.
+- `ax.FontSize`, `ax.FontWeight`, `ax.LineWidth`, `box on` and `axes('FontSize', 14)`. The legend has `FontSize`, `Location` and `Orientation`.
+- `grid minor`, on flat, 3-D and polar axes.
+- `linkaxes` and `box`. 500 functions.
+- `fill` draws more than one polygon.
+- A color given in numbers comes back as it was: `h.Color` is `[0.5 0.2 0.1]`.
+- 229 calls typed in MATLAB. Still to be typed: what `ax.Box` says after each kind of plot, and where MATLAB puts the lines of the minor grid.
+
 ## Next
 
 Nothing here is started. The order waits for the owner.
 
 - Assignments: complex values in arrays of singles.
-- Plots: `linkaxes`, `[C, h] = contour`, objects for the slices of `pie` and the parts of `boxplot`, `FontSize` of axes, and the edges, line widths and transparency of bars, areas and surfaces.
-- `arrayfun` and `cellfun` with a function that gives strings, and `grid minor`.
+- Plots: `[C, h] = contour`, objects for the slices of `pie` and the parts of `boxplot`, and `'FaceColor', 'flat'` with a color for each bar.
+- Surfaces ready to draw: `peaks`, `sphere`, `cylinder` and `ellipsoid`.
+- `arrayfun` and `cellfun` with a function that gives strings.
 - Two findings of the first review stay as they are, and the README says so: least squares with `NaN` or `Inf` in `A` (248) and `polyfit` with the same `x` twice (250).
 
 Not planned: arrays of three dimensions, and with them `squeeze` and `permute` (decision 164).

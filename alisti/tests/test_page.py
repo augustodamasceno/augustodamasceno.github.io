@@ -337,6 +337,15 @@ objects.after = await last("isgraphics([h t gca])");
 await run("t.String = 'third';");
 objects.later = plotText().title;
 say('objects', objects);
+// The look of plots: the edges and the alpha of bars, the font and the box of an axes, the minor grid, and two axes with the same limits.
+await run('close all');
+for (const line of ['a = subplot(1, 2, 1);', "p = bar([1 2 3], 'FaceAlpha', 0.4, 'EdgeColor', 'w', 'LineWidth', 3);", 'b = subplot(1, 2, 2);', 'plot(1:9);', 'grid minor', 'box on', 'b.FontSize = 18;', "linkaxes([a b], 'y')", 'ylim(a, [0 40]);']) await run(line);
+const parts = [...d.querySelectorAll('.alisti__axes')].map((g) => g.closest('svg') || g);
+say('look', {
+  bars: [...d.querySelectorAll('.alisti__axes .alisti__bar')].map((e) => [W.getComputedStyle(e).fillOpacity, W.getComputedStyle(e).strokeWidth]),
+  fine: d.querySelectorAll('.alisti__axes .alisti__fine').length, frames: d.querySelectorAll('.alisti__axes .alisti__frame').length,
+  ticks: parts.map((g) => [...g.querySelectorAll('.alisti__tick')].map((e) => e.textContent)), sizes: parts.map((g) => W.getComputedStyle(g.querySelector('.alisti__tick')).fontSize), read: await last('ylim(b)'),
+});
 """
 
 WRAPPER = r"""<!doctype html><meta charset="utf-8"><iframe id="f" src="/alisti/" style="width:1280px;height:800px;border:0"></iframe>
@@ -346,7 +355,8 @@ const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 const say = (name, value) => { o.textContent += JSON.stringify([name, value]) + '\n'; };
 let d, W;
 const $ = (id) => d.getElementById(id);
-const idle = async () => { await nap(40); for (let i = 0; i < 400 && !$('alisti-stop').hidden; i++) await nap(25); await nap(80); };
+// Run is busy from the first moment. Stop shows only after 300 ms, too late for a new worker that still loads its files.
+const idle = async () => { await nap(40); for (let i = 0; i < 400 && $('alisti-run').getAttribute('aria-busy') === 'true'; i++) await nap(25); await nap(80); };
 const run = async (line) => { $('alisti-input').value = line; $('alisti-form').requestSubmit(); await idle(); };
 f.onload = async () => {
   f.onload = null;
@@ -777,6 +787,20 @@ class Page(unittest.TestCase):
         self.assertIn("XNegativeDelta: [1×0 double]", said["words"])
         self.assertEqual(said["after"].splitlines()[-1].split("= ")[-1], "[1 1 1]")
         self.assertEqual(said["later"], ["third"])
+
+    def test_look(self):
+        """The look of plots reaches the page: the width of the edges and the alpha of the bars, the minor grid and the box of the
+        second axes, its larger text, and the y limits that linkaxes gives to both axes."""
+        said = self.said["look"]
+        self.assertEqual(said["bars"], [["0.4", "4px"]])  # one path has the three bars
+        self.assertEqual(said["frames"], 1)
+        self.assertGreater(said["fine"], 0)
+        for ticks in said["ticks"]:
+            self.assertIn("40", ticks)
+        self.assertEqual(len(said["sizes"]), 2)
+        self.assertLess(float(said["sizes"][0][:-2]), float(said["sizes"][1][:-2]))
+        self.assertIn("0", said["read"])
+        self.assertIn("40", said["read"])
 
     def test_no_header(self):
         """The page of Alisti has no header and no footer of the site, in both languages. The line of the title has the

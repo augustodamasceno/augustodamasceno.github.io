@@ -25,7 +25,7 @@ import oracle as O
 from common import HOLE, ObjectFields, Ref, objects
 
 BARE = {"gca", "gcf", "axes", "cla", "gobjects", "findobj"}
-SILENT = {"set", "delete", "axes", "cla"}  # these show no value alone on a line
+SILENT = {"set", "delete", "axes", "cla", "linkaxes"}  # these show no value alone on a line
 CHART, PLAIN = "matlab.graphics.chart.primitive.", "matlab.graphics.primitive."
 CLASSES = {**{w.lower(): CHART + w for w in ("Line", "Stair", "Stem", "Bar", "Area", "Histogram", "Scatter", "Surface", "Contour", "Quiver")},
            **{w.lower(): PLAIN + w for w in ("Patch", "Image", "Text")}, "errorbar": CHART + "ErrorBar", "hggroup": PLAIN + "Group",
@@ -37,9 +37,10 @@ ONOFF = "matlab.lang.OnOffSwitchState"
 KINDS = {**dict.fromkeys(("plot", "semilogx", "semilogy", "loglog", "polarplot", "plot3"), "line"), "stairs": "stair", "barh": "bar", "scatter3": "scatter",
          "fill": "patch", "pie": "patch", "surf": "surface", "mesh": "surface", "contourf": "contour", "imagesc": "image", "fplot": "functionline",
          "boxplot": "hggroup", "xline": "constantline", "yline": "constantline",
-         **{w: w for w in ("stem", "bar", "area", "histogram", "scatter", "errorbar", "patch", "contour", "quiver", "text")}}
+         **{w: w for w in ("stem", "bar", "area", "histogram", "scatter", "errorbar", "patch", "contour", "quiver", "text", "legend")}, "subplot": "axes"}
 TITLES = ("title", "xlabel", "ylabel", "zlabel")
 # The words that give an object, as h = plot(x). pie, boxplot, contour and contourf only draw.
+LEGEND = ("Location", "Orientation", "FontSize")  # the options of legend: any other word is a name
 GIVES = (set(KINDS) - {"pie", "boxplot", "contour", "contourf"}) | {*TITLES, "sgtitle", "legend", "colorbar", "subplot", "figure", "clf", "close"}
 ALONE = {"figure", "clf", "close", "legend", "colorbar"}  # with no parentheses too
 NO_AXES = {"polarplot", "sgtitle", "figure", "close", "clf", "drawnow", "pause"}
@@ -349,7 +350,8 @@ def painted(name, usual, words=("none",)):
 def marker_color(name, key, usual, words):
     def read(t):
         c = t.s.get(key)
-        return word(usual(t)) if c is None else word(c) if c in words else tint(t, name, c, None)
+        first = usual(t)
+        return (word(first) if isinstance(first, str) else row(first)) if c is None else word(c) if c in words else tint(t, name, c, None)
 
     def write(t, v):
         css, rgb = t.need(color_of(v, words))
@@ -458,7 +460,52 @@ XY = {"XData": (shown("x"), given("x")), "YData": (shown("y"), given("y"))}
 Z = {"ZData": (shown("z"), lambda t, v: given("z")(t, v) if t.s.get("z") is not None else t.bad("noset"))}
 MODE = {"XDataMode": (lambda t: word("auto" if counted(t.s["x"]) else "manual"), None)}
 FACE = {"FaceColor": painted("FaceColor", turn_color)}
-ZERO = {"BaseValue": (lambda t: np.float64(0), None)}
+ZERO = {"BaseValue": (lambda t: np.float64(t.s.get("base", 0)), None)}
+
+
+def share(key, usual=1.0):
+    """How much of a color shows: from 0, clear, to 1."""
+    def write(t, v):
+        got = numbers(v)
+        t.s[key] = got[0] if got and len(got) == 1 and 0 <= got[0] <= 1 else t.bad()
+    return lambda t: np.float64(t.s.get(key, usual)), write
+
+
+def edged(usual, words, alpha=1.0):
+    """The edge of a filled shape, and how much of its face shows."""
+    return {"EdgeColor": marker_color("EdgeColor", "edge", usual, words), "LineWidth": LINE["LineWidth"],
+            "LineStyle": (lambda t: word(t.s.get("rim") or "-"), put("rim", lambda t, v: pick(word_of(v), ["-", "--", ":", "-.", "none"]))),
+            "FaceAlpha": share("alpha", alpha), "EdgeAlpha": share("ealpha")}
+
+
+BACK, SURFACE = ([x / 255 for x in c] for c in ((14, 11, 22), (22, 17, 34)))
+
+
+def outline(t):
+    """The edge with no EdgeColor: the color of the shape. A solid bar has none."""
+    c = spec(t).get("color")
+    return shade(MUTED) if c == "none" else rgb_of(c) if c else turn_color(t)
+
+
+def bar_edge(t):
+    c = spec(t).get("color")
+    return outline(t) if c == "none" or (t.thing.k > 2 and not c) else "none"
+
+
+def surface_face(t):
+    return SURFACE if t.thing.word == "mesh" else "interp" if t.s.get("shading") == "interp" else "flat"
+
+
+def surface_edge(t):
+    how = t.s.get("shading")
+    if t.thing.word == "mesh":
+        return "interp" if how == "interp" else "flat"
+    return "none" if how in ("flat", "interp") else BACK
+
+
+def write_cap(t, v):
+    got = numbers(v)
+    t.s["cap"] = got[0] if got and len(got) == 1 and 0 <= got[0] < math.inf else t.bad()
 
 
 def across(t):
@@ -623,6 +670,10 @@ def side(t, d):
     return t.axes.y_axis() if d == "y" else t.axes
 
 
+def minor(d):
+    return lambda t: on_off(bool(t.axes.minor.get(d))), lambda t, v: t.change(minor={d: t.need(flag_of(v))})
+
+
 def of_axis(d):
     up = d.upper()
 
@@ -656,7 +707,7 @@ def of_axis(d):
            **mode(up + "LimMode", lambda t: t.read(d + "lim", True), lambda t, w: t.change(limits=[d, "auto" if w == "auto" else list(t.read(d + "lim"))])),
            up + "Scale": (lambda t: word(t.read(d + "scale")), lambda t, v: t.change(scale=[d, t.need(pick(word_of(v), ["linear", "log"]))])),
            up + "Dir": (lambda t: word("reverse" if d == "y" and t.axes.down else "normal"), set_dir),
-           up + "Grid": (lambda t: on_off(t.axes.grid[d]), set_grid),
+           up + "Grid": (lambda t: on_off(t.axes.grid[d]), set_grid), up + "MinorGrid": minor(d),
            up + "Label": (lambda t: one(t.axes.right.word if d == "y" and side(t, d) is t.axes.right else t.axes.words[d + "label"]), None)}
     if d != "z":
         def ticks(t):
@@ -682,6 +733,16 @@ OF_AXES = {
     "Colorbar": (lambda t: one(t.axes.colorbar) if t.axes.colorbar else box(0, 0, []), None),
     "NextPlot": (lambda t: word("add" if t.axes.hold else "replace"), lambda t, v: t.change(hold=t.need(pick(word_of(v), ["add", "replace"])) == "add")),
     "Colormap": (map_of, None),
+    "FontSize": (lambda t: np.float64(t.axes.font or 10), lambda t, v: t.change(font=min(72.0, t.need(positive(v))))),
+    "FontWeight": (lambda t: word(t.axes.weight or "normal"), lambda t, v: t.change(weight=t.need(pick(word_of(v), ["normal", "bold"])))),
+    "LineWidth": (lambda t: np.float64(t.axes.thick or 0.5), lambda t, v: t.change(thick=t.need(positive(v)))),
+    "Box": (lambda t: on_off(t.axes.box), lambda t, v: t.change(box=t.need(flag_of(v)))),
+}
+PLACES = [a + b for a in ("", "north", "south") for b in ("", "east", "west") if a or b] + ["best"]
+OF_LEGEND = {
+    "FontSize": (lambda t: np.float64(t.axes.legend.size or 0.9 * (t.axes.font or 10)), lambda t, v: t.change(legendSize=min(72.0, t.need(positive(v))))),
+    "Location": (lambda t: word(t.axes.legend.spot or "northeast"), lambda t, v: t.change(spot=t.need(pick(word_of(v), [*PLACES, *(p + "outside" for p in PLACES), "layout", "none"])))),
+    "Orientation": (lambda t: word(t.axes.legend.flow or "vertical"), lambda t, v: t.change(flow=t.need(pick(word_of(v), ["vertical", "horizontal"])))),
 }
 
 
@@ -753,26 +814,30 @@ TABLE = {
     "stem": {**DRAWN, **COLOR, **LINE, **MARKS, **XY, **MODE, **ZERO},
     "errorbar": {**DRAWN, **COLOR, **LINE, **MARKS, **XY,
                  **{name: (shown(key), lambda t, v, key=key: t.s.update({key: data(t, v)})) for name, key in
-                    (("YNegativeDelta", "yneg"), ("YPositiveDelta", "ypos"), ("XNegativeDelta", "xneg"), ("XPositiveDelta", "xpos"), ("LData", "yneg"), ("UData", "ypos"))}},
+                    (("YNegativeDelta", "yneg"), ("YPositiveDelta", "ypos"), ("XNegativeDelta", "xneg"), ("XPositiveDelta", "xpos"), ("LData", "yneg"), ("UData", "ypos"))},
+                 "CapSize": (lambda t: np.float64(t.s.get("cap", 6)), write_cap)},
     "functionline": {**DRAWN, **COLOR, **LINE, **MARKS, "XData": (shown("x"), None), "YData": (shown("y"), None),
                      "XRange": (lambda t: row([X.flat(t.s["x"])[0], X.flat(t.s["x"])[-1]]), None)},
-    "bar": {**DRAWN, **FACE, **ZERO, "XData": (lambda t: shown(across(t)[0])(t), lambda t, v: t.s.update({across(t)[0]: data(t, v)})),
+    "bar": {**DRAWN, **FACE, **edged(bar_edge, ("none", "flat")), **ZERO, "XData": (lambda t: shown(across(t)[0])(t), lambda t, v: t.s.update({across(t)[0]: data(t, v)})),
             "YData": (lambda t: shown("v" if t.s.get("v") is not None else across(t)[1])(t), heights),
             "BarWidth": (lambda t: np.float64(t.s.get("wide", 0.8)), widths), "BarLayout": (lambda t: word("grouped" if t.s.get("y0") is None else "stacked"), None),
             "Horizontal": (lambda t: on_off(t.thing.word == "barh"), None), "XEndPoints": (lambda t: row(X.flat(t.s[across(t)[0]]) + middle(t)), None),
             "YEndPoints": (lambda t: shown(across(t)[1])(t), None)},
-    "area": {**DRAWN, **FACE, **ZERO, "XData": XY["XData"], "YData": (lambda t: shown("v" if t.s.get("v") is not None else "y")(t), None)},
-    "histogram": {**DRAWN, "FaceColor": painted("FaceColor", "auto", ("none", "auto")), "Values": (shown("y"), None), "BinCounts": (shown("y"), None),
+    "area": {**DRAWN, **FACE, **edged(outline, ("none", "flat")), **ZERO, "XData": XY["XData"], "YData": (lambda t: shown("v" if t.s.get("v") is not None else "y")(t), None)},
+    "histogram": {**DRAWN, "FaceColor": painted("FaceColor", "auto", ("none", "auto")), **edged(bar_edge, ("none", "auto"), 0.6), "Values": (shown("y"), None), "BinCounts": (shown("y"), None),
                   "BinEdges": (shown("edges"), None), "NumBins": (lambda t: np.float64(X.flat(t.s["y"]).size), None),
                   "BinWidth": (lambda t: np.float64((spans(t)[1] - spans(t)[0]) / X.flat(t.s["y"]).size), None), "BinLimits": (lambda t: row(spans(t)), None),
                   "DisplayStyle": (lambda t: word("bar"), None), "Orientation": (lambda t: word("vertical"), None), "Normalization": (lambda t: word("count"), None)},
     "scatter": {**DRAWN, **MARKER, "LineWidth": LINE["LineWidth"], **XY, **Z, "SizeData": (lambda t: row(t.s["size"]) if t.s.get("size") is not None else np.float64(36), write_sizes),
                 "MarkerFaceColor": marker_color("MarkerFaceColor", "mface", lambda t: "flat" if t.s.get("filled") else "none", ("none", "auto", "flat")),
                 "MarkerEdgeColor": marker_color("MarkerEdgeColor", "medge", lambda t: "none" if t.s.get("filled") else "flat", ("none", "flat")),
+                "MarkerFaceAlpha": share("alpha"), "MarkerEdgeAlpha": share("ealpha"),
                 "CData": (lambda t: row(t.s["c"]) if t.s.get("c") is not None else tint(t, "CData", spec(t).get("color"), turn_color(t)), write_cdata)},
     "patch": {**SHOWN, "FaceColor": (lambda t: word("flat") if t.s.get("c") is not None else painted("FaceColor", turn_color)[0](t), painted("FaceColor", turn_color)[1]),
+              **edged(lambda t: BACK if t.s.get("c") is not None else outline(t), ("none", "flat", "interp")),
               "XData": (lambda t: column(X.flat(t.s["x"])), None), "YData": (lambda t: column(X.flat(t.s["y"])), None)},
-    "surface": {**SHOWN, "XData": (places("x"), None), "YData": (places("y"), None), "ZData": (grid("z"), sheet("z")), "CData": (grid("c", "z"), sheet("c"))},
+    "surface": {**SHOWN, "FaceColor": marker_color("FaceColor", "skin", surface_face, ("none", "flat", "interp")), **edged(surface_edge, ("none", "flat", "interp")),
+                "XData": (places("x"), None), "YData": (places("y"), None), "ZData": (grid("z"), sheet("z")), "CData": (grid("c", "z"), sheet("c"))},
     "contour": {**SHOWN, "XData": (places("x"), None), "YData": (places("y"), None), "ZData": (grid("z"), None), "Fill": (lambda t: on_off(t.thing.word == "contourf"), None)},
     "image": {**ALL, "CData": (grid("c"), sheet("c")), "XData": (shown("x"), None), "YData": (shown("y"), None), "CDataMapping": (lambda t: word("scaled"), None)},
     "quiver": {**DRAWN, **COLOR, **LINE, "XData": (shown("x"), None), "YData": (shown("y"), None),
@@ -783,12 +848,12 @@ TABLE = {
     "text": {**ALL, **TEXT, "Position": (lambda t: row([X.flat(t.s[k])[0] if t.s.get(k) is not None else 0.0 for k in "xyz"]), write_position)},
     "subplottext": {**BASE, **TEXT},
     "hggroup": ALL,
-    "legend": {**BASE, "String": (read_names, write_names)},
+    "legend": {**BASE, **OF_LEGEND, "String": (read_names, write_names)},
     "colorbar": {**BASE, "Limits": (lambda t: row(t.axes.colors()), None)},
     "axes": {**OF_AXES, **of_axis("x"), **of_axis("y"), **of_axis("z"), **limits("c", "CLim", "clim"),
              **mode("CLimMode", lambda t: t.read("clim", True), lambda t, w: t.change(limits=["c", "auto" if w == "auto" else list(t.read("clim"))])),
              "View": (lambda t: row(t.read("view")), write_view)},
-    "polaraxes": {**OF_AXES, **limits("r", "RLim", "rlim"), **limits("theta", "ThetaLim", "thetalim")},
+    "polaraxes": {**OF_AXES, "RMinorGrid": minor("y"), "ThetaMinorGrid": minor("x"), **limits("r", "RLim", "rlim"), **limits("theta", "ThetaLim", "thetalim")},
     "figure": {**{k: BASE[k] for k in ("Type", "Tag", "UserData", "Children")}, "Colormap": (map_of, None), "Number": (lambda t: np.float64(t.figure.number), None),
                "Name": (lambda t: word(t.figure.label), lambda t, v: setattr(t.figure, "label", t.need(word_of(v)))), "CurrentAxes": (current_axes, write_axes),
                **kept("Position", four, row([100, 100, 560, 420])), **kept("Color", figure_color, row([1, 1, 1])), **kept("NumberTitle", yes, on_off(True)), **kept("Visible", yes, on_off(True)),
@@ -834,6 +899,7 @@ def put_in(names, r, name, v, what):
     write(t, v)
     if not t.sent:
         touch(names)
+    t.figs.follow()
 
 
 def known(names, r, v, what):
@@ -985,7 +1051,13 @@ def call(node, names, n=1):
             figs.apply("figure", {"open": None})
         return [one(figs.current())]
     if name == "axes":
-        if args:
+        # axes('FontSize', 14): the names and the values of the new axes.
+        pairs = args if args and word_of(args[0]) is not None else []
+        if len(pairs) % 2:
+            fail("proppairs", name)
+        if args and not pairs:
+            if len(args) > 1:
+                fail("axesneed", name)
             a = axes_in(names, args[0], name)
             touch(names)
             figs.turn_to(a, True)
@@ -993,7 +1065,18 @@ def call(node, names, n=1):
         f = figs.current()
         if f and f.axes.get(f.place) and not f.axes[f.place].ghost:
             fail("axesover", name)
-        return [one(current(names))]
+        a = one(current(names))
+        for key, v in zip(pairs[::2], pairs[1::2]):
+            put_in(names, ref(current(names)), known(names, ref(current(names)), key, name), v, name)
+        return [a]
+    if name == "linkaxes":
+        got = [r and find(figs, r) for r in refs_of(args[0])] if is_objects(args[0]) else []
+        by = "xy" if len(args) < 2 else (word_of(args[1]) or "").lower()
+        if not got or not all(at and isinstance(at[0], X.Axes) and not at[0].polar for at in got) or by not in ("x", "y", "xy", "off"):
+            fail("linkaxes", name)
+        touch(names)
+        figs.link([at[0] for at in got], by)
+        return []
     if name == "cla":
         words = [v for v in args if word_of(v) is not None]
         a = axes_in(names, args[0], name) if len(args) > len(words) else current(names)
@@ -1001,6 +1084,7 @@ def call(node, names, n=1):
             fail("claarg", name)
         touch(names)
         a.clear(bool(words))
+        figs.follow()
         return [one(a)]
     if name == "get":
         return [get_all(names, args)]
@@ -1018,6 +1102,7 @@ def call(node, names, n=1):
             if at:
                 touch(names)
                 figs.drop(*at)
+                figs.follow()
         return []
     if name == "findobj":
         return [find_objects(names, args)]
@@ -1109,7 +1194,7 @@ def statement(node, names, values=None):
     kind = name if name == "figure" else "text" if name in TITLES else "subplottext" if name == "sgtitle" else KINDS.get(name)
     if kind:
         k = len(values)
-        while k > 1 and word_of(values[k - 2]) is not None and name_in(kind, word_of(values[k - 2])):
+        while k > 1 and word_of(values[k - 2]) is not None and (key := name_in(kind, word_of(values[k - 2]))) and (name != "legend" or key in LEGEND):
             k -= 2
         rest = []
         for key, v in zip(values[k::2], values[k + 1::2]):
@@ -1123,6 +1208,9 @@ def statement(node, names, values=None):
         if name == "figure" and k == 1 and sets:
             fail("arity", name)
     kind, what = O.figure_call(("call", name, *(("value", v) for v in values)), names)
+    # legend('off', 'Location', 'best'): no legend stays to take the option.
+    if sets and name in ("legend", "colorbar") and not what[name]:
+        fail("legendopt" if name == "legend" else "onoff", name)
     if picked is not None:
         what = {**what, "picked": picked}
     return at, kind, what, sets
@@ -1246,13 +1334,14 @@ def same(names, kind, left, right):
 
 # ---- what an object shows on the command line -----
 LINES = "Color LineStyle LineWidth Marker MarkerSize MarkerFaceColor BaseValue ThetaData RData XData YData ZData"
-SHOWS = {**dict.fromkeys(("line", "stair", "stem"), LINES), "functionline": "XRange Color LineStyle LineWidth", "bar": "BarLayout BarWidth FaceColor BaseValue XData YData",
-         "area": "FaceColor BaseValue XData YData", "histogram": "Values NumBins BinEdges BinWidth BinLimits Normalization FaceColor",
+SHOWS = {**dict.fromkeys(("line", "stair", "stem"), LINES), "functionline": "XRange Color LineStyle LineWidth", "bar": "BarLayout BarWidth FaceColor EdgeColor BaseValue XData YData",
+         "area": "FaceColor EdgeColor LineStyle LineWidth BaseValue XData YData",
+         "histogram": "Values NumBins BinEdges BinWidth BinLimits Normalization FaceColor EdgeColor",
          "scatter": "Marker MarkerEdgeColor MarkerFaceColor LineWidth XData YData ZData SizeData CData",
-         "errorbar": "Color LineStyle LineWidth Marker XData YData XNegativeDelta XPositiveDelta YNegativeDelta YPositiveDelta", "patch": "FaceColor XData YData",
-         "surface": "XData YData ZData CData", "contour": "XData YData ZData Fill", "image": "CData CDataMapping", "quiver": "Color LineStyle LineWidth XData YData UData VData",
+         "errorbar": "Color LineStyle LineWidth Marker XData YData XNegativeDelta XPositiveDelta YNegativeDelta YPositiveDelta", "patch": "FaceColor FaceAlpha EdgeColor LineStyle XData YData",
+         "surface": "EdgeColor LineStyle FaceColor FaceAlpha XData YData ZData CData", "contour": "XData YData ZData Fill", "image": "CData CDataMapping", "quiver": "Color LineStyle LineWidth XData YData UData VData",
          "constantline": "InterceptAxis Value Color LineStyle LineWidth Label DisplayName", "text": "String FontSize FontWeight Color HorizontalAlignment Position",
-         "subplottext": "String FontSize FontWeight Color HorizontalAlignment", "legend": "String", "colorbar": "Limits", "axes": "XLim YLim XScale YScale", "polaraxes": "ThetaLim RLim",
+         "subplottext": "String FontSize FontWeight Color HorizontalAlignment", "legend": "String Location Orientation FontSize", "colorbar": "Limits", "axes": "XLim YLim XScale YScale", "polaraxes": "ThetaLim RLim",
          "hggroup": "Children Visible Tag", "figure": "Number Name Color Position Units"}
 
 

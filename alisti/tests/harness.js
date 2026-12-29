@@ -122,7 +122,7 @@ const SPECIAL = [0, -0, 1, -1, 0.5, 2, -3, 0.1, 1 / 3, 10, 2 ** 53, 1e300, 1e-30
 // ends with ;.
 // A change of an object of a plot, as p.Color = 'r' and delete(p) make, is left out: the page needs it, and the battery handles reads the
 // objects themselves. One thing that is left after that stands alone.
-const isChange = (r) => Boolean(r.figure) && ['set', 'remove', 'cla', 'turn'].some((key) => key in r.figure);
+const isChange = (r) => Boolean(r.figure) && ['set', 'remove', 'cla', 'turn', 'link'].some((key) => key in r.figure);
 // What the page alone needs in a figure statement: the axes and the lines it names, and the map with every digit.
 const figureOf = ({ at, of, picked, exact, ...rest }) => rest;
 const encodeStatement = (text, r) => {

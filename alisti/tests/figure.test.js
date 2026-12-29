@@ -29,6 +29,20 @@ for (let k = 0; k < 400; k++) {
   if (Number.isFinite(lo) && Number.isFinite(hi)) record('axis', [enc(lo), enc(hi)], out(lo, hi));
 }
 
+// minorTicks(lo, hi, ticks, log): the places between the ticks, for grid minor, with the ticks of axis and with ticks of a script.
+const { minorTicks } = Alisti.figure;
+const fine = (lo, hi, ticks, log) => record('minorTicks', [enc(lo), enc(hi), ticks.map(enc), log], minorTicks(lo, hi, ticks, log).map(enc));
+for (const [lo, hi] of [[0, 1], [0, 2], [0, 5], [-1, 1], [0.3, 9.7], [0, 0.5], [-3, 250], [1e-5, 3e-5], [0, 1e8], [7, 7.25]]) fine(lo, hi, axis(lo, hi).ticks, false);
+for (const ticks of [[], [2], [1, 2, 4, 8], [0, 3], [1, 1.5, 4], [-5, 20]]) fine(0, 10, ticks, false);
+for (const [lo, hi] of [[1, 100], [3, 700], [2, 3], [0.004, 0.2], [1e-3, 1e3], [1, 1e12], [1, 1e14], [1e-300, 1e-298], [9, 11]]) fine(lo, hi, [1, 10, 100].filter((t) => t >= lo && t <= hi), true);
+for (let k = 0; k < 200; k++) {
+  const lo = pick([int(-50, 50), random() * 10, -random() * 1e6, random() * 1e-4]);
+  const hi = lo + pick([int(1, 100), random() * 50 + 0.1, random() * 1e6 + 1]);
+  fine(lo, hi, axis(lo, hi).ticks, false);
+  const from = 10 ** int(-20, 20) * (1 + 8 * random());
+  fine(from, from * 10 ** (5 * random() + 0.01), [], true);
+}
+
 // lineSpec: every short mix of parts, and wrong ones.
 const PARTS = ['-', '--', ':', '-.', 'o', '+', '*', '.', 'x', 's', 'd', '^', 'v', '>', '<', 'p', 'h', 'r', 'g', 'b', 'c', 'm', 'y', 'k', 'w', 'q', ' ', 'O', '1'];
 const SPECS = ['', '-', '--o', 'r:', 'ro', '-.*', 'o-', '--r', 'k.', '---', '--:', 'oo', 'rg', 'x-x', 'red', ' -', '- '];

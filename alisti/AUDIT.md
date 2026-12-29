@@ -240,6 +240,11 @@ in MATLAB R2026b, where it ended in an error, and `test_refused.py` checks that 
 | Objects that go and stay | 6 | `clf; delete(3);r=1;` | error `gone` |
 | The properties of a figure | 3 | `clf; f=figure('Foo',1);r=1;` | error `noprop` |
 | Legend and colorbar as objects | 1 | `clf; h=plot(1:3);legend(3,'a');r=1;` | error `needtext` |
+| The look of surfaces | 11 | `clf; h=surf(magic(4),'q',1);r=1;` | error `surfsize` |
+| The look of bars, areas and markers | 10 | `clf; h=plot(1:3,'q',1);r=1;` | error `linespec` |
+| The look of polygons | 2 | `clf; h=fill([0 1 1],[0 0 1],[2 2 1],[0 0 1],'g');r=1;` | error `arity` |
+| The look of the axes | 3 | `clf; a=gca;a.FontSize=0;r=1;` | error `propvalue` |
+| Linkaxes | 7 | `clf; linkaxes();r=1;` | error `arity` |
 
 ## Conventions that follow MATLAB
 
@@ -1758,7 +1763,7 @@ The tests compare every line and every script with the reference, value by value
 it comes from a function without one right answer (`sin`, `exp`, `randn`, `gamma`, the distributions and the
 others of `INEXACT` in `tests/oracle.py`), in its own line or in a line that made a variable it reads. Every
 other value must be the same double. This table has each value that is not the double of the reference, in
-the batteries where one is: `engine.json` (24776 lines), `numbers.json` (1302 lines), `stats.json` (4231 lines), `interp.json` (25833 lines), `program.json` (706 scripts), `doc.json` (1255 examples).
+the batteries where one is: `engine.json` (24776 lines), `numbers.json` (1302 lines), `stats.json` (4231 lines), `interp.json` (25833 lines), `program.json` (706 scripts), `doc.json` (1266 examples).
 For the distributions and for `gamma`, `erf` and the like the reference is the exact value, rounded once.
 
 | Battery | Script, by its first line | Line | Values | Largest difference | Functions behind the value |

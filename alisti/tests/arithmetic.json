@@ -2,7 +2,7 @@
   "source": "alisti/src/arithmetic.js",
   "battery": "alisti/tests/arithmetic.test.js",
   "made_by": "python3 alisti/tests/run_js.py",
-  "made_from": "94f747d856a16d6bfaf63841bed2113e005db1861e5daaa9d5258d4668bb2410",
+  "made_from": "891f7cb73f11503d0d2e5aad037e118c943a21ba8514f51fd7a408b2c893a281",
   "seed": 20261211,
   "count": 11092,
   "cases": [

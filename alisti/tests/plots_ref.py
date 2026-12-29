@@ -109,6 +109,8 @@ def run(name, args, call, formula):
         out = {**{k: g.reshape(-1, order="F") for k, g in zip("xyz", grids)}, "rows": rows, "faces": faces}
         color = o.color_of(args[-1])
         out["spec"] = {**LINE, "color": color}
+        if color is not None:
+            o.color_kept(out, "FaceColor", args[-1])
         if color is None:
             c = args[-1]
             v = np.zeros(0) if text(c) or o.is_box(c) or o.is_fn(c) or o.is_complex(c) else flat(c)

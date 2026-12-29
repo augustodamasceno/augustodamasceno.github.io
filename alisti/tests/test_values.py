@@ -30,7 +30,7 @@ from pathlib import Path
 
 import numpy as np
 
-from common import Typed, load, report, value
+from common import Cell, Typed, load, report, value
 
 CASES = load("values")
 FILE = json.loads((Path(__file__).parent / "matlab_values.json").read_text(encoding="utf-8"))
@@ -58,10 +58,21 @@ def printed(text):
     return np.array(rows, dtype=np.float64)
 
 
+def as_json(v):
+    """An item of a cell as jsonencode writes it: a text, a number, true or false, or a list of the numbers of a row."""
+    v = np.asarray(v)
+    if v.dtype.kind == "U":
+        return "".join(v.reshape(-1).tolist())
+    items = [x if isinstance(x, bool) else float(x) for x in v.reshape(-1).tolist()]
+    return items[0] if len(items) == 1 else items
+
+
 def in_class(kind, size, text):
-    """What MATLAB printed for a value of this class and size, as a list, row by row."""
+    """What MATLAB printed for a value of this class and size, as a list, row by row. A cell came through jsonencode."""
     if 0 in size:
         return []
+    if kind == "cell":
+        return json.loads(text)
     if kind == "string":
         return text.split("|")
     if kind == "char":
@@ -74,6 +85,8 @@ def in_class(kind, size, text):
 
 def with_class(v):
     """The class, the size and the values of a value of Alisti, row by row."""
+    if isinstance(v, Cell):
+        return "cell", v.v.shape, [as_json(x) for x in v.v.reshape(-1)]
     kind = v.kind if isinstance(v, Typed) else None
     v = np.atleast_2d(np.asarray(v.v if kind else v))
     kind = kind or {"O": "string", "U": "char", "b": "logical"}.get(v.dtype.kind, "double")
@@ -132,6 +145,8 @@ class Values(unittest.TestCase):
             if c["out"]["error"]:
                 bad[group].append(f"{source}: error {c['out']['error']}, MATLAB {kind} {text}")
                 continue
+            if kind == "matlab.lang.OnOffSwitchState":  # a value that is on or off is a logical one in the output of the battery
+                kind, text = "logical", "true" if text.endswith(".on") else "false"
             got, want = with_class(value(dict(c["out"]["vars"])["r"])), in_class(kind, size, text)
             if source in EXACT:
                 self.assertFalse(all(map(alike, map(complex, EXACT[source]), want)), f"{source}: MATLAB gives the exact value, so the line has no place in EXACT")

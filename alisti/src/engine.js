@@ -111,7 +111,7 @@
     meshgrid: [1, 2], logspace: [2, 3], dot: [2, 3], cross: [2, 3], kron: [2, 2], trace: [1, 1], diag: [1, 2], triu: [1, 2],
     tril: [1, 2], gray: [0, 1], hot: [0, 1], jet: [0, 1], cool: [0, 1] };
   // Names that a script may use for its own variables and functions, as MATLAB: these came after scripts that use them.
-  const FREE = new Set(['area', 'colormap', 'cool', 'errorbar', 'gray', 'hot', 'jet', 'polarplot', 'shading', 'cummax', 'cummin',
+  const FREE = new Set(['area', 'colormap', 'cool', 'errorbar', 'gray', 'hot', 'jet', 'polarplot', 'shading', 'box', 'cummax', 'cummin',
     'histcounts', 'interp2', 'spline', 'pchip', 'arrayfun', 'structfun', 'sind', 'cosd', 'tand', 'deg2rad', 'rad2deg',
     'deval', 'ishold', 'xlim', 'ylim', 'zlim', 'clim', 'rlim', 'thetalim', 'xline', 'yline',
     ...Object.keys(A.handles.FUNCTIONS), 'strings', 'missing', 'ismissing', 'nnz', 'flip', 'rot90', 'sub2ind', 'ind2sub', 'accumarray', 'ismember', 'union', 'intersect', 'setdiff', 'setxor',
@@ -166,7 +166,7 @@
   const CELL_TEXT = new Set(['sort', 'unique', 'string', 'char', 'str2double', 'strlength', 'bin2dec', 'hex2dec']);
   // These give no value: they are written alone on a line.
   const STATEMENTS = new Set(['rng', 'disp', 'fprintf', 'plot', 'semilogy', 'loglog', 'scatter', 'bar', 'histogram',
-    'title', 'xlabel', 'ylabel', 'legend', 'grid', 'hold', 'axis', 'subplot', 'plot3', 'surf', 'mesh', 'imagesc', 'text',
+    'title', 'xlabel', 'ylabel', 'legend', 'grid', 'hold', 'box', 'axis', 'subplot', 'plot3', 'surf', 'mesh', 'imagesc', 'text',
     'colorbar', 'view', 'zlabel', 'semilogx', 'stairs', 'stem', 'fill', 'quiver', 'contour', 'contourf',
     'errorbar', 'area', 'polarplot', 'colormap', 'shading',
     'xlim', 'ylim', 'zlim', 'clim', 'rlim', 'thetalim', 'xline', 'yline', 'barh', 'figure', 'close', 'clf', 'drawnow', 'pause',
@@ -3226,9 +3226,9 @@ const src = partsOf(a);
   // (handles.js). The figures are in axes.js, and the page keeps its own.
   const FIGURE = {
     plot: [1, 27], semilogy: [1, 27], loglog: [1, 27], scatter: [2, 6], bar: [1, 3], histogram: [1, 2], title: [1, 1],
-    xlabel: [1, 1], ylabel: [1, 1], legend: [0, Infinity], grid: [0, 1], hold: [0, 1], axis: [1, 5], subplot: [1, 3],
+    xlabel: [1, 1], ylabel: [1, 1], legend: [0, Infinity], grid: [0, 1], hold: [0, 1], box: [0, 1], axis: [1, 5], subplot: [1, 3],
     plot3: [3, 36], surf: [1, 4], mesh: [1, 4], imagesc: [1, 4], text: [3, 4], colorbar: [0, 1], view: [1, 2], zlabel: [1, 1],
-    semilogx: [1, 27], stairs: [1, 3], stem: [1, 3], fill: [3, 3], quiver: [2, 6], contour: [1, 4], contourf: [1, 4],
+    semilogx: [1, 27], stairs: [1, 3], stem: [1, 3], fill: [3, 27], quiver: [2, 6], contour: [1, 4], contourf: [1, 4],
     errorbar: [2, 6], area: [1, 3], polarplot: [1, 27], colormap: [1, 1], shading: [1, 1],
     xlim: [1, 1], ylim: [1, 1], zlim: [1, 1], clim: [1, 1], rlim: [1, 1], thetalim: [1, 1], xline: [1, 3], yline: [1, 3],
     barh: [1, 3], figure: [0, 1], close: [0, 1], clf: [0, 0], drawnow: [0, 1], pause: [0, 1], ...A.plots.FUNCTIONS,
@@ -3246,9 +3246,6 @@ const src = partsOf(a);
   const COLOR_WORDS = { red: 'r', green: 'g', blue: 'b', cyan: 'c', magenta: 'm', yellow: 'y', black: 'k', white: 'w' };
   const MARKER_WORDS = { square: 's', diamond: 'd', pentagram: 'p', hexagram: 'h' };
   const MAX_WIDTH = 50;
-  // Where legend may go in MATLAB. Alisti takes the word and keeps the legend over the plot.
-  const PLACES = ['north', 'south', 'east', 'west', 'northeast', 'northwest', 'southeast', 'southwest', 'best'];
-  const LOCATIONS = new Set([...PLACES, ...PLACES.map((p) => `${p}outside`), 'layout', 'none']);
   const PLOTS = new Set(['plot', 'semilogy', 'loglog', 'semilogx', 'polarplot']);
   // An axes holds up to 9 lines: the 3 checked colors, then dashed, then dashed with markers (decision 47). Bars keep 3.
   const MAX_LINES = 9;
@@ -3278,6 +3275,10 @@ const src = partsOf(a);
     }
     return code === '#000000' ? 'k' : code === '#ffffff' ? 'w' : code;
   };
+  // The numbers of a color [r g b], which h.Color gives back as they were, and the same by the name of the property. undefined for a
+  // color with a name.
+  const rgbIn = (v) => (isWord(v) ? undefined : Array.from(M().values(M().toDouble(v))));
+  const tonesOf = (key, v) => (isWord(v) ? undefined : { [key]: rgbIn(v) });
   // The most colors of a map given to colormap.
   const MAX_COLORS = 1024;
   // The most faces of surf and mesh. imagesc draws any matrix.
@@ -3694,7 +3695,7 @@ const src = partsOf(a);
     return cols.map((v, k) => {
       const y0 = low;
       low = k ? v.map((t, i) => y0[i] + t) : v.slice();
-      return { x, y: low, y0, v, spec };
+      return { x, y: low, y0, v, spec, base };
     });
   };
   // The map of the current plot, by the workspace of the command line: none for the map the page starts with. The page and
@@ -3799,6 +3800,7 @@ const src = partsOf(a);
       }
       if (key === 'color') {
         options.spec.color = colorOf(v);
+        options.more.tones = tonesOf('Color', v);
         if (!options.spec.color) throw bad();
         continue;
       }
@@ -3840,6 +3842,7 @@ const src = partsOf(a);
         if (!['normal', 'bold'].includes(style.weight)) throw bad();
       } else if (key === 'color') {
         style.color = colorOf(v);
+        style.rgb = rgbIn(v);
         if (!style.color) throw bad();
       } else if (key === 'horizontalalignment' && name === 'text') {
         style.align = lowerOf(v);
@@ -3872,8 +3875,9 @@ const src = partsOf(a);
     for (; i < args.length; i += 2) {
       const key = lowerOf(args[i]);
       if (key === 'facecolor') {
-        options.color = colorOf(args[i + 1]);
+        options.color = lowerOf(args[i + 1]) === 'none' ? 'none' : colorOf(args[i + 1]);
         if (!options.color) throw bad();
+        options.more.tones = tonesOf('FaceColor', args[i + 1]);
       } else if (key === 'displayname') {
         if (!isText(args[i + 1])) throw bad();
         options.more.name = wordOf(node, name, args[i + 1]);
@@ -3898,16 +3902,11 @@ const src = partsOf(a);
     if (!(lo < hi) || (!room && !(Number.isFinite(lo) && Number.isFinite(hi))) || (name === 'thetalim' && hi - lo > 360)) throw fail('limits', node, name);
     return [lo === -Infinity ? null : lo, hi === Infinity ? null : hi];
   };
-  // legend('a', 'b'), legend({'a', 'b'}), legend, legend show and legend off, with 'Location' and 'Orientation' at the end.
+  // legend('a', 'b'), legend({'a', 'b'}), legend, legend show and legend off. 'Location', 'Orientation' and 'FontSize' at the end are
+  // properties (statement).
   const legendOf = (node, name, args) => {
     const mm = M();
-    const k = args.findIndex((v) => ['location', 'orientation'].includes(lowerOf(v)));
-    if (k >= 0) {
-      const pairs = args.slice(k);
-      const fits = (i) => (lowerOf(pairs[i]) === 'location' ? LOCATIONS.has(lowerOf(pairs[i + 1])) : lowerOf(pairs[i]) === 'orientation' && ['vertical', 'horizontal'].includes(lowerOf(pairs[i + 1])));
-      if (pairs.length % 2 || !pairs.every((_, i) => i % 2 || fits(i))) throw fail('legendopt', node, name);
-      args = args.slice(0, k);
-    }
+    if (args.some((v) => ['location', 'orientation', 'fontsize'].includes(lowerOf(v)))) throw fail('legendopt', node, name);
     if (!args.length) return 'show';
     if (args.length === 1 && mm.isCell(args[0])) {
       const { list } = textsOf(node, name, args[0]);
@@ -3922,7 +3921,7 @@ const src = partsOf(a);
         for (let p = 0; p < v.list.length; p++) names.push(v.list[(p % v.rows) * v.cols + Math.floor(p / v.rows)]);
       } else names.push(wordOf(node, name, v));
     }
-    if (names.length === 1 && k < 0) {
+    if (names.length === 1) {
       if (names[0] === 'off' || names[0] === 'hide') return null;
       if (names[0] === 'show') return 'show';
       if (['toggle', 'boxon', 'boxoff'].includes(names[0])) throw fail('legendopt', node, name);
@@ -4084,7 +4083,7 @@ const src = partsOf(a);
     const drawn = (series) => ({ draw: { kind: name, series: options ? series.map((sr) => ({ ...sr, spec: { ...sr.spec, ...options.spec }, ...options.more })) : series } });
     if (plots) {
       const { draw, figure } = A.plots.run(name, args, {
-        bad: badOf(node), call: caller(node, ws), lower: lowerOf, color: colorOf, columns, isVec,
+        bad: badOf(node), call: caller(node, ws), lower: lowerOf, color: colorOf, tones: tonesOf, columns, isVec,
         word: (v) => wordOf(node, name, v),
         drawable: (v) => { refuse(node, name, v); return drawable(node, name, v); },
         spec: (v) => { const text = wordOf(node, name, v); const spec = A.figure.lineSpec(text); if (!spec) throw fail('linespec', node, text); return spec; },
@@ -4135,6 +4134,7 @@ const src = partsOf(a);
           color = colorOf(tone);
           if (!color && (!c || !c.length || c.length !== x.length)) throw bad();
           if (!color) more.c = Float64Array.from(c);
+          else more.tones = tonesOf('CData', tone);
         }
       }
       let mark = null;
@@ -4159,14 +4159,20 @@ const src = partsOf(a);
       if (name === 'stem') for (const sr of series) if (sr.spec.marker === 'none') sr.spec = { ...sr.spec, marker: 'o' };
       return drawn(series);
     }
-    // fill(x, y, c): the polygon through the points, closed, in color c, a letter of rgbcmykw, as MATLAB.
+    // fill(x, y, c): the polygon through the points, closed, in color c, as MATLAB. fill(x1, y1, c1, x2, y2, c2, ...) draws one for
+    // each three values.
     if (name === 'fill') {
-      const x = vectorOf(node, name, args[0]);
-      const y = vectorOf(node, name, args[1]);
-      if (x.length !== y.length) throw fail('size', node, `${x.length}`, y.length);
-      const c = colorOf(args[2]);
-      if (!c) throw fail('fillcolor', node, name);
-      return { draw: { kind: name, series: [{ x, y, spec: { line: '-', marker: 'none', color: c } }] } };
+      if (args.length % 3) throw fail('arity', node, name, '3');
+      const series = [];
+      for (let k = 0; k < args.length; k += 3) {
+        const x = vectorOf(node, name, args[k]);
+        const y = vectorOf(node, name, args[k + 1]);
+        if (x.length !== y.length) throw fail('size', node, `${x.length}`, y.length);
+        const c = colorOf(args[k + 2]);
+        if (!c) throw fail('fillcolor', node, name);
+        series.push({ x, y, spec: { line: '-', marker: 'none', color: c }, tones: tonesOf('FaceColor', args[k + 2]) });
+      }
+      return { draw: { kind: name, series } };
     }
     if (name === 'quiver') return drawn([quiverOf(node, name, args)]);
     if (name === 'errorbar') return drawn(errorbarsOf(node, name, args));
@@ -4216,9 +4222,12 @@ const src = partsOf(a);
       if (!ae || !ae.every(Number.isFinite)) throw fail('view', node, name);
       return { figure: { view: [ae[0], ae[1]] } };
     }
-    if (name === 'grid' || name === 'hold') {
+    if (name === 'grid' || name === 'hold' || name === 'box') {
       if (!n) return { figure: { [name]: 'toggle' } };
-      const w = wordOf(node, name, args[0]);
+      const word = wordOf(node, name, args[0]);
+      const w = name === 'hold' ? word : word.toLowerCase();
+      // grid minor: the lines between the ticks.
+      if (name === 'grid' && w === 'minor') return { figure: { grid: 'minor' } };
       // hold all is hold on, as MATLAB.
       if (name === 'hold' && w === 'all') return { figure: { hold: true } };
       if (w !== 'on' && w !== 'off') throw fail('onoff', node, name);
@@ -4409,7 +4418,9 @@ const src = partsOf(a);
     if (kind) {
       // The pairs at the end whose names are properties.
       let k = vals.length;
-      while (k > 1 && isWord(vals[k - 2]) && A.handles.nameIn(kind, A.handles.wordOf(vals[k - 2]) || '')) k -= 2;
+      // A name in a legend may be any word, such as Tag, so only these are options there.
+      const takes = (w) => { const key = A.handles.nameIn(kind, w || ''); return Boolean(key) && (name !== 'legend' || ['Location', 'Orientation', 'FontSize'].includes(key)); };
+      while (k > 1 && isWord(vals[k - 2]) && takes(A.handles.wordOf(vals[k - 2]))) k -= 2;
       const here = READ_HERE(name);
       const rest = [];
       for (let i = k; i < vals.length; i += 2) {
@@ -4423,6 +4434,8 @@ const src = partsOf(a);
       if (name === 'figure' && k === 1 && sets.length) throw fail('arity', node, name, '0_1');
     }
     const r = figureCall({ ...node, args: vals.map((value) => ({ type: 'value', value, pos: node.pos })) }, ws, at !== undefined);
+    // legend('off', 'Location', 'best'): no legend stays to take the option.
+    if (sets.length && r.figure && (r.figure.legend === null || r.figure.colorbar === false)) throw fail(name === 'legend' ? 'legendopt' : 'onoff', node, name);
     if (picked) r.figure = { ...r.figure, picked };
     if (at !== undefined) for (const part of ['draw', 'figure']) if (r[part]) r[part] = { at, ...r[part] };
     return { r, sets };
@@ -4493,7 +4506,7 @@ const src = partsOf(a);
     const { functions: F, constants: C } = A.functions;
     const readonly = (name) => reserved(name) || own(C, name);
     // hold and grid alone switch, as MATLAB. colormap() alone gives the map.
-    const alone = tree.type === 'name' && ['hold', 'grid', 'colorbar', 'legend', 'figure', 'close', 'clf', 'drawnow', 'pause'].includes(tree.name);
+    const alone = tree.type === 'name' && ['hold', 'grid', 'box', 'colorbar', 'legend', 'figure', 'close', 'clf', 'drawnow', 'pause'].includes(tree.name);
     // So do xlim, axis and the others that read, with no value, and xlim('mode').
     const asks = tree.name === 'colormap' && tree.type === 'call' && !tree.args.length;
     if ((tree.type === 'call' || tree.type === 'name') && READS.has(tree.name) && !ws.has(tree.name) && !userFn(ws, tree.name)) {
@@ -4505,7 +4518,7 @@ const src = partsOf(a);
     }
     if ((tree.type === 'call' || alone) && !asks && own(FIGURE, tree.name) && !ws.has(tree.name) && !userFn(ws, tree.name)) return plotted(alone ? { ...tree, args: [] } : tree, ws, quiet);
     // set and delete give no value. axes(a) and cla alone show none.
-    if ((tree.type === 'call' || tree.type === 'name') && ['set', 'delete', 'axes', 'cla'].includes(tree.name) && !ws.has(tree.name) && !userFn(ws, tree.name)) {
+    if ((tree.type === 'call' || tree.type === 'name') && ['set', 'delete', 'axes', 'cla', 'linkaxes'].includes(tree.name) && !ws.has(tree.name) && !userFn(ws, tree.name)) {
       handleCall(tree, ws, listAll(tree.args || [], ws));
       return { none: true, quiet };
     }

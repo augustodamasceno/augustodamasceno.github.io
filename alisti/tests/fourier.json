@@ -2,7 +2,7 @@
   "source": "alisti/src/fourier.js",
   "battery": "alisti/tests/fourier.test.js",
   "made_by": "python3 alisti/tests/run_js.py",
-  "made_from": "706c8a7f3706b97f1c718e4d11bd4cf1c10e6b416042edb926fcae9f683d563d",
+  "made_from": "b9f99d66b0b453f36702c2196a1fb423aacb9648bb381453001fb45bd94f8f32",
   "seed": 20261211,
   "count": 5349,
   "cases": [

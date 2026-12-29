@@ -248,7 +248,7 @@
     const [x, y, z] = grids.map((g) => Float64Array.from(g[2]));
     const c = args[args.length - 1];
     const color = t.color(c);
-    const out = { x, y, ...(z && { z }), rows, faces, spec: { line: '-', marker: 'none', color } };
+    const out = { x, y, ...(z && { z }), rows, faces, spec: { line: '-', marker: 'none', color }, ...(color !== null && { tones: t.tones('FaceColor', c) }) };
     if (color === null) {
       const v = isText(c) || mm.isBox(c) || mm.isFn(c) || mm.isComplex(c) ? [] : mm.values(mm.toDouble(c));
       if (v.length !== faces && v.length !== 1) t.bad('patchcolor');

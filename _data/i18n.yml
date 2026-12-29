@@ -45,7 +45,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. Its 498 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra, signals, control, statistics, differential equations, optimization and fuzzy logic, with 2-D and 3-D plots. The Editor loads 211 example scripts. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
+    alisti_text: "Math, science and engineering lab that runs in the browser. Its 500 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra, signals, control, statistics, differential equations, optimization and fuzzy logic, with 2-D and 3-D plots. The Editor loads 211 example scripts. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     alisti_refs: Sources and licenses
@@ -1617,7 +1617,7 @@ en:
           linespec2: "The style of {text} is a line (- -- : -.) and a color (r g b c m y k w), such as '--r', with no marker."
           crossat: "{text} needs at least one number, one for each line."
           scatteropt: "After its coordinates, {text} takes a size above 0 for the markers, then a color or one value for each point. At the end go a marker, such as 'x', and 'filled'."
-          legendopt: "legend takes names, show or off, and at the end 'Location' with a place such as 'northwest', or 'Orientation' with 'vertical' or 'horizontal'."
+          legendopt: "legend takes names, show or off, and at the end 'Location' with a place such as 'northwest', 'Orientation' with 'vertical' or 'horizontal', or 'FontSize' with a number."
           formatid: "With %1$c a string must hold one letter. Use %1$s for the whole string."
           fmtone: "{text} takes one number or one text for each value of its message. Write a vector first with mat2str or sprintf."
           formatstar: "The * of a format takes a whole number from -1000 to 1000 before the value."
@@ -1633,6 +1633,7 @@ en:
           getmix: "get(h) with no name takes objects of one type."
           axesneed: "{text} takes an axes here, such as gca or ax = subplot(2, 1, 1)."
           axesover: "axes makes new axes only in an empty figure. Open one with figure, or use subplot."
+          linkaxes: "linkaxes takes axes with x and y, such as linkaxes([ax1 ax2]), and then x, y, xy or off."
           claarg: "cla takes an axes and the word reset. Each one may be left out."
           handleop: "{text} does not work on objects of plots. Read a property, such as h.YData, to get its value."
           handleassign: "An array of objects takes only objects, as in h(2) = plot(x)."
@@ -1976,6 +1977,7 @@ en:
           arity4_7: "{text} takes four to seven values, separated by commas."
           arity2_8: "{text} takes from two to eight values, separated by commas."
           arity3_8: "{text} takes from three to eight values, separated by commas."
+          arity3_27: "{text} takes three values for each polygon, x, y and the color, for one to nine polygons."
           arity1_10: "{text} takes from one to ten values, separated by commas."
           arity2_10: "{text} takes from two to ten values, separated by commas."
           arity5_11: "{text} takes from five to eleven values, separated by commas."
@@ -2044,7 +2046,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 498 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear, sinais, controle, estatística, equações diferenciais, otimização e lógica fuzzy, com gráficos 2-D e 3-D. O Editor carrega 211 scripts de exemplo. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 500 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear, sinais, controle, estatística, equações diferenciais, otimização e lógica fuzzy, com gráficos 2-D e 3-D. O Editor carrega 211 scripts de exemplo. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     alisti_refs: Fontes e licenças
@@ -3616,7 +3618,7 @@ pt:
           linespec2: "O estilo de {text} é uma linha (- -- : -.) e uma cor (r g b c m y k w), como '--r', sem marcador."
           crossat: "{text} precisa de pelo menos um número, um para cada linha."
           scatteropt: "Depois das coordenadas, o {text} recebe um tamanho acima de 0 para os marcadores, e então uma cor ou um valor por ponto. No fim vão um marcador, como 'x', e 'filled'."
-          legendopt: "O legend recebe nomes, show ou off, e no fim 'Location' com um lugar como 'northwest', ou 'Orientation' com 'vertical' ou 'horizontal'."
+          legendopt: "O legend recebe nomes, show ou off, e no fim 'Location' com um lugar como 'northwest', 'Orientation' com 'vertical' ou 'horizontal', ou 'FontSize' com um número."
           formatid: "Com %1$c a string precisa ter uma só letra. Use %1$s para a string inteira."
           fmtone: "{text} aceita um número ou um texto para cada valor da mensagem. Escreva um vetor antes com mat2str ou sprintf."
           formatstar: "O * de um formato recebe um número inteiro de -1000 a 1000 antes do valor."
@@ -3632,6 +3634,7 @@ pt:
           getmix: "get(h) sem nome recebe objetos de um só tipo."
           axesneed: "{text} recebe um eixo aqui, como gca ou ax = subplot(2, 1, 1)."
           axesover: "axes só cria um eixo novo numa figura vazia. Abra uma com figure, ou use subplot."
+          linkaxes: "linkaxes recebe eixos com x e y, como linkaxes([ax1 ax2]), e depois x, y, xy ou off."
           claarg: "cla recebe um eixo e a palavra reset. Cada um pode ficar de fora."
           handleop: "{text} não funciona com objetos de gráficos. Leia uma propriedade, como h.YData, para ter o valor."
           handleassign: "Um vetor de objetos só recebe objetos, como em h(2) = plot(x)."
@@ -3975,6 +3978,7 @@ pt:
           arity4_7: "{text} recebe de quatro a sete valores, separados por vírgulas."
           arity2_8: "{text} recebe de dois a oito valores, separados por vírgulas."
           arity3_8: "{text} recebe de três a oito valores, separados por vírgulas."
+          arity3_27: "{text} recebe três valores para cada polígono, x, y e a cor, para um a nove polígonos."
           arity1_10: "{text} recebe de um a dez valores, separados por vírgulas."
           arity2_10: "{text} recebe de dois a dez valores, separados por vírgulas."
           arity5_11: "{text} recebe de cinco a onze valores, separados por vírgulas."

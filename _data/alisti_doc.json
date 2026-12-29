@@ -11874,9 +11874,10 @@
       "scatter(x, y, 'filled')",
       "scatter(x, y, size)",
       "scatter(x, y, size, color)",
-      "scatter(x, y, size, values)"
+      "scatter(x, y, size, values)",
+      "scatter(..., 'MarkerFaceAlpha', a)"
      ],
-     "text": "Draws points with no line. size is the area of the markers in square points, one for all or one for each. It is 36 when left out or []. color is a letter or [r g b]. With a value for each point, the color map gives the colors. spec sets the marker and the color, such as 'xr' or 's'. 'filled' fills the marker.",
+     "text": "Draws points with no line. size is the area of the markers in square points, one for all or one for each. It is 36 when left out or []. color is a letter or [r g b]. With a value for each point, the color map gives the colors. spec sets the marker and the color, such as 'xr' or 's'. 'filled' fills the marker. 'MarkerFaceAlpha' and 'MarkerEdgeAlpha' go from 0, clear, to 1.",
      "examples": [
       {
        "code": "rng(0);\nscatter(rand(1, 20), rand(1, 20))",
@@ -11901,6 +11902,12 @@
        "out": [
         "% draws a plot"
        ]
+      },
+      {
+       "code": "rng(1)\nscatter(randn(1, 200), randn(1, 200), 80, 'filled', 'MarkerFaceAlpha', 0.3)",
+       "out": [
+        "% draws a plot"
+       ]
       }
      ]
     },
@@ -11914,9 +11921,10 @@
       "bar(Y, 'stacked')",
       "bar(..., 'FaceColor', c)",
       "bar(Y, width)",
-      "b = bar(...)"
+      "b = bar(...)",
+      "bar(..., 'EdgeColor', c, 'LineWidth', w)"
      ],
-     "text": "Draws bars. A matrix Y gives a group of bars for each row, with a bar for each column, up to 9 columns. The first 3 are solid, the next 3 hollow and the last 3 have stripes. 'stacked' puts the bars of a group on top of each other, those below 0 going down. 'FaceColor' sets the color, and 'DisplayName' the name in the legend. width is 0.8 when left out. With 1, the bars of a group and the groups touch. b = bar(Y) gives an object for each column, in a row: b(2).FaceColor = 'r' changes the second color.",
+     "text": "Draws bars. A matrix Y gives a group of bars for each row, with a bar for each column, up to 9 columns. The first 3 are solid, the next 3 hollow and the last 3 have stripes. 'stacked' puts the bars of a group on top of each other, those below 0 going down. 'FaceColor' sets the color, and 'DisplayName' the name in the legend. width is 0.8 when left out. With 1, the bars of a group and the groups touch. b = bar(Y) gives an object for each column, in a row: b(2).FaceColor = 'r' changes the second color. 'EdgeColor', 'LineWidth' and 'LineStyle' set the edges, and 'FaceAlpha' how much of the color shows, from 0 to 1.",
      "examples": [
       {
        "code": "bar([3 5 2])",
@@ -11962,6 +11970,12 @@
       },
       {
        "code": "b = bar([3 5; 2 4; 6 1]);\nb(2).FaceColor = [1 0.6 0];",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "bar([3 5; 2 4; 6 1], 'EdgeColor', 'w', 'LineWidth', 1.5)",
        "out": [
         "% draws a plot"
        ]
@@ -12024,12 +12038,20 @@
     {
      "name": "fill",
      "forms": [
-      "fill(x, y, c)"
+      "fill(x, y, c)",
+      "fill(x1, y1, c1, x2, y2, c2, ...)",
+      "fill(..., 'FaceAlpha', a, 'EdgeColor', c)"
      ],
-     "text": "Draws the polygon with corners x and y, filled with the color c, such as 'g', 'red' or [1 0.5 0].",
+     "text": "Draws the polygon with corners x and y, filled with the color c, such as 'g', 'red' or [1 0.5 0]. Each three values more draw one more polygon. 'FaceAlpha' from 0 to 1 shows what is behind it.",
      "examples": [
       {
        "code": "t = linspace(0, 2*pi, 7);\nfill(cos(t), sin(t), 'g')\naxis equal",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "fill([0 2 2 0], [0 0 2 2], 'r', [1 3 3 1], [1 1 3 3], 'b', 'FaceAlpha', 0.5)",
        "out": [
         "% draws a plot"
        ]
@@ -12040,7 +12062,8 @@
      "name": "patch",
      "forms": [
       "patch(X, Y, c)",
-      "patch(X, Y, Z, c)"
+      "patch(X, Y, Z, c)",
+      "patch(..., 'EdgeColor', c, 'FaceAlpha', a)"
      ],
      "text": "Draws a polygon for each column of X and Y. c is one color, or a number for each polygon, which takes its color from the map. It adds to the axes even with hold off, as MATLAB. With Z, view(3) shows it in 3-D.",
      "examples": [
@@ -12064,9 +12087,10 @@
       "area(y)",
       "area(x, y)",
       "area(x, y, base)",
-      "area(..., 'FaceColor', c)"
+      "area(..., 'FaceColor', c)",
+      "area(..., 'FaceAlpha', a)"
      ],
-     "text": "Fills the space from 0, or from base, up to y. The columns of a matrix are stacked, each one on top of the last. You can still name a variable area.",
+     "text": "Fills the space from 0, or from base, up to y. The columns of a matrix are stacked, each one on top of the last. You can still name a variable area. 'FaceAlpha' goes from 0, clear, to 1. 'EdgeColor', 'LineStyle' and 'LineWidth' set the line on top.",
      "examples": [
       {
        "code": "area([1 2; 3 1; 2 2])",
@@ -12076,6 +12100,12 @@
       },
       {
        "code": "x = linspace(0, 3, 50);\narea(x, exp(-x))",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "area([1 3 2; 2 1 4; 3 2 2], 'FaceAlpha', 0.5, 'LineWidth', 2)",
        "out": [
         "% draws a plot"
        ]
@@ -12114,9 +12144,10 @@
       "errorbar(x, y, err)",
       "errorbar(x, y, neg, pos)",
       "errorbar(x, y, yneg, ypos, xneg, xpos)",
-      "errorbar(x, y, err, 'both', 'o')"
+      "errorbar(x, y, err, 'both', 'o')",
+      "errorbar(..., 'CapSize', s)"
      ],
-     "text": "A line with a bar at each point, from y - err to y + err, or from y - neg to y + pos. 'horizontal' and 'both' turn the bars. A line style may come last.",
+     "text": "A line with a bar at each point, from y - err to y + err, or from y - neg to y + pos. 'horizontal' and 'both' turn the bars. A line style may come last. 'CapSize' is the width of the caps in points, 6 when left out.",
      "examples": [
       {
        "code": "x = 1:5;\nerrorbar(x, x.^2, [1 1 2 2 3], 'o-')",
@@ -12150,7 +12181,8 @@
       "histogram(x)",
       "histogram(x, n)",
       "histogram(..., 'FaceColor', c)",
-      "histogram(x, edges)"
+      "histogram(x, edges)",
+      "histogram(..., 'EdgeColor', c, 'FaceAlpha', a)"
      ],
      "text": "Counts the values of x in n bins of the same width, or in the bins MATLAB chooses from the data. With edges, each bin goes from one edge to the next.",
      "examples": [
@@ -12276,9 +12308,10 @@
       "surf(Z)",
       "surf(X, Y, Z)",
       "surf(X, Y, Z, C)",
-      "surf(Z, C)"
+      "surf(Z, C)",
+      "surf(..., 'EdgeColor', c, 'FaceAlpha', a)"
      ],
-     "text": "Draws the surface of heights Z in 3-D, each face colored by its height: dark for low, light for high. X and Y come from meshgrid, or are vectors as long as Z's columns and rows. NaN leaves a hole. C gives the value that colors each point, in place of the height.",
+     "text": "Draws the surface of heights Z in 3-D, each face colored by its height: dark for low, light for high. X and Y come from meshgrid, or are vectors as long as Z's columns and rows. NaN leaves a hole. C gives the value that colors each point, in place of the height. 'EdgeColor' is a color, 'none', 'flat' or 'interp', and so is 'FaceColor'. 'FaceAlpha' from 0 to 1 shows what is behind.",
      "examples": [
       {
        "code": "[X, Y] = meshgrid(-2:0.2:2);\nsurf(X, Y, X .* exp(-X.^2 - Y.^2))",
@@ -12297,6 +12330,12 @@
        "out": [
         "% draws a plot"
        ]
+      },
+      {
+       "code": "[X, Y] = meshgrid(-2:0.25:2);\nsurf(X, Y, X .* exp(-X.^2 - Y.^2), 'EdgeColor', 'none', 'FaceAlpha', 0.6)",
+       "out": [
+        "% draws a plot"
+       ]
       }
      ]
     },
@@ -12305,9 +12344,10 @@
      "forms": [
       "mesh(Z)",
       "mesh(X, Y, Z)",
-      "mesh(X, Y, Z, C)"
+      "mesh(X, Y, Z, C)",
+      "mesh(..., 'EdgeColor', c, 'FaceColor', 'none')"
      ],
-     "text": "Draws the grid lines of a surface, each colored by its height. It takes the same values as surf.",
+     "text": "Draws the grid lines of a surface, each colored by its height. It takes the same values as surf. 'FaceColor' 'none' shows the lines behind.",
      "examples": [
       {
        "code": "[X, Y] = meshgrid(1:15, 1:10);\nmesh(X, Y, sin(X/3) .* cos(Y/3))",
@@ -12654,9 +12694,11 @@
       "legend({name1, name2})",
       "legend(..., 'Location', place)",
       "legend show",
-      "legend(h, names)"
+      "legend(h, names)",
+      "legend(..., 'FontSize', s)",
+      "legend(..., 'Orientation', way)"
      ],
-     "text": "Names the lines of the current plot, in order. legend show uses the names from 'DisplayName'. legend off hides the names. 'Location' takes MATLAB's places, such as 'northwest', but the names always stay above the plot. legend(h, names) names only the lines in h.",
+     "text": "Names the lines of the current plot, in order. legend show uses the names from 'DisplayName'. legend off hides the names. 'Location' takes MATLAB's places, such as 'northwest', but the names always stay above the plot. legend(h, names) names only the lines in h. 'FontSize' sets the size of the names.",
      "examples": [
       {
        "code": "x = 1:3;\nplot(x, x.^2, x, 2*x)\nlegend('square', 'double')",
@@ -12677,12 +12719,38 @@
      "forms": [
       "grid on",
       "grid off",
-      "grid"
+      "grid",
+      "grid minor",
+      "grid(ax, 'on')"
      ],
-     "text": "Shows or hides grid lines. grid alone switches them.",
+     "text": "Shows or hides grid lines. grid alone switches them. grid minor switches the thin lines between the ticks, and grid off takes them away too.",
      "examples": [
       {
        "code": "plot([1 4 9])\ngrid on",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "loglog([1 10 100], [2 30 500])\ngrid on\ngrid minor",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "box",
+     "forms": [
+      "box on",
+      "box off",
+      "box",
+      "box(ax, 'on')"
+     ],
+     "text": "Draws a line on the four sides of the axes, or takes it away. box alone switches it. You can still name a variable box.",
+     "examples": [
+      {
+       "code": "plot([1 4 9])\nbox on",
        "out": [
         "% draws a plot"
        ]
@@ -13177,14 +13245,14 @@
   {
    "id": "objects",
    "title": "Plot objects",
-   "text": "Lines, bars, texts, axes and figures as values, to read and change after the plot is drawn. The common properties are Color, LineStyle, LineWidth, Marker, MarkerSize, XData, YData, DisplayName, Visible and Tag. Bars and areas have FaceColor. Texts have String and FontSize. Axes have XLim, XTick, XTickLabel, XScale, XGrid, Title, XLabel and Children, and the same for y.",
+   "text": "Lines, bars, texts, axes and figures as values, to read and change after the plot is drawn. The common properties are Color, LineStyle, LineWidth, Marker, MarkerSize, XData, YData, DisplayName, Visible and Tag. Bars, areas, polygons and surfaces have FaceColor, EdgeColor and FaceAlpha. Texts have String and FontSize. Axes have XLim, XTick, XTickLabel, XScale, XGrid, Title, XLabel and Children, and the same for y. They also have FontSize, LineWidth and Box.",
    "entries": [
     {
      "name": "gca",
      "forms": [
       "gca"
      ],
-     "text": "The current axes, as an object. It makes the axes when there is none. ax.XLim, ax.XTick, ax.YScale, ax.Title and ax.Children read and change them.",
+     "text": "The current axes, as an object. It makes the axes when there is none. ax.XLim, ax.XTick, ax.YScale, ax.Title and ax.Children read and change them. ax.FontSize sets the numbers, the title and the labels at once. ax.LineWidth is the width of the lines of the axes.",
      "examples": [
       {
        "code": "plot(0:10)\nax = gca;\nax.XLim = [2 6];\nax.YLim",
@@ -13195,6 +13263,12 @@
       },
       {
        "code": "plot([1 4 9])\nax = gca;\nax.XTick = 1:3;\nax.XTickLabel = {'one', 'two', 'three'};",
+       "out": [
+        "% draws a plot"
+       ]
+      },
+      {
+       "code": "plot([1 4 9])\nax = gca;\nax.FontSize = 14;\nax.LineWidth = 2;\nbox on",
        "out": [
         "% draws a plot"
        ]
@@ -13271,14 +13345,47 @@
      "name": "axes",
      "forms": [
       "axes",
-      "axes(ax)"
+      "axes(ax)",
+      "axes(name, value, ...)"
      ],
-     "text": "axes(ax) makes ax the current axes, so the next plot goes there. axes alone makes the axes of an empty figure.",
+     "text": "axes(ax) makes ax the current axes, so the next plot goes there. axes alone makes the axes of an empty figure. With names and values, the new axes start with them. A plot with hold off starts the axes over, and 'NextPlot', 'add' keeps what you set.",
      "examples": [
       {
        "code": "a = subplot(2, 1, 1);\nb = subplot(2, 1, 2);\naxes(a)\nplot([1 2 3])",
        "out": [
         "% draws a plot"
+       ]
+      },
+      {
+       "code": "axes('FontSize', 14, 'NextPlot', 'add')\nplot([1 4 9])",
+       "out": [
+        "% draws a plot"
+       ]
+      }
+     ]
+    },
+    {
+     "name": "linkaxes",
+     "forms": [
+      "linkaxes(axs)",
+      "linkaxes(axs, 'x')",
+      "linkaxes(axs, 'y')",
+      "linkaxes(axs, 'off')"
+     ],
+     "text": "The axes in axs keep the same limits from here on. They start with the lowest and the highest limit among them. 'x' and 'y' link one direction, and 'off' ends it. xlim, axis, a new plot or ax.XLim in one of them changes them all.",
+     "examples": [
+      {
+       "code": "a = subplot(2, 1, 1);\nplot(0:5)\nb = subplot(2, 1, 2);\nplot(0:9)\nlinkaxes([a b], 'x')\nxlim(a)",
+       "out": [
+        "% draws a plot",
+        "ans = [1 10]"
+       ]
+      },
+      {
+       "code": "a = subplot(1, 2, 1);\nplot([1 5])\nb = subplot(1, 2, 2);\nplot([2 9])\nlinkaxes([a b])\nylim(b, [0 20])\nylim(a)",
+       "out": [
+        "% draws a plot",
+        "ans = [0 20]"
        ]
       }
      ]
