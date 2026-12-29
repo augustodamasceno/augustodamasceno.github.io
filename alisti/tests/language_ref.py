@@ -31,13 +31,20 @@ STEP = 123457  # the clock of harness.js: microseconds each time it is read
 class UserError(EngineError):
     """An error with a text and an identifier from the script."""
 
-    def __init__(self, identifier, message):
+    def __init__(self, identifier, message, stack=None):
         super().__init__("user", message)
-        self.identifier, self.message = identifier, message
+        self.identifier, self.message, self.stack = identifier, message, stack
 
 
-def exception(identifier, message):
-    rec = {"identifier": O.text_value(identifier), "message": O.text_value(message)}
+def stack_of(frames):
+    """err.stack: the functions of the script that were running, a column of structs with the innermost first."""
+    return O.Struct(["file", "name", "line"], O.objects(len(frames), 1, [
+        {"file": O.text_value(""), "name": O.text_value(name), "line": np.float64(line)} for name, line in frames]))
+
+
+def exception(identifier, message, stack=None):
+    rec = {"identifier": O.text_value(identifier), "message": O.text_value(message), "cause": O.Cell(O.objects(0, 0, [])),
+           "stack": stack_of([]) if stack is None else stack, "Correction": np.zeros((0, 0))}
     return O.Struct(ExceptionFields(), O.objects(1, 1, [rec]))
 
 
@@ -47,9 +54,10 @@ def is_exception(v):
 
 def caught(e):
     """The value of catch err. An error of Alisti has its code as text here, since the page keeps the texts."""
+    stack = getattr(e, "stack", None) or stack_of(getattr(e, "frames", []))
     if e.code == "user":
-        return exception(e.identifier, e.message)
-    return exception(f"Alisti:{e.code}", e.code)
+        return exception(e.identifier, e.message, stack)
+    return exception(f"Alisti:{e.code}", e.code, stack)
 
 
 def line(v):
@@ -140,7 +148,8 @@ def act(name, values, names):
         if not is_exception(values[0]) or values[0].v.size != 1:
             raise EngineError("exceptionarg", name)
         rec = values[0].v[0, 0]
-        raise UserError(O.text_of(rec["identifier"]), O.text_of(rec["message"]))
+        # rethrow keeps the stack of the error, and throw starts a new one.
+        raise UserError(O.text_of(rec["identifier"]), O.text_of(rec["message"]), rec["stack"] if name == "rethrow" else None)
     elif name == "assert":
         if not O.scalar_truth(O.to_double(values[0]) if O.is_logical(values[0]) else values[0], name):
             if len(values) == 1:
@@ -187,6 +196,8 @@ def run(name, values, n, names):
             raise EngineError("exceptiontext", name)
         single(name, values[2:], True)
         return [exception(ident, message if len(values) == 2 else form(values[1:]))]
+    if name == "eval":
+        return O.eval_values(values, names, n)
     if name == "deal":
         # [a, b] = deal(x) gives x to each output, and deal(x, y) one value to each. The counts must agree.
         if len(values) == 1:

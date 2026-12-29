@@ -78,6 +78,8 @@ const noted = () => {
 };
 
 const hooks = {
+  // The text of eval may hold a command of the page, such as clear x.
+  isCommand,
   // A quiet assignment shows nothing, so only its name goes, with the memory: a loop of a million steps stays light.
   statement: (node, r) => {
     noted();

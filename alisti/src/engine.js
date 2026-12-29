@@ -93,7 +93,7 @@
     if (own(A.optim.OUTPUTS, name)) return A.optim.OUTPUTS[name];
     if (own(A.schur.OUTPUTS, name)) return A.schur.OUTPUTS[name];
     if (own(A.pattern.OUTPUTS, name)) return A.pattern.OUTPUTS[name];
-    if (name === 'feval' || name === 'deal') return Infinity;
+    if (name === 'feval' || name === 'deal' || name === 'eval') return Infinity;
     return { sort: 2, var: 2, std: 2, find: 3, eig: 2, svd: 3, meshgrid: 2, mode: 3, unique: 3, cellfun: Infinity, arrayfun: Infinity,
       structfun: Infinity, strsplit: 2,
       lu: 3, qr: 2, chol: 2, polyval: 2, polyfit: 3, filter: 2, log2: 2, corrcoef: 4 }[name] || 1;
@@ -116,7 +116,7 @@
     'deval', 'xlim', 'ylim', 'zlim', 'clim', 'rlim', 'thetalim', 'xline', 'yline',
     'strings', 'missing', 'ismissing', 'nnz', 'flip', 'rot90', 'sub2ind', 'ind2sub', 'accumarray', 'ismember', 'union', 'intersect', 'setdiff', 'setxor',
     'sortrows', 'randi', 'magic', 'isvector', 'isrow', 'iscolumn', 'isscalar', 'ismatrix', 'eps', 'realmax', 'realmin',
-    'error', 'warning', 'MException', 'throw', 'rethrow', 'assert', 'nargin', 'nargout', 'narginchk', 'feval', 'func2str', 'str2func', 'tic', 'toc',
+    'error', 'warning', 'MException', 'throw', 'rethrow', 'assert', 'nargin', 'nargout', 'narginchk', 'feval', 'eval', 'func2str', 'str2func', 'tic', 'toc',
     'quantile', 'prctile', 'iqr', 'skewness', 'kurtosis', 'movmean', 'zscore', 'normpdf', 'normcdf', 'norminv', 'tcdf', 'binopdf', 'poisspdf',
     'polyder', 'polyint', 'deconv', 'residue', 'gradient', 'fftshift', 'ifftshift', 'fft2', 'ifft2', 'xcorr', 'hann', 'hamming', 'butter', 'freqz', 'filtfilt', 'detrend', 'unwrap',
     'tf', 'ss', 'feedback', 'series', 'parallel', 'pole', 'zero', 'dcgain', 'evalfr', 'c2d', 'step', 'impulse', 'lsim', 'bode', 'nyquist', 'rlocus', 'margin',
@@ -556,6 +556,50 @@
       }
     }
     return assignBox(fixed, ws, new mm.Cell(1, 1, [value]), base);
+  };
+  // The places that one target of [a, b] = f(x) stands for, each as a target of its own: c{1:3} is three of them, s.a of a struct
+  // array is one for each struct, and c{1:0} is none. The indexes are worked out here, before the right side runs, as MATLAB.
+  const unfold = (t, ws) => {
+    const mm = M();
+    if (!t || t.type !== 'get') return [t];
+    const number = (v) => ({ type: 'value', value: v, pos: t.pos });
+    let now = ws.has(t.name) ? ws.get(t.name) : null;
+    let label = t.name;
+    const steps = [];
+    for (let i = 0; i < t.steps.length; i++) {
+      const step = t.steps[i];
+      const rest = t.steps.length - i - 1;
+      if (step.kind[0] === '.') {
+        const field = fieldOf(step, ws);
+        const fixed = { ...step, kind: '.', field };
+        if (now && mm.isStruct(now) && now.list.length !== 1 && !rest) return Array.from(now.list, (_, k) => ({ ...t, steps: [...steps, { kind: '()', args: [number(k + 1)] }, fixed] }));
+        steps.push(fixed);
+        const k = now && mm.isStruct(now) && now.list.length === 1 ? now.fields.indexOf(field) : -1;
+        now = k < 0 ? null : now.list[0][k];
+        label += `.${field}`;
+        continue;
+      }
+      const cell = step.kind === '{}';
+      const at = spread({ name: label, args: step.args, pos: t.pos }, ws);
+      const [r, c] = now === null ? [0, 0] : mm.shape(now);
+      const sizes = at.args.length === 1 ? [r * c] : [r, c];
+      const ks = at.args.map((arg, p) => subscript(arg, ws, p < sizes.length ? sizes[p] : 1));
+      if (cell && now === null && ks.includes(null)) throw fail('listnew', t, label);
+      const args = ks.map((k) => (k === null ? { type: 'all' } : number(k)));
+      const lists = ks.map((k, p) => (k === null ? Array.from({ length: sizes[p] ?? 1 }, (_, q) => q + 1) : Array.from(mm.valuesF(k))));
+      const count = lists.reduce((n, list) => n * list.length, 1);
+      // Several places, or none: in the last { }, or in a ( ) before the last field.
+      if (count !== 1 && args.length && args.length < 3 && (cell ? !rest : rest === 1 && t.steps[i + 1].kind[0] === '.')) {
+        const spots = lists.length === 1 ? lists[0].map((p) => [p]) : lists[1].flatMap((q) => lists[0].map((p) => [p, q]));
+        const after = t.steps.slice(i + 1).map((s) => ({ ...s, kind: '.', field: fieldOf(s, ws) }));
+        return spots.map((spot) => ({ ...t, steps: [...steps, { ...step, args: spot.map(number) }, ...after] }));
+      }
+      steps.push({ ...step, args });
+      const p = lists.length === 1 ? lists[0][0] - 1 : lists[0]?.[0] - 1 + (lists[1]?.[0] - 1) * r;
+      now = now !== null && count === 1 && (cell ? mm.isCell(now) : mm.isStruct(now)) && p < r * c && (lists.length === 1 || lists[0][0] <= r) ? (cell ? mm.listF(now)[p] : new mm.Struct(1, 1, now.fields, [mm.listF(now)[p]])) : null;
+      label += step.kind;
+    }
+    return [{ ...t, steps }];
   };
   // Puts a value in a variable. Cells and structs have a limit: as many values as a matrix may have, and 100 levels.
   const keep = (node, ws, name, value) => {
@@ -1148,7 +1192,8 @@
   // What language.js needs from a call.
   const languageCall = (node, ws) => ({
     bad: badOf(node),
-    raise: (identifier, text) => { throw Object.assign(fail('user', node, text), { identifier }); },
+    raise: (identifier, text, stack0) => { throw Object.assign(fail('user', node, text), { identifier, stack0 }); },
+    evals: (args, n) => evalValues(node, args, ws, n),
     format: (args) => {
       const list = args.map((value) => ({ type: 'value', value, pos: node.pos }));
       const out = results({ type: 'call', name: 'sprintf', args: list, pos: node.pos }, A.workspace.create(), 1)[0];
@@ -2330,6 +2375,64 @@ const src = partsOf(a);
       return [];
     } });
     return outs.length ? { value: outs[0] } : acts.length ? { acts } : { none: true };
+  };
+  // eval, which runs a text in the workspace of the call. The texts of a call: the first one, and the second one, which is
+  // read only when an error stops the first, as MATLAB.
+  const isEval = (node, ws) => node.type === 'call' && node.name === 'eval' && !ws.has('eval') && !userFn(ws, 'eval');
+  const evalText = (node, args) => (k) => {
+    if (k >= args.length) return undefined;
+    const text = A.language.line(args[k]);
+    if (text === null) throw fail('evaltext', node);
+    return text;
+  };
+  const evalTexts = (node, ws) => evalText(node, values(node, ws));
+  // The program of a text. An error in it is marked at the call.
+  const evalParse = (node, text, isCommand) => {
+    let program;
+    try {
+      program = A.program.parse(text, isCommand);
+    } catch (e) {
+      if (e instanceof A.AlistiError) throw fail(e.code, node, e.text, e.count);
+      throw e;
+    }
+    if (program.functions.size) throw fail('evalfn', node);
+    return program;
+  };
+  // r = eval('max(x)') and [m, i] = eval('max(x)'): the text is one expression.
+  const evalValues = (node, args, ws, n) => {
+    const text = evalText(node, args);
+    const go = (k) => {
+      const { body } = evalParse(node, text(k));
+      const tree = body.length === 1 && body[0].type === 'stmt' ? body[0].tree : null;
+      if (!tree || ['set', 'setindex', 'setget', 'multi'].includes(tree.type)) throw fail('evalvalue', node);
+      try {
+        const call = tree.type === 'name' && n > 1 && !ws.has(tree.name) ? { ...tree, type: 'call', args: [] } : tree;
+        if (call.type === 'call' && n > 1) return results(call, ws, n);
+        if (call.type === 'get') {
+          const list = reach(call, ws, n);
+          if (list.length < n) throw fail('listfew', node, call.name, list.length);
+          return list.slice(0, Math.max(n, 1));
+        }
+        if (n > 1) throw fail('outputs', node, 'eval', 1);
+        return [run(call, ws)];
+      } catch (e) {
+        if (e instanceof A.AlistiError && e.line === undefined) e.pos = node.pos || 0;
+        throw e;
+      }
+    };
+    try {
+      return go(0);
+    } catch (e) {
+      if (!(e instanceof A.AlistiError) || args.length < 2) throw e;
+      return go(1);
+    }
+  };
+  // The right side of x = value. Of the values of c{:}, or of a field of a struct array, x gets the first one, as MATLAB.
+  const firstOf = (node, ws) => {
+    if (node.type !== 'get') return run(node, ws);
+    const list = reach(node, ws, 1);
+    if (!list.length) throw fail('list', node, node.name, 0);
+    return list[0];
   };
   // The names a tree reads, for the variables a handle keeps.
   const namesIn = (node, out = new Set()) => {
@@ -4126,12 +4229,18 @@ const src = partsOf(a);
       keep(tree, ws, 'ans', outs[0]);
       return { name: 'ans', value: outs[0], quiet };
     }
+    // eval alone on its line, in a handle or in a statement that no program runs: what its lines do comes in acts.
+    if (isEval(tree, ws)) {
+      const acts = [];
+      (scopeOf(ws).evals || A.program.evals)(tree, ws, (r) => acts.push(r));
+      return acts.length ? { acts, own: true } : { none: true, quiet };
+    }
     // A handle alone on its line, and cellfun, arrayfun, structfun or feval: a call for no output. What it does is
     // given as it is, { acts, quiet } for a list of them, and a value goes to ans.
     const handled = tree.type === 'call' && ws.has(tree.name) && M().isFn(ws.get(tree.name));
     if (handled || (tree.type === 'call' && CALLERS.has(tree.name) && !ws.has(tree.name) && !userFn(ws, tree.name))) {
       const r = handled ? doFn(ws.get(tree.name), tree, ws, listAll(tree.args, ws)) : doCaller(tree, ws);
-      if (!('value' in r)) return { ...r, quiet };
+      if (!('value' in r)) return r.own ? r : { ...r, quiet };
       keep(tree, ws, 'ans', r.value);
       return { name: 'ans', value: r.value, quiet };
     }
@@ -4141,32 +4250,25 @@ const src = partsOf(a);
     }
     if (tree.type === 'multi') {
       for (const t of tree.targets) if (t && readonly(t.name)) throw fail('readonly', t, t.name);
-      const from = tree.value;
-      if ((from.type !== 'call' && from.type !== 'get') || from.paren) throw fail('multi', from);
-      // In [k, c{k}] = f(a) MATLAB takes the old k for a cell or a field, and in [k, x(k)] = f(a) the new one. Only the
-      // second is here.
-      const given = new Set();
-      for (const t of tree.targets) {
-        if (!t) continue;
-        if (t.type !== 'name' && t.type !== 'call') {
-          const reads = new Set();
-          for (const step of t.steps) for (const n of [...(step.args || []), step.expr]) namesIn(n, reads);
-          for (const n of reads) if (given.has(n === 'end' ? t.name : n)) throw fail('multiindex', t, n === 'end' ? t.name : n);
-        }
-        given.add(t.name);
-      }
-      const values = from.type === 'call' ? results(from, ws, tree.targets.length) : reach(from, ws, tree.targets.length);
-      if (from.type === 'get' && values.length < tree.targets.length) throw fail('listfew', from, from.name, values.length);
+      // In [k, c{k}] = f(a) MATLAB takes the old k for a cell or a field, and in [k, x(k)] = f(a) the new one.
+      const targets = tree.targets.flatMap((t, item) => unfold(t, ws).map((q) => q && { ...q, item }));
+      const count = targets.length;
+      const from = tree.value.type === 'name' && count > 1 && !ws.has(tree.value.name) ? { ...tree.value, type: 'call', args: [] } : tree.value;
+      const lone = from.type !== 'call' && from.type !== 'get';
+      if (lone && count !== 1) throw fail('multi', from);
+      const values = lone ? [run(from, ws)] : from.type === 'call' ? results(from, ws, Math.max(count, 1)) : reach(from, ws, count);
+      if (from.type === 'get' && values.length < count) throw fail('listfew', from, from.name, values.length);
       // From left to right, as MATLAB: in [k, x(k)] = f(a) the index is the new k, and an error leaves the ones before it set.
-      const outputs = [];
-      tree.targets.forEach((t, i) => {
+      const shown = new Map();
+      targets.forEach((t, i) => {
         if (!t) return;
         const old = ws.has(t.name) ? ws.get(t.name) : null;
         const value = t.type === 'name' ? values[i] : t.type === 'call' ? assign(t, ws, values[i], old) : put(t, old, t.steps, ws, values[i], t.name);
         keep(t, ws, t.name, value);
-        outputs.push({ name: t.name, value });
+        shown.set(t.item, t.name);
       });
-      return { outputs, quiet };
+      // Each item on the left shows its variable once, as it is at the end, as MATLAB: c{1:2} once, and [m, m(2)] twice.
+      return { outputs: Array.from(shown.values(), (name) => ({ name, value: ws.get(name) })), quiet };
     }
     // c{:} and s.a of a struct array, alone on a line: each value goes to ans in turn, as MATLAB.
     if (tree.type === 'get') {
@@ -4179,7 +4281,7 @@ const src = partsOf(a);
     if (tree.type === 'set' || tree.type === 'setindex' || tree.type === 'setget') {
       if (readonly(tree.name)) throw fail('readonly', tree, tree.name);
       const rhs = (tree.type === 'setindex' || (tree.type === 'setget' && tree.steps[tree.steps.length - 1].kind === '()')) && emptyLiteral(tree.value)
-        || run(tree.value, ws);
+        || firstOf(tree.value, ws);
       // x(k) = v with one number at one place that x has: the number goes to its place in memory. With ; the value of
       // x is read only if something asks for it.
       const at = tree.type === 'setindex' && typeof rhs === 'number' && ws.has(tree.name) ? onePlace(tree, ws, tree.name) : undefined;
@@ -4201,7 +4303,7 @@ const src = partsOf(a);
   };
 
   A.engine = {
-    evaluate, parseLine, execute, setMap, condition, chosen, matches, loop, bind, child, value: (tree, ws) => run(tree, ws), SPECIAL, DATA, TEXT,
+    evaluate, parseLine, execute, isEval, evalTexts, evalParse, setMap, condition, chosen, matches, loop, bind, child, value: (tree, ws) => run(tree, ws), SPECIAL, DATA, TEXT,
     readonly: (name) => reserved(name) || own(A.functions.constants, name),
     FIGURE, LOGIC, NUMERIC, COMPLEX, ARRAY, BITS, CELLS, STRINGS, FUZZY, NUMBERS, SOLVE, INTERP, SETS, LANGUAGE, STATS, SIGNAL, CONTROL, OPTIM, SCHUR, PATTERN, TYPES, HELPERS, UNITS: [...UNITS], BARE, enter, counted, variadic, KEYWORDS: ['try', 'catch', 'if', 'elseif', 'else', 'end', 'for', 'while', 'break', 'continue', 'function', 'return', 'switch', 'case', 'otherwise'],
   };

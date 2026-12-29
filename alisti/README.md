@@ -3,7 +3,7 @@
 ![Alisti in use: a matrix, its eigenvalues and a linear system on the command line, the variables in the Memory tab, an error with its reason, a plot, an example run from the Doc tab, a script typed in the Editor, five example scripts (a fuzzy system that brakes a car, four solids in 3-D, PID control, k-means and a terrain), the six plots in a grid and a profile saved](../assets/img/alisti-demo-en.gif)
 
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
-`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, errors, 482 functions and 12 commands. The command line, Memory, Editor, Doc and each plot are panels: tabs in groups, with a split to drag between two groups. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
+`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, errors, 483 functions and 12 commands. The command line, Memory, Editor, Doc and each plot are panels: tabs in groups, with a split to drag between two groups. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
 and so on, unless `hold on` or `subplot` puts it in the current one. Plots can be lines, steps, stems, bars, filled polygons, stacked areas, error bars, box plots, pies, arrows, contours, polar plots, 3-D points, lines and
 surfaces, and matrices as colored cells. An axes takes up to 9 lines or groups of bars. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
 runs it and stops at the first error. Lines and scripts run in a Web Worker, so the page stays free. Stop, next to the command line and next to Run in the Editor (or Ctrl+C
@@ -55,7 +55,7 @@ size(A)`, `'it''s'`, `"say ""hi"""`, `['ab' 'cd']`, `"a" + 1`, `["a" "bc"]`, `sp
 `xscale log`, `yyaxis right`, `sgtitle('text', 'FontSize', 14)`, `==`,
 `~=`, `<=`, `&`, `|`, `~`, `&&`, `||`, `true`, `x(x > 0)`, `xor`, `isnan`, `if`/`elseif`/`else`/`end`, `switch`/`case`/`otherwise`, `try`/`catch err`,
 `error('shop:price', 'No price for %s', name)`, `warning('Low: %d', x)`, `warning('off', id)`, `assert(cond, msg)`, `rethrow(err)`, `throw(err)`, `MException(id, msg)`,
-`nargin`, `nargout`, `narginchk(1, 3)`, `varargin`, `varargout`, `feval(f, x)`, `plus(a, b)`, `cellfun(@times, a, b)` and a name for each other operator, `[a, b] = deal(x)`, `func2str(f)`, `str2func('sin')`, `tic`, `toc`, `t = tic`, `toc(t)`,
+`nargin`, `nargout`, `narginchk(1, 3)`, `varargin`, `varargout`, `feval(f, x)`, `eval(code, other)`, `plus(a, b)`, `cellfun(@times, a, b)` and a name for each other operator, `[a, b] = deal(x)`, `[c{:}] = deal(0)`, `[s.a] = f(x)`, `func2str(f)`, `str2func('sin')`, `tic`, `toc`, `t = tic`, `toc(t)`,
 `for k = 1:10`, `for (k = 1:10)`, `while`, `break`, `continue`, `return`, `f = @(x) x.^2`, `@(~, y) y`, `[m, i] = f(x)` of a handle, `@sin`, `function [s, p] = f(a, b) ... end`,
 `x(floor(end / 2))`, `'a':'e'`, `A .\ B`, `[1, 2, ]`, `0x1F`, `0b101`, `1d3`, `"a" < "b"`, `s{1}` of a string, `fprintf(1, '%d\n', x)`
 at the end of a script, `A \ b`, `b / A`, `[y, delta] = polyval(p, x, S, mu)`, `[p, S, mu] = polyfit(x, y, n)`, `interp1(x, v, xq, 'spline')`, `interp1(v, xq)`, `find(X, n, 'last')`, `spline(x, y, xq)`, `pchip`, `interp2(X, Y, V, Xq, Yq)`, `conv(u, v, 'same')`, `[n, edges, bin] = histcounts(x, edges)`, `cummax`, `cummin`, `nnz(A)`, `accumarray(places, values, [], @max)`, `sortrows(A, [1 -2])`, `[tf, k] = ismember(A, B)`,
@@ -343,7 +343,7 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   `[0 0]`. `trapz([])` is 0. `xcorr` of one value with a vector is a column. `freqz(b, a, w)` with a row `w` gives rows.
 - `mode` counts each NaN as a value of its own that comes once, after the numbers, as MATLAB: `[m, f] = mode([NaN NaN])` gives `NaN`
   and 1. A lane with no values gives `NaN` and 0. `strrep` gives a string when `old` or `new` is a string.
-- Alisti stops where MATLAB stops, so code that runs here runs there. `tests/matlab_refused.json` has 4121 calls that ended in an error
+- Alisti stops where MATLAB stops, so code that runs here runs there. `tests/matlab_refused.json` has 4173 calls that ended in an error
   when typed in MATLAB R2026b, and `test_refused.py` checks that Alisti stops at every one:
   - A logical value is an error in 96 functions that work on numbers, such as `sin(true)`, `inv(true)`, `eig(true(2))` and
     `round(true, 2)`, and in `xline`, `pie`, `boxplot`, `text`, `xticks` and `view`. `double(x)` gives 0 and 1. `sum`, `any`, `find`, `+` and the others that take one in MATLAB still do.
@@ -402,7 +402,8 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `bode` and `nyquist` only draw, since their values in MATLAB are 3-D arrays. `evalfr(G, 1i*w)` gives one value. `c2d` has `'zoh'` and `'tustin'`.
 - `bode`, `margin` and `freqz` always open a tab of their own, also inside a `subplot` grid. With `hold on`, a second `bode` goes in the same one.
 - `detrend` has no break points, and `filtfilt` takes `b` and `a` only.
-- `catch err` gives a value of the class `MException` with `identifier` and `message`, and no `stack`. Alisti's own errors have
+- `catch err` gives a value of the class `MException` with `identifier`, `message`, `cause`, `stack` and `Correction`. `err.stack` has one row for each function of
+  the script that was open, with `file`, `name` and `line`. `file` is empty. MATLAB also adds a row for the script and for each anonymous function. Alisti's own errors have
   identifiers such as `Alisti:size` and the text of the page, in its language. MATLAB has others. `err` cannot change, and `isstruct(err)` is 0.
 - The name after `catch` goes on the same line, and a statement goes on the next one. The end of the browser's stack and Stop are not caught.
 - `error(msg)` and `warning(msg)` with one value print it as it is, so `\n` stays as two letters. `error` takes no struct. In
@@ -410,8 +411,8 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `warning` does not take `'error'` or `'query'`, and gives no value.
 - A handle has no `nargin` of its own, and `nargin('f')` is an error. `varargin` is `{}` when no value is left.
 - A handle gives several outputs when its expression is one call, or a list such as `c{:}` or `s.a`: `f = @(x) max(x); [m, i] = f(x)`.
-  MATLAB also takes the call inside brackets, `@(x) [max(x)]`, which is an error here. So is `a = f()` when the expression of `f` is
-  `c{:}`, where MATLAB gives the first value. `f(end)` of a handle `f` is an error too.
+  MATLAB also takes the call inside brackets, `@(x) [max(x)]`, which is an error here. `f(end)` of a handle `f` is an error too.
+- `a = c{:}` and `a = s.a` take the first value, as MATLAB. With no value they are an error.
 - A handle, `cellfun`, `arrayfun`, `structfun` and `feval` alone on a line may call what gives no value: `f = @(x) disp(x); f(3)` and
   `arrayfun(@(k) fprintf('%d\n', k), 1:3)`. The function must give a value in every call or in none, as in MATLAB.
 - `end` inside a function called in an index is the last place of that index, as MATLAB: `x(max(1, end - 2):end)`. Inside the index of
@@ -639,8 +640,7 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   `numpy.nanmean`, `numpy.nanvar`). Where MATLAB has its own rule, Alisti follows it: one value left gives a variance of 0, and a mean with
   nothing left is `NaN` with no imaginary part. `cumsum`, `cumprod`, `cummax` and `cummin` take `'forward'` and `'reverse'`.
 - `strings`, `meshgrid` and the others give arrays of two dimensions only: `zeros(2, 3, 4)` is an error. Sizes of 1 after the second do nothing, as in `zeros(2, 3, 1)`.
-- `cat(dim, A, B, ...)` takes `dim` 1 or 2, since a value here has rows and columns, and `ndims` is always 2. `deal` fills names, as
-  `[a, b] = deal(x)`: with `c{:}` or `s.a` on the left it is an error. `find(X, n, 'last')` takes a finite count. `interp1(v, xq)` takes
+- `cat(dim, A, B, ...)` takes `dim` 1 or 2, since a value here has rows and columns, and `ndims` is always 2. `find(X, n, 'last')` takes a finite count. `interp1(v, xq)` takes
   a vector `v`, and the methods of the full form.
 - `s = rng` gives the settings of the generator, `Type`, `Seed` and the 625 numbers of `State`, and `rng(s)` puts them back. `rng('shuffle')` takes a seed
   from the clock. The only generator is `'twister'`, and MATLAB has others. `State` is MATLAB's after `rand` and `randi`. After `randn` and `randperm` it is
@@ -650,6 +650,10 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   tables of the browser, so a letter that is new in Unicode can give another answer than MATLAB. A letter that takes two UTF-16 codes is none.
 - `deblank`, `cellstr` and `strtok` take off or skip the white space of MATLAB, which has the codes 28 to 31 and leaves out the spaces that
   do not break a line, 160, 8199 and 8239. `deblank` and `cellstr` take off `char(0)` too.
+- `eval(code)` runs the text in the variables where it stands. `return` in it ends the text only, as MATLAB. The text cannot define a function, and the
+  functions `evalc` and `evalin` are not here.
+- On the left, `c{1:3}`, `s.a` and `s(1:2).a` take one output for each place. The places are worked out before the call. `[c{:}] = f(x)` of a name that is not
+  in memory is an error.
 - `str2num(t)` runs `t` as code, as MATLAB, and gives `[]` when `t` stops with an error. `str2double` reads a number and runs nothing.
   `str2num(t, 'Evaluation', 'restricted')` is an error.
 - `poly(A)` takes the eigenvalues of `A`, so its last digits are theirs. The roots go in one at a time, as MATLAB's documentation shows.
@@ -758,7 +762,7 @@ MATLAB R2026b, and `test_ranges.py` compares every value. `test_matrix.py` check
 lines: each value of a range must be within 1 ULP of the exact `a + k * s` (fractions), and `linspace` within 1 ULP of `numpy.linspace`.
 `values.test.js` and `test_values.py` do the same for the other functions whose rule is MATLAB's own: 7578 sources of
 `matlab_values.json`, for `mod`, `rem`, `gradient`, `polyval`, `inv`, `cond`, `histcounts`, `lsim`, `regexp`, `rand`, the count of `linspace`, a `for` over a range, the values with `Inf` and
-`NaN`, and the sizes and classes of `[ ]` with empty pieces, `find`, `diff`, `conv`, `mode`, `median`, `freqz`, `xcorr` and `strrep`, and 360 lines with the forms of the language, such as `x(floor(end / 2))`, `'a':'e'` and `0x1F`. The second list of that file has 11393 calls with `single`, integer, complex, logical, text and empty values in each place of a function, with `switch`, `sscanf`, a value put in an array of another class or in an empty one, `schur`, `sqrtm`, `logm`, `lsqnonneg`, `quadgk`, `quad`, `del2`, `filter`, the errors of `polyfit`, `sort` and `issorted` with their options and `rng`, and there the class and the size of the result must be MATLAB's too. `refused.test.js` and `test_refused.py` check the other side: the 4121 sources of `matlab_refused.json` ended in an error in MATLAB R2026b, and each must end in an error in Alisti.
+`NaN`, and the sizes and classes of `[ ]` with empty pieces, `find`, `diff`, `conv`, `mode`, `median`, `freqz`, `xcorr` and `strrep`, and 360 lines with the forms of the language, such as `x(floor(end / 2))`, `'a':'e'` and `0x1F`. The second list of that file has 11538 calls with `single`, integer, complex, logical, text and empty values in each place of a function, with `switch`, `sscanf`, a value put in an array of another class or in an empty one, `schur`, `sqrtm`, `logm`, `lsqnonneg`, `quadgk`, `quad`, `del2`, `filter`, the errors of `polyfit`, `sort` and `issorted` with their options, `rng` and `eval`, and there the class and the size of the result must be MATLAB's too. `refused.test.js` and `test_refused.py` check the other side: the 4173 sources of `matlab_refused.json` ended in an error in MATLAB R2026b, and each must end in an error in Alisti.
 `sweep.test.js` and `test_sweep.py` put odd values in each place of each function: an empty matrix, `NaN`, text, a cell array, a handle, a `single`, a complex number. It also has matrices with `NaN` and `Inf` in `inv`, `^`, `\` and `/`. It has integers near the limits of their class too. The 37,725 lines must give the value or the error of the Python reference.
 Matrices are checked as 2-D NumPy arrays, value by value
 and shape by shape. `oracle.py` reads each line with a parser of its own (precedence climbing, where `syntax.js`
@@ -975,7 +979,7 @@ and arithmetic are checked again with NumPy's own integers, and the functions of
 `re`, which is another engine than the browser's. The random ones that mean the same in both languages also go to `re` as they are written. `sscanf` is
 checked with `int` and `float`, and the other functions with Python's text methods. 22 results are those that MATLAB's documentation prints.
 
-`language.test.js` runs lines and 4262 scripts with `try`, `error`, `varargin` and the rest, 400 of them random blocks inside blocks, 400 with random lists of outputs and 1200 that put values in empty arrays. `language_ref.py`
+`language.test.js` runs lines and 4465 scripts with `try`, `error`, `varargin` and the rest, 400 of them random blocks inside blocks, 400 with random lists of outputs and 1200 that put values in empty arrays. `language_ref.py`
 and `oracle.py` run them with Python's own exceptions: the same statements, the same errors with the same texts, and the same variables at
 the end. A clock with fixed steps takes the place of the real one for `tic` and `toc`.
 

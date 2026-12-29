@@ -682,9 +682,29 @@ Checked: the 44 batteries and the 44 `test_*.py` pass with the seed of the repos
 
 Model and configuration of this phase: Claude Opus 5.6 (`claude-opus-5-6`), adaptive thinking, Claude Code 2.1.358, auto permission mode, no subagents. The session was summarized during the phase, when its context filled up. MATLAB R2026b ran in MATLAB Online, in headless Chromium, and every line was typed in its command window. The work of this phase ran from 20:02 to 20:46 UTC, from 21:44 to 21:46 and from 22:58 to 23:18. Phases 74 and 75 were written between these times and also while the last tests ran, so the last part holds some work on Phase 75. It took 117 answers, with 236 input tokens, 695,074 tokens written to the cache, 29,005,700 read from the cache and 154,522 output tokens.
 
-### Tokens and times of this work, up to 2026-12-28, 23:18 UTC
+### Phase 74: lists on the left, and eval
 
-Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of review 1, then 67. Phase 68 took what was left open, Phase 69 the short functions of finding 297, Phase 70 the decisions to check in MATLAB, Phase 71 the functions of matrices, Phase 72 the integrals and the outputs that were missing, and Phase 73 the forms that were missing. This table adds up what each one took so far. The numbers of each line are the ones written in the note of that phase, here or in `full-revision-1.md`. They come from the usage that Claude Code records for each answer of the model, each answer counted once. The time is from the first to the last answer of the phase, with the waits for the batteries inside it.
+This phase takes forms of the language that scripts use with cell arrays and structs, and `eval`. One function is new, `eval`, so Alisti has 483. 296 calls were typed in MATLAB R2026b for them. No source of MATLAB was read.
+
+- `[c{:}] = deal(0)`, `[c{1:3}] = f(x)` and `[s.a] = deal(1, 2)` fill one place for each output. `deal` with `c{:}` on the left was an error before.
+- `a = c{:}` and `a = s.a` take the first value.
+- `eval(code)` runs a text, `eval(code, other)` runs the second one when the first fails, and `x = eval(code)` takes the value.
+- `err.stack` has the name and the line of each function that was open, and `err.cause` is there, empty.
+
+Where MATLAB gives something else:
+
+- `err.stack` in MATLAB also has a row for the script and one for each anonymous function. Alisti leaves these out, and `file` is empty.
+- `evalc`, `evalin`, `getReport` and `lasterr` are not in Alisti.
+
+Four error codes are new, in English and in Portuguese: `listnew`, `evaltext`, `evalfn` and `evalvalue`. `multiindex` is gone.
+
+Checked: the 44 batteries and the 44 `test_*.py` pass with the seed of the repository and with 777 and 31337, and `audit.py` wrote AUDIT.md again. In the three seeds, 997,207 values have no inexact function behind them and none differs. Of 102,650 values after an inexact function, 105 differ, by 2 ULP at most. Of 1,848 after a distribution, 555 differ, by 242 ULP at most, as before. Of 3,780 in the lines with the p-values of `corrcoef`, 763 differ. The batteries reach 374 error codes, and 324 of them must name what the reference names.
+
+Model and configuration of this phase: Claude Opus 5.6 (`claude-opus-5-6`), adaptive thinking, Claude Code 2.1.358, auto permission mode, no subagents. The session was summarized during the phase, when its context filled up. MATLAB R2026b ran in MATLAB Online, in headless Chromium, and every line was typed in its command window. The last part is the time of the three seeds. The work of this phase ran from 20:46 to 21:16, from 21:46 to 22:05 and from 23:21 to 00:26 on 2026-12-29, in UTC. It took 96 answers, with 198 input tokens, 481,979 tokens written to the cache, 22,793,460 read from the cache and 121,940 output tokens.
+
+### Tokens and times of this work, up to 2026-12-29, 00:26 UTC
+
+Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of review 1, then 67. Phase 68 took what was left open, Phase 69 the short functions of finding 297, Phase 70 the decisions to check in MATLAB, Phase 71 the functions of matrices, Phase 72 the integrals and the outputs that were missing, Phase 73 the forms that were missing, and Phase 74 the lists of outputs and eval. This table adds up what each one took so far. The numbers of each line are the ones written in the note of that phase, here or in `full-revision-1.md`. They come from the usage that Claude Code records for each answer of the model, each answer counted once. The time is from the first to the last answer of the phase, with the waits for the batteries inside it.
 
 | Work | When (UTC) | Time | Answers | Input, not cached | Written to the cache | Read from the cache | Output |
 |---|---|---|---|---|---|---|---|
@@ -708,8 +728,9 @@ Review 2 set the order of the fix phases: 63 to 66 first, then 58 to 62 of revie
 | Phase 71 | 2026-12-28, 15:26 to 16:25, and 16:57 to 18:33 | 2 h 35 | 146 | 310 | 900,304 | 32,988,488 | 238,311 |
 | Phase 72 | 2026-12-28, 19:18 to 20:02, and 21:16 to 21:42 | 1 h 10 | 123 | 248 | 816,583 | 26,899,957 | 205,790 |
 | Phase 73 | 2026-12-28, 20:02 to 20:46, 21:44 to 21:46, and 22:58 to 23:18 | 1 h 06 | 117 | 236 | 695,074 | 29,005,700 | 154,522 |
-| Total | | 44 h 30 | 3,139 | 6,384 | 16,541,602 | 694,712,935 | 4,420,462 |
+| Phase 74 | 2026-12-28, 20:46 to 21:16, 21:46 to 22:05, and 23:21 to 00:26 of 2026-12-29 | 1 h 54 | 96 | 198 | 481,979 | 22,793,460 | 121,940 |
+| Total | | 46 h 24 | 3,235 | 6,582 | 17,023,581 | 717,506,395 | 4,542,402 |
 
-Every line but the last ten before the total ran on Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, in Claude Code, one session that was summarized many times. The second part of Phase 62 ran on Claude Opus 5.6 (`claude-opus-5-6`), effort level `xhigh`, adaptive thinking, in Claude Code, in two sessions, with no subagent. Phase 67, the work on the header and footer, the demo and Phases 68 to 73 ran on Claude Opus 5.6 too, with effort level `xhigh` at the start and another level later. The line of the header and footer also has the commit of Phase 67. Phase 59 also used one subagent (Claude Haiku 5.5), which is not in the table: 2 answers, 4 of input not cached, 11,798 written to the cache, 4,486 read from the cache, 1,575 of output.
+Every line but the last eleven before the total ran on Claude Fable 5.2 (`claude-fable-5-2`), effort level `high`, adaptive thinking, in Claude Code, one session that was summarized many times. The second part of Phase 62 ran on Claude Opus 5.6 (`claude-opus-5-6`), effort level `xhigh`, adaptive thinking, in Claude Code, in two sessions, with no subagent. Phase 67, the work on the header and footer, the demo and Phases 68 to 74 ran on Claude Opus 5.6 too, with effort level `xhigh` at the start and another level later. The line of the header and footer also has the commit of Phase 67. Phase 59 also used one subagent (Claude Haiku 5.5), which is not in the table: 2 answers, 4 of input not cached, 11,798 written to the cache, 4,486 read from the cache, 1,575 of output.
 
 Only the first part of Phase 62 ran on Claude Fable 5.2. The owner moved the rest to another model on 2026-12-27, when the usage limit of this one was almost reached. The two notes of Phase 62 in `full-revision-1.md` say what each part did. The line of the second part also holds the first work on Phase 67, which was done while the batteries ran.

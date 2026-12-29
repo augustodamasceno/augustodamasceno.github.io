@@ -210,6 +210,7 @@ Alisti with each one. The calls where MATLAB stopped with an error are in `tests
 | The 59 functions of `src/helpers.js` and `src/strings.js` that scripts use around the main ones: what each odd value gives, the white space of `deblank` and `strtok`, the letters of `isstrprop`, the order of `orderfields`, `missing` alone in each place | 2,228 | `src/helpers.js`, `src/strings.js`, `src/engine.js` |
 | The rule of `del2`, how far `integral` goes and how it takes x near the ends, the first points and the limits of `quad`, `quadl` and `quadv`, and the values that the new outputs of `filter`, `polyfit`, `polyval`, `corrcoef`, `histcounts` and `log2` take and give | 1,345 | `src/signal.js`, `src/solve.js`, `src/numeric.js`, `src/data.js`, `src/interp.js`, `src/engine.js` |
 | `'MissingPlacement'` and `'ComparisonMethod'` in `sort`, `sortrows`, `issorted`, `max` and `min`, `'reverse'` in `cumsum` and the like, `single` in `\`, `/` and `^`, `A \ b` with fewer rows than columns, and the settings of `rng` | 2,338 | `src/engine.js`, `src/types.js`, `src/data.js`, `src/numeric.js`, `src/random.js` |
+| Lists of places on the left, as in `[c{:}] = deal(0)`, the first value of a list, what a line shows when it sets a name twice, `eval`, and the stack of an error | 296 | `src/engine.js`, `src/program.js`, `src/language.js` |
 
 ## Tests only
 

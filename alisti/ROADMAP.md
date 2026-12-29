@@ -909,13 +909,20 @@ seconds, with more uses of the program (decision 160).
 - `s = rng`, `rng(s)`, `rng('shuffle')` and `rng(s, 'twister')`.
 - 2,338 calls typed in MATLAB. No new function, so the count stays at 482.
 
+## Phase 74: lists on the left, and eval (done)
+
+- `[c{:}] = deal(0)`, `[c{1:3}] = f(x)` and `[s.a] = deal(1, 2)`: each place on the left takes one output.
+- `a = c{:}` and `a = s.a` take the first value.
+- `eval(code)`, `eval(code, other)` and `x = eval(code)`. 483 functions.
+- `err.stack`, with the name and the line of each function that was open, and `err.cause`.
+- 296 calls typed in MATLAB.
+
 ## Next
 
 Nothing here is started. The order waits for the owner.
 
-- Assignments: a list of places, as in `[c{:}] = deal(0)` and `[s.a] = deal(0)`, and complex values in arrays of singles.
+- Assignments: complex values in arrays of singles.
 - Plots: `axis xy` and `axis ij`, `r = xlim` to read a limit, and handles such as `h = plot(x, y)`.
-- Language: `eval`, and `err.stack`.
 - Two findings of the first review stay as they are, and the README says so: least squares with `NaN` or `Inf` in `A` (248) and `polyfit` with the same `x` twice (250).
 
 Not planned: arrays of three dimensions, and with them `squeeze` and `permute` (decision 164).

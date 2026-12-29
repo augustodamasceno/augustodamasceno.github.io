@@ -238,28 +238,64 @@
   const CONTINUE = { signal: 'continue' };
   const RETURN = { signal: 'return' };
 
-  // Runs a program in a workspace. hooks: statement(node, result, ws) after each statement, with what
-  // engine.execute gave; command(node, ws) for a command of the page; tick() before each statement, which may throw
-  // to stop. Throws AlistiError with line and at.
-  const run = (program, ws, hooks) => {
+  // What runs the statements of a program. hooks: statement(node, result, ws) after each statement, with what
+  // engine.execute gave; command(node, ws) for a command of the page, and isCommand(text), which tells one; tick() before each
+  // statement, which may throw to stop.
+  const runner = (program, hooks) => {
     const E = A.engine;
-    const exec = (body, w) => {
+    // An error gets the line of its statement, and now, the line where the function around it stands, for err.stack.
+    // In the text of eval it is marked at the call instead.
+    const mark = (e, spot, text) => {
+      if (text) {
+        if (e instanceof A.AlistiError && e.line === undefined) e.pos = text.pos;
+        return e;
+      }
+      where(e, spot);
+      if (e instanceof A.AlistiError && e.now === undefined) e.now = spot.line;
+      return e;
+    };
+    // text: for the lines that eval runs, { pos, show(result) }.
+    const exec = (body, w, text) => {
       for (const node of body) {
         if (hooks.tick) hooks.tick();
         try {
-          step(node, w);
+          step(node, w, text);
         } catch (e) {
-          throw where(e, node);
+          throw mark(e, node, text);
         }
       }
     };
-    const step = (node, w) => {
+    // eval(text) runs its lines in w, the workspace of the call, and eval(text, other) runs other when an error stops them.
+    const evals = (tree, w, show) => {
+      const texts = E.evalTexts(tree, w);
+      const go = (k) => {
+        const inner = E.evalParse(tree, texts(k), hooks.isCommand);
+        try {
+          exec(inner.body, w, { pos: tree.pos, show });
+        } catch (s) {
+          // return ends the text and nothing else, as MATLAB.
+          if (s !== RETURN) throw s;
+        }
+      };
+      try {
+        go(0);
+      } catch (e) {
+        if (!(e instanceof A.AlistiError) || texts(1) === undefined) throw e;
+        go(1);
+      }
+    };
+    const step = (node, w, text) => {
       switch (node.type) {
         case 'stmt': {
+          const show = text ? text.show : (r) => hooks.statement(node, r, w);
+          if (E.isEval(node.tree, w)) {
+            evals(node.tree, w, show);
+            return;
+          }
           // What the calls of arrayfun(@(k) disp(k), 1:3) did goes out one by one.
           const r = E.execute(node.tree, w);
-          if (r.acts) r.acts.forEach((act) => hooks.statement(node, { ...act, quiet: r.quiet }, w));
-          else hooks.statement(node, r, w);
+          if (r.acts) r.acts.forEach((act) => show(r.own ? act : { ...act, quiet: r.quiet }));
+          else show(r);
           return;
         }
         case 'command': hooks.command(node, w); return;
@@ -269,11 +305,11 @@
             try {
               yes = E.condition(c.cond, w);
             } catch (e) {
-              throw where(e, c);
+              throw mark(e, c, text);
             }
-            if (yes) { exec(c.body, w); return; }
+            if (yes) { exec(c.body, w, text); return; }
           }
-          if (node.otherwise) exec(node.otherwise, w);
+          if (node.otherwise) exec(node.otherwise, w, text);
           return;
         }
         case 'switch': {
@@ -283,22 +319,22 @@
             try {
               yes = E.matches(value, c.value, w);
             } catch (e) {
-              throw where(e, c);
+              throw mark(e, c, text);
             }
-            if (yes) { exec(c.body, w); return; }
+            if (yes) { exec(c.body, w, text); return; }
           }
-          if (node.otherwise) exec(node.otherwise, w);
+          if (node.otherwise) exec(node.otherwise, w, text);
           return;
         }
         case 'try': {
           if (node.name && E.readonly(node.name)) throw fail('readonly', node.pos, node.name);
           try {
-            exec(node.body, w);
+            exec(node.body, w, text);
           } catch (e) {
             // break, return, Stop and the end of the stack go on up.
             if (!(e instanceof A.AlistiError)) throw e;
             if (node.name) w.set(node.name, A.language.caught(e));
-            if (node.handler) exec(node.handler, w);
+            if (node.handler) exec(node.handler, w, text);
           }
           return;
         }
@@ -310,7 +346,7 @@
           for (let i = 0; i < seq.n; i++) {
             w.set(node.name, seq.at(i));
             try {
-              exec(node.body, w);
+              exec(node.body, w, text);
             } catch (s) {
               if (s === BREAK) break;
               if (s !== CONTINUE) throw s;
@@ -321,7 +357,7 @@
         case 'while':
           while (E.condition(node.cond, w)) {
             try {
-              exec(node.body, w);
+              exec(node.body, w, text);
             } catch (s) {
               if (s === BREAK) break;
               if (s !== CONTINUE) throw s;
@@ -346,6 +382,11 @@
       try {
         exec(def.body, inner);
       } catch (s) {
+        // The function and its line, for err.stack.
+        if (s instanceof A.AlistiError) {
+          s.frames = [...(s.frames || []), { name, line: s.now || def.line }];
+          s.now = undefined;
+        }
         if (s !== RETURN) throw s;
       }
       // The outputs with a name, then the values of varargout.
@@ -369,7 +410,13 @@
       if (list.length < n - outs.length) throw fail('varargout', node.pos || 0, name, n - outs.length);
       return [...given, ...list.slice(0, n - outs.length)];
     };
-    E.bind(ws, { functions: program.functions, invoke });
+    return { exec, invoke, evals };
+  };
+  // Runs a program in a workspace. Throws AlistiError with line and at.
+  const run = (program, ws, hooks) => {
+    const E = A.engine;
+    const { exec, invoke, evals } = runner(program, hooks);
+    E.bind(ws, { functions: program.functions, invoke, evals });
     try {
       exec(program.body, ws);
     } catch (s) {
@@ -382,5 +429,8 @@
     }
   };
 
-  A.program = { parse, run };
+  // eval in a statement that no program runs.
+  const evals = (tree, ws, show) => runner({ functions: new Map() }, { statement: () => {}, command: () => {} }).evals(tree, ws, show);
+
+  A.program = { parse, run, evals };
 })(globalThis.Alisti = globalThis.Alisti || {});

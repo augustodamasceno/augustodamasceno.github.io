@@ -101,7 +101,7 @@ FREE = {"area", "colormap", "cool", "errorbar", "gray", "hot", "jet", "polarplot
         "accumarray", "ismember", "union", "intersect", "setdiff", "setxor", "sortrows", "randi", "magic",
         "isvector", "isrow", "iscolumn", "isscalar", "ismatrix", "eps", "realmax", "realmin",
         "error", "warning", "MException", "throw", "rethrow", "assert", "nargin", "nargout", "narginchk",
-        "feval", "func2str", "str2func", "tic", "toc",
+        "feval", "eval", "func2str", "str2func", "tic", "toc",
         "quantile", "prctile", "iqr", "skewness", "kurtosis", "movmean", "zscore",
         "normpdf", "normcdf", "norminv", "tcdf", "binopdf", "poisspdf",
         "polyder", "polyint", "deconv", "residue", "gradient", "fftshift", "ifftshift", "fft2", "ifft2", "xcorr", "hann", "hamming",
@@ -212,7 +212,7 @@ SETS = {"nnz": (1, 1), "flip": (1, 2), "rot90": (1, 2), "sub2ind": (2, np.inf), 
         "ismatrix": (1, 1), "eps": (0, 1), "realmax": (0, 0), "realmin": (0, 0)}
 # Errors, calls and time (language.js, language_ref.py), as (fewest, most) values.
 LANGUAGE = {"error": (1, np.inf), "warning": (1, np.inf), "MException": (2, np.inf), "throw": (1, 1), "rethrow": (1, 1),
-            "assert": (1, np.inf), "nargin": (0, 0), "nargout": (0, 0), "narginchk": (2, 2), "feval": (1, np.inf), "deal": (1, np.inf),
+            "assert": (1, np.inf), "nargin": (0, 0), "nargout": (0, 0), "narginchk": (2, 2), "feval": (1, np.inf), "eval": (1, 2), "deal": (1, np.inf),
             "func2str": (1, 1), "str2func": (1, 1), "tic": (0, 0), "toc": (0, 1)}
 # Quantiles, moments and distributions (stats.js, stats_ref.py), as (fewest, most) values.
 STATS = {"quantile": (2, 3), "prctile": (2, 3), "iqr": (1, 2), "skewness": (1, 3), "kurtosis": (1, 3), "movmean": (2, 7), "zscore": (1, 3),
@@ -1939,6 +1939,45 @@ def put(old, steps, rhs, names):
     return assign_box(fixed, value, names, with_fields(base, value.fields))
 
 
+def unfold(t, names):
+    """The places that one target of [a, b] = f(x) stands for, each as a target of its own, as unfold of engine.js: c{1:3} is
+    three of them, and s.a of a struct array is one for each struct."""
+    if t is None or t[0] != "get":
+        return [t]
+    now, steps = names.get(t[1]), []
+    for i, step in enumerate(t[2:]):
+        rest = t[3 + i:]
+        if step[0] in (".", ".()"):
+            field = field_of(step, names)
+            if now is not None and is_struct(now) and now.v.size != 1 and not rest:
+                return [("get", t[1], *steps, ("()", ("value", np.float64(k + 1))), (".", field)) for k in range(now.v.size)]
+            steps.append((".", field))
+            now = now.v[0, 0].get(field) if now is not None and is_struct(now) and now.v.size == 1 else None
+            continue
+        cell = step[0] == "{}"
+        args = spread(step[1:], names)
+        r, c = (0, 0) if now is None else shape(now)
+        sizes = [r * c] if len(args) == 1 else [r, c, *[1] * len(args)]
+        ks = [subscript(a, names, np.float64(size)) for a, size in zip(args, sizes)]
+        if cell and now is None and any(k is None for k in ks):
+            raise EngineError("listnew")
+        lists = [[float(p + 1) for p in range(size)] if k is None else [float(x) for x in as2d(k).reshape(-1, order="F")] for k, size in zip(ks, sizes)]
+        count = math.prod(len(x) for x in lists)
+        if count != 1 and 0 < len(lists) < 3 and (not rest if cell else len(rest) == 1 and rest[0][0] in (".", ".()")):
+            spots = [(p,) for p in lists[0]] if len(lists) == 1 else [(p, q) for q in lists[1] for p in lists[0]]
+            after = [(".", field_of(s, names)) for s in rest]
+            return [("get", t[1], *steps, (step[0], *(("value", np.float64(p)) for p in spot)), *after) for spot in spots]
+        steps.append((step[0], *(("all",) if k is None else ("value", k) for k in ks)))
+        at = None
+        if now is not None and count == 1 and (is_cell(now) if cell else is_struct(now)) and len(lists) < 3:
+            spot = [int(x[0]) - 1 if whole(x[0], 1, np.inf) else -1 for x in lists]
+            p, q = (spot[0] % r, spot[0] // r) if len(spot) == 1 and r else (spot[0], spot[1] if len(spot) > 1 else 0)
+            if min(spot) >= 0 and p < r and q < c:
+                at = now.v[p, q] if cell else Struct(now.fields, objects(1, 1, [now.v[p, q]]))
+        now = at
+    return [("get", t[1], *steps)]
+
+
 def assign_box(args, rhs, names, old):
     """x(args) = rhs of a cell array or a struct array, as assignBox of engine.js."""
     base = _box(rhs, 0, 0, []) if old is None else old
@@ -2061,6 +2100,8 @@ def cell_call(name, values, names, n, acts=None):
         return [Cell(objects(*A.shape, [p if is_char(a) or is_str(a) or is_logical(a) or is_complex(a) else tidy(p)
                                         for p in parts]))]
     if name == "struct":
+        if len(values) == 1 and is_mat(values[0]) and not is_str(values[0]) and values[0].shape == (0, 0):
+            return [Struct([], objects(0, 0, []))]
         if len(values) % 2:
             raise EngineError("structargs", name)
         size, fields = None, {}
@@ -2168,7 +2209,7 @@ def cell_call(name, values, names, n, acts=None):
             return [flag(False)]
         size = values[1].v.shape if is_cell(values[1]) else values[1].shape if is_str(values[1]) else (1, 1)
         return [np.array([w in a.fields for w in words(values[1])], dtype=bool).reshape(size)]
-    if not is_struct(a) or object_of(a):
+    if not is_struct(a) or (object_of(a) and not (name == "fieldnames" and language_ref().is_exception(a))):
         raise EngineError("structarg", name)
     if name == "fieldnames":
         return [Cell(objects(len(a.fields), 1, [text_value(f) for f in a.fields]))]
@@ -3772,7 +3813,7 @@ def related_ref(name, X, w, how):
 
 def outputs_of(name, count):
     """How many outputs a call can give, as in MATLAB."""
-    if name in ("feval", "deal"):
+    if name in ("feval", "deal", "eval"):
         return np.inf
     if name == "zscore":
         return 3
@@ -6843,6 +6884,11 @@ def _run(node, names):
                 return "rng", None
             keep(names, "ans", outs[0])
             return "ans", outs[0]
+        if is_eval(node, names):
+            acts = []
+            evals = scope_of(names).get("evals") or runner({}, [], 100000)["evals"]
+            evals(node, names, lambda out, _said: acts.extend(out[1] if out[0] == "#acts" else [tuple(out)]))
+            return ("#acts", acts) if acts else ("rng", None)
         # A handle alone on its line, and cellfun, arrayfun, structfun or feval: a call for no output.
         handled = node[0] == "call" and node[1] in names and is_fn(names[node[1]])
         if handled or (node[0] == "call" and node[1] in CALLERS and node[1] not in names and not user_fn(names, node[1])):
@@ -6859,32 +6905,30 @@ def _run(node, names):
             rng(node, names)
             return "rng", None
         if node[0] == "multi":
-            _, targets, value, paren = node
+            _, targets, value, _ = node
             for t in targets:
                 if t is not None and readonly(t[1]):
                     raise EngineError("readonly", t[1])
-            if value[0] not in ("call", "get") or paren:
+            targets = [(k, one) for k, t in enumerate(targets) for one in unfold(t, names)]
+            if value[0] == "name" and len(targets) > 1 and value[1] not in names:
+                value = ("call", value[1])
+            alone = value[0] not in ("call", "get")
+            if alone and len(targets) != 1:
                 raise EngineError("multi")
-            # A cell or a field whose index reads an output given before it.
-            given = set()
-            for t in targets:
-                if t is not None:
-                    nodes = [n for step in t[2:] if step[0] != "." for n in step[1:]] if t[0] not in ("name", "call") else []
-                    if any((t[1] if n == "end" else n) in given for node_ in nodes for n in names_in(node_)):
-                        raise EngineError("multiindex", t[1])
-                    given.add(t[1])
-            outs = (results if value[0] == "call" else reach)(value, names, len(targets))
+            outs = ([evaluate(value, names)] if alone else results(value, names, max(len(targets), 1)) if value[0] == "call"
+                    else reach(value, names, len(targets)))
             if value[0] == "get" and len(outs) < len(targets):
                 raise EngineError("listfew", value[1])
             # From left to right, as MATLAB: an index sees the outputs before it, and an error leaves them set.
-            done = []
-            for t, v in zip(targets, outs):
+            shown = {}
+            for (k, t), v in zip(targets, outs):
                 if t is not None:
                     old = names.get(t[1])
                     v = v if t[0] == "name" else assign(t, v, names, old) if t[0] == "call" else put(old, t[2:], v, names)
                     keep(names, t[1], v, t[0] != "name")
-                    done.append((t[1], v))
-            return "multi", done
+                    shown[k] = t[1]
+            # Each item on the left shows its variable once, as it is at the end, as MATLAB.
+            return "multi", [(name, names[name]) for name in shown.values()]
         if node[0] == "get":
             # c{:} alone on a line: each value goes to ans in turn.
             outs = reach(node, names, 1)
@@ -6899,7 +6943,11 @@ def _run(node, names):
             to_places = node[0] == "setindex" or node[0] == "setget" and node[1][-1][0] == "()"
             rhs = empty_literal(node[2]) if to_places else None
             if rhs is None:
-                rhs = evaluate(node[2], names)
+                # Of the values of c{:}, or of a field of a struct array, the first one, as MATLAB.
+                got = reach(node[2], names, 1) if node[2][0] == "get" else [evaluate(node[2], names)]
+                if not got:
+                    raise EngineError("list")
+                rhs = got[0]
             old = names.get(name)
             value = (rhs if node[0] == "set" else assign(node[1], rhs, names, old) if node[0] == "setindex"
                      else put(old, node[1][2:], rhs, names))
@@ -6926,6 +6974,7 @@ class ProgramError(Exception):
     def __init__(self, code, line):
         super().__init__(f"{code} at line {line}")
         self.code, self.line = code, line
+        self.now, self.frames, self.stack = line, [], None  # for err.stack: the line of the function, and those left
         self.identifier = self.message = ""  # of an error with the code user
 
 
@@ -6933,7 +6982,7 @@ def at_line(e, line):
     """An error of a statement, with its line."""
     out = ProgramError(e.code, line)
     if e.code == "user":
-        out.identifier, out.message = e.identifier, e.message
+        out.identifier, out.message, out.stack = e.identifier, e.message, e.stack
     return out
 
 
@@ -7228,6 +7277,56 @@ def loop_values(node, names):
     return v.shape[1], column
 
 
+def bare_of(node):
+    """A statement without the ; at its end."""
+    return node[1] if node[0] == "quiet" else node
+
+
+def is_eval(node, names):
+    return node[0] == "call" and node[1] == "eval" and "eval" not in names and not user_fn(names, "eval")
+
+
+def eval_program(value):
+    """The lines of a text of eval. An error in them is one of the call."""
+    text = language_ref().line(value)
+    if text is None:
+        raise EngineError("evaltext", "eval")
+    try:
+        body, functions = program(text)
+    except ProgramError as e:
+        raise EngineError(e.code, "eval") from None
+    if functions:
+        raise EngineError("evalfn", "eval")
+    return body
+
+
+def eval_values(values, names, n):
+    """[a, b] = eval(text): the text is one expression."""
+    def go(value):
+        body = eval_program(value)
+        tree_ = bare_of(body[0][1]) if len(body) == 1 and body[0][0] == "stmt" else None
+        if tree_ is None or tree_[0] in ("set", "setindex", "setget", "multi"):
+            raise EngineError("evalvalue", "eval")
+        if n > 1 and tree_[0] == "name" and tree_[1] not in names:
+            tree_ = ("call", tree_[1])
+        if tree_[0] == "call" and n > 1:
+            return results(tree_, names, n)
+        if tree_[0] == "get":
+            outs = reach(tree_, names, n)
+            if len(outs) < n:
+                raise EngineError("listfew", "eval")
+            return outs[:max(n, 1)]
+        if n > 1:
+            raise EngineError("outputs", "eval")
+        return [evaluate(tree_, names)]
+    try:
+        return go(values[0])
+    except (EngineError, ProgramError):
+        if len(values) < 2:
+            raise
+        return go(values[1])
+
+
 def run_program(source, max_steps=100000):
     """Runs a script as program.js: (log, error, names). log: (statement text, tree, result of run) for each
     statement that ran. error: None or (code, line)."""
@@ -7236,62 +7335,110 @@ def run_program(source, max_steps=100000):
         body, functions = program(source)
     except ProgramError as e:
         return log, (e.code, e.line), names
+    parts = runner(functions, log, max_steps)
+    names[SCOPE] = {"functions": functions, "depth": 0, "invoke": parts["invoke"], "evals": parts["evals"]}
+    try:
+        parts["exec"](body, names)
+    except _Signal:
+        pass
+    except ProgramError as e:
+        return log, (e.code, e.line), names
+    return log, None, names
+
+
+def runner(functions, log, max_steps):
+    """What runs the statements of a program, as runner of program.js. show: for the lines that eval runs, what gets the
+    result of each one and its tree. An error in them has no line of its own."""
     steps = [0]
 
-    def exec_(block, w):
+    def evals(node, w, show):
+        texts = arguments(node, w)
+
+        def go(value):
+            try:
+                exec_(eval_program(value), w, show)
+            except _Signal as s:
+                if s.kind != "return":
+                    raise
+        try:
+            go(texts[0])
+        except (EngineError, ProgramError):
+            if len(texts) < 2:
+                raise
+            go(texts[1])
+
+    def exec_(block, w, show=None):
         for node in block:
             steps[0] += 1
             if steps[0] > max_steps:
                 raise RuntimeError("steps")
             line = node[-1] if node[0] in ("break", "continue", "return") else node[2] if node[0] == "stmt" else node[-1] if node[0] in ("while", "for", "switch", "try") else None
             try:
-                step(node, w)
+                step(node, w, show)
             except EngineError as e:
+                if show:
+                    raise
                 raise at_line(e, line) from None
+            except ProgramError as e:
+                if not show and e.now is None:
+                    e.now = line
+                raise
 
-    def step(node, w):
+    def told(e, line, show):
+        """An error in the condition of an if or in the value of a case, which have lines of their own."""
+        if isinstance(e, ProgramError):
+            if not show and e.now is None:
+                e.now = line
+            return e
+        return e if show else at_line(e, line)
+
+    def step(node, w, show):
         kind = node[0]
         with np.errstate(all="ignore"):
             if kind == "stmt":
-                out = run(node[1], w)
-                # What the calls of arrayfun(@(k) disp(k), 1:3) did goes out one by one, as program.js.
-                for one in (out[1] if out[0] == "#acts" else [tuple(out)]):
-                    log.append((node[3], node[1], Result(("value", *one), out.used)))
+                def tell(out, said=node[1]):
+                    # What the calls of arrayfun(@(k) disp(k), 1:3) did goes out one by one, as program.js.
+                    for one in (out[1] if out[0] == "#acts" else [tuple(out)]):
+                        log.append((node[3], said, Result(("value", *one), out.used)))
+                if is_eval(bare_of(node[1]), w):
+                    evals(bare_of(node[1]), w, show or tell)
+                else:
+                    (show or tell)(run(node[1], w), node[1])
             elif kind == "if":
                 for cond, block, line in node[1]:
                     try:
                         yes = condition(cond, w)
-                    except EngineError as e:
-                        raise at_line(e, line) from None
+                    except (EngineError, ProgramError) as e:
+                        raise told(e, line, show) from None
                     if yes:
-                        exec_(block, w)
+                        exec_(block, w, show)
                         return
                 if node[2] is not None:
-                    exec_(node[2], w)
+                    exec_(node[2], w, show)
             elif kind == "switch":
                 a = chosen(evaluate(node[1], w))
                 for value, block, line in node[2]:
                     try:
                         yes = matches(a, evaluate(value, w))
-                    except EngineError as e:
-                        raise at_line(e, line) from None
+                    except (EngineError, ProgramError) as e:
+                        raise told(e, line, show) from None
                     if yes:
-                        exec_(block, w)
+                        exec_(block, w, show)
                         return
                 if node[3] is not None:
-                    exec_(node[3], w)
+                    exec_(node[3], w, show)
             elif kind == "try":
                 _, block, name, handler, line = node
                 if name and ((known(name) and name not in FREE) or name in CONSTANTS or name in KEYWORDS):
                     raise EngineError("readonly", name)
                 try:
-                    exec_(block, w)
-                except ProgramError as e:
+                    exec_(block, w, show)
+                except (EngineError, ProgramError) as e:
                     if name:
                         w[name] = language_ref().caught(e)
                         marks(w, name, used=())
                     if handler is not None:
-                        exec_(handler, w)
+                        exec_(handler, w, show)
             elif kind == "for":
                 _, name, value, block, line = node
                 if (known(name) and name not in FREE) or name in CONSTANTS or name in KEYWORDS:
@@ -7307,7 +7454,7 @@ def run_program(source, max_steps=100000):
                     w[name] = at(i)
                     marks(w, name, used=came)
                     try:
-                        exec_(block, w)
+                        exec_(block, w, show)
                     except _Signal as s:
                         if s.kind == "break":
                             break
@@ -7316,7 +7463,7 @@ def run_program(source, max_steps=100000):
             elif kind == "while":
                 while condition(node[1], w):
                     try:
-                        exec_(node[2], w)
+                        exec_(node[2], w, show)
                     except _Signal as s:
                         if s.kind == "break":
                             break
@@ -7340,6 +7487,10 @@ def run_program(source, max_steps=100000):
         except _Signal as s:
             if s.kind != "return":
                 raise
+        except ProgramError as e:
+            e.frames.append((name, e.now))
+            e.now = None
+            raise
         fixed = outs[:-1] if more else outs
 
         def rest():
@@ -7363,11 +7514,4 @@ def run_program(source, max_steps=100000):
             raise EngineError("varargout", name)
         return given + others[:n - len(fixed)]
 
-    names[SCOPE] = {"functions": functions, "depth": 0, "invoke": invoke}
-    try:
-        exec_(body, names)
-    except _Signal:
-        pass
-    except ProgramError as e:
-        return log, (e.code, e.line), names
-    return log, None, names
+    return {"exec": exec_, "invoke": invoke, "evals": evals}

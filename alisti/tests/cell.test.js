@@ -125,3 +125,18 @@ for (let n = 0; n < 700; n++) {
   }
   session(lines);
 }
+
+// Phase 74: a list of places on the left, as in [c{:}] = deal(0) and [s.a] = f(x).
+session(['c = cell(1, 3);', '[c{:}] = deal(0)', '[c{1:2}] = deal(1, 2)', '[c{[3 1]}] = deal(5, 6)', '[c{end+1}] = deal(7)', '[c{1:0}] = deal(5)', '[c{:}] = deal(1, 2)', 'c{:} = 5', 'c{1:2} = 5', '[c{:}] = 5', '[c{1}] = 5', '[c{2:3}] = max([3 9 2])', '[c{1:4}] = max([3 9 2])',
+  'd = {4, 5, 6, 7};', '[c{:}] = d{:}', '[c{:}] = d{1:3}', '[c{1:2}] = d{:}', 'x = d{:}', 'x(2) = d{:}', 'x = d{[]}', '[a, b] = d{:}', '[x, c{1:2}, y] = deal(1, 2, 3, 4)', '[~, c{1:2}] = deal(1, 2, 3)', '[q{1:2}] = deal(1, 2)', '[w{:}] = deal(1)', 'e = {};', '[e{:}] = deal(1)', '[e{2, 1:2}] = deal(1, 2)',
+  '[e{:, 2}] = deal(8, 9)', '[e{3, :}] = deal(8)', '[e{1, 1, 1:2}] = deal(8)', '[e{1:2}.a] = deal(8)', '[e{1.5}] = deal(1)', '[e{0:1}] = deal(1)']);
+session(["s = struct('a', {1, 2, 3});", '[s.a] = deal(0)', "[s.b] = deal('x')", '[s(1:2).a] = deal(5, 6)', '[s([3 1]).a] = deal(7, 8)', '[s(5:6).a] = deal(9)', '[s(end+1).a] = deal(1)', '[s.a] = deal(1, 2)', '[s.a] = 5', '[s(2).a] = 5', 's.a = 5', 'v = num2cell(1:numel(s));', '[s.a] = v{:}', 't = s;', '[t.b] = s.a',
+  "f = 'c';", '[s.(f)] = deal(4)', '[s.a.b] = deal(4)', '[s(1:2).c.d] = deal(4)', 'x = s.a', '[s(1).c(2), s(2).c] = deal(8, 9)', 'k = struct();', 'k.c = {1, 2};', '[k.c{:}] = deal(5)', '[k.c{2:4}] = deal(1, 2, 3)', '[k.d(1:2).z] = deal(1, 2)', '[n.a] = deal(1)', '[m(1:3).a] = deal(1)', 'z = struct([]);', '[z.a] = deal(1)']);
+session(['c = {1, 2};', 'k = 1;', '[k, c{k}] = deal(2, 5)', '[c{1}, c{end+1}] = deal(5, 6)', '[c{end+1}, c{end+1}] = deal(7, 8)', 'x = [1 2];', '[k, x(k)] = deal(3, 5)', '[x(end+1), x(end+1)] = deal(5, 6)', '[a] = 5', '[a] = c{1}', '[a] = c', '[a, b] = c', '[a] = (max([1 2]))', '[a, b] = (max([1 2]))', '[a, b] = tic', '[a] = pi']);
+for (let i = 0; i < 200; i++) {
+  const n = int(1, 4);
+  const place = () => pick([':', '1:2', '[2 1]', 'end', 'end+1', '1:0', '2:end', '[true false]', `${int(1, 5)}`]);
+  const target = () => pick([() => `c{${place()}}`, () => `c{${place()}}`, () => `c{1, ${place()}}`, () => 's.a', () => `s(${place()}).a`, () => `s(${place()}).b`, () => 's.b', () => 'x', () => '~', () => `p.q{${place()}}`])();
+  const right = () => pick([() => 'deal(7)', () => `deal(${Array.from({ length: int(1, 5) }, () => int(0, 9)).join(', ')})`, () => 'd{:}', () => `d{${place()}}`, () => 's.a', () => 'max([3 9 2])', () => 'size(ones(2, 3))', () => 'c{:}'])();
+  session([`c = {${Array.from({ length: n }, () => int(0, 9)).join(', ')}};`, "s = struct('a', {1, 2});", 'd = {5, [1 2], \'a\'};', 'p.q = {1};', ...Array.from({ length: 5 }, () => `[${Array.from({ length: pick([1, 1, 2, 3]) }, target).join(', ')}] = ${right()}`)]);
+}

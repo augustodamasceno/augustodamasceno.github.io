@@ -36,6 +36,8 @@
   // cell gives what it holds, as MATLAB. The other values are the same in every struct. bad(code, text) stops.
   const struct = (args, bad) => {
     const mm = M();
+    // struct([]) is a 0×0 struct with no fields.
+    if (args.length === 1 && mm.isMat(args[0]) && !args[0].rows && !args[0].cols) return new mm.Struct(0, 0, [], []);
     if (args.length % 2) bad('structargs');
     const fields = [];
     const values = [];
@@ -154,7 +156,7 @@
       }
       case 'struct': return [struct(args, bad)];
       case 'fieldnames':
-        if (!mm.isStruct(a) || mm.objectOf(a)) bad('structarg');
+        if (!mm.isStruct(a) || (mm.objectOf(a) && !mm.isException(a))) bad('structarg');
         return [new mm.Cell(a.fields.length, 1, a.fields.map(mm.text))];
       case 'isfield': {
         // One logical value, or one for each name of a cell or string array. What is not a struct has no fields.

@@ -533,3 +533,104 @@ for (let n = 0; n < 1200; n++) {
   const v = pick(SHAPES);
   program(`${from && `x = ${from};\n`}x(${pick(SPOTS)}) = ${v === '[]' ? v : (int(0, 9) ? alike : pick(DRESS))(v)};\nr = size(x);`);
 }
+
+// Phase 74: eval, and err.stack.
+{
+  const FN = `
+function r = inner(x)
+  if x > 2
+    error('a:b', 'big %d', x);
+  end
+  r = x;
+end
+function r = outer(x)
+  r = 0;
+  for k = 1:x
+    r = r + inner(k);
+  end
+end
+function r = safe(x)
+  try
+    r = outer(x);
+  catch e
+    rethrow(e)
+  end
+end
+function r = again(x)
+  try
+    r = outer(x);
+  catch e
+    throw(e)
+  end
+end
+function varargout = two(varargin)
+  for k = 1:nargout, varargout{k} = k * 10; end
+end
+function r = back(x)
+  r = 1;
+  eval('if x > 1, r = 2; end');
+  eval('r = r + inner(x);', 'r = -1;');
+end`;
+  for (const source of [
+    "try, outer(2), catch e, end\nr = 1;",
+    "try, outer(5), catch e, end\nr = e.stack;",
+    "try, outer(5), catch e, end\nr = [e.stack.line];",
+    "try, outer(5), catch e, end\nr = {e.stack.name};",
+    "try\n  safe(4);\ncatch e\n  r = e.stack;\nend",
+    "try\n  again(4);\ncatch e\n  r = e.stack;\nend",
+    "try\n  eval('outer(4)');\ncatch e\n  r = e.stack;\nend",
+    "eval('outer(4)', 'r = 5;');",
+    "r = back(3);",
+    "r = back(2);",
+    "r = back(1);",
+    "try, inner(1, 2), catch e, r = e.stack; end",
+    "try, cellfun(@(x) inner(x), {5}), catch e, r = e.stack; end",
+    "try, cellfun(@inner, {1, 5}), catch e, r = e.stack; end",
+    "c = {}; [c{1:3}] = two(); r = c;",
+    "[a, b] = two; r = [a b];",
+    "s = struct('a', {1, 2}); [s.a] = two(); r = [s.a];",
+    "f = @(x) eval('x + 1'); r = f(3);",
+    "eval('outer(5)')",
+    "x = 1;\neval('x(7)')\nr = 2;",
+    "x = 1;\nif x, eval('y = inner(9);'), end",
+    "r = 0;\nwhile r < 3\n  eval('r = r + 1;');\nend",
+    "for k = 1:3\n  if k == 2, eval('error(''m'')', 'r = k;'); end\nend",
+    "r = 1; eval('r = 2; error(''x''); r = 3;', 'r = r + 10;');",
+    "try, eval('error(''q:w'', ''z'')'), catch e, r = e.message; end",
+    "eval('try, error(''q:w'', ''z''), catch e, r = e.identifier; end')",
+    "eval('f = @(x) x * 2; r = f(4);')",
+    "r = cellfun(@(t) eval(t), {'1', '2+3'});",
+    "cellfun(@(t) eval(t), {'disp(1)', 'x = 3'})",
+    "f = @() eval('r = 3'); f()",
+    "eval('eval(''x = 1'')')",
+    "eval = 3;",
+    "for k = 1:3, eval(sprintf('x%d = k;', k)); end\nr = x1 + x2 + x3;",
+    "eval('x = 1, y = 2;')",
+    "x = eval('1:3')\n[m, k] = eval('max(x)')",
+    "eval(5)",
+    "eval()",
+    "eval('1', '2', '3')",
+    "r = eval('x = 3');",
+    "r = eval('');",
+    "eval('function q, end')",
+    "eval('for k = 1:3, k, end')",
+    "eval('break')",
+    "for k = 1:3, eval('break'), end",
+    "c = {1, 2}; [a, b] = eval('c{:}')",
+    "c = {1, 2}; [a, b, d] = eval('c{:}')",
+    "[a, b] = eval('5')",
+    "eval('plot(1:3)')",
+    "eval(\"disp('text')\")",
+    "r = eval('two');",
+    "[a, b] = eval('two')",
+    "eval('r = 1', 5)",
+    "eval('r = nothing', 5)"]) program(source + FN);
+  // eval at random: the same lines, as they are and as the text of eval, must leave the same variables.
+  const value = () => pick([`${int(-5, 5)}`, 'x', 'y', '[x y]', "'it''s'", 'numel(x)', 'x(1)', '{x, 1}', 'nothing', 'x + y']);
+  for (let k = 0; k < 150; k++) {
+    const lines = Array.from({ length: int(1, 4) }, () => `${pick(['x', 'y', 'z'])} = ${value()}${pick([';', ','])}`).join(' ');
+    const text = `'${lines.replace(/'/g, "''")}'`;
+    const spare = random() < 0.5 ? `, '${pick(['z = 9;', 'z = x;', 'nothing'])}'` : '';
+    program(`x = 1; y = 2;\n${pick([`eval(${text}${spare});`, `s = ${text};\neval(s${spare})`, `try\n  eval(${text});\ncatch e\n  z = e.identifier;\nend`, `f = @(x) eval('${pick(['x', 'x + 1', 'y'])}'${spare});\nz = f(4)`])}`);
+  }
+}

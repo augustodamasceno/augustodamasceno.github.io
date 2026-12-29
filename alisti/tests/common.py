@@ -111,7 +111,7 @@ class ExceptionFields(list):
     """The fields of the value of catch err. A struct with this list is of MATLAB's class MException."""
 
     def __init__(self):
-        super().__init__(["identifier", "message"])
+        super().__init__(["identifier", "message", "cause", "stack", "Correction"])
 
 
 TF = ["Numerator", "Denominator", "Ts"]

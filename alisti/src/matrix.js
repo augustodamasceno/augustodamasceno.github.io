@@ -98,7 +98,7 @@
   const isCell = (v) => v instanceof Cell;
   const isStruct = (v) => v instanceof Struct;
   // The value of catch err is a struct whose fields are this very list. It is of the class MException.
-  const EXCEPTION = Object.freeze(['identifier', 'message']);
+  const EXCEPTION = Object.freeze(['identifier', 'message', 'cause', 'stack', 'Correction']);
   // Control systems (control.js) are structs with one of these lists, of the classes tf and ss.
   const TF = Object.freeze(['Numerator', 'Denominator', 'Ts']);
   const SS = Object.freeze(['A', 'B', 'C', 'D', 'Ts']);

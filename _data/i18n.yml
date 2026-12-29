@@ -45,7 +45,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. Its 482 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra, signals, control, statistics, differential equations, optimization and fuzzy logic, with 2-D and 3-D plots. The Editor loads 211 example scripts. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
+    alisti_text: "Math, science and engineering lab that runs in the browser. Its 483 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra, signals, control, statistics, differential equations, optimization and fuzzy logic, with 2-D and 3-D plots. The Editor loads 211 example scripts. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     alisti_refs: Sources and licenses
@@ -1800,7 +1800,10 @@ en:
           switchvalue: "switch takes one number or a text."
           casevalue: "case takes numbers, texts, or a cell array of them, such as case {1, 2}."
           casemix: "This case compares a string with a number, or missing with a char. Use the same kind in switch and case."
-          multiindex: "In a cell or a field, an index here uses {text}, which the same line also sets. Split it into two lines."
+          listnew: "{text} is not a cell yet, so {text}{:} has no places to fill. Say how many, such as [{text}{1:3}] = deal(0)."
+          evaltext: "eval takes code as text, such as eval('x = 1')."
+          evalfn: "The text of eval cannot define a function. Put the function at the end of the script."
+          evalvalue: "With an output, eval takes one expression, such as x = eval('1 + 2')."
           cellarg: "cellfun takes cell arrays after the function, such as cellfun(@numel, {1, [2 3]})."
           cellsize: "The arrays given to {text} need the same size."
           cellfunopt: "{text} takes one option, 'UniformOutput', with true or false."
@@ -2022,7 +2025,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 482 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear, sinais, controle, estatística, equações diferenciais, otimização e lógica fuzzy, com gráficos 2-D e 3-D. O Editor carrega 211 scripts de exemplo. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 483 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear, sinais, controle, estatística, equações diferenciais, otimização e lógica fuzzy, com gráficos 2-D e 3-D. O Editor carrega 211 scripts de exemplo. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     alisti_refs: Fontes e licenças
@@ -3777,7 +3780,10 @@ pt:
           switchvalue: "O switch aceita um número ou um texto."
           casevalue: "O case aceita números, textos ou um cell array com eles, como case {1, 2}."
           casemix: "Este case compara uma string com um número, ou missing com um char. Use o mesmo tipo no switch e no case."
-          multiindex: "Num cell ou num campo, um índice aqui usa {text}, que a mesma linha também define. Separe em duas linhas."
+          listnew: "{text} ainda não é um cell, então {text}{:} não tem lugares para preencher. Diga quantos, como em [{text}{1:3}] = deal(0)."
+          evaltext: "eval recebe código como texto, como em eval('x = 1')."
+          evalfn: "O texto do eval não pode definir uma função. Coloque a função no fim do script."
+          evalvalue: "Com uma saída, eval recebe uma expressão só, como em x = eval('1 + 2')."
           cellarg: "O cellfun recebe cell arrays depois da função, como em cellfun(@numel, {1, [2 3]})."
           cellsize: "Os arrays dados a {text} precisam ter o mesmo tamanho."
           cellfunopt: "{text} recebe uma opção, 'UniformOutput', com true ou false."

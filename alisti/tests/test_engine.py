@@ -52,7 +52,7 @@ SYNTAX = {"char", "unexpected", "end", "paren", "bracket", "brace", "quote", "na
 OWN_TEXT = {
     "accsize", "assign", "big", "cellassign", "cellone", "converge", "delete", "deletenew", "dims", "exceptionset",
     "fieldname", "fields", "fnargs", "format", "formatid", "formatstar", "fuzzyinput", "fuzzyname", "fuzzytwice",
-    "grow", "index", "index2", "inner", "interp2method", "linespec", "list", "method", "mfparams", "mftype",
+    "grow", "index", "index2", "inner", "interp2method", "linespec", "list", "listnew", "method", "mfparams", "mftype",
     "nofield", "notcell", "notstruct", "optname", "optvalue", "outputs", "range", "regexback", "regexbad",
     "regexnew", "regexrep", "reshape", "ruletext", "scanformat", "size", "strnum",
     "structarray", "structassign", "subrange", "systemset", "trapz",

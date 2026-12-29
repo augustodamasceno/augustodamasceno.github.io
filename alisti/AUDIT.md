@@ -226,6 +226,10 @@ in MATLAB R2026b, where it ended in an error, and `test_refused.py` checks that 
 | Rng | 23 | `rng(-1); r=1;` | error `integer` |
 | ComparisonMethod | 114 | `r=sort(["b" "a"],'ComparisonMethod','abs');` | error `ordertype` |
 | Max and min | 15 | `r=max([1+1i -2;NaN 2],[],2,'C','a');` | error `orderopt` |
+| A list of places on the left | 23 | `c=cell(1,3);[c{:}]=5;r=c;` | error `multi` |
+| The first of a list | 9 | `r=evalc(5);` | error `notfn` |
+| Eval | 19 | `eval();` | error `arity` |
+| The stack of an error | 1 | `try,error('m');catch e,r=e.stack(1).name;end;` | error `index` |
 
 ## Conventions that follow MATLAB
 
@@ -1744,7 +1748,7 @@ The tests compare every line and every script with the reference, value by value
 it comes from a function without one right answer (`sin`, `exp`, `randn`, `gamma`, the distributions and the
 others of `INEXACT` in `tests/oracle.py`), in its own line or in a line that made a variable it reads. Every
 other value must be the same double. This table has each value that is not the double of the reference, in
-the batteries where one is: `engine.json` (24776 lines), `numbers.json` (1302 lines), `stats.json` (4231 lines), `interp.json` (25833 lines), `program.json` (706 scripts), `doc.json` (1211 examples).
+the batteries where one is: `engine.json` (24776 lines), `numbers.json` (1302 lines), `stats.json` (4231 lines), `interp.json` (25833 lines), `program.json` (706 scripts), `doc.json` (1220 examples).
 For the distributions and for `gamma`, `erf` and the like the reference is the exact value, rounded once.
 
 | Battery | Script, by its first line | Line | Values | Largest difference | Functions behind the value |
