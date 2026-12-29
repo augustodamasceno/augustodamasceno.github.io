@@ -54,8 +54,9 @@ The email never appears whole in the HTML. Use `_includes/email-text.html` and t
 Math, science and engineering lab at `/alisti/`. Compatibility goes one way: code written in Alisti runs in MATLAB.
 Alisti always takes MATLAB's interface (names, call forms, arrays, syntax, defaults such as the dimension) and checks
 every result against NumPy. Where NumPy has nothing similar, the reference is built from NumPy code. The site says
-both where it presents Alisti (home page, apps page, Alisti page and its `description`). For copyright, it says only
-that the interface of functions and arrays is the same as MATLAB's, so Alisti code runs in MATLAB. Never say Alisti
+both where it presents Alisti (home page, apps page, the About window of the Alisti page and its `description`). The line beside the title
+of the Alisti page says only "Lab for math, science and engineering." (`lead` in `_data/i18n.yml`). The term to use is
+"MATLAB-compatible syntax" (PT "sintaxe compatível com o MATLAB"), so Alisti code runs in MATLAB. Never say Alisti
 has part of MATLAB or copies it.
 Code in `alisti/src/`, one file per area. Every function needs cases
 in `alisti/tests/<name>.test.js`, whose output `<name>.json` is checked by `test_<name>.py` against NumPy. Results

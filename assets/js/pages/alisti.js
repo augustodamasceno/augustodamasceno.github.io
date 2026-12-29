@@ -2671,6 +2671,9 @@
   const closeFile = (i, focus = false) => {
     files[active].text = code.value;
     if (dirty(files[i]) && !window.confirm(fill(s.close_file, { name: files[i].name }))) return;
+    dropFile(i, focus);
+  };
+  const dropFile = (i, focus = false) => {
     files.splice(i, 1);
     if (!files.length) files.push({ name: 'script.alt', text: '', clean: '', top: 0 });
     active = Math.min(i <= active && active > 0 ? active - 1 : active, files.length - 1);
@@ -2799,6 +2802,36 @@
     }
   });
 
+  // The text of an example script, as the text area keeps it.
+  const exampleText = async (path) => {
+    const r = await fetch(`${examples.dataset.base}${path}.alt`);
+    if (!r.ok) throw new Error(r.status);
+    return (await r.text()).replace(/\r\n?/g, '\n');
+  };
+  // Opens a file that comes in. When the Editor is full, the oldest example with no changes closes first, and the page says so: the
+  // menu opens it again. Without this the new script stayed out, and Run ran the one before it. The text of a file is compared with
+  // that of the example, so a file that the user changed stays open, saved or not.
+  const bring = async (name, raw) => {
+    const text = raw.replace(/\r\n?/g, '\n');
+    files[active].text = code.value;
+    if (files.length >= FILES_MAX && !files.some((f) => f.name === name && f.text === text)) {
+      const paths = exampleList.flatMap((g) => g.list.map((e) => [e.file, `${g.dir}/${e.file}`]));
+      // The file in front is the last one to close.
+      for (const f of [...files.filter((_, i) => i !== active), files[active]]) {
+        // A second file with the name of an example has a number after it: sine2.alt.
+        const stem = f.name.replace(/\.alt$/i, '');
+        const same = paths.filter(([file]) => stem.startsWith(file) && /^\d*$/.test(stem.slice(file.length)));
+        const texts = await Promise.all(same.map(([, path]) => exampleText(path).catch(() => null)));
+        if (f === files[active]) f.text = code.value;
+        if (!texts.includes(f.text) || !files.includes(f)) continue;
+        dropFile(files.indexOf(f));
+        tell(fill(s.files_room, { name: f.name }));
+        break;
+      }
+    }
+    return load(name, text);
+  };
+
   // The example menu: an area first, then the scripts of that area in a second list.
   areas.addEventListener('change', () => {
     const g = exampleList[Number(areas.value)];
@@ -2813,9 +2846,7 @@
     examples.value = '';
     if (!file) return;
     try {
-      const r = await fetch(`${examples.dataset.base}${file}.alt`);
-      if (!r.ok) throw new Error(r.status);
-      load(`${file.split('/').pop()}.alt`, await r.text());
+      await bring(`${file.split('/').pop()}.alt`, await exampleText(file));
     } catch {
       tell(s.example_error, 'alisti__error');
     }
@@ -2828,7 +2859,7 @@
     const text = file.size <= FILE_MAX ? await file.text().catch(() => null) : null;
     // A text file has no NUL bytes.
     if (text === null || text.includes('\0')) { tell(fill(s.open_error, { name: file.name }), 'alisti__error'); return; }
-    load(/\.alt$/i.test(file.name) ? file.name : `${file.name}.alt`, text);
+    await bring(/\.alt$/i.test(file.name) ? file.name : `${file.name}.alt`, text);
   });
   $('alisti-save').addEventListener('click', () => {
     const url = URL.createObjectURL(new Blob([code.value], { type: 'text/plain;charset=utf-8' }));
@@ -2870,6 +2901,7 @@
     files[active].text = code.value;
     const same = files.findIndex((f) => f.text === text);
     if (same >= 0) showFile(same);
+    else if (files.length >= FILES_MAX) { bring('shared.alt', text).then((ok) => { if (ok) tell(s.share_loaded); }); return true; }
     else if (!load('shared.alt', text)) return false;
     tell(s.share_loaded);
     return true;

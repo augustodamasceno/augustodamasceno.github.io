@@ -525,7 +525,7 @@ def write(func_rows, totals, power_rows, root_rows, root_stats, engine_rows, mm_
     w("Every case of the test batteries where Alisti and NumPy give a different double, with the exact value.")
     w("Made by `alisti/tests/audit.py` from the `tests/*.json` files. Do not edit by hand.")
     w("")
-    w("Alisti's functions and arrays have the same interface as MATLAB's, and NumPy's results. So it is checked against NumPy, and this file")
+    w("Alisti has MATLAB-compatible syntax, and NumPy's results. So it is checked against NumPy, and this file")
     w("lists where the two differ. Where MATLAB and NumPy differ only by convention, Alisti follows MATLAB: a tie of")
     w("`round` goes away from 0 (`round(2.5)` is `3`, `numpy.round` gives `2`), `atan2` of two zeros is `0`, and")
     w("`hypot` with a NaN is NaN. Those cases have a section of their own and are left out of the other tables. So do the")

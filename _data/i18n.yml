@@ -45,7 +45,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. Its 501 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra, signals, control, statistics, differential equations, optimization and fuzzy logic, with 2-D and 3-D plots. The Editor loads 211 example scripts. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
+    alisti_text: "Math, science and engineering lab that runs in the browser. Its 501 functions have MATLAB-compatible syntax, so code written in Alisti also runs in MATLAB. They cover linear algebra, signals, control, statistics, differential equations, optimization and fuzzy logic, with 2-D and 3-D plots. The Editor loads 211 example scripts. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     alisti_refs: Sources and licenses
@@ -101,6 +101,7 @@ en:
       alisti:
         title: "Alisti"
         text: "Lab for math, science and engineering. Its code runs in MATLAB too, and results are tested against NumPy."
+        lead: "Lab for math, science and engineering."
   terminal:
     title: Terminal
     output: Terminal output
@@ -896,7 +897,7 @@ en:
       input: "Type an expression"
       note_example: "Type an expression and press Enter. Examples:"
       note_help: "lists what Alisti does."
-      note_tests: "Functions and arrays have the same interface as MATLAB's, so code written here also runs in MATLAB. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
+      note_tests: "Alisti has MATLAB-compatible syntax, so code written here also runs in MATLAB. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
       code: "Code and tests"
       offline: "Run it offline"
       memory: "Memory"
@@ -1452,6 +1453,7 @@ en:
         run_empty: "The editor is empty."
         close_file: "{name} has changes you did not save. Close it?"
         files_max: "The Editor holds {n} files. Close one to open another."
+        files_room: "The Editor was full, so {name} closed. It is an example with no changes, and the menu opens it again."
         open_error: "Could not read {name}. Alisti opens .alt text files up to 1 MB."
         example_error: "Could not load the example. Check the connection and try again."
         close: "Close {name}"
@@ -2051,7 +2053,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 501 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear, sinais, controle, estatística, equações diferenciais, otimização e lógica fuzzy, com gráficos 2-D e 3-D. O Editor carrega 211 scripts de exemplo. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 501 funções têm sintaxe compatível com o MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear, sinais, controle, estatística, equações diferenciais, otimização e lógica fuzzy, com gráficos 2-D e 3-D. O Editor carrega 211 scripts de exemplo. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     alisti_refs: Fontes e licenças
@@ -2107,6 +2109,7 @@ pt:
       alisti:
         title: "Alisti"
         text: "Laboratório de matemática, ciência e engenharia. O código roda também no MATLAB, e os resultados são testados contra o NumPy."
+        lead: "Laboratório de matemática, ciência e engenharia."
   terminal:
     title: Terminal
     output: Saída do terminal
@@ -2902,7 +2905,7 @@ pt:
       input: "Digite uma expressão"
       note_example: "Digite uma expressão e aperte Enter. Exemplos:"
       note_help: "mostra o que o Alisti faz."
-      note_tests: "As funções e os arrays têm a mesma interface do MATLAB, então o código escrito aqui também roda no MATLAB. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
+      note_tests: "O Alisti tem sintaxe compatível com o MATLAB, então o código escrito aqui também roda no MATLAB. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
       code: "Código e testes"
       offline: "Rodar offline"
       memory: "Memória"
@@ -3458,6 +3461,7 @@ pt:
         run_empty: "O editor está vazio."
         close_file: "{name} tem mudanças que não foram salvas. Fechar mesmo assim?"
         files_max: "O Editor guarda até {n} arquivos. Feche um para abrir outro."
+        files_room: "O Editor estava cheio, então {name} fechou. É um exemplo sem mudanças, e o menu abre de novo."
         open_error: "Não deu para ler {name}. O Alisti abre arquivos .alt de texto com até 1 MB."
         example_error: "Não deu para carregar o exemplo. Confira a conexão e tente de novo."
         close: "Fechar {name}"

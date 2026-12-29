@@ -411,6 +411,25 @@ say('colors', colors);
 await front(3);
 await run("h(1).Color = '#102030';");
 say('behind', { was: colors.back, hidden: $('alisti-plot-1').hidden, now: await front(1) });
+// The Editor holds 12 files. An example opened after that takes the place of the oldest one with no changes, and Run runs the new one.
+await run('close all');
+const areaList = JSON.parse($('alisti-example-list').textContent);
+const inFront = () => d.querySelector('#alisti-files [aria-selected="true"]').innerText.replace(/\s+/g, ' ').trim();
+const openExample = async (dir, file) => {
+  $('alisti-area').value = String(areaList.findIndex((g) => g.dir === dir));
+  $('alisti-area').dispatchEvent(new W.Event('change'));
+  $('alisti-examples').value = dir + '/' + file;
+  $('alisti-examples').dispatchEvent(new W.Event('change'));
+  for (let i = 0; i < 120 && !inFront().startsWith(file + '.alt'); i++) await nap(25);
+};
+const titlesNow = () => [...d.querySelectorAll('.alisti__panel--plot')].filter((p) => p.getClientRects().length).flatMap((p) => [...p.querySelectorAll('.alisti__title')].map((e) => e.textContent));
+const runExample = async (dir, file) => { await openExample(dir, file); $('alisti-run').click(); await idle(); return { tab: inFront(), titles: titlesNow(), tabs: fileTabs(), status: $('alisti-editor-status').innerText }; };
+$('alisti-tab-editor').click();
+await openExample('math', 'taylor');
+$('alisti-code').value += '\n% mine';
+$('alisti-code').dispatchEvent(new W.Event('input', { bubbles: true }));
+for (const g of areaList) for (const e of g.list) if (fileTabs().length < 12) await openExample(g.dir, e.file);
+say('fullEditor', { before: fileTabs(), first: await runExample('geometry', 'polygons'), second: await runExample('geometry', 'triangle') });
 """
 
 WRAPPER = r"""<!doctype html><meta charset="utf-8"><iframe id="f" src="/alisti/" style="width:1280px;height:800px;border:0"></iframe>
@@ -934,6 +953,20 @@ class Page(unittest.TestCase):
         self.assertNotIn("rgb(16, 32, 48)", said["was"])
         self.assertTrue(said["hidden"])
         self.assertIn("rgb(16, 32, 48)", said["now"])
+
+    def test_full_editor(self):
+        """With 12 files in the Editor, an example still opens, in the place of the oldest one with no changes, and Run draws its
+        plot. A file that the user changed stays."""
+        said = self.said["fullEditor"]
+        self.assertEqual(len(said["before"]), 12)
+        for part, tab, title in (("first", "polygons.alt", "Circle between two hexagons"), ("second", "triangle.alt", "Centers of a triangle and the Euler line")):
+            self.assertTrue(said[part]["tab"].startswith(tab), said[part]["tab"])
+            self.assertEqual(said[part]["titles"][0], title)
+            self.assertEqual(len(said[part]["tabs"]), 12)
+            self.assertTrue(any(t.startswith("taylor.alt") for t in said[part]["tabs"]))
+            closed = re.search(r"so (\S+) closed", said[part]["status"])
+            self.assertIsNotNone(closed, said[part]["status"])
+            self.assertFalse(any(t.startswith(closed[1]) for t in said[part]["tabs"]))
 
     def test_no_header(self):
         """The page of Alisti has no header and no footer of the site, in both languages. The line of the title has the

@@ -11,7 +11,7 @@ layout: default
     <header class="section__header">
       <a class="app__back" href="{{ home | append: 'apps/' | relative_url }}">{{ t.app.common.back }}</a>
       <h1>{{ item.title }}</h1>
-      <p class="lead">{{ item.text }}</p>
+      <p class="lead">{{ item.lead | default: item.text }}</p>
       {%- if page.bare %}
       {% include lang-switch.html %}
       {%- endif %}

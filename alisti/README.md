@@ -12,7 +12,7 @@ in either one), ends a run that takes too long, and the variables keep the value
 opens and saves `.alt` files, which are plain text, and loads the 211 example scripts in `examples/`, one folder per area (math, geometry, combinatorics, numerical methods, computer engineering, machine learning, neural networks, language models, search and games, fuzzy logic, FPGA design,
 signals, circuits, mechanics, electromagnetism, waves, quantum physics, materials, statistics, optimization, control), from a sine wave to PID control with anti-windup, an RC filter on log axes,
 a resistor network, the heat of a plate in 3-D, Gaussian elimination, Runge-Kutta, the simplex method, a Hamming code, CRC-8, RSA, a cache simulation, the orbit of a planet, the field of two charges, a plucked string, the levels of a finite well, a measured X-ray pattern, the Platonic solids, the birthday problem, k-means, a decision tree, a network that learns XOR, the attention of a language model, Q-learning, a CORDIC and a UART receiver. It holds up to 12
-files in tabs, colors keywords, text and comments, and marks a file with changes not saved. Share copies a link with
+files in tabs (when it is full, a new one takes the place of the oldest example with no changes), colors keywords, text and comments, and marks a file with changes not saved. Share copies a link with
 the script in its address, after `#code=`, so no server keeps it; the link opens the script in a new tab. A link holds up to 8,000 characters, and the page reads it once and takes it out of the address. What the Editor has to say shows next to its buttons. The
 command line keeps its last 200 lines in the browser (arrow up brings them back), and Tab completes the name of a
 variable, a function or a command. `who` and `whos` list the variables. `save` writes them to a `.alt` script that
@@ -23,7 +23,7 @@ a new group there. The ⋮ of each group, or a right click on a tab, lists the s
 touch. The menu also shares the open plots among groups of their own: side by side, stacked or in a grid. The Colors menu changes the colors of the page and of the plots: Original has those of the site, Ocean, Forest, Amber, Graphite and High contrast are dark, and Lilac and Paper are light. Profiles saves the layout, the variables, the plots and the Editor files under a name, in this browser, and opens them again. It also writes them to `alisti-session.json` and reads them from it. The page has no header and no footer of the site. The link to the apps and the link to the other language are on the line of the title. Focus hides the title and these links, and Esc brings them back. The page keeps the layout, the
 open files and the palette in the browser (`localStorage`).
 
-Functions and arrays have the same interface as MATLAB's, so code written in Alisti runs in MATLAB. The Doc tab of the page
+Alisti has MATLAB-compatible syntax, so code written in Alisti runs in MATLAB. The Doc tab of the page
 lists every function, with its call forms. This file names the main ones. Names and call
 forms are MATLAB's: `nthroot(x, n)`, `round(x, n)`, `atan2(y, x)`, `pi`, `Inf`, `NaN`, `clc`, `clear a`, `clear all`, `figure(2)`, `close
 all`, `[1 2; 3 4]`, `1:0.5:3`, `A(2, :)`, `A(end)`, `A(:)`, `A(2, 3) = 5`, `A(:, 1) = []`, `A'`, `A * B`, `.*`,
