@@ -297,9 +297,10 @@ def boxes(args, bad, name, real, texts):
         raise bad("boxes")
     if labels is not None and len(labels) != len(samples):
         raise bad("boxform")
-    rows, outx, outy = [], [], []
+    rows, outx, outy, count = [], [], [], []
     for i, s in enumerate(samples):
         v = np.sort(s[~np.isnan(s)], kind="stable")
+        count.append(float(v.size))
         if not v.size:
             rows.append([math.nan] * 5)
             continue
@@ -311,5 +312,5 @@ def boxes(args, bad, name, real, texts):
         outx += [i + 1.0] * int(far.sum())
         outy += v[far].tolist()
     q2, q1, q3, low, high = np.array(rows, dtype=np.float64).T
-    return {"x": np.arange(1.0, len(samples) + 1), "y": q2, "q1": q1, "q3": q3, "low": low, "high": high, "outx": np.array(outx, dtype=np.float64),
+    return {"x": np.arange(1.0, len(samples) + 1), "y": q2, "count": np.array(count), "q1": q1, "q3": q3, "low": low, "high": high, "outx": np.array(outx, dtype=np.float64),
             "outy": np.array(outy, dtype=np.float64), "labels": labels or names, "spec": LINE}

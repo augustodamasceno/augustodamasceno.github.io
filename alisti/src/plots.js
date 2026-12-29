@@ -217,7 +217,7 @@
     }
     if (!samples.length || samples.length > MAX_BOXES) t.bad('boxes', undefined, MAX_BOXES);
     if (labels && labels.length !== samples.length) t.bad('boxform');
-    const cols = { x: [], y: [], q1: [], q3: [], low: [], high: [], outx: [], outy: [] };
+    const cols = { x: [], y: [], count: [], q1: [], q3: [], low: [], high: [], outx: [], outy: [] };
     samples.forEach((all, i) => {
       const v = all.filter((s) => !Number.isNaN(s)).sort((p, q) => p - q);
       const at = v.length ? Array.from(mm.values(A.stats.run('quantile', [new mm.Mat(1, v.length, Float64Array.from(v)), new mm.Mat(1, 3, Float64Array.of(0.25, 0.5, 0.75))], t.bad)[0])) : [NaN, NaN, NaN];
@@ -226,6 +226,7 @@
       const inside = v.filter((s) => !(s < from) && !(s > to));
       cols.x.push(i + 1);
       cols.y.push(q2);
+      cols.count.push(v.length);
       cols.q1.push(q1);
       cols.q3.push(q3);
       cols.low.push(v.length ? Math.min(inside[0], q1) : NaN);

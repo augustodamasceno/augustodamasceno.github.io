@@ -3,7 +3,7 @@
 ![Alisti in use: a matrix, its eigenvalues and a linear system on the command line, the variables in the Memory tab, an error with its reason, a plot, an example run from the Doc tab, a script typed in the Editor, five example scripts (a fuzzy system that brakes a car, four solids in 3-D, PID control, k-means and a terrain), the six plots in a grid and a profile saved](../assets/img/alisti-demo-en.gif)
 
 Math, science and engineering lab that runs in the browser. The page is `/alisti/` (`index.html` here and
-`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, errors, 483 functions and 12 commands. The command line, Memory, Editor, Doc and each plot are panels: tabs in groups, with a split to drag between two groups. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
+`pt/alisti/index.html`). It has a command line with arithmetic, matrices, complex numbers, text, cell arrays, structs, logic, loops, numerical methods, fuzzy logic, special functions, prime numbers, variables, errors, 484 functions and 12 commands. The command line, Memory, Editor, Doc and each plot are panels: tabs in groups, with a split to drag between two groups. Memory shows each variable as bytes at its address. Each plot opens a new tab, Plot 1, Plot 2
 and so on, unless `hold on` or `subplot` puts it in the current one. Plots can be lines, steps, stems, bars, filled polygons, stacked areas, error bars, box plots, pies, arrows, contours, polar plots, 3-D points, lines and
 surfaces, and matrices as colored cells. An axes takes up to 9 lines or groups of bars. A plot tab saves its figure as SVG or PDF, which keep it as lines and text, or as PNG or JPG. Doc lists the syntax and every function, with its call forms and examples that run with one click. Editor holds a script: Run (or Ctrl+Enter) reads the whole file, then
 runs it and stops at the first error. Lines and scripts run in a Web Worker, so the page stays free. Stop, next to the command line and next to Run in the Editor (or Ctrl+C
@@ -46,7 +46,7 @@ size(A)`, `'it''s'`, `"say ""hi"""`, `['ab' 'cd']`, `"a" + 1`, `["a" "bc"]`, `sp
 `format short`, `plot(x, y, '--o')`, `plot(x, Y)` (a line for each column), `bar(Y)` (groups), `semilogy`, `semilogx`, `loglog`, `stairs`, `stem(x, y)`, `fill(x, y, 'g')`,
 `quiver(X, Y, U, V)`, `contour(X, Y, Z, n)`, `contourf`, `axis equal`, `axis square`, `scatter`, `bar`, `histogram(x, n)`, `title`, `xlabel`, `ylabel`,
 `plot(x, y, 'LineWidth', 2, 'DisplayName', 'a')`, `scatter(x, y, sizes, c, 'filled')`, `bar(y, 0.5)`, `title({'line 1', 'line 2'})`, `quiver(X, Y, U, V, 0, 'w')`, `legend('a', 'b')`, `legend show`,
-`xlim([0 5])`, `ylim`, `zlim`, `clim`, `rlim`, `thetalim`, `xline(2, '--', 'limit')`, `yline`, `cmap = colormap`,
+`xlim([0 5])`, `r = xlim`, `v = xticks`, `ishold`, `axis ij`, `axis image`, `ylim`, `zlim`, `clim`, `rlim`, `thetalim`, `xline(2, '--', 'limit')`, `yline`, `cmap = colormap`,
 `sprintf('%*d', 5, x)`, `sprintf('%2$s %1$s', a, b)`, `hold on`, `grid on`, `axis([0 1 -1 1])`, `axis tight`, `axis off`, `subplot(2, 1, 1)`, `figure`,
 `plot3(x, y, z, 'r')`, `surf(X, Y, Z)`, `mesh(Z)`, `view(az, el)`, `view(2)`, `zlabel`, `imagesc(x, y, C)`,
 `imagesc(C, [0 1])`, `colorbar`, `colormap hot`, `colormap(map)`, `jet(64)`, `shading interp`, `errorbar(x, y, err, 'o')`,
@@ -274,8 +274,7 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   and `hold on` with no plot opens one. `hold all` is `hold on`. `figure(n)` takes a whole number from 1 to 999, where
   MATLAB takes up to 2147483646, and after it the next plot is drawn in plot n, in the place of what it shows.
   `figure`, `close` and `clf` give no value, so `h = figure` is an error. `close` takes nothing, `all` or one number:
-  `close([1 2])`, `close all force` and `clf reset` are errors. `close(n)` of a plot that is not open is an error line
-  of the page, and the script goes on, where MATLAB stops. The plots are in the page, and the engine does not see them.
+  `close([1 2])`, `close all force` and `clf reset` are errors. `close(n)` of a plot that is not open is an error, as in MATLAB.
 - `pause` and `drawnow` do nothing. Alisti does not wait, and it shows each plot as it is drawn. `pause(s)` takes one
   finite number and `drawnow` only the word `limitrate`. `pause('on')` and `r = pause(0)` are errors.
 - A plot with `hold off` opens a new tab, unless the current axes is empty or part of a `subplot` grid. MATLAB draws
@@ -298,13 +297,22 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
 - `fplot` starts with 101 points and halves the parts where the curve bends, up to 5 times. MATLAB picks its points in another way. A jump of a tenth of the
   height that stays after that is a gap, and near a pole the y axis shows the middle 90% of the values. The function gives one number for each x.
 - `patch` takes one color or a number for each polygon. A number for each corner and options such as `'EdgeColor'` are errors.
-- `xticks`, `xticklabels`, `xscale` and the others give no value, so `t = xticks` is an error. There is no `zticks`.
+- `r = xlim`, `r = axis`, `v = xticks`, `w = xscale`, `c = clim` and `[az, el] = view` read the current axes, and `xlim('mode')` and `xticks('mode')` say
+  who set them. `ishold` says if `hold` is on. With no plot open they give the values of empty axes and open none, where MATLAB opens a figure. `t = xticklabels`,
+  `T = view` (the matrix) and `xlim(ax)` of an axes object are errors. There is no `zticks`.
+- The ends and the ticks of an axis follow a rule found by typing 1,176 calls in MATLAB R2026b. The step is 1, 2 or 5 times a power of ten. An end goes out to the
+  next tick when that adds up to a quarter of the range, and stays at the data when it adds more. In MATLAB the number of steps goes with the size of the window.
+  Alisti always takes that of a figure of the usual size, for its grid of `subplot`, so `r = xlim` does not depend on the screen. The page shows fewer ticks when there is no room for their texts.
+- These cases give other ends in MATLAB: the arrows of `quiver`, whose heads count there, `axis equal`, which widens the limits by the shape of the window where Alisti makes the plot box
+  smaller, `fplot` over a very short interval, a log axis with no value above 0, and a few ranges such as `[0 0.3]` in a small `subplot`, one tick more or less.
+- `axis` takes `tight`, `auto`, `equal`, `image`, `square`, `normal`, `ij`, `xy`, `manual`, `vis3d`, `on` and `off`, more than one at a time, and `'auto x'` and the like. `padded`, `fill`
+  and `'auto xyz'` are errors. `axis vis3d` changes nothing.
 - `yyaxis` takes lines and upright bars. A plot with `hold off` clears the side in use only, as MATLAB.
 - `legend` takes `'Location'` and `'Orientation'`, but the names always stay above the plot.
 - `scatter` and `scatter3` take a size and a color for each point, or one for all: `scatter(x, y, 40, c, 'filled')`. A number in `c` goes through the
   color map. A size is the area of the point in points squared, as MATLAB. `Inf` as a size is an error.
 - A plot statement with nothing to draw, such as `plot([])` or `plot(NaN, NaN)`, opens empty axes, as MATLAB. One with no value at all, `plot()`, is an error in both.
-- `xlim` and the other limits give no value, so `lim = xlim` is an error. `xlim` and `ylim` take no `'manual'`.
+- `xlim` and `ylim` take no `'manual'` and no `'padded'`. `axis manual` keeps the ends.
 - `histogram(x)` and `histcounts(x)` choose the bins as MATLAB does: one bin for each whole number when the values are whole and at
   most 50 apart, and Scott's rule in any other case, with the width moved to 1, 2, 3, 5 or 10 times a power of ten. `histogram(x, n)`
   and `histcounts(x, n)` have MATLAB's edges: the first on a round number at or under the smallest value, then the smallest round
@@ -312,8 +320,8 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   in MATLAB R2026b, and Alisti gives the same edges in 522. The other 4: a width a few bits under a power of ten, where MATLAB's
   `log10` rounds the other way (1), and one value of 2^53 or more, an error in Alisti (3). `single` and integer values
   follow the same rules, in 35 more calls. Options such as `'BinWidth'` are errors. `histcounts(x, edges)` counts as MATLAB does.
-- `hold`, `grid`, `axis`, `legend`, `colorbar`, `colormap`, `shading`, `xlim` and the other limits take MATLAB's command form (`hold on`) with one word. MATLAB takes
-  more words.
+- `hold`, `grid`, `axis`, `legend`, `colorbar`, `colormap`, `shading`, `xlim` and the other limits take MATLAB's command form (`hold on`) with one word, and `axis` with more. MATLAB takes
+  more words in all of them.
 - `surf`, `mesh` and `plot3` start in MATLAB's default view, az = -37.5 and el = 30, and `view` turns them, by
   MATLAB's `viewmtx`. Faces are drawn from the back to the front, each in the color of its first corner, as
   MATLAB's faceted shading. Lines and markers go over every face, where MATLAB hides the parts behind one. The box is
@@ -324,7 +332,7 @@ is 1×1, `[1 2 3]` is 1×3 and `[]` is 0×0.
   the current map. `shading interp` is drawn as up to 64 flat parts in each face, and `shading` leaves `mesh` as it is.
 - A polar plot and an x-y plot cannot share an axes. `polarplot(rho)` puts the first value at 0 and the last at 2 pi. `axis` does
   nothing on a polar axes, where `rlim` and `thetalim` set the limits. `xlim`, `ylim`, `zlim`, the ticks, `xlabel`, `xscale`, `yscale`, `view` and `axis equal` on
-  polar axes write an error line, and so do `rlim` and `thetalim` on any other axes. The script goes on, where MATLAB stops: the page keeps the axes, and the engine does not see them.
+  polar axes are errors, and so are `rlim` and `thetalim` on any other axes, as in MATLAB.
 - `errorbar` takes each length with the size of `y`, or `[]` for no bar on that side. `area` takes one vector `x`.
 - The color of a value is MATLAB's scaled index. NaN cells of `imagesc` are left empty. `imagesc` draws a matrix of any size: past
   40000 cells the plot holds a picture with a pixel for each cell. `surf` and `mesh` draw up to 10000 faces. MATLAB has no such limit.
@@ -709,6 +717,7 @@ license and where Alisti uses it. [`INSTALL.md`](INSTALL.md) shows how to run Al
 | `src/linalg.js`               | `rank`, `pinv`, `expm`, `A^p`, `lu`, `qr`, `chol`, `cond`, `null`, `orth` |
 | `src/bits.js`                 | `bitand`, `bitshift`, `dec2bin`, `hex2dec`: whole numbers as 64 bits |
 | `src/figure.js`               | Ticks, log axes, line styles, histogram bins, colors, 3-D view, contours |
+| `src/axes.js`                 | The open figures, what each axes holds, and the ends and the ticks of an axis |
 | `src/layout.js`               | Where each panel of the page is: groups of tabs, splits, hidden panels |
 | `src/session.js`              | A session as JSON: layout, variables, plots and Editor files, and the check of a file that is opened |
 | `tests/<name>.test.js`        | Battery of cases for `src/<name>.js`                               |
@@ -786,6 +795,12 @@ marching squares; `test_figure.py` runs the same steps in Python and checks ever
 are checked by `test_engine.py`, against the ticks of the axis. The maps `gray`, `hot`, `jet` and `cool` and the colors of
 `shading interp` must match the same maps built with NumPy, bit for bit. `test_engine.py` checks what `errorbar`, `area` (against
 `numpy.cumsum`) and `polarplot` draw.
+
+`axes.js` keeps the open figures twice: in the worker, for `r = xlim` and the others, and in the page, which draws. `axes_ref.py` is a second
+implementation in Python, written from the calls typed in MATLAB. `axes.test.js` runs 8,089 sessions of plots, changes and reads, and `test_axes.py` compares every value,
+every error and the figures that stay open. It checks that the ends of 4,324 ranges hold the data, that the ticks go up inside them, and that no end goes out
+by more than a quarter. Then the figures go to a new workspace, as the page sends them to a new worker, and every read must give the same there.
+`test_values.py` compares 798 of the calls with what MATLAB printed, and `test_refused.py` 21 that MATLAB refuses.
 
 The bit functions (`bitand`, `bitor`, `bitxor`, `bitshift`) must give NumPy's `uint64` operators, and `dec2bin`,
 `dec2hex`, `bin2dec` and `hex2dec` must give `numpy.binary_repr`, `numpy.base_repr` and Python's `int(text, base)`.

@@ -211,6 +211,7 @@ Alisti with each one. The calls where MATLAB stopped with an error are in `tests
 | The rule of `del2`, how far `integral` goes and how it takes x near the ends, the first points and the limits of `quad`, `quadl` and `quadv`, and the values that the new outputs of `filter`, `polyfit`, `polyval`, `corrcoef`, `histcounts` and `log2` take and give | 1,345 | `src/signal.js`, `src/solve.js`, `src/numeric.js`, `src/data.js`, `src/interp.js`, `src/engine.js` |
 | `'MissingPlacement'` and `'ComparisonMethod'` in `sort`, `sortrows`, `issorted`, `max` and `min`, `'reverse'` in `cumsum` and the like, `single` in `\`, `/` and `^`, `A \ b` with fewer rows than columns, and the settings of `rng` | 2,338 | `src/engine.js`, `src/types.js`, `src/data.js`, `src/numeric.js`, `src/random.js` |
 | Lists of places on the left, as in `[c{:}] = deal(0)`, the first value of a list, what a line shows when it sets a name twice, `eval`, and the stack of an error | 296 | `src/engine.js`, `src/program.js`, `src/language.js` |
+| The ends and the ticks of an axis, the room beside bars, stems and boxes, the limits of the colors, the words of `axis`, and what `r = xlim` and the others give | 1,176 | `src/axes.js`, `src/engine.js` |
 
 ## Tests only
 

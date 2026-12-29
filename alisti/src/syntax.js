@@ -668,7 +668,11 @@
   // MATLAB's command syntax, for rng and the figure words that take one: hold on is hold('on') and rng default is
   // rng('default'). A name of these, a word of letters, then maybe ; and a comment. Other lines stay as they are.
   const COMMAND = /^(\s*)(rng|hold|grid|axis|legend|colorbar|colormap|shading|xlim|ylim|zlim|clim|rlim|thetalim|warning|yyaxis|xscale|yscale|zscale|xticks|yticks|xticklabels|yticklabels|close|drawnow)(\s+)([A-Za-z]+)(\s*;?\s*(?:%.*)?)$/;
+  // axis takes some words, as axis equal tight.
+  const WORDS = /^(\s*)axis((?:\s+[A-Za-z][A-Za-z0-9]*)+)(\s*;?\s*(?:%.*)?)$/;
   const command = (text) => {
+    const w = WORDS.exec(text);
+    if (w) return `${w[1]}axis(${w[2].trim().split(/\s+/).map((v) => `'${v}'`).join(', ')})${w[3]}`;
     const m = COMMAND.exec(text);
     return m ? `${m[1]}${m[2]}('${m[4]}')${m[5]}` : text;
   };

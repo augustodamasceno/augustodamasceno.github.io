@@ -42,7 +42,7 @@ SRC = TESTS.parent / "src"
 # Load order: each file may use the ones before it.
 EXAMPLES = TESTS.parent / "examples"
 DOC = TESTS.parent.parent / "_data" / "alisti_doc.json"
-SOURCES = ["literal.js", "arithmetic.js", "functions.js", "special.js", "complex.js", "matrix.js", "data.js", "text.js", "random.js", "syntax.js", "workspace.js", "cell.js", "strings.js", "pattern.js", "fuzzy.js", "numbers.js", "solve.js", "interp.js", "sets.js", "helpers.js", "language.js", "stats.js", "signal.js", "control.js", "optim.js", "schur.js", "types.js", "plots.js", "engine.js", "program.js", "numeric.js", "fourier.js", "eigen.js", "linalg.js", "bits.js", "figure.js", "layout.js", "session.js"]
+SOURCES = ["literal.js", "arithmetic.js", "functions.js", "special.js", "complex.js", "matrix.js", "data.js", "text.js", "random.js", "syntax.js", "workspace.js", "cell.js", "strings.js", "pattern.js", "fuzzy.js", "numbers.js", "solve.js", "interp.js", "sets.js", "helpers.js", "language.js", "stats.js", "signal.js", "control.js", "optim.js", "schur.js", "types.js", "plots.js", "engine.js", "program.js", "numeric.js", "fourier.js", "eigen.js", "linalg.js", "bits.js", "figure.js", "axes.js", "layout.js", "session.js"]
 
 # The seed of harness.js. Another one goes in the address of the page, and its json into a folder of its own.
 SEED = 20261211

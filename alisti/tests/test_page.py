@@ -151,9 +151,10 @@ await run('close all');
 const widths = () => inPlot('.alisti__bar', (e) => (e.getAttribute('d').match(/M[^M]+/g) || []).map((part) => { const at = part.match(/-?[\d.]+/g).map(Number); return at[8] - at[0]; })).flat();
 await run('bar([1 2 3], 0.4)');
 const thin = widths();
+const thinRange = await last('diff(xlim)');
 await run('close all');
 await run('bar([1 2 3])');
-say('bars', [thin, widths()]);
+say('bars', [thin, widths(), thinRange, await last('diff(xlim)')]);
 await run('close all');
 // Nine columns: 3 solid, 3 hollow and 3 with stripes, each once in the legend too. A tenth is an error.
 await run('bar(ones(2, 9))');
@@ -575,10 +576,12 @@ class Page(unittest.TestCase):
         self.assertEqual([p[1] for p in points], [1, 2], points)
         self.assertNotEqual(points[0][0], points[1][0])
         self.assertAlmostEqual(points[0][2][0], 9, delta=0.1)
-        thin, usual = said["bars"]
+        thin, usual, *shown = said["bars"]
+        # The axes of thinner bars is shorter, so a unit of x is wider there.
+        short, full = (float(text.split()[-1]) for text in shown)
         self.assertEqual((len(thin), len(usual)), (3, 3))
         for a, b in zip(thin, usual, strict=True):
-            self.assertAlmostEqual(a / b, 0.5, delta=0.02)
+            self.assertAlmostEqual(a * short / (b * full), 0.5, delta=0.02)
         self.assertNotIn("Error", said["emptyPlot"][0])
         self.assertEqual(said["emptyPlot"][1:3], [[1], 1])
 
@@ -656,7 +659,7 @@ class Page(unittest.TestCase):
             self.assertGreaterEqual(round(bottom - top, 6), 200)
         for box in (*wide, *one, said["legend"]):
             self.assertGreaterEqual(len(box["ticks"]), 4)
-            self.assertGreaterEqual(box["lines"], 8, "a tick with no label keeps its line")
+            self.assertGreaterEqual(box["lines"], max(6, len(box["ticks"])), "a tick with no label keeps its line")
             for i, (text, tilted, *a) in enumerate(box["ticks"]):
                 for other, turned, *b in box["ticks"][i + 1:]:
                     if not (tilted or turned):

@@ -175,20 +175,13 @@
   };
 
   // ----- panels: the command line, Memory, Editor, Doc, then Plot 1, Plot 2... -----
-  // The open figures by number and the current one, as MATLAB's gcf. hold is kept by each axes, as MATLAB.
-  const figs = new Map();
-  let current = null;
-  // The figures in the order they became the current one, the last at the end. When the current one closes, the one
-  // before it takes its place, as in MATLAB.
-  const order = [];
-  const turnTo = (n) => {
-    // again: figure(n) asked for this figure, so the next plot is drawn in it. Another figure ends that.
-    if (n !== current && figs.has(current)) figs.get(current).again = false;
-    const at = order.indexOf(n);
-    if (at >= 0) order.splice(at, 1);
-    order.push(n);
-    current = n;
-  };
+  // The open figures by number, the current one, as MATLAB's gcf, and what each axes holds (alisti/src/axes.js). The worker keeps
+  // the same, so that r = xlim gives what the plot shows.
+  const AX = Alisti.axes;
+  const F = AX.create({ open: (f) => openFigure(f), wipe: (f) => wipeFigure(f), close: (f) => closeFigure(f), dress: (to, sr, a) => dress(to, sr, a), tint: (rows) => cssMap(rows) });
+  const { figs, turnTo } = F;
+  // The figures that the worker has too. A new worker has none, and a session brings some that it does not have.
+  let told = new WeakSet();
   // Where each panel is stays in this browser.
   const LAYOUT_KEY = 'alisti-layout';
   const screen = AlistiScreen.create({
@@ -252,13 +245,12 @@
   // A color from the engine: one of the letters, or a code such as #ff8800.
   const inkOf = (c) => (c[0] === '#' ? c : LETTERS[c]);
   const DASH = { '-': null, '--': '8 5', ':': '2 4', '-.': '8 4 2 4', none: null };
-  const MAX_SERIES = 9;
+  const { MAX_SERIES } = AX;
   // The style of line k: from the 4th, a solid line becomes dashed; from the 7th, a line with no marker gets circles.
   const styled = (spec, k) => (k < 3 ? spec : { ...spec, line: spec.line === '-' ? '--' : spec.line, marker: k >= 6 && spec.marker === 'none' ? 'o' : spec.marker });
   // imagesc, surf, mesh, contour and contourf color their values from one map, dark to light (figure.colormap). They
   // take no line color and no legend entry. plot3, surf and mesh draw in 3-D. contour and contourf hold z but are flat.
-  const SHADED = new Set(['imagesc', 'surf', 'mesh', 'contour', 'contourf']);
-  const FLAT = new Set(['contour', 'contourf']);
+  const { SHADED, FLAT } = AX;
   // A solid color share parts of the way from the surface to color, for the face of fill: PDF has no see-through.
   const mixed = (root, color, share) => {
     const cs = getComputedStyle(root);
@@ -269,8 +261,7 @@
     if (!a || !b) return color;
     return `rgb(${a.map((v, i) => Math.round(v * share + b[i] * (1 - share))).join(',')})`;
   };
-  const SOLID = new Set(['plot3', 'scatter3', 'surf', 'mesh']);
-  const BARS = new Set(['bar', 'barh', 'histogram']);
+  const { BARS } = AX;
   // With 3 colors, the bars of the first 3 series are solid, those of the next 3 are hollow, and the last ones have stripes.
   // A color of their own keeps them solid. The face is mixed when the axes is drawn.
   const barLook = (sr) => (sr.k < 3 || (sr.spec && sr.spec.color) ? 0 : sr.k < 6 ? 1 : 2);
@@ -409,85 +400,6 @@
     return `M${f(base)} ${f(y0)}H${f(end - s * r)}Q${f(end)} ${f(y0)} ${f(end)} ${f(y0 + r)}V${f(y1 - r)}Q${f(end)} ${f(y1)} ${f(end - s * r)} ${f(y1)}H${f(base)}Z`;
   };
   const block = (x0, x1, y0, y1) => (x1 > x0 && y1 !== y0 ? `M${x0.toFixed(1)} ${y0.toFixed(1)}H${x1.toFixed(1)}V${y1.toFixed(1)}H${x0.toFixed(1)}Z` : '');
-  // The smallest and the largest of a list, in a loop: Math.min(...list) overflows the stack of JavaScript past about
-  // 125,000 values.
-  const lowHigh = (list) => {
-    let lo = Infinity;
-    let hi = -Infinity;
-    for (const v of list) { if (v < lo) lo = v; if (v > hi) hi = v; }
-    return [lo, hi];
-  };
-  // The extent of a series in x, with the room its bars take. Bars of a group (bar of a matrix) share that room:
-  // bar k of n takes the k-th of n equal parts.
-  const extent = (sr) => {
-    if (sr.edges) return { x: [sr.edges[0], sr.edges[sr.edges.length - 1]] };
-    // An image reaches half a cell past the first and last centers.
-    if (sr.kind === 'imagesc') {
-      const side = (ends, d) => [Math.min(ends[0], ends[1]) - Math.abs(d) / 2, Math.max(ends[0], ends[1]) + Math.abs(d) / 2];
-      return { x: side(sr.x, sr.dx), y: side(sr.y, sr.dy) };
-    }
-    // Arrows reach from each tail to its head.
-    if (sr.kind === 'quiver') {
-      const r = { x: [Infinity, -Infinity], y: [Infinity, -Infinity] };
-      for (let i = 0; i < sr.x.length; i++) {
-        for (const [px, py] of [[sr.x[i], sr.y[i]], [sr.x[i] + sr.u[i], sr.y[i] + sr.v[i]]]) {
-          if (!Number.isFinite(px) || !Number.isFinite(py)) continue;
-          r.x = [Math.min(r.x[0], px), Math.max(r.x[1], px)];
-          r.y = [Math.min(r.y[0], py), Math.max(r.y[1], py)];
-        }
-      }
-      return r.x[0] <= r.x[1] ? r : null;
-    }
-    // Error bars reach past their points, and an area goes down to its base.
-    if (sr.kind === 'errorbar' || sr.kind === 'area') {
-      const r = { x: [Infinity, -Infinity], y: [Infinity, -Infinity] };
-      const take = (d, v) => { if (Number.isFinite(v)) r[d] = [Math.min(r[d][0], v), Math.max(r[d][1], v)]; };
-      for (let i = 0; i < sr.x.length; i++) {
-        if (!ok(sr, i)) continue;
-        take('x', sr.x[i]);
-        take('y', sr.y[i]);
-        if (sr.y0) take('y', sr.y0[i]);
-        if (sr.yneg) take('y', sr.y[i] - sr.yneg[i]);
-        if (sr.ypos) take('y', sr.y[i] + sr.ypos[i]);
-        if (sr.xneg) take('x', sr.x[i] - sr.xneg[i]);
-        if (sr.xpos) take('x', sr.x[i] + sr.xpos[i]);
-      }
-      return r.x[0] <= r.x[1] ? r : null;
-    }
-    // Near a pole fplot shows the middle of its values, over the whole interval.
-    if (sr.room) { const xs = sr.x.filter(Number.isFinite); return { x: [xs[0], xs[xs.length - 1]] }; }
-    if (sr.kind === 'boxplot') {
-      const v = [...sr.low, ...sr.high, ...sr.outy].filter(Number.isFinite);
-      return { x: [0.5, sr.x.length + 0.5], ...(v.length && { y: lowHigh(v) }) };
-    }
-    // barh has its places on y and its values on x.
-    const lying = sr.kind === 'barh';
-    if (!lying && sr.kind !== 'bar') return null;
-    const xs = lying ? sr.y : sr.x;
-    let gap = Infinity;
-    for (let i = 1; i < xs.length; i++) gap = Math.min(gap, xs[i] - xs[i - 1]);
-    // The bars of a group share 0.8 of the step. The width that bar(x, y, width) gives, 0.8 when there is none, makes
-    // each bar wider or narrower around the middle of its share.
-    const all = (Number.isFinite(gap) ? gap : 1) * 0.8;
-    const [k, n] = sr.group || [0, 1];
-    const mid = -all / 2 + ((k + 0.5) * all) / n;
-    const half = ((all / n) * ((sr.wide ?? 0.8) / 0.8)) / 2;
-    sr.from = mid - half;
-    sr.to = mid + half;
-    const reach = Math.max(all / 2, Math.abs(sr.from), Math.abs(sr.to));
-    const side = [xs[0] - reach, xs[xs.length - 1] + reach];
-    const feet = (sr.foot ? Array.from(sr.foot) : []).filter(Number.isFinite);
-    const long = lowHigh(feet);
-    return lying ? { x: long, y: side } : { x: side, y: long };
-  };
-
-  // The y axis on the right, which yyaxis adds.
-  const newSide = () => ({ logy: false, ylabel: '', ylabelStyle: undefined, limits: {}, ticks: {}, names: {} });
-  const newAxes = (cmap = null) => ({
-    series: [], logx: false, logy: false, title: '', xlabel: '', ylabel: '', zlabel: '', legend: undefined, grid: 'default',
-    limits: {}, texts: [], crosses: [], off: false, view: null, colorbar: false, reverse: false, aspect: 'normal',
-    polar: false, cmap, pie: false, logz: false, ticks: {}, names: {}, yy: false, side: 'left', right: newSide(), hold: false,
-  });
   const nameOf = (sr, k, a) => (Array.isArray(a.legend) && k < a.legend.length ? a.legend[k] : sr.name || fill(s.line, { n: k + 1 }));
   // The attributes of a line of series sr. 'LineWidth' of 0.5, MATLAB's default, is the usual 2 px, and each point more adds 4/3 px.
   const stroke = (sr, line = sr.spec.line) => ({ class: 'alisti__line', stroke: sr.color, 'stroke-dasharray': DASH[line], ...(sr.width && { style: `stroke-width: ${Math.max(0.5, 2 + ((sr.width - 0.5) * 4) / 3).toFixed(2)}px` }) });
@@ -516,32 +428,22 @@
     const names = a.names[d];
     return names ? list.map(({ t }, i) => ({ t, text: i < names.length ? names[i] : '' })) : list;
   };
-  // The ends of one axis: limits set by axis or by xlim and the others. An end left as null goes with the data.
-  const ends = (set, log, auto) => {
-    if (!Array.isArray(set)) return null;
-    let [lo, hi] = set;
-    if (lo === null || hi === null) { const free = auto(); lo = lo ?? free.lo; hi = hi ?? free.hi; }
-    return lo < hi && !(log && lo <= 0) ? [lo, hi] : null;
+  // The ticks of an axis whose ends are e, on size px: those of MATLAB's figure (axes.js) when they have the room, or fewer. Each has
+  // the text of its value. need: the least px from one to the next, by the widest text.
+  const tickText = (v, e) => {
+    const k = e.log && !e.plain ? Math.round(Math.log10(v)) : 0;
+    return !e.log || e.plain ? figure.label(v, e.step) : k >= -3 && k <= 4 ? String(v) : `1e${k}`;
+  };
+  const autoTicks = (e, size, need) => {
+    const of = (t) => t.ticks.map((v) => ({ t: v, text: tickText(v, t) }));
+    let list = of(e);
+    for (let most = e.ticks.length; most > 1 && list.length > 1 && (list.length - 1) * need(list) > size; most--) list = of(AX.axis(e.lo, e.hi, e.log, most, true, most));
+    return list;
   };
   // The name of a series in the tooltip and the table: its legend name, or the function that drew a colored one.
   const tagOf = (sr, a) => (sr.k >= 0 ? nameOf(sr, sr.k, a) : sr.kind);
-  // The step from one cell center to the next of imagesc, along x (columns) or y (rows). One cell is 1 wide.
-  const cellStep = (ends, count) => (count > 1 && ends[1] !== ends[0] ? (ends[1] - ends[0]) / (count - 1) : 1);
-  // The color limits of an axes: the last ones clim or imagesc was given, else the smallest and largest finite values of
-  // its colored series, as MATLAB's CLim. A single value v spans v - 1 to v + 1; no value, 0 to 1. The third value is the
-  // color map of the axes.
-  const climOf = (a) => {
-    const map = a.cmap || CMAP;
-    let lo = Infinity;
-    let hi = -Infinity;
-    for (const sr of a.series) {
-      const c = sr.kind === 'imagesc' || (sr.kind === 'patch' && sr.c) || tinted(sr) ? figure.climOf(sr.c) : sr.kind === 'surf' || sr.kind === 'mesh' || FLAT.has(sr.kind) ? figure.climOf(sr.c || sr.z) : null;
-      if (c) { lo = Math.min(lo, c[0]); hi = Math.max(hi, c[1]); }
-    }
-    if (a.limits.c) return [...a.limits.c, map];
-    if (!(lo <= hi)) return [0, 1, map];
-    return lo < hi ? [lo, hi, map] : [lo - 1, hi + 1, map];
-  };
+  // The color limits of an axes (axes.js), and its color map as the third value.
+  const climOf = (a) => [...AX.colors(a), a.cmap || CMAP];
   // The color of value v within limits [lo, hi], or null for NaN.
   const colorAt = (v, [lo, hi, map]) => {
     const k = figure.colorIndex(v, lo, hi, map.length);
@@ -712,7 +614,7 @@
   // axis off: the frame of an axes with its title alone.
   const bare = (frame) => { for (const n of [...frame.children]) if (!n.classList.contains('alisti__title')) n.remove(); };
   // Draws axes a in its cell, at width W and height H. Sets a.hit for the crosshair.
-  const drawAxes = (a, cell, W, H, figName) => {
+  const drawAxes = (a, cell, W, H, figName, cells = [1, 1]) => {
     const root = cell.svg;
     root.setAttribute('viewBox', `0 0 ${W} ${H}`);
     root.setAttribute('width', W);
@@ -722,7 +624,7 @@
     // An axes with plot3, surf or mesh, or one turned by view, is drawn in 3-D.
     if (a.polar) { drawPolar(a, cell, W, H, figName); return; }
     if (a.pie) { drawPie(a, cell, W, H, figName); return; }
-    if (a.view || a.series.some((sr) => sr.z && !FLAT.has(sr.kind) && sr.kind !== 'patch')) { drawAxes3(a, cell, W, H, figName); return; }
+    if (AX.solid(a)) { drawAxes3(a, cell, W, H, figName, cells); return; }
     mixFaces(root, a);
     const measure = measurer(root);
     const top = headRoom(a);
@@ -744,75 +646,35 @@
     const plotH0 = H - (12 + top + rows.length * 20) - (foot + xRoom);
     const bar = colorbarRoom(a, measure, Math.max(3, Math.round(plotH0 / 60)));
     const pad = { top: 12 + top + rows.length * 20, right: 16 + bar.w, bottom: foot + xRoom, left: 0 };
-    // imagesc makes the axes tight around the image, with y going down, as MATLAB.
     const image = a.series.find((sr) => sr.kind === 'imagesc');
-    // contour and contourf are tight around the grid too, as MATLAB.
     const contours = a.series.filter((sr) => FLAT.has(sr.kind));
 
     // yyaxis: the series of the right side have a y axis of their own.
     const R = a.yy ? a.right : null;
     const onRight = (v) => Boolean(R) && v.side === 'right';
-    const lying = a.series.some((sr) => sr.kind === 'barh');
-    // Data range. Bars stand on 0 on a linear axis; on a log axis they start at its low end.
-    const spanOf = (list, logy) => {
-      let b = figure.bounds(list.map((sr) => (sr.room ? { x: sr.x, y: sr.y.map((v) => (v < sr.room[0] || v > sr.room[1] ? NaN : v)) } : sr)), a.logx, logy);
-      for (const sr of list) {
-        const ext = extent(sr);
-        if (!ext || !b) continue;
-        // A log axis has no room for 0 and below.
-        const lowest = (now, v, log) => (log && !(v > 0) ? now : Math.min(now, v));
-        b.x = [lowest(b.x[0], ext.x[0], a.logx), Math.max(b.x[1], ext.x[1])];
-        if (ext.y) b.y = [lowest(b.y[0], ext.y[0], logy), Math.max(b.y[1], ext.y[1])];
-        if (!logy && (sr.kind === 'bar' || sr.kind === 'histogram')) b.y = [Math.min(b.y[0], 0), Math.max(b.y[1], 0)];
-        if (!a.logx && sr.kind === 'barh') b.x = [Math.min(b.x[0], 0), Math.max(b.x[1], 0)];
-      }
-      // stem stands on y = 0.
-      if (b && !logy && list.some((sr) => sr.kind === 'stem')) b.y = [Math.min(b.y[0], 0), Math.max(b.y[1], 0)];
-      return b;
-    };
-    const ofLeft = spanOf(a.series.filter((v) => !onRight(v)), a.logy);
-    const ofRight = R && spanOf(a.series.filter(onRight), R.logy);
+    const seen = AX.spanOf(a.series, { logx: a.logx, logy: a.logy });
     const empty = !a.series.length;
-    const none = !empty && !ofLeft && !ofRight;
-    const usual = (log) => (log ? [1, 10] : [0, 1]);
-    const xs = [ofLeft, ofRight].filter(Boolean).map((v) => v.x);
-    const b = { x: xs.length ? [Math.min(...xs.map((v) => v[0])), Math.max(...xs.map((v) => v[1]))] : usual(a.logx), y: ofLeft ? ofLeft.y : usual(a.logy) };
-    const b2 = { y: ofRight ? ofRight.y : usual(R && R.logy) };
-    // The lines of xline and yline count, so each one shows.
-    for (const c of a.crosses) {
-      const [to, log] = c.d === 'x' ? [b, a.logx] : onRight(c) ? [b2, R.logy] : [b, a.logy];
-      for (const v of c.at) if (!(log && v <= 0)) to[c.d] = [Math.min(to[c.d][0], v), Math.max(to[c.d][1], v)];
-    }
-    const range = (d, log, tight, count, from = b, set = a.limits[d]) => {
-      const [lo, hi] = from[d];
-      const axis = (from, to) => (log ? figure.logAxis(from, to) : figure.axis(from, to, count));
-      const auto = () => {
-        const ax = axis(lo, hi);
-        // Tight, or x of data with a span: the axis ends at the data. Otherwise it ends on ticks.
-        return (tight || set === 'tight') && lo < hi ? { lo, hi, ax } : { lo: ax.lo, hi: ax.hi, ax };
-      };
-      const fixed = ends(set, log, auto);
-      return fixed ? { lo: fixed[0], hi: fixed[1], ax: axis(fixed[0], fixed[1]) } : auto();
-    };
+    const none = !empty && !seen.free.x && !seen.kept.x;
     let plotH = H - pad.top - pad.bottom;
-    const ry = range('y', a.logy, Boolean(image) || contours.length > 0 || lying, Math.max(3, Math.round(plotH / 60)));
+    const ry = AX.ends(a, 'y', { grid: cells });
+    // A label of the y axis takes a line of text, with some room.
+    const tall = () => 28;
     // Up to 20 bars get a tick each, as MATLAB.
     const each = (kind) => a.series.length > 0 && a.series.every((sr) => sr.kind === kind) && a.series[0].x.length <= 20;
     const within = (r) => (v) => v.t >= r.lo && v.t <= r.hi;
-    const autoOf = (r) => r.ax.ticks.map((t, i) => ({ t, text: r.ax.log ? r.ax.labels[i] : figure.label(t, r.ax.step) })).filter(within(r));
     // A long text takes up to 40% of the width.
     const cropped = (list) => list.map((v) => ({ t: v.t, text: fitted(measure, v.text, 'alisti__tick', 0, -0.2 * W, 0.2 * W).text }));
-    const yLabels = cropped(ticksOf(a, 'y', each('barh') ? Array.from(a.series[0].y, (t) => ({ t, text: short(t, 6) })) : autoOf(ry)).filter(within(ry)));
+    const yLabels = cropped(ticksOf(a, 'y', each('barh') ? Array.from(a.series[0].y, (t) => ({ t, text: short(t, 6) })) : autoTicks(ry, plotH, tall)).filter(within(ry)));
     const wide = Math.max(0, ...yLabels.map((l) => measure(l.text, 'alisti__tick')));
     pad.left = Math.ceil(wide) + 12 + yRoom;
-    const ry2 = R && range('y', R.logy, false, Math.max(3, Math.round(plotH / 60)), b2, R.limits.y);
-    const yLabels2 = R ? cropped(ticksOf(R, 'y', autoOf(ry2)).filter(within(ry2))) : [];
+    const ry2 = R && AX.ends(a, 'y', { side: 'right', grid: cells });
+    const yLabels2 = R ? cropped(ticksOf(R, 'y', autoTicks(ry2, plotH, tall)).filter(within(ry2))) : [];
     const rRoom = R ? Math.ceil(Math.max(0, ...yLabels2.map((l) => measure(l.text, 'alisti__tick')))) + labelRoom(R.ylabel, R.ylabelStyle) : 0;
     pad.right += rRoom;
     let plotW = W - pad.left - pad.right;
-    const rx = range('x', a.logx, !lying, Math.max(5, Math.round(plotW / 80)));
+    const rx = AX.ends(a, 'x', { grid: cells });
     const xTicks = ticksOf(a, 'x', each('bar') ? Array.from(a.series[0].x, (t) => ({ t, text: short(t, 6) }))
-      : boxes ? Array.from(boxes.x, (t, i) => ({ t, text: boxes.labels[i] })) : autoOf(rx));
+      : boxes ? Array.from(boxes.x, (t, i) => ({ t, text: boxes.labels[i] })) : autoTicks(rx, plotW, (list) => 14 + Math.max(0, ...list.map((v) => measure(v.text, 'alisti__tick')))));
     // Value to pixel. Spans are taken in halves so that -MAX to MAX does not overflow.
     const scale = (lo, hi, log, from, size, flip) => {
       const l0 = Math.log10(lo);
@@ -974,6 +836,7 @@
     const naming = (sr) => (a.series.length > 1 ? `${tagOf(sr, a)}: ` : '');
     const order = [...a.series.filter(isBar), ...a.series.filter((v) => FACED.has(v.kind)),
       ...a.series.filter((v) => !isBar(v) && !FACED.has(v.kind) && v.kind !== 'imagesc' && !FLAT.has(v.kind))];
+    for (const sr of a.series.filter((v) => v.kind === 'bar' || v.kind === 'barh')) [sr.from, sr.to] = AX.barPlace(sr);
     for (const sr of order) {
       const { x, y } = sr;
       const { py, logy, yBase } = sideOf(sr);
@@ -1236,9 +1099,7 @@
     const measure = measurer(root);
     const rows = legendRows(a, measure, W - 8);
     const top = 12 + headRoom(a) + rows.length * 20;
-    let far = 0;
-    let any = false;
-    for (const sr of a.series) for (let i = 0; i < sr.x.length; i++) if (ok(sr, i)) { any = true; far = Math.max(far, Math.abs(sr.y[i])); }
+    const any = a.series.some((sr) => sr.x.some((_, i) => ok(sr, i)));
     // The sector in degrees, and the box around it for a radius of 1: its corners, and each quarter turn inside.
     const [from, to] = Array.isArray(a.limits.theta) ? a.limits.theta : [0, 360];
     const whole = to - from >= 360;
@@ -1248,10 +1109,10 @@
     const vs = turns.map((d) => figure.sind(d)).concat(0);
     const box = [Math.min(...us), Math.max(...us), Math.min(...vs), Math.max(...vs)];
     const size = Math.max(20, Math.min((W - 72) / (box[1] - box[0]), (H - top - 48) / (box[3] - box[2])));
-    const count = Math.max(2, Math.round(size / 40));
-    const set = Array.isArray(a.limits.r) ? a.limits.r : null;
-    const ax = set ? figure.axis(set[0], set[1], count) : figure.axis(0, far || 1, count);
-    const [R0, R] = set || [0, ax.hi];
+    // A circle for some 40 px of the radius at most.
+    const out = AX.radius(a);
+    const [R0, R] = [out.lo, out.hi];
+    const ax = AX.axis(R0, R, false, Math.max(2, Math.round(size / 40)), true);
     const cx = W / 2 - ((box[0] + box[1]) / 2) * size;
     const cy = top + 24 + (H - top - 48) / 2 + ((box[2] + box[3]) / 2) * size;
     // The radius on the screen, over size, or NaN below the first value of rlim. A radius below 0 goes to the other side.
@@ -1293,7 +1154,7 @@
     const rim = (d) => `${f1(cx + edge * figure.cosd(d))} ${f1(cy - edge * figure.sind(d))}`;
     clip.append(whole ? svg('circle', { cx: f1(cx), cy: f1(cy), r: f1(edge) })
       : svg('path', { d: `M${f1(cx)} ${f1(cy)}L${rim(from)}A${f1(edge)} ${f1(edge)} 0 ${to - from > 180 ? 1 : 0} 0 ${rim(to)}Z` }));
-    const marks = svg('g', { 'clip-path': set || !whole ? `url(#${cell.clip})` : null, 'aria-hidden': 'true' });
+    const marks = svg('g', { 'clip-path': Array.isArray(a.limits.r) || !whole ? `url(#${cell.clip})` : null, 'aria-hidden': 'true' });
     const inside = (p) => { const t = (Math.atan2(cy - p[1], p[0] - cx) * 180) / Math.PI; return Math.hypot(p[0] - cx, p[1] - cy) <= edge && (whole || (((t - from) % 360) + 360) % 360 <= to - from + 0.01); };
     const spots = [];
     for (const sr of a.series) {
@@ -1395,40 +1256,18 @@
   // Draws a 3-D axes: a box scaled to a cube, turned by MATLAB's view (az, el) and seen from far away (viewmtx).
   // Grid lines go on the three walls at the back, ticks on the front edges of the floor and on the left edge.
   // Faces are drawn from the back to the front (painter's order); lines and markers go over them.
-  const drawAxes3 = (a, cell, W, H, figName) => {
+  const drawAxes3 = (a, cell, W, H, figName, cells = [1, 1]) => {
     const root = cell.svg;
     const measure = measurer(root);
     const rows = legendRows(a, measure, W - 16);
     const [az, el] = a.view || figure.VIEW2;
     const [r1, r2, r3] = figure.viewMatrix(az, el);
-    // The data range of each axis. 2-D series lie at z = 0, and so does an image, with half a cell past its centers.
-    const lohi = [[Infinity, -Infinity], [Infinity, -Infinity], [Infinity, -Infinity]];
     const logs = [a.logx, a.logy, a.logz];
     const fits = (d, v) => Number.isFinite(v) && !(logs[d] && !(v > 0));
-    const take = (d, v) => { if (fits(d, v)) { lohi[d][0] = Math.min(lohi[d][0], v); lohi[d][1] = Math.max(lohi[d][1], v); } };
-    for (const sr of a.series) {
-      const ext = extent(sr);
-      if (sr.kind === 'imagesc') { ext.x.forEach((v) => take(0, v)); ext.y.forEach((v) => take(1, v)); take(2, 0); continue; }
-      if (ext) ext.x.forEach((v) => take(0, v));
-      for (let i = 0; i < sr.x.length; i++) {
-        if (!fits(0, sr.x[i]) || !fits(1, sr.y[i]) || (sr.z && !fits(2, sr.z[i]))) continue;
-        take(0, sr.x[i]);
-        take(1, sr.y[i]);
-        take(2, sr.z ? sr.z[i] : 0);
-      }
-    }
-    const none = a.series.length > 0 && !(lohi[0][0] <= lohi[0][1]);
-    const count = Math.max(3, Math.round(Math.min(W, H) / 100));
-    const span = (d) => {
-      const set = a.limits['xyz'[d]];
-      const [lo, hi] = lohi[d][0] <= lohi[d][1] ? lohi[d] : logs[d] ? [1, 10] : [0, 1];
-      const axis = (from, to) => (logs[d] ? figure.logAxis(from, to) : figure.axis(from, to, count));
-      const auto = () => { const ax = axis(lo, hi); return set === 'tight' && lo < hi ? { lo, hi, ax } : { lo: ax.lo, hi: ax.hi, ax }; };
-      const fixed = ends(set, logs[d], auto);
-      return fixed ? { lo: fixed[0], hi: fixed[1], ax: axis(fixed[0], fixed[1]) } : auto();
-    };
-    const dims = [0, 1, 2].map(span);
-    dims.forEach((d, i) => { const inside = (v) => v.t >= d.lo && v.t <= d.hi; d.ticks = ticksOf(a, 'xyz'[i], d.ax.ticks.map((t, k) => ({ t, text: d.ax.log ? d.ax.labels[k] : figure.label(t, d.ax.step) })).filter(inside)).filter(inside); });
+    const none = a.series.length > 0 && !a.series.some((sr) => sr.x.some((v, i) => fits(0, v) && fits(1, sr.y[i]) && (!sr.z || fits(2, sr.z[i]))));
+    // A flat plot lies at z = 0. Each axis takes a tick for some 50 px at most.
+    const dims = ['x', 'y', 'z'].map((d) => AX.ends(a, d, { grid: cells }));
+    dims.forEach((d, i) => { const inside = (v) => v.t >= d.lo && v.t <= d.hi; d.ticks = ticksOf(a, 'xyz'[i], autoTicks(d, Math.min(W, H) / 2, () => 28)).filter(inside); });
     // Value to the cube from -0.5 to 0.5, taken in halves so that -MAX to MAX does not overflow.
     const unit = (v, d) => (logs[d] ? Math.log10(v / dims[d].lo) / Math.log10(dims[d].hi / dims[d].lo) : (v / 2 - dims[d].lo / 2) / (dims[d].hi / 2 - dims[d].lo / 2)) - 0.5;
     const dot = (r, u) => r[0] * u[0] + r[1] * u[1] + r[2] * u[2];
@@ -1916,12 +1755,9 @@
     img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`;
   };
 
-  // A new figure tab with an m×n grid of axes. As in MATLAB, it takes the lowest number not in use.
-  // at: the number of a figure that a session brings back.
-  const addFigure = (m = 1, k = 1, at = 1) => {
-    const used = new Set(figs.keys());
-    let n = at;
-    while (used.has(n)) n += 1;
+  // The tab of a figure that opened, with its grid of axes.
+  const openFigure = (f) => {
+    const { n, cols: k } = f;
     const name = fill(s.plot, { n });
     const id = `alisti-plot-${n}`;
     const panel = el('div', 'alisti__panel alisti__panel--plot');
@@ -1940,7 +1776,7 @@
     head.style.display = 'none';
     box.append(tools, head, grid, details);
     panel.append(box);
-    const f = { n, name, rows: m, cols: k, place: 1, axes: new Map(), cells: new Map(), cmap: null, map: null, sgtitle: '', sgtitleStyle: undefined, head, panel, box, grid, details, tables, W: 0, room: 0, narrow: false };
+    Object.assign(f, { name, cells: new Map(), head, panel, box, grid, details, tables, W: 0, room: 0, narrow: false });
     for (const kind of ['svg', 'pdf', 'png', 'jpg']) {
       const b = el('button', 'btn btn--ghost btn--sm', kind.toUpperCase());
       b.type = 'button';
@@ -1964,11 +1800,15 @@
     watch.observe(grid);
     watch.observe(panel);
     details.addEventListener('toggle', later);
-    figs.set(n, f);
-    turnTo(n);
     // The layout puts the tab among the plots, in number order.
     screen.add(L.plotKey(n), name, panel, fill(s.close, { name }));
-    return f;
+  };
+  // The cells of a figure go away with its axes, for clf and another grid.
+  const wipeFigure = (f) => {
+    for (const cell of f.cells.values()) cell.div.remove();
+    f.cells.clear();
+    Object.assign(f, { W: 0, narrow: false });
+    f.grid.style.gridTemplateColumns = `repeat(${f.cols}, minmax(0, 1fr))`;
   };
   // Where each cell of a figure goes. Places count along the rows, as in MATLAB. When the axes of a grid would be
   // less than SLIM px wide each, as two side by side on a phone, the grid becomes one column, in the order of the
@@ -1994,7 +1834,7 @@
     const cell = { div, svg: root, tip };
     f.cells.set(p, cell);
     place(f);
-    if (!f.axes.has(p)) f.axes.set(p, newAxes(f.cmap));
+    F.axesAt(f, p);
     hover({ get series() { return f.axes.get(p).series; }, get legend() { return f.axes.get(p).legend; } }, cell);
     return cell;
   };
@@ -2018,7 +1858,7 @@
       f.head.replaceChildren();
       const p = fitted(measurer(f.head), f.sgtitle, 'alisti__title alisti__title--all', width / 2, 4, width - 4, worded(f.sgtitleStyle));
       written(f.head, p.text, { class: 'alisti__title alisti__title--all', x: p.at, y: tall - 10, 'text-anchor': 'middle', ...worded(f.sgtitleStyle) }, sizeOf(f.sgtitleStyle, 16), 1);
-    }
+    } else f.head.style.display = 'none';
     const style = getComputedStyle(f.panel);
     const room = f.panel.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
       - (f.box.offsetHeight - f.grid.offsetHeight) + (f.details.open ? f.tables.offsetHeight : 0) - 8;
@@ -2032,7 +1872,7 @@
       // A plot in a small group, as when the plots are shared, goes down to 96 px, so it fits with no scroll.
       const H = Math.round(Math.max(narrow ? 200 : rows > 1 ? 160 : 96, Math.min(W * 0.8, each)));
       if (cell.hide) cell.hide();
-      drawAxes(f.axes.get(p), cell, W, H, f.name);
+      drawAxes(f.axes.get(p), cell, W, H, f.name, [f.rows, f.cols]);
     }
   };
   // A run sends its events in groups, and the screen shows nothing before a group ends. So a figure that several
@@ -2048,258 +1888,54 @@
     if (later) later.add(f);
     else redrawNow(f);
   };
-  // The current axes, or a new figure with one when there is none.
-  const currentAxes = () => {
-    let f = figs.get(current);
-    if (!f) f = addFigure();
-    cellOf(f, f.place);
-    return { f, a: f.axes.get(f.place) };
+  // The look of a new series sr, which the drawing uses: its color, its dashes and its markers.
+  const dress = (to, sr, a) => {
+    const { kind, k } = to;
+    to.color = k < 0 ? 'var(--color-text)' : sr.spec.color ? inkOf(sr.spec.color) : COLORS[k % 3];
+    if (kind === 'pie') to.name = inOne(sr.label);
+    if (a.yy) {
+      if (!sr.spec.color) to.color = COLORS[a.side === 'right' ? 1 : 0];
+      if (sr.spec.line === '-') to.spec = { ...sr.spec, line: TURNS[to.turn % 4] };
+    } else if (k >= 0 && sr.spec && !BARS.has(kind) && !['fill', 'patch', 'boxplot', 'pie'].includes(kind)) to.spec = styled(sr.spec, k);
   };
-  // A plot, bar or histogram from the engine. Returns the figure, and whether it is new.
-  // inner: one of the two plots of bode or margin. Their figure (chart) takes no other plot, unless hold is on.
-  const draw = ({ kind, series: all }, inner) => {
-    // text writes on the current axes, with hold on or off, as MATLAB. It is not a series.
-    if (kind === 'xline' || kind === 'yline') {
-      const fresh = !figs.get(current);
-      const { f, a } = currentAxes();
-      if (a.polar || a.view || a.pie) say(s.cross_flat, 'alisti__error');
-      else a.crosses.push({ d: kind[0], ...all[0], ...(a.yy && { side: a.side }) });
-      showPlot(f);
-      redraw(f);
-      return { f, fresh };
-    }
-    if (kind === 'text') {
-      const fresh = !figs.get(current);
-      const { f, a } = currentAxes();
-      a.texts.push({ ...all[0], ...(a.yy && { side: a.side }) });
-      showPlot(f);
-      redraw(f);
-      return { f, fresh };
-    }
-    let series = all;
-    let f = figs.get(current);
-    let a = f && f.axes.get(f.place);
-    const polar = kind === 'polarplot';
-    const pie = kind === 'pie';
-    // yyaxis takes flat plots only. With hold off, a plot starts its side over and leaves the other. patch adds to the axes with hold off
-    // too, as MATLAB.
-    const twoSides = Boolean(a && a.yy) && !polar && !pie && !SOLID.has(kind) && !SHADED.has(kind) && kind !== 'barh';
-    const held = Boolean(a && a.hold);
-    const keep = held || kind === 'patch' || twoSides;
-    // After figure(n), the plot goes in that figure, in the place of what it shows.
-    const fresh = !f || (!keep && ((f.rows * f.cols === 1 && a && a.series.length > 0 && !f.again) || (f.chart && !inner)));
-    // A new tab takes the place of the figure that MATLAB would draw over, so it keeps its color map.
-    if (fresh) { const { cmap = null, map = null } = f || {}; f = addFigure(); Object.assign(f, { cmap, map }); a = undefined; }
-    if (a && keep && a.series.length && (a.polar !== polar || a.pie || pie || (a.yy && !twoSides))) {
-      say(s.polar_mix, 'alisti__error');
-      return { f, fresh: false };
-    }
-    if (twoSides && a && !held && kind !== 'patch') {
-      const other = (v) => (v.side === 'right') !== (a.side === 'right');
-      for (const list of ['series', 'texts', 'crosses']) a[list] = a[list].filter(other);
-      if (a.side === 'right') a.right = newSide();
-      else { delete a.limits.y; delete a.ticks.y; delete a.names.y; Object.assign(a, { logy: false, ylabel: '', ylabelStyle: undefined }); }
-      if (kind === 'loglog' || kind === 'semilogx') a.logx = true;
-      if (kind === 'loglog' || kind === 'semilogy') (a.side === 'right' ? a.right : a).logy = true;
-    }
-    if (!a || !keep) {
-      a = newAxes(f.cmap);
-      a.logx = kind === 'loglog' || kind === 'semilogx';
-      a.logy = kind === 'loglog' || kind === 'semilogy';
-      // plot3, surf and mesh turn to MATLAB's 3-D view; imagesc puts row 1 at the top.
-      if (SOLID.has(kind)) a.view = figure.VIEW3;
-      a.reverse = kind === 'imagesc';
-      f.axes.set(f.place, a);
-    }
-    a.polar = polar;
-    a.pie = pie && series.length > 0;
-    // An axes takes 9 lines (styled); the others are left out, with a note. imagesc, surf, mesh, contour and contourf
-    // take their colors from the map, so they do not count.
-    const lines = a.series.filter((v) => v.k >= 0).length;
-    const toned = SHADED.has(kind) || pie || Boolean(series[0] && shaded({ ...series[0], kind }));
-    if (!toned && lines + series.length > MAX_SERIES) {
-      say(fill(s.series_skip, { n: MAX_SERIES }), 'alisti__error');
-      series = series.slice(0, MAX_SERIES - lines);
-    }
-    for (const sr of series) {
-      // k counts the lines, markers and bars, which take a color and a legend entry; colored series have k = -1.
-      const k = toned && !pie ? -1 : a.series.filter((v) => v.k >= 0).length;
-      const add = { ...sr, kind, k, color: k < 0 ? 'var(--color-text)' : sr.spec.color ? inkOf(sr.spec.color) : COLORS[k % 3] };
-      if (pie) add.name = inOne(sr.label);
-      // Each side of yyaxis has one color, and its lines differ by their dashes.
-      if (a.yy) {
-        add.side = a.side;
-        const turn = a.series.filter((v) => v.side === a.side || (a.side === 'left' && !v.side)).length;
-        if (!sr.spec.color) add.color = COLORS[a.side === 'right' ? 1 : 0];
-        if (sr.spec.line === '-') add.spec = { ...sr.spec, line: TURNS[turn % 4] };
-      } else if (k >= 0 && sr.spec && !BARS.has(kind) && !['fill', 'patch', 'boxplot', 'pie'].includes(kind)) add.spec = styled(sr.spec, k);
-      // Stacked bars stand on foot. barh has its places on y.
-      if (BARS.has(kind) && sr.y0) add.foot = sr.y0;
-      if (kind === 'barh') Object.assign(add, { x: sr.y, y: sr.x });
-      if (sr.clim) a.limits.c = Array.from(sr.clim);
-      if (kind === 'imagesc') Object.assign(add, { dx: cellStep(sr.x, sr.cols), dy: cellStep(sr.y, sr.rows) });
-      a.series.push(add);
-    }
-    // A plot after title(...) on an empty axes, with hold off, starts it over, as in MATLAB.
-    f.again = false;
+  // Shows what a statement did to a figure, and says why when a plot did not fit.
+  const showed = ({ f, fresh, note }) => {
+    told.add(f);
+    // The engine stops at a plot that does not go with these axes, so only the lines left out are to tell.
+    if (note === 'series_skip') say(fill(s.series_skip, { n: MAX_SERIES }), 'alisti__error');
     showPlot(f);
     redraw(f);
     return { f, fresh };
   };
-  // title, labels, legend, grid, hold, axis, subplot, colorbar, colormap, shading and view.
-  const change = (c) => {
-    // hold belongs to the current axes, as MATLAB, and makes them when there are none. A new figure, a new subplot and
-    // a plot with hold off start with hold off. The two plots of bode and margin hold together.
-    if ('hold' in c) {
-      const fresh = !figs.get(current);
-      const { f, a } = currentAxes();
-      const on = c.hold === 'toggle' ? !a.hold : c.hold;
-      for (const v of f.chart ? f.axes.values() : [a]) v.hold = on;
-      showPlot(f);
-      redraw(f);
-      return fresh ? f : null;
-    }
-    // clf empties the current figure: no axes, no title, hold off. With no figure it opens one, as MATLAB.
-    if ('clf' in c) {
-      const fresh = !figs.get(current);
-      const f = figs.get(current) || addFigure();
-      for (const cell of f.cells.values()) cell.div.remove();
-      f.cells.clear();
-      f.axes.clear();
-      Object.assign(f, { rows: 1, cols: 1, place: 1, chart: false, sgtitle: '', sgtitleStyle: undefined, W: 0, again: false, narrow: false });
-      f.grid.style.gridTemplateColumns = 'repeat(1, minmax(0, 1fr))';
-      f.head.style.display = 'none';
-      showPlot(f);
-      redraw(f);
-      return fresh ? f : null;
-    }
-    if ('subplot' in c) {
-      const [m, k, p] = c.subplot;
-      let f = figs.get(current);
-      // A figure with nothing drawn, as the one that figure opens, takes the grid asked, as in MATLAB.
-      const blank = f && !f.chart && !f.sgtitle && [...f.axes.values()].every((a) => !a.series.length);
-      const other = f && (f.rows !== m || f.cols !== k);
-      const held = Boolean(f) && [...f.axes.values()].some((a) => a.hold);
-      const fresh = !f || (!blank && (other || (c.chart ? c.chart === 'new' && !(f.chart && held) : f.chart)));
-      if (fresh) f = addFigure(m, k);
-      else if (other) {
-        for (const cell of f.cells.values()) cell.div.remove();
-        f.cells.clear();
-        f.axes.clear();
-        Object.assign(f, { rows: m, cols: k, W: 0, narrow: false });
-        f.grid.style.gridTemplateColumns = `repeat(${k}, minmax(0, 1fr))`;
-        // hold on before bode or margin, on an empty figure, holds their two plots.
-        if (c.chart && held) for (let q = 1; q <= m * k; q++) f.axes.set(q, { ...newAxes(f.cmap), hold: true });
-      }
-      if (c.chart) f.chart = true;
-      f.place = p;
-      f.again = false;
-      // The axes show at once, empty, as in MATLAB.
-      cellOf(f, p);
-      showPlot(f);
-      redraw(f);
-      return fresh ? f : null;
-    }
-    const fresh = !figs.get(current);
-    const { f, a } = currentAxes();
-    // The y axis that yyaxis chose: that of the axes, or the one on the right.
-    const right = a.yy && a.side === 'right';
-    const word = Object.keys(c).find((v) => ['title', 'xlabel', 'ylabel', 'zlabel', 'sgtitle'].includes(v));
-    // What MATLAB refuses on polar axes: the limits, ticks, labels and scales of x, y and z, view, and axis equal.
-    const flat = ('limits' in c && ['x', 'y', 'z'].includes(c.limits[0])) || 'ticks' in c || 'ticklabels' in c || 'scale' in c || 'view' in c
-      || ['xlabel', 'ylabel', 'zlabel'].includes(word) || c.axis === 'equal';
-    if (a.polar && flat) {
-      say(s.polar_flat, 'alisti__error');
-      return fresh ? f : null;
-    }
-    // grid alone switches: a 2-D axes shows the y lines at first, so it turns all on; a 3-D one shows all, so it turns
-    // them off.
-    if ('grid' in c) {
-      const { grid, ...words } = c;
-      a.grid = grid === 'toggle' ? (a.view ? a.grid === false : a.grid !== true) : grid;
-      Object.assign(a, words);
-    }
-    else if ('axis' in c) {
-      const { x, y, z, ...kept } = a.limits;
-      if (['equal', 'square', 'normal'].includes(c.axis)) a.aspect = c.axis;
-      else if (c.axis === 'on' || c.axis === 'off') a.off = c.axis === 'off';
-      // With yyaxis right, auto and tight change x and the y axis on the right, as MATLAB. The left one keeps its limits.
-      else if (c.axis === 'auto' && right) { delete a.limits.x; delete a.right.limits.y; }
-      else if (c.axis === 'tight' && right) { a.limits.x = 'tight'; a.right.limits.y = 'tight'; }
-      else if (c.axis === 'auto') a.limits = kept;
-      else if (c.axis === 'tight') a.limits = { ...kept, x: 'tight', y: 'tight', z: 'tight' };
-      else if (right) { a.limits.x = c.axis.slice(0, 2); a.right.limits.y = c.axis.slice(2, 4); } else a.limits = { ...a.limits, x: c.axis.slice(0, 2), y: c.axis.slice(2, 4), ...(c.axis.length > 4 && { z: c.axis.slice(4) }) };
-    }
-    else if ('limits' in c) {
-      const [d, v] = c.limits;
-      // rlim and thetalim need polar axes, as MATLAB, also before anything is drawn.
-      if ((d === 'r' || d === 'theta') && !a.polar) say(s.limits_polar, 'alisti__error');
-      else if (v === 'auto') delete (right && d === 'y' ? a.right : a).limits[d];
-      else (right && d === 'y' ? a.right : a).limits[d] = v;
-    } else if ('colormap' in c) {
-      // One map for every axes of the figure, as MATLAB.
-      f.cmap = c.colormap && cssMap(c.colormap);
-      for (const v of f.axes.values()) v.cmap = f.cmap;
-    } else if ('shading' in c) for (const sr of a.series) sr.shading = c.shading;
-    else if ('ticks' in c || 'ticklabels' in c) {
-      const [d, v] = c.ticks || c.ticklabels;
-      const to = (right && d === 'y' ? a.right : a)[c.ticks ? 'ticks' : 'names'];
-      if (v === 'auto') delete to[d];
-      else to[d] = v;
-    } else if ('scale' in c) (right && c.scale[0] === 'y' ? a.right : a)[`log${c.scale[0]}`] = c.scale[1] === 'log';
-    else if ('yyaxis' in c) {
-      const solid = a.view || a.series.some((sr) => shaded(sr) || sr.z || sr.kind === 'barh');
-      if (a.polar || a.pie || solid) say(s.yy_flat, 'alisti__error');
-      else Object.assign(a, { yy: true, side: c.yyaxis });
-    } else if (word && !c.legend) {
-      // A new text takes the usual look unless it says another.
-      const to = word === 'sgtitle' ? f : word === 'ylabel' && right ? a.right : a;
-      Object.assign(to, { [`${word}Style`]: undefined }, c);
-      if (word === 'sgtitle' && !c.sgtitle) f.head.style.display = 'none';
-    } else Object.assign(a, c);
-    showPlot(f);
-    redraw(f);
-    return fresh ? f : null;
+  const draw = (plot, inner) => showed(F.draw(plot, inner));
+  const change = (c) => { const { f, fresh } = showed(F.change(c)); return fresh ? f : null; };
+  // focus: when the user closed the tab, whether the focus goes to the next one. Then the plot that comes to the front is the current
+  // figure (onSelect). After close it is the one that was current before, as in MATLAB, so that one comes to the front.
+  let closing = null;
+  const closeFigure = (f) => {
+    const now = F.current;
+    screen.remove(L.plotKey(f.n), Boolean(closing));
+    if (closing === null && figs.has(now)) { turnTo(now); showPlot(figs.get(now)); }
   };
-  const closePlot = (n, focus = false) => {
-    const f = figs.get(Number(n));
-    if (!f) return null;
-    // The tab that comes to the front in its place, when it is a plot, becomes the current figure (onSelect).
-    screen.remove(L.plotKey(n), focus);
-    figs.delete(Number(n));
-    const at = order.indexOf(Number(n));
-    if (at >= 0) order.splice(at, 1);
-    // As in MATLAB, the figure that was the current one before it takes its place.
-    if (current === Number(n)) current = order.length ? order[order.length - 1] : null;
-    return f.name;
+  const closePlot = (n, focus = null) => {
+    closing = focus;
+    const f = F.remove(Number(n));
+    closing = null;
+    return f ? f.name : null;
   };
 
   // MATLAB's close: close closes the current plot, close all every plot, close(n) plot n. The engine reads them.
   const closeCommand = (which) => {
-    const open = [...figs.keys()].sort((a, b) => a - b);
     // As in MATLAB, close all with no plot open does nothing.
-    if (which === 'all' && !open.length) return;
-    if (which === null && !figs.has(current)) { say(s.close_none, 'alisti__note'); return; }
-    // MATLAB stops at close(n) when plot n is not open. The plots are in the page, so the page says it and goes on.
-    if (typeof which === 'number' && !figs.has(which)) { say(fill(s.close_missing, { n: which }), 'alisti__error'); return; }
-    const names = (which === 'all' ? open : [which === null ? current : which]).map((n) => closePlot(n));
-    say(fill(s.close_done, { text: names.join(', ') }), 'alisti__note');
+    if (which === 'all' && !figs.size) return;
+    if (which === null && !figs.has(F.current)) { say(s.close_none, 'alisti__note'); return; }
+    say(fill(s.close_done, { text: F.shut(which).map((f) => f.name).join(', ') }), 'alisti__note');
   };
-  // figure opens a new, empty figure, as MATLAB, and the next plot goes in it. figure(n) shows plot n when it is open,
-  // and the next plot is drawn there. When it is not open, it opens with that number.
   const figureCommand = (c) => {
     if ('close' in c) { closeCommand(c.close); return; }
-    const old = c.open === null ? null : figs.get(c.open);
-    if (old) {
-      turnTo(old.n);
-      old.again = true;
-      showPlot(old);
-      return;
-    }
-    const fig = addFigure(1, 1, c.open === null ? 1 : c.open);
-    cellOf(fig, 1);
-    redraw(fig);
-    say(fill(s.plot_done, { n: fig.n }), 'alisti__note');
+    const { f, fresh } = F.openAt(c.open);
+    showed({ f, fresh });
+    if (fresh) say(fill(s.plot_done, { n: f.n }), 'alisti__note');
   };
 
   // clear, done by the worker: clear deletes every variable, clear a b deletes a and b, as MATLAB.
@@ -2346,7 +1982,7 @@
     if (r.figure && !r.draw && ('open' in r.figure || 'close' in r.figure)) { figureCommand(r.figure); return; }
     if (r.draw || r.figure) {
       const made = r.draw ? draw(r.draw, r.inner) : { f: change(r.figure), fresh: true };
-      if (r.figure && 'colormap' in r.figure) figs.get(current).map = r.map || null;
+      if (r.figure && 'colormap' in r.figure) figs.get(F.current).map = r.map || null;
       // plotmf and gensurf give a plot with its labels.
       if (r.draw && r.figure) change(r.figure);
       if (made.f && made.fresh && !r.quiet) say(fill(s.plot_done, { n: made.f.n }), 'alisti__note');
@@ -2443,7 +2079,22 @@
     w.onmessageerror = broke;
     w.postMessage({ type: 'init', scripts, errors: s.errors });
     worker = w;
+    told = new WeakSet();
   };
+  // What the worker needs to know of the figures before a run: the ones open, in the order they were the current one, as the user may
+  // have closed some or chosen another, and all of a figure that the worker does not have.
+  const figureState = () => ({
+    order: [...F.order],
+    current: F.current,
+    list: [...figs.values()].map((f) => {
+      const { n, again } = f;
+      if (told.has(f)) return { n, again };
+      told.add(f);
+      const { rows, cols, place, chart, sgtitle, axes } = f;
+      const keys = Object.keys(AX.newAxes());
+      return { n, again, whole: { rows, cols, place, chart, sgtitle, axes: new Map([...axes].map(([p, a]) => [p, Object.fromEntries(keys.map((key) => [key, a[key]]))])) } };
+    }),
+  });
   // Stop shows only when a run takes more than a moment, so a quick line does not make it blink.
   const busy = (on) => {
     clearTimeout(shown);
@@ -2458,7 +2109,7 @@
     busy(true);
     if (job.echo) say(job.echo, 'alisti__echo');
     if (!worker) begin();
-    worker.postMessage({ type: 'run', source: job.source, map: figs.has(current) ? figs.get(current).map : null });
+    worker.postMessage({ type: 'run', source: job.source, map: figs.has(F.current) ? figs.get(F.current).map : null, figures: figureState() });
   };
   const submit = (j) => {
     queue.push(j);
@@ -3072,9 +2723,9 @@
     if (parts.memory) out.memory = mem.vars.map((v) => `${v.name} = ${Alisti.text.source(v.live)};\n`).join('');
     if (parts.plots) {
       // hold is kept by each axes. The hold of the plots is that of the current axes, as sessions wrote it before.
-      const now = figs.get(current);
+      const now = figs.get(F.current);
       out.plots = {
-        current,
+        current: F.current,
         hold: Boolean(now && now.axes.get(now.place) && now.axes.get(now.place).hold),
         list: [...figs.values()].sort((a, b) => a.n - b.n).map((f) => ({
           n: f.n, rows: f.rows, cols: f.cols, place: f.place, chart: Boolean(f.chart), sgtitle: f.sgtitle, sgtitleStyle: SN.encode(f.sgtitleStyle),
@@ -3105,12 +2756,12 @@
         for (const n of [...figs.keys()]) closePlot(n);
         for (const p of session.plots.list) {
           try {
-            const f = addFigure(p.rows, p.cols, p.n);
+            const f = F.add(p.rows, p.cols, p.n);
             Object.assign(f, { place: p.place, chart: p.chart, sgtitle: p.sgtitle, sgtitleStyle: SN.decode(p.sgtitleStyle), cmap: SN.decode(p.cmap), map: SN.decode(p.map) });
             // An axes written before a part existed, as hold, gets it as a new axes has it.
             for (const [k, a] of p.axes) {
-              const axes = { ...newAxes(f.cmap), ...SN.decode(a) };
-              axes.right = { ...newSide(), ...axes.right };
+              const axes = { ...AX.newAxes(f.cmap), ...SN.decode(a) };
+              axes.right = { ...AX.newSide(), ...axes.right };
               f.axes.set(k, axes);
             }
             redraw(f);
@@ -3121,7 +2772,7 @@
         }
         if (figs.has(session.plots.current)) turnTo(session.plots.current);
         // A session written when hold was one switch for the page: it goes to the current axes.
-        const now = figs.get(current);
+        const now = figs.get(F.current);
         if (session.plots.hold && now && now.axes.get(now.place)) now.axes.get(now.place).hold = true;
       }
       if (session.layout) screen.load(session.layout);

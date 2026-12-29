@@ -230,6 +230,9 @@ in MATLAB R2026b, where it ended in an error, and `test_refused.py` checks that 
 | The first of a list | 9 | `r=evalc(5);` | error `notfn` |
 | Eval | 19 | `eval();` | error `arity` |
 | The stack of an error | 1 | `try,error('m');catch e,r=e.stack(1).name;end;` | error `index` |
+| The ends of an axis | 9 | `clf; r=title;` | error `fn` |
+| Axis | 11 | `clf; plot(1:3);axis foo;r=1;` | error `axis` |
+| The limits of polar axes | 1 | `clf; r=rlim;` | error `readpolar` |
 
 ## Conventions that follow MATLAB
 
@@ -1748,7 +1751,7 @@ The tests compare every line and every script with the reference, value by value
 it comes from a function without one right answer (`sin`, `exp`, `randn`, `gamma`, the distributions and the
 others of `INEXACT` in `tests/oracle.py`), in its own line or in a line that made a variable it reads. Every
 other value must be the same double. This table has each value that is not the double of the reference, in
-the batteries where one is: `engine.json` (24776 lines), `numbers.json` (1302 lines), `stats.json` (4231 lines), `interp.json` (25833 lines), `program.json` (706 scripts), `doc.json` (1220 examples).
+the batteries where one is: `engine.json` (24776 lines), `numbers.json` (1302 lines), `stats.json` (4231 lines), `interp.json` (25833 lines), `program.json` (706 scripts), `doc.json` (1232 examples).
 For the distributions and for `gamma`, `erf` and the like the reference is the exact value, rounded once.
 
 | Battery | Script, by its first line | Line | Values | Largest difference | Functions behind the value |

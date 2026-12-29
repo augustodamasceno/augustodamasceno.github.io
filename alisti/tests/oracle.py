@@ -96,7 +96,7 @@ ARRAY = {"fliplr": (1, 1), "flipud": (1, 1), "circshift": (2, 3), "horzcat": (0,
          "diag": (1, 2), "triu": (1, 2), "tril": (1, 2), "gray": (0, 1), "hot": (0, 1), "jet": (0, 1), "cool": (0, 1)}
 # The names that a script may use for its own variables and functions.
 FREE = {"area", "colormap", "cool", "errorbar", "gray", "hot", "jet", "polarplot", "shading", "cummax", "cummin", "histcounts",
-        "interp2", "spline", "pchip", "arrayfun", "structfun", "sind", "cosd", "tand", "deg2rad", "rad2deg", "deval", "xlim", "ylim",
+        "interp2", "spline", "pchip", "arrayfun", "structfun", "sind", "cosd", "tand", "deg2rad", "rad2deg", "deval", "ishold", "xlim", "ylim",
         "zlim", "clim", "rlim", "thetalim", "xline", "yline", "strings", "missing", "ismissing", "nnz", "flip", "rot90", "sub2ind", "ind2sub",
         "accumarray", "ismember", "union", "intersect", "setdiff", "setxor", "sortrows", "randi", "magic",
         "isvector", "isrow", "iscolumn", "isscalar", "ismatrix", "eps", "realmax", "realmin",
@@ -128,7 +128,7 @@ SPECIAL = {"linspace": (2, 3), "size": (1, np.inf), "numel": (1, np.inf), "lengt
            "NaN": (0, 2), "nan": (0, 2), "Inf": (0, 2), "inf": (0, 2),
            "ones": (0, 2), "eye": (0, 2), "rand": (0, 2), "randn": (0, 2), "rng": (1, 1), "reshape": (2, 3),
            "repmat": (2, 3), "true": (0, 2), "false": (0, 2), "randperm": (1, 2),
-           "strings": (0, 2), "missing": (0, 0)}
+           "strings": (0, 2), "missing": (0, 0), "ishold": (0, 0)}
 # Functions that end in sizes, with how many values they take before a third size. Sizes of 1 after the second change
 # nothing, as MATLAB: zeros(2, 3, 1) is zeros(2, 3).
 SIZED = {**dict.fromkeys(("zeros", "ones", "NaN", "nan", "Inf", "inf", "eye", "rand", "randn", "true", "false", "strings", "cell"), 2),
@@ -366,6 +366,7 @@ class Result(tuple):
 # Workspace keys that are not variables: the random generator, and a list with the last color map given, or None.
 RNG = "#rng"
 MAP = "#map"
+FIGS = "#figures"  # the figures that are open (axes_ref.py)
 STATE = "#state"  # the start of tic, and the warnings turned off
 
 
@@ -1031,8 +1032,46 @@ def child(names):
     scope = scope_of(names)
     if scope["depth"] >= 100:
         raise EngineError("recursion")
-    return {RNG: generator(names), MAP: names.setdefault(MAP, [None]), STATE: language_ref().state_of(names),
+    return {RNG: generator(names), MAP: names.setdefault(MAP, [None]), FIGS: figures(names), STATE: language_ref().state_of(names),
             SCOPE: {**scope, "depth": scope["depth"] + 1, "missing": set(), "nargin": None, "nargout": None}}
+
+
+def axes_ref():
+    import axes_ref as module
+    return module
+
+
+def figures(names):
+    """The figures of a workspace, which the calls inside it share."""
+    if FIGS not in names:
+        names[FIGS] = axes_ref().Figures()
+    return names[FIGS]
+
+
+def told(node, names, n=1):
+    """The outputs of xlim, axis, ishold and the others that read the current axes, or None for a call that sets something."""
+    name, args = node[1], node[2:]
+    words = axes_ref()
+    if name not in words.READS or len(args) > 1:
+        return None
+    if args:
+        if name not in words.WITH_MODE or not (args[0][0] in ("char", "string", "value") or args[0][0] == "name" and args[0][1] in names):
+            return None
+        v = evaluate(args[0], names)
+        if not (is_char(v) and np.shape(v)[0] == 1 and text_of(v).lower() == "mode" or is_str(v) and v.size == 1 and (v[0, 0] or "").lower() == "mode"):
+            return None
+    if n > 1 + (name == "view"):
+        raise EngineError("outputs", name)
+    if name == "view" and n < 2:
+        return None
+    got = figures(names).read(name, bool(args), lambda code: EngineError(code, name))
+    if name == "view":
+        return [np.float64(t) for t in got]
+    if isinstance(got, (bool, np.bool_)):
+        return [np.array([[got]], dtype=bool)]
+    if isinstance(got, str):
+        return [text_value(got)]
+    return [np.zeros((0, 0)) if not len(got) else np.float64(got[0]) if len(got) == 1 else np.array([got], dtype=np.float64)]
 
 
 def language_ref():
@@ -4333,6 +4372,9 @@ def results(node, names, n, bare=False, omit=False, listed=False):
         if n > 1:
             raise EngineError("outputs", name)
         return [rng(node, names, True)]
+    axes = told(node, names, n)
+    if axes is not None:
+        return axes
     if name in STATEMENTS:
         raise EngineError("noval", name)
     if name in ("int64", "uint64") and len(args) == 1 and n < 2:
@@ -5661,6 +5703,8 @@ def evaluate(node, names, end=None):
             return map_now(names)
         if name == "rng":
             return rng(("call", name), names, True)
+        if name in axes_ref().READS and name != "view":
+            return told(("call", name), names)[0]
         if name in ("eps", "realmax", "realmin", "nargin", "nargout", "tic", "toc", "intmax", "intmin", "flintmax", "newline", "iskeyword"):
             return results(("call", name), names, 1)[0]
         if name in ("mamfis", "sugfis"):
@@ -5841,7 +5885,7 @@ def evaluate(node, names, end=None):
 # Figure statements, as (fewest, most) values. They give no value: ('draw', what) or ('figure', change).
 FIGURE = {"plot": (1, 27), "semilogy": (1, 27), "loglog": (1, 27), "scatter": (2, 6), "bar": (1, 3), "histogram": (1, 2),
           "title": (1, 1), "xlabel": (1, 1), "ylabel": (1, 1), "legend": (0, np.inf), "grid": (0, 1), "hold": (0, 1),
-          "axis": (1, 1), "subplot": (1, 3), "plot3": (3, 36), "surf": (1, 4), "mesh": (1, 4), "imagesc": (1, 4),
+          "axis": (1, 5), "subplot": (1, 3), "plot3": (3, 36), "surf": (1, 4), "mesh": (1, 4), "imagesc": (1, 4),
           "text": (3, 4), "colorbar": (0, 1), "view": (1, 2), "zlabel": (1, 1), "semilogx": (1, 27), "stairs": (1, 3),
           "stem": (1, 3), "fill": (3, 3), "quiver": (2, 6), "contour": (1, 4), "contourf": (1, 4), "errorbar": (2, 6),
           "area": (1, 3), "polarplot": (1, 27), "colormap": (1, 1), "shading": (1, 1), "xlim": (1, 1), "ylim": (1, 1), "zlim": (1, 1),
@@ -5872,8 +5916,15 @@ SPEC_PART = re.compile(r"(--|-\.|-|:)|([o+*.xsd^v<>ph])|([rgbcmykw])")
 COMMAND = re.compile(r"^(\s*)(rng|hold|grid|axis|legend|colorbar|colormap|shading|xlim|ylim|zlim|clim|rlim|thetalim|warning|yyaxis|xscale|yscale|zscale|xticks|yticks|xticklabels|yticklabels|close|drawnow)(\s+)([A-Za-z]+)(\s*;?\s*(?:%.*)?)$")
 
 
+# axis takes some words, as axis equal tight.
+AXIS_COMMAND = re.compile(r"^(\s*)axis((?:\s+[A-Za-z][A-Za-z0-9]*)+)(\s*;?\s*(?:%.*)?)$")
+
+
 def command(text):
     """MATLAB's command syntax for rng and the figure words: hold on is hold('on'), rng default is rng('default')."""
+    m = AXIS_COMMAND.match(text)
+    if m:
+        return f"{m[1]}axis({', '.join(chr(39) + w + chr(39) for w in m[2].split())}){m[3]}"
     m = COMMAND.match(text)
     return f"{m[1]}{m[2]}('{m[4]}'){m[5]}" if m else text
 
@@ -6230,8 +6281,7 @@ def limits_of(name, v):
     t = [] if is_complex(v) else [float(x) for x in as2d(to_double(v)).reshape(-1)]
     if len(t) != 2 or not t[0] < t[1] or (not room and not all(map(math.isfinite, t))) or (name == "thetalim" and t[1] - t[0] > 360):
         raise EngineError("limits", name)
-    ends = [x if math.isfinite(x) else None for x in t]
-    return "auto" if ends == [None, None] else ends
+    return [x if math.isfinite(x) else None for x in t]
 
 
 def legend_of(name, values):
@@ -6722,7 +6772,9 @@ def figure_draw(name, values, names):
             return "draw", {"kind": name, "series": []}
         out = surfaced(Z, inner, None)
         levels = levels_of(name, Z.reshape(-1), values[-1] if n in (2, 4) else None)
-        return "draw", {"kind": name, "series": [{**out, "levels": levels}]}
+        # auto: the levels are Alisti's own.
+        own = n in (1, 3) or (text(values[-1]) and not numel(values[-1]))
+        return "draw", {"kind": name, "series": [{**out, "levels": levels, **({"auto": True} if own else {})}]}
     if name == "quiver":
         return "draw", {"kind": name, "series": [quiver_of(name, values, grid)]}
     if name == "errorbar":
@@ -6809,19 +6861,22 @@ def figure_draw(name, values, names):
             raise EngineError("onoff", name)
         return "figure", {name: w == "on"}
     if name == "axis":
-        v = values[0]
-        if text(v):
-            w = word(name, v)
-            if w not in ("tight", "auto", "equal", "square", "normal", "on", "off"):
+        parts = []
+        for v in values:
+            if text(v):
+                w = word(name, v).lower()
+                if not re.fullmatch("tight|auto|equal|image|square|normal|on|off|ij|xy|manual|vis3d|auto (x|y|z|xy|xz|yz)", w):
+                    raise EngineError("axis", name)
+                parts.append(w)
+                continue
+            # [] and one number leave the axes as they are, as MATLAB.
+            if not is_complex(v) and numel(v) < 2 and not np.isnan(as2d(v)).any():
+                continue
+            lim = as2d(v).reshape(-1).astype(np.float64) if is_mat(v) and not is_complex(v) and v.size in (4, 6, 8) else None
+            if lim is None or np.isnan(lim).any() or not np.all(np.isfinite(lim[6:])) or not np.all(lim[::2] < lim[1::2]):
                 raise EngineError("axis", name)
-            return "figure", {"axis": w}
-        # [] and one number leave the axes as they are, as MATLAB.
-        if not is_complex(v) and numel(v) < 2 and not np.isnan(as2d(v)).any():
-            return "rng", None
-        lim = as2d(v).reshape(-1) if is_mat(v) and not is_complex(v) and v.size in (4, 6) else None
-        if lim is None or not np.all(np.isfinite(lim)) or not np.all(lim[::2] < lim[1::2]):
-            raise EngineError("axis", name)
-        return "figure", {"axis": [float(x) for x in lim]}
+            parts.append([float(x) if np.isfinite(x) else None for x in lim])
+        return ("figure", {"axis": parts}) if parts else ("rng", None)
     if n == 1:
         # subplot(mnp) takes the three as one number, such as 211, or as that text.
         v = values[0]
@@ -6844,6 +6899,16 @@ def run(node, names):
 
 
 def _run(node, names):
+    """What _line gives. A plot or a change of a figure goes to the figures of the workspace, for r = xlim and the others."""
+    kind, what = _line(node, names)
+    if kind in ("draw", "figure", "#parts"):
+        bad = figures(names).apply(kind, what)
+        if bad:
+            raise EngineError(bad, (node[1] if node[0] == "quiet" else node)[1])
+    return kind, what
+
+
+def _line(node, names):
     """Runs one line in a workspace, as engine.evaluate. Returns (name, value), ('draw', what) for plot and the other
     plots, ('#parts', [(kind, what)]) for bode and margin, which draw two plots, ('figure', change) for title, hold and the other figure statements, ('rng', None),
     ('multi', [(name, value)]) for [a, b] = f(x), without the outputs skipped with ~, ('disp', value) for disp(x),
@@ -6856,6 +6921,11 @@ def _run(node, names):
             raise EngineError("ode45out", node[1])
         alone = node[0] == "name" and node[1] in ("hold", "grid", "colorbar", "legend", "figure", "close", "clf", "drawnow", "pause")
         asks = node == ("call", "colormap")
+        if node[0] in ("call", "name") and node[1] in axes_ref().READS and node[1] not in names and not user_fn(names, node[1]):
+            axes = told(("call", node[1]) if node[0] == "name" else node, names)
+            if axes is not None:
+                keep(names, "ans", axes[0])
+                return "ans", axes[0]
         if (node[0] == "call" or alone) and not asks and node[1] in FIGURE and node[1] not in names and not user_fn(names, node[1]):
             return figure_call(("call", node[1]) if alone else node, names)
         if node[0] == "call" and node[1] in FUZZY_PLOTS and node[1] not in names and not user_fn(names, node[1]):

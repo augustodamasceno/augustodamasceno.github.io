@@ -917,12 +917,21 @@ seconds, with more uses of the program (decision 160).
 - `err.stack`, with the name and the line of each function that was open, and `err.cause`.
 - 296 calls typed in MATLAB.
 
+## Phase 75: reading the axes (done)
+
+- `r = xlim`, `ylim`, `zlim`, `clim`, `rlim`, `thetalim` and `axis`, `v = xticks` and `yticks`, `w = xscale` and the others, `[az, el] = view` and `xlim('mode')`.
+- `ishold`. 484 functions.
+- `axis ij`, `xy`, `image`, `manual`, `vis3d` and `'auto x'`, and more than one word, as `axis equal tight`.
+- The ends and the ticks of an axis follow the rule that MATLAB's calls show, in `src/axes.js`. Bars, stems, boxes and histograms have the room they have there.
+- `xlim` on polar axes, `rlim` on any other axes, `close(7)` of a plot that is not open and a plot that cannot share the axes stop the script, as in MATLAB. They were lines of the page before.
+- 1,176 calls typed in MATLAB.
+
 ## Next
 
 Nothing here is started. The order waits for the owner.
 
 - Assignments: complex values in arrays of singles.
-- Plots: `axis xy` and `axis ij`, `r = xlim` to read a limit, and handles such as `h = plot(x, y)`.
+- Plots: handles such as `h = plot(x, y)`, with `set`, `get`, `gca` and `gcf`.
 - Two findings of the first review stay as they are, and the README says so: least squares with `NaN` or `Inf` in `A` (248) and `polyfit` with the same `x` twice (250).
 
 Not planned: arrays of three dimensions, and with them `squeeze` and `permute` (decision 164).

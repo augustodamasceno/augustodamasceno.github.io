@@ -44,7 +44,7 @@
     linspace: [2, 3], size: [1, Infinity], numel: [1, Infinity], length: [1, 1], zeros: [0, 2], ones: [0, 2],
     NaN: [0, 2], nan: [0, 2], Inf: [0, 2], inf: [0, 2],
     eye: [0, 2], rand: [0, 2], randn: [0, 2], rng: [1, 1], reshape: [2, 3], repmat: [2, 3], true: [0, 2], false: [0, 2],
-    randperm: [1, 2], strings: [0, 2], missing: [0, 0],
+    randperm: [1, 2], strings: [0, 2], missing: [0, 0], ishold: [0, 0],
   };
   // Functions that end in sizes, with how many values they take before a third size. Sizes of 1 after the second change
   // nothing, as MATLAB: zeros(2, 3, 1) is zeros(2, 3).
@@ -113,7 +113,7 @@
   // Names that a script may use for its own variables and functions, as MATLAB: these came after scripts that use them.
   const FREE = new Set(['area', 'colormap', 'cool', 'errorbar', 'gray', 'hot', 'jet', 'polarplot', 'shading', 'cummax', 'cummin',
     'histcounts', 'interp2', 'spline', 'pchip', 'arrayfun', 'structfun', 'sind', 'cosd', 'tand', 'deg2rad', 'rad2deg',
-    'deval', 'xlim', 'ylim', 'zlim', 'clim', 'rlim', 'thetalim', 'xline', 'yline',
+    'deval', 'ishold', 'xlim', 'ylim', 'zlim', 'clim', 'rlim', 'thetalim', 'xline', 'yline',
     'strings', 'missing', 'ismissing', 'nnz', 'flip', 'rot90', 'sub2ind', 'ind2sub', 'accumarray', 'ismember', 'union', 'intersect', 'setdiff', 'setxor',
     'sortrows', 'randi', 'magic', 'isvector', 'isrow', 'iscolumn', 'isscalar', 'ismatrix', 'eps', 'realmax', 'realmin',
     'error', 'warning', 'MException', 'throw', 'rethrow', 'assert', 'nargin', 'nargout', 'narginchk', 'feval', 'eval', 'func2str', 'str2func', 'tic', 'toc',
@@ -1625,6 +1625,8 @@ const src = partsOf(a);
     if (missing(ws, name)) throw fail('fewargs', node, name);
     if (!known(name)) throw fail('notfn', node, name);
     if (name === 'colormap' && !node.args.length && n < 2) return [mapNow(ws)];
+    const told = reads(node, ws, n);
+    if (told) return told;
     if (name === 'rng') {
       if (n > 1) throw fail('outputs', node, name, 1);
       return [rng(node, ws, true)];
@@ -3011,6 +3013,7 @@ const src = partsOf(a);
         if (BARE.has(node.name)) return special(node, ws, []);
         if (own(A.figure.maps, node.name)) return arrayCall(node, [])[0];
         if (node.name === 'colormap') return mapNow(ws);
+        if (READS.has(node.name) && node.name !== 'view') return reads(node, ws)[0];
         if (node.name === 'rng') return rng({ ...node, args: [] }, ws, true);
         if (A.sets.BARE.has(node.name) || A.helpers.BARE.has(node.name) || A.language.BARE.has(node.name) || A.types.BARE.has(node.name)) return results({ ...node, type: 'call', args: [] }, ws, 1)[0];
         if (node.name === 'struct') return cellCall({ ...node, args: [] }, ws, [], 1)[0];
@@ -3162,7 +3165,7 @@ const src = partsOf(a);
   // changes the current one (title, labels, legend, grid, hold, axis, subplot). The page keeps the figures.
   const FIGURE = {
     plot: [1, 27], semilogy: [1, 27], loglog: [1, 27], scatter: [2, 6], bar: [1, 3], histogram: [1, 2], title: [1, 1],
-    xlabel: [1, 1], ylabel: [1, 1], legend: [0, Infinity], grid: [0, 1], hold: [0, 1], axis: [1, 1], subplot: [1, 3],
+    xlabel: [1, 1], ylabel: [1, 1], legend: [0, Infinity], grid: [0, 1], hold: [0, 1], axis: [1, 5], subplot: [1, 3],
     plot3: [3, 36], surf: [1, 4], mesh: [1, 4], imagesc: [1, 4], text: [3, 4], colorbar: [0, 1], view: [1, 2], zlabel: [1, 1],
     semilogx: [1, 27], stairs: [1, 3], stem: [1, 3], fill: [3, 3], quiver: [2, 6], contour: [1, 4], contourf: [1, 4],
     errorbar: [2, 6], area: [1, 3], polarplot: [1, 27], colormap: [1, 1], shading: [1, 1],
@@ -3635,6 +3638,41 @@ const src = partsOf(a);
   };
   // The map of the current plot, by the workspace of the command line: none for the map the page starts with. The page and
   // colormap set it, and cmap = colormap reads it.
+  // The figures a workspace opened (axes.js), for the words that read them, such as r = xlim. The page has figures of its own.
+  const figsNow = new WeakMap();
+  const figures = (ws) => {
+    const { root } = scopeOf(ws);
+    if (!figsNow.has(root)) figsNow.set(root, A.axes.create());
+    return figsNow.get(root);
+  };
+  // A plot or a change that does not go with the current axes is an error, as xlim on polar axes.
+  const drew = (node, ws, r) => {
+    const bad = figures(ws).apply(r);
+    if (bad) throw fail(bad, node, node.name, bad === 'closemissing' ? r.figure.close : 0);
+    return r;
+  };
+  // The words of the axes that give a value: the limits, axis, the ticks and the scales, with no value, and 'mode' for the limits
+  // and the ticks. ishold says if hold is on.
+  const READS = new Set(['xlim', 'ylim', 'zlim', 'clim', 'rlim', 'thetalim', 'axis', 'xticks', 'yticks', 'xscale', 'yscale', 'zscale', 'view', 'ishold']);
+  const reads = (node, ws, n = 1) => {
+    const { name } = node;
+    if (!READS.has(name) || (node.args || []).length > 1) return null;
+    const mm = M();
+    const mode = Boolean(node.args && node.args.length);
+    if (mode) {
+      if (['axis', 'xscale', 'yscale', 'zscale', 'view', 'ishold'].includes(name) || node.args[0].type === 'get') return null;
+      // Only a word is read here: a call would run twice, as rand in xlim([0 rand]).
+      const { type, name: from } = node.args[0];
+      if (!(type === 'char' || type === 'str' || type === 'value' || (type === 'name' && ws.has(from)))) return null;
+      if (lowerOf(run(node.args[0], ws)) !== 'mode') return null;
+    }
+    if (n > (name === 'view' ? 2 : 1)) throw fail('outputs', node, name, 1);
+    if (name === 'view' && n < 2) return null;
+    const got = figures(ws).read(name, mode);
+    if (typeof got === 'string' && got.startsWith('!')) throw fail(got.slice(1), node, name);
+    if (name === 'view') return got;
+    return [typeof got === 'string' ? mm.text(got) : typeof got === 'boolean' ? new mm.Mat(1, 1, Float64Array.of(got ? 1 : 0), false, true) : got === null ? new mm.Mat(0, 0) : mm.row(got)];
+  };
   const mapsNow = new WeakMap();
   const setMap = (ws, map) => { if (map) mapsNow.set(scopeOf(ws).root, map); else mapsNow.delete(scopeOf(ws).root); };
   const mapNow = (ws) => mapsNow.get(scopeOf(ws).root)
@@ -3766,6 +3804,8 @@ const src = partsOf(a);
   };
   // xlim([a b]), ylim, zlim, clim, rlim and thetalim (in degrees): the limits of one axis, or auto. For x, y and z, -Inf
   // and Inf leave that end to the data, as MATLAB, and tight ends the axis at the data.
+  // vis3d, which keeps the shape of the axes as it turns, changes nothing here.
+  const AXIS_WORDS = new Set(['tight', 'auto', 'equal', 'image', 'square', 'normal', 'on', 'off', 'ij', 'xy', 'manual', 'vis3d']);
   const LIMITS = { xlim: 'x', ylim: 'y', zlim: 'z', clim: 'c', rlim: 'r', thetalim: 'theta' };
   const limitsOf = (node, name, v) => {
     const mm = M();
@@ -3777,7 +3817,6 @@ const src = partsOf(a);
     }
     const [lo, hi] = mm.isComplex(v) || mm.numel(v) !== 2 ? [NaN, NaN] : Array.from(mm.values(mm.toDouble(v)));
     if (!(lo < hi) || (!room && !(Number.isFinite(lo) && Number.isFinite(hi))) || (name === 'thetalim' && hi - lo > 360)) throw fail('limits', node, name);
-    if (lo === -Infinity && hi === Infinity) return 'auto';
     return [lo === -Infinity ? null : lo, hi === Infinity ? null : hi];
   };
   // legend('a', 'b'), legend({'a', 'b'}), legend, legend show and legend off, with 'Location' and 'Orientation' at the end.
@@ -4068,7 +4107,9 @@ const src = partsOf(a);
       const grid = n < 3 && !isText(args[0]) && !mm.numel(args[0]) ? null : surfaceOf(node, name, n >= 3 ? args.slice(0, 3) : args.slice(0, 1));
       if (!grid) return { draw: { kind: name, series: [] } };
       const levels = levelsOf(node, name, grid.z, n === 2 || n === 4 ? args[n - 1] : undefined);
-      return { draw: { kind: name, series: [{ ...grid, levels }] } };
+      // auto: the levels are Alisti's own, for the limits of the colors (axes.js).
+      const auto = n === 1 || n === 3 || (isText(args[n - 1]) && !mm.numel(args[n - 1]));
+      return { draw: { kind: name, series: [{ ...grid, levels, ...(auto && { auto }) }] } };
     }
     if (name === 'surf' || name === 'mesh' || name === 'imagesc') {
       const sr = name === 'imagesc' ? imageOf(node, name, args) : surfaceOf(node, name, args);
@@ -4105,17 +4146,22 @@ const src = partsOf(a);
       return { figure: { [name]: w === 'on' } };
     }
     if (name === 'axis') {
-      const v = args[0];
-      if (isText(v)) {
-        const w = wordOf(node, name, v);
-        if (!['tight', 'auto', 'equal', 'square', 'normal', 'on', 'off'].includes(w)) throw fail('axis', node, name);
-        return { figure: { axis: w } };
-      }
-      // [] and one number leave the axes as they are, as MATLAB.
-      if (!mm.isComplex(v) && mm.numel(v) < 2 && !Array.from(mm.values(v)).some(Number.isNaN)) return { none: true };
-      const lim = mm.isMat(v) && !mm.isComplex(v) && [4, 6].includes(mm.numel(v)) ? Array.from(mm.values(v)) : null;
-      if (!lim || !lim.every(Number.isFinite) || !lim.every((t, k) => k % 2 === 0 || lim[k - 1] < t)) throw fail('axis', node, name);
-      return { figure: { axis: lim } };
+      // Limits, words or both, as axis([0 1 0 1], 'ij') and axis ij equal. auto may name its axes, as 'auto x'. Each is a word or a
+      // list of limits, in the order given.
+      const parts = args.map((v) => {
+        if (isText(v)) {
+          const w = wordOf(node, name, v).toLowerCase();
+          if (!AXIS_WORDS.has(w) && !/^auto (?:x|y|z|xy|xz|yz)$/.test(w)) throw fail('axis', node, name);
+          return w;
+        }
+        // [] and one number leave the axes as they are, as MATLAB.
+        if (!mm.isComplex(v) && mm.numel(v) < 2 && !Array.from(mm.values(v)).some(Number.isNaN)) return null;
+        // 8 values have the limits of the colors too. -Inf and Inf leave that end to the data.
+        const lim = mm.isMat(v) && !mm.isComplex(v) && [4, 6, 8].includes(mm.numel(v)) ? Array.from(mm.values(v)) : null;
+        if (!lim || !lim.slice(6).every(Number.isFinite) || !lim.every((t, k) => (k % 2 ? lim[k - 1] < t : !Number.isNaN(t)))) throw fail('axis', node, name);
+        return lim.map((t) => (Number.isFinite(t) ? t : null));
+      }).filter((v) => v !== null);
+      return parts.length ? { figure: { axis: parts } } : { none: true };
     }
     // subplot(m, n, p): an m×n grid, up to 4×4, and place p counting along the rows, as MATLAB. subplot(mnp) takes them as one
     // number, such as 211, or as that text.
@@ -4198,12 +4244,20 @@ const src = partsOf(a);
     const readonly = (name) => reserved(name) || own(C, name);
     // hold and grid alone switch, as MATLAB. colormap() alone gives the map.
     const alone = tree.type === 'name' && ['hold', 'grid', 'colorbar', 'legend', 'figure', 'close', 'clf', 'drawnow', 'pause'].includes(tree.name);
+    // So do xlim, axis and the others that read, with no value, and xlim('mode').
     const asks = tree.name === 'colormap' && tree.type === 'call' && !tree.args.length;
-    if ((tree.type === 'call' || alone) && !asks && own(FIGURE, tree.name) && !ws.has(tree.name) && !userFn(ws, tree.name)) return { ...figureCall(alone ? { ...tree, args: [] } : tree, ws), quiet };
+    if ((tree.type === 'call' || tree.type === 'name') && READS.has(tree.name) && !ws.has(tree.name) && !userFn(ws, tree.name)) {
+      const told = reads(tree, ws);
+      if (told) {
+        keep(tree, ws, 'ans', told[0]);
+        return { name: 'ans', value: told[0], quiet };
+      }
+    }
+    if ((tree.type === 'call' || alone) && !asks && own(FIGURE, tree.name) && !ws.has(tree.name) && !userFn(ws, tree.name)) return drew(tree, ws, { ...figureCall(alone ? { ...tree, args: [] } : tree, ws), quiet });
     // plotmf and gensurf alone on a line draw. With outputs they give the points.
-    if (tree.type === 'call' && A.fuzzy.PLOTS.has(tree.name) && !ws.has(tree.name) && !userFn(ws, tree.name)) return { ...A.fuzzy.plot(tree.name, valuesOf(tree, ws, 1, true).args, badOf(tree)), quiet };
+    if (tree.type === 'call' && A.fuzzy.PLOTS.has(tree.name) && !ws.has(tree.name) && !userFn(ws, tree.name)) return drew(tree, ws, { ...A.fuzzy.plot(tree.name, valuesOf(tree, ws, 1, true).args, badOf(tree)), quiet });
     // step, bode and the like draw too. With outputs, step(G) gives the values.
-    if (tree.type === 'call' && A.control.PLOTS.has(tree.name) && !ws.has(tree.name) && !userFn(ws, tree.name)) return { ...A.control.plot(tree.name, valuesOf(tree, ws, 1, true).args, badOf(tree)), quiet };
+    if (tree.type === 'call' && A.control.PLOTS.has(tree.name) && !ws.has(tree.name) && !userFn(ws, tree.name)) return drew(tree, ws, { ...A.control.plot(tree.name, valuesOf(tree, ws, 1, true).args, badOf(tree)), quiet });
     // disp(x) shows x without its name; fprintf(fmt, ...) writes text. Neither gives a value.
     if (tree.type === 'call' && (tree.name === 'disp' || tree.name === 'fprintf') && !ws.has(tree.name) && !userFn(ws, tree.name)) {
       let args = values(tree, ws);
@@ -4303,7 +4357,7 @@ const src = partsOf(a);
   };
 
   A.engine = {
-    evaluate, parseLine, execute, isEval, evalTexts, evalParse, setMap, condition, chosen, matches, loop, bind, child, value: (tree, ws) => run(tree, ws), SPECIAL, DATA, TEXT,
+    evaluate, parseLine, execute, isEval, evalTexts, evalParse, setMap, figures, condition, chosen, matches, loop, bind, child, value: (tree, ws) => run(tree, ws), SPECIAL, DATA, TEXT,
     readonly: (name) => reserved(name) || own(A.functions.constants, name),
     FIGURE, LOGIC, NUMERIC, COMPLEX, ARRAY, BITS, CELLS, STRINGS, FUZZY, NUMBERS, SOLVE, INTERP, SETS, LANGUAGE, STATS, SIGNAL, CONTROL, OPTIM, SCHUR, PATTERN, TYPES, HELPERS, UNITS: [...UNITS], BARE, enter, counted, variadic, KEYWORDS: ['try', 'catch', 'if', 'elseif', 'else', 'end', 'for', 'while', 'break', 'continue', 'function', 'return', 'switch', 'case', 'otherwise'],
   };

@@ -45,7 +45,7 @@ en:
     auda_text: "Programming language with its own simulated computer. Your code becomes tokens, a tree and instructions. Then it runs step by step or cycle by cycle, and you can go back. You see the memory, the bits, the pipeline, the cache, virtual memory, interrupts and two cores. It has loops, functions, lists, a garbage collector, a screen and a keyboard. There are 13 apps to load, from a hello to a snake game."
     auda_tags: [Language, Compiler, Hardware]
     open_auda: Open Auda
-    alisti_text: "Math, science and engineering lab that runs in the browser. Its 483 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra, signals, control, statistics, differential equations, optimization and fuzzy logic, with 2-D and 3-D plots. The Editor loads 211 example scripts. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
+    alisti_text: "Math, science and engineering lab that runs in the browser. Its 484 functions have the same interface as MATLAB's, so code written in Alisti also runs in MATLAB. They cover linear algebra, signals, control, statistics, differential equations, optimization and fuzzy logic, with 2-D and 3-D plots. The Editor loads 211 example scripts. Every function is tested case by case against NumPy, or against the exact value where NumPy has none."
     alisti_tags: [Math, Engineering]
     open_alisti: Open Alisti
     alisti_refs: Sources and licenses
@@ -1426,7 +1426,6 @@ en:
         share_fail: "The browser did not copy the link. Use Save."
         export_none: "{name} has no axes to save."
         export_fail: "{name} could not be saved as {kind}. Try SVG."
-        close_missing: "Plot {n} is not open."
         session_stopped: "The variables stopped at line {n}. {text}"
         session_stopped_any: "Not every variable came back. {text}"
         notes:
@@ -1503,11 +1502,6 @@ en:
         value: "value"
         chart_3d: "{name}. 3-D plot. Point at it to read x, y and z. Data lists its values."
         chart_polar: "{name}. Polar plot with radius up to {r}. Point at it to read theta and rho. Data lists its values."
-        polar_mix: "These two plots cannot share the same axes. Use hold off or subplot."
-        limits_polar: "rlim and thetalim go with polarplot."
-        polar_flat: "Polar axes take rlim, thetalim, title and legend. The limits, ticks, labels and scales of x, y and z, and view, do not work there."
-        cross_flat: "xline and yline go on a 2-D plot with x and y."
-        yy_flat: "yyaxis goes on a 2-D plot of lines or upright bars."
         chart_pie: "{name}. Pie chart with {n} slices. Point at a slice to read it. Data lists its values."
         slice: "slice"
         chart_image: "{name}. Image of {rows} by {cols} values. Point at a cell to read it. Data lists its values."
@@ -1608,7 +1602,14 @@ en:
           barwidth: "The width of the bars in {text} is one number from 0 up. Without it the width is 0.8."
           bins: "{text} takes a whole number of bins from 1 to 1000, or the edges of the bins going up."
           histrange: "The values are too far apart, or too close together, for this many bins."
-          axis: "axis takes [xmin xmax ymin ymax], with zmin and zmax too in 3-D, each min below its max, or tight, auto, equal, square, normal, on or off."
+          axis: "axis takes [xmin xmax ymin ymax], with zmin and zmax too in 3-D, each min below its max, or a word such as tight, auto, equal, image, square, normal, ij, xy, manual, on or off."
+          readpolar: "{text} reads polar axes only. Draw with polarplot first, or read xlim and ylim."
+          readflat: "{text} does not read polar axes. Use rlim or thetalim."
+          yyflat: "yyaxis goes on a 2-D plot of lines or upright bars."
+          crossflat: "xline and yline go on a 2-D plot with x and y."
+          polarflat: "Polar axes take rlim, thetalim, title and legend. The limits, ticks, labels and scales of x, y and z, and view, do not work there."
+          limitspolar: "rlim and thetalim go with polarplot."
+          polarmix: "These two plots cannot share the same axes. Use hold off or subplot."
           limits: "{text} takes two numbers, the first below the second, such as {text}([0 5]), or auto."
           lineopt: "After the data of {text} go pairs of a name and a value. 'LineWidth' takes a number up to 50, 'LineStyle' takes - -- : -. or none, 'Marker' takes a marker or none, 'Color' takes a letter, a name such as 'red' or three numbers from 0 to 1 such as [1 0.5 0], and 'DisplayName' takes a text."
           linespec2: "The style of {text} is a line (- -- : -.) and a color (r g b c m y k w), such as '--r', with no marker."
@@ -1619,6 +1620,7 @@ en:
           fmtone: "{text} takes one number or one text for each value of its message. Write a vector first with mat2str or sprintf."
           formatstar: "The * of a format takes a whole number from -1000 to 1000 before the value."
           onoff: "{text} takes on or off, such as {text} on."
+          closemissing: "Plot {count} is not open."
           fignum: "{text} takes the number of a plot, a whole number from 1 to {count}, such as {text}(2)."
           pause: "pause takes one number, the seconds to wait, such as pause(0.5). Alisti does not wait."
           drawnow: "drawnow takes no value, or the word limitrate."
@@ -2025,7 +2027,7 @@ pt:
     auda_text: "Linguagem de programação com um computador simulado. Seu código vira tokens, uma árvore e instruções. Depois roda passo a passo ou ciclo a ciclo, e dá para voltar. Você vê a memória, os bits, o pipeline, a cache, a memória virtual, as interrupções e dois núcleos. Tem laços, funções, listas, coletor de lixo, tela e teclado. São 13 apps para carregar, de um olá ao jogo da cobrinha."
     auda_tags: [Linguagem, Compilador, Hardware]
     open_auda: Abrir o Auda
-    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 483 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear, sinais, controle, estatística, equações diferenciais, otimização e lógica fuzzy, com gráficos 2-D e 3-D. O Editor carrega 211 scripts de exemplo. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
+    alisti_text: "Laboratório de matemática, ciência e engenharia que roda no navegador. Suas 484 funções têm a mesma interface das funções do MATLAB, então o código escrito no Alisti também roda no MATLAB. Elas cobrem álgebra linear, sinais, controle, estatística, equações diferenciais, otimização e lógica fuzzy, com gráficos 2-D e 3-D. O Editor carrega 211 scripts de exemplo. Cada função é testada caso a caso contra o NumPy, ou contra o valor exato quando o NumPy não tem a função."
     alisti_tags: [Matemática, Engenharia]
     open_alisti: Abrir o Alisti
     alisti_refs: Fontes e licenças
@@ -3406,7 +3408,6 @@ pt:
         share_fail: "O navegador não copiou o link. Use Salvar."
         export_none: "O {name} não tem eixos para salvar."
         export_fail: "Não deu para salvar o {name} como {kind}. Tente SVG."
-        close_missing: "O Plot {n} não está aberto."
         session_stopped: "As variáveis pararam na linha {n}. {text}"
         session_stopped_any: "Nem todas as variáveis voltaram. {text}"
         notes:
@@ -3483,11 +3484,6 @@ pt:
         value: "valor"
         chart_3d: "{name}. Gráfico 3-D. Aponte para ler x, y e z. Os valores estão em Dados."
         chart_polar: "{name}. Gráfico polar com raio até {r}. Aponte para ler theta e rho. Os valores estão em Dados."
-        polar_mix: "Esses dois gráficos não cabem no mesmo eixo. Use hold off ou subplot."
-        limits_polar: "rlim e thetalim são para o polarplot."
-        polar_flat: "Eixos polares aceitam rlim, thetalim, title e legend. Limites, marcas, rótulos e escalas de x, y e z, e view, não funcionam neles."
-        cross_flat: "xline e yline são para um gráfico 2-D com x e y."
-        yy_flat: "yyaxis é para um gráfico 2-D de linhas ou barras em pé."
         chart_pie: "{name}. Gráfico de pizza com {n} fatias. Aponte para uma fatia para ler o valor. Os valores estão em Dados."
         slice: "fatia"
         chart_image: "{name}. Imagem de {rows} por {cols} valores. Aponte para uma célula para ler o valor. Os valores estão em Dados."
@@ -3588,7 +3584,14 @@ pt:
           barwidth: "A largura das barras no {text} é um número a partir de 0. Sem ela, a largura é 0.8."
           bins: "{text} recebe um número inteiro de faixas, de 1 a 1000, ou as bordas das faixas em ordem crescente."
           histrange: "Os valores estão longe demais, ou perto demais, para tantas faixas."
-          axis: "O axis recebe [xmin xmax ymin ymax], também com zmin e zmax em 3-D, cada mínimo abaixo do máximo, ou tight, auto, equal, square, normal, on ou off."
+          axis: "O axis recebe [xmin xmax ymin ymax], também com zmin e zmax em 3-D, cada mínimo abaixo do máximo, ou uma palavra como tight, auto, equal, image, square, normal, ij, xy, manual, on ou off."
+          readpolar: "{text} só lê eixos polares. Desenhe antes com polarplot, ou leia xlim e ylim."
+          readflat: "{text} não lê eixos polares. Use rlim ou thetalim."
+          yyflat: "yyaxis é para um gráfico 2-D de linhas ou barras em pé."
+          crossflat: "xline e yline são para um gráfico 2-D com x e y."
+          polarflat: "Eixos polares aceitam rlim, thetalim, title e legend. Limites, marcas, rótulos e escalas de x, y e z, e view, não funcionam neles."
+          limitspolar: "rlim e thetalim são para o polarplot."
+          polarmix: "Esses dois gráficos não cabem no mesmo eixo. Use hold off ou subplot."
           limits: "{text} recebe dois números, o primeiro menor que o segundo, como {text}([0 5]), ou auto."
           lineopt: "Depois dos dados de {text} vão pares de nome e valor. 'LineWidth' recebe um número até 50, 'LineStyle' recebe - -- : -. ou none, 'Marker' recebe um marcador ou none, 'Color' recebe uma letra, um nome como 'red' ou três números de 0 a 1 como [1 0.5 0], e 'DisplayName' recebe um texto."
           linespec2: "O estilo de {text} é uma linha (- -- : -.) e uma cor (r g b c m y k w), como '--r', sem marcador."
@@ -3599,6 +3602,7 @@ pt:
           fmtone: "{text} aceita um número ou um texto para cada valor da mensagem. Escreva um vetor antes com mat2str ou sprintf."
           formatstar: "O * de um formato recebe um número inteiro de -1000 a 1000 antes do valor."
           onoff: "{text} recebe on ou off, como em {text} on."
+          closemissing: "O Plot {count} não está aberto."
           fignum: "{text} recebe o número de um gráfico, um inteiro de 1 a {count}, como {text}(2)."
           pause: "O pause recebe um número, os segundos de espera, como pause(0.5). O Alisti não espera."
           drawnow: "O drawnow não recebe valor, ou recebe a palavra limitrate."
