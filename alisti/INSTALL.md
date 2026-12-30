@@ -73,4 +73,5 @@ See [Tests in the README](README.md#tests).
 
 Alisti is BSD-2-Clause, except `src/complex.js`, which is LGPL-2.1-or-later because it follows the GNU C Library
 step by step, `src/special.js`, which keeps the notices of fdlibm and FreeBSD (Sun's notice and BSD-3-Clause),
-`src/fourier.js`, which keeps Sun's notice for two functions of fdlibm, and `src/schur.js`, which keeps the notice of LAPACK (BSD-3-Clause). [`REFERENCES.md`](REFERENCES.md) lists every source.
+`src/fourier.js`, which keeps Sun's notice for two functions of fdlibm, and `src/schur.js`, which keeps the notice of LAPACK (BSD-3-Clause). The example scripts in `examples/` are
+BSD-2-Clause. [`REFERENCES.md`](REFERENCES.md) lists every source.

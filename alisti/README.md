@@ -1193,5 +1193,7 @@ BSD-2-Clause, as the rest of the site code: [`assets/LICENSE`](../assets/LICENSE
 the file. `src/fourier.js` has two functions of fdlibm, the sine and cosine polynomials, and keeps Sun's notice next to them.
 `src/schur.js` and `tests/schur_ref.py` follow LAPACK, so they are under its notice (BSD-3-Clause) too. It is in both files.
 
+The example scripts in `examples/` are BSD-2-Clause too, so you can change them and use them in your own work.
+
 The sine and cosine kernels in `src/fourier.js` come from fdlibm and keep its notice there. See
 [`REFERENCES.md`](REFERENCES.md) for the license of each source.

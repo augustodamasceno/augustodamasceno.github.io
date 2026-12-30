@@ -994,8 +994,11 @@ seconds, with more uses of the program (decision 160).
 
 ## Next
 
-Nothing here is started. The order waits for the owner.
+Nothing here is started. The review comes first. The owner sets the order of the rest.
 
+- A third full review of Alisti, as the two before.
+- Lean, to generate the formal verification of a script written in Alisti. How it works is still to be decided.
+- A simulation part. What it simulates and how it looks are still to be decided.
 - Assignments: complex values in arrays of singles.
 - Plots: objects for the parts of `boxplot`.
 - Surfaces ready to draw: `peaks`, `sphere`, `cylinder` and `ellipsoid`.

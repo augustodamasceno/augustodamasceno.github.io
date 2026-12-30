@@ -110,7 +110,8 @@ https://github.com/augustodamasceno/augustodamasceno.github.io/tree/main/alisti
 ## Licenses
 
 - Code files (JS, CSS and Python) are under the [BSD-2-Clause](assets/LICENSE). Each one starts with its SPDX header.
-- Alisti is under the [BSD-2-Clause](assets/LICENSE): `alisti/src/`, `alisti/tests/` and `_includes/apps/alisti.html`.
+- Alisti is under the [BSD-2-Clause](assets/LICENSE): `alisti/src/`, `alisti/tests/`, `_includes/apps/alisti.html` and the example
+  scripts in `alisti/examples/`.
   Four files of `alisti/src/` follow other projects and keep their licenses: `complex.js` (LGPL-2.1-or-later),
   `special.js`, `fourier.js` and `schur.js`. See [`alisti/README.md`](alisti/README.md#license).
 - Auda, the language of the site, is all under the [BSD-2-Clause](assets/LICENSE): `assets/js/auda/`, `_includes/auda.html`
